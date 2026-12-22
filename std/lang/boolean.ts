@@ -1,0 +1,11 @@
+// The members of `Boolean` (019 `contracts/api-number-math.md`). The rules for the names are those of `array.ts`.
+
+import { textOf } from "./native.ts";
+
+export function toString(self: boolean): string {
+  return textOf(self);
+}
+
+export function valueOf(self: boolean): boolean {
+  return self;
+}

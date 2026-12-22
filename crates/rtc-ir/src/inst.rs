@@ -123,6 +123,12 @@ named! {
         ArrayLen = "array_len",
         /// The index of the member a union value holds.
         UnionTag = "union_tag",
+        /// The state of a promise: 0 pending, 1 fulfilled, 2 rejected.
+        PromiseState = "promise_state",
+        /// The value of a fulfilled promise.
+        PromiseValue = "promise_value",
+        /// The error of a rejected promise.
+        PromiseReason = "promise_reason",
     }
 }
 
@@ -207,6 +213,8 @@ named! {
         Arena = "alloc_arena",
         /// The heap of the core.
         Heap = "alloc_heap",
+        /// The arena when a value it will hold is in one, and else the heap.
+        Beside = "alloc_beside",
     }
 }
 
@@ -217,6 +225,20 @@ named! {
         Number = "number",
         /// As a `bigint`.
         BigInt = "bigint",
+    }
+}
+
+impl Region {
+    /// The region of a promise in the text format, after a point; none for the regions that take no promise.
+    #[must_use]
+    pub fn suffix(self) -> &'static str {
+        if self == Region::Arena { "arena" } else { "heap" }
+    }
+
+    /// The region whose suffix is `text`.
+    #[must_use]
+    pub fn from_suffix(text: &str) -> Option<Self> {
+        [Region::Arena, Region::Heap].into_iter().find(|region| region.suffix() == text)
     }
 }
 
@@ -302,13 +324,13 @@ pub enum Op {
         /// The arguments.
         args: [Value; 2],
     },
-    /// An allocation, with its capacity for an array.
+    /// An allocation, with its capacity for an array and, for `alloc_beside`, the value it will hold.
     Alloc {
         /// Where it goes.
         region: Region,
         /// The type of the result.
         ty: Type,
-        /// The capacity of an array.
+        /// The capacity of an array, or the value the object of an `alloc_beside` will hold.
         capacity: Option<Value>,
     },
     /// The value of a field.
@@ -416,6 +438,13 @@ pub enum Op {
         /// The environment, when it captures.
         env: Option<Value>,
     },
+    /// A closure with an object as its environment when it has none, and else the closure itself.
+    BindClosure {
+        /// The closure.
+        closure: Value,
+        /// The object, a `ptr`.
+        object: Value,
+    },
     /// A call of a function.
     Call {
         /// The name of the function.
@@ -479,10 +508,29 @@ pub enum Op {
         /// The edge taken when the condition holds, or when the promise resolves.
         then: Edge,
     },
-    /// The state the block that starts with it resumes.
-    ResumePoint(u32),
-    /// A pending promise of a value of this type.
-    PromiseNew(Type),
+    /// Calls a function with the state of an `async` function in a microtask once a promise is settled.
+    PromiseWait {
+        /// The promise.
+        promise: Value,
+        /// The state.
+        state: Value,
+        /// The function, which takes the state.
+        resume: String,
+    },
+    /// A pending promise.
+    PromiseNew {
+        /// Where it goes: the heap or the arena.
+        region: Region,
+        /// The type of its value.
+        ty: Type,
+    },
+    /// Whether a promise was made as a `promise <value>`: a place may show it as one of a wider value.
+    PromiseOf {
+        /// The promise.
+        promise: Value,
+        /// The text of the type of its value, the one of [`Module::identity`](crate::Module::identity).
+        value: String,
+    },
     /// Resolves a promise, without a value for `void`.
     PromiseResolve {
         /// The promise.
@@ -550,6 +598,7 @@ impl Op {
             | Op::CallRuntime { .. }
             | Op::CheckedCast { .. }
             | Op::Throw(_)
+            | Op::PromiseWait { .. }
             | Op::Suspend { .. } => true,
             _ => false,
         }
@@ -577,7 +626,9 @@ impl Op {
             Op::Alloc { capacity: value, .. } | Op::MakeClosure { env: value, .. } | Op::Return(value) => {
                 value.iter().copied().collect()
             }
-            Op::StoreField { object, value, .. } => vec![*object, *value],
+            Op::StoreField { object, value, .. } | Op::BindClosure { closure: object, object: value } => {
+                vec![*object, *value]
+            }
             Op::LoadElem { array, index } => vec![*array, *index],
             Op::StoreElem { array, index, value, .. } => vec![*array, *index, *value],
             Op::ArrayPush { array, value, .. } => vec![*array, *value],
@@ -587,7 +638,9 @@ impl Op {
                 [*callee].into_iter().chain(args.iter().copied()).collect()
             }
             Op::PromiseResolve { promise, value } => [*promise].into_iter().chain(*value).collect(),
-            Op::PromiseReject { promise, error } => vec![*promise, *error],
+            Op::PromiseReject { promise, error: other } | Op::PromiseWait { promise, state: other, .. } => {
+                vec![*promise, *other]
+            }
             Op::LoadField { object: value, .. }
             | Op::HasField { object: value, .. }
             | Op::StoreGlobal { value, .. }
@@ -598,6 +651,7 @@ impl Op {
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
             | Op::Throw(value)
+            | Op::PromiseOf { promise: value, .. }
             | Op::Suspend { promise: value, .. } => vec![*value],
             _ => Vec::new(),
         }
@@ -616,10 +670,12 @@ impl Op {
                 each(&mut value.iter_mut().collect::<Vec<_>>());
             }
             Op::StoreField { object: a, value: b, .. }
+            | Op::BindClosure { closure: a, object: b }
             | Op::LoadElem { array: a, index: b }
             | Op::ArrayPush { array: a, value: b, .. }
             | Op::ArrayTruncate { array: a, length: b }
-            | Op::PromiseReject { promise: a, error: b } => each(&mut [a, b]),
+            | Op::PromiseReject { promise: a, error: b }
+            | Op::PromiseWait { promise: a, state: b, .. } => each(&mut [a, b]),
             Op::StoreElem { array, index, value, .. } => each(&mut [array, index, value]),
             Op::Call { args, .. } | Op::CallRuntime { args, .. } => each(&mut args.iter_mut().collect::<Vec<_>>()),
             Op::CallIndirect { closure: callee, args } | Op::CallVirtual { object: callee, args, .. } => {
@@ -642,6 +698,7 @@ impl Op {
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
             | Op::Throw(value)
+            | Op::PromiseOf { promise: value, .. }
             | Op::Suspend { promise: value, .. } => each(&mut [value]),
             _ => {}
         }

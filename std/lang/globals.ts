@@ -1,6 +1,8 @@
 // The functions of the global scope (019 `contracts/api-globals.md`). The rules for the names are those of `array.ts`.
 
 import {
+  bigintFromNumber,
+  bigintFromString,
   numberParseFloat,
   numberParseInt,
   stringUriDecode,
@@ -8,6 +10,19 @@ import {
   textOf,
   toNumber,
 } from "./native.ts";
+
+export function BigInt<T>(value: T): bigint {
+  if (typeof value === "bigint") {
+    return value;
+  }
+  if (typeof value === "number") {
+    return bigintFromNumber(value);
+  }
+  if (typeof value === "string") {
+    return bigintFromString(value);
+  }
+  return value ? 1n : 0n;
+}
 
 export function Boolean$0(): boolean {
   return false;

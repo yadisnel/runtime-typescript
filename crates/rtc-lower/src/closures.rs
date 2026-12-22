@@ -1,6 +1,7 @@
 //! Closures (009 FR-008): a struct with what they capture and a pointer to their code, or the pointer alone when they
 //! capture nothing.
 
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_ir::{Block, Field, Function, Inst, Op, Param, Signature, Type, Value};
 use rtc_swc::ast::{Expr, FnExpr};
 use rtc_swc::common::{Span, Spanned};
@@ -84,7 +85,8 @@ impl FunctionCx<'_, '_> {
             values.push(this);
         }
         let shape = self.cx.shape(&format!("{name}.@env"), fields);
-        let env = self.alloc(shape);
+        let region = self.cx.region_of(AllocationKind::Closure, span)?;
+        let env = self.alloc(shape, region);
         for (position, value) in values.into_iter().enumerate() {
             self.store_field(env, index(position), value);
         }
@@ -119,7 +121,7 @@ impl FunctionCx<'_, '_> {
             })?;
             name
         };
-        let object = self.alloc(env);
+        let object = self.alloc_beside(env, closure);
         self.store_field(object, 0, closure);
         let ty = Type::Closure(Box::new(to.clone()));
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
@@ -176,7 +178,7 @@ impl FunctionCx<'_, '_> {
             name: name.to_owned(),
             params,
             ret: signature.ret.clone(),
-            is_async: false,
+            suspends: None,
             span,
             locals: Vec::new(),
             blocks,

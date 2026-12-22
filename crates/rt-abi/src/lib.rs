@@ -6,6 +6,7 @@ pub mod alloc;
 pub mod array;
 pub mod backtrace;
 pub mod bigint;
+pub mod bigint_entry;
 pub mod decimal;
 pub mod entry;
 pub mod error;
@@ -22,6 +23,7 @@ pub mod preempt;
 pub mod promise;
 pub mod rejection;
 #[cfg(not(miri))]
+pub mod settled;
 pub mod stack;
 pub mod string;
 mod string_entry;
@@ -30,6 +32,7 @@ pub mod string_object;
 pub mod symbolize;
 mod text;
 pub mod trace;
+pub mod unicode_entry;
 mod unwind;
 pub mod uri_entry;
 

@@ -238,7 +238,8 @@ fn promises_store_their_value_unboxed() {
     let states = [PromiseState::Pending, PromiseState::Fulfilled, PromiseState::Rejected];
     assert_eq!(states.map(|s| s as u32), [0, 1, 2]);
     let at = [offset_of!(Continuation, resume), offset_of!(Continuation, state), offset_of!(Continuation, previous)];
-    assert_eq!((at, size_of::<Continuation>()), ([8, 16, 24], 32));
+    let of_arena = [offset_of!(Continuation, arena), offset_of!(Continuation, arena_state)];
+    assert_eq!((at, of_arena, size_of::<Continuation>()), ([8, 16, 24], [32, 40], 48));
 }
 
 #[test]

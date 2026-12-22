@@ -59,7 +59,8 @@ impl Body {
         Self { params: Vec::new(), blocks, vars: Vec::new(), types: Vec::new(), current: 0, span, handler: None }
     }
 
-    fn new_value(&mut self, ty: Type) -> Value {
+    /// A new value of type `ty`, which something has to define.
+    pub fn new_value(&mut self, ty: Type) -> Value {
         self.types.push(ty);
         Value(ssa::index(self.types.len() - 1))
     }
@@ -87,6 +88,12 @@ impl Body {
         let value = self.new_value(ty.clone());
         self.blocks[block.0 as usize].params.push(Param { value, ty });
         value
+    }
+
+    /// Adds `value`, made before, as a parameter of `block`.
+    pub fn take_param(&mut self, block: BlockId, value: Value) {
+        let ty = self.type_of(value).clone();
+        self.blocks[block.0 as usize].params.push(Param { value, ty });
     }
 
     /// The rest of the block comes after a value there is none of.
@@ -119,6 +126,16 @@ impl Body {
         let value = self.new_value(ty);
         self.inst(Some(value), op);
         value
+    }
+
+    /// Adds an instruction that gives `value`, made before.
+    pub fn define(&mut self, value: Value, op: Op) {
+        self.inst(Some(value), op);
+    }
+
+    /// Adds `inst` as it is.
+    pub fn push_inst(&mut self, inst: Inst) {
+        self.push(Item::Inst(inst));
     }
 
     /// Adds an instruction that gives no value.
@@ -166,8 +183,8 @@ impl Body {
         self.push(Item::Set { var, value });
     }
 
-    /// The parameters, the places of the variables `named` and the blocks of the function in SSA form, or a variable read on a path that gives it no
-    /// value.
+    /// The parameters, the places of the variables `named` and the blocks of the function in SSA form, or a variable read
+    /// on a path that gives it no value.
     pub fn finish(self, named: &[Named]) -> Result<Finished, Var> {
         ssa::construct(self, named)
     }

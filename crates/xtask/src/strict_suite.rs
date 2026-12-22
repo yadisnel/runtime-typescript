@@ -1,8 +1,8 @@
 //! The runner of `cargo xtask strict-suite` (003 FR-027, SC-003). Every accepted program `accepted/<row>.ts` must
 //! compile, exit with code 0 and print exactly its `<row>.out`; every rejected program `rejected/<name>.ts` must fail to
 //! compile with exactly the diagnostic of its `<name>.expected`, and its `<name>.fixed.ts` (or `<name>.fixed/` for a
-//! rewrite of several modules) must compile. A rejected
-//! program is named after its code without the `strict::` prefix. Each program states its milestone on its first line
+//! rewrite of several modules) must compile. A rejected program is named after its code without the `strict::` prefix,
+//! or as `num-<name>` for one of the family `num::`. Each program states its milestone on its first line
 //! (`// milestone: M1`); the programs of a milestone above the one in `MILESTONE`, which the compiler has reached, are
 //! listed apart and not run, because they are written before the compiler supports them (D-010).
 
@@ -12,8 +12,13 @@ use std::process::Command;
 
 use crate::temp::TempDir;
 
-/// The prefix of the strict codes, left out of the file names of the rejected programs.
-pub const CODE_PREFIX: &str = "strict::";
+/// The code the rejected program `name` shows: `num::literal-range` for `num-literal-range`, and a code of the family
+/// `strict::` for a name without a family.
+#[must_use]
+pub fn code_of(name: &str) -> String {
+    name.strip_prefix("num-").map_or_else(|| format!("strict::{name}"), |rest| format!("num::{rest}"))
+}
+
 /// The file, in the suite folder, that names the milestone the compiler has reached.
 pub const MILESTONE_FILE: &str = "MILESTONE";
 
@@ -413,7 +418,7 @@ fn check_rejected(
     compiler: &dyn Compiler,
     release: bool,
 ) -> (Option<String>, Option<String>) {
-    let code = format!("{CODE_PREFIX}{name}");
+    let code = code_of(name);
     let Ok(expected) = std::fs::read_to_string(folder.join(format!("{name}.expected"))) else {
         return (Some(format!("no {name}.expected")), None);
     };
@@ -497,7 +502,7 @@ fn run_accepted(ctx: &Run<'_>, row: &str, outcome: &mut Outcome) {
 
 /// Checks the rejected program `name`: the official compiler on its rewrite always, `rt` when it is due.
 fn run_rejected(ctx: &Run<'_>, name: &str, outcome: &mut Outcome) {
-    let code = format!("{CODE_PREFIX}{name}");
+    let code = code_of(name);
     let Ok(due) = is_due(&source_of(&ctx.rejected_dir, name), &code, ctx.reached, outcome) else {
         return;
     };
@@ -577,7 +582,7 @@ pub fn run(
     let mut rejected = programs(&ctx.rejected_dir);
     if options.row.is_some() || options.code.is_some() {
         accepted.retain(|row| options.row.as_deref() == Some(row));
-        rejected.retain(|name| options.code.as_deref() == Some(format!("{CODE_PREFIX}{name}").as_str()));
+        rejected.retain(|name| options.code.as_deref() == Some(code_of(name).as_str()));
         if accepted.is_empty() && rejected.is_empty() {
             return Err(format!("the suite has no row {:?} and no code {:?}", options.row, options.code));
         }

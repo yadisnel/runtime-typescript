@@ -1,5 +1,7 @@
 //! Calls: of a declared function, of a closure and of a member, with rest parameters and spread arguments.
 
+use rtc_analysis::escape::Region;
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -12,17 +14,21 @@ use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
 use crate::math::OPERATIONS;
-use crate::runtime::{self, REGION_HEAP};
+use crate::runtime;
 
 /// The arguments a call writes.
 pub(crate) struct Arguments<'s> {
     pub args: &'s [ExprOrSpread],
     pub span: Span,
+    /// Whether `call`, `apply` or `bind` passes them, native functions to the analysis: what they get is on the heap.
+    pub by_native: bool,
+    /// The array of the texts of a tagged template, which goes before `args`.
+    pub texts: Option<Value>,
 }
 
 impl FunctionCx<'_, '_> {
     pub fn call(&mut self, expr: &Expr, call: &CallExpr) -> Lower<Value> {
-        let arguments = Arguments { args: &call.args, span: call.span };
+        let arguments = Arguments { args: &call.args, span: call.span, by_native: false, texts: None };
         let callee = match &call.callee {
             Callee::Expr(callee) => callee,
             Callee::Super(_) => return self.super_constructor(&arguments),
@@ -32,17 +38,22 @@ impl FunctionCx<'_, '_> {
         if let Some(class) = self.class_value(callee)? {
             return self.object_of(class, &arguments);
         }
+        self.call_with(expr, callee, &arguments)
+    }
+
+    /// The call `expr` of what `callee` gives.
+    pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
-            self.call_declared(symbol, None, callee, &arguments)?
+            self.call_declared(symbol, None, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
-            self.call_of_runtime(&name, &arguments)?
+            self.call_of_runtime(&name, arguments)?
         } else if let Expr::SuperProp(prop) = callee {
-            self.call_super(prop, &arguments)?
+            self.call_super(prop, arguments)?
         } else if let (Expr::Member(member), None) = (callee, self.cx.named(callee)) {
-            self.call_of_member(member, callee, &arguments)?
+            self.call_of_member(member, callee, arguments)?
         } else {
             let closure = self.expr(callee)?;
-            self.call_value(closure, callee, &arguments)?
+            self.call_value(closure, callee, arguments)?
         };
         if self.checked(expr)? == well_known::NEVER {
             return Ok(self.never(Type::Undefined));
@@ -80,6 +91,9 @@ impl FunctionCx<'_, '_> {
 
     /// The call of a function of `std/lang/native.ts` that is an operation of the IR; none for any other.
     fn call_of_core(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
+        if arguments.texts.is_some() {
+            return self.fail(arguments.span, "a function of the library as a tag");
+        }
         let args = arguments.args.iter().map(|arg| &*arg.expr).collect::<Vec<_>>();
         let value = match (name, args.as_slice()) {
             ("integer", [value]) => {
@@ -105,7 +119,8 @@ impl FunctionCx<'_, '_> {
             ("textOf", [value]) => {
                 let types = self.cx.given(arguments.span);
                 let value = self.expr(value)?;
-                self.text_of(value, &types, arguments.span)?
+                let region = self.string_region(arguments.span)?;
+                self.text_of(value, &types, region, arguments.span)?
             }
             ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
                 self.about_properties(name, value, arguments.span)?
@@ -123,14 +138,14 @@ impl FunctionCx<'_, '_> {
                 self.undefined()
             }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
-            _ => return self.native_function(name, &args),
+            _ => return self.native_function(name, &args, arguments.span),
         };
         Ok(Some(value))
     }
 
     /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is
     /// the region of what it makes.
-    fn native_function(&mut self, name: &str, args: &[&Expr]) -> Lower<Option<Value>> {
+    fn native_function(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Option<Value>> {
         let Some((function, params)) = runtime::native(name) else { return Ok(None) };
         let mut values = Vec::new();
         for (arg, param) in args.iter().zip(params) {
@@ -150,7 +165,8 @@ impl FunctionCx<'_, '_> {
             });
         }
         if values.len() < params.len() {
-            values.push(self.int(Type::I8, REGION_HEAP));
+            let region = self.made_region(span)?;
+            values.push(self.int(Type::I8, region));
         }
         let given = self.call_runtime(function, values);
         let value = match self.ty(given) {
@@ -171,14 +187,18 @@ impl FunctionCx<'_, '_> {
 
     /// The call of `member`, a static method of a class or a member of a value.
     fn call_of_member(&mut self, member: &MemberExpr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
+        if let Some(value) = self.call_on_class(member, arguments)? {
+            return Ok(value);
+        }
         if let Some(class) = self.class_value(&member.obj)? {
-            let Some(name) = written_name(&member.prop) else { return self.fail(member.span, "a computed member") };
-            if let Some(value) = self.call_static(class, class.class, &name, arguments)? {
-                return Ok(value);
-            }
-            let closure = self.read_static(class, &name, member.span)?;
-            let closure = self.present(closure, member.span)?;
-            return self.call_value(closure, callee, arguments);
+            return self.per_name(member, |f, name| {
+                if let Some(value) = f.call_static(class, class.class, name, arguments)? {
+                    return Ok(value);
+                }
+                let closure = f.read_static(class, name, member.span)?;
+                let closure = f.present(closure, member.span)?;
+                f.call_value(closure, callee, arguments)
+            });
         }
         let object = self.receiver(&member.obj)?;
         self.call_member(member, object, callee, arguments, |_, callee| Ok(callee))
@@ -192,7 +212,7 @@ impl FunctionCx<'_, '_> {
         object: Value,
         callee: &Expr,
         arguments: &Arguments<'_>,
-        ready: impl FnOnce(&mut Self, Value) -> Lower<Value>,
+        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         let name = written_name(&member.prop);
         if let (Type::Array(element), Some(name)) = (self.ty(object), &name)
@@ -200,16 +220,37 @@ impl FunctionCx<'_, '_> {
         {
             return self.array_method(object, &element, name, arguments);
         }
-        let reference = self.member_reference(member, object)?;
-        if let Reference::Property { receivers, name, .. } = &reference {
-            let holders = self.holders(object, receivers, Member::method(name));
+        if let Type::Closure(_) = self.ty(object)
+            && let Some(value) = self.function_method(member, object, arguments)?
+        {
+            return Ok(value);
+        }
+        match self.member_reference(member, object)? {
+            Reference::Keyed { key, keys, places } => self.choose((key, &keys), member.span, |f, position| {
+                f.call_place(&places[position], member.span, callee, arguments, &ready)
+            }),
+            place => self.call_place(&place, member.span, callee, arguments, ready),
+        }
+    }
+
+    /// The call of the function in `place`, a member.
+    fn call_place(
+        &mut self,
+        place: &Reference,
+        span: Span,
+        callee: &Expr,
+        arguments: &Arguments<'_>,
+        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
+    ) -> Lower<Value> {
+        if let Reference::Property { object, receivers, name } = place {
+            let holders = self.holders(*object, receivers, Member::method(name));
             if !holders.classes.is_empty() {
-                return self.call_method((object, receivers, name), &holders, callee, arguments);
+                return self.call_method((*object, receivers, name), &holders, callee, arguments);
             }
         }
-        let value = self.load(&reference, member.span)?;
+        let value = self.load(place, span)?;
         let value = ready(self, value)?;
-        let value = self.present(value, member.span)?;
+        let value = self.present(value, span)?;
         self.call_value(value, callee, arguments)
     }
 
@@ -229,11 +270,20 @@ impl FunctionCx<'_, '_> {
         }
         let mut values = Vec::new();
         for arg in arguments.args {
-            values.push((self.expr(&arg.expr)?, arg.spread.is_some()));
+            let value = self.expr(&arg.expr)?;
+            if arg.spread.is_none() {
+                values.push((value, None));
+                continue;
+            }
+            // The array may be the one spread, so its elements are read before it grows.
+            let (types, none) = ([self.checked(&arg.expr)?], self.int(Type::I64, 0));
+            let parts = self.new_array(element, none, Region::Both);
+            self.append(parts, value, &types, arguments.span)?;
+            values.push((parts, Some(types)));
         }
-        for (value, spread) in values {
-            if spread {
-                self.append(array, value, 0, arguments.span)?;
+        for (value, types) in values {
+            if let Some(types) = types {
+                self.append(array, value, &types, arguments.span)?;
             } else {
                 let value = self.fitted(value, element, arguments.span)?;
                 self.push(array, value);
@@ -260,14 +310,17 @@ impl FunctionCx<'_, '_> {
         let span = arguments.span;
         let plain = params.len() - usize::from(rest);
         let written: Vec<&ExprOrSpread> = arguments.args.iter().flat_map(spread_elements).collect();
-        let mut values: Vec<Value> = first.into_iter().collect();
-        let (own, rest) = written.split_at((plain - values.len()).min(written.len()));
-        for arg in own {
-            if arg.spread.is_some() {
-                return self.fail(arg.expr.span(), "a spread argument for a parameter that is not a rest");
-            }
-            values.push(self.expr(&arg.expr)?);
+        let mut values: Vec<Value> = first.into_iter().chain(arguments.texts).collect();
+        let mut written = written.iter();
+        while values.len() < plain
+            && let Some(arg) = written.next()
+        {
+            let value = self.expr(&arg.expr)?;
+            values.extend(if arg.spread.is_some() { self.positions(value, arg.expr.span())? } else { vec![value] });
         }
+        let rest = written.as_slice();
+        // The elements of a tuple that go in the array of the rest parameter.
+        let over = values.split_off(plain.min(values.len()));
         while values.len() < plain {
             values.push(self.undefined());
         }
@@ -276,20 +329,57 @@ impl FunctionCx<'_, '_> {
             out.push(self.convert(value, ty, span)?);
         }
         if let Some(Type::Array(element)) = params.get(plain) {
-            let capacity = self.int(Type::I64, i64::from(crate::ssa::index(rest.len())));
-            let array = self.new_array(element, capacity);
-            for arg in rest {
-                let value = self.expr(&arg.expr)?;
-                if arg.spread.is_some() {
-                    self.append(array, value, 0, arg.expr.span())?;
-                } else {
-                    let value = self.fitted(value, element, arg.expr.span())?;
-                    self.push(array, value);
-                }
-            }
-            out.push(array);
+            out.push(self.rest_array(over, rest, element, arguments)?);
         }
         Ok(out)
+    }
+
+    /// The array of a rest parameter: `values`, and then those of `rest`.
+    fn rest_array(
+        &mut self,
+        values: Vec<Value>,
+        rest: &[&ExprOrSpread],
+        element: &Type,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
+        let span = arguments.span;
+        let capacity = self.int(Type::I64, i64::from(crate::ssa::index(values.len() + rest.len())));
+        let region = if arguments.by_native { Region::Heap } else { self.cx.region_of(AllocationKind::Array, span)? };
+        let array = self.new_array(element, capacity, region);
+        self.push_all(array, values, element, span)?;
+        for arg in rest {
+            let value = self.expr(&arg.expr)?;
+            let span = arg.expr.span();
+            match self.ty(value) {
+                Type::Struct(_) if arg.spread.is_some() => {
+                    let values = self.positions(value, span)?;
+                    self.push_all(array, values, element, span)?;
+                }
+                _ if arg.spread.is_some() => {
+                    let types = [self.checked(&arg.expr)?];
+                    self.append(array, value, &types, span)?;
+                }
+                _ => self.push_all(array, vec![value], element, span)?,
+            }
+        }
+        Ok(array)
+    }
+
+    fn push_all(&mut self, array: Value, values: Vec<Value>, element: &Type, span: Span) -> Lower<()> {
+        for value in values {
+            let value = self.fitted(value, element, span)?;
+            self.push(array, value);
+        }
+        Ok(())
+    }
+
+    /// The values of the positions of `tuple`, which an argument spreads.
+    fn positions(&mut self, tuple: Value, span: Span) -> Lower<Vec<Value>> {
+        let Type::Struct(shape) = self.ty(tuple) else {
+            return self.fail(span, "a spread argument of any length for a parameter that is not a rest");
+        };
+        let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
+        Ok((0..).zip(types).map(|(at, ty)| self.load_field(tuple, at, ty)).collect())
     }
 }
 

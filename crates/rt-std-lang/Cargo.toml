@@ -11,5 +11,9 @@ publish.workspace = true
 [package.metadata.rt]
 io = false
 
+[dependencies]
+rt-cldr = { path = "../rt-cldr" }
+rt-regex = { path = "../rt-regex" }
+
 [lints]
 workspace = true

@@ -1,6 +1,8 @@
 //! The objects of a class (009 FR-009): `new`, `super(…)`, the initializers of the fields and `instanceof`.
 
 use rtc_analysis::collect::{constructor_param, field_name, instance_initializer};
+use rtc_analysis::escape::Region;
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::layout::Absence;
 use rtc_analysis::model::ClassId;
 use rtc_ir::{Op, Signature, Type, Value};
@@ -26,7 +28,8 @@ impl FunctionCx<'_, '_> {
 
     /// `new C(…)`.
     pub fn new_object(&mut self, new: &NewExpr) -> Lower<Value> {
-        let arguments = Arguments { args: new.args.as_deref().unwrap_or_default(), span: new.span };
+        let arguments =
+            Arguments { args: new.args.as_deref().unwrap_or_default(), span: new.span, by_native: false, texts: None };
         let Some(of) = self.class_value(&new.callee)? else {
             if self.cx.named(&new.callee).is_none() && !matches!(crate::exprs::bare(&new.callee), Expr::Ident(_)) {
                 return self.fail(new.span, "a `new` of this value");
@@ -42,16 +45,17 @@ impl FunctionCx<'_, '_> {
         let Some(key) = self.cx.key_at(of.class, arguments.span) else {
             return self.fail(arguments.span, "a `new` of a class the analysis did not find");
         };
-        let (object, constructor) = self.empty_object(key, arguments.span)?;
+        let region = self.cx.region_of(AllocationKind::Instance, arguments.span)?;
+        let (object, constructor) = self.empty_object(key, region, arguments.span)?;
         let args = self.args(arguments, constructor.rest, constructor.own_params())?;
         self.construct(object, constructor, of.environment, args);
         Ok(self.cast(object, &Type::Ptr))
     }
 
     /// An object of the class `key` whose constructor has not run, and the constructor.
-    pub fn empty_object(&mut self, key: ClassKey, span: Span) -> Lower<(Value, Callable)> {
+    pub fn empty_object(&mut self, key: ClassKey, region: Region, span: Span) -> Lower<(Value, Callable)> {
         let ty = self.cx.class_type(key, span)?;
-        let object = self.alloc(ty);
+        let object = self.alloc(ty, region);
         let absences = self.cx.absences(self.cx.instance(key).shape);
         self.start_fields(object, &absences, |absence| absence != Absence::Bit, span)?;
         Ok((object, self.cx.constructor(key, span)?))
@@ -205,7 +209,8 @@ impl FunctionCx<'_, '_> {
         let name = format!("{}.@new", self.cx.instance(key).name);
         let is_local = of.environment.is_some();
         self.closure_of(name, (Signature { params, ret: Type::Ptr }, of.environment), span, |f, params| {
-            let (object, constructor) = f.empty_object(key, span)?;
+            // What the analysis does not know the class of holds its arguments for as long as the core lives.
+            let (object, constructor) = f.empty_object(key, Region::Heap, span)?;
             let environment = f.env.filter(|_| is_local);
             f.construct(object, constructor, environment, params.to_vec());
             let object = f.cast(object, &Type::Ptr);

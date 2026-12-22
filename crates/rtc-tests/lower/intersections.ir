@@ -11,7 +11,7 @@ block0:
     branch v1, block1, block2 span(10:3)
 block1:
     v2 = strconst "s" span(11:12)
-    v3 = iconst.i8 0
+    v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v2, v0, v3)
     return v4 span(11:5)
 block2:
@@ -47,9 +47,9 @@ block4:
     v5 = fconst.f64 2.0 span(14:26)
     v6 = fdiv v0, v5 span(14:18)
     v7 = iconst.i32 10 span(14:12)
-    v8 = iconst.i8 0
+    v8 = iconst.i8 1
     v9 = call_runtime rt_number_to_string(v6, v7, v8)
-    v10 = iconst.i8 0
+    v10 = iconst.i8 1
     v11 = call_runtime rt_string_concat(v4, v9, v10)
     return v11 span(14:5)
 block5:
@@ -94,7 +94,7 @@ block2:
     jump block3 span(20:3)
 block3:
     v3 = strconst "!" span(23:18)
-    v4 = iconst.i8 0 span(23:10)
+    v4 = iconst.i8 1 span(23:10)
     v5 = call_runtime rt_string_concat(v0, v3, v4)
     return v5 span(23:3)
 }
@@ -151,9 +151,9 @@ block0:
     v3 = cast.struct<0> v0 span(31:23)
     v4 = load_field v3, 1
     v5 = iconst.i32 10 span(31:10)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_number_to_string(v4, v5, v6)
-    v8 = iconst.i8 0
+    v8 = iconst.i8 1
     v9 = call_runtime rt_string_concat(v2, v7, v8)
     return v9 span(31:3)
 }
@@ -169,9 +169,9 @@ block0:
     v5 = fconst.f64 1.0 span(36:36)
     v6 = fadd v4, v5 span(36:24)
     v7 = iconst.i32 10 span(36:10)
-    v8 = iconst.i8 0
+    v8 = iconst.i8 1
     v9 = call_runtime rt_number_to_string(v6, v7, v8)
-    v10 = iconst.i8 0
+    v10 = iconst.i8 1
     v11 = call_runtime rt_string_concat(v2, v9, v10)
     return v11 span(36:3)
 }
@@ -180,7 +180,7 @@ fn @main.ts#marked(v0: str) -> str span(main.ts:39:1) {
     local id v0
 block0:
     v1 = strconst "2" span(40:15)
-    v2 = iconst.i8 0 span(40:10)
+    v2 = iconst.i8 1 span(40:10)
     v3 = call_runtime rt_string_concat(v0, v1, v2)
     return v3 span(40:3)
 }
@@ -188,9 +188,9 @@ block0:
 fn @main.ts#run() -> str span(main.ts:43:8) {
     local person v3
 block0:
-    v0 = alloc_heap struct<0> span(44:18)
+    v0 = alloc_stack struct<0> span(44:18)
     v1 = strconst "ana" span(44:26)
-    store_field.barrier v0, 0, v1 span(44:18)
+    store_field v0, 0, v1 span(44:18)
     v2 = fconst.f64 41.0 span(44:38)
     store_field v0, 1, v2 span(44:18)
     v3 = cast.ptr v0
@@ -198,43 +198,43 @@ block0:
     v5 = call @"main.ts#described<string>"(v4) span(46:5)
     v6 = fconst.f64 3.0 span(46:33)
     v7 = call @"main.ts#described<number>"(v6) span(46:23)
-    v8 = iconst.i8 0 span(46:5)
+    v8 = iconst.i8 1 span(46:5)
     v9 = call_runtime rt_string_concat(v5, v7, v8)
     v10 = iconst.i1 1 span(46:48)
     v11 = call @"main.ts#described<boolean>"(v10) span(46:38)
-    v12 = iconst.i8 0 span(46:5)
+    v12 = iconst.i8 1 span(46:5)
     v13 = call_runtime rt_string_concat(v9, v11, v12)
     v14 = strconst "x" span(46:63)
     v15 = call @"main.ts#filled<string>"(v14) span(46:56)
-    v16 = iconst.i8 0 span(46:5)
+    v16 = iconst.i8 1 span(46:5)
     v17 = call_runtime rt_string_concat(v13, v15, v16)
     v18 = undefined span(46:77)
     v19 = call @"main.ts#filled<undefined>"(v18) span(46:70)
-    v20 = iconst.i8 0 span(46:5)
+    v20 = iconst.i8 1 span(46:5)
     v21 = call_runtime rt_string_concat(v17, v19, v20)
     v22 = strconst "abc" span(46:96)
     v23 = call @"main.ts#sized<\"abc\">"(v22) span(46:90)
     v24 = iconst.i32 10 span(46:5)
-    v25 = iconst.i8 0
+    v25 = iconst.i8 1
     v26 = call_runtime rt_number_to_string(v23, v24, v25)
-    v27 = iconst.i8 0
+    v27 = iconst.i8 1
     v28 = call_runtime rt_string_concat(v21, v26, v27)
     v29 = fconst.f64 4.0 span(46:111)
     v30 = call @"main.ts#sized<4>"(v29) span(46:105)
     v31 = iconst.i32 10 span(46:5)
-    v32 = iconst.i8 0
+    v32 = iconst.i8 1
     v33 = call_runtime rt_number_to_string(v30, v31, v32)
-    v34 = iconst.i8 0
+    v34 = iconst.i8 1
     v35 = call_runtime rt_string_concat(v28, v33, v34)
     v36 = call @main.ts#both(v3) span(47:5)
-    v37 = iconst.i8 0 span(46:5)
+    v37 = iconst.i8 1 span(46:5)
     v38 = call_runtime rt_string_concat(v35, v36, v37)
     v39 = call @"main.ts#sum<{ age: number; name: string; }>"(v3) span(47:20)
-    v40 = iconst.i8 0 span(46:5)
+    v40 = iconst.i8 1 span(46:5)
     v41 = call_runtime rt_string_concat(v38, v39, v40)
     v42 = strconst "k1" span(47:41)
     v43 = call @main.ts#marked(v42) span(47:34)
-    v44 = iconst.i8 0 span(46:5)
+    v44 = iconst.i8 1 span(46:5)
     v45 = call_runtime rt_string_concat(v41, v43, v44)
     return v45 span(45:3)
 }

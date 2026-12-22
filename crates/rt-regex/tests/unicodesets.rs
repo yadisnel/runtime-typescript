@@ -3411,3 +3411,16 @@ fn a_negated_property_is_folded_before_its_complement() {
         );
     }
 }
+
+/// Two different reserved characters side by side are two characters; a reserved pair is one character twice.
+#[test]
+fn a_reserved_pair_is_one_character_twice() {
+    test_with_configs(|tc| {
+        for class in ["[^!%]", "[<>=]", "[!#<]", r"[\q{<>}<]"] {
+            tc.compilef(class, "v").test_succeeds("<>");
+        }
+    });
+    for class in ["[<<]", "[!!]", r"[\q{<<}]", "[a&&&b]", "[a&&&&b]"] {
+        test_parse_fails_flags(class, "v");
+    }
+}

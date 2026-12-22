@@ -18,11 +18,11 @@ pub fn list() -> String {
 /// How many letters a name may differ in and still be suggested.
 const NEAR: usize = 2;
 
-/// The names nearest to `name`, for a code that does not exist: three at most, the nearest first.
+/// The names of a list nearest to one that is not in it: three at most, the nearest first.
 #[must_use]
-pub fn similar(name: &str) -> Vec<&'static str> {
-    let mut close: Vec<(usize, &'static str)> =
-        Code::all().map(|code| (distance(name, code.name()), code.name())).filter(|(d, _)| *d <= NEAR).collect();
+pub fn similar<'n>(name: &str, known: impl IntoIterator<Item = &'n str>) -> Vec<&'n str> {
+    let close = known.into_iter().map(|other| (distance(name, other), other));
+    let mut close: Vec<(usize, &str)> = close.filter(|(d, _)| *d <= NEAR).collect();
     close.sort_unstable();
     close.into_iter().take(3).map(|(_, name)| name).collect()
 }
@@ -30,9 +30,13 @@ pub fn similar(name: &str) -> Vec<&'static str> {
 /// What is said of a code that does not exist, with the names nearest to it.
 #[must_use]
 pub fn unknown(name: &str) -> String {
-    let near: Vec<String> = similar(name).into_iter().map(|near| format!("`{near}`")).collect();
-    let hint = if near.is_empty() { String::new() } else { format!("; the nearest: {}", near.join(", ")) };
-    format!("there is no code `{name}`{hint}")
+    format!("there is no code `{name}`{}", hint(name, Code::all().map(Code::name)))
+}
+
+/// The end of a message about a name that is not in a list: the names it may be.
+pub(crate) fn hint<'n>(name: &str, known: impl IntoIterator<Item = &'n str>) -> String {
+    let near: Vec<String> = similar(name, known).into_iter().map(|near| format!("`{near}`")).collect();
+    if near.is_empty() { String::new() } else { format!("; the nearest: {}", near.join(", ")) }
 }
 
 /// The name of a list nearest to a misspelled one; none when every one differs too much, or in more than half its

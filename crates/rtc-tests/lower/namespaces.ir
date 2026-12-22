@@ -40,14 +40,14 @@ fn @main.ts#order() -> str span(main.ts:3:1) {
     local items v5
     local target v24
 block0:
-    v0 = alloc_heap struct<0>
+    v0 = alloc_arena struct<0>
     v1 = strconst "" span(4:13)
     store_field.barrier v0, 0, v1 span(4:3)
-    v2 = alloc_heap struct<1> span(5:16)
-    store_field.barrier v2, 0, v0
+    v2 = alloc_stack struct<1> span(5:16)
+    store_field v2, 0, v0
     v3 = make_closure @main.ts#order.@arrow, v2
     v4 = iconst.i64 2 span(9:17)
-    v5 = alloc_heap array<f64>, v4
+    v5 = alloc_arena array<f64>, v4
     v6 = fconst.f64 1.0 span(9:18)
     array_push v5, v6 span(9:17)
     v7 = fconst.f64 2.0 span(9:21)
@@ -79,14 +79,14 @@ block5:
     call_runtime rt_index_gap_fail(v14, v17)
     unreachable
 block6:
-    v20 = alloc_heap struct<2> span(11:35)
+    v20 = alloc_stack struct<2> span(11:35)
     v21 = iconst.i64 1 span(11:40)
-    v22 = alloc_heap array<f64>, v21
+    v22 = alloc_arena array<f64>, v21
     v23 = fconst.f64 0.0 span(11:41)
     array_push v22, v23 span(11:40)
-    store_field.barrier v20, 0, v22 span(11:35)
+    store_field v20, 0, v22 span(11:35)
     v24 = cast.ptr v20
-    v25 = alloc_heap struct<3> span(12:45)
+    v25 = alloc_stack struct<3> span(12:45)
     v26 = undefined span(12:46)
     store_field v25, 0, v26 span(12:45)
     v27 = strconst "s" span(12:62)
@@ -132,7 +132,7 @@ block14:
 block15:
     v47 = load_field v0, 0 span(13:13)
     v48 = strconst " " span(13:10)
-    v49 = iconst.i8 0
+    v49 = iconst.i8 1
     v50 = call_runtime rt_string_concat(v47, v48, v49)
     v51 = fconst.f64 0.0 span(13:26)
     v52 = array_len v5 span(13:20)
@@ -157,17 +157,17 @@ block19:
 block20:
     v63 = union_payload v56, 0 span(13:10)
     v64 = iconst.i32 10
-    v65 = iconst.i8 0
+    v65 = iconst.i8 1
     v66 = call_runtime rt_number_to_string(v63, v64, v65)
     jump block22(v66)
 block21:
     v67 = strconst "undefined"
     jump block22(v67)
 block22(v68: str):
-    v69 = iconst.i8 0
+    v69 = iconst.i8 1
     v70 = call_runtime rt_string_concat(v50, v68, v69)
     v71 = strconst " "
-    v72 = iconst.i8 0
+    v72 = iconst.i8 1
     v73 = call_runtime rt_string_concat(v70, v71, v72)
     v74 = cast.struct<2> v24 span(13:32)
     v75 = load_field v74, 0
@@ -194,14 +194,14 @@ block26:
 block27:
     v88 = union_payload v81, 0 span(13:10)
     v89 = iconst.i32 10
-    v90 = iconst.i8 0
+    v90 = iconst.i8 1
     v91 = call_runtime rt_number_to_string(v88, v89, v90)
     jump block29(v91)
 block28:
     v92 = strconst "undefined"
     jump block29(v92)
 block29(v93: str):
-    v94 = iconst.i8 0
+    v94 = iconst.i8 1
     v95 = call_runtime rt_string_concat(v73, v93, v94)
     return v95 span(13:3)
 }
@@ -213,7 +213,7 @@ fn @main.ts#order.@arrow(v0: struct<1>, v1: str, v2: f64) -> f64 span(main.ts:5:
 block0:
     v3 = load_field v0, 0 span(6:5)
     v4 = load_field v3, 0
-    v5 = iconst.i8 0
+    v5 = iconst.i8 1
     v6 = call_runtime rt_string_concat(v4, v1, v5)
     v7 = load_field v0, 0
     store_field.barrier v7, 0, v6
@@ -225,23 +225,23 @@ fn @main.ts#shared() -> str span(main.ts:16:1) {
     local last v1, 0
     local read v5
 block0:
-    v0 = alloc_heap struct<4>
-    v1 = alloc_heap struct<4>
+    v0 = alloc_arena struct<4>
+    v1 = alloc_arena struct<4>
     v2 = fconst.f64 0.0 span(17:14)
     store_field v0, 0, v2 span(17:3)
     v3 = fconst.f64 0.0 span(18:14)
     store_field v1, 0, v3 span(18:3)
-    v4 = alloc_heap struct<5> span(19:16)
-    store_field.barrier v4, 0, v0
-    store_field.barrier v4, 1, v1
+    v4 = alloc_stack struct<5> span(19:16)
+    store_field v4, 0, v0
+    store_field v4, 1, v1
     v5 = make_closure @main.ts#shared.@arrow, v4
-    v6 = alloc_heap struct<6> span(20:12)
+    v6 = alloc_stack struct<6> span(20:12)
     v7 = fconst.f64 3.0 span(20:13)
     store_field v6, 0, v7 span(20:12)
     v8 = load_field v6, 0 span(20:3)
     store_field v0, 0, v8
     v9 = iconst.i64 2 span(21:16)
-    v10 = alloc_heap array<f64>, v9
+    v10 = alloc_arena array<f64>, v9
     v11 = fconst.f64 4.0 span(21:17)
     array_push v10, v11 span(21:16)
     v12 = fconst.f64 5.0 span(21:20)
@@ -276,17 +276,17 @@ block0:
     v1 = load_field v0, 0 span(19:33)
     v2 = load_field v1, 0
     v3 = iconst.i32 10 span(19:30)
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_number_to_string(v2, v3, v4)
     v6 = strconst "/"
-    v7 = iconst.i8 0
+    v7 = iconst.i8 1
     v8 = call_runtime rt_string_concat(v5, v6, v7)
     v9 = load_field v0, 1 span(19:41)
     v10 = load_field v9, 0
     v11 = iconst.i32 10 span(19:30)
-    v12 = iconst.i8 0
+    v12 = iconst.i8 1
     v13 = call_runtime rt_number_to_string(v10, v11, v12)
-    v14 = iconst.i8 0
+    v14 = iconst.i8 1
     v15 = call_runtime rt_string_concat(v8, v13, v14)
     return v15 span(19:16)
 }
@@ -298,46 +298,46 @@ block0:
     v0 = load_global 0 span(28:18)
     v1 = make_closure @main.ts#lib.ts#next.@value span(29:16)
     v2 = iconst.i32 10 span(30:10)
-    v3 = iconst.i8 0
+    v3 = iconst.i8 1
     v4 = call_runtime rt_number_to_string(v0, v2, v3)
     v5 = strconst " "
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v4, v5, v6)
     v8 = call @lib.ts#next() span(30:23)
     v9 = iconst.i32 10 span(30:10)
-    v10 = iconst.i8 0
+    v10 = iconst.i8 1
     v11 = call_runtime rt_number_to_string(v8, v9, v10)
-    v12 = iconst.i8 0
+    v12 = iconst.i8 1
     v13 = call_runtime rt_string_concat(v7, v11, v12)
     v14 = strconst " "
-    v15 = iconst.i8 0
+    v15 = iconst.i8 1
     v16 = call_runtime rt_string_concat(v13, v14, v15)
     v17 = call_indirect v1() span(30:37)
     v18 = iconst.i32 10 span(30:10)
-    v19 = iconst.i8 0
+    v19 = iconst.i8 1
     v20 = call_runtime rt_number_to_string(v17, v18, v19)
-    v21 = iconst.i8 0
+    v21 = iconst.i8 1
     v22 = call_runtime rt_string_concat(v16, v20, v21)
     v23 = strconst " "
-    v24 = iconst.i8 0
+    v24 = iconst.i8 1
     v25 = call_runtime rt_string_concat(v22, v23, v24)
     v26 = load_global 0 span(30:47)
     v27 = iconst.i32 10 span(30:10)
-    v28 = iconst.i8 0
+    v28 = iconst.i8 1
     v29 = call_runtime rt_number_to_string(v26, v27, v28)
-    v30 = iconst.i8 0
+    v30 = iconst.i8 1
     v31 = call_runtime rt_string_concat(v25, v29, v30)
     v32 = strconst ";"
-    v33 = iconst.i8 0
+    v33 = iconst.i8 1
     v34 = call_runtime rt_string_concat(v31, v32, v33)
     v35 = call @main.ts#order() span(30:60)
-    v36 = iconst.i8 0 span(30:10)
+    v36 = iconst.i8 1 span(30:10)
     v37 = call_runtime rt_string_concat(v34, v35, v36)
     v38 = strconst ";"
-    v39 = iconst.i8 0
+    v39 = iconst.i8 1
     v40 = call_runtime rt_string_concat(v37, v38, v39)
     v41 = call @main.ts#shared() span(30:71)
-    v42 = iconst.i8 0 span(30:10)
+    v42 = iconst.i8 1 span(30:10)
     v43 = call_runtime rt_string_concat(v40, v41, v42)
     return v43 span(30:3)
 }

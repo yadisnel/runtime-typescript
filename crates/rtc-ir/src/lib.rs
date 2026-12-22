@@ -18,8 +18,8 @@ pub mod typing;
 pub mod verify;
 
 pub use func::{
-    Block, Declaration, Field, Function, Global, Local, Module, Param, Program, RuntimeFunction, Shape, Slot, Span,
-    Vtable,
+    Block, Declaration, Field, Function, Global, Initializers, Local, Module, Param, Program, RuntimeFunction, Shape,
+    Slot, Span, Suspends, Vtable,
 };
 pub use inst::{BlockId, Edge, Inst, Op, Value};
 pub use types::{Signature, Type};

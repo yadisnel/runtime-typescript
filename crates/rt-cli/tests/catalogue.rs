@@ -5,17 +5,16 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use rt_project::analysis::analyse;
-use rt_project::manifest;
-use rt_project::pool::{Threads, deep};
-use rt_project::project::Project;
-use rtc_diag::examples::{Example, examples};
-use rtc_diag::{Code, Report, terminal};
-use rtc_resolve::provider::MemoryProvider;
+use rt_project::pool::deep;
+use rtc_diag::Code;
+use rtc_diag::examples::examples;
 
-const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
+#[path = "support/library.rs"]
+mod library;
+
+use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
 const ELSEWHERE: [(Code, &str, &str); 15] = [
@@ -40,32 +39,16 @@ const ELSEWHERE: [(Code, &str, &str); 15] = [
     ),
 ];
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-/// The codes `rt check` finds in an example, and what it prints.
-fn checked(example: &Example) -> (Vec<&'static str>, String) {
-    let mut files = MemoryProvider::default();
-    for (path, text) in &example.files {
-        files.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
-    }
-    let project = Project { folder: "/p".into(), manifest: manifest::read(MANIFEST, 0).expect("a right manifest") };
-    let analysis = analyse(&project, &[], Threads(1), &files).expect("a project");
-    let codes = analysis.found.iter().map(|d| d.code).collect();
-    (codes, terminal::render(&Report::new(analysis.found), &analysis.sources, false))
-}
-
 /// What is wrong with the output of a code.
 fn problem(code: Code, bless: bool) -> Option<String> {
     let name = code.name();
     let page = examples(code.page());
     let [wrong, right] = page.as_slice() else { return Some(format!("{name}: no wrong and right examples")) };
-    let (codes, output) = checked(wrong);
+    let (codes, output) = checked(&wrong.files);
     if !codes.contains(&name) {
         return Some(format!("{name}: the wrong example gives {codes:?}"));
     }
-    let (codes, _) = checked(right);
+    let (codes, _) = checked(&right.files);
     if !codes.is_empty() {
         return Some(format!("{name}: the right example gives {codes:?}"));
     }
@@ -135,7 +118,7 @@ fn named(folder: &Path, out: &mut BTreeSet<String>) {
 fn every_code_of_the_compiler_has_its_page() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut used = BTreeSet::new();
-    for name in ["rt-cli", "rtc-resolve", "rtc-syntax", "rtc-types"] {
+    for name in ["rt-cli", "rtc-hints", "rtc-resolve", "rtc-syntax", "rtc-types"] {
         named(&crates.join(name).join("src"), &mut used);
     }
     assert!(used.len() > 80, "{} codes found", used.len());

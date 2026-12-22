@@ -683,7 +683,7 @@ pub(crate) fn strip(expr: &Expr) -> &Expr {
 fn primitive_name(types: &Interner, ty: TypeId) -> Option<&'static str> {
     match types.get(ty) {
         Type::String | Type::StringLiteral(_) => Some("a string"),
-        Type::Number | Type::NumberLiteral(_) => Some("a number"),
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some("a number"),
         Type::Boolean | Type::BooleanLiteral(_) => Some("a boolean"),
         Type::BigInt => Some("a bigint"),
         Type::Symbol => Some("a symbol"),

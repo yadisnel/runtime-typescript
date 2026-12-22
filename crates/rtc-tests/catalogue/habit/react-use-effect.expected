@@ -1,0 +1,12 @@
+error[habit::react-use-effect]: React hooks do not exist in rt; use `effect` or `onMount`
+ --> src/main.ts:3:3
+  |
+3 |     useEffect(() => {
+  |     ^^^^^^^^^^^^^^^^^
+4 | |     console.log("mounted");
+5 | |   }, []);
+  | |________^
+  |
+  = help: Use `effect`, which has no list of dependencies, or `onMount` for what runs once.
+
+1 error

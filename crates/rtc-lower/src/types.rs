@@ -6,6 +6,7 @@ use rtc_swc::common::Span;
 use rtc_types::intern::{CONSTRUCT_KEY, Property, Signature, Type as Checked, TypeId};
 
 use crate::context::{Lower, ModuleCx};
+use crate::integers::{ir_type, may_widen};
 use crate::ssa::index;
 
 impl ModuleCx<'_> {
@@ -26,14 +27,18 @@ impl ModuleCx<'_> {
 
     /// The same, with the type arguments `env`.
     pub fn concrete_in(&self, id: TypeId, env: &Env) -> TypeId {
+        let id = self.stored_texts(id);
         let types = &mut *self.shared.types.borrow_mut();
-        let id = apply(types, id, env);
-        let members = types.members(id);
-        if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
-            return id;
+        let mut id = apply(types, id, env);
+        // What a generic alias expands to may be a union of instances of other generics.
+        loop {
+            let members = types.members(id);
+            if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
+                return id;
+            }
+            let members: Vec<TypeId> = members.into_iter().map(|m| types.expand(m)).collect();
+            id = types.union(&members);
         }
-        let members: Vec<TypeId> = members.into_iter().map(|m| types.expand(m)).collect();
-        types.union(&members)
     }
 
     /// The type of a function whose checker's type is `id` when its own type parameters are those of `env`.
@@ -88,14 +93,19 @@ impl ModuleCx<'_> {
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
         let id = self.concrete(id);
+        if let Some(value) = self.promised(id) {
+            return self.naming_itself(id, span, |cx| Ok(Type::promise(cx.settled_type(value, span)?)));
+        }
         Ok(match self.structure(id) {
             Checked::Void | Checked::Undefined | Checked::Never => Type::Undefined,
             Checked::Null => Type::Null,
             Checked::Boolean | Checked::BooleanLiteral(_) => Type::I1,
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
+            Checked::Native(native) => ir_type(native),
             Checked::String | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
-            Checked::Unknown => self.unknown(),
+            // Only the library writes `any`: what an iterator gives with `done: true`, for one.
+            Checked::Unknown | Checked::Error => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
             Checked::Union(members) => {
                 let members = members.iter().map(|m| self.value_type(*m, span)).collect::<Lower<Vec<_>>>()?;
@@ -166,6 +176,11 @@ impl ModuleCx<'_> {
         }
     }
 
+    /// Whether the values of the type `id` are functions.
+    pub fn is_callable(&self, id: TypeId) -> bool {
+        matches!(self.structure(self.concrete(id)), Checked::Object { calls, .. } if !calls.is_empty())
+    }
+
     /// The types of the parameters of a function whose checker's type is `id`.
     pub fn parameter_types(&self, id: TypeId) -> Vec<TypeId> {
         match self.structure(self.concrete(id)) {
@@ -173,6 +188,14 @@ impl ModuleCx<'_> {
                 calls.iter().take(1).flat_map(|c| &c.params).map(|p| self.concrete(p.ty)).collect()
             }
             _ => Vec::new(),
+        }
+    }
+
+    /// The checker's type of the result of a function whose checker's type is `id`.
+    pub fn result_of(&self, id: TypeId) -> Option<TypeId> {
+        match self.structure(self.concrete(id)) {
+            Checked::Object { calls, .. } => calls.first().map(|call| self.concrete(call.ret)),
+            _ => None,
         }
     }
 
@@ -224,11 +247,19 @@ impl ModuleCx<'_> {
         closures.next().filter(|_| closures.next().is_none()).cloned()
     }
 
-    /// Whether a value of type `member` can be a `target`: as it is, or a function through an adapter.
+    /// The member of `ty` that is a promise; a union has one at most.
+    pub fn promise_in(&self, ty: &Type) -> Option<Type> {
+        self.members(ty).into_iter().find(|member| matches!(member, Type::Promise(_)))
+    }
+
+    /// Whether a value of type `member` can be a `target`: as it is, a function through an adapter, or a promise shown
+    /// as another.
     pub fn fits(&self, member: &Type, target: &Type) -> bool {
         self.members(target).contains(member)
             || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
+            || (matches!(member, Type::Promise(_)) && self.promise_in(target).is_some())
             || self.fits_held(member, target)
+            || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.is_unknown(target))
     }
 
@@ -251,11 +282,20 @@ impl ModuleCx<'_> {
     }
 
     /// The type of a value of one of `members`: the only one, or the union of all, the same one whatever their
-    /// order and in every module. `null` and `undefined` come last.
+    /// order and in every module. `null` and `undefined` come last. The promises are one, of any of their values.
     pub fn union(&mut self, members: &[Type]) -> Type {
         let mut flat: Vec<Type> = members.iter().flat_map(|m| self.members(m)).collect();
-        flat.sort_by_cached_key(|ty| (is_unit(ty), self.identity(ty)));
-        flat.dedup();
+        let by_text = |cx: &Self, flat: &mut Vec<Type>| {
+            flat.sort_by_cached_key(|ty| (is_unit(ty), cx.identity(ty)));
+            flat.dedup();
+        };
+        by_text(self, &mut flat);
+        let values = promised_values(&flat);
+        if values.len() > 1 {
+            flat.retain(|ty| !matches!(ty, Type::Promise(_)));
+            flat.push(Type::promise(self.settled_with(&values)));
+            by_text(self, &mut flat);
+        }
         if let [only] = flat.as_slice() {
             return only.clone();
         }
@@ -271,6 +311,11 @@ impl ModuleCx<'_> {
 /// The type of a function in a value whose type is not known.
 pub(crate) fn any_closure() -> Type {
     Type::closure(vec![Type::RawPtr], Type::Void)
+}
+
+/// The values of the promises among `types`.
+fn promised_values(types: &[Type]) -> Vec<Type> {
+    types.iter().filter_map(|ty| if let Type::Promise(value) = ty { Some((**value).clone()) } else { None }).collect()
 }
 
 /// Whether the type has a single value.

@@ -15,7 +15,7 @@ use rtc_types::ir::SymbolId;
 use crate::escape::facts::Facts;
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::ops::{AllocationKind, Flow, Join, Op, SiteOp};
-use crate::model::{Body, FunctionId, FunctionKind, Model, Node, Param, member_name, peel, super_name};
+use crate::model::{Body, FunctionId, FunctionKind, Model, Node, Param, peel, super_name};
 use crate::repr::Repr;
 use crate::uses::CallForm;
 
@@ -94,8 +94,10 @@ impl<'p> Lower<'_, 'p> {
         let result = self.label(Label::Return);
         let frame = if info.is_generator { result } else { self.label(Label::Task) };
         let state = self.site(info.node, AllocationKind::State);
-        self.push(Op::Flow(state, result));
         self.push(Op::Hold(state, frame));
+        // What settles the promise is in its value, so the promise may live longer than the state.
+        let given = if info.is_generator { state } else { self.site(info.node, AllocationKind::Promise) };
+        self.push(Op::Flow(given, result));
         self.flow.frame = Some(frame);
     }
 
@@ -150,12 +152,8 @@ impl<'p> Lower<'_, 'p> {
         for (index, param) in params.iter().enumerate() {
             let given = self.label(Label::Param(index));
             match param {
-                // The extra arguments all go to the parameter's node, which the array made of them holds.
-                Param::Pattern(Pat::Rest(rest)) => {
-                    let array = self.site(self.node(rest), AllocationKind::Array);
-                    self.push(Op::Store { value: given, object: array });
-                    self.pattern(&rest.arg, Some(array));
-                }
+                // The caller makes the array of the extra arguments.
+                Param::Pattern(Pat::Rest(rest)) => self.pattern(&rest.arg, Some(given)),
                 Param::Pattern(pat) => self.pattern(pat, Some(given)),
                 Param::Field(binding) => {
                     if let Some(symbol) = self.model.declared(self.file, &binding.id) {
@@ -208,7 +206,11 @@ impl<'p> Lower<'_, 'p> {
     /// A captured variable that is assigned lives in a cell its closures share, as long as the longest of them.
     fn cells(&mut self) {
         for (symbol, var) in self.flow.variables.clone() {
-            if self.facts.is_captured(symbol) && self.model.assigned.contains(&symbol) {
+            if !self.facts.is_captured(symbol) {
+                continue;
+            }
+            self.flow.captured.push(symbol);
+            if self.model.assigned.contains(&symbol) {
                 let info = &self.model.program.symbols[symbol];
                 let node = Node::new(info.file, info.decl);
                 self.flow.sites.push(SiteOp { var, node, kind: AllocationKind::Cell, in_loop: false });
@@ -446,9 +448,19 @@ impl<'p> Lower<'_, 'p> {
     }
 
     fn returned(&mut self, expr: &'p Expr) {
-        let Some(value) = self.expr_joined(expr, Join::Returned) else { return };
-        let result = self.label(Label::Return);
         let info = &self.model.functions[self.id];
+        let around = self.thrown;
+        if info.is_async {
+            // The promise of the function follows the one it returns, so no `catch` around gets the error of that one.
+            let (thrown, out) = (self.var(), self.label(Label::Throw));
+            self.push(Op::Flow(thrown, around));
+            self.push(Op::Flow(thrown, out));
+            self.thrown = thrown;
+        }
+        let value = self.expr_joined(expr, Join::Returned);
+        self.thrown = around;
+        let Some(value) = value else { return };
+        let result = self.label(Label::Return);
         if info.is_async || info.is_generator {
             self.push(Op::Store { value, object: result });
         } else {
@@ -516,15 +528,25 @@ impl<'p> Lower<'_, 'p> {
             Expr::Array(array) => {
                 let made = self.array_site(expr);
                 for element in array.elems.iter().flatten() {
+                    let ty = self.type_of(&element.expr);
                     let value = self.expr(&element.expr);
-                    let value = value.map(|v| if element.spread.is_some() { self.load(v) } else { v });
+                    let value = value.map(|v| if element.spread.is_some() { self.iterated(v, ty) } else { v });
                     self.push_store(value, made);
                 }
                 Some(made)
             }
             Expr::Object(object) => Some(self.object(object)),
             Expr::Arrow(arrow) => self.function(self.node(arrow)),
-            Expr::Fn(f) => self.function(self.node(f.function.as_ref())),
+            Expr::Fn(f) => {
+                let value = self.function(self.node(f.function.as_ref()));
+                // Its own name is a variable around it, which its code captures.
+                let own = f.ident.as_ref().and_then(|name| self.model.declared(self.file, name));
+                if let (Some(value), Some(own)) = (value, own.filter(|own| self.facts.is_captured(*own))) {
+                    let own = self.symbol(own);
+                    self.push(Op::Flow(value, own));
+                }
+                value
+            }
             Expr::Class(c) => {
                 self.class(&c.class);
                 None
@@ -537,8 +559,8 @@ impl<'p> Lower<'_, 'p> {
             Expr::Yield(e) => Some(self.yielded(e)),
             Expr::Member(member) => self.member(member),
             Expr::SuperProp(property) => {
-                let name = super_name(&property.prop);
-                Some(self.read_member(self.this, None, name.as_deref()))
+                let names: Vec<String> = super_name(&property.prop).into_iter().collect();
+                Some(self.read_member(self.this, None, &names))
             }
             Expr::JSXElement(element) => Some(self.element(element)),
             Expr::JSXFragment(fragment) => {
@@ -611,7 +633,7 @@ impl<'p> Lower<'_, 'p> {
             let value = match prop {
                 PropOrSpread::Spread(spread) => {
                     let value = self.expr(&spread.expr);
-                    value.map(|v| self.load(v))
+                    value.map(|v| self.own_values(v))
                 }
                 PropOrSpread::Prop(prop) => match prop.as_ref() {
                     Prop::Shorthand(name) => self.name(name),
@@ -676,7 +698,12 @@ impl<'p> Lower<'_, 'p> {
     fn awaited(&mut self, arg: &'p Expr) -> Var {
         let into = self.var();
         let Some(value) = self.expr_joined(arg, Join::Awaited) else { return into };
-        self.push(Op::Flow(value, into));
+        let types = &self.model.program.types;
+        let is_promise = |ty: TypeId| types.members(ty).iter().all(|member| types.promised(*member).is_some());
+        if !self.type_of(arg).is_some_and(is_promise) {
+            // It may be no promise, and then it is the value.
+            self.push(Op::Flow(value, into));
+        }
         self.push(Op::Load { object: value, into });
         if !matches!(peel(arg), Expr::Call(_)) {
             // A promise made before rejects with a value its task gave up to the core.
@@ -710,7 +737,7 @@ impl<'p> Lower<'_, 'p> {
             Some(crate::model::Named::Class(_)) => self.global,
             _ => self.expr(&member.obj)?,
         };
-        Some(self.read_member(object, ty, member_name(&member.prop).as_deref()))
+        Some(self.read_member(object, ty, &self.model.member_names(self.file, &member.prop)))
     }
 
     fn named_member(&mut self, named: &crate::model::Named) -> Option<Var> {

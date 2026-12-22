@@ -10,7 +10,8 @@ mod relocate;
 use std::cell::Cell;
 use std::ptr::NonNull;
 
-use rt_abi::{start_core, string_object, symbolize};
+use rt_abi::promise::{Promise, PromiseState};
+use rt_abi::{microtasks, start_core, string_object, symbolize};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
 use rt_gc::{Arena, GcParams, Heap};
@@ -147,6 +148,48 @@ impl Program {
             unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
         self.run(|| {
             let result = NonNull::new(function()).expect("a string");
+            // SAFETY: the string the function gave; nothing has collected since.
+            String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
+        })
+    }
+
+    /// Initializes modules that wait, outside any arena as the runtime does.
+    ///
+    /// # Panics
+    ///
+    /// When no microtask settles the promise of the initialization, or it is rejected.
+    pub fn start(&self) {
+        // SAFETY: the function of the program object, with the signature of its contract.
+        let function = unsafe {
+            std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function("rt_program_init"))
+        };
+        let promise = NonNull::new(function()).expect("modules that wait give a promise");
+        let kept = Heap::root(promise);
+        microtasks::run();
+        // SAFETY: the handle keeps the promise.
+        let state = unsafe { kept.object().cast::<Promise>().as_ref() }.state;
+        assert_eq!(state, PromiseState::Fulfilled, "the initialization of the modules");
+    }
+
+    /// Calls `name`, a function that takes nothing and gives a promise, runs the microtasks until there are none and
+    /// gives the string that `settled` makes of the promise.
+    ///
+    /// # Panics
+    ///
+    /// When there are no such functions or the result is not a string.
+    #[must_use]
+    pub fn call_async(&self, name: &str, settled: &str) -> String {
+        // SAFETY: the caller names functions of these types.
+        let (function, settled) = unsafe {
+            (
+                std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)),
+                std::mem::transmute::<*const (), extern "C-unwind" fn(*mut u8) -> *mut u8>(self.function(settled)),
+            )
+        };
+        self.run(|| {
+            let promise = function();
+            microtasks::run();
+            let result = NonNull::new(settled(promise)).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
         })

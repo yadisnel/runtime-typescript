@@ -2,6 +2,7 @@
 //! declaration runs: its environment holds what its code captures and its static fields, each of its objects points to
 //! it, and its constructor and its static members take it.
 
+use rtc_analysis::escape::Region;
 use rtc_analysis::model::ClassId;
 use rtc_ir::{Field, Type, Value};
 use rtc_swc::common::Span;
@@ -47,7 +48,8 @@ impl FunctionCx<'_, '_> {
     /// Makes the environment of `class`, whose declaration runs here.
     pub fn new_environment(&mut self, class: ClassId, span: Span) -> Lower<Value> {
         let (ty, places) = self.cx.environment_type(class)?;
-        let object = self.alloc(ty);
+        // The functions of the class may run at any time, so what it captures is in the heap.
+        let object = self.alloc(ty, Region::Heap);
         for (position, (symbol, _)) in places.into_iter().enumerate() {
             let value = self.capture(symbol, span)?;
             self.store_field(object, index(position), value);

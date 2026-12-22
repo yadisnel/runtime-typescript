@@ -141,8 +141,8 @@ fn calls_resolve_to_their_callees() {
     let program = one(concat!(
         "function g(n: number): number {\n  return n;\n}\n",
         "function h(a: string): string;\nfunction h(a: number): number;\nfunction h(a: string | number): string | number {\n  return a;\n}\n",
-        "const k = (n: number) => n;\n",
-        "export const out = [g(1), h(2), k(3), 1n.toString()];\n",
+        "const k = (n: number) => n;\nconst date = new Date(0);\n",
+        "export const out = [g(1), h(2), k(3), date.getTime()];\n",
     ));
     let calls: Vec<Option<Callee>> = {
         let module = program.module(0).expect("the module");
@@ -161,7 +161,7 @@ fn calls_resolve_to_their_callees() {
     assert_eq!(calls[1], Some(Callee::Overload(1)));
     assert_eq!(calls[2], Some(Callee::Closure));
     let Some(Callee::Method { receiver }) = calls[3] else { panic!("a method: {:?}", calls[3]) };
-    assert!(matches!(program.types.get(receiver), Type::BigInt), "{:?}", program.types.get(receiver));
+    assert_eq!(program.types.display(receiver), "Date");
 }
 
 #[test]

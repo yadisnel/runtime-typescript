@@ -1,0 +1,30 @@
+[package]
+name = "rt-std-crypto"
+description = "The native part of rt:crypto (046): hashes, authenticated encryption, signatures, key derivation and random values."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[dependencies]
+rt-argon2 = { path = "../rt-argon2" }
+rt-blake3 = { path = "../rt-blake3" }
+rt-crypto = { path = "../rt-crypto" }
+rt-random = { path = "../rt-random" }
+rt-std-encoding = { path = "../rt-std-encoding" }
+rt-x509 = { path = "../rt-x509" }
+
+[dev-dependencies]
+rt-json-core = { path = "../rt-json-core" }
+
+[[test]]
+name = "crypto"
+path = "tests/crypto/main.rs"
+
+[lints]
+workspace = true

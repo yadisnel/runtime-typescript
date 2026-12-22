@@ -8,16 +8,21 @@
 
 use std::ptr::NonNull;
 
+use rt_gc::arena::Arena;
 use rt_gc::generations::write_barrier;
 use rt_gc::header::{Flags, Region};
 
 use crate::alloc::{self, allocate, region};
-use crate::bigint::{self, BigIntError, BinaryOp, UnaryOp};
+use crate::bigint_entry::bigint_entry_points;
+pub use crate::bigint_entry::{
+    rt_bigint_binary, rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string,
+    rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
+};
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
-use crate::promise::{self, PromiseError};
+use crate::promise;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_char_at,
@@ -28,6 +33,8 @@ pub use crate::string_entry::{
     rt_string_to_well_formed, rt_string_trim, rt_unsigned_to_string,
 };
 use crate::string_object::{self, bytes};
+use crate::unicode_entry::unicode_entry_points;
+pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
 use crate::unwind::{self, throw, throwing};
 use crate::uri_entry::uri_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
@@ -59,6 +66,11 @@ extern "C" fn alloc_arena(type_id: u32, size: u32) -> *mut u8 {
     or_throw(allocate(type_id, size as usize, Region::Arena), memory_error)
 }
 
+extern "C" fn alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8 {
+    let region = if Arena::contains(held) { Region::Arena } else { Region::Heap };
+    or_throw(allocate(type_id, size as usize, region), memory_error)
+}
+
 extern "C" fn alloc_array(type_id: u32, elem_type: u32, elem_size: u32, capacity: i64, to: u8) -> *mut u8 {
     or_throw(alloc::new_array(type_id, (elem_type, elem_size), capacity, region(to)), memory_error)
 }
@@ -78,6 +90,10 @@ throwing! {
 throwing! {
     /// Allocates in the current arena, or in the heap when there is none.
     fn rt_alloc_arena(type_id: u32, size: u32) -> *mut u8 = alloc_arena;
+}
+throwing! {
+    /// Allocates in the current arena when `held`, which the object will hold, is in an arena; and else in the heap.
+    fn rt_alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8 = alloc_beside;
 }
 throwing! {
     /// Allocates an array of a type and its buffer.
@@ -166,74 +182,6 @@ pub unsafe extern "C" fn rt_string_to_number(s: *mut u8) -> f64 {
     std::str::from_utf8(unsafe { bytes(object(s)) }).map_or(f64::NAN, num_parse::to_number)
 }
 
-/// The error of a `bigint` operation.
-fn bigint_error(failure: BigIntError, size: usize) -> NonNull<u8> {
-    if failure == BigIntError::OutOfMemory {
-        return memory_error(rt_gc::OutOfMemory { size });
-    }
-    error(ErrorClass::Range, failure.code(), &failure.to_string())
-}
-
-/// Runs an operation with memory of the region `to`; the result, or 0 with its error left to be thrown.
-fn bigint_result(
-    to: u8,
-    run: impl FnOnce(&mut dyn FnMut(usize) -> Option<NonNull<u8>>) -> Result<u64, BigIntError>,
-) -> u64 {
-    let mut asked = 0;
-    let result = run(&mut |size| {
-        asked = size;
-        allocate(rt_gc::object::kind::BIGINT, size, region(to)).ok()
-    });
-    result.unwrap_or_else(|failure| {
-        thrown(bigint_error(failure, asked));
-        0
-    })
-}
-
-unsafe extern "C" fn bigint_binary(op: u32, a: u64, b: u64, to: u8) -> u64 {
-    let op = BinaryOp::ALL[op as usize];
-    // SAFETY: the contract of `rt_bigint_binary`; the operands are read before the result is allocated.
-    bigint_result(to, |alloc| unsafe { bigint::binary(op, a, b, alloc) })
-}
-
-unsafe extern "C" fn bigint_unary(op: u32, bits: u64, a: u64, to: u8) -> u64 {
-    let op = [UnaryOp::Neg, UnaryOp::Not, UnaryOp::AsIntN(bits), UnaryOp::AsUintN(bits)][op as usize];
-    // SAFETY: the contract of `rt_bigint_unary`; the operand is read before the result is allocated.
-    bigint_result(to, |alloc| unsafe { bigint::unary(op, a, alloc) })
-}
-
-unsafe extern "C" fn bigint_to_string(a: u64, radix: u32, to: u8) -> *mut u8 {
-    // SAFETY: the contract of `rt_bigint_to_string`.
-    match unsafe { bigint::to_string(a, radix) } {
-        Ok(text) => or_throw(string_object::from_utf8(text.as_bytes(), region(to)), string_error),
-        Err(failure) => thrown(bigint_error(failure, 0)),
-    }
-}
-
-throwing! {
-    /// `a op b` on `bigint` values, with the operator numbers of [`BinaryOp`].
-    fn rt_bigint_binary(op: u32, a: u64, b: u64, region: u8) -> u64 = bigint_binary;
-}
-throwing! {
-    /// `-a` (0), `~a` (1), `BigInt.asIntN(bits, a)` (2) or `BigInt.asUintN(bits, a)` (3).
-    fn rt_bigint_unary(op: u32, bits: u64, a: u64, region: u8) -> u64 = bigint_unary;
-}
-throwing! {
-    /// `a.toString(radix)`.
-    fn rt_bigint_to_string(a: u64, radix: u32, region: u8) -> *mut u8 = bigint_to_string;
-}
-
-/// The order of two `bigint` values: −1, 0 or 1.
-///
-/// # Safety
-///
-/// See the module.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32 {
-    // SAFETY: the contract of this function.
-    unsafe { bigint::compare(a, b) as i32 }
-}
-
 /// Whether the object `value` is an array or a tuple.
 ///
 /// # Safety
@@ -317,6 +265,12 @@ unsafe extern "C" fn tdz_fail(name: *mut u8) -> *mut u8 {
     thrown(error(ErrorClass::Reference, "ERR_TDZ", &message))
 }
 
+unsafe extern "C" fn cast_fail(expected: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_cast_fail`.
+    let expected = String::from_utf8_lossy(unsafe { bytes(object(expected)) });
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &format!("The value is not of the type '{expected}'")))
+}
+
 unsafe extern "C" fn property_type_fail(name: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_property_type_fail`.
     let name = String::from_utf8_lossy(unsafe { bytes(object(name)) });
@@ -359,6 +313,10 @@ throwing! {
 throwing! {
     /// Throws the `ReferenceError` of a binding read before its initialization; `name` is a string.
     fn rt_tdz_fail(name: *mut u8) -> ! = tdz_fail;
+}
+throwing! {
+    /// Throws the `TypeError` of a cast to the type that `expected`, a string, writes.
+    fn rt_cast_fail(expected: *mut u8) -> ! = cast_fail;
 }
 throwing! {
     /// Throws the `TypeError` of a property whose value is not of its type, or of an object without a known one when
@@ -447,8 +405,7 @@ unsafe extern "C" fn await_promise(state: *mut u8, promise: *mut u8, resume: ext
     // SAFETY: the contract of `rt_await`.
     match unsafe { promise::wait(state, object(promise), resume) } {
         Ok(()) => DONE,
-        Err(PromiseError::Memory(failure)) => thrown(memory_error(failure)).addr(),
-        Err(PromiseError::Arena(store)) => arena_store(store),
+        Err(failure) => thrown(memory_error(failure)).addr(),
     }
 }
 
@@ -513,6 +470,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
     let own = named![
         rt_alloc_heap,
         rt_alloc_arena,
+        rt_alloc_beside,
         rt_alloc_array,
         rt_array_grow,
         rt_write_barrier,
@@ -522,13 +480,9 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_string_utf16_index,
         rt_number_to_string,
         rt_string_to_number,
-        rt_bigint_binary,
-        rt_bigint_unary,
-        rt_bigint_compare,
         rt_value_is_array,
         rt_object_freeze,
         rt_object_is_frozen,
-        rt_bigint_to_string,
         rt_throw,
         rt_catch,
         rt_personality,
@@ -550,12 +504,15 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_index_gap_fail,
         rt_tdz_fail,
         rt_property_type_fail,
+        rt_cast_fail,
         rt_arena_violation
     ];
     own.into_iter()
+        .chain(bigint_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
+        .chain(unicode_entry_points())
         .chain(uri_entry_points())
         .collect()
 }

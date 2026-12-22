@@ -72,6 +72,7 @@ fn checked(
         output.code = exit::FAILURE;
         return output;
     }
+    analysis.checked = analysis.checked.link();
     if let Some(place) = invocation.value("--explain") {
         return after(&output, explain(place, &analysis));
     }
