@@ -37,20 +37,38 @@ impl Project {
     ///
     /// When there is no manifest or it is wrong.
     pub fn find(invocation: &Invocation) -> Result<Self, ProjectError> {
-        let start = invocation.folder();
-        let path = match invocation.value("--manifest-path") {
-            Some(path) => start.join(path),
-            None => nearest(start)?,
-        };
-        let cannot =
-            |error: std::io::Error| ProjectError::Missing(format!("cannot read `{}`: {error}", path.display()));
-        let path = path.canonicalize().map_err(cannot)?;
-        let text = std::fs::read_to_string(&path).map_err(cannot)?;
+        let path = Self::path(invocation)?;
+        let text = std::fs::read_to_string(&path).map_err(|error| unreadable(&path, &error))?;
         let manifest = manifest::read(&text, 0).map_err(|found| {
             ProjectError::Wrong(Report::new(found), vec![Source::project(MANIFEST_FILE, text.clone())])
         })?;
         let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
         Ok(Self { folder, manifest })
+    }
+
+    /// The manifest of a command, after links.
+    ///
+    /// # Errors
+    ///
+    /// When there is none.
+    pub fn path(invocation: &Invocation) -> Result<PathBuf, ProjectError> {
+        let start = invocation.folder();
+        let path = match invocation.value("--manifest-path") {
+            Some(path) => start.join(path),
+            None => nearest(start)?,
+        };
+        path.canonicalize().map_err(|error| unreadable(&path, &error))
+    }
+
+    /// The names of the packages the manifest declares, those for development included.
+    fn dependency_names(&self) -> impl Iterator<Item = &str> {
+        let names = self.manifest.names("dependencies").into_iter().chain(self.manifest.names("dev-dependencies"));
+        names.filter(|name| *name != "policy")
+    }
+
+    /// The folders of the dependencies given by their path.
+    pub fn dependency_folders(&self) -> impl Iterator<Item = PathBuf> {
+        self.dependency_names().filter_map(|name| self.path_of(name))
     }
 
     /// What the module graph needs to know of the project.
@@ -61,9 +79,9 @@ impl Project {
     pub fn context(&self) -> Result<Context, ProjectError> {
         let names = |path: &str| self.manifest.names(path).into_iter().map(str::to_owned);
         let mut dependencies = BTreeMap::new();
-        for name in names("dependencies").chain(names("dev-dependencies")).filter(|name| name != "policy") {
-            if let Some(folder) = self.path_of(&name) {
-                dependencies.insert(name, dependency(&folder)?);
+        for name in self.dependency_names() {
+            if let Some(folder) = self.path_of(name) {
+                dependencies.insert(name.to_owned(), dependency(&folder)?);
             }
         }
         Ok(Context {
@@ -87,6 +105,10 @@ impl Project {
         };
         of("dependencies").or_else(|| of("dev-dependencies"))
     }
+}
+
+fn unreadable(path: &Path, error: &std::io::Error) -> ProjectError {
+    ProjectError::Missing(format!("cannot read `{}`: {error}", path.display()))
 }
 
 /// A dependency in a folder, with the files its manifest exports.
