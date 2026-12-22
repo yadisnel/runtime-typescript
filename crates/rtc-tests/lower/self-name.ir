@@ -6,7 +6,7 @@ shape 2 main.ts#run.self.@env { self: struct<1> }
 shape 3 cell { value: closure<(f64) -> str> }
 shape 4 main.ts#run.down.@env { count: struct<0>, down: struct<3> }
 shape 5 main.ts#run.down.@arrow.@env { n: f64, down: struct<3> }
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#run() -> str span(main.ts:2:8) {

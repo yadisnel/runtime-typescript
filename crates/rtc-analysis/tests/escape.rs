@@ -185,7 +185,7 @@ fn handler_line(prelude: &str, body: &str) -> Vec<String> {
 fn every_kind_of_expression_carries_its_values() {
     let global = "let g: unknown; const list: unknown[] = []; list.push(g);";
     for (body, expected) in [
-        ("const a = [1]; g = (a, a); return 0;", vec!["2 array heap"]),
+        ("const a = [1]; g = (a.push(2), a); return 0;", vec!["2 array heap"]),
         ("const a = [1]; g = a.length > 0 ? a : null; return 0;", vec!["2 array heap"]),
         ("const a = [1]; g = null ?? a; return 0;", vec!["2 array heap"]),
         ("const a = [1]; g ??= a; return 0;", vec!["2 array heap"]),

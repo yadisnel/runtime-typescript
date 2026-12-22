@@ -66,15 +66,13 @@ impl Checker {
                         self.report_official(2698, at, message);
                     }
                     // A spread copies own properties: an instance's methods and accessors stay on its prototype.
-                    let prototype = self.classes.iter().find(|c| c.instance == ty).map(|c| c.prototype_members.clone());
                     if matches!(self.types.get(ty), Type::Object { .. }) {
                         // Private and protected members are not copied either; `this`, whose type is the class's
                         // own polymorphic one, keeps them all.
                         let whole = matches!(spread.expr.as_ref(), Expr::This(_));
                         for property in self.types.declared_properties(ty) {
                             let public = property.access == crate::intern::Access::Public;
-                            let own = prototype.as_ref().is_none_or(|names| !names.contains(&property.name));
-                            if whole || (public && own) {
+                            if whole || (public && !property.on_prototype) {
                                 put(&mut properties, property);
                             }
                         }
@@ -121,8 +119,8 @@ impl Checker {
         if found.is_empty() { None } else { Some(self.types.union(&found)) }
     }
 
-    /// The name a key of an object literal gives its property: as written, or for a computed key the literal type of
-    /// its expression, which is checked. The key of a method that is not a generator gives its expression a context
+    /// The name a key of an object literal gives its property: as written, or for a computed key the symbol it holds or
+    /// the literal type of its expression, which is checked. The key of a method that is not a generator gives its expression a context
     /// (a `yield` there is not TS7057, as in the official compiler).
     pub(crate) fn literal_key_name(&mut self, key: &rtc_swc::ast::PropName, typed: bool) -> Option<String> {
         let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
@@ -161,7 +159,7 @@ impl Checker {
             }
             Prop::Method(method) => {
                 let name = self.literal_key_name(&method.key, !method.function.is_generator)?;
-                (name, self.declared_signature(&method.function))
+                (name, self.method_type(&method.function))
             }
             Prop::Getter(getter) => {
                 let ty = getter.function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
@@ -169,7 +167,14 @@ impl Checker {
             }
             _ => return None,
         };
-        Some(Property { name, ty, optional: false, readonly: false, access: crate::intern::Access::Public })
+        Some(Property {
+            name,
+            ty,
+            optional: false,
+            readonly: false,
+            access: crate::intern::Access::Public,
+            on_prototype: false,
+        })
     }
 
     pub(crate) fn check_methods(&mut self, object: &ObjectLit, this: TypeId) {
@@ -205,6 +210,7 @@ impl Checker {
                         ret: well_known::VOID,
                         type_params: Vec::new(),
                         predicate: None,
+                        method: false,
                     });
                     self.check_function(&function.params, body, None, contextual.as_ref());
                 }
