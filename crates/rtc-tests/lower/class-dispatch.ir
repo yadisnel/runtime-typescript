@@ -13,8 +13,10 @@ union 3 = ptr | undefined
 union 4 = f64 | undefined
 vtable 0 { "@get.label"(struct<0>) -> str = @main.ts#Base.@get.label, "@set.label"(struct<0>, str) -> void = @main.ts#Base.@set.label, join(struct<0>, array<str>) -> str = @main.ts#Base.join, find(struct<0>, str) -> union<1> = @main.ts#Base.find, run(struct<0>) -> void = @main.ts#Base.run }
 vtable 1 extends 0 { "@get.label"(struct<3>) -> str = @main.ts#Derived.@get.label, "@set.label"(struct<3>, str) -> void = @main.ts#Derived.@set.label, join(struct<0>, array<str>) -> str = @main.ts#Base.join, find(struct<3>, str) -> union<1> = @main.ts#Derived.find.@as.Base, run(struct<3>) -> void = @main.ts#Derived.run.@as.Base }
-global 0 @main.ts#Base.@static.made: f64
-global 1 @main.ts#Base.@static.log: union<0>
+global 0 @main.ts#Derived.@static.made: f64
+global 1 @main.ts#Derived.@static.made.@own: i1
+global 2 @main.ts#Base.@static.made: f64
+global 3 @main.ts#Base.@static.log: union<0>
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
@@ -405,48 +407,56 @@ block6(v37: str):
     v111 = fconst.f64 4.0 span(107:16)
     call @main.ts#Base.@static.@set.total(v111) span(107:3)
     v112 = strconst ";" span(108:10)
-    v113 = load_global 0 span(108:14)
-    v114 = iconst.i32 10 span(108:10)
-    v115 = iconst.i8 0
-    v116 = call_runtime rt_number_to_string(v113, v114, v115)
-    v117 = iconst.i8 0
-    v118 = call_runtime rt_string_concat(v112, v116, v117)
-    v119 = strconst " "
-    v120 = iconst.i8 0
-    v121 = call_runtime rt_string_concat(v118, v119, v120)
-    v122 = call @main.ts#Base.@static.@get.total() span(108:30)
-    v123 = iconst.i32 10 span(108:10)
-    v124 = iconst.i8 0
-    v125 = call_runtime rt_number_to_string(v122, v123, v124)
-    v126 = iconst.i8 0
-    v127 = call_runtime rt_string_concat(v121, v125, v126)
-    v128 = strconst " "
-    v129 = iconst.i8 0
-    v130 = call_runtime rt_string_concat(v127, v128, v129)
-    v131 = call @main.ts#Derived.@static.double() span(108:47)
-    v132 = iconst.i32 10 span(108:10)
-    v133 = iconst.i8 0
-    v134 = call_runtime rt_number_to_string(v131, v132, v133)
-    v135 = iconst.i8 0
-    v136 = call_runtime rt_string_concat(v130, v134, v135)
-    v137 = strconst " "
-    v138 = iconst.i8 0
-    v139 = call_runtime rt_string_concat(v136, v137, v138)
-    v140 = load_global 1 span(108:67)
-    v141 = union_tag v140 span(108:10)
-    switch v141, block8 [0: block7]
+    v113 = load_global 1 span(108:14)
+    branch v113, block7, block8
 block7:
-    v142 = union_payload v140, 0
-    jump block9(v142)
+    v114 = load_global 0
+    jump block9(v114)
 block8:
-    v143 = strconst "undefined"
-    jump block9(v143)
-block9(v144: str):
-    v145 = iconst.i8 0
-    v146 = call_runtime rt_string_concat(v139, v144, v145)
-    v147 = iconst.i8 0 span(108:3)
-    v148 = call_runtime rt_string_concat(v110, v146, v147)
-    return v148 span(109:3)
+    v115 = load_global 2
+    jump block9(v115)
+block9(v116: f64):
+    v117 = iconst.i32 10 span(108:10)
+    v118 = iconst.i8 0
+    v119 = call_runtime rt_number_to_string(v116, v117, v118)
+    v120 = iconst.i8 0
+    v121 = call_runtime rt_string_concat(v112, v119, v120)
+    v122 = strconst " "
+    v123 = iconst.i8 0
+    v124 = call_runtime rt_string_concat(v121, v122, v123)
+    v125 = call @main.ts#Base.@static.@get.total() span(108:30)
+    v126 = iconst.i32 10 span(108:10)
+    v127 = iconst.i8 0
+    v128 = call_runtime rt_number_to_string(v125, v126, v127)
+    v129 = iconst.i8 0
+    v130 = call_runtime rt_string_concat(v124, v128, v129)
+    v131 = strconst " "
+    v132 = iconst.i8 0
+    v133 = call_runtime rt_string_concat(v130, v131, v132)
+    v134 = call @main.ts#Derived.@static.double() span(108:47)
+    v135 = iconst.i32 10 span(108:10)
+    v136 = iconst.i8 0
+    v137 = call_runtime rt_number_to_string(v134, v135, v136)
+    v138 = iconst.i8 0
+    v139 = call_runtime rt_string_concat(v133, v137, v138)
+    v140 = strconst " "
+    v141 = iconst.i8 0
+    v142 = call_runtime rt_string_concat(v139, v140, v141)
+    v143 = load_global 3 span(108:67)
+    v144 = union_tag v143 span(108:10)
+    switch v144, block11 [0: block10]
+block10:
+    v145 = union_payload v143, 0
+    jump block12(v145)
+block11:
+    v146 = strconst "undefined"
+    jump block12(v146)
+block12(v147: str):
+    v148 = iconst.i8 0
+    v149 = call_runtime rt_string_concat(v142, v147, v148)
+    v150 = iconst.i8 0 span(108:3)
+    v151 = call_runtime rt_string_concat(v110, v149, v150)
+    return v151 span(109:3)
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: str) -> f64 span(main.ts:105:45) {
@@ -472,6 +482,40 @@ block0:
     return v4
 }
 
+fn @main.ts#Base.@static.@get.total() -> f64 span(main.ts:9:3) {
+block0:
+    v0 = load_global 2 span(10:12)
+    v1 = fconst.f64 10.0 span(10:24)
+    v2 = fmul v0, v1 span(10:12)
+    return v2 span(10:5)
+}
+
+fn @main.ts#Base.@static.@set.total(v0: f64) -> void span(main.ts:12:3) {
+block0:
+    store_global 2, v0 span(13:5)
+    return span(12:3)
+}
+
+fn @main.ts#Base.@static.@set.total.@of.main.ts#Derived(v0: f64) -> void span(main.ts:12:3) {
+block0:
+    store_global 0, v0 span(13:5)
+    v1 = iconst.i1 1
+    store_global 1, v1
+    return span(12:3)
+}
+
+fn @main.ts#Base.@static.create(v0: str) -> ptr span(main.ts:15:3) {
+block0:
+    v1 = alloc_heap struct<0> span(16:12)
+    v2 = undefined
+    v3 = make_union 0, 1, v2
+    store_field.barrier v1, 0, v3
+    v4 = make_union 0, 0, v0
+    call @main.ts#Base.@constructor(v1, v4)
+    v5 = cast.ptr v1
+    return v5 span(16:5)
+}
+
 fn @main.ts#Base.@constructor(v0: struct<0>, v1: union<0>) -> void span(main.ts:2:1) {
 block0:
     v2 = union_tag v1
@@ -487,32 +531,6 @@ block2:
 block3:
     v7 = union_payload v1, 0
     jump block1(v7)
-}
-
-fn @main.ts#Base.@static.@get.total() -> f64 span(main.ts:9:3) {
-block0:
-    v0 = load_global 0 span(10:12)
-    v1 = fconst.f64 10.0 span(10:24)
-    v2 = fmul v0, v1 span(10:12)
-    return v2 span(10:5)
-}
-
-fn @main.ts#Base.@static.@set.total(v0: f64) -> void span(main.ts:12:3) {
-block0:
-    store_global 0, v0 span(13:5)
-    return span(12:3)
-}
-
-fn @main.ts#Base.@static.create(v0: str) -> ptr span(main.ts:15:3) {
-block0:
-    v1 = alloc_heap struct<0> span(16:12)
-    v2 = undefined
-    v3 = make_union 0, 1, v2
-    store_field.barrier v1, 0, v3
-    v4 = make_union 0, 0, v0
-    call @main.ts#Base.@constructor(v1, v4)
-    v5 = cast.ptr v1
-    return v5 span(16:5)
 }
 
 fn @main.ts#Base.@get.label(v0: struct<0>) -> str span(main.ts:20:3) {
@@ -574,6 +592,28 @@ block0:
     return span(36:3)
 }
 
+fn @main.ts#Derived.@static.create(v0: str) -> ptr span(main.ts:42:3) {
+block0:
+    v1 = call @main.ts#Base.@static.create(v0) span(43:18)
+    v2 = alloc_heap struct<3> span(44:12)
+    v3 = undefined
+    v4 = make_union 0, 1, v3
+    store_field.barrier v2, 0, v4
+    v5 = cast.struct<0> v1 span(44:24)
+    v6 = call_virtual v5, 0()
+    call @main.ts#Derived.@constructor(v2, v6) span(44:12)
+    v7 = cast.ptr v2
+    return v7 span(44:5)
+}
+
+fn @main.ts#Derived.@static.double() -> f64 span(main.ts:46:3) {
+block0:
+    v0 = call @main.ts#Base.@static.@get.total() span(47:12)
+    v1 = fconst.f64 2.0 span(47:26)
+    v2 = fmul v0, v1 span(47:12)
+    return v2 span(47:5)
+}
+
 fn @main.ts#Derived.@constructor(v0: struct<3>, v1: str) -> void span(main.ts:41:1) {
 block0:
     v2 = strconst "<" span(51:19)
@@ -598,38 +638,17 @@ block0:
 fn @main.ts#Derived.@constructor.@arrow(v0: struct<5>) -> str span(main.ts:49:20) {
 block0:
     v1 = load_field v0, 0 span(49:37)
-    v2 = cast.struct<0> v1
-    v3 = call @main.ts#Base.@get.label(v2)
-    v4 = strconst "/" span(49:34)
-    v5 = iconst.i8 0
-    v6 = call_runtime rt_string_concat(v3, v4, v5)
-    v7 = load_field v0, 0 span(49:52)
-    v8 = call @main.ts#Derived.#hidden(v7)
-    v9 = iconst.i8 0 span(49:34)
-    v10 = call_runtime rt_string_concat(v6, v8, v9)
-    return v10 span(49:20)
-}
-
-fn @main.ts#Derived.@static.create(v0: str) -> ptr span(main.ts:42:3) {
-block0:
-    v1 = call @main.ts#Base.@static.create(v0) span(43:18)
-    v2 = alloc_heap struct<3> span(44:12)
-    v3 = undefined
-    v4 = make_union 0, 1, v3
-    store_field.barrier v2, 0, v4
-    v5 = cast.struct<0> v1 span(44:24)
-    v6 = call_virtual v5, 0()
-    call @main.ts#Derived.@constructor(v2, v6) span(44:12)
-    v7 = cast.ptr v2
-    return v7 span(44:5)
-}
-
-fn @main.ts#Derived.@static.double() -> f64 span(main.ts:46:3) {
-block0:
-    v0 = call @main.ts#Base.@static.@get.total() span(47:12)
-    v1 = fconst.f64 2.0 span(47:26)
-    v2 = fmul v0, v1 span(47:12)
-    return v2 span(47:5)
+    v2 = load_field v0, 0
+    v3 = cast.struct<0> v2
+    v4 = call @main.ts#Base.@get.label(v3)
+    v5 = strconst "/" span(49:34)
+    v6 = iconst.i8 0
+    v7 = call_runtime rt_string_concat(v4, v5, v6)
+    v8 = load_field v0, 0 span(49:52)
+    v9 = call @main.ts#Derived.#hidden(v8)
+    v10 = iconst.i8 0 span(49:34)
+    v11 = call_runtime rt_string_concat(v7, v9, v10)
+    return v11 span(49:20)
 }
 
 fn @main.ts#Derived.#hidden(v0: struct<3>) -> str span(main.ts:55:3) {
@@ -728,16 +747,16 @@ block0:
 fn @main.ts#@init() -> void span(main.ts:2:1) {
 block0:
     v0 = fconst.f64 0.0 span(3:17)
-    store_global 0, v0 span(2:1)
+    store_global 2, v0 span(2:1)
     v1 = undefined
     v2 = make_union 0, 1, v1
-    store_global 1, v2
+    store_global 3, v2
     v3 = strconst "start" span(6:16)
     v4 = make_union 0, 0, v3 span(6:5)
-    store_global 1, v4
-    v5 = load_global 0 span(7:5)
+    store_global 3, v4
+    v5 = load_global 2 span(7:5)
     v6 = fconst.f64 1.0 span(7:18)
     v7 = fadd v5, v6 span(7:5)
-    store_global 0, v7
+    store_global 2, v7
     return span(2:1)
 }

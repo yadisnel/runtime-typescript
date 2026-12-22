@@ -16,7 +16,11 @@ use crate::intern::{Access, Property, Type, TypeId, well_known};
 impl Checker {
     /// Checks the body of class `id`.
     pub(crate) fn check_class(&mut self, id: u32, class: &Class, name_span: Span) {
-        self.with_type_params(class.type_params.as_deref(), |c| c.check_class_body(id, class, name_span));
+        let generic = self.class_generic(id, class);
+        let this = self.this_type(generic);
+        self.with_type_params(class.type_params.as_deref(), |c| {
+            c.with_this_type(Some(this), |c| c.check_class_body(id, class, name_span));
+        });
     }
 
     fn check_class_body(&mut self, id: u32, class: &Class, name_span: Span) {
@@ -730,15 +734,14 @@ impl Checker {
     /// Keeps what a method without a return type returns, for the class's type once its body is checked.
     fn record_inferred_return(&mut self, function: &rtc_swc::ast::Function, ty: TypeId) {
         let Type::Object { calls, .. } = self.types.get(ty) else { return };
-        // One that returns `this` returns its receiver, of whatever class that is.
-        let this = match self.this_types.last() {
-            Some(ThisContext::Typed(this)) if matches!(self.types.get(*this), Type::Object { .. }) => *this,
-            _ => well_known::ERROR,
+        let Some(ret) = calls.first().map(|call| call.ret).filter(|ret| *ret != well_known::ERROR) else { return };
+        let ret = match self.this_types.last().copied() {
+            Some(ThisContext::Typed(this)) if matches!(self.types.get(this), Type::Object { .. }) => {
+                self.returned_this(function, ret, this)
+            }
+            _ => ret,
         };
-        let known = |ret: &TypeId| *ret != well_known::ERROR && !self.types.members(*ret).contains(&this);
-        if let Some(ret) = calls.first().map(|call| call.ret).filter(known) {
-            self.declared.inferred_returns.insert((self.file, function.span), ret);
-        }
+        self.declared.inferred_returns.insert((self.file, function.span), ret);
     }
 
     /// Whether a member of `class` was found to have a type its declaration does not say: a field's, or what a method
@@ -986,9 +989,7 @@ impl Checker {
         self.declare_type(&name.sym, well_known::ERROR);
         let params = self.type_param_list(class.class.type_params.as_deref());
         let generic = self.generic_id(name.span, &name.sym, params.clone());
-        if !params.is_empty() {
-            self.declare_generic(&name.sym, params, generic);
-        }
+        self.declare_generic(&name.sym, params, generic);
         let id = self.class_expr_id(class);
         let value = self.classes[id as usize].value;
         self.declare_type(&name.sym, self.classes[id as usize].instance);
@@ -1359,6 +1360,7 @@ impl Checker {
     /// TS2341 for a private member read outside its class, TS2445 for a protected one outside its class and its
     /// subclasses.
     pub(crate) fn check_access(&mut self, object: TypeId, name: &rtc_swc::ast::IdentName) {
+        let object = self.opened(object);
         let Some(property) = self.property_info(object, &name.sym) else { return };
         let within = |checker: &Self, owner: u32, protected: bool| {
             checker.class_stack.iter().any(|current| {

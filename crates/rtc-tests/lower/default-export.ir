@@ -13,7 +13,7 @@ block0:
 module "action.ts"
 file "action.ts"
 
-fn @"action.ts#*default*"(v0: f64) -> f64 span(action.ts:1:16) {
+fn @action.ts#default(v0: f64) -> f64 span(action.ts:1:16) {
 block0:
     v1 = fconst.f64 2.0 span(2:15)
     v2 = fmul v0, v1 span(2:10)
@@ -52,7 +52,7 @@ file "main.ts"
 shape 0 "@object.0" { size: f64 }
 global 0 extern @"value.ts#*default*": f64
 declare @named.ts#Box.@constructor(struct<0>, f64) -> void
-declare @"action.ts#*default*"(f64) -> f64
+declare @action.ts#default(f64) -> f64
 declare @named.ts#Box.grow(struct<0>) -> f64
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
@@ -71,7 +71,7 @@ block0:
     v8 = iconst.i8 0
     v9 = call_runtime rt_string_concat(v6, v7, v8)
     v10 = fconst.f64 4.0 span(7:29)
-    v11 = call @"action.ts#*default*"(v10) span(7:22)
+    v11 = call @action.ts#default(v10) span(7:22)
     v12 = iconst.i32 10 span(7:10)
     v13 = iconst.i8 0
     v14 = call_runtime rt_number_to_string(v11, v12, v13)

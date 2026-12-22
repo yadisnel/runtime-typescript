@@ -3,22 +3,24 @@
 //! object with a function in a field; the code asks the object then.
 
 use rtc_analysis::compat::admits;
-use rtc_analysis::model::{ClassId, FunctionKind};
-use rtc_ir::{Op, Type, Value};
+use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{Expr, SuperProp, SuperPropExpr};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
 
 use crate::calls::Arguments;
-use crate::classes::{Member, callable};
+use crate::class_env::ClassRef;
+use crate::classes::{Callable, Member};
 use crate::context::{FunctionCx, Lower};
+use crate::instances::ClassKey;
 use crate::ssa::index;
+use crate::statics::uses_this;
 
 /// The classes whose instances have a member, without those that extend another of them, and whether the receiver may be
 /// something else.
 #[derive(Clone, Debug)]
 pub(crate) struct Holders {
-    pub classes: Vec<ClassId>,
+    pub classes: Vec<ClassKey>,
     others: bool,
 }
 
@@ -26,22 +28,23 @@ impl FunctionCx<'_, '_> {
     /// The classes that `object`, of one of the types `receivers`, may be of and that have the member `member`.
     pub fn holders(&self, object: Value, receivers: &[TypeId], member: Member<'_>) -> Holders {
         if let Some(class) = self.cx.class_of(self.body.type_of(object)) {
-            let has = self.cx.owner(class, member, false).is_some();
+            let has = self.cx.owner(class, member).is_some();
             return Holders { classes: has.then_some(class).into_iter().collect(), others: !has };
         }
-        let objects = &self.cx.shared.objects;
-        let admitted: Vec<_> = receivers.iter().map(|r| admits(&objects.types, *r)).collect();
+        let instances = &self.cx.shared.instances;
+        let types = self.cx.shared.types.borrow();
+        let admitted: Vec<_> = receivers.iter().map(|r| admits(&types, *r)).collect();
         let (mut classes, mut others) = (Vec::new(), false);
-        for shape in objects.all().iter().filter(|s| admitted.iter().any(|a| a.object(&s.properties))) {
-            match shape.class.filter(|class| self.cx.owner(*class, member, false).is_some()) {
-                Some(class) => classes.push(class),
+        for (id, shape) in self.cx.shapes().shapes.iter().enumerate() {
+            if !admitted.iter().any(|a| a.object(&types, &shape.properties)) {
+                continue;
+            }
+            match instances.of_shape(id).filter(|key| self.cx.owner(*key, member).is_some()) {
+                Some(key) => classes.push(key),
                 None => others = true,
             }
         }
-        let extends = |class: &ClassId| {
-            let ancestry = self.cx.shared.model.ancestry(*class);
-            ancestry[1..].iter().any(|ancestor| classes.contains(ancestor))
-        };
+        let extends = |key: &ClassKey| instances.ancestry(*key)[1..].iter().any(|ancestor| classes.contains(ancestor));
         Holders { classes: classes.iter().copied().filter(|c| !extends(c)).collect(), others }
     }
 
@@ -52,7 +55,7 @@ impl FunctionCx<'_, '_> {
         object: Value,
         holders: &Holders,
         (result, span): (&Type, Span),
-        mut call: impl FnMut(&mut Self, ClassId) -> Lower<Value>,
+        mut call: impl FnMut(&mut Self, ClassKey) -> Lower<Value>,
         other: impl FnOnce(&mut Self) -> Lower<Value>,
     ) -> Lower<Value> {
         match holders.classes.as_slice() {
@@ -81,48 +84,95 @@ impl FunctionCx<'_, '_> {
         Ok(out)
     }
 
-    /// Calls the member `member` of `object`, an instance of `class` or of a class that extends it, and gives its
+    /// Calls the member `member` of `object`, an object of the class `key` or of a class that extends it, and gives its
     /// result as a `result`.
     pub fn invoke(
         &mut self,
         object: Value,
-        (class, member): (ClassId, Member<'_>),
+        (key, member): (ClassKey, Member<'_>),
         values: &[Value],
         (result, span): (&Type, Span),
     ) -> Lower<Value> {
-        let value = if let Some(slot) = self.overridden(class, member) {
-            let ty = self.cx.class_type(class, span)?;
+        let overriding = self.overriding(key, member);
+        let slot = if overriding.is_empty() { None } else { self.slot_of(key, member) };
+        if let Some(slot) = slot {
+            let ty = self.cx.class_type(key, span)?;
             let object = self.cast(object, &ty);
             let signature = self.slot_signature(&ty, slot);
             let args = self.passed(values, &signature.params[1..], span)?;
-            self.call_op(Op::CallVirtual { object, slot, args }, signature.ret)
-        } else {
-            let owner = self.cx.owner(class, member, false).unwrap_or(class);
-            let method = self.cx.member(owner, member, false, span)?;
-            let object = self.cast(object, &method.signature.params[0]);
-            let args = self.passed(values, &method.signature.params[1..], span)?;
+            let value = self.call_op(Op::CallVirtual { object, slot, args }, signature.ret);
+            return self.given_back(value, result, span);
+        }
+        self.by_override(object, &overriding, (key, member), (result, span), |f, owner| {
+            let method = f.cx.member(owner, member, span)?;
+            if !method.is_live {
+                // Nothing calls it: an object whose method this is does not get here.
+                return Ok(f.never(result.clone()));
+            }
+            let object = f.cast(object, &method.signature.params[0]);
+            let args = f.passed(values, method.own_params(), span)?;
             let args = [object].into_iter().chain(args).collect();
-            self.call_op(Op::Call { function: method.name, args }, method.signature.ret)
-        };
+            let value = f.call_op(Op::Call { function: method.name, args }, method.signature.ret);
+            f.given_back(value, result, span)
+        })
+    }
+
+    /// The result `value` of a call as a `result`; `undefined` when nothing uses it.
+    fn given_back(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
         if *result == Type::Undefined { Ok(self.undefined()) } else { self.convert(value, result, span) }
     }
 
-    fn slot_signature(&self, ty: &Type, slot: u32) -> rtc_ir::Signature {
-        let Type::Struct(shape) = ty else { return rtc_ir::Signature { params: vec![Type::Ptr], ret: Type::Void } };
+    /// Lowers `each` for the class whose member `member` `object` has: one of `overriding`, which goes from the classes
+    /// furthest from `key` to it, or the one `key` has.
+    fn by_override(
+        &mut self,
+        object: Value,
+        overriding: &[ClassKey],
+        (key, member): (ClassKey, Member<'_>),
+        (result, span): (&Type, Span),
+        mut each: impl FnMut(&mut Self, ClassKey) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let owner = self.cx.owner(key, member).unwrap_or(key);
+        if overriding.is_empty() {
+            return each(self, owner);
+        }
+        let (join, out) = self.join(result.clone());
+        for class in overriding {
+            let Type::Struct(shape) = self.cx.class_type(*class, span)? else { continue };
+            let (yes, next) = (self.body.block(), self.body.block());
+            let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
+            self.body.branch(held, yes, next);
+            self.body.go_to(yes);
+            let value = each(self, *class)?;
+            self.body.jump_with(join, value);
+            self.body.go_to(next);
+        }
+        let value = each(self, owner)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    fn slot_signature(&self, ty: &Type, slot: u32) -> Signature {
+        let Type::Struct(shape) = ty else { return Signature { params: vec![Type::Ptr], ret: Type::Void } };
         let vtable = self.cx.out.shapes[*shape as usize].vtable.unwrap_or_default();
         self.cx.out.vtables[vtable as usize].slots[slot as usize].signature.clone()
     }
 
-    /// The slot of `member` in the vtable of `class`, when a class that extends it has another function for it.
-    fn overridden(&self, class: ClassId, member: Member<'_>) -> Option<u32> {
-        let model = self.cx.shared.model;
-        let own = |c: ClassId| self.cx.owner(c, member, false) == Some(c);
-        let extends = |c: ClassId| c != class && model.ancestry(c).contains(&class);
-        if !(0..model.classes.len()).any(|c| extends(c) && own(c)) {
-            return None;
-        }
-        let members = self.cx.slot_members(class);
-        members.iter().position(|(_, name, kind)| (name.as_str(), *kind) == member).map(index)
+    /// The classes that extend `key` and have a `member` of their own, those further from it first.
+    fn overriding(&self, key: ClassKey, member: Member<'_>) -> Vec<ClassKey> {
+        let instances = &self.cx.shared.instances;
+        let extends = |k: &ClassKey| *k != key && instances.ancestry(*k).contains(&key);
+        let own = |k: &ClassKey| self.cx.owner(*k, member) == Some(*k);
+        let mut out: Vec<ClassKey> = (0..instances.classes.len()).filter(|k| extends(k) && own(k)).collect();
+        out.sort_by_key(|k| std::cmp::Reverse(instances.ancestry(*k).len()));
+        out
+    }
+
+    /// The slot of `member` in the vtable of the class `key`.
+    fn slot_of(&self, key: ClassKey, member: Member<'_>) -> Option<u32> {
+        let members = self.cx.slot_members(key);
+        members.iter().position(|(_, name, kind)| name == member.name && *kind == member.kind).map(index)
     }
 
     /// `values` as the parameters `params` take them: a function may have fewer than the type it is called through, or
@@ -149,7 +199,9 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         let span = arguments.span;
         let ty = self.checked(callee)?;
-        let Some(ty) = callable(self.cx.types(), ty) else { return self.fail(callee.span(), "a call of this value") };
+        let Some(ty) = self.cx.callable(ty) else { return self.fail(callee.span(), "a call of this value") };
+        let given = self.cx.given(span);
+        let ty = self.cx.called_with(ty, &given);
         let signature = self.cx.signature_of(ty, span)?;
         let result = if signature.ret == Type::Void { Type::Undefined } else { signature.ret.clone() };
         let closure = Type::Closure(Box::new(signature.clone()));
@@ -170,12 +222,12 @@ impl FunctionCx<'_, '_> {
         };
         let rest = self.cx.has_rest(ty);
         let values = self.args(arguments, rest, &signature.params)?;
-        let member = (name, FunctionKind::Method);
+        let member = Member { args: &given, ..Member::method(name) };
         self.by_class(
             object,
             holders,
             (&result, span),
-            |f, class| f.invoke(object, (class, member), &values, (&result, span)),
+            |f, key| f.invoke(object, (key, member), &values, (&result, span)),
             |f| {
                 let Some(held) = held else { return Ok(f.never(result.clone())) };
                 let held = f.convert(held, &closure, span)?;
@@ -193,38 +245,118 @@ impl FunctionCx<'_, '_> {
         name.map_or_else(|| self.fail(prop.span, "a computed member"), Ok)
     }
 
-    /// `super.name(…)`: the method of the superclass, whatever the class of the instance is.
+    /// `super.name(…)`: the method of the superclass, whatever the class of the object is.
     pub fn call_super(&mut self, prop: &SuperPropExpr, arguments: &Arguments<'_>) -> Lower<Value> {
         let name = self.super_name(prop)?;
         let (base, is_static) = self.super_class(prop.span)?;
         if is_static {
-            let value = self.call_static(base, &name, arguments)?;
+            let this = self.static_this(base);
+            let value = self.call_static(this, base.class, &name, arguments)?;
             return value.map_or_else(|| self.fail(prop.span, "a call of this value"), Ok);
         }
-        let member = (name.as_str(), FunctionKind::Method);
-        let (Some(owner), Some(this)) = (self.cx.owner(base, member, false), self.this_object()) else {
-            return self.fail(prop.span, "a call of this value");
-        };
-        let method = self.cx.member(owner, member, false, prop.span)?;
-        let this = self.cast(this, &method.signature.params[0]);
-        let args = self.args(arguments, method.rest, &method.signature.params[1..])?;
+        let types = self.cx.given(arguments.span);
+        let method = self.super_function(Member { args: &types, ..Member::method(&name) }, prop.span)?;
+        let Some((method, this)) = method else { return self.fail(prop.span, "a call of this value") };
+        let args = self.args(arguments, method.rest, method.own_params())?;
         let args = [this].into_iter().chain(args).collect();
         Ok(self.call_op(Op::Call { function: method.name, args }, method.signature.ret))
     }
 
-    /// `super.name`, which only reads a getter or a static field.
+    /// What `this` is in a static member whose superclass is `base`.
+    fn static_this(&mut self, base: ClassRef) -> ClassRef {
+        let environment = self.this_object();
+        self.scope.map_or(base, |scope| ClassRef { class: scope.class, environment })
+    }
+
+    /// The function `member` of the superclass, and the object of this function as it takes it.
+    fn super_function(&mut self, member: Member<'_>, span: Span) -> Lower<Option<(Callable, Value)>> {
+        let base = self.scope.and_then(|s| s.key).and_then(|key| self.cx.instance(key).base);
+        let owner = base.and_then(|base| self.cx.owner(base, member));
+        let (Some(owner), Some(this)) = (owner, self.this_object()) else { return Ok(None) };
+        let method = self.cx.member(owner, member, span)?;
+        let this = self.cast(this, &method.signature.params[0]);
+        Ok(Some((method, this)))
+    }
+
+    /// `super.name`: a getter, a static field or a method as a value.
     pub fn super_member(&mut self, prop: &SuperPropExpr) -> Lower<Value> {
         let name = self.super_name(prop)?;
         let (base, is_static) = self.super_class(prop.span)?;
         if is_static {
             return self.read_static(base, &name, prop.span);
         }
-        let member = (name.as_str(), FunctionKind::Getter);
-        let (Some(owner), Some(this)) = (self.cx.owner(base, member, false), self.this_object()) else {
-            return self.fail(prop.span, "a method as a value");
+        if let Some((getter, this)) = self.super_function(Member::getter(&name), prop.span)? {
+            return Ok(self.call_op(Op::Call { function: getter.name, args: vec![this] }, getter.signature.ret));
+        }
+        let base = self.scope.and_then(|s| s.key).and_then(|key| self.cx.instance(key).base);
+        let owner = base.and_then(|base| self.cx.owner(base, Member::method(&name)));
+        let (Some(owner), Some(this)) = (owner, self.this_object()) else {
+            return self.fail(prop.span, format!("the member `{name}`"));
         };
-        let getter = self.cx.member(owner, member, false, prop.span)?;
-        let this = self.cast(this, &getter.signature.params[0]);
-        Ok(self.call_op(Op::Call { function: getter.name, args: vec![this] }, getter.signature.ret))
+        self.method_closure(this, owner, &name, prop.span)
+    }
+
+    /// The method `name` of `object`, which some of its classes have, as a value of type `ty`.
+    pub fn method_value(
+        &mut self,
+        (object, receivers, name): (Value, &[TypeId], &str),
+        holders: &Holders,
+        (ty, span): (&Type, Span),
+    ) -> Lower<Value> {
+        self.by_class(
+            object,
+            holders,
+            (ty, span),
+            |f, key| {
+                let member = Member::method(name);
+                let overriding = f.overriding(key, member);
+                f.by_override(object, &overriding, (key, member), (ty, span), |f, owner| {
+                    let value = f.method_closure(object, owner, name, span)?;
+                    f.convert(value, ty, span)
+                })
+            },
+            |f| f.read_field(object, receivers, name, (ty, span)),
+        )
+    }
+
+    /// The method `name` that the class `key` declares as a value: a function without `this`, as JavaScript gives it.
+    /// `object` is one of the class, whose environment the method may need.
+    fn method_closure(&mut self, object: Value, key: ClassKey, name: &str, span: Span) -> Lower<Value> {
+        let method = self.cx.member(key, Member::method(name), span)?;
+        let class = self.cx.instance(key).class;
+        let info = self.cx.shared.model.method(class, name, rtc_analysis::model::FunctionKind::Method, false);
+        let throws = info.and_then(|m| m.function).is_some_and(|id| uses_this(self.cx.shared.model, id));
+        let signature = Signature { params: method.own_params().to_vec(), ret: method.signature.ret.clone() };
+        if !method.is_live {
+            return Ok(self.never(Type::Closure(Box::new(signature))));
+        }
+        let environment = if self.cx.is_local_class(class) && !throws {
+            let object = self.cast(object, &method.signature.params[0]);
+            Some(self.environment_of_object(object, class))
+        } else {
+            None
+        };
+        let Callable { name, signature: own, .. } = method;
+        let is_local = environment.is_some();
+        self.closure_of(format!("{name}.@value"), (signature, environment), span, |f, params| {
+            if throws {
+                f.no_receiver();
+                return Ok(());
+            }
+            // The method reads nothing of its object but the environment of its class.
+            let this = f.alloc(own.params[0].clone());
+            if let Some(environment) = f.env.filter(|_| is_local) {
+                f.keep_environment(this, class, environment);
+            }
+            let args = [this].into_iter().chain(params.iter().copied()).collect();
+            let value = f.call_op(Op::Call { function: name, args }, own.ret);
+            f.return_value(value, span)
+        })
+    }
+
+    /// The code of a method called without an object, which reads `this`.
+    pub fn no_receiver(&mut self) {
+        self.call_runtime("rt_null_assertion_fail", Vec::new());
+        self.body.end(Op::Unreachable);
     }
 }

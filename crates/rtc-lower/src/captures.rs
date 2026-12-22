@@ -4,14 +4,16 @@
 use std::collections::{HashMap, HashSet};
 
 use rtc_analysis::collect::field_name;
-use rtc_analysis::model::Param;
+use rtc_analysis::model::{Model, Param};
 use rtc_swc::ast::{
-    AssignExpr, AssignTarget, AssignTargetPat, Callee, Constructor, Decl, Expr, ForHead, ForOfStmt, ForStmt, Function,
-    Ident, Module, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, VarDecl, VarDeclOrExpr,
+    AssignExpr, AssignTarget, AssignTargetPat, Callee, Class, Constructor, Decl, Expr, ForHead, ForOfStmt, ForStmt,
+    Function, Ident, Module, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
-use rtc_types::walk::{Visit, walk_constructor, walk_decl, walk_expr, walk_function, walk_module, walk_stmt};
+use rtc_types::walk::{
+    Visit, walk_class, walk_constructor, walk_decl, walk_expr, walk_function, walk_module, walk_stmt,
+};
 
 /// How a variable that closures share is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,15 +29,29 @@ pub(crate) struct Captures {
     free: HashMap<Span, Vec<SymbolId>>,
     /// The arrows that use the `this` of the function around them, by their span.
     this: HashSet<Span>,
+    /// The name that the code of a class declared in a function has for the class, by the span of the class.
+    names: HashMap<Span, SymbolId>,
     /// The variables kept in a cell.
     pub cells: HashMap<SymbolId, Cell>,
 }
 
+/// The binding of the class `symbol` that the code of the class sees: another one than `symbol`, which the block around
+/// the class has, since it holds the class before the statics run.
+pub(crate) fn own_name(program: &Program, symbol: SymbolId) -> SymbolId {
+    symbol + program.symbols.len()
+}
+
+/// The symbol whose declaration introduces `symbol`: itself, or the class for the name its code sees.
+pub(crate) fn declared(program: &Program, symbol: SymbolId) -> SymbolId {
+    symbol % program.symbols.len()
+}
+
 impl Captures {
     /// The captures of `module`, the module of `file`; `symbols` gives the symbol each declaration introduces.
-    pub fn new(program: &Program, file: usize, module: &Module, symbols: &HashMap<(usize, Span), SymbolId>) -> Self {
+    pub fn new(model: &Model<'_>, file: usize, module: &Module, symbols: &HashMap<(usize, Span), SymbolId>) -> Self {
         let mut walk = Walk {
-            program,
+            model,
+            program: model.program,
             file,
             symbols,
             closures: Vec::new(),
@@ -45,6 +61,8 @@ impl Captures {
             update: false,
             events: Vec::new(),
             this: HashSet::new(),
+            classes: Vec::new(),
+            names: HashMap::new(),
         };
         walk_module(&mut walk, module);
         walk.resolve()
@@ -53,6 +71,11 @@ impl Captures {
     /// What the function at `span` takes from outside.
     pub fn of(&self, span: Span) -> &[SymbolId] {
         self.free.get(&span).map_or(&[], Vec::as_slice)
+    }
+
+    /// The name the code of the class at `span` has for it.
+    pub fn own_name(&self, span: Span) -> Option<SymbolId> {
+        self.names.get(&span).copied()
     }
 
     /// Whether the function at `span` is an arrow that uses the `this` of the one around it.
@@ -107,11 +130,14 @@ struct Event {
     functions: Vec<usize>,
     /// The loops around it, outer first.
     loops: Vec<Span>,
+    /// For the name of a class in its own code, how many functions are around it up to the class.
+    own: Option<usize>,
     /// Whether it is in the update of a `for`, which writes the variable of the next iteration.
     update: bool,
 }
 
 struct Walk<'p> {
+    model: &'p Model<'p>,
     program: &'p Program,
     file: usize,
     symbols: &'p HashMap<(usize, Span), SymbolId>,
@@ -123,14 +149,25 @@ struct Walk<'p> {
     update: bool,
     events: Vec<Event>,
     this: HashSet<Span>,
+    /// The classes around the walk that have a name, each with the position of its closure in [`Walk::functions`].
+    classes: Vec<(SymbolId, usize)>,
+    names: HashMap<Span, SymbolId>,
 }
 
 impl Walk<'_> {
     fn event(&mut self, symbol: Option<SymbolId>, kind: Kind, at: u32) {
         let local = |s: &SymbolId| matches!(self.program.symbols[*s].kind, SymbolKind::Local | SymbolKind::Parameter);
-        let Some(symbol) = symbol.filter(local) else { return };
+        let Some(symbol) = symbol.filter(local).filter(|s| self.has_value(*s)) else { return };
         let (functions, loops) = (self.functions.clone(), self.loops.clone());
-        self.events.push(Event { symbol, kind, at, functions, loops, update: self.update });
+        let class = self.classes.iter().rev().find(|(s, _)| *s == symbol).filter(|_| kind != Kind::Declare);
+        let own = class.map(|(_, position)| position + 1);
+        self.events.push(Event { symbol, kind, at, functions, loops, own, update: self.update });
+    }
+
+    /// Whether the program keeps a value for `symbol`: a class that is not declared in a function has none.
+    fn has_value(&self, symbol: SymbolId) -> bool {
+        let class = self.model.class_of(symbol).and_then(|class| self.model.classes[class].as_ref());
+        class.is_none_or(|info| info.is_local)
     }
 
     fn declare(&mut self, pat: &Pat, at: u32) {
@@ -171,6 +208,17 @@ impl Walk<'_> {
     fn use_this(&mut self) {
         let around = self.functions.iter().rev().map(|id| &self.closures[*id]);
         self.this.extend(around.take_while(|c| c.arrow).map(|c| c.span));
+    }
+
+    /// Walks a class, whose environment captures what its code uses: one more function around that code. `name` is the
+    /// one its code has for it.
+    fn class_code(&mut self, class: &Class, name: Option<&Ident>) {
+        let symbol = name.and_then(|ident| self.symbols.get(&(self.file, ident.span)).copied());
+        self.names.extend(symbol.map(|symbol| (class.span, symbol)));
+        let depth = self.classes.len();
+        self.classes.extend(symbol.map(|symbol| (symbol, self.functions.len())));
+        self.enter(class.span, class.span.lo.0, &[], |w| walk_class(w, class));
+        self.classes.truncate(depth);
     }
 
     fn within_loop(&mut self, span: Span, walk: impl FnOnce(&mut Self)) {
@@ -234,9 +282,19 @@ impl Walk<'_> {
     fn resolve(self) -> Captures {
         let declarations = self.events.iter().filter(|e| e.kind == Kind::Declare);
         let declared: HashMap<SymbolId, &Event> = declarations.map(|e| (e.symbol, e)).collect();
-        let mut out = Captures { this: self.this, ..Captures::default() };
+        let mut out = Captures { this: self.this, names: self.names, ..Captures::default() };
         let mut captured: HashMap<SymbolId, Vec<usize>> = HashMap::new();
         for event in &self.events {
+            if let Some(position) = event.own {
+                for function in &event.functions[position..] {
+                    let free = out.free.entry(self.closures[*function].span).or_default();
+                    let name = own_name(self.program, event.symbol);
+                    if !free.contains(&name) {
+                        free.push(name);
+                    }
+                }
+                continue;
+            }
             let Some(declaration) = declared.get(&event.symbol) else { continue };
             let inner = &event.functions[declaration.functions.len()..];
             let Some(outer) = inner.first() else { continue };
@@ -297,10 +355,18 @@ impl<'a> Visit<'a> for Walk<'_> {
         match decl {
             Decl::Fn(function) => self.declare_name(&function.ident, self.block),
             Decl::Var(vars) => self.declare_vars(vars),
+            Decl::Class(class) => self.declare_name(&class.ident, class.class.span.hi.0),
             Decl::Using(using) => using.decls.iter().for_each(|d| self.declare(&d.name, d.span.hi.0)),
             _ => {}
         }
+        if let Decl::Class(class) = decl {
+            return self.class_code(&class.class, Some(&class.ident));
+        }
         walk_decl(self, decl);
+    }
+
+    fn class(&mut self, class: &'a Class) {
+        self.class_code(class, None);
     }
 
     fn function(&mut self, function: &'a Function) {
@@ -330,6 +396,7 @@ impl<'a> Visit<'a> for Walk<'_> {
                     walk_expr(w, expr);
                 });
             }
+            Expr::Class(class) => return self.class_code(&class.class, class.ident.as_ref()),
             Expr::This(_) | Expr::SuperProp(_) => self.use_this(),
             Expr::Call(call) if matches!(call.callee, Callee::Super(_)) => self.use_this(),
             Expr::Fn(function) => {

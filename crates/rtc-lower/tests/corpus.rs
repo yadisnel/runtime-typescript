@@ -6,6 +6,8 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
+use rtc_analysis::analyze;
+use rtc_analysis::parallel::Here;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::{verify, verify_scheduled};
@@ -37,7 +39,10 @@ fn lowered(text: &str, options: Options) -> Lowered {
     let checked = check(&inputs);
     let errors: Vec<_> = checked.diagnostics.iter().map(|d| (d.code, &d.message)).collect();
     assert!(errors.is_empty(), "{errors:?}");
-    lower(&checked.program, &inputs, options)
+    let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
+    let handlers = vec![(main, "run".to_owned())];
+    let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
+    lower(analysis, &inputs, options)
 }
 
 #[test]
