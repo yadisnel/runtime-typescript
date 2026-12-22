@@ -1,0 +1,10 @@
+error[strict::for-in]: 'for…in' walks the keys of an object at run time
+ --> src/main.ts:2:1
+  |
+2 | for (const key in totals) {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ 'for…in' loop
+  |
+  = help: Use `for…of` over `Object.keys(value)`, or over a map.
+  |   for (const key of Object.keys(totals)) {
+
+1 error

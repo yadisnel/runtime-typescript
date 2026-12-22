@@ -1,0 +1,9 @@
+error[module::ambiguous]: `./util` names src/util.ts and src/util/index.ts; write the one you mean
+ --> src/main.ts:1:24
+  |
+1 | import { helper } from "./util";
+  |                        ^^^^^^^^
+  |
+  = help: Rename one of the files, or write the extension in the import.
+
+1 error

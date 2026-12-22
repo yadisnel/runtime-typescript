@@ -14,7 +14,12 @@ fn a_literal_shows_as_its_primitive_unless_the_target_holds_literals() {
         ("export const e: 1 | 2 = 3;\n", "Type '3' is not assignable to type '1 | 2'."),
         ("export const x: boolean = 1;\n", "Type 'number' is not assignable to type 'boolean'."),
         ("export const z: boolean | \"a\" = 2;\n", "Type '2' is not assignable to type '\"a\" | boolean'."),
-        ("export const n: string | undefined = 4;\n", "Type '4' is not assignable to type 'string | undefined'."),
+        // `null` and `undefined` are left out of the target when one type is left and the source is neither.
+        ("export const n: string | undefined = 4;\n", "Type 'number' is not assignable to type 'string'."),
+        ("export const m: string | null | undefined = 4;\n", "Type 'number' is not assignable to type 'string'."),
+        ("export const o: 1 | undefined = 4;\n", "Type '4' is not assignable to type '1'."),
+        ("export const i: string | undefined = null;\n", "Type 'null' is not assignable to type 'string | undefined'."),
+        ("export const l: boolean | undefined = 4;\n", "Type '4' is not assignable to type 'boolean | undefined'."),
         (
             "export function f(x: number): void {}\nf(\"z\");\n",
             "Argument of type 'string' is not assignable to parameter of type 'number'.",
@@ -105,4 +110,43 @@ fn a_star_export_of_an_export_assignment_is_reported_at_the_module() {
         .map(|d| (d.start, d.end))
         .collect();
     assert_eq!(found, vec![(23, 35), (51, 63)]);
+}
+
+#[test]
+fn a_type_keeps_the_name_it_was_declared_with() {
+    let types = "interface A { a: string }\ntype B = A;\ntype U = \"p\" | \"q\";\ntype V = U;\ntype N = number;\n\
+        type L = \"lit\";\nenum E { X, Y }\ntype M = E.X;\nclass C { z = 1; }\ntype D = C;\n";
+    let cases = [
+        ("B = 1", "Type 'number' is not assignable to type 'A'."),
+        ("U = 1", "Type '1' is not assignable to type 'U'."),
+        ("V = 1", "Type '1' is not assignable to type 'U'."),
+        ("N = \"\"", "Type 'string' is not assignable to type 'number'."),
+        ("L = 1", "Type '1' is not assignable to type '\"lit\"'."),
+        ("M = \"\"", "Type '\"\"' is not assignable to type 'E.X'."),
+        ("E = \"\"", "Type '\"\"' is not assignable to type 'E'."),
+        ("D = 1", "Type 'number' is not assignable to type 'C'."),
+    ];
+    for (declared, want) in cases {
+        assert_eq!(messages(&format!("{types}export const v: {declared};\n")), [want], "{declared}");
+    }
+}
+
+#[test]
+fn a_misspelt_type_is_told_the_closest_one() {
+    let types = "interface Abcd { a: string }\ninterface Other { a: string }\n";
+    let cases = [
+        ("function f<Item>(a: Itm): void {}", "Cannot find name 'Itm'. Did you mean 'Item'?"),
+        ("type T = strng;", "Cannot find name 'strng'. Did you mean 'string'?"),
+        ("type T = Strng;", "Cannot find name 'Strng'. Did you mean 'String'?"),
+        ("type T = Prmise<number>;", "Cannot find name 'Prmise'. Did you mean 'Promise'?"),
+        ("type T = Recrd<string, number>;", "Cannot find name 'Recrd'. Did you mean 'Record'?"),
+        ("type T = Mpa<string, number>;", "Cannot find name 'Mpa'."),
+        ("type T = Abc;", "Cannot find name 'Abc'. Did you mean 'Abcd'?"),
+        // The scope nearest to the name has the last word, whatever is closer outside it.
+        ("function f<Othar>(a: Othr): void {}", "Cannot find name 'Othr'. Did you mean 'Othar'?"),
+        ("type T = u46;", "Cannot find name 'u46'."),
+    ];
+    for (declared, want) in cases {
+        assert_eq!(messages(&format!("{types}export {declared}\n")), [want], "{declared}");
+    }
 }

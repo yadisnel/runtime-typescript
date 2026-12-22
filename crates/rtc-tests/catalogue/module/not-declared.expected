@@ -1,0 +1,9 @@
+error[module::not-declared]: `express` is not a dependency of rt.toml; `express` is an npm package, and rt does not use npm packages: for what it does, use rt:http
+ --> src/main.ts:1:21
+  |
+1 | import express from "express";
+  |                     ^^^^^^^^^
+  |
+  = help: Run `rt add` with its name, or use the standard module the message suggests.
+
+1 error

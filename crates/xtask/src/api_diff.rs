@@ -282,7 +282,7 @@ pub fn library(std: &Path) -> Result<BTreeMap<String, Api>, String> {
         let links = imports(module).into_iter().filter_map(|import| to(import.specifier)).collect();
         program.push(Linked { file: File { name, text }, module: parsed.program, imports: links });
     }
-    let checked = check_linked(program);
+    let checked = check_linked(program, rt_cli::templates::RT_ENV);
     if let Some(error) = checked.diagnostics.first() {
         return Err(format!("std/{} does not check: {}", files[error.file].0, error.message));
     }

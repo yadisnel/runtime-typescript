@@ -1,0 +1,9 @@
+error[strict::shared-mutation]: a getter of the shared object 'SETTINGS' writes module-level data
+ --> src/main.ts:4:5
+  |
+4 |     reads++;
+  |     ^^^^^^^ writes 'reads', of which each core has its own copy
+  |
+  = help: Keep the accessor free of changes, and keep the state in a variable of the module.
+
+1 error

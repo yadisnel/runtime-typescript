@@ -153,7 +153,7 @@ impl Checker {
         let params = self.types.generic_params(generic);
         let mut map: Vec<(u32, TypeId)> = Vec::new();
         for (i, param) in params.into_iter().enumerate() {
-            let default = self.type_params[param as usize].default.unwrap_or(well_known::UNKNOWN);
+            let default = self.type_param(param).default.unwrap_or(well_known::UNKNOWN);
             let ty = args.get(i).copied().unwrap_or_else(|| self.types.substitute(default, &map));
             map.push((param, ty));
         }

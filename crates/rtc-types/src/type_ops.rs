@@ -5,8 +5,8 @@
 //! error type, which relates to everything.
 
 use rtc_swc::ast::{
-    TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsMappedType, TsTplLitType, TsType,
-    TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
+    TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsMappedType, TsTplLitType,
+    TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
 };
 
 use crate::binder::Checker;
@@ -236,8 +236,8 @@ impl Checker {
         let ty = self.types.expand(ty);
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
         // An index signature, an array an interface extends or members left out give keys rt does not list.
-        let written = |p: &Property| !crate::library::is_hidden(&p.name);
-        if properties.iter().any(|p| !written(p) && p.name != crate::library::CLASS) {
+        let written = |p: &Property| !crate::intern::is_signature_key(&p.name);
+        if properties.iter().any(|p| !written(p) && p.name != crate::inferred_members::CLASS) {
             return well_known::ERROR;
         }
         let names: Vec<TypeId> =
@@ -422,6 +422,9 @@ impl Checker {
             .iter()
             .map(|q| q.cooked.as_ref().map(|c| c.to_string_lossy().into_owned()).unwrap_or_default())
             .collect();
+        for (part, hole) in template.types.iter().zip(&holes) {
+            self.check_text(part, *hole);
+        }
         // Every text the holes' literals can make, one string literal each; a hole that is not a literal makes a
         // string rt does not describe further.
         let mut texts = vec![quasis.first().cloned().unwrap_or_default()];
@@ -441,6 +444,30 @@ impl Checker {
         let literals: Vec<TypeId> =
             texts.into_iter().map(|text| self.types.intern(Type::StringLiteral(text))).collect();
         self.types.union(&literals)
+    }
+
+    /// TS2322 at a part of a template type that has no text: an object, a symbol, `unknown`.
+    fn check_text(&mut self, part: &TsType, ty: TypeId) {
+        use well_known::{BIGINT, BOOLEAN, NULL, NUMBER, STRING, UNDEFINED};
+        let texts = self.types.union(&[STRING, NUMBER, BIGINT, BOOLEAN, NULL, UNDEFINED]);
+        let shown = match part {
+            TsType::TsKeywordType(keyword) if keyword.kind == TsKeywordTypeKind::TsObjectKeyword => "object".to_owned(),
+            // The keys of an array or of a type parameter may be symbols.
+            TsType::TsTypeOperator(operator)
+                if operator.op == TsTypeOperatorOp::KeyOf
+                    && (matches!(operator.type_ann.as_ref(), TsType::TsArrayType(_) | TsType::TsTupleType(_))
+                        || self.types.mentions_param(ty)) =>
+            {
+                "string | number | symbol".to_owned()
+            }
+            _ if self.assignable(ty, texts) => return,
+            _ => self.types.display(ty),
+        };
+        let message = format!(
+            "Type '{shown}' is not assignable to type 'string | number | bigint | boolean | null | undefined'."
+        );
+        let at = rtc_swc::common::Spanned::span(part);
+        self.report_numbered(crate::codes::NOT_ASSIGNABLE, 2322, at, message);
     }
 
     /// The texts of a literal type or a union of them, as a template literal type writes them; `None` when a member

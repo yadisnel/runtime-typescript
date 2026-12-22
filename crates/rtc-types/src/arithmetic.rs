@@ -40,7 +40,7 @@ enum Kind {
 impl Checker {
     /// The type of `left op right`; the error type when an operand does not fit, which is reported.
     pub(crate) fn operate(&mut self, operation: Operation, left: Operand, right: Operand) -> TypeId {
-        let unchecked = |ty: TypeId| ty == well_known::ERROR || ty == well_known::UNKNOWN;
+        let unchecked = |ty: TypeId| ty == well_known::ERROR;
         if operation.op == BinaryOp::Add {
             return self.addition(operation, left, right);
         }
@@ -101,7 +101,7 @@ impl Checker {
         if [left.ty, right.ty].iter().any(|ty| self.is_kind(*ty, Kind::Text)) {
             return well_known::STRING;
         }
-        if [left.ty, right.ty].iter().any(|ty| [well_known::ERROR, well_known::UNKNOWN].contains(ty)) {
+        if [left.ty, right.ty].contains(&well_known::ERROR) {
             return well_known::ERROR;
         }
         self.report_operands(operation, left.ty, right.ty);
@@ -117,7 +117,7 @@ impl Checker {
 
     /// The operand of `++` or `--`, which gives a number or a bigint: TS2356 for any other.
     pub(crate) fn stepped(&mut self, operand: Operand) -> TypeId {
-        let unchecked = [well_known::ERROR, well_known::UNKNOWN].contains(&operand.ty);
+        let unchecked = operand.ty == well_known::ERROR;
         if !unchecked && !self.is_arithmetic(operand.ty) {
             let message = "An arithmetic operand must be of type 'any', 'number', 'bigint' or an enum type.".to_owned();
             self.report_official(2356, operand.at, message);

@@ -1,0 +1,9 @@
+error[syntax::other]: await isn't allowed in non-async function
+ --> src/main.ts:2:10
+  |
+2 |   return await value;
+  |          ^^^^^
+  |
+  = help: Follow the message.
+
+1 error
