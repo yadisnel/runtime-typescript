@@ -1,8 +1,8 @@
 //! What compiled code does (012 SC-001): the functions of each `.ir` file of this folder, whose first lines say what
 //! some calls give, and the programs of `crates/rtc-tests/lower` and `crates/rtc-tests/std`, which give what they give
-//! in Node. Each file runs in a process of its own, this same executable with its path, on the architecture of the
-//! machine; both architectures compile it. The programs of `aborts` end the process, with the message their first line
-//! says.
+//! in Node, and those of `crates/rtc-tests/overflow`, lowered for each build. Each file runs in a process of its own,
+//! this same executable with its path, on the architecture of the machine; both architectures compile it. The programs of
+//! `aborts` end the process, with the message their first line says.
 
 mod cases;
 mod programs;
@@ -22,6 +22,9 @@ pub struct Test {
     pub expected: Vec<(String, String)>,
 }
 
+/// The second argument that runs a program lowered for a release build.
+const RELEASE: &str = "--release";
+
 const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
 /// The architecture of this machine.
 const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
@@ -33,12 +36,12 @@ fn compile(test: &Test, target: Target) -> Vec<ObjectFile> {
 }
 
 /// Runs the test of a file in this process and gives how many calls it checked.
-fn run(path: &Path) -> usize {
+fn run(path: &Path, release: bool) -> usize {
     let source = std::fs::read_to_string(path).expect("a test");
     let test = if path.extension().is_some_and(|e| e == "ir") {
         cases::read(&source)
     } else {
-        programs::read(&source, &path.with_extension("out"))
+        programs::read(&source, path, release)
     };
     for module in &test.program.modules {
         assert_eq!(rtc_ir::verify::verify(module), Ok(()), "{}", rtc_ir::printer::print(module));
@@ -69,19 +72,23 @@ fn files(dir: &Path, extension: &str) -> Vec<PathBuf> {
 fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     if Path::new(&argument).is_file() {
-        println!("{} calls", run(Path::new(&argument)));
+        println!("{} calls", run(Path::new(&argument), std::env::args().nth(2).is_some_and(|build| build == RELEASE)));
         return;
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let all = files(&root.join("tests/insts"), "ir").into_iter();
-    let programs =
-        ["../rtc-tests/lower", "../rtc-tests/std", "tests/insts/aborts"].map(|folder| files(&root.join(folder), "ts"));
-    let all = all.chain(programs.into_iter().flatten());
+    let folders = ["../rtc-tests/lower", "../rtc-tests/std", "../rtc-tests/overflow", "tests/insts/aborts"];
+    let programs = folders.map(|folder| files(&root.join(folder), "ts"));
+    let builds = |path: PathBuf| {
+        let release = programs::has_two_builds(&path).then(|| (path.clone(), RELEASE));
+        std::iter::once((path, "")).chain(release)
+    };
+    let all = all.chain(programs.into_iter().flatten()).flat_map(builds);
     let this = std::env::current_exe().expect("this executable");
     let mut failed = 0;
-    for path in all.filter(|path| path.to_string_lossy().contains(&*argument)) {
-        let output = Command::new(&this).arg(&path).output().expect("the test runs");
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
+    for (path, build) in all.filter(|(path, _)| path.to_string_lossy().contains(&*argument)) {
+        let output = Command::new(&this).arg(&path).arg(build).output().expect("the test runs");
+        let name = format!("{}{build}", path.file_name().unwrap_or_default().to_string_lossy());
         let source = std::fs::read_to_string(&path).expect("a test");
         let errors = String::from_utf8_lossy(&output.stderr);
         let aborted = programs::abort(&source).map(|end| !output.status.success() && errors.contains(end));
