@@ -1274,6 +1274,7 @@ impl Checker {
                     | Type::String
                     | Type::StringLiteral(_)
                     | Type::Number
+                    | Type::Native(_)
                     | Type::NumberLiteral(_)
                     | Type::Symbol
                     | Type::EnumMember { .. }

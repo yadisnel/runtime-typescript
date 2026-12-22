@@ -80,6 +80,8 @@ fn rejected_names() -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(suite("rejected"))
         .expect("the rejected folder")
         .filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".expected").map(str::to_owned))
+        // `numeric.rs` checks the programs of the `num::` codes, which need the names of the environment.
+        .filter(|name| !name.starts_with("num-"))
         .collect();
     names.sort();
     names

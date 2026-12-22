@@ -1,5 +1,5 @@
 //! The rejected programs of the strict suite (003 FR-004, SC-003) against the terminal format of 016: every
-//! `rejected/<name>.expected` starts with `error[strict::<name>]: `, its `-->` line points into `src/main.ts`, the source
+//! `rejected/<name>.expected` starts with its code, `error[strict::<name>]: ` or the `num::` one of `num-<name>`, its `-->` line points into `src/main.ts`, the source
 //! line it shows is that line of the program, its carets start at the column the `-->` line gives and stay within the
 //! line, and a `= help:` line follows. The runner compares the compiler's text with these files byte for byte, so a
 //! mistake here would hold the compiler to a wrong expectation.
@@ -13,7 +13,7 @@ fn rejected() -> PathBuf {
 /// Checks one `.expected` against its program; the reason it is malformed otherwise.
 fn check(name: &str, expected: &str, program: &dyn Fn(&str) -> Option<String>) -> Result<(), String> {
     let lines: Vec<&str> = expected.lines().collect();
-    let head = format!("error[strict::{name}]: ");
+    let head = format!("error[{}]: ", xtask::strict_suite::code_of(name));
     if !lines.first().is_some_and(|l| l.starts_with(&head) && l.len() > head.len()) {
         return Err(format!("the first line is not `{head}<message>`"));
     }

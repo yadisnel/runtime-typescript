@@ -202,6 +202,7 @@ pub fn is_core_value(model: &Model<'_>, ty: Option<TypeId>) -> bool {
                     | Type::String
                     | Type::StringLiteral(_)
                     | Type::Number
+                    | Type::Native(_)
                     | Type::NumberLiteral(_)
                     | Type::Boolean
                     | Type::BooleanLiteral(_)
