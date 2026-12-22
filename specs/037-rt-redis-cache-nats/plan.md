@@ -31,7 +31,7 @@ TypeScript APIs over protocol state machines in Rust driven by the engine's sock
 ```text
 std/redis/  std/cache/  std/nats/
 crates/rt-std-redis/src/{resp3.rs, pipeline.rs, cluster.rs, sentinel.rs}
-crates/rt-std-nats/src/{proto.rs, jetstream.rs}
+crates/rt-std-nats/src/{proto.rs, client.rs, servers.rs, nkey.rs, jetstream.rs, pull.rs, kv.rs}
 fuzz/targets/{resp3.rs, nats_protocol.rs}
 ```
 

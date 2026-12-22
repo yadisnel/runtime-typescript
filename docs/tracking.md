@@ -4,6 +4,19 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: the protocol of NATS (037)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. The Rust part of T009 and T010 is done; the sockets and `std/nats/` are not |
+| Tests | `rt-std-nats`, 27, green on macOS |
+| Not checked | Coverage, Miri, Linux and any server of NATS |
+
+The messages and the pair of keys of the tests are those of the documentation of NATS. The subject of a new consumer with
+a filter and the error 10037 of a key without a value have no source in the tests, so a server has to confirm them. The
+tests detect 24 changes made on purpose, one of them after a new case. The new target `nats_protocol` ran for 46 seconds
+and 2,020,169 inputs without a failure.
+
 ## 22-12-2026: the protocol of Redis (037)
 
 | Item | Result |
