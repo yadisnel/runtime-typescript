@@ -82,6 +82,10 @@ name = "rt-dwarf"
 version = "0.1.0"
 
 [[package]]
+name = "rt-encoding-core"
+version = "0.1.0"
+
+[[package]]
 name = "rt-engine"
 version = "0.1.0"
 
