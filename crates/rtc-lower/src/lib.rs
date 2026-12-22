@@ -40,6 +40,7 @@ pub mod preempt;
 mod recursive;
 mod runtime;
 mod ssa;
+pub mod stack_check;
 mod statics;
 mod stmts;
 mod strings;

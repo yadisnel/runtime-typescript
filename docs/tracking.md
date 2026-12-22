@@ -4,6 +4,24 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: copied and imported libraries (021, 027, 033)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 021 T001, 027 T001, 033 T001 |
+| Tests | `rt-hash`, `rt-deflate`, `rt-brotli`, `rt-encoding-core`, `rt-compress` and `rt-http-proto`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+The decoders were compared with another implementation on generated and damaged data: `rt-brotli` with the original
+`brotli` and with the C library of Node, `rt-encoding-core` with Python, and `rt-compress` with the C library of
+Zstandard 1.5.7. `rt-http-proto` passes the 147 cases of h2spec 2.6.0 (built from its source for macOS, against a test
+server outside the repository) and exchanged 7,000 messages with the clients of Node.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has one row for each defective file of the sources.
+- `cargo xtask check-deps` took any path with the letters `std::fs` for a use of files, such as `zstd::fse`.
+
 ## 22-12-2026: linking and the executable (013)
 
 | Item | Result |

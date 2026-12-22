@@ -1,0 +1,15 @@
+[package]
+name = "rt-encoding-core"
+description = "Base64, base64url and base32 of RFC 4648 and lower-case hexadecimal, copied from viuzi-encoding at 80a8d6f (D-046)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true

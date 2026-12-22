@@ -14,6 +14,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
+use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
 
 impl Checker {
@@ -107,7 +108,7 @@ impl Checker {
                     self.types.union(&[value, promise])
                 });
                 let ty = self.check_expr(&wait.arg, context);
-                self.awaited(ty)
+                self.awaited_at(ty, wait.span, Awaiting::Operand)
             }
             // A target of the error type (an auto-typed `let`) types nothing.
             Expr::Yield(value) => self.yield_expr(value, expected.is_some_and(|e| e != well_known::ERROR)),
@@ -662,7 +663,7 @@ impl Checker {
                 }
                 match self.keyed(object, index, &computed.expr, member.span) {
                     Some(ty) => ty,
-                    None => self.indexed(object, index),
+                    None => self.indexed(object, index, computed.expr.span()),
                 }
             }
             MemberProp::PrivateName(name) => {
@@ -703,12 +704,20 @@ impl Checker {
 
     /// The type of `object[index]`: an element of a tuple at a literal index, or an array or string element that
     /// may be `undefined` (`noUncheckedIndexedAccess`).
-    fn indexed(&mut self, object: TypeId, index: TypeId) -> TypeId {
+    fn indexed(&mut self, object: TypeId, index: TypeId, at: Span) -> TypeId {
         // A numeric enum's object reads a member's name by its value.
         if self.numeric_enum_objects.contains(&object)
             && matches!(self.types.get(index), Type::Number | Type::NumberLiteral(_))
         {
             return self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
+        }
+        if let Type::StringLiteral(name) = self.types.get(index).clone()
+            && matches!(
+                self.types.get(object),
+                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
+            )
+        {
+            return self.indexed_by_name(object, &name, at);
         }
         match self.types.get(object).clone() {
             Type::Tuple { elements, .. } => {
@@ -724,12 +733,26 @@ impl Checker {
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
             // A type parameter is indexed as its constraint.
             Type::Param(param) => match self.types.constraint(param) {
-                Some(constraint) if constraint != object => self.indexed(constraint, index),
+                Some(constraint) if constraint != object => self.indexed(constraint, index, at),
                 _ => well_known::ERROR,
             },
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
             _ => well_known::ERROR,
         }
+    }
+
+    /// `text["length"]`: the member of that name, or the element when the name is a position (`pair["0"]`); TS7015 for
+    /// any other name.
+    fn indexed_by_name(&mut self, object: TypeId, name: &str, at: Span) -> TypeId {
+        if let Some(position) = name.parse::<u32>().ok().filter(|position| position.to_string() == name) {
+            let position = self.types.intern(Type::NumberLiteral(f64::from(position).to_bits()));
+            return self.indexed(object, position, at);
+        }
+        self.property(object, name).unwrap_or_else(|| {
+            let message = "Element implicitly has an 'any' type because index expression is not of type 'number'.";
+            self.report_numbered(codes::IMPLICIT_ANY, 7015, at, message.to_owned());
+            well_known::ERROR
+        })
     }
 
     /// `object[index]` of an object: the property a literal names, or what an index signature gives.
@@ -801,6 +824,9 @@ impl Checker {
                 let apparent = self.apparent_utility(object);
                 if apparent == object { Some(well_known::ERROR) } else { self.property(apparent, name) }
             }
+            Type::Tuple { elements, .. } if name == "length" => u32::try_from(elements.len())
+                .ok()
+                .map(|length| self.types.intern(Type::NumberLiteral(f64::from(length).to_bits()))),
             Type::Tuple { elements, readonly } => {
                 let element = self.types.union(&elements);
                 self.array_member(element, readonly, name)
@@ -848,6 +874,9 @@ impl Checker {
             _ => Vec::new(),
         };
         let shown = self.types.display(object);
+        if let Some(text) = crate::annex_b::undeclared(shown == "Date", name) {
+            return self.report_labelled(crate::annex_b::ANNEX_B, 2339, at, text);
+        }
         if let Some(version) = crate::library::added_later(&shown, name) {
             let message = format!(
                 "Property '{name}' does not exist on type '{shown}'. Do you need to change your target library? Try changing the 'lib' compiler option to '{version}' or later."

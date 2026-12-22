@@ -5,6 +5,7 @@ pub mod build;
 pub mod check;
 pub mod clean;
 pub mod completions;
+pub mod debug;
 pub mod doctor;
 pub mod explain;
 pub mod fix;

@@ -5,6 +5,7 @@ its row has only its help.
 
 | Code | Rewrite | Conditions |
 | --- | --- | --- |
+| `strict::annex-b` | `trimLeft` becomes `trimStart`, `trimRight` becomes `trimEnd`, and `toGMTString` becomes `toUTCString` | The member is one of the three |
 | `strict::any` | `any` becomes `unknown` | None |
 | `strict::for-in` | `for (const k in value)` becomes `for (const k of Object.keys(value))` | The value is one expression, with no comma operator |
 | `strict::loose-equality` | `==` becomes `===`, and `!=` becomes `!==` | None |

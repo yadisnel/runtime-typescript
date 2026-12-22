@@ -1,6 +1,7 @@
-# The names the declaration files of TypeScript 7.0.2 declare for an rt project: its lib option ES2024,
-# ESNext.Disposable, DOM and DOM.Iterable, followed through their /// <reference lib> lines. Types first, then a
-# line ====, then values. Read from the lib.*.d.ts files of the npm package @typescript/typescript-darwin-arm64
+# The names the declaration files of TypeScript 7.0.2 declare for an rt project: its lib option ES2025,
+# ESNext.Array, ESNext.Disposable, ESNext.TypedArrays, DOM and DOM.Iterable, followed through their
+# /// <reference lib> lines. Types first, then a line ====, then
+# values. Read from the lib.*.d.ts files of the npm package @typescript/typescript-darwin-arm64
 # 7.0.2, the same files as the pinned Linux packages, under the Apache-2.0 license in typescript-lib.LICENSE.
 ANGLE_instanced_arrays
 ARIAMixin
@@ -535,6 +536,8 @@ FillMode
 FinalizationRegistry
 FinalizationRegistryConstructor
 FlatArray
+Float16Array
+Float16ArrayConstructor
 Float32Array
 Float32ArrayConstructor
 Float32List
@@ -949,7 +952,9 @@ Iterable
 IterableIterator
 IterationCompositeOperation
 Iterator
+IteratorConstructor
 IteratorObject
+IteratorObjectConstructor
 IteratorResult
 IteratorReturnResult
 IteratorYieldResult
@@ -1466,6 +1471,7 @@ Readonly
 ReadonlyArray
 ReadonlyMap
 ReadonlySet
+ReadonlySetLike
 ReadyState
 Record
 RecordingState
@@ -2181,6 +2187,7 @@ FileSystemFileHandle
 FileSystemHandle
 FileSystemWritableFileStream
 FinalizationRegistry
+Float16Array
 Float32Array
 Float64Array
 FocusEvent
@@ -2346,6 +2353,7 @@ Int8Array
 IntersectionObserver
 IntersectionObserverEntry
 Intl
+Iterator
 JSON
 KeyboardEvent
 KeyframeEffect

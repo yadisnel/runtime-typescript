@@ -211,6 +211,7 @@ impl Runtime {
         }
         install_panic_hook();
         rt_engine::engine::util::backtrace::set_frame_note(rt_abi::backtrace::note);
+        rt_engine::engine::util::backtrace::set_fault_note(rt_abi::stack::explain_fault);
         crate::hooks::freeze();
         crate::memory::set_limit(self.plan.memory_per_core);
         // Started from the calling thread before the engine pins it, so the pool threads keep the process's CPUs.

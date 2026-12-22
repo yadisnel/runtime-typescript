@@ -114,7 +114,7 @@ Acceptance scenarios:
 - **FR-017**: `Error.prototype.toString`, `name`, `message`, `cause`, `errors` (on `AggregateError`) and `code` follow
   ECMAScript and the contract.
 - **FR-018**: Functions in a cycle of the call graph check the stack pointer against the core's stack limit in
-  their prologue and throw `RangeError` with code `ERR_STACK_OVERFLOW` when less than 64 KiB remain; any other overflow
+  their entry and throw `RangeError` with code `ERR_STACK_OVERFLOW` when less than 64 KiB remain; any other overflow
   (native code, runtime) hits the guard page of the core's stack and aborts the process with a message naming the
   core and the last TypeScript frame.
 
@@ -129,8 +129,7 @@ Acceptance scenarios:
 ## Edge cases
 
 - An exception inside a `catch` while another is pending in `finally`: the newer exception wins, as in ECMAScript.
-- Stack overflow from deep recursion: the guard page of the core's stack is hit; the runtime turns the fault into a
-  `RangeError` `ERR_STACK_OVERFLOW` when the faulting frame is TypeScript code with an unwind entry, and aborts the
-  process with a clear message otherwise.
+- The stack of core 0 is that of the main thread, which grows up to the limit of the process (`ulimit -s`); the limit is
+  read when the core starts, and an unlimited stack counts as one of 8 MiB.
 - An error thrown during unwinding of another (a destructor in `using`): `SuppressedError` semantics of TypeScript 5.2,
   with `error` and `suppressed`.

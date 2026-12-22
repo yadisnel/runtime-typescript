@@ -83,6 +83,16 @@ fn joined<'t>(module: &Module, members: impl Iterator<Item = &'t Type>) -> Strin
     texts.collect::<Vec<_>>().join(" | ")
 }
 
+/// The type of the word that has a `bigint`, `null` or `undefined`. `lldb` gives a base type the name that C has for it,
+/// and keeps the name of a typedef, so these are typedefs.
+fn word(ty: &Type) -> Option<Type> {
+    match ty {
+        Type::BigInt => Some(Type::I64),
+        Type::Null | Type::Undefined => Some(Type::RawPtr),
+        _ => None,
+    }
+}
+
 impl<'a> Types<'a> {
     pub(super) fn new(module: &'a Module) -> Self {
         let shapes = (0..).zip(&module.shapes).map(|(id, _)| ShapeLayout::of(module, id)).collect();
@@ -107,13 +117,18 @@ impl<'a> Types<'a> {
             }
             Type::I1 => scalar(dw::DW_ATE_boolean),
             Type::I8 => scalar(dw::DW_ATE_unsigned),
-            Type::I16 | Type::I32 | Type::I64 | Type::BigInt => scalar(dw::DW_ATE_signed),
+            Type::I16 | Type::I32 | Type::I64 => scalar(dw::DW_ATE_signed),
             Type::F32 | Type::F64 => scalar(dw::DW_ATE_float),
-            Type::Null | Type::Undefined | Type::RawPtr => scalar(dw::DW_ATE_address),
+            Type::RawPtr => scalar(dw::DW_ATE_address),
             _ => None,
         };
         if let Some((encoding, size)) = base {
             let entry = base_type(out, &name, encoding, size);
+            self.known.insert(ty.clone(), Some(entry));
+            return Some(entry);
+        }
+        if let Some(word) = word(ty) {
+            let entry = self.renamed(out, &name, &word);
             self.known.insert(ty.clone(), Some(entry));
             return Some(entry);
         }
@@ -134,6 +149,16 @@ impl<'a> Types<'a> {
             self.value(out, ty, entry);
         }
         Some(entry)
+    }
+
+    /// A type with another name for the values of `ty`.
+    fn renamed(&mut self, out: &mut DwarfUnit, name: &str, ty: &Type) -> UnitEntryId {
+        let entry = new(out, dw::DW_TAG_typedef);
+        set_name(out, entry, name);
+        if let Some(ty) = self.of(out, ty) {
+            set(out, entry, dw::DW_AT_type, AttributeValue::UnitRef(ty));
+        }
+        entry
     }
 
     /// Fills the entry of a closure or of a union.
