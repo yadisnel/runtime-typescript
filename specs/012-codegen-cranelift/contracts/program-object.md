@@ -7,6 +7,7 @@ order of their initializers, and changes only when one of those does.
 | Symbol | Contents |
 | --- | --- |
 | `rt.type.<key>` | Two u32 in read-only memory: the id of the type, and how many ids it and its subclasses take from that one on |
+| `rt.type.promise` | Two u32 in read-only memory: the first id of the promises and how many there are |
 | `rt.vtable.<key>` | The vtable of the class (010 `contracts/layouts.md`) |
 | `rt_program_types` | The table of `TypeInfo::register_table` (011), in the section `.rt_types` |
 | `rt_program_init` | `extern "C-unwind" fn() -> *mut u8`: runs the initializers of the modules in order; the runtime calls it once per core. It gives null, or the promise of `rt:start#@init` when a module waits (009 FR-015) |
@@ -22,8 +23,8 @@ order of their initializers, and changes only when one of those does.
   and never their numbers, which are of one module. The arrays of strings are not in the table; the runtime makes them
   too, and their id is 3 (010).
 - A module gives the table the arrays and the promises that it makes and those that are members of its unions.
-- Ids start at 256 and follow the keys in alphabetical order, each class right before its subclasses. The arrays and the
-  tuples come after the rest, so that one range of ids has them all: `rt_value_is_array` looks for the id in it.
+- Ids start at 256 and follow the keys in alphabetical order, each class right before its subclasses. The promises
+  come after the rest, and the arrays and the tuples after them, so that one range of ids has them all: `rt_value_is_array` looks for the id in it.
   `instance_of` compares the id in the header with the range of the class.
 - `.rt_types` holds 32-bit words: the number of types and, for each one, its id, its size, the number of its pointers and
   their offsets, with the bit 0 set where the slot may hold something else. The bit 0 of the size is set in an array

@@ -216,6 +216,7 @@ fn print_op(op: &Op) -> String {
         Op::CallRuntime { function, args } => format!("call_runtime {}({})", name(function), values(args)),
         Op::PromiseNew { region, ty } => format!("promise_new.{} {ty}", region.suffix()),
         Op::PromiseWait { promise, state, resume } => format!("promise_wait {promise}, {state}, @{}", name(resume)),
+        Op::PromiseOf { promise, value } => format!("promise_of {promise}, {}", name(value)),
         Op::PromiseResolve { promise, value } => format!("promise_resolve {promise}{}", tail(*value)),
         Op::PromiseReject { promise, error } => format!("promise_reject {promise}, {error}"),
         Op::PreemptCheck => "preempt_check".to_owned(),

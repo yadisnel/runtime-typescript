@@ -3,8 +3,8 @@
 
 use rtc_analysis::escape::Region as Decision;
 use rtc_analysis::escape::ops::AllocationKind;
-use rtc_ir::inst::Region;
-use rtc_ir::{Op, Suspends, Type, Value};
+use rtc_ir::inst::{Region, UnaryOp};
+use rtc_ir::{Op, Signature, Suspends, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
@@ -12,6 +12,7 @@ use rtc_types::intern::TypeId;
 use crate::body::to;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::exceptions::Exit;
+use crate::promise_reads::CONVERTS;
 
 impl ModuleCx<'_> {
     /// The checker's type of the value of a promise of the type `id`; none for any other type.
@@ -25,13 +26,17 @@ impl ModuleCx<'_> {
         let ty = self.value_type(id, span)?;
         let value = |ty: Type| if let Type::Promise(inner) = ty { *inner } else { ty };
         let members: Vec<Type> = self.members(&ty).into_iter().map(value).collect();
+        Ok(self.settled_with(&members))
+    }
+
+    /// The type of the value of a promise that is settled with one of `values`.
+    pub fn settled_with(&mut self, values: &[Type]) -> Type {
         let nothing = |ty: &Type| matches!(ty, Type::Undefined | Type::Void);
-        if members.iter().all(nothing) {
-            return Ok(Type::Void);
+        if values.iter().all(nothing) {
+            return Type::Void;
         }
-        let held = members.into_iter().map(|ty| if nothing(&ty) { Type::Undefined } else { ty });
-        let held: Vec<Type> = held.collect();
-        Ok(self.union(&held))
+        let held: Vec<Type> = values.iter().map(|ty| if nothing(ty) { Type::Undefined } else { ty.clone() }).collect();
+        self.union(&held)
     }
 }
 
@@ -53,6 +58,45 @@ impl FunctionCx<'_, '_> {
         };
         let suspends = Suspends { promise: place(AllocationKind::Promise)?, state: place(AllocationKind::State)? };
         self.suspends = Some(suspends);
+        Ok(())
+    }
+
+    /// The promise `value` where one of type `target` is asked for. It is the same one: `promise_reads` converts its
+    /// value where something reads it.
+    pub fn shown_promise(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+        let made = self.ty(value);
+        if let Type::Promise(shown) = target
+            && **shown != Type::Void
+        {
+            let key = format!("{made} to {target}");
+            if !self.cx.adapters.contains_key(&key) {
+                let name = format!("{}{CONVERTS}{}", self.cx.out.name, self.cx.adapters.len());
+                self.cx.adapters.insert(key, name.clone());
+                let signature = Signature { params: vec![made.clone()], ret: (**shown).clone() };
+                crate::functions::emit(self.cx, name, span, &signature, None, |f, params| {
+                    f.converted(params[0], span)
+                })?;
+            }
+        }
+        Ok(self.cast(value, target))
+    }
+
+    /// Returns the value of `promise` as the function gives it.
+    fn converted(&mut self, promise: Value, span: Span) -> Lower<()> {
+        let value = match self.ty(promise) {
+            Type::Promise(ty) if *ty != Type::Void => {
+                self.body.emit(Op::Unary { op: UnaryOp::PromiseValue, arg: promise }, *ty)
+            }
+            _ if !self.cx.fits(&Type::Undefined, &self.ret) => {
+                // A promise that is never fulfilled goes where one of any value is asked for.
+                self.body.end(Op::Unreachable);
+                return Ok(());
+            }
+            _ => self.undefined(),
+        };
+        let ret = self.ret.clone();
+        let value = self.convert(value, &ret, span)?;
+        self.body.end(Op::Return(Some(value)));
         Ok(())
     }
 
@@ -114,7 +158,8 @@ impl FunctionCx<'_, '_> {
             self.per_member(value, &Type::Undefined, |f, inner, _| f.return_value(inner, span).map(|()| None))?;
             return Ok(());
         };
-        if **settled != self.ret && self.ret != Type::Void && !self.cx.fits(settled, &self.ret) {
+        let fits = self.cx.members(settled).iter().all(|value| self.cx.fits(value, &self.ret));
+        if !matches!((&**settled, &self.ret), (Type::Void, _) | (_, Type::Void)) && !fits {
             return self.fail(span, format!("a promise of {settled} where the function gives {}", self.ret));
         }
         let known = self.followed.iter().position(|followed| *followed == ty);

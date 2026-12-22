@@ -37,6 +37,10 @@ impl FunctionCx<'_, '_> {
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
         }
+        if let (Type::Promise(_), Some(promise)) = (&source, self.cx.promise_in(target)) {
+            let shown = self.shown_promise(value, &promise, span)?;
+            return self.convert(shown, target, span);
+        }
         if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
             let held = if source.is_object() { Type::Ptr } else { any_closure() };
             // Code that asks for a function may adapt it.

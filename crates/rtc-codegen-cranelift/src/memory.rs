@@ -88,6 +88,10 @@ impl FunctionCx<'_, '_> {
             Op::MakeUnion { union, member, value } => self.make_union(*union, *member, *value),
             Op::UnionPayload { value, member } => self.union_payload(*value, *member),
             Op::InstanceOf { value, shape } => self.instance_of(*value, *shape),
+            Op::PromiseOf { promise, value } => {
+                let id = self.header_type(*promise);
+                Ok(vec![self.is_instance(id, &format!("promise<{value}>"))?])
+            }
             Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),
             op => self.calls(op, ty),
         }

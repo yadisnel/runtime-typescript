@@ -21,7 +21,7 @@ const FIRST_SLOT: usize = 2;
 /// The state of a promise that was rejected (010).
 const REJECTED: i64 = 2;
 
-/// Replaces every `async` function of `program`.
+/// Replaces every `async` function of `program`, and the reads of promises shown as others.
 ///
 /// # Panics
 ///
@@ -41,6 +41,7 @@ pub fn split(program: &mut Program) {
             position += count;
         }
     }
+    crate::promise_reads::change(program);
 }
 
 /// What an `async` function becomes.
@@ -451,7 +452,7 @@ impl<'c, 'm> Copy<'c, 'm> {
 }
 
 /// The type of each value of `function`.
-fn types_of(module: &Module, function: &Function) -> Vec<Type> {
+pub(crate) fn types_of(module: &Module, function: &Function) -> Vec<Type> {
     let mut typing = Typing::new(module, function);
     let mut types = BTreeMap::new();
     let of_blocks = function.blocks.iter().flat_map(|block| &block.params);

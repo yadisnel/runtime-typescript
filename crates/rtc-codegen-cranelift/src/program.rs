@@ -15,6 +15,7 @@ use rtc_cranelift::object::ObjectModule;
 use rtc_ir::Initializers;
 
 use crate::object::{At as _, object_module, param, type_entry};
+use crate::unions::ANY_PROMISE;
 
 /// The name of the program object.
 const NAME: &str = "@program";
@@ -56,6 +57,8 @@ impl Program {
             self.data(&format!("rt.type.{}", ty.entry.key), &constant(&type_entry(ty.id, ty.span)))?;
             self.vtable(ty)?;
         }
+        let (first, count) = table.promises();
+        self.data(&format!("rt.type.{ANY_PROMISE}"), &constant(&type_entry(first, count)))?;
         let mut types = constant(&table.encode());
         types.set_custom_section(".rt_types");
         // Nothing in the program object names the table: the runtime does.
