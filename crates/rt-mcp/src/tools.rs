@@ -16,7 +16,7 @@ use rt_project::pool::Threads;
 use rt_project::project::{Project, ProjectError};
 use rtc_diag::examples::{Example, examples};
 use rtc_diag::source_map::{LineIndex, Position};
-use rtc_diag::{Code, Report, Source, explain, json};
+use rtc_diag::{Code, Report, Source, equivalents, explain, json};
 use rtc_resolve::entries::EntryKind;
 use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::parse_file;
@@ -105,6 +105,14 @@ const SYMBOL: Shape = Shape::Record(&[
     Field::optional("example", Shape::Text, "An example."),
 ]);
 
+const EQUIVALENT: Shape = Shape::Record(&[
+    Field::needed("from", TEXTS, "The names of the API; a `*` is any name."),
+    Field::needed("framework", Shape::Text, "The framework it is from."),
+    Field::needed("rt", Shape::Text, "What rt has for it."),
+    Field::needed("example", Shape::Text, "A module that uses it."),
+    Field::needed("notes", Shape::Text, "What to know about it."),
+]);
+
 const ROUTE: Shape = Shape::Record(&[
     Field::needed("pattern", Shape::Text, "Its path, as `/users/:id`."),
     Field::needed("methods", TEXTS, "The methods it answers."),
@@ -162,6 +170,19 @@ pub const TOOLS: &[Tool] = &[
         output: Shape::Record(&[Field::needed("symbols", Shape::List(&SYMBOL), "What was found, the nearest first.")]),
         effect: Effect::Reads,
         run: documentation,
+    },
+    Tool {
+        name: "rt_equivalent",
+        title: "Find what rt has for an API",
+        description: "Tells what to use in rt for an API of another framework, as `useState` or `express.Router`.",
+        input: Shape::Record(&[Field::needed("from", Shape::Text, "The API, as `prisma.user.findMany`.")]),
+        output: Shape::Record(&[Field::needed(
+            "equivalents",
+            Shape::List(&EQUIVALENT),
+            "One for each framework that has an API of that name.",
+        )]),
+        effect: Effect::Reads,
+        run: equivalent,
     },
     Tool {
         name: "rt_type_at",
@@ -295,6 +316,24 @@ fn explanation(_: &Host, arguments: &Object) -> Result<Value, String> {
         Value::from(chosen.collect::<Vec<_>>().join("\n"))
     };
     Ok(object([("text", explain::explain(code).into()), ("wrong", shown(true)), ("right", shown(false))]))
+}
+
+fn equivalent(_: &Host, arguments: &Object) -> Result<Value, String> {
+    let api = text(arguments, "from").unwrap_or_default();
+    let rows = equivalents::find(api);
+    if rows.is_empty() {
+        return Err(equivalents::unknown(api));
+    }
+    let shown = rows.into_iter().map(|row| {
+        object([
+            ("from", Value::Array(row.from.iter().map(|name| (*name).into()).collect())),
+            ("framework", row.framework.into()),
+            ("rt", row.rt.into()),
+            ("example", row.example.into()),
+            ("notes", row.notes.into()),
+        ])
+    });
+    Ok(object([("equivalents", Value::Array(shown.collect()))]))
 }
 
 /// The code of an example, with the path of each file when it has several.

@@ -254,10 +254,14 @@ whose name has it, and then those whose documentation has it, 50 at most. An emp
 ### `rt_equivalent`
 
 ```ts
-tool rt_equivalent({ from: string }) → { rt: string; example: string; notes: string }
+tool rt_equivalent({ from: string }) → {
+  equivalents: { from: string[]; framework: string; rt: string; example: string; notes: string }[];
+}
 ```
 
 What to use in rt for an API of another framework (`useState`, `express.Router`, `prisma.user.findMany`, `z.object`), from the equivalence table of 016.
+A short name gives a row for each framework that has it: `findMany` is of Prisma and of Drizzle. An API that is not in
+the table is an error with the nearest names.
 
 ### `rt_type_at`
 

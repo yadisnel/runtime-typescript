@@ -18,14 +18,13 @@ Tests of each story come first and are seen to fail.
 ## Development with AI agents (D-055)
 
 - [ ] T008 scripted MCP session tests against `examples/fullstack`; fail first (FR-007, SC-004)
-- [ ] T009 `crates/rt-mcp/src/server.rs`: `rt mcp` over standard input and output and streamable HTTP with the tools `rt_check`, `rt_fix`, `rt_explain`, `rt_docs`, `rt_equivalent`, `rt_type_at` (FR-007)
+- [x] T009 `crates/rt-mcp/src/server.rs`: `rt mcp` over standard input and output and streamable HTTP with the tools `rt_check`, `rt_fix`, `rt_explain`, `rt_docs`, `rt_equivalent`, `rt_type_at` (FR-007)
 - [ ] T010 the tools `rt_routes`, `rt_server_functions`, `rt_test`, `rt_build`, `rt_run_route`, `rt_registry_search` with their annotations (FR-007)
 - [ ] T011 `crates/rt-mcp/src/resources.rs`: MCP resources `rt://` and prompts of `prompts/get` for routes, server functions, migrations and modules (FR-008)
 
-T009, T010 and T011 stay open until the specifications they depend on have what each part reads. `tools/list`,
+T010 and T011 stay open until the specifications they depend on have what each part reads. `tools/list`,
 `resources/list` and `prompts/list` have only what works:
 
-- `rt_equivalent` (T009) reads the table of equivalences of 016 T014.
 - `rt_server_functions` (T010), `rt://server-functions` and the prompt `add-server-function` (T011) need the server
   functions of 044.
 - `rt_test` and `rt_run_route` (T010) need the test runner and the test server of 055.
