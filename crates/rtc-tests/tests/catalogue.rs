@@ -12,9 +12,10 @@ use rtc_resolve::provider::MemoryProvider;
 use rtc_resolve::rules::Context;
 
 /// The codes whose program is not a text a page can hold, with the test that produces each.
-const ELSEWHERE: [(&str, &str); 9] = [
+const ELSEWHERE: [(&str, &str); 10] = [
     ("module::no-export", "crates/rtc-resolve/tests/rules.rs"),
     ("module::server-in-client", "crates/rtc-resolve/tests/graph.rs"),
+    ("project::lock", "crates/rt-cli/tests/lock.rs"),
     ("project::manifest", "crates/rt-cli/tests/manifest.rs"),
     ("project::tsconfig-drift", "crates/rt-cli/tests/check.rs"),
     ("syntax::invalid-utf8", "crates/rtc-syntax/tests/parse.rs"),

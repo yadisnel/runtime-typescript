@@ -80,7 +80,7 @@ rt clean [--global]
 rt doctor
 ```
 
-Checks the toolchain installation, the kernel version and io_uring availability, the glibc sysroot for `--libc gnu`, Docker and Rust when crates are used (060), and prints each result with a fix.
+Checks the toolchain installation, the kernel version and io_uring availability, the glibc sysroot for `--libc gnu`, Docker and Rust when crates are used (060), and prints each result with a fix. The exit code is 3 when something without which rt does not work is missing; what makes programs slower or leaves out one option is a warning.
 
 ### `rt info`
 
@@ -88,7 +88,7 @@ Checks the toolchain installation, the kernel version and io_uring availability,
 rt info [--json]
 ```
 
-Prints the toolchain version, ABI version, targets installed, cache sizes and the project's resolved configuration.
+Prints the toolchain version, ABI version, targets installed, cache sizes and the project's resolved configuration: each key of `rt.toml` with its value and each absent key whose default is in `contracts/manifest-schema.md`. The values of `database.*url`, `tls.storage_key` and `telemetry.*` print as `(hidden)`, because they may hold a password. Outside a project it prints the toolchain only.
 
 ### `rt completions`
 
@@ -142,7 +142,7 @@ version = 1
 [[crate]] name, version, checksum
 ```
 
-Written by the resolver (059); never edited by hand; `rt build --locked` fails when it would change.
+`version` is that of the format, and a file of a later format is refused. `source` is `registry+<address>`, `git+<address>#<commit>` or `path+<folder>`, `checksum` is `sha256:` with 64 digits, absent for a path, and `dependencies` has names. The packages, the crates and the dependencies are in order. A wrong file is `project::lock`. Written by the resolver (059); never edited by hand; `rt build --locked` fails when it would change.
 
 ### `rt-env.d.ts`
 
