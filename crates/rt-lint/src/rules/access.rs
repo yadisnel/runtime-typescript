@@ -1,6 +1,8 @@
 //! `lint::unauthorized-action` and `lint::draft-mode-unprotected`: what a request may do, and who checks it. Both follow
 //! the calls to the functions of the project.
 
+use std::collections::HashMap;
+
 use rtc_diag::{Code, Diagnostic};
 use rtc_swc::ast::{Callee, Decl, Expr, Function, ObjectPat, ObjectPatProp, Pat};
 use rtc_swc::common::{Span, Spanned};
@@ -78,6 +80,13 @@ fn draft_mode(functions: &Functions<'_, '_>, out: &mut Vec<Diagnostic>) {
     }
 }
 
+/// What a function did when it ran. The session it reads and its call of `authorize` stay in the [`Run`].
+#[derive(Clone, Copy)]
+struct Done {
+    checked: bool,
+    drafts: bool,
+}
+
 /// What runs from a piece of a module, in the order of the text.
 struct Run<'f, 'm, 'a> {
     functions: &'f Functions<'m, 'a>,
@@ -87,6 +96,9 @@ struct Run<'f, 'm, 'a> {
     from: Option<Span>,
     /// The functions entered so far.
     inside: Vec<Name<'a>>,
+    /// What each function did, by whether someone had checked who asks before it ran. In a recursion, it is what it did
+    /// the first time.
+    done: HashMap<(Name<'a>, bool), Done>,
     session: Option<Span>,
     authorized: bool,
     checked: bool,
@@ -94,12 +106,13 @@ struct Run<'f, 'm, 'a> {
 }
 
 impl<'f, 'm, 'a> Run<'f, 'm, 'a> {
-    const fn new(functions: &'f Functions<'m, 'a>, at: usize) -> Self {
+    fn new(functions: &'f Functions<'m, 'a>, at: usize) -> Self {
         Self {
             functions,
             at,
             from: None,
             inside: Vec::new(),
+            done: HashMap::new(),
             session: None,
             authorized: false,
             checked: false,
@@ -111,11 +124,19 @@ impl<'f, 'm, 'a> Run<'f, 'm, 'a> {
         if self.inside.contains(&name) {
             return;
         }
+        let key = (name, self.checked);
+        if let Some(done) = self.done.get(&key) {
+            self.checked = done.checked;
+            self.drafts.extend(self.from.filter(|_| done.drafts));
+            return;
+        }
+        let drafts = self.drafts.len();
         self.inside.push(name);
         let at = std::mem::replace(&mut self.at, name.0);
         Functions::enter(function, self);
         self.at = at;
         self.inside.pop();
+        self.done.insert(key, Done { checked: self.checked, drafts: self.drafts.len() > drafts });
     }
 
     fn module(&self) -> &'m Module<'a> {
