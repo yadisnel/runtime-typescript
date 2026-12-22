@@ -66,11 +66,28 @@ impl Checker {
             let ty = self.types.intern(Type::Param(*id));
             self.declare_type(&param.name.sym, ty);
         }
-        for (param, id) in decl.params.iter().zip(&ids) {
+        let reported = self.diagnostics.len();
+        self.read_constraints(decl, &ids);
+        // A constraint may read its own parameter or one after it: what counts is what they say once all are known.
+        if self.diagnostics.len() > reported {
+            self.diagnostics.truncate(reported);
+            self.read_constraints(decl, &ids);
+        }
+    }
+
+    /// The constraints and the defaults of the type parameters `ids` of `decl`.
+    fn read_constraints(&mut self, decl: &TsTypeParamDecl, ids: &[u32]) {
+        for (param, id) in decl.params.iter().zip(ids) {
             let circular = |ty: &TsType| self.declared.circular_constraints.contains(&(self.file, ty.span().lo));
             if let Some(constraint) = param.constraint.as_deref().filter(|ty| !circular(ty)) {
+                let compared = self.relations.cache.len();
                 let constraint = self.resolve(constraint);
+                let changed = self.types.constraint(*id) != Some(constraint);
                 self.types.set_constraint(*id, constraint);
+                // Reading it compared types whose parameters had other constraints, or none.
+                if changed && self.relations.cache.len() != compared {
+                    self.relations.forget();
+                }
             }
             if let Some(default) = &param.default {
                 let default = self.resolve(default);
@@ -174,13 +191,16 @@ impl Checker {
                 let default = self.type_param(*param).default.unwrap_or(well_known::UNKNOWN);
                 self.types.substitute(default, &map)
             };
-            if let (Some(constraint), Some(span)) = (self.types.constraint(*param), spans.get(i)) {
+            map.push((*param, ty));
+        }
+        // A constraint may name its own parameter and those after it.
+        for ((param, ty), span) in map.iter().zip(spans) {
+            if let Some(constraint) = self.types.constraint(*param) {
                 let constraint = self.types.substitute(constraint, &map);
-                if !self.assignable(ty, constraint) {
-                    self.report_unsatisfied(ty, constraint, *span);
+                if !self.assignable(*ty, constraint) {
+                    self.report_unsatisfied(*ty, constraint, *span);
                 }
             }
-            map.push((*param, ty));
         }
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
         if self.building_types || params.is_empty() {
@@ -325,7 +345,10 @@ impl Checker {
                 self.check_type_argument(*param, *given, &full, i);
             }
             let inferred = given.get(i).copied().or_else(|| map.iter().find(|(p, _)| p == param).map(|(_, t)| *t));
-            let constraint = self.types.constraint(*param);
+            let constraint = self.types.constraint(*param).map(|c| match inferred {
+                Some(ty) => self.types.substitute(c, &[full.as_slice(), &[(*param, ty)]].concat()),
+                None => c,
+            });
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
             let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
             let ty = inferred
@@ -358,12 +381,12 @@ impl Checker {
         instantiated
     }
 
-    /// TS2344 for a type argument written at a call that breaks the constraint of its parameter, with the arguments
-    /// before it in place.
+    /// TS2344 for a type argument written at a call that breaks the constraint of its parameter, with it and the
+    /// arguments before it in place.
     fn check_type_argument(&mut self, param: u32, given: TypeId, before: &[(u32, TypeId)], position: usize) {
         let Some(constraint) = self.types.constraint(param) else { return };
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
-        let constraint = self.types.substitute(constraint, before);
+        let constraint = self.types.substitute(constraint, &[before, &[(param, given)]].concat());
         if !self.assignable(given, constraint) {
             self.report_unsatisfied(given, constraint, span);
         }
@@ -576,6 +599,11 @@ impl Checker {
         for property in properties {
             if let Some(found) = from.iter().find(|p| p.name == property.name) {
                 self.infer(property.ty, found.ty, params, map);
+            } else if property.name == crate::intern::STRING_INDEX_KEY {
+                // An object without an index signature gives it the types of its properties together.
+                let own = from.iter().filter(|p| !crate::intern::is_signature_key(&p.name)).map(|p| p.ty);
+                let own = self.types.union(&own.collect::<Vec<_>>());
+                self.infer(property.ty, own, params, map);
             }
         }
         if let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) {
@@ -667,7 +695,9 @@ impl Checker {
             // An iterable is read by what it yields.
             (Type::Instance { generic, .. }, _) if self.is_iterable_generic(*generic) => self.iterable(source),
             (Type::Object { calls: a, .. }, Type::Object { calls: b, .. }) => a.is_empty() == b.is_empty(),
+            (Type::Object { .. }, Type::Instance { .. }) => self.types.has_members_of(shape, source),
             (Type::Array { .. } | Type::Tuple { .. }, Type::Array { .. } | Type::Tuple { .. }) => true,
+            (Type::Instance { .. }, Type::Object { .. }) => self.types.has_members_of(source, shape),
             _ => false,
         }
     }

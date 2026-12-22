@@ -744,3 +744,17 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   stops with an error when a stream passes it. The names of the C code stay, with their lints off in the `Cargo.toml`
   of the crate (D-056).
 - Affects: 021, 033, 045
+
+## D-071. The library a program names
+
+- Date and author: 22-12-2026, session, on 007 T021
+- Context: a name of the library of TypeScript without a declaration in rt read as the error type, which fits any use.
+  A program that named `document`, or that called `fetch` with wrong arguments, reached the lowering without a diagnostic.
+- Decision: the checker declares every name rt has. The names of the language are in `lib.d.ts` and `globals.d.ts`. The
+  names of 021 are in `web.d.ts`, with the elements and the events an island takes from the browser.
+  Each file is read when a program first names something of it. Any other name of the library is
+  `strict::missing-library`, and `tests/library_names.rs` goes through `lib-names.txt` and fails for a name that is
+  neither declared nor rejected. The contracts of 021 have the signatures of `web.d.ts`.
+- `ReadableStream.from` and the format `"brotli"` are declared although TypeScript 7.0.2 lacks them: the first is in the
+  Streams standard and the second is JD-017. The official compiler reports both until its library has them.
+- Affects: 003, 007, 019, 021

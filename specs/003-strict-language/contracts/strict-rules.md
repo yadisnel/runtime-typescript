@@ -74,6 +74,7 @@ program per accepted row and one rejected program per code.
 | Prototype mutation (`__proto__`, `Object.setPrototypeOf`, `X.prototype.m = …`, `Object.defineProperty`), and the members of `Object` that read a prototype, a descriptor or whether an object can change (`create`, `getPrototypeOf`, `getOwnPropertyNames`, `seal` and the rest) | `strict::prototype` | Composition or a subclass |
 | `Object.fromEntries`, `Object.groupBy` | `strict::index-signature` | `HashMap<string, T>` |
 | Members of Annex B of ECMAScript (`substr`, `escape`, `getYear`, `__defineGetter__`) | `strict::annex-b` | The member that replaces it |
+| A type or a value of the library of TypeScript that rt does not have (`XMLHttpRequest`, `document`, `localStorage`) | `strict::missing-library` | The module of rt that does the same, when there is one |
 | `Object.assign` onto an object | `strict::object-assign` | Object spread to a new object of a known type |
 | `require`, `import x = require()`, `export =` | `strict::require` | Static `import` |
 | Imports with a computed path | `strict::dynamic-import` | Static `import` |

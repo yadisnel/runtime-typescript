@@ -39,11 +39,19 @@ pub(crate) enum SymbolKind {
     Enum,
 }
 
+/// Whether the type a generic stands for is being settled, which settles the ones inside it only once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Settling {
+    #[default]
+    Idle,
+    Running,
+}
+
 /// What declarations being checked give the names they declare.
 #[derive(Debug, Default)]
 pub(crate) struct DeclaredState {
-    /// The scope of the library's declarations, once a program names one of them (`library.rs`).
-    pub library: Option<Scope>,
+    /// The scope of the declarations of each file of the library, once a program names one of them (`library.rs`).
+    pub library: [Option<Scope>; crate::library::FILES],
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -67,6 +75,8 @@ pub(crate) struct DeclaredState {
     /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
     /// are built first.
     pub pending_keys: HashMap<String, String>,
+    /// Whether the type a generic stands for is being settled.
+    pub settling: Settling,
     /// How many type literals the type being resolved is inside.
     pub type_literal_depth: usize,
     /// The names the imports of the program bind.
@@ -869,7 +879,7 @@ impl Checker {
             return array;
         }
         if self.is_utility(&name.sym) {
-            return self.utility(&name.sym, &args);
+            return self.written_utility(&name.sym, &args, &spans, reference.span);
         }
         if let Some(generic) = self.library_generic(&name.sym) {
             // A generic of the library stays an instance: `await`, generators and `for…of` read its arguments.

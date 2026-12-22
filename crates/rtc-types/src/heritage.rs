@@ -17,11 +17,6 @@ impl Checker {
         let mut properties: Vec<Property> = Vec::new();
         let mut calls = Vec::new();
         for clause in &interface.extends {
-            // The members of a type of the library that `lib.d.ts` does not declare are not known, so neither are those
-            // of the interface that takes them.
-            if self.is_undeclared_library_type(&clause.expr) {
-                return crate::intern::well_known::ERROR;
-            }
             let Some(parent) = self.heritage_type(clause) else { continue };
             match self.types.get(parent).clone() {
                 Type::Object { calls: inherited_calls, .. } => {
@@ -47,16 +42,6 @@ impl Checker {
             calls = my_calls;
         }
         self.types.object(properties, calls)
-    }
-
-    /// Whether an expression names a type that the library has and `lib.d.ts` does not declare.
-    fn is_undeclared_library_type(&mut self, expr: &Expr) -> bool {
-        let Expr::Ident(name) = expr else { return false };
-        crate::builtins::lib_type(&name.sym)
-            && self.lookup_type_name(&name.sym).is_none()
-            && self.named_type(name) == crate::intern::well_known::ERROR
-            && self.undeclared_generic(&name.sym).is_none()
-            && !matches!(&*name.sym, "Array" | "ReadonlyArray" | "Function")
     }
 
     /// The type a heritage clause names, instantiated by its type arguments; an unknown name is reported where the
@@ -255,12 +240,9 @@ impl Checker {
         }
         let Some(base) = info.base else { return };
         let base_info = self.classes[base as usize].clone();
-        let args: Vec<TypeId> =
-            class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
-        let map: Vec<(u32, TypeId)> =
-            base_info.construct.type_params.iter().copied().zip(args.iter().copied()).collect();
+        let map = self.base_argument_map(class, &base_info.construct.type_params);
         let theirs = self.inherit_this(base_info.instance, &map);
-        let shown: Vec<String> = args.iter().map(|a| self.types.display(*a)).collect();
+        let shown: Vec<String> = map.iter().map(|(_, ty)| self.types.display(*ty)).collect();
         let shown = if shown.is_empty() { base_info.name } else { format!("{}<{}>", base_info.name, shown.join(", ")) };
         if !self.mismatched_members(class, mine, theirs, (id, &shown)) {
             self.check_whole_base((id, base), (mine, theirs), name_span);

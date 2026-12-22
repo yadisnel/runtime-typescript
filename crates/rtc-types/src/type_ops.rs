@@ -1,6 +1,6 @@
 //! Type operators (007 T016, FR-001): `keyof`, `typeof`, indexed access `T[K]`, mapped types, conditional types,
-//! template literal types and the utility types of the library (`Partial`, `Required`, `Readonly`, `Pick`, `Omit`,
-//! `Record`, `NonNullable`, `Exclude`, `Extract`, `ReturnType`, `Parameters`, `InstanceType`). Over concrete types
+//! template literal types and the utility types of the library that read objects and unions (`Partial`, `Required`,
+//! `Readonly`, `Pick`, `Omit`, `Record`, `NonNullable`, `Exclude`, `Extract`; the others in `utility_types.rs`). Over concrete types
 //! they are evaluated as the official compiler evaluates them; over a type parameter still open they read as the
 //! error type, which relates to everything.
 
@@ -9,24 +9,8 @@ use rtc_swc::ast::{
     TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
 };
 
-use crate::binder::Checker;
+use crate::binder::{Checker, Settling};
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
-
-/// The utility types of the library this module evaluates.
-const UTILITIES: &[&str] = &[
-    "Partial",
-    "Required",
-    "Readonly",
-    "Pick",
-    "Omit",
-    "Record",
-    "NonNullable",
-    "Exclude",
-    "Extract",
-    "ReturnType",
-    "Parameters",
-    "InstanceType",
-];
 
 /// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
 pub(crate) const KEYOF: &str = "keyof";
@@ -37,13 +21,25 @@ const SETTLE_DEPTH: usize = 8;
 impl Checker {
     /// Whether `name` is a utility type of the library that the program does not declare itself.
     pub(crate) fn is_utility(&self, name: &str) -> bool {
-        UTILITIES.contains(&name) && self.lookup_type_name(name).is_none()
+        crate::utility_types::is_utility_name(name) && self.lookup_type_name(name).is_none()
     }
 
     /// `ty` with the utility types an instantiation gave types to worked out, inside unions, objects, arrays and
     /// tuples too.
     pub(crate) fn settle(&mut self, ty: TypeId) -> TypeId {
         self.settle_at(ty, 0)
+    }
+
+    /// [`Self::settle`] for the type a generic of the program stands for. Working a utility type out opens types too:
+    /// those are settled only where they are a utility type themselves, since a type whose members name it has no end.
+    pub(crate) fn settle_opened(&mut self, ty: TypeId) -> TypeId {
+        if self.declared.settling == Settling::Running && !matches!(self.types.get(ty), Type::Utility { .. }) {
+            return ty;
+        }
+        let outer = std::mem::replace(&mut self.declared.settling, Settling::Running);
+        let settled = self.settle(ty);
+        self.declared.settling = outer;
+        settled
     }
 
     fn settle_at(&mut self, ty: TypeId, depth: usize) -> TypeId {
@@ -121,14 +117,7 @@ impl Checker {
                 let keep = name == "Pick";
                 self.select(*object, |p| keys.contains(&p.name) == keep)
             }
-            ("Record", [keys, value]) => {
-                let names = self.literal_keys(*keys);
-                if names.is_empty() {
-                    return well_known::ERROR;
-                }
-                let properties = names.into_iter().map(|n| Property::new(n, *value)).collect();
-                self.object_of(properties)
-            }
+            ("Record", [keys, value]) => self.record(*keys, *value),
             ("NonNullable", [ty]) => {
                 let kept: Vec<TypeId> = self
                     .types
@@ -144,26 +133,9 @@ impl Checker {
                     self.types.members(*ty).into_iter().filter(|m| self.assignable(*m, *other) == keep).collect();
                 self.types.union(&kept)
             }
-            ("ReturnType", [function]) => self.signature_of(*function).map_or(well_known::ERROR, |s| s.ret),
-            ("Parameters", [function]) => match self.signature_of(*function) {
-                Some(signature) => {
-                    let signature = self.types.spread_params(&signature);
-                    self.types.tuple_of_params(&signature.params)
-                }
-                None => well_known::ERROR,
-            },
-            ("InstanceType", [class]) => match self.types.get(*class) {
-                Type::Class(id) => self.classes[*id as usize].instance,
-                _ => well_known::ERROR,
-            },
+            ("ThisType", [_]) => self.object_of(Vec::new()),
+            (_, [ty]) => self.distributed_utility(name, *ty),
             _ => well_known::ERROR,
-        }
-    }
-
-    fn signature_of(&self, function: TypeId) -> Option<Signature> {
-        match self.types.get(function) {
-            Type::Object { calls, .. } => calls.first().cloned(),
-            _ => None,
         }
     }
 

@@ -367,8 +367,24 @@ impl Checker {
             return truthy
                 .then(|| (symbol, self.types.intern(Type::Array { element: well_known::UNKNOWN, readonly: false })));
         }
-        let kept = self.filter(ty, |types, member| array(types, member) == truthy);
+        let opened = self.opened_arrays(ty);
+        let kept = self.filter(opened, |types, member| array(types, member) == truthy);
         Some((symbol, kept))
+    }
+
+    /// `ty` with the aliases among its members that name an array, a tuple or a union put in place: an alias that
+    /// names itself stays a reference.
+    fn opened_arrays(&mut self, ty: TypeId) -> TypeId {
+        let mut members = Vec::new();
+        for member in self.types.members(ty) {
+            let opened = self.types.expand(member);
+            match self.types.get(opened) {
+                Type::Union(_) => members.extend(self.types.members(opened)),
+                Type::Array { .. } | Type::Tuple { .. } => members.push(opened),
+                _ => members.push(member),
+            }
+        }
+        self.types.union(&members)
     }
 
     /// The symbol a name refers to and its type at this point.

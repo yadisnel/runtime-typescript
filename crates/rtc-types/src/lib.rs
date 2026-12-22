@@ -63,6 +63,7 @@ mod library;
 mod links;
 mod literal_freshness;
 mod merging;
+mod missing_names;
 mod module_aliases;
 mod modules;
 mod namespaces;
@@ -93,6 +94,7 @@ mod type_ops;
 mod unions;
 mod unknown_use;
 mod using;
+mod utility_types;
 mod variance;
 
 /// One module of the program: its name, as imports name it, and its text.
