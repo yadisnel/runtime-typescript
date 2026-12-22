@@ -26,7 +26,7 @@ Tests of each story come first and are seen to fail.
 - [x] T014 README template and check in `cargo xtask check-rtx` (FR-013)
 - [x] T015 `docs/decisions.md`: decision log entry template for stabilizations (FR-014)
 - [x] T016 `crates/xtask/src/check_rtx.rs`: release notes check for announced removals (FR-015)
-- [ ] T017 semantic versioning check of `rt:*` exports between releases in `cargo xtask api-diff` (FR-016)
+- [x] T017 semantic versioning check of `rt:*` exports between releases in `cargo xtask api-diff` (FR-016)
 - [x] T018 `rt rtx list` test (SC-006)
 
 ## Development with AI agents (D-055)

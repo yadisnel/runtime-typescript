@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod api_diff;
 pub mod check_deps;
 pub mod check_pinned;
 pub mod check_rtx;
@@ -30,7 +31,8 @@ use gates::{Shell, System};
 
 /// Help text printed on a usage error.
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
-fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, check-workflows, check-pinned, check-rtx";
+fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, check-workflows, check-pinned, check-rtx,
+api-diff [<tag>]";
 
 /// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
 pub const COMMANDS: &[&str] = &[
@@ -53,6 +55,7 @@ pub const COMMANDS: &[&str] = &[
     "check-workflows",
     "check-pinned",
     "check-rtx",
+    "api-diff",
 ];
 
 /// Turns any error into a message with its context: `ctx(fs::read(p), "origin")` fails with `origin: <error>`.
@@ -106,6 +109,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "miri" => run_miri(root, shell),
         "specs" => steps(gates::specs(root), shell),
         "check-deps" => run_check_deps(root),
+        "api-diff" => report("api-diff", api_diff::check(root, rest.first().map(String::as_str))),
         "check-rtx" => report("check-rtx", check_rtx::check(root, env!("CARGO_PKG_VERSION"))),
         "check-pinned" => report("check-pinned", check_pinned::check(root)),
         "check-workflows" => {

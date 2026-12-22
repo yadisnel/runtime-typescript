@@ -119,6 +119,9 @@ pub struct ModuleIr {
     pub imports: Vec<usize>,
     /// Its exported names, each with the type of its value, or the type it names.
     pub exports: Vec<(String, TypeId)>,
+    /// The exported names that are a value and also a type (a class, or a constant and an alias with one name), each
+    /// with that type.
+    pub exported_types: Vec<(String, TypeId)>,
     /// The exported names that have a value, each with its symbol.
     pub export_symbols: Vec<(String, SymbolId)>,
 }
