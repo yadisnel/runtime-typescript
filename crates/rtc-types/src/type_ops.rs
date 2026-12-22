@@ -11,7 +11,7 @@ use rtc_swc::ast::{
 
 use crate::binder::Checker;
 use crate::indexed_types::INDEXED;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
 
 /// The utility types of the library this module evaluates.
 const UTILITIES: &[&str] = &[
@@ -27,10 +27,17 @@ const UTILITIES: &[&str] = &[
     "ReturnType",
     "Parameters",
     "InstanceType",
+    FLAT_ARRAY,
 ];
 
 /// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
 pub(crate) const KEYOF: &str = "keyof";
+
+/// What `flat` gives an array of, by how many levels it flattens.
+const FLAT_ARRAY: &str = "FlatArray";
+
+/// The deepest level the library's `FlatArray` counts; a depth of type `number` goes through all of them.
+const MAX_FLAT_DEPTH: u32 = 20;
 
 /// How deep inside a type [`Checker::settle`] looks for utility types.
 const SETTLE_DEPTH: usize = 8;
@@ -69,17 +76,23 @@ impl Checker {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
             }
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.settle_at(e, next)).collect();
-                self.types.intern(Type::Tuple { elements, readonly })
+                self.types.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Object { properties, calls } => {
                 let properties =
                     properties.into_iter().map(|p| Property { ty: self.settle_at(p.ty, next), ..p }).collect();
+                let calls = calls.into_iter().map(|c| self.settle_signature(c, next)).collect();
                 self.types.intern(Type::Object { properties, calls })
             }
             _ => ty,
         }
+    }
+
+    fn settle_signature(&mut self, signature: Signature, depth: usize) -> Signature {
+        let params = signature.params.into_iter().map(|p| Parameter { ty: self.settle_at(p.ty, depth), ..p }).collect();
+        Signature { params, ret: self.settle_at(signature.ret, depth), ..signature }
     }
 
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
@@ -96,11 +109,12 @@ impl Checker {
     }
 
     /// A type operator, which waits only for the parts it reads, or a utility type that cannot be worked out yet: the error type for an argument that is one, and the utility
-    /// itself, waiting for the instantiation, over a type parameter.
+    /// itself, waiting for the instantiation, over a type parameter. `FlatArray` waits only for what it looks into.
     fn pending_utility(&mut self, name: &str, args: &[TypeId]) -> Option<TypeId> {
         match (name, args) {
             (INDEXED, [object, index]) => return Some(self.indexed_type(*object, *index)),
             (KEYOF, [object]) => return Some(self.keyof(*object)),
+            (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
             _ => {}
         }
         if args.contains(&well_known::ERROR) {
@@ -150,8 +164,8 @@ impl Checker {
             ("ReturnType", [function]) => self.signature_of(*function).map_or(well_known::ERROR, |s| s.ret),
             ("Parameters", [function]) => match self.signature_of(*function) {
                 Some(signature) => {
-                    let elements = signature.params.iter().map(|p| p.ty).collect();
-                    self.types.intern(Type::Tuple { elements, readonly: false })
+                    let signature = self.types.spread_params(&signature);
+                    self.types.tuple_of_params(&signature.params)
                 }
                 None => well_known::ERROR,
             },
@@ -163,7 +177,54 @@ impl Checker {
         }
     }
 
-    fn signature_of(&self, function: TypeId) -> Option<crate::intern::Signature> {
+    /// `FlatArray<A, D>`: what the arrays nested in `array` hold down to `depth` levels below it. With a depth of type
+    /// `number`, what they hold at each level.
+    fn flat_array(&mut self, array: TypeId, depth: TypeId) -> TypeId {
+        let levels = match self.types.get(depth) {
+            Type::NumberLiteral(bits) => (0..=MAX_FLAT_DEPTH).find(|d| f64::from(*d).to_bits() == *bits),
+            Type::Number => Some(MAX_FLAT_DEPTH),
+            Type::Param(_) => {
+                return self.types.intern(Type::Utility { name: FLAT_ARRAY.to_owned(), args: vec![array, depth] });
+            }
+            _ => None,
+        };
+        let Some(levels) = levels else { return well_known::ERROR };
+        let every = depth == well_known::NUMBER;
+        let mut found = Vec::new();
+        self.flatten(array, levels, every, &mut found);
+        self.types.union(&found)
+    }
+
+    /// Adds to `found` what is left of `ty`, a value at `levels` levels from the last one, once it is flattened. It
+    /// waits for the type of a type parameter it has to look into.
+    fn flatten(&mut self, ty: TypeId, levels: u32, every: bool, found: &mut Vec<TypeId>) {
+        for member in self.types.members(ty) {
+            let opened = self.opened(member);
+            let element = match self.types.get(opened).clone() {
+                Type::Array { element, .. } => element,
+                Type::Tuple { elements, .. } => self.types.union(&elements),
+                Type::Param(_) => {
+                    let depth = self.types.intern(Type::NumberLiteral(f64::from(levels).to_bits()));
+                    let depth = if every { well_known::NUMBER } else { depth };
+                    let args = vec![opened, depth];
+                    found.push(self.types.intern(Type::Utility { name: FLAT_ARRAY.to_owned(), args }));
+                    continue;
+                }
+                _ => {
+                    found.push(member);
+                    continue;
+                }
+            };
+            if levels == 0 || every {
+                found.push(element);
+            }
+            if levels > 0 {
+                self.flatten(element, levels - 1, every, found);
+            }
+        }
+    }
+
+    fn signature_of(&self, function: TypeId) -> Option<Signature> {
         match self.types.get(function) {
             Type::Object { calls, .. } => calls.first().cloned(),
             _ => None,
@@ -203,7 +264,7 @@ impl Checker {
     fn readonly_of(&mut self, ty: TypeId) -> TypeId {
         match self.types.get(ty).clone() {
             Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
-            Type::Tuple { elements, .. } => self.types.intern(Type::Tuple { elements, readonly: true }),
+            Type::Tuple { elements, shape, .. } => self.types.intern(Type::Tuple { elements, readonly: true, shape }),
             _ => well_known::ERROR,
         }
     }

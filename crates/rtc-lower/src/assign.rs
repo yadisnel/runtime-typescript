@@ -6,7 +6,7 @@ use rtc_swc::ast::{
     SimpleAssignTarget, UpdateExpr, UpdateOp,
 };
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{TypeId, well_known};
 use rtc_types::ir::SymbolId;
 
 use crate::class_env::ClassRef;
@@ -42,8 +42,15 @@ pub(crate) enum Reference {
         field: u32,
         ty: Type,
     },
+    /// A UTF-16 unit of a string, with the index as a `number`.
+    Unit {
+        text: Value,
+        at: Value,
+    },
     /// The length of an array.
     Length(Value),
+    /// The length of a string.
+    TextLength(Value),
     /// The length of a tuple.
     Size(usize),
 }
@@ -111,6 +118,17 @@ impl FunctionCx<'_, '_> {
                 }
                 Ok(Reference::Element { array: object, at, element: *element })
             }
+            Type::Str if written.as_deref() == Some("length") => Ok(Reference::TextLength(object)),
+            Type::Str => {
+                let MemberProp::Computed(computed) = &member.prop else {
+                    return self.fail(span, "this member of a string");
+                };
+                let at = self.expr(&computed.expr)?;
+                if self.ty(at) != Type::F64 {
+                    return self.fail(span, "an index that is not a `number`");
+                }
+                Ok(Reference::Unit { text: object, at })
+            }
             Type::Struct(shape) => {
                 let fields = &self.cx.out.shapes[shape as usize].fields;
                 if written.as_deref() == Some("length") {
@@ -140,6 +158,11 @@ impl FunctionCx<'_, '_> {
                 let length = self.length(*array);
                 Ok(self.as_number(length))
             }
+            Reference::TextLength(text) => {
+                let length = self.text_length(*text);
+                Ok(self.as_number(length))
+            }
+            Reference::Unit { text, at } => self.read_unit(*text, *at, span),
             Reference::Size(size) => Ok(self.number(f64::from(index(*size)))),
         }
     }
@@ -161,7 +184,13 @@ impl FunctionCx<'_, '_> {
                 self.store_field(*tuple, *field, value);
                 Ok(())
             }
-            Reference::Length(_) | Reference::Size(_) => self.fail(span, "a write of `length`"),
+            Reference::Length(array) => {
+                let value = self.fitted(value, &Type::F64, span)?;
+                self.write_length(*array, value);
+                Ok(())
+            }
+            Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),
+            Reference::TextLength(_) | Reference::Unit { .. } => self.fail(span, "a write into a string"),
         }
     }
 
@@ -182,6 +211,17 @@ impl FunctionCx<'_, '_> {
             _ => return self.fail(target.span(), "an assignment to this"),
         };
         Ok((reference, false))
+    }
+
+    /// The type of what an operator reads from a place.
+    fn target_type(&self, target: &SimpleAssignTarget) -> Lower<TypeId> {
+        match target {
+            SimpleAssignTarget::Ident(ident) => self.checked(&Expr::Ident(ident.id.clone())),
+            SimpleAssignTarget::Member(member) => self.checked(&Expr::Member(member.clone())),
+            SimpleAssignTarget::Paren(paren) => self.checked(&paren.expr),
+            SimpleAssignTarget::TsNonNull(inner) => self.checked(&inner.expr),
+            _ => self.fail(target.span(), "an assignment to this"),
+        }
     }
 
     /// The value an operator reads from a place. The checker refuses one that can be `null` or `undefined` there, unless
@@ -221,7 +261,8 @@ impl FunctionCx<'_, '_> {
         };
         let left = self.operand(&reference, asserted, span)?;
         let right = self.expr(&assign.right)?;
-        let value = self.operator(op, left, right, assign.span)?;
+        let types = [self.target_type(simple)?, self.checked(&assign.right)?];
+        let value = self.operator(op, [left, right], types, assign.span)?;
         self.store(&reference, value, span)?;
         Ok(value)
     }
@@ -260,7 +301,7 @@ impl FunctionCx<'_, '_> {
         let old = self.convert(old, &Type::F64, arg.span())?;
         let one = self.number(1.0);
         let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
-        let new = self.operator(op, old, one, update.span)?;
+        let new = self.operator(op, [old, one], [well_known::NUMBER; 2], update.span)?;
         self.store(&reference, new, arg.span())?;
         Ok(if update.prefix { new } else { old })
     }

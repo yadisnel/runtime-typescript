@@ -9,7 +9,8 @@ use std::collections::HashMap;
 
 use rtc_syntax::parse::{FileKind, parse_file};
 
-pub use library::ERRORS;
+pub use lang::text_of;
+use library::ERRORS;
 use links::Links;
 pub use rtc_syntax::walk;
 
@@ -40,6 +41,7 @@ mod enum_merges;
 mod enums;
 mod environment;
 mod evolving_arrays;
+mod exits;
 mod expando;
 mod field_cycles;
 mod field_types;
@@ -58,6 +60,7 @@ mod intersections;
 pub mod ir;
 mod jsx;
 mod keys;
+mod lang;
 mod late;
 mod late_returns;
 mod lib_types;
@@ -80,6 +83,7 @@ mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
+mod spreads;
 mod strict_calls;
 mod strict_rules;
 pub mod summary;
@@ -89,6 +93,7 @@ mod tagged;
 mod thenables;
 mod this_types;
 mod truthiness;
+pub mod tuples;
 mod type_env;
 mod type_names;
 mod type_ops;
@@ -230,8 +235,16 @@ fn check_with_links(
     let mut checker = binder::Checker::new(0);
     checker.links = links;
     let mut files = files.to_vec();
+    let written = files.len();
+    let core = lang::modules_for(&files);
+    for file in core {
+        checker.links.push(file.name, lang::imports(written));
+        modules.push(parse(&file));
+        files.push(file);
+    }
     if files.iter().any(|file| file.text.contains("Error")) {
         checker.declared.errors = Some(files.len());
+        checker.links.push(library::ERRORS_NAME, HashMap::new());
         files.push(File { name: library::ERRORS_NAME, text: ERRORS });
         modules.extend(files.last().map(parse));
     }
@@ -252,7 +265,7 @@ fn check_with_links(
     if errors.is_some_and(|errors| checker.modules.iter().all(|module| !module.imports.contains(&errors))) {
         modules.truncate(files.len() - 1);
     }
-    let program = typed_ir(&mut checker, modules);
+    let mut program = typed_ir(&mut checker, modules);
     let mut diagnostics = checker.diagnostics;
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
@@ -268,7 +281,8 @@ fn check_with_links(
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     let strict = strict_rules::check(&program, &texts, &diagnostics);
     diagnostics.extend(strict);
-    diagnostics.retain(|d| Some(d.file) != errors);
+    diagnostics.retain(|d| d.file < written);
+    lang::link(&mut program, diagnostics.is_empty());
     Checked { diagnostics, program }
 }
 

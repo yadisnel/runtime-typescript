@@ -296,8 +296,12 @@ impl<'p> Model<'p> {
         let symbol = self.resolve(symbol);
         let info = &self.program.symbols[symbol];
         let is_class = self.class_symbols.contains_key(&symbol);
-        if !is_class && self.is_global(symbol) && self.program.declares_errors(info.file) {
-            // The module of the error classes binds nothing else but the functions the runtime has.
+        if !is_class
+            && self.is_global(symbol)
+            && self.function_of(symbol).is_none()
+            && self.program.declares_natives(info.file)
+        {
+            // Those modules bind nothing else but the functions the runtime has.
             Named::Native(info.name.clone())
         } else if let Some(function) = self.function_of(symbol) {
             Named::Function(function)
@@ -308,6 +312,15 @@ impl<'p> Model<'p> {
         } else {
             Named::Native(self.program.symbols[symbol].name.clone())
         }
+    }
+
+    /// The member of arrays or strings that `function` is, when it is one of the language core (019).
+    #[must_use]
+    pub fn core_member(&self, function: FunctionId) -> Option<&str> {
+        let info = &self.functions[function];
+        let is_member = info.class.is_none() && self.program.is_core(info.node.file);
+        // The suffix tells apart the functions of one member.
+        is_member.then(|| info.name.split('$').next().unwrap_or_default())
     }
 
     /// The class `class` and its ancestors, the class first.

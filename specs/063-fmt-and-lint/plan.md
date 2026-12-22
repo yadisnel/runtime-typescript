@@ -28,8 +28,10 @@ A pretty printer over SWC's AST and lint passes over the typed IR.
 ## Structure
 
 ```text
-crates/rt-fmt/src/{lib.rs, doc.rs, print.rs, comments.rs}
-crates/rt-lint/src/{lib.rs, rules/}
+crates/rt-fmt/src/{lib.rs, doc.rs, render.rs, comments.rs, source.rs, same.rs, print/}
+crates/rt-lint/src/{lib.rs, module.rs, names.rs, nodes.rs, words.rs, rules/}
+crates/rt-cli/src/{linted.rs, cmd/fmt.rs, cmd/lint.rs, cmd/fix.rs}
+crates/xtask/src/gates.rs
 ```
 
 ## Performance budget

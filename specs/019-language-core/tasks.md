@@ -61,7 +61,9 @@ Each implementation task makes the selected test262 tests of its members pass; t
 ## Fuzzing (D-054)
 
 - [ ] T043 `fuzz/targets/json_parse.rs`, `regexp.rs`, `date_parse.rs`, `number_parse.rs`, with seed corpora, run by `cargo xtask fuzz` for 24 hours on both architectures before closing (FR-001)
+
 ## Phase 5: closing
 
 - [ ] T044 selected test262 tests at 100 % on both targets and builds; coverage of `std/lang/` and `rt-std-lang` at 95 % (SC-001)
 - [ ] T045 M1, once 030 and 038 exist: `crates/rtc-tests/lang/accepted/`: programs of several cores for the rt notes on them: lines of `console` that never mix, `setTimeout` on its core, and a different sequence of `Math.random` on each core (FR-001, FR-015)
+- [ ] T046 [US1] `crates/rtc-tests/std/`, then `crates/rtc-lower/src/`: a member of an array or of a string called on a value whose interface or union type also admits other objects, chosen by the type of the object when the program runs (FR-017)

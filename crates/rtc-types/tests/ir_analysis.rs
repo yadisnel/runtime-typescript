@@ -5,7 +5,7 @@
 use rtc_swc::ast::Expr;
 use rtc_swc::common::Spanned;
 use rtc_types::intern::{TypeId, well_known};
-use rtc_types::ir::Program;
+use rtc_types::ir::{Callee, Program};
 use rtc_types::walk::{Visit, walk_expr, walk_module};
 use rtc_types::{File, check};
 
@@ -109,16 +109,57 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
         "function pick(a: unknown, b?: unknown): unknown { return b ?? a; }\n",
         "const box = new Box(1).map<string>((v) => String(v));\nconst two = pick(true, \"b\");\nexport { box, two, Named };\n",
     ));
+    let generic = (0..u32::MAX).find(|g| program.types.generic_name(*g) == "Box").expect("the class");
+    assert!(program.types.mentions_param(program.types.generic_body(generic)));
     let mut found = Vec::new();
     for expr in exprs(&program, 0) {
         if let Some(arguments) = program.type_arguments_at(0, expr.span()) {
-            assert!(program.types.mentions_param(program.types.generic_body(0)));
             let shown: Vec<String> = arguments.arguments.iter().map(|a| program.types.display(*a)).collect();
             found.push(format!("{}={}", arguments.parameters.join(","), shown.join(",")));
         }
     }
     found.sort();
     assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=string", "U=string"]);
+}
+
+#[test]
+fn calls_of_array_methods_give_the_functions_of_std_lang_their_type_arguments() {
+    let program = one(concat!(
+        "const n = [1, 2];\nconst r: readonly string[] = [\"a\"];\nconst nested = [[1]];\n",
+        "const isOne = (v: number): v is 1 => v === 1;\n",
+        "export const all = [n.map((v) => `${v}`), r.flatMap((v) => [v.length]), n.reduce((a, b) => a + b),\n",
+        "  n.reduce((a, b) => a + b, 0), n.reduce((a, b) => a + b, \"\"), n.concat(3),\n",
+        "  n.filter(isOne), n.filter((v) => v > 1),\n",
+        "  nested.flat(), nested.map((row) => row.map((v) => v > 1))];\n",
+    ));
+    let mut found = Vec::new();
+    for expr in exprs(&program, 0) {
+        let Expr::Call(call) = expr else { continue };
+        let overload = match program.callee_of(0, call) {
+            Some(Callee::Overload(index)) => format!("#{index}"),
+            _ => String::new(),
+        };
+        let given = program.type_arguments_at(0, call.span).map_or(String::new(), |given| {
+            let shown: Vec<String> = given.arguments.iter().map(|a| program.types.display(*a)).collect();
+            format!("{}={}", given.parameters.join(","), shown.join(","))
+        });
+        found.push(format!("{overload}{given}"));
+    }
+    found.sort();
+    let expected = [
+        "T,Made=number[],number",
+        "T,S=number,1",
+        "T,S=number,number",
+        "T,U=number,boolean",
+        "T,U=number,number",
+        "T,U=number,string",
+        "T,U=number,string",
+        "T,U=number[],boolean[]",
+        "T,U=string,number",
+        "T=number",
+        "T=number",
+    ];
+    assert_eq!(found, expected);
 }
 
 #[test]
@@ -189,7 +230,7 @@ fn a_class_of_the_library_gives_its_constructor_to_the_class_that_extends_it() {
 
 #[test]
 fn the_module_of_the_error_classes_has_no_errors_and_joins_the_programs_that_use_one() {
-    assert_eq!(check(&[File { name: "errors.ts", text: rtc_types::ERRORS }]).diagnostics, []);
+    assert_eq!(check(&[File { name: "errors.ts", text: rtc_types::text_of("rt:errors.ts") }]).diagnostics, []);
     let modules = |text| check(&[File { name: "main.ts", text }]).program.modules.len();
     assert_eq!(modules("export const e = Error(\"called\");\n"), 2);
     assert_eq!(modules("export function f(e: Error): string { return e.message; }\n"), 1);

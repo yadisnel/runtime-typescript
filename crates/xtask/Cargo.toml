@@ -9,6 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+rt-x509 = { path = "../rt-x509" }
 rt-cli = { path = "../rt-cli" }
 rt-names = { path = "../rt-names" }
 rtc-syntax = { path = "../rtc-syntax" }

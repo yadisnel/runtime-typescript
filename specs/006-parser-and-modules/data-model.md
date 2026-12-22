@@ -8,7 +8,7 @@
 | path | path | Canonical, relative to its root (project, toolchain, dependency) |
 | root | `project` \| `std` \| `dependency(<name>@<version>)` \| `crate(<name>)` | |
 | kind | `source` \| `asset` \| `json` \| `declaration` | |
-| entry | none or `main` \| `page` \| `endpoint` \| `middleware` \| `layout` \| `config` \| `test` \| `server-functions` | |
+| entry | none or `main` \| `page` \| `endpoint` \| `middleware` \| `layout` \| `config` \| `test` \| `server-functions` \| `export` | |
 | route | pattern or none | `contracts/routes.md` |
 | server_only | bool | `*.server.ts` |
 | imports | list of (specifier, span, target id, kind `value` \| `type`, JSON attribute) | Static imports, re-exports with a source and `import("…")` types (kind `type`), in file order; `import()` calls of island code join with 043 T005 (D-059) |

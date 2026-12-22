@@ -1,0 +1,25 @@
+// Calls of the methods of an array that tsc refuses.
+const numbers = [1, 2, 3];
+const fixed: readonly number[] = numbers;
+numbers.map();
+numbers.map(1);
+numbers.map((n) => n.length);
+numbers.map((n: string) => n);
+numbers.reduce((sum, n) => sum + n, "");
+numbers.reduce((sum: string, n) => sum + n, 0);
+numbers.filter();
+numbers.filter(1);
+numbers.push("a");
+numbers.concat("a");
+numbers.indexOf("a");
+numbers.includes("a", 1);
+numbers.flat("a");
+numbers.with(0);
+numbers.sort((a, b) => a > b);
+numbers.splice();
+numbers.length = "a";
+fixed.push(1);
+fixed.sort();
+fixed.missing();
+numbers.mpa((n) => n);
+export {};

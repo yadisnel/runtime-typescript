@@ -1,0 +1,9 @@
+warning[lint::await-in-loop]: each turn of the loop waits for the one before
+ --> src/main.ts:3:5
+  |
+3 |     await get(id);
+  |     ^^^^^ one after another
+  |
+  = help: Start them together and wait for all: `await Promise.all(items.map(…))`.
+
+1 warning

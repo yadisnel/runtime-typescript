@@ -1,0 +1,9 @@
+warning[lint::sql-select-star]: the query asks for every column of the table
+ --> src/main.ts:2:50
+  |
+2 | export const users = await db.sql<{ id: number }>`select * from users`;
+  |                                                  ^^^^^^^^^^^^^^^^^^^^^ write the columns
+  |
+  = help: Write the names of the columns the query reads.
+
+1 warning

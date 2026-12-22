@@ -1,0 +1,9 @@
+warning[lint::metric-cardinality]: a label of the metric takes its value from the request
+ --> src/main.ts:5:19
+  |
+5 |   visits.inc(1, { user: ctx.params.id });
+  |                   ^^^^^^^^^^^^^^^^^^^ one series per value
+  |
+  = help: Use a label with few values, such as the route or the kind of result, and write the value in the log.
+
+1 warning

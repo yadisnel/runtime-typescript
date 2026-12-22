@@ -25,3 +25,25 @@
   Each equal part is stored once.
 - `Granularity::Word` follows UAX #29. The words of `Intl.Segmenter` in Node come from the rules of ICU
   (`brkitr/rules/word.txt`) and its dictionaries for Chinese, Japanese, Thai, Lao, Khmer and Burmese; T037 adds both.
+
+## R4. How a member written in TypeScript becomes a call
+
+**Decision**: a module of `std/lang/` joins the program when a file of it writes the name of one of its members. It is
+checked with the program, and after a check without errors `rtc-types` changes each call `xs.map(f)` into the call
+`map(xs, f)` of the function that `std/lang/array.ts` declares, with the type arguments of the receiver and those the
+checker inferred. The modules that no call reaches leave the program. The analysis, the lowering and the backends see
+declared functions only, so a member is specialized, inlined and analysed for escape by the rules every function has.
+
+A function whose first parameter is `self` is a member of the values, and any other a member of the global. A name that
+ends in `$1` is the member called with one argument, and one that ends in `$f` the member called with a function as its
+last argument; `with` is exported under its name, which no function can have. `std/lang/native.ts` declares without a body
+what TypeScript cannot say: an element whose index is known to be good, the whole part of a number, a change of type
+that the caller has proved, and the functions `rt_string_*` of 010 with their name in the form of TypeScript.
+
+**Alternatives**: members lowered by hand in the compiler, which need their own rules in the analysis and in each
+backend; members of a runtime library compiled beforehand, which cannot be specialized for the element type nor inline
+the function they are given.
+
+**Limit**: a receiver whose type is an interface or a union that also admits an array or a string
+(`interface Listed { at(i: number): number | undefined }`) keeps its member access; its members are found when the
+program runs, by the type of the object (T046).

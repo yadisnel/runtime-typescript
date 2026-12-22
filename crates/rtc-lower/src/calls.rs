@@ -1,14 +1,17 @@
 //! Calls: of a declared function, of a closure and of a member, with rest parameters and spread arguments.
 
+use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::well_known;
+use rtc_types::ir::SymbolId;
 
 use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
+use crate::runtime::{self, REGION_HEAP};
 
 /// The arguments a call writes.
 pub(crate) struct Arguments<'s> {
@@ -29,11 +32,7 @@ impl FunctionCx<'_, '_> {
             return self.object_of(class, &arguments);
         }
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
-            let given = self.cx.given(call.span);
-            let (function, ty) = self.function_named(symbol, &given, callee.span())?;
-            let signature = self.cx.signature_of(ty, callee.span())?;
-            let args = self.args(&arguments, self.cx.has_rest(ty), &signature.params)?;
-            self.call_op(Op::Call { function, args }, signature.ret)
+            self.call_declared(symbol, None, callee, &arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
             self.call_of_runtime(&name, &arguments)?
         } else if let Expr::SuperProp(prop) = callee {
@@ -50,13 +49,115 @@ impl FunctionCx<'_, '_> {
         Ok(value)
     }
 
-    /// The call of `name`, a function that the module of the error classes declares and the runtime has.
+    /// The call of the declared function `symbol` that `callee` names; `first` is the value of an argument before those
+    /// of `arguments`.
+    pub fn call_declared(
+        &mut self,
+        symbol: SymbolId,
+        first: Option<Value>,
+        callee: &Expr,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
+        let given = self.cx.given(arguments.span);
+        let (function, ty) = self.function_named(symbol, &given, callee.span())?;
+        let signature = self.cx.signature_of(ty, callee.span())?;
+        let args = self.args_after(first, arguments, self.cx.has_rest(ty), &signature.params)?;
+        Ok(self.call_op(Op::Call { function, args }, signature.ret))
+    }
+
+    /// The call of `name`, a function that a module of the toolchain declares without a body.
     fn call_of_runtime(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Value> {
+        if let Some(value) = self.call_of_core(name, arguments)? {
+            return Ok(value);
+        }
         if name != "captureStack" {
             return self.fail(arguments.span, "the stack of an error");
         }
         let args = self.args(arguments, false, &[Type::Ptr])?;
         Ok(self.call_runtime("rt_error_capture", args))
+    }
+
+    /// The call of a function of `std/lang/native.ts` that is an operation of the IR; none for any other.
+    fn call_of_core(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
+        let args = arguments.args.iter().map(|arg| &*arg.expr).collect::<Vec<_>>();
+        let value = match (name, args.as_slice()) {
+            ("integer", [value]) => {
+                let value = self.expr(value)?;
+                let whole = self.whole(value);
+                self.as_number(whole)
+            }
+            ("elementAt", [array, at]) => {
+                let array = self.expr(array)?;
+                let at = self.expr(at)?;
+                let Type::Array(element) = self.ty(array) else {
+                    return self.fail(arguments.span, "an element of a value that is not an array");
+                };
+                let at = self.whole(at);
+                self.element(array, at, &element)
+            }
+            ("retyped", [value]) => {
+                let value = self.expr(value)?;
+                let target = self.cx.given(arguments.span).get(1).copied();
+                let target = target.map(|ty| self.cx.value_type(ty, arguments.span)).transpose()?;
+                self.convert(value, &target.unwrap_or_else(|| self.ty(value)), arguments.span)?
+            }
+            ("textOf", [value]) => {
+                let types = self.cx.given(arguments.span);
+                let value = self.expr(value)?;
+                self.text_of(value, &types, arguments.span)?
+            }
+            ("flatInto", [target, value, depth]) => {
+                let target = self.expr(target)?;
+                let value = self.expr(value)?;
+                let depth = self.expr(depth)?;
+                let depth = self.whole(depth);
+                self.flat_into(target, value, depth, arguments.span)?;
+                self.undefined()
+            }
+            _ => return self.native_function(name, &args),
+        };
+        Ok(Some(value))
+    }
+
+    /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is
+    /// the region of what it makes.
+    fn native_function(&mut self, name: &str, args: &[&Expr]) -> Lower<Option<Value>> {
+        let Some((function, params)) = runtime::native(name) else { return Ok(None) };
+        let mut values = Vec::new();
+        for (arg, param) in args.iter().zip(params) {
+            let value = self.expr(arg)?;
+            values.push(match (self.ty(value), param) {
+                (Type::F64, Type::I64 | Type::I32) => {
+                    self.body.emit(Op::Convert { op: ConvertOp::Ftosi, ty: param.clone(), arg: value }, param.clone())
+                }
+                (Type::I1, Type::I8) => {
+                    self.body.emit(Op::Convert { op: ConvertOp::Uext, ty: Type::I8, arg: value }, Type::I8)
+                }
+                (Type::Array(_), Type::Ptr) => {
+                    self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: value }, Type::Ptr)
+                }
+                (ty, param) if ty == *param => value,
+                (ty, _) => return self.fail(arg.span(), format!("a value of type {ty} for the runtime")),
+            });
+        }
+        if values.len() < params.len() {
+            values.push(self.int(Type::I8, REGION_HEAP));
+        }
+        let given = self.call_runtime(function, values);
+        let value = match self.ty(given) {
+            Type::I64 | Type::I32 => self.as_number(given),
+            Type::I8 => {
+                let zero = self.int(Type::I8, 0);
+                self.compare(IntCond::Ne, given, zero)
+            }
+            // An array, whose type only the program knows.
+            Type::Ptr => {
+                let ty = Type::array(Type::Str);
+                self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: given }, ty)
+            }
+            _ => given,
+        };
+        Ok(Some(value))
     }
 
     /// The call of `member`, a static method of a class or a member of a value.
@@ -136,11 +237,22 @@ impl FunctionCx<'_, '_> {
     /// The arguments of a call of a function with the parameters `params`, each as its parameter takes it, with
     /// `undefined` for the ones left out and an array for the last one when it is a `rest`.
     pub fn args(&mut self, arguments: &Arguments<'_>, rest: bool, params: &[Type]) -> Lower<Vec<Value>> {
+        self.args_after(None, arguments, rest, params)
+    }
+
+    /// The same, after `first`, the value of the first argument when the call has it already.
+    fn args_after(
+        &mut self,
+        first: Option<Value>,
+        arguments: &Arguments<'_>,
+        rest: bool,
+        params: &[Type],
+    ) -> Lower<Vec<Value>> {
         let span = arguments.span;
         let plain = params.len() - usize::from(rest);
         let written: Vec<&ExprOrSpread> = arguments.args.iter().flat_map(spread_elements).collect();
-        let (own, rest) = written.split_at(plain.min(written.len()));
-        let mut values = Vec::new();
+        let mut values: Vec<Value> = first.into_iter().collect();
+        let (own, rest) = written.split_at((plain - values.len()).min(written.len()));
         for arg in own {
             if arg.spread.is_some() {
                 return self.fail(arg.expr.span(), "a spread argument for a parameter that is not a rest");

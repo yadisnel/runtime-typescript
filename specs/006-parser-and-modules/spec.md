@@ -89,10 +89,11 @@ Acceptance scenarios:
   `.woff2`, `.ttf`, `.otf`, `.txt`, `.md`) become asset modules of 045; a missing asset file is `module::not-found`.
 - **FR-010**: The entry points are `src/main.ts` if present, every `.ts` and `.tsx` file under `src/routes/`,
   `src/middleware.ts` and every `middleware.ts` under `src/routes/`, `src/config.ts`, every `*.server.ts` under `src/`
-  (the server functions of 044), and for tests every `.ts` and `.tsx` file under `tests/` and every `*.test.ts` and
+  (the server functions of 044), the files of `package.exports` (059), or `src/mod.ts` when it is there and the manifest
+  has no `package.exports`, and for tests every `.ts` and `.tsx` file under `tests/` and every `*.test.ts` and
   `*.test.tsx` under `src/`. Declaration files are not entry points.
 - **FR-011**: Route files map to patterns by `contracts/routes.md`; the graph records each entry point's kind (`main`,
-  `page`, `endpoint`, `middleware`, `layout`, `config`, `test`, `server-functions`); a middleware or a layout records the
+  `page`, `endpoint`, `middleware`, `layout`, `config`, `test`, `server-functions`, `export`); a middleware or a layout records the
   pattern of the folder it covers.
 - **FR-012**: Only modules reachable from the entry points are part of the graph; `*.server.ts` modules are marked
   server-only, and an import of one from island code is `module::server-in-client` (044). Island code is every module

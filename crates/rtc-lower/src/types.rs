@@ -72,6 +72,18 @@ impl ModuleCx<'_> {
         found.into_iter().map(|p| Property { ty: self.concrete(p.ty), ..p }).collect()
     }
 
+    /// What a value of all the types `members` is stored as.
+    fn stored_part(&mut self, members: &[TypeId], span: Span) -> Lower<Type> {
+        let mut stored = Type::Ptr;
+        for member in members {
+            match self.value_type(*member, span)? {
+                Type::Ptr => {}
+                part => stored = part,
+            }
+        }
+        Ok(stored)
+    }
+
     /// The type of a value of the checker's type `id`. The result of a `void` function is `undefined` as a value, and
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
@@ -93,16 +105,7 @@ impl ModuleCx<'_> {
             }
             Checked::NonPrimitive => Type::Ptr,
             // A value is stored as the part that says how: the primitive of `string & { tag: 1 }`.
-            Checked::Intersection(members) => {
-                let mut stored = Type::Ptr;
-                for member in members {
-                    match self.value_type(member, span)? {
-                        Type::Ptr => {}
-                        part => stored = part,
-                    }
-                }
-                stored
-            }
+            Checked::Intersection(members) => self.stored_part(&members, span)?,
             Checked::Object { properties, calls } if calls.is_empty() => {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {
@@ -118,6 +121,9 @@ impl ModuleCx<'_> {
             }
             Checked::Array { element, .. } => {
                 self.naming_itself(id, span, |cx| Ok(Type::array(cx.value_type(element, span)?)))?
+            }
+            Checked::Tuple { shape, .. } if !shape.is_fixed() => {
+                return self.fail(span, "a tuple with optional or rest elements");
             }
             Checked::Tuple { elements, .. } => self.naming_itself(id, span, |cx| cx.tuple(&elements, span))?,
             _ => {
@@ -143,6 +149,9 @@ impl ModuleCx<'_> {
         let mut params = Vec::new();
         for param in &signature.params {
             let ty = self.value_type(param.ty, span)?;
+            if param.rest && !matches!(ty, Type::Array(_)) {
+                return self.fail(span, "a rest parameter whose type is a tuple");
+            }
             params.push(if param.optional { self.union(&[ty, Type::Undefined]) } else { ty });
         }
         Ok(rtc_ir::Signature { params, ret: self.return_type(signature.ret, span)? })

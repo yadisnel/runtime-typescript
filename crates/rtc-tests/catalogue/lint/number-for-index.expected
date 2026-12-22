@@ -1,0 +1,9 @@
+warning[lint::number-for-index]: the parameter `index` is a position or a count, and its type admits 1.5
+ --> src/main.ts:1:38
+  |
+1 | export function pick(list: string[], index: number): string | undefined {
+  |                                      ^^^^^ `i64` or `i32`
+  |
+  = help: Give the parameter the type `i64`, or `i32` when it is always small.
+
+1 warning

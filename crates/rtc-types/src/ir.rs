@@ -10,6 +10,7 @@ use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::intern::{Interner, Property, Signature, TypeId};
+use crate::library::ERRORS_NAME;
 
 /// The index of a symbol in [`Program::symbols`].
 pub type SymbolId = usize;
@@ -281,11 +282,62 @@ impl Program {
         classes: Vec<ClassIr>,
         tables: Tables,
     ) -> Self {
+        let mut out =
+            Self { modules: Vec::new(), entries: Vec::new(), symbols, types, instantiations, classes, tables };
+        out.put_in_order(modules);
+        out
+    }
+
+    fn put_in_order(&mut self, mut modules: Vec<ModuleIr>) {
+        // The order depends on where a cycle is entered: at the first of the files.
+        modules.sort_by_key(|m| m.file);
         let imports: Vec<(usize, Vec<usize>)> = modules.iter().map(|m| (m.file, m.imports.clone())).collect();
         let (order, entries) = initialization_order(&imports);
-        let mut modules = modules;
         modules.sort_by_key(|m| order.iter().position(|f| *f == m.file));
-        Self { modules, entries, symbols, types, instantiations, classes, tables }
+        (self.modules, self.entries) = (modules, entries);
+    }
+
+    /// Gives the program these modules, without those of the toolchain that no other one leads to.
+    pub(crate) fn set_modules(&mut self, modules: Vec<ModuleIr>) {
+        let mut reached: Vec<usize> = Vec::new();
+        let mut next: Vec<usize> = modules
+            .iter()
+            .filter(|m| !crate::lang::is_core(&m.name) && m.name != ERRORS_NAME)
+            .map(|m| m.file)
+            .collect();
+        while let Some(file) = next.pop() {
+            if !reached.contains(&file) {
+                reached.push(file);
+                next.extend(modules.iter().filter(|m| m.file == file).flat_map(|m| &m.imports));
+            }
+        }
+        self.put_in_order(modules.into_iter().filter(|m| reached.contains(&m.file)).collect());
+    }
+
+    /// The symbol `symbol` stands for, with its imports followed.
+    pub(crate) fn target_of(&self, mut symbol: SymbolId) -> SymbolId {
+        while let Some(target) = self.symbols[symbol].target {
+            symbol = target;
+        }
+        symbol
+    }
+
+    /// Makes the call at `span` of `file` a call of the function `symbol`, of type `ty`, by the name `name`, with these
+    /// type parameters and type arguments.
+    pub(crate) fn set_call(
+        &mut self,
+        (file, span): (usize, Span),
+        name: &Ident,
+        (symbol, ty): (SymbolId, TypeId),
+        (parameters, arguments): (Vec<String>, Vec<TypeId>),
+    ) {
+        self.tables.expression(file, &Expr::Ident(name.clone()), ty);
+        self.tables.reference(file, name, symbol);
+        self.tables.call(file, span, Callee::Function(symbol));
+        let of_call = TypeArguments { parameters: parameters.clone(), arguments: arguments.clone() };
+        self.tables.type_arguments(file, span, of_call);
+        let made = Instantiation { generic: symbol, arguments, file, span, explicit: false, parameters };
+        self.instantiations.push(made);
     }
 
     /// The type of `expr`, an expression of the module of `file`, after narrowing at that use.
@@ -343,10 +395,23 @@ impl Program {
         self.modules.iter().find(|m| m.file == file)
     }
 
+    /// Whether `file` is a module of the toolchain whose functions without a body are the runtime's: that of the error
+    /// classes (005) or one of the language core (019).
+    #[must_use]
+    pub fn declares_natives(&self, file: usize) -> bool {
+        self.declares_errors(file) || self.is_core(file)
+    }
+
+    /// Whether `file` is a module of the language core (019).
+    #[must_use]
+    pub fn is_core(&self, file: usize) -> bool {
+        self.module(file).is_some_and(|m| crate::lang::is_core(&m.name))
+    }
+
     /// Whether `file` is the module of the error classes (005).
     #[must_use]
     pub fn declares_errors(&self, file: usize) -> bool {
-        self.module(file).is_some_and(|m| m.name == crate::library::ERRORS_NAME)
+        self.module(file).is_some_and(|m| m.name == ERRORS_NAME)
     }
 }
 

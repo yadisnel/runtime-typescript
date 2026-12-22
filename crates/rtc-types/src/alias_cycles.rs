@@ -29,6 +29,7 @@ const LIBRARY_ALIASES: &[&str] = &[
     "ConstructorParameters",
     "Exclude",
     "Extract",
+    "FlatArray",
     "InstanceType",
     "Lowercase",
     "NoInfer",

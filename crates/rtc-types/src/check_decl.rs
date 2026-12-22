@@ -7,7 +7,7 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::{Checker, ReturnContext, SymbolKind};
+use crate::binder::{Checker, ResultLiterals, ReturnContext, SymbolKind};
 use crate::codes;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::patterns::Binding;
@@ -670,7 +670,8 @@ impl Checker {
                 // What its body was found to return, once checked.
                 None => c.declared.inferred_returns.get(&(c.file, function.span)).copied().unwrap_or(well_known::ERROR),
             };
-            let predicate = c.predicate(function.return_type.as_deref(), &params);
+            let inferred = c.declared.inferred_predicates.get(&(c.file, function.span)).copied();
+            let predicate = c.predicate(function.return_type.as_deref(), &params).or(inferred);
             let this = c.declared_this(function);
             Signature { type_params, predicate, this, ..Signature::new(params, ret) }
         })
@@ -702,7 +703,7 @@ impl Checker {
             Pat::Assign(assign) => Parameter { optional: true, ..self.parameter(&assign.left, contextual) },
             Pat::Rest(rest) => {
                 let ty = rest.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-                Parameter { name: "args".to_owned(), ty, optional: false, rest: true }
+                Parameter { name: crate::patterns::written_name(&rest.arg), ty, optional: false, rest: true }
             }
             // A destructured parameter has the type of its annotation, or the contextual one. A context of
             // `unknown` comes from a type parameter being inferred, which the official compiler infers from this
@@ -713,7 +714,7 @@ impl Checker {
                     (None, Some(context)) if context.ty != well_known::UNKNOWN => context.ty,
                     (None, _) => well_known::ERROR,
                 };
-                Parameter { name: "__0".to_owned(), ty, optional: false, rest: false }
+                Parameter { name: crate::patterns::written_name(pat), ty, optional: false, rest: false }
             }
         }
     }
@@ -752,6 +753,9 @@ impl Checker {
                 } else {
                     self.check_expr(&expr.expr, None);
                     self.apply_assertion(&expr.expr);
+                    if self.is_never_call(&expr.expr) {
+                        self.leave_path();
+                    }
                 }
             }
             Stmt::Block(block) => self.check_block(&block.stmts),
@@ -887,7 +891,9 @@ impl Checker {
         let rest = &context.params[rest_index];
         let expanded = self.types.expand(rest.ty);
         let ty = match self.types.get(expanded).clone() {
-            Type::Tuple { elements, .. } => elements.get(index - rest_index).copied().unwrap_or(well_known::UNDEFINED),
+            Type::Tuple { elements, shape, .. } => shape
+                .position(elements.len(), index - rest_index)
+                .map_or(well_known::UNDEFINED, |position| elements[position]),
             _ => self.element_of(rest.ty),
         };
         Some(Parameter { ty, optional: true, rest: false, ..rest.clone() })
@@ -902,13 +908,8 @@ impl Checker {
         {
             return only.ty;
         }
-        if left.iter().any(|p| p.rest) {
-            let elements: Vec<TypeId> =
-                left.to_vec().iter().map(|p| if p.rest { self.element_of(p.ty) } else { p.ty }).collect();
-            let element = self.types.union(&elements);
-            return self.types.intern(Type::Array { element, readonly: false });
-        }
-        self.types.intern(Type::Tuple { elements: left.iter().map(|p| p.ty).collect(), readonly: false })
+        let whole = self.types.spread_params(context);
+        self.types.tuple_of_params(whole.params.get(index..).unwrap_or_default())
     }
 
     /// The definite assignment of every symbol at this point, to restore later.
@@ -1184,8 +1185,8 @@ impl Checker {
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
                 symbol.reached = true;
-                // A definite assignment assertion (`let x!: T`) counts as an assignment.
-                if declarator.init.is_some() || declared.is_none() || declarator.definite {
+                // A definite assignment assertion (`let x!: T`) counts as an assignment, and so does `declare let`.
+                if declarator.init.is_some() || declared.is_none() || declarator.definite || var.declare {
                     self.mark_assigned(index);
                 }
                 self.narrow_initialized(given, index);
@@ -1260,7 +1261,7 @@ impl Checker {
                 self.types.widen(ty)
             })
             .collect();
-        let tuple = self.types.intern(Type::Tuple { elements, readonly: false });
+        let tuple = self.types.tuple(elements, false, crate::tuples::TupleShape::default());
         self.ir.expression(self.file, init, tuple);
         tuple
     }
@@ -1270,7 +1271,6 @@ impl Checker {
         &mut self,
         expr: &rtc_swc::ast::Expr,
         declared: Option<TypeId>,
-        contextual: Option<&Signature>,
         kind: crate::lib_types::FunctionKind,
     ) -> TypeId {
         if let Some(target) = declared {
@@ -1278,9 +1278,26 @@ impl Checker {
             self.check_returned(expr, target, expr.span(), kind);
             return target;
         }
-        let ty = self.check_returning(|c| c.check_expr(expr, contextual.map(|c| c.ret)));
+        self.undeclared_result(expr, kind, true)
+    }
+
+    /// The type of a value a function without an annotation returns: its literals stay where the context expects them.
+    /// The only value it returns may give it a predicate.
+    fn undeclared_result(
+        &mut self,
+        expr: &rtc_swc::ast::Expr,
+        kind: crate::lib_types::FunctionKind,
+        is_only: bool,
+    ) -> TypeId {
+        let (expected, literals) = self.returns.last().map(|r| (r.expected, r.literals)).unwrap_or_default();
+        let ty = self.check_returning(|c| c.check_expr(expr, expected));
+        if is_only {
+            self.refine_parameter(expr, ty);
+        }
         let ty = if kind.is_async { self.awaited(ty) } else { ty };
-        self.widen_value(expr, ty)
+        let kept =
+            literals == ResultLiterals::AsExpected && expected.is_some_and(|expected| self.context_keeps(expected, ty));
+        if kept { ty } else { self.widen_value(expr, ty) }
     }
 
     /// A returned value against what the function must return: in an `async` function, a promise of it fits too. Each
@@ -1339,8 +1356,11 @@ impl Checker {
     }
 
     fn check_return(&mut self, span: Span, arg: Option<&rtc_swc::ast::Expr>) {
+        // Of two returned values neither tells what the function does.
+        let is_only = self.returns.last().is_some_and(|context| !context.has_return);
         if let Some(context) = self.returns.last_mut() {
             context.has_return = true;
+            context.refined = None;
         }
         let declared = self.returns.last().and_then(|r| r.declared);
         let kind = self.returns.last().map(|r| r.kind).unwrap_or_default();
@@ -1365,9 +1385,7 @@ impl Checker {
             self.check_returned(arg, target, keyword, kind);
             target
         } else {
-            let ty = self.check_returning(|c| c.check_expr(arg, None));
-            let ty = if kind.is_async { self.awaited(ty) } else { ty };
-            self.widen_value(arg, ty)
+            self.undeclared_result(arg, kind, is_only)
         };
         if let Some(context) = self.returns.last_mut() {
             context.returned.push(ty);
@@ -1452,6 +1470,7 @@ impl Checker {
     ) -> TypeId {
         let kind = std::mem::take(&mut self.function_kind);
         let immediate = std::mem::take(&mut self.declared.immediate);
+        let literals = std::mem::take(&mut self.declared.result_literals);
         self.check_optional_patterns(params, body.is_some());
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
@@ -1462,21 +1481,22 @@ impl Checker {
         }
         let context = ReturnContext {
             declared,
-            returned: Vec::new(),
+            expected: contextual
+                .map(|c| self.return_target(kind, c.ret))
+                .filter(|ty| !matches!(*ty, well_known::ERROR | well_known::VOID)),
             scope: self.scopes.len(),
             kind,
-            yielded: Vec::new(),
             immediate,
+            literals,
             start: body_start(body),
-            has_return: false,
-            returning: false,
             frames: self.narrowing.len(),
-            instance: None,
+            parameters: params.iter().map(|pat| self.named_parameter(pat)).collect(),
+            ..ReturnContext::default()
         };
         let mut expression_type = None;
         let (context, ends) = self.in_function(context, |c| match body {
             Some(Body::Block(stmts)) => c.check_body(stmts),
-            Some(Body::Expr(expr)) => expression_type = Some(c.expression_body(expr, declared, contextual, kind)),
+            Some(Body::Expr(expr)) => expression_type = Some(c.expression_body(expr, declared, kind)),
             None => {}
         });
         self.pop_scope();
@@ -1492,6 +1512,7 @@ impl Checker {
             (None, None) => self.block_return(body, &context, ends),
         };
         let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
+        let predicate = predicate.or(context.refined.filter(|_| ret == well_known::BOOLEAN));
         self.callable(Signature { predicate, ..Signature::new(signature_params, ret) })
     }
 

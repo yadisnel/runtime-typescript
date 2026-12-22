@@ -9,7 +9,7 @@ Tests of each story come first and are seen to fail.
 
 ## Phase 2: the module
 
-- [ ] T002 `crates/rt-tz` and `crates/rt-tzgen`: copy from TeselaDB at `a89358192` with rows in `docs/origin.md`; tzdata release pinned (FR-003)
+- [x] T002 `crates/rt-tz` and `crates/rt-tzgen`: copy from TeselaDB at `a89358192` with rows in `docs/origin.md`; tzdata release pinned (FR-003)
 - [ ] T003 [US1] `std/time/`: `Duration`, `Duration.nanos`, `Duration.micros`, `Duration.millis`, `Duration.seconds`, `Duration.minutes`, `Duration.hours`, `Duration.days`, `Duration.parse`, `Duration.ZERO`, `Duration.prototype.totalNanos`, `Duration.prototype.totalMillis`, `Duration.prototype.totalSeconds`, `Duration.prototype.add` (FR-001, FR-006)
 - [ ] T004 [US1] `std/time/`: `Duration.prototype.sub`, `Duration.prototype.mul`, `Duration.prototype.div`, `Duration.prototype.compare`, `Duration.prototype.isZero`, `Duration.prototype.isNegative`, `Duration.prototype.abs`, `Duration.prototype.toString`, `Duration.prototype.toISO`, `Duration.prototype.toJSON`, `Instant`, `Instant.now`, `Instant.prototype.elapsed`, `Instant.prototype.since` (FR-001, FR-004, FR-006)
 - [ ] T005 [US1] `std/time/`: `Instant.prototype.add`, `Instant.prototype.sub`, `Instant.prototype.compare`, `Timestamp`, `Timestamp.now`, `Timestamp.fromEpochMillis`, `Timestamp.fromEpochSeconds`, `Timestamp.fromEpochNanos`, `Timestamp.parse`, `Timestamp.fromDate`, `Timestamp.prototype.epochMillis`, `Timestamp.prototype.epochSeconds`, `Timestamp.prototype.epochNanos`, `Timestamp.prototype.add` (FR-001, FR-004)

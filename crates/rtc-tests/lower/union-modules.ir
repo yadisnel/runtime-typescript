@@ -95,18 +95,18 @@ block0:
     v2 = sitof.f64 v1
     v3 = fconst.f64 1.0 span(4:33)
     v4 = fsub v2, v3 span(4:17)
-    v5 = ftosi.i64 v4 span(4:10)
-    v6 = sitof.f64 v5
-    v7 = fcmp.eq v6, v4
-    branch v7, block2, block4
-block1(v8: union<1>):
-    return v8 span(4:3)
+    v5 = array_len v0 span(4:10)
+    v6 = ftosi.i64 v4
+    v7 = sitof.f64 v6
+    v8 = fcmp.eq v7, v4
+    branch v8, block2, block4
+block1(v9: union<1>):
+    return v9 span(4:3)
 block2:
-    v9 = array_len v0 span(4:10)
-    v10 = icmp.ult v5, v9
+    v10 = icmp.ult v6, v5 span(4:10)
     branch v10, block3, block4
 block3:
-    v11 = load_elem v0, v5
+    v11 = load_elem v0, v6
     v12 = union_tag v11
     switch v12, block6 [0: block5]
 block4:
