@@ -194,3 +194,26 @@ fn the_tree_hash_lists_relative_paths_in_order() {
     let expected = xtask::sha256::hex(format!("{}{}", line("a/b.txt", "b"), line("z.txt", "z")).as_bytes());
     assert_eq!(xtask::origin_doc::tree_sha256(&fixture.root().join("tree")).expect("hash"), expected);
 }
+
+#[test]
+fn a_crate_with_an_unsafe_module_holds_it_only_there() {
+    let fixture = Fixture::new();
+    let origin = format!("{ORIGIN}| — | `crates/rt-hash/` | — | new | |\n");
+    fixture.write("docs/origin.md", &origin);
+    fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
+    fixture.write("crates/rt-hash/src/lib.rs", "//! hash\n#![deny(unsafe_code)]\nmod arch;\nmod sha1;\n");
+    fixture.write("crates/rt-hash/src/arch/mod.rs", "#![expect(unsafe_code, reason = \"core::arch\")]\n");
+    fixture.write("crates/rt-hash/src/sha1.rs", "//! portable\n");
+    assert_eq!(check(fixture.root()).expect("check runs"), []);
+
+    for attribute in ["#![allow(unsafe_code)]\n", "#[expect(unsafe_code, reason = \"fast\")]\nfn f() {}\n"] {
+        fixture.write("crates/rt-hash/src/sha1.rs", attribute);
+        let findings = check(fixture.root()).expect("check runs");
+        assert_eq!(kinds(&findings), ["unsafe-not-forbidden"]);
+        assert!(findings[0].to_string().contains("crates/rt-hash/src/sha1.rs"));
+    }
+
+    fixture.write("crates/rt-hash/src/sha1.rs", "//! portable\n");
+    fixture.write("crates/rt-hash/src/lib.rs", "//! hash\nmod arch;\n");
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
+}
