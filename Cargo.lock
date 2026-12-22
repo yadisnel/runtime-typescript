@@ -102,6 +102,10 @@ name = "rt-object"
 version = "0.1.0"
 
 [[package]]
+name = "rt-regex"
+version = "0.1.0"
+
+[[package]]
 name = "rt-runtime"
 version = "0.1.0"
 dependencies = [
@@ -152,6 +156,8 @@ name = "rtc-codegen-common"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-dwarf",
+ "rt-object",
  "rtc-analysis",
  "rtc-ir",
 ]
@@ -175,6 +181,14 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-gc",
+ "rt-link",
+ "rt-object",
+ "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
 ]
 
 [[package]]
