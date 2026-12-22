@@ -29,6 +29,10 @@ A value of an object type is a `ptr`, since object types are structural and one 
 shapes. A field is reached through a `cast` to a shape that has it, which says that the object keeps the field at the
 place that shape gives it. When the shapes of a type disagree (`ByShape` in 008), the code asks with `instance_of`.
 
+A value of type `unknown` is a union with a member for each way to hold a value: `bigint | closure<(rawptr) -> void> | f64
+| i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function
+of the source has: `typeof` tells it, and nothing calls it.
+
 ## Declarations of a module
 
 | Declaration | Contents |
@@ -76,10 +80,10 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
-| Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, unchecked) |
+| Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, or one closure type to another, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
 | Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |
-| Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of` |
+| Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of`, `checked_cast` |
 | Closures | `make_closure` |
 | Calls | `call`, `call_indirect`, `call_virtual`, `call_runtime`, each with an optional unwind edge |
 | Control | `jump`, `branch`, `switch`, `return`, `throw`, `unreachable` |
@@ -88,6 +92,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Debug | `breakpoint`; the `span` attached to every instruction |
 
 - `idiv` and `irem` throw `ERR_DIV_ZERO` in both modes; the other integer operations throw only when `checked`.
+- `checked_cast` gives the object as one of the class, or throws `ERR_BAD_CAST`; `null` and `undefined` are of no class.
+- `cast.ptr` also takes a string, `null` and `undefined`, which are held as pointers.
 - `load_elem` and `store_elem` do not check the index: the lowering emits the check, so a pass can remove it.
 - `array_push` appends one element and grows the buffer when it is full. `array_truncate` lowers the length and keeps the
   buffer; the lowering checks that the new length is not above the one the array has.
@@ -112,8 +118,12 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 An instruction that can throw may carry `unwind blockN(…)`: the block that receives the error. The first parameter of
 that block is the error, of type `ptr`, and the arguments of the edge fill the rest. Without an edge the error leaves
 the function. The instructions that can throw are the calls, except `call_runtime` of a `nothrow` function, the
-`checked` arithmetic, `idiv`, `irem`, `throw` and `suspend`. The value of the instruction does not exist in the unwind
+`checked` arithmetic, `idiv`, `irem`, `checked_cast`, `throw` and `suspend`. The value of the instruction does not exist in the unwind
 block.
+
+`catch` begins at an unwind block. A `finally` has one copy for each way out of its `try` that the code takes: its end, an
+error, a `return`, and each statement that a `break` or a `continue` leaves. The copy of an error ends in `throw`. So the
+path without errors runs no test of how it got to the `finally` (005 FR-006).
 
 ## What the verifier checks
 

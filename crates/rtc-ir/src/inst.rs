@@ -402,6 +402,13 @@ pub enum Op {
         /// The index of the shape.
         shape: u32,
     },
+    /// An object as one of the class of a shape: throws `ERR_BAD_CAST` when it is of another class.
+    CheckedCast {
+        /// The value.
+        value: Value,
+        /// The index of the shape.
+        shape: u32,
+    },
     /// A closure.
     MakeClosure {
         /// The name of the function.
@@ -541,6 +548,7 @@ impl Op {
             | Op::CallIndirect { .. }
             | Op::CallVirtual { .. }
             | Op::CallRuntime { .. }
+            | Op::CheckedCast { .. }
             | Op::Throw(_)
             | Op::Suspend { .. } => true,
             _ => false,
@@ -586,6 +594,7 @@ impl Op {
             | Op::MakeUnion { value, .. }
             | Op::UnionPayload { value, .. }
             | Op::InstanceOf { value, .. }
+            | Op::CheckedCast { value, .. }
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
             | Op::Throw(value)
@@ -629,6 +638,7 @@ impl Op {
             | Op::MakeUnion { value, .. }
             | Op::UnionPayload { value, .. }
             | Op::InstanceOf { value, .. }
+            | Op::CheckedCast { value, .. }
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
             | Op::Throw(value)

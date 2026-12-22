@@ -19,6 +19,8 @@ pub enum Data {
     Object(Rc<Object>),
     Array(Rc<RefCell<Vec<Data>>>),
     Closure(String, Option<Box<Data>>),
+    /// The error of a runtime function.
+    Failure(Box<Thrown>),
 }
 
 /// An object: the names of its shape and of the shapes it extends, and its fields by name, since a cast shows it through
@@ -33,6 +35,15 @@ pub struct Object {
 
 /// Why a program stopped: the name of the runtime function that threw, and its text.
 pub type Thrown = (String, String);
+
+/// What leaves a function that does not return.
+#[derive(Debug)]
+enum Stop {
+    /// The error of a runtime function.
+    Failure(Thrown),
+    /// An error object.
+    Error(Data),
+}
 
 /// A program that runs.
 pub struct Machine<'p> {
@@ -51,15 +62,22 @@ impl<'p> Machine<'p> {
     /// Initializes the modules and calls `function`, which gives a string.
     pub fn run(&self, function: &str) -> Result<String, Thrown> {
         for initializer in &self.program.initializers {
-            self.call(initializer, Vec::new())?;
+            self.start(initializer)?;
         }
-        match self.call(function, Vec::new())? {
+        match self.start(function)? {
             Data::Text(text) => Ok(text),
             other => panic!("the result is {other:?}"),
         }
     }
 
-    fn call(&self, name: &str, args: Vec<Data>) -> Result<Data, Thrown> {
+    fn start(&self, function: &str) -> Result<Data, Thrown> {
+        self.call(function, Vec::new()).map_err(|stop| match stop {
+            Stop::Failure(thrown) => thrown,
+            Stop::Error(error) => panic!("nothing caught {error:?}"),
+        })
+    }
+
+    fn call(&self, name: &str, args: Vec<Data>) -> Result<Data, Stop> {
         let (module, function) = self.functions[name];
         let types = shapes_of(&self.program.modules[module], function);
         let mut frame = Frame { machine: self, module, values: HashMap::new(), types: &types };
@@ -83,6 +101,7 @@ fn shapes_of(module: &Module, function: &Function) -> HashMap<Value, Type> {
     for inst in function.blocks.iter().flat_map(|b| &b.insts) {
         let ty = match &inst.op {
             Op::Alloc { ty, .. } | Op::Convert { ty, .. } => ty.clone(),
+            Op::CheckedCast { shape, .. } => Type::Struct(*shape),
             Op::LoadField { object, field } => {
                 let Some(Type::Struct(shape)) = types.get(object) else { continue };
                 module.shapes[*shape as usize].fields[*field as usize].ty.clone()
@@ -157,9 +176,25 @@ impl Frame<'_, '_> {
         Step::To(block)
     }
 
-    fn block(&mut self, function: &Function, block: usize) -> Result<Step, Thrown> {
+    /// Goes to the block of an unwind edge, whose first parameter is the error.
+    fn catch(&mut self, function: &Function, edge: &Edge, stop: Stop) -> Step {
+        let error = match stop {
+            Stop::Failure(thrown) => Data::Failure(Box::new(thrown)),
+            Stop::Error(error) => error,
+        };
+        let block = edge.block.0 as usize;
+        let given = [error].into_iter().chain(self.all(&edge.args));
+        self.values.extend(function.blocks[block].params.iter().map(|p| p.value).zip(given.collect::<Vec<_>>()));
+        Step::To(block)
+    }
+
+    fn block(&mut self, function: &Function, block: usize) -> Result<Step, Stop> {
         for inst in &function.blocks[block].insts {
             let value = match &inst.op {
+                Op::Throw(error) => Err(match self.get(*error) {
+                    Data::Failure(thrown) => Stop::Failure(*thrown),
+                    error => Stop::Error(error),
+                }),
                 Op::Jump(edge) => return Ok(self.go(function, edge)),
                 Op::Branch { cond, then, otherwise } => {
                     let edge = if self.int(*cond) == 1 { then } else { otherwise };
@@ -175,7 +210,12 @@ impl Frame<'_, '_> {
                     return Ok(Step::Return(value));
                 }
                 Op::Unreachable => panic!("@{} reached block{block}'s `unreachable`", function.name),
-                op => self.op(op)?,
+                op => self.op(op),
+            };
+            let value = match (value, &inst.unwind) {
+                (Ok(value), _) => value,
+                (Err(stop), Some(edge)) => return Ok(self.catch(function, edge, stop)),
+                (Err(stop), None) => return Err(stop),
             };
             if let Some(result) = inst.result {
                 self.values.insert(result, value);
@@ -184,11 +224,13 @@ impl Frame<'_, '_> {
         panic!("block{block} has no terminator")
     }
 
-    fn op(&mut self, op: &Op) -> Result<Data, Thrown> {
+    fn op(&mut self, op: &Op) -> Result<Data, Stop> {
         Ok(match op {
             Op::Iconst { value, .. } => Data::Int(*value),
             Op::Fconst { bits, .. } => Data::Float(f64::from_bits(*bits)),
             Op::Strconst(text) => Data::Text(String::from_utf8(text.as_bytes().to_vec()).expect("a text")),
+            // The programs of the tests use small ones.
+            Op::Bigconst(digits) => Data::Int(digits.parse().expect("an integer")),
             Op::Null | Op::Undefined | Op::Breakpoint | Op::PreemptCheck => Data::Unit,
             Op::Int { op: IntOp::Add, args, .. } => Data::Int(self.int(args[0]) + self.int(args[1])),
             Op::Binary { op, args } => self.binary(*op, *args),
@@ -360,7 +402,7 @@ impl Frame<'_, '_> {
         }
     }
 
-    fn memory(&mut self, op: &Op) -> Result<Data, Thrown> {
+    fn memory(&mut self, op: &Op) -> Result<Data, Stop> {
         let module = &self.machine.program.modules[self.module];
         let object = |value: Value| {
             let Data::Object(object) = self.get(value) else { panic!("{value} is not an object") };
@@ -385,7 +427,17 @@ impl Frame<'_, '_> {
                 Data::Int(i64::from(object(*value).fields.borrow().contains_key(&name(*value, *field))))
             }
             Op::InstanceOf { value, shape } => {
-                Data::Int(i64::from(object(*value).shapes.contains(&module.shapes[*shape as usize].name)))
+                let name = &module.shapes[*shape as usize].name;
+                let is_of = matches!(self.get(*value), Data::Object(object) if object.shapes.contains(name));
+                Data::Int(i64::from(is_of))
+            }
+            Op::CheckedCast { value, shape } => {
+                let name = &module.shapes[*shape as usize].name;
+                match self.get(*value) {
+                    Data::Object(object) if object.shapes.contains(name) => Data::Object(object),
+                    error @ Data::Failure(_) if name == "@error.Error" => error,
+                    _ => return Err(failure("rt_checked_cast_fail", name.clone())),
+                }
             }
             Op::MakeUnion { member, value, .. } => Data::Union(*member, Box::new(self.get(*value))),
             Op::UnionPayload { value, member } => match self.get(*value) {
@@ -395,9 +447,16 @@ impl Frame<'_, '_> {
             Op::MakeClosure { function, env } => {
                 Data::Closure(function.clone(), env.map(|env| Box::new(self.get(env))))
             }
+            op => return self.calls(op),
+        })
+    }
+
+    fn calls(&mut self, op: &Op) -> Result<Data, Stop> {
+        Ok(match op {
             Op::Call { function, args } => self.machine.call(function, self.all(args))?,
             Op::CallVirtual { object: receiver, slot, args } => {
-                let function = object(*receiver).vtable[*slot as usize].clone().expect("a function in the slot");
+                let Data::Object(object) = self.get(*receiver) else { panic!("{receiver} is not an object") };
+                let function = object.vtable[*slot as usize].clone().expect("a function in the slot");
                 let args = [*receiver].iter().chain(args).map(|v| self.get(*v)).collect();
                 self.machine.call(&function, args)?
             }
@@ -412,7 +471,7 @@ impl Frame<'_, '_> {
         })
     }
 
-    fn runtime(&self, function: &str, args: &[Value]) -> Result<Data, Thrown> {
+    fn runtime(&self, function: &str, args: &[Value]) -> Result<Data, Stop> {
         Ok(match function {
             "rt_string_concat" => Data::Text(self.text(args[0]) + &self.text(args[1])),
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
@@ -430,12 +489,13 @@ impl Frame<'_, '_> {
             "rt_string_symbol" => {
                 Data::Text(symbol_at(&self.text(args[0]), self.int(args[1])).expect("a code point").to_string())
             }
-            "rt_tdz_fail" => return Err((function.to_owned(), self.text(args[0]))),
+            "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
+            "rt_tdz_fail" => return Err(failure(function, self.text(args[0]))),
             "rt_index_gap_fail" => {
-                return Err((function.to_owned(), format!("{} {}", self.int(args[0]), self.int(args[1]))));
+                return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }
             "rt_error_capture" | "rt_stack_check" => Data::Unit,
-            "rt_null_assertion_fail" => return Err((function.to_owned(), String::new())),
+            "rt_null_assertion_fail" => return Err(failure(function, String::new())),
             other => panic!("{other}"),
         })
     }
@@ -444,6 +504,10 @@ impl Frame<'_, '_> {
 /// The code point of `text` at the byte `offset`.
 fn symbol_at(text: &str, offset: i64) -> Option<char> {
     text[usize::try_from(offset).expect("an offset")..].chars().next()
+}
+
+fn failure(function: &str, given: String) -> Stop {
+    Stop::Failure((function.to_owned(), given))
 }
 
 fn i32_of(value: i64) -> i32 {
