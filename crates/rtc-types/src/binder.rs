@@ -226,6 +226,11 @@ pub(crate) struct Scope {
 }
 
 impl Scope {
+    /// The names of the types the scope declares, in no order.
+    pub fn type_names(&self) -> Vec<&str> {
+        self.types.keys().map(String::as_str).collect()
+    }
+
     /// The type parameters of the type `name` the scope declares, when it has them or is read again at each use.
     pub fn generic(&self, name: &str) -> Option<Generic> {
         let deferred = self.deferred.get(name).cloned().map(Generic::Deferred);
@@ -605,14 +610,18 @@ impl Checker {
         self.scopes.last().and_then(|scope| scope.values.get(name).copied())
     }
 
-    /// The value names in scope, for spelling suggestions.
+    /// The value names in scope, sorted, for spelling suggestions.
     pub fn names_in_scope(&self) -> Vec<String> {
-        self.visible_scopes().flat_map(|scope| scope.values.keys().cloned()).collect()
+        let mut names: Vec<String> = self.visible_scopes().flat_map(|scope| scope.values.keys().cloned()).collect();
+        names.sort_unstable();
+        names
     }
 
-    /// The type names every scope declares.
+    /// The type names every scope declares, sorted.
     pub fn type_names_in_scope(&self) -> Vec<String> {
-        self.visible_scopes().flat_map(|scope| scope.types.keys().cloned()).collect()
+        let mut names: Vec<String> = self.visible_scopes().flat_map(|scope| scope.types.keys().cloned()).collect();
+        names.sort_unstable();
+        names
     }
 
     /// Declares a type alias or an interface in the innermost scope.
