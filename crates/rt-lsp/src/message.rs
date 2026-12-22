@@ -23,6 +23,8 @@ pub enum ErrorCode {
     Internal,
     /// A request before `initialize`.
     NotInitialized,
+    /// The client no longer wants the answer.
+    Cancelled,
     /// The request is right and cannot be done, as a rename to a name that is taken.
     RequestFailed,
 }
@@ -38,6 +40,7 @@ impl ErrorCode {
             Self::InvalidParams => -32602,
             Self::Internal => -32603,
             Self::NotInitialized => -32002,
+            Self::Cancelled => -32800,
             Self::RequestFailed => -32803,
         }
     }

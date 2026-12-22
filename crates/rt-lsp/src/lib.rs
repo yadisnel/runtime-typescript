@@ -4,3 +4,5 @@
 
 pub mod message;
 pub mod overlay;
+pub mod server;
+pub mod uri;
