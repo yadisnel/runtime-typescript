@@ -180,3 +180,29 @@ fn an_inherited_constructor_takes_the_arguments_of_the_extends_clause() {
     let found: Vec<&str> = checked.diagnostics.iter().map(|d| &text[d.start as usize..d.end as usize]).collect();
     assert_eq!(found, ["1"]);
 }
+
+#[test]
+fn a_class_of_the_library_gives_its_constructor_to_the_class_that_extends_it() {
+    let text = "class Broken extends Error {}\nexport const e = new Broken(\"text\", { cause: 1 });\n";
+    assert_eq!(check(&[File { name: "main.ts", text }]).diagnostics, []);
+}
+
+#[test]
+fn the_executor_of_a_promise_has_its_parameters_typed() {
+    let text = concat!(
+        "export const a = new Promise((resolve) => resolve(1));\n",
+        "export const b = new Promise<number>((resolve, reject) => { resolve(\"x\"); reject(new Error(\"y\")); });\n",
+        "class Own { constructor(readonly f: (n: number) => number) {} }\nexport const c = new Own((n) => n);\n",
+    );
+    let checked = check(&[File { name: "main.ts", text }]);
+    let found: Vec<&str> = checked.diagnostics.iter().map(|d| &text[d.start as usize..d.end as usize]).collect();
+    assert_eq!(found, ["\"x\""]);
+}
+
+#[test]
+fn arithmetic_on_bigints_is_a_bigint() {
+    let program = one("export const p = 2n * 3n;\nexport const n = -(p ** 2n - 1n);\nexport const q = 7 % 2;\n");
+    assert_eq!(symbol(&program, "p"), well_known::BIGINT);
+    assert_eq!(symbol(&program, "n"), well_known::BIGINT);
+    assert_eq!(symbol(&program, "q"), well_known::NUMBER);
+}

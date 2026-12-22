@@ -58,6 +58,7 @@ impl Checker {
                     self.read_name(&binding.id);
                 }
                 if let Some(index) = index {
+                    self.ir.reference(self.file, &binding.id, index);
                     let symbol = &mut self.symbols[index];
                     symbol.ty = ty;
                     symbol.reached = true;

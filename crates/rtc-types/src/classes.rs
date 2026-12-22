@@ -128,16 +128,16 @@ impl Checker {
             let base_construct = self.types.substitute_signature(&inherited, &map);
             construct = construct.or(Some(base_construct.params));
         }
+        if base.is_none() && construct.is_none() && class.super_class.is_some() {
+            // The constructor of a class of the library (`extends Error`), whose parameters come with its
+            // declarations: it takes any arguments until then.
+            let ty = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+            construct = Some(vec![Parameter { name: "args".to_owned(), ty, optional: false, rest: true }]);
+        }
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
-        for own in members.instance {
-            instance.retain(|p| p.name != own.name);
-            instance.push(own);
-        }
-        for own in members.statics {
-            statics.retain(|p| p.name != own.name);
-            statics.push(own);
-        }
+        declare_over(&mut instance, members.instance);
+        declare_over(&mut statics, members.statics);
         statics.sort_by(|a, b| a.name.cmp(&b.name));
         let instance_type = self.types.object(instance, Vec::new());
         let name = self.classes[id as usize].name.clone();
@@ -465,6 +465,14 @@ pub(crate) fn prop_name(key: &PropName) -> Option<String> {
             _ => None,
         },
         PropName::BigInt(_) => None,
+    }
+}
+
+/// Adds the members a class declares itself to those it inherits, in place of the ones they redeclare.
+fn declare_over(inherited: &mut Vec<Property>, own: Vec<Property>) {
+    for property in own {
+        inherited.retain(|p| p.name != property.name);
+        inherited.push(property);
     }
 }
 
