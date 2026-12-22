@@ -309,9 +309,15 @@ dependencies = [
 name = "rt-std-net"
 version = "0.1.0"
 dependencies = [
+ "rt-crypto",
  "rt-engine",
+ "rt-json-core",
  "rt-random",
  "rt-runtime",
+ "rt-std-crypto",
+ "rt-std-encoding",
+ "rt-std-fs",
+ "rt-x509",
 ]
 
 [[package]]

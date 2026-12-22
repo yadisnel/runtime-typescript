@@ -4,6 +4,21 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: certificates with ACME and the OCSP staple (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 032 T014. The protocol of T013 and the stapler of T015 are done; their connection to the server is not |
+| Tests | `rt-std-net`, 38 new ones, green on macOS |
+| Not checked | Coverage, Miri, Linux, Pebble (T012) and any public authority |
+
+An authority of the tests checks the signature, the nonce, the URL and the account of each request, looks for the proof
+and signs the certificate. A test makes it answer in 18 other ways, most of them failures. The tests detect 28 changes made on purpose; the limit of a long
+wait had no test at first. The new target `acme_response` ran for 46 seconds and 20,628 inputs without a failure.
+
+The contract named `zerossl` without a way to give the account of a customer that it asks for: `tls.ca_account` and
+`tls.ca_account_key` are new.
+
 ## 22-12-2026: the native part of `rt:crypto` (046)
 
 | Item | Result |
