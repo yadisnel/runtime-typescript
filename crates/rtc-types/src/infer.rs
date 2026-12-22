@@ -1,7 +1,7 @@
 //! Inference of expression types beyond the plain rules (007 T006, FR-002): `const` contexts, type assertions,
 //! `satisfies`, non-null assertions, the types of `&&`, `||` and `??`, and the result of compound assignments.
 
-use rtc_swc::ast::{BinaryOp, Expr, ObjectLit, Prop, PropOrSpread, TsAsExpr, TsSatisfiesExpr};
+use rtc_swc::ast::{ArrayLit, BinaryOp, Expr, ObjectLit, Prop, PropOrSpread, TsAsExpr, TsSatisfiesExpr};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
@@ -65,15 +65,35 @@ impl Checker {
     pub fn const_context(&mut self, expr: &Expr) -> TypeId {
         let ty = match expr {
             Expr::Paren(paren) => self.const_context(&paren.expr),
-            Expr::Array(array) => {
-                let elements = array.elems.iter().flatten().map(|e| self.const_context(&e.expr)).collect();
-                self.types.intern(Type::Tuple { elements, readonly: true })
-            }
+            Expr::Array(array) => self.const_array(array),
             Expr::Object(object) => self.const_object(object),
             _ => self.check_expr(expr, None),
         };
         self.ir.expression(self.file, expr, ty);
         ty
+    }
+
+    /// An array literal in a const context: a readonly tuple, or a readonly array when it spreads a value whose number
+    /// of elements is not known.
+    fn const_array(&mut self, array: &ArrayLit) -> TypeId {
+        let (mut elements, mut counted) = (Vec::new(), true);
+        for item in array.elems.iter().flatten() {
+            let ty = self.const_context(&item.expr);
+            if item.spread.is_none() {
+                elements.push(ty);
+            } else if let Some(own) = self.tuple_elements(ty) {
+                elements.extend(own);
+            } else {
+                counted = false;
+                self.check_iterated(ty, item.expr.span(), false);
+                elements.push(self.element_of(ty));
+            }
+        }
+        if counted {
+            return self.types.intern(Type::Tuple { elements, readonly: true });
+        }
+        let element = self.types.union(&elements);
+        self.types.intern(Type::Array { element, readonly: true })
     }
 
     /// An object literal in a const context: the literal's own type, with each property readonly and each value of

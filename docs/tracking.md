@@ -135,6 +135,15 @@ too. The constraint of a type parameter that names another (`S extends T`) is ch
 one. `x === undefined` of a type without `undefined` narrows to `never`. A `string` fits `String` again: the names of
 Annex B were missing among its members. Messages show the name of a rest parameter and the pattern of a destructured one.
 
+Spread tuples and keys of a union of literals in the checker (T006). `f(...pair)` got TS2556 and `["t", ...pair]` was no
+tuple: a spread tuple now gives its elements one by one to a call, to a tuple and to `as const`, and a call with too few
+or too many of them gets TS2554. A write at a position of a tuple was not checked at all, and a write through a key of
+several names took a value that fits only one of them; both now ask for a value that fits every member the key may name.
+`object["name"] = value` gets TS2540 for a readonly property. An object pattern reads a key of several names. A cast
+from a union to a type that some of its members fit is no longer `strict::unchecked-cast`. Not fixed: a rest parameter
+whose type is a tuple (`...pair: [string, string]`) takes any number of arguments
+(`conformance/es6/restParameters/readonlyRestParameters`).
+
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside
 the body that needs its own result gets TS7024, or TS7023 at the name of its variable or property
