@@ -81,6 +81,7 @@ mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
+mod spreads;
 mod strict_calls;
 mod strict_rules;
 pub mod summary;

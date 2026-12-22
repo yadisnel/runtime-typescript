@@ -411,12 +411,15 @@ impl Checker {
         // The literals the context expects of the result are expected of the arguments too.
         let expected = if given.is_empty() { self.told_by_return(signature, return_context) } else { Vec::new() };
         let mut types: Vec<TypeId> = Vec::new();
-        for (i, arg) in args.iter().enumerate() {
+        // Where the type of each argument is: a spread tuple gives one for each of its elements.
+        let mut places = Vec::new();
+        for arg in args {
+            places.push(types.len());
             if is_function(&arg.expr) {
                 types.push(well_known::ERROR);
                 continue;
             }
-            let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
+            let param = signature.params.get(types.len()).or_else(|| signature.params.last().filter(|p| p.rest));
             // The call of a generic function takes from the context what the arguments before it told.
             let known =
                 if given.is_empty() && matches!(crate::flow::unparenthesized(&arg.expr), rtc_swc::ast::Expr::Call(_)) {
@@ -430,16 +433,17 @@ impl Checker {
                 let ty = self.types.substitute(ty, &expected);
                 self.open_context(ty, &signature.type_params)
             });
-            let ty = self.check_argument(signature, i, &arg.expr, context);
-            let ty = if arg.spread.is_some() { self.element_of(ty) } else { ty };
-            types.push(self.inferred_argument(signature, i, (&arg.expr, ty), &expected));
+            let ty = self.check_argument(signature, types.len(), &arg.expr, context);
+            for ty in self.passed_types(arg, ty) {
+                types.push(self.inferred_argument(signature, types.len(), (&arg.expr, ty), &expected));
+            }
         }
         self.declared.call_receiver = receiver;
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
             return self.instantiate_call(signature, given, &types, return_context);
         }
         let mut partial = self.instantiate_call(signature, given, &types, return_context);
-        for (i, arg) in args.iter().enumerate() {
+        for (arg, i) in args.iter().zip(places) {
             if is_function(&arg.expr) {
                 let expected = partial.params.get(i).map(|p| p.ty);
                 types[i] = self.check_argument(signature, i, &arg.expr, expected);

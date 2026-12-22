@@ -336,6 +336,13 @@ impl Checker {
             let piece = if ty == well_known::ERROR { ty } else { self.destructured(ty, &name, at) };
             return (piece, Some(name));
         }
+        // A key of a union of literals reads any of their properties.
+        let members = self.types.members(index);
+        let names: Vec<String> = members.iter().filter_map(|member| self.literal_name(*member)).collect();
+        if !names.is_empty() && names.len() == members.len() && ty != well_known::ERROR {
+            let pieces: Vec<TypeId> = names.iter().map(|name| self.destructured(ty, name, at)).collect();
+            return (self.types.union(&pieces), None);
+        }
         (self.destructured_index(ty, index, failed, at), None)
     }
 
