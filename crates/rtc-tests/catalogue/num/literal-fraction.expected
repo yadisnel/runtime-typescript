@@ -1,0 +1,9 @@
+error[num::literal-fraction]: the number has a fraction, and 'i32' holds integers
+ --> src/main.ts:1:20
+  |
+1 | const price: i32 = 9.5;
+  |                    ^^^
+  |
+  = help: Write an integer, or declare a `number`.
+
+1 error

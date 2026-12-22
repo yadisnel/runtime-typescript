@@ -540,7 +540,7 @@ fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str, Vec<TypeI
     match types.get(ty).clone() {
         Type::Array { element, .. } => Some(("Array", vec![element])),
         Type::String | Type::StringLiteral(_) => Some(("String", Vec::new())),
-        Type::Number | Type::NumberLiteral(_) => Some(("Number", Vec::new())),
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some(("Number", Vec::new())),
         Type::EnumMember { value, .. } => receiver(types, value),
         Type::Param(param) => types.constraint(param).and_then(|constraint| receiver(types, constraint)),
         // The value before a `?.`.

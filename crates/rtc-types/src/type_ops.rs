@@ -209,6 +209,7 @@ impl Checker {
             return match self.types.get(object) {
                 Type::String
                 | Type::Number
+                | Type::Native(_)
                 | Type::Boolean
                 | Type::BigInt
                 | Type::Symbol
