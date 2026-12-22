@@ -21,6 +21,8 @@ use crate::{Alert, Error};
 
 /// `status_type` `ocsp` of `status_request` and `CertificateStatus` (RFC 6066, 8).
 pub(crate) const OCSP_STATUS_TYPE: u8 = 1;
+/// Records left for a TLS 1.2 key when its connection should be replaced.
+pub(crate) const RECONNECT_MARGIN: u64 = MAX_RECORDS_PER_KEY / 16;
 
 /// Entropy a connection is seeded with.
 pub const ENTROPY_LEN: usize = 48;
@@ -53,6 +55,8 @@ pub struct Ticket {
     pub received_ms: i64,
     /// The path that validated the server in the original handshake, leaf first and anchor last.
     pub server_chain: Vec<Certificate>,
+    /// The last second at which the OCSP response that called the server's certificate good is current.
+    pub good_until: Option<i64>,
 }
 
 /// Where the handshake stands.
@@ -152,6 +156,8 @@ pub struct Connection {
     pub(crate) tls12: Option<Box<Handshake12>>,
     /// Server: the client asked for the OCSP response. Client (TLS 1.2): the server will send it.
     pub(crate) ocsp_requested: bool,
+    /// Client: the last second at which the stapled response that calls the certificate good is current.
+    pub(crate) good_until: Option<i64>,
     peer_closed: bool,
     sent_close: bool,
     /// Records and post-handshake messages since the last data.
@@ -208,6 +214,7 @@ impl Connection {
             tickets_issued: 0,
             tls12: None,
             ocsp_requested: false,
+            good_until: None,
             peer_closed: false,
             sent_close: false,
             idle: 0,
@@ -353,7 +360,9 @@ impl Connection {
             return match (typ, &self.role) {
                 (hs::CLIENT_HELLO, Role::Server(_))
                 | (crate::tls12::hs::HELLO_REQUEST, Role::Client(_)) => {
-                    if self.may_answer() {
+                    if self.records_left12() == Some(0) {
+                        self.close()?;
+                    } else if self.may_answer() {
                         self.send_alert(ALERT_LEVEL_WARNING, Alert::NoRenegotiation)?;
                     }
                     Ok(())
@@ -446,16 +455,26 @@ impl Connection {
         std::mem::take(&mut self.plaintext)
     }
 
-    /// Sends application data. In TLS 1.3 the key changes before it reaches the records it may protect.
+    /// Sends application data. In TLS 1.3 the key changes before it reaches the records it may protect. TLS 1.2 has
+    /// no key change without a renegotiation, which this crate refuses, so `data` that would pass the limit of an
+    /// AES-GCM key is not sent: `close_notify` goes instead.
     ///
     /// # Errors
     ///
-    /// [`Error::Closed`] once it is closed or failed, and the errors of the record layer.
+    /// [`Error::KeyLimit`] when the TLS 1.2 key cannot protect `data`, [`Error::Closed`] once it is closed or
+    /// failed, and the errors of the record layer.
     pub fn write(&mut self, data: &[u8]) -> Result<(), Error> {
         if self.state != State::Connected || self.sent_close {
             return Err(Error::Closed);
         }
         self.answer_queued = false;
+        if self
+            .records_left12()
+            .is_some_and(|left| data.len().div_ceil(MAX_PLAINTEXT) as u64 > left)
+        {
+            self.close()?;
+            return Err(Error::KeyLimit);
+        }
         for fragment in data.chunks(MAX_PLAINTEXT) {
             let written = self.records.write.as_ref().map_or(0, |p| p.seq);
             if written >= MAX_RECORDS_PER_KEY && self.tls12.is_none() {
@@ -464,6 +483,17 @@ impl Connection {
             self.records.write(ContentType::ApplicationData, fragment, &mut self.out)?;
         }
         Ok(())
+    }
+
+    fn records_left12(&self) -> Option<u64> {
+        self.records.write.as_ref().and_then(Protection::records_left12)
+    }
+
+    /// Whether the key of a TLS 1.2 connection is near its limit, so its owner should finish the exchange in
+    /// progress and open another connection.
+    #[must_use]
+    pub fn should_reconnect(&self) -> bool {
+        self.records_left12().is_some_and(|left| left <= RECONNECT_MARGIN)
     }
 
     /// Sends `close_notify`; nothing more can be written.

@@ -22,6 +22,9 @@ pub const OCSP_SIGNING: &[u8] = &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x09
 const URI: u8 = 0x86;
 /// `responseStatus` `successful`.
 const SUCCESSFUL: u8 = 0;
+/// How long a response without `nextUpdate` is current, seconds: ten days, the longest validity that the CA/Browser
+/// Forum allows a response.
+const MAX_AGE_WITHOUT_NEXT_UPDATE: i64 = 10 * 86_400;
 /// Most certificates read from a response. One is enough for the responder the issuer authorized.
 const MAX_CERTIFICATES: usize = 8;
 
@@ -56,6 +59,15 @@ pub struct Checked {
     pub this_update: i64,
     /// `nextUpdate`, seconds, if the responder gave one.
     pub next_update: Option<i64>,
+}
+
+impl Checked {
+    /// The last second at which the response is current: `nextUpdate`, or ten days after `thisUpdate` when the
+    /// responder gave none.
+    #[must_use]
+    pub fn current_until(&self) -> i64 {
+        self.next_update.unwrap_or(self.this_update.saturating_add(MAX_AGE_WITHOUT_NEXT_UPDATE))
+    }
 }
 
 fn sha1(data: &[u8]) -> [u8; 20] {
@@ -299,7 +311,7 @@ fn is_responder(cert: &Certificate, issuer: &Certificate, now: i64) -> bool {
 /// Reads `response` (an `OCSPResponse`) for the certificate `id` that `issuer` signed and checks
 /// it at `now` (seconds): signed by the issuer or by a responder certificate the issuer signed
 /// with OCSP signing in its extended key usage and valid at `now`, `thisUpdate` not in the future and
-/// `nextUpdate`, when given, not in the past. Whether the certificate is good is in the result.
+/// its last current second ([`Checked::current_until`]) not in the past. Whether the certificate is good is in the result.
 ///
 /// # Errors
 ///
@@ -333,7 +345,7 @@ pub fn check(
     if checked.this_update > now {
         return Err(Error::NotYetValid);
     }
-    if checked.next_update.is_some_and(|n| n < now) {
+    if checked.current_until() < now {
         return Err(Error::Expired);
     }
     Ok(checked)

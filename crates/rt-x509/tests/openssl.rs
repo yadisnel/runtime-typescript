@@ -35,6 +35,13 @@ fn key(name: &str, password: Option<&[u8]>) -> PrivateKey {
 }
 
 #[test]
+fn the_tls_features_that_openssl_writes_are_read() {
+    let c = cert("must-staple.pem");
+    assert_eq!(c.tls_features, [5, 17]);
+    assert!(c.must_staple() && !cert("leaf.pem").must_staple());
+}
+
+#[test]
 fn every_key_format_reads_and_matches_its_certificate() {
     let rsa = key("rsa-pkcs8.pem", None);
     assert_eq!(key("rsa-pkcs1.pem", None).public_key(), rsa.public_key());

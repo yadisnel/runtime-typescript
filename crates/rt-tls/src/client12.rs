@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use crate::codec::Reader;
-use crate::config::{ClientConfig, Version};
+use crate::config::{ClientConfig, OcspPolicy, Version};
 use crate::conn::{Connection, Handshake12, Role, State};
 use crate::kx::{Ephemeral, KEY_RANDOM_LEN};
 use crate::msgs::{self, CertEntry, ClientHello, Extensions, ServerHello, hs};
@@ -65,7 +65,7 @@ impl Connection {
             msgs::ext::STATUS_REQUEST,
         ])?;
         if let Some(s) = sh.extensions.get(msgs::ext::STATUS_REQUEST) {
-            if !s.is_empty() || !cfg.request_ocsp {
+            if !s.is_empty() || cfg.ocsp == OcspPolicy::Off {
                 return Err(illegal());
             }
             self.ocsp_requested = true;
@@ -151,6 +151,8 @@ impl Connection {
                 Ok(())
             }
             (State::Client12WaitKeyExchange, tls12::hs::SERVER_KEY_EXCHANGE) => {
+                // The response, which a server may leave out after promising it, comes before this message.
+                self.require_staple()?;
                 let ske = ServerKeyExchange::parse(body)?;
                 let cfg = config(self)?;
                 let group = NamedGroup::from_code(ske.group)

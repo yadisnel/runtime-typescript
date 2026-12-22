@@ -8,6 +8,9 @@
 #   https://csrc.nist.gov/CSRC/media/Projects/PKI-Testing/documents/PKITS.pdf
 #   (SHA-256 506913f4b727704ee1b52b17aa472dc6fbcf01e41e7ad88ba505f29c1a74d9ea), transcribed from its text.
 # openssl/: written by openssl/generate.sh with OpenSSL 3.6.3 on 2026-10-30 (test keys only). The ec521-* files on 2026-10-31, sha1-leaf.pem on 2026-11-02.
+# must-staple.pem, not in generate.sh, written with OpenSSL 4.1.0 on 2026-12-22 in this repository:
+#   openssl req -x509 -new -key ec256-pkcs8.pem -subj "/O=rt Test/CN=must-staple" -days 7300 -sha256 \
+#     -addext "tlsfeature=status_request,status_request_v2" -out must-staple.pem
 # ocsp/: certificates and answers of an OpenSSL 3.0.2 responder (openssl ocsp -index), written on 2026-10-31.
 27af705a2bef7316daa5b9a5f689e6269d852197e64b8f8197ee6f8f833a97b2  ocsp/ca.pem
 14de5c149b006bfb493b69a77f08b86cb94d275e7c6932af35d30ae4a3a9cb1b  ocsp/good.der
@@ -28,6 +31,7 @@ f95b9366be9ec4ee9b2e08ed1b8ecb1586732913378e7437a48efd1a13d75275  openssl/ec384-
 27951c8790da29521fe0a61016d04f31891475e5c32d42ac5575e4ea4d41601b  openssl/ec521-root.pem
 8c68888be5fd4b5add67edec7248ce5a5ca49dc523c7145b11565151f77c437b  openssl/ed25519.pem
 255cc82eb2e49b4437af81d48f40cde4401f571d4a100dfd08c92c43b41ba986  openssl/generate.sh
+26b29c792ba969c6fc207f5dcc25b5476ded1258fb2d068b2400d6284413d95c  openssl/must-staple.pem
 663909dbfd6940ed6527e52d649ea11153222f99bd34be7e506da3e72bc71454  openssl/inter.crl
 a3201c387791e1fe4bb4ba1bd0dd6e165d05a95091def58226ea69b185aed31a  openssl/inter.pem
 c044eb3e79111dfbacde5c55ced868eef4fa350d1fed0072a04b2c857fec7c65  openssl/leaf.csr

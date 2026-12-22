@@ -66,13 +66,24 @@ pub struct Certificate {
     pub inhibit_any_policy: Option<u64>,
     /// `cRLDistributionPoints`.
     pub crl_distribution_points: Vec<DistributionPoint>,
+    /// The TLS extensions of the TLS feature extension (RFC 7633).
+    pub tls_features: Vec<u64>,
     /// The signature, as the BIT STRING's bytes.
     pub signature: Vec<u8>,
     /// Whether an extension marked critical is not among those processed here.
     pub unknown_critical: bool,
 }
 
+/// The TLS extension `status_request`, as the TLS feature extension names it.
+const STATUS_REQUEST: u64 = 5;
+
 impl Certificate {
+    /// Whether its server must staple an OCSP response for a client that asks (RFC 7633, "must-staple").
+    #[must_use]
+    pub fn must_staple(&self) -> bool {
+        self.tls_features.contains(&STATUS_REQUEST)
+    }
+
     /// Parses a DER certificate.
     ///
     /// # Errors
@@ -232,6 +243,7 @@ fn parse_tbs(tbs: &[u8], outer_alg: &[u8]) -> Result<Certificate, Error> {
         inhibit_policy_mapping: None,
         inhibit_any_policy: None,
         crl_distribution_points: Vec::new(),
+        tls_features: Vec::new(),
         signature: Vec::new(),
         unknown_critical: false,
     };
@@ -280,6 +292,7 @@ fn decode_extension(cert: &mut Certificate, e: &Extension) -> Result<(), Error> 
         oid::CRL_DISTRIBUTION_POINTS => {
             cert.crl_distribution_points = ext::parse_distribution_points(v)?;
         }
+        oid::TLS_FEATURE => cert.tls_features = ext::parse_tls_features(v)?,
         _ => cert.unknown_critical |= e.critical,
     }
     Ok(())

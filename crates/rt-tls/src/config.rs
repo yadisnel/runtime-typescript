@@ -30,6 +30,28 @@ pub struct CertifiedKey {
     pub chain: Vec<Certificate>,
     /// The leaf's private key.
     pub key: PrivateKey,
+    /// The OCSP response of the leaf, which a server staples for a client that asks (`status_request`).
+    pub ocsp: Option<Vec<u8>>,
+}
+
+impl CertifiedKey {
+    /// A chain, leaf first, and the leaf's key, without an OCSP response.
+    #[must_use]
+    pub fn new(chain: Vec<Certificate>, key: PrivateKey) -> CertifiedKey {
+        CertifiedKey { chain, key, ocsp: None }
+    }
+}
+
+/// What a client does with the OCSP response that a server staples. A client never asks the responder itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum OcspPolicy {
+    /// Does not ask for a response.
+    Off,
+    /// Asks. A response that says revoked or does not check fails the handshake. Without a response, or with one
+    /// that says unknown, the handshake goes on unless the certificate is must-staple (RFC 7633).
+    WhenStapled,
+    /// Asks, and every server must staple a response that says good.
+    Required,
 }
 
 /// How the peer's certificate is validated.
@@ -83,9 +105,8 @@ pub struct ClientConfig {
     pub min_version: Version,
     /// Highest version offered: TLS 1.2 leaves TLS 1.3 out of the `ClientHello`.
     pub max_version: Version,
-    /// Whether to ask for the server's OCSP response (`status_request`) and check it when the
-    /// server staples one.
-    pub request_ocsp: bool,
+    /// What to do with the server's OCSP response.
+    pub ocsp: OcspPolicy,
 }
 
 impl ClientConfig {
@@ -102,7 +123,7 @@ impl ClientConfig {
             alpn: Vec::new(),
             min_version: Version::Tls13,
             max_version: Version::Tls13,
-            request_ocsp: true,
+            ocsp: OcspPolicy::WhenStapled,
         }
     }
 
@@ -175,8 +196,6 @@ pub struct ServerConfig {
     pub min_version: Version,
     /// Highest version accepted: TLS 1.2 answers every `ClientHello` with TLS 1.2.
     pub max_version: Version,
-    /// The OCSP response stapled for clients that ask (`status_request`).
-    pub ocsp_staple: Option<Vec<u8>>,
 }
 
 /// A chain and key a server sends to a client that asks for one of its names.
@@ -229,7 +248,6 @@ impl ServerConfig {
             ticket_lifetime: DEFAULT_TICKET_LIFETIME,
             min_version: Version::Tls13,
             max_version: Version::Tls13,
-            ocsp_staple: None,
         }
     }
 

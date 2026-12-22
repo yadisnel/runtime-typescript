@@ -772,3 +772,19 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   run the portable path. SSE2 is left out because the x86-64 processors made since 2008 have SSE4.1. The tests compare
   every path with the portable one and with the reference implementation.
 - Affects: 001, 006, 044, 046
+
+## D-071. Revoked certificates and the limit of a TLS 1.2 key
+
+- Date and author: 22-12-2026, session, on 032 FR-013 and FR-014
+- Context: `rt-tls` accepted without a word a certificate whose revocation nobody had checked, also one marked
+  must-staple. It had no limit of records for a TLS 1.2 key. RFC 9325 asks for a strategy against revoked certificates
+  (section 7.5) and for at most 2^24.5 records with an AES-GCM key (section 4.4). Let's Encrypt closed its OCSP service in
+  2025, so its certificates never have a response, and a client that required one by default could not reach those
+  servers.
+- Decision: a client asks for the stapled response and refuses a certificate that it says is revoked. A missing response
+  is accepted, except for a must-staple certificate. `ocsp: "required"` and `crl` make the check mandatory. The client
+  does not ask the CA, because that tells the CA which servers it visits and adds a request to each handshake. A CA
+  certificate with the TLS feature extension imposes its features on the certificates it signs (RFC 7633, section
+  4.2.2). A TLS 1.2 connection closes before the limit of its key: a renegotiation would change the key, but rt refuses
+  it, as TLS 1.3 removed it and HTTP/2 forbids it (RFC 9113, section 9.2.1).
+- Affects: 032, 033

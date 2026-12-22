@@ -77,4 +77,6 @@ Independent test: the limit tests of D-035 and a rate-limit test.
 
 - A request line over 8 KiB: 414.
 - An HTTP/2 client that never reads (flow control stall): the stream is reset after the idle limit.
+- A TLS 1.2 connection near the record limit of its key (032 FR-014): HTTP/1.1 answers with `Connection: close` and
+  HTTP/2 sends `GOAWAY`, and the connection closes after the responses in progress.
 - Two route files mapping to the same pattern: `route::duplicate` at build time (006).

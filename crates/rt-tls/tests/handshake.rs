@@ -51,7 +51,7 @@ fn identity(pki: &Pki, key: PrivateKey, name: &str) -> CertifiedKey {
     p.alt_names = vec![GeneralName::Dns(name.into()), GeneralName::Ip(vec![127, 0, 0, 1])];
     let cert =
         generate::issue(&p, &key.public_key(), &pki.ca, &pki.ca_key).expect("issue succeeds");
-    CertifiedKey { chain: vec![cert], key }
+    CertifiedKey::new(vec![cert], key)
 }
 
 fn entropy(seed: u8) -> [u8; ENTROPY_LEN] {
