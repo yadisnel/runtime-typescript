@@ -11,7 +11,7 @@ use rt_project::disk::Changed;
 use rt_project::linted::linted;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError};
-use rtc_diag::{Diagnostic, Edit, Report, Source};
+use rtc_diag::{Diagnostic, Edit, Report, Severity, Source};
 use rtc_resolve::entries::Entry;
 use rtc_resolve::rules::Root;
 
@@ -19,6 +19,7 @@ use crate::handlers;
 use crate::links::Links;
 use crate::message::object;
 use crate::names::{Index, Units};
+use crate::notes::Notes;
 use crate::overlay::{Document, Overlay};
 use crate::server::{Found, Language, Refusal};
 use crate::uri;
@@ -46,12 +47,30 @@ pub struct Checked {
     note: Option<String>,
     /// The names of its modules, gathered the first time something asks for them.
     names: OnceLock<Index>,
+    /// What the compiler decides about it, worked out the first time something asks for it.
+    notes: OnceLock<Notes>,
 }
 
 impl Checked {
+    /// A project of which nothing is known yet.
+    fn new(manifest: &Path, open: &Open) -> Self {
+        Self {
+            manifest: manifest.to_owned(),
+            open: open.clone(),
+            sources: Vec::new(),
+            paths: Vec::new(),
+            report: Report::default(),
+            analysis: None,
+            entries: Vec::new(),
+            note: None,
+            names: OnceLock::new(),
+            notes: OnceLock::new(),
+        }
+    }
+
     /// Checks the project of a manifest with some documents changed.
     fn of(manifest: &Path, open: &Open) -> Self {
-        let folder = manifest.parent().unwrap_or(manifest);
+        let empty = Self::new(manifest, open);
         match deep(|| analysed(manifest, open)) {
             Ok((project, analysis, entries)) => {
                 let folders = Folders::of(&project);
@@ -60,44 +79,13 @@ impl Checked {
                 let paths = analysis.sources.iter().enumerate();
                 let paths = paths.map(|(at, source)| folders.path(root(at), &source.path)).collect();
                 let report = Report::new(analysis.found.clone());
-                let sources = analysis.sources.clone();
-                Self {
-                    manifest: manifest.to_owned(),
-                    names: OnceLock::new(),
-                    open: open.clone(),
-                    sources,
-                    paths,
-                    report,
-                    analysis: Some(analysis),
-                    entries,
-                    note: None,
-                }
+                Self { sources: analysis.sources.clone(), paths, report, analysis: Some(analysis), entries, ..empty }
             }
             Err(ProjectError::Wrong(report, sources)) => {
-                let paths = sources.iter().map(|source| shown(&folder.join(&source.path))).collect();
-                Self {
-                    manifest: manifest.to_owned(),
-                    names: OnceLock::new(),
-                    open: open.clone(),
-                    sources,
-                    paths,
-                    report,
-                    analysis: None,
-                    entries: Vec::new(),
-                    note: None,
-                }
+                let paths = sources.iter().map(|source| shown(&empty.folder().join(&source.path))).collect();
+                Self { sources, paths, report, ..empty }
             }
-            Err(ProjectError::Missing(why)) => Self {
-                manifest: manifest.to_owned(),
-                names: OnceLock::new(),
-                open: open.clone(),
-                sources: Vec::new(),
-                paths: Vec::new(),
-                report: Report::default(),
-                analysis: None,
-                entries: Vec::new(),
-                note: Some(why),
-            },
+            Err(ProjectError::Missing(why)) => Self { note: Some(why), ..empty },
         }
     }
 
@@ -112,6 +100,14 @@ impl Checked {
     pub fn names(&self) -> Option<&Index> {
         let analysis = self.analysis.as_ref()?;
         Some(self.names.get_or_init(|| Index::of(analysis, &Units::of(analysis))))
+    }
+
+    /// What the compiler decides about its variables; none when the project has errors.
+    #[must_use]
+    pub fn notes(&self) -> Option<&Notes> {
+        let is_sound = self.report.diagnostics.iter().all(|d| d.severity != Severity::Error);
+        let analysis = self.analysis.as_ref().filter(|_| is_sound)?;
+        Some(self.notes.get_or_init(|| deep(|| Notes::of(analysis))))
     }
 
     /// The same project after some edits, checked. None when an edit is out of its files.

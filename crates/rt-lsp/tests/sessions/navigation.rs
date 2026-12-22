@@ -189,8 +189,43 @@ fn a_name_says_its_type_and_its_documentation() {
     ];
     let session = ask(&project, "textDocument/hover", asked);
     let text = |id| session.result(id).get("contents").map(|contents| string(contents, "value"));
-    assert_eq!(text(1).as_deref(), Some("```ts\nconst tile: Shape\n```"));
+    assert_eq!(
+        text(1).as_deref(),
+        Some("```ts\nconst tile: Shape\n```\n\nIts object is on the heap: a module binding holds it.")
+    );
     assert_eq!(text(2).as_deref(), Some("```ts\ninterface Shape\n```\n\nSomething with a size."));
     assert_eq!(text(3).as_deref(), Some("```ts\n(property) size: number\n```"));
     assert_eq!(text(4), None);
+}
+
+#[test]
+fn a_variable_says_where_its_value_lives_and_how_a_number_is_held() {
+    let text = concat!(
+        "function sum(limit: number): number {\n  const box = { total: 0.5 };\n",
+        "  for (let i = 0; i < 10; i += 1) {\n    box.total += i * limit;\n  }\n  return box.total;\n}\n",
+        "for (const each of [1.5]) {\n  try {\n    sum(each);\n  } catch (problem) {\n    throw problem;\n  }\n}\n",
+        "export const kept = { n: sum(2) };\n",
+    );
+    let project = Project::new(&[("src/main.ts", text)]);
+    let file = ("src/main.ts", text);
+    let said = |text: &str, needles: &[&str]| {
+        let asked =
+            needles.iter().map(|n| ("textDocument/hover", place(&project, (file.0, text), n))).collect::<Vec<_>>();
+        let session = project.session(&[(file.0, text)], &asked);
+        let one = |id| string(session.result(id).get("contents").unwrap_or_else(|| panic!("nothing of {id}")), "value");
+        (1..).zip(needles).map(|(id, _)| one(id)).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        said(text, &["box = ", "i = 0", "limit:", "each of", "problem) {", "kept"]),
+        [
+            "```ts\nconst box: { total: number; }\n```\n\nIts object is on the stack: nothing outside its function holds it.",
+            "```ts\nlet i: number\n```\n\nIt is held as `i64`: it counts in a loop that has a bound.",
+            "```ts\n(parameter) limit: number\n```",
+            "```ts\nconst each: number\n```",
+            "```ts\nconst problem: unknown\n```",
+            "```ts\nconst kept: { n: number; }\n```\n\nIts object is on the heap: a module binding holds it.",
+        ]
+    );
+    let wrong = format!("{text}export const bad: string = 1;\n");
+    assert_eq!(said(&wrong, &["box = "]), ["```ts\nconst box: { total: number; }\n```"], "nothing is decided yet");
 }
