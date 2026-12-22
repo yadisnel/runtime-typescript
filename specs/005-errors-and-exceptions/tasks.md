@@ -12,7 +12,7 @@
 
 ## Phase 2: story 2, zero cost (P1)
 
-- [ ] T006 [US2] generated-code comparison test of a function with and without `try` for Cranelift (FR-006)
+- [x] T006 [US2] `crates/rtc-codegen-cranelift/tests/calls.rs`: generated-code comparison test of a function with and without `try` for Cranelift (FR-006)
 - [ ] T007 [US2] the 10^8-call benchmark and the throw-catch microbenchmark in `bench/micro/exceptions` (SC-002, SC-003)
 
 ## Phase 3: story 3, uncaught errors (P1)
