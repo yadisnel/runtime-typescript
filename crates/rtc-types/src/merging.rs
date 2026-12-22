@@ -37,6 +37,9 @@ fn interface_of<'a>(item: &Hoisted<'a>) -> Option<&'a TsInterfaceDecl> {
 const RESERVED_TYPE_NAMES: [&str; 11] =
     ["any", "unknown", "never", "void", "undefined", "string", "number", "boolean", "bigint", "symbol", "object"];
 
+/// The message of TS2567, for an enum whose name another kind of declaration has.
+pub(crate) const ENUM_CLASH: &str = "Enum declarations can only merge with namespace or other enum declarations.";
+
 /// A declaration of a type name: an alias, an interface, a class or an enum, with where its name is.
 pub(crate) fn declared_type_name(item: &Hoisted<'_>) -> Option<(String, bool, rtc_swc::common::Span)> {
     match *item {
@@ -162,6 +165,10 @@ impl Checker {
             if same.len() < 2 {
                 continue;
             }
+            if Self::enum_clash(items, name) {
+                self.report_numbered(crate::codes::DUPLICATE, 2567, *span, ENUM_CLASH.to_owned());
+                continue;
+            }
             let exported = |s: &rtc_swc::common::Span| self.declared.exported_names.contains(&(self.file, s.lo));
             let mixed = same.iter().any(|(_, _, s)| exported(s)) && !same.iter().all(|(_, _, s)| exported(s));
             let message = if mixed {
@@ -178,6 +185,19 @@ impl Checker {
             };
             self.report_official(message.0, *span, message.1);
         }
+    }
+
+    /// Whether an enum shares its name with an interface or a type alias of its list, with which it cannot merge; a
+    /// class or a value of that name is reported where it is declared.
+    fn enum_clash(items: &[Hoisted<'_>], name: &str) -> bool {
+        let mut kinds = items.iter().filter_map(|item| match item {
+            Hoisted::Decl(Decl::TsEnum(e)) if *e.id.sym == *name => Some(true),
+            Hoisted::Decl(Decl::TsInterface(i)) if *i.id.sym == *name => Some(false),
+            Hoisted::Decl(Decl::TsTypeAlias(a)) if *a.id.sym == *name => Some(false),
+            _ => None,
+        });
+        let Some(first) = kinds.next() else { return false };
+        kinds.any(|kind| kind != first)
     }
 
     /// Whether `interface` repeats one declared before it in its list.
