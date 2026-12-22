@@ -513,9 +513,9 @@ pub fn rt_findings(case: &Case) -> Vec<Finding> {
             let at = LineIndex::new(text).position(d.start);
             // A strict-mode rule is rt's own unless the official compiler reports the same use as a type error.
             let code = match rtc_types::codes::STRICT_OFFICIAL.iter().find(|(code, _)| *code == d.code) {
+                _ if d.official != 0 => d.official,
                 Some((_, official)) => *official,
-                None if d.code.starts_with("strict::") && d.official == 0 => return None,
-                None if d.official != 0 => d.official,
+                None if d.code.starts_with("strict::") => return None,
                 None => rtc_types::codes::CODES
                     .iter()
                     .find(|c| c.name == d.code)

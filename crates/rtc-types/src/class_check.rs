@@ -369,6 +369,7 @@ impl Checker {
             ClassMember::Method(method) => self.check_class_method(id, method, body),
             ClassMember::PrivateMethod(method) => {
                 self.check_method(&method.function, if method.is_static { info.value } else { info.instance });
+                self.check_private_setter(method, body);
             }
             ClassMember::Constructor(constructor) => self.check_constructor(id, constructor),
             ClassMember::StaticBlock(block) => {
@@ -385,6 +386,15 @@ impl Checker {
                 self.uninitialized_fields.clear();
             }
             _ => {}
+        }
+    }
+
+    /// TS7032 for a `#name` setter whose property has no type.
+    fn check_private_setter(&mut self, method: &rtc_swc::ast::PrivateMethod, body: &[ClassMember]) {
+        let getter = |m: &ClassMember| matches!(m, ClassMember::PrivateMethod(o) if o.kind == MethodKind::Getter && o.key.name == method.key.name);
+        if method.kind == MethodKind::Setter && !body.iter().any(getter) {
+            let name = format!("#{}", method.key.name);
+            self.check_setter_type(method.function.params.first().map(|p| &p.pat), &name, method.key.span);
         }
     }
 
@@ -433,17 +443,22 @@ impl Checker {
             }
         }
         if method.kind == MethodKind::Setter
-            && let Some(param) = method.function.params.first().map(|p| &p.pat)
-            && matches!(param, rtc_swc::ast::Pat::Ident(_) | rtc_swc::ast::Pat::Assign(_))
-            && !annotated_param(param)
             && !has_getter(method, all)
             && let Some(name) = name.or_else(|| self.key_text(&method.key))
         {
-            let message = format!(
-                "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
-            );
-            self.report_numbered(codes::IMPLICIT_ANY, 7032, method.key.span(), message);
+            self.check_setter_type(method.function.params.first().map(|p| &p.pat), &name, method.key.span());
         }
+    }
+
+    /// TS7032 at `at`, the name of a setter without a getter, when its parameter has no type to give the property.
+    pub(crate) fn check_setter_type(&mut self, param: Option<&rtc_swc::ast::Pat>, name: &str, at: Span) {
+        if param.is_none_or(annotated_param) {
+            return;
+        }
+        let message = format!(
+            "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
+        );
+        self.report_numbered(codes::IMPLICIT_ANY, 7032, at, message);
     }
 
     /// An overload whose implementation does not follow it, reported as the official compiler does by the member
@@ -497,7 +512,7 @@ impl Checker {
     }
 
     /// The name of a member as messages write it: its key, or a computed key's source text between brackets.
-    fn key_text(&self, key: &rtc_swc::ast::PropName) -> Option<String> {
+    pub(crate) fn key_text(&self, key: &rtc_swc::ast::PropName) -> Option<String> {
         let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
         let span = computed.expr.span();
         let (lo, hi) = (crate::binder::offset(span.lo) as usize, crate::binder::offset(span.hi) as usize);
@@ -1111,6 +1126,7 @@ impl Checker {
     /// `new` on a value that is not a class: a function, which has call signatures but no construct one, is
     /// TS7009 (its instance implicitly `any`); a primitive is TS2351.
     fn check_not_constructable(&mut self, new: &rtc_swc::ast::NewExpr, callee: TypeId) {
+        let callee = self.known(&new.callee, callee);
         if callee == well_known::ERROR {
             return;
         }
@@ -1724,6 +1740,8 @@ fn annotated_param(pat: &rtc_swc::ast::Pat) -> bool {
     match pat {
         rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.is_some(),
         rtc_swc::ast::Pat::Assign(assign) => annotated_param(&assign.left),
+        rtc_swc::ast::Pat::Array(array) => array.type_ann.is_some(),
+        rtc_swc::ast::Pat::Object(object) => object.type_ann.is_some(),
         _ => true,
     }
 }

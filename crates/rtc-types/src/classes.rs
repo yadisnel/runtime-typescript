@@ -483,7 +483,7 @@ impl Checker {
                     out.instance.push(Property {
                         name: parameter.name.clone(),
                         ty: parameter.ty,
-                        optional: false,
+                        optional: matches!(&pat, Pat::Ident(binding) if binding.id.optional),
                         readonly: prop.readonly,
                         access,
                         on_prototype: false,

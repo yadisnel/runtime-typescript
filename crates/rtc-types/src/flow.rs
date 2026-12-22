@@ -71,6 +71,7 @@ impl Checker {
                     facts.extend(self.chain_facts(test));
                 }
                 let Some((symbol, ty)) = self.reference(test) else { return facts };
+                let ty = if truthy { self.spelled_out(ty) } else { ty };
                 let kept = self.filter(ty, |types, member| truthiness(types.get(member)) != Some(!truthy));
                 facts.push((symbol, kept));
                 facts
@@ -172,11 +173,21 @@ impl Checker {
                 ty
             }
         } else if nullish {
+            let ty = self.spelled_out(ty);
             self.filter(ty, |_, m| m != value && !(loose && (m == well_known::NULL || m == well_known::UNDEFINED)))
         } else {
             self.filter(ty, |_, m| m != value)
         };
         Some((symbol, kept))
+    }
+
+    /// `unknown` as the union a test for `null` or `undefined` narrows: `{} | null | undefined`.
+    fn spelled_out(&mut self, ty: TypeId) -> TypeId {
+        if ty != well_known::UNKNOWN {
+            return ty;
+        }
+        let object = self.empty_object();
+        self.types.union(&[object, well_known::NULL, well_known::UNDEFINED])
     }
 
     /// The type of an operand with a single value: a literal, or anything whose type is one (`Mode.On`, a `const`
@@ -220,6 +231,11 @@ impl Checker {
             let tags = possible_tags(types, member);
             if equal { tags.iter().any(|t| *t == tag) } else { tags.iter().any(|t| *t != tag) }
         });
+        // A value only known to be there has the type its tag says.
+        let named = self.typeof_type(&tag);
+        if equal && kept == self.empty_object() && named != well_known::ERROR {
+            return Some((symbol, self.without(named, &[well_known::NULL])));
+        }
         Some((symbol, kept))
     }
 
@@ -248,9 +264,11 @@ impl Checker {
         }
         if let Some(kind) = self.library_kind(class) {
             let kept = self.filter(ty, |types, member| kind.holds(types.get(member)) == truthy);
-            // A type parameter that may be anything is some object there.
+            // A type parameter that may be anything, or a value only known to be there, is some object there.
+            let empty = self.empty_object();
             let kept = match self.types.get(kept) {
-                Type::Param(param) if truthy && self.types.constraint(*param).is_none() => self.empty_object(),
+                Type::Param(param) if truthy && self.types.constraint(*param).is_none() => well_known::NON_PRIMITIVE,
+                _ if truthy && kept == empty => well_known::NON_PRIMITIVE,
                 _ => kept,
             };
             // A primitive keeps its type, and nothing is known of another value that was of none of those kinds.
