@@ -63,7 +63,7 @@ export declare const udp: {
 export declare const tls: {
   connect(host: string, port: i32, options?: TlsClientOptions): Promise<TlsStream>;
   upgrade(stream: TcpStream, options?: TlsClientOptions): Promise<TlsStream>;
-  serverConfig(options: { cert: string | Bytes; key: string | Bytes; alpn?: string[]; clientCa?: string | Bytes; requireClientCert?: boolean; minVersion?: "1.2" | "1.3" }): TlsServerConfig;
+  serverConfig(options: { cert: string | Bytes; key: string | Bytes; alpn?: string[]; clientCa?: string | Bytes; requireClientCert?: boolean; clientCrl?: string | Bytes; ocspResponse?: Bytes; minVersion?: "1.2" | "1.3" }): TlsServerConfig;
 };
 
 export declare const dns: {
