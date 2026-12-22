@@ -25,12 +25,23 @@ pub struct Built {
     pub leaked: BTreeSet<FunctionId>,
 }
 
+/// A call of a function of the program, with the node of each of its labels.
+struct Invocation {
+    id: FunctionId,
+    nodes: BTreeMap<Label, Var>,
+    /// The invocation whose callee makes this call, by index.
+    within: Option<usize>,
+}
+
 struct Builder<'m, 'p> {
     model: &'m Model<'p>,
     flow: &'m Flow,
     summaries: &'m [Summary],
     built: Built,
     calls: Vec<CallOp>,
+    /// The invocation whose callee makes a call, by index, for those the function does not make itself.
+    within: BTreeMap<usize, usize>,
+    invocations: Vec<Invocation>,
     /// What each call already runs.
     done: BTreeSet<(usize, Target)>,
     changed: bool,
@@ -44,6 +55,8 @@ pub fn build(model: &Model<'_>, flow: &Flow, summaries: &[Summary]) -> Built {
         summaries,
         built: Built::default(),
         calls: Vec::new(),
+        within: BTreeMap::new(),
+        invocations: Vec::new(),
         done: BTreeSet::new(),
         changed: true,
     };
@@ -166,7 +179,10 @@ impl Builder<'_, '_> {
         }
         self.changed = true;
         match target {
-            Target::Function(id) => self.invoke(id, call),
+            Target::Function(id) => match self.running(index, id) {
+                Some(invocation) => self.run_again(invocation, call),
+                None => self.invoke(index, id, call),
+            },
             Target::Settle(promise) => {
                 for argument in &call.arguments {
                     let held = self.graph().content(promise);
@@ -221,8 +237,26 @@ impl Builder<'_, '_> {
         }
     }
 
+    /// The invocation of function `id` that the call `index` is inside of.
+    fn running(&self, index: usize, id: FunctionId) -> Option<usize> {
+        let outward = |at: &usize| self.invocations[*at].within;
+        std::iter::successors(self.within.get(&index).copied(), outward).find(|at| self.invocations[*at].id == id)
+    }
+
+    /// A call, inside an invocation, of the same function, as `next(next)` makes: it has the nodes of that invocation,
+    /// so that a function that calls itself through its arguments has an end.
+    fn run_again(&mut self, invocation: usize, call: &CallOp) {
+        let (id, nodes) = (self.invocations[invocation].id, self.invocations[invocation].nodes.clone());
+        self.pass(id, &call.arguments, &nodes);
+        for (label, into) in [(Label::Return, call.result), (Label::Throw, call.thrown)] {
+            if let Some(from) = nodes.get(&label) {
+                self.graph().flow(*from, into);
+            }
+        }
+    }
+
     /// Runs function `id` with the arguments of `call`: its summary, with its places at the nodes of this graph.
-    fn invoke(&mut self, id: FunctionId, call: &CallOp) {
+    fn invoke(&mut self, index: usize, id: FunctionId, call: &CallOp) {
         let summary = &self.summaries[id];
         let info = &self.model.functions[id];
         let mut nodes: BTreeMap<Label, Var> = BTreeMap::new();
@@ -245,11 +279,15 @@ impl Builder<'_, '_> {
             places.insert(Place { label: *label, content: true }, self.graph().content(*node));
         }
         summary.apply(self.graph(), &places);
+        let invocation = self.invocations.len();
+        let within = self.within.get(&index).copied();
+        self.invocations.push(Invocation { id, nodes: nodes.clone(), within });
         for (holder, count) in summary.callbacks() {
             let argument = |i| nodes.get(&Label::CallbackArgument(holder, i)).copied();
             let arguments = (0..count).filter_map(argument);
             let Some(callee) = places.get(&holder.place()).copied() else { continue };
             let Some(result) = nodes.get(&Label::CallbackReturn(holder)).copied() else { continue };
+            self.within.insert(self.calls.len(), invocation);
             self.calls.push(CallOp {
                 callees: vec![CalleeOp::Value(callee)],
                 this: None,

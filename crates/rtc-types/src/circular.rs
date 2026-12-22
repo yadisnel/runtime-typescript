@@ -144,6 +144,16 @@ impl Checker {
         self.report_circular_keys(items, &graph, &through);
     }
 
+    /// Records the aliases without type parameters that name themselves: their references stay instances.
+    pub(crate) fn record_recursive_aliases(&mut self, items: &[Hoisted<'_>]) {
+        for item in items {
+            let Hoisted::Decl(Decl::TsTypeAlias(alias)) = item else { continue };
+            if alias.type_params.is_none() && names_itself(items, &alias.id.sym) {
+                self.declared.recursive_aliases.insert((self.file, alias.id.span.lo));
+            }
+        }
+    }
+
     /// TS2313 at the keys of the mapped types of an
     /// alias a circular interface reads itself through.
     fn report_circular_keys(
@@ -186,6 +196,29 @@ fn needs_itself(graph: &HashMap<String, Vec<Edge>>, start: &str) -> bool {
                 seen.push(state.clone());
                 pending.push(state);
             }
+        }
+    }
+    false
+}
+
+/// Whether the alias `start` names itself, directly or through other aliases (`type T = T[]`).
+fn names_itself(items: &[Hoisted<'_>], start: &str) -> bool {
+    let named = |name: &str| {
+        let bodies = items.iter().filter_map(|item| match item {
+            Hoisted::Decl(Decl::TsTypeAlias(alias)) if *alias.id.sym == *name => Some(names_of(&alias.type_ann, false)),
+            _ => None,
+        });
+        bodies.flatten().map(|(name, _)| name).collect::<Vec<_>>()
+    };
+    let mut seen: Vec<String> = Vec::new();
+    let mut pending = named(start);
+    while let Some(name) = pending.pop() {
+        if name == start {
+            return true;
+        }
+        if !seen.contains(&name) {
+            pending.extend(named(&name));
+            seen.push(name);
         }
     }
     false

@@ -25,15 +25,33 @@ impl Checker {
             )?;
             (id, false)
         };
+        // What the type arguments of the object give the type parameters of the class, and then of its base.
+        let mut map = self.types.origin(object).map(<[_]>::to_vec).unwrap_or_default();
         for _ in 0..=self.classes.len() {
-            if let Some(found) = self.declared.inferred_members.get(&(class, is_static, name.to_owned())) {
-                let found = *found;
+            let waiting = self.type_late_member(class, is_static, name);
+            let known = self.declared.inferred_members.get(&(class, is_static, name.to_owned())).copied();
+            if let Some(found) = waiting.or(known) {
+                let params = &self.classes[class as usize].construct.type_params;
+                let inside = self.is_inside(class) && !self.types.has_several_origins(object);
+                let own = is_static || inside || params.iter().all(|p| map.iter().any(|(q, _)| p == q));
+                if !own {
+                    return None;
+                }
+                let found = self.types.substitute(found, &map);
                 let base = self.classes[class as usize].instance;
                 return Some(if is_static { found } else { self.returning_receiver(found, base, object) });
             }
-            class = self.classes[class as usize].base?;
+            let info = &self.classes[class as usize];
+            class = info.base?;
+            let given = info.base_arguments.clone();
+            map = given.into_iter().map(|(p, ty)| (p, self.types.substitute(ty, &map))).collect();
         }
         None
+    }
+
+    /// Whether class `id`, whose type parameters stand for themselves there, is being checked.
+    fn is_inside(&self, id: u32) -> bool {
+        self.class_stack.last() == Some(&id)
     }
 
     /// A method of type `method` that returns `this` gives the type of what it is called on: `object`, an instance of

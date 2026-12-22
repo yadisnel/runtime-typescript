@@ -56,6 +56,7 @@ pub mod ir;
 mod jsx;
 mod keys;
 mod late;
+mod late_returns;
 mod lib_types;
 mod library;
 mod links;
@@ -71,6 +72,7 @@ mod overloads;
 mod patterns;
 mod predicates;
 mod receivers;
+mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
@@ -319,6 +321,7 @@ fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
             checker.without_this(opened)
         })
         .collect();
+    let late: std::collections::HashSet<usize> = checker.declared.late_symbols.iter().cloned().flatten().collect();
     checker
         .symbols
         .iter()
@@ -335,8 +338,13 @@ fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
                 name: symbol.name.clone(),
                 kind,
                 file: symbol.file,
-                // The symbol of a property read that is narrowed (`a.b`) is declared nowhere.
-                decl: if symbol.name.contains('.') { rtc_swc::common::DUMMY_SP } else { symbol.decl },
+                // The symbol of a property read that is narrowed (`a.b`) is declared nowhere. One declared by checking a
+                // declaration before its turn has another in its place.
+                decl: if symbol.name.contains('.') || late.contains(&index) {
+                    rtc_swc::common::DUMMY_SP
+                } else {
+                    symbol.decl
+                },
                 ty,
                 declaring_type: None,
                 target: symbol.alias,
