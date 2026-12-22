@@ -50,15 +50,7 @@ impl Checker {
             },
             Expr::Bin(binary) => self.binary(binary),
             Expr::Unary(unary) => self.unary(unary),
-            Expr::Update(update) => {
-                self.check_expr(&update.arg, None);
-                if let Expr::Ident(ident) = update.arg.as_ref()
-                    && let Some(index) = self.lookup(&ident.sym)
-                {
-                    self.ever_assigned.insert(index);
-                }
-                well_known::NUMBER
-            }
+            Expr::Update(update) => self.update(update),
             Expr::Assign(assign) => self.assign(assign),
             Expr::Cond(cond) => self.conditional(cond, expected),
             Expr::Arrow(arrow) => self.arrow(arrow, expected),
@@ -677,7 +669,7 @@ impl Checker {
 
     /// `ty` without `undefined`, reporting `type::possibly-undefined` at `expr` when it had it: TS18048 with the
     /// expression's name for a name or a property read, TS2532 otherwise.
-    fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
+    pub(crate) fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         let members = self.types.members(ty);
         let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
         if !null && !undefined {
@@ -1000,7 +992,7 @@ impl Checker {
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
     /// expected, TS2820
     /// for a string literal close to one the target takes, TS2322 or TS2345 otherwise.
-    fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+    pub(crate) fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
         if !argument && self.only_readonly_differs(ty, target) {
             let (s, t) = (self.types.display(ty), self.types.display(target));
             let message = format!("The type '{s}' is 'readonly' and cannot be assigned to the mutable type '{t}'.");
@@ -1430,12 +1422,16 @@ impl Checker {
                 Expr::TsSatisfies(satisfies) => self.assign_satisfies(satisfies),
                 Expr::Ident(ident) => self.assign_name(ident),
                 Expr::Member(member) => self.assign_member(member),
-                Expr::TsAs(_) | Expr::TsNonNull(_) | Expr::TsTypeAssertion(_) => well_known::ERROR,
+                Expr::TsNonNull(inner) => self.assign_through(&inner.expr).unwrap_or(well_known::ERROR),
+                Expr::TsAs(_) | Expr::TsTypeAssertion(_) => well_known::ERROR,
                 value => {
                     self.check_expr(value, None);
                     self.report_no_target(paren.span)
                 }
             },
+            AssignTarget::Simple(SimpleAssignTarget::TsNonNull(inner)) => {
+                self.assign_through(&inner.expr).unwrap_or(well_known::ERROR)
+            }
             // `f<T> = v` assigns to no variable or property (TS2364); `f` is read.
             AssignTarget::Simple(SimpleAssignTarget::TsInstantiation(instantiation)) => {
                 self.check_expr(&instantiation.expr, None);
@@ -1450,9 +1446,9 @@ impl Checker {
     fn assign(&mut self, assign: &rtc_swc::ast::AssignExpr) -> TypeId {
         // `[a, b] = value` and `({ a } = value)` assign the names of the pattern from the value.
         if let AssignTarget::Pat(pattern) = &assign.left {
-            let value = self.check_expr(&assign.right, None);
             let pattern = Pat::from(pattern.clone());
-            self.bind_pattern(&pattern, value, None);
+            let value = self.destructured_init(&pattern, &assign.right);
+            self.assign_pattern(&pattern, value);
             return value;
         }
         self.declared.compound_target = assign.op != AssignOp::Assign;
@@ -1469,6 +1465,7 @@ impl Checker {
                 AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if arithmetic => {
                     self.defined(&Expr::Ident(binding.id.clone()), target)
                 }
+                AssignTarget::Simple(SimpleAssignTarget::TsNonNull(_)) => self.non_null(target),
                 _ => target,
             };
             let value = self.check_expr(&assign.right, None);
@@ -1557,7 +1554,7 @@ impl Checker {
     }
 
     /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
-    fn narrow_assigned(&mut self, index: usize, value: TypeId) {
+    pub(crate) fn narrow_assigned(&mut self, index: usize, value: TypeId) {
         // A `let` without a type holds what was last assigned, widened.
         if self.declared.auto_lets.typed.contains_key(&index) {
             let widened = self.types.widen(value);
@@ -1577,15 +1574,7 @@ impl Checker {
         }
     }
 
-    /// The name a `for…of` assigns: TS2304 when nothing binds it; assigned from here on.
-    pub(crate) fn assign_loop_target(&mut self, ident: &Ident) {
-        self.assign_name(ident);
-        if let Some(index) = self.lookup(&ident.sym) {
-            self.mark_assigned(index);
-        }
-    }
-
-    fn assign_name(&mut self, ident: &Ident) -> TypeId {
+    pub(crate) fn assign_name(&mut self, ident: &Ident) -> TypeId {
         let Some(index) = self.lookup(&ident.sym) else {
             return self.read_name(ident);
         };
@@ -1661,7 +1650,7 @@ impl Checker {
         self.private_member(object, &name.name, name.span)
     }
 
-    fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
+    pub(crate) fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
         let object = self.check_expr(&member.obj, None);
         match &member.prop {
             MemberProp::Ident(name) => self.assign_property(object, member, name),

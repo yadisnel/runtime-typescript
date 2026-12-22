@@ -125,6 +125,7 @@ impl FunctionCx<'_, '_> {
             }
             Type::Union(_) => self.per_member(value, &Type::I1, |f, inner, _| f.truthy(inner, span).map(Some)),
             Type::Closure(_) => Ok(self.boolean(true)),
+            ty if ty.is_object() => Ok(self.boolean(true)),
             ty if is_unit(ty) => Ok(self.boolean(false)),
             ty => self.fail(span, format!("the truth of a value of type {ty}")),
         }

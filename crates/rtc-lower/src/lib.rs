@@ -11,14 +11,21 @@ use rtc_swc::common::Span;
 use rtc_types::File;
 use rtc_types::ir::{Program, SymbolId};
 
+mod arrays;
+mod assign;
 mod body;
+mod calls;
 mod captures;
+mod chains;
 mod closures;
 mod context;
 mod convert;
+mod destructure;
 mod exprs;
 mod functions;
+mod iter;
 mod modules;
+mod objects;
 mod operators;
 mod places;
 pub mod preempt;
@@ -58,7 +65,8 @@ pub struct Lowered {
 /// Lowers `program`, the checked program of `files`, which has no errors.
 #[must_use]
 pub fn lower(program: &Program, files: &[File<'_>], options: Options) -> Lowered {
-    let symbols: HashMap<(usize, Span), SymbolId> =
-        program.symbols.iter().enumerate().map(|(id, s)| ((s.file, s.decl), id)).collect();
+    // The checker also keeps a symbol for each property read a condition narrows (`a.b`), at the declaration of `a`.
+    let declared = program.symbols.iter().enumerate().filter(|(_, s)| !s.name.contains('.'));
+    let symbols: HashMap<(usize, Span), SymbolId> = declared.map(|(id, s)| ((s.file, s.decl), id)).collect();
     modules::lower(program, files, options, &symbols)
 }

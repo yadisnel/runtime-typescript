@@ -14,6 +14,7 @@ use rtc_types::walk::{Visit, walk_expr, walk_item, walk_module};
 use crate::captures::{Captures, names};
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared};
 use crate::functions::Source;
+use crate::objects::Objects;
 use crate::{Lowered, Options, functions};
 
 type Symbols = HashMap<(usize, Span), SymbolId>;
@@ -24,7 +25,8 @@ pub(crate) fn lower(program: &Program, files: &[File<'_>], options: Options, sym
     let declared = modules.iter().flat_map(|m| declared_functions(&m.ast).map(|f| (m.file, f.ident.span)));
     let functions = declared.filter_map(|key| symbols.get(&key).copied()).collect();
     let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols)).collect();
-    let shared = Shared { program, options, symbols, functions, late };
+    let objects = Objects::new(program, symbols);
+    let shared = Shared { program, options, objects, symbols, functions, late };
     let mut out = Lowered::default();
     for module in modules {
         let mut cx = ModuleCx {
@@ -84,9 +86,9 @@ impl ModuleCx<'_> {
         let symbol = self.declared(&function.ident)?;
         let Some(source) = Source::function(&function.function) else { return Ok(()) };
         self.runs_through(&source)?;
-        let signature = self.signature_of(self.program().symbols[symbol].ty, function.ident.span)?;
+        let ty = self.program().symbols[symbol].ty;
         let name = self.unique_name(self.global_name(symbol));
-        functions::lower(self, name, &source, &signature, None)
+        functions::lower(self, name, &source, ty, None)
     }
 
     /// The function that runs the top level of the module.

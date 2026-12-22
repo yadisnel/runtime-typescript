@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use rtc_swc::ast::{
-    AssignExpr, AssignTarget, Decl, Expr, ForHead, ForOfStmt, ForStmt, Function, Ident, Module, ObjectPatProp, Pat,
-    Prop, PropOrSpread, SimpleAssignTarget, Stmt, VarDecl, VarDeclOrExpr,
+    AssignExpr, AssignTarget, AssignTargetPat, Decl, Expr, ForHead, ForOfStmt, ForStmt, Function, Ident, Module,
+    ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
@@ -187,13 +187,28 @@ impl Walk<'_> {
         for declarator in decls {
             self.declare(&declarator.name, head);
         }
+        if let ForHead::Pat(pat) = &stmt.left {
+            self.written(pat, head);
+            self.pat(pat);
+        }
         self.expr(&stmt.right);
         self.stmt(&stmt.body);
     }
 
+    /// The names a pattern assigns to.
+    fn written(&mut self, pat: &Pat, at: u32) {
+        for ident in names(pat) {
+            self.use_of(ident, Kind::Write, at);
+        }
+    }
+
     fn assign(&mut self, assign: &AssignExpr) {
-        if let AssignTarget::Simple(SimpleAssignTarget::Ident(target)) = &assign.left {
-            self.use_of(&target.id, Kind::Write, assign.span.hi.0);
+        let at = assign.span.hi.0;
+        match &assign.left {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(target)) => self.use_of(&target.id, Kind::Write, at),
+            AssignTarget::Pat(AssignTargetPat::Array(array)) => self.written(&Pat::Array(array.clone()), at),
+            AssignTarget::Pat(AssignTargetPat::Object(object)) => self.written(&Pat::Object(object.clone()), at),
+            AssignTarget::Simple(_) | AssignTarget::Pat(AssignTargetPat::Invalid(_)) => {}
         }
     }
 

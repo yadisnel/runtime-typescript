@@ -81,7 +81,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The field `field`, of type `ty`, of an object.
-    fn load_field(&mut self, object: Value, field: u32, ty: Type) -> Value {
+    pub fn load_field(&mut self, object: Value, field: u32, ty: Type) -> Value {
         self.body.emit(Op::LoadField { object, field }, ty)
     }
 

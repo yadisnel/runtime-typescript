@@ -29,34 +29,43 @@ pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
     }
 }
 
+/// What a pattern does with its names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Binding {
+    /// It declares them in the innermost scope.
+    Declared(SymbolKind),
+    /// They were hoisted, and are now reached and assigned.
+    Hoisted,
+    /// They exist, and it assigns to them.
+    Assigned,
+}
+
 impl Checker {
     /// Gives each name of `pat` the part of `ty` it destructures. With `declare`, the names are declared in the
     /// innermost scope; otherwise they were hoisted and are now reached and assigned.
     pub fn bind_pattern(&mut self, pat: &Pat, ty: TypeId, declare: Option<SymbolKind>) {
-        self.bind_pattern_in(pat, ty, declare, false);
+        let binding = declare.map_or(Binding::Hoisted, Binding::Declared);
+        self.bind_pattern_in(pat, ty, binding, false);
     }
 
     /// [`Checker::bind_pattern`] for a parameter with neither annotation nor contextual type: each name it binds
     /// without a default implicitly has an `any` type (TS7031).
     pub fn bind_untyped_pattern(&mut self, pat: &Pat) {
-        self.bind_pattern_in(pat, well_known::ERROR, Some(SymbolKind::Parameter), true);
+        self.bind_pattern_in(pat, well_known::ERROR, Binding::Declared(SymbolKind::Parameter), true);
     }
 
-    fn bind_pattern_in(&mut self, pat: &Pat, ty: TypeId, declare: Option<SymbolKind>, implicit: bool) {
+    pub(crate) fn bind_pattern_in(&mut self, pat: &Pat, ty: TypeId, binding: Binding, implicit: bool) {
         match pat {
-            Pat::Ident(binding) => {
+            Pat::Ident(name) if binding == Binding::Assigned => self.assign_piece(&Expr::Ident(name.id.clone()), ty),
+            Pat::Ident(name) => {
                 if implicit && ty == well_known::ERROR {
-                    let message = format!("Binding element '{}' implicitly has an 'any' type.", binding.id.sym);
-                    self.report_numbered(codes::IMPLICIT_ANY, 7031, binding.id.span, message);
+                    let message = format!("Binding element '{}' implicitly has an 'any' type.", name.id.sym);
+                    self.report_numbered(codes::IMPLICIT_ANY, 7031, name.id.span, message);
                 }
-                let index = match declare {
-                    Some(kind) => Some(self.declare(&binding.id.sym, ty, kind, binding.id.span)),
-                    None => self.lookup(&binding.id.sym),
+                let index = match binding {
+                    Binding::Declared(kind) => Some(self.declare(&name.id.sym, ty, kind, name.id.span)),
+                    _ => self.lookup(&name.id.sym),
                 };
-                // An assignment through a pattern to a name that does not exist is an unknown name (TS2304).
-                if index.is_none() {
-                    self.read_name(&binding.id);
-                }
                 if let Some(index) = index {
                     let symbol = &mut self.symbols[index];
                     symbol.ty = ty;
@@ -64,28 +73,37 @@ impl Checker {
                     self.mark_assigned(index);
                 }
             }
-            Pat::Array(array) => self.bind_array(array, ty, declare, implicit),
-            Pat::Object(object) => self.bind_object(object, ty, declare, implicit),
+            Pat::Array(array) => self.bind_array(array, ty, binding, implicit),
+            Pat::Object(object) => self.bind_object(object, ty, binding, implicit),
             Pat::Assign(assign) => {
-                let default = self.check_expr(&assign.right, None);
-                let defined = self.types.without_undefined(ty);
-                let default = self.types.widen(default);
-                let piece = self.types.union(&[defined, default]);
-                self.bind_pattern_in(&assign.left, piece, declare, implicit);
+                let piece = self.with_default(ty, &assign.right);
+                self.bind_pattern_in(&assign.left, piece, binding, implicit);
             }
             // The rest of an array pattern is a binding element like the others (TS7031 when untyped).
-            Pat::Rest(rest) => self.bind_pattern_in(&rest.arg, ty, declare, implicit),
-            // `[(a satisfies T)] = v` reads and assigns `a`.
-            Pat::Expr(expr) => {
-                if let Expr::TsSatisfies(satisfies) = crate::flow::unparenthesized(expr) {
-                    self.assign_satisfies(satisfies);
-                }
-            }
+            Pat::Rest(rest) => self.bind_pattern_in(&rest.arg, ty, binding, implicit),
+            Pat::Expr(target) => self.assign_piece(target, ty),
             Pat::Invalid(_) => {}
         }
     }
 
-    fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, declare: Option<SymbolKind>, implicit: bool) {
+    /// The type of a part of type `ty` that takes `default` when it is `undefined`.
+    fn with_default(&mut self, ty: TypeId, default: &Expr) -> TypeId {
+        let defined = self.types.without_undefined(ty);
+        // A literal that fits the part is one: `[]` for a `number[]` is no `never[]`.
+        if matches!(default, Expr::Array(_) | Expr::Object(_)) && defined != well_known::NEVER {
+            let reported = self.diagnostics.len();
+            self.check_against(default, defined, default.span(), false);
+            if self.diagnostics.len() == reported {
+                return defined;
+            }
+            self.diagnostics.truncate(reported);
+        }
+        let default = self.check_expr(default, Some(defined));
+        let default = self.types.widen(default);
+        self.types.union(&[defined, default])
+    }
+
+    fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, binding: Binding, implicit: bool) {
         if !self.iterable(ty) {
             let shown = self.types.display(ty);
             let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
@@ -100,41 +118,35 @@ impl Checker {
                 self.check_tuple_index(ty, position, element.span());
                 self.element_at(ty, i)
             };
-            self.bind_pattern_in(element, piece, declare, implicit);
+            self.bind_pattern_in(element, piece, binding, implicit);
         }
     }
 
-    fn bind_object(
-        &mut self,
-        object: &rtc_swc::ast::ObjectPat,
-        ty: TypeId,
-        declare: Option<SymbolKind>,
-        implicit: bool,
-    ) {
+    fn bind_object(&mut self, object: &rtc_swc::ast::ObjectPat, ty: TypeId, binding: Binding, implicit: bool) {
         let mut taken: Vec<String> = Vec::new();
         for prop in &object.props {
             match prop {
                 ObjectPatProp::KeyValue(kv) => {
                     let name = crate::classes::prop_name(&kv.key).unwrap_or_default();
                     let piece = self.destructured(ty, &name, kv.key.span());
-                    self.bind_pattern_in(&kv.value, piece, declare, implicit);
+                    self.bind_pattern_in(&kv.value, piece, binding, implicit);
                     taken.push(name);
                 }
                 ObjectPatProp::Assign(assign) => {
                     let piece = self.destructured(ty, &assign.key.id.sym, assign.key.id.span);
-                    let piece = if assign.value.is_some() { self.types.without_undefined(piece) } else { piece };
-                    self.bind_pattern_in(&Pat::Ident(assign.key.clone()), piece, declare, implicit);
+                    let piece = assign.value.as_ref().map_or(piece, |default| self.with_default(piece, default));
+                    self.bind_pattern_in(&Pat::Ident(assign.key.clone()), piece, binding, implicit);
                     taken.push(assign.key.id.sym.to_string());
                 }
                 // `unknown` is no object type to copy the rest of (TS2700).
                 ObjectPatProp::Rest(rest) if ty == well_known::UNKNOWN => {
                     let message = "Rest types may only be created from object types.".to_owned();
                     self.report_official(2700, rest.arg.span(), message);
-                    self.bind_pattern(&rest.arg, well_known::ERROR, declare);
+                    self.bind_pattern_in(&rest.arg, well_known::ERROR, binding, false);
                 }
                 ObjectPatProp::Rest(rest) => {
                     let rest_type = self.object_rest(ty, &taken);
-                    self.bind_pattern(&rest.arg, rest_type, declare);
+                    self.bind_pattern_in(&rest.arg, rest_type, binding, false);
                 }
             }
         }
