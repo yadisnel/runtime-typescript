@@ -75,6 +75,15 @@ impl ModuleCx<'_> {
         }
     }
 
+    /// Whether the function whose checker's type is `id` ends in a rest parameter.
+    pub fn has_rest(&self, id: TypeId) -> bool {
+        let types = self.types();
+        types.members(id).into_iter().any(|member| match types.get(member) {
+            Checked::Object { calls, .. } => calls.iter().any(|c| c.params.last().is_some_and(|p| p.rest)),
+            _ => false,
+        })
+    }
+
     /// The types of the element at `position` of the arrays and the tuples among `types`.
     pub fn element_types(&self, types: &[TypeId], position: usize) -> Vec<TypeId> {
         let members = types.iter().flat_map(|ty| self.types().members(*ty));
@@ -100,6 +109,19 @@ impl ModuleCx<'_> {
             Type::Union(id) => self.out.unions[*id as usize].clone(),
             ty => vec![ty.clone()],
         }
+    }
+
+    /// The signature of the functions `ty` holds, when they all have the same one.
+    pub fn closure_in(&self, ty: &Type) -> Option<rtc_ir::Signature> {
+        let members = self.members(ty);
+        let mut closures = members.iter().filter_map(|m| if let Type::Closure(s) = m { Some(&**s) } else { None });
+        closures.next().filter(|_| closures.next().is_none()).cloned()
+    }
+
+    /// Whether a value of type `member` can be a `target`: as it is, or a function through an adapter.
+    pub fn fits(&self, member: &Type, target: &Type) -> bool {
+        self.members(target).contains(member)
+            || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
     }
 
     /// The type of a value of one of `members`: the only one, or the union of all, the same one whatever their

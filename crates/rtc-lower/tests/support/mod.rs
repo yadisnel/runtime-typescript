@@ -26,6 +26,8 @@ pub enum Data {
 #[derive(Debug)]
 pub struct Object {
     shapes: Vec<String>,
+    /// The functions of its vtable, by slot.
+    vtable: Vec<Option<String>>,
     fields: RefCell<HashMap<String, Data>>,
 }
 
@@ -295,7 +297,9 @@ impl Frame<'_, '_> {
             shapes.push(module.shapes[shape as usize].name.clone());
             current = module.shapes[shape as usize].extends;
         }
-        Data::Object(Rc::new(Object { shapes, fields: RefCell::default() }))
+        let vtable = module.shapes[shape as usize].vtable.map(|v| &module.vtables[v as usize].slots);
+        let vtable = vtable.into_iter().flatten().map(|slot| slot.function.clone()).collect();
+        Data::Object(Rc::new(Object { shapes, vtable, fields: RefCell::default() }))
     }
 
     fn global(&mut self, op: &Op) -> Data {
@@ -371,6 +375,11 @@ impl Frame<'_, '_> {
                 Data::Closure(function.clone(), env.map(|env| Box::new(self.get(env))))
             }
             Op::Call { function, args } => self.machine.call(function, self.all(args))?,
+            Op::CallVirtual { object: receiver, slot, args } => {
+                let function = object(*receiver).vtable[*slot as usize].clone().expect("a function in the slot");
+                let args = [*receiver].iter().chain(args).map(|v| self.get(*v)).collect();
+                self.machine.call(&function, args)?
+            }
             Op::CallIndirect { closure, args } => {
                 let Data::Closure(function, env) = self.get(*closure) else { panic!("not a closure") };
                 let env = env.map_or(Data::Unit, |env| *env);

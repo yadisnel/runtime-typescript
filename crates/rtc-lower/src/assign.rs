@@ -1,5 +1,6 @@
 //! Assignments: to a binding, a property, an element of an array or a position of a tuple.
 
+use rtc_analysis::model::ClassId;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{
     AssignExpr, AssignOp, AssignTarget, AssignTargetPat, BinaryOp, Expr, Lit, MemberExpr, MemberProp, Pat,
@@ -11,6 +12,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::context::{FunctionCx, Lower};
 use crate::destructure::Mode;
+use crate::exprs::bare;
 use crate::ssa::index;
 use crate::types::is_unit;
 
@@ -21,6 +23,11 @@ pub(crate) enum Reference {
     Property {
         object: Value,
         receivers: Vec<TypeId>,
+        name: String,
+    },
+    /// A static member of a class.
+    Static {
+        class: ClassId,
         name: String,
     },
     /// An element of an array, with the index as a `number` and the type of the elements.
@@ -44,7 +51,7 @@ pub(crate) enum Reference {
 /// The name a member access writes, in either form.
 pub(crate) fn written_name(prop: &MemberProp) -> Option<String> {
     let MemberProp::Computed(computed) = prop else { return rtc_analysis::model::member_name(prop) };
-    match crate::exprs::bare(&computed.expr) {
+    match bare(&computed.expr) {
         Expr::Lit(Lit::Str(text)) => text.value.as_str().map(ToOwned::to_owned),
         Expr::Lit(Lit::Num(number)) => Some(number.value.to_string()),
         _ => None,
@@ -60,18 +67,39 @@ impl FunctionCx<'_, '_> {
         match expr {
             Expr::Paren(inner) => self.reference(&inner.expr),
             Expr::Member(member) => {
-                let object = self.expr(&member.obj)?;
+                if let Some(class) = self.class_value(&member.obj) {
+                    let Some(name) = written_name(&member.prop) else {
+                        return self.fail(member.span, "a computed member");
+                    };
+                    return Ok(Reference::Static { class, name });
+                }
+                let object = self.receiver(&member.obj)?;
                 self.member_reference(member, object)
             }
             _ => self.fail(expr.span(), "an assignment to this"),
         }
     }
 
+    /// The value of `expr`, the object of a member access; `this` is seen as an instance of its class, so its members
+    /// need no search among the shapes of its type.
+    pub fn receiver(&mut self, expr: &Expr) -> Lower<Value> {
+        if let (Expr::This(_), Some(this)) = (bare(expr), self.this_object()) {
+            return Ok(this);
+        }
+        self.expr(expr)
+    }
+
     /// The place `member` names in `object`.
     pub fn member_reference(&mut self, member: &MemberExpr, object: Value) -> Lower<Reference> {
         let span = member.span;
         let written = written_name(&member.prop);
-        match self.ty(object) {
+        let ty = self.ty(object);
+        if let Some(class) = self.cx.class_of(&ty) {
+            let Some(name) = written else { return self.fail(span, "a computed member") };
+            let receivers = vec![self.cx.program().classes[class].instance];
+            return Ok(Reference::Property { object, receivers, name });
+        }
+        match ty {
             Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
             Type::Array(element) => {
                 let MemberProp::Computed(computed) = &member.prop else {
@@ -105,6 +133,7 @@ impl FunctionCx<'_, '_> {
         match reference {
             Reference::Binding(symbol) => self.binding(*symbol, span),
             Reference::Property { object, receivers, name } => self.read_property(*object, receivers, name, span),
+            Reference::Static { class, name } => self.read_static(*class, name, span),
             Reference::Element { array, at, element } => self.read_element(*array, *at, element, span),
             Reference::Position { tuple, field, ty } => Ok(self.load_field(*tuple, *field, ty.clone())),
             Reference::Length(array) => {
@@ -121,6 +150,7 @@ impl FunctionCx<'_, '_> {
             Reference::Property { object, receivers, name } => {
                 self.write_property(*object, receivers, name, value, span)
             }
+            Reference::Static { class, name } => self.write_static(*class, name, value, span),
             Reference::Element { array, at, element } => {
                 let value = self.fitted(value, element, span)?;
                 self.write_element(*array, *at, value);

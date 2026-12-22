@@ -59,6 +59,12 @@ impl FunctionCx<'_, '_> {
                 self.closure(&format!("{}.@arrow", self.name), &Source::arrow(arrow), ty)
             }
             Expr::Member(member) => self.member(expr, member),
+            Expr::New(new) => self.new_object(new),
+            Expr::This(this) => match self.this_object() {
+                Some(object) => Ok(self.cast(object, &Type::Ptr)),
+                None => self.fail(this.span, "`this` here"),
+            },
+            Expr::SuperProp(prop) => self.super_member(prop),
             Expr::OptChain(_) => self.chain(expr),
             Expr::Object(object) => self.object_literal(object),
             Expr::Array(array) => self.array_literal(expr, array),
@@ -201,6 +207,9 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         let left = self.expr(&bin.left)?;
+        if bin.op == BinaryOp::InstanceOf {
+            return self.instance_of(left, &bin.right);
+        }
         let right = self.expr(&bin.right)?;
         self.operator(bin.op, left, right, bin.span)
     }

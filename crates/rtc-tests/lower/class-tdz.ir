@@ -1,0 +1,59 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { value: f64 }
+global 0 @main.ts#Late.@ready: i1
+global 1 @main.ts#early: f64
+global 2 @main.ts#early.@ready: i1
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+
+fn @main.ts#make() -> f64 span(main.ts:3:1) {
+block0:
+    v0 = load_global 0 span(4:10)
+    branch v0, block2, block1
+block1:
+    v1 = strconst "Late"
+    call_runtime rt_tdz_fail(v1)
+    unreachable
+block2:
+    v2 = alloc_heap struct<0>
+    call @main.ts#Late.@constructor(v2)
+    v3 = cast.ptr v2
+    v4 = cast.struct<0> v3
+    v5 = load_field v4, 0
+    return v5 span(4:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:13:8) {
+block0:
+    v0 = call @main.ts#make() span(14:13)
+    v1 = iconst.i32 10 span(14:10)
+    v2 = iconst.i8 0
+    v3 = call_runtime rt_number_to_string(v0, v1, v2)
+    return v3 span(14:3)
+}
+
+fn @main.ts#Late.@constructor(v0: struct<0>) -> void span(main.ts:9:1) {
+block0:
+    v1 = load_global 2 span(10:19)
+    branch v1, block2, block1
+block1:
+    v2 = strconst "early"
+    call_runtime rt_tdz_fail(v2)
+    unreachable
+block2:
+    v3 = load_global 1
+    store_field v0, 0, v3 span(9:1)
+    return
+}
+
+fn @main.ts#@init() -> void span(main.ts:3:1) {
+block0:
+    v0 = call @main.ts#make() span(7:15)
+    store_global 1, v0 span(7:1)
+    v1 = iconst.i1 1
+    store_global 2, v1
+    v2 = iconst.i1 1 span(9:1)
+    store_global 0, v2
+    return span(3:1)
+}

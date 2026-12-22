@@ -18,7 +18,7 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         if let Type::Union(_) = source {
-            let shared = self.cx.members(&source).into_iter().filter(|m| self.cx.members(target).contains(m));
+            let shared = self.cx.members(&source).into_iter().filter(|m| self.cx.fits(m, target));
             let shared: Vec<Type> = shared.collect();
             return match shared.as_slice() {
                 [] => self.fail(span, format!("a conversion from {source} to {target}")),
@@ -33,6 +33,10 @@ impl FunctionCx<'_, '_> {
         }
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
+        }
+        if let (Type::Closure(from), Some(to)) = (&source, self.cx.closure_in(target)) {
+            let adapted = self.adapted(value, from, &to, span)?;
+            return self.convert(adapted, target, span);
         }
         self.fail(span, format!("a conversion from {source} to {target}"))
     }
