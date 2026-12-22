@@ -194,6 +194,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::lint::run,
     },
     CommandSpec {
+        name: "lsp",
+        usage: "",
+        summary: "Serve an editor over the standard input and output.",
+        options: &[OptionSpec { name: "--stdio", value: None, help: "the same, for the editors that ask for it" }],
+        max_arguments: 0,
+        run: cmd::lsp::run,
+    },
+    CommandSpec {
         name: "explain",
         usage: "<code>",
         summary: "Explain a diagnostic code, with a program that has the error and one that does not.",

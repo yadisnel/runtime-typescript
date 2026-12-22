@@ -2,7 +2,16 @@
 
 #![forbid(unsafe_code)]
 
+pub mod calls;
+pub mod exports;
+pub mod handlers;
+pub mod language;
+pub mod links;
+pub mod members;
 pub mod message;
+pub mod names;
+pub mod outline;
 pub mod overlay;
 pub mod server;
+pub mod types;
 pub mod uri;

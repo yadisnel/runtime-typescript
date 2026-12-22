@@ -20,7 +20,12 @@ pub enum Kind<'a> {
     /// A variable, with what a `const` holds.
     Variable(Option<&'a Expr>),
     /// The parameter `at` of its function; `whole` when it is not a part of a pattern.
-    Parameter { at: usize, whole: bool },
+    Parameter {
+        /// Its position.
+        at: usize,
+        /// Whether the name is all of it.
+        whole: bool,
+    },
     /// The value a `catch` takes.
     Caught,
     /// A function.
@@ -30,14 +35,22 @@ pub enum Kind<'a> {
     /// An interface or an alias.
     Type,
     /// A name of a module; none for the whole module (`import * as name`).
-    Import { module: &'a str, name: Option<&'a str> },
+    Import {
+        /// The module, as the import writes it.
+        module: &'a str,
+        /// The name it exports.
+        name: Option<&'a str>,
+    },
 }
 
 /// A name declared in the module.
 #[derive(Clone, Debug)]
 pub struct Binding<'a> {
+    /// The name.
     pub name: &'a str,
+    /// Where the declaration writes it.
     pub span: Span,
+    /// What it is.
     pub kind: Kind<'a>,
     /// The scope that declares it.
     pub scope: usize,
@@ -60,6 +73,7 @@ impl Binding<'_> {
 /// A piece of code with its own names.
 #[derive(Debug)]
 pub struct Scope<'a> {
+    /// The scope it is in; none for the module.
     pub parent: Option<usize>,
     /// The function it is in, by number; the module is 0.
     pub function: usize,
@@ -87,15 +101,20 @@ struct Reference<'a> {
 /// The names of a module.
 #[derive(Debug, Default)]
 pub struct Names<'a> {
+    /// The names it declares.
     pub bindings: Vec<Binding<'a>>,
+    /// The scopes that declare them; the first one is the module.
     pub scopes: Vec<Scope<'a>>,
     /// The binding of each reference, by where the reference starts.
     pub references: HashMap<u32, usize>,
+    /// The scope of each reference that names nothing of the module, by where the reference starts.
+    pub unresolved: HashMap<u32, usize>,
     /// Where each name is written after its declaration, and its binding.
     pub writes: Vec<(u32, usize)>,
 }
 
 impl<'a> Names<'a> {
+    /// Gathers the names of a module.
     #[must_use]
     pub fn of(module: &'a Module) -> Self {
         let mut walker = Walker { names: Self::default(), uses: Vec::new(), scope: 0, functions: 0 };
@@ -130,6 +149,21 @@ impl<'a> Names<'a> {
             }
             scope = self.scopes[at].parent;
         }
+        self.unresolved.insert(reference.at, reference.scope);
+    }
+
+    /// The names that code of a scope may use, those of the nearest scope first, without those that others hide.
+    #[must_use]
+    pub fn visible(&self, scope: usize) -> Vec<&Binding<'a>> {
+        let mut found: Vec<&Binding<'a>> = Vec::new();
+        let mut next = Some(scope);
+        while let Some(at) = next {
+            let own = self.bindings.iter().filter(|binding| binding.scope == at);
+            let new: Vec<_> = own.filter(|binding| found.iter().all(|other| other.name != binding.name)).collect();
+            found.extend(new);
+            next = self.scopes[at].parent;
+        }
+        found
     }
 
     /// The binding a name refers to; none for a global.

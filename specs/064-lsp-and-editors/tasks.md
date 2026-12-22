@@ -5,8 +5,8 @@
 Tests of each story come first and are seen to fail.
 
 ## Phase 1: tests first
-- [ ] T001 [US1] `crates/rt-lsp/tests/`: scripted LSP sessions for diagnostics and code actions; fail first (FR-002, FR-004)
-- [ ] T002 [US2] `crates/rt-lsp/tests/`: scripted navigation and rename sessions; fail first (FR-003)
+- [x] T001 [US1] `crates/rt-lsp/tests/`: scripted LSP sessions for diagnostics and code actions; fail first (FR-002, FR-004)
+- [x] T002 [US2] `crates/rt-lsp/tests/`: scripted navigation and rename sessions; fail first (FR-003)
 
 ## Phase 2: the server and editors
 - [ ] T003 [US1] `crates/rt-lsp` and `editors/`: `rt lsp`, `textDocument/publishDiagnostics`, `textDocument/completion`, `textDocument/hover`, `textDocument/definition`, `textDocument/typeDefinition`, `textDocument/references`, `textDocument/implementation`, `textDocument/rename`, `textDocument/codeAction`, `textDocument/formatting`, `textDocument/signatureHelp`, `textDocument/documentSymbol`, `workspace/symbol` (FR-001, FR-002, FR-003, FR-004, FR-005, FR-006)
