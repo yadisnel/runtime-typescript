@@ -4,7 +4,8 @@
 
 ## Phase 1: copied and imported code (D-046)
 
-- [ ] T001 `crates/rtc-cranelift`: import `cranelift-codegen`, `cranelift-frontend`, `cranelift-module`, `cranelift-object`, `regalloc2` and `target-lexicon` from one pinned Wasmtime commit, their tests first, dependencies replaced by workspace crates (FR-001, SC-001)
+- [ ] T001 `crates/rtc-cranelift`, `crates/rtc-cranelift-gen`, `crates/rt-object` and `crates/rt-dwarf`: import `cranelift-codegen`, `cranelift-frontend`, `cranelift-module`, `cranelift-object`, `regalloc2` and `target-lexicon` from one pinned Wasmtime commit, with its code generators and the writers of `object` and `gimli`, their tests first, dependencies replaced by workspace crates or the standard library (FR-001, SC-001)
+
 ## Phase 2: story 1, instructions (P1)
 
 - [ ] T002 [US1] `crates/rtc-codegen-cranelift/tests/insts/`: one IR test per instruction family with expected results, harness linking `rt-abi`; fail first (FR-001)

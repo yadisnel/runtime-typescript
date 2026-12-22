@@ -635,3 +635,21 @@ decision is replaced by a later one that names it; it is never deleted.
   `on_task_end` runs the finalizers instead. `rt_arena_violation` takes the types of the heap object and of the
   arena object for the message of the abort.
 - Affects: 002, 008, 009, 010, 011
+
+## D-063. Cranelift is two crates, and its code generators run in the build
+
+- Date and author: 22-12-2026, session, on 012 T001
+- Context: Cranelift at Wasmtime v52.0.0 (`78604e5c`) is ten crates that rt needs at run time and four that generate Rust
+  in `build.rs`: ISLE (the language of the instruction selection rules), its source writer and the two descriptions of
+  instructions and settings (`cranelift-codegen-meta`, `cranelift-assembler-x64-meta`). The generated code is tens of
+  thousands of lines per build and depends only on the `.isle` files and those descriptions. The crates use `smallvec`,
+  `bumpalo`, `hashbrown`, `log`, `anyhow`, `libm`, `wasmtime-core`, `gimli` and `object`. `gimli` and `object` were
+  planned for 013, whose linker calls their readers; Cranelift calls their writers.
+- Decision: `rtc-cranelift` holds the code that runs in the compiler, one module per original crate with
+  `cranelift-codegen` at the root, and `rtc-cranelift-gen` holds the generators and is its build dependency, so the
+  generated code is never stored. Only the x86_64 and aarch64 back ends are imported. `rt-object` and `rt-dwarf` start
+  with 012, with the ELF writer of `object` and the call frame writer of `gimli`; 013 adds the readers (as D-059 does
+  for SWC). The other dependencies are replaced by the standard library or by small safe types in `rtc-cranelift`. The
+  few `unsafe` blocks of the originals are written in safe Rust, so the four crates forbid `unsafe`. Each crate keeps
+  the lint configuration of its source (D-056).
+- Affects: 012, 013, 017, 052
