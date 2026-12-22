@@ -3,7 +3,7 @@ import { draftMode } from "rt:cache";
 import { hmac } from "rt:crypto";
 import type { Ctx } from "rt:http";
 import { turnOn } from "./server/drafts";
-const site = policy({ preview: (user: { id: string }, editor: string) => user.id === editor });
+const site = policy<{ id: string }, string, "preview">({ preview: (user, editor) => user.id === editor });
 export async function GET(ctx: Ctx): Promise<string> {
   await authorize(site, ctx.state.user, "preview", "editor");
   draftMode(ctx).enable();

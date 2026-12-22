@@ -4,7 +4,7 @@ import { draftMode } from "rt:cache";
 import type { Ctx } from "rt:http";
 import { get } from "rt:http";
 import { turnOn } from "./server/drafts";
-const site = policy({ preview: (user: { id: string }, editor: string) => user.id === editor });
+const site = policy<{ id: string }, string, "preview">({ preview: (user, editor) => user.id === editor });
 export function GET(ctx: Ctx): string {
   draftMode(ctx).enable(); // finds lint::draft-mode-unprotected
   return "on";
