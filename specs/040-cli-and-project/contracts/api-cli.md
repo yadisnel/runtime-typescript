@@ -55,10 +55,17 @@ With `--watch` it checks again after each change of a TypeScript, TOML or JSON f
 ### `rt build`
 
 ```ts
-rt build [--release] [--target linux-x64|linux-arm64] [--libc musl|gnu] [--cpu <level>] [--strip] [--split-debuginfo] [--out <dir>] [--emit ir|clif|llvm|asm] [--explain <file>:<line>] [--timings] [--verbose]
+rt build [--release] [--target linux-x64|linux-arm64] [--libc musl|gnu] [--cpu <level>] [--strip] [--split-debuginfo] [--out <dir>] [--emit ir|clif|llvm|asm] [--explain <file>[:<line>]] [--timings] [--verbose]
 ```
 
 Builds the executable (013); development builds use Cranelift and release builds LLVM (052); prints the output path and size.
+
+`--emit` writes that form of each module to `.rt/<form>/`, one file for each, prints the paths and links nothing. `--explain`
+prints what the compiler decides at a line, or in a whole module, and builds nothing (008 FR-014). `--release` and the
+forms `llvm` and `asm` come with 052. `--timings` prints the time of each stage and of each module, and how many
+objects came from the cache (018 FR-008).
+
+Two builds of a project at once give one executable after the other: the second waits for the link of the first.
 
 ### `rt run`
 
