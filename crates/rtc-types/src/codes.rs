@@ -83,7 +83,7 @@ pub const CODES: &[Code] = &[
     Code { name: EXCESS_PROPERTY, official: &[2353], meaning: "Object literal has an unknown property" },
     Code {
         name: IMPLICIT_ANY,
-        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034, 7053],
+        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034, 7039, 7053],
         meaning: "A parameter, binding, member or return has no type",
     },
     Code { name: UNASSIGNED, official: &[2454], meaning: "Used before being assigned" },
@@ -99,10 +99,10 @@ pub const CODES: &[Code] = &[
     Code { name: OVERRIDE, official: &[4114, 4113, 4115, 4112], meaning: "`override` missing or wrong" },
     Code { name: CIRCULAR, official: &[2456, 2502], meaning: "Circular type reference" },
     Code { name: TOO_COMPLEX, official: &[2590], meaning: "Union too large" },
-    Code { name: UNKNOWN_NAME, official: &[2304, 2552, 2591], meaning: "Name not found" },
+    Code { name: UNKNOWN_NAME, official: &[2304, 2552, 2591, 2690, 2693, 2749], meaning: "Name not found" },
     Code {
         name: DUPLICATE,
-        official: &[2300, 2451, 2323, 2393, 2528, 2717, 1117],
+        official: &[2300, 2451, 2323, 2393, 2528, 2717, 1117, 2567],
         meaning: "Duplicate identifier or default export",
     },
     Code { name: COMPARISON, official: &[2367, 2678], meaning: "Comparison that is always false" },

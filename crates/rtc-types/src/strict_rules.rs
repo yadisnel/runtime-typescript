@@ -319,15 +319,18 @@ impl<'a> Rules<'a> {
         }
     }
 
-    /// A `namespace` or `module` block (`strict::namespace`).
+    /// A `namespace` or `module` block (`strict::namespace`); one with a quoted name is a type error (TS1035).
     fn namespace_rule(&mut self, module: &rtc_swc::ast::TsModuleDecl) {
-        let end = match &module.id {
-            TsModuleName::Ident(ident) => ident.span.hi,
-            TsModuleName::Str(s) => s.span.hi,
-        };
+        let TsModuleName::Ident(name) = &module.id else { return };
         let keyword = if module.namespace { "namespace" } else { "module" };
         let message = format!("'{keyword}' blocks are not ES modules");
-        self.emit("strict::namespace", offset(module.span.lo), offset(end), message, format!("{keyword} block"));
+        self.emit(
+            "strict::namespace",
+            offset(module.span.lo),
+            offset(name.span.hi),
+            message,
+            format!("{keyword} block"),
+        );
     }
 
     /// The `Symbol()` calls that initialize a `const` annotated `unique symbol`.

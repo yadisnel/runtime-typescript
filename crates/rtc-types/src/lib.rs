@@ -25,6 +25,7 @@ mod flow;
 mod generics;
 mod grammar;
 mod heritage;
+mod import_types;
 mod imports;
 mod infer;
 pub mod intern;
@@ -33,6 +34,7 @@ mod jsx;
 mod keys;
 mod lib_types;
 mod merging;
+mod module_aliases;
 mod modules;
 mod namespaces;
 mod objects;
@@ -43,7 +45,9 @@ pub mod relate;
 mod strict_calls;
 mod strict_rules;
 pub mod summary;
+mod syntax_rules;
 mod truthiness;
+mod type_names;
 mod type_ops;
 mod unions;
 mod using;
@@ -121,6 +125,7 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
         .collect();
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
     // its signatures name what they import; an import in a cycle is bound when the module is checked.
+    checker.check_alias_cycles(&modules);
     let mut hoisted = vec![false; modules.len()];
     for index in modules::hoisting_order(&checker.modules, &modules) {
         checker.enter_module(index);
@@ -147,6 +152,10 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
     // as the official compiler does; the order of the errors at one place stays that of the checks.
     let mut seen = std::collections::HashSet::new();
     diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
+    let of_the_text = |d: &Diagnostic| syntax_rules::PARSE_ERRORS.contains(&d.official);
+    if diagnostics.iter().any(of_the_text) {
+        diagnostics.retain(of_the_text);
+    }
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     let strict = strict_rules::check(&program, &texts, &diagnostics);

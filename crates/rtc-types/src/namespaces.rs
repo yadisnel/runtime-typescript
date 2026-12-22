@@ -75,6 +75,27 @@ impl Checker {
         self.literal_name(members.into_iter().find(named)?)
     }
 
+    /// `namespace.Name<…>`: a type of a namespace, instantiated by its type arguments when the namespace is a module
+    /// and the type is generic.
+    pub(crate) fn qualified_reference(
+        &mut self,
+        namespace: &Ident,
+        name: &rtc_swc::ast::TsQualifiedName,
+        reference: &rtc_swc::ast::TsTypeRef,
+    ) -> TypeId {
+        let ty = self.qualified_type(namespace, &name.right.sym, name.right.span);
+        let module = self
+            .lookup_namespace(&namespace.sym)
+            .and_then(|index| self.declared.namespace_modules.get(&index))
+            .copied();
+        let Some(generic) = module.and_then(|m| self.exported_generic(m, &name.right.sym)) else { return ty };
+        let written: Vec<&rtc_swc::ast::TsType> =
+            reference.type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
+        let args: Vec<TypeId> = written.iter().map(|a| self.resolve(a)).collect();
+        let spans: Vec<rtc_swc::common::Span> = written.iter().map(|a| rtc_swc::common::Spanned::span(*a)).collect();
+        self.instantiate_generic(&name.right.sym, &generic, &args, &spans, reference.span)
+    }
+
     /// The member types of the enum named `name`, when `name` is an enum.
     fn enum_members(&self, name: &str) -> Option<Vec<TypeId>> {
         let members = self.types.members(self.lookup_type_name(name)?);

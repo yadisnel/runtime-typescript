@@ -82,6 +82,13 @@ impl Checker {
         });
     }
 
+    /// Where the conflicts of the last import recorded are reported: its whole specifier (`a as b`).
+    pub(crate) fn place_import(&mut self, at: Span) {
+        if let Some(last) = self.declared.imported.last_mut() {
+            last.span = at;
+        }
+    }
+
     /// Whether an import of the module being checked binds `name`.
     pub(crate) fn imports_name(&self, name: &str) -> bool {
         self.declared.imported.iter().any(|i| i.file == self.file && i.name == name)
