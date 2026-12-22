@@ -75,6 +75,9 @@ impl Checker {
     /// An object literal: its properties with widened types, the properties of what it spreads, and methods and
     /// getters, checked with `this` as the literal's type.
     pub fn object_literal(&mut self, object: &ObjectLit, expected: Option<TypeId>) -> TypeId {
+        if let Some(expected) = expected {
+            self.ir.context(self.file, object.span, expected);
+        }
         let mut properties: Vec<Property> = Vec::new();
         let put = |properties: &mut Vec<Property>, property: Property| {
             properties.retain(|p| p.name != property.name);

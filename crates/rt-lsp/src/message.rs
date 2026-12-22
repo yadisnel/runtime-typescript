@@ -150,7 +150,7 @@ impl Message {
 
 /// An object with these members.
 #[must_use]
-pub fn object<const N: usize>(members: [(&str, Value); N]) -> Value {
+pub fn object<'n>(members: impl IntoIterator<Item = (&'n str, Value)>) -> Value {
     let mut object = Object::new();
     for (name, value) in members {
         object.insert(name, value);

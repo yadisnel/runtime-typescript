@@ -65,7 +65,7 @@ impl Document {
     }
 }
 
-/// The open documents, by their path after links.
+/// The open documents, by the path the editor gives them.
 #[derive(Clone, Debug, Default)]
 pub struct Overlay {
     documents: BTreeMap<String, Document>,
