@@ -176,9 +176,7 @@ impl Checker {
             if let (Some(constraint), Some(span)) = (self.types.constraint(*param), spans.get(i)) {
                 let constraint = self.types.substitute(constraint, &map);
                 if !self.assignable(ty, constraint) {
-                    let (shown, wanted) = (self.types.display(ty), self.types.display(constraint));
-                    let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
-                    self.report_numbered(codes::NOT_ASSIGNABLE, 2344, *span, message);
+                    self.report_unsatisfied(ty, constraint, *span);
                 }
             }
             map.push((*param, ty));
@@ -270,10 +268,18 @@ impl Checker {
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
         let constraint = self.types.substitute(constraint, before);
         if !self.assignable(given, constraint) {
-            let (shown, wanted) = (self.types.display(given), self.types.display(constraint));
-            let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
-            self.report_numbered(codes::NOT_ASSIGNABLE, 2344, span, message);
+            self.report_unsatisfied(given, constraint, span);
         }
+    }
+
+    /// A type argument that breaks its constraint: the properties it lacks (TS2741), or TS2344 when it lacks none.
+    fn report_unsatisfied(&mut self, given: TypeId, constraint: TypeId, at: Span) {
+        if self.lacks_property(given, constraint) {
+            return self.report_not_fitting(given, constraint, at, false);
+        }
+        let (shown, wanted) = (self.types.display(given), self.types.display(constraint));
+        let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
+        self.report_numbered(codes::NOT_ASSIGNABLE, 2344, at, message);
     }
 
     /// The signature a generic call uses: the arguments that are not functions are checked first and give their

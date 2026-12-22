@@ -123,7 +123,7 @@ impl Checker {
     }
 
     /// The type argument `index` of an instance of one of the library generics `names`.
-    fn library_argument(&mut self, ty: TypeId, names: &[&str], index: usize) -> Option<TypeId> {
+    pub(crate) fn library_argument(&mut self, ty: TypeId, names: &[&str], index: usize) -> Option<TypeId> {
         let ty = self.unaliased(ty);
         let Type::Instance { generic, args } = self.types.get(ty) else { return None };
         let is_one = names.iter().any(|n| self.library_generics.get(*n) == Some(generic));
@@ -179,17 +179,6 @@ impl Checker {
             "The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<{shown}>'?"
         );
         self.report_official(1064, annotation.type_ann.span(), message);
-    }
-
-    /// The type `await` gives a value: what a promise holds, member by member, and the value itself otherwise.
-    pub(crate) fn awaited(&mut self, ty: TypeId) -> TypeId {
-        let members: Vec<TypeId> = self
-            .types
-            .members(ty)
-            .into_iter()
-            .map(|m| self.library_argument(m, &["Promise", "PromiseLike"], 0).map_or(m, |inner| self.awaited(inner)))
-            .collect();
-        self.types.union(&members)
     }
 
     /// Whether only `for await…of` iterates a value of type `ty`.

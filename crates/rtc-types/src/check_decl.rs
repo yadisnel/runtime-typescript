@@ -351,6 +351,7 @@ impl Checker {
             }
         }
         self.declared.auto_lets.assigned_names.pop();
+        self.check_ambient_values(module);
     }
 
     /// `export =` in a module with other exports (TS2309).
@@ -1622,7 +1623,7 @@ impl Checker {
             return self.check_against(arg, target, at, false);
         }
         let ty = self.check_expr(arg, Some(target));
-        let awaited = self.awaited(ty);
+        let awaited = self.awaited_at(ty, at, crate::thenables::Awaiting::Returned);
         if !self.assignable(awaited, target) {
             let message = self.not_assignable(awaited, target, false);
             self.report(codes::NOT_ASSIGNABLE, at, message);
