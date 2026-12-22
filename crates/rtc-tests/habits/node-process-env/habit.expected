@@ -1,0 +1,17 @@
+error[habit::node-process-env]: `process` does not exist in rt; use `env` of `rt:config`
+ --> src/habit.ts:1:29
+  |
+1 | export const port: string = process.env.PORT ?? "3000";
+  |                             ^^^^^^^^^^^
+  |
+  = help: Use `env.get("NAME")` of `rt:config`, or `config` for a typed configuration.
+
+error[habit::node-process-env]: `process` does not exist in rt; use `env` of `rt:config`
+ --> src/habit.ts:2:41
+  |
+2 | export const host: string | undefined = process.env["HOST"];
+  |                                         ^^^^^^^^^^^
+  |
+  = help: Use `env.get("NAME")` of `rt:config`, or `config` for a typed configuration.
+
+2 errors

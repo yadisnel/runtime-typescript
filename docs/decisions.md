@@ -783,6 +783,35 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   Each file is read when a program first names something of it. Any other name of the library is
   `strict::missing-library`, and `tests/library_names.rs` goes through `lib-names.txt` and fails for a name that is
   neither declared nor rejected. The contracts of 021 have the signatures of `web.d.ts`.
+- The types of WebAuthn as JSON are declared for `rt:auth` (047), without `evalByCredential`, whose type is a map with
+  any key.
 - `ReadableStream.from` and the format `"brotli"` are declared although TypeScript 7.0.2 lacks them: the first is in the
   Streams standard and the second is JD-017. The official compiler reports both until its library has them.
 - Affects: 003, 007, 019, 021
+
+## D-075. The contracts of the library follow the rules of 003
+
+- Date and author: 22-12-2026, session, on 016 T012
+- Context: contracts of `rt:` modules had `Record<string, T>`, index signatures and `{}`, which 003 rejects in a
+  program. The declarations of the library go through the same checks, so a module written as its contract said would
+  not compile.
+- In 003 an object has a fixed shape, with each property at a known offset. An index signature has no
+  shape, and reading it by a name that is not there gives `undefined` with the type `T`. `{}` also accepts a
+  number or a string.
+- Decision: the rules of 003 stay and the contracts change. What a program writes in each case:
+  - A map whose keys are data is a `HashMap<string, T>` of `rt:collections`: the query of a request, labels, attributes,
+    headers, metadata, pragmas, environment variables, the fields of an error and the routes of `mockFetch`. A program
+    writes `new HashMap([["page", "home"]])` where the contract took `{ page: "home" }`, and reads `fields.get("email")`
+    where it read `fields.email`. It is the replacement that the table of 003 gives.
+  - When the keys are written in the call, the program goes on writing an object literal. The function has a type
+    parameter for the names, with `Record<A, T>` or a mapped type, which 003 resolves to a fixed shape: `policy`,
+    `cli.command`, `defineMessages` and `select`. An action that a policy does not have is now a type error, as 047
+    says. A program that gives the type
+    arguments of `policy` gives the names too, `policy<User, Post, "edit">(…)`.
+  - `LogFields` was `{ [k: string]: LogValue } | object`, which accepts the same values as `object`.
+  - `Sendable` has `object` for the objects. Their fields are checked by the compiler, with `core::not-sendable`
+    (030 FR-003).
+  - `{}` in `Ctx`, `Middleware` and `Component` is `object`, which has no properties to read either.
+- `every_module_has_a_contract_and_checks` in `crates/rt-cli/tests/habits.rs` checks the declarations of the 35 modules
+  without exceptions.
+- Affects: 003, 016, 030, 033, 034, 036, 038, 039, 044, 047, 049, 050, 051, 053, 055, 067, 069

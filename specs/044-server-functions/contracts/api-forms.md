@@ -29,7 +29,7 @@ Status of the enclosing `Form`, for submit buttons.
 ### `ActionResult`
 
 ```ts
-type ActionResult<O> = { ok: true; value: O } | { ok: false; fieldErrors: Partial<Record<string, string[]>>; formError?: string; values: Record<string, string> };
+type ActionResult<O> = { ok: true; value: O } | { ok: false; fieldErrors: HashMap<string, string[]>; formError?: string; values: HashMap<string, string> };
 ```
 
 What a form action returns to the page: validation errors keyed by field with the submitted values, so the form re-renders filled in.

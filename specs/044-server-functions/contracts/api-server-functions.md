@@ -77,7 +77,7 @@ Inside an action: marks queries whose cached results the client must refetch.
 ### `FnError`
 
 ```ts
-class FnError extends HttpError { code: string; fields?: Record<string, string[]> }
+class FnError extends HttpError { code: string; fields?: HashMap<string, string[]> }
 ```
 
 Thrown by a server function to answer a typed error the client receives as an `Error` with `code` and `fields`; validation errors of the input are `FnError` with status 400 and `fields`.

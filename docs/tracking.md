@@ -4,6 +4,25 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: habits and equivalents of other frameworks (016)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 016 T012, T013, T014 |
+| Tests | `habits`, `equivalents`, `catalogue` and `commands` of `rt-cli`, `equivalents` of `rtc-diag`, `intersections` of `rtc-types`, green on macOS |
+| Not checked | Coverage and Linux |
+
+`catalogue/equivalents.toml` has 342 rows and every example compiles. The modules of `rt:` that do not exist yet are
+declared in `crates/rtc-tests/std/`, which a test compares with 44 contracts.
+
+### Defects found and fixed in the cycle
+
+- The contracts of 16 specifications had types that 003 rejects (D-075).
+- An intersection with a reference to a union took the reference for an object, so `Form` of `rt:ui` rejected its own
+  children (007).
+- `check-deps` took a member called `require` for the function of Node, so the declarations of `rt:config` and `rt:auth`
+  failed the gate (001 FR-008).
+
 ## 22-12-2026: time zones and cron schedules (028, 044)
 
 | Item | Result |

@@ -21,7 +21,7 @@ Generated from the route tree: a link to a route that does not exist is a type e
 ### `href`
 
 ```ts
-function href<P extends RoutePattern>(pattern: P, params: ParamsOf<P>, query?: Record<string, string | i64>): TypedHref;
+function href<P extends RoutePattern>(pattern: P, params: ParamsOf<P>, query?: HashMap<string, string | i64>): TypedHref;
 ```
 
 Builds a typed URL from a route pattern and its parameters.

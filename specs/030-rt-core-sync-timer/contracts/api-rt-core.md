@@ -109,7 +109,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `Sendable`
 
 ```ts
-type Sendable = primitive | string | Bytes | readonly Sendable[] | { readonly [k: string]: Sendable } | Map<Sendable, Sendable> | Set<Sendable> | Vec<Sendable> | HashMap<Sendable, Sendable> | Date | decimal;
+type Sendable = primitive | string | Bytes | readonly Sendable[] | object | Map<Sendable, Sendable> | Set<Sendable> | Vec<Sendable> | HashMap<Sendable, Sendable> | Date | decimal;
 ```
 
-Values that can be copied between cores: no closures, promises, sockets or handles. Object types of sendable fields are sendable.
+Values that can be copied between cores: no closures, promises, sockets or handles. An object type is sendable when its fields are, which the compiler checks (FR-003).

@@ -1,0 +1,17 @@
+error[habit::express-handler]: a handler of rt takes `ctx` and returns a `Response`
+ --> src/habit.ts:3:22
+  |
+3 | export function show(req: Request, res: Response) {
+  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Take one parameter, `ctx`, and return a `Response`: `return ctx.json(value)`.
+
+error[habit::express-handler]: a handler of rt takes `ctx` and returns a `Response`
+ --> src/habit.ts:7:22
+  |
+7 | export const list = (request: Request, response: Response) => {
+  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Take one parameter, `ctx`, and return a `Response`: `return ctx.json(value)`.
+
+2 errors

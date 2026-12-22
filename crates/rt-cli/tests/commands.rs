@@ -55,6 +55,31 @@ fn explain_says_what_is_missing() {
 }
 
 #[test]
+fn explain_gives_the_equivalent_of_an_api() {
+    let output = rt("explain --from useState");
+    let start = "useState, React.useState (React)\n\nIn rt: `signal` of `rt:ui`\n\n";
+    assert!(
+        output.out.starts_with(start) && output.out.contains("\n\n  import { signal } from \"rt:ui\";\n"),
+        "{output:?}"
+    );
+    assert_eq!((output.code, output.err.as_str()), (exit::SUCCESS, ""));
+    for same in ["React.useState", "useState()", "usestate"] {
+        assert_eq!(rt(&format!("explain --from={same}")), output, "{same}");
+    }
+}
+
+#[test]
+fn explain_from_says_what_is_wrong() {
+    let message = |line: &str| usage(line).0;
+    let near = "there is no equivalence for `useSttae`; the nearest: `useState`";
+    assert_eq!(message("explain --from useSttae"), near);
+    assert_eq!(message("explain --from nothing-like-it"), "there is no equivalence for `nothing-like-it`");
+    let extra = "`--from` prints an equivalence; leave out `strict::any`";
+    assert_eq!(message("explain --from useState strict::any"), extra);
+    assert_eq!(message("explain --from useState --list"), "`--from` prints an equivalence; leave out `--list`");
+}
+
+#[test]
 fn the_version_is_a_command_and_an_option() {
     let expected = Output::text(format!("rt {}\n", env!("CARGO_PKG_VERSION")));
     for line in ["version", "--version", "-V"] {
@@ -84,7 +109,8 @@ Explain a diagnostic code, with a program that has the error and one that does n
 Usage: rt explain <code>
 
 Options:
-  --list  print every code with its summary
+  --list        print every code with its summary
+  --from <api>  print what an API of another framework is in rt
 
 Options of every command:
   --quiet                      print errors only

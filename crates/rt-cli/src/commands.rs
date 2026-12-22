@@ -197,7 +197,10 @@ pub const COMMANDS: &[CommandSpec] = &[
         name: "explain",
         usage: "<code>",
         summary: "Explain a diagnostic code, with a program that has the error and one that does not.",
-        options: &[OptionSpec { name: "--list", value: None, help: "print every code with its summary" }],
+        options: &[
+            OptionSpec { name: "--list", value: None, help: "print every code with its summary" },
+            OptionSpec { name: "--from", value: Some("api"), help: "print what an API of another framework is in rt" },
+        ],
         max_arguments: 1,
         run: cmd::explain::run,
     },
