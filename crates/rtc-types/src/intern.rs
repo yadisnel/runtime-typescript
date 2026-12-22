@@ -294,6 +294,8 @@ pub struct Interner {
     names: HashMap<TypeId, String>,
     /// The constraint of each type parameter that has one.
     constraints: HashMap<u32, TypeId>,
+    /// The default of each type parameter that has one.
+    defaults: HashMap<u32, TypeId>,
     /// What is known of each indexed access type that waits for a type parameter.
     bounds: HashMap<TypeId, crate::indexed_types::Bounds>,
     /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
@@ -314,6 +316,8 @@ pub struct Interner {
     promises: Vec<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
     class_shapes: HashMap<u32, TypeId>,
+    /// The class that each class extends, by their indexes.
+    class_bases: HashMap<u32, u32>,
     /// The order in which each object type first declared its properties (`order.rs`).
     pub(crate) orders: HashMap<TypeId, Vec<String>>,
 }
@@ -360,6 +364,7 @@ impl Default for Interner {
             names: HashMap::new(),
             constraints: HashMap::new(),
             bounds: HashMap::new(),
+            defaults: HashMap::new(),
             renamed: Vec::new(),
             renamings: HashMap::new(),
             instances: HashMap::new(),
@@ -369,6 +374,7 @@ impl Default for Interner {
             iterable: None,
             promises: Vec::new(),
             class_shapes: HashMap::new(),
+            class_bases: HashMap::new(),
             orders: HashMap::new(),
         };
         for ty in [
@@ -794,9 +800,46 @@ impl Interner {
         self.bounds.get(&id).copied()
     }
 
+    /// The function type `earlier` with the call signatures of `later` after its own.
+    pub fn with_call(&mut self, earlier: TypeId, later: TypeId) -> TypeId {
+        let (Type::Object { properties, calls }, Type::Object { calls: more, .. }) =
+            (self.get(earlier), self.get(later))
+        else {
+            return earlier;
+        };
+        let calls = calls.iter().chain(more).cloned().collect();
+        let properties = properties.clone();
+        self.intern(Type::Object { properties, calls })
+    }
+
+    /// Records the class that `class` extends.
+    pub fn set_class_base(&mut self, class: u32, base: Option<u32>) {
+        self.class_bases.extend(base.map(|base| (class, base)));
+    }
+
+    /// Whether the class whose number has the bits `class` extends `ancestor`.
+    #[must_use]
+    pub fn derives(&self, class: u64, ancestor: u32) -> bool {
+        let first = self.class_bases.keys().copied().find(|id| f64::from(*id).to_bits() == class);
+        // A class that extends itself, an error of its own, would go round for ever.
+        let chain = std::iter::successors(first, |class| self.class_bases.get(class).copied());
+        chain.take(self.class_bases.len() + 1).any(|class| class == ancestor)
+    }
+
     /// Records what is known of the indexed access type `id`.
     pub fn set_bounds(&mut self, id: TypeId, bounds: crate::indexed_types::Bounds) {
         self.bounds.insert(id, bounds);
+    }
+
+    /// The type that type parameter `param` is when nothing gives it one, if its declaration has it.
+    #[must_use]
+    pub fn type_default(&self, param: u32) -> Option<TypeId> {
+        self.defaults.get(&param).copied()
+    }
+
+    /// Records the default of type parameter `param`.
+    pub fn set_type_default(&mut self, param: u32, default: TypeId) {
+        self.defaults.insert(param, default);
     }
 
     /// The constraint of type parameter `param`, if it has one.
@@ -891,10 +934,13 @@ impl Interner {
     }
 
     /// The new names of the type parameters of `signature` that a type of `map` names, since under its own name such a
-    /// type would be read as the signature's parameter, and of those whose constraint `map` changes.
+    /// type would be read as the signature's parameter, and of those whose constraint or default `map` changes.
     fn renamings(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Substitution {
         let replaced: Vec<u32> = map.iter().map(|(param, _)| *param).collect();
-        let changes = |p: u32| self.constraint(p).is_some_and(|c| self.mentions_any(c, &replaced));
+        let changes = |p: u32| {
+            let declared = self.constraint(p).into_iter().chain(self.type_default(p));
+            declared.into_iter().any(|ty| self.mentions_any(ty, &replaced))
+        };
         let captured: Vec<u32> = signature
             .type_params
             .iter()
@@ -909,12 +955,17 @@ impl Interner {
             self.renamings.insert(key, fresh);
             let ty = self.intern(Type::Param(fresh));
             renamings.push((param, ty));
-            if known.is_none()
-                && let Some(constraint) = self.constraint(param)
-            {
-                let whole: Substitution = map.iter().chain(&renamings).copied().collect();
+            if known.is_some() {
+                continue;
+            }
+            let whole: Substitution = map.iter().chain(&renamings).copied().collect();
+            if let Some(constraint) = self.constraint(param) {
                 let constraint = self.substitute(constraint, &whole);
                 self.set_constraint(fresh, constraint);
+            }
+            if let Some(default) = self.type_default(param) {
+                let default = self.substitute(default, &whole);
+                self.set_type_default(fresh, default);
             }
         }
         renamings
@@ -927,6 +978,9 @@ impl Interner {
         let (named, ty) = (self.intern(Type::Param(param)), self.intern(Type::Param(fresh)));
         if let Some(name) = self.names.get(&named).cloned() {
             self.names.insert(ty, name);
+        }
+        if let Some(default) = self.type_default(param) {
+            self.set_type_default(fresh, default);
         }
         fresh
     }

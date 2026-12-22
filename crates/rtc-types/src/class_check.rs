@@ -472,11 +472,13 @@ impl Checker {
         // An optional method (`f?(): void`) may have no implementation.
         let bodiless = method.kind == MethodKind::Method && method.function.body.is_none();
         if bodiless && !method.is_abstract && !method.is_optional && !self.ambient {
-            let implemented =
-                later.iter().any(|m| same(m) && matches!(m, ClassMember::Method(o) if o.function.body.is_some()));
-            let adjacent = later.first().is_some_and(same);
-            if !implemented || !adjacent {
-                self.implementation_expected(method, later.first());
+            let implementation = later.iter().filter(|m| same(m)).find_map(|m| match m {
+                ClassMember::Method(o) if o.function.body.is_some() => Some(o),
+                _ => None,
+            });
+            match implementation.filter(|_| later.first().is_some_and(same)) {
+                Some(found) => self.check_overload_fits((&method.function, method.key.span()), &found.function),
+                None => self.implementation_expected(method, later.first()),
             }
         }
         if method.kind == MethodKind::Setter
