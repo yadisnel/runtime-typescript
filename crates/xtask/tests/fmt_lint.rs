@@ -59,7 +59,12 @@ fn the_programs_of_the_repository_are_formatted_and_linted() {
     fs::write(app.join("rt.toml"), "[package]\nname = \"app\"\nversion = \"1.0.0\"\n").expect("manifest");
     let main = |text: &str| fs::write(app.join("src/main.ts"), text).expect("program");
     main("const a = 1;\nexport { a };\n");
-    assert_eq!(gate(&gates::fmt(&root).expect("steps")), Ok(()));
+    // `rt` is built as the rest of the tree, with `sccache` and without the incremental folder, from any folder.
+    let steps = gates::fmt(&root).expect("steps");
+    let rt = steps.last().expect("the step of rt");
+    let config = rt.args.iter().skip_while(|arg| *arg != "--config").nth(1).expect("a configuration");
+    assert!(fs::read_to_string(config).expect("the file").contains("incremental = false"));
+    assert_eq!(gate(&steps), Ok(()));
     assert_eq!(gate(&gates::lint(&root).expect("steps")), Ok(()));
     main("const a=1;\nexport { a };\n");
     assert!(gate(&gates::fmt(&root).expect("steps")).is_err());
