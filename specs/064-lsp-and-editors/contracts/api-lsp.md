@@ -157,10 +157,14 @@ Run and debug lenses for tests and routes (`GET /api/users/:id`).
 ### `editors/vscode`
 
 ```ts
-editors/vscode/{package.json, extension.js, syntaxes/}
+editors/vscode/{package.json, extension.js, client.js, convert.js, syntaxes/sql.json}
 ```
 
-The VS Code extension of D-033: starts `rt lsp`, registers `.ts` and `.tsx` in rt projects (detected by `rt.toml`), adds commands to run `rt dev`, `rt test` and `rt build`, and a task provider.
+The VS Code extension of D-033: starts `rt lsp`, registers `.ts` and `.tsx` in rt projects (detected by `rt.toml`), adds commands to run `rt dev`, `rt test` and `rt build`, and a task provider. The command
+`rt.run` takes a command of rt and its arguments, and the lenses of the server name it. The grammar colours the SQL of the
+`sql` templates. The path of `rt` is a setting of the machine (`rt.path`), and the extension does not run in a folder the
+person does not trust. After the server ends by itself more than three times in three minutes, the extension says it and
+does not start it again.
 
 ### `editors/neovim`
 

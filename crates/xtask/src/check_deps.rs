@@ -32,6 +32,9 @@ pub const UNSAFE_MODULES: &[(&str, &str)] = &[("rt-crypto", "src/arch"), ("rt-ha
 /// Directories that hold the product, where npm must not appear.
 pub const PRODUCT_DIRS: &[&str] = &["crates", "std", "registry", "examples", "editors", "e2e"];
 
+/// The extension of VS Code, which the editor reads as a package of npm (D-033).
+pub const EXTENSION_DIR: &str = "editors/vscode";
+
 const NPM_FILES: &[&str] = &["package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb"];
 const SCRIPT_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "js", "mjs", "cjs"];
 
@@ -269,6 +272,20 @@ fn calls_require(text: &str) -> bool {
     text.match_indices(CALL).any(|(at, _)| !text[..at].ends_with(in_name) && !text[at + CALL.len()..].starts_with(')'))
 }
 
+/// Whether a file of the extension of VS Code, by its path in it, needs npm: its manifest names packages or scripts, or
+/// a script loads something other than the editor, Node and the files beside it.
+pub fn needs_npm(name: &str, text: &str) -> bool {
+    if name == "package.json" {
+        let named = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "scripts"];
+        return named.iter().any(|key| text.contains(&format!("\"{key}\"")));
+    }
+    let given = |rest: &str| ["\"vscode\")", "\"node:", "\"./"].iter().any(|known| rest.starts_with(known));
+    let script = Path::new(name).extension().is_some_and(|ext| SCRIPT_EXTENSIONS.iter().any(|s| ext == *s));
+    NPM_FILES.contains(&name)
+        || name.contains("node_modules/")
+        || (script && text.split("require(").skip(1).any(|rest| !given(rest)))
+}
+
 fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
     let mut findings = Vec::new();
     for top in PRODUCT_DIRS {
@@ -280,6 +297,12 @@ fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
             }
             let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let script = file.extension().is_some_and(|ext| SCRIPT_EXTENSIONS.iter().any(|s| ext == *s));
+            if let Some(own) = path.strip_prefix(EXTENSION_DIR).and_then(|own| own.strip_prefix('/')) {
+                if needs_npm(own, &std::fs::read_to_string(&file).unwrap_or_default()) {
+                    findings.push(Finding::NpmReference(path));
+                }
+                continue;
+            }
             let bad_source = script && {
                 let text = std::fs::read_to_string(&file).unwrap_or_default();
                 calls_require(&text) || text.contains("from \"npm:") || text.contains("from 'npm:")

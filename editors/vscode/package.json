@@ -1,0 +1,58 @@
+{
+  "name": "rt",
+  "displayName": "rt",
+  "description": "Diagnostics, completion, navigation and refactoring for rt projects, from the language server of rt.",
+  "version": "0.1.0",
+  "publisher": "atbion",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/yadisnel/runtime-typescript" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages", "Linters", "Formatters"],
+  "extensionKind": ["workspace"],
+  "activationEvents": ["workspaceContains:**/rt.toml"],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The extension runs the `rt` program on the files of the folder."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      { "command": "rt.dev", "title": "Run the development server", "category": "rt" },
+      { "command": "rt.test", "title": "Run the tests", "category": "rt" },
+      { "command": "rt.build", "title": "Build", "category": "rt" },
+      { "command": "rt.restart", "title": "Restart the language server", "category": "rt" }
+    ],
+    "configuration": {
+      "title": "rt",
+      "properties": {
+        "rt.path": {
+          "type": "string",
+          "default": "rt",
+          "scope": "machine",
+          "description": "The `rt` program, by its name in the PATH or by its path."
+        }
+      }
+    },
+    "grammars": [
+      {
+        "scopeName": "source.rt.sql",
+        "path": "./syntaxes/sql.json",
+        "injectTo": ["source.ts", "source.tsx"],
+        "embeddedLanguages": { "meta.embedded.sql.rt": "sql" }
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "rt",
+        "required": ["command"],
+        "properties": {
+          "command": { "type": "string", "enum": ["dev", "test", "build"], "description": "The command of rt." },
+          "args": { "type": "array", "items": { "type": "string" }, "description": "The arguments of the command." }
+        }
+      }
+    ]
+  }
+}

@@ -21,6 +21,7 @@ usage or environment error.
 | `cargo xtask check-workflows` | | `actionlint` and SHA pinning (FR-016) |
 | `cargo xtask check-rtx` | | Pages, stabilizations and announced removals of the experimental modules (040 FR-013 to FR-015) |
 | `cargo xtask api-diff` | `[<tag>]` | The exports of `rt:*` against the last release, and the version they ask for (040 FR-016) |
+| `cargo xtask vsix` | | Packs `editors/vscode` in `target/vsix/rt-<version>.vsix`, without npm (064 FR-005) |
 | `cargo xtask ci` | `--quick` | Every gate in order (FR-011) |
 
 ### `cargo xtask api-diff`
