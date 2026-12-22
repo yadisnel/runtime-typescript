@@ -1,0 +1,15 @@
+[package]
+name = "rt-std-lang"
+description = "The native part of the standard built-ins, which std/lang calls (019)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true

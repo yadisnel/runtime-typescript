@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use crate::intern::{
-    Access, Interner, NUMBER_INDEX_KEY, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
+    Access, Interner, NUMBER_INDEX_KEY, Predicate, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
 };
 
 /// Assignability with its cache.
@@ -348,8 +348,26 @@ impl Relations {
         if !params_fit || target.ret == well_known::VOID {
             return params_fit;
         }
+        if let Some(asked) = target.predicate {
+            match source.predicate {
+                Some(told) => return self.predicates(types, told, asked),
+                // A function that only returns a boolean tells nothing of its argument.
+                None if !asked.asserts => return false,
+                None => {}
+            }
+        }
         (position == Position::MethodCallback && self.assignable(types, target.ret, source.ret))
             || self.assignable(types, source.ret, target.ret)
+    }
+
+    /// A type predicate where another is expected: about the same thing, and telling at least as much.
+    fn predicates(&mut self, types: &mut Interner, told: Predicate, asked: Predicate) -> bool {
+        let is_same = told.target == asked.target && told.asserts == asked.asserts;
+        is_same
+            && match (told.ty, asked.ty) {
+                (Some(told), Some(asked)) => self.assignable(types, told, asked),
+                (told, asked) => told.is_none() && asked.is_none(),
+            }
     }
 
     /// The `this` parameters of two signatures, when both have one, relate as one more parameter: one way, or either way
