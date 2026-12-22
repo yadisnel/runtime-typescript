@@ -1,15 +1,21 @@
-//! ICU resource bundles in `genrb`'s text format, the subset the collation files of ICU use:
-//! `name{…}` tables, strings (adjacent `"…"` pieces concatenated, escapes `\uXXXX`, `\UXXXXXXXX`,
-//! `\\` and `\"`), quoted keys such as `"%%ALIAS"`, a `:type` after a key (kept out of the key),
-//! `//` and `/* */` comments and a leading byte order mark.
+//! ICU resource bundles in `genrb`'s text format, the subset the files of ICU's data use: `name{…}` tables, strings
+//! (adjacent `"…"` pieces concatenated, escapes `\uXXXX`, `\UXXXXXXXX` and of punctuation), arrays, `:int`,
+//! `:intvector` and `:alias`, quoted keys such as `"%%ALIAS"`, `//` and `/* */` comments and a leading byte order mark.
+//! Any other `:type` after a key is left out.
 
-/// A resource: a string or a table of named resources, in file order.
+/// A resource.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Res {
     /// A string.
     Str(String),
-    /// A table.
+    /// A table of named resources, in file order.
     Table(Vec<(String, Res)>),
+    /// Resources without a name.
+    Array(Vec<Res>),
+    /// An integer or a vector of them.
+    Ints(Vec<i32>),
+    /// The path of the resource that this one is.
+    Alias(String),
 }
 
 impl Res {
@@ -17,7 +23,7 @@ impl Res {
     pub fn get(&self, key: &str) -> Option<&Res> {
         match self {
             Res::Table(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, r)| r),
-            Res::Str(_) => None,
+            _ => None,
         }
     }
 
@@ -25,7 +31,7 @@ impl Res {
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Res::Str(s) => Some(s),
-            Res::Table(_) => None,
+            _ => None,
         }
     }
 }
@@ -38,7 +44,7 @@ pub struct ResError(pub String);
 pub fn parse(text: &str) -> Result<(String, Res), ResError> {
     let mut p = Reader { c: text.trim_start_matches('\u{FEFF}').chars().collect(), pos: 0 };
     p.skip();
-    let name = p.key()?;
+    let (name, _) = p.key()?;
     let res = p.value()?;
     p.skip();
     if p.pos != p.c.len() {
@@ -82,8 +88,8 @@ impl Reader {
         }
     }
 
-    /// A key: quoted, or up to `{` or a space; a `:type` after it is dropped.
-    fn key(&mut self) -> Result<String, ResError> {
+    /// A key, quoted or up to `{` or a space, and the type after it.
+    fn key(&mut self) -> Result<(String, String), ResError> {
         let key = if self.at("\"") {
             self.string()?
         } else {
@@ -100,16 +106,49 @@ impl Reader {
         if key.is_empty() {
             return Err(self.err("a missing key"));
         }
+        let ty = self.ty();
+        self.skip();
+        Ok((key, ty))
+    }
+
+    /// A `:type`, without the colon; empty if there is none.
+    fn ty(&mut self) -> String {
+        let start = self.pos;
         if self.at(":") {
             while self.c.get(self.pos).is_some_and(|c| *c != '{') {
                 self.pos += 1;
             }
         }
-        self.skip();
-        Ok(key)
+        self.c[start..self.pos].iter().skip(1).collect()
     }
 
-    /// `{` then strings or entries, then `}`. A quoted text followed by `{` is a key.
+    /// The value of a key of the type `ty`.
+    fn typed(&mut self, ty: &str) -> Result<Res, ResError> {
+        match ty {
+            "int" | "intvector" => self.ints(),
+            "alias" => match self.value()? {
+                Res::Str(path) => Ok(Res::Alias(path)),
+                _ => Err(self.err("an alias that is not a string")),
+            },
+            _ => self.value(),
+        }
+    }
+
+    /// `{` then integers with commas, then `}`.
+    fn ints(&mut self) -> Result<Res, ResError> {
+        let start = self.pos + 1;
+        while self.c.get(self.pos).is_some_and(|c| *c != '}') {
+            self.pos += 1;
+        }
+        let text: String = self.c.get(start..self.pos).unwrap_or_default().iter().collect();
+        self.close()?;
+        let numbers = text.split(',').map(str::trim).filter(|n| !n.is_empty());
+        let numbers: Result<Vec<i32>, _> = numbers.map(str::parse).collect();
+        numbers.map(Res::Ints).map_err(|_| self.err("a number expected"))
+    }
+
+    /// `{` then a string, entries or elements, then `}`. A quoted text followed by `{` is a key, and one followed by
+    /// a comma an element.
     fn value(&mut self) -> Result<Res, ResError> {
         if !self.at("{") {
             return Err(self.err("a '{' expected"));
@@ -117,39 +156,63 @@ impl Reader {
         self.pos += 1;
         self.skip();
         let mut entries = Vec::new();
+        if self.at("{") {
+            return self.elements(Vec::new());
+        }
         if self.at("\"") {
-            let mut s = self.string()?;
-            self.skip();
-            if self.at("{") {
-                entries.push((self.key_named(s)?, self.value()?));
-                self.skip();
-            } else {
-                while self.at("\"") {
-                    s.push_str(&self.string()?);
-                    self.skip();
-                }
-                self.close()?;
+            let start = self.pos;
+            let s = self.strings()?;
+            if self.at("}") {
+                self.pos += 1;
                 return Ok(Res::Str(s));
             }
+            if self.at(",") {
+                self.pos += 1;
+                return self.elements(vec![Res::Str(s)]);
+            }
+            self.pos = start;
         }
         while !self.at("}") {
             if self.pos == self.c.len() {
                 return Err(self.err("a table without its '}'"));
             }
-            let key = self.key()?;
-            entries.push((key, self.value()?));
+            let (key, ty) = self.key()?;
+            entries.push((key, self.typed(&ty)?));
             self.skip();
         }
         self.close()?;
         Ok(Res::Table(entries))
     }
 
-    /// A quoted key already read.
-    fn key_named(&self, key: String) -> Result<String, ResError> {
-        if key.is_empty() {
-            return Err(self.err("a missing key"));
+    /// The elements of an array after `out`, and its `}`.
+    fn elements(&mut self, mut out: Vec<Res>) -> Result<Res, ResError> {
+        loop {
+            self.skip();
+            if self.at("}") {
+                self.pos += 1;
+                return Ok(Res::Array(out));
+            }
+            out.push(if self.at("\"") {
+                Res::Str(self.strings()?)
+            } else {
+                let ty = self.ty();
+                self.typed(&ty)?
+            });
+            self.skip();
+            if self.at(",") {
+                self.pos += 1;
+            }
         }
-        Ok(key)
+    }
+
+    /// The pieces of a string, joined.
+    fn strings(&mut self) -> Result<String, ResError> {
+        let mut out = String::new();
+        while self.at("\"") {
+            out.push_str(&self.string()?);
+            self.skip();
+        }
+        Ok(out)
     }
 
     fn close(&mut self) -> Result<(), ResError> {
@@ -175,7 +238,7 @@ impl Reader {
                     let digits = match self.c.get(self.pos + 1) {
                         Some('u') => 4,
                         Some('U') => 8,
-                        Some(&c @ ('\\' | '"')) => {
+                        Some(&c) if c.is_ascii_punctuation() || !c.is_ascii() => {
                             out.push(c);
                             self.pos += 2;
                             continue;
