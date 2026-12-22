@@ -773,7 +773,7 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   every path with the portable one and with the reference implementation.
 - Affects: 001, 006, 044, 046
 
-## D-072. The library a program names
+## D-074. The library a program names
 
 - Date and author: 22-12-2026, session, on 007 T021
 - Context: a name of the library of TypeScript without a declaration in rt read as the error type, which fits any use.
