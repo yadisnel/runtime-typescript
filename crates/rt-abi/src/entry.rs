@@ -57,8 +57,8 @@ extern "C" fn alloc_arena(type_id: u32, size: u32) -> *mut u8 {
     or_throw(allocate(type_id, size as usize, Region::Arena), memory_error)
 }
 
-extern "C" fn alloc_array(elem_type: u32, elem_size: u32, capacity: i64, to: u8) -> *mut u8 {
-    or_throw(alloc::new_array((elem_type, elem_size), capacity, region(to)), memory_error)
+extern "C" fn alloc_array(type_id: u32, elem_type: u32, elem_size: u32, capacity: i64, to: u8) -> *mut u8 {
+    or_throw(alloc::new_array(type_id, (elem_type, elem_size), capacity, region(to)), memory_error)
 }
 
 unsafe extern "C" fn array_grow(array: *mut u8, elem_type: u32, elem_size: u32, min_capacity: i64) -> usize {
@@ -78,8 +78,8 @@ throwing! {
     fn rt_alloc_arena(type_id: u32, size: u32) -> *mut u8 = alloc_arena;
 }
 throwing! {
-    /// Allocates an array and its buffer.
-    fn rt_alloc_array(elem_type: u32, elem_size: u32, capacity: i64, region: u8) -> *mut u8 = alloc_array;
+    /// Allocates an array of a type and its buffer.
+    fn rt_alloc_array(type_id: u32, elem_type: u32, elem_size: u32, capacity: i64, region: u8) -> *mut u8 = alloc_array;
 }
 throwing! {
     /// Makes room in an array for `min_capacity` elements.

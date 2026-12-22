@@ -104,7 +104,7 @@ fn array(strings: &[*mut u8]) -> *mut u8 {
     let capacity = i64::try_from(strings.len()).expect("a length");
     // SAFETY: an array of pointers with room for every string; a new object needs no barrier before the next call.
     unsafe {
-        let object = rt_alloc_array(kind::POINTER, 8, capacity, HEAP);
+        let object = rt_alloc_array(kind::ARRAY, kind::POINTER, 8, capacity, HEAP);
         let fields: &mut Array = live(object).cast().as_mut();
         for (at, string) in strings.iter().enumerate() {
             fields.elements.cast::<std::ffi::c_void>().cast::<*mut u8>().add(at).write(*string);

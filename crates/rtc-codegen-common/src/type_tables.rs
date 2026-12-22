@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use rt_abi::object::kind::FIRST_PROGRAM;
 use rtc_ir::{Module, Op, Type};
 
-use crate::layout::{PromiseLayout, ShapeLayout, ValueLayout};
+use crate::layout::{BuiltInLayout, ShapeLayout, ValueLayout};
 
 /// The types and the module bindings of a module.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -56,11 +56,19 @@ impl TypeFragment {
                 key: layout.key,
             }
         });
-        let promises = promises(module).into_iter().map(|ty| {
-            let PromiseLayout { key, size, pointers } = PromiseLayout::of(module, ty);
-            TypeEntry { key, extends: None, size, pointers, vtable: None }
+        let built_in = objects(module).into_iter().filter_map(|ty| match ty {
+            Type::Array(element) => BuiltInLayout::array(module, &element),
+            Type::Promise(value) => Some(BuiltInLayout::promise(module, &value)),
+            _ => None,
         });
-        let mut types: Vec<TypeEntry> = shapes.chain(promises).collect();
+        let built_in = built_in.map(|BuiltInLayout { key, size, pointers }| TypeEntry {
+            key,
+            extends: None,
+            size,
+            pointers,
+            vtable: None,
+        });
+        let mut types: Vec<TypeEntry> = shapes.chain(built_in).collect();
         types.sort_by(|a, b| a.key.cmp(&b.key));
         types.dedup();
         let own = module.globals.iter().filter(|g| !g.external).map(|g| GlobalEntry {
@@ -71,13 +79,15 @@ impl TypeFragment {
     }
 }
 
-/// The types of the values of the promises a module makes or tells apart in a union.
-fn promises(module: &Module) -> Vec<&Type> {
+/// The types of the objects without a shape that a module makes or tells apart in a union.
+fn objects(module: &Module) -> Vec<Type> {
     let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
-    let made = insts.filter_map(|inst| if let Op::PromiseNew(ty) = &inst.op { Some(ty) } else { None });
-    let members = module.unions.iter().flatten();
-    let members = members.filter_map(|m| if let Type::Promise(ty) = m { Some(&**ty) } else { None });
-    made.chain(members).collect()
+    let made = insts.filter_map(|inst| match &inst.op {
+        Op::Alloc { ty, .. } => Some(ty.clone()),
+        Op::PromiseNew(value) => Some(Type::Promise(Box::new(value.clone()))),
+        _ => None,
+    });
+    made.chain(module.unions.iter().flatten().cloned()).collect()
 }
 
 /// A type with its ids.
@@ -190,6 +200,25 @@ mod tests {
         let bytes = table.expect("a table").encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
         assert_eq!(words, [2, 256, 16, 0, 257, 16, 1, 8]);
+    }
+
+    #[test]
+    fn each_type_of_array_and_of_promise_is_a_type_of_the_program() {
+        let made = "shape 0 Point { x: f64 }\nunion 0 = array<f64> | array<struct<0>> | array<str> | promise<str>\n\
+                    fn @f() -> void span(m.ts:1:1) {\nblock0:\n    v0 = iconst.i64 0\n    \
+                    v1 = alloc_heap array<array<str>>, v0\n    v2 = promise_new struct<0>\n    return\n}\n";
+        let table = TypeTable::join([&fragment(made)]).expect("a table");
+        let types: Vec<(&str, u32, &[u32])> =
+            table.types().map(|t| (&*t.entry.key, t.entry.size, &*t.entry.pointers)).collect();
+        let expected: [(&str, u32, &[u32]); 6] = [
+            ("Point{f64}", 16, &[]),
+            ("array<Point>", 32, &[25]),
+            ("array<array<str>>", 32, &[25]),
+            ("array<f64>", 32, &[25]),
+            ("promise<Point>", 40, &[16, 24, 32]),
+            ("promise<str>", 40, &[16, 24, 32]),
+        ];
+        assert_eq!(types, expected);
     }
 
     #[test]

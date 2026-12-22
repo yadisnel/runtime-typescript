@@ -226,7 +226,7 @@ impl<'a> Types<'a> {
         let (members, size) = match ty {
             Type::Str => (&STRING[..], ARRAY_SIZE),
             Type::Array(_) => (&ARRAY[..], ARRAY_SIZE),
-            Type::Promise(value) => (&PROMISE[..], layout::PromiseLayout::of(self.module, value).size),
+            Type::Promise(value) => (&PROMISE[..], layout::BuiltInLayout::promise(self.module, value).size),
             Type::Struct(shape) => (&[][..], self.shapes[*shape as usize].size),
             _ => (&OBJECT[..], HEADER_SIZE),
         };

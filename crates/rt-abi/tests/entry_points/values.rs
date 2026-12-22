@@ -115,7 +115,7 @@ fn arrays_grow_and_keep_their_elements() {
         let _arena = Arena::enter();
         // SAFETY: an array of `i32`, read and written inside its capacity.
         unsafe {
-            let object = rt_alloc_array(kind::RAW, 4, 0, to);
+            let object = rt_alloc_array(kind::ARRAY, kind::RAW, 4, 0, to);
             let _kept = (to == HEAP).then(|| Heap::root(live(object)));
             assert!(array(object).elements.is_null() && array(object).buffer().is_none());
             let mut capacities = Vec::new();
@@ -147,7 +147,7 @@ fn an_array_keeps_its_objects_alive_as_it_grows() {
     let _core = Core::with(64 << 20, GcParams { stress: true, ..GcParams::default() });
     // SAFETY: an array of strings, written inside its capacity with the barrier.
     unsafe {
-        let object = rt_alloc_array(kind::POINTER, 8, 1, HEAP);
+        let object = rt_alloc_array(kind::ARRAY, kind::POINTER, 8, 1, HEAP);
         let _kept = Heap::root(live(object));
         for i in 0..40 {
             let element = Heap::root(live(string(&format!("element {i}"), HEAP)));
@@ -173,7 +173,7 @@ fn an_array_of_an_outer_arena_does_not_grow_into_the_inner_one() {
     let _request = Arena::enter();
     // SAFETY: arrays of `i64`.
     unsafe {
-        let outer = rt_alloc_array(kind::RAW, 8, 1, ARENA);
+        let outer = rt_alloc_array(kind::ARRAY, kind::RAW, 8, 1, ARENA);
         let message = Arena::enter();
         rt_array_grow(outer, kind::RAW, 8, 2);
         let buffer = array(outer).buffer().expect("a buffer").cast::<u8>().as_ptr();
@@ -190,14 +190,14 @@ fn memory_that_runs_out_in_a_request_is_an_error() {
     let mut request = std::pin::pin!(Arena::run(TaskKind::Request, async {
         // SAFETY: each one throws inside a `catch`.
         unsafe {
-            let array = rt_alloc_array(kind::RAW, 8, 0, HEAP);
+            let array = rt_alloc_array(kind::ARRAY, kind::RAW, 8, 0, HEAP);
             let word = inline(1).expect("inline");
             let empty = string("", HEAP);
             for failure in [
                 code(|| rt_alloc_heap(kind::RAW, 4 << 20)),
                 code(|| rt_alloc_arena(kind::RAW, 4 << 20)),
-                code(|| rt_alloc_array(kind::RAW, 8, i64::MAX, HEAP)),
-                code(|| rt_alloc_array(kind::RAW, 8, -1, ARENA)),
+                code(|| rt_alloc_array(kind::ARRAY, kind::RAW, 8, i64::MAX, HEAP)),
+                code(|| rt_alloc_array(kind::ARRAY, kind::RAW, 8, -1, ARENA)),
                 code(|| rt_array_grow(array, kind::RAW, 8, 1 << 20)),
                 code(|| rt_string_concat(string(&"a".repeat(1 << 20), ARENA), empty, HEAP)),
             ] {
