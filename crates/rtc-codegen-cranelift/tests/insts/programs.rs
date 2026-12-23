@@ -53,9 +53,10 @@ pub fn abort(text: &str) -> Option<&str> {
     text.lines().next().and_then(|line| line.strip_prefix("// @aborts: "))
 }
 
-/// Whether the output of the program at `path` is that of each build, so it runs in both.
+/// Whether the program at `path` runs in both builds: one of `overflow`, or one with an output of its own in a release
+/// build.
 pub fn has_two_builds(path: &Path) -> bool {
-    path.parent().is_some_and(|folder| folder.ends_with("overflow"))
+    path.parent().is_some_and(|folder| folder.ends_with("overflow")) || path.with_extension("release.out").is_file()
 }
 
 /// The program of `files` with the types of the environment.

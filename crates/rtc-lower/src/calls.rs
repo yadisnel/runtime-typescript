@@ -152,6 +152,9 @@ impl FunctionCx<'_, '_> {
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
             _ if crate::weak::OPERATIONS.contains(&name) => self.weak_operation(name, &args, arguments.span)?,
+            _ if crate::num_intrinsics::OPERATIONS.contains(&name) => {
+                self.num_operation(name, &args, arguments.span)?
+            }
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
             _ => match self.over_bytes(name, &args, arguments.span)? {
                 Some(value) => value,
@@ -217,7 +220,7 @@ impl FunctionCx<'_, '_> {
         }
         let given = self.call_runtime(function, values);
         let value = match self.ty(given) {
-            Type::I64 | Type::I32 => self.as_number(given),
+            Type::I64 | Type::I32 if !runtime::gives_integers(function) => self.as_number(given),
             Type::I8 => {
                 let zero = self.int(Type::I8, 0);
                 self.compare(IntCond::Ne, given, zero)
