@@ -255,14 +255,24 @@ impl Checker {
     }
 
     /// `export default value` followed by a default class or function: the two share one exported variable, declared
-    /// twice (TS2323 at both). Whether they are all the defaults the module has.
+    /// twice (TS2323 at both, and at the interfaces that the class joins). Interfaces alone may follow it. Whether they
+    /// are all the defaults the module has.
     fn check_default_pair(&mut self, defaults: &[DefaultExport]) -> bool {
-        let [first, second, rest @ ..] = defaults else { return false };
+        let [first, rest @ ..] = defaults else { return false };
+        let is_interface = |default: &&DefaultExport| default.kind == DefaultKind::Interface;
+        let (interfaces, others): (Vec<_>, Vec<_>) = rest.iter().partition(is_interface);
+        if first.kind == DefaultKind::Name && others.is_empty() {
+            return true;
+        }
         let value = first.name.as_ref().is_some_and(|name| self.lookup(name).is_some());
-        if !value || !matches!(second.kind, DefaultKind::Class | DefaultKind::Function) {
+        let [second, rest @ ..] = others.as_slice() else { return false };
+        let joins =
+            second.kind == DefaultKind::Class || (second.kind == DefaultKind::Function && interfaces.is_empty());
+        if !value || !joins {
             return false;
         }
-        for span in [first.whole, second.span] {
+        let interfaces = interfaces.iter().map(|default| default.span);
+        for span in [first.whole, second.span].into_iter().chain(interfaces) {
             let message = "Cannot redeclare exported variable 'default'.".to_owned();
             self.report_numbered(codes::DUPLICATE, 2323, span, message);
         }
@@ -277,14 +287,15 @@ impl Checker {
         if self.check_default_specifiers(module, &defaults) || self.check_default_pair(&defaults) {
             return;
         }
-        let named = defaults.iter().any(|d| d.kind == DefaultKind::Name);
+        // An interface that follows the name of a value joins it.
+        let interface = defaults.iter().position(|d| d.kind == DefaultKind::Interface);
+        let named = defaults.iter().skip(interface.unwrap_or_default()).any(|d| d.kind == DefaultKind::Name);
         let functions = defaults.iter().filter(|d| d.kind == DefaultKind::Function).count();
         let values = defaults
             .iter()
             .filter(|d| !matches!(d.kind, DefaultKind::Interface | DefaultKind::Overload | DefaultKind::Function))
             .count();
-        let interface = defaults.iter().any(|d| d.kind == DefaultKind::Interface);
-        if values + functions + usize::from(interface && named) < 2 {
+        if values + functions + usize::from(interface.is_some() && named) < 2 {
             return;
         }
         for default in &defaults {

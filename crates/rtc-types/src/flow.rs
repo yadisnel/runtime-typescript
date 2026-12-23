@@ -269,7 +269,7 @@ impl Checker {
             let other = |m| loose && (m == well_known::NULL || m == well_known::UNDEFINED);
             let kept =
                 self.filter(ty, |types, m| !types.conjuncts(m).iter().any(|part| *part == value || other(*part)));
-            if loose { self.present(kept) } else { kept }
+            if loose { self.present(kept) } else { self.without_one(ty, kept, value) }
         } else {
             self.filter(ty, |_, m| m != value)
         };
@@ -360,16 +360,19 @@ impl Checker {
         let named = self.typeof_type(tag);
         let empty = self.empty_object();
         if named == well_known::ERROR || named == well_known::UNDEFINED {
-            // Nothing is known of the function that `{}` may be.
-            let is_unknown = tag == "function" && self.types.members(ty).contains(&empty);
-            return if is_unknown { well_known::ERROR } else { kept };
+            return kept;
         }
         let named = self.without(named, &[well_known::NULL]);
         let mut found = self.types.members(kept);
         for member in self.types.members(ty) {
             let is_object = matches!(self.types.get(member), Type::Object { .. } | Type::Instance { .. });
-            let is_boxed = named != well_known::NON_PRIMITIVE && is_object && self.assignable(named, member);
-            if member == empty || is_boxed {
+            let is_boxed = named != well_known::NON_PRIMITIVE
+                && is_object
+                && !found.contains(&member)
+                && self.assignable(named, member);
+            // An `object` may be a function.
+            let is_function = tag == "function" && found.contains(&well_known::NON_PRIMITIVE);
+            if member == empty || is_boxed || is_function && member == well_known::NON_PRIMITIVE {
                 found.retain(|kept| *kept != member);
                 found.push(named);
             }
@@ -389,6 +392,25 @@ impl Checker {
         self.meet_params(ty, object)
     }
 
+    /// `kept`, what `ty` leaves without `value`, `null` or `undefined`, with each type parameter in it known not to be
+    /// `value`: `T & ({} | null)` where it might also be the other one, which `ty` does not say.
+    fn without_one(&mut self, ty: TypeId, kept: TypeId, value: TypeId) -> TypeId {
+        let other = if value == well_known::NULL { well_known::UNDEFINED } else { well_known::NULL };
+        let may_be_other = self.types.members(kept).into_iter().any(|member| {
+            let bounds = self.types.conjuncts(member).into_iter().map(|part| match self.types.get(part) {
+                Type::Param(param) => self.types.constraint(*param).unwrap_or(well_known::UNKNOWN),
+                _ => self.read_as(part),
+            });
+            let bounds: Vec<TypeId> = bounds.collect();
+            bounds.into_iter().all(|bound| self.assignable(other, bound))
+        });
+        let mut implied = self.empty_object();
+        if may_be_other && !self.types.members(ty).contains(&other) {
+            implied = self.types.union(&[implied, other]);
+        }
+        self.meet_params(kept, implied)
+    }
+
     /// `ty` with each type parameter in it known to be a value whose `typeof` is `tag`.
     fn tagged(&mut self, ty: TypeId, tag: &str) -> TypeId {
         let implied = self.typeof_type(tag);
@@ -402,7 +424,8 @@ impl Checker {
             .members(ty)
             .into_iter()
             .map(|member| {
-                let open = self.types.conjuncts(member).iter().any(|m| matches!(self.types.get(*m), Type::Param(_)));
+                let is_open = |m: &TypeId| matches!(self.types.get(*m), Type::Param(_) | Type::Utility { .. });
+                let open = self.types.conjuncts(member).iter().any(is_open);
                 if open && !self.assignable(member, implied) {
                     self.types.intersect(&[member, implied])
                 } else {
@@ -411,6 +434,13 @@ impl Checker {
             })
             .collect();
         self.types.union(&members)
+    }
+
+    /// A function of which nothing else is known: it takes any arguments and gives a value that is not checked.
+    fn any_function(&mut self) -> TypeId {
+        let element = well_known::ERROR;
+        let rest = self.types.intern(Type::Array { element, readonly: false });
+        crate::builtins::function(&mut self.types, &[("args", rest, false, true)], well_known::ERROR)
     }
 
     /// The type of an `unknown` value whose `typeof` is `tag`: `object` reads as an object of no known field, or
@@ -424,7 +454,8 @@ impl Checker {
             "symbol" => well_known::SYMBOL,
             "undefined" => well_known::UNDEFINED,
             "object" => self.types.union(&[well_known::NON_PRIMITIVE, well_known::NULL]),
-            // Functions and symbols come with the library's declarations.
+            "function" => self.any_function(),
+            // The comparison with another text is reported.
             _ => well_known::ERROR,
         }
     }
@@ -909,9 +940,8 @@ pub(crate) fn truthiness(types: &crate::intern::Interner, id: TypeId) -> Option<
     }
 }
 
-/// The result of `typeof` for a value of `ty`.
-/// The tags `typeof` may give a value of type `id`: one for a concrete type, those of a type parameter's
-/// constraint's members, and every tag for one without a constraint.
+/// The tags `typeof` may give a value of type `id`: one for a concrete type, those of the members of what is known of a
+/// type parameter or a type that waits for one, and every tag where nothing is.
 fn possible_tags(types: &crate::intern::Interner, id: TypeId) -> Vec<&'static str> {
     if id == well_known::NON_PRIMITIVE {
         return vec!["object", "function"];
@@ -926,8 +956,14 @@ fn possible_tags(types: &crate::intern::Interner, id: TypeId) -> Vec<&'static st
         }
         return tags;
     }
-    let Type::Param(param) = types.get(id) else { return vec![typeof_tag(types.get(id))] };
-    match types.constraint(*param) {
+    let known = match types.get(id) {
+        Type::Param(param) => types.constraint(*param),
+        // A type that waits for a type parameter: what is known of it.
+        Type::Utility { .. } => types.bounds(id).map(|bounds| bounds.read),
+        Type::Unknown | Type::Error => None,
+        ty => return vec![typeof_tag(ty)],
+    };
+    match known {
         Some(constraint) if constraint != id => {
             types.members(constraint).into_iter().flat_map(|m| possible_tags(types, m)).collect()
         }

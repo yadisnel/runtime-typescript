@@ -336,7 +336,7 @@ impl Relations {
                     }
                 }
                 None if self.function_has(types, source, source_calls, wanted) => {}
-                None if wanted.optional => {}
+                None if wanted.optional || crate::private_names::is_static(target, wanted) => {}
                 None if crate::intern::is_index_key(&wanted.name) => {
                     if !self.fits_index(types, source, wanted) {
                         return false;
@@ -423,7 +423,7 @@ impl Relations {
         // A generic source is first instantiated by what the target gives its type parameters; the target's own stand
         // for themselves.
         if !source.type_params.is_empty() && source.type_params != target.type_params {
-            let instantiated = instantiate_for(types, source, target);
+            let instantiated = self.instantiate_for(types, source, target);
             return self.compare(types, &instantiated, target, position);
         }
         let (source, target) = (&types.spread_params(source), &types.spread_params(target));
@@ -554,18 +554,17 @@ fn erased(types: &mut Interner, calls: &[Signature]) -> Vec<Signature> {
     calls.iter().map(erase).collect()
 }
 
-/// A generic `source` instantiated for a call through `target`: each of its type parameters takes what the target's
-/// parameters give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its
-/// constraint, or `unknown`, when neither does.
-fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature) -> Signature {
+/// What each type parameter of a generic `source` stands for in a call through `target`: what the target's parameters
+/// give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its constraint, or
+/// `unknown`, when neither does.
+fn given_by(types: &mut Interner, source: &Signature, target: &Signature) -> Vec<(u32, TypeId)> {
     let declared = |signature: &Signature| -> Vec<u32> {
         signature.type_params.iter().map(|param| types.declared_param(*param)).collect()
     };
     if declared(source) == declared(target) {
         // The same method of two instances of its class: only the names of its type parameters may differ.
         let own: Vec<TypeId> = target.type_params.iter().map(|param| types.intern(Type::Param(*param))).collect();
-        let map: Vec<(u32, TypeId)> = source.type_params.iter().copied().zip(own).collect();
-        return types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map);
+        return source.type_params.iter().copied().zip(own).collect();
     }
     let mut map: Vec<(u32, TypeId)> = Vec::new();
     for (i, param) in source.params.iter().enumerate() {
@@ -585,9 +584,34 @@ fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature)
             map.push((*param, types.constraint(*param).unwrap_or(well_known::UNKNOWN)));
         }
     }
-    let mut instantiated = types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map);
-    instantiated.type_params = Vec::new();
-    instantiated
+    map
+}
+
+/// Whether `ty` is worked out from types that are all known, which nothing has done yet.
+fn is_unsettled(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).into_iter().any(
+        |member| matches!(types.get(member), Type::Utility { args, .. } if !args.iter().any(|arg| types.waits(*arg))),
+    )
+}
+
+impl Relations {
+    /// A generic `source` instantiated for a call through `target`. A type parameter whose constraint what the target
+    /// gives it does not fit is the members of it that do, or its constraint when none does.
+    fn instantiate_for(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> Signature {
+        let mut map = given_by(types, source, target);
+        for place in 0..map.len() {
+            let (param, given) = map[place];
+            let Some(constraint) = types.constraint(param) else { continue };
+            let constraint = types.substitute(constraint, &map);
+            if is_unsettled(types, constraint) || self.assignable(types, given, constraint) {
+                continue;
+            }
+            let mut fitting = types.members(given);
+            fitting.retain(|member| self.assignable(types, *member, constraint));
+            map[place].1 = if fitting.is_empty() { constraint } else { types.union(&fitting) };
+        }
+        types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map)
+    }
 }
 
 /// What `given` says of the type parameters of `params` that `written` names, by structure.
