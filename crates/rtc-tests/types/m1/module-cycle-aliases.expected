@@ -1,0 +1,16 @@
+index.ts:9:7 TS2322
+last.ts:8:7 TS2322
+main.ts:5:7 TS2322
+main.ts:6:46 TS2322
+main.ts:8:7 TS2322
+main.ts:9:7 TS2322
+main.ts:10:7 TS2322
+main.ts:11:7 TS2322
+main.ts:12:7 TS2322
+main.ts:13:7 TS2322
+main.ts:14:7 TS2322
+main.ts:15:1 TS2322
+ping.ts:14:7 TS2322
+ping.ts:15:43 TS2322
+pong.ts:4:55 TS2322
+pong.ts:8:7 TS2322
