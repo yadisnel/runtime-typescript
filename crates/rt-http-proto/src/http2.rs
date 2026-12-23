@@ -51,8 +51,18 @@ pub fn sniff(first: &[u8]) -> Option<Protocol> {
     (n == PREFACE.len()).then_some(Protocol::Http2)
 }
 
+#[path = "http2_abuse.rs"]
+mod abuse;
+#[path = "http2_control.rs"]
+mod control;
+#[path = "http2_priority.rs"]
+mod priority;
 #[path = "http2_send.rs"]
 mod send;
+
+use self::abuse::Budget;
+pub use self::abuse::{Abuse, Rates};
+use self::priority::Priority;
 
 pub use self::send::SendError;
 use crate::http2_frames::{check_trailers, request_of};
@@ -68,6 +78,8 @@ const LARGEST_FRAME_SIZE: u32 = (1 << 24) - 1;
 pub const DEFAULT_WINDOW: u32 = 65_535;
 /// The largest flow-control window.
 const MAX_WINDOW: i64 = (1 << 31) - 1;
+/// The table of HPACK before any setting (RFC 9113, section 6.5.2).
+const DEFAULT_TABLE: u32 = 4_096;
 /// How many of the last streams that closed the connection remembers: frames of their client may be on
 /// the way.
 const CLOSED_KEPT: usize = 256;
@@ -87,6 +99,10 @@ pub struct Settings {
     pub max_body: usize,
     /// The most fields of a request.
     pub max_fields: usize,
+    /// The largest table of HPACK that the client may use (`SETTINGS_HEADER_TABLE_SIZE`).
+    pub header_table: u32,
+    /// The frames that the client may send in a second.
+    pub rates: Rates,
 }
 
 impl Default for Settings {
@@ -98,6 +114,8 @@ impl Default for Settings {
             max_header_list: u32::try_from(MAX_REQUEST_HEAD).unwrap_or(u32::MAX),
             max_body: MAX_REQUEST_BODY,
             max_fields: MAX_FIELDS,
+            header_table: DEFAULT_TABLE,
+            rates: Rates::default(),
         }
     }
 }
@@ -168,6 +186,9 @@ struct Stream {
     /// Data waiting for window, and whether the stream ends after it.
     pending: VecDeque<u8>,
     end_after: bool,
+    /// Since when that data waits and none of it goes.
+    stalled_since_ms: Option<u64>,
+    priority: Priority,
 }
 
 /// A connection error: the code of its GOAWAY.
@@ -201,6 +222,11 @@ pub struct Connection {
     away: Option<u32>,
     /// The last streams that closed, and whether the server reset them.
     closed: VecDeque<(u32, bool)>,
+    budget: Budget,
+    /// The priorities of streams that have not come.
+    early: VecDeque<(u32, Priority)>,
+    /// The last stream that had its turn among those that share the window.
+    last_turn: u32,
 }
 
 /// A stream that broke: the code of its reset.
@@ -257,7 +283,7 @@ impl Connection {
             preface: false,
             got_settings: false,
             decoder: hpack::Decoder::new(
-                hpack::DEFAULT_TABLE_SIZE,
+                usize::try_from(settings.header_table).unwrap_or(usize::MAX),
                 usize::try_from(settings.max_header_list).unwrap_or(usize::MAX),
             ),
             encoder: hpack::Encoder::new(),
@@ -273,6 +299,9 @@ impl Connection {
             peer_away: false,
             away: None,
             closed: VecDeque::new(),
+            budget: Budget::new(settings.rates),
+            early: VecDeque::new(),
+            last_turn: 0,
         };
         let mut p = Vec::new();
         for (id, v) in [
@@ -280,7 +309,9 @@ impl Connection {
             (setting::INITIAL_WINDOW_SIZE, settings.initial_window),
             (setting::MAX_FRAME_SIZE, settings.max_frame_size),
             (setting::MAX_HEADER_LIST_SIZE, settings.max_header_list),
+            (setting::HEADER_TABLE_SIZE, settings.header_table),
             (setting::ENABLE_PUSH, 0),
+            (setting::NO_RFC7540_PRIORITIES, 1),
         ] {
             p.extend_from_slice(&id.to_be_bytes());
             p.extend_from_slice(&v.to_be_bytes());
@@ -386,6 +417,24 @@ impl Connection {
         {
             return Err(code::PROTOCOL_ERROR);
         }
+        self.count(f);
+        self.act_on(f, events)?;
+        if self.budget.abuse.is_some() { Err(code::ENHANCE_YOUR_CALM) } else { Ok(()) }
+    }
+
+    /// Takes from the budget of the client what `f` costs.
+    fn count(&mut self, f: &Frame<'_>) {
+        self.budget.spend(match f.kind {
+            kind::DATA if f.payload.is_empty() && f.flags & flag::END_STREAM == 0 => Abuse::Others,
+            kind::DATA | kind::HEADERS | kind::RST_STREAM | kind::CONTINUATION => return,
+            kind::SETTINGS => Abuse::Settings,
+            kind::PING => Abuse::Pings,
+            kind::WINDOW_UPDATE => Abuse::WindowUpdates,
+            _ => Abuse::Others,
+        });
+    }
+
+    fn act_on(&mut self, f: &Frame<'_>, events: &mut Vec<Event>) -> Result<(), ConnError> {
         match f.kind {
             kind::DATA => self.on_data(f, events),
             kind::HEADERS => self.on_headers(f, events),
@@ -408,6 +457,7 @@ impl Connection {
             kind::CONTINUATION => self.on_continuation(f, events),
             // A client never pushes (RFC 9113, section 8.4).
             kind::PUSH_PROMISE => Err(code::PROTOCOL_ERROR),
+            kind::PRIORITY_UPDATE => self.on_priority_update(f),
             // Unknown types are ignored (section 4.1).
             _ => Ok(()),
         }
@@ -432,8 +482,14 @@ impl Connection {
         self.streams.remove(&stream)
     }
 
-    /// Resets `stream`, and tells the server when a request of it was running.
+    /// Resets `stream` for an error of its client.
     fn reset(&mut self, stream: u32, code: u32, events: &mut Vec<Event>) {
+        self.budget.spend(Abuse::Resets);
+        self.end_with(stream, code, events);
+    }
+
+    /// Resets `stream`, and tells the server when a request of it was running.
+    fn end_with(&mut self, stream: u32, code: u32, events: &mut Vec<Event>) {
         frame(&mut self.out, kind::RST_STREAM, 0, stream, &code.to_be_bytes());
         if self.close(stream, true).is_some_and(|s| s.handed && !s.local_done) {
             events.push(Event::Reset { stream, code });
@@ -544,7 +600,8 @@ impl Connection {
         // A block that never ends is a way to exhaust memory, or the processor with empty frames.
         let max = self.settings.max_header_list as usize * 2;
         if unfinished.block.len() + unfinished.frames * FRAME_HEADER > max {
-            return Err(code::PROTOCOL_ERROR);
+            self.budget.abuse = Some(Abuse::Continuations);
+            return Err(code::ENHANCE_YOUR_CALM);
         }
         if f.flags & flag::END_HEADERS == 0 {
             self.continuing = Some(unfinished);
@@ -626,6 +683,7 @@ impl Connection {
         if self.streams.len() >= self.settings.max_concurrent_streams as usize {
             return Err(StreamError(code::REFUSED_STREAM));
         }
+        let early = self.early_priority(stream);
         let mut s = Stream {
             remote_done: list.end,
             send_window: i64::from(self.peer_window),
@@ -636,6 +694,7 @@ impl Connection {
             Some(Err(())) => return Err(StreamError(code::PROTOCOL_ERROR)),
             Some(Ok((request, length))) => {
                 s.head = request.method == HEAD;
+                s.priority = early.unwrap_or_else(|| Priority::of(&request.headers));
                 s.content_length = length;
                 let continues = !list.end && lists(&request.headers, "expect", "100-continue");
                 let many = request.headers.len() > self.settings.max_fields;
@@ -660,126 +719,6 @@ impl Connection {
         if list.end {
             self.complete(stream, events);
         }
-        Ok(())
-    }
-
-    fn on_priority(&mut self, f: &Frame<'_>, events: &mut Vec<Event>) -> Result<(), ConnError> {
-        if f.stream == 0 {
-            return Err(code::PROTOCOL_ERROR);
-        }
-        let code = match f.payload.len() {
-            5 if u32_at(f.payload) & 0x7fff_ffff != f.stream => return Ok(()),
-            // It depends on itself (RFC 7540, section 5.3.1).
-            5 => code::PROTOCOL_ERROR,
-            _ => code::FRAME_SIZE_ERROR,
-        };
-        // A stream that is idle cannot be reset (RFC 9113, section 6.4).
-        self.unknown(f.stream).map_err(|_| code)?;
-        self.reset(f.stream, code, events);
-        Ok(())
-    }
-
-    fn on_reset(&mut self, f: &Frame<'_>, events: &mut Vec<Event>) -> Result<(), ConnError> {
-        if f.payload.len() != 4 {
-            return Err(code::FRAME_SIZE_ERROR);
-        }
-        self.unknown(f.stream)?;
-        if self.streams.contains_key(&f.stream) {
-            self.close(f.stream, false);
-            events.push(Event::Reset { stream: f.stream, code: u32_at(f.payload) });
-        }
-        Ok(())
-    }
-
-    fn on_settings(&mut self, f: &Frame<'_>) -> Result<(), ConnError> {
-        if f.stream != 0 {
-            return Err(code::PROTOCOL_ERROR);
-        }
-        if f.flags & flag::ACK != 0 {
-            return if f.payload.is_empty() { Ok(()) } else { Err(code::FRAME_SIZE_ERROR) };
-        }
-        if !f.payload.len().is_multiple_of(6) {
-            return Err(code::FRAME_SIZE_ERROR);
-        }
-        self.got_settings = true;
-        for item in f.payload.chunks(6) {
-            let (id, v) = (u16::from_be_bytes([item[0], item[1]]), u32_at(&item[2..]));
-            match id {
-                setting::HEADER_TABLE_SIZE => {
-                    self.encoder.set_max_table_size(usize::try_from(v).unwrap_or(usize::MAX));
-                }
-                setting::ENABLE_PUSH if v > 1 => return Err(code::PROTOCOL_ERROR),
-                setting::INITIAL_WINDOW_SIZE => {
-                    if i64::from(v) > MAX_WINDOW {
-                        return Err(code::FLOW_CONTROL_ERROR);
-                    }
-                    let delta = i64::from(v) - i64::from(self.peer_window);
-                    for s in self.streams.values_mut() {
-                        s.send_window += delta;
-                        if s.send_window > MAX_WINDOW {
-                            return Err(code::FLOW_CONTROL_ERROR);
-                        }
-                    }
-                    self.peer_window = v;
-                }
-                setting::MAX_FRAME_SIZE => {
-                    if !(DEFAULT_FRAME_SIZE..=LARGEST_FRAME_SIZE).contains(&v) {
-                        return Err(code::PROTOCOL_ERROR);
-                    }
-                    self.peer_frame_size = v;
-                }
-                _ => {}
-            }
-        }
-        frame(&mut self.out, kind::SETTINGS, flag::ACK, 0, &[]);
-        self.flush();
-        Ok(())
-    }
-
-    fn on_ping(&mut self, f: &Frame<'_>) -> Result<(), ConnError> {
-        if f.stream != 0 {
-            return Err(code::PROTOCOL_ERROR);
-        }
-        if f.payload.len() != 8 {
-            return Err(code::FRAME_SIZE_ERROR);
-        }
-        if f.flags & flag::ACK == 0 {
-            frame(&mut self.out, kind::PING, flag::ACK, 0, f.payload);
-        }
-        Ok(())
-    }
-
-    fn on_window_update(
-        &mut self,
-        f: &Frame<'_>,
-        events: &mut Vec<Event>,
-    ) -> Result<(), ConnError> {
-        if f.payload.len() != 4 {
-            return Err(code::FRAME_SIZE_ERROR);
-        }
-        let more = i64::from(u32_at(f.payload) & 0x7fff_ffff);
-        if f.stream == 0 {
-            if more == 0 {
-                return Err(code::PROTOCOL_ERROR);
-            }
-            self.send_window += more;
-            if self.send_window > MAX_WINDOW {
-                return Err(code::FLOW_CONTROL_ERROR);
-            }
-        } else if let Some(s) = self.streams.get_mut(&f.stream) {
-            if more == 0 {
-                self.reset(f.stream, code::PROTOCOL_ERROR, events);
-                return Ok(());
-            }
-            s.send_window += more;
-            if s.send_window > MAX_WINDOW {
-                self.reset(f.stream, code::FLOW_CONTROL_ERROR, events);
-                return Ok(());
-            }
-        } else {
-            self.unknown(f.stream)?;
-        }
-        self.flush();
         Ok(())
     }
 }

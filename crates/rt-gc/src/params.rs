@@ -8,8 +8,9 @@ pub const CHUNK_SIZE: usize = 1 << 20;
 pub const SMALL_MAX: usize = 8 << 10;
 /// The largest object stored in a shared arena block.
 pub const ARENA_SHARED_MAX: usize = 16 << 10;
-/// The sizes of the first blocks of an arena, one of each. The ones after them have `GcParams::arena_block` bytes.
-pub const FIRST_ARENA_BLOCKS: [usize; 3] = [1 << 10, 4 << 10, 16 << 10];
+/// The sizes of the first blocks of an arena, one of each. The ones after them have `GcParams::arena_block` bytes. Each
+/// block starts with 16 bytes of its own, and the first one has room for 1 KiB of objects besides them.
+pub const FIRST_ARENA_BLOCKS: [usize; 4] = [(1 << 10) + 16, 1 << 9, 2 << 10, 8 << 10];
 /// The bytes of the heap one card covers.
 pub const CARD_SIZE: usize = 512;
 
@@ -52,16 +53,31 @@ impl GcParams {
     /// has no stress mode.
     #[must_use]
     pub fn from_env(variable: impl Fn(&str) -> Option<String>) -> Self {
+        Self::default().with_env(variable)
+    }
+
+    /// These parameters with what the variables of [`GcParams::from_env`] ask for.
+    #[must_use]
+    pub fn with_env(self, variable: impl Fn(&str) -> Option<String>) -> Self {
         let on = |name| variable(name).as_deref() == Some("1");
-        Self { verify: on("RT_GC_VERIFY"), stress: cfg!(debug_assertions) && on("RT_GC_STRESS"), ..Self::default() }
+        Self { verify: on("RT_GC_VERIFY"), stress: cfg!(debug_assertions) && on("RT_GC_STRESS"), ..self }
+    }
+
+    /// What is wrong with a parameter that has no meaning, if any has none.
+    #[must_use]
+    pub fn problem(&self) -> Option<String> {
+        let block = self.arena_block;
+        if !block.is_power_of_two() || !(2 * ARENA_SHARED_MAX..=CHUNK_SIZE).contains(&block) {
+            return Some(format!("gc.arena_block must be a power of two from 32 KiB to 1 MiB, not {block}"));
+        }
+        (self.heap_growth_percent == 0).then(|| "gc.heap_growth must be 0.01 or more".to_owned())
     }
 
     /// Panics when a parameter has no meaning.
     pub(crate) fn check(&self) {
-        let block = self.arena_block;
-        let block_fits = block.is_power_of_two() && (2 * ARENA_SHARED_MAX..=CHUNK_SIZE).contains(&block);
-        assert!(block_fits, "gc.arena_block must be a power of two from 32 KiB to 1 MiB, not {block}");
-        assert!(self.heap_growth_percent > 0, "gc.heap_growth must be above 0");
+        if let Some(problem) = self.problem() {
+            panic!("{problem}");
+        }
     }
 
     /// The bytes a heap of `live` bytes may grow between two major collections.

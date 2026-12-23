@@ -113,7 +113,8 @@ impl FunctionCx<'_, '_> {
     /// `value`, given for a parameter of type `ty`: it throws when it holds a value of a kind that `ty` does not have.
     /// A list is one when `takes_lists` says that no object type of the parameter admits it.
     pub fn taken(&mut self, value: Value, ty: &Type, takes_lists: bool) -> Value {
-        let members = self.cx.members(&self.ty(value));
+        let source = self.ty(value);
+        let members = self.cx.members(&source);
         let targets = self.cx.members(ty);
         let wrong = self.wrong_kinds(&members, ty, takes_lists);
         if wrong.is_empty() || self.body.is_dead() {

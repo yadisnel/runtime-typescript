@@ -10,7 +10,7 @@ use rt_gc::object::kind;
 use rt_gc::{Heap, core_ctx};
 
 use crate::error::ErrorObject;
-use crate::symbolize;
+use crate::{promise, symbolize, turns};
 
 /// The frames an error keeps while `Error.stackTraceLimit` is not set.
 pub const DEFAULT_LIMIT: usize = 32;
@@ -60,28 +60,34 @@ pub struct Trace {
     pub limit: usize,
 }
 
-/// The frame pointer of the function this is written in.
-#[cfg(not(miri))]
-#[inline]
-fn frame_pointer() -> usize {
-    let frame: usize;
-    // SAFETY: copies a register.
-    #[cfg(target_arch = "aarch64")]
-    unsafe {
-        std::arch::asm!("mov {}, x29", out(reg) frame, options(nomem, nostack, preserves_flags));
-    }
-    // SAFETY: copies a register.
-    #[cfg(target_arch = "x86_64")]
-    unsafe {
-        std::arch::asm!("mov {}, rbp", out(reg) frame, options(nomem, nostack, preserves_flags));
-    }
-    frame
+/// The frame pointer of the function this is written in. Miri has no frames to walk.
+macro_rules! frame_pointer {
+    () => {{
+        #[cfg(miri)]
+        let frame = 0_usize;
+        #[cfg(not(miri))]
+        let frame: usize;
+        // SAFETY: copies a register.
+        #[cfg(all(not(miri), target_arch = "aarch64"))]
+        unsafe {
+            std::arch::asm!("mov {}, x29", out(reg) frame, options(nomem, nostack, preserves_flags));
+        }
+        // SAFETY: copies a register.
+        #[cfg(all(not(miri), target_arch = "x86_64"))]
+        unsafe {
+            std::arch::asm!("mov {}, rbp", out(reg) frame, options(nomem, nostack, preserves_flags));
+        }
+        frame
+    }};
 }
+pub(crate) use frame_pointer;
 
-/// Miri has no frames to walk.
-#[cfg(miri)]
-fn frame_pointer() -> usize {
-    0
+/// The bit of an address of a trace where an `async` function waits for the one before it. No address of code has it.
+const WAITS: usize = 1 << (usize::BITS - 1);
+
+/// The address of a trace, and whether an `async` function waits there.
+pub(crate) const fn place(address: usize) -> (usize, bool) {
+    (address & !WAITS, address & WAITS != 0)
 }
 
 /// Gives `visit` the return address of each call under way from the one with the frame at `frame` on, until it is false.
@@ -104,7 +110,22 @@ pub(crate) unsafe fn walk(mut frame: usize, mut visit: impl FnMut(usize) -> bool
     }
 }
 
+/// The return address of the function that called the one with the frame at `frame`, or 0.
+pub(crate) fn outer(frame: usize) -> usize {
+    let (mut found, mut left) = (0, 2_u8);
+    // SAFETY: the frame of a function that runs.
+    unsafe {
+        walk(frame, |address| {
+            left -= 1;
+            found = if left == 0 { address } else { 0 };
+            left > 0
+        });
+    }
+    found
+}
+
 /// The return addresses of the calls under way, up to `limit`: those of compiled code, or all of them in a full stack.
+/// After them go the places where `async` functions wait for the code that runs, which [`place`] tells apart.
 #[must_use]
 pub fn calls(limit: usize) -> Vec<usize> {
     let full = is_full();
@@ -112,14 +133,21 @@ pub fn calls(limit: usize) -> Vec<usize> {
     if limit == 0 {
         return addresses;
     }
-    // SAFETY: the frame of this function.
+    let frame = frame_pointer!();
+    // SAFETY: the frame of this function, and the state of the running code.
     unsafe {
-        walk(frame_pointer(), |address| {
+        walk(frame, |address| {
             if full || symbolize::is_compiled(address) {
                 addresses.push(address);
             }
             addresses.len() < limit
         });
+        if addresses.len() < limit {
+            promise::callers(turns::running(), |address| {
+                addresses.push(address | WAITS);
+                addresses.len() < limit
+            });
+        }
     }
     addresses
 }

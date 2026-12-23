@@ -17,6 +17,7 @@ dependencies = [
  "rt-std-lang",
  "rt-std-text",
  "rt-std-validate",
+ "rt-std-web",
  "rt-types",
  "rt-tz",
  "xtask",
@@ -48,6 +49,7 @@ dependencies = [
  "rt-cldr",
  "rt-collation",
  "rt-deflate",
+ "rt-std-web",
  "xtask",
 ]
 
@@ -56,6 +58,7 @@ name = "rt-cli"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-blake3",
  "rt-fmt",
  "rt-json-core",
  "rt-lint",
@@ -120,6 +123,13 @@ dependencies = [
 [[package]]
 name = "rt-dwarf"
 version = "0.1.0"
+
+[[package]]
+name = "rt-e2e"
+version = "0.1.0"
+dependencies = [
+ "rt-names",
+]
 
 [[package]]
 name = "rt-encoding-core"
@@ -244,6 +254,7 @@ version = "0.1.0"
 name = "rt-project"
 version = "0.1.0"
 dependencies = [
+ "rt-blake3",
  "rt-json-core",
  "rt-lint",
  "rt-names",
@@ -295,6 +306,7 @@ dependencies = [
  "rt-abi",
  "rt-gc",
  "rt-runtime",
+ "rt-std-http",
 ]
 
 [[package]]
@@ -333,6 +345,19 @@ dependencies = [
  "rt-engine",
  "rt-random",
  "rt-runtime",
+]
+
+[[package]]
+name = "rt-std-http"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-engine",
+ "rt-gc",
+ "rt-http-proto",
+ "rt-json-core",
+ "rt-runtime",
+ "rt-std-web",
 ]
 
 [[package]]
@@ -423,6 +448,14 @@ dependencies = [
 [[package]]
 name = "rt-std-validate"
 version = "0.1.0"
+
+[[package]]
+name = "rt-std-web"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-json-core",
+]
 
 [[package]]
 name = "rt-tls"

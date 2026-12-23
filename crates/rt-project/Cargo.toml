@@ -15,6 +15,7 @@ io = true
 workspace = true
 
 [dependencies]
+rt-blake3 = { path = "../rt-blake3" }
 rt-json-core = { path = "../rt-json-core" }
 rt-lint = { path = "../rt-lint" }
 rt-names = { path = "../rt-names" }

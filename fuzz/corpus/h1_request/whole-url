@@ -1,0 +1,4 @@
+OPTIONS http://a/ HTTP/1.1
+Host: a
+Connection: close, x
+

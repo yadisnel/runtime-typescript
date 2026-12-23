@@ -5,7 +5,7 @@ use std::alloc::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ptr::NonNull;
 
-use crate::arena::{Arena, ArenaId, Block, Origin};
+use crate::arena::{Arena, ArenaId, BLOCK_START, Block, Origin};
 use crate::chunk_map::ChunkMap;
 use crate::core_ctx;
 use crate::memory::Memory;
@@ -26,7 +26,7 @@ pub(crate) struct Pool {
     map: ChunkMap,
     /// Shared blocks no arena uses, by the number of their size.
     free: [Vec<NonNull<u8>>; LAST_SIZE + 1],
-    /// The start and size of every block of one object.
+    /// The address and the size of every object with a block of its own.
     dedicated: BTreeMap<usize, usize>,
     arenas: Vec<NonNull<Arena>>,
     /// The arenas in use that have a name, by name.
@@ -44,9 +44,9 @@ fn chunk_layout() -> Layout {
 impl Pool {
     /// A pool whose blocks after the first ones of an arena have `block` bytes.
     pub(crate) fn new(block: usize) -> Self {
-        let [first, second, third] = FIRST_ARENA_BLOCKS;
+        let [first, second, third, fourth] = FIRST_ARENA_BLOCKS;
         Self {
-            sizes: [first, second, third, block],
+            sizes: [first, second, third, fourth, block],
             chunks: Vec::new(),
             map: ChunkMap::default(),
             free: Default::default(),
@@ -60,7 +60,7 @@ impl Pool {
 
     /// Takes in a new arena.
     pub(crate) fn register(&mut self, arena: Box<Arena>) -> NonNull<Arena> {
-        arena.at.set(self.arenas.len());
+        arena.at.set(u32::try_from(self.arenas.len()).expect("the arenas of a core are fewer than 4,294,967,296"));
         let arena = NonNull::from(Box::leak(arena));
         self.arenas.push(arena);
         arena
@@ -91,10 +91,10 @@ impl Pool {
         self.named.get(&id.0).copied().filter(|arena| !unsafe { arena.as_ref() }.has_ended.get())
     }
 
-    /// Ends the arena at `at`, whose blocks these are: one step per block, whatever is in them.
-    pub(crate) fn release(&mut self, at: usize, bytes: usize, blocks: Vec<Block>, memory: &Memory) {
-        let arena = self.arenas.swap_remove(at);
-        if let Some(moved) = self.arenas.get(at) {
+    /// Ends the arena at `at`, whose newest block is `last`: one step per block, whatever is in them.
+    pub(crate) fn release(&mut self, at: u32, bytes: usize, last: *const Block, memory: &Memory) {
+        let arena = self.arenas.swap_remove(at as usize);
+        if let Some(moved) = self.arenas.get(at as usize) {
             // SAFETY: an arena of the list is alive.
             unsafe { moved.as_ref() }.at.set(at);
         }
@@ -104,28 +104,31 @@ impl Pool {
         // that is dropping, does not have it any more.
         drop(unsafe { Box::from_raw(arena.as_ptr()) });
         self.finished.add(bytes as u64);
-        for block in blocks {
-            let size = match block.origin {
-                Origin::Shared(number) => {
-                    self.free[number].push(block.start);
-                    continue;
+        let mut next = NonNull::new(last.cast_mut());
+        while let Some(block) = next {
+            // SAFETY: a block of the arena, which nothing has given back yet.
+            let (before, origin) = unsafe { (block.as_ref().before.get(), block.as_ref().origin()) };
+            next = NonNull::new(before.cast_mut());
+            let start = block.cast::<u8>();
+            match origin {
+                Origin::Shared(number) => self.free[number].push(start),
+                Origin::Dedicated(size) => {
+                    self.dedicated.remove(&(start.addr().get() + BLOCK_START));
+                    let layout = dedicated_layout(size).expect("the layout it was taken with");
+                    // SAFETY: `dedicated` took it with this layout, and its arena is over.
+                    unsafe { memory.give(start, layout) };
                 }
-                Origin::Dedicated(size) => size,
-            };
-            self.dedicated.remove(&block.start.addr().get());
-            let layout = dedicated_layout(size).expect("the layout it was taken with");
-            // SAFETY: `dedicated` took it with this layout, and its arena is over.
-            unsafe { memory.give(block.start, layout) };
+            }
         }
     }
 
-    /// The number of the first size from the number `from` on where an object of `needed` bytes fits.
+    /// The number of the first size from the number `from` on with `needed` bytes.
     pub(crate) fn size_for(&self, from: usize, needed: usize) -> usize {
         (from..LAST_SIZE).find(|number| self.sizes[*number] >= needed).unwrap_or(LAST_SIZE)
     }
 
     /// A shared block of the size `number`, not cleared, with the number of its size. When the core has no memory for more
-    /// of them, it is a free one of another size where an object of `needed` bytes fits, the largest first.
+    /// of them, it is a free one of another size with `needed` bytes, the largest first.
     pub(crate) fn shared(&mut self, number: usize, needed: usize, memory: &Memory) -> Option<(NonNull<u8>, usize)> {
         if self.free[number].is_empty()
             && let Some(chunk) = memory.take(chunk_layout())
@@ -147,11 +150,11 @@ impl Pool {
         self.sizes[number]
     }
 
-    /// A block of one object of `size` bytes, not cleared.
+    /// A block for one object of `size` bytes, not cleared.
     pub(crate) fn dedicated(&mut self, size: usize, memory: &Memory) -> Option<NonNull<u8>> {
         let start = memory.take(dedicated_layout(size)?)?;
-        self.dedicated.insert(start.addr().get(), size);
-        widen_range(start, size);
+        self.dedicated.insert(start.addr().get() + BLOCK_START, size);
+        widen_range(start, BLOCK_START + size);
         Some(start)
     }
 
@@ -164,15 +167,15 @@ impl Pool {
     /// Gives back the chunks that no arena uses.
     pub(crate) fn trim(&mut self, memory: &Memory) {
         let chunk_of = |block: &NonNull<u8>| block.addr().get() / CHUNK_SIZE;
-        // The bytes of the free blocks of each chunk.
-        let mut free_bytes = BTreeMap::<usize, usize>::new();
+        let mut unused = BTreeSet::new();
         for (blocks, size) in self.free.iter().zip(self.sizes) {
+            // How many blocks of each chunk are free.
+            let mut free = BTreeMap::<usize, usize>::new();
             for block in blocks {
-                *free_bytes.entry(chunk_of(block)).or_default() += size;
+                *free.entry(chunk_of(block)).or_default() += 1;
             }
+            unused.extend(free.into_iter().filter(|(_, count)| *count == CHUNK_SIZE / size).map(|(chunk, _)| chunk));
         }
-        let is_whole = |(_, bytes): &(usize, usize)| *bytes == CHUNK_SIZE;
-        let unused: BTreeSet<usize> = free_bytes.into_iter().filter(is_whole).map(|(chunk, _)| chunk).collect();
         for blocks in &mut self.free {
             blocks.retain(|block| !unused.contains(&chunk_of(block)));
         }
@@ -197,7 +200,7 @@ impl Pool {
 }
 
 fn dedicated_layout(size: usize) -> Option<Layout> {
-    Layout::from_size_align(size, OBJECT_ALIGN).ok()
+    Layout::from_size_align(size.checked_add(BLOCK_START)?, OBJECT_ALIGN).ok()
 }
 
 /// Extends the range of addresses the write barrier compares with (FR-016) to `len` bytes from `start`.

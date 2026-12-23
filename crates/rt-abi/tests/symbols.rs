@@ -19,6 +19,8 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-bytes.md",
         "api-rt-abi-hashes.md",
         "api-rt-abi-decimal.md",
+        "api-rt-abi-numbers.md",
+        "api-rt-abi-strings.md",
         "api-rt-abi-symbols.md",
         "api-rt-abi-text.md",
         "api-rt-abi-turns.md",
@@ -164,7 +166,7 @@ fn linked_failures() -> [EntryPoint; 18] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 37] {
+fn linked_functions() -> [EntryPoint; 38] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -183,6 +185,7 @@ fn linked_functions() -> [EntryPoint; 37] {
         rt_bigint_unary,
         rt_bigint_compare,
         rt_bigint_compare_number,
+        rt_bigint_compare_string,
         rt_bigint_from_number,
         rt_bigint_from_string,
         rt_bigint_low,
@@ -315,6 +318,21 @@ fn linked_shared_bytes() -> [EntryPoint; 8] {
     )
 }
 
+fn linked_requests() -> [EntryPoint; 6] {
+    linked!(
+        rt_request_answer,
+        rt_request_fail,
+        rt_request_has_body,
+        rt_request_headers,
+        rt_request_part,
+        rt_request_taken
+    )
+}
+
+fn linked_urls() -> [EntryPoint; 6] {
+    linked!(rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set)
+}
+
 fn linked_decimals() -> [EntryPoint; 15] {
     linked!(
         rt_decimal_add,
@@ -359,6 +377,8 @@ fn compiled_code_links_with_each_name() {
         &linked_regexes(),
         &linked_cells(),
         &linked_decimals(),
+        &linked_urls(),
+        &linked_requests(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();

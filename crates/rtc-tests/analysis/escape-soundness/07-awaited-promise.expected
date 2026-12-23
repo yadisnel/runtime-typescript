@@ -3,6 +3,5 @@
 6 object arena
 10 promise arena
 10 state arena
-11 object heap
 12 promise arena
 12 state arena

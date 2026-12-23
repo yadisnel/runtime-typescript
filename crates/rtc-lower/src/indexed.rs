@@ -2,7 +2,6 @@
 //! may be a list, an object with a property for each of its places, one that `JSON.parse` made, or a typed array, so the
 //! code asks which one it is.
 
-use rtc_analysis::escape::Region;
 use rtc_ir::inst::FloatCond;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::Span;
@@ -180,8 +179,7 @@ impl FunctionCx<'_, '_> {
         let unknown = self.cx.unknown();
         let length = self.call_runtime("rt_list_length", vec![list]);
         self.read_within(length, at, &unknown, span, |f, at| {
-            let one = f.int(Type::I64, 1);
-            let made = f.new_array(&unknown, one, Region::Heap);
+            let made = f.alloc_beside(Type::array(unknown.clone()), list);
             let into = f.cast(made, &Type::Ptr);
             f.call_runtime("rt_json_element", vec![list, at, into]);
             let first = f.int(Type::I64, 0);

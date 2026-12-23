@@ -2,8 +2,10 @@
 //! of `rt-gc` and the state of `rt-abi` to the hooks of the runtime.
 
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rt_abi::rejection::Rejection;
+use rt_abi::request_entry::Failure;
 use rt_engine::engine::core::lowres_clock::LowresSystemClock;
 use rt_engine::engine::core::posix::exit_immediately;
 use rt_gc::{GcParams, Heap};
@@ -18,8 +20,22 @@ pub(crate) fn set_limit(bytes: u64) {
     let _ = LIMIT.set(usize::try_from(bytes).unwrap_or(usize::MAX));
 }
 
+/// The parameters of the heaps, when the program sets any.
+static PARAMS: OnceLock<GcParams> = OnceLock::new();
+
+/// Keeps the parameters of the heaps for the start hooks; called once before the cores start.
+#[cfg(target_os = "linux")]
+pub(crate) fn set_params(params: GcParams) {
+    let _ = PARAMS.set(params);
+}
+
+fn params() -> GcParams {
+    PARAMS.get().copied().unwrap_or_default()
+}
+
 fn start(core: CoreId) {
-    Heap::init_core(core.0, LIMIT.get().copied().unwrap_or(usize::MAX));
+    let params = params().with_env(|name| std::env::var(name).ok());
+    Heap::init_core_with(core.0, LIMIT.get().copied().unwrap_or(usize::MAX), params);
     rt_abi::start_core();
     rt_abi::stack::use_thread_stack();
 }
@@ -41,7 +57,7 @@ fn end_task() {
 }
 
 fn idle() -> bool {
-    let has_more = Heap::idle_work(GcParams::default().slice);
+    let has_more = Heap::idle_work(params().slice);
     tell_the_dead() || has_more
 }
 
@@ -55,8 +71,17 @@ fn tell_the_dead() -> bool {
     is_any
 }
 
-/// Writes why the process ends and ends it, without waiting for the other cores.
+/// Whether a core is ending the process.
+static IS_ENDING: AtomicBool = AtomicBool::new(false);
+
+/// Writes why the process ends and ends it, without waiting for the other cores. They initialize the same modules, so
+/// the same error may come from each of them at the same time: only the first one is written.
 fn end(message: &str, code: i32) -> ! {
+    if IS_ENDING.swap(true, Ordering::SeqCst) {
+        loop {
+            std::thread::park();
+        }
+    }
     eprintln!("{message}");
     exit_immediately(code)
 }
@@ -68,9 +93,13 @@ fn clock() -> i64 {
     LowresSystemClock::now().nanos_since_epoch().div_euclid(NANOS_PER_MILLISECOND)
 }
 
-/// Logs a rejection that nothing handled (005 FR-015). The core goes on.
+/// Ends the request that a rejection that nothing handled belongs to, whose server logs it, or logs it when there is
+/// none that waits for its reply (005 FR-015). The core goes on.
 fn unhandled(rejection: &Rejection) {
     let text = rejection.text();
+    if rt_abi::request_entry::end_of(rejection.owner(), Failure::of_program(text.clone())) {
+        return;
+    }
     let core = rt_gc::core_ctx::with(rt_gc::core_ctx::CoreContext::core_id);
     eprintln!("error: core {core}: a promise was rejected and nothing handles it: {text}");
 }

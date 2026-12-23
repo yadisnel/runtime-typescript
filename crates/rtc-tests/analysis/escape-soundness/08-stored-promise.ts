@@ -13,11 +13,10 @@ async function audit(row: Row): Promise<void> {
 async function write(line: { row: Row }): Promise<void> {
   console.log(line.row.id);
 }
-export default {
-  fetch(): number {
-    pending.push(load(1));
-    const row = { id: 2 };
-    void audit(row);
-    return pending.length;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  pending.push(load(1));
+  const row = { id: 2 };
+  void audit(row);
+  return pending.length;
+}

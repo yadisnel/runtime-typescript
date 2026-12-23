@@ -34,6 +34,7 @@ pub mod preempt;
 pub mod promise;
 pub mod regex_entry;
 pub mod rejection;
+pub mod request_entry;
 #[cfg(not(miri))]
 pub mod settled;
 pub mod shared_bytes;
@@ -52,6 +53,7 @@ pub mod turns;
 pub mod unicode_entry;
 mod unwind;
 pub mod uri_entry;
+pub mod url_entry;
 pub mod weak_entry;
 mod wide;
 

@@ -62,10 +62,12 @@ impl Chunked {
                 }
                 self.place = Place::DataEnd;
             }
-            let Some(end) = input.until(CRLF) else {
-                if input.rest().len() > limits.max_head {
-                    return Err(HttpError::TooLarge("chunk line"));
-                }
+            let end = input.until(CRLF);
+            // The limit goes first, so that the answer does not depend on how the bytes come.
+            if end.unwrap_or(input.rest().len()) > limits.max_head {
+                return Err(HttpError::TooLarge("chunk line"));
+            }
+            let Some(end) = end else {
                 return Ok(false);
             };
             let line = &input.take(end)[..end - CRLF.len()];

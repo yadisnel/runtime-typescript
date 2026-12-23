@@ -410,6 +410,21 @@ pub unsafe fn from_text(text: &str, alloc: impl FnOnce(usize) -> Option<NonNull<
     unsafe { write(&value, alloc) }
 }
 
+/// The order of a value and the integer that `text` is; `None` when it is none.
+///
+/// # Safety
+///
+/// As for [`read`].
+#[must_use]
+pub unsafe fn compare_text(a: u64, text: &str) -> Option<Ordering> {
+    if is_too_long(text) {
+        // No value reaches it.
+        return Some(if text.trim_start().starts_with('-') { Ordering::Greater } else { Ordering::Less });
+    }
+    // SAFETY: the caller's contract.
+    BigInt::parse(text).map(|number| unsafe { read(a) }.cmp(&number))
+}
+
 /// Whether `text` is a decimal integer of more than [`MAX_BITS`] bits by its count of digits alone, each of which takes
 /// more than 3: reading them to find out takes the square of their count.
 fn is_too_long(text: &str) -> bool {

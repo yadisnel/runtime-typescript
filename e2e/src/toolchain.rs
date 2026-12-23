@@ -1,0 +1,170 @@
+//! The toolchain that a person installs: `bin/rt`, `std/`, the runtime and the C library.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::{env, fs};
+
+use rt_names::{CLI, LINUX_ARM64, LINUX_X64, Target};
+
+/// The objects of musl that a static executable starts and ends with, and its libraries.
+const MUSL_FILES: [&str; 5] = ["rcrt1.o", "crti.o", "crtn.o", "libc.a", "libunwind.a"];
+
+/// An installed toolchain.
+#[derive(Debug)]
+pub struct Toolchain {
+    /// Where its parts are built.
+    parts: PathBuf,
+    folder: PathBuf,
+}
+
+/// The target of this machine.
+#[must_use]
+pub fn target() -> Target {
+    if cfg!(target_arch = "x86_64") { LINUX_X64 } else { LINUX_ARM64 }
+}
+
+/// The root of the repository.
+#[must_use]
+pub fn root() -> &'static Path {
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
+}
+
+/// Runs `command`, which must end well.
+///
+/// # Panics
+///
+/// When it does not start, or does not end with 0.
+pub fn done(command: &mut Command) -> Output {
+    let output = command.output().unwrap_or_else(|error| panic!("{command:?}: {error}"));
+    let text = [&output.stdout, &output.stderr].map(|bytes| String::from_utf8_lossy(bytes).into_owned());
+    assert!(output.status.success(), "{command:?}: {}\n{}{}", output.status, text[0], text[1]);
+    output
+}
+
+fn copy(from: &Path, to: &Path) {
+    let folder = to.parent().expect("a file in a folder");
+    fs::create_dir_all(folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display()));
+    fs::copy(from, to).unwrap_or_else(|error| panic!("{} -> {}: {error}", from.display(), to.display()));
+}
+
+fn copy_folder(from: &Path, to: &Path) {
+    for entry in fs::read_dir(from).unwrap_or_else(|error| panic!("{}: {error}", from.display())) {
+        let path = entry.expect("an entry").path();
+        let name = to.join(path.file_name().expect("a name"));
+        if path.is_dir() { copy_folder(&path, &name) } else { copy(&path, &name) }
+    }
+}
+
+impl Toolchain {
+    /// Builds the parts of this repository in `folder`, which the tests of a program share, and puts them in their
+    /// places.
+    ///
+    /// # Panics
+    ///
+    /// When a part does not build.
+    #[must_use]
+    pub fn install(folder: &Path) -> Self {
+        let toolchain = Self { parts: folder.join("parts"), folder: folder.join("toolchain") };
+        toolchain.cargo(&["--package", "rt-cli"]);
+        copy(&toolchain.parts.join("release").join(CLI), &toolchain.folder.join("bin").join(CLI));
+        copy_folder(&root().join("std"), &toolchain.folder.join("std"));
+        toolchain.add(target());
+        toolchain
+    }
+
+    /// Builds the runtime for `target` and puts it in its place with the C library, so that `rt build --target` links
+    /// for it.
+    ///
+    /// # Panics
+    ///
+    /// When it does not build.
+    pub fn add(&self, target: Target) {
+        let (name, musl) = (target.name, target.musl_triple);
+        self.cargo(&["--package", "rt-start", "--target", musl]);
+        copy(
+            &self.parts.join(musl).join("release/librt_start.a"),
+            &self.folder.join(format!("lib/rt/{name}-musl/librt_runtime.a")),
+        );
+        let sysroot = done(Command::new("rustc").args(["--print", "sysroot"]).current_dir(root())).stdout;
+        let sysroot = PathBuf::from(String::from_utf8(sysroot).expect("a path").trim());
+        for file in MUSL_FILES {
+            let from = sysroot.join("lib/rustlib").join(musl).join("lib/self-contained").join(file);
+            copy(&from, &self.folder.join(format!("sysroot/musl-{name}/lib/{file}")));
+        }
+    }
+
+    /// A copy of it in `folder`, with an empty cache.
+    ///
+    /// # Panics
+    ///
+    /// When a file cannot be copied.
+    #[must_use]
+    pub fn copied(&self, folder: &Path) -> Self {
+        for part in ["bin", "std", "lib", "sysroot"] {
+            copy_folder(&self.folder.join(part), &folder.join(part));
+        }
+        Self { parts: self.parts.clone(), folder: folder.to_path_buf() }
+    }
+
+    fn cargo(&self, arguments: &[&str]) {
+        let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+        let mut command = Command::new(cargo);
+        command.args(["build", "--release"]).args(arguments).arg("--target-dir").arg(&self.parts);
+        done(command.current_dir(root()));
+    }
+
+    /// The command line, with a cache of its own.
+    #[must_use]
+    pub fn rt(&self) -> Command {
+        let mut command = Command::new(self.folder.join("bin").join(CLI));
+        command.env("XDG_CACHE_HOME", self.folder.join("cache"));
+        command
+    }
+
+    /// Builds a copy of `examples/<name>` in `folder` and gives its executable.
+    ///
+    /// # Panics
+    ///
+    /// When it does not build.
+    #[must_use]
+    pub fn example(&self, name: &str, folder: &Path) -> PathBuf {
+        self.example_with(name, folder, &[])
+    }
+
+    /// Does what [`Self::example`] does, with `options` for `rt build`.
+    ///
+    /// # Panics
+    ///
+    /// When it does not build.
+    #[must_use]
+    pub fn example_with(&self, name: &str, folder: &Path, options: &[&str]) -> PathBuf {
+        self.project(&root().join("examples"), name, folder, options)
+    }
+
+    /// Builds a copy of `e2e/programs/<name>` in `folder` and gives its executable.
+    ///
+    /// # Panics
+    ///
+    /// When it does not build.
+    #[must_use]
+    pub fn program(&self, name: &str, folder: &Path) -> PathBuf {
+        self.program_with(name, folder, &[])
+    }
+
+    /// Does what [`Self::program`] does, with `options` for `rt build`.
+    ///
+    /// # Panics
+    ///
+    /// When it does not build.
+    #[must_use]
+    pub fn program_with(&self, name: &str, folder: &Path, options: &[&str]) -> PathBuf {
+        self.project(&root().join("e2e/programs"), name, folder, options)
+    }
+
+    fn project(&self, from: &Path, name: &str, folder: &Path, options: &[&str]) -> PathBuf {
+        let project = folder.join(name);
+        copy_folder(&from.join(name), &project);
+        done(self.rt().arg("build").args(options).current_dir(&project));
+        project.join("dist").join(name)
+    }
+}

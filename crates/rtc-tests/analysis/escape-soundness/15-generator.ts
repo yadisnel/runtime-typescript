@@ -11,13 +11,12 @@ function* rows(from: Row): Generator<Row, void, unknown> {
 function* own(from: Row): Generator<Row, void, unknown> {
   yield { n: from.n };
 }
-export default {
-  fetch(): number {
-    open.push(rows({ n: 2 }));
-    let sum = 0;
-    for (const row of own({ n: 3 })) {
-      sum += row.n;
-    }
-    return sum;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  open.push(rows({ n: 2 }));
+  let sum = 0;
+  for (const row of own({ n: 3 })) {
+    sum += row.n;
+  }
+  return sum;
+}

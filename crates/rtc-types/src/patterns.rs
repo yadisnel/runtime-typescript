@@ -398,7 +398,7 @@ impl Checker {
             .filter(is_copied)
             .map(Property::copied)
             .collect();
-        self.types.intern(Type::Object { properties: kept, calls: Vec::new() })
+        self.types.object_like(expanded, Type::Object { properties: kept, calls: Vec::new() })
     }
 
     /// What the key of an object pattern reads from a value of type `ty`, with the key's name when it is known. A

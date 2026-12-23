@@ -3,7 +3,6 @@
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::Program;
-use rtc_ir::Initializers;
 use rtc_ir::parser::parse;
 
 const JOINED: &str = r#"module "src/app.ts"
@@ -21,7 +20,7 @@ block0:
 #[test]
 fn a_function_takes_two_texts_every_time_it_is_called() {
     let modules = vec![parse(JOINED).expect("a module")];
-    let program = rtc_ir::Program { modules, initializers: Initializers::default() };
+    let program = rtc_ir::Program { modules, ..Default::default() };
     let target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
     let options = CodegenOptions::new(target, BuildMode::Development);
     let objects = Cranelift.compile_program(&program, &options).expect("the objects");

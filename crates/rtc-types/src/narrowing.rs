@@ -102,6 +102,11 @@ impl Checker {
         if self.is_kind_of(member, asked) { Some(member) } else { self.is_kind_of(asked, member).then_some(asked) }
     }
 
+    /// Whether every value of type `asked` is a `member`, which has values of other kinds.
+    pub(crate) fn is_wider(&mut self, member: TypeId, asked: TypeId) -> bool {
+        member != well_known::NEVER && self.is_kind_of(asked, member) && !self.is_kind_of(member, asked)
+    }
+
     /// A type parameter together with `asked`, when its constraint may be one.
     fn open_to(&mut self, member: TypeId, asked: TypeId) -> Option<TypeId> {
         let open = self.types.conjuncts(member).iter().any(|part| matches!(self.types.get(*part), Type::Param(_)));

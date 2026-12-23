@@ -304,6 +304,30 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_match_record", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_regex_escape", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_regex_source", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
+    throwing("rt_url_parse", &[Type::Str, Type::Str, Type::I8, Type::I8], Type::Str),
+    throwing("rt_url_places", &[Type::Str, Type::I8], Type::Ptr),
+    throwing("rt_url_set", &[Type::Str, Type::I64, Type::Str, Type::I8], Type::Str),
+    throwing("rt_url_origin", &[Type::Str, Type::I8], Type::Str),
+    Entry { name: "rt_request_taken", params: &[], ret: Type::I64, safepoint: false, nothrow: true },
+    Entry { name: "rt_request_has_body", params: &[Type::I64], ret: Type::I8, safepoint: false, nothrow: true },
+    throwing("rt_request_part", &[Type::I64, Type::I64, Type::I8], Type::Str),
+    throwing("rt_request_headers", &[Type::I64, Type::I8], Type::Ptr),
+    Entry {
+        name: "rt_request_fail",
+        params: &[Type::I64, Type::I64, Type::Str, Type::Ptr, Type::Str],
+        ret: Type::Void,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry {
+        name: "rt_request_answer",
+        params: &[Type::I64, Type::I64, Type::Str, Type::Ptr, Type::Str],
+        ret: Type::Void,
+        safepoint: false,
+        nothrow: true,
+    },
+    throwing("rt_form_pairs", &[Type::Str, Type::I8], Type::Ptr),
+    throwing("rt_form_text", &[Type::Ptr, Type::I8], Type::Str),
     Entry { name: "rt_text_is_word", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_text_graphemes", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
@@ -382,6 +406,13 @@ const ENTRIES: &[Entry] = &[
     Entry {
         name: "rt_bigint_compare_number",
         params: &[Type::BigInt, Type::F64],
+        ret: Type::F64,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry {
+        name: "rt_bigint_compare_string",
+        params: &[Type::BigInt, Type::Str],
         ret: Type::F64,
         safepoint: false,
         nothrow: true,
@@ -624,7 +655,7 @@ pub(crate) fn gives_integers(name: &str) -> bool {
 
 /// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
 pub(crate) fn gives_numbers(name: &str) -> bool {
-    matches!(name, "rt_regex_matches" | "rt_regex_split")
+    matches!(name, "rt_regex_matches" | "rt_regex_split" | "rt_url_places")
 }
 
 #[cfg(test)]
@@ -652,17 +683,20 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
-        let of_text = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md");
-        let of_symbols = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md");
-        let of_hashes = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-hashes.md");
-        let of_cells = include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md");
-        let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
-        let of_decimals = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md");
-        let of_bytes = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md");
-        let contracts = [contract, of_bytes, of_text, of_symbols, of_hashes, of_cells, of_turns, of_decimals];
+        const CONTRACTS: [&str; 10] = [
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-hashes.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-numbers.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-strings.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md"),
+        ];
         for entry in ENTRIES {
-            let mut lines = contracts.iter().flat_map(|contract| contract.lines());
+            let mut lines = CONTRACTS.iter().flat_map(|contract| contract.lines());
             let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));
             let line = line.expect("a function of the contract");
             assert_eq!(entry.nothrow, !line.contains("\"C-unwind\""), "{}", entry.name);

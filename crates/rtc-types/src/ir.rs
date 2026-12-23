@@ -420,6 +420,9 @@ pub struct Program {
     pub thenables: Option<Thenables>,
     /// The functions that make the objects of generators, in a program that has one.
     pub generators: Option<Generators>,
+    /// The file of `src/main.ts`, in a program whose default export the server calls. Its module may have another name
+    /// by then: the one that people read.
+    pub application: Option<usize>,
     tables: Tables,
 }
 
@@ -451,6 +454,7 @@ impl Program {
             library_generics: HashMap::new(),
             thenables: None,
             generators: None,
+            application: None,
             tables,
         };
         out.put_in_order(modules);

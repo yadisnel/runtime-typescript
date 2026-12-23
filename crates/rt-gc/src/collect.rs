@@ -153,7 +153,7 @@ impl Collector {
         }
         let growth = if params.generational { 0 } else { params.growth_of(self.stats.live_bytes) };
         cell.threshold.set(growth.max(params.min_threshold));
-        cell.allocated.set(0);
+        self.stats.allocated_bytes += cell.allocated.replace(0) as u64;
         self.space.begin_sweep(kind);
     }
 
