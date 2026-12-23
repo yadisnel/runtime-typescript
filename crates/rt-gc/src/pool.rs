@@ -5,24 +5,27 @@ use std::alloc::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ptr::NonNull;
 
-use crate::arena::{Arena, ArenaId, Block};
+use crate::arena::{Arena, ArenaId, Block, Origin};
 use crate::chunk_map::ChunkMap;
 use crate::core_ctx;
 use crate::memory::Memory;
 use crate::object::OBJECT_ALIGN;
-use crate::params::CHUNK_SIZE;
+use crate::params::{CHUNK_SIZE, FIRST_ARENA_BLOCKS};
 use crate::stats::Histogram;
+
+/// The number of the size that the blocks of a large arena have.
+pub(crate) const LAST_SIZE: usize = FIRST_ARENA_BLOCKS.len();
 
 /// The arenas of a core and their memory.
 #[derive(Debug)]
 pub(crate) struct Pool {
-    /// The size of a shared block.
-    block: usize,
+    /// The sizes of a shared block, from the smallest.
+    sizes: [usize; LAST_SIZE + 1],
     chunks: Vec<NonNull<u8>>,
     /// The addresses of `chunks`.
     map: ChunkMap,
-    /// Shared blocks no arena uses.
-    free: Vec<NonNull<u8>>,
+    /// Shared blocks no arena uses, by the number of their size.
+    free: [Vec<NonNull<u8>>; LAST_SIZE + 1],
     /// The start and size of every block of one object.
     dedicated: BTreeMap<usize, usize>,
     arenas: Vec<NonNull<Arena>>,
@@ -39,12 +42,14 @@ fn chunk_layout() -> Layout {
 }
 
 impl Pool {
+    /// A pool whose blocks after the first ones of an arena have `block` bytes.
     pub(crate) fn new(block: usize) -> Self {
+        let [first, second, third] = FIRST_ARENA_BLOCKS;
         Self {
-            block,
+            sizes: [first, second, third, block],
             chunks: Vec::new(),
             map: ChunkMap::default(),
-            free: Vec::new(),
+            free: Default::default(),
             dedicated: BTreeMap::new(),
             arenas: Vec::new(),
             named: BTreeMap::new(),
@@ -100,28 +105,46 @@ impl Pool {
         drop(unsafe { Box::from_raw(arena.as_ptr()) });
         self.finished.add(bytes as u64);
         for block in blocks {
-            if block.dedicated == 0 {
-                self.free.push(block.start);
-                continue;
-            }
+            let size = match block.origin {
+                Origin::Shared(number) => {
+                    self.free[number].push(block.start);
+                    continue;
+                }
+                Origin::Dedicated(size) => size,
+            };
             self.dedicated.remove(&block.start.addr().get());
-            let layout = dedicated_layout(block.dedicated).expect("the layout it was taken with");
+            let layout = dedicated_layout(size).expect("the layout it was taken with");
             // SAFETY: `dedicated` took it with this layout, and its arena is over.
             unsafe { memory.give(block.start, layout) };
         }
     }
 
-    /// A shared block, not cleared.
-    pub(crate) fn shared(&mut self, memory: &Memory) -> Option<NonNull<u8>> {
-        if self.free.is_empty() {
-            let chunk = memory.take(chunk_layout())?;
+    /// The number of the first size from the number `from` on where an object of `needed` bytes fits.
+    pub(crate) fn size_for(&self, from: usize, needed: usize) -> usize {
+        (from..LAST_SIZE).find(|number| self.sizes[*number] >= needed).unwrap_or(LAST_SIZE)
+    }
+
+    /// A shared block of the size `number`, not cleared, with the number of its size. When the core has no memory for more
+    /// of them, it is a free one of another size where an object of `needed` bytes fits, the largest first.
+    pub(crate) fn shared(&mut self, number: usize, needed: usize, memory: &Memory) -> Option<(NonNull<u8>, usize)> {
+        if self.free[number].is_empty()
+            && let Some(chunk) = memory.take(chunk_layout())
+        {
             self.map.insert(chunk.addr().get(), 0);
             self.chunks.push(chunk);
             widen_range(chunk, CHUNK_SIZE);
+            let size = self.sizes[number];
             // SAFETY: each block is inside the chunk.
-            self.free.extend((0..CHUNK_SIZE / self.block).rev().map(|i| unsafe { chunk.add(i * self.block) }));
+            self.free[number].extend((0..CHUNK_SIZE / size).rev().map(|i| unsafe { chunk.add(i * size) }));
         }
-        self.free.pop()
+        let others = (0..=LAST_SIZE).rev().filter(|other| self.sizes[*other] >= needed);
+        let found = std::iter::once(number).chain(others).find(|size| !self.free[*size].is_empty())?;
+        Some((self.free[found].pop()?, found))
+    }
+
+    /// The bytes of a shared block of the size `number`.
+    pub(crate) fn size(&self, number: usize) -> usize {
+        self.sizes[number]
     }
 
     /// A block of one object of `size` bytes, not cleared.
@@ -141,13 +164,18 @@ impl Pool {
     /// Gives back the chunks that no arena uses.
     pub(crate) fn trim(&mut self, memory: &Memory) {
         let chunk_of = |block: &NonNull<u8>| block.addr().get() / CHUNK_SIZE;
-        let mut free_blocks = BTreeMap::<usize, usize>::new();
-        for block in &self.free {
-            *free_blocks.entry(chunk_of(block)).or_default() += 1;
+        // The bytes of the free blocks of each chunk.
+        let mut free_bytes = BTreeMap::<usize, usize>::new();
+        for (blocks, size) in self.free.iter().zip(self.sizes) {
+            for block in blocks {
+                *free_bytes.entry(chunk_of(block)).or_default() += size;
+            }
         }
-        let whole = CHUNK_SIZE / self.block;
-        let unused: BTreeSet<usize> = free_blocks.into_iter().filter(|(_, n)| *n == whole).map(|(c, _)| c).collect();
-        self.free.retain(|block| !unused.contains(&chunk_of(block)));
+        let is_whole = |(_, bytes): &(usize, usize)| *bytes == CHUNK_SIZE;
+        let unused: BTreeSet<usize> = free_bytes.into_iter().filter(is_whole).map(|(chunk, _)| chunk).collect();
+        for blocks in &mut self.free {
+            blocks.retain(|block| !unused.contains(&chunk_of(block)));
+        }
         let (gone, kept): (Vec<_>, Vec<_>) = self.chunks.iter().partition(|chunk| unused.contains(&chunk_of(chunk)));
         self.chunks = kept;
         for chunk in gone {

@@ -5,7 +5,8 @@
 | Segment | base address, size 1 MiB (more for one object over 1 MiB), free pages of 16 KiB, run of each page |
 | Run of pages | size class or large, cell size, free list, bump index, cells in use, sweep state, cards |
 | Cards | one byte per 512 bytes of each run, and the list of the dirty ones |
-| Arena | list of blocks with their bytes in use, bump pointer, end, the arena around it |
+| Arena | list of blocks with their size and their bytes in use, bump pointer, end, the size of the next block, the arena around it |
+| Arena pool | for each size of block, the free ones; the 1 MiB chunks, each cut in blocks of one size |
 | Type info | type id, size, pointer offsets; bit 0 of an offset says that the slot may hold something else, or a pointer into an object. Every type of array has one, with the same size and offsets |
 | Finalizer entry | object, finalizer function |
 

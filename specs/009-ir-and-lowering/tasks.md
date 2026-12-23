@@ -26,7 +26,7 @@
 - [x] T014 [US2] `crates/rtc-lower/src/async_sm.rs` (FR-004)
 - [ ] T015 [US2] microtask queue per core and `then` ordering in `crates/rt-abi/src/promise.rs` (FR-005)
 - [ ] T016 [US2] `generators.rs` for generators and async generators (FR-006)
-- [ ] T017 [US2] `docs/tracking.md`: memory per awaiting request measured with 50,000 requests (SC-002)
+- [ ] T017 [US2] `crates/rtc-codegen-cranelift/tests/awaiting.rs` and `docs/tracking.md`: memory per awaiting request measured with 50,000 requests (SC-002)
 
 ## Phase 4: story 3, preemption and safepoints (P1)
 
