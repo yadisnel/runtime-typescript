@@ -24,6 +24,10 @@ impl Checker {
             return;
         }
         let expanded = self.types.expand(source);
+        if crate::waiting_places::waits_at_place(name) {
+            let target = self.types.intern(Type::Utility { name: name.to_owned(), args: args.to_vec() });
+            return self.infer_through_mapped((target, name, args), expanded, params, map);
+        }
         let Type::Object { calls, .. } = self.types.get(expanded).clone() else { return };
         let properties = self.types.declared_properties(expanded);
         match (name, args) {

@@ -24,7 +24,7 @@ impl Checker {
             return *param;
         }
         let param = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
-        self.type_params.push(TypeParamInfo { name: "this".to_owned(), is_const: false });
+        self.type_params.push(TypeParamInfo { name: "this".to_owned(), is_const: false, is_infer: false });
         let ty = self.types.intern(Type::Param(param));
         self.types.set_name(ty, "this");
         let args = self.types.generic_params(generic).into_iter().map(|p| self.types.intern(Type::Param(p))).collect();

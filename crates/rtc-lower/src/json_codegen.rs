@@ -120,11 +120,11 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     }
 
     /// The name of the function that does `what` with a value of type `ty`.
-    fn json_name(&self, what: &str, ty: &Type, types: &[TypeId]) -> String {
+    fn json_name(&mut self, what: &str, ty: &Type, types: &[TypeId]) -> String {
         let mut name = vec![format!("{}#@json.{what}.{}", self.cx.out.name, self.cx.identity(ty))];
         if name[0].contains("ptr") {
             // The objects of two interfaces have one type here.
-            name.extend(types.iter().map(|ty| format!("{ty:?}")));
+            name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
         }
         name.join(".")
     }

@@ -80,6 +80,8 @@ pub(crate) struct ModuleCx<'a> {
     pub env: Env,
     /// The functions made so far for the values that need one.
     pub made: HashSet<String>,
+    /// The place of each type in the names of those functions.
+    pub short_names: HashMap<TypeId, usize>,
     /// The functions that call one of a signature through another, by both.
     pub adapters: HashMap<String, String>,
     /// The types whose IR type is being found, outermost first.
@@ -248,6 +250,13 @@ impl<'a> ModuleCx<'a> {
             self.out.globals.len() - 1
         });
         crate::ssa::index(index)
+    }
+
+    /// A name of `ty` for the functions of this module, by the order in which it asks for them: a program that gives the
+    /// checker more types keeps the names, and so its objects in the cache.
+    pub fn short_name(&mut self, ty: TypeId) -> String {
+        let next = self.short_names.len();
+        format!("t{}", self.short_names.entry(ty).or_insert(next))
     }
 
     /// A name for a function that no other function of the module has.

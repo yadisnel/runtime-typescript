@@ -300,7 +300,7 @@ block13(v27: str):
 block14:
     v28 = call_runtime rt_unknown_list(v13)
     v29 = cast.array<union<0>> v28
-    v30 = call @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v29)
+    v30 = call @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).t0"(v29)
     jump block13(v30)
 block15:
     v31 = instance_of v13, struct<0>
@@ -316,7 +316,7 @@ block18:
     jump block16(v35)
 }
 
-fn @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v0: array<union<0>>) -> str span(main.ts:6:13) {
+fn @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).t0"(v0: array<union<0>>) -> str span(main.ts:6:13) {
 block0:
     v1 = array_len v0
     v2 = alloc_arena array<str>, v1
@@ -390,7 +390,7 @@ block17(v37: str):
 block18:
     v38 = call_runtime rt_unknown_list(v26)
     v39 = cast.array<union<0>> v38
-    v40 = call @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v39)
+    v40 = call @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).t0"(v39)
     jump block17(v40)
 block19:
     v41 = instance_of v26, struct<0>

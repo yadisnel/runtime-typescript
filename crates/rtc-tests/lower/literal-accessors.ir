@@ -211,11 +211,11 @@ runtime rt_property_type_fail(str) -> void safepoint
 fn @"rt:lang/object.ts#keys<{ 1: string; first: string; readonly last: string; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":45:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.TypeId(5160)"(v0) span(46:10)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.t0"(v0) span(46:10)
     return v1 span(46:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.TypeId(5160)"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.t0"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_heap array<str>, v1
@@ -243,11 +243,11 @@ block3:
 fn @"rt:lang/object.ts#keys<{ readonly calls: number; value: string; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":45:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.TypeId(2501)"(v0) span(46:10)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.t1"(v0) span(46:10)
     return v1 span(46:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.TypeId(2501)"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.t1"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_heap array<str>, v1
@@ -272,11 +272,11 @@ block3:
 fn @"rt:lang/object.ts#values<{ 1: string; first: string; readonly last: string; }, string>"(v0: ptr) -> array<str> span("rt:lang/object.ts":49:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@values.ptr.str.TypeId(5160)"(v0) span(50:10)
+    v1 = call @"rt:lang/object.ts#@values.ptr.str.t0"(v0) span(50:10)
     return v1 span(50:3)
 }
 
-fn @"rt:lang/object.ts#@values.ptr.str.TypeId(5160)"(v0: ptr) -> array<str> span("rt:lang/object.ts":50:10) {
+fn @"rt:lang/object.ts#@values.ptr.str.t0"(v0: ptr) -> array<str> span("rt:lang/object.ts":50:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_heap array<str>, v1

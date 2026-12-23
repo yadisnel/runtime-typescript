@@ -173,8 +173,9 @@ impl Checker {
         }
         let callee = self.apparent_callee(ty);
         let Type::Object { calls, .. } = self.types.get(callee) else { return None };
-        let wide: Vec<Signature> =
-            calls.iter().filter(|c| c.max_args().is_none_or(|max| max >= required)).cloned().collect();
+        let calls = calls.clone();
+        let takes = |c: &Signature| self.types.spread_params(c).max_args().is_none_or(|max| max >= required);
+        let wide: Vec<Signature> = calls.into_iter().filter(takes).collect();
         let (first, others) = wide.split_first()?;
         others.iter().try_fold(first.clone(), |all, other| self.either_signature(&all, other))
     }

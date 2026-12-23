@@ -340,6 +340,8 @@ pub struct Interner {
     defaults: HashMap<u32, TypeId>,
     /// What is known of each indexed access type that waits for a type parameter.
     bounds: HashMap<TypeId, crate::indexed_types::Bounds>,
+    /// What each mapped type that waits for a type parameter gives for any of its keys.
+    pub(crate) templates: HashMap<TypeId, crate::mapped_relations::Template>,
     /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
     renamed: Vec<u32>,
     /// The new name of each type parameter in the substitution that would have captured it.
@@ -409,6 +411,7 @@ impl Default for Interner {
             constraints: HashMap::new(),
             bounds: HashMap::new(),
             defaults: HashMap::new(),
+            templates: HashMap::new(),
             renamed: Vec::new(),
             renamings: HashMap::new(),
             instances: HashMap::new(),
@@ -1148,6 +1151,15 @@ impl Interner {
         renamings
     }
 
+    /// `param` as if it had no constraint: always the same type for the same parameter.
+    pub(crate) fn bare_param(&mut self, param: u32) -> TypeId {
+        let key = (param, Vec::new());
+        let known = self.renamings.get(&key).copied();
+        let bare = known.unwrap_or_else(|| self.renamed_param(param));
+        self.renamings.insert(key, bare);
+        self.intern(Type::Param(bare))
+    }
+
     /// Another type parameter with the declaration of `param`.
     pub(crate) fn renamed_param(&mut self, param: u32) -> u32 {
         let fresh = FIRST_RENAMED + u32::try_from(self.renamed.len()).expect("fewer type parameters than u32::MAX");
@@ -1222,9 +1234,6 @@ impl Interner {
             return format!("keyof {}", shown.join(", "));
         }
         let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, depth)).collect();
-        if name.starts_with(crate::mapped_types::MAPPED) {
-            return crate::mapped_types::display(name, &shown);
-        }
         format!("{name}<{}>", shown.join(", "))
     }
 
@@ -1237,6 +1246,9 @@ impl Interner {
             Type::BooleanLiteral(value) => value.to_string(),
             Type::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
             Type::StringLiteral(text) => format!("\"{text}\""),
+            Type::Utility { name, .. } if crate::waiting_places::waits_at_place(name) => {
+                self.names.get(&id).cloned().unwrap_or_else(|| "...".to_owned())
+            }
             Type::Utility { name, args } => self.display_utility(name, args, next),
             // An interface, an alias or a class is written by its name, as the official compiler writes it.
             Type::Object { properties, calls } => {
