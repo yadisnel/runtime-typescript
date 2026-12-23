@@ -11,6 +11,7 @@ use std::cell::Cell;
 use std::ptr::NonNull;
 
 use rt_abi::promise::{Promise, PromiseState};
+use rt_abi::timers::{self, Host};
 use rt_abi::{LIST, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
@@ -189,6 +190,7 @@ impl Program {
         self.run(|| {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
+            while run_timers() {}
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
                 Heap::end_job();
@@ -197,12 +199,37 @@ impl Program {
                     break;
                 }
                 microtasks::run();
+                while run_timers() {}
             }
             let result = NonNull::new(settled(promise.object().as_ptr())).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
         })
     }
+}
+
+thread_local! {
+    /// The time that the timers see, which goes on when nothing else is left to do, and when they asked to be called.
+    static TIME: Cell<(i64, Option<i64>)> = const { Cell::new((0, None)) };
+}
+
+/// Gives the program timers whose clock goes to the time of the next one at once. Called once in a process.
+///
+/// # Panics
+///
+/// The second time.
+pub fn use_timers() {
+    timers::set_host(Host { now: || TIME.get().0, wake_at: |time| TIME.set((TIME.get().0, Some(time))) });
+}
+
+/// Goes to the time of the next timer and runs those of that time; whether there was one.
+fn run_timers() -> bool {
+    let (_, Some(next)) = TIME.get() else { return false };
+    TIME.set((next, None));
+    timers::run_due(|| {
+        microtasks::run();
+    });
+    true
 }
 
 /// Whether nothing has settled `promise`, a live promise of a program.

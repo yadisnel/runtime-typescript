@@ -222,6 +222,15 @@ export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
 
+// The timers of the core, each one with its number: `timerNew` is `rt_timer_new`.
+
+export declare function timerNew(): number;
+/** A promise that is settled in `delay` milliseconds, unless the timer `id` is cleared before. */
+export declare function timerWait(id: number, delay: number): Promise<void>;
+/** Whether nothing has cleared the timer. */
+export declare function timerIsLive(id: number): boolean;
+export declare function timerClear(id: number): void;
+
 // The functions of the runtime over JSON: `jsonParse` is `rt_json_parse`. They add what they make to `made`.
 
 /** The element that `list`, an array or a tuple, has now at `index`: `undefined` past its end. */

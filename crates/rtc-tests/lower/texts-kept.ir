@@ -168,32 +168,32 @@ shape 0 "@object.1" { n: f64 }
 declare @"rt:lang/symbol.ts#toString"(symbol) -> str
 declare @main.ts#Labelled.toString(struct<0>) -> str
 
-fn @"rt:lang/globals.ts#String<string>"(v0: str) -> str span("rt:lang/globals.ts":60:8) {
+fn @"rt:lang/globals.ts#String<string>"(v0: str) -> str span("rt:lang/globals.ts":68:8) {
     local value v0
 block0:
-    v1 = iconst.i1 0 span(61:10)
+    v1 = iconst.i1 0 span(69:10)
     branch v1, block1, block2
 block1:
-    unreachable span(61:49)
+    unreachable span(69:49)
 block2:
-    jump block3(v0) span(61:10)
+    jump block3(v0) span(69:10)
 block3(v2: str):
-    return v2 span(61:3)
+    return v2 span(69:3)
 }
 
-fn @"rt:lang/globals.ts#String<Labelled>"(v0: ptr) -> str span("rt:lang/globals.ts":60:8) {
+fn @"rt:lang/globals.ts#String<Labelled>"(v0: ptr) -> str span("rt:lang/globals.ts":68:8) {
     local value v0
 block0:
-    v1 = iconst.i1 0 span(61:10)
+    v1 = iconst.i1 0 span(69:10)
     branch v1, block1, block2
 block1:
-    unreachable span(61:49)
+    unreachable span(69:49)
 block2:
-    v2 = cast.struct<0> v0 span(61:58)
+    v2 = cast.struct<0> v0 span(69:58)
     v3 = call @main.ts#Labelled.toString(v2)
-    jump block3(v3) span(61:10)
+    jump block3(v3) span(69:10)
 block3(v4: str):
-    return v4 span(61:3)
+    return v4 span(69:3)
 }
 
 fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {

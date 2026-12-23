@@ -160,37 +160,37 @@ file "rt:lang/globals.ts"
 declare @"rt:lang/symbol.ts#toString"(symbol) -> str
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
-fn @"rt:lang/globals.ts#String<number>"(v0: f64) -> str span("rt:lang/globals.ts":60:8) {
+fn @"rt:lang/globals.ts#String<number>"(v0: f64) -> str span("rt:lang/globals.ts":68:8) {
     local value v0
 block0:
-    v1 = iconst.i1 0 span(61:10)
+    v1 = iconst.i1 0 span(69:10)
     branch v1, block1, block2
 block1:
-    unreachable span(61:49)
+    unreachable span(69:49)
 block2:
-    v2 = iconst.i32 10 span(61:58)
+    v2 = iconst.i32 10 span(69:58)
     v3 = iconst.i8 1
     v4 = call_runtime rt_number_to_string(v0, v2, v3)
-    jump block3(v4) span(61:10)
+    jump block3(v4) span(69:10)
 block3(v5: str):
-    return v5 span(61:3)
+    return v5 span(69:3)
 }
 
-fn @"rt:lang/globals.ts#String<boolean>"(v0: i1) -> str span("rt:lang/globals.ts":60:8) {
+fn @"rt:lang/globals.ts#String<boolean>"(v0: i1) -> str span("rt:lang/globals.ts":68:8) {
     local value v0
 block0:
-    v1 = iconst.i1 0 span(61:10)
+    v1 = iconst.i1 0 span(69:10)
     branch v1, block1, block2
 block1:
-    unreachable span(61:49)
+    unreachable span(69:49)
 block2:
-    branch v0, block5, block6 span(61:58)
+    branch v0, block5, block6 span(69:58)
 block3(v2: str):
-    return v2 span(61:3)
+    return v2 span(69:3)
 block4(v3: str):
-    jump block3(v3) span(61:10)
+    jump block3(v3) span(69:10)
 block5:
-    v4 = strconst "true" span(61:58)
+    v4 = strconst "true" span(69:58)
     jump block4(v4)
 block6:
     v5 = strconst "false"

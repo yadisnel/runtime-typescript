@@ -4,15 +4,23 @@ import { Date } from "./date.ts";
 import {
   bigintFromNumber,
   bigintFromString,
+  integer,
   numberParseFloat,
   numberParseInt,
   stringUriDecode,
   stringUriEncode,
   symbolOf,
   textOf,
+  timerClear,
+  timerIsLive,
+  timerNew,
+  timerWait,
   toNumber,
 } from "./native.ts";
 import { toString as symbolText } from "./symbol.ts";
+
+/** The longest delay of a timer: one out of the range from 1 to it is of 1 ms. */
+const MAX_DELAY = 2_147_483_647;
 
 export function BigInt<T>(value: T): bigint {
   if (typeof value === "bigint") {
@@ -69,6 +77,16 @@ export function Symbol<T>(description: T): symbol {
   return symbolOf(description);
 }
 
+export function clearInterval(id: number | undefined): void {
+  clearTimeout(id);
+}
+
+export function clearTimeout(id: number | undefined): void {
+  if (id !== undefined) {
+    timerClear(id);
+  }
+}
+
 export function decodeURI(uri: string): string {
   return stringUriDecode(uri, false);
 }
@@ -99,4 +117,144 @@ export function parseFloat(text: string): number {
 
 export function parseInt(text: string, radix?: number): number {
   return numberParseInt(text, radix ?? 0);
+}
+
+export function queueMicrotask(callback: () => void): void {
+  void runLater(callback);
+}
+
+/** What `callback` throws rejects a promise that nothing handles, so the core reports it and goes on. */
+async function runLater(callback: () => void): Promise<void> {
+  await undefined;
+  callback();
+}
+
+// The timers. The declarations give the call one type argument, `Given`, the tuple of what the handler takes; the
+// types after it are those of the arguments. A call with more of them does not compile.
+
+export function setInterval$1(handler: () => void): number {
+  return startInterval(handler, undefined);
+}
+
+export function setInterval$2(handler: () => void, timeout: number | undefined): number {
+  return startInterval(handler, timeout);
+}
+
+export function setInterval$3<Given, A>(
+  handler: (a: A) => void,
+  timeout: number | undefined,
+  a: A,
+): number {
+  return startInterval(() => handler(a), timeout);
+}
+
+export function setInterval$4<Given, A, B>(
+  handler: (a: A, b: B) => void,
+  timeout: number | undefined,
+  a: A,
+  b: B,
+): number {
+  return startInterval(() => handler(a, b), timeout);
+}
+
+export function setInterval$5<Given, A, B, C>(
+  handler: (a: A, b: B, c: C) => void,
+  timeout: number | undefined,
+  a: A,
+  b: B,
+  c: C,
+): number {
+  return startInterval(() => handler(a, b, c), timeout);
+}
+
+export function setInterval$6<Given, A, B, C, D>(
+  handler: (a: A, b: B, c: C, d: D) => void,
+  timeout: number | undefined,
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+): number {
+  return startInterval(() => handler(a, b, c, d), timeout);
+}
+
+export function setTimeout$1(handler: () => void): number {
+  return startTimeout(handler, undefined);
+}
+
+export function setTimeout$2(handler: () => void, timeout: number | undefined): number {
+  return startTimeout(handler, timeout);
+}
+
+export function setTimeout$3<Given, A>(
+  handler: (a: A) => void,
+  timeout: number | undefined,
+  a: A,
+): number {
+  return startTimeout(() => handler(a), timeout);
+}
+
+export function setTimeout$4<Given, A, B>(
+  handler: (a: A, b: B) => void,
+  timeout: number | undefined,
+  a: A,
+  b: B,
+): number {
+  return startTimeout(() => handler(a, b), timeout);
+}
+
+export function setTimeout$5<Given, A, B, C>(
+  handler: (a: A, b: B, c: C) => void,
+  timeout: number | undefined,
+  a: A,
+  b: B,
+  c: C,
+): number {
+  return startTimeout(() => handler(a, b, c), timeout);
+}
+
+export function setTimeout$6<Given, A, B, C, D>(
+  handler: (a: A, b: B, c: C, d: D) => void,
+  timeout: number | undefined,
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+): number {
+  return startTimeout(() => handler(a, b, c, d), timeout);
+}
+
+function startInterval(callback: () => void, timeout: number | undefined): number {
+  const id = timerNew();
+  void repeat(id, delayOf(timeout), callback);
+  return id;
+}
+
+function startTimeout(callback: () => void, timeout: number | undefined): number {
+  const id = timerNew();
+  void runOnce(id, delayOf(timeout), callback);
+  return id;
+}
+
+function delayOf(timeout: number | undefined): number {
+  const whole = integer(timeout ?? 1);
+  return whole >= 1 && whole <= MAX_DELAY ? whole : 1;
+}
+
+async function runOnce(id: number, delay: number, callback: () => void): Promise<void> {
+  await timerWait(id, delay);
+  timerClear(id);
+  callback();
+}
+
+async function repeat(id: number, delay: number, callback: () => void): Promise<void> {
+  while (timerIsLive(id)) {
+    await timerWait(id, delay);
+    void call(callback);
+  }
+}
+
+/** What `callback` throws does not end the interval. */
+async function call(callback: () => void): Promise<void> {
+  callback();
 }

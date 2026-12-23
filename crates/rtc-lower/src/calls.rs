@@ -125,6 +125,7 @@ impl FunctionCx<'_, '_> {
                 self.as_number(whole)
             }
             ("retyped", [value]) => self.retyped(value, arguments.span)?,
+            ("timerWait", [id, delay]) => self.timer_wait(id, delay)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
             (

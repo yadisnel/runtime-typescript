@@ -19,7 +19,7 @@ pub use crate::bigint_entry::{
     rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
 use crate::bytes_entry::bytes_entry_points;
-use crate::date_entry::date_entry_points;
+use crate::date_entry::time_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::hash_entry::hash_entry_points;
@@ -575,7 +575,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
-        .chain(date_entry_points())
+        .chain(time_entry_points())
         .chain(json_entry_points())
         .chain(unicode_entry_points())
         .chain(text_entry_points())

@@ -118,7 +118,7 @@ const CONFIGURATION_EXIT_CODE: i32 = 78;
 static ROOTS: OnceLock<rt_gc::roots::RootSource> = OnceLock::new();
 
 /// Runs the program and gives the exit code of the process. The modules are initialized once on each core, with its heap
-/// ready.
+/// ready, and a core with timers goes on until the last one ends.
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn run(image: Image, program: Program) -> i32 {
@@ -143,6 +143,12 @@ pub fn run(image: Image, program: Program) -> i32 {
                 }
                 Ok(None) => {}
                 Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
+            }
+            rt_abi::timers::Idle.await;
+            // A callback that yielded goes on, and it may set another timer.
+            while crate::Owner::CORE.is_parked() {
+                crate::Owner::CORE.free().await;
+                rt_abi::timers::Idle.await;
             }
             0
         }),

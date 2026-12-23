@@ -98,6 +98,7 @@ fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
+        rtc_codegen_harness::use_timers();
         println!("{} calls", run(Path::new(&argument), std::env::args().nth(2).is_some_and(|build| build == RELEASE)));
         return;
     }

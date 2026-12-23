@@ -16,6 +16,7 @@ mod regexes;
 mod settled;
 mod strings;
 mod symbol_values;
+mod timers;
 mod turns;
 mod values;
 mod weak;

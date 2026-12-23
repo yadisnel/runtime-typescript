@@ -41,6 +41,7 @@ pub mod symbol;
 pub mod symbolize;
 mod text;
 pub mod text_entry;
+pub mod timers;
 pub mod trace;
 pub mod turns;
 pub mod unicode_entry;
@@ -66,6 +67,7 @@ pub fn start_core() {
     error::register_types();
     microtasks::start();
     rt_gc::Heap::add_root_source(rejection::roots);
+    rt_gc::Heap::add_root_source(timers::roots);
     unwind::start();
 }
 
@@ -73,4 +75,5 @@ pub fn start_core() {
 pub fn stop_core() {
     microtasks::stop();
     rejection::stop();
+    timers::stop();
 }

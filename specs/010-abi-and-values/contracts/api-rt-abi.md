@@ -1166,6 +1166,40 @@ extern "C" fn rt_error_set_stack_limit(limit: i32);
 
 Sets `Error.stackTraceLimit` for the errors made from then on in the core. A negative limit is 0.
 
+### `rt_timer_new`
+
+```rust
+extern "C" fn rt_timer_new() -> i64;
+```
+
+The number of a new timer of the current core. It waits for nothing until `rt_timer_wait`.
+
+### `rt_timer_wait`
+
+```rust
+extern "C" fn rt_timer_wait(promise: *mut u8, id: i64, delay: i64);
+```
+
+Settles `promise`, a pending promise of the heap without a value, when `delay` milliseconds have passed. The timers of a
+core end in the order of their times, and those of one time in the order they were set; the microtasks run after each
+one. When the timer `id` is cleared, before the call or after it, the promise stays pending.
+
+### `rt_timer_is_live`
+
+```rust
+extern "C" fn rt_timer_is_live(id: i64) -> u8;
+```
+
+Whether `rt_timer_clear` has not taken the timer `id`: 0 or 1.
+
+### `rt_timer_clear`
+
+```rust
+extern "C" fn rt_timer_clear(id: i64);
+```
+
+Clears the timer `id`. Any other number does nothing.
+
 ### `rt_checked_cast_fail`
 
 ```rust
