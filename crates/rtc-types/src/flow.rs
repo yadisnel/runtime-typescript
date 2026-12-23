@@ -264,16 +264,22 @@ impl Checker {
             } else {
                 ty
             }
-        } else if nullish {
-            let ty = self.spelled_out(ty);
-            let other = |m| loose && (m == well_known::NULL || m == well_known::UNDEFINED);
-            let kept =
-                self.filter(ty, |types, m| !types.conjuncts(m).iter().any(|part| *part == value || other(*part)));
-            if loose { self.present(kept) } else { self.without_one(ty, kept, value) }
         } else {
-            self.filter(ty, |_, m| m != value)
+            self.other_than(ty, value, loose)
         };
         Some((symbol, kept))
+    }
+
+    /// What is left of `ty` when it does not equal `value`.
+    fn other_than(&mut self, ty: TypeId, value: TypeId, loose: bool) -> TypeId {
+        if value != well_known::NULL && value != well_known::UNDEFINED {
+            // A `bigint` literal has the type of every other one: what differs from it may still be a `bigint`.
+            return if self.is_unit(value) { self.filter(ty, |_, m| m != value) } else { ty };
+        }
+        let ty = self.spelled_out(ty);
+        let other = |m| loose && (m == well_known::NULL || m == well_known::UNDEFINED);
+        let kept = self.filter(ty, |types, m| !types.conjuncts(m).iter().any(|part| *part == value || other(*part)));
+        if loose { self.present(kept) } else { self.without_one(ty, kept, value) }
     }
 
     /// What is left of `ty` when it equals `value`, where a type parameter in it may: the parameter and the value

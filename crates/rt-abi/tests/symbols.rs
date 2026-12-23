@@ -17,6 +17,7 @@ fn contract() -> BTreeSet<String> {
     let files = [
         "api-rt-abi.md",
         "api-rt-abi-hashes.md",
+        "api-rt-abi-decimal.md",
         "api-rt-abi-symbols.md",
         "api-rt-abi-text.md",
         "api-rt-abi-turns.md",
@@ -158,7 +159,7 @@ fn linked_failures() -> [EntryPoint; 17] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 35] {
+fn linked_functions() -> [EntryPoint; 36] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -178,6 +179,7 @@ fn linked_functions() -> [EntryPoint; 35] {
         rt_bigint_compare_number,
         rt_bigint_from_number,
         rt_bigint_from_string,
+        rt_bigint_low,
         rt_bigint_to_number,
         rt_value_is_array,
         rt_object_freeze,
@@ -269,6 +271,26 @@ fn linked_symbols() -> [EntryPoint; 3] {
     linked!(rt_symbol_convert_fail, rt_symbol_known, rt_symbol_new)
 }
 
+fn linked_decimals() -> [EntryPoint; 15] {
+    linked!(
+        rt_decimal_add,
+        rt_decimal_compare,
+        rt_decimal_divide,
+        rt_decimal_from_long,
+        rt_decimal_from_number,
+        rt_decimal_multiply,
+        rt_decimal_negate,
+        rt_decimal_parse,
+        rt_decimal_remainder,
+        rt_decimal_round,
+        rt_decimal_scale,
+        rt_decimal_to_long,
+        rt_decimal_to_number,
+        rt_decimal_to_string,
+        rt_decimal_with_scale
+    )
+}
+
 fn linked_cells() -> [EntryPoint; 3] {
     linked!(rt_weak_deref, rt_weak_new, rt_weak_value)
 }
@@ -284,6 +306,7 @@ fn compiled_code_links_with_each_name() {
         &linked_symbols(),
         &linked_regexes(),
         &linked_cells(),
+        &linked_decimals(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();
