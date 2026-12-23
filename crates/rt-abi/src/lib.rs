@@ -44,6 +44,7 @@ pub mod symbolize;
 mod text;
 pub mod text_entry;
 pub mod trace;
+pub mod turns;
 pub mod unicode_entry;
 mod unwind;
 pub mod uri_entry;

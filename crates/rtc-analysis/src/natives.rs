@@ -211,8 +211,8 @@ fn core_function(name: &str) -> Native {
     match name {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
-        // core.
-        "rejectPromise" | "detached" | "adoptPromise" | "forward" => {
+        // core. The functions of keys call methods of the program, which may keep their object.
+        "rejectPromise" | "detached" | "adoptPromise" | "forward" | "keyHash" | "isSameKey" | "naturalOrder" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
         }
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
@@ -221,30 +221,32 @@ fn core_function(name: &str) -> Native {
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
         "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => native(Arguments::Kept, Returned::Scalar),
+        // The `then` of an object of the program runs later: such an object is in the heap from the start.
+        "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
+        "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
         // may be another value later.
         "weakCell" | "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
         "weakValue" | "weakDeref" => {
             Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
         }
-        // The `then` of an object of the program runs later: such an object is in the heap from the start.
-        "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
-        "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),
     }
 }
 
+/// The functions of `std/num/native.ts` that are no function of the runtime.
+const NUMBER_OPERATIONS: &str = "\
+addOrNull addWrapping bigintLow bytesReversed fitting greatestOf leastOf mulOrNull mulWrapping nearest onesOf quotientOf \
+remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
+
 /// The same for a function that only reads its arguments.
 fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        "dateOffset" | "dateParse" | "addOrNull" | "addWrapping" | "bigintLow" | "bytesReversed" | "fitting"
-        | "greatestOf" | "leastOf" | "mulOrNull" | "mulWrapping" | "nearest" | "onesOf" | "quotientOf"
-        | "remainderOf" | "rotated" | "subOrNull" | "subWrapping" | "wrapped" | "zerosAfter" | "zerosBefore" => {
-            Returned::Scalar
-        }
+        "dateOffset" | "dateParse" => Returned::Scalar,
+        _ if NUMBER_OPERATIONS.split_whitespace().any(|operation| operation == name) => Returned::Scalar,
         "dateZoneName" | "decimalToString" => Returned::String,
         _ if name.starts_with("decimal") => Returned::Scalar,
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
@@ -254,10 +256,12 @@ fn reading_function(name: &str) -> Native {
         "bytesToBase64" | "bytesToHex" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "integer" | "lengthOf" | "listedLength" | "textClass" | "textWidth" | "wholeOf" | "pointOf"
-        | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
-        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
+        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass" | "textWidth"
+        | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList"
+        | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
+        | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" | "regexTest" => {
+            Returned::Scalar
+        }
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"

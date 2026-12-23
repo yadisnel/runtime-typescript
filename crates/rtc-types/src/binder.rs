@@ -60,8 +60,12 @@ pub(crate) struct DeclaredState {
     pub composed: Vec<u32>,
     /// The type parameters of the call being read whose type a parameter of a function given to it took already.
     pub fixed: Vec<(u32, TypeId)>,
+    /// The type parameters of the call being read that only a mapped type has told of.
+    pub told_by_mapped: Vec<u32>,
     /// The types the last generic signature gave its type parameters.
     pub last_inferred: Vec<(u32, TypeId)>,
+    /// The type parameters that are the type of a key (`hashable.rs`).
+    pub key_params: HashSet<u32>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -231,8 +235,6 @@ pub(crate) struct DeclaredState {
     pub late_symbols: Vec<std::ops::Range<usize>>,
     /// The types of the bodies that give functions which call them again.
     pub recursive_returns: crate::recursive_returns::RecursiveReturns,
-    /// The types of the object literals that took from those beside them the properties they do not have.
-    pub joined_literals: HashSet<TypeId>,
     /// The aliases without type parameters that name themselves inside another type, by file and place.
     pub recursive_aliases: HashSet<(usize, BytePos)>,
     /// The scopes open where that declaration is written: what is declared inside it is read in its order.
@@ -1343,19 +1345,6 @@ impl Checker {
             }
         }
         (properties, calls)
-    }
-
-    /// An index signature, kept as a member no program can name.
-    pub(crate) fn index_signature(&mut self, index: &rtc_swc::ast::TsIndexSignature) -> Option<Property> {
-        let Some(TsFnParam::Ident(binding)) = index.params.first() else { return None };
-        let key = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
-        let ty = index.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
-        let name = match key {
-            well_known::NUMBER => crate::intern::NUMBER_INDEX_KEY,
-            well_known::STRING => crate::intern::STRING_INDEX_KEY,
-            _ => return None,
-        };
-        Some(Property { readonly: index.readonly, ..Property::new(name, ty) })
     }
 
     /// A call (TS7020) or construct (TS7013) signature without a return type returns `any` implicitly.

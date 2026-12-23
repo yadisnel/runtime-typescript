@@ -426,6 +426,8 @@ const ENTRIES: &[Entry] = &[
     of_bytes("rt_bytes_from_hex", &[Type::Ptr, Type::Str], Type::I64),
     Entry { name: "rt_string_hash", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_integer_hash", params: &[Type::I64], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_hash_join", params: &[Type::I32, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_bigint_hash", params: &[Type::BigInt], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_symbol_new", params: &[Type::Ptr], ret: Type::Symbol, safepoint: true, nothrow: false },
     Entry { name: "rt_symbol_known", params: &[Type::I32], ret: Type::Symbol, safepoint: false, nothrow: true },
@@ -459,6 +461,14 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_string_build",
+        params: &[Type::Ptr, Type::Str, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_string_built", params: &[Type::Ptr, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_json_string", params: &[Type::Ptr, Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_json_number", params: &[Type::Ptr, Type::F64], ret: Type::Void, safepoint: true, nothrow: false },
     Entry {
@@ -600,8 +610,9 @@ mod tests {
         let of_text = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md");
         let of_symbols = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md");
         let of_cells = include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md");
+        let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
         let of_decimals = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md");
-        let contracts = [contract, of_text, of_symbols, of_cells, of_decimals];
+        let contracts = [contract, of_text, of_symbols, of_cells, of_turns, of_decimals];
         for entry in ENTRIES {
             let mut lines = contracts.iter().flat_map(|contract| contract.lines());
             let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));

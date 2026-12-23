@@ -138,3 +138,17 @@ fn debugger_traps_only_in_development() {
         assert_eq!(printed.contains("breakpoint"), traps, "{printed}");
     }
 }
+
+#[test]
+fn a_class_with_a_method_without_a_rule_is_told_wherever_it_is_used() {
+    let text = "
+class Base { first(): number { return 1; } second(pair: [number, string?]): number { return pair[0]; } }
+class Other extends Base { override first(): number { return 2; } override second(): number { return 3; } }
+export function f(n: number): Base { return n > 0 ? new Base() : new Other(); }
+export function bad(base: Base): number { return base.first() + base.second([1]); }
+export function good(base: Base): number { return base.first(); }
+";
+    let reasons: Vec<String> = lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
+    assert!(!reasons.is_empty());
+    assert!(reasons.iter().all(|what| what == "a tuple with optional or rest elements"), "{reasons:?}");
+}

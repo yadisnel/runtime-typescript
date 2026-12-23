@@ -1,6 +1,6 @@
 //! Inference through the mapped types of the library (007 T006): `Record<K, V>` learns `K` from the names of the
 //! properties of a value and `V` from their types, and `Partial<T>`, `Readonly<T>` and `Required<T>` learn `T` from the
-//! value itself.
+//! value itself. `Pick<T, K>` learns `K` from the names of the properties.
 
 use crate::binder::Checker;
 use crate::intern::{Property, Type, TypeId};
@@ -48,13 +48,25 @@ impl Checker {
                 };
                 let whole = self.types.object(properties.into_iter().map(undo).collect(), calls);
                 // Another argument that tells of the type itself comes first.
-                let mut told = Vec::new();
-                self.infer(*mapped, whole, params, &mut told);
-                map.extend(
-                    told.into_iter().filter(|(p, _)| map.iter().all(|(known, _)| known != p)).collect::<Vec<_>>(),
-                );
+                self.infer_last(*mapped, whole, params, map);
+            }
+            // The keys of `Pick<T, K>` are those that the value has.
+            ("Pick", [_, keys]) => {
+                let names: Vec<TypeId> =
+                    properties.iter().map(|p| self.types.intern(Type::StringLiteral(p.name.clone()))).collect();
+                let names = self.types.union(&names);
+                self.infer_last(*keys, names, params, map);
             }
             _ => {}
         }
+    }
+
+    /// Infers what `source` tells of the type parameters that nothing else has told of yet.
+    fn infer_last(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        let outer = std::mem::take(&mut self.declared.told_by_mapped);
+        let mut told = Vec::new();
+        self.infer(target, source, params, &mut told);
+        self.declared.told_by_mapped = outer;
+        self.add_told(told, map);
     }
 }

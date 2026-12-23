@@ -54,7 +54,7 @@ impl Checker {
 
     fn assignable_to_string(&self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| match self.types.get(*m) {
-            Type::String | Type::StringLiteral(_) => true,
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => true,
             Type::Param(param) => {
                 self.types.constraint(*param).is_some_and(|c| c != *m && self.assignable_to_string(c))
             }

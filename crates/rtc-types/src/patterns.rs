@@ -185,9 +185,11 @@ impl Checker {
         let may_lack = self.types.members(known).contains(&well_known::UNDEFINED);
         let defined = self.types.without_undefined(if may_lack { known } else { ty });
         if origin == Origin::Annotated {
-            // The annotation around the pattern types the name: its default must fit.
-            self.check_against(value, defined, pat.span(), false);
-            return defined;
+            // The annotation around the pattern types the name: its default must fit. One that may be `undefined` leaves
+            // that in the type.
+            let is_literal = matches!(value, Expr::Lit(_) | Expr::Tpl(_) | Expr::Array(_) | Expr::Object(_));
+            let default = self.check_against(value, if is_literal { defined } else { ty }, pat.span(), false);
+            return if self.types.without_undefined(default) == default { defined } else { ty };
         }
         let default = self.check_expr(value, Some(defined));
         let default = if self.assignable(default, defined) { defined } else { self.types.widen(default) };
@@ -506,7 +508,12 @@ impl Checker {
     /// `[Symbol.iterator]()` in every member.
     pub fn iterable(&mut self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| match self.types.get(*m) {
-            Type::Error | Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => true,
+            Type::Error
+            | Type::Array { .. }
+            | Type::Tuple { .. }
+            | Type::String
+            | Type::Template { .. }
+            | Type::StringLiteral(_) => true,
             // A type parameter is iterable when its constraint is.
             Type::Param(param) => match self.types.constraint(*param) {
                 Some(constraint) => constraint != *m && self.iterable(constraint),
@@ -533,7 +540,9 @@ impl Checker {
                 self.tuple_element(&elements, shape, i).unwrap_or(well_known::UNDEFINED)
             }
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
-            Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => {
+                self.types.union(&[well_known::STRING, well_known::UNDEFINED])
+            }
             Type::Union(members) => {
                 let pieces: Vec<TypeId> = members.iter().map(|member| self.element_at(*member, i)).collect();
                 self.types.union(&pieces)

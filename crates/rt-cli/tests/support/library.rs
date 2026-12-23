@@ -1,5 +1,6 @@
-//! A project checked with the modules of the standard library: the declarations in `crates/rtc-tests/std/` of those that
-//! `std/` does not have whole, and the ones of `std/`. `habits.rs` compares them all with the contracts.
+//! A project checked with the modules of the standard library: the ones of `std/`, and the declarations in
+//! `crates/rtc-tests/std/` of those that `std/` does not have whole. `habits.rs` compares the declarations with the
+//! contracts.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -14,8 +15,11 @@ use rtc_resolve::provider::MemoryProvider;
 
 const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
 
-/// The declarations the suites use of the modules that `std/` does not have whole.
+/// The declarations of the modules, as their contracts write them.
 const DECLARED: &str = "crates/rtc-tests/std";
+/// The modules that `std/` has whole and that have declarations too. A program is checked with the module itself, whose
+/// bodies say more than its signatures: which type parameters are of keys, for one.
+const WHOLE: [&str; 1] = ["collections"];
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -32,10 +36,15 @@ pub fn files_in(folder: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// The folder of a module of the library: the one of its declarations while it has them, and then its own.
-pub fn module_folder(name: &str) -> PathBuf {
+/// The folder with what a contract is compared with: the declarations of a module, or the module without them.
+pub fn declared_folder(name: &str) -> PathBuf {
     let declared = root().join(DECLARED).join(name);
     if declared.join("mod.ts").is_file() { declared } else { root().join("std").join(name) }
+}
+
+/// The folder of the module that a program imports.
+fn module_folder(name: &str) -> PathBuf {
+    if WHOLE.contains(&name) { root().join("std").join(name) } else { declared_folder(name) }
 }
 
 /// The modules, by name.

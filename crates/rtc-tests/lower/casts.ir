@@ -70,7 +70,7 @@ fn @main.ts#run() -> str span(main.ts:25:8) {
     local figure v16
     local out v48
     local out v72
-    local maybe v93
+    local maybe v94
 block0:
     v0 = fconst.f64 3.0 span(26:16)
     v1 = make_union 1, 0, v0
@@ -185,65 +185,66 @@ block17:
     v73 = call_runtime rt_string_length(v72) span(31:18)
     v74 = sitof.f64 v73
     v75 = fconst.f64 3.0 span(31:31)
-    v76 = fcmp.gt v74, v75 span(31:18)
-    branch v76, block18, block19
+    v76 = iconst.i64 3 span(31:18)
+    v77 = icmp.sgt v73, v76
+    branch v77, block18, block19
 block18:
-    v77 = strconst "x" span(31:35)
-    v78 = make_union 2, 0, v77 span(31:18)
-    jump block20(v78)
+    v78 = strconst "x" span(31:35)
+    v79 = make_union 2, 0, v78 span(31:18)
+    jump block20(v79)
 block19:
-    v79 = undefined span(31:41)
-    v80 = make_union 2, 1, v79 span(31:18)
-    jump block20(v80)
-block20(v81: union<2>):
-    v82 = union_tag v81 span(31:17)
-    switch v82, block22 [0: block21]
+    v80 = undefined span(31:41)
+    v81 = make_union 2, 1, v80 span(31:18)
+    jump block20(v81)
+block20(v82: union<2>):
+    v83 = union_tag v82 span(31:17)
+    switch v83, block22 [0: block21]
 block21:
-    v83 = union_payload v81, 0
-    v84 = strconst "x"
-    v85 = streq v83, v84
-    branch v85, block25, block26
+    v84 = union_payload v82, 0
+    v85 = strconst "x"
+    v86 = streq v84, v85
+    branch v86, block25, block26
 block22:
-    v86 = iconst.i1 0
-    jump block27(v86)
-block23(v87: i1):
-    branch v87, block29, block28
-block24(v88: i1):
-    jump block23(v88)
+    v87 = iconst.i1 0
+    jump block27(v87)
+block23(v88: i1):
+    branch v88, block29, block28
+block24(v89: i1):
+    jump block23(v89)
 block25:
-    v89 = iconst.i1 1
-    jump block24(v89)
-block26:
-    v90 = iconst.i1 0
+    v90 = iconst.i1 1
     jump block24(v90)
-block27(v91: i1):
-    jump block23(v91)
+block26:
+    v91 = iconst.i1 0
+    jump block24(v91)
+block27(v92: i1):
+    jump block23(v92)
 block28:
-    v92 = strconst "string"
-    call_runtime rt_cast_fail(v92)
+    v93 = strconst "string"
+    call_runtime rt_cast_fail(v93)
     unreachable
 block29:
-    v93 = union_payload v81, 0
-    v94 = strconst " " span(32:10)
-    v95 = iconst.i8 1
-    v96 = call_runtime rt_string_concat(v72, v94, v95)
-    v97 = iconst.i8 1
-    v98 = call_runtime rt_string_concat(v96, v93, v97)
-    v99 = union_tag v1
-    switch v99, block31 [0: block30]
+    v94 = union_payload v82, 0
+    v95 = strconst " " span(32:10)
+    v96 = iconst.i8 1
+    v97 = call_runtime rt_string_concat(v72, v95, v96)
+    v98 = iconst.i8 1
+    v99 = call_runtime rt_string_concat(v97, v94, v98)
+    v100 = union_tag v1
+    switch v100, block31 [0: block30]
 block30:
-    v100 = union_payload v1, 0
-    v101 = iconst.i32 10
-    v102 = iconst.i8 1
-    v103 = call_runtime rt_number_to_string(v100, v101, v102)
-    jump block32(v103)
-block31:
-    v104 = union_payload v1, 1
+    v101 = union_payload v1, 0
+    v102 = iconst.i32 10
+    v103 = iconst.i8 1
+    v104 = call_runtime rt_number_to_string(v101, v102, v103)
     jump block32(v104)
-block32(v105: str):
-    v106 = iconst.i8 1
-    v107 = call_runtime rt_string_concat(v98, v105, v106)
-    return v107 span(32:3)
+block31:
+    v105 = union_payload v1, 1
+    jump block32(v105)
+block32(v106: str):
+    v107 = iconst.i8 1
+    v108 = call_runtime rt_string_concat(v99, v106, v107)
+    return v108 span(32:3)
 }
 
 fn @main.ts#Dog.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {

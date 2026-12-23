@@ -1,0 +1,55 @@
+module "main.ts"
+file "main.ts"
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_integer_to_string(i64, i8) -> str safepoint
+
+fn @main.ts#isOver(v0: i32, v1: i32) -> i1 span(main.ts:2:1) {
+    local width v0
+    local height v1
+    local wide v2
+block0:
+    v2 = sext.i64 v0 js(bigint) span(3:3)
+    v3 = sext.i64 v1 js(bigint) span(4:10)
+    v4 = imul.checked v2, v3 js(bigint)
+    v5 = iconst.i64 100 js(bigint) span(4:26)
+    v6 = icmp.sgt v4, v5 js(bigint) span(4:10)
+    return v6 span(4:3)
+}
+
+fn @main.ts#next(v0: i64) -> i64 span(main.ts:6:1) {
+    local id v0
+block0:
+    v1 = iconst.i64 1 js(bigint) span(7:15)
+    v2 = iadd.checked v0, v1 js(bigint) span(7:10)
+    return v2 js(bigint) span(7:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:9:8) {
+block0:
+    v0 = iconst.i32 2147483647 span(10:20)
+    v1 = iconst.i32 2147483647 span(10:32)
+    v2 = call @main.ts#isOver(v0, v1) span(10:13)
+    branch v2, block2, block3 span(10:10)
+block1(v3: str):
+    v4 = strconst " "
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_string_concat(v3, v4, v5)
+    v7 = iconst.i64 9007199254740992 js(bigint) span(10:52)
+    v8 = call @main.ts#next(v7) js(bigint) span(10:47)
+    v9 = iconst.i8 1 span(10:10)
+    v10 = call_runtime rt_integer_to_string(v8, v9) js(bigint)
+    v11 = iconst.i8 1
+    v12 = call_runtime rt_string_concat(v6, v10, v11)
+    return v12 span(10:3)
+block2:
+    v13 = strconst "true" span(10:10)
+    jump block1(v13)
+block3:
+    v14 = strconst "false"
+    jump block1(v14)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

@@ -17,7 +17,7 @@ use crate::context::{FunctionCx, Lower, ModuleCx};
 
 /// The region argument of the runtime functions that allocate in the heap, and in the arena when there is one.
 pub(crate) const REGION_HEAP: i64 = 0;
-const REGION_ARENA: i64 = 1;
+pub(crate) const REGION_ARENA: i64 = 1;
 
 /// What the objects the lowering adds hold, in the whole program.
 #[derive(Debug, Default)]

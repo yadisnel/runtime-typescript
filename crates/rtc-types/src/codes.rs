@@ -6,7 +6,8 @@
 pub struct Code {
     /// The code, `type::<name>`.
     pub name: &'static str,
-    /// The official error numbers it corresponds to; empty for [`OTHER`], which takes any other.
+    /// The official error numbers it corresponds to; empty for [`OTHER`], which takes any other,
+    /// and for [`NOT_HASHABLE`], which only rt has.
     pub official: &'static [u32],
     /// What it means, as the contract says.
     pub meaning: &'static str,
@@ -58,6 +59,8 @@ pub const COMPARISON: &str = "type::comparison";
 pub const FALLTHROUGH: &str = "type::fallthrough";
 /// `type::await-non-promise`: `await` misuse.
 pub const AWAIT_NON_PROMISE: &str = "type::await-non-promise";
+/// `type::not-hashable`: A key whose type does not say when two are the same.
+pub const NOT_HASHABLE: &str = "type::not-hashable";
 /// `type::jsx`: Invalid JSX element or props.
 pub const JSX: &str = "type::jsx";
 /// `type::other`: The official message, for rare errors.
@@ -109,6 +112,11 @@ pub const CODES: &[Code] = &[
     Code { name: FALLTHROUGH, official: &[7029], meaning: "A `case` clause falls through to the next" },
     Code { name: AWAIT_NON_PROMISE, official: &[1308, 2801], meaning: "`await` misuse" },
     Code { name: JSX, official: &[2604, 2786, 2769], meaning: "Invalid JSX element or props" },
+    Code {
+        name: NOT_HASHABLE,
+        official: &[],
+        meaning: "A key of `HashMap` or `HashSet` whose type does not say when two are the same; an error of rt",
+    },
     Code { name: OTHER, official: &[], meaning: "The official message, for rare errors" },
 ];
 

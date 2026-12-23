@@ -39,6 +39,7 @@ impl Checker {
             is_infer: false,
         });
         self.type_param_ids.insert((self.file, param.name.span), id);
+        self.note_key_parameter(&param.name.sym, id);
         id
     }
 
@@ -221,6 +222,7 @@ impl Checker {
         args: &[TypeId],
         return_context: Option<TypeId>,
     ) -> Vec<(u32, TypeId)> {
+        let outer = std::mem::take(&mut self.declared.told_by_mapped);
         // A type parameter that types a parameter of a function keeps what it was then.
         let mut map = self.declared.fixed.clone();
         let open: Vec<u32> =
@@ -257,6 +259,7 @@ impl Checker {
             }
         }
         self.declared.fixed.clear();
+        self.declared.told_by_mapped = outer;
         map
     }
 
@@ -678,6 +681,13 @@ impl Checker {
 
     /// Records the type arguments the last generic signature took as those of the call or the `new` at `span`.
     pub(crate) fn record_type_arguments(&mut self, span: Span) {
+        let written = self.call_type_arg_spans.clone();
+        self.record_type_arguments_at(span, &written);
+    }
+
+    /// The same with the places of the type arguments, for a call that has them `written`.
+    pub(crate) fn record_type_arguments_at(&mut self, span: Span, written: &[Span]) {
+        self.check_key_type(span, written);
         let parameters = self.last_type_parameters.clone();
         let arguments = self.last_type_arguments.clone();
         self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
@@ -740,6 +750,7 @@ impl Checker {
             },
             Type::Union(members) => self.infer_union(&members, source, params, map),
             Type::Utility { name, args } => self.infer_mapped((&name, &args), source, params, map),
+            Type::Template { parts, .. } => self.infer_template((target, &parts), source, params, map),
             Type::Tuple { elements, .. } => self.infer_tuple(&elements, source, params, map),
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } if self.opens(target, source, params) => {
@@ -868,7 +879,7 @@ impl Checker {
         match self.types.get(source).clone() {
             Type::Array { element, .. } => Some(element),
             Type::Tuple { elements, .. } => Some(self.types.union(&elements)),
-            Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some(well_known::STRING),
             _ => None,
         }
     }
@@ -1035,6 +1046,11 @@ impl Checker {
         if self.type_param(param).is_infer {
             return self.add_found(param, source, map);
         }
+        // What a mapped type told gives way to an argument that tells of the parameter itself.
+        if let Some(place) = self.declared.told_by_mapped.iter().position(|told| *told == param) {
+            self.declared.told_by_mapped.swap_remove(place);
+            map.retain(|(known, _)| *known != param);
+        }
         let candidate = source;
         match map.iter().position(|(p, _)| *p == param) {
             None => map.push((param, candidate)),
@@ -1093,7 +1109,7 @@ impl Checker {
             matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt | Type::Symbol)
                 || matches!(
                     self.types.get(*m),
-                    Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
+                    Type::StringLiteral(_) | Type::Template { .. } | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
                 )
         })
     }

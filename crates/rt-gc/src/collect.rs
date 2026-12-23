@@ -98,6 +98,10 @@ impl Collector {
             // SAFETY: arena memory with objects, which is initialized when it is allocated.
             unsafe { conservative::mark_words(marker, space, start, end) };
         }
+        for (start, end) in cell.stacks.borrow().iter().map(|stack| stack.words()) {
+            // SAFETY: a stack that waits, from the stack pointer of its code up.
+            unsafe { conservative::mark_words(marker, space, start, end) };
+        }
         conservative::mark_stack(marker, space, core_ctx::with(|core| core.stack_base.get()));
     }
 

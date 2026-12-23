@@ -11,6 +11,10 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::str::FromStr;
 
+use rt_std_lang::wtf8::{
+    AFTER_SURROGATES, LEADS, SUPPLEMENTARY, TRAILS, decode, encode, from_units, units_from, utf16_of,
+};
+
 /// Flag: every byte is ASCII, so the byte offset of a UTF-16 index is the index.
 pub const FLAG_ASCII: u32 = 1;
 /// Flag: the string holds at least one lone surrogate.
@@ -28,12 +32,6 @@ pub const ERR_STRING_TOO_LONG: &str = "ERR_STRING_TOO_LONG";
 /// The `code` of the `TypeError` for bytes that are not UTF-8 (005).
 pub const ERR_ENCODING_INVALID_DATA: &str = "ERR_ENCODING_INVALID_DATA";
 
-/// The first surrogate and the first trail surrogate.
-const LEADS: u32 = 0xD800;
-const TRAILS: u32 = 0xDC00;
-/// The first code point past the surrogates, and the first one that takes two UTF-16 units.
-const AFTER_SURROGATES: u32 = 0xE000;
-const SUPPLEMENTARY: u32 = 0x1_0000;
 const REPLACEMENT: char = '\u{FFFD}';
 /// FNV-1a, 32 bits.
 const FNV_OFFSET: u32 = 0x811C_9DC5;
@@ -151,11 +149,7 @@ impl JsString {
     ///
     /// [`StringError::TooLong`] past [`MAX_BYTE_LENGTH`].
     pub fn from_utf16(units: &[u16]) -> Result<Self, StringError> {
-        let mut bytes = Vec::with_capacity(units.len());
-        for unit in char::decode_utf16(units.iter().copied()) {
-            encode(&mut bytes, unit.map_or_else(|lone| u32::from(lone.unpaired_surrogate()), u32::from));
-        }
-        Self::from_wtf8(bytes)
+        Self::from_wtf8(from_units(units.iter().copied(), units.len()))
     }
 
     /// `self + other`. A lone lead surrogate at the end of `self` and a lone trail surrogate at the start of `other`
@@ -398,11 +392,6 @@ fn small(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-/// The low byte of `v`.
-fn low_byte(v: u32) -> u8 {
-    v.to_le_bytes()[0]
-}
-
 fn is_surrogate(code_point: u32) -> bool {
     (LEADS..AFTER_SURROGATES).contains(&code_point)
 }
@@ -414,43 +403,6 @@ fn is_continuation(byte: Option<&u8>) -> bool {
 /// The UTF-16 units of a code point: 2 from U+10000, else 1.
 fn utf16_width(code_point: u32) -> u32 {
     if code_point >= SUPPLEMENTARY { 2 } else { 1 }
-}
-
-/// The UTF-16 units of a code point; the second is 0 when it takes one.
-pub(crate) fn utf16_of(code_point: u32) -> [u16; 2] {
-    let unit = |v: u32| {
-        let [a, b, _, _] = v.to_le_bytes();
-        u16::from_le_bytes([a, b])
-    };
-    if code_point >= SUPPLEMENTARY {
-        let v = code_point - SUPPLEMENTARY;
-        [unit(LEADS + (v >> 10)), unit(TRAILS + (v & 0x3FF))]
-    } else {
-        [unit(code_point), 0]
-    }
-}
-
-/// The code point at `at`, which starts one, in WTF-8 written by this module, and its byte width.
-pub(crate) fn decode(bytes: &[u8], at: usize) -> (u32, usize) {
-    let tail = |i: usize| u32::from(bytes[at + i] & 0x3F);
-    let lead = u32::from(bytes[at]);
-    match bytes[at] {
-        0x00..=0x7F => (lead, 1),
-        0xC0..=0xDF => (((lead & 0x1F) << 6) | tail(1), 2),
-        0xE0..=0xEF => (((lead & 0x0F) << 12) | (tail(1) << 6) | tail(2), 3),
-        _ => (((lead & 0x07) << 18) | (tail(1) << 12) | (tail(2) << 6) | tail(3), 4),
-    }
-}
-
-/// Appends the WTF-8 of a code point, a lone surrogate included.
-pub(crate) fn encode(out: &mut Vec<u8>, code_point: u32) {
-    let tail = |shift: u32| low_byte(0x80 | ((code_point >> shift) & 0x3F));
-    match code_point {
-        0..0x80 => out.push(low_byte(code_point)),
-        0x80..0x800 => out.extend([low_byte(0xC0 | (code_point >> 6)), tail(0)]),
-        0x800..SUPPLEMENTARY => out.extend([low_byte(0xE0 | (code_point >> 12)), tail(6), tail(0)]),
-        _ => out.extend([low_byte(0xF0 | (code_point >> 18)), tail(12), tail(6), tail(0)]),
-    }
 }
 
 /// The surrogate `bytes` start with, if any: the only 3-byte sequence that starts with 0xED and then 0xA0 or more.
@@ -487,26 +439,6 @@ pub(crate) fn append(out: &mut Vec<u8>, bytes: &[u8]) {
     } else {
         out.extend_from_slice(bytes);
     }
-}
-
-/// The UTF-16 units of WTF-8 `bytes` from the code point at `at`.
-pub(crate) fn units_from(bytes: &[u8], mut at: usize) -> impl Iterator<Item = u16> + '_ {
-    let mut pending = None;
-    std::iter::from_fn(move || {
-        if let Some(unit) = pending.take() {
-            return Some(unit);
-        }
-        if at >= bytes.len() {
-            return None;
-        }
-        let (code_point, width) = decode(bytes, at);
-        at += width;
-        let [first, second] = utf16_of(code_point);
-        if code_point >= SUPPLEMENTARY {
-            pending = Some(second);
-        }
-        Some(first)
-    })
 }
 
 /// The UTF-16 index of WTF-8 `bytes`: for each multiple of [`INDEX_STRIDE`] under the length, the code point that
