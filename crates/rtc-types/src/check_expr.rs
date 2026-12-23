@@ -812,7 +812,10 @@ impl Checker {
                 self.known_indexed(object, index)
             }
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
-            Type::Utility { name, .. } if name.starts_with(crate::mapped_types::MAPPED) => {
+            Type::Utility { name, .. } if crate::waiting_places::waits_at_place(&name) => {
+                if let Some(ty) = self.mapped_at(object, index) {
+                    return ty;
+                }
                 match self.apparent_utility(object) {
                     known if known != object => self.indexed(known, index, at),
                     _ => well_known::ERROR,
@@ -1198,6 +1201,7 @@ impl Checker {
             return well_known::ERROR;
         }
         let inferring: Vec<bool> = signature.params.iter().map(|p| self.is_bare_parameter(p.ty)).collect();
+        let is_generic = !signature.type_params.is_empty();
         let signature = if signature.type_params.is_empty() {
             signature
         } else {
@@ -1205,6 +1209,10 @@ impl Checker {
             self.generic_call(span, callee, &signature, &given, args)
         };
         self.check_receiver(&signature, callee, span);
+        if is_generic && self.misses_arguments((span, callee), &signature, args) {
+            // Inference has checked them.
+            return signature.ret;
+        }
         self.fit_arguments((span, callee), &signature, args, &inferring)
     }
 
@@ -1220,14 +1228,29 @@ impl Checker {
         if args.iter().any(|a| a.spread.is_some()) {
             return self.spread_call(called_at(callee, span), signature, args);
         }
-        let (min, max) = (self.least_arguments(signature), signature.max_args());
-        if args.len() < min || max.is_some_and(|max| args.len() > max) {
-            self.report_arity(called_at(callee, span), args, min, max);
+        if self.misses_arguments((span, callee), signature, args) {
             self.check_args_alone(args);
             return signature.ret;
         }
         self.check_arguments(signature, args, inferring);
         signature.ret
+    }
+
+    /// Whether a call passes fewer arguments than `signature` takes, or more, which it reports.
+    fn misses_arguments(
+        &mut self,
+        (span, callee): (Span, &Expr),
+        signature: &Signature,
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> bool {
+        let signature = self.types.spread_params(signature);
+        let (min, max) = (self.least_arguments(&signature), signature.max_args());
+        let fits = args.len() >= min && max.is_none_or(|max| args.len() <= max);
+        if fits || args.iter().any(|a| a.spread.is_some()) {
+            return false;
+        }
+        self.report_arity(called_at(callee, span), args, min, max);
+        true
     }
 
     /// How few arguments a call may pass: the last parameters may be left out when they take `void`.
@@ -1353,6 +1376,10 @@ impl Checker {
         let context = if matches!(self.types.get(target), Type::Union(_)) { target } else { named };
         if let Expr::Object(object) = expr {
             self.ir.context(self.file, object.span, context);
+            if let Some((name, key)) = self.mapped_excess(object, target) {
+                self.report_excess(&name, key, target);
+                return target;
+            }
         }
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
@@ -2390,6 +2417,7 @@ impl Checker {
     fn assign_property(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::IdentName) -> TypeId {
         let itself = object;
         let object = self.receiver(object);
+        let object = self.read_as(object);
         // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
         let parts: Vec<TypeId> = self.types.members(object).iter().flat_map(|m| self.types.conjuncts(*m)).collect();
         let readonly = parts.iter().any(|member| match self.types.get(*member) {
