@@ -316,6 +316,16 @@ impl FunctionCx<'_, '_> {
         }
     }
 
+    /// The text of `key`; none for a symbol.
+    fn text_of_key(&mut self, key: &Key) -> Option<Value> {
+        match key {
+            Key::Written(name) => Some(self.string(name)),
+            Key::Text(text) => Some(*text),
+            Key::Symbol(_) => None,
+        }
+    }
+
+    /// Whether a function has `key`: the members of every function and those of every object.
     fn function_has_key(&mut self, key: &Key) -> Value {
         let (join, out) = self.join(Type::I1);
         self.known_keys(key, &OF_EVERY_FUNCTION, join);
@@ -324,15 +334,6 @@ impl FunctionCx<'_, '_> {
         self.body.jump_with(join, none);
         self.body.go_to(join);
         out
-    }
-
-    /// The text of `key`; none for a symbol.
-    fn text_of_key(&mut self, key: &Key) -> Option<Value> {
-        match key {
-            Key::Written(name) => Some(self.string(name)),
-            Key::Text(text) => Some(*text),
-            Key::Symbol(_) => None,
-        }
     }
 
     /// Whether `key` is `name`; none when the program writes another one.

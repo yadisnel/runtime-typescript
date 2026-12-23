@@ -3,7 +3,6 @@
 
 use std::cell::RefCell;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::common::Core;
 use crate::frames::caught;
@@ -14,9 +13,9 @@ use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary,
     rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_low,
     rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string,
-    rt_object_freeze, rt_object_is_frozen, rt_preempt_yield, rt_promise_adopt, rt_promise_followers, rt_promise_new,
-    rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8,
-    rt_string_to_number, rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
+    rt_object_freeze, rt_object_is_frozen, rt_promise_adopt, rt_promise_followers, rt_promise_new, rt_promise_reject,
+    rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8, rt_string_to_number,
+    rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Flags, Region};
@@ -788,20 +787,6 @@ fn a_promise_of_a_request_lives_in_its_arena() {
         resolve(object, 1_i64);
     }
     assert_eq!((microtasks::run(), log()), (1, vec![6]));
-}
-
-#[test]
-fn a_yield_goes_through_the_function_of_the_runtime() {
-    static YIELDS: AtomicU32 = AtomicU32::new(0);
-    fn count() {
-        YIELDS.fetch_add(1, Ordering::Relaxed);
-    }
-    rt_preempt_yield();
-    assert_eq!(YIELDS.load(Ordering::Relaxed), 0);
-    rt_abi::preempt::set_yield(count);
-    rt_preempt_yield();
-    assert_eq!(YIELDS.load(Ordering::Relaxed), 1);
-    assert!(std::panic::catch_unwind(|| rt_abi::preempt::set_yield(count)).is_err());
 }
 
 #[test]

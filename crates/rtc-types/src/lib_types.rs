@@ -233,7 +233,7 @@ impl Checker {
                 return self.member_of_symbol(constraint, name);
             }
             Type::Array { .. } | Type::Tuple { .. } => Some("ArrayIterator"),
-            Type::String | Type::StringLiteral(_) => Some("StringIterator"),
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some("StringIterator"),
             _ => None,
         };
         if let Some(library) = library.filter(|_| name == ITERATOR) {

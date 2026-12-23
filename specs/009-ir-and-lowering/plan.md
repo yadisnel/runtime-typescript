@@ -6,9 +6,8 @@
 
 `rtc-ir` defines the IR, printer, parser and verifier. `rtc-lower` turns the annotated typed IR into it, one module per
 construct family. The async transform runs after all other lowerings, on the IR, so it sees plain control flow: it
-computes liveness across `suspend` points and builds the state struct. Preemption points reuse the engine's thread
-context switching for synchronous code (the engine's `thread_impl.rs`), so a synchronous loop can yield without being
-rewritten as a state machine.
+computes liveness across `suspend` points and builds the state struct. Compiled code runs in turns on threads of the
+engine (`thread.rs`), so a synchronous loop can yield without being rewritten as a state machine (D-080).
 
 ## Technical context
 

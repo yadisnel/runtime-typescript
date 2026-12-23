@@ -27,7 +27,7 @@ fn is_array_literal(expr: &Expr) -> bool {
     matches!(crate::flow::unparenthesized(expr), Expr::Array(_))
 }
 
-fn is_literal(expr: &Expr) -> bool {
+pub(crate) fn is_literal(expr: &Expr) -> bool {
     matches!(crate::flow::unparenthesized(expr), Expr::Array(_) | Expr::Object(_))
 }
 
@@ -194,8 +194,10 @@ impl Checker {
         };
         let reported = self.diagnostics.len();
         let mut types = given.types.clone();
+        // The type arguments that the call writes say what each literal is.
+        let asked = if given.type_args.is_empty() { signature.clone() } else { instantiate(self, &types) };
         for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| is_array_literal(&a.expr)) {
-            let context = self.overload_parameter(signature, i);
+            let context = self.overload_parameter(&asked, i);
             let context = context.and_then(|ty| self.open_context(ty, &signature.type_params));
             types[i] = self.check_expr(&arg.expr, context);
         }
@@ -237,18 +239,20 @@ impl Checker {
         }
     }
 
-    /// Gives the literal `expr`, which fits `expected`, the types that it asks for. The calls inside it leave the type
-    /// arguments of the one around it as they were.
-    fn settle_literal(&mut self, expr: &Expr, expected: TypeId) {
+    /// Gives the literal `expr`, which fits `expected`, the types that it asks for, and says whether nothing in it is
+    /// wrong. The calls inside it leave the type arguments of the one around it as they were.
+    pub(crate) fn settle_literal(&mut self, expr: &Expr, expected: TypeId) -> bool {
         let reported = self.diagnostics.len();
         let (parameters, arguments) = (self.last_type_parameters.clone(), self.last_type_arguments.clone());
         self.check_against(expr, expected, expr.span(), true);
+        let is_right = self.diagnostics.len() == reported;
         self.diagnostics.truncate(reported);
         (self.last_type_parameters, self.last_type_arguments) = (parameters, arguments);
+        is_right
     }
 
     /// What `signature` takes as its argument `index`.
-    fn overload_parameter(&mut self, signature: &Signature, index: usize) -> Option<TypeId> {
+    pub(crate) fn overload_parameter(&mut self, signature: &Signature, index: usize) -> Option<TypeId> {
         let param = signature.params.get(index).or_else(|| signature.params.last().filter(|p| p.rest))?;
         let (rest, ty) = (param.rest, param.ty);
         Some(if rest { self.element_of(ty) } else { ty })

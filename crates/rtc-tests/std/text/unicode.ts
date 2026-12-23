@@ -10,12 +10,8 @@ import {
   words,
 } from "rt:text";
 
-function listed<T>(items: Iterator<T>): string {
-  const out: string[] = [];
-  for (let step = items.next(); step.done !== true; step = items.next()) {
-    out.push(`${step.value}`);
-  }
-  return out.join("|");
+function listed<T>(items: IteratorObject<T>): string {
+  return items.map((item) => `${item}`).toArray().join("|");
 }
 
 function thrown(run: () => void): string {

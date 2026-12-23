@@ -18,5 +18,5 @@ interface Every {
   every<S extends number>(test: (value: number) => value is S): this is S[];
   every(test: (value: number) => boolean): boolean;
 }
-export const i: Every = numbers;
-export const j: Every = either;
+export const h: Every = numbers;
+export const i: Every = either;

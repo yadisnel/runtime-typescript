@@ -5,7 +5,8 @@ added with their result, the defects found with their fixes and the coverage mea
 newest is first. The cycles of earlier days are in [docs/tracking/](tracking/), where 22-12-2026 has three
 files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking/2026-12-22-libraries.md) and
 [the services](tracking/2026-12-22-services.md). The first ones of 23-12-2026 are
-[there too](tracking/2026-12-23.md).
+[there too](tracking/2026-12-23.md), with those
+of the [lowering](tracking/2026-12-23-lowering.md).
 
 ## 23-12-2026: `rt:num` (022)
 
@@ -28,6 +29,55 @@ flag. The cases of IBM for decimals were run and are not in the repository, sinc
 - The test of an optional number for `null` built its tag before it compared it. It reads the tag that is there.
 - A member of a value of type `Readonly<Uint8Array>` or `Readonly<Date>` ended the process: an object was admitted by a
   type only when its class declared `toLocaleString`, which each object inherits.
+
+## 23-12-2026: the first blocks of an arena (011)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 011 T023 and T024 |
+| Tests | Three new ones in `crates/rt-gc/tests/arena.rs`, and `arena_memory.rs`: each of 50,000 arenas with 1 KiB of objects costs under 1.5 KiB |
+| Not checked | Linux, x86-64, coverage, Miri and SC-004 |
+
+An arena now starts with a block of 1 KiB and grows to blocks of 64 KiB (D-081). The table has the cost in nanoseconds of
+an allocation of 48 bytes, with the start and the release of its arena in it: the median of 21 rounds and their range,
+in two runs before the change and two after it.
+
+| Bytes in the arena | Before | After |
+| --- | --- | --- |
+| 512 | 6.56 [5.99-7.04], 6.60 [5.89-7.14] | 5.59 [5.24-8.00], 6.00 [5.57-7.17] |
+| 2,048 | 3.41 [3.03-3.85], 3.72 [3.53-4.04] | 3.41 [3.08-3.71], 3.46 [3.24-3.84] |
+| 16,384 | 2.85 [2.62-3.60], 2.89 [2.56-3.15] | 2.20 [2.09-2.49], 2.29 [2.17-2.72] |
+| 65,536 | 2.78 [2.61-3.00], 3.25 [2.65-3.57] | 3.09 [2.81-3.51], 2.81 [2.70-3.12] |
+| 1,048,576 | 2.47 [2.34-3.13], 3.23 [2.89-3.61] | 3.21 [2.86-3.74], 2.69 [2.55-2.91] |
+| 16,777,216 | 2.62 [2.46-3.28], 3.45 [3.09-3.93] | 2.94 [2.56-3.51], 2.82 [2.56-3.45] |
+
+Measured with `cargo run --release -p rt-gc --example arenas` on macOS arm64, with other work keeping the load of the
+machine between 14 and 19. Two runs of the same code differ by up to 32 %, so the table only rules out a large loss.
+
+## 23-12-2026: strings that loops build (004 T018)
+
+The first version made an append buffer for every loop that builds a string. With three appends of 10 bytes that cost four
+times what the concatenations did. Now the loop concatenates until the string has 128 bytes and goes on in a buffer.
+
+Nanoseconds per append of 10 bytes, by the length of the string at the end. Each figure is the median of nine runs, and
+the smallest and the largest are in brackets:
+
+| Buffer from | 30 B | 120 B | 250 B | 500 B | 1000 B | 2000 B |
+| --- | --- | --- | --- | --- | --- | --- |
+| the start | 70 [53-107] | 40 [33-50] | 30 [27-43] | 20 [20-30] | 21 [14-21] | 21 [14-29] |
+| 64 B | 17 [13-23] | 23 [17-187] | 23 [20-33] | 17 [17-43] | 14 [7-43] | 14 [14-14] |
+| 128 B | 17 [10-33] | 23 [20-47] | 23 [17-40] | 20 [17-30] | 14 [14-21] | 14 [7-29] |
+| 256 B | 17 [13-30] | 30 [17-70] | 37 [27-257] | 23 [17-80] | 21 [14-214] | 14 [7-43] |
+| 1024 B | 17 [13-23] | 23 [20-123] | 43 [23-60] | 47 [37-140] | 71 [57-479] | 57 [36-71] |
+| never | 17 [13-30] | 23 [20-73] | 30 [23-157] | 40 [37-193] | 79 [57-136] | 179 [114-1129] |
+
+Measured on macOS arm64 with the profile `fast` (a release without LTO), a warm-up run discarded and a process for each
+length. The clock gives whole milliseconds, which is 3 to 7 ns per append, and other work kept the machine at a load of
+about 20, so 64 and 128 cannot be told apart. Linux, x86_64 and an idle machine are not measured.
+
+A loop that concatenates 10 bytes 7,150 times ended in `ERR_OUT_OF_MEMORY` in the test harness. The collector is not
+at fault: those strings are in the arena, which is freed when the request ends, and their copies add up to 255 MiB of the
+256 MiB that the harness gives.
 
 ## 23-12-2026: the properties of functions, and symbols as weak keys (009, 019)
 
@@ -75,8 +125,9 @@ those classes refuse.
 | Tests | `crates/rt-gc/tests/weak.rs` and weak cells in the random model of `tests/model.rs`; `entry_points/weak.rs` in `rt-abi`; `weak-collections` and `weak-references` in `crates/rtc-tests/std/` print what Node prints; `27-weak-references` in `escape-soundness` |
 | Not checked | Linux, x86-64, Miri and coverage |
 
-The mark settles the cells in one pass, by a table of the cells that wait for each key, which it looks at again each time
-it reads an object, so a chain of keys and values costs the same in any order.
+A symbol is a key as an object is. The mark settles the cells in one pass, by a table of the
+cells that wait for each key, which it looks at again each time it reads an object, so a chain of keys and values costs
+the same in any order.
 
 ### Defects found and fixed in the cycle
 
@@ -154,6 +205,86 @@ no rule on the left of `in`.
   It gave no error for `const users: { find(id: string): string } = words`.
 - Two types with overloads were compared with the type parameters of each signature, which refuses an array of numbers
   where an interface that extends `Array<number | string>` is asked for. TypeScript takes any type for them.
+
+## 23-12-2026: the coverage of the diagnostics (016)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T011 of 016 |
+| Coverage | `rtc-diag`: 98.9 % of the lines, 97.6 % of the functions and 96.5 % of the branches, on macOS arm64 |
+
+The examples of `mockFetch` and `policy` that `rt explain --from` shows are now shorter, without what the compiler
+infers.
+
+## 23-12-2026: the generator of `Math.random` (019)
+
+| Item | Result |
+| --- | --- |
+| Tests | `crates/rt-abi/tests/random_seed.rs`, with the first numbers of two seeds |
+| Not checked | Linux, x86-64 and coverage |
+
+`Math.random` used xorshift128+, while JD-013 and the contract of 019 say xoshiro256**. It uses now the generator of
+`crates/rt-types/src/rng.rs`. `set_random_seed` of `rt-abi` fixes the numbers of a core, for `rt test --seed` (055).
+
+## 23-12-2026: the count of the type arguments (007)
+
+| Item | Result |
+| --- | --- |
+| Tests | `type-argument-counts` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`new Pair<string>("a", 1)` gives TS2558 when `Pair` has two type parameters. It had no error before. As in the official
+compiler, that is the only error of its call, whose type is the one that the signature returns. A function among the
+arguments of such a call also had `type::implicit-any` in its parameters.
+
+## 23-12-2026: elements held by their type and the seed of the hashes (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T014 of 023 |
+| Tests | `collections/specialization` in `crates/rtc-tests/std/` and `crates/rt-abi/tests/hash_seed.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+A program of the tests can now ask for a text of its code, with a line `// @has: `. The one of T014 found that `Deque`
+kept each element in a union with `undefined`, against FR-004. It has two lists of `T` now, one for each end.
+
+`set_hash_seed` of `rt-abi` fixes the secret of the hashes of a process. With 10^5 keys prepared for a known seed, a
+search looks at more than 10 groups under that seed and at fewer than 2 under another one (SC-003). The table of
+that test is a model in Rust of the one in `std/collections/`. T013 stays open for `--seed`, because
+`rt test` does not exist yet (055 T006).
+
+## 23-12-2026: `HashMap` and `HashSet` of `rt:collections` (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T001 to T008 and T010 to T012 of 023, T036 of 010 |
+| Tests | `collections/hashmap`, `hashset`, `hashable`, `hashable-objects` and `comparable`, and `native-classes`, in `crates/rtc-tests/std/`; `crates/rtc-types/tests/hashable.rs`; `iterator-objects`, `generic-field-initializers` and `parameter-defaults-in-context` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage, SC-002, SC-003 and a round of `tsc-agree` |
+
+The table is in TypeScript, in `std/collections/structures/table.ts`, and `HashMap` agrees with a `Map` over 10^5
+operations. `crates/rtc-lower/src/hashable.rs` makes the hash and the equality of a key from its declared type, and a
+type that has none, such as an array or a class without `hash` and `equals`, is the new error `type::not-hashable`.
+`crates/rtc-lower/src/comparable.rs` makes the natural order in the same way.
+
+The methods that give something to walk now return `IteratorObject<T>`, in 023 and in 025, so their results have `map`,
+`filter` and `toArray`.
+
+These defects appeared while the programs of the tests were written. The programs named above cover them:
+
+- A field without a type and with the value `new C<K>()` had the type of `C` with its own type parameters.
+- The parameter of `(n = 0) => …` kept the `undefined` that its context allows.
+- The analysis took a native number of 64 bits for a pointer, so it could merge the code for `i64` with the code for
+  objects.
+- A method of a generic class did not compile when the program had the class with other type arguments that are held in
+  another way, as `Box<number>` and `Box<i64>`.
+- The type of the groups of `re` was a second type, apart from an equal one that the program writes.
+
+The programs of the catalogue and of the equivalents are now checked with `std/collections/` itself, which has every
+symbol of the contract. The declarations in `crates/rtc-tests/std/collections/` stay to be compared with the contract.
+
+A call of a method of an object looks at each class that the object can be of, and one generic class with many type
+arguments counts once for each. A program with 24 types of key took 25 seconds in the tests, with a compiler built
+without optimizations that compiles it for two processors. The tests have it in two programs, of 5 and 12 seconds.
 
 ## 23-12-2026: `re` and `Regex` of `rt:text` (025)
 

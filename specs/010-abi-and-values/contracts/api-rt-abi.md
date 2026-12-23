@@ -13,7 +13,7 @@ from one string give that same string when it is the result and lives long enoug
 index may build the index of the string in the heap, which can run a collection.
 
 The functions of `rt:text` are in [their own contract](api-rt-abi-text.md), with the rules above, as are
-[those of symbols](api-rt-abi-symbols.md).
+[those of symbols](api-rt-abi-symbols.md) and [those of promises and turns](api-rt-abi-turns.md).
 
 Before the first call on a core the runtime makes its heap (`Heap::init_core`) and calls `rt_abi::start_core`.
 
@@ -371,6 +371,22 @@ extern "C" fn rt_number_hash(number: f64) -> i32;
 
 The same for a number: 0 and -0 have one hash, and so does every `NaN`.
 
+### `rt_integer_hash`
+
+```rust
+extern "C" fn rt_integer_hash(number: i64) -> i32;
+```
+
+The hash of a whole number of 64 bits, with the secret of `rt_string_hash`. `HashMap` calls it and `rt_hash_join` (023).
+
+### `rt_hash_join`
+
+```rust
+extern "C" fn rt_hash_join(before: i32, part: i32) -> i32;
+```
+
+The hash of a key of several parts: `before` is that of the ones already read and `part` that of the next one.
+
 ### `rt_bigint_hash`
 
 ```rust
@@ -411,6 +427,24 @@ extern "C-unwind" fn rt_string_buffer_finish(buffer: *mut u8, region: u8) -> *mu
 ```
 
 The string with what the buffer holds. The buffer stays as it is.
+
+### `rt_string_build`
+
+```rust
+extern "C-unwind" fn rt_string_build(held: *mut u8, s: *mut u8, region: u8) -> *mut u8;
+```
+
+Adds `s` to `held`, what a loop has built (004 FR-016), and gives what holds both: a new string while it has less than
+128 bytes, and from there on an append buffer, which later calls write and give back. Only this function and
+`rt_string_built` read the result. Past the longest string it throws `RangeError` `ERR_STRING_TOO_LONG`.
+
+### `rt_string_built`
+
+```rust
+extern "C-unwind" fn rt_string_built(held: *mut u8, region: u8) -> *mut u8;
+```
+
+The string of what a loop has built.
 
 ### `rt_number_to_string`
 
@@ -836,7 +870,7 @@ The logarithm in base 2.
 extern "C" fn rt_math_random() -> f64;
 ```
 
-A number from 0 up to 1. Each core has its own generator, with a seed of the operating system.
+A number from 0 up to 1, with 53 bits. Each core has its own xoshiro256** generator, with a seed of the operating system (JD-013).
 
 ### `rt_math_sin`
 
@@ -1139,86 +1173,6 @@ extern "C" fn rt_error_set_stack_limit(limit: i32);
 ```
 
 Sets `Error.stackTraceLimit` for the errors made from then on in the core. A negative limit is 0.
-
-### `rt_need_preempt`
-
-```rust
-extern "C" fn rt_need_preempt() -> bool;
-```
-
-The engine's preemption flag (002 FR-019). `rt-engine` defines the symbol and every rt program links it; `rt-abi` lists
-it in the ABI without defining it again (D-057).
-
-### `rt_preempt_yield`
-
-```rust
-extern "C-unwind" fn rt_preempt_yield();
-```
-
-Yields a synchronous task to the reactor (009).
-
-### `rt_promise_new`
-
-```rust
-extern "C-unwind" fn rt_promise_new(type_id: u32, region: u8) -> *mut u8;
-```
-
-Creates a pending promise of a registered type, in the region the escape analysis chose (008).
-
-### `rt_promise_resolve`
-
-```rust
-extern "C" fn rt_promise_resolve(promise: *mut u8, value: *const u8);
-```
-
-Fulfills the promise with the value at `value` and queues its continuations as microtasks, in the order they were
-registered. A promise that is settled stays as it is.
-
-### `rt_promise_reject`
-
-```rust
-extern "C" fn rt_promise_reject(promise: *mut u8, error: *mut u8);
-```
-
-Rejects the promise and queues its continuations in the same way. When the microtasks of the core are done, a rejection
-without a handler goes once to the function that the runtime gives to `rejection::set_report` (005 FR-015).
-
-### `rt_promise_adopt`
-
-```rust
-extern "C" fn rt_promise_adopt(promise: *mut u8, followers: *mut u8);
-```
-
-Makes a pending promise stand for an object of the program with a `then` (009 FR-019). `followers` lists what follows
-it; `std/lang/promise.ts` settles them at the same time as the promise.
-
-### `rt_promise_followers`
-
-```rust
-extern "C" fn rt_promise_followers(promise: *mut u8) -> *mut u8;
-```
-
-The list given to `rt_promise_adopt`, or null when the promise is settled or stands for no object. Whoever asks for it
-follows the promise, so its rejection has a handler.
-
-### `rt_await`
-
-```rust
-extern "C-unwind" fn rt_await(state: *mut u8, promise: *mut u8, resume: extern "C-unwind" fn(*mut u8));
-```
-
-Runs `resume(state)` in a microtask once the promise is settled, also when it is already. It runs in
-the arena of the state, or without one when the state is in the heap. When the arena of the
-state ends before, for example because the request was cancelled, nothing runs.
-
-### `rt_microtask_enqueue`
-
-```rust
-extern "C" fn rt_microtask_enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8);
-```
-
-Queues `f(env)` on the current core. It runs in the arena of `env`, or without one when `env` is null or in
-the heap, and it does not run when the arena of `env` ends before.
 
 ### `rt_checked_cast_fail`
 

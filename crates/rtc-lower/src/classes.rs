@@ -265,10 +265,13 @@ impl<'a> ModuleCx<'a> {
         self.out.shapes.push(Shape { name, extends, vtable: None, fields });
         self.class_shapes.insert(key, id);
         if self.shapes().shapes[*shape].layout.vtable {
-            let vtable = Vtable {
-                extends: extends.and_then(|base| self.out.shapes[base as usize].vtable),
-                slots: self.slots(key, span)?,
-            };
+            let slots = self.slots(key, span);
+            if slots.is_err() {
+                // A class without its vtable is none: what asks for it again gets the same failure.
+                self.class_shapes.remove(&key);
+            }
+            let vtable =
+                Vtable { extends: extends.and_then(|base| self.out.shapes[base as usize].vtable), slots: slots? };
             self.out.vtables.push(vtable);
             self.out.shapes[id as usize].vtable = Some(index(self.out.vtables.len() - 1));
         }

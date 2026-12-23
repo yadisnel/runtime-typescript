@@ -74,6 +74,9 @@ impl Checker {
                 self.report_numbered(codes::NOT_ASSIGNABLE, 2344, *span, message);
             }
         }
+        if name == "Record" {
+            self.note_open_record(args[0], at);
+        }
         self.utility(name, args)
     }
 

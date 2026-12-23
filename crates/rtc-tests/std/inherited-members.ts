@@ -2,7 +2,7 @@
 interface Told {
   readonly name: string;
   toString(): string;
-  valueOf(): Object;
+  toLocaleString(): string;
 }
 
 class Point {

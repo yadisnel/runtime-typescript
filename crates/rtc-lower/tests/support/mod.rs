@@ -6,9 +6,10 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
 use std::rc::Rc;
 
-use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
+use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Overflow, UnaryOp};
+use rtc_ir::printer::print_inst;
 use rtc_ir::typing::Typing;
-use rtc_ir::{Edge, Function, Initializers, Module, Op, Program, Shape, Type, Value};
+use rtc_ir::{Edge, Function, Initializers, Inst, Module, Op, Program, Shape, Type, Value};
 
 /// A value at run time.
 #[derive(Clone, Debug)]
@@ -293,8 +294,21 @@ impl Frame<'_, '_> {
         Step::To(block)
     }
 
+    /// Checks that a `number` of JavaScript has each integer of an instruction marked `js(number)`.
+    fn check_exact(&self, inst: &Inst, values: &[Value]) {
+        for value in values.iter().filter(|_| inst.js == Some(JsNumber::Number)) {
+            let held = match (self.ty(*value), &self.values[value]) {
+                (Type::U64, Data::Int(held)) => unsigned(*held, 64),
+                (Type::I64, Data::Int(held)) => i128::from(*held),
+                _ => continue,
+            };
+            assert!(held.abs() < 1 << 53, "{value} is {held} in {}", print_inst(inst));
+        }
+    }
+
     fn block(&mut self, function: &Function, block: usize) -> Result<Step, Stop> {
         for inst in &function.blocks[block].insts {
+            self.check_exact(inst, &inst.op.operands());
             let value = match &inst.op {
                 Op::Throw(error) => Err(match self.get(*error) {
                     Data::Failure(thrown) => Stop::Failure(*thrown),
@@ -326,6 +340,7 @@ impl Frame<'_, '_> {
                 let ty = self.scalars.check(inst).expect("an instruction with its types");
                 self.scalars.define(result, ty);
                 self.values.insert(result, value);
+                self.check_exact(inst, &[result]);
             }
         }
         panic!("block{block} has no terminator")
@@ -733,12 +748,13 @@ impl Frame<'_, '_> {
 
     fn runtime(&self, function: &str, args: &[Value]) -> Result<Data, Stop> {
         Ok(match function {
-            "rt_string_concat" => Data::Text(self.text(args[0]) + &self.text(args[1])),
+            "rt_string_concat" | "rt_string_build" => Data::Text(self.text(args[0]) + &self.text(args[1])),
             "rt_string_join" => {
                 let Data::Array(parts) = self.get(args[0]) else { panic!("{} is not an array", args[0]) };
                 let parts: Vec<String> = parts.borrow().iter().map(text_in).collect();
                 Data::Text(parts.join(&self.text(args[1])))
             }
+            "rt_string_built" => Data::Text(self.text(args[0])),
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_integer_to_string" => Data::Text(self.int(args[0]).to_string()),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),

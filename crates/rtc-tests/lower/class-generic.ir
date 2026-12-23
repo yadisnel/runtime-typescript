@@ -22,8 +22,10 @@ vtable 0 { parse(struct<10>, str) -> f64 = abstract, twice(struct<10>, str) -> a
 vtable 1 extends 0 { parse(struct<11>, str) -> f64 = @main.ts#LengthReader.parse, twice(struct<10>, str) -> array<f64> = @"main.ts#Reader<number>.twice" }
 vtable 2 { parse(struct<12>, str) -> str = abstract, twice(struct<12>, str) -> array<str> = @"main.ts#Reader<string>.twice" }
 vtable 3 extends 2 { parse(struct<13>, str) -> str = @main.ts#TextReader.parse, twice(struct<12>, str) -> array<str> = @"main.ts#Reader<string>.twice" }
-runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#drain(v0: ptr) -> f64 span(main.ts:84:1) {
     local source v0
@@ -58,32 +60,38 @@ block4:
 
 fn @main.ts#chain(v0: union<1>) -> str span(main.ts:92:1) {
     local link v0
-    local link v15
-    local link v2
+    local link v19
+    local link v6
     local text v1
-    local text v12
-    local text v3
+    local text v4
 block0:
     v1 = strconst "" span(93:14)
-    jump block1(v0, v1) span(94:3)
-block1(v2: union<1>, v3: str):
-    v4 = union_tag v2 span(94:10)
-    v5 = iconst.i32 1
-    v6 = icmp.eq v4, v5
-    v7 = bnot v6
-    branch v7, block2, block3 span(94:3)
-block2:
-    v8 = union_payload v2, 0 span(95:13)
-    v9 = cast.struct<1> v8
-    v10 = load_field v9, 1
-    v11 = iconst.i8 1 span(95:5)
-    v12 = call_runtime rt_string_concat(v3, v10, v11)
-    v13 = union_payload v2, 0 span(96:12)
-    v14 = cast.struct<1> v13
-    v15 = load_field v14, 0
-    jump block1(v15, v12) span(94:3)
-block3:
-    return v3 span(98:3)
+    v2 = cast.ptr v1 span(94:3)
+    jump block3(v0, v2)
+block1:
+    v3 = iconst.i8 1
+    v4 = call_runtime rt_string_built(v7, v3)
+    return v4 span(98:3)
+block2(v5: ptr):
+    throw v5 span(94:3)
+block3(v6: union<1>, v7: ptr):
+    v8 = union_tag v6 span(94:10)
+    v9 = iconst.i32 1
+    v10 = icmp.eq v8, v9
+    v11 = bnot v10
+    branch v11, block4, block5 span(94:3)
+block4:
+    v12 = union_payload v6, 0 span(95:13)
+    v13 = cast.struct<1> v12
+    v14 = load_field v13, 1
+    v15 = iconst.i8 1 span(95:5)
+    v16 = call_runtime rt_string_build(v7, v14, v15) unwind block2
+    v17 = union_payload v6, 0 span(96:12)
+    v18 = cast.struct<1> v17
+    v19 = load_field v18, 0
+    jump block3(v19, v16) span(94:3)
+block5:
+    jump block1
 }
 
 fn @main.ts#run() -> str span(main.ts:101:8) {
@@ -95,10 +103,9 @@ fn @main.ts#run() -> str span(main.ts:101:8) {
     local out v82
     local out v127
     local out v182
-    local out v244
-    local out v190
+    local out v192
     local some v184
-    local one v194
+    local one v198
 block0:
     v0 = alloc_heap struct<2> span(102:15)
     v1 = fconst.f64 2.0 span(102:23)
@@ -247,7 +254,7 @@ block1(v95: str):
     v132 = call @"main.ts#Reader<number>.twice"(v131, v130)
     v133 = fconst.f64 1.0 span(111:44)
     v134 = array_len v132 span(111:13)
-    v135 = ftosi.i64 v133
+    v135 = iconst.i64 1
     v136 = sitof.f64 v135
     v137 = fcmp.eq v136, v133
     branch v137, block5, block7
@@ -292,7 +299,7 @@ block10(v152: str):
     v160 = call @"main.ts#Reader<string>.twice"(v159, v158)
     v161 = fconst.f64 1.0 span(111:79)
     v162 = array_len v160 span(111:50)
-    v163 = ftosi.i64 v161
+    v163 = iconst.i64 1
     v164 = sitof.f64 v163
     v165 = fcmp.eq v164, v161
     branch v165, block12, block14
@@ -334,127 +341,134 @@ block17(v175: str):
     array_push v184, v187
     v188 = make_union 2, 1, v37
     array_push v184, v188
-    v189 = iconst.i64 0 span(113:3)
-    jump block18(v182, v189)
-block18(v190: str, v191: i64):
-    v192 = array_len v184
-    v193 = icmp.slt v191, v192
-    branch v193, block19, block21
-block19:
-    v194 = load_elem v184, v191
-    v195 = union_tag v194 span(114:15)
-    switch v195, block23 [0: block22]
-block20:
-    v196 = iconst.i64 1 span(113:3)
-    v197 = iadd.wrapping v191, v196
-    jump block18(v244, v197)
+    v189 = cast.ptr v182 span(113:3)
+    v190 = iconst.i64 0
+    jump block20(v189, v190)
+block18:
+    v191 = iconst.i8 1
+    v192 = call_runtime rt_string_built(v194, v191)
+    return v192 span(116:3)
+block19(v193: ptr):
+    throw v193 span(113:3)
+block20(v194: ptr, v195: i64):
+    v196 = array_len v184
+    v197 = icmp.slt v195, v196
+    branch v197, block21, block23
 block21:
-    return v190 span(116:3)
+    v198 = load_elem v184, v195
+    v199 = union_tag v198 span(114:15)
+    switch v199, block25 [0: block24]
 block22:
-    v198 = union_payload v194, 0 span(114:15)
-    v199 = iconst.i1 0
-    jump block24(v199)
+    v200 = iconst.i64 1 span(113:3)
+    v201 = iadd.wrapping v195, v200
+    jump block20(v248, v201)
 block23:
-    v200 = union_payload v194, 1
-    v201 = instance_of v200, struct<2>
-    branch v201, block26, block27
-block24(v202: i1):
-    branch v202, block33, block34 span(114:12)
-block25(v203: i1):
-    jump block24(v203) span(114:15)
-block26:
-    v204 = iconst.i1 1
-    jump block25(v204)
-block27:
-    v205 = instance_of v200, struct<8>
+    jump block18
+block24:
+    v202 = union_payload v198, 0 span(114:15)
+    v203 = iconst.i1 0
+    jump block26(v203)
+block25:
+    v204 = union_payload v198, 1
+    v205 = instance_of v204, struct<2>
     branch v205, block28, block29
+block26(v206: i1):
+    branch v206, block35, block36 span(114:12)
+block27(v207: i1):
+    jump block26(v207) span(114:15)
 block28:
-    v206 = iconst.i1 1
-    jump block25(v206)
-block29:
-    v207 = instance_of v200, struct<4>
-    branch v207, block30, block31
-block30:
     v208 = iconst.i1 1
-    jump block25(v208)
+    jump block27(v208)
+block29:
+    v209 = instance_of v204, struct<8>
+    branch v209, block30, block31
+block30:
+    v210 = iconst.i1 1
+    jump block27(v210)
 block31:
-    v209 = iconst.i1 0
-    jump block25(v209)
-block32(v210: str):
-    v211 = union_tag v194 span(114:36)
-    switch v211, block36 [0: block35]
+    v211 = instance_of v204, struct<4>
+    branch v211, block32, block33
+block32:
+    v212 = iconst.i1 1
+    jump block27(v212)
 block33:
-    v212 = strconst "true" span(114:12)
-    jump block32(v212)
-block34:
-    v213 = strconst "false"
-    jump block32(v213)
+    v213 = iconst.i1 0
+    jump block27(v213)
+block34(v214: str):
+    v215 = union_tag v198 span(114:36)
+    switch v215, block38 [0: block37]
 block35:
-    v214 = union_payload v194, 0 span(114:36)
-    v215 = iconst.i1 0
-    jump block37(v215)
+    v216 = strconst "true" span(114:12)
+    jump block34(v216)
 block36:
-    v216 = union_payload v194, 1
-    v217 = instance_of v216, struct<5>
-    branch v217, block39, block40
-block37(v218: i1):
-    branch v218, block46, block47 span(114:12)
-block38(v219: i1):
-    jump block37(v219) span(114:36)
-block39:
-    v220 = iconst.i1 1
-    jump block38(v220)
-block40:
-    v221 = instance_of v216, struct<6>
+    v217 = strconst "false"
+    jump block34(v217)
+block37:
+    v218 = union_payload v198, 0 span(114:36)
+    v219 = iconst.i1 0
+    jump block39(v219)
+block38:
+    v220 = union_payload v198, 1
+    v221 = instance_of v220, struct<5>
     branch v221, block41, block42
+block39(v222: i1):
+    branch v222, block48, block49 span(114:12)
+block40(v223: i1):
+    jump block39(v223) span(114:36)
 block41:
-    v222 = iconst.i1 1
-    jump block38(v222)
-block42:
-    v223 = instance_of v216, struct<9>
-    branch v223, block43, block44
-block43:
     v224 = iconst.i1 1
-    jump block38(v224)
+    jump block40(v224)
+block42:
+    v225 = instance_of v220, struct<6>
+    branch v225, block43, block44
+block43:
+    v226 = iconst.i1 1
+    jump block40(v226)
 block44:
-    v225 = iconst.i1 0
-    jump block38(v225)
-block45(v226: str):
-    v227 = iconst.i8 1 span(114:12)
-    v228 = call_runtime rt_string_concat(v210, v226, v227)
-    v229 = union_tag v194 span(114:58)
-    switch v229, block49 [0: block48]
+    v227 = instance_of v220, struct<9>
+    branch v227, block45, block46
+block45:
+    v228 = iconst.i1 1
+    jump block40(v228)
 block46:
-    v230 = strconst "true" span(114:12)
-    jump block45(v230)
-block47:
-    v231 = strconst "false"
-    jump block45(v231)
+    v229 = iconst.i1 0
+    jump block40(v229)
+block47(v230: str):
+    v231 = iconst.i8 1 span(114:12)
+    v232 = call_runtime rt_string_concat(v214, v230, v231) unwind block19
+    v233 = union_tag v198 span(114:58)
+    switch v233, block51 [0: block50]
 block48:
-    v232 = union_payload v194, 0 span(114:58)
-    v233 = iconst.i1 0
-    jump block50(v233)
+    v234 = strconst "true" span(114:12)
+    jump block47(v234)
 block49:
-    v234 = union_payload v194, 1
-    v235 = instance_of v234, struct<7>
-    jump block50(v235)
-block50(v236: i1):
-    branch v236, block52, block53 span(114:12)
-block51(v237: str):
-    v238 = iconst.i8 1
-    v239 = call_runtime rt_string_concat(v228, v237, v238)
-    v240 = strconst " "
-    v241 = iconst.i8 1
-    v242 = call_runtime rt_string_concat(v239, v240, v241)
-    v243 = iconst.i8 1 span(114:5)
-    v244 = call_runtime rt_string_concat(v190, v242, v243)
-    jump block20 span(113:3)
-block52:
-    v245 = strconst "true" span(114:12)
-    jump block51(v245)
-block53:
-    v246 = strconst "false"
-    jump block51(v246)
+    v235 = strconst "false"
+    jump block47(v235)
+block50:
+    v236 = union_payload v198, 0 span(114:58)
+    v237 = iconst.i1 0
+    jump block52(v237)
+block51:
+    v238 = union_payload v198, 1
+    v239 = instance_of v238, struct<7>
+    jump block52(v239)
+block52(v240: i1):
+    branch v240, block54, block55 span(114:12)
+block53(v241: str):
+    v242 = iconst.i8 1
+    v243 = call_runtime rt_string_concat(v232, v241, v242) unwind block19
+    v244 = strconst " "
+    v245 = iconst.i8 1
+    v246 = call_runtime rt_string_concat(v243, v244, v245) unwind block19
+    v247 = iconst.i8 1 span(114:5)
+    v248 = call_runtime rt_string_build(v194, v246, v247) unwind block19
+    jump block22 span(113:3)
+block54:
+    v249 = strconst "true" span(114:12)
+    jump block53(v249)
+block55:
+    v250 = strconst "false"
+    jump block53(v250)
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: f64) -> str span(main.ts:104:24) {

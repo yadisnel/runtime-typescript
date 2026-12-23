@@ -7,7 +7,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::{Checker, offset};
 use crate::codes;
-use crate::intern::{NUMBER_INDEX_KEY, STRING_INDEX_KEY, Type, TypeId, well_known};
+use crate::intern::{NUMBER_INDEX_KEY, Property, STRING_INDEX_KEY, Type, TypeId, well_known};
 
 /// The number the official compiler gives a key its object's type does not have.
 const NO_INDEX: u32 = 7053;
@@ -94,7 +94,7 @@ impl Checker {
 
     /// Whether `key` is a text that names nothing in `object`, which has an index signature of numbers.
     fn asks_number(&mut self, object: TypeId, key: TypeId) -> bool {
-        matches!(self.types.get(key), Type::String | Type::StringLiteral(_))
+        matches!(self.types.get(key), Type::String | Type::Template { .. } | Type::StringLiteral(_))
             && self.own_property(object, NUMBER_INDEX_KEY).is_some()
             && self.literal_name(key).is_none_or(|name| self.property(object, &name).is_none())
     }
@@ -211,7 +211,11 @@ impl Checker {
         for member in members {
             let list = self.types.expand(*member);
             match self.types.get(list) {
-                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => {
+                Type::Array { .. }
+                | Type::Tuple { .. }
+                | Type::String
+                | Type::Template { .. }
+                | Type::StringLiteral(_) => {
                     read.push(self.indexed(list, index, at));
                 }
                 _ => return well_known::ERROR,
@@ -256,14 +260,24 @@ impl Checker {
     }
 
     /// What the index signature of `object` that takes `key` gives, for a key that names none of its own properties.
-    pub(crate) fn indexed_by_signature(&self, object: TypeId, key: TypeId) -> Option<TypeId> {
+    pub(crate) fn indexed_by_signature(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
+        self.signature_for(object, key).map(|signature| signature.ty)
+    }
+
+    /// The index signature of `object` that takes `key`, a key that names none of its own properties.
+    fn signature_for(&mut self, object: TypeId, key: TypeId) -> Option<Property> {
         if self.literal_name(key).is_some_and(|name| self.own_property(object, &name).is_some()) {
             return None;
         }
+        let object = self.types.expand(object);
+        let Type::Object { properties, .. } = self.types.get(object).clone() else { return None };
+        if let Some(signature) = self.template_for(&properties, key) {
+            return Some(signature.clone());
+        }
         let numeric = self.is_number_key(key);
-        let textual = matches!(self.types.get(key), Type::String | Type::StringLiteral(_));
-        let own = |fits: bool, name: &str| if fits { self.own_property(object, name) } else { None };
-        own(numeric, NUMBER_INDEX_KEY).or_else(|| own(numeric || textual, STRING_INDEX_KEY))
+        let textual = matches!(self.types.get(key), Type::String | Type::Template { .. } | Type::StringLiteral(_));
+        let find = |fits: bool, name: &str| properties.iter().find(|property| fits && property.name == name);
+        find(numeric, NUMBER_INDEX_KEY).or_else(|| find(numeric || textual, STRING_INDEX_KEY)).cloned()
     }
 
     /// TS2542 at `at` for a write of `object` at `key` that goes through a readonly index signature, and whether it does.
@@ -274,25 +288,14 @@ impl Checker {
             _ => object,
         };
         let parts: Vec<TypeId> = self.types.members(apparent).into_iter().map(|part| self.types.expand(part)).collect();
-        let is_readonly = parts.into_iter().any(|part| self.has_readonly_signature(part, key));
+        let is_readonly =
+            parts.into_iter().any(|part| self.signature_for(part, key).is_some_and(|signature| signature.readonly));
         if is_readonly {
             let shown = self.types.display(apparent);
             let message = format!("Index signature in type '{shown}' only permits reading.");
             self.report_numbered(codes::READONLY, 2542, at, message);
         }
         is_readonly
-    }
-
-    /// Whether `key` names none of the properties of `object` and the index signature that takes it is readonly.
-    fn has_readonly_signature(&self, object: TypeId, key: TypeId) -> bool {
-        let Type::Object { properties, .. } = self.types.get(object) else { return false };
-        if self.indexed_by_signature(object, key).is_none() {
-            return false;
-        }
-        let numeric = self.is_number_key(key);
-        let find = |name: &str| properties.iter().find(|property| property.name == name);
-        let signature = if numeric { find(NUMBER_INDEX_KEY) } else { None };
-        signature.or_else(|| find(STRING_INDEX_KEY)).is_some_and(|signature| signature.readonly)
     }
 
     fn report_dynamic_key(&mut self, object: TypeId, key: TypeId, at: Span) {

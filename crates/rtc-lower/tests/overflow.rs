@@ -2,36 +2,23 @@
 //! `crates/rtc-tests/overflow` gives its `.out` in every build. One that starts with `// @throws: <code>` throws that
 //! code in a development build, and gives its `.release.out` in a release one.
 
+#[path = "support/native.rs"]
+mod native;
 mod support;
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use rtc_analysis::analyze;
-use rtc_analysis::parallel::Here;
+use native::lowered;
 use rtc_ir::verify::verify;
-use rtc_lower::{Lowered, Options, lower};
-use rtc_syntax::parse::{FileKind, parse_file};
-use rtc_types::{File, Linked, check_linked};
+use rtc_lower::{Options, js_lowering};
 use support::Machine;
-
-const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
-
-fn lowered(text: &str, options: Options) -> Lowered {
-    let module = parse_file(text.as_bytes(), FileKind::Ts).program;
-    let program = Linked { file: File { name: "main.ts", text }, module, imports: HashMap::new() };
-    let checked = check_linked(vec![program], ENVIRONMENT).link();
-    let errors: Vec<_> = checked.diagnostics.iter().map(|d| (d.code, d.start, &d.message)).collect();
-    assert!(errors.is_empty(), "{errors:?}");
-    let handlers = vec![(0, "run".to_owned())];
-    let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
-    lower(analysis, &[File { name: "main.ts", text }], options)
-}
 
 /// What the program gives, or the code it throws.
 fn given(text: &str, release: bool) -> Result<String, String> {
-    let lowered = lowered(text, Options { release });
+    let mut lowered = lowered(text, Options { release });
     assert_eq!(lowered.unsupported, []);
+    // The interpreter checks that a `number` has every value marked so.
+    js_lowering::mark(&mut lowered.program);
     for module in &lowered.program.modules {
         assert_eq!(verify(module), Ok(()), "{}", rtc_ir::printer::print(module));
     }

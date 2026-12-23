@@ -1,0 +1,17 @@
+3 object heap
+4 promise arena
+4 state arena
+5 cell heap
+6 closure heap
+6 promise heap
+6 state heap
+11 closure heap
+11 promise heap
+11 state heap
+16 closure arena
+16 promise arena
+16 state arena
+21 closure arena
+23 closure heap
+23 promise heap
+23 state heap

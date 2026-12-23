@@ -115,7 +115,7 @@ fn functions_and_texts_say_what_they_are() {
         ("Uppercase", word, "\"ABC\""),
         ("Lowercase", word, "\"abc\""),
         ("Uncapitalize", word, "\"abC\""),
-        ("Uppercase", well_known::STRING, "string"),
+        ("Uppercase", well_known::STRING, "Uppercase<string>"),
     ];
     for (name, given, expected) in cases {
         let found = shown(types, name, given, &[]);
