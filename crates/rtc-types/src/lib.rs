@@ -35,6 +35,7 @@ mod class_overloads;
 mod classes;
 pub mod codes;
 mod comparable;
+mod conditional_types;
 mod constraint_cycles;
 mod contexts;
 mod control_flow;
@@ -43,6 +44,7 @@ mod decorators;
 mod default_cycles;
 pub mod describe;
 mod discriminants;
+mod early_inference;
 mod elaborate;
 mod enum_constants;
 mod enum_merges;
@@ -66,6 +68,7 @@ mod imports;
 mod indexed_types;
 mod infer;
 mod inferred_members;
+mod instance_tests;
 mod instantiated_queries;
 pub mod intern;
 mod intersections;
@@ -77,7 +80,9 @@ mod known_utilities;
 mod lang;
 mod lang_bases;
 mod lang_classes;
+mod lang_constants;
 mod lang_iterables;
+pub mod lang_kinds;
 mod lang_receivers;
 mod lang_thenables;
 mod late;
@@ -87,18 +92,21 @@ mod lib_types;
 mod library;
 mod library_classes;
 mod links;
+pub mod lists;
 mod literal_accessors;
 mod literal_freshness;
 mod literal_indexes;
 mod literal_keys;
 mod loop_types;
 mod mapped_inference;
+mod mapped_relations;
 mod mapped_templates;
 mod mapped_types;
 mod member_merges;
 mod merging;
 mod missing_names;
 mod module_aliases;
+mod module_cycles;
 mod modules;
 mod namespaces;
 mod narrowing;
@@ -109,6 +117,7 @@ mod optional_chains;
 mod order;
 mod overload_fit;
 mod overloads;
+mod pattern_groups;
 mod pattern_shapes;
 mod patterns;
 mod predicates;
@@ -138,6 +147,7 @@ mod unknown_use;
 mod using;
 mod utility_types;
 mod variance;
+mod waiting_places;
 mod weak_types;
 
 /// One module of the program: its name, as imports name it, and its text.
@@ -245,23 +255,19 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
 /// Hoists and checks the modules; each comes after those it imports.
 fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>]) {
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
-    // its signatures name what they import; an import in a cycle is bound when the module is checked.
+    // its signatures name what they import.
     checker.check_alias_cycles(modules);
     let mut hoisted = vec![false; modules.len()];
-    let order = modules::hoisting_order(&checker.links, modules);
+    let mut groups = module_cycles::hoisting_groups(&checker.links, modules);
     // Any module may name the error classes, which name nothing of theirs.
-    let order: Vec<usize> = checker.declared.errors.into_iter().chain(order).take(modules.len()).collect();
-    for index in order.iter().copied() {
-        checker.enter_module(index);
-        if let Some(module) = &modules[index] {
-            checker.check_constraint_cycles(module);
-            checker.bind_early_imports(module, &hoisted);
-            checker.hoist_module(module);
-            checker.collect_exports(index, module);
-        }
-        hoisted[index] = true;
-        checker.leave_module();
+    if let Some(errors) = checker.declared.errors {
+        groups.retain(|group| *group != [errors]);
+        groups.insert(0, vec![errors]);
     }
+    for group in &groups {
+        checker.hoist_group(group, modules, &mut hoisted);
+    }
+    let order: Vec<usize> = groups.concat();
     // Every import is bound before the first module is checked, and each module comes after those it imports.
     for pass in [binder::Checker::bind_other_imports, binder::Checker::check_module] {
         for index in order.iter().copied() {
@@ -309,6 +315,7 @@ fn check_with_links(
     if let Some(text) = environment {
         checker.declare_environment(text);
     }
+    checker.record_value_types();
     check_modules(&mut checker, &modules);
     checker.report_deferred_reads();
     let errors = checker.declared.errors;
@@ -370,12 +377,24 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
     program.enums = checker.enums();
-    let generics = lang_classes::interfaces().filter_map(|name| {
-        let (_, generic) = checker.library_scope_of(name)?.generic_of(name)?;
-        Some((name.to_owned(), generic))
-    });
-    program.library_generics = generics.collect();
+    program.library_generics = class_interfaces(checker);
     program
+}
+
+/// The interner's index of the generic type of each interface of the library that `std/lang/` has a class for.
+fn class_interfaces(checker: &binder::Checker) -> HashMap<String, u32> {
+    let generics = lang_classes::interfaces().filter_map(|name| {
+        let scope = checker.library_scope_of(name)?;
+        let generic = scope.generic_of(name).map(|(_, generic)| generic).or_else(|| {
+            // An interface without parameters is an instance of a generic of its own.
+            match checker.types.get(scope.type_of(name)?) {
+                intern::Type::Instance { generic, .. } => Some(*generic),
+                _ => None,
+            }
+        });
+        Some((name.to_owned(), generic?))
+    });
+    generics.collect()
 }
 
 /// The symbols of a checked program.

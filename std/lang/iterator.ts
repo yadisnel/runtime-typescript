@@ -1,6 +1,6 @@
 // `Iterator` and its helpers (019 FR-012). The iterators of the library extend the class, and `IteratorObject`, the
 // type of what they give, is this class.
-import { elementAt, retyped } from "./native.ts";
+import { elementAt, integer, keysOf, retyped, textOf, valuesOf } from "./native.ts";
 
 export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
   abstract next(value?: TNext): IteratorResult<T, TReturn>;
@@ -313,4 +313,39 @@ export class ListIterator<T, U> extends Iterator<U> {
     this.place = place + 1;
     return { done: false, value: this.read(elementAt(this.list, place), place) };
   }
+}
+
+/** Something with a length and a property for each of its places, which is not iterable. */
+export interface Sized {
+  readonly length: number;
+}
+
+/** The elements of `items`, `undefined` in the places that have none. */
+export function elementsLike<T>(items: Sized): (T | undefined)[] {
+  const keys = keysOf(items);
+  const values: unknown[] = valuesOf(items);
+  const length = integer(items.length);
+  const out: (T | undefined)[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const at = placeOf(keys, index);
+    out.push(at < 0 ? undefined : retyped(elementAt(values, at)));
+  }
+  return out;
+}
+
+/** Where `keys` has the name of the place `index`, or -1. */
+function placeOf(keys: readonly string[], index: number): number {
+  // The only name is `length`.
+  if (keys.length < 2) {
+    return -1;
+  }
+  const name = textOf(index);
+  let at = 0;
+  for (const key of keys) {
+    if (key === name) {
+      return at;
+    }
+    at += 1;
+  }
+  return -1;
 }

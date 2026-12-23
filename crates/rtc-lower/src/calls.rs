@@ -2,6 +2,7 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::natives;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -123,12 +124,14 @@ impl FunctionCx<'_, '_> {
             }
             ("retyped", [value]) => self.retyped(value, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
+            ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
             (
                 "keysOf" | "valuesOf" | "shownOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue",
                 [value],
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
-            ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
+            ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
+            ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
                 self.listed_part(source, args.get(1).copied(), arguments.span)?
             }
@@ -148,13 +151,16 @@ impl FunctionCx<'_, '_> {
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
-            _ => return self.native_function(name, &args, arguments.span),
+            _ => match self.over_bytes(name, &args, arguments.span)? {
+                Some(value) => value,
+                None => return self.native_function(name, &args, arguments.span),
+            },
         };
         Ok(Some(value))
     }
 
-    /// The call at `span` of `hashOf`, `keyOf` or `toNumber`.
-    fn of_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+    /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
+    fn converted_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let types = self.cx.given(span);
         let value = self.expr(value)?;
         match name {
@@ -215,7 +221,8 @@ impl FunctionCx<'_, '_> {
             }
             // An array, whose type only the program knows.
             Type::Ptr => {
-                let ty = Type::array(Type::Str);
+                let element = if runtime::gives_numbers(function) { Type::F64 } else { Type::Str };
+                let ty = Type::array(element);
                 self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: given }, ty)
             }
             _ => given,
@@ -255,6 +262,11 @@ impl FunctionCx<'_, '_> {
         ready: impl Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         let name = written_name(&member.prop);
+        if let Some(name) = &name
+            && let Some(value) = self.call_by_kind((member, name), object, callee, arguments, &ready)?
+        {
+            return Ok(value);
+        }
         if let (Type::Array(element), Some(name)) = (self.ty(object), &name)
             && name.parse::<f64>().is_err()
         {
@@ -274,7 +286,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The call of the function in `place`, a member.
-    fn call_place(
+    pub fn call_place(
         &mut self,
         place: &Reference,
         span: Span,
@@ -320,7 +332,13 @@ impl FunctionCx<'_, '_> {
         Ok(self.call_op(Op::CallIndirect { closure, args }, signature.ret.clone()))
     }
 
-    fn array_method(&mut self, array: Value, element: &Type, name: &str, arguments: &Arguments<'_>) -> Lower<Value> {
+    pub fn array_method(
+        &mut self,
+        array: Value,
+        element: &Type,
+        name: &str,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
         if name != "push" {
             return self.fail(arguments.span, format!("the method `{name}` of an array"));
         }
@@ -356,7 +374,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The same, after `first`, the value of the first argument when the call has it already.
-    fn args_after(
+    pub fn args_after(
         &mut self,
         first: Option<Value>,
         arguments: &Arguments<'_>,

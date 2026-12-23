@@ -98,6 +98,8 @@ Independent test: in `examples/modules-200`, change one function body; the incre
 
 - Recursive type aliases: accepted when the official compiler accepts them and the recursion goes through an object or
   array type; otherwise `type::circular`.
+- Modules that import each other: each one has the types of the others, whichever module the program starts with. A
+  class may extend one of another module of the cycle, and an alias may name itself through another module.
 - Overloads: the implementation signature is checked against each overload; calls pick the first matching overload as
   the official compiler does.
 - Very large unions (over 100,000 members after distribution): `type::too-complex`, as the official compiler does.

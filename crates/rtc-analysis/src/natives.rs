@@ -203,6 +203,9 @@ pub fn function(name: &str) -> Native {
 /// It puts its second argument, or what that one holds, in the first.
 const PUT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
+/// The function of a `native.ts` that makes an object of its type argument with the values of a list.
+pub const RECORD_OF: &str = "recordOf";
+
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
     match name {
@@ -216,12 +219,12 @@ fn core_function(name: &str) -> Native {
         "mathRandom" | "dateNow" => REPORTS,
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
-        // The arrays they are given get objects of the heap.
-        "jsonElement" | "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
+        // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
+        "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => native(Arguments::Kept, Returned::Scalar),
         // The `then` of an object of the program runs later: such an object is in the heap from the start.
         "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
-        "listOf" => native(Arguments::ResultHolds, Returned::Fresh),
+        "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),
     }
@@ -236,10 +239,14 @@ fn reading_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
+        "bytesNew" | "bytesGetBigint" => Returned::Fresh,
+        "bytesToBase64" | "bytesToHex" => Returned::String,
+        // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
+        _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
         "hashOf" | "integer" | "lengthOf" | "listedLength" | "textClass" | "textWidth" | "wholeOf" | "pointOf"
-        | "numberOf" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
+        | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
         | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" => Returned::Scalar,
+        | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -251,6 +258,7 @@ fn reading_function(name: &str) -> Native {
         | "jsonIndent"
         | "textOf"
         | "toJsonText"
+        | "regexReplace"
         | "textFold"
         | "textTitle"
         | "textUnescape"
@@ -262,8 +270,8 @@ fn reading_function(name: &str) -> Native {
         | "stringTrim"
         | "stringUriDecode"
         | "stringUriEncode" => Returned::String,
-        "stringSplit" | "textSegments" | "keysOf" => Returned::Made,
-        "listWith" | "pendingPromise" => Returned::Fresh,
+        "stringSplit" | "textSegments" | "keysOf" | "fieldsOf" | "regexNames" => Returned::Made,
+        "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
         "elementAt" | "listedAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,

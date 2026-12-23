@@ -159,7 +159,7 @@ impl Checker {
             Expr::Paren(paren) => self.const_context(&paren.expr, expected),
             Expr::Array(array) => self.const_array(array, expected),
             Expr::Object(object) => self.const_object(object, expected),
-            _ => self.check_expr(expr, None),
+            _ => self.check_expr(expr, expected),
         };
         self.ir.expression(self.file, expr, ty);
         ty
@@ -202,7 +202,7 @@ impl Checker {
     /// An object literal in a const context: the literal's own type, with each property readonly and each value of
     /// a `key: value` property in a const context too.
     fn const_object(&mut self, object: &ObjectLit, expected: Option<TypeId>) -> TypeId {
-        let plain = self.object_literal(object, None);
+        let plain = self.object_literal(object, expected);
         let mut properties: Vec<Property> = match self.types.get(plain) {
             Type::Object { properties, .. } => properties.clone(),
             _ => Vec::new(),
@@ -234,12 +234,17 @@ impl Checker {
         if ty == well_known::UNKNOWN {
             return self.empty_object();
         }
-        let kept: Vec<TypeId> = self
-            .types
-            .members(ty)
-            .into_iter()
-            .filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
-            .collect();
+        let nullish = [well_known::NULL, well_known::UNDEFINED];
+        let mut kept = Vec::new();
+        for member in self.types.members(ty) {
+            // A type that waits for a type parameter is what is known of it when that may be nothing.
+            let known = self.types.members(self.read_as(member));
+            if known.iter().any(|m| nullish.contains(m)) {
+                kept.extend(known.into_iter().filter(|m| !nullish.contains(m)));
+            } else if !nullish.contains(&member) {
+                kept.push(member);
+            }
+        }
         self.types.union(&kept)
     }
 

@@ -304,22 +304,22 @@ fn @main.ts#cell(v0: struct<3>, v1: f64) -> union<0> span(main.ts:48:1) {
     local pair v0
     local row v1
 block0:
-    v2 = fconst.f64 0.0 span(49:10)
+    v2 = fconst.f64 1.0 span(49:10)
     v3 = fcmp.eq v1, v2
     branch v3, block1, block2
 block1:
-    v4 = load_field v0, 0
+    v4 = load_field v0, 1
     jump block3
 block2:
     jump block4
 block3:
-    v5 = make_union 0, 1, v4
+    v5 = make_union 0, 0, v4
     jump block6(v5)
 block4:
-    v6 = load_field v0, 1
+    v6 = load_field v0, 0
     jump block5
 block5:
-    v7 = make_union 0, 0, v6
+    v7 = make_union 0, 1, v6
     jump block6(v7)
 block6(v8: union<0>):
     return v8 span(49:3)
@@ -612,13 +612,13 @@ block15(v223: f64):
     v224 = ftosi.i64 v223 span(65:3)
     v225 = strconst ";" span(66:10)
     v226 = sitof.f64 v224 span(66:20)
-    v227 = fconst.f64 0.0 span(66:14)
-    v228 = iconst.i64 0
+    v227 = fconst.f64 1.0 span(66:14)
+    v228 = iconst.i64 1
     v229 = icmp.eq v224, v228
     branch v229, block16, block17
 block16:
     v230 = cast.struct<6> v215
-    v231 = load_field v230, 0
+    v231 = load_field v230, 1
     jump block18
 block17:
     jump block19
@@ -626,7 +626,7 @@ block18:
     jump block21(v231)
 block19:
     v232 = cast.struct<6> v215
-    v233 = load_field v232, 1
+    v233 = load_field v232, 0
     jump block20
 block20:
     jump block21(v233)

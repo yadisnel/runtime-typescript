@@ -51,6 +51,11 @@ impl ArrayContext {
 }
 
 impl Checker {
+    /// The places that the object type `ty` names from `0` on, which make an array literal a tuple there.
+    fn named_places(&self, ty: TypeId) -> Vec<TypeId> {
+        (0_usize..).map_while(|place| self.own_property(ty, &place.to_string())).collect()
+    }
+
     /// What a context of type `expected` expects of an array literal: the first tuple among its members, or else the
     /// element of the first array, iterable or type with an index signature of numbers.
     pub(crate) fn array_context(&mut self, expected: TypeId) -> ArrayContext {
@@ -66,6 +71,10 @@ impl Checker {
                     context.element = self.iterated(member).or(indexed);
                 }
                 _ => {}
+            }
+            let places = self.named_places(member);
+            if context.tuple.is_none() && !places.is_empty() {
+                context.tuple = Some((places, TupleShape::default()));
             }
         }
         context
@@ -123,7 +132,10 @@ impl Checker {
         let map: Vec<(u32, TypeId)> = type_params
             .iter()
             .filter_map(|p| {
-                let known = self.types.constraint(*p).filter(|c| !self.types.mentions_param(*c));
+                let known = self
+                    .types
+                    .constraint(*p)
+                    .filter(|c| !self.types.mentions_param(*c) || self.types.is_same_for_any_key(*c, type_params));
                 let itself = known.is_some_and(|c| self.keeps_literals(c));
                 (!itself).then_some((*p, known.unwrap_or(well_known::ERROR)))
             })
@@ -173,8 +185,9 @@ impl Checker {
         }
         let callee = self.apparent_callee(ty);
         let Type::Object { calls, .. } = self.types.get(callee) else { return None };
-        let wide: Vec<Signature> =
-            calls.iter().filter(|c| c.max_args().is_none_or(|max| max >= required)).cloned().collect();
+        let calls = calls.clone();
+        let takes = |c: &Signature| self.types.spread_params(c).max_args().is_none_or(|max| max >= required);
+        let wide: Vec<Signature> = calls.into_iter().filter(takes).collect();
         let (first, others) = wide.split_first()?;
         others.iter().try_fold(first.clone(), |all, other| self.either_signature(&all, other))
     }

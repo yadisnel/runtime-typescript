@@ -15,7 +15,7 @@ use rtc_types::walk::{Visit, walk_decl, walk_expr, walk_item, walk_jsx, walk_pat
 
 use crate::model::{
     Body, ClassId, ClassInfo, FunctionId, FunctionInfo, FunctionKind, MethodInfo, Model, Named, Node, Param, key_name,
-    pattern_names, peel, super_name,
+    pattern_names, peel,
 };
 use crate::uses::{CallForm, CallSite, LoopSite, MemberUse, MemberUseKind, NameUse, Uses};
 
@@ -37,7 +37,7 @@ struct Collector<'p> {
     class_ids: HashMap<Node, ClassId>,
     /// The functions declared without a body so far, by the function they are in and their name: overloads.
     overloads: HashMap<(FunctionId, String), SymbolId>,
-    /// The functions and classes a binding is declared with.
+    /// The functions, classes and objects a binding is declared with.
     literals: Vec<(SymbolId, Literal)>,
 }
 
@@ -46,6 +46,8 @@ enum Literal {
     Class(ClassId),
     /// An object made by `new` of what this symbol names.
     Instance(SymbolId),
+    /// The object of a literal.
+    Object,
 }
 
 /// The model of `program`.
@@ -63,6 +65,7 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
         by_symbol: HashMap::new(),
         class_symbols: HashMap::new(),
         made: HashMap::new(),
+        objects: HashSet::new(),
         by_decl,
         owners: HashMap::new(),
         assigned: HashSet::new(),
@@ -178,6 +181,7 @@ impl<'p> Collector<'p> {
                 Literal::Function(id) => drop(self.model.by_symbol.insert(symbol, id)),
                 Literal::Class(id) => drop(self.model.class_symbols.insert(symbol, id)),
                 Literal::Instance(class) => made.push((symbol, class)),
+                Literal::Object => drop(self.model.objects.insert(symbol)),
             }
         }
         // A class may be declared after what makes its objects.
@@ -366,7 +370,7 @@ impl<'p> Collector<'p> {
         let around = std::iter::successors(Some(self.function), |f| functions[*f].parent);
         let class = around.into_iter().find_map(|f| functions[f].class);
         let receiver = class.map(|c| self.model.program.classes[c].instance);
-        if let Some(name) = super_name(&property.prop) {
+        if let Some(name) = self.model.super_name(self.file, &property.prop) {
             self.uses().members.push(MemberUse { node, name, receiver, kind, on_super: true, export: None });
         }
     }
@@ -374,6 +378,9 @@ impl<'p> Collector<'p> {
     fn call(&mut self, span: Span, form: CallForm<'p>) {
         let site = CallSite { node: Node::new(self.file, span), form, loops: self.loops };
         self.uses().calls.push(site);
+        for kind in self.model.program.kinds_at(self.file, span) {
+            self.uses().names.extend(kind.symbol.map(|symbol| (symbol, NameUse::Called)));
+        }
         if let Some(callee) = site.callee() {
             self.callee(callee);
         }
@@ -449,6 +456,9 @@ impl<'p> Collector<'p> {
             && let Some(class) = self.model.symbol(self.file, class)
         {
             self.literals.push((symbol, Literal::Instance(class)));
+        }
+        if matches!(peel(init), Expr::Object(_)) {
+            self.literals.push((symbol, Literal::Object));
         }
         self.literals.extend(literal.map(|l| (symbol, l)));
     }

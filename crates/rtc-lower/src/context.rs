@@ -12,6 +12,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
 use rtc_types::intern::{Interner, TypeId};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
+use rtc_types::lists::Lists;
 
 use crate::alloc::Held;
 use crate::assign::written_name;
@@ -57,6 +58,8 @@ pub(crate) struct Shared<'a> {
     pub held: RefCell<Held>,
     /// The lists it sees as an `Iterable`.
     pub views: RefCell<Views>,
+    /// The types a list may be seen as.
+    pub lists: RefCell<Lists>,
     /// The calls that are inlined.
     pub marks: RefCell<Marks>,
 }
@@ -77,6 +80,8 @@ pub(crate) struct ModuleCx<'a> {
     pub env: Env,
     /// The functions made so far for the values that need one.
     pub made: HashSet<String>,
+    /// The place of each type in the names of those functions.
+    pub short_names: HashMap<TypeId, usize>,
     /// The functions that call one of a signature through another, by both.
     pub adapters: HashMap<String, String>,
     /// The types whose IR type is being found, outermost first.
@@ -144,7 +149,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub scope: Option<Scope>,
     /// The tuples and the empty arrays of literals that nothing else has yet, with where they go.
     pub fresh: HashMap<Value, rtc_analysis::escape::Region>,
-    /// The objects that a question to the runtime found to be no list, in the code that runs then.
+    /// The objects that are no list: those of a literal, and those that a question to the runtime found to be none, in
+    /// the code that runs then.
     pub no_lists: HashSet<Value>,
     /// The values that surely point to an object made here in the frame or in the arena.
     pub local: HashSet<Value>,
@@ -247,6 +253,13 @@ impl<'a> ModuleCx<'a> {
             self.out.globals.len() - 1
         });
         crate::ssa::index(index)
+    }
+
+    /// A name of `ty` for the functions of this module, by the order in which it asks for them: a program that gives the
+    /// checker more types keeps the names, and so its objects in the cache.
+    pub fn short_name(&mut self, ty: TypeId) -> String {
+        let next = self.short_names.len();
+        format!("t{}", self.short_names.entry(ty).or_insert(next))
     }
 
     /// A name for a function that no other function of the module has.

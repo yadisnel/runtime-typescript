@@ -50,7 +50,7 @@ impl Checker {
     /// Whether two type parameters have the same constraint and default, where `map` gives those of the first the names
     /// of those of the second.
     fn is_same_parameter(&mut self, one: u32, other: u32, map: &[(u32, TypeId)]) -> bool {
-        let of = |checker: &Self, param| (checker.types.constraint(param), checker.type_param(param).default);
+        let of = |checker: &Self, param| (checker.types.constraint(param), checker.types.type_default(param));
         let (constraint, default) = of(self, one);
         let mut renamed = |ty: Option<TypeId>| ty.map(|ty| self.types.substitute(ty, map));
         let renamed = (renamed(constraint), renamed(default));

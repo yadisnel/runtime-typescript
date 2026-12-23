@@ -19,7 +19,8 @@ union 8 = array<union<7>> | array<f64>
 union 9 = struct<1> | array<f64> | str
 union 10 = array<f64> | array<str> | undefined
 union 11 = struct<2> | array<union<7>> | array<f64>
-union 12 = array<f64> | ptr | str
+union 12 = ptr | str
+union 13 = array<f64> | ptr | str
 global 0 @main.ts#reads: f64
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
@@ -1277,7 +1278,7 @@ block109(v192: union<1>):
     jump block106(v192)
 }
 
-fn @main.ts#held(v0: union<12>) -> f64 span(main.ts:49:1) {
+fn @main.ts#held(v0: union<13>) -> f64 span(main.ts:49:1) {
     local value v0
 block0:
     v1 = union_tag v0 span(50:10)
@@ -2054,7 +2055,7 @@ block32(v314: str):
     v360 = fconst.f64 8.0 span(73:84)
     store_field v359, 0, v360 span(73:74)
     v361 = cast.ptr v359
-    v362 = make_union 12, 1, v361 span(73:69)
+    v362 = make_union 13, 1, v361 span(73:69)
     v363 = call @main.ts#held(v362)
     v364 = iconst.i32 10 span(73:10)
     v365 = iconst.i8 1
@@ -2065,7 +2066,7 @@ block32(v314: str):
     v370 = iconst.i8 1
     v371 = call_runtime rt_string_concat(v368, v369, v370)
     v372 = strconst "mn" span(73:97)
-    v373 = make_union 12, 2, v372 span(73:92)
+    v373 = make_union 13, 2, v372 span(73:92)
     v374 = call @main.ts#held(v373)
     v375 = iconst.i32 10 span(73:10)
     v376 = iconst.i8 1
@@ -2079,7 +2080,7 @@ block32(v314: str):
     v384 = alloc_arena array<f64>, v383
     v385 = fconst.f64 1.0 span(73:112)
     array_push v384, v385 span(73:111)
-    v386 = make_union 12, 0, v384 span(73:106)
+    v386 = make_union 13, 0, v384 span(73:106)
     v387 = call @main.ts#held(v386)
     v388 = iconst.i32 10 span(73:10)
     v389 = iconst.i8 1

@@ -59,7 +59,7 @@ block4(v12: ptr):
 
 | Instruction | Operands |
 | --- | --- |
-| `iconst.i64 5`, `fconst.f64 0.5`, `strconst "a"`, `bigconst 12` | The value |
+| `iconst.i64 5`, `fconst.f64 0.5`, `strconst "a"`, `bigconst 12`, `bytesconst "00ff"` | The value; for `bytesconst`, two hexadecimal digits for each byte |
 | `iadd.checked.unsigned v1, v2` | Two values |
 | `icmp.slt v1, v2`, `fcmp.lt v1, v2` | Two values; `eq`, `ne`, `slt`, `sle`, `sgt`, `sge`, `ult`, `ule`, `ugt` or `uge`, and `eq`, `ne`, `lt`, `le`, `gt` or `ge` |
 | `sext.i64 v1`, `cast.struct<2> v1` | The type of the result, then the value |

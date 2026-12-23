@@ -93,7 +93,10 @@ impl Checker {
                 BinaryOp::NotEqEq | BinaryOp::NotEq => self.equality(&binary.left, &binary.right, !truthy, binary.op),
                 BinaryOp::InstanceOf => {
                     let mut facts = if truthy { self.chain_facts(&binary.left) } else { Vec::new() };
-                    facts.extend(self.instance_test(&binary.left, &binary.right, truthy));
+                    match self.instance_facts(&binary.left, &binary.right, truthy) {
+                        Some(told) => facts.extend(told),
+                        None => facts.extend(self.instance_test(&binary.left, &binary.right, truthy)),
+                    }
                     facts
                 }
                 BinaryOp::In => self.in_test(&binary.left, &binary.right, truthy).into_iter().collect(),
@@ -666,7 +669,7 @@ impl Checker {
     }
 
     /// The symbol of the property `member` once it is assigned: the one a condition gave it, or one of its own when
-    /// its type is a union, the only ones an assignment narrows.
+    /// its type is a union, the only ones an assignment narrows. An element of a list may be missing until then.
     pub(crate) fn assigned_path(&mut self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
         if let Some(symbol) = self.narrowed_path(member) {
             return Some(symbol);

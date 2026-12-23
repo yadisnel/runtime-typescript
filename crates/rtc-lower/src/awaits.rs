@@ -129,8 +129,22 @@ impl FunctionCx<'_, '_> {
         given.map_or_else(|| self.fail(span, "a value that nothing gives"), Ok)
     }
 
+    /// Waits for `value`, which may be no promise, and drops what it is settled with.
+    pub fn wait_until_settled(&mut self, value: Value, span: Span) -> Lower<()> {
+        self.per_promise(value, (&Type::Undefined, span), &mut |f, given| {
+            match given {
+                Settling::Promise(promise) => {
+                    f.suspend(promise);
+                }
+                Settling::Plain(_) => f.next_microtask(),
+            }
+            Ok(Some(f.undefined()))
+        })?;
+        Ok(())
+    }
+
     /// Goes on in the next microtask.
-    fn next_microtask(&mut self) {
+    pub fn next_microtask(&mut self) {
         let region = self.suspends.map_or(Region::Heap, |suspends| suspends.state);
         let settled = self.body.emit(Op::PromiseNew { region, ty: Type::Void }, Type::promise(Type::Void));
         self.body.effect(Op::PromiseResolve { promise: settled, value: None });

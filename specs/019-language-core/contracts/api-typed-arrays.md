@@ -2,6 +2,12 @@
 
 Binary data; `rt:bytes` (024) adds zero-copy views.
 
+`std/lang/array_buffer.ts` has `ArrayBuffer`, `std/lang/data_view.ts` has `DataView`, `std/lang/typed_array.ts` has what
+the twelve typed arrays share, and `std/lang/typed_arrays.ts` has the twelve classes. A view whose buffer was transferred,
+or is now too short for it, throws a `TypeError` `ERR_DETACHED` from its methods. `resize` of a buffer without
+`maxByteLength` throws a `TypeError` `ERR_NOT_RESIZABLE`, and a length or an offset out of range a `RangeError`
+`ERR_INDEX_RANGE`.
+
 ### `ArrayBuffer`
 
 ```ts
@@ -13,7 +19,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `ArrayBuffer.isView`
 
 ```ts
-static isView(value: unknown): boolean;
+static isView(value: unknown): value is ArrayBufferView;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -165,7 +171,7 @@ Elements stored unboxed with their native width.
 ### `BigInt64Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<bigint> | Iterable<bigint>, byteOffset?: i64, length?: i64);
 ```
 
 Elements stored unboxed with their native width.
@@ -173,10 +179,36 @@ Elements stored unboxed with their native width.
 ### `BigUint64Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<bigint> | Iterable<bigint>, byteOffset?: i64, length?: i64);
 ```
 
 Elements stored unboxed with their native width.
+
+### `TypedArray.of`
+
+```ts
+static of(...items: T[]): TypedArray;
+```
+
+An array of the class it is called on, with those elements. `T` is `bigint` in `BigInt64Array` and `BigUint64Array`, and
+`number` in the others.
+
+### `TypedArray.from`
+
+```ts
+static from<U = T>(source: Iterable<U> | ArrayLike<U>, map?: (value: U, index: i64) => T): TypedArray;
+```
+
+An array of the class it is called on. Every value of `source` is read before the first call of `map`.
+
+### `TypedArray.BYTES_PER_ELEMENT`
+
+```ts
+static readonly BYTES_PER_ELEMENT: i64;
+readonly BYTES_PER_ELEMENT: i64;
+```
+
+The bytes of an element, in the class and in its arrays.
 
 ### `TypedArray.prototype.at`
 
@@ -493,7 +525,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Uint8Array.prototype.setFromBase64`
 
 ```ts
-setFromBase64(s: string, options?: object): { read: i64; written: i64 };
+setFromBase64(s: string, options?: { alphabet?: "base64" | "base64url"; lastChunkHandling?: "loose" | "strict" | "stop-before-partial" }): { read: i64; written: i64 };
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

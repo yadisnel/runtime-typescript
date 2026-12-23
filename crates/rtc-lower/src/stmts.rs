@@ -24,7 +24,18 @@ impl FunctionCx<'_, '_> {
                 self.function_declaration(function)?;
             }
         }
-        stmts.iter().try_for_each(|stmt| self.stmt(stmt))
+        self.in_order(stmts)
+    }
+
+    /// The statements `stmts` of a block; what follows a `using` runs before it disposes of its value.
+    fn in_order(&mut self, stmts: &[Stmt]) -> Lower<()> {
+        for (at, stmt) in stmts.iter().enumerate() {
+            if let Stmt::Decl(Decl::Using(using)) = stmt {
+                return self.using(using, &|f| f.in_order(&stmts[at + 1..]));
+            }
+            self.stmt(stmt)?;
+        }
+        Ok(())
     }
 
     fn function_declaration(&mut self, function: &FnDecl) -> Lower<()> {
