@@ -25,7 +25,7 @@
 | `suspend` | none: the state machines of 009 FR-004 replace it before the back end |
 | `promise_wait` | a call of `rt_await` with the address of the function |
 | `promise_state`, `promise_value`, `promise_reason` | loads at the offsets of 010 |
-| `promise_of` | the id in the header, compared with `rt.type.promise<…>` |
+| `promise_of` | the id in the header, compared with `rt.type.promise<…>`, or with `rt.type.promise` for any of them |
 | `array_of` | the id in the header, compared with `rt.type.array<…>`, or with the id of the arrays of strings of 010 |
 | `promise_new`, `promise_resolve`, `promise_reject` | calls of the functions of 010; the value goes by address |
 | `safepoint` | nothing: the collector runs only inside calls |

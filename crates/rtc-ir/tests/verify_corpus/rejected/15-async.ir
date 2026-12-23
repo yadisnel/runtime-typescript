@@ -96,3 +96,15 @@ block0:
     promise_reject v0, v0
     return
 }
+
+fn @own_of_none(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = promise_own
+    return
+}
+
+fn @is_text_a_promise(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = promise_of v0
+    return
+}

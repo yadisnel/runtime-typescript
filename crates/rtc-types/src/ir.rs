@@ -13,6 +13,8 @@ use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::lang_kinds::KindCall;
 use crate::library::ERRORS_NAME;
 
+pub use crate::lang_thenables::Thenables;
+
 /// The index of a symbol in [`Program::symbols`].
 pub type SymbolId = usize;
 
@@ -373,6 +375,8 @@ pub struct Program {
     pub enums: Vec<crate::enum_objects::EnumIr>,
     /// The interfaces of the library that `std/lang/` has a class for, by their name.
     pub(crate) library_generics: HashMap<String, u32>,
+    /// The functions that make promises of the objects with a `then`, in a program that has one.
+    pub thenables: Option<Thenables>,
     tables: Tables,
 }
 
@@ -396,6 +400,7 @@ impl Program {
             template_texts: None,
             enums: Vec::new(),
             library_generics: HashMap::new(),
+            thenables: None,
             tables,
         };
         out.put_in_order(modules);

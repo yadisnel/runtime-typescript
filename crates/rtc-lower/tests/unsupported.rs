@@ -79,7 +79,12 @@ fn a_list_without_a_rule_is_named() {
         ),
         (
             "a: number[]",
-            "const i: Iterable<number> = a; i[Symbol.iterator]();",
+            "const o: { length: number } = a; o.length = 0;",
+            "a write of the length of an object that may be a list",
+        ),
+        (
+            "a: number[]",
+            "const i: Iterable<number> = a; const own = i[Symbol.iterator]; void own;",
             "a member of an `Iterable` that may be a list",
         ),
         ("a: number[]", "const i: Iterable<number> = a; `${i}`;", "the primitive of an `Iterable` that may be a list"),

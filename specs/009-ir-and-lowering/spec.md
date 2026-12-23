@@ -74,7 +74,9 @@ Acceptance scenarios:
 - **FR-006**: Generators and async generators lower to state machines with `next`, `return` and `throw` entry points
   following ECMAScript's generator semantics, including `finally` on early `return`.
 - **FR-007**: `for…of` over arrays, strings, `Map`, `Set` and `rt:collections` types lowers to index or cursor loops
-  without iterator objects; over other iterables it uses the iterator protocol.
+  without iterator objects; over other iterables it uses the iterator protocol. `[Symbol.iterator]()` written in the
+  program gives an iterator object of `std/lang/iterable.ts` for an array, a tuple or a string, also when the value is
+  held as an `Iterable`.
 - **FR-008**: Closures lower to a struct of captured values (by reference cell when a captured variable is assigned
   after capture, by value otherwise) and a code pointer; a closure that captures nothing is a plain function pointer.
   The declaration of a variable counts as an assignment. When a closure exists before it runs, the cell records whether
@@ -112,6 +114,12 @@ Acceptance scenarios:
   checker chose for the call, and a value of another type throws `ERR_BAD_CAST` (JD-050). The type parameters that only
   the implementation has take the types that make its signature the one of that overload: `wrap(v: string): string[]`
   implemented by `wrap<T>(v: T): T[]` runs with `T` as `string`. A parameter tells a type before the result does.
+- **FR-019**: An object of the program with a `then` that can be called is taken for a promise where ECMAScript does it:
+  in `await`, in the `return` of an `async` function, in what settles a promise and in what the members of `Promise`
+  take, also when the object is held as an `unknown`. A promise of `std/lang/promise.ts` stands for the object: a
+  microtask calls its `then`, only the first call of the two functions it gets counts, and an error it throws rejects
+  the promise. What waits for the object goes on in the same microtask as in ECMAScript. Holding the object as a
+  `PromiseLike<T>` makes that promise (JD-051).
 
 ### Success criteria
 

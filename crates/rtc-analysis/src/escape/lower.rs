@@ -99,6 +99,10 @@ impl<'p> Lower<'_, 'p> {
         // What settles the promise is in its value, so the promise may live longer than the state.
         let given = if info.is_generator { state } else { self.site(info.node, AllocationKind::Promise) };
         self.push(Op::Flow(given, result));
+        if info.is_async && self.model.program.thenables.is_some() {
+            // An object with a `then` that the function returns settles the promise when it is settled.
+            self.push(Op::Raise(given, Level::Core, Reason::Native, true));
+        }
         self.flow.frame = Some(frame);
     }
 
@@ -681,6 +685,10 @@ impl<'p> Lower<'_, 'p> {
                 },
             };
             self.push_store(value, made);
+        }
+        if self.model.gives_then(self.file, object) {
+            // A microtask may call its `then`.
+            self.push(Op::Raise(made, Level::Core, Reason::Native, true));
         }
         made
     }

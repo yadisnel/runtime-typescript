@@ -173,10 +173,11 @@ impl Parser {
                 self.comma()?;
                 Op::PromiseWait { promise, state, resume: self.symbol()? }
             }
+            "promise_own" => Op::PromiseOwn,
             "promise_of" => {
                 let promise = self.value()?;
-                self.comma()?;
-                Op::PromiseOf { promise, value: self.name()? }
+                let value = if self.eat_punct(',') { Some(self.name()?) } else { None };
+                Op::PromiseOf { promise, value }
             }
             "array_of" => {
                 let object = self.value()?;

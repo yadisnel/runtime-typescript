@@ -65,11 +65,14 @@ impl FunctionCx<'_, '_> {
         self.fail(span, format!("a conversion from {source} to {target}"))
     }
 
-    /// `value`, a promise or an array, as the wider one that `target` has.
+    /// `value`, a promise or an array, as the wider one that `target` has, or an object with a `then` as its promise.
     fn shown(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let source = self.ty(value);
         if let (Type::Promise(_), Some(promise)) = (&source, self.cx.promise_in(target)) {
             return self.shown_promise(value, &promise, span).map(Some);
+        }
+        if let (true, Some(promise)) = (self.cx.adopts(&source, target), self.cx.promise_in(target)) {
+            return self.as_promise(value, &promise, target, span).map(Some);
         }
         self.cx.array_in(&source, target).map(|array| self.shown_array(value, &array, span)).transpose()
     }
@@ -79,6 +82,12 @@ impl FunctionCx<'_, '_> {
         let source = self.ty(value);
         if self.cx.is_list(&source) {
             return self.as_object(value, span);
+        }
+        if matches!(source, Type::Promise(_)) {
+            // What waits for an `unknown` reads it as a promise of any value.
+            let shown = Type::promise(self.cx.unknown());
+            let value = self.promise_as(value, &shown, span)?;
+            return Ok(self.cast(value, &Type::Ptr));
         }
         if source.is_object() {
             return Ok(self.seen_through(value));

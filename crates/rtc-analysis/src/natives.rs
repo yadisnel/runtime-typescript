@@ -209,13 +209,18 @@ fn core_function(name: &str) -> Native {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
         // core.
-        "rejectPromise" | "detached" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
+        "rejectPromise" | "detached" | "adoptPromise" | "forward" => {
+            Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
+        }
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         "mathRandom" | "dateNow" => REPORTS,
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap.
         "jsonElement" | "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
+        // The `then` of an object of the program runs later: such an object is in the heap from the start.
+        "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
+        "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         "listOf" => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),
@@ -235,8 +240,8 @@ fn reading_function(name: &str) -> Native {
         "bytesToBase64" | "bytesToHex" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "integer" | "lengthOf" | "textClass" | "textWidth" | "wholeOf" | "pointOf" | "numberOf"
-        | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
+        "hashOf" | "integer" | "lengthOf" | "listedLength" | "textClass" | "textWidth" | "wholeOf" | "pointOf"
+        | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
         | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
         | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
@@ -263,7 +268,7 @@ fn reading_function(name: &str) -> Native {
         | "stringUriEncode" => Returned::String,
         "stringSplit" | "textSegments" | "keysOf" => Returned::Made,
         "listWith" | "pendingPromise" => Returned::Fresh,
-        "elementAt" => Returned::ArgumentElement,
+        "elementAt" | "listedAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
     };

@@ -199,12 +199,22 @@ impl FunctionCx<'_, '_> {
 
     /// Returns `value`.
     pub fn return_value(&mut self, value: Value, span: Span) -> Lower<()> {
-        if self.suspends.is_some() && self.has_promise(value) {
+        if self.suspends.is_some() && self.cx.may_be_promise(self.body.type_of(value)) {
             return self.return_promise(value, span);
         }
+        self.return_plain(value, span)
+    }
+
+    /// Returns `value`, which is no promise when the function is `async`.
+    pub fn return_plain(&mut self, value: Value, span: Span) -> Lower<()> {
         let ret = self.ret.clone();
-        let value = if ret == Type::Void { None } else { Some(self.convert(value, &ret, span)?) };
-        self.leave_by(Exit::Return, value)
+        if ret == Type::Void {
+            return self.leave_by(Exit::Return, None);
+        }
+        match self.plain_as(value, &ret, span)? {
+            Some(value) => self.leave_by(Exit::Return, Some(value)),
+            None => Ok(()),
+        }
     }
 
     /// Gives a parameter its argument.

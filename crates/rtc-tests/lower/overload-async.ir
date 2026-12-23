@@ -244,64 +244,78 @@ block0:
 }
 module "rt:lang/promise.ts"
 file "rt:lang/promise.ts"
-shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<6>, code: union<7>, "@trace": ptr }
-union 0 = promise<void> | undefined
-union 1 = closure<(str) -> union<0>> | null
-union 2 = closure<(str) -> union<0>> | null | undefined
-union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
-union 4 = closure<(union<3>) -> promise<void>> | null
-union 5 = closure<(union<3>) -> promise<void>> | null | undefined
-union 6 = ptr | undefined
-union 7 = str | undefined
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<7>, code: union<8>, "@trace": ptr }
+union 0 = promise<f64> | undefined
+union 1 = promise<void> | undefined
+union 2 = closure<(str) -> union<1>> | null
+union 3 = closure<(str) -> union<1>> | null | undefined
+union 4 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 5 = closure<(union<4>) -> promise<void>> | null
+union 6 = closure<(union<4>) -> promise<void>> | null | undefined
+union 7 = ptr | undefined
+union 8 = str | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
 
-fn @"rt:lang/promise.ts#resolve<number, number>"(v0: f64) -> promise<f64> span("rt:lang/promise.ts":100:8) {
+fn @"rt:lang/promise.ts#resolve<number, number>"(v0: f64) -> promise<f64> span("rt:lang/promise.ts":221:8) {
     local value v0
-    local promise v2
+    local followed v2
+    local promise v5
 block0:
-    v1 = iconst.i1 0 span(101:7)
-    branch v1, block1, block2 span(101:3)
+    v1 = undefined span(222:20)
+    v2 = make_union 0, 1, v1
+    v3 = union_tag v2 span(223:3)
+    switch v3, block5 [0: block4]
 block1:
-    unreachable span(102:20)
+    v4 = union_payload v2, 0 span(224:12)
+    return v4 span(224:5)
 block2:
-    jump block3 span(101:3)
+    jump block3 span(223:3)
 block3:
-    v2 = promise_new.arena f64 span(104:19)
-    promise_resolve v2, v0 span(105:3)
-    return v2 span(106:3)
+    v5 = promise_new.arena f64 span(226:19)
+    promise_resolve v5, v0 span(227:3)
+    return v5 span(228:3)
+block4:
+    v6 = union_payload v2, 0 span(223:3)
+    v7 = iconst.i1 1
+    jump block6(v7)
+block5:
+    v8 = iconst.i1 0
+    jump block6(v8)
+block6(v9: i1):
+    branch v9, block1, block2
 }
 
-fn @"rt:lang/promise.ts#then<string, void, never>"(v0: promise<str>, v1: union<2>, v2: union<5>) -> promise<void> async.heap.heap span("rt:lang/promise.ts":121:8) {
+fn @"rt:lang/promise.ts#then<string, void, never>"(v0: promise<str>, v1: union<3>, v2: union<6>) -> promise<void> async.heap.heap span("rt:lang/promise.ts":243:8) {
     local self v0
     local fulfilled v1
     local rejected v2
     local value v7
     local error v5
 block0:
-    suspend v0, block3 unwind block2 span(128:21)
+    suspend v0, block3 unwind block2 span(250:21)
 block1:
-    v3 = union_tag v1 span(135:10)
+    v3 = union_tag v1 span(257:10)
     switch v3, block27 [0: block25, 1: block26]
 block2(v4: ptr):
-    v5 = make_union 3, 4, v4 span(129:12)
-    v6 = union_tag v2 span(130:5)
+    v5 = make_union 4, 4, v4 span(251:12)
+    v6 = union_tag v2 span(252:5)
     switch v6, block9 [0: block7, 1: block8]
 block3(v7: str):
-    jump block1 span(127:3)
+    jump block1 span(249:3)
 block4:
-    v8 = union_payload v2, 0 span(131:14)
+    v8 = union_payload v2, 0 span(253:14)
     v9 = call_indirect v8(v5)
-    v10 = promise_new.heap void span(131:7)
+    v10 = promise_new.heap void span(253:7)
     promise_resolve v10
     suspend v10, block11
 block5:
-    jump block6 span(130:5)
+    jump block6 span(252:5)
 block6:
-    v11 = union_tag v5 span(133:5)
+    v11 = union_tag v5 span(255:5)
     switch v11, block20 [0: block13, 1: block14, 2: block15, 3: block16, 4: block17, 5: block18, 6: block19]
 block7:
-    v12 = union_payload v2, 0 span(130:5)
+    v12 = union_payload v2, 0 span(252:5)
     v13 = iconst.i1 1
     jump block10(v13)
 block8:
@@ -313,11 +327,11 @@ block9:
 block10(v16: i1):
     branch v16, block4, block5
 block11:
-    suspend v9, block12 span(131:7)
+    suspend v9, block12 span(253:7)
 block12:
     return
 block13:
-    v17 = union_payload v5, 0 span(133:5)
+    v17 = union_payload v5, 0 span(255:5)
     v18 = undefined
     v19 = cast.ptr v18
     jump block21(v19)
@@ -356,16 +370,16 @@ block21(v36: ptr):
     v38 = cast.ptr v37
     throw v38
 block22:
-    v39 = union_payload v1, 0 span(135:22)
+    v39 = union_payload v1, 0 span(257:22)
     v40 = call_indirect v39(v7)
-    jump block24(v40) span(135:10)
+    jump block24(v40) span(257:10)
 block23:
-    unreachable span(135:41)
-block24(v41: union<0>):
-    v42 = union_tag v41 span(135:3)
-    switch v42, block30 [0: block29]
+    unreachable span(257:41)
+block24(v41: union<1>):
+    v42 = union_tag v41 span(257:3)
+    switch v42, block29 [0: block30]
 block25:
-    v43 = union_payload v1, 0 span(135:10)
+    v43 = union_payload v1, 0 span(257:10)
     v44 = iconst.i1 1
     jump block28(v44)
 block26:
@@ -377,12 +391,12 @@ block27:
 block28(v47: i1):
     branch v47, block22, block23
 block29:
-    v48 = union_payload v41, 0 span(135:3)
+    return span(257:3)
+block30:
+    v48 = union_payload v41, 0
     v49 = promise_new.heap void
     promise_resolve v49
     suspend v49, block31
-block30:
-    return
 block31:
     suspend v48, block32
 block32:

@@ -73,6 +73,9 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         seen: HashMap::new(),
         depths: HashMap::new(),
     };
+    if maker.is_adopted(THEN) {
+        maker.methods.push(MethodCall { name: THEN.to_owned(), arguments: Vec::new(), called: None });
+    }
     for id in &reach.functions {
         if scope(model, *id).is_empty() {
             maker.instance(*id, Vec::new());
@@ -124,9 +127,9 @@ pub fn given_each(model: &Model<'_>, types: &mut Interner, (file, span): (usize,
         let element = apply(types, *element, env);
         let element = open(types, element);
         let list: Vec<TypeId> = [element].into_iter().chain(all.iter().skip(1).copied()).collect();
-        if !lists.contains(&list) {
-            lists.push(list);
-        }
+        // The last one stays the last: it may be the one of the objects that are no lists.
+        lists.retain(|other| *other != list);
+        lists.push(list);
     }
     lists
 }
@@ -166,6 +169,9 @@ pub fn scope(model: &Model<'_>, id: FunctionId) -> Vec<String> {
     names.extend(info.type_params.iter().cloned());
     names
 }
+
+/// The method of an object that is taken for a promise.
+pub(crate) const THEN: &str = "then";
 
 /// A call of a method that may be generic.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -281,6 +287,11 @@ impl Maker<'_, '_> {
         !self.model.functions[function].type_params.is_empty()
     }
 
+    /// Whether the methods `name` are called where an object of the program with a `then` is taken for a promise.
+    fn is_adopted(&self, name: &str) -> bool {
+        name == THEN && self.model.program.thenables.is_some()
+    }
+
     /// A function used as a value: its own type parameters, which no call gives, take any value.
     fn value(&mut self, from: InstanceId, function: FunctionId, env: &Env) {
         if !self.reach.functions.contains(&function) {
@@ -301,8 +312,11 @@ impl Maker<'_, '_> {
     /// of them needs with an `unknown` it does write.
     fn mark_asked(&mut self) {
         let mut pending: Vec<InstanceId> = Vec::new();
+        let has_thenables = self.is_adopted(THEN);
         for (id, instance) in self.mono.instances.iter_mut().enumerate() {
-            instance.is_asked = instance.env.iter().all(|(_, ty)| *ty != well_known::UNKNOWN);
+            let info = &self.model.functions[instance.function];
+            let is_adopted = has_thenables && info.name == THEN && info.class.is_some();
+            instance.is_asked = is_adopted || instance.env.iter().all(|(_, ty)| *ty != well_known::UNKNOWN);
             pending.extend(instance.is_asked.then_some(id));
         }
         let mut asked = self.edges.clone();
