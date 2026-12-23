@@ -1,6 +1,5 @@
 //! The native numeric types (004 FR-004, FR-005, FR-007, FR-009): their constants, the conversions between them and
-//! their operators. The IR has one type for the integers of a width, so what a value is, signed or not, comes from the
-//! checker's type of the expression it was read from.
+//! their operators.
 
 use rtc_ir::inst::{BinaryOp as Bin, ConvertOp, FloatCond, IntCond, IntOp, UnaryOp as Un};
 use rtc_ir::{Op, Type, Value};
@@ -21,8 +20,10 @@ const PAST_UNSIGNED: f64 = 18_446_744_073_709_551_616.0;
 pub(crate) fn ir_type(native: Native) -> Type {
     match native {
         Native::U8 => Type::I8,
-        Native::I32 | Native::U32 => Type::I32,
-        Native::I64 | Native::U64 => Type::I64,
+        Native::I32 => Type::I32,
+        Native::U32 => Type::U32,
+        Native::I64 => Type::I64,
+        Native::U64 => Type::U64,
         Native::F32 => Type::F32,
     }
 }
@@ -33,18 +34,12 @@ pub(crate) fn is_unsigned(native: Native) -> bool {
 
 /// Whether `ty` is the type of a number of the program, native or not.
 pub(crate) fn is_number(ty: &Type) -> bool {
-    matches!(ty, Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64)
+    *ty == Type::F64 || native_of(ty).is_some()
 }
 
-/// The type of `ty` when nothing says that it is an unsigned one.
-fn signed(ty: &Type) -> Option<Native> {
-    match ty {
-        Type::I8 => Some(Native::U8),
-        Type::I32 => Some(Native::I32),
-        Type::I64 => Some(Native::I64),
-        Type::F32 => Some(Native::F32),
-        _ => None,
-    }
+/// The native type whose values are held as a `ty`, `None` for a `number` and for what is no number.
+pub(crate) fn native_of(ty: &Type) -> Option<Native> {
+    Native::ALL.into_iter().find(|native| ir_type(*native) == *ty)
 }
 
 /// The conditions of a comparison: on floats, and on integers with a sign and without.
@@ -82,39 +77,9 @@ impl ModuleCx<'_> {
 }
 
 impl FunctionCx<'_, '_> {
-    /// Remembers which native types `value`, of the checker's type `ty`, can hold.
-    pub fn note(&mut self, value: Value, ty: TypeId) {
-        let natives = self.cx.natives_in(ty);
-        if !natives.is_empty() {
-            self.natives.insert(value, natives);
-        }
-    }
-
-    /// The same for the value of `expr`.
-    pub fn note_expr(&mut self, value: Value, expr: &Expr) {
-        if let Some(ty) = self.cx.program().type_of(self.cx.file, expr) {
-            let ty = self.cx.concrete(ty);
-            self.note(value, ty);
-        }
-    }
-
     /// The native type of `value`, `None` for a `number`.
     pub fn native_of(&self, value: Value) -> Option<Native> {
-        self.native_among(value, self.natives.get(&value).map_or(&[], Vec::as_slice))
-    }
-
-    /// The same for a value that has one of the types `types`, which it remembers.
-    pub fn native_known(&mut self, value: Value, types: &[TypeId]) -> Option<Native> {
-        let natives: Vec<Native> = types.iter().flat_map(|ty| self.cx.natives_in(*ty)).collect();
-        if !natives.is_empty() {
-            self.natives.insert(value, natives);
-        }
-        self.native_of(value)
-    }
-
-    fn native_among(&self, value: Value, known: &[Native]) -> Option<Native> {
-        let ty = self.body.type_of(value);
-        known.iter().copied().find(|native| ir_type(*native) == *ty).or_else(|| signed(ty))
+        native_of(self.body.type_of(value))
     }
 
     /// The value of the literal `expr` when it is one of a native type.
@@ -153,24 +118,28 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// `value`, a number of a type that widens to `to`, as one.
+    /// `value`, a number of a type that widens to `to`, as one: between two integers of a width, its bits.
     pub fn widened(&mut self, value: Value, to: &Type) -> Value {
-        let from = self.native_of(value);
-        match (self.ty(value), to) {
-            (ty, to) if ty == *to => value,
+        let ty = self.ty(value);
+        match (&ty, to) {
+            (ty, to) if ty == to => value,
             (_, Type::F64) => self.as_float(value),
             (_, Type::F32) => {
                 let number = self.as_float(value);
                 self.convert_op(ConvertOp::Ftrunc, number, Type::F32)
             }
             // A `number` comes here only as a literal type, whose value the checker found in range.
-            (Type::F64, Type::I64) => self.long_of(value),
+            (Type::F64, Type::I64 | Type::U64) => {
+                let long = self.long_of(value);
+                self.widened(long, to)
+            }
             (Type::F64, to) => {
                 let long = self.whole(value);
                 self.convert_op(ConvertOp::Trunc, long, to.clone())
             }
-            _ => {
-                let op = if from.is_some_and(is_unsigned) { ConvertOp::Uext } else { ConvertOp::Sext };
+            (ty, to) if ty.int_bits() == to.int_bits() => self.convert_op(ConvertOp::Cast, value, to.clone()),
+            (ty, _) => {
+                let op = if native_of(ty).is_some_and(is_unsigned) { ConvertOp::Uext } else { ConvertOp::Sext };
                 self.convert_op(op, value, to.clone())
             }
         }
@@ -215,14 +184,8 @@ impl FunctionCx<'_, '_> {
             return Ok(None);
         }
         let native = self.native_of(value);
-        let holds = |to: &Type| match (native, to) {
-            (Some(from), Type::F64) => from.widens_to_number(),
-            // The checker accepted the conversion, so a type of integers with this width has the sign it needs.
-            (None | Some(Native::U8), to) => is_number(to),
-            (Some(from), to) => from.is_integer() && *to == Type::I64,
-        };
-        let order = [Type::I32, Type::I64, Type::F32, Type::F64, Type::I8];
-        let Some(to) = order.into_iter().find(|to| members.contains(to) && holds(to)) else {
+        let order = [Type::I32, Type::U32, Type::I64, Type::U64, Type::F32, Type::F64, Type::I8];
+        let Some(to) = order.into_iter().find(|to| members.contains(to) && may_widen(&from, to)) else {
             let name = native.map_or("number", Native::name);
             return self.fail(span, format!("a value of type `{name}` where its type is not known"));
         };
@@ -231,18 +194,13 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The text of a native number: the digits of an integer, all of them.
-    pub fn text_of_native(&mut self, value: Value, types: &[TypeId], region: i64) -> Value {
-        let known: Vec<Native> = types.iter().flat_map(|ty| self.cx.natives_in(*ty)).collect();
-        if !self.natives.contains_key(&value) && !known.is_empty() {
-            self.natives.insert(value, known);
-        }
-        let native = self.native_of(value);
-        if native == Some(Native::U64) {
-            let zero = self.int(Type::I64, 0);
-            let fits = self.compare(IntCond::Sge, value, zero);
-            return self.either(fits, &Type::Str, |f| f.digits(value, region), |f| f.long_digits(value, region));
-        }
+    pub fn text_of_native(&mut self, value: Value, region: i64) -> Value {
         let long = self.widened(value, &Type::I64);
+        if self.ty(value) == Type::U64 {
+            let zero = self.int(Type::I64, 0);
+            let fits = self.compare(IntCond::Sge, long, zero);
+            return self.either(fits, &Type::Str, |f| f.digits(long, region), |f| f.long_digits(long, region));
+        }
         self.digits(long, region)
     }
 
@@ -251,7 +209,7 @@ impl FunctionCx<'_, '_> {
         self.call_runtime("rt_integer_to_string", vec![long, region])
     }
 
-    /// The digits of a `u64` past the largest `i64`: the last one apart.
+    /// The digits of a `u64` past the largest `i64`, whose bits are `value`: the last one apart.
     fn long_digits(&mut self, value: Value, region: i64) -> Value {
         let ten = self.int(Type::I64, 10);
         let part = |f: &mut Self, op| {
@@ -343,7 +301,7 @@ impl FunctionCx<'_, '_> {
         };
         let bits = |ty: &Type| ty.int_bits().unwrap_or_default();
         match bits(&self.ty(from)).cmp(&bits(ty)) {
-            std::cmp::Ordering::Equal => from,
+            std::cmp::Ordering::Equal => self.widened(from, ty),
             std::cmp::Ordering::Less => self.convert_op(ConvertOp::Uext, from, ty.clone()),
             std::cmp::Ordering::Greater => self.convert_op(ConvertOp::Trunc, from, ty.clone()),
         }
@@ -358,7 +316,6 @@ impl FunctionCx<'_, '_> {
             let one = self.number(1.0);
             self.convert_op(ConvertOp::Ftrunc, one, Type::F32)
         };
-        self.natives.insert(one, vec![native]);
         Some(one)
     }
 
@@ -392,7 +349,7 @@ impl FunctionCx<'_, '_> {
         args.map(|arg| match self.native_of(arg) {
             Some(native) if native.widens_to_number() => self.as_float(arg),
             Some(_) => {
-                let digits = self.text_of_native(arg, &[], REGION_HEAP);
+                let digits = self.text_of_native(arg, REGION_HEAP);
                 let region = self.int(Type::I8, REGION_HEAP);
                 self.call_runtime("rt_bigint_from_string", vec![digits, region])
             }
@@ -456,7 +413,7 @@ impl FunctionCx<'_, '_> {
     /// are equal.
     fn compare_long(&mut self, op: BinaryOp, long: Value, number: Value, native: Native) -> Option<Value> {
         let (float, with_sign, without) = conditions(op)?;
-        let unsigned = is_unsigned(native);
+        let (unsigned, ty) = (is_unsigned(native), ir_type(native));
         let (least, past) = if unsigned { (0.0, PAST_UNSIGNED) } else { (-PAST_SIGNED, PAST_SIGNED) };
         let (least, past) = (self.number(least), self.number(past));
         let (from, to) = (self.float(FloatCond::Ge, number, least), self.float(FloatCond::Lt, number, past));
@@ -464,7 +421,7 @@ impl FunctionCx<'_, '_> {
         let compared = |f: &mut Self| {
             let whole = f.body.emit(Op::Unary { op: Un::Fwhole, arg: number }, Type::F64);
             let to_int = if unsigned { ConvertOp::Ftoui } else { ConvertOp::Ftosi };
-            let int = f.convert_op(to_int, whole, Type::I64);
+            let int = f.convert_op(to_int, whole, ty);
             let same = f.compare(IntCond::Eq, long, int);
             let rest = f.float(float, whole, number);
             let tie = f.binary(Bin::Band, same, rest, Type::I1);
@@ -489,10 +446,10 @@ impl FunctionCx<'_, '_> {
 
 /// Whether a number of type `from` may be given where one of type `to` is kept.
 pub(crate) fn may_widen(from: &Type, to: &Type) -> bool {
-    match from {
-        Type::I8 | Type::F64 => is_number(to),
-        Type::I32 => matches!(to, Type::I64 | Type::F64),
-        Type::F32 => *to == Type::F64,
-        _ => false,
+    match (native_of(from), native_of(to)) {
+        (Some(from), Some(to)) => from.widens_to(to),
+        (Some(from), None) => *to == Type::F64 && from.widens_to_number(),
+        // The checker accepted the conversion, so a `number` is a literal in range.
+        (None, _) => *from == Type::F64 && is_number(to),
     }
 }

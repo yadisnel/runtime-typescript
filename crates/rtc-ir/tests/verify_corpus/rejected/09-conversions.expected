@@ -13,3 +13,5 @@
 @f12 block0: `toint` does not convert f64 to i64 in `v1 = toint.i64 v0`
 @f13 block0: `cast` does not convert struct<0> to str in `v1 = cast.str v0`
 @f14 block0: `cast` does not convert i64 to struct<0> in `v1 = cast.struct<0> v0`
+@f15 block0: `cast` does not convert i64 to u32 in `v1 = cast.u32 v0`
+@f16 block0: the operands are u32 and i32 in `v2 = band v0, v1`

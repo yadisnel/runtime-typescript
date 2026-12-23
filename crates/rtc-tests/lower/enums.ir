@@ -281,11 +281,11 @@ block3:
 fn @"rt:lang/object.ts#keys<{ readonly X: Inner.X; readonly Y: Inner.Y; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":45:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.TypeId(2358)"(v0) span(46:10)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.TypeId(2359)"(v0) span(46:10)
     return v1 span(46:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.TypeId(2358)"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.TypeId(2359)"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_heap array<str>, v1

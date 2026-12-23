@@ -28,7 +28,7 @@ const HEAP: u8 = 0;
 const UNKNOWNS: u32 = 300;
 const NUMBERS: u32 = 301;
 const TUPLE: u32 = 302;
-const TUPLE_SIZE: u32 = 0x60;
+const TUPLE_SIZE: u32 = 0x70;
 /// The arrays of objects.
 const POINTERS: u32 = 303;
 const F64: u32 = 1 << 8;
@@ -54,7 +54,7 @@ static TYPES: &[u32] = &[
     TUPLE,
     TUPLE_SIZE | LIST,
     0,
-    19,
+    23,
     0,
     8,
     1,
@@ -74,6 +74,10 @@ static TYPES: &[u32] = &[
     POINTER,
     9,
     1 << 1,
+    96,
+    1 << 4,
+    104,
+    1 << 7,
     POINTERS,
     32 | LIST,
     1,
@@ -286,8 +290,13 @@ fn the_elements_of_any_list_are_read_by_how_it_holds_them() {
         tuple.add(64).cast::<f64>().write(4.0);
         tuple.add(72).write(1);
         tuple.add(80).cast::<*mut u8>().write(string(b"in a union"));
+        tuple.add(96).cast::<u32>().write(u32::MAX);
+        tuple.add(104).cast::<u64>().write(1 << 63);
         let elements = shown(Unknown::object(NonNull::new_unchecked(rt_unknown_list(tuple.as_ptr()))));
-        assert_eq!(elements, "[true,-7,-9223372036854776000,0.25,undefined,4,\"in a union\",null,200]");
+        assert_eq!(
+            elements,
+            "[true,-7,-9223372036854776000,0.25,undefined,4,\"in a union\",null,200,4294967295,9223372036854776000]"
+        );
     }
 }
 

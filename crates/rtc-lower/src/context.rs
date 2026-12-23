@@ -132,8 +132,6 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The instance the function runs on.
     pub this: Option<Receiver>,
     pub scope: Option<Scope>,
-    /// The native numeric types a value can hold, for those whose expression has one.
-    pub natives: HashMap<Value, Vec<rtc_types::numeric::Native>>,
     /// The values that surely point to an object made here in the frame or in the arena.
     pub local: HashSet<Value>,
 }
@@ -270,7 +268,6 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             env: None,
             this: None,
             scope: None,
-            natives: HashMap::new(),
         }
     }
 

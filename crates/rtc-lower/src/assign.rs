@@ -311,7 +311,6 @@ impl FunctionCx<'_, '_> {
         let left = self.operand(&reference, asserted, span)?;
         let right = self.expr(&assign.right)?;
         let types = [self.target_type(simple)?, self.checked(&assign.right)?];
-        self.note(left, types[0]);
         let value = self.operator(op, [left, right], types, assign.span)?;
         self.store(&reference, value, span)?;
         Ok(value)
@@ -348,8 +347,6 @@ impl FunctionCx<'_, '_> {
         };
         let reference = self.reference(arg)?;
         let old = self.operand(&reference, asserted, arg.span())?;
-        let read = self.checked(arg)?;
-        self.note(old, read);
         let (old, one) = if self.ty(old) == Type::BigInt {
             (old, self.body.emit(Op::Bigconst("1".to_owned()), Type::BigInt))
         } else if let Some(one) = self.native_one(old) {
