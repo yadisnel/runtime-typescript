@@ -41,7 +41,7 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.converted_number(value, target, span)? {
             return Ok(value);
         }
-        if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
+        if self.cx.takes_any_object(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
             let value = self.held_by_unknown(value, span)?;
             return self.convert(value, target, span);
         }
@@ -77,7 +77,7 @@ impl FunctionCx<'_, '_> {
         self.cx.array_in(&source, target).map(|array| self.shown_array(value, &array, span)).transpose()
     }
 
-    /// `value`, an object or a function, as the member of `unknown` that holds it.
+    /// `value`, an object or a function, as the member of `unknown` or `object` that holds it.
     fn held_by_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
         let source = self.ty(value);
         if self.cx.is_list(&source) {

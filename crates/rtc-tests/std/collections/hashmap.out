@@ -1,0 +1,12 @@
+2 3 undefined 9 2
+3 undefined 2 undefined false
+3 3 7
+1 /c /d
+1 2 3 4 5 6 7 8 9
+v1 v2 v3 v4 v5 v6 v7 v8 v9
+1v1 2v2 3v3 4v4 5v5 6v6 7v7 8v8 9v9
+45 1 2 4 5 7 8
+4 7 8 19 3 v4
+0 false [] undefined x
+ERR_INDEX_RANGE ERR_INDEX_RANGE
+true true

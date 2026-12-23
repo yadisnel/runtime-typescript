@@ -867,7 +867,7 @@ impl Checker {
         match self.types.get(iterated).clone() {
             Type::Array { element, .. } => element,
             Type::Tuple { elements, .. } => self.types.union(&elements),
-            Type::String | Type::StringLiteral(_) => well_known::STRING,
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => well_known::STRING,
             Type::Union(members) => {
                 let elements: Vec<TypeId> = members.iter().map(|m| self.element_of(*m)).collect();
                 self.types.union(&elements)
@@ -1003,6 +1003,7 @@ impl Checker {
                 self.with_type_params(interface.type_params.as_deref(), |c| {
                     c.check_interface_heritage(interface);
                     c.check_redeclared_properties(interface);
+                    c.check_array_interface(interface);
                 });
             }
             Decl::Class(class) => {
@@ -1063,7 +1064,9 @@ impl Checker {
                     self.symbols[symbol].ty = self.with_expandos(symbol, ty);
                 }
             }
-            DefaultDecl::TsInterfaceDecl(_) => {}
+            DefaultDecl::TsInterfaceDecl(interface) => {
+                self.with_type_params(interface.type_params.as_deref(), |c| c.check_array_interface(interface));
+            }
         }
     }
 

@@ -31,6 +31,7 @@ mod class_code;
 mod class_env;
 mod classes;
 mod closures;
+mod comparable;
 mod construct;
 mod context;
 mod convert;
@@ -46,6 +47,7 @@ mod function_members;
 mod functions;
 mod generic_closures;
 mod hash;
+mod hashable;
 mod indexed;
 pub mod inline;
 mod instances;
@@ -92,6 +94,7 @@ mod types;
 mod union_places;
 mod union_receivers;
 mod views;
+mod weak;
 mod wholes;
 
 /// What the build asks of the lowering.

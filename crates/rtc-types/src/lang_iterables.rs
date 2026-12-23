@@ -140,7 +140,9 @@ impl Calls<'_> {
     pub(crate) fn is_list(&mut self, ty: TypeId) -> bool {
         let ty = self.program.types.expand(ty);
         match self.program.types.get(ty).clone() {
-            Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => true,
+            Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::Template { .. } | Type::StringLiteral(_) => {
+                true
+            }
             Type::Union(members) => members.into_iter().all(|member| self.is_list(member)),
             Type::Param(param) => {
                 self.program.types.constraint(param).is_some_and(|constraint| self.is_list(constraint))
@@ -154,7 +156,7 @@ impl Calls<'_> {
         let ty = self.program.types.expand(ty);
         match self.program.types.get(ty).clone() {
             Type::Array { .. } | Type::Tuple { .. } => return self.elements(ty),
-            Type::String | Type::StringLiteral(_) => return Some(well_known::STRING),
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => return Some(well_known::STRING),
             Type::Union(members) => {
                 let given = members.into_iter().map(|member| self.yielded(member)).collect::<Option<Vec<TypeId>>>()?;
                 return Some(self.program.types.union(&given));

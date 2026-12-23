@@ -364,6 +364,15 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_weak_new",
+        params: &[Type::Ptr, Type::Ptr, Type::Ptr],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_weak_value", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry { name: "rt_weak_deref", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     of_bytes("rt_bytes_resize", &[Type::Ptr, Type::I64], Type::Void),
     Entry { name: "rt_bytes_take", params: &[Type::Ptr, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
     of_bytes("rt_bytes_copy", &[Type::Ptr, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::Void),
@@ -396,6 +405,8 @@ const ENTRIES: &[Entry] = &[
     of_bytes("rt_bytes_from_hex", &[Type::Ptr, Type::Str], Type::I64),
     Entry { name: "rt_string_hash", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_integer_hash", params: &[Type::I64], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_hash_join", params: &[Type::I32, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_bigint_hash", params: &[Type::BigInt], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_symbol_new", params: &[Type::Ptr], ret: Type::Symbol, safepoint: true, nothrow: false },
     Entry { name: "rt_symbol_known", params: &[Type::I32], ret: Type::Symbol, safepoint: false, nothrow: true },
@@ -572,8 +583,9 @@ mod tests {
         let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
         let of_text = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md");
         let of_symbols = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md");
+        let of_cells = include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md");
         let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
-        let contracts = [contract, of_text, of_symbols, of_turns];
+        let contracts = [contract, of_text, of_symbols, of_cells, of_turns];
         for entry in ENTRIES {
             let mut lines = contracts.iter().flat_map(|contract| contract.lines());
             let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));

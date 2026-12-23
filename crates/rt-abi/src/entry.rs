@@ -50,6 +50,7 @@ use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
 use crate::unwind::{self, throw, throwing};
 use crate::uri_entry::uri_entry_points;
+use crate::weak_entry::weak_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
 /// What a function that cannot give an object returns when all went well: it only has to differ from 0.
@@ -525,10 +526,9 @@ fn failure_entry_points() -> [EntryPoint; 9] {
     ]
 }
 
-/// Every entry point this crate defines. `rt_need_preempt` is the engine's (D-057).
-#[must_use]
-pub fn entry_points() -> Vec<EntryPoint> {
-    let own = named![
+/// Those of memory, texts, errors and promises.
+fn core_entry_points() -> [EntryPoint; 32] {
+    named![
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_beside,
@@ -561,8 +561,14 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_await,
         rt_microtask_enqueue,
         rt_stack_check
-    ];
-    own.into_iter()
+    ]
+}
+
+/// Every entry point this crate defines. `rt_need_preempt` is the engine's (D-057).
+#[must_use]
+pub fn entry_points() -> Vec<EntryPoint> {
+    core_entry_points()
+        .into_iter()
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
@@ -576,6 +582,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(regex_entry_points())
         .chain(uri_entry_points())
         .chain(hash_entry_points())
+        .chain(weak_entry_points())
         .chain(symbol_entry_points())
         .collect()
 }

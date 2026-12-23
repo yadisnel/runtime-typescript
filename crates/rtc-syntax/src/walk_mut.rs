@@ -19,6 +19,9 @@ pub trait Change {
         Vec::new()
     }
 
+    /// Changes a statement of a list before its parts.
+    fn before_statement(&mut self, _stmt: &mut Stmt) {}
+
     /// Starts the members of a class, called `name` where it is declared.
     fn enter_class(&mut self, _name: Option<&Ident>, _class: &Class) {}
 
@@ -60,6 +63,9 @@ struct Walk<'f> {
 impl Walk<'_> {
     fn items(&mut self, items: &mut Vec<ModuleItem>) {
         for mut item in std::mem::take(items) {
+            if let ModuleItem::Stmt(stmt) = &mut item {
+                self.change.before_statement(stmt);
+            }
             let after = match &mut item {
                 ModuleItem::Stmt(Stmt::Decl(decl)) => self.decl(decl),
                 ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => self.decl(&mut export.decl),
@@ -90,6 +96,7 @@ impl Walk<'_> {
 
     fn stmts(&mut self, stmts: &mut Vec<Stmt>) {
         for mut stmt in std::mem::take(stmts) {
+            self.change.before_statement(&mut stmt);
             let after = if let Stmt::Decl(decl) = &mut stmt {
                 self.decl(decl)
             } else {

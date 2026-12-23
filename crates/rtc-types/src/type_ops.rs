@@ -73,6 +73,10 @@ impl Checker {
                 let args = args.into_iter().map(|a| self.settle_at(a, next)).collect();
                 self.types.intern(Type::Instance { generic, args })
             }
+            Type::Template { texts, parts } => {
+                let parts: Vec<TypeId> = parts.into_iter().map(|part| self.settle_at(part, next)).collect();
+                self.types.text_template(&texts, &parts).unwrap_or(well_known::STRING)
+            }
             Type::Array { element, readonly } => {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
@@ -125,9 +129,39 @@ impl Checker {
         if args.contains(&well_known::ERROR) {
             return Some(well_known::ERROR);
         }
+        if let ("Pick", [object, keys]) = (name, args)
+            && self.types.mentions_param(*object)
+            && let Some(picked) = self.picked(*object, *keys)
+        {
+            return Some(picked);
+        }
         args.iter()
             .any(|a| self.types.mentions_param(*a))
             .then(|| self.types.intern(Type::Utility { name: name.to_owned(), args: args.to_vec() }))
+    }
+
+    /// `Pick<object, keys>` over keys that are all known: each with `object[key]`, which may wait for a type parameter.
+    /// None for other keys, and when nothing is known of one of the properties.
+    fn picked(&mut self, object: TypeId, keys: TypeId) -> Option<TypeId> {
+        let names = self.types.literal_names(keys);
+        if names.len() < self.types.members(keys).len() {
+            return None;
+        }
+        let known = self.constraint_of(object);
+        let declared = self.types.declared_properties(known);
+        let mut properties = Vec::new();
+        for name in names {
+            let key = self.types.intern(Type::StringLiteral(name.clone()));
+            let ty = self.indexed_type(object, key);
+            if ty == well_known::ERROR {
+                return None;
+            }
+            let own = declared.iter().find(|property| property.name == name);
+            let mut picked = Property::new(&name, ty);
+            (picked.optional, picked.readonly) = own.map_or((false, false), |own| (own.optional, own.readonly));
+            properties.push(picked);
+        }
+        Some(self.types.object(properties, Vec::new()))
     }
 
     /// A utility type of the library with its arguments.
@@ -224,6 +258,12 @@ impl Checker {
             let Some(name) = template.name else { return keys };
             let names = self.types.substitute(name, &[(key, keys)]);
             return self.settle(names);
+        }
+        if let Type::Intersection(parts) = self.types.get(expanded).clone()
+            && self.types.waits(expanded)
+        {
+            let keys: Vec<TypeId> = parts.into_iter().map(|part| self.keyof(part)).collect();
+            return self.types.union(&keys);
         }
         if self.types.waits(expanded) {
             return self.deferred_keys(ty);
@@ -338,8 +378,7 @@ impl Checker {
         self.indexed_type(object, index)
     }
 
-    /// A template literal type: the union of the string literals its holes' literals make; `string` when a hole is
-    /// not a literal, the error type when a hole is an error.
+    /// A template literal type: the texts its holes make, the error type when a hole is an error.
     pub(crate) fn template_type(&mut self, template: &TsTplLitType) -> TypeId {
         let holes: Vec<TypeId> = template.types.iter().map(|ty| self.resolve(ty)).collect();
         let quasis: Vec<String> = template
@@ -350,25 +389,14 @@ impl Checker {
         for (part, hole) in template.types.iter().zip(&holes) {
             self.check_text(part, *hole);
         }
-        // Every text the holes' literals can make, one string literal each; a hole that is not a literal makes a
-        // string rt does not describe further.
-        let mut texts = vec![quasis.first().cloned().unwrap_or_default()];
-        for (hole, quasi) in holes.iter().zip(quasis.iter().skip(1)) {
-            if *hole == well_known::ERROR {
-                return well_known::ERROR;
-            }
-            let Some(parts) = self.literal_texts(*hole) else { return well_known::STRING };
-            if texts.len() * parts.len() > MAX_TEMPLATE_TEXTS {
-                let message = "Expression produces a union type that is too complex to represent.".to_owned();
-                self.report_official(2590, template.span, message);
-                return well_known::ERROR;
-            }
-            texts =
-                texts.iter().flat_map(|text| parts.iter().map(move |part| format!("{text}{part}{quasi}"))).collect();
+        if holes.contains(&well_known::ERROR) {
+            return well_known::ERROR;
         }
-        let literals: Vec<TypeId> =
-            texts.into_iter().map(|text| self.types.intern(Type::StringLiteral(text))).collect();
-        self.types.union(&literals)
+        self.types.text_template(&quasis, &holes).unwrap_or_else(|| {
+            let message = "Expression produces a union type that is too complex to represent.".to_owned();
+            self.report_official(2590, template.span, message);
+            well_known::ERROR
+        })
     }
 
     /// TS2322 at a part of a template type that has no text: an object, a symbol, `unknown`.
@@ -394,25 +422,7 @@ impl Checker {
         let at = part.span();
         self.report_numbered(crate::codes::NOT_ASSIGNABLE, 2322, at, message);
     }
-
-    /// The texts of a literal type or a union of them, as a template literal type writes them; `None` when a member
-    /// is not a literal.
-    fn literal_texts(&self, ty: TypeId) -> Option<Vec<String>> {
-        let mut texts = Vec::new();
-        for member in self.types.members(ty) {
-            match self.types.get(member) {
-                Type::Boolean => texts.extend(["false".to_owned(), "true".to_owned()]),
-                Type::Undefined => texts.push("undefined".to_owned()),
-                Type::Null => texts.push("null".to_owned()),
-                _ => texts.push(self.types.literal_text(member)?),
-            }
-        }
-        Some(texts)
-    }
 }
-
-/// The most string literals a template literal type is expanded to; past it, the type is too complex (TS2590).
-const MAX_TEMPLATE_TEXTS: usize = 100_000;
 
 /// A modifier of a mapped type applied to what the property had: `?` and `+?` set it, `-?` clears it.
 pub(crate) fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {

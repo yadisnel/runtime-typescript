@@ -115,6 +115,10 @@ impl ModuleCx<'_> {
     fn stored_part(&mut self, members: &[TypeId], span: Span) -> Lower<Type> {
         let mut stored = Type::Ptr;
         for member in members {
+            // `object & { a: 1 }` is an object with a property.
+            if self.structure(*member) == Checked::NonPrimitive {
+                continue;
+            }
             match self.value_type(*member, span)? {
                 Type::Ptr => {}
                 part => stored = part,
@@ -136,7 +140,7 @@ impl ModuleCx<'_> {
             Checked::Boolean | Checked::BooleanLiteral(_) => Type::I1,
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
             Checked::Native(native) => ir_type(native),
-            Checked::String | Checked::StringLiteral(_) => Type::Str,
+            Checked::String | Checked::Template { .. } | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
             Checked::Symbol => Type::Symbol,
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.
@@ -148,13 +152,15 @@ impl ModuleCx<'_> {
                 self.check_functions(&members, &stored, span)?;
                 self.union(&stored)
             }
-            Checked::Object { properties, calls } if properties.is_empty() && !calls.is_empty() => {
+            // The properties of a function live apart from it.
+            Checked::Object { calls, .. } if !calls.is_empty() => {
                 self.naming_itself(id, span, |cx| Ok(Type::Closure(Box::new(cx.signature(&cx.joined(&calls), span)?))))?
             }
-            Checked::NonPrimitive => Type::Ptr,
+            // A function is an `object` too.
+            Checked::NonPrimitive => self.union(&[Type::Ptr, any_closure()]),
             // A value is stored as the part that says how: the primitive of `string & { tag: 1 }`.
             Checked::Intersection(members) => self.stored_part(&members, span)?,
-            Checked::Object { properties, calls } if calls.is_empty() => {
+            Checked::Object { properties, .. } => {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {
                     // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
@@ -357,14 +363,14 @@ impl ModuleCx<'_> {
     pub fn fits(&self, member: &Type, target: &Type) -> bool {
         self.members(target).contains(member)
             || self.adapts(member, target)
-            || (matches!(member, Type::Closure(_)) && self.is_unknown(target))
+            || (matches!(member, Type::Closure(_)) && self.takes_any_object(target))
             || self.shows(member, target)
             || self.array_in(member, target).is_some()
             || self.fits_held(member, target)
             || self.adopts(member, target)
             || self.fits_view(member, target)
             || self.members(target).iter().any(|to| may_widen(member, to))
-            || (member.is_object() && self.is_unknown(target))
+            || (member.is_object() && self.takes_any_object(target))
             || (*member == Type::Ptr && self.takes_unknown_list(target))
             || (self.is_list(member) && self.members(target).contains(&Type::Ptr))
     }
@@ -407,14 +413,18 @@ impl ModuleCx<'_> {
     /// The type of a value whose type is not known: a union with a member for each way to hold one. An object is a
     /// `ptr`, and a function has a signature that no function of the program has, since nothing can call it.
     pub fn unknown(&mut self) -> Type {
-        let values = [Type::I1, Type::F64, Type::Str, Type::BigInt, Type::Symbol, Type::Ptr, any_closure()];
-        let members: Vec<Type> = values.into_iter().chain([Type::Null, Type::Undefined]).collect();
-        self.union(&members)
+        self.union(&unknown_members())
+    }
+
+    /// Whether `ty` holds the objects and the functions of any type: `unknown`, `object` and the unions with one.
+    pub fn takes_any_object(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Union(_)) && self.members(ty).contains(&any_closure())
     }
 
     /// Whether `ty` is [`Self::unknown`].
     pub fn is_unknown(&self, ty: &Type) -> bool {
-        matches!(ty, Type::Union(_)) && self.members(ty).contains(&any_closure())
+        let members = self.members(ty);
+        unknown_members().iter().all(|member| members.contains(member))
     }
 
     /// The text of `ty`, the same one in every module: the number of a shape or of a union is of this module only.
@@ -468,6 +478,12 @@ impl ModuleCx<'_> {
         });
         Type::Union(index(id))
     }
+}
+
+/// The ways to hold a value whose type is not known.
+fn unknown_members() -> [Type; 9] {
+    use Type::{BigInt, F64, I1, Null, Ptr, Str, Symbol, Undefined};
+    [I1, F64, Str, BigInt, Symbol, Ptr, any_closure(), Null, Undefined]
 }
 
 /// The type of a function in a value whose type is not known.
