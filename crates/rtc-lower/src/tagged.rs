@@ -26,14 +26,14 @@ impl ModuleCx<'_> {
 impl FunctionCx<'_, '_> {
     pub fn tagged_template(&mut self, expr: &Expr, tagged: &TaggedTpl) -> Lower<Value> {
         let tag = bare(&tagged.tag);
-        let texts = self.texts(&tagged.tpl)?;
+        let texts = self.texts(tag, &tagged.tpl)?;
         let argument = |expr| ExprOrSpread { spread: None, expr };
         let args: Vec<ExprOrSpread> = tagged.tpl.exprs.iter().cloned().map(argument).collect();
         self.call_with(expr, tag, &Arguments { args: &args, span: tagged.span, by_native: false, texts: Some(texts) })
     }
 
-    /// The array of the texts of `template`, the same one each time.
-    fn texts(&mut self, template: &Tpl) -> Lower<Value> {
+    /// The array of the texts of `template`, which goes to `tag`: the same one each time.
+    fn texts(&mut self, tag: &Expr, template: &Tpl) -> Lower<Value> {
         let array = Type::array(Type::Str);
         let file = self.cx.program().module(self.cx.file).map_or("", |m| m.name.as_str());
         let name = format!("{file}#@texts.{}", template.span.lo.0);
@@ -48,6 +48,7 @@ impl FunctionCx<'_, '_> {
         self.body.jump_with(join, known);
         self.body.go_to(first);
         let made = self.new_texts(template)?;
+        self.keep_automaton(tag, template);
         self.body.effect(Op::StoreGlobal { global, value: made });
         let done = self.int(Type::I1, 1);
         self.body.effect(Op::StoreGlobal { global: ready, value: done });
@@ -79,8 +80,8 @@ impl FunctionCx<'_, '_> {
         Ok(texts)
     }
 
-    fn list_of(&mut self, texts: &[Value]) -> Value {
-        // One more for the array of the texts as written.
+    /// An array of the heap with these strings, and room for one more: the array of the texts as written.
+    pub fn list_of(&mut self, texts: &[Value]) -> Value {
         let capacity = self.int(Type::I64, i64::from(index(texts.len() + 1)));
         let list = self.new_array(&Type::Str, capacity, Region::Heap);
         for text in texts {

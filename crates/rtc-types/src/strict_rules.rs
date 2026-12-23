@@ -442,13 +442,18 @@ impl<'a> Rules<'a> {
                 let gives_types = self.satisfies == 0;
                 for member in literal.members.iter().filter(|_| gives_types) {
                     if let rtc_swc::ast::TsTypeElement::TsIndexSignature(signature) = member {
-                        let message = "an index signature gives no fixed shape to the object".to_owned();
-                        self.emit_at("strict::index-signature", signature.span, message, "index signature".to_owned());
+                        self.index_signature(signature.span);
                     }
                 }
             }
             _ => {}
         }
+    }
+
+    /// An index signature (`strict::index-signature`).
+    fn index_signature(&mut self, at: Span) {
+        let message = "an index signature gives no fixed shape to the object".to_owned();
+        self.emit_at("strict::index-signature", at, message, "index signature".to_owned());
     }
 
     /// `Function` and `Object` as types (`strict::opaque-type`), and `Record` with keys that name no field
@@ -526,8 +531,7 @@ impl<'a> Visit<'a> for Rules<'a> {
             Decl::TsInterface(interface) => {
                 for member in &interface.body.body {
                     if let rtc_swc::ast::TsTypeElement::TsIndexSignature(signature) = member {
-                        let message = "an index signature gives no fixed shape to the object".to_owned();
-                        self.emit_at("strict::index-signature", signature.span, message, "index signature".to_owned());
+                        self.index_signature(signature.span);
                     }
                 }
             }
@@ -560,6 +564,12 @@ impl<'a> Visit<'a> for Rules<'a> {
 
     fn class(&mut self, class: &'a Class) {
         for member in &class.body {
+            if let rtc_swc::ast::ClassMember::TsIndexSignature(signature) = member {
+                // The typed arrays of `std/lang/` have elements, which the compiler reads by their index.
+                if !crate::lang::is_text_of_core(self.text) {
+                    self.index_signature(signature.span);
+                }
+            }
             if let rtc_swc::ast::ClassMember::Constructor(constructor) = member {
                 for param in &constructor.params {
                     match param {

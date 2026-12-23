@@ -18,12 +18,13 @@ fn same_kind(one: &Type, other: &Type) -> bool {
 }
 
 /// What `typeof` says of the values of `ty`, a member of a union, or the literal type they have.
-fn kind_name(ty: &Type) -> &'static str {
+pub(crate) fn kind_name(ty: &Type) -> &'static str {
     match ty {
         Type::I1 => "boolean",
         Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
         Type::Str => "string",
         Type::BigInt => "bigint",
+        Type::Symbol => "symbol",
         Type::Closure(_) => "function",
         Type::Null => "null",
         Type::Undefined | Type::Void => "undefined",
@@ -94,7 +95,7 @@ impl FunctionCx<'_, '_> {
         self.never(result.clone())
     }
 
-    fn is_no(&mut self, shown: &str) {
+    pub fn is_no(&mut self, shown: &str) {
         let shown = self.string(shown);
         self.call_runtime("rt_cast_fail", vec![shown]);
         self.body.end(Op::Unreachable);

@@ -96,10 +96,12 @@ O(n) once; the builder is reusable.
 ### `re`
 
 ```ts
-function re(strings: TemplateStringsArray, ...subs: never[]): Regex<Groups>;
+function re<Groups>(strings: TemplateStringsArray, ...subs: never[]): Regex<Groups>;
 ```
 
-Tagged template for a regular expression compiled at build time to a DFA when the pattern allows it (no backreferences or lookaround, and tables of 256 KiB or less) and to `regress` otherwise; named groups become the typed `Groups`. Flags go after a final `/` inside the template, for example ``re`\d+/gi` ``.
+Tagged template for a regular expression compiled at build time to a DFA when the pattern allows it (no backreferences or lookaround, and tables of 256 KiB or less) and to `regress` otherwise; named groups become the typed `Groups`. Flags go after a final `/` inside the template, for example ``re`\d+/gi` ``; any other `/` is a character of the pattern.
+
+The compiler gives `Groups` from the pattern, as an object with a property for each name: a `string` when the group takes part in every match, or else a `string | undefined`, as with ``re`(?<year>\d{4})(?<month>\d{2})?` ``. A name that is in several alternatives is one property. A type argument that is written has to take that object. A pattern with a wrong syntax is an error of `rt check`, with the number of the official compiler for a literal.
 
 ### `Regex`
 
@@ -107,7 +109,19 @@ Tagged template for a regular expression compiled at build time to a DFA when th
 private constructor();
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+A pattern with the flags of ECMAScript. It is made with `re` or with `Regex.compile`. The flag `g` changes nothing, because each method says how many matches it takes, and the object keeps no place between two calls.
+
+```ts
+interface RegexMatch<Groups> {
+  readonly text: string;
+  readonly index: i64;
+  readonly groups: Groups;
+}
+```
+
+`text` is what the pattern matched, `index` is the UTF-16 unit where it starts and `groups` has a property for each name, in the order of the pattern. A property is `undefined` when its group took no part.
+
+A search that takes more steps than the limit of 056 throws `RangeError` `ERR_REGEX_STEPS` in any of the methods.
 
 ### `Regex.compile`
 
@@ -115,7 +129,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 static compile(pattern: string, flags?: string): Regex<Record<never, never>>;
 ```
 
-Run-time compilation for patterns not known at build time; `SyntaxError` `ERR_REGEX_SYNTAX`.
+The pattern of a text that is known when the program runs. A pattern or a flag that is not valid throws `SyntaxError` `ERR_REGEX_SYNTAX`. The matches have no groups in `groups`, and `replace` and `split` do take them.
 
 ### `Regex.prototype.test`
 
@@ -123,7 +137,7 @@ Run-time compilation for patterns not known at build time; `SyntaxError` `ERR_RE
 test(s: string): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Whether the pattern matches somewhere in `s`.
 
 ### `Regex.prototype.find`
 
@@ -131,7 +145,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 find(s: string, from?: i64): RegexMatch<Groups> | null;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The first match from the UTF-16 unit `from` on, 0 by default, or `null`. A negative `from` is 0.
 
 ### `Regex.prototype.findAll`
 
@@ -139,7 +153,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 findAll(s: string): Iterator<RegexMatch<Groups>>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Every match in order. After an empty match the search goes on at the next unit, or at the next code point with the flag `u` or `v`.
 
 ### `Regex.prototype.captures`
 
@@ -147,7 +161,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 captures(s: string): Groups | null;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The groups of the first match, or `null` when there is none.
 
 ### `Regex.prototype.replace`
 
@@ -155,7 +169,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 replace(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string;
 ```
 
-First match.
+`s` with `by` in place of its first match. A text may have `$1`, `$<name>`, `$&`, `` $` ``, `$'` and `$$`, as in `String.prototype.replace`. A function receives the match.
 
 ### `Regex.prototype.replaceAll`
 
@@ -163,7 +177,7 @@ First match.
 replaceAll(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The same for every match.
 
 ### `Regex.prototype.split`
 
@@ -171,7 +185,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 split(s: string, limit?: i64): string[];
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The texts between the matches, and after each one the groups of its match, as `String.prototype.split` gives them. A group that took no part gives an empty text. With `limit` the list has at most that many texts; a negative one is no limit.
 
 ### `Regex.prototype.source`
 
@@ -179,7 +193,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 readonly source: string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The pattern, without the flags that follow the last `/` of a template.
 
 ### `Regex.prototype.flags`
 
@@ -187,7 +201,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 readonly flags: string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The flags as they were written.
 
 ### `graphemes`
 
@@ -384,10 +398,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `Template.compile`
 
 ```ts
-static compile<Vars>(source: string): Template<Vars>;
+static compile<Vars extends object>(source: string): Template<Vars>;
 ```
 
-Compiles a text template with `{{ name }}`, `{{#each items}}…{{/each}}`, `{{#if cond}}…{{else}}…{{/if}}` and filters `{{ value | upper }}`; with a literal or `comptime` source the template is checked against `Vars` at build time (`text::template-var`).
+Compiles a text template with `{{ name }}`, `{{#each items}}…{{/each}}`, `{{#if cond}}…{{else}}…{{/if}}` and filters `{{ value | upper }}`; with a literal or `comptime` source the template is checked against `Vars` at build time (`text::template-var`). A template that is wrong throws a `SyntaxError` `ERR_TEMPLATE`.
+
+- A variable is a name or several with dots, `customer.name`. The first name is a field of the element of the nearest `{{#each}}` that has it, or else of `Vars`; `this` is that element, or `Vars` outside every `{{#each}}`. The fields are those that the object itself has, so a getter of its class is not one.
+- `{{ value }}` writes nothing for `null`, `undefined` and a field that the object does not have.
+- `{{#if value}}` tests it as the `if` of the language does.
+- `{{#each items}}` goes over an array. Both blocks can have an `{{else}}`: the one of `{{#each}}` is for an array without elements, and for a value that is not an array.
+- The filters are `lower`, `title`, `trim` and `upper`, applied from left to right as in `{{ name | trim | upper }}`.
+- A `{{` always starts a tag, and any other brace is text.
 
 ### `Template.prototype.render`
 

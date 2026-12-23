@@ -10,6 +10,10 @@
 - The name of a function with overloads has the type of those. `implementation_at(file, span)` gives the type of the
   function that implements them, `overload_at(file, span)` the overload that a call or a `new` goes through, and
   `ClassIr::overloads` the construct signatures of a class whose constructor has several.
+- A call of a member of an array, a string or another value of the library whose receiver may also be some other object
+  stays as it is written. `kinds_at(file, span)` gives what it runs for each type of the library that the receiver may be
+  of: that type, the function of `std/lang/` with its type arguments, or no function for the `push` of an array.
+  `rtc_types::lists::Lists` says whether an object type takes a list and which primitives it takes.
 - Spans are kept on every node for diagnostics and `.rt_lines`.
 - The IR has the program as it was written, which is what the linter, the language server and every message read. The
   compiler reads `Checked::link`, where a call of a member of the language core is a call of its function in `std/lang/`

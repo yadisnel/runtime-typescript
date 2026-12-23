@@ -22,6 +22,11 @@ const fn values(alphabet: &[u8; 64]) -> [u8; 256] {
     table
 }
 
+/// The characters of an alphabet, and the value or the mark of each character.
+pub(crate) const fn tables(url: bool) -> (&'static [u8; 64], &'static [u8; 256]) {
+    if url { (URL, &URL_VALUES) } else { (STANDARD, &STANDARD_VALUES) }
+}
+
 /// What [`decode`] accepts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Options {
@@ -53,7 +58,7 @@ pub fn decode(text: &[u8], options: Options) -> Result<Vec<u8>, Malformed> {
 
 fn decode_with(text: &[u8], options: Options, platform: Platform) -> Result<Vec<u8>, Malformed> {
     let Options { url, strict } = options;
-    let (alphabet, values) = if url { (URL, &URL_VALUES) } else { (STANDARD, &STANDARD_VALUES) };
+    let (alphabet, values) = tables(url);
     let rules = Rules { values, skips: !strict, padded: strict && !url, canonical: strict };
     groups::decode(text, SHAPE, rules, |text, out| platform.decode64(text, out, alphabet, values))
         .map_err(|at| Malformed { format: Format::Base64, at })

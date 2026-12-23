@@ -24,12 +24,7 @@ impl Checker {
             return *param;
         }
         let param = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
-        self.type_params.push(TypeParamInfo {
-            name: "this".to_owned(),
-            default: None,
-            is_const: false,
-            is_infer: false,
-        });
+        self.type_params.push(TypeParamInfo { name: "this".to_owned(), is_const: false, is_infer: false });
         let ty = self.types.intern(Type::Param(param));
         self.types.set_name(ty, "this");
         let args = self.types.generic_params(generic).into_iter().map(|p| self.types.intern(Type::Param(p))).collect();
@@ -162,7 +157,7 @@ impl Checker {
         let params = self.types.generic_params(generic);
         let mut map: Vec<(u32, TypeId)> = Vec::new();
         for (i, param) in params.into_iter().enumerate() {
-            let default = self.type_param(param).default.unwrap_or(well_known::UNKNOWN);
+            let default = self.types.type_default(param).unwrap_or(well_known::UNKNOWN);
             let ty = args.get(i).copied().unwrap_or_else(|| self.types.substitute(default, &map));
             map.push((param, ty));
         }

@@ -1,15 +1,16 @@
 //! Reads the calls of a function: what each one calls, by name, by the type of its receiver or by value, and the
 //! accesses to members that run an accessor.
 
-use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, SuperProp};
+use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, TaggedTpl};
 use rtc_types::intern::{Type, TypeId};
+use rtc_types::lang_kinds::PUSH;
 
-use crate::escape::facts::is_core_value;
+use crate::escape::facts::{is_core_value, may_be_text};
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
 use crate::model::{
-    Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel, super_name,
+    Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel,
 };
 use crate::natives::{self, Arguments, Native, Returned};
 use crate::templates;
@@ -17,6 +18,8 @@ use crate::uses::CallForm;
 
 /// The method that gives what `JSON.stringify` writes in place of an object.
 const TO_JSON: &str = "toJSON";
+/// The property with the word that the text of an object has.
+const TO_STRING_TAG: &str = "[Symbol.toStringTag]";
 
 impl<'p> Lower<'_, 'p> {
     /// The call `form`; the node of its result.
@@ -51,23 +54,36 @@ impl<'p> Lower<'_, 'p> {
             CallForm::New(_) => return None,
         };
         let (callees, this) = self.callees(callee);
-        let mut arguments = self.arguments(arguments);
-        if let CallForm::Tagged(tagged) = form {
-            // The strings come first: a frozen array made once.
-            arguments.push(Argument { value: self.global, spread: false, ty: None });
-            for expr in &tagged.tpl.exprs {
-                arguments.extend(self.argument(expr, false));
-            }
-        }
-        if let (Some(Named::Native(name)), Some(first)) = (self.model.named(self.file, callee), arguments.first()) {
-            self.implied_by(&name, first.value, first.ty);
-        }
-        let rest = self.rest(&callees, self.type_of(callee));
+        let arguments = match form {
+            CallForm::Tagged(tagged) => self.tagged_arguments(tagged),
+            _ => self.arguments(arguments),
+        };
+        let text = match (self.model.named(self.file, callee), arguments.first()) {
+            (Some(Named::Native(name)), Some(first)) => self.implied_by(&name, first.value, first.ty),
+            _ => None,
+        };
+        let of_kinds = this.map(|this| self.calls_of_kinds(this, &arguments, node)).unwrap_or_default();
+        // A callee of several function types passes its arguments through one signature.
+        let ty = self.model.program.union_signature(self.file, node.span()).or_else(|| self.type_of(callee));
+        let rest = self.rest(&callees, ty);
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
         let thrown = self.thrown;
         self.push(Op::Call(CallOp { callees, this, arguments, rest, result, thrown, join }));
+        for given in text.into_iter().chain(of_kinds) {
+            self.push(Op::Flow(given, result));
+        }
         Some(result)
+    }
+
+    /// The arguments of the function of a tagged template.
+    fn tagged_arguments(&mut self, tagged: &'p TaggedTpl) -> Vec<Argument> {
+        // The strings come first: a frozen array made once.
+        let mut arguments = vec![Argument { value: self.global, spread: false, ty: None }];
+        for expr in &tagged.tpl.exprs {
+            arguments.extend(self.argument(expr, false));
+        }
+        arguments
     }
 
     /// Whether the code of the call may make the text, in place of the function.
@@ -77,6 +93,32 @@ impl<'p> Lower<'_, 'p> {
             let info = &self.model.functions[*id];
             templates::makes_text(self.model.program, info.node.file, &info.name)
         })
+    }
+
+    /// The calls of what the one at `node` runs when its receiver `this`, their first argument, is a value of the
+    /// library; the nodes of their results.
+    fn calls_of_kinds(&mut self, this: Var, arguments: &[Argument], node: Node) -> Vec<Var> {
+        let kinds = self.model.program.kinds_at(self.file, node.span());
+        let functions: Vec<FunctionId> =
+            kinds.iter().filter_map(|kind| kind.symbol.and_then(|symbol| self.model.function_of(symbol))).collect();
+        let mut results = Vec::new();
+        if let Some(push) = kinds.iter().find(|kind| kind.symbol.is_none()).and_then(|_| natives::method(PUSH)) {
+            let (result, thrown) = (self.var(), self.thrown);
+            let callees = vec![CalleeOp::Native(push)];
+            let (this, arguments, join) = (Some(this), arguments.to_vec(), Join::Floating);
+            self.push(Op::Call(CallOp { callees, this, arguments, rest: None, result, thrown, join }));
+        }
+        for function in functions {
+            let receiver = Argument { value: this, spread: false, ty: None };
+            let arguments = [receiver].into_iter().chain(arguments.iter().copied()).collect();
+            let rest = rest_position(self.model, function);
+            let arguments = self.packed(arguments, rest, node);
+            let (callees, result, thrown) = (vec![CalleeOp::Functions(vec![function])], self.var(), self.thrown);
+            let join = Join::Floating;
+            self.push(Op::Call(CallOp { callees, this: None, arguments, rest, result, thrown, join }));
+            results.push(result);
+        }
+        results
     }
 
     /// The position of the rest parameter of what a call calls, whose type is `ty`: the caller goes by the type, which
@@ -171,11 +213,7 @@ impl<'p> Lower<'_, 'p> {
             return self.member_callees(callee, member);
         }
         if let Expr::SuperProp(property) = peel(callee) {
-            let name = match &property.prop {
-                SuperProp::Ident(_) => super_name(&property.prop),
-                SuperProp::Computed(_) => None,
-            };
-            let found = name.and_then(|name| {
+            let found = self.model.super_name(self.file, &property.prop).and_then(|name| {
                 self.base()?.1.and_then(|base| self.model.method(base, &name, FunctionKind::Method, false)?.function)
             });
             let callee = found.map_or(CalleeOp::Native(natives::OPAQUE), |f| CalleeOp::Functions(vec![f]));
@@ -306,7 +344,9 @@ impl<'p> Lower<'_, 'p> {
 
     /// `new callee(…)`.
     fn construct(&mut self, callee: &'p Expr, arguments: Vec<Argument>, node: Node) -> Var {
-        let (callee, kind) = match self.model.named(self.file, callee) {
+        let named = self.model.named(self.file, callee);
+        let class = if let Some(Named::Class(class)) = named { Some(class) } else { None };
+        let (callee, kind) = match named {
             Some(Named::Class(class)) => match &self.model.classes[class] {
                 Some(info) => (CalleeOp::Functions(vec![info.constructor]), AllocationKind::Instance),
                 None => (CalleeOp::Native(natives::OPAQUE), AllocationKind::Native),
@@ -325,6 +365,10 @@ impl<'p> Lower<'_, 'p> {
         let (this, thrown) = ((!is_native).then_some(made), self.thrown);
         let join = Join::Floating;
         self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, result, thrown, join }));
+        if class.is_some_and(|class| self.model.has_then(class)) {
+            // A microtask may call its `then`.
+            self.push(Op::Raise(made, Level::Core, Reason::Native, true));
+        }
         made
     }
 
@@ -410,6 +454,11 @@ impl<'p> Lower<'_, 'p> {
         } else if methods.is_empty() {
             return None;
         }
+        Some(self.run_on(this, callees))
+    }
+
+    /// Calls `callees` on `this` without arguments; the node of the result.
+    fn run_on(&mut self, this: Var, callees: Vec<CalleeOp>) -> Var {
         let (thrown, result) = (self.thrown, self.var());
         self.push(Op::Call(CallOp {
             callees,
@@ -420,13 +469,16 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join: Join::Awaited,
         }));
-        Some(result)
+        result
     }
 
-    /// What the function `name` of the library calls of its first argument `value`.
-    fn implied_by(&mut self, name: &str, value: Var, ty: Option<TypeId>) {
+    /// What the function `name` of the library calls of its first argument `value`; gives the text of `textOf`.
+    fn implied_by(&mut self, name: &str, value: Var, ty: Option<TypeId>) -> Option<Var> {
         match name {
-            "textOf" | "toNumber" => self.convert(value, ty),
+            "textOf" => return Some(self.convert(value, ty)),
+            "toNumber" => {
+                self.convert(value, ty);
+            }
             // Any object inside may have a `toJSON` or a getter, which may keep it.
             "toJsonText" if self.facts.runs_in_json(self.model) => {
                 self.push(Op::Raise(value, Level::Core, Reason::Native, true));
@@ -453,15 +505,27 @@ impl<'p> Lower<'_, 'p> {
             }
             _ => {}
         }
+        None
     }
 
-    /// `value` turned into a text or a number.
-    pub fn convert(&mut self, value: Var, ty: Option<TypeId>) {
+    /// `value` turned into a text or a number: itself when it is a string, or what its method gives.
+    pub fn convert(&mut self, value: Var, ty: Option<TypeId>) -> Var {
+        let text = self.var();
+        if may_be_text(self.model, ty) {
+            self.push(Op::Flow(value, text));
+        }
         if !is_core_value(self.model, ty) {
             for name in ["toString", "valueOf", "[Symbol.toPrimitive]"] {
-                self.implicit(value, ty, name);
+                if let Some(given) = self.implicit(value, ty, name) {
+                    self.push(Op::Flow(given, text));
+                }
+            }
+            let tags = self.facts.methods(self.model, ty, TO_STRING_TAG, FunctionKind::Getter);
+            if !tags.is_empty() {
+                self.run_on(value, vec![CalleeOp::Functions(tags)]);
             }
         }
+        text
     }
 
     /// An element of `source`, which a `for…of`, a spread, an array pattern or a `yield*` goes over.

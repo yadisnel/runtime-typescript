@@ -1,6 +1,8 @@
 //! The constants a compiler writes in read-only memory: the bytes of a string and of a `bigint` as the runtime reads
 //! them, with immortal headers (011 FR-010). An image starts at a multiple of 16.
 
+use std::ptr::NonNull;
+
 use rt_gc::header::Header;
 use rt_gc::object::kind;
 use rt_jsnum::bigint::BigInt;
@@ -24,6 +26,30 @@ pub fn string(text: &[u8]) -> Result<Vec<u8>, StringError> {
     out.extend(0_u64.to_le_bytes());
     out.extend(text);
     Ok(out)
+}
+
+/// The object of some bytes of the runtime, after their length. No value of the program has this kind.
+#[must_use]
+pub fn bytes(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Header::immortal(kind::RAW).bits().to_le_bytes().to_vec();
+    out.extend((bytes.len() as u64).to_le_bytes());
+    out.extend(bytes);
+    out
+}
+
+/// The bytes of the object that [`bytes`] makes.
+///
+/// # Safety
+///
+/// `object` is one in read-only memory, which lasts as long as the program.
+#[must_use]
+pub unsafe fn constant_bytes(object: NonNull<u8>) -> &'static [u8] {
+    // SAFETY: the length and the bytes are after the header, which has the size of a word.
+    unsafe {
+        let length = object.add(size_of::<Header>()).cast::<u64>().read();
+        let first = object.add(size_of::<Header>() + size_of::<u64>());
+        std::slice::from_raw_parts(first.as_ptr(), usize::try_from(length).unwrap_or_default())
+    }
 }
 
 /// A `bigint` constant.

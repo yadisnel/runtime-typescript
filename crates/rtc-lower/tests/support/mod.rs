@@ -32,6 +32,8 @@ pub struct Promise {
     of: String,
     settled: Option<Result<Data, Data>>,
     waiting: Vec<(String, Data)>,
+    /// The list of what follows it while it stands for an object with a `then`.
+    followers: Option<Data>,
 }
 
 /// An object: the names of its shape and of the shapes it extends, and its fields by name, since a cast shows it through
@@ -131,6 +133,7 @@ impl<'p> Machine<'p> {
         let mut promise = promise.borrow_mut();
         if promise.settled.is_none() {
             promise.settled = Some(with);
+            promise.followers = None;
             self.microtasks.borrow_mut().extend(promise.waiting.drain(..));
         }
     }
@@ -669,7 +672,9 @@ impl Frame<'_, '_> {
                 return Data::Promise(Rc::new(RefCell::new(promise)));
             }
             Op::PromiseOf { promise, value } => {
-                return Data::Int(i64::from(self.promise(*promise).borrow().of == *value));
+                let Data::Promise(promise) = self.get(*promise) else { return Data::Int(0) };
+                let is_one = value.as_ref().is_none_or(|value| promise.borrow().of == *value);
+                return Data::Int(i64::from(is_one));
             }
             Op::PromiseResolve { promise, value } => {
                 let value = value.map_or(Data::Unit, |value| self.get(value));
@@ -758,6 +763,11 @@ impl Frame<'_, '_> {
                 }
                 _ => -1,
             }),
+            "rt_promise_adopt" => {
+                self.promise(args[0]).borrow_mut().followers = Some(self.get(args[1]));
+                Data::Unit
+            }
+            "rt_promise_followers" => self.promise(args[0]).borrow().followers.clone().unwrap_or(Data::Unit),
             "rt_value_is_array" => Data::Int(i64::from(match self.get(args[0]) {
                 Data::Array(_) => true,
                 Data::Object(object) => object.shapes.iter().any(|shape| shape.starts_with("@tuple.")),

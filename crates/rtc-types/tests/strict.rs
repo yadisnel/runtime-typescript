@@ -305,6 +305,7 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const map: { [K in string]: number } = {};\n", "strict::index-signature", 1, 19),
     ("export const map: { [K in \"a\"]: number } = { a: 1 };\n", "", 0, 0),
     ("export const map = { a: 1 } satisfies { [K in string]: number };\n", "", 0, 0),
+    ("export class Table {\n  readonly [k: string]: number;\n}\n", "strict::index-signature", 2, 3),
     ("import fs = require(\"fs\");\nexport { fs };\n", "strict::require", 1, 1),
     ("const value = 1;\nexport = value;\n", "strict::require", 2, 1),
     (
@@ -361,6 +362,12 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ),
     (
         "class Named {\n  toString(): string {\n    return \"n\";\n  }\n}\nexport const text = String(new Named());\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class Tagged {\n  readonly [Symbol.toStringTag] = \"t\";\n}\nexport const text = String(new Tagged());\n",
         "",
         0,
         0,
@@ -434,4 +441,15 @@ fn each_form_of_a_rule_reports_where_its_construct_is() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn the_typed_arrays_of_std_may_have_elements() {
+    let text = rtc_types::text_of("rt:lang/typed_array.ts");
+    let signatures = |text: &str| {
+        let found = diagnostics(&[("../lang/typed_array.ts".to_owned(), text.to_owned())]);
+        found.iter().filter(|d| d.0 == "strict::index-signature").count()
+    };
+    assert_eq!(signatures(text), 0);
+    assert_eq!(signatures(&text.replacen("Kind extends", "Kind  extends", 1)), 1);
 }

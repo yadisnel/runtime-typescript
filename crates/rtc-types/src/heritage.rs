@@ -241,7 +241,7 @@ impl Checker {
         }
         let params = self.classes[id as usize].construct.type_params.clone();
         let most = params.len();
-        let least = params.iter().filter(|param| self.type_param(**param).default.is_none()).count();
+        let least = params.iter().filter(|param| self.types.type_default(**param).is_none()).count();
         let name = self.classes[id as usize].name.clone();
         let end = class.super_type_params.as_ref().map_or(base.span().hi, |args| args.span.hi);
         let at = Span { lo: base.span().lo, hi: end };

@@ -5,16 +5,21 @@
 
 import { from$1 } from "./array.ts";
 import {
+  adoptPromise,
   detached,
   elementAt,
   fulfilPromise,
-  isPromise,
+  followersOf,
+  forward,
   listOf,
   pendingPromise,
+  promiseOf,
   rejectPromise,
   retyped,
   valuesOf,
 } from "./native.ts";
+
+const CYCLE = "Chaining cycle detected for promise #<Promise>";
 
 /** The two functions that settle a promise; only the first call of either does anything. */
 interface Resolvers<T> {
@@ -43,16 +48,137 @@ async function follow<T>(made: Promise<T>, value: Promise<T>): Promise<void> {
 }
 
 function settle<T>(made: Promise<T>, value: T | PromiseLike<T>): void {
-  if (!isPromise(value)) {
+  const followed = promiseOf<T | PromiseLike<T>, T>(value);
+  if (!followed) {
     fulfilPromise(made, retyped(value));
     return;
   }
-  const followed: Promise<T> = retyped(value);
   if (followed === made) {
-    rejectPromise(made, new TypeError("Chaining cycle detected for promise #<Promise>"));
+    rejectPromise(made, new TypeError(CYCLE));
     return;
   }
-  detached(follow(made, followed));
+  if (!forward(made, followed)) {
+    detached(follow(made, followed));
+  }
+}
+
+/** Something that is settled at the same time as the promise that stands for an object with a `then`. */
+interface Follower {
+  resolve: (value: unknown) => void;
+  reject: (reason: unknown) => void;
+}
+
+/** The `then` of an object of the program, with the object as its `this`. */
+type Then = (resolve: (value: unknown) => void, reject: (reason: unknown) => void) => void;
+
+/** Rejects `made`, which stands for an object with a `then`, and what follows it. */
+function refuseAll(made: Promise<unknown>, followers: readonly Follower[], reason: unknown): void {
+  try {
+    throw reason;
+  } catch (error) {
+    rejectPromise(made, error);
+    for (const follower of followers) {
+      follower.reject(error);
+    }
+  }
+}
+
+/** Settles `made`, which stands for an object with a `then`, and what follows it, with what its `then` gives. */
+function settleAll(made: Promise<unknown>, followers: readonly Follower[], value: unknown): void {
+  const inner: Promise<unknown> | undefined = promiseOf(value);
+  if (!inner) {
+    fulfilPromise(made, value);
+    for (const follower of followers) {
+      try {
+        follower.resolve(value);
+      } catch (error) {
+        follower.reject(error);
+      }
+    }
+    return;
+  }
+  if (inner === made) {
+    refuseAll(made, followers, new TypeError(CYCLE));
+    return;
+  }
+  const others = followersOf<Follower[]>(inner);
+  if (others) {
+    others.push({
+      resolve: (given) => settleAll(made, followers, given),
+      reject: (reason) => refuseAll(made, followers, reason),
+    });
+    return;
+  }
+  detached(followAll(made, followers, inner));
+}
+
+async function followAll(
+  made: Promise<unknown>,
+  followers: readonly Follower[],
+  value: Promise<unknown>,
+): Promise<void> {
+  await undefined;
+  let given: unknown;
+  try {
+    given = await value;
+  } catch (error) {
+    refuseAll(made, followers, error);
+    return;
+  }
+  settleAll(made, followers, given);
+}
+
+/** Calls `then` in a microtask of its own; only the first call of the functions it gets does anything. */
+async function start(then: Then, made: Promise<unknown>, followers: readonly Follower[]): Promise<
+  void,
+> {
+  await undefined;
+  let isResolved = false;
+  const reject = (reason: unknown): void => {
+    if (!isResolved) {
+      isResolved = true;
+      refuseAll(made, followers, reason);
+    }
+  };
+  try {
+    then(
+      (value) => {
+        if (!isResolved) {
+          isResolved = true;
+          settleAll(made, followers, value);
+        }
+      },
+      reject,
+    );
+  } catch (error) {
+    reject(error);
+  }
+}
+
+/** The promise that stands for an object of the program with this `then`. The compiler calls it. */
+export function adopted(then: Then): Promise<unknown> {
+  const made: Promise<unknown> = pendingPromise();
+  const followers: Follower[] = [];
+  adoptPromise(made, followers);
+  detached(start(then, made, followers));
+  return made;
+}
+
+/**
+ * Whether `value` stands for an object with a `then` that has not settled it yet: these functions run when it does. The
+ * compiler calls it.
+ */
+export function forwarded(
+  value: Promise<unknown>,
+  resolve: (value: unknown) => void,
+  reject: (reason: unknown) => void,
+): boolean {
+  const followers = followersOf<Follower[]>(value);
+  if (!followers) {
+    return false;
+  }
+  followers.push({ resolve, reject });
+  return true;
 }
 
 export function withResolvers<T>(): Resolvers<T> {
@@ -98,8 +224,9 @@ export function resolve$0(): Promise<void> {
 }
 
 export function resolve<Self, Made>(value: Self): Promise<Made> {
-  if (isPromise(value)) {
-    return retyped(value);
+  const followed = promiseOf<Self, Made>(value);
+  if (followed) {
+    return followed;
   }
   const promise = pendingPromise<Made>();
   fulfilPromise(promise, retyped(value));

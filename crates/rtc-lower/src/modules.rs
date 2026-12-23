@@ -55,6 +55,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
+        lists: RefCell::default(),
         marks: RefCell::default(),
     };
     let mut out = Lowered::default();
@@ -132,6 +133,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         class_shapes: HashMap::new(),
         env: Env::new(),
         made: HashSet::new(),
+        short_names: HashMap::new(),
         adapters: HashMap::new(),
         open_types: Vec::new(),
         holders: HashMap::new(),
@@ -216,10 +218,10 @@ impl ModuleCx<'_> {
         let Some(source) = Source::function(function) else { return Ok(()) };
         let shared = self.shared;
         let instances = shared.functions.get(&symbol).and_then(|id| shared.instances.functions.get(id));
-        let own = shared.functions.get(&symbol).map_or(0, |id| shared.model.functions[*id].type_params.len());
+        let id = shared.functions.get(&symbol).copied();
         for (env, name) in instances.into_iter().flatten() {
             self.runs_through(&source)?;
-            let ty = self.instantiated(self.program().symbols[symbol].ty, env, own);
+            let ty = self.instantiated(self.program().symbols[symbol].ty, env, id);
             self.env.clone_from(env);
             let done = functions::lower(self, name.clone(), &source, ty, None);
             self.env.clear();
@@ -236,9 +238,7 @@ impl ModuleCx<'_> {
         if function.cx.shared.model.waits_at_top(module.file) {
             function.wait_in(module.ast.span)?;
         }
-        for item in &module.ast.body {
-            function.item(item, module)?;
-        }
+        function.items(&module.ast.body, module)?;
         function.body.end(Op::Return(None));
         let done = function.finish(module.ast.span)?;
         self.out.functions.insert(position, done);
@@ -247,6 +247,17 @@ impl ModuleCx<'_> {
 }
 
 impl FunctionCx<'_, '_> {
+    /// The statements `items` of the module; what follows a `using` runs before it disposes of its value.
+    fn items(&mut self, items: &[ModuleItem], module: &ModuleIr) -> Lower<()> {
+        for (at, item) in items.iter().enumerate() {
+            if let ModuleItem::Stmt(Stmt::Decl(Decl::Using(using))) = item {
+                return self.using(using, &|f| f.items(&items[at + 1..], module));
+            }
+            self.item(item, module)?;
+        }
+        Ok(())
+    }
+
     fn item(&mut self, item: &ModuleItem, module: &ModuleIr) -> Lower<()> {
         match item {
             ModuleItem::Stmt(stmt) => self.stmt(stmt),
