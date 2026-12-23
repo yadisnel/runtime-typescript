@@ -7,4 +7,4 @@
 pub mod locale;
 pub mod regexp;
 pub mod string;
-mod wtf8;
+pub mod wtf8;

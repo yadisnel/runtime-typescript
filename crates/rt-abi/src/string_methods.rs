@@ -49,6 +49,18 @@ pub(crate) fn new_string(text: &[u8], region: Region) -> Made {
     Ok(unsafe { NonNull::new_unchecked(literal) })
 }
 
+/// The array of the strings with these texts.
+pub(crate) fn list_of<T: AsRef<[u8]>>(texts: &[T], region: Region) -> Made {
+    let count = i64::try_from(texts.len()).unwrap_or(i64::MAX);
+    let list = Heap::root(new_array(kind::ARRAY, POINTERS, count, region)?);
+    for text in texts {
+        let string = new_string(text.as_ref(), region)?;
+        // SAFETY: the array has room for a string of each text.
+        unsafe { push(list.object(), string) };
+    }
+    Ok(list.object())
+}
+
 /// The string of one code point, a lone surrogate included.
 fn of_code_point(code_point: u32, region: Region) -> Made {
     let mut text = Vec::with_capacity(4);
@@ -370,15 +382,14 @@ impl<'a> Str<'a> {
             matches.starts.retain(|start| (1..self.units as usize).contains(start));
         }
         let count = if by_unit && self.units == 0 { 0 } else { limit.min(matches.starts.len() + 1) };
-        let list = Heap::root(new_array(kind::ARRAY, POINTERS, i64::try_from(count).unwrap_or(i64::MAX), region)?);
         let mut done = 0;
-        for start in matches.starts.iter().copied().chain([self.end(&matches)]).take(count) {
-            let string = new_string(&self.between(&matches, done..start), region)?;
-            // SAFETY: the array made above has room for `count` strings.
-            unsafe { push(list.object(), string) };
+        let ends = matches.starts.iter().copied().chain([self.end(&matches)]).take(count);
+        let parts = ends.map(|start| {
+            let part = self.between(&matches, done..start);
             done = start + matches.length;
-        }
-        Ok(list.object())
+            part
+        });
+        list_of(&parts.collect::<Vec<_>>(), region)
     }
 
     /// `s.toLowerCase()`, or `s.toUpperCase()` with `upper`.

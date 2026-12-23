@@ -13,7 +13,7 @@ use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
-use crate::math::OPERATIONS;
+use crate::math::{CONVERSIONS, OPERATIONS};
 use crate::runtime;
 
 /// The arguments a call writes.
@@ -129,6 +129,7 @@ impl FunctionCx<'_, '_> {
                 self.undefined()
             }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
+            _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
             _ => return self.native_function(name, &args, arguments.span),
         };
