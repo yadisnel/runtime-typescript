@@ -36,6 +36,8 @@ pub mod start;
 pub mod steer;
 #[cfg(target_os = "linux")]
 mod submit;
+#[cfg(target_os = "linux")]
+mod turns;
 
 #[cfg(target_os = "linux")]
 pub use blocking::{BlockingError, spawn_blocking};
@@ -57,6 +59,8 @@ pub use run::{CoreId, core_count, core_id, probe};
 pub use sendfile::sendfile;
 #[cfg(target_os = "linux")]
 pub use submit::submit_to;
+#[cfg(target_os = "linux")]
+pub use turns::{Owner, turn};
 
 /// Installs the engine's per-core allocator as the global allocator of an executable (002 FR-006).
 /// Only the executables built by `rt build` invoke it; the compiler and the CLI keep the system

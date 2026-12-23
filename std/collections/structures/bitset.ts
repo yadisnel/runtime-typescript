@@ -80,7 +80,7 @@ export class BitSet {
   }
 
   /** The positions of the bits that are set, in ascending order. */
-  ones(): Iterator<i64> {
+  ones(): IteratorObject<i64> {
     return new Ones(this.words);
   }
 
@@ -110,11 +110,12 @@ export class BitSet {
 }
 
 /** The positions of the bits that are set in `words`. */
-class Ones implements Iterator<i64> {
+class Ones extends Iterator<i64> {
   private at: i64 = 0;
   private word: i64;
 
   constructor(private readonly words: readonly i64[]) {
+    super();
     this.word = lengthOf(words) > 0 ? elementAt(words, 0) : 0;
   }
 

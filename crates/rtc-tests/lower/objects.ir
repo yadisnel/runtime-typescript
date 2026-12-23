@@ -268,14 +268,14 @@ fn @main.ts#run() -> str span(main.ts:55:8) {
     local out v208
     local out v234
     local out v253
-    local out v296
+    local out v298
     local before v43
     local spread v80
     local plain v118
     local bare v142
     local strict v237
-    local size v254
-    local nested v259
+    local size v255
+    local nested v261
 block0:
     v0 = alloc_stack struct<0> span(56:16)
     v1 = fconst.f64 7.0 span(56:22)
@@ -631,62 +631,64 @@ block32(v173: f64):
     v252 = iconst.i8 1 span(77:3)
     v253 = call_runtime rt_string_concat(v234, v251, v252)
     v254 = fconst.f64 3.0 span(78:16)
-    v255 = alloc_stack struct<8> span(79:18)
-    store_field v255, 0, v254
-    v256 = alloc_arena struct<9> span(79:33)
-    v257 = make_closure @main.ts#run.@arrow span(79:42)
-    store_field v256, 0, v257 span(79:33)
-    v258 = cast.ptr v256
-    store_field v255, 1, v258 span(79:18)
-    v259 = cast.ptr v255
-    v260 = strconst ";" span(80:10)
-    v261 = cast.struct<8> v259 span(80:14)
-    v262 = load_field v261, 1
-    v263 = cast.struct<9> v262
-    v264 = load_field v263, 0
-    v265 = cast.struct<8> v259 span(80:33)
+    v255 = iconst.i64 3 span(78:3)
+    v256 = alloc_stack struct<8> span(79:18)
+    v257 = sitof.f64 v255 span(79:20)
+    store_field v256, 0, v257 span(79:18)
+    v258 = alloc_arena struct<9> span(79:33)
+    v259 = make_closure @main.ts#run.@arrow span(79:42)
+    store_field v258, 0, v259 span(79:33)
+    v260 = cast.ptr v258
+    store_field v256, 1, v260 span(79:18)
+    v261 = cast.ptr v256
+    v262 = strconst ";" span(80:10)
+    v263 = cast.struct<8> v261 span(80:14)
+    v264 = load_field v263, 1
+    v265 = cast.struct<9> v264
     v266 = load_field v265, 0
-    v267 = call_indirect v264(v266) span(80:14)
-    v268 = iconst.i32 10 span(80:10)
-    v269 = iconst.i8 1
-    v270 = call_runtime rt_number_to_string(v267, v268, v269)
+    v267 = cast.struct<8> v261 span(80:33)
+    v268 = load_field v267, 0
+    v269 = call_indirect v266(v268) span(80:14)
+    v270 = iconst.i32 10 span(80:10)
     v271 = iconst.i8 1
-    v272 = call_runtime rt_string_concat(v260, v270, v271)
-    v273 = strconst " "
-    v274 = iconst.i8 1
-    v275 = call_runtime rt_string_concat(v272, v273, v274)
-    v276 = strconst "object" span(80:52)
-    v277 = iconst.i8 1 span(80:10)
-    v278 = call_runtime rt_string_concat(v275, v276, v277)
-    v279 = strconst " "
-    v280 = iconst.i8 1
-    v281 = call_runtime rt_string_concat(v278, v279, v280)
-    v282 = iconst.i1 1 span(80:69)
-    branch v282, block36, block37
+    v272 = call_runtime rt_number_to_string(v269, v270, v271)
+    v273 = iconst.i8 1
+    v274 = call_runtime rt_string_concat(v262, v272, v273)
+    v275 = strconst " "
+    v276 = iconst.i8 1
+    v277 = call_runtime rt_string_concat(v274, v275, v276)
+    v278 = strconst "object" span(80:52)
+    v279 = iconst.i8 1 span(80:10)
+    v280 = call_runtime rt_string_concat(v277, v278, v279)
+    v281 = strconst " "
+    v282 = iconst.i8 1
+    v283 = call_runtime rt_string_concat(v280, v281, v282)
+    v284 = iconst.i1 1 span(80:69)
+    branch v284, block36, block37
 block33:
-    v283 = union_payload v164, 0 span(72:3)
-    v284 = fconst.f64 0.0
-    v285 = fcmp.lt v283, v284
-    v286 = fcmp.gt v283, v284
-    v287 = bor v285, v286
-    jump block35(v287)
+    v285 = union_payload v164, 0 span(72:3)
+    v286 = fconst.f64 0.0
+    v287 = fcmp.lt v285, v286
+    v288 = fcmp.gt v285, v286
+    v289 = bor v287, v288
+    jump block35(v289)
 block34:
-    v288 = iconst.i1 0
-    jump block35(v288)
-block35(v289: i1):
-    branch v289, block30, block31
+    v290 = iconst.i1 0
+    jump block35(v290)
+block35(v291: i1):
+    branch v291, block30, block31
 block36:
-    v290 = strconst "yes" span(80:78)
-    jump block38(v290) span(80:69)
+    v292 = strconst "yes" span(80:78)
+    jump block38(v292) span(80:69)
 block37:
-    v291 = strconst "no" span(80:86)
+    v293 = strconst "no" span(80:86)
     unreachable
-block38(v292: str):
-    v293 = iconst.i8 1 span(80:10)
-    v294 = call_runtime rt_string_concat(v281, v292, v293)
-    v295 = iconst.i8 1 span(80:3)
-    v296 = call_runtime rt_string_concat(v253, v294, v295)
-    return v296 span(81:3)
+block38(v294: str):
+    v295 = iconst.i8 1 span(80:10)
+    v296 = call_runtime rt_string_concat(v283, v294, v295)
+    v297 = iconst.i8 1 span(80:3)
+    v298 = call_runtime rt_string_concat(v253, v296, v297)
+    return v298 span(81:3)
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: f64) -> f64 span(main.ts:79:42) {

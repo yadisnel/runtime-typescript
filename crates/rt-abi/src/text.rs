@@ -2,8 +2,9 @@
 //! white space and the patterns of a replacement.
 
 use rt_jsnum::number::is_space;
+use rt_std_lang::wtf8::units_from;
 
-use crate::string::{measure, units_from};
+use crate::string::measure;
 
 /// The sides of a string `trim` works on.
 pub(crate) const TRIM_START: u32 = 1;

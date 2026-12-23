@@ -14,7 +14,8 @@ fn read(path: &str) -> String {
 
 /// The headings of the contract that name a function.
 fn contract() -> BTreeSet<String> {
-    let files = ["api-rt-abi.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md"];
+    let files =
+        ["api-rt-abi.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md", "api-rt-abi-turns.md", "api-weak-cells.md"];
     let text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
@@ -62,7 +63,7 @@ macro_rules! linked {
 }
 
 /// The string methods, as compiled code names them.
-fn linked_string_methods() -> [EntryPoint; 40] {
+fn linked_string_methods() -> [EntryPoint; 42] {
     linked!(
         rt_string_length,
         rt_string_equals,
@@ -102,6 +103,8 @@ fn linked_string_methods() -> [EntryPoint; 40] {
         rt_string_buffer_new,
         rt_string_buffer_append,
         rt_string_buffer_finish,
+        rt_string_build,
+        rt_string_built,
         rt_integer_to_string,
         rt_unsigned_to_string
     )
@@ -252,23 +255,31 @@ fn linked_regexes() -> [EntryPoint; 6] {
     linked!(rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test)
 }
 
-fn linked_keys() -> [EntryPoint; 7] {
-    linked!(
-        rt_bigint_hash,
-        rt_number_hash,
-        rt_object_hash,
-        rt_string_hash,
-        rt_symbol_convert_fail,
-        rt_symbol_known,
-        rt_symbol_new
-    )
+fn linked_hashes() -> [EntryPoint; 6] {
+    linked!(rt_bigint_hash, rt_hash_join, rt_integer_hash, rt_number_hash, rt_object_hash, rt_string_hash)
+}
+
+fn linked_symbols() -> [EntryPoint; 3] {
+    linked!(rt_symbol_convert_fail, rt_symbol_known, rt_symbol_new)
+}
+
+fn linked_cells() -> [EntryPoint; 3] {
+    linked!(rt_weak_deref, rt_weak_new, rt_weak_value)
 }
 
 #[test]
 fn compiled_code_links_with_each_name() {
     let values =
         [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
-    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_keys(), &linked_regexes(), &values].concat();
+    let groups = [
+        &linked_functions()[..],
+        &linked_failures(),
+        &linked_hashes(),
+        &linked_symbols(),
+        &linked_regexes(),
+        &linked_cells(),
+    ];
+    let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

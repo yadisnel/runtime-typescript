@@ -5,7 +5,7 @@
 use rtc_swc::ast::{Expr, ExprOrSpread};
 
 use crate::binder::Checker;
-use crate::intern::{Signature, Type, TypeId};
+use crate::intern::{Interner, Place, Signature, Type, TypeId};
 
 impl Checker {
     /// The type `ty` of an object or an array literal, kept for the call whose arguments are being checked.
@@ -78,8 +78,11 @@ impl Checker {
             return false;
         }
         let own = [ty, self.types.widen(ty)];
-        let gives = |member: &TypeId| own.contains(member) || self.declared.joined_literals.contains(member);
-        !self.types.members(target).iter().any(gives)
+        !self.types.members(target).into_iter().any(|member| {
+            // One that lacks what another has comes from a literal too.
+            let has = |types: &Interner| types.declared_properties(member).iter().any(|p| p.place == Place::Absent);
+            own.contains(&member) || has(&self.types)
+        })
     }
 
     /// The object type `ty` with the properties of the object types `others` as missing ones.
@@ -95,8 +98,6 @@ impl Checker {
         if properties.len() == written {
             return ty;
         }
-        let padded = self.types.object(properties, Vec::new());
-        self.declared.joined_literals.insert(padded);
-        padded
+        self.types.object(properties, Vec::new())
     }
 }

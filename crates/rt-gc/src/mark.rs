@@ -12,6 +12,7 @@ use crate::run::CollectKind;
 use crate::size_class::class_size;
 use crate::space::Space;
 use crate::type_info::{AMBIGUOUS, Types};
+use crate::weak::WeakMark;
 
 /// The bytes of an object read at once; a larger one is read in parts, so that one array does not fill a slice.
 const PART: usize = 32 << 10;
@@ -90,11 +91,19 @@ pub(crate) struct Marker {
     pub(crate) bytes: usize,
     /// The objects reached first by a word of a stack or by another ambiguous value.
     pub(crate) conservative: u64,
+    pub(crate) weak: WeakMark,
 }
 
 impl Marker {
     pub(crate) fn new(verify: bool) -> Self {
-        Self { kind: CollectKind::Major, verify, stack: Vec::new(), bytes: 0, conservative: 0 }
+        Self {
+            kind: CollectKind::Major,
+            verify,
+            stack: Vec::new(),
+            bytes: 0,
+            conservative: 0,
+            weak: WeakMark::default(),
+        }
     }
 
     /// Starts a mark.
@@ -156,6 +165,12 @@ impl Marker {
         while let Some((object, from)) = self.stack.pop() {
             // SAFETY: a live object of the heap: it was marked.
             let header = unsafe { header(object) };
+            if from == 0 {
+                self.settle_key(space, object);
+                if header.type_id() == kind::WEAK_CELL {
+                    self.visit_cell(space, object);
+                }
+            }
             let size = cell_size(space, object, header);
             let to = size.min(from + PART);
             if to < size {
@@ -179,6 +194,9 @@ impl Marker {
         debug_assert!(card.is_multiple_of(CARD_SIZE));
         let Some(id) = space.run_at(card) else { return };
         space.run(id).card_objects(card, |object, header, from, to| {
+            if header.type_id() == kind::WEAK_CELL {
+                self.visit_cell(space, object);
+            }
             // SAFETY: a live object of the heap, initialized whole.
             unsafe { each_slot(types, object, header, (from, to), &mut |_, slot| self.mark_slot(space, slot)) };
         });

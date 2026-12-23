@@ -64,6 +64,8 @@ pub(crate) struct DeclaredState {
     pub told_by_mapped: Vec<u32>,
     /// The types the last generic signature gave its type parameters.
     pub last_inferred: Vec<(u32, TypeId)>,
+    /// The type parameters that are the type of a key (`hashable.rs`).
+    pub key_params: HashSet<u32>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -191,6 +193,10 @@ pub(crate) struct DeclaredState {
     pub field_writes: Option<crate::field_types::FieldWrites>,
     /// The properties assigned to each function of a scope (`f.name = value`).
     pub expandos: HashMap<usize, Vec<Property>>,
+    /// Those of each function whose values have not been checked, which tell their types.
+    pub late_expandos: HashMap<usize, Vec<crate::expando::LateProperty>>,
+    /// The first statement of the scope that assigns each of them, by the function and the name.
+    pub expando_assignments: HashMap<(usize, String), Span>,
     /// The whole of each parameter property of the constructors checked, by its file and where its name starts.
     pub parameter_properties: HashMap<(usize, BytePos), Span>,
     /// The values a module's own `export type { name }` lists, by module and exported name.
@@ -237,8 +243,6 @@ pub(crate) struct DeclaredState {
     pub late_symbols: Vec<std::ops::Range<usize>>,
     /// The types of the bodies that give functions which call them again.
     pub recursive_returns: crate::recursive_returns::RecursiveReturns,
-    /// The types of the object literals that took from those beside them the properties they do not have.
-    pub joined_literals: HashSet<TypeId>,
     /// The type parameters that another type stands for in what is being read, a mapped type's key among them.
     pub substituted: Vec<String>,
     /// The types of the object and array literals among the arguments of the call being read.

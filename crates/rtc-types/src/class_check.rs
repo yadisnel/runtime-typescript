@@ -1212,6 +1212,12 @@ impl Checker {
         if info.construct.type_params.is_empty() && !info.overloads.is_empty() {
             return self.overloaded_new(new, info.overloads, given, expected);
         }
+        if let Some(at) = crate::type_argument_counts::written_at(new.type_args.as_deref())
+            && info.overloads.is_empty()
+            && !self.type_argument_count_fits(&info.construct.type_params, given.len(), at)
+        {
+            return self.miscounted_call(&info.construct, given, args);
+        }
         if info.construct.type_params.is_empty() {
             let signature =
                 self.types.intern(Type::Object { properties: Vec::new(), calls: vec![info.construct.clone()] });
@@ -1231,7 +1237,8 @@ impl Checker {
         // A generic class: its type arguments, given or inferred, make the instance.
         self.call_expected = expected;
         let construct = self.instantiate_at_call(&info.construct, given, args);
-        self.record_type_arguments(new.span);
+        let written: Vec<Span> = new.type_args.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
+        self.record_type_arguments_at(new.span, &written);
         let arguments = std::mem::take(&mut self.last_type_arguments);
         self.record_instantiation(&new.callee, at, arguments, !given.is_empty());
         let instance = construct.ret;

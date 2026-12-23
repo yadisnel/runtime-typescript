@@ -1,0 +1,9 @@
+error[strict::array-property]: an array has no place for the property 'title'
+ --> src/main.ts:1:11
+  |
+1 | interface Row extends Array<string> {
+  |           ^^^ 'Row' is an array with more properties
+  |
+  = help: Declare an object type with the array in one field and the other properties beside it.
+
+1 error

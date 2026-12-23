@@ -604,10 +604,7 @@ impl Checker {
         written: Option<&rtc_swc::ast::TsTypeParamInstantiation>,
     ) {
         self.call_type_args = given;
-        self.call_type_args_span = written.and_then(|a| {
-            let (first, last) = (a.params.first()?, a.params.last()?);
-            Some(Span { lo: first.span().lo, hi: last.span().hi })
-        });
+        self.call_type_args_span = crate::type_argument_counts::written_at(written);
         self.call_type_arg_spans = written.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
     }
 
@@ -1212,8 +1209,7 @@ impl Checker {
         if let Some(at) = self.call_type_args_span.take()
             && !self.type_argument_count_fits(&signature.type_params, given.len(), at)
         {
-            self.check_args_alone(args);
-            return well_known::ERROR;
+            return self.miscounted_call(&signature, &given, args);
         }
         let inferring: Vec<bool> = signature.params.iter().map(|p| self.is_bare_parameter(p.ty)).collect();
         let is_generic = !signature.type_params.is_empty();
@@ -1259,20 +1255,13 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
     ) -> bool {
         let signature = self.types.spread_params(signature);
-        let (min, max) = (self.least_arguments(&signature), signature.max_args());
+        let (min, max) = (self.types.least_arguments(&signature), signature.max_args());
         let fits = args.len() >= min && max.is_none_or(|max| args.len() <= max);
         if fits || args.iter().any(|a| a.spread.is_some()) {
             return false;
         }
         self.report_arity(called_at(callee, span), args, min, max);
         true
-    }
-
-    /// How few arguments a call may pass: the last parameters may be left out when they take `void`.
-    pub(crate) fn least_arguments(&self, signature: &Signature) -> usize {
-        let required = &signature.params[..signature.min_args()];
-        let takes_void = |p: &&crate::intern::Parameter| self.types.members(p.ty).contains(&well_known::VOID);
-        required.len() - required.iter().rev().take_while(takes_void).count()
     }
 
     /// What a call of `callee`, with one signature, calls: a declared function, a method of its receiver, or a value.
@@ -1450,6 +1439,7 @@ impl Checker {
         }
         if self.assignable(ty, target) {
             self.record_function_value(expr, ty, target);
+            self.record_iterated_tuples(expr, target);
             return ty;
         }
         // The part that gives an assignment or a sequence its value explains the error.

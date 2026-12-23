@@ -1,0 +1,9 @@
+error[type::not-hashable]: Values of type 'string[]' cannot be told apart as keys.
+ --> src/main.ts:3:26
+  |
+3 | const seen = new HashSet<string[]>();
+  |                          ^^^^^^^^
+  |
+  = help: Use a primitive, a tuple or an object type of them as the key, or give its class the methods of `Hashable`.
+
+1 error

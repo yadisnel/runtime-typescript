@@ -28,6 +28,8 @@ runtime rt_tdz_fail(str) -> void safepoint
 runtime rt_null_assertion_fail() -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 
 fn @main.ts#outer(v0: f64) -> str span(main.ts:8:1) {
     local base v0
@@ -629,7 +631,7 @@ block9(v54: str):
     v75 = call @"main.ts#within<string>"(v74) span(51:45)
     v76 = fconst.f64 1.0 span(51:57)
     v77 = array_len v75 span(51:45)
-    v78 = ftosi.i64 v76
+    v78 = iconst.i64 1
     v79 = sitof.f64 v78
     v80 = fcmp.eq v79, v76
     branch v80, block11, block13
@@ -749,48 +751,54 @@ fn @main.ts#Scale.apply(v0: struct<18>, v1: array<f64>) -> str span(main.ts:40:3
     local values v1
     local each v3
     local out v4
-    local out v25
-    local out v6
-    local value v10
+    local out v8
+    local value v14
     local this v0
 block0:
     v2 = alloc_stack struct<19> span(41:5)
     store_field v2, 0, v0
     v3 = cast.ptr v2
     v4 = strconst "" span(42:15)
-    v5 = iconst.i64 0 span(43:5)
-    jump block1(v4, v5)
-block1(v6: str, v7: i64):
-    v8 = array_len v1
-    v9 = icmp.slt v7, v8
-    branch v9, block2, block4
-block2:
-    v10 = load_elem v1, v7
-    v11 = make_closure @"main.ts#Scale.apply.each<string>", v3 span(43:40)
-    v12 = make_closure @main.ts#Scale.apply.@arrow span(43:52)
-    v13 = call_indirect v11(v10, v12) span(43:40)
-    v14 = make_closure @"main.ts#Scale.apply.each<boolean>", v3 span(43:70)
-    v15 = make_closure @main.ts#Scale.apply.@arrow@2 span(43:82)
-    v16 = call_indirect v14(v10, v15) span(43:70)
-    branch v16, block5, block6
-block3:
-    v17 = iconst.i64 1 span(43:5)
-    v18 = iadd.wrapping v7, v17
-    jump block1(v25, v18)
+    v5 = cast.ptr v4 span(43:5)
+    v6 = iconst.i64 0
+    jump block3(v5, v6)
+block1:
+    v7 = iconst.i8 1
+    v8 = call_runtime rt_string_built(v10, v7)
+    return v8 span(44:5)
+block2(v9: ptr):
+    throw v9 span(43:5)
+block3(v10: ptr, v11: i64):
+    v12 = array_len v1
+    v13 = icmp.slt v11, v12
+    branch v13, block4, block6
 block4:
-    return v6 span(44:5)
+    v14 = load_elem v1, v11
+    v15 = make_closure @"main.ts#Scale.apply.each<string>", v3 span(43:40)
+    v16 = make_closure @main.ts#Scale.apply.@arrow span(43:52)
+    v17 = call_indirect v15(v14, v16) unwind block2 span(43:40)
+    v18 = make_closure @"main.ts#Scale.apply.each<boolean>", v3 span(43:70)
+    v19 = make_closure @main.ts#Scale.apply.@arrow@2 span(43:82)
+    v20 = call_indirect v18(v14, v19) unwind block2 span(43:70)
+    branch v20, block7, block8
 block5:
-    v19 = strconst "!" span(43:98)
-    jump block7(v19) span(43:70)
+    v21 = iconst.i64 1 span(43:5)
+    v22 = iadd.wrapping v11, v21
+    jump block3(v29, v22)
 block6:
-    v20 = strconst "" span(43:104)
-    jump block7(v20) span(43:70)
-block7(v21: str):
-    v22 = iconst.i8 1 span(43:40)
-    v23 = call_runtime rt_string_concat(v13, v21, v22)
-    v24 = iconst.i8 1 span(43:33)
-    v25 = call_runtime rt_string_concat(v6, v23, v24)
-    jump block3 span(43:5)
+    jump block1
+block7:
+    v23 = strconst "!" span(43:98)
+    jump block9(v23) span(43:70)
+block8:
+    v24 = strconst "" span(43:104)
+    jump block9(v24) span(43:70)
+block9(v25: str):
+    v26 = iconst.i8 1 span(43:40)
+    v27 = call_runtime rt_string_concat(v17, v25, v26) unwind block2
+    v28 = iconst.i8 1 span(43:33)
+    v29 = call_runtime rt_string_build(v10, v27, v28) unwind block2
+    jump block5 span(43:5)
 }
 
 fn @"main.ts#Scale.apply.each<string>"(v0: ptr, v1: f64, v2: closure<(f64) -> str>) -> str span(main.ts:41:18) {
