@@ -23,6 +23,19 @@ struct Language {
     variants: Vec<String>,
 }
 
+/// The region of a locale written as CLDR does (`es_MX`), or the usual one of its language.
+pub(super) fn region_of(bundles: &Bundles<'_>, locale: &str) -> String {
+    let parts: Vec<&str> = locale.split('_').collect();
+    let (language, _) = Language::read(&parts);
+    if let Some(region) = language.region {
+        return region;
+    }
+    let likely = |key: &str| bundles.supplemental("likelySubtags")?.get(key)?.as_str();
+    let usual = language.script.and_then(|script| likely(&format!("{}_{script}", language.name)));
+    let usual = usual.or_else(|| likely(&language.name)).and_then(|tag| tag.rsplit('_').next());
+    usual.unwrap_or("001").to_owned()
+}
+
 fn titled(text: &str) -> String {
     let (first, rest) = text.split_at(1);
     first.to_ascii_uppercase() + &rest.to_ascii_lowercase()
