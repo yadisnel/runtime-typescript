@@ -404,7 +404,7 @@ impl Relations {
         self.variances.clear();
     }
 
-    /// A function of `source` where one of `target` is expected: no more required parameters than the target passes,
+    /// A function of `source` where one of `target` is expected: no more parameters that a call must pass than the target has,
     /// each target parameter assignable to the source one (`strictFunctionTypes`), and the return assignable unless
     /// the target returns `void`.
     fn signature(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> bool {
@@ -419,7 +419,7 @@ impl Relations {
             return self.compare(types, &instantiated, target, position);
         }
         let (source, target) = (&types.spread_params(source), &types.spread_params(target));
-        if target.max_args().is_some_and(|max| source.min_args() > max) {
+        if target.max_args().is_some_and(|max| types.least_arguments(source) > max) {
             return false;
         }
         let params_fit = source.params.iter().enumerate().all(|(i, s)| {
