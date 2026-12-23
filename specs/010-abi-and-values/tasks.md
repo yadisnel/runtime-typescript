@@ -65,3 +65,4 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 10: symbols as values, of 019 (story 2)
 
 - [x] T034 [US2] `crates/rt-abi/tests/entry_points/symbol_values.rs` first, then `crates/rt-gc/src/type_info.rs` and `crates/rt-abi/src/symbol.rs`: `rt_symbol_new`, `rt_symbol_known`, `rt_symbol_convert_fail` (FR-011)
+- [x] T035 [US2] `crates/rt-std-lang/tests/intl/service.rs` and `crates/rt-abi/tests/entry_points/intl.rs` first, then `crates/rt-std-lang/src/intl/service.rs` and `crates/rt-abi/src/intl_entry.rs`: `rt_intl_resolve`, `rt_intl_values`, `rt_intl_ask`, `rt_intl_number`, `rt_intl_date`, `rt_intl_compare` (FR-011)

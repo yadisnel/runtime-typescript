@@ -8,4 +8,5 @@ pub mod number;
 pub mod plural;
 pub mod relative;
 pub mod resolve;
+pub mod service;
 pub mod tag;
