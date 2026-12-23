@@ -426,6 +426,13 @@ impl Checker {
         }
     }
 
+    /// The type of the value that the shorthand property `ident` takes, a read of that name.
+    pub(crate) fn shorthand_type(&mut self, ident: &Ident) -> TypeId {
+        let ty = self.read_name(ident);
+        self.ir.expression(self.file, &Expr::Ident(ident.clone()), ty);
+        ty
+    }
+
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
     /// suggestion), and `type::unassigned` when a `let` is read before every path assigns it (TS2454).
     pub fn read_name(&mut self, ident: &Ident) -> TypeId {
@@ -1137,7 +1144,11 @@ impl Checker {
             }
             return given;
         }
-        let resolved = self.resolved_callee(callee);
+        let expanded = self.types.expand(callee_type);
+        let resolved = match self.types.get(expanded) {
+            Type::Union(_) => crate::ir::Callee::Union { signature: apparent },
+            _ => self.resolved_callee(callee),
+        };
         self.ir.call(self.file, span, resolved);
         let given = std::mem::take(&mut self.call_type_args);
         let return_context = self.call_expected.take();
@@ -1688,7 +1699,7 @@ impl Checker {
             }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
-                self.read_name(&ident)
+                self.shorthand_type(&ident)
             }
         };
         if !self.assignable(ty, wanted.ty) {

@@ -1,6 +1,7 @@
-//! A project checked with the modules of the standard library: the one of `std/` when it is there, and otherwise its
-//! declarations in `crates/rtc-tests/std/`, which `habits.rs` compares with the contracts.
+//! A project checked with the modules of the standard library: the declarations in `crates/rtc-tests/std/` of those that
+//! `std/` does not have whole, and the ones of `std/`. `habits.rs` compares them all with the contracts.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -13,7 +14,7 @@ use rtc_resolve::provider::MemoryProvider;
 
 const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
 
-/// The declarations the suites use of the modules that `std/` does not have yet.
+/// The declarations the suites use of the modules that `std/` does not have whole.
 const DECLARED: &str = "crates/rtc-tests/std";
 
 pub fn root() -> PathBuf {
@@ -31,20 +32,20 @@ pub fn files_in(folder: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// The folder of a module of the library: its own, or the one of its declarations.
+/// The folder of a module of the library: the one of its declarations while it has them, and then its own.
 pub fn module_folder(name: &str) -> PathBuf {
-    let own = root().join("std").join(name);
-    if own.join("mod.ts").is_file() { own } else { root().join(DECLARED).join(name) }
+    let declared = root().join(DECLARED).join(name);
+    if declared.join("mod.ts").is_file() { declared } else { root().join("std").join(name) }
 }
 
-/// The modules with declarations, by name.
+/// The modules, by name.
 pub fn modules() -> Vec<String> {
-    let entries = fs::read_dir(root().join(DECLARED)).expect("the declarations").map(|e| e.expect("a module").path());
-    let folders = entries.filter(|path| path.is_dir());
-    let mut names: Vec<String> =
-        folders.map(|path| path.file_name().expect("a name").to_string_lossy().into_owned()).collect();
-    names.sort();
-    names
+    let folders = [DECLARED, "std"].map(|folder| fs::read_dir(root().join(folder)).expect("the modules"));
+    let paths = folders.into_iter().flatten().map(|entry| entry.expect("a module").path());
+    let modules = paths.filter(|path| path.join("mod.ts").is_file());
+    let names: BTreeSet<String> =
+        modules.map(|path| path.file_name().expect("a name").to_string_lossy().into_owned()).collect();
+    names.into_iter().collect()
 }
 
 /// Checks the files of a project, by their path in it. The library is there for a project that imports one of its

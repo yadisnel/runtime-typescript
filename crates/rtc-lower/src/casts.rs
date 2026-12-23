@@ -9,6 +9,7 @@ use rtc_types::relate::Relations;
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::instances::ClassKey;
+use crate::types::any_closure;
 
 /// Whether values of the types `one` and `other` are told apart by nothing but what they hold.
 fn same_kind(one: &Type, other: &Type) -> bool {
@@ -98,8 +99,11 @@ impl FunctionCx<'_, '_> {
         let targets = self.cx.members(ty);
         let is_refused =
             |member: &Type| !takes_lists && matches!(member, Type::Array(_)) && !targets.iter().any(is_list);
+        // Nothing in a function of type `unknown` says how it is called.
+        let is_untold = |member: &Type| *member == any_closure();
         let is_wrong = |member: &Type| {
-            !self.cx.fits(member, ty) && (is_refused(member) || !targets.iter().any(|to| same_kind(member, to)))
+            let has_kind = targets.iter().any(|to| same_kind(member, to));
+            !self.cx.fits(member, ty) && (is_refused(member) || is_untold(member) || !has_kind)
         };
         let wrong: Vec<Type> = members.iter().filter(|member| is_wrong(member)).cloned().collect();
         if wrong.is_empty() || self.body.is_dead() {

@@ -462,6 +462,7 @@ dependencies = [
  "rtc-cranelift",
  "rtc-ir",
  "rtc-lower",
+ "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
 ]
