@@ -598,7 +598,12 @@ impl<'p> Lower<'_, 'p> {
         match expr {
             Expr::Bin(binary) => self.binary(expr, binary),
             Expr::Unary(unary) => {
-                self.expr(&unary.arg);
+                let value = self.expr(&unary.arg);
+                if matches!(unary.op, UnaryOp::Plus | UnaryOp::Minus | UnaryOp::Tilde)
+                    && let Some(value) = value
+                {
+                    self.convert(value, self.type_of(&unary.arg));
+                }
                 let big = unary.op == UnaryOp::Minus && self.type_of(expr) == Some(well_known::BIGINT);
                 big.then(|| self.site(self.node(expr), AllocationKind::Native))
             }
@@ -688,7 +693,9 @@ impl<'p> Lower<'_, 'p> {
         if ty == Some(well_known::BIGINT) {
             return Some(self.site(self.node(expr), AllocationKind::Native));
         }
-        if binary.op != BinaryOp::Add || !self.is_reference(ty) {
+        let is_text = binary.op == BinaryOp::Add && self.is_reference(ty);
+        // An order takes the primitive of each side.
+        if !is_text && !matches!(binary.op, BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq) {
             return None;
         }
         for (part, side) in parts.into_iter().zip([&binary.left, &binary.right]) {
@@ -696,7 +703,7 @@ impl<'p> Lower<'_, 'p> {
                 self.convert(part, self.type_of(side));
             }
         }
-        Some(self.site(self.node(expr), AllocationKind::String))
+        is_text.then(|| self.site(self.node(expr), AllocationKind::String))
     }
 
     fn assignment(&mut self, expr: &'p Expr, assign: &'p rtc_swc::ast::AssignExpr) -> Option<Var> {

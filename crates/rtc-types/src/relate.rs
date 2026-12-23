@@ -347,7 +347,7 @@ impl Relations {
                 }
                 continue;
             }
-            match source.iter().find(|p| p.name == wanted.name) {
+            match crate::private_names::same_member(source, wanted) {
                 Some(found) => {
                     // A private or protected member makes the type nominal: the source must have the same one.
                     let nominal = found.access != Access::Public || wanted.access != Access::Public;

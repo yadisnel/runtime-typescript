@@ -296,7 +296,7 @@ block13(v24: str):
 block14:
     v25 = call_runtime rt_unknown_list(v13)
     v26 = cast.array<union<0>> v25
-    v27 = call @"main.ts#@text.1.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v26)
+    v27 = call @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v26)
     jump block13(v27)
 block15:
     v28 = instance_of v13, struct<0>
@@ -312,7 +312,7 @@ block18:
     jump block16(v32)
 }
 
-fn @"main.ts#@text.1.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v0: array<union<0>>) -> str span(main.ts:6:13) {
+fn @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v0: array<union<0>>) -> str span(main.ts:6:13) {
 block0:
     v1 = array_len v0
     v2 = alloc_arena array<str>, v1
@@ -332,14 +332,14 @@ block3:
     jump block1(v10)
 block4:
     v11 = strconst ","
-    v12 = iconst.i8 1
+    v12 = iconst.i8 0
     v13 = cast.ptr v2
     v14 = call_runtime rt_string_join(v13, v11, v12)
     return v14
 block5:
     v15 = union_payload v7, 0
     v16 = iconst.i32 10
-    v17 = iconst.i8 1
+    v17 = iconst.i8 0
     v18 = call_runtime rt_bigint_to_string(v15, v16, v17)
     jump block13(v18)
 block6:
@@ -349,7 +349,7 @@ block6:
 block7:
     v21 = union_payload v7, 2
     v22 = iconst.i32 10
-    v23 = iconst.i8 1
+    v23 = iconst.i8 0
     v24 = call_runtime rt_number_to_string(v21, v22, v23)
     jump block13(v24)
 block8:
@@ -386,7 +386,7 @@ block17(v37: str):
 block18:
     v38 = call_runtime rt_unknown_list(v26)
     v39 = cast.array<union<0>> v38
-    v40 = call @"main.ts#@text.1.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v39)
+    v40 = call @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v39)
     jump block17(v40)
 block19:
     v41 = instance_of v26, struct<0>

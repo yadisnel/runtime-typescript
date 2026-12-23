@@ -6,6 +6,25 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: classes that extend the library, and the primitive of an object (019, 009)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None |
+| Tests | `library-bases`, `private-names` and `primitives` in `crates/rtc-tests/std/`, whose expected output is the one of Node; `each_private_name_is_met_inside_its_class` in `crates/rtc-syntax/tests/walk_mut.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+### Defects found and fixed in the cycle
+
+- A class that extends `Map`, `Set`, `Date` or `Iterator` did not compile. One that extends `Array` or `Promise` still
+  does not.
+- A private member `#x` of a class and another `#x` of a class that extends it were one member: the second took the
+  place of the first, and the checker refused an object of the derived class where one of the base is asked for.
+- An object with `valueOf` or `[Symbol.toPrimitive]` did not compile in a template or a sum, nor did any object in an
+  order, under a unary operator or in `Number(object)`. A `Date` in a template was one of them.
+- `super.get(key)` in a class that extends `Map` called no function, because the call left out the type of `key`.
+- `new Set(values)` in a class that overrides `add` did not call it.
+
 ## 23-12-2026: `Date`, `JSON` and the iterables of `Promise` (019)
 
 | Item | Result |

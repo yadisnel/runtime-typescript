@@ -11,6 +11,8 @@ use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
 use crate::binder::Checker;
 use crate::intern::{Access, Parameter, Place, Property, Signature, Type, TypeId, well_known};
+use crate::ir::{ClassIr, OwnMembers};
+use crate::private_names::with_own;
 
 /// A class of the program.
 #[derive(Clone, Debug)]
@@ -46,6 +48,8 @@ pub(crate) struct ClassInfo {
     pub prototype_members: Vec<String>,
     /// The names of the fields it declares itself, in its body or in the parameters of its constructor.
     pub own_fields: Vec<String>,
+    /// What it declares itself.
+    pub own: OwnMembers,
     /// The index of its module's file.
     pub file: usize,
     /// The span of its name at the declaration, or of the class when it has none.
@@ -83,6 +87,23 @@ impl ClassInfo {
     pub(crate) fn constructs(&self) -> Vec<Signature> {
         if self.overloads.is_empty() { vec![self.construct.clone()] } else { self.overloads.clone() }
     }
+
+    /// The class as the typed IR has it.
+    pub(crate) fn described(&self) -> ClassIr {
+        ClassIr {
+            name: self.name.clone(),
+            instance: self.instance,
+            value: self.value,
+            base: self.base.map(|base| base as usize),
+            base_arguments: self.base_arguments.iter().map(|(_, ty)| *ty).collect(),
+            own: self.own.clone(),
+            construct: self.construct.clone(),
+            statics: self.statics.clone(),
+            file: self.file,
+            decl: self.decl,
+            library: self.library.clone(),
+        }
+    }
 }
 
 /// The modifiers of a method, a getter or a setter.
@@ -114,6 +135,17 @@ struct Members {
     construct: Option<Vec<Parameter>>,
     abstracts: Vec<String>,
     implemented: Vec<String>,
+}
+
+impl Members {
+    fn names(&self) -> OwnMembers {
+        let names = |members: &[Property]| members.iter().map(|member| member.name.clone()).collect();
+        OwnMembers {
+            instance: names(&self.instance),
+            statics: names(&self.statics),
+            constructor: self.construct.is_some(),
+        }
+    }
 }
 
 impl Checker {
@@ -149,6 +181,7 @@ impl Checker {
             constructor_access: None,
             prototype_members: Vec::new(),
             own_fields: Vec::new(),
+            own: OwnMembers::default(),
             file,
             decl: span,
             library: None,
@@ -243,6 +276,7 @@ impl Checker {
         let mut inherited = base.map(|base| self.inherited(class, base)).unwrap_or_default();
         let base_overloads = std::mem::take(&mut inherited.overloads);
         let inherits_constructor = members.construct.is_none();
+        let own = members.names();
         let construct = members.construct.take().or(inherited.construct.take());
         let library = class.super_class.as_deref().filter(|_| base.is_none());
         let construct = construct.or_else(|| library.map(|_| self.any_arguments()));
@@ -281,6 +315,7 @@ impl Checker {
         info.base_arguments = base_arguments;
         info.overloads = overloads;
         info.base_overloads = base_overloads;
+        info.own = own;
         record_heritage(info, class);
         self.record_members(id, class, base);
         instance_type
@@ -725,14 +760,6 @@ fn push_member(out: &mut Members, property: Property, is_static: bool, is_abstra
     if side.iter().all(|p| p.name != property.name) {
         side.push(property);
     }
-}
-
-/// The members a class inherits, then its own, which replace those of their names.
-fn with_own(inherited: Vec<Property>, own: Vec<Property>) -> Vec<Property> {
-    let mut members: Vec<Property> =
-        inherited.into_iter().filter(|p| own.iter().all(|mine| mine.name != p.name)).collect();
-    members.extend(own);
-    members
 }
 
 /// The access a modifier gives a member of class `id`.

@@ -92,7 +92,7 @@ fn a_list_without_a_rule_is_named() {
             "const i: Iterable<number> = a; i[Symbol.iterator]();",
             "a member of an `Iterable` that may be a list",
         ),
-        ("a: number[]", "const i: Iterable<number> = a; `${i}`;", "the text of an `Iterable` that may be a list"),
+        ("a: number[]", "const i: Iterable<number> = a; `${i}`;", "the primitive of an `Iterable` that may be a list"),
         (
             "a: number[]",
             "const i: Iterable<number> = a; Object.keys(i);",
@@ -115,15 +115,7 @@ fn a_class_without_a_rule_is_named() {
         ("class A { *m(): Generator<number> { yield 1; } }\nnew A().m();", "a generator"),
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
         ("new WeakMap<object, number>();", "the global `WeakMap`"),
-        ("class Cache extends Map<string, number> {}\nnew Cache().get(\"a\");", "a class that extends this value"),
-        (
-            "class Cache<K> extends Map<K, number> { n = 1; override get(key: K): number { return super.get(key) ?? this.n; } }\nconst c = new Cache<string>([[\"a\", 1]]);\nc.get(\"a\"); c.size; c instanceof Map;",
-            "a class that extends this value",
-        ),
-        (
-            "class Count extends Iterator<number> { next() { return { done: true as const, value: undefined }; } }\nfor (const n of new Count()) n.toFixed();",
-            "a class that extends this value",
-        ),
+        ("class List extends Array<number> {}\nnew List().length;", "a class that extends this value"),
     ];
     let mut wrong = Vec::new();
     for (text, expected) in cases {
