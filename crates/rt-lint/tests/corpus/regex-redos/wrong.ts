@@ -7,3 +7,4 @@ export const d = RegExp("(x+x+)+y"); // finds lint::regex-redos
 export const e = re`^(?=(a+)+$)`; // finds lint::regex-redos
 export const f = Regex.compile("^(a|aa)+$(?!b)"); // finds lint::regex-redos
 export const g = re`^(?:K|k)+(?!\\w)$/i`; // finds lint::regex-redos
+export const h = re`(?:a|b)*a(?:a|b){20}(c+)+$`; // finds lint::regex-redos
