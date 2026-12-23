@@ -117,10 +117,7 @@ fn objects(module: &Module) -> Vec<Type> {
     let made = insts.filter_map(|inst| match &inst.op {
         Op::Alloc { ty, .. } => Some(ty.clone()),
         Op::PromiseNew { ty, .. } => Some(Type::promise(ty.clone())),
-        // The runtime makes it for a value whose type is not known.
-        Op::Convert { ty: ty @ Type::Array(_), .. } => {
-            Some(ty.clone()).filter(|ty| module.identity(ty) == UNKNOWN_ARRAY)
-        }
+        Op::Convert { ty, .. } if module.is_made_by_runtime(ty) => Some(ty.clone()),
         _ => None,
     });
     made.chain(module.unions.iter().flatten().cloned()).collect()

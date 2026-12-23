@@ -325,6 +325,8 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_dynamic_keys", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_values", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_error_stack", params: &[Type::Ptr], ret: Type::Str, safepoint: true, nothrow: false },
+    Entry { name: "rt_error_stack_limit", params: &[], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_error_set_stack_limit", params: &[Type::I32], ret: Type::Void, safepoint: false, nothrow: true },
     Entry { name: "rt_string_buffer_new", params: &[Type::I8], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry {
         name: "rt_string_buffer_append",
@@ -375,6 +377,7 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry { name: "rt_json_parse", params: &[Type::Str, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_list_length", params: &[Type::Ptr], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_unknown_list", params: &[Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry { name: "rt_value_is_array", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
     Entry { name: "rt_object_freeze", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },

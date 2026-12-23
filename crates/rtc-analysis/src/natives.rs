@@ -194,7 +194,8 @@ pub fn function(name: &str) -> Native {
         "String" | "encodeURIComponent" | "decodeURIComponent" | "encodeURI" | "decodeURI" | "btoa" | "atob"
         | "stackOf" => native(Read, Returned::String),
         "structuredClone" => native(Read, Returned::Made),
-        "clearTimeout" | "clearInterval" => REPORTS,
+        // The limit of the stacks is a variable of the runtime.
+        "clearTimeout" | "clearInterval" | "errorStackLimit" | "errorSetStackLimit" => REPORTS,
         _ => core_function(name),
     }
 }
