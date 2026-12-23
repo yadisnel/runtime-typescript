@@ -21,6 +21,9 @@ use crate::ssa::index;
 const DECIMAL: i64 = 10;
 /// The text of any function: the executable has no source text to give (JD-038).
 const FUNCTION_TEXT: &str = "function () { [native code] }";
+/// The methods that give the text of an object.
+const TEXT: &str = "toString";
+const LOCAL_TEXT: &str = "toLocaleString";
 const TO_STRING_TAG: &str = "[Symbol.toStringTag]";
 /// The name every shape of a tuple starts with.
 pub(crate) const TUPLE: &str = "@tuple.";
@@ -41,6 +44,10 @@ impl FunctionCx<'_, '_> {
 
     /// The same for a use that asks an object for the primitive of `hint`.
     pub fn text_by(&mut self, value: Value, (types, hint): (&[TypeId], Hint), region: i64, span: Span) -> Lower<Value> {
+        if let Some(held) = self.cx.held(&self.ty(value)) {
+            let inner = self.load_field(value, 0, held);
+            return self.text_by(inner, (types, hint), region, span);
+        }
         match self.ty(value) {
             Type::Str => Ok(value),
             Type::F32 => {
@@ -191,30 +198,74 @@ impl FunctionCx<'_, '_> {
         Ok(self.joined(parts, region))
     }
 
+    /// The text of the object that the first of `args` gives, for the locales and the options of the others: what its
+    /// `toLocaleString` gives, or its text when it has none.
+    pub fn local_text(&mut self, args: &[&Expr], span: Span) -> Lower<Value> {
+        let types = self.cx.given(span);
+        let values = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
+        let [value, rest @ ..] = &values[..] else { return self.fail(span, "a text of no value") };
+        let value = self.unheld(*value, span)?;
+        let each = |f: &mut Self, inner: Value| {
+            let ty = f.ty(inner);
+            let is_object = matches!(ty, Type::Ptr) || matches!(ty, Type::Struct(shape) if !f.is_tuple(shape));
+            let of_object = |f: &mut Self| f.text_by_method(inner, (&types, LOCAL_TEXT), rest, span);
+            if is_object && f.may_be_list(inner, &types) {
+                let of_list = |f: &mut Self, list| f.text_of_list(list, REGION_HEAP, span);
+                return f.as_list_or(inner, (&Type::Str, span), of_list, of_object);
+            }
+            if is_object {
+                return of_object(f);
+            }
+            f.text_of(inner, &types, REGION_HEAP, span)
+        };
+        if matches!(self.ty(value), Type::Union(_)) {
+            return self.per_member(value, &Type::Str, |f, inner, _| each(f, inner).map(Some));
+        }
+        each(self, value)
+    }
+
     /// The text of an object: what its `toString` gives, and `"[object Object]"` for one without it, with its
     /// `[Symbol.toStringTag]` in the place of `Object`.
     pub fn text_of_object(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
-        let member = Member::method("toString");
+        self.text_by_method(object, (types, TEXT), &[], span)
+    }
+
+    /// The text that the method `name` of `object`, called with `values`, gives. Without that method it is the text of
+    /// the object, and without `toString` its tag.
+    fn text_by_method(
+        &mut self,
+        object: Value,
+        (types, name): (&[TypeId], &str),
+        values: &[Value],
+        span: Span,
+    ) -> Lower<Value> {
+        let member = Member::method(name);
         let holders = self.holders(object, types, member);
+        let without = |f: &mut Self| {
+            if name == TEXT { f.tagged_text(object, types, span) } else { f.text_of_object(object, types, span) }
+        };
         self.by_class(
             object,
             &holders,
             (&Type::Str, span),
-            |f, key| f.invoke(object, (key, member), &[], (&Type::Str, span)),
+            |f, key| f.invoke(object, (key, member), values, (&Type::Str, span)),
             |f| {
-                let closure = Type::closure(Vec::new(), Type::Str);
-                if let Some(property) = f.property_type(types, member.name, span)? {
-                    let held = f.read_field(object, types, member.name, (&property, span))?;
+                let params = values.iter().map(|value| f.ty(*value)).collect();
+                let closure = Type::closure(params, Type::Str);
+                if let Some(property) = f.property_type(types, name, span)? {
+                    let held = f.read_field(object, types, name, (&property, span))?;
                     let closure = f.convert(held, &closure, span)?;
-                    return Ok(f.call_op(Op::CallIndirect { closure, args: Vec::new() }, Type::Str));
+                    return Ok(f.call_op(Op::CallIndirect { closure, args: values.to_vec() }, Type::Str));
                 }
                 // The object may have one that its type does not tell.
-                f.with_field(object, (types, member.name, span), &Type::Str, |f, held| {
-                    let Some(held) = held.filter(|held| f.cx.fits(&f.ty(*held), &closure)) else {
-                        return f.tagged_text(object, types, span).map(Some);
+                f.with_field(object, (types, name, span), &Type::Str, |f, held| {
+                    let plain = Type::closure(Vec::new(), Type::Str);
+                    let is_one = |ty: &Type| f.cx.fits(ty, &closure) || f.cx.fits(ty, &plain);
+                    let Some(held) = held.filter(|held| is_one(&f.ty(*held))) else {
+                        return without(f).map(Some);
                     };
                     let closure = f.convert(held, &closure, span)?;
-                    Ok(Some(f.call_op(Op::CallIndirect { closure, args: Vec::new() }, Type::Str)))
+                    Ok(Some(f.call_op(Op::CallIndirect { closure, args: values.to_vec() }, Type::Str)))
                 })
             },
         )

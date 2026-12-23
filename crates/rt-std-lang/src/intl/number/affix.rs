@@ -76,6 +76,8 @@ pub(super) struct Affixes {
 
 /// What separates a currency from the digits next to it when the letters of both would touch (`currencySpacing`).
 const SPACING: &str = "\u{a0}";
+/// The zero of `hanidec`, whose figures are letters and not digits for that rule.
+const HAN_ZERO: char = '〇';
 
 impl Affixes {
     pub(super) fn new(bundles: &Bundles<'_>, locale: &str, options: &NumberOptions<'_>) -> Affixes {
@@ -139,7 +141,7 @@ impl Affixes {
     pub(super) fn spaced<'p>(&self, around: &Around, mut inside: impl DoubleEndedIterator<Item = &'p Part>) -> Around {
         let first = inside.next();
         let last = inside.next_back().or(first);
-        let is_digit = |c: Option<char>| c.is_some_and(char::is_numeric);
+        let is_digit = |c: Option<char>| c.is_some_and(|c| c.is_numeric() && c != HAN_ZERO);
         let is_letter = |c: Option<char>| c.is_some_and(|c| !is_symbol(c) && !c.is_whitespace());
         let touches = |part: Option<&Part>| part.is_some_and(|part| part.kind == PartKind::Currency);
         let mut spaced = around.clone();

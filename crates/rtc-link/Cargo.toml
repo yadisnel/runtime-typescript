@@ -21,3 +21,7 @@ rt-link = { path = "../rt-link" }
 rt-names = { path = "../rt-names" }
 rt-object = { path = "../rt-object" }
 rtc-diag = { path = "../rtc-diag" }
+
+[dev-dependencies]
+rt-cldr = { path = "../rt-cldr" }
+rt-std-lang = { path = "../rt-std-lang" }

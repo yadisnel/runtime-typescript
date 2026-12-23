@@ -512,21 +512,22 @@ impl Checker {
     /// `"key" in name`, as the official compiler narrows it: the members of a union that have the key (or that do
     /// not, where it does not hold); an object without the key, or `unknown`, gains it with the type `unknown`.
     fn in_test(&mut self, key: &Expr, operand: &Expr, truthy: bool) -> Option<Fact> {
-        let Expr::Lit(Lit::Str(key)) = key else { return None };
-        let key = key.value.to_string_lossy().into_owned();
+        let key = self.member_key_name(key, true)?;
         let (symbol, ty) = self.reference(operand)?;
         if ty == well_known::ERROR {
             return None;
         }
         let has = |types: &crate::intern::Interner, member: TypeId| matches!(types.get(member), Type::Object { properties, .. } if properties.iter().any(|p| p.name == key));
-        if matches!(self.types.get(ty), Type::Union(_)) {
-            let kept = self.members_with(ty, &key, truthy);
+        let is_union = matches!(self.types.get(ty), Type::Union(_));
+        let known = if is_union { self.members_with(ty, &key, true) } else { Vec::new() };
+        if !known.is_empty() {
+            let kept = if truthy { known } else { self.members_with(ty, &key, false) };
             return Some((symbol, self.types.union(&kept)));
         }
         if !truthy || has(&self.types, ty) {
             return None;
         }
-        if matches!(self.types.get(ty), Type::Param(_) | Type::Intersection(_)) {
+        if matches!(self.types.get(ty), Type::Union(_) | Type::Param(_) | Type::Intersection(_)) {
             if self.property(ty, &key).is_some() {
                 return None;
             }
@@ -554,13 +555,22 @@ impl Checker {
 
     /// The members of the union `ty` that may have the property `key`, or that may lack it: an optional one may be there
     /// or not, unless it only says what the literals beside this one have.
-    fn members_with(&self, ty: TypeId, key: &str, present: bool) -> Vec<TypeId> {
-        let holds = |member: &TypeId| {
-            let Type::Object { properties, .. } = self.types.get(*member) else { return !present };
-            let Some(own) = properties.iter().find(|p| p.name == key) else { return !present };
-            if present { own.place != crate::intern::Place::Absent } else { own.optional }
+    fn members_with(&mut self, ty: TypeId, key: &str, present: bool) -> Vec<TypeId> {
+        let members = self.types.members(ty).into_iter();
+        members.filter(|member| self.may_have(*member, key, present)).collect()
+    }
+
+    fn may_have(&mut self, member: TypeId, key: &str, present: bool) -> bool {
+        let opened = self.types.expand(member);
+        let Type::Object { properties, .. } = self.types.get(opened).clone() else {
+            return self.property(opened, key).is_some() == present;
         };
-        self.types.members(ty).into_iter().filter(holds).collect()
+        match properties.iter().find(|p| p.name == key) {
+            Some(own) if present => own.place != crate::intern::Place::Absent,
+            Some(own) => own.optional,
+            // An index signature says that the property may be there, and it may be missing.
+            None => !present || self.types.index_for(&properties, key).is_some(),
+        }
     }
 
     /// `Array.isArray(name)` when it is true: the array members of a union, the readonly ones included. `None` for a
@@ -951,6 +961,10 @@ pub(crate) fn truthiness(types: &crate::intern::Interner, id: TypeId) -> Option<
 fn possible_tags(types: &crate::intern::Interner, id: TypeId) -> Vec<&'static str> {
     if id == well_known::NON_PRIMITIVE {
         return vec!["object", "function"];
+    }
+    // `{}` is any value that is not `null` or `undefined`.
+    if matches!(types.get(id), Type::Object { properties, calls } if properties.is_empty() && calls.is_empty()) {
+        return ALL_TAGS.into_iter().filter(|tag| *tag != "undefined").collect();
     }
     if let Type::Intersection(members) = types.get(id) {
         let mut tags = ALL_TAGS.to_vec();

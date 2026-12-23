@@ -70,7 +70,7 @@ macro_rules! linked {
 }
 
 /// The string methods, as compiled code names them.
-fn linked_string_methods() -> [EntryPoint; 42] {
+fn linked_string_methods() -> [EntryPoint; 43] {
     linked!(
         rt_string_length,
         rt_string_equals,
@@ -103,6 +103,7 @@ fn linked_string_methods() -> [EntryPoint; 42] {
         rt_locale_checked,
         rt_text_class,
         rt_text_fold,
+        rt_text_is_word,
         rt_text_segments,
         rt_text_title,
         rt_text_unescape,
@@ -204,6 +205,10 @@ fn linked_dates() -> [EntryPoint; 4] {
     linked!(rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name)
 }
 
+fn linked_intl() -> [EntryPoint; 6] {
+    linked!(rt_intl_ask, rt_intl_compare, rt_intl_date, rt_intl_number, rt_intl_resolve, rt_intl_values)
+}
+
 fn linked_json() -> [EntryPoint; 16] {
     linked!(
         rt_dynamic_find,
@@ -297,8 +302,15 @@ fn linked_cells() -> [EntryPoint; 3] {
 
 #[test]
 fn compiled_code_links_with_each_name() {
-    let values =
-        [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
+    let values = [
+        &linked_string_methods()[..],
+        &linked_dates(),
+        &linked_intl(),
+        &linked_json(),
+        &linked_math(),
+        &linked_bytes(),
+    ]
+    .concat();
     let groups = [
         &linked_functions()[..],
         &linked_failures(),

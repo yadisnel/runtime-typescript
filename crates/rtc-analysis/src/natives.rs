@@ -232,6 +232,8 @@ fn core_function(name: &str) -> Native {
         }
         "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
+        // A method of the program may keep the locales and the options.
+        "localTextOf" => Native { pure: false, ..native(Arguments::Kept, Returned::String) },
         _ => reading_function(name),
     }
 }
@@ -245,23 +247,23 @@ remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
 fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        "dateOffset" | "dateParse" => Returned::Scalar,
+        "dateOffset" | "dateParse" | "intlCompare" => Returned::Scalar,
         _ if NUMBER_OPERATIONS.split_whitespace().any(|operation| operation == name) => Returned::Scalar,
-        "dateZoneName" | "decimalToString" => Returned::String,
+        "dateZoneName" | "decimalToString" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => {
+            Returned::String
+        }
         _ if name.starts_with("decimal") => Returned::Scalar,
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
-        "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
         "bytesNew" | "bytesGetBigint" => Returned::Fresh,
         "bytesToBase64" | "bytesToHex" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass" | "textWidth"
-        | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList"
-        | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
-        | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" | "regexTest" => {
-            Returned::Scalar
-        }
+        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass"
+        | "textIsWord" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue"
+        | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith"
+        | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith"
+        | "regexTest" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"

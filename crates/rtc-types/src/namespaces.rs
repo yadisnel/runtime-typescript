@@ -5,7 +5,8 @@
 use std::collections::HashMap;
 
 use rtc_swc::ast::{
-    Decl, IdentName, ModuleDecl, ModuleItem, Stmt, TsEntityName, TsModuleDecl, TsModuleName, TsNamespaceBody, TsType,
+    Decl, Ident, IdentName, ModuleDecl, ModuleItem, Stmt, TsEntityName, TsModuleDecl, TsModuleName, TsNamespaceBody,
+    TsType,
 };
 use rtc_swc::common::{Span, Spanned};
 
@@ -58,6 +59,16 @@ impl Checker {
             return NamedType { ty: Some(found.unwrap_or(well_known::ERROR)), ..NamedType::default() };
         }
         let unknown = NamedType { ty: Some(well_known::ERROR), ..NamedType::default() };
+        if let TsEntityName::Ident(name) = left
+            && self.is_library_intl(name)
+        {
+            let named = self.type_of_intl(&member.sym);
+            if named.ty.is_none() {
+                self.missing_member(&name.sym, member);
+                return unknown;
+            }
+            return named;
+        }
         let Some(index) = self.namespace_of(left) else { return unknown };
         let mut found = self.namespaces[index].get(&*member.sym).cloned();
         // What a module that imports itself exports is known once it is all bound.
@@ -96,6 +107,11 @@ impl Checker {
         self.qualified_type(left, member)
     }
 
+    /// Whether `name` is the namespace `Intl` of the library, which a value or a type of the program does not hide.
+    pub(crate) fn is_library_intl(&self, name: &Ident) -> bool {
+        &*name.sym == "Intl" && self.lookup_namespace("Intl").is_none()
+    }
+
     fn missing_member(&mut self, namespace: &str, member: &IdentName) {
         let message = format!("Namespace '{namespace}' has no exported member '{}'.", member.sym);
         self.report_official(2694, member.span, message);
@@ -126,14 +142,14 @@ impl Checker {
     }
 
     /// Reports `name`, the first of a path to a type, when it is neither a namespace nor an enum.
-    pub(crate) fn check_namespace(&mut self, name: &rtc_swc::ast::Ident) {
+    pub(crate) fn check_namespace(&mut self, name: &Ident) {
         if self.lookup_namespace(&name.sym).is_none() && self.enum_members(&name.sym).is_none() {
             self.report_no_namespace(name);
         }
     }
 
     /// Reports a name that is no namespace: TS2702 for a type, TS2503 for a name nothing declares.
-    fn report_no_namespace(&mut self, name: &rtc_swc::ast::Ident) {
+    fn report_no_namespace(&mut self, name: &Ident) {
         // The types of the library's own namespaces (`Intl.NumberFormat`) are not modelled.
         if crate::builtins::lib_value(&name.sym) && self.lookup(&name.sym).is_none() {
             return;

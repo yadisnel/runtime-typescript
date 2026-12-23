@@ -41,6 +41,9 @@ impl FunctionCx<'_, '_> {
         if let Some(class) = self.class_value(callee)? {
             return self.object_of(class, &arguments);
         }
+        if let Some(value) = self.fused(call)? {
+            return Ok(value);
+        }
         self.call_with(expr, callee, &arguments)
     }
 
@@ -126,6 +129,7 @@ impl FunctionCx<'_, '_> {
             }
             ("retyped", [value]) => self.retyped(value, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
+            ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
             (
                 "keysOf" | "valuesOf" | "shownOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue",

@@ -530,6 +530,56 @@ extern "C-unwind" fn rt_date_zone_name(time: i64, region: u8) -> *mut u8;
 The English name of the time that the zone of the process has at `time`, `Central European Standard Time`, or `GMT+03:00`
 for a zone without a name in CLDR.
 
+### `rt_intl_resolve`
+
+```rust
+extern "C-unwind" fn rt_intl_resolve(kind: i32, locales: *mut u8, options: *mut u8, region: u8) -> *mut u8;
+```
+
+The options of a formatter of `Intl`, completed as ECMA-402 says (019 FR-014). `kind` is the number of its constructor
+and a space ends each tag of `locales`. What it does not take throws `RangeError` or `TypeError` `ERR_INTL_VALUE`.
+
+### `rt_intl_values`
+
+```rust
+extern "C-unwind" fn rt_intl_values(about: i32, texts: *mut u8, options: *mut u8, region: u8) -> *mut u8;
+```
+
+The canonical tags of `texts` when `about` is 0, those with texts in the program when it is 1, and the values of the
+option that `texts` names when it is 2. Each has a space at its end.
+
+### `rt_intl_ask`
+
+```rust
+extern "C-unwind" fn rt_intl_ask(kind: i32, resolved: *mut u8, question: *mut u8, region: u8) -> *mut u8;
+```
+
+What the formatter with the options `resolved` answers: the parts of a value, a range, a category of plural, a name.
+
+### `rt_intl_number`
+
+```rust
+extern "C-unwind" fn rt_intl_number(resolved: *mut u8, value: f64, region: u8) -> *mut u8;
+```
+
+The text of a number.
+
+### `rt_intl_date`
+
+```rust
+extern "C-unwind" fn rt_intl_date(kind: i32, resolved: *mut u8, time: i64, region: u8) -> *mut u8;
+```
+
+The text of an instant, in milliseconds since the epoch.
+
+### `rt_intl_compare`
+
+```rust
+extern "C" fn rt_intl_compare(resolved: *mut u8, a: *mut u8, b: *mut u8) -> i32;
+```
+
+The order of two texts for a collator: -1, 0 or 1.
+
 ### `rt_json_parse`
 
 ```rust

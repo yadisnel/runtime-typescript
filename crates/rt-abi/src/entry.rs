@@ -24,6 +24,7 @@ use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::hash_entry::hash_entry_points;
+use crate::intl_entry::intl_entry_points;
 use crate::json_entry::json_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
@@ -45,7 +46,7 @@ use crate::string_object::{self, bytes};
 use crate::symbol::symbol_entry_points;
 use crate::text_entry::text_entry_points;
 pub use crate::text_entry::{
-    rt_text_class, rt_text_fold, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width,
+    rt_text_class, rt_text_fold, rt_text_is_word, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width,
 };
 use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
@@ -578,6 +579,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(math_entry_points())
         .chain(date_entry_points())
         .chain(decimal_entry_points())
+        .chain(intl_entry_points())
         .chain(json_entry_points())
         .chain(unicode_entry_points())
         .chain(text_entry_points())

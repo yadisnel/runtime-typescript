@@ -16,6 +16,11 @@ const fn of_numbers(name: &'static str, params: &'static [Type], ret: Type) -> E
     Entry { name, params, ret, safepoint: false, nothrow: true }
 }
 
+/// A function that gives a text for a locale.
+const fn of_locale(name: &'static str, params: &'static [Type]) -> Entry {
+    Entry { name, params, ret: Type::Str, safepoint: true, nothrow: false }
+}
+
 /// A function over the bytes of an `ArrayBuffer` that throws nothing.
 const fn of_bytes(name: &'static str, params: &'static [Type], ret: Type) -> Entry {
     Entry { name, params, ret, safepoint: false, nothrow: true }
@@ -60,6 +65,12 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    of_locale("rt_intl_ask", &[Type::I32, Type::Str, Type::Str, Type::I8]),
+    of_numbers("rt_intl_compare", &[Type::Str, Type::Str, Type::Str], Type::I32),
+    of_locale("rt_intl_date", &[Type::I32, Type::Str, Type::I64, Type::I8]),
+    of_locale("rt_intl_number", &[Type::Str, Type::F64, Type::I8]),
+    of_locale("rt_intl_resolve", &[Type::I32, Type::Str, Type::Str, Type::I8]),
+    of_locale("rt_intl_values", &[Type::I32, Type::Str, Type::Str, Type::I8]),
     of_numbers("rt_math_acos", &[Type::F64], Type::F64),
     of_numbers("rt_math_acosh", &[Type::F64], Type::F64),
     of_numbers("rt_math_asin", &[Type::F64], Type::F64),
@@ -225,7 +236,7 @@ const ENTRIES: &[Entry] = &[
     },
     Entry {
         name: "rt_text_segments",
-        params: &[Type::Str, Type::I8, Type::I8],
+        params: &[Type::Str, Type::I32, Type::I8],
         ret: Type::Ptr,
         safepoint: true,
         nothrow: false,
@@ -281,6 +292,7 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry { name: "rt_text_is_word", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_text_class", params: &[Type::I64], ret: Type::I64, safepoint: false, nothrow: true },
     Entry {
@@ -599,7 +611,7 @@ mod tests {
                 && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 80);
+        assert_eq!(functions.len(), 79);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }

@@ -306,7 +306,8 @@ impl Checker {
         let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
             if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
         if !template && !renamed && self.types.takes_name(ty) {
-            self.types.set_name(ty, name);
+            let shown = self.shown_name(name);
+            self.types.set_name(ty, shown);
         }
         Some(ty)
     }
@@ -1281,6 +1282,7 @@ impl Checker {
         }
         self.name_class_value(&name.sym, init);
         self.name_function(&name.sym, name.span, init);
+        self.know_written_type(&name.sym, init);
         let ty = self.check_expr(init, None);
         if kind == VarDeclKind::Const {
             return (ty, None);

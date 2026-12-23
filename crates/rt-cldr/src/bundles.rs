@@ -12,6 +12,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 const MAGIC: &[u8; 8] = b"RTCLDR01";
 /// The table that the bundles of each category are in, and the one of the data without a locale.
 const SUPPLEMENTAL: &str = "supplemental";
+/// The bundle of a category with what is the same in every locale.
+const WITHOUT_LOCALE: &str = "supplementalData";
+/// How long the code of a country is.
+const REGION: std::ops::RangeInclusive<usize> = 2..=3;
 /// The bundle that every locale inherits from.
 const ROOT: &str = "root";
 /// The string of what a locale does not have, though a parent has it.
@@ -291,6 +295,45 @@ impl<'a> Bundles<'a> {
         self.table(SUPPLEMENTAL, name)
     }
 
+    /// The table of a category, `curr`, with what is the same in every locale.
+    #[must_use]
+    pub fn without_locale(&self, category: &str) -> Option<Table<'a>> {
+        self.table(category, WITHOUT_LOCALE)
+    }
+
+    /// Whether there are texts of its own for `locale`, `es_MX`, or it is another name of one that has them.
+    #[must_use]
+    pub fn has(&self, locale: &str) -> bool {
+        locale != ROOT && (self.table("locales", locale).is_some() || self.with_script(locale).is_some())
+    }
+
+    /// The locale with the script that its country writes, when only that one has texts: `kk_Arab_CN` for `kk_CN`.
+    fn with_script(&self, locale: &str) -> Option<String> {
+        let (language, region) = locale.split_once('_').filter(|(_, region)| REGION.contains(&region.len()))?;
+        let all_likely = self.supplemental("likelySubtags")?;
+        let likely = all_likely.get(locale).or_else(|| all_likely.get(language))?.as_str()?;
+        let script = likely.split('_').nth(1)?;
+        let whole = format!("{language}_{script}_{region}");
+        (self.table("locales", locale).is_none() && self.table("locales", &whole).is_some()).then_some(whole)
+    }
+
+    /// Every name that [`Bundles::has`] knows, those of the same locale included.
+    #[must_use]
+    pub fn all_names(&self) -> Vec<String> {
+        let all = self.categories.get("locales").and_then(Value::as_table).into_iter().flat_map(Table::iter);
+        let without_script = |name: &str| {
+            let (language, rest) = name.split_once('_')?;
+            let (_, region) = rest.split_once('_')?;
+            Some(format!("{language}_{region}")).filter(|name| self.with_script(name).is_some())
+        };
+        let names: BTreeSet<String> = all
+            .filter(|(name, _)| *name != ROOT)
+            .flat_map(|(name, _)| [Some(name.to_owned()), without_script(name)])
+            .flatten()
+            .collect();
+        names.into_iter().collect()
+    }
+
     /// The names of the locales, without the root and the other names of a locale.
     #[must_use]
     pub fn locales(&self) -> Vec<&'a str> {
@@ -320,6 +363,10 @@ impl<'a> Bundles<'a> {
                 next = Cow::Borrowed(name);
                 continue;
             }
+            if let Some(whole) = self.with_script(&next) {
+                next = Cow::Owned(whole);
+                continue;
+            }
             let parent = match self.said_parent(&next) {
                 Some(parent) => Cow::Borrowed(parent),
                 None => match &next {
@@ -347,6 +394,7 @@ impl<'a> Bundles<'a> {
         let mut names: BTreeSet<Cow<'_, str>> = locales.iter().flat_map(|locale| self.chain(locale)).collect();
         // Another name of a locale keeps its bundle, which says the name.
         names.extend(locales.iter().map(|locale| Cow::Borrowed(*locale)));
+        names.insert(Cow::Borrowed(WITHOUT_LOCALE));
         let mut copy = Copy::default();
         let categories = self.categories.iter().filter_map(|(category, bundles)| {
             let bundles = bundles.as_table()?.iter();
@@ -454,6 +502,17 @@ impl<'a> Bundle<'a> {
         });
         entries.retain(|_, value| value.as_str() != Some(NOTHING));
         entries
+    }
+
+    /// The table of each locale at `path`, from its own to the root. An entry of one hides the same of the next ones.
+    #[must_use]
+    pub fn tables(&self, path: &str) -> Vec<Table<'a>> {
+        let mut tables = Vec::new();
+        self.follow(path, &mut |value| {
+            tables.extend(value.as_table());
+            false
+        });
+        tables
     }
 
     /// Gives `take` what each locale has at `path`, until it takes one. An alias goes on from the first locale at the

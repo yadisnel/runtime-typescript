@@ -850,7 +850,7 @@ impl Checker {
         if let Some(id) = self.generic_ids.get(&(self.file, span)) {
             return *id;
         }
-        let id = self.types.new_generic(name, params);
+        let id = self.types.new_generic(self.shown_name(name), params);
         self.generic_ids.insert((self.file, span), id);
         id
     }

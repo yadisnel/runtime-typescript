@@ -162,12 +162,12 @@ impl Interner {
                 self.select(*object, |p| keys.contains(&p.name) == keep)
             }
             ("Record", [keys, value]) => self.record(*keys, *value),
+            ("NonNullable", [well_known::UNKNOWN]) | ("ThisType", [_]) => self.object(Vec::new(), Vec::new()),
             ("NonNullable", [ty]) => {
                 let is_nullish = |m: &TypeId| [well_known::NULL, well_known::UNDEFINED].contains(m);
                 let kept: Vec<TypeId> = self.members(*ty).into_iter().filter(|m| !is_nullish(m)).collect();
                 self.union(&kept)
             }
-            ("ThisType", [_]) => self.object(Vec::new(), Vec::new()),
             (_, [ty]) => {
                 let members = self.members(*ty).into_iter();
                 let results = members.map(|member| self.known_of_member(name, member)).collect::<Option<Vec<_>>>()?;

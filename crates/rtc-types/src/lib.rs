@@ -24,6 +24,7 @@ mod ambient;
 mod annex_b;
 mod arithmetic;
 mod array_interfaces;
+mod array_joins;
 mod array_lengths;
 mod assign_patterns;
 mod binder;

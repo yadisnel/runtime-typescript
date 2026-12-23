@@ -895,6 +895,12 @@ impl Checker {
         self.inferred_member(object, name).or_else(|| self.type_late_property(object, name)).or(declared)
     }
 
+    /// The member `name` of the interface `interface` of the library.
+    fn library_member(&mut self, interface: &str, name: &str) -> Option<TypeId> {
+        let interface = self.library_type(interface)?;
+        self.own_property(interface, name)
+    }
+
     /// The same as the type of `object` says it.
     pub(crate) fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
@@ -920,6 +926,10 @@ impl Checker {
                 let string = self.library_type("String")?;
                 self.own_property(string, name).or_else(|| builtins::object_member(&mut self.types, name))
             }
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) if name == LOCALE_TEXT => {
+                self.library_member("Number", name)
+            }
+            Type::BigInt if name == LOCALE_TEXT => self.library_member("BigInt", name),
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) => builtins::number_member(&mut self.types, name),
             Type::BigInt => builtins::bigint_member(&mut self.types, name),
             Type::Boolean | Type::BooleanLiteral(_) => builtins::boolean_member(&mut self.types, name),
@@ -1030,12 +1040,15 @@ impl Checker {
     /// expression's name for a name or a property read, TS2532 otherwise.
     pub(crate) fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         let members = self.types.members(ty);
-        let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
+        // What a type parameter may hold and is `null` or `undefined` too, `T & null`, counts as them.
+        let is = |types: &Interner, member: TypeId, value| types.conjuncts(member).contains(&value);
+        let null = members.iter().any(|m| is(&self.types, *m, well_known::NULL));
+        let undefined = members.iter().any(|m| is(&self.types, *m, well_known::UNDEFINED));
         if !null && !undefined {
             return self.known(expr, ty);
         }
-        let rest: Vec<TypeId> =
-            members.into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED).collect();
+        let nullish = |m: &TypeId| is(&self.types, *m, well_known::NULL) || is(&self.types, *m, well_known::UNDEFINED);
+        let rest: Vec<TypeId> = members.into_iter().filter(|m| !nullish(m)).collect();
         let rest = self.types.union(&rest);
         let rest = if rest == well_known::NEVER { well_known::ERROR } else { rest };
         // The literal itself cannot be used (TS18050); a name or an expression may be null or undefined.
@@ -2683,6 +2696,9 @@ pub(crate) fn entity_name(expr: &Expr) -> Option<String> {
         _ => key_name(expr),
     }
 }
+
+/// The member of a number and of a `bigint` whose types are those of `Intl`, which the library declares.
+const LOCALE_TEXT: &str = "toLocaleString";
 
 /// The globals of Node.js for which the official compiler suggests installing their types; the others are
 /// unknown names like any other.
