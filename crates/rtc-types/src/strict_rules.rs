@@ -91,6 +91,8 @@ pub(crate) struct Rules<'a> {
     satisfies: usize,
     /// The `Symbol()` calls that initialize a `const` declared `unique symbol`, which the rules accept.
     pub unique_symbols: Vec<Span>,
+    /// The `new Array(n)` that a `.fill(value)` leaves without holes.
+    pub filled_arrays: Vec<Span>,
 }
 
 impl<'a> Rules<'a> {
@@ -109,6 +111,7 @@ impl<'a> Rules<'a> {
             class_members: Vec::new(),
             object_members: Vec::new(),
             unique_symbols: Vec::new(),
+            filled_arrays: Vec::new(),
             satisfies: 0,
             decorators: Vec::new(),
         }

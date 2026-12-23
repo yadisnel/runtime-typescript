@@ -308,7 +308,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `super.name(…)`: the method of the superclass, whatever the class of the object is.
-    pub fn call_super(&mut self, prop: &SuperPropExpr, arguments: &Arguments<'_>) -> Lower<Value> {
+    pub fn call_super(&mut self, (prop, callee): (&SuperPropExpr, &Expr), arguments: &Arguments<'_>) -> Lower<Value> {
         let name = self.super_name(prop)?;
         let (base, is_static) = self.super_class(prop.span)?;
         if is_static {
@@ -317,7 +317,9 @@ impl FunctionCx<'_, '_> {
             return value.map_or_else(|| self.fail(prop.span, "a call of this value"), Ok);
         }
         let types = self.cx.given(arguments.span);
-        let method = self.super_function(Member { args: &types, ..Member::method(&name) }, prop.span)?;
+        let from_callee = if types.is_empty() { self.cx.called_params(callee) } else { Vec::new() };
+        let member = Member { args: &types, called: &from_callee, ..Member::method(&name) };
+        let method = self.super_function(member, prop.span)?;
         let Some((method, this)) = method else { return self.fail(prop.span, "a call of this value") };
         let args = self.args(arguments, method.rest, method.own_params())?;
         let args = [this].into_iter().chain(args).collect();

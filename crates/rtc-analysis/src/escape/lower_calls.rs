@@ -411,7 +411,7 @@ impl<'p> Lower<'_, 'p> {
     /// What the function `name` of the library calls of its first argument `value`.
     fn implied_by(&mut self, name: &str, value: Var, ty: Option<TypeId>) {
         match name {
-            "textOf" => self.convert(value, ty),
+            "textOf" | "toNumber" => self.convert(value, ty),
             // Any object inside may have a `toJSON` or a getter, which may keep it.
             "toJsonText" if self.facts.runs_in_json(self.model) => {
                 self.push(Op::Raise(value, Level::Core, Reason::Native, true));
@@ -440,10 +440,10 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
-    /// `value` turned into text.
+    /// `value` turned into a text or a number.
     pub fn convert(&mut self, value: Var, ty: Option<TypeId>) {
         if !is_core_value(self.model, ty) {
-            for name in ["toString", "valueOf"] {
+            for name in ["toString", "valueOf", "[Symbol.toPrimitive]"] {
                 self.implicit(value, ty, name);
             }
         }
