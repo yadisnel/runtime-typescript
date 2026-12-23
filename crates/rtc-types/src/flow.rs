@@ -4,7 +4,10 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::{BinaryOp, Decl, ExportSpecifier, Expr, Lit, ModuleDecl, ModuleExportName, ModuleItem, UnaryOp};
+use rtc_swc::ast::{
+    AssignTargetPat, BinaryOp, Decl, ExportSpecifier, Expr, Lit, ModuleDecl, ModuleExportName, ModuleItem,
+    ObjectPatProp, Pat, UnaryOp,
+};
 use rtc_swc::common::{BytePos, Spanned as _};
 
 use crate::binder::{BodyRuns, Checker, ReturnContext, Symbol, SymbolKind};
@@ -978,14 +981,51 @@ fn assigned_in_loop(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
         }
         Stmt::ForOf(looping) => {
             if let ForHead::Pat(pat) = &looping.left {
-                let mut names = Vec::new();
-                crate::patterns::pattern_names(pat, &mut names);
-                out.extend(names.into_iter().map(|(name, _)| name));
+                assigned_by(pat, out);
             }
             assigned_in(&looping.body, out);
         }
-        Stmt::ForIn(looping) => assigned_in(&looping.body, out),
+        Stmt::ForIn(looping) => {
+            if let ForHead::Pat(pat) = &looping.left {
+                assigned_by(pat, out);
+            }
+            assigned_in(&looping.body, out);
+        }
         _ => {}
+    }
+}
+
+/// The names and the properties the pattern an assignment writes to gives a value.
+fn assigned_by_target(pattern: &AssignTargetPat, out: &mut Vec<String>) {
+    match pattern {
+        AssignTargetPat::Array(array) => assigned_by(&Pat::Array(array.clone()), out),
+        AssignTargetPat::Object(object) => assigned_by(&Pat::Object(object.clone()), out),
+        AssignTargetPat::Invalid(_) => {}
+    }
+}
+
+/// The names and the properties a pattern assigns.
+fn assigned_by(pat: &Pat, out: &mut Vec<String>) {
+    match pat {
+        Pat::Ident(binding) => out.push(binding.id.sym.to_string()),
+        Pat::Expr(target) => match without_assertions(target) {
+            Expr::Ident(ident) => out.push(ident.sym.to_string()),
+            Expr::Member(member) => out.extend(written_path(member).map(|(root, path)| format!("{root}{PATH}{path}"))),
+            _ => {}
+        },
+        Pat::Array(array) => array.elems.iter().flatten().for_each(|element| assigned_by(element, out)),
+        Pat::Assign(assign) => assigned_by(&assign.left, out),
+        Pat::Rest(rest) => assigned_by(&rest.arg, out),
+        Pat::Object(object) => {
+            for prop in &object.props {
+                match prop {
+                    ObjectPatProp::KeyValue(pair) => assigned_by(&pair.value, out),
+                    ObjectPatProp::Assign(own) => out.push(own.key.id.sym.to_string()),
+                    ObjectPatProp::Rest(rest) => assigned_by(&rest.arg, out),
+                }
+            }
+        }
+        Pat::Invalid(_) => {}
     }
 }
 
@@ -1006,6 +1046,9 @@ pub(crate) fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
     match expr {
         Expr::Assign(assign) => {
             out.extend(assigned_target(&assign.left));
+            if let rtc_swc::ast::AssignTarget::Pat(pattern) = &assign.left {
+                assigned_by_target(pattern, out);
+            }
             assigned_in_expr(&assign.right, out);
         }
         Expr::Update(update) => {
@@ -1058,17 +1101,23 @@ impl Checker {
         let mut names = Vec::new();
         assigned_in(body, &mut names);
         let mut facts: Vec<Fact> = Vec::new();
+        let mut entered: Vec<crate::loop_types::Entered> = Vec::new();
         for index in self.assigned_symbols(&names) {
-            if self.narrowed(index).is_none() {
-                continue;
-            }
+            let Some(before) = self.narrowed(index) else { continue };
             let declared = self.symbols[index].ty;
             let open = self.needs_assignment(index);
             let ty = if open { self.types.union(&[declared, well_known::UNDEFINED]) } else { declared };
+            if !open && names.contains(&self.symbols[index].name) {
+                entered.push((index, self.symbols[index].name.clone(), before));
+            }
             facts.push((index, ty));
         }
         if !facts.is_empty() {
             self.push_facts(facts);
+        }
+        let known = self.loop_facts(&entered, body);
+        if !known.is_empty() {
+            self.push_facts(known);
         }
         self.enter_growing_loop(body);
     }
@@ -1188,7 +1237,7 @@ impl LastAssignments {
 struct OwnNames(Vec<String>);
 
 impl OwnNames {
-    fn add(&mut self, pat: &rtc_swc::ast::Pat) {
+    fn add(&mut self, pat: &Pat) {
         let mut names = Vec::new();
         crate::patterns::pattern_names(pat, &mut names);
         self.0.extend(names.into_iter().map(|(name, _)| name));

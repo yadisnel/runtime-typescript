@@ -1337,6 +1337,10 @@ impl Checker {
             self.record_function_value(expr, ty, target);
             return ty;
         }
+        // The part that gives an assignment or a sequence its value explains the error.
+        if let Some(given) = given_part(expr) {
+            return self.check_against(given, target, at, argument);
+        }
         let in_union = matches!(expr, Expr::Object(object) if self.elaborate_in_union(object, ty, target));
         if !in_union {
             self.report_misfit(expr, ty, target, at, argument);
@@ -2277,6 +2281,12 @@ impl Checker {
         if self.begin_again(index, value) {
             return;
         }
+        let narrowed = self.held_after(index, value);
+        self.narrow_to(index, narrowed);
+    }
+
+    /// What the variable `index`, which has a declared type, holds after it is given a value of type `value`.
+    pub(crate) fn held_after(&mut self, index: usize, value: TypeId) -> TypeId {
         let declared = self.symbols[index].ty;
         let values = self.types.members(value);
         let mut fitting = self.types.members(declared);
@@ -2288,8 +2298,7 @@ impl Checker {
         }
         fitting.retain(|m| values.iter().any(|value| self.relations.assignable(&mut self.types, *value, *m)));
         // What fits no member alone leaves the variable with its declared type, not with what it held before.
-        let narrowed = if fitting.is_empty() { declared } else { self.types.union(&fitting) };
-        self.narrow_to(index, narrowed);
+        if fitting.is_empty() { declared } else { self.types.union(&fitting) }
     }
 
     pub(crate) fn assign_name(&mut self, ident: &Ident) -> TypeId {
@@ -2577,5 +2586,14 @@ fn asserted(expr: &Expr) -> &Expr {
         Expr::TsNonNull(assertion) => asserted(&assertion.expr),
         Expr::TsTypeAssertion(assertion) => asserted(&assertion.expr),
         other => other,
+    }
+}
+
+/// The part of `target = value` or of `first, value` that gives the whole its value.
+fn given_part(expr: &Expr) -> Option<&Expr> {
+    match expr {
+        Expr::Assign(assign) if assign.op == AssignOp::Assign => Some(&assign.right),
+        Expr::Seq(seq) => seq.exprs.last().map(AsRef::as_ref),
+        _ => None,
     }
 }

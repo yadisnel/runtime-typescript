@@ -714,7 +714,7 @@ impl Checker {
     }
 
     /// Whether a symbol is an enum, `const` or not.
-    fn is_enum(&self, index: usize) -> bool {
+    pub(crate) fn is_enum(&self, index: usize) -> bool {
         let symbol = &self.symbols[index];
         symbol.kind == SymbolKind::Enum || self.const_enum_names.contains(&(symbol.file, symbol.decl))
     }

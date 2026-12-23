@@ -56,7 +56,7 @@ impl Checker {
     }
 
     /// What an array, a tuple, a string or an object with an index signature of numbers has at `index`.
-    fn expected_element(&self, ty: TypeId, index: usize) -> Option<TypeId> {
+    pub(crate) fn expected_element(&self, ty: TypeId, index: usize) -> Option<TypeId> {
         match self.types.get(ty) {
             Type::Array { element, .. } => Some(*element),
             // One of the rest is no error of its own, but of the whole literal.

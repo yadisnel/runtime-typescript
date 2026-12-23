@@ -274,7 +274,8 @@ impl Checker {
             return self.library_argument(declared, &names, 1).unwrap_or(well_known::ERROR);
         }
         if kind.is_async {
-            return self.library_argument(declared, &["Promise"], 0).unwrap_or(well_known::ERROR);
+            // Another type is TS1064, and what is returned still fits what awaiting it gives.
+            return self.library_argument(declared, &["Promise"], 0).unwrap_or_else(|| self.awaited(declared));
         }
         declared
     }
