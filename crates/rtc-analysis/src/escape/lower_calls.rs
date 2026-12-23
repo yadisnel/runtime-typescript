@@ -120,7 +120,7 @@ impl<'p> Lower<'_, 'p> {
         let kind = callees.iter().find_map(|callee| match callee {
             CalleeOp::Native(native) => match native.result {
                 Returned::String => Some(AllocationKind::String),
-                Returned::Fresh | Returned::Copy => Some(AllocationKind::Native),
+                Returned::Fresh | Returned::Copy | Returned::Made => Some(AllocationKind::Native),
                 _ => None,
             },
             _ => None,

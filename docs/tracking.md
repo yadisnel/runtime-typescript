@@ -74,6 +74,34 @@ which `Promise.try` needs to pass to a function the arguments that follow it.
 - `f.apply(null)` for a function that needs arguments, and a write of `f.name` or `f.length`, passed or had another
   error than the one of tsc.
 
+## 23-12-2026: Unicode, names, slugs, layout and HTML of `rt:text` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T006 and 010 T031. `StringBuilder`, `graphemes`, `graphemeCount`, `codePoints`, `words`, `displayWidth`, `normalize`, `unescapeHtml`, `levenshtein` and `similarity` are written; the tasks that name them have other symbols too and stay open |
+| Tests | Five programs of `crates/rtc-tests/std/text/`, run as native code on arm64, and the tests of `rt-std-text`, which read the 2231 names of the HTML standard |
+| Not checked | Linux, x86-64, coverage and the benchmarks |
+
+### Defects found and fixed in the cycle
+
+- The write barrier stopped a program that kept a string of `split`, or a name of `Object.keys`, after its list died:
+  the string was in the arena of the request. The escape analysis did not know that a native function makes those
+  strings in the same region as the list.
+
+## 23-12-2026: the ordered structures of `rt:collections` (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 023 T009 and T015. `Vec`, `Deque`, `BinaryHeap` and `BitSet` are written, but their tasks stay open: an array is not an `Iterable` in this branch, so `Vec.from(array)` does not compile. The natural order takes primitives only, since `Comparable` is not written |
+| Tests | Six programs, each with its output in Node (the one of `BitSet` with a model in Python, since the bits of a `number` are 32), run as native code on arm64. `Deque` and `BTreeMap` agree with an array over 10^5 random operations |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-002 |
+
+### Defects found and fixed in the cycle
+
+- A generic function that is the default of a parameter did not compile. The lowering asked for the type of the function before its place gave it type arguments.
+- A program that uses one generic class as `Box<number>` and as `Box<number | undefined>` did not compile when a
+  method took or gave a `T[]`. The call goes on for the objects it can take and throws for the others (JD-039).
+
 ## 23-12-2026: modules of `std/` in TypeScript, and `rt:result` (006, 029)
 
 | Item | Result |

@@ -58,6 +58,10 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 - [x] T029 [US2] `crates/rt-gc/tests/collect.rs` and `crates/rt-abi/tests/entry_points/json.rs` first, then `crates/rt-gc/src/type_info.rs`, `crates/rt-abi/src/dynamic.rs` and `json_entry.rs`: `rt_json_parse`, `rt_json_object`, `rt_json_element`, `rt_dynamic_keys`, `rt_dynamic_values`, `rt_dynamic_find`, `rt_unknown_list` (FR-011)
 - [x] T030 [US2] `crates/rt-abi/tests/entry_points/json.rs` first, then `crates/rt-abi/src/json_write.rs`: `rt_json_string`, `rt_json_number`, `rt_json_integer`, `rt_json_key`, `rt_json_enter`, `rt_json_leave`, `rt_json_bigint_fail`, `rt_json_indent` (FR-011)
 
-## Phase 9: the bytes of `ArrayBuffer` of 019 (story 2)
+## Phase 9: the text of 025 (story 2)
+
+- [x] T031 [US2] `crates/rt-std-text/tests/` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-text/src/` and `crates/rt-abi/src/text_entry.rs`: `rt_text_class`, `rt_text_fold`, `rt_text_segments`, `rt_text_title`, `rt_text_unescape`, `rt_text_width` (FR-011)
+
+## Phase 10: the bytes of `ArrayBuffer` of 019 (story 2)
 
 - [x] T032 [US2] `crates/rt-std-encoding/tests/encoding/into.rs` and `crates/rt-abi/tests/entry_points/bytes.rs` first, then `crates/rt-std-encoding/src/into.rs`, `crates/rt-abi/src/bytes.rs` and `bytes_entry.rs`: `rt_bytes_resize`, `rt_bytes_take`, `rt_bytes_copy`, `rt_bytes_sort`, `rt_bytes_get_number`, `rt_bytes_set_number`, `rt_bytes_get_bigint`, `rt_bytes_set_bigint`, `rt_bytes_to_base64`, `rt_bytes_to_hex`, `rt_bytes_from_base64`, `rt_bytes_from_hex` (FR-005, FR-011)

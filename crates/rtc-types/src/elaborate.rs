@@ -145,7 +145,7 @@ impl Checker {
     }
 
     /// The one array type of a union whose other members no array fits.
-    fn only_array(&mut self, members: &[TypeId]) -> Option<TypeId> {
+    pub(crate) fn only_array(&mut self, members: &[TypeId]) -> Option<TypeId> {
         let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
         let (arrays, others): (Vec<TypeId>, Vec<TypeId>) = expanded.into_iter().partition(|m| self.is_array_like(*m));
         let never_array = |m: &TypeId| match self.types.get(*m) {

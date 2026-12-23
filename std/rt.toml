@@ -3,6 +3,7 @@ name = "std"
 version = "0.1.0"
 
 [package.exports]
+"./collections" = "collections/mod.ts"
 "./lang/array" = "lang/array.ts"
 "./lang/array_buffer" = "lang/array_buffer.ts"
 "./lang/bigint" = "lang/bigint.ts"
@@ -22,3 +23,4 @@ version = "0.1.0"
 "./lang/typed_array" = "lang/typed_array.ts"
 "./lang/typed_arrays" = "lang/typed_arrays.ts"
 "./result" = "result/mod.ts"
+"./text" = "text/mod.ts"

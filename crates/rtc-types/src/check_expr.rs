@@ -280,6 +280,7 @@ impl Checker {
         let ty = self.each_branch(cond, |c, branch| c.check_expr(branch, expected));
         let types = [&cond.cons, &cond.alt].map(|branch| self.ir.type_of(self.file, branch));
         let [Some(yes), Some(no)] = types else { return ty };
+        let (yes, no) = (self.taken_beside(&cond.cons, yes, no), self.taken_beside(&cond.alt, no, yes));
         let joined = self.join_types(&[(&cond.cons, yes), (&cond.alt, no)], expected);
         self.types.union(&joined)
     }
@@ -1338,7 +1339,13 @@ impl Checker {
                 }
                 let methods = self.check_methods(object, target, Some(target));
                 self.check_method_returns(&methods, &properties);
-                self.ir.expression(self.file, expr, target);
+                let is_numbered = properties.iter().any(|p| p.name == crate::intern::NUMBER_INDEX_KEY);
+                if is_numbered && self.diagnostics.len() == reported {
+                    // The type names none of the places that the literal gives a value: it has its own fields.
+                    self.check_expr(expr, Some(context));
+                } else {
+                    self.ir.expression(self.file, expr, target);
+                }
                 return target;
             }
             (Expr::Array(array), _) => {

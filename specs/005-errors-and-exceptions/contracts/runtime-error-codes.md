@@ -44,6 +44,7 @@ that no code is listed twice.
 | `ERR_ENCODING_INVALID_DATA` | `TypeError` | 021 | Invalid bytes for the encoding with `fatal: true` |
 | `ERR_ENV_MISSING` | `Error` | 039 | Required environment variable missing |
 | `ERR_FS_UNSAFE_REMOVE` | `FsError` | 031 | Removal of `/`, the project root or a folder that contains it |
+| `ERR_FORMAT` | `SyntaxError` | 025 | Template of `format` that is malformed, or that asks for an argument or a field that is not given |
 | `ERR_HEX` | `SyntaxError` | 019, 027 | Malformed hexadecimal input |
 | `ERR_INDEX_RANGE` | `RangeError` | 019, 023, 024 | Index outside an array, a collection or a buffer |
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |

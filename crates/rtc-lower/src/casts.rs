@@ -72,17 +72,18 @@ impl FunctionCx<'_, '_> {
             let (wrong, next) = (self.body.block(), self.body.block());
             self.body.branch(is_one, next, wrong);
             self.body.go_to(wrong);
-            self.cast_fails(to);
+            self.fail_cast(to, &Type::Undefined);
             self.body.go_to(next);
         }
         let target = self.type_at(expr)?;
         self.convert(value, &target, expr.span())
     }
 
-    /// Throws that a value is no `ty`.
-    fn cast_fails(&mut self, ty: TypeId) {
+    /// Throws the `ERR_BAD_CAST` of a value that is no `ty`, where a `result` is asked for.
+    pub fn fail_cast(&mut self, ty: TypeId, result: &Type) -> Value {
         let shown = self.cx.shared.types.borrow().display(ty);
         self.is_no(&shown);
+        self.never(result.clone())
     }
 
     fn is_no(&mut self, shown: &str) {
@@ -139,7 +140,7 @@ impl FunctionCx<'_, '_> {
         let is_missing = self.holds(value, |member| *member == Type::Undefined);
         self.body.branch(is_missing, wrong, next);
         self.body.go_to(wrong);
-        self.cast_fails(property.ty);
+        self.fail_cast(property.ty, &Type::Undefined);
         self.body.go_to(next);
         members.retain(|member| *member != Type::Undefined);
         if members.is_empty() {
