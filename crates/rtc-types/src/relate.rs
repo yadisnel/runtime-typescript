@@ -10,7 +10,7 @@ use crate::intern::{
 use crate::tuples::TupleShape;
 
 /// Assignability with its cache.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Relations {
     pub(crate) cache: HashMap<(TypeId, TypeId), bool>,
     /// The generics whose instances are being expanded on the way to the current comparison, outermost first.

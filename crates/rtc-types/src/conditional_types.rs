@@ -9,7 +9,7 @@ use crate::intern::{Type, TypeId, well_known};
 use crate::waiting_places::names_in;
 
 /// How the types found for the `infer` of a conditional type go together.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Found {
     /// Whether what is being read is a parameter of a function, or of one that a parameter returns.
     in_parameter: bool,

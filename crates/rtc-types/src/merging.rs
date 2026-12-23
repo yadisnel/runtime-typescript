@@ -15,7 +15,7 @@ use crate::intern::{Property, Type, TypeId};
 type DeclKey = (usize, BytePos);
 
 /// The interfaces declared more than once in a list.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct InterfaceMerges {
     /// The declarations of each such interface, in order, by its first one.
     groups: HashMap<DeclKey, Vec<TsInterfaceDecl>>,
