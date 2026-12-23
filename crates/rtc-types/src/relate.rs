@@ -7,6 +7,7 @@ use crate::intern::{
     Access, Interner, NUMBER_INDEX_KEY, Parameter, Place, Predicate, Property, STRING_INDEX_KEY, Signature, Type,
     TypeId, well_known,
 };
+use crate::tuple_relations::first_by_place;
 use crate::tuples::TupleShape;
 
 /// Assignability with its cache.
@@ -196,7 +197,7 @@ impl Relations {
                 Type::Tuple { elements: te, readonly: tr, shape: to },
             ) => (*tr || !*sr) && self.tuples(types, (se, *from), (te, *to)),
             (Type::Array { element, readonly: sr }, Type::Tuple { elements: te, readonly: tr, shape: to }) => {
-                let from = TupleShape { optional: 0, rest: true };
+                let from = TupleShape { rest: true, ..TupleShape::default() };
                 (*tr || !*sr) && self.tuples(types, (&[*element], from), (te, *to))
             }
             _ => false,
@@ -213,6 +214,13 @@ impl Relations {
     ) -> bool {
         let ((least, most), (needed, taken)) = (from_shape.lengths(from.len()), to_shape.lengths(to.len()));
         if least < needed || taken.is_some_and(|taken| most.is_none_or(|most| most > taken)) {
+            return false;
+        }
+        // One that every value of the target starts with is none of the rest of the other.
+        if from_shape.rest && to_shape.required(to.len()) >= from.len() {
+            return false;
+        }
+        if to_shape.ending.is_some() && !self.ends_as(types, (from, from_shape), (to, to_shape)) {
             return false;
         }
         (0..from.len().max(to.len())).all(|i| {
@@ -430,7 +438,11 @@ impl Relations {
         if target.max_args().is_some_and(|max| types.least_arguments(source) > max) {
             return false;
         }
-        let params_fit = source.params.iter().enumerate().all(|(i, s)| {
+        let together = first_by_place(types, source).into_iter().chain(first_by_place(types, target)).min();
+        if together.is_some_and(|from| !self.passes_by_place(types, source, target, from)) {
+            return false;
+        }
+        let params_fit = source.params.iter().enumerate().take(together.unwrap_or(usize::MAX)).all(|(i, s)| {
             // A rest parameter of the source takes the target's rest parameter at the same position, if any.
             if s.rest {
                 let opened = types.expand(s.ty);
@@ -727,7 +739,7 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
 
 /// The type of the place `name` of a tuple: only those that every value has are its properties.
 fn sure_place(elements: &[TypeId], shape: TupleShape, name: &str) -> Option<TypeId> {
-    let (present, _) = shape.lengths(elements.len());
+    let present = shape.required(elements.len());
     let position = name.parse::<usize>().ok().filter(|position| *position < present);
     position.map(|position| elements[position])
 }

@@ -6,6 +6,7 @@ use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
+use crate::spread_tuples::spread_kinds;
 use crate::tuples::TupleShape;
 
 /// Whether evaluating an expression does nothing but give its value, as the official compiler judges it for the
@@ -66,6 +67,9 @@ impl Checker {
                     context.tuple = Some((elements, shape));
                 }
                 Type::Array { element, .. } => context.element = context.element.or(Some(element)),
+                Type::Utility { name, args } if spread_kinds(&name).is_some() => {
+                    context.element = context.element.or_else(|| self.written_in_spread(&name, &args));
+                }
                 _ if context.element.is_none() && member != well_known::ERROR => {
                     let indexed = self.own_property(member, crate::intern::NUMBER_INDEX_KEY);
                     context.element = self.iterated(member).or(indexed);

@@ -1151,6 +1151,7 @@ impl Interner {
             }
             Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.substitute(e, map)).collect();
+                let shape = shape.with_ending(|types| self.substitute(types, map));
                 self.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Union(members) => {
@@ -1326,6 +1327,11 @@ impl Interner {
         if let (crate::indexed_types::INDEXED, [object, index]) = (name, args) {
             return format!("{}[{}]", self.display_operand(*object, depth), self.display_at(*index, depth));
         }
+        if let Some(kinds) = crate::spread_tuples::spread_kinds(name) {
+            let shown: Vec<String> =
+                kinds.iter().zip(args).map(|(kind, ty)| kind.written(&self.display_operand(*ty, depth))).collect();
+            return format!("[{}]", shown.join(", "));
+        }
         if name == "keyof" {
             let shown: Vec<String> = args.iter().map(|a| self.display_operand(*a, depth)).collect();
             return format!("keyof {}", shown.join(", "));
@@ -1490,10 +1496,14 @@ impl Interner {
 
     /// An element of a tuple: `T`, `T?` without the `undefined` that says that it may be left out, or `...T[]`.
     fn display_element(&self, elements: &[TypeId], shape: TupleShape, index: usize, depth: usize) -> String {
-        let (least, most) = shape.lengths(elements.len());
+        let least = shape.required(elements.len());
         let ty = elements[index];
-        if most.is_none() && index + 1 == elements.len() {
-            return format!("...{}[]", self.display_operand(ty, depth));
+        if shape.rest && index + 1 == elements.len() {
+            let ending = self.ending(shape);
+            let (rest, after) = ending.split_first().map_or((ty, &[][..]), |(rest, after)| (*rest, after));
+            let rest = format!("...{}[]", self.display_operand(rest, depth));
+            let after = after.iter().map(|ty| self.display_at(*ty, depth));
+            return std::iter::once(rest).chain(after).collect::<Vec<_>>().join(", ");
         }
         if index < least {
             return self.display_at(ty, depth);

@@ -8,6 +8,7 @@ use crate::binder::Checker;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{NUMBER_INDEX_KEY, Signature, Type, TypeId, well_known};
+use crate::tuples::TupleShape;
 
 /// A part of a value that does not fit: its type, the type expected there and where it is.
 type Misfit = (TypeId, TypeId, Span);
@@ -182,6 +183,32 @@ impl Checker {
         }
     }
 
+    /// Checks each element of the literal `array` against the one at its place in a tuple; whether the literal is not
+    /// wrong as a whole.
+    fn fits_places(&mut self, array: &ArrayLit, elements: &[TypeId], shape: TupleShape) -> bool {
+        let (least, most) = shape.lengths(elements.len());
+        let given = array.elems.len();
+        if given < least || most.is_some_and(|most| given > most) {
+            return false;
+        }
+        let named = elements.len() - usize::from(shape.rest);
+        let ending = self.types.ending(shape);
+        let reported = self.diagnostics.len();
+        let mut misfit = false;
+        for (i, item) in array.elems.iter().flatten().enumerate() {
+            if let Some(element) = elements[..named].get(i) {
+                self.check_against(&item.expr, *element, item.expr.span(), false);
+            } else {
+                // One of the rest that does not fit is an error of the whole literal.
+                let after = (i + ending.len()).checked_sub(given).filter(|place| *place > 0);
+                let wanted = ending.get(after.unwrap_or(0)).copied().unwrap_or(elements[named]);
+                let ty = self.check_expr(&item.expr, Some(wanted));
+                misfit |= !self.assignable(ty, wanted);
+            }
+        }
+        !misfit || self.diagnostics.len() > reported
+    }
+
     /// An array literal checked element by element where the target says what each is; `None` when it says nothing and
     /// the literal is checked whole.
     pub(crate) fn array_against(
@@ -195,28 +222,13 @@ impl Checker {
         let plain = array.elems.iter().flatten().all(|e| e.spread.is_none());
         match self.types.get(target).clone() {
             Type::Tuple { elements, shape, .. } if plain && array.elems.iter().all(Option::is_some) => {
-                let (least, most) = shape.lengths(elements.len());
-                let given = array.elems.len();
-                if given < least || most.is_some_and(|most| given > most) {
-                    return None;
-                }
-                let named = elements.len() - usize::from(shape.rest);
-                let reported = self.diagnostics.len();
-                let mut misfit = false;
-                for (i, item) in array.elems.iter().flatten().enumerate() {
-                    if let Some(element) = elements[..named].get(i) {
-                        self.check_against(&item.expr, *element, item.expr.span(), false);
-                    } else {
-                        // One of the rest that does not fit is an error of the whole literal.
-                        let ty = self.check_expr(&item.expr, Some(elements[named]));
-                        misfit |= !self.assignable(ty, elements[named]);
-                    }
-                }
-                if misfit && self.diagnostics.len() == reported {
+                if !self.fits_places(array, &elements, shape) {
                     return None;
                 }
             }
-            Type::Tuple { elements, .. } if !plain => return self.spread_against_tuple(expr, array, target, &elements),
+            Type::Tuple { elements, shape, .. } if !plain && shape.ending.is_none() => {
+                return self.spread_against_tuple(expr, array, target, &elements);
+            }
             Type::Array { element, .. } if plain || array.elems.len() > 1 => {
                 let items: Vec<&ExprOrSpread> = array.elems.iter().flatten().collect();
                 let first_spread = items.iter().position(|item| item.spread.is_some()).unwrap_or(items.len());
@@ -282,7 +294,8 @@ impl Checker {
         let looser = match self.types.get(array).clone() {
             Type::Array { element, readonly } => Type::Array { element: or_string(self, element), readonly },
             Type::Tuple { elements, readonly, shape } => {
-                Type::Tuple { elements: elements.into_iter().map(|e| or_string(self, e)).collect(), readonly, shape }
+                let elements = elements.into_iter().map(|e| or_string(self, e)).collect();
+                Type::Tuple { elements, readonly, shape: TupleShape { ending: None, ..shape } }
             }
             other => other,
         };

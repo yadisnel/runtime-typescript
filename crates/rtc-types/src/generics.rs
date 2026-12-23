@@ -778,6 +778,9 @@ impl Checker {
             Type::Union(members) => self.infer_union(&members, source, params, map),
             Type::Utility { name, args } => self.infer_mapped((&name, &args), source, params, map),
             Type::Template { parts, .. } => self.infer_template((target, &parts), source, params, map),
+            Type::Tuple { shape: TupleShape { ending: Some(_), .. }, .. } => {
+                self.infer_ending(target, source, params, map);
+            }
             Type::Tuple { elements, .. } => self.infer_tuple(&elements, source, params, map),
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } if self.opens(target, source, params) => {

@@ -57,6 +57,10 @@ impl Checker {
             let kept = part.is_some_and(|part| self.context_keeps(part, ty));
             elements.push(if kept { ty } else { self.widen_value(&element.expr, ty) });
         }
+        let own: Vec<TypeId> = written.iter().map(|(place, _)| elements[*place]).collect();
+        if let Some(ty) = self.literal_that_spreads(array, &own, expected) {
+            return ty;
+        }
         // A list spread at the end is the rest of the tuple.
         if context.tuple.is_some() && (counted || ends_open) {
             return self.types.tuple(elements, false, TupleShape { rest: ends_open, ..TupleShape::default() });

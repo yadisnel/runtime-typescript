@@ -1565,27 +1565,7 @@ impl<I: Tokens> Parser<I> {
             )?
         };
 
-        // No required elements may follow optional elements. Named elements
-        // store their optional/rest markers on the label instead of the
-        // type.
-        let mut seen_optional_element = false;
-
-        for elem in elems.iter() {
-            if matches!(&elem.label, Some(Pat::Rest(..)))
-                || matches!(*elem.ty, TsType::TsRestType(..))
-            {
-                continue;
-            }
-
-            let is_optional = matches!(&elem.label, Some(Pat::Ident(ident)) if ident.id.optional)
-                || matches!(*elem.ty, TsType::TsOptionalType(..));
-            if is_optional {
-                seen_optional_element = true;
-            } else if seen_optional_element {
-                syntax_error!(self, self.span(start), SyntaxError::TsRequiredAfterOptional)
-            }
-        }
-
+        // rt: the order of the elements is checked with their types (TS1257, TS1265, TS1266), as in TypeScript.
         Ok(TsTupleType {
             span: self.span(start),
             elem_types: elems,

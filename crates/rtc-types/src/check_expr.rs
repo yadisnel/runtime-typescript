@@ -663,6 +663,9 @@ impl Checker {
         let object = self.read_literals(&member.obj, object);
         let object = self.defined(&member.obj, object);
         let ty = self.member_of(member, object);
+        if self.is_endless_mapped(ty) {
+            self.report_endless(&[], member.span);
+        }
         // A condition may have narrowed this very read (`if (a.b) { a.b }`).
         self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol)).unwrap_or(ty)
     }
@@ -1265,7 +1268,13 @@ impl Checker {
         inferring: &[bool],
     ) -> TypeId {
         let signature = &self.types.spread_params(signature);
-        if args.iter().any(|a| a.spread.is_some()) {
+        if signature.params.iter().any(|param| self.is_endless_mapped(param.ty)) {
+            self.report_endless(&[], span);
+            self.check_args_alone(args);
+            return signature.ret;
+        }
+        let spreads_rest = signature.params.last().is_some_and(|last| last.rest && self.takes_by_place(last.ty));
+        if spreads_rest || args.iter().any(|a| a.spread.is_some()) {
             return self.spread_call(called_at(callee, span), signature, args);
         }
         if self.misses_arguments((span, callee), signature, args) {
