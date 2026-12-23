@@ -7,6 +7,7 @@ export { format, formatTo } from "./format.ts";
 export { escapeHtml, unescapeHtml } from "./html.ts";
 export { dedent, indent, shorten, wrap, type WrapOptions } from "./layout.ts";
 export { type SlugOptions, slugify } from "./slug.ts";
+export { Template } from "./template.ts";
 export {
   caseFold,
   codePoints,
