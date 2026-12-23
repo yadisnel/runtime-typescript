@@ -98,6 +98,7 @@ mod optional_chains;
 mod order;
 mod overload_fit;
 mod overloads;
+mod pattern_groups;
 mod patterns;
 mod predicates;
 mod receivers;

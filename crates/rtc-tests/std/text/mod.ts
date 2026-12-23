@@ -4,7 +4,7 @@ export declare function format(template: string, ...args: Formattable[]): string
 
 export declare function formatTo(out: StringBuilder, template: string, ...args: Formattable[]): void;
 
-export declare function re(strings: TemplateStringsArray, ...subs: never[]): Regex<Groups>;
+export declare function re<Groups>(strings: TemplateStringsArray, ...subs: never[]): Regex<Groups>;
 
 export declare function graphemes(s: string): Iterator<string>;
 
@@ -87,5 +87,4 @@ export declare class Template<Vars extends object> {
 // What the contracts name and do not declare.
 
 export type Formattable = string | number | i64 | u64 | bigint | boolean | null | undefined | object;
-type Groups = object;
 export interface RegexMatch<G> { readonly text: string; readonly index: i64; readonly groups: G }

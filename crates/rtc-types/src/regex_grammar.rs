@@ -13,8 +13,45 @@ use crate::regex_class::ClassState;
 /// An error of a regular expression: its official number, its place and its message.
 pub(crate) type Found = (u32, Span, String);
 
+/// The flags of a regular expression.
+const FLAGS: &str = "dgimsuvy";
+
+/// How a pattern is written.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    /// Between two `/`.
+    Literal,
+    /// In a template of `re`, where a `/` is a character.
+    Template,
+}
+
+/// What the reader finds in a pattern.
+pub(crate) struct Read {
+    pub errors: Vec<Found>,
+    /// The names of its groups, each with whether the group takes part in every match.
+    pub groups: Vec<(String, bool)>,
+}
+
 /// The errors of the literal `text` (from its first `/` to its last flag), which starts at `at`.
 pub(crate) fn errors(text: &str, at: BytePos) -> Vec<Found> {
+    let (units, places) = units_of(text);
+    let end = body_end(&units);
+    let scanner = Scanner { pos: 1, ..Scanner::new(&units, &places, at) };
+    scanner.read(end, end + 1).errors
+}
+
+/// The pattern `text` of a template of `re`, which starts at `at`: its flags go after its last `/`, and any other `/`
+/// is a character.
+pub(crate) fn template(text: &str, at: BytePos) -> Read {
+    let (units, places) = units_of(text);
+    let is_flag = |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(|c| FLAGS.contains(c));
+    let last = units.iter().rposition(|unit| *unit == u16::from(b'/'));
+    let end = last.filter(|last| units[last + 1..].iter().all(is_flag)).unwrap_or(units.len());
+    Scanner { form: Form::Template, ..Scanner::new(&units, &places, at) }.read(end, end + 1)
+}
+
+/// The UTF-16 units of `text` with the byte each one starts at, and then the length of the text.
+fn units_of(text: &str) -> (Vec<u16>, Vec<usize>) {
     let mut units = Vec::new();
     let mut places = Vec::new();
     for (place, c) in text.char_indices() {
@@ -25,13 +62,7 @@ pub(crate) fn errors(text: &str, at: BytePos) -> Vec<Found> {
         }
     }
     places.push(text.len());
-    let end = body_end(&units);
-    let mut scanner = Scanner::new(&units, &places, at);
-    scanner.flags(end + 1);
-    scanner.pos = 1;
-    scanner.end = end;
-    scanner.body();
-    scanner.found
+    (units, places)
 }
 
 /// Where the body ends: at the first `/` that is neither escaped nor inside a class.
@@ -68,6 +99,9 @@ pub(crate) struct Scanner<'a> {
     has_names: bool,
     groups: usize,
     names: BTreeSet<String>,
+    /// The names of the groups that take part in every match of what is read of the alternative.
+    sure: BTreeSet<String>,
+    form: Form,
     /// The names of the alternatives being read, outermost first: two groups of one alternative differ.
     scopes: Vec<BTreeSet<String>>,
     references: Vec<(usize, usize, String)>,
@@ -94,10 +128,21 @@ impl<'a> Scanner<'a> {
             has_names: false,
             groups: 0,
             names: BTreeSet::new(),
+            sure: BTreeSet::new(),
+            form: Form::Literal,
             scopes: vec![BTreeSet::new()],
             references: Vec::new(),
             numbers: Vec::new(),
         }
+    }
+
+    /// The pattern from here to `end`, whose flags start at `flags`.
+    fn read(mut self, end: usize, flags: usize) -> Read {
+        self.flags(flags);
+        self.end = end;
+        self.body();
+        let groups = self.names.iter().map(|name| (name.clone(), self.sure.contains(name))).collect();
+        Read { errors: self.found, groups }
     }
 
     /// Reports an error over `length` units from `start`, unless the error before it starts there too.
@@ -156,7 +201,7 @@ impl<'a> Scanner<'a> {
         let mut seen: Vec<char> = Vec::new();
         let mut at = start;
         while let Some((flag, size)) = self.code_point(at).filter(|(c, _)| is_name_part(*c)) {
-            if !"dgimsuvy".contains(flag) {
+            if !FLAGS.contains(flag) {
                 self.error(1499, at, size, "Unknown regular expression flag.");
             } else if seen.contains(&flag) {
                 self.error(1500, at, size, "Duplicate regular expression flag.");
@@ -224,20 +269,28 @@ impl<'a> Scanner<'a> {
 
     /// The alternatives of the body or of a group.
     fn disjunction(&mut self, in_group: bool) {
+        let before = std::mem::take(&mut self.sure);
+        let mut in_all: Option<BTreeSet<String>> = None;
         loop {
             self.scopes.push(BTreeSet::new());
             self.alternative(in_group);
             self.scopes.pop();
+            let sure = std::mem::take(&mut self.sure);
+            in_all = Some(in_all.map_or_else(|| sure.clone(), |others| &others & &sure));
             if !self.eat('|') {
-                return;
+                break;
             }
         }
+        self.sure = &before | &in_all.unwrap_or_default();
     }
 
     fn alternative(&mut self, in_group: bool) {
         let mut repeatable = false;
+        // What was sure before the part read last.
+        let mut before = self.sure.clone();
         while let Some(unit) = self.units.get(self.pos).filter(|_| !self.done()) {
             let start = self.pos;
+            let sure = self.sure.clone();
             // Half of a pair is a character like any other.
             let c = char::from_u32(u32::from(*unit)).unwrap_or('\u{fffd}');
             match c {
@@ -255,11 +308,9 @@ impl<'a> Scanner<'a> {
                 '(' => repeatable = self.group(),
                 '{' if !self.braces(start) => repeatable = true,
                 '{' | '*' | '+' | '?' => {
-                    self.pos += 1;
-                    self.eat('?');
-                    if !repeatable {
-                        let message = "There is nothing available for repetition.";
-                        self.error(1507, start, self.pos - start, message);
+                    self.quantifier(start, repeatable);
+                    if self.may_be_none(start) {
+                        self.sure.clone_from(&before);
                     }
                     repeatable = false;
                 }
@@ -275,13 +326,33 @@ impl<'a> Scanner<'a> {
                     self.pos += 1;
                     repeatable = true;
                 }
-                '/' | '|' => return,
+                '|' => return,
+                '/' if self.form == Form::Literal => return,
                 _ => {
                     self.source_character();
                     repeatable = true;
                 }
             }
+            before = sure;
         }
+    }
+
+    /// The end of the quantifier that starts at `start`, of a part that is `repeatable` or not.
+    fn quantifier(&mut self, start: usize, repeatable: bool) {
+        self.pos += 1;
+        self.eat('?');
+        if !repeatable {
+            let message = "There is nothing available for repetition.";
+            self.error(1507, start, self.pos - start, message);
+        }
+    }
+
+    /// Whether the quantifier at `start` takes no turn of its part: `*`, `?`, `{0}` and `{0,3}`.
+    fn may_be_none(&self, start: usize) -> bool {
+        let is = |at: usize, c: char| self.units.get(at).is_some_and(|unit| u32::from(*unit) == u32::from(c));
+        let zeros = self.units[start + 1..].iter().take_while(|unit| **unit == u16::from(b'0')).count();
+        let after = start + 1 + zeros;
+        is(start, '*') || is(start, '?') || zeros > 0 && (is(after, ',') || is(after, '}'))
     }
 
     /// `[…]`, from its bracket.
@@ -347,13 +418,17 @@ impl<'a> Scanner<'a> {
     fn group(&mut self) -> bool {
         self.pos += 1;
         let mut repeatable = true;
+        // The groups of a negative lookaround take no part in a match.
+        let mut kept = None;
         if !self.eat('?') {
             self.groups += 1;
         } else if matches!(self.peek(0), Some('=' | '!')) {
+            kept = (self.peek(0) == Some('!')).then(|| self.sure.clone());
             self.pos += 1;
             repeatable = !self.unicode;
         } else if self.eat('<') {
             if matches!(self.peek(0), Some('=' | '!')) {
+                kept = (self.peek(0) == Some('!')).then(|| self.sure.clone());
                 self.pos += 1;
                 repeatable = false;
             } else {
@@ -362,20 +437,26 @@ impl<'a> Scanner<'a> {
                 self.groups += 1;
             }
         } else {
-            let start = self.pos;
-            let on = self.modifiers(&[]);
-            if self.eat('-') {
-                self.modifiers(&on);
-                if self.pos == start + 1 {
-                    let message = "Subpattern flags must be present when there is a minus sign.";
-                    self.error(1504, start, 1, message);
-                }
-            }
+            self.group_flags();
             self.expect(':');
         }
         self.disjunction(true);
+        self.sure = kept.unwrap_or_else(|| std::mem::take(&mut self.sure));
         self.expect(')');
         repeatable
+    }
+
+    /// The flags of a group, before its `:`.
+    fn group_flags(&mut self) {
+        let start = self.pos;
+        let on = self.modifiers(&[]);
+        if self.eat('-') {
+            self.modifiers(&on);
+            if self.pos == start + 1 {
+                let message = "Subpattern flags must be present when there is a minus sign.";
+                self.error(1504, start, 1, message);
+            }
+        }
     }
 
     /// The flags a group turns on or off; `on` are the ones already named.
@@ -384,7 +465,7 @@ impl<'a> Scanner<'a> {
         while let Some((flag, size)) =
             (!self.done()).then(|| self.code_point(self.pos)).flatten().filter(|(c, _)| is_name_part(*c))
         {
-            if !"dgimsuvy".contains(flag) {
+            if !FLAGS.contains(flag) {
                 self.error(1499, self.pos, size, "Unknown regular expression flag.");
             } else if seen.contains(&flag) {
                 self.error(1500, self.pos, size, "Duplicate regular expression flag.");
@@ -441,6 +522,7 @@ impl<'a> Scanner<'a> {
             self.error(1515, start, self.pos - start, message);
         } else {
             self.names.insert(name.clone());
+            self.sure.insert(name.clone());
             self.scopes.last_mut().expect("a scope").insert(name);
         }
     }

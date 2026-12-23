@@ -6,6 +6,17 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: the types of the groups of `re` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. The tag and `Regex` belong to T004 and T005 |
+| Tests | `crates/rtc-types/tests/pattern_groups.rs`, and a program in `crates/rt-cli/tests/text_templates.rs` |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`crates/rtc-types/src/pattern_groups.rs` gives the type argument of `re` from the names of its pattern. The reader of
+regular expression literals also reads these templates. It says which groups take part in every match.
+
 ## 23-12-2026: `Template` of `rt:text` (025)
 
 | Item | Result |
