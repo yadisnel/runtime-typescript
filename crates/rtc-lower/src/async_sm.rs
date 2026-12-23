@@ -474,7 +474,17 @@ impl<'c, 'm> Copy<'c, 'm> {
         self.body.go_to(good);
         let value = match self.source.ty(point.promise) {
             Type::Promise(ty) if *ty != Type::Void => {
-                Some(self.body.emit(Op::Unary { op: UnaryOp::PromiseValue, arg: promise }, *ty))
+                // A promise shown as another may hold a value that is none of its own: `promise_reads` keeps the edge
+                // there.
+                let unwind = match point.unwind {
+                    Some(edge) => self.edge(edge, None),
+                    None => crate::body::to(self.failed),
+                };
+                let value = self.body.new_value(*ty);
+                let op = Op::Unary { op: UnaryOp::PromiseValue, arg: promise };
+                let (result, unwind, span) = (Some(value), Some(unwind), self.body.span);
+                self.body.push_inst(Inst { result, op, unwind, js: None, span });
+                Some(value)
             }
             _ => None,
         };

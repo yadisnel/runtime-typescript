@@ -18,9 +18,6 @@ pub(crate) const CONVERTS: &str = "#@settled.";
 /// Changes the reads of `program`.
 pub(crate) fn change(program: &mut Program) {
     let conversions = conversions(program, CONVERTS);
-    if conversions.is_empty() {
-        return;
-    }
     let made: BTreeSet<Text> = program.modules.iter().flat_map(made_in).collect();
     let steps = conversions.keys().map(|shown| (shown.clone(), steps(shown, &conversions, &made)));
     let steps: BTreeMap<Text, Vec<Step<'_>>> = steps.filter(|(_, steps)| !steps.is_empty()).collect();
@@ -96,7 +93,11 @@ fn change_module(module: &mut Module, names: &BTreeMap<Text, String>) {
             let Op::Unary { op: UnaryOp::PromiseValue, arg } = inst.op else { continue };
             let promise = &types[arg.0 as usize];
             let Type::Promise(value) = promise else { continue };
-            let Some(name) = names.get(&module.identity(value)) else { continue };
+            let Some(name) = names.get(&module.identity(value)) else {
+                // The value is as it was made.
+                inst.unwind = None;
+                continue;
+            };
             called.insert(name.clone(), Signature { params: vec![promise.clone()], ret: (**value).clone() });
             inst.op = Op::Call { function: name.clone(), args: vec![arg] };
         }

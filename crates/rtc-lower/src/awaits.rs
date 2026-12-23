@@ -97,6 +97,7 @@ impl FunctionCx<'_, '_> {
             _ => self.undefined(),
         };
         let ret = self.ret.clone();
+        let value = self.taken(value, &ret, true);
         let value = self.convert(value, &ret, span)?;
         self.body.end(Op::Return(Some(value)));
         Ok(())

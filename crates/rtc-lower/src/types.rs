@@ -41,27 +41,29 @@ impl ModuleCx<'_> {
         }
     }
 
-    /// The type of a function whose checker's type is `id` when its own type parameters are those of `env`.
-    pub fn instantiated(&self, id: TypeId, env: &Env) -> TypeId {
+    /// The type of a function whose checker's type is `id` when its own type parameters are the last `own` of `env`. An
+    /// overload with others has what stands for each one.
+    pub fn instantiated(&self, id: TypeId, env: &Env, own: usize) -> TypeId {
         let Checked::Object { properties, mut calls } = self.structure(id) else { return self.concrete_in(id, env) };
+        let given: Vec<TypeId> = env[env.len() - own..].iter().map(|(_, ty)| *ty).collect();
         for call in &mut calls {
-            call.type_params.clear();
+            *call = self.with_arguments(call, &given);
         }
         let id = self.shared.types.borrow_mut().intern(Checked::Object { properties, calls });
         self.concrete_in(id, env)
     }
 
-    /// The type of the generic function `id` called with the type arguments `given`; any other type as it is.
-    pub fn called_with(&self, id: TypeId, given: &[TypeId]) -> TypeId {
+    /// The type of the generic function `id` called with the type arguments `given`, at `span` when it has overloads; any
+    /// other type as it is.
+    pub fn called_with(&self, id: TypeId, given: &[TypeId], span: Span) -> TypeId {
         let Checked::Object { properties, mut calls } = self.structure(id) else { return id };
-        let [call] = calls.as_mut_slice() else { return id };
-        let map: Vec<(u32, TypeId)> = call.type_params.drain(..).zip(given.iter().copied()).collect();
-        if map.is_empty() {
+        let chosen = if calls.len() == 1 { Some(0) } else { self.program().overload_at(self.file, span) };
+        let Some(call) = chosen.and_then(|chosen| calls.get_mut(chosen)) else { return id };
+        if given.is_empty() || call.type_params.is_empty() {
             return id;
         }
-        let types = &mut *self.shared.types.borrow_mut();
-        let id = types.intern(Checked::Object { properties, calls });
-        types.substitute(id, &map)
+        *call = self.with_arguments(call, given);
+        self.shared.types.borrow_mut().intern(Checked::Object { properties, calls })
     }
 
     /// The property `name` of each object type among `receivers`.
@@ -89,14 +91,6 @@ impl ModuleCx<'_> {
         Ok(stored)
     }
 
-    /// The type of the class value `id`: the function that makes its instances.
-    fn constructor_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
-        let class = self.program().classes.iter().find(|c| c.value == id);
-        let Some(class) = class else { return self.fail(span, "a class of the library as a value") };
-        let construct = class.construct.clone();
-        Ok(Type::Closure(Box::new(self.signature(&construct, span)?)))
-    }
-
     /// The type of a value of the checker's type `id`. The result of a `void` function is `undefined` as a value, and
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
@@ -122,7 +116,7 @@ impl ModuleCx<'_> {
                 self.union(&stored)
             }
             Checked::Object { properties, calls } if properties.is_empty() && !calls.is_empty() => {
-                self.naming_itself(id, span, |cx| Ok(Type::Closure(Box::new(cx.joined(&calls, span)?))))?
+                self.naming_itself(id, span, |cx| Ok(Type::Closure(Box::new(cx.signature(&cx.joined(&calls), span)?))))?
             }
             Checked::NonPrimitive => Type::Ptr,
             // A value is stored as the part that says how: the primitive of `string & { tag: 1 }`.
@@ -152,6 +146,15 @@ impl ModuleCx<'_> {
         })
     }
 
+    /// The type of the class whose checker's type is `id`, as the function that makes its objects.
+    fn constructor_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
+        let class = self.program().classes.iter().find(|c| c.value == id);
+        let Some(class) = class else { return self.fail(span, "a class of the library as a value") };
+        let construct =
+            if class.overloads.is_empty() { class.construct.clone() } else { self.joined(&class.overloads) };
+        Ok(Type::Closure(Box::new(self.signature(&construct, span)?)))
+    }
+
     /// Refuses a union of functions of several signatures when one has a rest parameter: the signature that answers for
     /// all of them (`Self::union`) has no place for it.
     fn check_functions(&self, members: &[TypeId], stored: &[Type], span: Span) -> Lower<()> {
@@ -170,26 +173,6 @@ impl ModuleCx<'_> {
             Checked::Void | Checked::Never => Ok(Type::Void),
             _ => self.value_type(id, span),
         }
-    }
-
-    /// The signature that a function with all of `calls` is stored with. Nothing is ever passed for a parameter of type
-    /// `never`.
-    fn joined(&mut self, calls: &[Signature], span: Span) -> Lower<rtc_ir::Signature> {
-        if let [only] = calls {
-            return self.signature(only, span);
-        }
-        if calls.iter().any(|call| call.params.iter().any(|p| p.rest)) {
-            return self.fail(span, "a function with overloads and a rest parameter as a value");
-        }
-        let mut signatures = Vec::new();
-        for call in calls {
-            let signature = self.signature(call, span)?;
-            let is_never = |cx: &Self, ty| matches!(cx.structure(cx.concrete(ty)), Checked::Never);
-            let params = signature.params.into_iter().zip(&call.params);
-            let params = params.map(|(ty, param)| if is_never(self, param.ty) { None } else { Some(ty) }).collect();
-            signatures.push(Taken { params, ret: signature.ret });
-        }
-        Ok(self.one_signature(&signatures))
     }
 
     /// The signature that answers for all of `signatures`: each parameter takes what any of them does, and may be absent
@@ -229,9 +212,9 @@ impl ModuleCx<'_> {
 
     /// The signature of a function whose checker's type is `id`, which has one.
     pub fn signature_of(&mut self, id: TypeId, span: Span) -> Lower<rtc_ir::Signature> {
-        match self.structure(self.concrete(id)) {
-            Checked::Object { calls, .. } if calls.len() == 1 => self.signature(&calls[0], span),
-            _ => self.fail(span, "a function with overloads"),
+        match self.call_of(id) {
+            Some(call) => self.signature(&call, span),
+            None => self.fail(span, "a call of this value"),
         }
     }
 
@@ -262,20 +245,13 @@ impl ModuleCx<'_> {
 
     /// The types of the parameters of a function whose checker's type is `id`.
     pub fn parameter_types(&self, id: TypeId) -> Vec<TypeId> {
-        match self.structure(self.concrete(id)) {
-            Checked::Object { calls, .. } => {
-                calls.iter().take(1).flat_map(|c| self.taken(&c.params)).map(|p| self.concrete(p.ty)).collect()
-            }
-            _ => Vec::new(),
-        }
+        let call = self.call_of(id);
+        call.iter().flat_map(|call| self.taken(&call.params)).map(|param| self.concrete(param.ty)).collect()
     }
 
     /// The checker's type of the result of a function whose checker's type is `id`.
     pub fn result_of(&self, id: TypeId) -> Option<TypeId> {
-        match self.structure(self.concrete(id)) {
-            Checked::Object { calls, .. } => calls.first().map(|call| self.concrete(call.ret)),
-            _ => None,
-        }
+        self.call_of(id).map(|call| self.concrete(call.ret))
     }
 
     /// The part of the checker's type `ty` that has a signature to call.
@@ -286,12 +262,8 @@ impl ModuleCx<'_> {
 
     /// Whether the function whose checker's type is `id` ends in a rest parameter.
     pub fn has_rest(&self, id: TypeId) -> bool {
-        self.type_members(id).into_iter().any(|member| match self.structure(member) {
-            Checked::Object { calls, .. } => {
-                calls.iter().any(|c| self.taken(&c.params).last().is_some_and(|param| param.rest))
-            }
-            _ => false,
-        })
+        let calls = self.type_members(id).into_iter().filter_map(|member| self.call_of(member));
+        calls.into_iter().any(|call| self.taken(&call.params).last().is_some_and(|param| param.rest))
     }
 
     /// The types of the element at `position` of the arrays and the tuples among `types`.

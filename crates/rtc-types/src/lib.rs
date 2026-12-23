@@ -31,6 +31,7 @@ mod check_decl;
 mod check_expr;
 mod circular;
 mod class_check;
+mod class_overloads;
 mod classes;
 pub mod codes;
 mod comparable;

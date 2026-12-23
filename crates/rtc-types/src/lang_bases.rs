@@ -62,14 +62,20 @@ fn inherit(types: &mut Interner, class: &mut ClassIr, base: &ClassIr, names: &Ha
     class.instance = after;
     class.construct.ret = after;
     if !class.own.constructor {
-        let plain = Signature { type_params: Vec::new(), ..base.construct.clone() };
-        class.construct.params = types.substitute_signature(&plain, &map).params;
+        class.overloads = base.overloads.iter().map(|call| constructing(types, class, call, &map)).collect();
+        class.construct = constructing(types, class, &base.construct, &map);
     }
     let own = class.statics.iter().filter(|p| class.own.statics.contains(&p.name));
     let inherited = base.statics.iter().filter(|p| !class.own.statics.contains(&p.name));
     let mut statics: Vec<Property> = inherited.chain(own).cloned().collect();
     statics.sort_by(|a, b| a.name.cmp(&b.name));
     class.statics = statics;
+}
+
+/// The signature with which `class` makes an object as `call`, one of its base with the type arguments `map`, does.
+fn constructing(types: &mut Interner, class: &ClassIr, call: &Signature, map: &[(u32, TypeId)]) -> Signature {
+    let plain = Signature { type_params: Vec::new(), ..call.clone() };
+    Signature { params: types.substitute_signature(&plain, map).params, ..class.construct.clone() }
 }
 
 /// The type of the objects of `class`, whose members were `known`, and whose base has objects of type `base` with the

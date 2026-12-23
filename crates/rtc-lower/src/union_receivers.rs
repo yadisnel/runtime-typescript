@@ -35,7 +35,9 @@ impl FunctionCx<'_, '_> {
             values.push(self.expr(&arg.expr)?);
         }
         let Some((receiver, others)) = values.split_first() else { return self.fail(span, "a call of this value") };
-        let returned: Vec<Type> = callees.iter().map(|callee| callee.ret.clone()).collect();
+        // A function that returns nothing gives `undefined`.
+        let given = |callee: &Callee| if callee.ret == Type::Void { Type::Undefined } else { callee.ret.clone() };
+        let returned: Vec<Type> = callees.iter().map(given).collect();
         let result = self.cx.union(&returned);
         if !matches!(self.ty(*receiver), Type::Union(_)) {
             return self.call_for_array(&callees, (*receiver, others), (&result, span));

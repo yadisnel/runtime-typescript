@@ -2,6 +2,7 @@
 //! a function expression that a name is declared with. Their code depends on the type arguments of each use, so the
 //! binding keeps what they capture, or `null` when they capture nothing, and each use makes the closure it needs.
 
+use rtc_analysis::called::function_arguments;
 use rtc_analysis::model::FunctionId;
 use rtc_analysis::mono::{extended, outer};
 use rtc_ir::{Op, Type, Value};
@@ -13,7 +14,8 @@ use rtc_types::ir::SymbolId;
 use crate::captures::declared;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::exprs::bare;
-use crate::functions::{Environment, Source, emit};
+use crate::functions::{Environment, Source, lower};
+use crate::overloads::implements;
 use crate::ssa::index;
 
 impl ModuleCx<'_> {
@@ -23,7 +25,9 @@ impl ModuleCx<'_> {
         let id = self.shared.model.function_of(symbol).filter(|_| !self.is_function(symbol))?;
         let Checked::Object { calls, .. } = self.structure(self.program().symbols[symbol].ty) else { return None };
         // A type written for the binding may make it a function that is not generic.
-        calls.iter().any(|call| !call.type_params.is_empty()).then_some(id)
+        // With overloads, its code may have type parameters that they do not.
+        let is_generic = implements(self.shared.model, id) && !self.shared.model.functions[id].type_params.is_empty();
+        (is_generic || calls.iter().any(|call| !call.type_params.is_empty())).then_some(id)
     }
 }
 
@@ -59,6 +63,7 @@ impl FunctionCx<'_, '_> {
         let (kept, places) = self.environment(&name, &captured, this, source.span)?;
         let shape = kept.map(|kept| self.ty(kept));
         let shared = self.cx.shared;
+        let own = shared.model.functions[id].type_params.len();
         let around = outer(shared.model, shared.model.functions[id].parent, &self.cx.env);
         let instances = shared.instances.functions.get(&id).into_iter().flatten();
         for (env, name) in instances.filter(|(env, _)| env.starts_with(&around)) {
@@ -66,20 +71,12 @@ impl FunctionCx<'_, '_> {
             if !self.cx.made.insert(name.clone()) {
                 continue;
             }
-            let ty = self.cx.instantiated(self.cx.program().symbols[symbol].ty, env);
+            let ty = self.cx.instantiated(self.cx.program().symbols[symbol].ty, env, own);
             let this = this.map(|_| index(captured.len()));
-            let environment = Environment { ty: Type::Ptr, places: places.clone(), this, scope: self.scope };
+            let (places, seen) = (places.clone(), shape.clone());
+            let environment = Environment { ty: Type::Ptr, seen, places, this, scope: self.scope };
             let outside = std::mem::replace(&mut self.cx.env, env.clone());
-            let signature = self.cx.signature_of(ty, source.span);
-            let types = self.cx.parameter_types(ty);
-            let done = signature.and_then(|signature| {
-                emit(self.cx, name.clone(), source.span, &signature, Some(environment), |f, params| {
-                    if let (Some(env), Some(shape)) = (f.env, &shape) {
-                        f.env = Some(f.cast(env, shape));
-                    }
-                    f.code(source, params, &types)
-                })
-            });
+            let done = lower(self.cx, name.clone(), source, ty, Some(environment));
             self.cx.env = outside;
             done?;
         }
@@ -91,13 +88,15 @@ impl FunctionCx<'_, '_> {
     pub fn generic_value(&mut self, symbol: SymbolId, id: FunctionId, span: Span) -> Lower<Value> {
         let shared = self.cx.shared;
         let info = &shared.model.functions[id];
-        let env = extended(outer(shared.model, info.parent, &self.cx.env), &info.type_params, &self.cx.given(span));
+        let given = self.cx.given(span);
+        let given = function_arguments(shared.model, &mut shared.types.borrow_mut(), id, &given);
+        let env = extended(outer(shared.model, info.parent, &self.cx.env), &info.type_params, &given);
         let Some(name) = shared.instances.name_of(id, &env) else {
             return self.fail(span, "a function the analysis did not find");
         };
         let kept = self.read(symbol, span)?;
         let held = &self.cx.program().symbols[declared(self.cx.program(), symbol)];
-        let ty = self.cx.instantiated(held.ty, &env);
+        let ty = self.cx.instantiated(held.ty, &env, info.type_params.len());
         let signature = self.cx.signature_of(ty, span)?;
         if held.file != self.cx.file {
             let mut whole = signature.clone();

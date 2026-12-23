@@ -60,13 +60,14 @@ impl FunctionCx<'_, '_> {
             let closure = self.expr(callee)?;
             self.call_value(closure, callee, arguments)?
         };
-        if self.checked(expr)? == well_known::NEVER {
+        let to = self.checked(expr)?;
+        if to == well_known::NEVER {
             // The value stands for one of any type: the code it goes to does not run.
             let value = self.never(Type::Undefined);
             self.body.kill();
             return Ok(value);
         }
-        Ok(value)
+        self.of_overload(value, callee, to, arguments.span)
     }
 
     /// The call of the declared function `symbol` that `callee` names; `first` is the value of an argument before those
