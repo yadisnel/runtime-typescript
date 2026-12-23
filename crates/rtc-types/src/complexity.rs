@@ -72,6 +72,9 @@ impl Relations {
     /// How two unions relate when that is known without comparing their members: an intersection fits each of its parts,
     /// and one with too many members for the other does not fit.
     pub(crate) fn large_unions(&mut self, types: &Interner, source: TypeId, target: TypeId) -> Option<bool> {
+        if matches!(types.get(target), Type::Union(choices) if choices.contains(&source)) {
+            return Some(true);
+        }
         let (Type::Union(members), Type::Union(choices)) = (types.get(source), types.get(target)) else { return None };
         if types.crossed.get(&source).is_some_and(|parts| parts.contains(&target)) {
             return Some(true);

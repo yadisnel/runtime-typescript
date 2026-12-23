@@ -14,13 +14,30 @@ fn lines(text: &str) -> Vec<usize> {
 
 #[test]
 fn a_literal_that_spreads_a_type_parameter_is_of_that_type_and_of_what_is_around() {
-    assert_eq!(lines(SPREADS), [12, 16, 19, 22, 25]);
+    assert_eq!(lines(SPREADS), [12, 16, 19, 22, 25, 28]);
 }
 
 #[test]
 fn a_namespace_that_nothing_declares_is_reported_in_every_part_of_a_type() {
     assert_eq!(lines(NAMESPACES), [1, 1, 1, 2, 3]);
 }
+
+#[test]
+fn a_list_method_that_returns_this_gives_the_interface_that_extends_the_list() {
+    assert_eq!(lines(NAMED_LIST), [5]);
+}
+
+/// The official compiler gives TS2339 for the member of what `concat` gives.
+const NAMED_LIST: &str = r"interface Names extends Array<string> {
+  owner: string;
+}
+function owned(names: Names): string {
+  names.concat([]).owner;
+  names.fill('a').owner.length;
+  return names.sort().owner;
+}
+void owned;
+";
 
 /// The official compiler gives TS2322 for the literals, TS2339 for the member and TS2698 for what is no object.
 const SPREADS: &str = r"interface Named {
@@ -40,6 +57,9 @@ function replaced<T extends Named>(item: T): string {
   const both = { ...item, name: 1 };
   return both.name.missing;
 }
+function partial<T extends Named>(item: Partial<T>): null {
+  return { ...item, size: 1 };
+}
 function maybe<T extends Named>(item?: T): null {
   return { size: 1, ...item };
 }
@@ -50,7 +70,7 @@ function nothing<T extends undefined>(item: T): object {
   return { ...item };
 }
 
-void [copied, widened, around, replaced, maybe, text, nothing];
+void [copied, widened, around, replaced, partial, maybe, text, nothing];
 ";
 
 /// The official compiler gives TS2503.

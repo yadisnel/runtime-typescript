@@ -3,6 +3,7 @@
 
 use crate::intern::{Interner, Type, TypeId, is_signature_key, well_known};
 use crate::relate::Relations;
+use crate::type_ops::KEYOF;
 
 /// What a mapped type that waits gives for any of its keys.
 #[derive(Clone, Debug)]
@@ -30,14 +31,14 @@ pub struct Template {
 impl Relations {
     /// Whether `source` fits `target` when that is a mapped type that waits.
     pub(crate) fn fits_mapped(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
-        let Some(to) = types.template(target).cloned() else { return false };
+        let Some(to) = types.template(target).cloned() else { return self.copy_fits(types, source, target) };
         if to.optional && is_empty_object(types, source) {
             return true;
         }
         if let Some(from) = types.template(source).cloned() {
             return self.mapped_fits_mapped(types, &from, &to);
         }
-        if let (Some(object), Some(own)) = (to.source, to.own)
+        if let Some((object, own)) = to.copied(types)
             && !to.required
             && types.waits(source)
             && self.assignable(types, source, object)
@@ -51,6 +52,18 @@ impl Relations {
             return false;
         }
         self.object_fits_mapped(types, source, &to)
+    }
+
+    /// A mapped type that waits and copies every property of the type parameter `target` fits it, unless they may be left
+    /// out.
+    fn copy_fits(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        let Some(from) = types.template(source).cloned() else { return false };
+        let Some((object, own)) = from.copied(types) else { return false };
+        if object != target || from.optional || from.name.is_some() || from.value != own {
+            return false;
+        }
+        let every_key = types.intern(Type::Utility { name: KEYOF.to_owned(), args: vec![target] });
+        self.assignable(types, every_key, from.keys)
     }
 
     /// An object fits a mapped type over keys it has, or one that makes them optional when it has any of them, if what it
@@ -79,17 +92,20 @@ impl Relations {
 
     /// Two mapped types: the keys of the one expected are among those of the other, and what it takes for each fits.
     fn mapped_fits_mapped(&mut self, types: &mut Interner, from: &Template, to: &Template) -> bool {
-        if from.optional && !to.optional || !self.assignable(types, to.keys, from.keys) {
+        // Each asks more than the next: `-?`, no modifier and `?`.
+        let asked = |template: &Template| u8::from(!template.required) + u8::from(template.optional);
+        if asked(from) > asked(to) || !self.assignable(types, to.keys, from.keys) {
             return false;
         }
-        let named = [(from.key, types.intern(Type::Param(to.key)))];
+        // What is known of the values is told with the key of the one given.
+        let named = [(to.key, types.intern(Type::Param(from.key)))];
         let same_names = match (from.name, to.name) {
             (None, None) => true,
-            (Some(given), Some(name)) => types.substitute(given, &named) == name,
+            (Some(given), Some(name)) => types.substitute(name, &named) == given,
             _ => false,
         };
-        let given = types.substitute(from.value, &named);
-        same_names && self.assignable(types, given, to.value)
+        let wanted = types.substitute(to.value, &named);
+        same_names && self.assignable(types, from.value, wanted)
     }
 }
 

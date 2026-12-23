@@ -905,6 +905,10 @@ impl Checker {
                     if elements.is_empty() { well_known::ERROR } else { self.types.intersect(&elements) }
                 }
             },
+            Type::Utility { .. } => match self.read_as(iterated) {
+                known if known != iterated => self.element_of(known),
+                _ => well_known::ERROR,
+            },
             // A type parameter iterates as its constraint does.
             Type::Param(param) => match self.types.constraint(param) {
                 Some(constraint) if constraint != iterated => self.element_of(constraint),

@@ -133,7 +133,7 @@ impl Checker {
 
     /// Whether nothing is known of the properties of a type: that of a parameter without a constraint, or with one that
     /// has none.
-    fn is_bare(&self, ty: TypeId) -> bool {
+    pub(crate) fn is_bare(&self, ty: TypeId) -> bool {
         match self.types.get(ty) {
             Type::Unknown | Type::NonPrimitive => true,
             Type::Object { properties, calls } => properties.is_empty() && calls.is_empty(),
@@ -183,10 +183,13 @@ impl Checker {
 
     fn bounds_of(&mut self, object: TypeId, index: TypeId) -> Bounds {
         const OPEN: Bounds = Bounds { read: well_known::ERROR, write: well_known::ERROR };
-        let object = self.constraint_of(object);
         // `Record<K, V>[K]` is `V`, whatever keys `K` gives.
-        if let Type::Utility { name, args } = self.types.get(object) {
-            return if name == "Record" { Bounds { read: args[1], write: args[1] } } else { OPEN };
+        if let Some(value) = self.mapped_constraint(object).and_then(|mapped| self.mapped_at(mapped, index)) {
+            return Bounds { read: value, write: value };
+        }
+        let object = self.constraint_of(object);
+        if matches!(self.types.get(object), Type::Utility { .. }) {
+            return OPEN;
         }
         if self.is_bare(object) {
             return Bounds { read: well_known::UNKNOWN, write: well_known::NEVER };
@@ -208,6 +211,16 @@ impl Checker {
             return OPEN;
         }
         Bounds { read: self.types.union(&found), write: self.types.intersect(&found) }
+    }
+
+    /// The mapped type that waits which constrains the type parameter `ty`.
+    fn mapped_constraint(&self, ty: TypeId) -> Option<TypeId> {
+        let mut current = ty;
+        for _ in 0..MAX_CONSTRAINTS {
+            let Type::Param(param) = self.types.get(current) else { break };
+            current = self.types.constraint(*param)?;
+        }
+        (current != ty && self.types.template(current).is_some()).then_some(current)
     }
 
     /// What is known of a type: the constraint of a type parameter, `unknown` without one, and the keys of the
@@ -236,6 +249,7 @@ impl Checker {
                         None => return well_known::ERROR,
                     }
                 }
+                Type::Utility { .. } if self.types.bounds(current).is_some() => self.read_as(current),
                 _ => return self.opened(current),
             };
         }
@@ -286,6 +300,13 @@ impl Relations {
     /// Whether a value of `source`, which waits for a type parameter, fits `target`: as the same property of the same
     /// object or a key of it, or as what its constraints give.
     fn indexed_fits(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        // What is known of it goes first: a union may have thousands of members to compare one by one.
+        if types.template(source).is_none()
+            && let Some(bounds) = types.bounds(source)
+            && self.assignable(types, bounds.read, target)
+        {
+            return true;
+        }
         if let Type::Union(members) = types.get(target).clone()
             && members.iter().any(|member| self.assignable(types, source, *member))
         {
@@ -296,13 +317,17 @@ impl Relations {
             // An object with more properties has more keys.
             ((KEYOF, &[object]), (KEYOF, &[of])) => vec![(of, object)],
             // The same conditional or mapped type of types that fit.
-            ((one, given), (other, wanted)) if one == other && crate::waiting_places::waits_at_place(one) => {
+            ((one, given), (other, wanted)) if one == other && ![INDEXED, KEYOF, ""].contains(&one) => {
                 given.iter().copied().zip(wanted.iter().copied()).collect()
             }
             _ => Vec::new(),
         };
         if !pairs.is_empty() && pairs.into_iter().all(|(from, to)| self.assignable(types, from, to)) {
             return true;
+        }
+        // Two mapped types were compared key by key.
+        if types.template(source).is_some() && types.template(target).is_some() {
+            return false;
         }
         types.bounds(source).is_none_or(|bounds| self.assignable(types, bounds.read, target))
     }

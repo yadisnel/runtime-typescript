@@ -6,7 +6,7 @@
 
 use rtc_swc::ast::{
     TruePlusMinus, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType, TsTplLitType, TsType,
-    TsTypeOperatorOp, TsTypeQuery, TsTypeQueryExpr,
+    TsTypeElement, TsTypeLit, TsTypeOperatorOp, TsTypeQuery, TsTypeQueryExpr,
 };
 use rtc_swc::common::Spanned;
 
@@ -103,9 +103,11 @@ impl Checker {
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
     /// worked out; the utility itself when that still names type parameters.
     pub(crate) fn apparent_utility(&mut self, ty: TypeId) -> TypeId {
-        if self.types.bounds(ty).is_some() {
-            return self.read_as(ty);
-        }
+        if self.types.bounds(ty).is_some() { self.read_as(ty) } else { self.at_constraints(ty) }
+    }
+
+    /// `ty` with each of its type parameters given its constraint.
+    pub(crate) fn at_constraints(&mut self, ty: TypeId) -> TypeId {
         let map: Vec<(u32, TypeId)> = self
             .types
             .params_in(ty)
@@ -167,6 +169,7 @@ impl Checker {
     /// A utility type of the library with its arguments.
     pub(crate) fn utility(&mut self, name: &str, args: &[TypeId]) -> TypeId {
         if let Some(pending) = self.pending_utility(name, args) {
+            self.note_waiting(pending);
             return pending;
         }
         let args: Vec<TypeId> = args.iter().map(|a| self.opened(*a)).collect();
@@ -388,7 +391,10 @@ impl Checker {
     /// `T[K]`: the type of the properties of `T` named by the literal types of `K`, the element of an array or a
     /// tuple for `number`.
     pub(crate) fn indexed_access(&mut self, access: &TsIndexedAccessType) -> TypeId {
-        let object = self.resolve(&access.obj_type);
+        let object = match self.chosen_members(access) {
+            Some(chosen) => self.resolve(&chosen),
+            None => self.resolve(&access.obj_type),
+        };
         let object = self.opened(object);
         let index = self.resolve(&access.index_type);
         if self.check_shared_property(object, index, access.index_type.span()) {
@@ -402,6 +408,30 @@ impl Checker {
         self.check_index_type(object, index, access.span);
         self.check_known_index(object, index, access);
         self.indexed_type(object, index)
+    }
+
+    /// The object literal type of `access`, when that is read again, with the only properties its index names: the others may
+    /// read the alias around without end (`{ 0: T; 1: Nested<T[]> }[N]`).
+    fn chosen_members(&mut self, access: &TsIndexedAccessType) -> Option<TsType> {
+        let TsType::TsTypeLit(literal) = access.obj_type.as_ref() else { return None };
+        if self.deferred_depth == 0 && !self.reads_again() {
+            return None;
+        }
+        let index = self.resolve(&access.index_type);
+        let names = self.types.literal_names(index);
+        if names.is_empty() || names.len() < self.types.members(index).len() {
+            return None;
+        }
+        let mut chosen = Vec::new();
+        for member in &literal.members {
+            let TsTypeElement::TsPropertySignature(property) = member else { return None };
+            let (name, _) = self.signature_name(&property.key, property.computed)?;
+            if names.contains(&name) {
+                chosen.push(member.clone());
+            }
+        }
+        let found = chosen.len() == names.len();
+        found.then_some(TsType::TsTypeLit(TsTypeLit { span: literal.span, members: chosen }))
     }
 
     /// A template literal type: the texts its holes make, the error type when a hole is an error.

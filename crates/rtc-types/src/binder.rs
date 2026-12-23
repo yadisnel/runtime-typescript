@@ -1029,7 +1029,7 @@ impl Checker {
             return ty;
         }
         if let Some(alias) = self.lookup_deferred(&name.sym) {
-            return self.read_alias(&alias, &args, reference.span);
+            return self.instantiate_alias(&alias, &args, &spans, reference.span);
         }
         let body = self.named_type(name);
         if let Type::Param(param) = *self.types.get(body)
@@ -1066,100 +1066,8 @@ impl Checker {
     ) -> TypeId {
         match generic {
             Generic::Instance(params, id) => self.instantiate_named(name, *id, params, args, spans, at),
-            Generic::Deferred(alias) => self.read_alias(alias, args, at),
+            Generic::Deferred(alias) => self.instantiate_alias(alias, args, spans, at),
         }
-    }
-
-    /// An alias read again with its type arguments, in the scope of the module that declares it.
-    fn read_alias(&mut self, alias: &DeferredAlias, args: &[TypeId], at: Span) -> TypeId {
-        let key = (alias.module, alias.body.span().lo, args.to_vec());
-        if let Some(done) = self.deferred_reads_done.get(&key) {
-            return *done;
-        }
-        // A read of the same alias with the same arguments inside itself is a reference to what this one gives.
-        let (reference, generic) = self.reference_to_alias(alias, args);
-        self.deferred_reads_done.insert(key.clone(), reference);
-        let ty = if alias.module == self.file {
-            self.read_deferred(alias.params.as_ref(), &alias.body, args, at)
-        } else {
-            self.read_abroad(alias, args, at)
-        };
-        let ty = self.without_reference(alias, ty, reference, at);
-        self.types.set_generic_body(generic, ty);
-        self.deferred_reads_done.insert(key, ty);
-        ty
-    }
-
-    /// The type that stands for `alias` with the arguments `args` while it is read, and the generic that opens it.
-    fn reference_to_alias(&mut self, alias: &DeferredAlias, args: &[TypeId]) -> (TypeId, u32) {
-        let mut params: Vec<u32> = args.iter().flat_map(|ty| self.types.every_param(*ty)).collect();
-        params.sort_unstable();
-        params.dedup();
-        let own = params.iter().map(|param| self.types.intern(Type::Param(*param))).collect();
-        let shown: Vec<String> = args.iter().map(|ty| self.types.display(*ty)).collect();
-        let shown = if shown.is_empty() { String::new() } else { format!("<{}>", shown.join(", ")) };
-        let whole = format!("{}{shown}", alias.name);
-        let generic = self.types.new_generic(if params.is_empty() { &whole } else { &alias.name }, params);
-        let reference = self.types.intern(Type::Instance { generic, args: own });
-        self.types.set_name(reference, &whole);
-        (reference, generic)
-    }
-
-    /// `ty`, what an alias read at `at` gives, without `reference`, itself. One that is nothing else has no end (TS2589).
-    fn without_reference(&mut self, alias: &DeferredAlias, ty: TypeId, reference: TypeId, at: Span) -> TypeId {
-        if ty == reference {
-            // One without type parameters is TS2456, which `alias_cycles.rs` reports.
-            if alias.params.is_none() {
-                return well_known::ERROR;
-            }
-            let message = "Type instantiation is excessively deep and possibly infinite.".to_owned();
-            self.report_official(2589, at, message);
-            return well_known::ERROR;
-        }
-        self.without(ty, &[reference])
-    }
-
-    /// An alias of another module, read among that module's names; its own errors are reported there.
-    fn read_abroad(&mut self, alias: &DeferredAlias, args: &[TypeId], at: Span) -> TypeId {
-        let found = std::mem::take(&mut self.diagnostics);
-        let read = |checker: &mut Self| checker.read_deferred(alias.params.as_ref(), &alias.body, args, at);
-        let ty = self.in_module(alias.module, read);
-        self.diagnostics = found;
-        ty.unwrap_or(well_known::ERROR)
-    }
-
-    /// An alias read again at a use: its type parameters bound to the arguments (or their defaults) in a scope of
-    /// their own, and its body resolved there. A chain of such reads deeper than the official compiler allows is
-    /// TS2589.
-    fn read_deferred(
-        &mut self,
-        params: Option<&rtc_swc::ast::TsTypeParamDecl>,
-        body: &TsType,
-        args: &[TypeId],
-        at: Span,
-    ) -> TypeId {
-        const MAX_DEPTH: usize = 50;
-        if self.deferred_depth >= MAX_DEPTH {
-            let message = "Type instantiation is excessively deep and possibly infinite.".to_owned();
-            self.report_official(2589, at, message);
-            return well_known::ERROR;
-        }
-        self.deferred_depth += 1;
-        self.push_scope();
-        let names: Vec<String> = params.iter().flat_map(|p| &p.params).map(|p| p.name.sym.to_string()).collect();
-        self.deferred_params.push(names);
-        for (i, param) in params.iter().flat_map(|p| &p.params).enumerate() {
-            let ty = match args.get(i) {
-                Some(arg) => *arg,
-                None => param.default.as_deref().map_or(well_known::UNKNOWN, |d| self.resolve(d)),
-            };
-            self.declare_type(&param.name.sym, ty);
-        }
-        let ty = self.resolve(body);
-        self.deferred_params.pop();
-        self.pop_scope();
-        self.deferred_depth -= 1;
-        ty
     }
 
     /// The type a type name refers to; the error type for a name neither the program nor the library declares, which

@@ -196,6 +196,13 @@ impl Checker {
                         let keys = self.mapped_keys(object);
                         known.extend(keys.into_iter().map(|(key, _)| (key, None)));
                     }
+                    // Some of the keys of a conditional type may be known, as `Exclude<keyof T, "a">` has those of the
+                    // constraint of `T` but one.
+                    Type::Utility { name, .. } if name != INDEXED => {
+                        let least = self.least_keys(key);
+                        let least = self.types.members(least).into_iter().filter(|key| !self.types.waits(*key));
+                        known.extend(least.map(|key| (key, None)));
+                    }
                     _ if self.types.waits(key) || key == well_known::ERROR => return well_known::ERROR,
                     _ => known.push((key, None)),
                 }

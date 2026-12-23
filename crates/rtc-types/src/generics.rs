@@ -25,6 +25,16 @@ pub(crate) struct TypeParamInfo {
 const MAX_INFERENCE_DEPTH: usize = 4;
 
 impl Checker {
+    /// A new type parameter that stands for one of `keys` in a mapped type of the library.
+    pub(crate) fn key_parameter(&mut self, keys: TypeId) -> u32 {
+        let id = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
+        let ty = self.types.intern(Type::Param(id));
+        self.types.set_name(ty, "P");
+        self.type_params.push(TypeParamInfo { name: "P".to_owned(), is_const: false, is_infer: false });
+        self.types.set_constraint(id, keys);
+        id
+    }
+
     /// The index of the type parameter declared at `param`, added on first use; its type is [`Type::Param`].
     pub(crate) fn type_param_id(&mut self, param: &TsTypeParam) -> u32 {
         if let Some(id) = self.type_param_ids.get(&(self.file, param.name.span)) {
@@ -166,6 +176,29 @@ impl Checker {
         false
     }
 
+    /// Whether the generic type `name`, with the type parameters `params`, the first `required` of them without a default,
+    /// takes `given` type arguments: TS2314 or, with defaults, TS2707 otherwise.
+    pub(crate) fn takes_as_many(
+        &mut self,
+        name: &str,
+        params: &[String],
+        (required, given): (usize, usize),
+        at: Span,
+    ) -> bool {
+        if (required..=params.len()).contains(&given) {
+            return true;
+        }
+        // With defaults the official compiler names the range (TS2707); without, the count (TS2314).
+        let (official, message) = if required == params.len() {
+            (2314, format!("Generic type '{name}<{}>' requires {required} type argument(s).", params.join(", ")))
+        } else {
+            let most = params.len();
+            (2707, format!("Generic type '{name}' requires between {required} and {most} type arguments."))
+        };
+        self.report_official(official, at, message);
+        false
+    }
+
     /// A reference to the generic type `name` whose type parameters are `params`, with the type arguments `args`
     /// at `spans`: TS2314 when their number does not fit, TS2344 for one that breaks its constraint; the missing
     /// ones take their defaults.
@@ -179,20 +212,8 @@ impl Checker {
         at: Span,
     ) -> TypeId {
         let required = params.iter().take_while(|p| self.types.type_default(**p).is_none()).count();
-        if args.len() < required || args.len() > params.len() {
-            let names: Vec<String> = params.iter().map(|p| self.type_param(*p).name.clone()).collect();
-            let count = if required == params.len() {
-                required.to_string()
-            } else {
-                format!("between {required} and {}", params.len())
-            };
-            // With defaults the official compiler names the range (TS2707); without, the count (TS2314).
-            let (official, message) = if required == params.len() {
-                (2314, format!("Generic type '{name}<{}>' requires {count} type argument(s).", names.join(", ")))
-            } else {
-                (2707, format!("Generic type '{name}' requires {count} type arguments."))
-            };
-            self.report_official(official, at, message);
+        let names: Vec<String> = params.iter().map(|p| self.type_param(*p).name.clone()).collect();
+        if !self.takes_as_many(name, &names, (required, args.len()), at) {
             return well_known::ERROR;
         }
         let mut map: Vec<(u32, TypeId)> = Vec::new();
@@ -439,13 +460,19 @@ impl Checker {
             let Some(constraint) = self.types.constraint(*param) else { continue };
             let constraint = self.types.substitute(constraint, map);
             let constraint = self.settle(constraint);
-            if self.assignable(*given, constraint) {
-                continue;
-            }
-            match &mut self.declared.unfit_arguments {
-                Some(waiting) => waiting.push((*given, constraint, *at)),
-                None => self.report_unsatisfied(*given, constraint, *at),
-            }
+            self.check_constraint(*given, constraint, *at);
+        }
+    }
+
+    /// Checks the type argument `given`, written at `at`, against its constraint; one that does not fit while the types
+    /// of a list of declarations are built is checked again after them.
+    pub(crate) fn check_constraint(&mut self, given: TypeId, constraint: TypeId, at: Span) {
+        if self.assignable(given, constraint) {
+            return;
+        }
+        match &mut self.declared.unfit_arguments {
+            Some(waiting) => waiting.push((given, constraint, at)),
+            None => self.report_unsatisfied(given, constraint, at),
         }
     }
 

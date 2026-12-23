@@ -5,7 +5,9 @@
 use rtc_swc::ast::{ObjectLit, Prop, PropOrSpread};
 
 use crate::binder::Checker;
+use crate::indexed_types::INDEXED;
 use crate::intern::{Access, Property, Type, TypeId, well_known};
+use crate::type_ops::KEYOF;
 
 /// How many types inside each other are compared: a deeper pair is taken as one that overlaps.
 const DEEPEST: usize = 8;
@@ -29,10 +31,10 @@ impl Checker {
         sources.iter().any(|s| targets.iter().any(|t| self.member_overlaps((source, *s), (target, *t), depth)))
     }
 
-    /// What is known of `ty` when it is a conditional or a mapped type that waits, or itself.
+    /// What is known of `ty` when it is a conditional, a mapped or a utility type that waits, or itself.
     fn waiting_as(&self, ty: TypeId) -> TypeId {
         match self.types.get(ty) {
-            Type::Utility { name, .. } if crate::waiting_places::waits_at_place(name) => self.read_as(ty),
+            Type::Utility { name, .. } if ![INDEXED, KEYOF].contains(&&**name) => self.read_as(ty),
             _ => ty,
         }
     }
@@ -40,7 +42,7 @@ impl Checker {
     /// The members of the type of a value: the keys of an unknown type are texts, numbers or symbols.
     fn known_members(&mut self, ty: TypeId) -> Vec<TypeId> {
         match self.types.get(ty) {
-            Type::Utility { name, .. } if name == crate::type_ops::KEYOF => {
+            Type::Utility { name, .. } if name == KEYOF => {
                 vec![well_known::STRING, well_known::NUMBER, well_known::SYMBOL]
             }
             _ => self.compared_members(ty),

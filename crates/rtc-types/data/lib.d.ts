@@ -1569,7 +1569,7 @@ interface Array<T> {
   reverse(): T[];
   shift(): T | undefined;
   slice(start?: number, end?: number): T[];
-  sort(compareFn?: (a: T, b: T) => number): T[];
+  sort(compareFn?: (a: T, b: T) => number): this;
   splice(start: number, deleteCount?: number): T[];
   splice(start: number, deleteCount: number, ...items: T[]): T[];
   unshift(...items: T[]): number;
@@ -1592,8 +1592,8 @@ interface Array<T> {
   find<S extends T>(predicate: (value: T, index: number, obj: T[]) => value is S, thisArg?: any): S | undefined;
   find(predicate: (value: T, index: number, obj: T[]) => unknown, thisArg?: any): T | undefined;
   findIndex(predicate: (value: T, index: number, obj: T[]) => unknown, thisArg?: any): number;
-  fill(value: T, start?: number, end?: number): T[];
-  copyWithin(target: number, start: number, end?: number): T[];
+  fill(value: T, start?: number, end?: number): this;
+  copyWithin(target: number, start: number, end?: number): this;
   toLocaleString(locales: string | string[], options?: any): string;
   [Symbol.iterator](): ArrayIterator<T>;
   entries(): ArrayIterator<[number, T]>;
