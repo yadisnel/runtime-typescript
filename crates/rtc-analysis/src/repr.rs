@@ -2,6 +2,7 @@
 //! 010 `contracts/layouts.md`.
 
 use rtc_types::intern::{Interner, Type, TypeId};
+use rtc_types::numeric::Native;
 
 /// The bytes a member of a union may take before it is boxed.
 const MAX_PAYLOAD: u32 = 16;
@@ -122,6 +123,14 @@ impl Repr {
         match types.get(member) {
             Type::Boolean | Type::BooleanLiteral(_) => Repr::Bool,
             Type::Number | Type::NumberLiteral(_) => Repr::F64,
+            Type::Native(native) => match native {
+                Native::U8 => Repr::U8,
+                Native::I32 => Repr::I32,
+                Native::U32 => Repr::U32,
+                Native::I64 => Repr::I64,
+                Native::U64 => Repr::U64,
+                Native::F32 => Repr::F32,
+            },
             Type::BigInt => Repr::BigInt,
             Type::EnumMember { value, .. } => Self::of(types, *value),
             Type::Intersection(parts) => {

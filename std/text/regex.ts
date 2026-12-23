@@ -78,7 +78,7 @@ export class Regex<Groups> {
     return ends.length === 0 ? null : this.matchAt(s, ends, 0);
   }
 
-  findAll(s: string): Iterator<RegexMatch<Groups>> {
+  findAll(s: string): IteratorObject<RegexMatch<Groups>> {
     return new Items(this.matches(s, ALL));
   }
 

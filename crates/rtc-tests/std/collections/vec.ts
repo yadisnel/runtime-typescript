@@ -136,7 +136,7 @@ export function run(): string {
   });
   lines.push(`${total} ${numbers.toArray().join("-")} ${shown(numbers.slice(1))} ${shown(numbers.slice(-3, 2))}`);
   lines.push(shown(numbers.slice(5, 1)));
-  const holes = Vec.from(listOf<number | undefined>([undefined, 1, undefined]));
+  const holes = Vec.from<number | undefined>([undefined, 1, undefined]);
   lines.push(`${shown(holes)} ${holes.indexOf(undefined)} ${holes.pop()} ${holes.length}`);
   lines.push(thrown(() => numbers.set(3, 1)));
   lines.push(thrown(() => numbers.insert(4, 1)));

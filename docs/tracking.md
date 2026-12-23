@@ -6,6 +6,39 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: `HashMap` and `HashSet` of `rt:collections` (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T001 to T008 and T010 to T012 of 023, T033 of 010 |
+| Tests | `collections/hashmap`, `hashset`, `hashable`, `hashable-objects` and `comparable`, and `native-classes`, in `crates/rtc-tests/std/`; `crates/rtc-types/tests/hashable.rs`; `iterator-objects`, `generic-field-initializers` and `parameter-defaults-in-context` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage, SC-002, SC-003 and a round of `tsc-agree` |
+
+The table is in TypeScript, in `std/collections/structures/table.ts`, and `HashMap` agrees with a `Map` over 10^5
+operations. `crates/rtc-lower/src/hashable.rs` makes the hash and the equality of a key from its declared type, and a
+type that has none, such as an array or a class without `hash` and `equals`, is the new error `type::not-hashable`.
+`crates/rtc-lower/src/comparable.rs` makes the natural order in the same way.
+
+The methods that give something to walk now return `IteratorObject<T>`, in 023 and in 025, so their results have `map`,
+`filter` and `toArray`.
+
+These defects appeared while the programs of the tests were written. The programs named above cover them:
+
+- A field without a type and with the value `new C<K>()` had the type of `C` with its own type parameters.
+- The parameter of `(n = 0) => …` kept the `undefined` that its context allows.
+- The analysis took a native number of 64 bits for a pointer, so it could merge the code for `i64` with the code for
+  objects.
+- A method of a generic class did not compile when the program had the class with other type arguments that are held in
+  another way, as `Box<number>` and `Box<i64>`.
+- The type of the groups of `re` was a second type, apart from an equal one that the program writes.
+
+The programs of the catalogue and of the equivalents are now checked with `std/collections/` itself, which has every
+symbol of the contract. The declarations in `crates/rtc-tests/std/collections/` stay to be compared with the contract.
+
+A call of a method of an object looks at each class that the object can be of, and one generic class with many type
+arguments counts once for each. A program with 24 types of key took 25 seconds in the tests, with a compiler built
+without optimizations that compiles it for two processors. The tests have it in two programs, of 5 and 12 seconds.
+
 ## 23-12-2026: `re` and `Regex` of `rt:text` (025)
 
 | Item | Result |

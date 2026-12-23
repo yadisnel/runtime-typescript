@@ -361,6 +361,8 @@ const ENTRIES: &[Entry] = &[
     },
     Entry { name: "rt_string_hash", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_integer_hash", params: &[Type::I64], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_hash_join", params: &[Type::I32, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_bigint_hash", params: &[Type::BigInt], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_object_hash", params: &[Type::Ptr], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_find", params: &[Type::Ptr, Type::Str], ret: Type::I64, safepoint: false, nothrow: true },

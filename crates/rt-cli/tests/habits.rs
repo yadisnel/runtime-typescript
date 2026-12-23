@@ -12,7 +12,7 @@ use rtc_diag::Code;
 #[path = "support/library.rs"]
 mod library;
 
-use library::{checked, module_folder, modules, root, split};
+use library::{checked, declared_folder, modules, root, split};
 
 /// Each contract, with the modules that export what it declares.
 const CONTRACTS: [(&str, &[&str]); 44] = [
@@ -107,7 +107,7 @@ fn the_declarations_are_those_of_the_contracts() {
     let mut problems = Vec::new();
     for (contract, exporting) in CONTRACTS {
         let text = fs::read_to_string(root().join("specs").join(contract)).expect("the contract");
-        let of_module = |name: &&str| fs::read_to_string(module_folder(name).join("mod.ts")).expect("the module");
+        let of_module = |name: &&str| fs::read_to_string(declared_folder(name).join("mod.ts")).expect("the module");
         let modules: Vec<String> = exporting.iter().map(|name| flat(&of_module(name))).collect();
         let symbols = symbols(&text);
         assert!(!symbols.is_empty(), "{contract} has no symbols");

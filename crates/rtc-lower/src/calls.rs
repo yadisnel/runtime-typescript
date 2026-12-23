@@ -14,6 +14,7 @@ use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
+use crate::integers::is_number;
 use crate::math::{CONVERSIONS, OPERATIONS};
 use crate::runtime;
 
@@ -127,6 +128,8 @@ impl FunctionCx<'_, '_> {
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
+            ("keyHash" | "isSameKey", args) => self.about_key(args, arguments.span)?,
+            ("naturalOrder", args) => self.natural_order(args, arguments.span)?,
             ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
@@ -167,6 +170,12 @@ impl FunctionCx<'_, '_> {
         let target = self.cx.given(span).get(1).copied();
         let target = target.map(|ty| self.cx.value_type(ty, span)).transpose()?;
         let target = target.unwrap_or_else(|| self.ty(value));
+        // Between two integers of a width, the same bits.
+        let source = self.ty(value);
+        let bits = source.int_bits().filter(|_| is_number(&source) && is_number(&target));
+        if bits.is_some() && bits == target.int_bits() {
+            return Ok(self.widened(value, &target));
+        }
         // A value of no type that the target takes is on a path that nothing takes.
         let source = self.cx.members(&self.ty(value));
         if !source.iter().any(|member| self.cx.fits(member, &target)) {

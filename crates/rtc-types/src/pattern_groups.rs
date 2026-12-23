@@ -5,7 +5,7 @@
 use rtc_swc::ast::TaggedTpl;
 
 use crate::binder::{Checker, offset};
-use crate::intern::{Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Property, Signature, TypeId, well_known};
 
 /// The folder of the module of the tag.
 const FOLDER: &str = "rt:text/";
@@ -46,7 +46,7 @@ impl Checker {
         let maybe = self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
         let property = |(name, is_sure)| Property::new(name, if is_sure { well_known::STRING } else { maybe });
         let properties = read.groups.into_iter().map(property).collect();
-        Some(self.types.intern(Type::Object { properties, calls: Vec::new() }))
+        Some(self.types.object(properties, Vec::new()))
     }
 
     /// Whether `parameter` is the type parameter of the tag of the patterns.

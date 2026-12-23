@@ -344,18 +344,28 @@ impl FunctionCx<'_, '_> {
         let Some(ty) = self.property_type(receivers, name, span)? else {
             return self.fail(span, format!("the member `{name}`"));
         };
+        self.read_property_as(object, (receivers, name), (&ty, span))
+    }
+
+    /// The value of the property `name` of `object` as a `ty`, which has every type it may be of.
+    pub fn read_property_as(
+        &mut self,
+        object: Value,
+        (receivers, name): (&[TypeId], &str),
+        (ty, span): (&Type, Span),
+    ) -> Lower<Value> {
         let holders = self.holders(object, receivers, Member::method(name));
         if !holders.classes.is_empty() {
-            return self.method_value((object, receivers, name), &holders, (&ty, span));
+            return self.method_value((object, receivers, name), &holders, (ty, span));
         }
         let member = Member::getter(name);
         let holders = self.holders(object, receivers, member);
         self.by_class(
             object,
             &holders,
-            (&ty, span),
-            |f, class| f.invoke(object, (class, member), &[], (&ty, span)),
-            |f| f.read_field(object, receivers, name, (&ty, span)),
+            (ty, span),
+            |f, class| f.invoke(object, (class, member), &[], (ty, span)),
+            |f| f.read_field(object, receivers, name, (ty, span)),
         )
     }
 

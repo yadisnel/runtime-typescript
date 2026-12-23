@@ -1,4 +1,4 @@
-// The exports of `rt:collections` as its contracts declare them, for the programs of the suites until `std/collections` exists.
+// The exports of `rt:collections` as its contract declares them. `crates/rt-cli/tests/habits.rs` compares them with it.
 
 export interface Hashable { hash(h: Hasher): void; equals(other: this): boolean; }
 
@@ -52,9 +52,9 @@ export declare class HashMap<K, V> {
   getOrInsert(k: K, f: () => V): V;
   delete(k: K): V | undefined;
   clear(): void;
-  keys(): Iterator<K>;
-  values(): Iterator<V>;
-  entries(): Iterator<[K, V]>;
+  keys(): IteratorObject<K>;
+  values(): IteratorObject<V>;
+  entries(): IteratorObject<[K, V]>;
   forEach(f: (v: V, k: K) => void): void;
   retain(pred: (k: K, v: V) => boolean): void;
   reserve(additional: i64): void;
@@ -72,7 +72,7 @@ export declare class HashSet<T> {
   intersection(o: HashSet<T>): HashSet<T>;
   difference(o: HashSet<T>): HashSet<T>;
   isSubsetOf(o: HashSet<T>): boolean;
-  values(): Iterator<T>;
+  values(): IteratorObject<T>;
   retain(pred: (v: T) => boolean): void;
 }
 
@@ -108,12 +108,12 @@ export declare class BTreeMap<K, V> {
   delete(k: K): V | undefined;
   first(): [K, V] | undefined;
   last(): [K, V] | undefined;
-  range(from?: K, to?: K, options?: { inclusiveEnd?: boolean }): Iterator<[K, V]>;
+  range(from?: K, to?: K, options?: { inclusiveEnd?: boolean }): IteratorObject<[K, V]>;
   floor(k: K): [K, V] | undefined;
   ceiling(k: K): [K, V] | undefined;
-  keys(): Iterator<K>;
-  values(): Iterator<V>;
-  entries(): Iterator<[K, V]>;
+  keys(): IteratorObject<K>;
+  values(): IteratorObject<V>;
+  entries(): IteratorObject<[K, V]>;
   clear(): void;
 }
 
@@ -128,5 +128,5 @@ export declare class BitSet {
   and(o: BitSet): BitSet;
   or(o: BitSet): BitSet;
   xor(o: BitSet): BitSet;
-  ones(): Iterator<i64>;
+  ones(): IteratorObject<i64>;
 }

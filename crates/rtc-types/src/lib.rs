@@ -60,6 +60,7 @@ mod function_members;
 mod generic_values;
 mod generics;
 mod grammar;
+mod hashable;
 mod heritage;
 mod import_types;
 mod imports;
