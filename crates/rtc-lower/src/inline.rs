@@ -17,6 +17,8 @@ mod frame;
 mod import;
 mod splice;
 
+pub(crate) use splice::tidy;
+
 use splice::Splice;
 
 /// What the name of a function that calls a closure through another signature has.
@@ -149,7 +151,7 @@ impl Pass<'_> {
             taken = true;
         }
         if taken {
-            splice::tidy(&mut caller);
+            tidy(&mut caller);
             frame::settle(&self.program.modules[module], &mut caller);
             self.program.modules[module].functions[at] = caller;
         }

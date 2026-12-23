@@ -531,6 +531,13 @@ pub enum Op {
         /// The text of the type of its value, the one of [`Module::identity`](crate::Module::identity).
         value: String,
     },
+    /// Whether an object is an array of `element`: a place may show it as an array of a wider element, or as an object.
+    ArrayOf {
+        /// The object, a `ptr`.
+        object: Value,
+        /// The text of the type of its elements, the one of [`Module::identity`](crate::Module::identity).
+        element: String,
+    },
     /// Resolves a promise, without a value for `void`.
     PromiseResolve {
         /// The promise.
@@ -599,6 +606,9 @@ impl Op {
             | Op::CheckedCast { .. }
             | Op::Throw(_)
             | Op::PromiseWait { .. }
+            // An array shown as one of a wider element has no room for every value of it.
+            | Op::StoreElem { .. }
+            | Op::ArrayPush { .. }
             | Op::Suspend { .. } => true,
             _ => false,
         }
@@ -652,6 +662,7 @@ impl Op {
             | Op::Switch { value, .. }
             | Op::Throw(value)
             | Op::PromiseOf { promise: value, .. }
+            | Op::ArrayOf { object: value, .. }
             | Op::Suspend { promise: value, .. } => vec![*value],
             _ => Vec::new(),
         }
@@ -699,6 +710,7 @@ impl Op {
             | Op::Switch { value, .. }
             | Op::Throw(value)
             | Op::PromiseOf { promise: value, .. }
+            | Op::ArrayOf { object: value, .. }
             | Op::Suspend { promise: value, .. } => each(&mut [value]),
             _ => {}
         }

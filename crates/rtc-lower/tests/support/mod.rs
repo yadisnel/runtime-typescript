@@ -46,6 +46,9 @@ pub struct Object {
 /// Why a program stopped: the name of the runtime function that threw, and its text.
 pub type Thrown = (String, String);
 
+/// The elements of an array.
+type Items = Rc<RefCell<Vec<Data>>>;
+
 /// What leaves a function that does not return.
 #[derive(Debug)]
 enum Stop {
@@ -64,6 +67,8 @@ pub struct Machine<'p> {
     stack_limit: Cell<i64>,
     /// The elements that each array lost when its length was cut, which stay in its buffer.
     cut: RefCell<HashMap<*const RefCell<Vec<Data>>, Vec<Data>>>,
+    /// The arrays the program made, with the type of their elements, by their address.
+    arrays: RefCell<HashMap<usize, (Items, String)>>,
 }
 
 impl<'p> Machine<'p> {
@@ -77,6 +82,7 @@ impl<'p> Machine<'p> {
             microtasks: RefCell::default(),
             stack_limit: Cell::new(32),
             cut: RefCell::default(),
+            arrays: RefCell::default(),
         }
     }
 
@@ -524,7 +530,18 @@ impl Frame<'_, '_> {
         };
         let at = |index: Value| usize::try_from(self.int(index)).expect("an index");
         match op {
-            Op::Alloc { capacity: Some(_), .. } => Data::Array(Rc::default()),
+            Op::Alloc { capacity: Some(_), ty: Type::Array(element), .. } => {
+                let array = Items::default();
+                let element = self.machine.program.modules[self.module].identity(element);
+                self.machine.arrays.borrow_mut().insert(Rc::as_ptr(&array).addr(), (Rc::clone(&array), element));
+                Data::Array(array)
+            }
+            Op::ArrayOf { object, element } => {
+                let arrays = self.machine.arrays.borrow();
+                let is_of =
+                    |array: &Items| arrays.get(&Rc::as_ptr(array).addr()).is_some_and(|(_, made)| made == element);
+                Data::Int(i64::from(matches!(self.get(*object), Data::Array(array) if is_of(&array))))
+            }
             Op::LoadElem { array, index } => {
                 let (array, index) = (items(*array), at(*index));
                 let held = array.borrow().get(index).cloned();

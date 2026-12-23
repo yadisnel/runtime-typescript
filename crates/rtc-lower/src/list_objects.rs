@@ -1,4 +1,4 @@
-//! Arrays and tuples where the program has an object type that takes them: `object`, `{ length: number }` (009 FR-007).
+//! Arrays and tuples where the program has an object type that takes them: `object`, `{ length: number }` (009 FR-001).
 //! The value is the same object, and no shape of the program tells what it is, so a read of its length asks the runtime.
 
 use rtc_analysis::compat::may_be_list;

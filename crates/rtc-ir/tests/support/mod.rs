@@ -153,6 +153,7 @@ impl Gen {
             23 => Op::UnionPayload { value, member: field },
             24 if self.maybe(Self::value).is_some() => Op::CheckedCast { value, shape: field },
             24 if self.flag() => Op::PromiseOf { promise: value, value: self.name() },
+            24 if self.flag() => Op::ArrayOf { object: value, element: self.name() },
             24 => Op::InstanceOf { value, shape: field },
             25 if self.flag() => Op::BindClosure { closure: object, object: value },
             25 => Op::MakeClosure { function: self.name(), env: self.maybe(Self::value) },
