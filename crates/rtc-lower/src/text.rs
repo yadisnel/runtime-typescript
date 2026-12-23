@@ -12,6 +12,7 @@ use rtc_types::intern::TypeId;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
+use crate::integers::is_number;
 use crate::ssa::index;
 
 /// The radix numbers are written in.
@@ -32,7 +33,6 @@ impl FunctionCx<'_, '_> {
     pub fn text_of(&mut self, value: Value, types: &[TypeId], region: i64, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::Str => Ok(value),
-            Type::I8 | Type::I32 | Type::I64 => Ok(self.text_of_native(value, types, region)),
             Type::F32 => {
                 let number = self.as_float(value);
                 self.text_of(number, types, region, span)
@@ -41,6 +41,7 @@ impl FunctionCx<'_, '_> {
                 let (radix, region) = (self.int(Type::I32, DECIMAL), self.int(Type::I8, region));
                 Ok(self.call_runtime("rt_number_to_string", vec![value, radix, region]))
             }
+            ty if is_number(&ty) => Ok(self.text_of_native(value, region)),
             Type::I1 => {
                 let (join, out) = self.join(Type::Str);
                 let (yes, no) = (self.body.block(), self.body.block());

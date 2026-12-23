@@ -73,14 +73,29 @@ impl FunctionCx<'_, '_> {
         from: i64,
         body: impl FnOnce(&mut Self, Value, rtc_ir::BlockId, rtc_ir::BlockId) -> Lower<()>,
     ) -> Lower<()> {
+        self.each_step(from, |f| f.length(array), body)
+    }
+
+    /// Runs `body` with each number from 0 on, below `end`.
+    pub fn each_below(&mut self, end: Value, body: impl FnOnce(&mut Self, Value) -> Lower<()>) -> Lower<()> {
+        self.each_step(0, |_| end, |f, at, _, _| body(f, at))
+    }
+
+    /// Runs `body` with each number from `from` on, below what `end` gives at that step.
+    fn each_step(
+        &mut self,
+        from: i64,
+        end: impl FnOnce(&mut Self) -> Value,
+        body: impl FnOnce(&mut Self, Value, rtc_ir::BlockId, rtc_ir::BlockId) -> Lower<()>,
+    ) -> Lower<()> {
         let position = self.body.var(Type::I64);
         let start = self.int(Type::I64, from);
         self.body.set(position, start);
         let (head, inside, next, exit) = (self.body.block(), self.body.block(), self.body.block(), self.body.block());
         self.body.jump(head);
         self.body.go_to(head);
-        let (at, length) = (self.body.get(position), self.length(array));
-        let more = self.compare(IntCond::Slt, at, length);
+        let (at, end) = (self.body.get(position), end(self));
+        let more = self.compare(IntCond::Slt, at, end);
         self.body.branch(more, inside, exit);
         self.body.go_to(inside);
         body(self, at, next, exit)?;

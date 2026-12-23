@@ -49,7 +49,9 @@ fn text(module: &Module, ty: &Type) -> String {
         Type::I8 => named("u8"),
         Type::I16 => named("i16"),
         Type::I32 => named("i32"),
+        Type::U32 => named("u32"),
         Type::I64 => named("i64"),
+        Type::U64 => named("u64"),
         Type::F32 => named("f32"),
         Type::F64 => named("number"),
         Type::Ptr => named("object"),
@@ -116,7 +118,7 @@ impl<'a> Types<'a> {
                 return None;
             }
             Type::I1 => scalar(dw::DW_ATE_boolean),
-            Type::I8 => scalar(dw::DW_ATE_unsigned),
+            Type::I8 | Type::U32 | Type::U64 => scalar(dw::DW_ATE_unsigned),
             Type::I16 | Type::I32 | Type::I64 => scalar(dw::DW_ATE_signed),
             Type::F32 | Type::F64 => scalar(dw::DW_ATE_float),
             Type::RawPtr => scalar(dw::DW_ATE_address),

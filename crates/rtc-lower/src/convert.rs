@@ -7,6 +7,7 @@ use rtc_swc::common::Span;
 
 use crate::body::to;
 use crate::context::{FunctionCx, Lower};
+use crate::integers::native_of;
 use crate::ssa::index;
 use crate::types::{any_closure, is_unit};
 
@@ -154,11 +155,7 @@ impl FunctionCx<'_, '_> {
             member => {
                 let union = self.ty(value);
                 let index = self.member_index(&union, member).unwrap_or_default();
-                let held = self.body.emit(Op::UnionPayload { value, member: index }, member.clone());
-                if let Some(natives) = self.natives.get(&value).cloned() {
-                    self.natives.insert(held, natives);
-                }
-                held
+                self.body.emit(Op::UnionPayload { value, member: index }, member.clone())
             }
         }
     }
@@ -219,7 +216,7 @@ impl FunctionCx<'_, '_> {
         let ty = self.ty(value);
         match &ty {
             Type::I1 => Ok(value),
-            Type::I8 | Type::I32 | Type::I64 | Type::F32 => self.native_truth(value, span),
+            ty if native_of(ty).is_some() => self.native_truth(value, span),
             Type::F64 => {
                 // Neither zero nor NaN: both comparisons are false with a NaN.
                 let zero = self.number(0.0);

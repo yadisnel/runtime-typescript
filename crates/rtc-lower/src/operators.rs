@@ -32,7 +32,7 @@ const BIGINT_OPERATORS: [BinaryOp; 11] = [
 pub(crate) fn type_name(ty: &Type) -> &'static str {
     match ty {
         Type::I1 => "boolean",
-        Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
+        ty if is_number(ty) => "number",
         Type::Str => "string",
         Type::BigInt => "bigint",
         Type::Undefined => "undefined",
@@ -143,6 +143,9 @@ impl FunctionCx<'_, '_> {
             }
             _ => {}
         }
+        if let Some(value) = self.order_of_unions(op, [left, right], types, span)? {
+            return Ok(value);
+        }
         match (self.ty(left), self.ty(right)) {
             (Type::F64, Type::F64) => self.numeric(op, left, right, span),
             (Type::Str, _) | (_, Type::Str) if op == BinaryOp::Add => self.concat([left, right], types, span),
@@ -164,6 +167,32 @@ impl FunctionCx<'_, '_> {
             }
             _ => self.no_operator(op, span),
         }
+    }
+
+    /// `left op right`, an order, when one side is a union of numbers of several types: that of the number it holds.
+    fn order_of_unions(
+        &mut self,
+        op: BinaryOp,
+        [left, right]: [Value; 2],
+        types: [TypeId; 2],
+        span: Span,
+    ) -> Lower<Option<Value>> {
+        let holds_numbers = |f: &Self, value: Value| {
+            let ty = f.ty(value);
+            matches!(ty, Type::Union(_)) && f.cx.members(&ty).iter().all(is_number)
+        };
+        if order(op).is_none() {
+            return Ok(None);
+        }
+        if holds_numbers(self, left) {
+            let each = |f: &mut Self, inner, _: &Type| f.operator(op, [inner, right], types, span).map(Some);
+            return self.per_member(left, &Type::I1, each).map(Some);
+        }
+        if holds_numbers(self, right) {
+            let each = |f: &mut Self, inner, _: &Type| f.operator(op, [left, inner], types, span).map(Some);
+            return self.per_member(right, &Type::I1, each).map(Some);
+        }
+        Ok(None)
     }
 
     /// A binary operator on two `bigint` values.
