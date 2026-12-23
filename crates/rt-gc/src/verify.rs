@@ -6,9 +6,10 @@ use std::ptr::NonNull;
 
 use crate::header::Region;
 use crate::mark::{Marker, Slot, each_slot};
-use crate::object::{header, is_object};
+use crate::object::{header, is_object, kind};
 use crate::space::Space;
 use crate::type_info::Types;
+use crate::weak;
 
 /// What is wrong with a pointer field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,14 +74,18 @@ pub(crate) fn check(
             if !marker.is_live(header) || error.is_some() {
                 return;
             }
+            let mut look = |offset, slot| {
+                let Slot::Precise(value) = slot else { return };
+                if let Some(problem) = problem_of(marker, space, in_arena, value) {
+                    error.get_or_insert(HeapError { object, type_id: header.type_id(), offset, value, problem });
+                }
+            };
             // SAFETY: a live object, whose cell was initialized whole.
-            unsafe {
-                each_slot(types, object, header, (0, run.cell), &mut |offset, slot| {
-                    let Slot::Precise(value) = slot else { return };
-                    if let Some(problem) = problem_of(marker, space, in_arena, value) {
-                        error.get_or_insert(HeapError { object, type_id: header.type_id(), offset, value, problem });
-                    }
-                });
+            unsafe { each_slot(types, object, header, (0, run.cell), &mut look) };
+            if header.type_id() == kind::WEAK_CELL {
+                for (offset, value) in weak::unlisted(object) {
+                    look(offset, Slot::Precise(value));
+                }
             }
         });
     }

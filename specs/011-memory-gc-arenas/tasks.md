@@ -38,3 +38,12 @@
 
 - [ ] T021 Miri on size classes and arenas; coverage of `rt-gc` at 95 % (SC-003)
 
+## Phase 5: weak references of 019
+
+- [x] T022 [US2] `crates/rt-gc/tests/weak.rs` and `crates/rt-gc/tests/model.rs` first, then `crates/rt-gc/src/weak.rs`: `Heap::weak_cell`, `Heap::take_notices`, `Heap::keep_for_job`, `Heap::end_job` (FR-011)
+
+## Phase 6: small arenas (story 1, P1)
+
+- [x] T023 [US1] `crates/rt-gc/tests/arena.rs` and `arena_memory.rs`: an arena starts with 1 KiB, its blocks grow to 64 KiB, an object skips the sizes where it does not fit, and the memory of 50,000 arenas; fail first (FR-008, SC-006)
+- [x] T024 [US1] `crates/rt-gc/src/arena.rs` and `pool.rs`: a free list for each size of block; `crates/rt-gc/examples/arenas.rs`, the cost of an allocation and of an arena before and after (FR-008, SC-004, SC-006)
+

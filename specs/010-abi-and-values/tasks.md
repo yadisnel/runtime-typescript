@@ -35,7 +35,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 
 ## Phase 4: strings for the lowering of 009 (story 2)
 
-- [x] T021 [US2] `crates/rt-abi/tests/entry_points/strings.rs` first, against the reference engine, then `crates/rt-abi/src/string_methods.rs` and `string_entry.rs`: `rt_string_length`, `rt_string_equals`, `rt_string_next`, `rt_string_symbol`, `rt_string_char_at`, `rt_string_char_code_at`, `rt_string_code_point_at`, `rt_string_from_code_point`, `rt_string_slice`, `rt_string_substring`, `rt_string_index_of`, `rt_string_last_index_of`, `rt_string_starts_with`, `rt_string_ends_with`, `rt_string_repeat`, `rt_string_pad`, `rt_string_trim`, `rt_string_replace`, `rt_string_split`, `rt_string_join`, `rt_string_to_lower_case`, `rt_string_to_upper_case`, `rt_string_is_well_formed`, `rt_string_to_well_formed`, `rt_string_buffer_new`, `rt_string_buffer_append`, `rt_string_buffer_finish`, `rt_integer_to_string`, `rt_unsigned_to_string` (FR-011)
+- [x] T021 [US2] `crates/rt-abi/tests/entry_points/strings.rs` first, against the reference engine, then `crates/rt-abi/src/string_methods.rs` and `string_entry.rs`: `rt_string_length`, `rt_string_build`, `rt_string_built`, `rt_string_equals`, `rt_string_next`, `rt_string_symbol`, `rt_string_char_at`, `rt_string_char_code_at`, `rt_string_code_point_at`, `rt_string_from_code_point`, `rt_string_slice`, `rt_string_substring`, `rt_string_index_of`, `rt_string_last_index_of`, `rt_string_starts_with`, `rt_string_ends_with`, `rt_string_repeat`, `rt_string_pad`, `rt_string_trim`, `rt_string_replace`, `rt_string_split`, `rt_string_join`, `rt_string_to_lower_case`, `rt_string_to_upper_case`, `rt_string_is_well_formed`, `rt_string_to_well_formed`, `rt_string_buffer_new`, `rt_string_buffer_append`, `rt_string_buffer_finish`, `rt_integer_to_string`, `rt_unsigned_to_string` (FR-011)
 
 ## Phase 5: layouts of types that come later (story 1)
 
@@ -74,6 +74,10 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 
 - [x] T034 [US2] `crates/rt-abi/tests/entry_points/symbol_values.rs` first, then `crates/rt-gc/src/type_info.rs` and `crates/rt-abi/src/symbol.rs`: `rt_symbol_new`, `rt_symbol_known`, `rt_symbol_convert_fail` (FR-011)
 
-## Phase 13: the keys of 023 (story 2)
+## Phase 13: the weak references of 019 (story 2)
 
-- [x] T035 [US2] `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_integer_hash`, `rt_hash_join` (FR-011)
+- [x] T035 [US2] `crates/rt-abi/tests/entry_points/weak.rs` first, then `crates/rt-abi/src/weak_entry.rs` and `crates/rt-runtime/src/memory.rs`: `rt_weak_new`, `rt_weak_value`, `rt_weak_deref` (FR-005, FR-011)
+
+## Phase 14: the keys of 023 (story 2)
+
+- [x] T036 [US2] `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_integer_hash`, `rt_hash_join` (FR-011)

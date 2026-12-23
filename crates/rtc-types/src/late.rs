@@ -32,6 +32,7 @@ impl Checker {
     /// Gives the variable `index` its type if its declaration has not been reached.
     pub(crate) fn type_late(&mut self, index: usize) {
         self.type_late_function(index);
+        self.type_late_properties(index);
         // The value of one being declared cannot give it its type.
         if self.symbols[index].reached || self.declared.initializing.contains(&index) {
             self.declared.late.remove(&index);

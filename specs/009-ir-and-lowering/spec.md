@@ -93,11 +93,16 @@ Acceptance scenarios:
 - **FR-012**: Every loop back edge gets a preemption point, and so does the entry of every function that can be called
   again before it returns, where a call of a closure or of a method counts as a call of any function they can name. A
   function that neither loops nor recurs ends by itself and has none. A preemption point polls `rt_need_preempt` (002)
-  and yields when it is set; for synchronous code the yield saves the native stack segment of the task with the engine's
-  thread switching, and a loop inside an `async` function yields through its state machine.
+  and yields when it is set. Compiled code runs in turns, each on a stack of its own of 1 MiB (D-080): the call of a
+  handler, or the microtasks that follow a task, also those of `async` functions. A turn that yields is parked with its
+  stack, its arena, its trace context and its queue of microtasks, and the core serves other requests until it goes on.
+  Each turn is of a request, or of the core. A microtask is of the request whose code asked for it, wherever its state is.
+  While a turn of a request is parked, no other code of that request runs: its microtasks wait in the queue of the parked
+  turn, and its next turns wait for that one to end. A core parks up to 32 turns. With 32 parked, a turn that is asked to
+  yield goes on without yielding.
 - **FR-013**: Safepoints for the collector are the calls into the runtime that may allocate and the preemption points;
-  between safepoints, generated code holds heap pointers in registers freely (the collector scans stacks
-  conservatively, 011).
+  between safepoints, generated code holds heap pointers in registers freely. The collector scans conservatively the
+  stack in use and those of the parked turns, with the registers each one had when it yielded (011 FR-004).
 - **FR-014**: Allocation sites lower to `alloc_stack`, `alloc_arena` or `alloc_heap` according to 008, with the arena check of 008 FR-006 on heap stores in every build.
 - **FR-015**: Module initialization lowers to one function per module run once per core in post-order. A binding has a
   temporal dead zone flag only when something may read it before its declaration runs: a function or another module reads

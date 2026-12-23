@@ -17,7 +17,7 @@ use crate::context::{FunctionCx, Lower, ModuleCx};
 
 /// The region argument of the runtime functions that allocate in the heap, and in the arena when there is one.
 pub(crate) const REGION_HEAP: i64 = 0;
-const REGION_ARENA: i64 = 1;
+pub(crate) const REGION_ARENA: i64 = 1;
 
 /// What the objects the lowering adds hold, in the whole program.
 #[derive(Debug, Default)]
@@ -153,7 +153,9 @@ fn changes(module: &Module, function: &Function, held: &Held, is_held: impl Fn(&
                 let changes = match &inst.op {
                     Op::Alloc { region: Region::Stack, .. } => inst.result.is_some_and(|made| object.contains(&made)),
                     Op::StoreField { object: target, field, .. } => {
-                        object.contains(target) && module.is_collected(&fields[*field as usize].ty)
+                        // A value of a union may be another object, whose shape has more fields.
+                        let field = fields.get(*field as usize);
+                        object.contains(target) && field.is_some_and(|field| module.is_collected(&field.ty))
                     }
                     _ => false,
                 };

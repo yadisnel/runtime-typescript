@@ -428,6 +428,12 @@ impl<'a> Rules<'a> {
             }
             TsType::TsKeywordType(keyword) if keyword.kind == TsKeywordTypeKind::TsObjectKeyword => {}
             TsType::TsTypeRef(reference) => self.type_ref_rules(reference),
+            TsType::TsMappedType(mapped)
+                if self.satisfies == 0 && self.program.is_open_record(self.file, mapped.span) =>
+            {
+                let message = "an index signature gives no fixed shape to the object".to_owned();
+                self.emit_at("strict::index-signature", mapped.span, message, "keys that name no field".to_owned());
+            }
             TsType::TsTypeLit(literal) => {
                 if literal.members.is_empty() {
                     let message = "'{}' accepts every value but null and undefined".to_owned();
@@ -450,7 +456,7 @@ impl<'a> Rules<'a> {
         self.emit_at("strict::index-signature", at, message, "index signature".to_owned());
     }
 
-    /// `Function` and `Object` as types (`strict::opaque-type`), and `Record` with a string key
+    /// `Function` and `Object` as types (`strict::opaque-type`), and `Record` with keys that name no field
     /// (`strict::index-signature`).
     fn type_ref_rules(&mut self, reference: &rtc_swc::ast::TsTypeRef) {
         if let TsEntityName::Ident(name) = &reference.type_name
@@ -467,12 +473,7 @@ impl<'a> Rules<'a> {
                 self.emit_at("strict::opaque-type", reference.span, message.to_owned(), label);
             }
         }
-        if let TsEntityName::Ident(name) = &reference.type_name
-            && self.satisfies == 0
-            && &*name.sym == "Record"
-            && let Some(key) = reference.type_params.as_ref().and_then(|a| a.params.first())
-            && matches!(key.as_ref(), TsType::TsKeywordType(k) if matches!(k.kind, TsKeywordTypeKind::TsStringKeyword | TsKeywordTypeKind::TsNumberKeyword))
-        {
+        if self.satisfies == 0 && self.program.is_open_record(self.file, reference.span) {
             let message = "an index signature gives no fixed shape to the object".to_owned();
             self.emit_at("strict::index-signature", reference.span, message, "'Record' with a string key".to_owned());
         }
@@ -705,7 +706,7 @@ pub(crate) fn strip(expr: &Expr) -> &Expr {
 /// How a thrown primitive is named: "a string", "a number" and so on; `None` for any other type.
 fn primitive_name(types: &Interner, ty: TypeId) -> Option<&'static str> {
     match types.get(ty) {
-        Type::String | Type::StringLiteral(_) => Some("a string"),
+        Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some("a string"),
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some("a number"),
         Type::Boolean | Type::BooleanLiteral(_) => Some("a boolean"),
         Type::BigInt => Some("a bigint"),

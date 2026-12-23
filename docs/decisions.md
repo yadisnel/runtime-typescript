@@ -907,3 +907,34 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   FR-022). A test of Cargo unwinds under any profile. For that reason `crates/rt-lsp/tests/profile.rs` runs a program
   built with that profile: a server that panics in every request has to answer all of them.
 - Affects: 001, 058, 064
+
+## D-080. Compiled code runs in turns that can be parked
+
+- Date and author: 23-12-2026, session, on 009 T019
+- Context: FR-012 of 009 made a loop inside an `async` function yield through its state machine. The function would have been
+  suspended in the middle of synchronous code. Other microtasks of the same request would have run there and changed its
+  data between two statements, which JavaScript never allows. The runtime also ran microtasks on
+  the stack of the reactor, where nothing can yield.
+- Decision: all compiled code runs on a stack of the thread facility of the engine. A turn that yields is parked whole.
+  Each continuation of a promise records the request that was running when it was registered, so a microtask always has
+  an owner, also when its state is in the heap. The microtasks of a request with a parked turn wait for that turn.
+  Module initialization has the core as its owner. The arena of a parked turn is released when the turn ends, also when
+  its task was dropped before.
+- The stack has 1 MiB, of which the last 64 KiB are for the runtime (005 FR-018). It comes from the memory of the core, so
+  the number of parked turns has a limit: 32, which is 33 MiB of stacks at most with the one in use. Above the limit a turn
+  does not yield. The core then has the latency of its longest turns.
+- Other requests of the core run while a turn is parked, so they can change the bindings of the modules in the middle of
+  a loop. JD-052 records it.
+- Affects: 002, 005, 009, 011
+
+## D-081. The first blocks of an arena are small
+
+- Date and author: 23-12-2026, session, on 009 T017
+- Context: SC-002 of 009 gives an awaiting request under 2 KiB beyond its connection buffers. Every arena started with a
+  block of 64 KiB, and an awaiting request keeps its arena, so each one kept at least one page of 4 KiB resident and
+  64 KiB reserved from the memory of the core, which is 3 GiB for 50,000 requests.
+- Decision: the first block of an arena has 1 KiB, the second 4 KiB, the third 16 KiB, and the others the size of
+  `gc.arena_block`. The pool has a free list for each size. A 1 MiB chunk is cut in blocks of one size.
+- An arena that grows past 21 KiB takes three blocks more than before. A core that has used the four sizes reserves up to
+  3 MiB more, of which only the pages in use are resident.
+- Affects: 009, 011

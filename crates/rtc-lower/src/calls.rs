@@ -10,6 +10,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::well_known;
 use rtc_types::ir::SymbolId;
 
+use crate::alloc::REGION_HEAP;
 use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
@@ -132,12 +133,12 @@ impl FunctionCx<'_, '_> {
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
-            ("keyHash" | "isSameKey", args) => self.about_key(args, arguments.span)?,
-            ("naturalOrder", args) => self.natural_order(args, arguments.span)?,
             ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
                 self.listed_part(source, args.get(1).copied(), arguments.span)?
             }
+            ("keyHash" | "isSameKey", args) => self.about_key(args, arguments.span)?,
+            ("naturalOrder", args) => self.natural_order(args, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;
@@ -153,6 +154,7 @@ impl FunctionCx<'_, '_> {
             ) => self.of_promises(name, args, arguments.span)?,
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
+            _ if crate::weak::OPERATIONS.contains(&name) => self.weak_operation(name, &args, arguments.span)?,
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
             _ => match self.over_bytes(name, &args, arguments.span)? {
                 Some(value) => value,
@@ -214,6 +216,7 @@ impl FunctionCx<'_, '_> {
                     self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: value }, Type::Ptr)
                 }
                 (ty, param) if ty == *param => value,
+                (Type::Union(_), Type::Ptr) => self.convert(value, param, arg.span())?,
                 (ty, _) => return self.fail(arg.span(), format!("a value of type {ty} for the runtime")),
             });
         }
@@ -281,6 +284,12 @@ impl FunctionCx<'_, '_> {
         {
             return self.array_method(object, &element, name, arguments);
         }
+        if name.as_deref() == Some("toString")
+            && arguments.args.is_empty()
+            && let Some(text) = self.text_of_function(member, object, callee, arguments)?
+        {
+            return Ok(text);
+        }
         if let Type::Closure(_) = self.ty(object)
             && let Some(value) = self.function_method(member, object, arguments)?
         {
@@ -292,6 +301,31 @@ impl FunctionCx<'_, '_> {
             }),
             place => self.call_place(&place, member.span, callee, arguments, &ready),
         }
+    }
+
+    /// `object.toString()` of a function, or of a value that may be one; none for any other.
+    fn text_of_function(
+        &mut self,
+        member: &MemberExpr,
+        object: Value,
+        callee: &Expr,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Option<Value>> {
+        let ty = self.ty(object);
+        if matches!(ty, Type::Closure(_)) {
+            return self.text_of(object, &[], REGION_HEAP, member.span).map(Some);
+        }
+        if !matches!(ty, Type::Union(_)) || !self.cx.members(&ty).iter().any(|m| matches!(m, Type::Closure(_))) {
+            return Ok(None);
+        }
+        let types = self.cx.type_members(self.checked(&member.obj)?);
+        let text = self.per_member(object, &Type::Str, |f, inner, member_type| {
+            if f.cx.is_list(member_type) {
+                return f.text_of(inner, &types, REGION_HEAP, member.span).map(Some);
+            }
+            f.call_member(member, inner, callee, arguments, |_, callee| Ok(callee)).map(Some)
+        })?;
+        Ok(Some(text))
     }
 
     /// The call of the function in `place`, a member.

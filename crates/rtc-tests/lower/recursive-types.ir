@@ -365,7 +365,7 @@ block6(v29: union<1>):
     array_push v31, v46
     v47 = fconst.f64 1.0 span(57:24)
     v48 = array_len v31 span(57:17)
-    v49 = ftosi.i64 v47
+    v49 = iconst.i64 1
     v50 = sitof.f64 v49
     v51 = fcmp.eq v50, v47
     branch v51, block11, block13

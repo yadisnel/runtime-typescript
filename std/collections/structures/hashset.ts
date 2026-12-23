@@ -4,7 +4,6 @@ import { FromLast, Table } from "./table.ts";
 
 /** A set by the value of what it has: two objects with the same properties are one. */
 export class HashSet<T> extends Table<T> {
-
   constructor(values?: Iterable<T>) {
     super();
     if (values !== undefined) {

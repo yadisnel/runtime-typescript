@@ -244,6 +244,16 @@ unsafe extern "C" fn buffer_finish(buffer: *mut u8, to: u8) -> *mut u8 {
     made(unsafe { methods::finish(object(buffer), region(to)) })
 }
 
+unsafe extern "C" fn build(held: *mut u8, s: *mut u8, to: u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_string_build`.
+    made(unsafe { methods::build(object(held), object(s), region(to)) })
+}
+
+unsafe extern "C" fn built(held: *mut u8, to: u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_string_built`.
+    made(unsafe { methods::built(object(held), region(to)) })
+}
+
 extern "C" fn integer_to_string(value: i64, to: u8) -> *mut u8 {
     made(methods::new_string(num_format::integer_to_string(value).as_bytes(), region(to)))
 }
@@ -321,6 +331,14 @@ throwing! {
     fn rt_string_buffer_finish(buffer: *mut u8, region: u8) -> *mut u8 = buffer_finish;
 }
 throwing! {
+    /// Adds a string to what a loop builds.
+    fn rt_string_build(held: *mut u8, s: *mut u8, region: u8) -> *mut u8 = build;
+}
+throwing! {
+    /// The string of what a loop built.
+    fn rt_string_built(held: *mut u8, region: u8) -> *mut u8 = built;
+}
+throwing! {
     /// The decimal digits of a signed integer.
     fn rt_integer_to_string(value: i64, region: u8) -> *mut u8 = integer_to_string;
 }
@@ -330,12 +348,14 @@ throwing! {
 }
 
 /// The entry points of this module.
-pub(crate) fn string_entry_points() -> [EntryPoint; 29] {
+pub(crate) fn string_entry_points() -> [EntryPoint; 31] {
     named![
         rt_integer_to_string,
         rt_string_buffer_append,
         rt_string_buffer_finish,
         rt_string_buffer_new,
+        rt_string_build,
+        rt_string_built,
         rt_string_char_at,
         rt_string_char_code_at,
         rt_string_code_point_at,

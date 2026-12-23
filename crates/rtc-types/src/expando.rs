@@ -2,15 +2,19 @@
 //! or a `const` that holds a function, in the scope that declares it, declares property `name` of `f`, as the
 //! official compiler reads it.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use rtc_swc::ast::{
-    AssignExpr, AssignOp, AssignTarget, Class, ComputedPropName, Decl, DefaultDecl, Expr, Function, MemberExpr,
-    MemberProp, Pat, PropName, SimpleAssignTarget, Stmt, VarDeclKind, VarDeclarator,
+    AssignExpr, AssignOp, AssignTarget, Class, ComputedPropName, Decl, DefaultDecl, Expr, ExprStmt, Function,
+    MemberExpr, MemberProp, Pat, PropName, SimpleAssignTarget, Stmt, VarDeclKind, VarDeclarator,
 };
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::check_decl::Hoisted;
 use crate::codes;
+use crate::function_properties::FunctionProperty;
 use crate::intern::{Property, Type, TypeId, well_known};
 use crate::walk::Visit;
 
@@ -34,8 +38,22 @@ impl<'a> Visit<'a> for Assignments<'a> {
     fn class(&mut self, _class: &'a Class) {}
 }
 
+/// A value that a property of a function takes, whose type is known once it is checked.
+#[derive(Clone, Debug)]
+pub(crate) struct LateProperty {
+    name: String,
+    value: Arc<Expr>,
+    /// The module that holds it.
+    module: usize,
+}
+
+/// Whether hoisting a value of type `ty` tells all of its type.
+fn is_simple(ty: TypeId) -> bool {
+    [well_known::STRING, well_known::NUMBER, well_known::BOOLEAN, well_known::BIGINT].contains(&ty)
+}
+
 /// The property of a name that `name.property = value` assigns.
-fn assigned_member(assign: &AssignExpr) -> Option<&MemberExpr> {
+pub(crate) fn assigned_member(assign: &AssignExpr) -> Option<&MemberExpr> {
     let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left else { return None };
     (assign.op == AssignOp::Assign && matches!(member.obj.as_ref(), Expr::Ident(_))).then_some(member)
 }
@@ -65,6 +83,17 @@ fn declared_name(declarator: &VarDeclarator) -> Option<&str> {
 }
 
 impl Checker {
+    /// The properties of functions that a statement of the scope of the function gives.
+    pub(crate) fn function_properties(&mut self) -> Vec<FunctionProperty> {
+        let mut assignments: Vec<((usize, String), Span)> = self.declared.expando_assignments.drain().collect();
+        assignments.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        let properties = assignments.into_iter().filter_map(|((function, name), assignment)| {
+            let property = self.declared.expandos.get(&function)?.iter().find(|p| p.name == name)?;
+            Some(FunctionProperty { function, name, ty: property.ty, assignment })
+        });
+        properties.collect()
+    }
+
     /// Records the properties the statements of a scope assign to the functions it declares.
     pub(crate) fn record_expandos<'a>(&mut self, items: &[Hoisted<'a>], stmts: impl Iterator<Item = &'a Stmt>) {
         let names: Vec<&str> = items.iter().flat_map(function_names).collect();
@@ -72,7 +101,14 @@ impl Checker {
             return;
         }
         let mut found = Assignments::default();
+        let mut direct = HashMap::new();
         for stmt in stmts {
+            if let Stmt::Expr(ExprStmt { expr, .. }) = stmt
+                && let Expr::Assign(assign) = &**expr
+                && let Some(member) = assigned_member(assign)
+            {
+                direct.insert(member.span, assign.span);
+            }
             found.stmt(stmt);
         }
         for (member, value) in found.0 {
@@ -83,8 +119,15 @@ impl Checker {
             let (Some(symbol), Some(name)) = (self.lookup_local(&object.sym), self.assigned_key(member)) else {
                 continue;
             };
+            if let Some(assignment) = direct.get(&member.span) {
+                self.declared.expando_assignments.entry((symbol, name.clone())).or_insert(*assignment);
+            }
             self.check_empty_expando(&name, value, member.span());
             let ty = self.initializer_type(value);
+            if !is_simple(ty) {
+                let late = LateProperty { name: name.clone(), value: Arc::new(value.clone()), module: self.file };
+                self.declared.late_expandos.entry(symbol).or_default().push(late);
+            }
             let properties = self.declared.expandos.entry(symbol).or_default();
             match properties.iter_mut().find(|p| p.name == name) {
                 Some(property) => property.ty = self.types.union(&[property.ty, ty]),
@@ -96,6 +139,34 @@ impl Checker {
         for symbol in symbols {
             self.symbols[symbol].ty = self.with_expandos(symbol, self.symbols[symbol].ty);
         }
+    }
+
+    /// Gives the properties of the function `index` the types of their values, if nothing has read them yet.
+    pub(crate) fn type_late_properties(&mut self, index: usize) {
+        let Some(late) = self.declared.late_expandos.remove(&index) else { return };
+        let depth = self.symbols[index].depth;
+        let mut found: HashMap<String, Vec<TypeId>> = HashMap::new();
+        for LateProperty { name, value, module } in late {
+            self.out_of_turn(module, depth, |c| {
+                let ty = c.check_expr(&value, None);
+                let ty = c.widen_value(&value, ty);
+                found.entry(name).or_default().push(ty);
+            });
+        }
+        let Some(mut assigned) = self.declared.expandos.remove(&index) else { return };
+        for property in &mut assigned {
+            let Some(mut types) = found.remove(&property.name) else { continue };
+            if is_simple(property.ty) {
+                types.push(property.ty);
+            }
+            property.ty = self.types.union(&types);
+        }
+        let Type::Object { properties, calls } = self.types.get(self.symbols[index].ty).clone() else { return };
+        let is_own = |name: &str| assigned.iter().any(|property| property.name == name);
+        let properties = properties.into_iter().filter(|property| !is_own(&property.name)).collect();
+        let bare = self.types.intern(Type::Object { properties, calls });
+        self.declared.expandos.insert(index, assigned);
+        self.symbols[index].ty = self.with_expandos(index, bare);
     }
 
     /// The name of the property a member expression assigns: written, or the one its computed key is known to be.

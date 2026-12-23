@@ -124,7 +124,8 @@ impl Interner {
             Type::Object { properties, .. } => {
                 let index = if key == well_known::NUMBER { NUMBER_INDEX_KEY } else { STRING_INDEX_KEY };
                 let own = properties.iter().find(|p| Some(&p.name) == name.as_ref());
-                let property = own.or_else(|| properties.iter().find(|p| p.name == index))?;
+                let taken = name.as_ref().and_then(|name| self.index_for(&properties, name));
+                let property = own.or(taken).or_else(|| properties.iter().find(|p| p.name == index))?;
                 let missing = property.optional.then_some(well_known::UNDEFINED);
                 Some(self.union(&[property.ty].into_iter().chain(missing).collect::<Vec<_>>()))
             }
@@ -144,8 +145,7 @@ impl Interner {
         for property in self.declared_properties(object) {
             match property.name.as_str() {
                 STRING_INDEX_KEY => keys.extend([well_known::STRING, well_known::NUMBER]),
-                NUMBER_INDEX_KEY => keys.push(well_known::NUMBER),
-                name if is_signature_key(name) => {}
+                name if is_signature_key(name) => keys.extend(Self::index_type(name)),
                 _ => keys.push(self.intern(Type::StringLiteral(property.name))),
             }
         }
@@ -182,6 +182,7 @@ impl Interner {
         Some(match name {
             "Capitalize" | "Lowercase" | "Uncapitalize" | "Uppercase" => match self.get(ty).clone() {
                 Type::StringLiteral(text) => self.intern(Type::StringLiteral(recased(name, &text))),
+                Type::String | Type::Template { .. } => self.recased_template(name, ty),
                 _ => ty,
             },
             "ReturnType" => self.last_call(ty).map_or(well_known::ERROR, |s| s.ret),
@@ -218,6 +219,7 @@ impl Interner {
         let Type::Object { properties, calls } = self.get(object).clone() else {
             return match self.get(object) {
                 Type::String
+                | Type::Template { .. }
                 | Type::Number
                 | Type::Native(_)
                 | Type::Boolean
@@ -265,11 +267,7 @@ impl Interner {
         let mut properties: Vec<Property> =
             self.literal_names(keys).into_iter().map(|name| Property::new(name, value)).collect();
         for key in self.members(keys) {
-            match key {
-                well_known::STRING => properties.push(Property::new(STRING_INDEX_KEY, value)),
-                well_known::NUMBER => properties.push(Property::new(NUMBER_INDEX_KEY, value)),
-                _ => {}
-            }
+            properties.extend(self.index_key(key).map(|name| Property::new(name, value)));
         }
         self.object(properties, Vec::new())
     }
@@ -291,7 +289,7 @@ impl Interner {
 }
 
 /// `text` as the utility type `name` writes it.
-fn recased(name: &str, text: &str) -> String {
+pub(crate) fn recased(name: &str, text: &str) -> String {
     let mut letters = text.chars();
     let first = letters.next();
     match (name, first) {

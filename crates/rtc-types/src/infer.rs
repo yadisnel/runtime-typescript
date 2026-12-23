@@ -7,6 +7,7 @@ use rtc_swc::common::{Span, Spanned};
 use crate::binder::Checker;
 use crate::codes;
 use crate::intern::{Property, Type, TypeId, well_known};
+use crate::overloads::is_literal;
 use crate::tuples::TupleShape;
 
 impl Checker {
@@ -34,6 +35,13 @@ impl Checker {
                  the other. If this was intentional, convert the expression to 'unknown' first."
             );
             self.report_official(2352, span, message);
+        }
+        // `[{}] as { n?: number }[]` makes the `{ n?: number }` that an annotation would. A literal with a property that
+        // `target` does not have keeps its own type.
+        if converts && is_literal(expr) && self.assignable(source, target) && !self.settle_literal(expr, target) {
+            let reported = self.diagnostics.len();
+            self.check_expr(expr, Some(target));
+            self.diagnostics.truncate(reported);
         }
         target
     }
@@ -151,6 +159,11 @@ impl Checker {
             Expr::Paren(paren) => self.const_context(&paren.expr, expected),
             Expr::Array(array) => self.const_array(array, expected),
             Expr::Object(object) => self.const_object(object, expected),
+            // In a const context a template has its template type, as where a literal is expected.
+            Expr::Tpl(_) => {
+                let literal = self.types.intern(Type::StringLiteral(String::new()));
+                self.check_expr(expr, Some(literal))
+            }
             _ => self.check_expr(expr, expected),
         };
         self.ir.expression(self.file, expr, ty);

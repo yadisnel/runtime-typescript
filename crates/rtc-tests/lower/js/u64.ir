@@ -1,0 +1,89 @@
+module "main.ts"
+file "main.ts"
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_integer_to_string(i64, i8) -> str safepoint
+
+fn @main.ts#isShort(v0: u32) -> i1 span(main.ts:2:1) {
+    local seconds v0
+    local wide v1
+block0:
+    v1 = uext.u64 v0 js(number) span(3:3)
+    v2 = iconst.u64 1000 js(number) span(4:17)
+    v3 = imul.checked.unsigned v1, v2 js(number) span(4:10)
+    v4 = iconst.u64 5000 js(number) span(4:24)
+    v5 = icmp.ult v3, v4 js(number) span(4:10)
+    return v5 span(4:3)
+}
+
+fn @main.ts#mixed(v0: u64, v1: u64) -> u64 span(main.ts:6:1) {
+    local a v0
+    local b v1
+block0:
+    v2 = bxor v0, v1 js(bigint) span(7:11)
+    v3 = iconst.u64 3 js(bigint) span(7:20)
+    v4 = imul.checked.unsigned v2, v3 js(bigint) span(7:10)
+    return v4 js(bigint) span(7:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:9:8) {
+block0:
+    v0 = iconst.u32 4 span(10:21)
+    v1 = call @main.ts#isShort(v0) span(10:13)
+    branch v1, block2, block3 span(10:10)
+block1(v2: str):
+    v3 = strconst " "
+    v4 = iconst.i8 1
+    v5 = call_runtime rt_string_concat(v2, v3, v4)
+    v6 = iconst.u32 5 span(10:35)
+    v7 = call @main.ts#isShort(v6) span(10:27)
+    branch v7, block5, block6 span(10:10)
+block2:
+    v8 = strconst "true"
+    jump block1(v8)
+block3:
+    v9 = strconst "false"
+    jump block1(v9)
+block4(v10: str):
+    v11 = iconst.i8 1
+    v12 = call_runtime rt_string_concat(v5, v10, v11)
+    v13 = strconst " "
+    v14 = iconst.i8 1
+    v15 = call_runtime rt_string_concat(v12, v13, v14)
+    v16 = iconst.u64 -1 js(bigint) span(10:47)
+    v17 = iconst.u64 -2 js(bigint) span(10:69)
+    v18 = call @main.ts#mixed(v16, v17) js(bigint) span(10:41)
+    v19 = cast.i64 v18 js(bigint) span(10:10)
+    v20 = iconst.i64 0 js(bigint)
+    v21 = icmp.sge v19, v20 js(bigint)
+    branch v21, block7, block8
+block5:
+    v22 = strconst "true"
+    jump block4(v22)
+block6:
+    v23 = strconst "false"
+    jump block4(v23)
+block7:
+    v24 = iconst.i8 1
+    v25 = call_runtime rt_integer_to_string(v19, v24) js(bigint)
+    jump block9(v25)
+block8:
+    v26 = iconst.i64 10 js(bigint)
+    v27 = idiv.wrapping.unsigned v19, v26 js(bigint)
+    v28 = irem.wrapping.unsigned v19, v26 js(bigint)
+    v29 = iconst.i8 0
+    v30 = call_runtime rt_integer_to_string(v27, v29) js(bigint)
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_integer_to_string(v28, v31) js(bigint)
+    v33 = iconst.i8 1
+    v34 = call_runtime rt_string_concat(v30, v32, v33)
+    jump block9(v34)
+block9(v35: str):
+    v36 = iconst.i8 1
+    v37 = call_runtime rt_string_concat(v15, v35, v36)
+    return v37 span(10:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

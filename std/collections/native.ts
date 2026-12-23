@@ -19,7 +19,11 @@ export declare function retyped<T, U>(value: T): U;
 /** A number of 32 bits for a key, by what its declared type has. `own` gives that of an object of `Hashable`. */
 export declare function keyHash<K>(key: K, own: (part: Hashable) => number): number;
 /** Whether two values are the same key, by the same rules. */
-export declare function isSameKey<K>(one: K, other: K, own: (one: Hashable, other: Hashable) => boolean): boolean;
+export declare function isSameKey<K>(
+  one: K,
+  other: K,
+  own: (one: Hashable, other: Hashable) => boolean,
+): boolean;
 /**
  * Less than 0, 0 or more than 0: the order of two values, by what their declared type has. `own` gives that of two
  * objects of `Comparable`, and `none` is called for values without an order.

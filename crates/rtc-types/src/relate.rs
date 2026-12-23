@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use crate::intern::{
-    Access, Interner, NUMBER_INDEX_KEY, Parameter, Predicate, Property, STRING_INDEX_KEY, Signature, Type, TypeId,
-    well_known,
+    Access, Interner, NUMBER_INDEX_KEY, Parameter, Place, Predicate, Property, STRING_INDEX_KEY, Signature, Type,
+    TypeId, well_known,
 };
 use crate::tuples::TupleShape;
 
@@ -51,13 +51,14 @@ impl Relations {
             return related;
         }
         let open = waits_unknown(types, source) || waits_unknown(types, target);
-        if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to, target) {
+        if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to) {
             return true;
         }
         if self.fits_mapped(types, source, target) {
             return true;
         }
         match (&from, &to) {
+            (from, Type::Template { .. }) if from.is_text() => self.template_fits(types, source, target),
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
             (_, Type::Intersection(members)) => members.iter().all(|m| self.fits_part(types, source, *m)),
             (Type::Intersection(members), _) => self.conjunction(types, source, members, (&to, target)),
@@ -132,17 +133,18 @@ impl Relations {
 
     /// A type parameter, or an intersection with one, where a union is expected: each member of what is known of it may
     /// fit a different member of the union, as a `T extends 1 | 2` does in `(1 & T) | (2 & T)`.
-    fn fits_by_constraint(&mut self, types: &mut Interner, source: TypeId, to: &Type, target: TypeId) -> bool {
+    fn fits_by_constraint(&mut self, types: &mut Interner, source: TypeId, to: &Type) -> bool {
         let parts = types.conjuncts(source);
         let is_open = parts.iter().any(|part| matches!(types.get(*part), Type::Param(_)));
-        let marks = matches!(to, Type::Union(members) if members.iter().any(|m| matches!(types.get(*m), Type::Intersection(_))));
-        if !is_open || !marks {
+        let Type::Union(choices) = to else { return false };
+        if !is_open || !choices.iter().any(|choice| matches!(types.get(*choice), Type::Intersection(_))) {
             return false;
         }
         let known = types.constrained(&parts);
         types.members(known).into_iter().all(|member| {
             let one = types.intersect(&[source, member]);
-            one != source && self.assignable(types, one, target)
+            // Held against each member: against the union, the type parameter alone would be asked about again.
+            one != source && choices.iter().any(|choice| self.assignable(types, one, *choice))
         })
     }
 
@@ -273,7 +275,7 @@ impl Relations {
             let elements = match from {
                 Type::Array { element, .. } => Some(vec![*element]),
                 Type::Tuple { elements, .. } => Some(elements.clone()),
-                Type::String | Type::StringLiteral(_) => Some(vec![well_known::STRING]),
+                Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some(vec![well_known::STRING]),
                 _ => None,
             };
             if let Some(elements) = elements {
@@ -320,6 +322,8 @@ impl Relations {
                 continue;
             }
             match crate::private_names::same_member(source, wanted) {
+                // It is in no value, so it is no `undefined` that an optional property would refuse.
+                Some(found) if found.place == Place::Absent && wanted.optional => {}
                 Some(found) => {
                     if !overrides(types, source, found, wanted)
                         || (found.optional && !wanted.optional)
@@ -369,16 +373,19 @@ impl Relations {
     }
 
     /// Whether the properties of an object without the index signature `wanted` fit it: a string one takes every
-    /// property, a numeric one those a number names, or what a string signature of the object gives.
+    /// property, a numeric one those a number names, one by a template those it has, or what a string signature of the object gives.
     fn fits_index(&mut self, types: &mut Interner, source: &[Property], wanted: &Property) -> bool {
         if let Some(own) = source.iter().find(|p| p.name == STRING_INDEX_KEY) {
             return self.assignable(types, own.ty, wanted.ty);
         }
-        let taken = |p: &&Property| {
-            !crate::intern::is_signature_key(&p.name)
-                && (wanted.name == STRING_INDEX_KEY || crate::enum_constants::is_number_name(&p.name))
-        };
-        source.iter().filter(taken).all(|p| self.assignable(types, p.ty, wanted.ty))
+        let Some(index) = Interner::index_type(&wanted.name) else { return false };
+        source.iter().all(|p| {
+            let taken = match Interner::index_type(&p.name) {
+                Some(own) => index == well_known::STRING || self.assignable(types, own, index),
+                None => !crate::intern::is_signature_key(&p.name) && types.index_takes(index, &p.name),
+            };
+            !taken || self.assignable(types, p.ty, wanted.ty)
+        })
     }
 
     /// The construct signatures of `found` where those of `wanted` are expected: an abstract class cannot stand for one
@@ -417,7 +424,7 @@ impl Relations {
             return self.compare(types, &instantiated, target, position);
         }
         let (source, target) = (&types.spread_params(source), &types.spread_params(target));
-        if target.max_args().is_some_and(|max| source.min_args() > max) {
+        if target.max_args().is_some_and(|max| types.least_arguments(source) > max) {
             return false;
         }
         let params_fit = source.params.iter().enumerate().all(|(i, s)| {
@@ -527,7 +534,7 @@ fn element_type(types: &mut Interner, source: TypeId) -> Option<TypeId> {
     match types.get(source).clone() {
         Type::Array { element, .. } => Some(element),
         Type::Tuple { elements, .. } => Some(types.union(&elements)),
-        Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
+        Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some(well_known::STRING),
         _ => None,
     }
 }
@@ -621,6 +628,14 @@ fn infer_from(types: &mut Interner, written: TypeId, given: TypeId, params: &[u3
                 infer_from(types, w.ret, g.ret, params, map);
             }
         }
+        // Two conditional types tell each other what the names they read stand for.
+        (Type::Utility { name: w, args: wa }, Type::Utility { name: g, args: ga })
+            if wa.len() == ga.len() && [&w, &g].iter().all(|name| crate::waiting_places::waits_at_place(name)) =>
+        {
+            for (w, g) in wa.into_iter().zip(ga) {
+                infer_from(types, w, g, params, map);
+            }
+        }
         _ => {}
     }
 }
@@ -687,14 +702,13 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
 /// number, that of a tuple the number of its elements, and the others are those the library declares.
 pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
-        Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
+        text if text.is_text() => crate::builtins::STRING_MEMBERS,
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => crate::builtins::NUMBER_MEMBERS,
         Type::Array { .. } | Type::Tuple { .. } => crate::builtins::READONLY_ARRAY_MEMBERS,
         Type::Symbol => &["description", "toString", "valueOf"],
         _ => &["toLocaleString", "toString", "valueOf"],
     };
-    let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
-    let is_text = matches!(types.get(source), Type::String | Type::StringLiteral(_));
+    let is_list = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. }) || types.get(source).is_text();
     if let Type::Tuple { elements, shape, .. } = types.get(source)
         && crate::enum_constants::is_number_name(name)
     {
@@ -709,16 +723,16 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         let (length, shape) = (elements.len(), *shape);
         return Some(types.tuple_length(length, shape));
     }
-    if name == "length" && (array || is_text) {
+    if name == "length" && is_list {
         return Some(well_known::NUMBER);
     }
     // The declarations of a string have its members of Annex B, which only their use reports.
-    let is_iterator = name == "[Symbol.iterator]" && (array || is_text);
-    if is_iterator || (is_text && crate::annex_b::is_of_string(name)) {
+    let of_annex_b = types.get(source).is_text() && crate::annex_b::is_of_string(name);
+    if (name == "[Symbol.iterator]" && is_list) || of_annex_b {
         return Some(well_known::ERROR);
     }
     match types.get(source) {
-        Type::String | Type::StringLiteral(_) if matches!(name, "toString" | "valueOf") => {
+        text if text.is_text() && matches!(name, "toString" | "valueOf") => {
             return Some(gives(types, well_known::STRING));
         }
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => return crate::builtins::number_member(types, name),
@@ -778,7 +792,7 @@ fn fits_by_kind(from: &Type, to: &Type) -> bool {
             | (Type::Undefined, Type::Void)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::NumberLiteral(_), Type::Number)
-            | (Type::StringLiteral(_), Type::String)
+            | (Type::StringLiteral(_) | Type::Template { .. }, Type::String)
             | (Type::Object { .. } | Type::Array { .. } | Type::Tuple { .. } | Type::Class(_), Type::NonPrimitive)
     )
 }
@@ -788,6 +802,7 @@ fn has_apparent_members(ty: &Type) -> bool {
     matches!(
         ty,
         Type::String
+            | Type::Template { .. }
             | Type::StringLiteral(_)
             | Type::Number
             | Type::Native(_)

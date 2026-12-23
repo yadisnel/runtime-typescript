@@ -34,14 +34,22 @@ struct Place {
     params: Vec<String>,
 }
 
+/// What tells a place from the others of its module: its text, since the same text that reads the same names is the same
+/// type, or where it starts when it names a generic type of the block around, which another block may declare too.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Written {
+    Text(String),
+    At(BytePos),
+}
+
 /// The types of a program that wait or waited where they are written.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Places {
     /// Whether the conditional type read next is worked out for the constraint of the type parameter it compares.
     pub of_constraint: bool,
     written: Vec<Arc<Place>>,
-    /// The index of each place, by module, start and the names it reads.
-    known: HashMap<(usize, BytePos, Vec<String>), usize>,
+    /// The index of each place, by module, what is written there and the names it reads.
+    known: HashMap<(usize, Written, Vec<String>), usize>,
     /// What each gave with the types of its names.
     done: HashMap<(usize, Vec<TypeId>), TypeId>,
     /// Those being worked out.
@@ -91,12 +99,7 @@ impl Checker {
         let args: Vec<TypeId> = names.iter().filter_map(|name| self.lookup_type(name)).collect();
         let place = self.place(written, names);
         let ty = self.types.intern(Type::Utility { name: format!("{PLACE}{place}"), args });
-        let span = written.span();
-        let text = self
-            .modules
-            .get(self.file)
-            .and_then(|module| module.text.get(offset(span.lo) as usize..offset(span.hi) as usize).map(str::to_owned));
-        if let (Some(text), None) = (text, self.types.name(ty)) {
+        if let (Some(text), None) = (self.text_of(written), self.types.name(ty)) {
             self.types.set_name(ty, &text);
         }
         if self.building_types {
@@ -107,6 +110,20 @@ impl Checker {
             self.bound_waiting(ty);
         }
         ty
+    }
+
+    fn text_of(&self, written: &TsType) -> Option<String> {
+        let span = written.span();
+        let text = &self.modules.get(self.file)?.text;
+        text.get(offset(span.lo) as usize..offset(span.hi) as usize).map(str::to_owned)
+    }
+
+    fn written(&self, written: &TsType) -> Written {
+        let inner = self.scopes.get(1..).unwrap_or_default();
+        let names_local =
+            names_in(&[written]).iter().any(|name| inner.iter().any(|scope| scope.generic(name).is_some()));
+        let text = self.text_of(written).filter(|_| !names_local);
+        text.map_or_else(|| Written::At(written.span().lo), Written::Text)
     }
 
     /// The names `written` reads that something around it declares, inside its module.
@@ -121,7 +138,7 @@ impl Checker {
     }
 
     fn place(&mut self, written: &TsType, names: Vec<String>) -> usize {
-        let key = (self.file, written.span().lo, names);
+        let key = (self.file, self.written(written), names);
         if let Some(place) = self.declared.places.known.get(&key) {
             return *place;
         }

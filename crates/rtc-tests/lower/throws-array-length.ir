@@ -12,7 +12,7 @@ block0:
     v3 = fconst.f64 2.0 span(3:22)
     array_push v1, v3 span(3:18)
     v4 = fconst.f64 3.0 span(4:19)
-    v5 = ftosi.i64 v4 span(4:3)
+    v5 = iconst.i64 3 span(4:3)
     v6 = sitof.f64 v5
     v7 = fcmp.eq v6, v4
     v8 = array_len v1

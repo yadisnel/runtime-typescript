@@ -84,6 +84,7 @@ impl FunctionCx<'_, '_> {
         let labels = std::mem::take(&mut self.labels);
         match stmt {
             Stmt::Empty(_) => Ok(()),
+            Stmt::Expr(stmt) if self.append_to_string(&stmt.expr)? => Ok(()),
             Stmt::Expr(stmt) => self.expr(&stmt.expr).map(|_| ()),
             Stmt::Block(block) if labels.is_empty() => self.block(&block.stmts),
             Stmt::Decl(decl) => self.declaration(decl),
@@ -102,8 +103,8 @@ impl FunctionCx<'_, '_> {
             }
             Stmt::Break(stmt) => self.leave(stmt.span, stmt.label.as_ref(), false),
             Stmt::Continue(stmt) => self.leave(stmt.span, stmt.label.as_ref(), true),
-            Stmt::While(stmt) => self.while_loop(labels, &stmt.test, &stmt.body),
-            Stmt::DoWhile(stmt) => self.do_while(labels, &stmt.test, &stmt.body),
+            Stmt::While(stmt) => self.building(stmt.span, |f| f.while_loop(labels, &stmt.test, &stmt.body)),
+            Stmt::DoWhile(stmt) => self.building(stmt.span, |f| f.do_while(labels, &stmt.test, &stmt.body)),
             Stmt::For(stmt) => self.for_loop(labels, stmt),
             Stmt::ForOf(stmt) => self.for_of(labels, stmt),
             Stmt::Switch(stmt) => self.switch(labels, stmt),
@@ -210,6 +211,11 @@ impl FunctionCx<'_, '_> {
             }
             None => {}
         }
+        self.building(stmt.span, |f| f.repeat(labels, stmt, declared))
+    }
+
+    /// The part of a `for` that runs more than once; `declared` are the variables each step has anew.
+    fn repeat(&mut self, labels: Vec<String>, stmt: &ForStmt, declared: Vec<(SymbolId, Span)>) -> Lower<()> {
         let (head, inside, update, exit) = (self.body.block(), self.body.block(), self.body.block(), self.body.block());
         self.body.jump(head);
         self.body.go_to(head);

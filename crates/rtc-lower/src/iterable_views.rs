@@ -103,7 +103,7 @@ impl ModuleCx<'_> {
         let elements = members.flat_map(|member| match self.structure(member) {
             Checked::Array { element, .. } => vec![element],
             Checked::Tuple { elements, .. } => elements,
-            Checked::String | Checked::StringLiteral(_) => vec![well_known::STRING],
+            Checked::String | Checked::Template { .. } | Checked::StringLiteral(_) => vec![well_known::STRING],
             _ => Vec::new(),
         });
         // The empty list `[]` has no element at all.
