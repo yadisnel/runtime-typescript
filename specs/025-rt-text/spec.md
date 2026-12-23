@@ -37,7 +37,7 @@ Acceptance scenarios:
 
 - **FR-001**: Every symbol of `contracts/api-rt-text.md` exists with its behaviour.
 - **FR-002**: `format` and `formatTo` follow the specifier grammar of the contract; literal templates are checked at compile time with `text::format-args`.
-- **FR-003**: `re` compiles at build time; patterns without backreferences or lookaround compile to a DFA; `Regex.compile` compiles at run time; both use ECMAScript syntax.
+- **FR-003**: `re` compiles at build time; a pattern without backreferences or lookaround compiles to a DFA when its tables fit in the limits of R1; `Regex.compile` makes the same tables at run time; both use ECMAScript syntax.
 - **FR-004**: Unicode functions use the Unicode version of the toolchain's `rt-cldr` data and pass the Unicode conformance files (`GraphemeBreakTest.txt`, `WordBreakTest.txt`, `NormalizationTest.txt`).
 - **FR-005**: `slugify`, the case functions, `shorten`, `wrap`, `dedent`, `indent`, `escapeHtml`, `unescapeHtml`, `levenshtein` and `similarity` follow the contract.
 - **FR-006**: `Template` parses at compile time when its source is a literal or a `comptime` value and checks every variable against `Vars` (`text::template-var`).
@@ -51,4 +51,6 @@ Acceptance scenarios:
 ## Edge cases
 
 - A `re` pattern with a backreference: compiled with `regress`, still typed.
+- A `re` pattern whose DFA is over the limits, such as ``re`(?:a|b)*a(?:a|b){20}` ``: compiled with `regress`, whose
+  searches have the limit of steps of 056 FR-009.
 - `shorten` with a width smaller than the ellipsis: returns the ellipsis cut to the width.

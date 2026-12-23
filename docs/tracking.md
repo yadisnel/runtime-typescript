@@ -107,6 +107,34 @@ which `Promise.try` needs to pass to a function the arguments that follow it.
 - `f.apply(null)` for a function that needs arguments, and a write of `f.name` or `f.length`, passed or had another
   error than the one of tsc.
 
+## 23-12-2026: the known templates of `format` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T008. The code of `format` and `formatTo` has the parts of a template that is a literal or a constant |
+| Tests | `crates/rtc-lower/tests/templates.rs` says which functions the code calls; the program `format-known.ts`, run as native code on arm64 |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-003 |
+
+### Defects found and fixed in the cycle
+
+- The write barrier stopped a program that kept `` `${text}` `` when `text` came from `split`. The analysis counts a
+  template as a new string, and the code gave the same one, which was in the arena. A template whose only part is a text
+  now goes through `rt_string_concat`, which copies the string when it is in another region. `strings-kept.ts` has the
+  case.
+
+## 23-12-2026: the automata of `re` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T009. `rt_std_text::dfa` makes the tables of a pattern and searches with them. Nothing calls it yet, because `re` and `Regex` belong to T004 and T005 |
+| Tests | `crates/rt-std-text/tests/dfa.rs` compares 6000 generated patterns with the engine of `RegExp`, from each place of each text. A longer run of 394,000 patterns, outside the repository, gives the same matches |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-002 |
+
+### Defects found and fixed in the cycle
+
+- `lint::regex-redos` accepted every pattern of `re` without lookaround or backreferences. One whose automaton is too
+  large runs on the engine that goes back. The rule gives its warning for those patterns too.
+
 ## 23-12-2026: `format` of `rt:text` (025)
 
 | Item | Result |

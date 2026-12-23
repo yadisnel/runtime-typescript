@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod dfa;
 pub mod format;
 pub mod html;
 pub mod unicode;

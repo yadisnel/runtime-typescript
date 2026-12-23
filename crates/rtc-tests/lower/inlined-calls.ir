@@ -854,35 +854,38 @@ block25:
     v133 = strconst "undefined"
     jump block26(v133)
 block26(v134: str):
-    array_push v46, v134 span(94:10)
-    v135 = load_field v0, 0 span(103:8)
-    v136 = iconst.i32 10 span(103:5)
-    v137 = iconst.i8 1
-    v138 = call_runtime rt_number_to_string(v135, v136, v137)
-    v139 = strconst " "
+    v135 = strconst ""
+    v136 = iconst.i8 1
+    v137 = call_runtime rt_string_concat(v134, v135, v136)
+    array_push v46, v137 span(94:10)
+    v138 = load_field v0, 0 span(103:8)
+    v139 = iconst.i32 10 span(103:5)
     v140 = iconst.i8 1
-    v141 = call_runtime rt_string_concat(v138, v139, v140)
-    v142 = iconst.i32 10
+    v141 = call_runtime rt_number_to_string(v138, v139, v140)
+    v142 = strconst " "
     v143 = iconst.i8 1
-    v144 = call_runtime rt_number_to_string(v32, v142, v143)
-    v145 = iconst.i8 1
-    v146 = call_runtime rt_string_concat(v141, v144, v145)
-    v147 = strconst " "
+    v144 = call_runtime rt_string_concat(v141, v142, v143)
+    v145 = iconst.i32 10
+    v146 = iconst.i8 1
+    v147 = call_runtime rt_number_to_string(v32, v145, v146)
     v148 = iconst.i8 1
-    v149 = call_runtime rt_string_concat(v146, v147, v148)
-    v150 = array_len v26 span(103:24)
-    v151 = sitof.f64 v150
-    v152 = iconst.i32 10 span(103:5)
-    v153 = iconst.i8 1
-    v154 = call_runtime rt_number_to_string(v151, v152, v153)
-    v155 = iconst.i8 1
-    v156 = call_runtime rt_string_concat(v149, v154, v155)
-    array_push v46, v156 span(94:10)
+    v149 = call_runtime rt_string_concat(v144, v147, v148)
+    v150 = strconst " "
+    v151 = iconst.i8 1
+    v152 = call_runtime rt_string_concat(v149, v150, v151)
+    v153 = array_len v26 span(103:24)
+    v154 = sitof.f64 v153
+    v155 = iconst.i32 10 span(103:5)
+    v156 = iconst.i8 1
+    v157 = call_runtime rt_number_to_string(v154, v155, v156)
+    v158 = iconst.i8 1
+    v159 = call_runtime rt_string_concat(v152, v157, v158)
+    array_push v46, v159 span(94:10)
     array_push v46, v37
-    v157 = strconst "|" span(105:10)
-    v158 = make_union 1, 0, v157 span(94:10)
-    v159 = call @"rt:lang/array.ts#join<string>"(v46, v158)
-    return v159 span(94:3)
+    v160 = strconst "|" span(105:10)
+    v161 = make_union 1, 0, v160 span(94:10)
+    v162 = call @"rt:lang/array.ts#join<string>"(v46, v161)
+    return v162 span(94:3)
 }
 
 fn @main.ts#run.@arrow(v0: struct<4>, v1: f64) -> void span(main.ts:78:17) {

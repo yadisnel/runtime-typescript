@@ -318,9 +318,9 @@ declare @"rt:lang/array.ts#map<Shown, string>"(array<union<0>>, closure<(union<0
 declare @"rt:lang/globals.ts#String<boolean>"(i1) -> str
 declare @"rt:lang/array.ts#pop<number>"(array<f64>) -> union<2>
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_unknown_list(ptr) -> ptr safepoint
-runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_length(str) -> i64 nothrow
 runtime rt_null_assertion_fail() -> void safepoint
 
@@ -364,15 +364,18 @@ block4:
     v9 = strconst "undefined"
     jump block5(v9)
 block5(v10: str):
-    return v10 span(6:25)
-block6(v11: str):
-    jump block5(v11) span(6:36)
+    v11 = strconst ""
+    v12 = iconst.i8 1
+    v13 = call_runtime rt_string_concat(v10, v11, v12)
+    return v13 span(6:25)
+block6(v14: str):
+    jump block5(v14) span(6:36)
 block7:
-    v12 = strconst "true"
-    jump block6(v12)
+    v15 = strconst "true"
+    jump block6(v15)
 block8:
-    v13 = strconst "false"
-    jump block6(v13)
+    v16 = strconst "false"
+    jump block6(v16)
 }
 
 fn @main.ts#@adapter.0(v0: struct<0>, v1: union<0>, v2: f64, v3: array<union<0>>) -> str span(main.ts:6:14) {
