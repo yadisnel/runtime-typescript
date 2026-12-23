@@ -113,13 +113,14 @@ impl FunctionCx<'_, '_> {
             self.cx.adapters.insert(key, name.clone());
             let environment = Environment { ty: env.clone(), seen: None, places: Vec::new(), this: None, scope: None };
             crate::functions::emit(self.cx, name.clone(), span, to, Some(environment), |f, params| {
-                if f.takes_never(&from.params, &to.params) {
+                if f.takes_never(from, to) {
                     f.body.end(Op::Unreachable);
                     return Ok(());
                 }
                 let inner = f.captured(0);
                 let inner = f.cast(inner, &ty);
-                let args = f.passed(params, &from.params, span)?;
+                let given = f.rearranged(params, (to, from), span)?;
+                let args = f.passed(&given, &from.params, span)?;
                 let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());
                 let ret = f.ret.clone();
                 if from.ret == Type::Void && ret != Type::Void && !f.cx.fits(&Type::Undefined, &ret) {
@@ -142,10 +143,16 @@ impl FunctionCx<'_, '_> {
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
     }
 
-    /// Whether a function with the parameters `own` cannot be called through one with the parameters `given`, which
-    /// passes it nothing it takes: the type of that parameter is `never`, of which there is no value.
-    fn takes_never(&self, own: &[Type], given: &[Type]) -> bool {
-        own.iter().zip(given).any(|(own, given)| *given == Type::Undefined && !self.cx.fits(given, own))
+    /// Whether a function with the signature `own` cannot be called through the one `given`, which passes it nothing it
+    /// takes: the type of that parameter is `never`, of which there is no value.
+    fn takes_never(&self, own: &Signature, given: &Signature) -> bool {
+        let is_none = |ty: &Type| *ty == Type::Undefined;
+        given
+            .params
+            .iter()
+            .take(given.plain())
+            .enumerate()
+            .any(|(place, ty)| is_none(ty) && own.argument(place).is_some_and(|own| !self.cx.fits(ty, own)))
     }
 
     /// A closure of the function `name` of the module, whose code `lower` gives from its parameters the first time

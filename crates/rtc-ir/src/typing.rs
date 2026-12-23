@@ -20,7 +20,7 @@ fn ensure(condition: bool, message: impl FnOnce() -> String) -> Typed<()> {
 }
 
 fn same(found: &Type, expected: &Type, what: &str) -> Typed<()> {
-    ensure(found == expected, || format!("{what} is {found}, expected {expected}"))
+    ensure(found.is_held_as(expected), || format!("{what} is {found}, expected {expected}"))
 }
 
 impl<'a> Typing<'a> {
@@ -290,7 +290,7 @@ impl<'a> Typing<'a> {
     }
 
     fn closure(&self, function: &str, env: Option<Value>) -> Typed<Type> {
-        let Signature { params, ret } = self.signature_of(function)?;
+        let Signature { params, ret, .. } = self.signature_of(function)?;
         let Some((first, rest)) = params.split_first() else {
             return Err(format!("@{function} has no parameter for its environment"));
         };
@@ -351,7 +351,7 @@ impl<'a> Typing<'a> {
             }
             Op::PromiseWait { promise, state, resume } => {
                 self.promised(*promise)?;
-                let expected = Signature { params: vec![self.of(*state)?.clone()], ret: Type::Void };
+                let expected = Signature::new(vec![self.of(*state)?.clone()], Type::Void);
                 let found = self.module.signature_of(resume).ok_or_else(|| format!("@{resume} does not exist"))?;
                 ensure(found == expected, || format!("@{resume} does not take the state alone"))?;
             }

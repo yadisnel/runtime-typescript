@@ -297,14 +297,14 @@ impl FunctionCx<'_, '_> {
     /// The functions that give the length of a list of type `list` and its element at a position, as a `value`.
     fn list_functions(&mut self, list: &Type, value: &Type, span: Span) -> Lower<[Value; 2]> {
         let of = self.cx.identity(list);
-        let signature = Signature { params: vec![Type::Ptr], ret: Type::I64 };
+        let signature = Signature::new(vec![Type::Ptr], Type::I64);
         let length = self.closure_of(format!("@length.{of}"), (signature, None), span, |f, params| {
             let held = f.cast(params[0], list);
             let length = f.length_of(held);
             f.body.end(Op::Return(Some(length)));
             Ok(())
         })?;
-        let signature = Signature { params: vec![Type::Ptr, Type::I64], ret: value.clone() };
+        let signature = Signature::new(vec![Type::Ptr, Type::I64], value.clone());
         let name = format!("@element.{of}.{}", self.cx.identity(value));
         let element = self.closure_of(name, (signature, None), span, |f, params| {
             let held = f.cast(params[0], list);

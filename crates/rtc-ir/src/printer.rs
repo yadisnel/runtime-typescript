@@ -5,7 +5,7 @@ use std::fmt::{Display, Write as _};
 use crate::func::{Function, InlinedCall, Local, Module, Param, Shape, Span, Suspends, Vtable};
 use crate::inst::{Edge, Inst, Op, Value};
 use crate::text::{hex, name, quote};
-use crate::types::{SIMPLE_TYPES, Signature, Type};
+use crate::types::{REST, SIMPLE_TYPES, Signature, Type};
 
 impl Display for Suspends {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -43,7 +43,9 @@ impl Display for Type {
 
 impl Display for Signature {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "({}) -> {}", list(&self.params, ToString::to_string), self.ret)
+        let (plain, rest) = self.params.split_at(self.plain());
+        let plain = plain.iter().map(ToString::to_string).chain(rest.iter().map(|ty| format!("{REST} {ty}")));
+        write!(f, "({}) -> {}", plain.collect::<Vec<_>>().join(", "), self.ret)
     }
 }
 

@@ -412,9 +412,9 @@ impl FunctionCx<'_, '_> {
         let member = Member::method(name);
         let throws = !bound && self.cx.static_owner(from, member).is_some_and(|c| self.cx.uses_static_this(c, member));
         let environment = self.ancestor(of, method.takes, span)?.environment;
-        let Callable { name, signature, types, .. } = method.callable;
+        let Callable { name, signature, types, rest, .. } = method.callable;
         let params = signature.params[signature.params.len() - types.len()..].to_vec();
-        let signature = rtc_ir::Signature { params, ret: signature.ret };
+        let signature = rtc_ir::Signature::new(params, signature.ret).with_rest(rest);
         let suffix = if bound { "@bound" } else { "@value" };
         self.closure_of(format!("{name}.{suffix}"), (signature.clone(), environment), span, |f, params| {
             if throws {

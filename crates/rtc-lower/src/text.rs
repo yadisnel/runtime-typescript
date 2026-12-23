@@ -154,7 +154,7 @@ impl FunctionCx<'_, '_> {
         }
         let name = name.join(".");
         if self.cx.made.insert(name.clone()) {
-            let signature = Signature { params: vec![self.ty(array)], ret: Type::Str };
+            let signature = Signature::new(vec![self.ty(array)], Type::Str);
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 let length = f.length(params[0]);
                 let parts = f.new_array(&Type::Str, length, Region::Both);
@@ -251,7 +251,7 @@ impl FunctionCx<'_, '_> {
         let (to, from) = (self.ty(target), self.ty(value));
         let name = format!("{}#@flat.{}.{}", self.cx.out.name, self.cx.identity(&from), self.cx.identity(&to));
         if self.cx.made.insert(name.clone()) {
-            let signature = Signature { params: vec![to, from.clone(), Type::I64], ret: Type::Void };
+            let signature = Signature::new(vec![to, from.clone(), Type::I64], Type::Void);
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 let [target, value, depth] = params else { return Ok(()) };
                 if matches!(from, Type::Union(_)) {

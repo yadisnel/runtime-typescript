@@ -69,8 +69,10 @@ fn text(module: &Module, ty: &Type) -> String {
             element => format!("{}[]", text(module, element)),
         },
         Type::Closure(signature) => {
-            let Signature { params, ret } = &**signature;
-            let params: Vec<String> = params.iter().map(|ty| text(module, ty)).collect();
+            let Signature { params, ret, .. } = &**signature;
+            let (plain, rest) = params.split_at(signature.plain());
+            let plain = plain.iter().map(|ty| text(module, ty));
+            let params: Vec<String> = plain.chain(rest.iter().map(|ty| format!("...{}", text(module, ty)))).collect();
             format!("({}) => {}", params.join(", "), text(module, ret))
         }
         Type::Promise(value) => format!("Promise<{}>", text(module, value)),

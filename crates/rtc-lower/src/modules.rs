@@ -91,10 +91,8 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     let mut declarations = Vec::new();
     for (function, waits) in initializers {
         let ret = if *waits { Type::promise(Type::Void) } else { Type::Void };
-        declarations.push(Declaration {
-            name: function.clone(),
-            signature: rtc_ir::Signature { params: Vec::new(), ret: ret.clone() },
-        });
+        declarations
+            .push(Declaration { name: function.clone(), signature: rtc_ir::Signature::new(Vec::new(), ret.clone()) });
         let call = Op::Call { function: function.clone(), args: Vec::new() };
         if *waits {
             let promise = body.emit(call, ret);

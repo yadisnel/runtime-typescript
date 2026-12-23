@@ -539,7 +539,7 @@ pub(crate) fn declare(module: &mut Module, name: &str) -> Type {
     if module.runtime_function(name).is_none() {
         module.runtime.push(RuntimeFunction {
             name: name.to_owned(),
-            signature: Signature { params: entry.params.to_vec(), ret: entry.ret.clone() },
+            signature: Signature::new(entry.params.to_vec(), entry.ret.clone()),
             safepoint: entry.safepoint,
             nothrow: entry.nothrow,
         });

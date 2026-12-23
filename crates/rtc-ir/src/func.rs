@@ -218,7 +218,7 @@ impl Function {
     /// Its signature.
     #[must_use]
     pub fn signature(&self) -> Signature {
-        Signature { params: self.params.iter().map(|p| p.ty.clone()).collect(), ret: self.ret.clone() }
+        Signature::new(self.params.iter().map(|p| p.ty.clone()).collect(), self.ret.clone())
     }
 
     /// Its blocks with their numbers.
@@ -260,7 +260,8 @@ impl Module {
             Type::Array(element) => format!("array<{}>", self.identity(element)),
             Type::Promise(value) => format!("promise<{}>", self.identity(value)),
             Type::Closure(signature) => {
-                format!("closure<({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
+                let rest = if signature.rest { "rest" } else { "" };
+                format!("closure<{rest}({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
             }
             ty => ty.to_string(),
         }

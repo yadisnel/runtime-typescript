@@ -373,8 +373,7 @@ impl FunctionCx<'_, '_> {
         let Type::Closure(signature) = self.ty(closure) else {
             return self.fail(callee.span(), "a call of this value");
         };
-        let ty = self.checked(callee)?;
-        let args = self.args(arguments, self.cx.has_rest(ty), &signature.params)?;
+        let args = self.args_of_closure(arguments, &signature)?;
         Ok(self.call_op(Op::CallIndirect { closure, args }, signature.ret.clone()))
     }
 

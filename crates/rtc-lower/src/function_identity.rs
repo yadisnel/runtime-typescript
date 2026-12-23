@@ -26,7 +26,7 @@ impl ModuleCx<'_> {
     ) -> Lower<String> {
         let name = format!("{}#{name}", self.out.name);
         if self.made.insert(name.clone()) {
-            let signature = Signature { params: vec![any_closure(); params], ret };
+            let signature = Signature::new(vec![any_closure(); params], ret);
             emit(self, name.clone(), span, &signature, None, lower)?;
         }
         Ok(name)

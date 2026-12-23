@@ -901,14 +901,23 @@ impl Checker {
         Some(Parameter { ty, optional: true, rest: false, ..rest.clone() })
     }
 
-    /// The type the signature `context` gives a rest parameter at `index`: its own rest parameter there, or a tuple of
-    /// the parameters left.
+    /// The type the signature `context` gives a rest parameter at `index`: its own rest parameter there or before, or a
+    /// tuple of the parameters left.
     fn rest_context(&mut self, context: &Signature, index: usize) -> TypeId {
         let left = context.params.get(index..).unwrap_or_default();
         if let [only] = left
             && only.rest
         {
             return only.ty;
+        }
+        if left.is_empty()
+            && let Some(rest) = context.params.last().filter(|param| param.rest)
+        {
+            let rest = self.types.expand(rest.ty);
+            if let Type::Array { element, .. } = *self.types.get(rest) {
+                // It takes what is left of that one.
+                return self.types.intern(Type::Array { element, readonly: false });
+            }
         }
         let whole = self.types.spread_params(context);
         self.types.tuple_of_params(whole.params.get(index..).unwrap_or_default())

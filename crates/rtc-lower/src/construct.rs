@@ -216,7 +216,7 @@ impl FunctionCx<'_, '_> {
         let params = self.cx.constructor(key, span)?.own_params().to_vec();
         let name = format!("{}.@new", self.cx.instance(key).name);
         let is_local = of.environment.is_some();
-        self.closure_of(name, (Signature { params, ret: Type::Ptr }, of.environment), span, |f, params| {
+        self.closure_of(name, (Signature::new(params, Type::Ptr), of.environment), span, |f, params| {
             // What the analysis does not know the class of holds its arguments for as long as the core lives.
             let (object, constructor) = f.empty_object(key, Region::Heap, span)?;
             let environment = f.env.filter(|_| is_local);
