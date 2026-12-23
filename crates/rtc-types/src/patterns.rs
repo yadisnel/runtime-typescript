@@ -31,7 +31,7 @@ pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
 }
 
 /// The value an object literal gives property `name`.
-fn literal_value<'a>(object: &'a rtc_swc::ast::ObjectLit, name: &str) -> Option<&'a Expr> {
+fn literal_value<'a>(object: &'a ObjectLit, name: &str) -> Option<&'a Expr> {
     object.props.iter().find_map(|prop| match prop {
         rtc_swc::ast::PropOrSpread::Prop(prop) => match prop.as_ref() {
             rtc_swc::ast::Prop::KeyValue(kv) if crate::classes::prop_name(&kv.key).as_deref() == Some(name) => {
@@ -278,7 +278,7 @@ impl Checker {
     }
 
     /// The tuple of the widened types of the elements an array literal writes, already checked.
-    fn written_tuple(&mut self, array: &rtc_swc::ast::ArrayLit) -> TypeId {
+    fn written_tuple(&mut self, array: &ArrayLit) -> TypeId {
         let mut elements = Vec::new();
         for element in array.elems.iter().flatten() {
             let ty = self.ir.type_of(self.file, &element.expr).unwrap_or(well_known::ERROR);
@@ -287,7 +287,7 @@ impl Checker {
         self.types.tuple(elements, false, crate::tuples::TupleShape::default())
     }
 
-    fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, binding: Binding, origin: Origin) {
+    fn bind_array(&mut self, array: &ArrayPat, ty: TypeId, binding: Binding, origin: Origin) {
         self.ir.array_pattern(self.file, array.span, ty);
         if !self.iterable(ty) {
             self.report_not_iterable(ty, array.span);
@@ -305,7 +305,7 @@ impl Checker {
         }
     }
 
-    fn bind_object(&mut self, object: &rtc_swc::ast::ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
+    fn bind_object(&mut self, object: &ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
         self.ir.context(self.file, object.span, ty);
         let place = self.declared.pattern_place.take();
         let mut taken: Vec<String> = Vec::new();
