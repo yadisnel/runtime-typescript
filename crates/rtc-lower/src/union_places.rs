@@ -109,24 +109,24 @@ impl FunctionCx<'_, '_> {
             self.store(place, value, span)?;
             return Ok(self.undefined());
         }
-        let shown = self.cx.members(kept).iter().map(type_name).collect::<Vec<_>>().join(" | ");
         if !matches!(from, Type::Union(_)) {
-            self.never_fits(&shown);
+            self.never_fits(kept);
             return Ok(self.undefined());
         }
         self.per_member(value, &Type::Undefined, |f, inner, member| {
             if f.cx.fits(member, kept) {
                 f.store(place, inner, span)?;
             } else {
-                f.never_fits(&shown);
+                f.never_fits(kept);
             }
             Ok(Some(f.undefined()))
         })
     }
 
     /// Throws: the list keeps values of the type `kept` alone.
-    fn never_fits(&mut self, kept: &str) {
-        let shown = self.string(kept);
+    pub fn never_fits(&mut self, kept: &Type) {
+        let shown = self.cx.members(kept).iter().map(type_name).collect::<Vec<_>>().join(" | ");
+        let shown = self.string(&shown);
         self.call_runtime("rt_cast_fail", vec![shown]);
         self.body.end(Op::Unreachable);
     }

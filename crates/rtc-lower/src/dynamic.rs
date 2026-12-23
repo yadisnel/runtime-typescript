@@ -12,12 +12,12 @@ use rtc_types::intern::TypeId;
 
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
-use crate::objects::Slot;
+use crate::objects::{At, Slot};
 
 /// What `rt_dynamic_find` gives for an object that `JSON.parse` did not make.
 const NOT_DYNAMIC: i64 = -2;
 /// The members that every object has (ECMA-262 §20.1.3).
-const OF_EVERY_OBJECT: [&str; 12] = [
+pub(crate) const OF_EVERY_OBJECT: [&str; 12] = [
     "constructor",
     "hasOwnProperty",
     "isPrototypeOf",
@@ -32,7 +32,7 @@ const OF_EVERY_OBJECT: [&str; 12] = [
     "__proto__",
 ];
 /// The members that every array has besides its elements (ECMA-262 §23.1.3).
-const OF_EVERY_ARRAY: [&str; 38] = [
+pub(crate) const OF_EVERY_ARRAY: [&str; 38] = [
     "length",
     "at",
     "concat",
@@ -129,7 +129,8 @@ impl FunctionCx<'_, '_> {
         let values = self.dynamic_values(object);
         let ty = self.property_type(receivers, name, span)?;
         let ty = ty.unwrap_or_else(|| self.cx.unknown());
-        let slot = Slot { object: values, field: 0, ty, absence: Absence::Never, is_accessor: false, at: Some(at) };
+        let slot =
+            Slot { object: values, field: 0, ty, absence: Absence::Never, is_accessor: false, at: At::Dynamic(at) };
         let value = each(self, Some(&slot))?;
         self.finish_path(join, value);
 

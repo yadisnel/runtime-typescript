@@ -1139,7 +1139,7 @@ impl Checker {
         let (missing, present): (Vec<TypeId>, Vec<TypeId>) =
             members.into_iter().partition(|m| [well_known::NULL, well_known::UNDEFINED].contains(m));
         let present = self.types.union(&present);
-        if missing.is_empty() || self.first_signature(present).is_none() {
+        if missing.is_empty() || present != well_known::NEVER && self.first_signature(present).is_none() {
             return false;
         }
         let (code, official, shown) = match missing.as_slice() {

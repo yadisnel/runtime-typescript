@@ -309,6 +309,12 @@ impl Module {
         }
     }
 
+    /// Whether the runtime makes arrays of the type `ty`: those of strings, and those of values whose type is not known.
+    #[must_use]
+    pub fn is_made_by_runtime(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Array(element) if **element == Type::Str || self.identity(ty) == UNKNOWN_ARRAY)
+    }
+
     /// Whether `inst` can throw, and so may carry an unwind edge.
     #[must_use]
     pub fn can_throw(&self, inst: &Inst) -> bool {

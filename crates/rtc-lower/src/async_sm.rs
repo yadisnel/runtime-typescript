@@ -22,12 +22,13 @@ const FIRST_SLOT: usize = 2;
 /// The state of a promise that was rejected (010).
 const REJECTED: i64 = 2;
 
-/// Replaces every `async` function of `program`, and the reads of promises shown as others.
+/// Replaces every `async` function of `program`, and the reads of arrays and of promises shown as others.
 ///
 /// # Panics
 ///
 /// When a function reads a value that a path to it does not define: the verifier refuses it.
 pub fn split(program: &mut Program) {
+    crate::array_reads::change(program);
     for module in &mut program.modules {
         let mut position = 0;
         while position < module.functions.len() {
@@ -415,7 +416,9 @@ impl<'c, 'm> Copy<'c, 'm> {
         for edge in copy.all_edges_mut() {
             edge.block = self.numbers[edge.block.0 as usize];
         }
-        if copy.unwind.is_none() && self.source.module.can_throw(inst) {
+        // `array_reads` left the stores that never throw.
+        let is_store = matches!(inst.op, Op::StoreElem { .. } | Op::ArrayPush { .. });
+        if copy.unwind.is_none() && !is_store && self.source.module.can_throw(inst) {
             copy.unwind = Some(crate::body::to(self.failed));
         }
         copy.result = inst.result.map(|value| self.values[value.0 as usize]);

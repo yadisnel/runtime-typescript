@@ -1,0 +1,10 @@
+TypeError: no
+    at fail (main.ts:5:11)
+    at Job.go (main.ts:12:12)
+    at stackAt (main.ts:18:15)
+    at run (main.ts:25:17)
+    at case.0 (cases:1:1)
+TypeError: no
+    at fail (main.ts:5:11)
+    at Job.go (main.ts:12:12)
+2
