@@ -1,6 +1,14 @@
 // `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` (019 FR-005) over the weak cells of the collector (011
 // FR-011). The value of a cell can hold the target of the cell and does not keep it alive.
-import { elementAt, type Handle, hashOf, weakCell, weakDeref, weakNotice, weakValue } from "./native.ts";
+import {
+  elementAt,
+  type Handle,
+  hashOf,
+  weakCell,
+  weakDeref,
+  weakNotice,
+  weakValue,
+} from "./native.ts";
 
 /** The hash of a slot that never had an entry, and that of a slot whose entry is gone; that of a key is not negative. */
 const FREE = -1;
@@ -9,10 +17,7 @@ const FEWEST_SLOTS = 8;
 
 /** The value of the cell of a key. */
 class Held<K, V> {
-  constructor(
-    readonly key: K,
-    public value: V,
-  ) {}
+  constructor(readonly key: K, public value: V) {}
 }
 
 /** The entries of a weak map or a weak set: an index of cells by the hash of their keys. */

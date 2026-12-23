@@ -7,6 +7,28 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [the services](tracking/2026-12-22-services.md). The first ones of 23-12-2026 are
 [there too](tracking/2026-12-23.md).
 
+## 23-12-2026: `rt:num` (022)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 022 T001 to T011 and T013, 010 T900 |
+| Open tasks | 022 T012 needs `comptime` (015); T014 is the coverage; T015, `decimal.prototype.format`, needs `Intl.NumberFormat` (019) |
+| Tests | The programs of `crates/rtc-tests/std/num/`, `bigint-comparisons` and `inherited-members`; `crates/rt-abi/tests/decimal.rs`; `native_integers` in `rtc-codegen-cranelift` reads the machine-independent code of the sums; `bigint-comparisons` and `numeric-orders` in the corpus of types, recorded with tsc |
+| Measured | 300 000 random operations on decimals give what the `decimal` module of Python gives |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+An `add` of two `i32` compiles to one instruction, and a test of its result for `null` to a branch on the overflow
+flag. The cases of IBM for decimals were run and are not in the repository, since they have no license that allows it.
+
+### Defects found and fixed in the cycle
+
+- After `if (a === 0n) return`, the checker took `a` for a value of no type, and the code that followed ended the
+  process.
+- `<` between a `T extends number` and a `bigint` was an error of types.
+- The test of an optional number for `null` built its tag before it compared it. It reads the tag that is there.
+- A member of a value of type `Readonly<Uint8Array>` or `Readonly<Date>` ended the process: an object was admitted by a
+  type only when its class declared `toLocaleString`, which each object inherits.
+
 ## 23-12-2026: the properties of functions, and symbols as weak keys (009, 019)
 
 `f.name = value` in the scope that declares `f` compiles: the property is a variable of its own, and a call of a

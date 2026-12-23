@@ -4,6 +4,7 @@
 mod bytes;
 #[path = "../common/mod.rs"]
 mod common;
+mod decimals;
 #[cfg(not(miri))]
 mod exceptions;
 #[cfg_attr(miri, path = "frames_miri.rs")]

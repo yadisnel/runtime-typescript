@@ -35,8 +35,8 @@ As a compiler developer, I want every function generated code may call listed wi
 ends emit the same calls and the runtime can change its implementation freely.
 
 Independent test: the list of `contracts/api-rt-abi.md`, `contracts/api-rt-abi-text.md`,
-`contracts/api-rt-abi-symbols.md` and `contracts/api-weak-cells.md` equals the exported symbols of `rt-abi`, checked by
-a test.
+`contracts/api-rt-abi-symbols.md`, `contracts/api-rt-abi-decimal.md` and `contracts/api-weak-cells.md` equals the
+exported symbols of `rt-abi`, checked by a test.
 
 ## Requirements
 
@@ -67,7 +67,8 @@ a test.
   result of more than two scalars goes through a buffer of the caller (012 `contracts/lowering.md`); the current core context is an initial-exec thread-local `RT_CORE` holding the heap, the current arena, the
   microtask queue and the preemption flag.
 - **FR-011**: The functions of `contracts/api-rt-abi.md`, `contracts/api-rt-abi-text.md`,
-  `contracts/api-rt-abi-symbols.md` and `contracts/api-weak-cells.md` are the only entry points generated code uses;
+  `contracts/api-rt-abi-symbols.md`, `contracts/api-rt-abi-decimal.md` and `contracts/api-weak-cells.md` are the only
+  entry points generated code uses;
   each is a C function, documented, and has a test. The ones that throw are written without a Rust frame, because a Rust frame
   of a release build, where a panic aborts, ends the process when an exception crosses it.
 - **FR-012**: `bigint` values are a sign and a little-endian array of 64-bit limbs; values that fit in 62 bits are stored

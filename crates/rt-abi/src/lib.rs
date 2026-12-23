@@ -11,6 +11,8 @@ pub mod bytes;
 pub mod bytes_entry;
 pub mod date_entry;
 pub mod decimal;
+pub mod decimal_entry;
+pub mod decimal_math;
 pub mod dynamic;
 pub mod entry;
 pub mod error;
@@ -46,6 +48,7 @@ pub mod unicode_entry;
 mod unwind;
 pub mod uri_entry;
 pub mod weak_entry;
+mod wide;
 
 pub use rt_gc::type_info::{AMBIGUOUS, HELD_OPTIONAL, HELD_UNION, LIST, UNKNOWN_LIST};
 pub use rt_gc::{core_ctx, header, object};
@@ -53,7 +56,7 @@ pub use rt_gc::{core_ctx, header, object};
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
 /// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
-pub const ABI_VERSION: u32 = 4;
+pub const ABI_VERSION: u32 = 5;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, the unhandled rejections, and the roots they hold.

@@ -14,7 +14,8 @@ fn read(path: &str) -> String {
 
 /// The headings of the contract that name a function.
 fn contract() -> BTreeSet<String> {
-    let files = ["api-rt-abi.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md", "api-weak-cells.md"];
+    let files =
+        ["api-rt-abi.md", "api-rt-abi-decimal.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md", "api-weak-cells.md"];
     let text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
@@ -149,7 +150,7 @@ fn linked_failures() -> [EntryPoint; 17] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 35] {
+fn linked_functions() -> [EntryPoint; 36] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -169,6 +170,7 @@ fn linked_functions() -> [EntryPoint; 35] {
         rt_bigint_compare_number,
         rt_bigint_from_number,
         rt_bigint_from_string,
+        rt_bigint_low,
         rt_bigint_to_number,
         rt_value_is_array,
         rt_object_freeze,
@@ -264,6 +266,26 @@ fn linked_keys() -> [EntryPoint; 7] {
     )
 }
 
+fn linked_decimals() -> [EntryPoint; 15] {
+    linked!(
+        rt_decimal_add,
+        rt_decimal_compare,
+        rt_decimal_divide,
+        rt_decimal_from_long,
+        rt_decimal_from_number,
+        rt_decimal_multiply,
+        rt_decimal_negate,
+        rt_decimal_parse,
+        rt_decimal_remainder,
+        rt_decimal_round,
+        rt_decimal_scale,
+        rt_decimal_to_long,
+        rt_decimal_to_number,
+        rt_decimal_to_string,
+        rt_decimal_with_scale
+    )
+}
+
 fn linked_cells() -> [EntryPoint; 3] {
     linked!(rt_weak_deref, rt_weak_new, rt_weak_value)
 }
@@ -273,7 +295,7 @@ fn compiled_code_links_with_each_name() {
     let values =
         [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
     let functions = [&linked_functions()[..], &linked_failures(), &linked_keys(), &linked_regexes()].concat();
-    let mut linked = [&functions[..], &linked_cells(), &values].concat();
+    let mut linked = [&functions[..], &linked_cells(), &linked_decimals(), &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

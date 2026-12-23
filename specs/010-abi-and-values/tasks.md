@@ -77,3 +77,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 13: the weak references of 019 (story 2)
 
 - [x] T035 [US2] `crates/rt-abi/tests/entry_points/weak.rs` first, then `crates/rt-abi/src/weak_entry.rs` and `crates/rt-runtime/src/memory.rs`: `rt_weak_new`, `rt_weak_value`, `rt_weak_deref` (FR-005, FR-011)
+
+## Phase 14: the decimals of 022 (story 2)
+
+- [x] T900 [US2] `crates/rt-abi/tests/entry_points/decimals.rs` and `tests/decimal.rs` first, then `crates/rt-abi/src/decimal_math.rs`, `wide.rs`, `decimal_entry.rs` and `bigint_entry.rs`: `rt_decimal_add`, `rt_decimal_multiply`, `rt_decimal_divide`, `rt_decimal_remainder`, `rt_decimal_round`, `rt_decimal_with_scale`, `rt_decimal_negate`, `rt_decimal_compare`, `rt_decimal_scale`, `rt_decimal_parse`, `rt_decimal_from_long`, `rt_decimal_from_number`, `rt_decimal_to_long`, `rt_decimal_to_number`, `rt_decimal_to_string`, `rt_bigint_low` (FR-011, FR-013)

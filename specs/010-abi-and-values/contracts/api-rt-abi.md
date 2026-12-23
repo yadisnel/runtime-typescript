@@ -1023,6 +1023,14 @@ extern "C-unwind" fn rt_bigint_from_string(text: *mut u8, region: u8) -> u64;
 `BigInt(text)`. A text that is no integer throws `SyntaxError` `ERR_BIGINT_SYNTAX`; one of more than 2^20 bits,
 `RangeError` `ERR_BIGINT_RANGE`.
 
+### `rt_bigint_low`
+
+```rust
+extern "C" fn rt_bigint_low(a: u64) -> i64;
+```
+
+The low 64 bits of `a` in two's complement.
+
 ### `rt_bigint_to_number`
 
 ```rust

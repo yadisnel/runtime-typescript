@@ -3,8 +3,8 @@
 //! puts an error on the part that does not fit, as the official compiler does.
 
 use rtc_swc::ast::{
-    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, MemberExpr, MemberProp,
-    ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
+    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, Lit, MemberExpr,
+    MemberProp, ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
 };
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
@@ -1857,8 +1857,11 @@ impl Checker {
         }
         let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
         // An `i64` or a `u64` is no `number`, and is ordered like one.
-        let both_numeric =
-            [wide_left, wide_right].into_iter().all(|ty| self.is_native_number(ty) || self.assignable(ty, numeric));
+        let both_numeric = [wide_left, wide_right].into_iter().all(|ty| {
+            let ty = self.constraint_of(ty);
+            let members = self.types.members(ty);
+            members.into_iter().all(|member| self.is_native_number(member) || self.assignable(member, numeric))
+        });
         if both_numeric || self.comparable(wide_left, wide_right) {
             return;
         }
@@ -1955,11 +1958,14 @@ impl Checker {
         })
     }
 
-    /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot
-    /// overlap are `type::comparison` (TS2367).
+    /// An equality: a fresh object, array, function or regular expression never equals another value (TS2839), and
+    /// operands that cannot overlap are `type::comparison` (TS2367).
     fn equality_type(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
-        // A new object or array is never the same object as another value.
-        let fresh = |e: &Expr| matches!(strip_parens(e), Expr::Object(_) | Expr::Array(_));
+        // What the expression makes is never the same object as another value.
+        let fresh = |e: &Expr| {
+            let made = strip_parens(e);
+            matches!(made, Expr::Object(_) | Expr::Array(_) | Expr::Fn(_) | Expr::Class(_) | Expr::Lit(Lit::Regex(_)))
+        };
         if fresh(&binary.left) || fresh(&binary.right) {
             let equal = matches!(binary.op, BinaryOp::EqEq | BinaryOp::EqEqEq);
             let message = format!(

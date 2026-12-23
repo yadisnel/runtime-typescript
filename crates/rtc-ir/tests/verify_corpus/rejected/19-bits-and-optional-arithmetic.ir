@@ -1,0 +1,84 @@
+module m
+file m.ts
+union 0 = i32 | null
+union 1 = i32 | null | undefined
+union 2 = i64 | null
+union 3 = i32 | undefined
+
+fn @f00(v0: i32, v1: i32) -> void span(m.ts:1:1) {
+block0:
+    v2 = idiv.or_null 0, v0, v1
+    return
+}
+
+fn @f01(v0: i32, v1: i32) -> void span(m.ts:1:1) {
+block0:
+    v2 = irem.or_null 0, v0, v1
+    return
+}
+
+fn @f02(v0: i32, v1: i64) -> void span(m.ts:1:1) {
+block0:
+    v2 = iadd.or_null 0, v0, v1
+    return
+}
+
+fn @f03(v0: f64, v1: f64) -> void span(m.ts:1:1) {
+block0:
+    v2 = isub.or_null 0, v0, v1
+    return
+}
+
+fn @f04(v0: i32, v1: i32) -> void span(m.ts:1:1) {
+block0:
+    v2 = imul.or_null 9, v0, v1
+    return
+}
+
+fn @f05(v0: i32, v1: i32) -> void span(m.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 1, v0, v1
+    return
+}
+
+fn @f06(v0: i32, v1: i32) -> void span(m.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 2, v0, v1
+    return
+}
+
+fn @f07(v0: i32, v1: i32) -> void span(m.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 3, v0, v1
+    return
+}
+
+fn @f08(v0: i1, v1: i1) -> void span(m.ts:1:1) {
+block0:
+    v2 = rotl v0, v1
+    return
+}
+
+fn @f09(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    v1 = popcnt v0
+    return
+}
+
+fn @f10(v0: f64) -> void span(m.ts:1:1) {
+block0:
+    v1 = clz v0
+    return
+}
+
+fn @f11(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = ctz v0
+    return
+}
+
+fn @f12(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    v1 = bswap v0
+    return
+}
