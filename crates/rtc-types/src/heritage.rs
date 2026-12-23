@@ -199,7 +199,9 @@ impl Checker {
     /// base given too few or too many, TS2344 for one that breaks its constraint, TS2315 for a base that is not
     /// generic.
     fn check_base_type_arguments(&mut self, class: &Class) {
-        let Some(Expr::Ident(base)) = class.super_class.as_deref() else { return };
+        let Some(Expr::Ident(base)) = class.super_class.as_deref() else {
+            return self.check_computed_base_arguments(class);
+        };
         let library = self.lookup_type_name(&base.sym).is_none();
         if library {
             // TS2508 says when no constructor takes them.
@@ -224,6 +226,31 @@ impl Checker {
             }
             _ => {}
         }
+    }
+
+    /// The type arguments of a base that an expression gives, as `extends make()<string>`: the class it makes takes as
+    /// many as it declares (TS2314), or none (TS2315).
+    fn check_computed_base_arguments(&mut self, class: &Class) {
+        let Some(base) = class.super_class.as_deref() else { return };
+        let Some(ty) = self.ir.type_of(self.file, base) else { return };
+        let Type::Class(id) = *self.types.get(ty) else { return };
+        if self.fits_base(class, id) {
+            return;
+        }
+        let params = self.classes[id as usize].construct.type_params.clone();
+        let most = params.len();
+        let least = params.iter().filter(|param| self.type_param(**param).default.is_none()).count();
+        let name = self.classes[id as usize].name.clone();
+        let end = class.super_type_params.as_ref().map_or(base.span().hi, |args| args.span.hi);
+        let at = Span { lo: base.span().lo, hi: end };
+        let (official, message) = if most == 0 {
+            (2315, format!("Type '{name}' is not generic."))
+        } else if least == most {
+            (2314, format!("Generic type '{name}' requires {most} type argument(s)."))
+        } else {
+            (2707, format!("Generic type '{name}' requires between {least} and {most} type arguments."))
+        };
+        self.report_official(official, at, message);
     }
 
     /// TS2416 for a member that does not fit the same member of the base or of an interface the class implements;

@@ -596,7 +596,8 @@ impl Checker {
     /// the implementation's excluded.
     fn hoist_function(&mut self, function: &rtc_swc::ast::FnDecl) {
         let name: &str = &function.ident.sym;
-        let previous = self.lookup_local(name).filter(|i| self.symbols[*i].kind == SymbolKind::Function);
+        let is_function = |c: &Self, i: usize| c.symbols[i].kind == SymbolKind::Function && !c.is_enum(i);
+        let previous = self.lookup_local(name).filter(|i| is_function(self, *i));
         let Some(index) = previous else {
             let ty = self.declared_signature(&function.function);
             let index = self.declare(name, ty, SymbolKind::Function, function.ident.span);
@@ -794,8 +795,15 @@ impl Checker {
                 self.symbols[index].reached = true;
                 self.mark_assigned(index);
             } else {
-                // A pattern binds each of its names from the element (TS2451 for a name it repeats).
-                self.bind_pattern(&declarator.name, element, Binding::New(kind));
+                // A pattern binds each of its names from the element (TS2451 for a name it repeats), and none is reached
+                // before its place.
+                let mut names = Vec::new();
+                crate::patterns::pattern_names(&declarator.name, &mut names);
+                for (name, span) in names {
+                    let index = self.declare(&name, well_known::ERROR, kind, span);
+                    self.mark_assigned(index);
+                }
+                self.bind_pattern(&declarator.name, element, Binding::Hoisted);
             }
         }
     }
@@ -822,6 +830,9 @@ impl Checker {
         let ty = self.check_expr(source, None);
         self.pop_scope();
         self.report_own_reads(declared);
+        for declarator in &var.decls {
+            self.check_default_cycles(&[&declarator.name], false);
+        }
         ty
     }
 
@@ -850,10 +861,7 @@ impl Checker {
         self.declared.initializing.retain(|index| names.iter().all(|(own, ..)| own != index));
         for (index, name, span) in names {
             if self.declared.early_reads.contains(&index) {
-                let message = format!(
-                    "'{name}' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer."
-                );
-                self.report_numbered(codes::IMPLICIT_ANY, 7022, span, message);
+                self.report_own_type(&name, span);
             }
         }
     }
@@ -1012,6 +1020,7 @@ impl Checker {
                 self.ambient = ambient || class.declare;
                 self.rebuild_derived(&Hoisted::Decl(decl), id);
                 self.check_class(id, &class.class, class.ident.span);
+                self.check_class_redeclared(id, &class.class);
                 self.ambient = ambient;
                 self.rebuild_inferred(&Hoisted::Decl(decl), id, &class.class);
             }
@@ -1173,7 +1182,12 @@ impl Checker {
             let names = self.untyped_names(&declarator.name, declarator.init.as_deref());
             let Pat::Ident(binding) = &declarator.name else {
                 self.check_var_pattern(var.kind, declarator);
-                self.report_own_reads(names);
+                // A name its own initializer reads has no type; one a default reads, only when that leads back to it.
+                let read = declarator.init.as_deref().map(crate::default_cycles::read_for_type).unwrap_or_default();
+                let in_defaults = crate::default_cycles::read_by_defaults(&declarator.name);
+                let is_own = |(_, name, _): &(usize, String, Span)| read.contains(name) || !in_defaults.contains(name);
+                self.report_own_reads(names.into_iter().filter(is_own).collect());
+                self.check_default_cycles(&[&declarator.name], true);
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
@@ -1602,6 +1616,8 @@ impl Checker {
     /// Declares the parameters of a function in its scope and returns them for its signature.
     pub(crate) fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
         let mut signature_params = Vec::new();
+        let has_value = params.iter().any(|param| matches!(param, Pat::Assign(_)));
+        self.check_default_cycles(params, has_value);
         self.open_parameters(params);
         for (i, pat) in params.iter().enumerate() {
             let context = contextual.and_then(|c| self.context_param(c, i));

@@ -33,7 +33,9 @@ impl Checker {
         for element in array.elems.iter().flatten() {
             if element.spread.is_some() {
                 let iterated = self.check_expr(&element.expr, None);
-                self.check_iterated(iterated, element.expr.span(), false);
+                if iterated != well_known::NEVER {
+                    self.check_iterated(iterated, element.expr.span(), false);
+                }
                 if let Some(own) = self.tuple_elements(iterated) {
                     let in_tuple = context.tuple.is_some();
                     elements.extend(own.into_iter().map(|ty| if in_tuple { ty } else { self.types.widen(ty) }));

@@ -202,6 +202,7 @@ impl Checker {
                     self.report(codes::NOT_ASSIGNABLE, *at, message);
                 }
             }
+            Passed::Many(ty, own, _) if *ty == well_known::NEVER => self.report_not_iterable(*ty, *own),
             Passed::Many(ty, own, at) => {
                 let Some(rest) = param.filter(|p| p.rest) else {
                     let message = "A spread argument must either have a tuple type or be passed to a rest parameter.";

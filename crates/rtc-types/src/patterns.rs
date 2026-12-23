@@ -89,13 +89,18 @@ impl Checker {
         self.bind_pattern_in(pat, well_known::ERROR, Binding::New(SymbolKind::Parameter), Origin::Untyped);
     }
 
+    /// TS7031 at `at`, where a pattern binds `name`.
+    pub(crate) fn report_untyped_element(&mut self, name: &str, at: Span) {
+        let message = format!("Binding element '{name}' implicitly has an 'any' type.");
+        self.report_numbered(codes::IMPLICIT_ANY, 7031, at, message);
+    }
+
     fn bind_pattern_in(&mut self, pat: &Pat, ty: TypeId, binding: Binding, origin: Origin) {
         match pat {
             Pat::Ident(name) if binding == Binding::Assigned => self.assign_piece(&Expr::Ident(name.id.clone()), ty),
             Pat::Ident(name) => {
                 if origin == Origin::Untyped && ty == well_known::ERROR {
-                    let message = format!("Binding element '{}' implicitly has an 'any' type.", name.id.sym);
-                    self.report_numbered(codes::IMPLICIT_ANY, 7031, name.id.span, message);
+                    self.report_untyped_element(&name.id.sym, name.id.span);
                 }
                 let index = match binding {
                     Binding::New(kind) => Some(self.declare(&name.id.sym, ty, kind, name.id.span)),

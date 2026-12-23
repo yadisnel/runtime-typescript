@@ -207,7 +207,7 @@ impl Checker {
     }
 
     /// Whether the `extends` clause of `class` gives as many type arguments as its base takes.
-    fn fits_base(&self, class: &Class, base: u32) -> bool {
+    pub(crate) fn fits_base(&self, class: &Class, base: u32) -> bool {
         if self.classes[base as usize].library.is_some() {
             return true;
         }
