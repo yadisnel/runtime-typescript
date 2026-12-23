@@ -1,9 +1,10 @@
 //! The overloads of a function against its implementation (TS2394).
 
-use rtc_swc::ast::{ClassMember, Function};
+use rtc_swc::ast::{ClassMember, Constructor, Function};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
+use crate::classes::Members;
 use crate::intern::{Signature, TypeId, well_known};
 
 impl Checker {
@@ -44,6 +45,30 @@ impl Checker {
                 .collect();
             self.check_overloads_fit(&declared);
         }
+        self.check_constructors_fit(body);
+    }
+
+    /// [`Self::check_overloads_fit`] for the constructors of a class.
+    fn check_constructors_fit(&mut self, body: &[ClassMember]) {
+        let constructors = body.iter().filter_map(|member| match member {
+            ClassMember::Constructor(constructor) => Some(constructor),
+            _ => None,
+        });
+        let (written, overloads): (Vec<_>, Vec<_>) = constructors.partition(|constructor| constructor.body.is_some());
+        let Some(implementation) = written.first().map(|written| self.constructor_signature(written)) else { return };
+        for overload in overloads {
+            let asked = self.constructor_signature(overload);
+            if !self.implements(&implementation, &asked) {
+                self.report_unfit_overload(overload.span);
+                return;
+            }
+        }
+    }
+
+    fn constructor_signature(&mut self, constructor: &Constructor) -> Signature {
+        let mut members = Members::default();
+        self.constructor_member(0, constructor, &mut members);
+        Signature::new(members.construct.unwrap_or_default(), well_known::VOID)
     }
 
     fn report_unfit_overload(&mut self, at: Span) {

@@ -663,7 +663,11 @@ impl Checker {
     pub(crate) fn first_call(&mut self, function: &Function) -> Signature {
         let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
-            let params = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
+            let params = function.params.iter().map(|param| {
+                let taken = c.parameter(&param.pat, None);
+                c.shaped_parameter(&param.pat, taken)
+            });
+            let params = params.collect();
             let params = crate::patterns::settle_defaults(&mut c.types, params);
             let ret = match &function.return_type {
                 Some(t) => c.resolve(&t.type_ann),
@@ -1639,7 +1643,7 @@ impl Checker {
             if let Pat::Object(pattern) = pat {
                 self.record_destructured_group(pattern, param.ty);
             }
-            signature_params.push(param);
+            signature_params.push(if contextual.is_none() { self.shaped_parameter(pat, param) } else { param });
             self.next_parameter();
         }
         self.close_parameters();
@@ -1740,7 +1744,7 @@ fn body_start(body: Option<Body<'_>>) -> rtc_swc::common::BytePos {
 }
 
 /// Whether a parameter's pattern has its own annotation.
-fn annotated(pat: &Pat) -> bool {
+pub(crate) fn annotated(pat: &Pat) -> bool {
     match pat {
         Pat::Assign(assign) => annotated(&assign.left),
         Pat::Ident(binding) => binding.type_ann.is_some(),

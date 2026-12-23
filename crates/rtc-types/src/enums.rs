@@ -108,6 +108,15 @@ impl Checker {
         Some(self.property(object, &ident.sym).unwrap_or(well_known::ERROR))
     }
 
+    /// TS1308 for an `await` in the initializer of an enum, which is evaluated outside the function around it.
+    pub(crate) fn check_enum_await(&mut self, at: rtc_swc::common::Span) {
+        if self.declared.enum_init.is_some() && !self.returns.is_empty() {
+            let message =
+                "'await' expressions are only allowed within async functions and at the top levels of modules.";
+            self.report_official(1308, at, message.to_owned());
+        }
+    }
+
     /// `E.B` or `E["B"]` inside the initializers of enum `E`, before `B` has a value: TS2565.
     pub(crate) fn check_enum_self_read(&mut self, member: &MemberExpr) {
         let Some(init) = &self.declared.enum_init else { return };

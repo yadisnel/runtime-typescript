@@ -107,10 +107,10 @@ struct Inherited {
 
 /// The members a class declares, before its base's are added.
 #[derive(Default)]
-struct Members {
+pub(crate) struct Members {
     instance: Vec<Property>,
     statics: Vec<Property>,
-    construct: Option<Vec<Parameter>>,
+    pub(crate) construct: Option<Vec<Parameter>>,
     abstracts: Vec<String>,
     implemented: Vec<String>,
 }
@@ -569,7 +569,7 @@ impl Checker {
     }
 
     /// A constructor: its parameters make the construct signature, its parameter properties are fields.
-    fn constructor_member(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor, out: &mut Members) {
+    pub(crate) fn constructor_member(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor, out: &mut Members) {
         let mut params = Vec::new();
         for param in &constructor.params {
             match param {
@@ -638,7 +638,8 @@ impl Checker {
     }
 
     fn constructor_parameter(&mut self, pat: &Pat) -> Parameter {
-        self.parameter(pat, None)
+        let taken = self.parameter(pat, None);
+        self.shaped_parameter(pat, taken)
     }
 
     /// The literal type of an initializer that is a literal (a negated number included).
