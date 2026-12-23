@@ -170,6 +170,8 @@ pub(crate) struct Tables {
     array_patterns: HashMap<(usize, Span), TypeId>,
     /// The function expressions whose `this` has the type that the function type expected there declares.
     pub contextual_this: HashSet<(usize, Span)>,
+    /// The `Record` and the mapped types written with keys that name no property: `string`, `number` or a template.
+    pub open_records: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
     /// The calls of a member of a value that may be one of several arrays, with the type of the elements of each.
@@ -364,6 +366,11 @@ pub struct Program {
 }
 
 impl Program {
+    /// Whether the `Record` or the mapped type at `span` in `file` has keys that name no property.
+    pub(crate) fn is_open_record(&self, file: usize, span: Span) -> bool {
+        self.tables.open_records.contains(&(file, span))
+    }
+
     pub(crate) fn new(
         modules: Vec<ModuleIr>,
         symbols: Vec<SymbolInfo>,

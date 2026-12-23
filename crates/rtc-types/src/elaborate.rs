@@ -78,7 +78,7 @@ impl Checker {
             Type::Tuple { elements, shape, .. } => {
                 elements[..elements.len() - usize::from(shape.rest)].get(index).copied()
             }
-            Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some(well_known::STRING),
             _ => self.own_property(ty, NUMBER_INDEX_KEY),
         }
     }
@@ -221,7 +221,7 @@ impl Checker {
             // One array type among types no array fits: the literal is checked against it.
             Type::Union(members) => {
                 let only = self.only_array(&members)?;
-                let is_string = |m: &TypeId| matches!(self.types.get(*m), Type::String | Type::StringLiteral(_));
+                let is_string = |m: &TypeId| self.types.get(*m).is_text();
                 if members.iter().any(is_string) {
                     return self.array_beside_string(expr, only, at, argument);
                 }

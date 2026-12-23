@@ -125,6 +125,8 @@ pub mod summary;
 mod symbol_uses;
 mod syntax_rules;
 mod tagged;
+mod template_indexes;
+mod text_templates;
 mod thenables;
 mod this_types;
 mod truthiness;

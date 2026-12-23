@@ -1339,19 +1339,6 @@ impl Checker {
         (properties, calls)
     }
 
-    /// An index signature, kept as a member no program can name.
-    fn index_signature(&mut self, index: &rtc_swc::ast::TsIndexSignature) -> Option<Property> {
-        let Some(TsFnParam::Ident(binding)) = index.params.first() else { return None };
-        let key = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
-        let ty = index.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
-        let name = match key {
-            well_known::NUMBER => crate::intern::NUMBER_INDEX_KEY,
-            well_known::STRING => crate::intern::STRING_INDEX_KEY,
-            _ => return None,
-        };
-        Some(Property { readonly: index.readonly, ..Property::new(name, ty) })
-    }
-
     /// A call (TS7020) or construct (TS7013) signature without a return type returns `any` implicitly.
     fn check_signature_return(&mut self, missing: bool, kind: &str, at: Span) {
         if missing {

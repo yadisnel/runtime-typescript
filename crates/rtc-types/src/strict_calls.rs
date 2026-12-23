@@ -401,9 +401,9 @@ fn coercion_rules(rules: &mut Rules<'_>, expr: &Expr) {
         }
         Expr::Bin(binary) if binary.op == rtc_swc::ast::BinaryOp::Add => {
             let strings = |e: &Expr| {
-                rules
-                    .type_of(e)
-                    .is_some_and(|t| matches!(rules.program.types.get(t), Type::String | Type::StringLiteral(_)))
+                rules.type_of(e).is_some_and(|t| {
+                    matches!(rules.program.types.get(t), Type::String | Type::Template { .. } | Type::StringLiteral(_))
+                })
             };
             if strings(&binary.left) || strings(&binary.right) {
                 coercion_rule(rules, &binary.left, false);

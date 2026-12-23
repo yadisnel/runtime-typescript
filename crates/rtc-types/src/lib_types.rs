@@ -209,7 +209,7 @@ impl Checker {
         if &*name.sym == "iterator"
             && matches!(
                 self.types.get(object),
-                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
+                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::Template { .. } | Type::StringLiteral(_)
             )
         {
             let element = self.element_of(object);
