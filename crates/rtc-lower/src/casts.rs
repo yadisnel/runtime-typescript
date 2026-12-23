@@ -16,10 +16,6 @@ fn same_kind(one: &Type, other: &Type) -> bool {
     kind_name(one) == kind_name(other)
 }
 
-fn is_list(ty: &Type) -> bool {
-    matches!(ty, Type::Array(_))
-}
-
 /// What `typeof` says of the values of `ty`, a member of a union, or the literal type they have.
 fn kind_name(ty: &Type) -> &'static str {
     match ty {
@@ -72,17 +68,18 @@ impl FunctionCx<'_, '_> {
             let (wrong, next) = (self.body.block(), self.body.block());
             self.body.branch(is_one, next, wrong);
             self.body.go_to(wrong);
-            self.cast_fails(to);
+            self.fail_cast(to, &Type::Undefined);
             self.body.go_to(next);
         }
         let target = self.type_at(expr)?;
         self.convert(value, &target, expr.span())
     }
 
-    /// Throws that a value is no `ty`.
-    fn cast_fails(&mut self, ty: TypeId) {
+    /// Throws the `ERR_BAD_CAST` of a value that is no `ty`, where a `result` is asked for.
+    pub fn fail_cast(&mut self, ty: TypeId, result: &Type) -> Value {
         let shown = self.cx.shared.types.borrow().display(ty);
         self.is_no(&shown);
+        self.never(result.clone())
     }
 
     fn is_no(&mut self, shown: &str) {
@@ -97,13 +94,20 @@ impl FunctionCx<'_, '_> {
         let source = self.ty(value);
         let members = self.cx.members(&source);
         let targets = self.cx.members(ty);
-        let is_refused =
-            |member: &Type| !takes_lists && matches!(member, Type::Array(_)) && !targets.iter().any(is_list);
+        let is_refused = |member: &Type| {
+            !takes_lists
+                && self.cx.is_list(member)
+                && !self.cx.is_unknown(ty)
+                && !targets.iter().any(|ty| self.cx.is_list(ty))
+        };
         // Nothing in a function of type `unknown` says how it is called.
         let is_untold = |member: &Type| *member == any_closure();
         let is_wrong = |member: &Type| {
             let has_kind = targets.iter().any(|to| same_kind(member, to));
-            !self.cx.fits(member, ty) && (is_refused(member) || is_untold(member) || !has_kind)
+            // A promise that does not fit holds nothing that the one asked for may hold.
+            let is_other = matches!(member, Type::Promise(_));
+            // An object type takes a list, unless the checker says that this one does not.
+            is_refused(member) || (!self.cx.fits(member, ty) && (is_untold(member) || is_other || !has_kind))
         };
         let wrong: Vec<Type> = members.iter().filter(|member| is_wrong(member)).cloned().collect();
         if wrong.is_empty() || self.body.is_dead() {
@@ -139,7 +143,7 @@ impl FunctionCx<'_, '_> {
         let is_missing = self.holds(value, |member| *member == Type::Undefined);
         self.body.branch(is_missing, wrong, next);
         self.body.go_to(wrong);
-        self.cast_fails(property.ty);
+        self.fail_cast(property.ty, &Type::Undefined);
         self.body.go_to(next);
         members.retain(|member| *member != Type::Undefined);
         if members.is_empty() {

@@ -384,6 +384,56 @@ extern "C" fn rt_object_hash(object: *mut u8) -> i32;
 
 The same for an object, by its address, which the collector does not change.
 
+### `rt_text_segments`
+
+```rust
+extern "C-unwind" fn rt_text_segments(s: *mut u8, words: u8, region: u8) -> *mut u8;
+```
+
+The extended grapheme clusters of `s` (UAX #29) in an array of strings, or its words and what is between them when
+`words` is not 0. `rt:text` calls it and the five that follow (025).
+
+### `rt_text_fold`
+
+```rust
+extern "C-unwind" fn rt_text_fold(s: *mut u8, region: u8) -> *mut u8;
+```
+
+The full case folding of `s`.
+
+### `rt_text_title`
+
+```rust
+extern "C-unwind" fn rt_text_title(word: *mut u8, tag: *mut u8, region: u8) -> *mut u8;
+```
+
+`word` in title case. `tag` passed `rt_locale_checked`, or is empty for the rules of no language.
+
+### `rt_text_unescape`
+
+```rust
+extern "C-unwind" fn rt_text_unescape(s: *mut u8, region: u8) -> *mut u8;
+```
+
+`s` with the characters of each reference of HTML in its place: the names of the HTML standard and the numbers. What is
+not a reference stays as it is.
+
+### `rt_text_width`
+
+```rust
+extern "C" fn rt_text_width(s: *mut u8) -> i64;
+```
+
+The cells of a terminal that `s` takes (UAX #11).
+
+### `rt_text_class`
+
+```rust
+extern "C" fn rt_text_class(point: i64) -> i64;
+```
+
+What the code point `point` is in a word: 0 nothing, 1 a letter, 2 a capital, 3 a number and 4 a mark.
+
 ### `rt_string_buffer_new`
 
 ```rust
@@ -657,6 +707,14 @@ extern "C" fn rt_dynamic_find(value: *mut u8, key: *mut u8) -> i64;
 ```
 
 The place of `key` among the keys of a dynamic object: −1 when it does not have it, and −2 for any other object.
+
+### `rt_list_length`
+
+```rust
+extern "C" fn rt_list_length(value: *mut u8) -> i64;
+```
+
+The number of elements of `value`, an array or a tuple; −1 for any other object.
 
 ### `rt_unknown_list`
 

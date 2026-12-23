@@ -418,6 +418,12 @@ impl Builder<'_, '_> {
                 let (from, to) = (self.graph().content(this), self.graph().content(call.result));
                 self.graph().merge(from, to);
             }
+            Returned::Made => {
+                let (from, to) = (self.graph().content(this), self.graph().content(call.result));
+                self.graph().merge(from, to);
+                // One allocation stands for all of them.
+                self.graph().flow(call.result, to);
+            }
             Returned::Element => {
                 let from = self.graph().content(this);
                 self.graph().flow(from, call.result);

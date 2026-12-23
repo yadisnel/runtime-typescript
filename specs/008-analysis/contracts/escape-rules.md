@@ -11,6 +11,7 @@
 | Resolved into a promise awaited only within the request | arena |
 | Resolved into a promise stored beyond the request | heap |
 | Passed to a native function without the `nocapture` annotation | heap |
+| Made by a native function with others in it, such as the strings of `split` | the region of the longest-lived of them |
 | Thrown | the classification of the catch site's use |
 
 A value in the frame of its function (`stack`) has a fixed size (an object, a closure, a cell of a captured variable),

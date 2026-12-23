@@ -2,37 +2,22 @@
 //! object, so its value stays as it was made. A read of a type of promise that others are shown as becomes a call of a
 //! function that looks at the header and converts the value.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_ir::inst::{ConvertOp, UnaryOp};
 use rtc_ir::{Declaration, Function, Module, Op, Program, Signature, Type};
 
 use crate::async_sm::types_of;
 use crate::body::Body;
+use crate::shown::{Conversion, Step, Text, conversions, declare_calls, steps};
 
 /// What the names of the functions that convert a value have after that of their module. Each takes the promise and
 /// gives its value as one of the other promise.
 pub(crate) const CONVERTS: &str = "#@settled.";
 
-/// The texts of types of values: those of a promise and of the promises it is shown as.
-type Text = String;
-
-/// A function that converts values.
-struct Conversion {
-    module: usize,
-    function: String,
-    signature: Signature,
-}
-
-/// A step of the read of a promise: the promises made with one of `made` go through a conversion.
-struct Step<'c> {
-    made: Vec<Text>,
-    conversion: &'c Conversion,
-}
-
 /// Changes the reads of `program`.
 pub(crate) fn change(program: &mut Program) {
-    let conversions = conversions(program);
+    let conversions = conversions(program, CONVERTS);
     if conversions.is_empty() {
         return;
     }
@@ -62,52 +47,11 @@ pub(crate) fn change(program: &mut Program) {
     }
 }
 
-/// The conversions of the program, by the value of the promise shown and that of the promise made.
-fn conversions(program: &Program) -> BTreeMap<Text, BTreeMap<Text, Conversion>> {
-    let mut out: BTreeMap<Text, BTreeMap<Text, Conversion>> = BTreeMap::new();
-    for (at, module) in program.modules.iter().enumerate() {
-        for function in module.functions.iter().filter(|function| function.name.contains(CONVERTS)) {
-            let signature = function.signature();
-            let [Type::Promise(made)] = signature.params.as_slice() else { continue };
-            let (shown, made) = (module.identity(&signature.ret), module.identity(made));
-            let conversion = Conversion { module: at, function: function.name.clone(), signature };
-            // Two modules that have the same conversion have the same code.
-            out.entry(shown).or_default().entry(made).or_insert(conversion);
-        }
-    }
-    out
-}
-
 /// The types of the values of the promises that a module makes.
 fn made_in(module: &Module) -> Vec<Text> {
     let insts = module.functions.iter().flat_map(|function| &function.blocks).flat_map(|block| &block.insts);
     let made = insts.filter_map(|inst| if let Op::PromiseNew { ty, .. } = &inst.op { Some(ty) } else { None });
     made.map(|ty| module.identity(ty)).collect()
-}
-
-/// The steps of the read of a promise shown with the value `shown`. A promise may have been shown as others before: each
-/// one goes through the conversions of the shortest way.
-fn steps<'c>(
-    shown: &str,
-    conversions: &'c BTreeMap<Text, BTreeMap<Text, Conversion>>,
-    made: &BTreeSet<Text>,
-) -> Vec<Step<'c>> {
-    let direct = conversions.get(shown).into_iter().flatten().filter(|(from, _)| *from != shown);
-    let mut last: BTreeMap<&str, &str> = direct.clone().map(|(from, _)| (from.as_str(), from.as_str())).collect();
-    let mut pending: VecDeque<&str> = last.keys().copied().collect();
-    while let Some(text) = pending.pop_front() {
-        for from in conversions.get(text).into_iter().flat_map(BTreeMap::keys) {
-            if from != shown && !last.contains_key(from.as_str()) {
-                last.insert(from, last[text]);
-                pending.push_back(from);
-            }
-        }
-    }
-    let steps = direct.map(|(from, conversion)| {
-        let through = last.iter().filter(|(text, by)| **by == from.as_str() && made.contains(**text));
-        Step { made: through.map(|(text, _)| (*text).to_owned()).collect(), conversion }
-    });
-    steps.filter(|step| !step.made.is_empty()).collect()
 }
 
 /// The function `name` that reads a promise when it is one of `step`, and leaves the others to `next`.
@@ -161,17 +105,4 @@ fn change_module(module: &mut Module, names: &BTreeMap<Text, String>) {
     let own = format!("{}#", module.name);
     let others = called.into_iter().filter(|(name, _)| !name.starts_with(&own));
     module.declarations.extend(others.map(|(name, signature)| Declaration { name, signature }));
-}
-
-/// Declares in `module` the reader of another module that `function`, a reader, leaves promises to.
-fn declare_calls(module: &mut Module, function: &Function) {
-    let own = format!("{}#", module.name);
-    let calls = function.blocks.iter().flat_map(|block| &block.insts).filter_map(|inst| match &inst.op {
-        Op::Call { function, .. } if !function.starts_with(&own) => Some(function.clone()),
-        _ => None,
-    });
-    let new: Vec<String> = calls.filter(|name| module.declarations.iter().all(|known| known.name != *name)).collect();
-    let signature = function.signature();
-    let new = new.into_iter().map(|name| Declaration { name, signature: signature.clone() });
-    module.declarations.extend(new);
 }

@@ -25,6 +25,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 runtime rt_string_length(str) -> i64 nothrow
+runtime rt_list_length(ptr) -> i64 nothrow
 
 fn @main.ts#count(v0: union<0>) -> f64 span(main.ts:1:1) {
     local items v0
@@ -1283,30 +1284,40 @@ block2:
     v9 = icmp.eq v7, v8
     branch v9, block4, block5
 block3:
-    jump block10(v6)
+    jump block13(v6)
 block4:
     v10 = union_payload v0, 1
-    v11 = cast.struct<3> v10
-    v12 = load_field v11, 0
-    jump block6
+    v11 = call_runtime rt_list_length(v10)
+    v12 = iconst.i64 0
+    v13 = icmp.sge v11, v12
+    branch v13, block7, block8
 block5:
-    v13 = union_tag v0
-    v14 = iconst.i32 2
-    v15 = icmp.eq v13, v14
-    branch v15, block7, block8
-block6:
-    jump block10(v12)
-block7:
-    v16 = union_payload v0, 2
-    v17 = call_runtime rt_string_length(v16)
-    v18 = sitof.f64 v17
+    v14 = union_tag v0
+    v15 = iconst.i32 2
+    v16 = icmp.eq v14, v15
+    branch v16, block10, block11
+block6(v17: f64):
     jump block9
+block7:
+    v18 = sitof.f64 v11
+    jump block6(v18)
 block8:
-    unreachable
+    v19 = cast.struct<3> v10
+    v20 = load_field v19, 0
+    jump block6(v20)
 block9:
-    jump block10(v18)
-block10(v19: f64):
-    return v19 span(50:3)
+    jump block13(v17)
+block10:
+    v21 = union_payload v0, 2
+    v22 = call_runtime rt_string_length(v21)
+    v23 = sitof.f64 v22
+    jump block12
+block11:
+    unreachable
+block12:
+    jump block13(v23)
+block13(v24: f64):
+    return v24 span(50:3)
 }
 
 fn @main.ts#anywhere(v0: struct<2>, v1: f64) -> str span(main.ts:53:1) {

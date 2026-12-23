@@ -6,6 +6,34 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: `Date`, `JSON` and the iterables of `Promise` (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None of the main lane; the lanes have sections of their own |
+| Tests | `json-stringify`, `json-replacer`, `map-nested`, `native-branches`, `promise-members` and `promise-iterables` in `crates/rtc-tests/std/`; the first forms of a literal in a branch in `crates/rtc-types/tests/numeric.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+`Promise.any` is written, now that an array goes where an `Iterable` is asked for. 019 T022 stays open for the objects of
+a program that have a `then`, which the lowering does not take as promises yet.
+
+### Defects found and fixed in the cycle
+
+- `JSON.stringify(undefined)` gave `undefined` where its type says `string`. It throws `ERR_JSON_NO_TEXT` (JD-048).
+- An array or an object written as an argument of a function with overloads kept the type of its own elements instead of
+  the one of the parameter.
+- `Date.UTC(2026)` did not compile.
+- `JSON.stringify` wrote `{}` for a `Date`.
+- `Object.isFrozen` gave `true` for an object that lives in a frame.
+- With `start` of type `i64`, `start < 0 ? 0 : start` was a `number`, so the operators beside it refused it.
+- `Promise.all`, `Promise.allSettled`, `Promise.any` and `Promise.race` of a `Set` or of an iterator read the private
+  fields of the object as if they were the promises.
+- A program with a `Set` of promises of numbers and another of promises of strings did not compile, because any promise
+  was taken as any other. Nor did one with `Vec<number>` and `Vec<number | undefined>` that called `extend` (JD-039).
+- The text of an object with a `toString` of its own was `[object Object]` when its type did not tell, as in a parameter
+  of type `object`, and `value.toString()` did not compile there.
+- The literal `[5]` given to `concat` did not compile when an array of numbers was seen as one of a wider type.
+
 ## 23-12-2026: `Set`, functions as keys and iterators (019)
 
 | Item | Result |
@@ -51,6 +79,45 @@ which `Promise.try` needs to pass to a function the arguments that follow it.
   function went on, so the verifier refused the program.
 - `f.apply(null)` for a function that needs arguments, and a write of `f.name` or `f.length`, passed or had another
   error than the one of tsc.
+
+## 23-12-2026: `format` of `rt:text` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T001. `format` and `formatTo` read their template when the call runs, and `rt check` compares one that is a literal or a constant with the arguments (`text::format-args`). T008 stays open: a literal template is not compiled to code of its own yet |
+| Tests | The program `format.ts`, run as native code on arm64; `crates/rt-std-text/tests/format.rs`; the page of the code and `crates/rt-cli/tests/text_templates.rs` |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-003 |
+
+`format` does not take an array in this branch. `{:?}` shows an array inside an object as its text. Both wait for the
+lists in object types of 009.
+
+## 23-12-2026: Unicode, names, slugs, layout and HTML of `rt:text` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T006 and 010 T031. `StringBuilder`, `graphemes`, `graphemeCount`, `codePoints`, `words`, `displayWidth`, `normalize`, `unescapeHtml`, `levenshtein` and `similarity` are written; the tasks that name them have other symbols too and stay open |
+| Tests | Five programs of `crates/rtc-tests/std/text/`, run as native code on arm64, and the tests of `rt-std-text`, which read the 2231 names of the HTML standard |
+| Not checked | Linux, x86-64, coverage and the benchmarks |
+
+### Defects found and fixed in the cycle
+
+- The write barrier stopped a program that kept a string of `split`, or a name of `Object.keys`, after its list died:
+  the string was in the arena of the request. The escape analysis did not know that a native function makes those
+  strings in the same region as the list.
+
+## 23-12-2026: the ordered structures of `rt:collections` (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 023 T009 and T015. `Vec`, `Deque`, `BinaryHeap` and `BitSet` are written, but their tasks stay open: an array is not an `Iterable` in this branch, so `Vec.from(array)` does not compile. The natural order takes primitives only, since `Comparable` is not written |
+| Tests | Six programs, each with its output in Node (the one of `BitSet` with a model in Python, since the bits of a `number` are 32), run as native code on arm64. `Deque` and `BTreeMap` agree with an array over 10^5 random operations |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-002 |
+
+### Defects found and fixed in the cycle
+
+- A generic function that is the default of a parameter did not compile. The lowering asked for the type of the function before its place gave it type arguments.
+- A program that uses one generic class as `Box<number>` and as `Box<number | undefined>` did not compile when a
+  method took or gave a `T[]`. The call goes on for the objects it can take and throws for the others (JD-039).
 
 ## 23-12-2026: modules of `std/` in TypeScript, and `rt:result` (006, 029)
 

@@ -79,6 +79,16 @@ fn a_list_without_a_rule_is_named() {
     let cases = [
         (
             "a: number[]",
+            "const o: { join(): string } = a; o.join();",
+            "the member `join` of an object that may be a list",
+        ),
+        (
+            "a: number[]",
+            "const o: { length: number } = a; o.length = 0;",
+            "a write of the length of an object that may be a list",
+        ),
+        (
+            "a: number[]",
             "const i: Iterable<number> = a; i[Symbol.iterator]();",
             "a member of an `Iterable` that may be a list",
         ),
@@ -95,7 +105,6 @@ fn a_list_without_a_rule_is_named() {
             "a conversion from array<undefined> to union<0>",
         ),
         ("p: [number, number], c: boolean", "const a: number[] = c ? p : [];", "a tuple as an array"),
-        ("a: number[]", "const b: (number | string)[] = a;", "a conversion from array<f64> to array<union<0>>"),
     ];
     assert_reasons(&cases);
 }

@@ -13,6 +13,7 @@ dependencies = [
  "rt-runtime",
  "rt-std-json",
  "rt-std-lang",
+ "rt-std-text",
  "rt-tz",
  "xtask",
 ]
@@ -241,10 +242,12 @@ dependencies = [
  "rt-json-core",
  "rt-lint",
  "rt-names",
+ "rt-std-text",
  "rt-toml",
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
+ "rtc-swc",
  "rtc-syntax",
  "rtc-types",
 ]
@@ -389,6 +392,14 @@ dependencies = [
  "rt-json-core",
  "rt-std-encoding",
  "rt-x509",
+]
+
+[[package]]
+name = "rt-std-text"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-std-lang",
 ]
 
 [[package]]

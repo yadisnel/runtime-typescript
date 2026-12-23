@@ -13,7 +13,7 @@ use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
-use crate::math::OPERATIONS;
+use crate::math::{CONVERSIONS, OPERATIONS};
 use crate::runtime;
 
 /// The arguments a call writes.
@@ -111,20 +111,12 @@ impl FunctionCx<'_, '_> {
                 let whole = self.whole(value);
                 self.as_number(whole)
             }
-            ("elementAt", [array, at]) => {
-                let array = self.expr(array)?;
-                let at = self.expr(at)?;
-                let Type::Array(element) = self.ty(array) else {
-                    return self.fail(arguments.span, "an element of a value that is not an array");
-                };
-                let at = self.whole(at);
-                self.element(array, at, &element)
-            }
             ("retyped", [value]) => self.retyped(value, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
-            ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
-                self.about_properties(name, value, arguments.span)?
-            }
+            (
+                "keysOf" | "valuesOf" | "shownOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue",
+                [value],
+            ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
@@ -139,6 +131,8 @@ impl FunctionCx<'_, '_> {
                 self.of_promises(name, args, arguments.span)?
             }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
+            _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
+            _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
             _ => return self.native_function(name, &args, arguments.span),
         };
         Ok(Some(value))
@@ -257,7 +251,7 @@ impl FunctionCx<'_, '_> {
             Reference::Keyed { key, keys, places } => self.choose((key, &keys), member.span, |f, position| {
                 f.call_place(&places[position], member.span, callee, arguments, &ready)
             }),
-            place => self.call_place(&place, member.span, callee, arguments, ready),
+            place => self.call_place(&place, member.span, callee, arguments, &ready),
         }
     }
 
@@ -268,9 +262,25 @@ impl FunctionCx<'_, '_> {
         span: Span,
         callee: &Expr,
         arguments: &Arguments<'_>,
-        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
+        ready: &dyn Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         if let Reference::Property { object, receivers, name } = place {
+            if *name == "toString" && arguments.args.is_empty() && self.property_type(receivers, name, span)?.is_none()
+            {
+                // The one that every object has.
+                if !self.may_be_list(*object, receivers) {
+                    return self.text_of_object(*object, receivers, span);
+                }
+                return self.as_list_or(
+                    *object,
+                    (&Type::Str, span),
+                    |f, list| {
+                        let region = f.string_region(arguments.span)?;
+                        f.text_of_list(list, region, span)
+                    },
+                    |f| f.text_of_object(*object, receivers, span),
+                );
+            }
             let holders = self.holders(*object, receivers, Member::method(name));
             if !holders.classes.is_empty() {
                 return self.call_method((*object, receivers, name), &holders, callee, arguments, ready);

@@ -177,7 +177,7 @@ pub(super) fn replace(function: &mut Function, values: &HashMap<Value, Value>) {
 
 /// Removes the blocks that nothing reaches, the calls without code and the units without a use, and numbers the blocks
 /// and the values in the order of the text.
-pub(super) fn tidy(function: &mut Function) {
+pub(crate) fn tidy(function: &mut Function) {
     let cfg = Cfg::new(function);
     let order = cfg.blocks_in_order();
     let numbers: HashMap<u32, u32> = (0..).zip(&order).map(|(new, old)| (index(*old), new)).collect();

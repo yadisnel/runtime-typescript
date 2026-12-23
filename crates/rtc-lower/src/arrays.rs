@@ -32,6 +32,11 @@ impl ModuleCx<'_> {
         matches!(ty, Type::Struct(shape) if self.out.shapes[*shape as usize].name.starts_with(TUPLE))
     }
 
+    /// Whether `ty` is the type of an array or of a tuple.
+    pub fn is_list(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Array(_)) || self.is_tuple(ty)
+    }
+
     /// The type of the elements of the tuple type `ty` from the position `from` on; any other type as it is.
     pub fn tuple_from(&self, ty: TypeId, from: usize) -> TypeId {
         let Checked::Tuple { elements, shape, .. } = self.structure(self.concrete(ty)) else { return ty };
