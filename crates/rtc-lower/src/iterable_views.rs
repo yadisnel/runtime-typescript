@@ -9,6 +9,7 @@ use rtc_analysis::escape::Region;
 use rtc_ir::func::ITERABLE;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Field, Op, Signature, Type, Value};
+use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
 use rtc_types::intern::{Property, Type as Checked, TypeId, well_known};
 
@@ -18,6 +19,9 @@ use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::iterators::ITERATOR;
 use crate::ssa::index;
 use crate::types::any_closure;
+
+/// The module of `std/lang/` with the iterator of a list.
+const ITERABLES: &str = "rt:lang/iterable.ts";
 
 /// The value of the program that the view stands for.
 const OBJECT: u32 = 0;
@@ -144,6 +148,22 @@ impl ModuleCx<'_> {
         ];
         let name = format!("{ITERABLE}{}", self.identity(value));
         self.shape(&name, fields)
+    }
+
+    /// The type of an `Iterable` of the elements of `list`, an array, a tuple or a text.
+    pub fn iterated_as(&mut self, list: &Type) -> Option<Type> {
+        let element = match list {
+            Type::Array(element) => (**element).clone(),
+            Type::Str => Type::Str,
+            Type::Struct(shape) => {
+                self.tuple_size(list)?;
+                let fields = self.out.shapes[*shape as usize].fields.iter().map(|field| field.ty.clone());
+                let fields: Vec<Type> = fields.collect();
+                self.union(&fields)
+            }
+            _ => return None,
+        };
+        Some(self.view_of(&element))
     }
 
     /// Whether `ty` is the type of an `Iterable`.
@@ -427,6 +447,39 @@ impl FunctionCx<'_, '_> {
         })
     }
 
+    /// The number of elements of the list that `source` is, or its element at the place `at`: the functions
+    /// `listedLength` and `listedAt` of `std/lang/`. The length is -1 when it is no list.
+    pub fn listed_part(&mut self, source: &Expr, at: Option<&Expr>, span: Span) -> Lower<Value> {
+        let source = self.expr(source)?;
+        let ty = self.ty(source);
+        let is_view = self.cx.is_view(&ty);
+        if let Some(at) = at {
+            let at = self.expr(at)?;
+            let at = self.whole(at);
+            if !is_view {
+                return self.fail(span, "an element of an object that is no list");
+            }
+            let list = self.load_field(source, LIST, Type::Ptr);
+            return Ok(self.call_kept(source, ELEMENT, vec![list, at]));
+        }
+        let none = self.int(Type::I64, -1);
+        if !is_view {
+            return Ok(self.as_number(none));
+        }
+        let (join, out) = self.join(Type::I64);
+        let list = self.body.block();
+        let is_list = self.is_list_view(source);
+        let other = self.body.block();
+        self.body.branch(is_list, list, other);
+        self.body.go_to(other);
+        self.body.jump_with(join, none);
+        self.body.go_to(list);
+        let length = self.length_of(source);
+        self.body.jump_with(join, length);
+        self.body.go_to(join);
+        Ok(self.as_number(out))
+    }
+
     /// `value` for code that has no rule for a list in an `Iterable`; `what` names it.
     pub fn never_a_list(&mut self, value: Value, what: &str, span: Span) -> Value {
         let ty = self.ty(value);
@@ -434,9 +487,12 @@ impl FunctionCx<'_, '_> {
         if !self.cx.is_view(&ty) {
             return value;
         }
-        let name = self.cx.out.shapes[shape as usize].name.clone();
-        let unsupported = Unsupported { file: self.cx.file, span, what: what.to_owned() };
-        self.cx.shared.views.borrow_mut().uses.push((name, unsupported));
+        // The functions of this module ask whether it is a list first.
+        if self.cx.program().module(self.cx.file).is_none_or(|module| module.name != ITERABLES) {
+            let name = self.cx.out.shapes[shape as usize].name.clone();
+            let unsupported = Unsupported { file: self.cx.file, span, what: what.to_owned() };
+            self.cx.shared.views.borrow_mut().uses.push((name, unsupported));
+        }
         self.cast(value, &Type::Ptr)
     }
 

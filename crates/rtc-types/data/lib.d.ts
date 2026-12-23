@@ -269,6 +269,10 @@ interface ArrayIterator<T> extends IteratorObject<T, undefined, unknown> {
   next(): IteratorResult<T, any>;
   [Symbol.iterator](): ArrayIterator<T>;
 }
+interface StringIterator<T> extends IteratorObject<T, undefined, unknown> {
+  next(): IteratorResult<T, any>;
+  [Symbol.iterator](): StringIterator<T>;
+}
 interface MapIterator<T> extends IteratorObject<T, undefined, unknown> {
   next(): IteratorResult<T, any>;
   [Symbol.iterator](): MapIterator<T>;

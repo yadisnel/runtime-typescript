@@ -181,5 +181,9 @@ export declare function followersOf<List>(value: Promise<unknown>): List | undef
 export declare function forward<T>(made: Promise<T>, value: Promise<T>): boolean;
 /** Lets `task` run without anyone waiting for it: it settles another promise with its errors and never rejects. */
 export declare function detached(task: Promise<void>): void;
+/** The number of elements of the list that `source` is; -1 when it is no list but an object with an iterator. */
+export declare function listedLength(source: Iterable<unknown>): number;
+/** The element of that list at `place`, which has one there. */
+export declare function listedAt<T>(source: Iterable<T>, place: number): T;
 /** The array or the tuple `Made` with these values, which the caller has proved that they fit. */
 export declare function listOf<T, Made>(values: readonly T[]): Made;
