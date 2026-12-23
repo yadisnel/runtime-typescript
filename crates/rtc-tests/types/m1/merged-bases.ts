@@ -45,3 +45,6 @@ export class Stranger implements Keyed {
   key = "b";
   size = 1;
 }
+export class Quiet extends Owner implements Keyed {
+  size = 1; // Its `key` stays protected, as in the interface.
+}

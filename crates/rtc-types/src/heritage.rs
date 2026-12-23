@@ -269,7 +269,7 @@ impl Checker {
                 continue;
             }
             let shown = self.types.display(interface);
-            let interface = self.reached_by(id, interface);
+            let interface = self.reached_by(id, mine, interface);
             let fits = self.relations.assignable(&mut self.types, mine, interface);
             if fits {
                 self.mismatched_members(class, mine, interface, (id, &shown));
@@ -291,14 +291,17 @@ impl Checker {
         }
     }
 
-    /// The type `interface`, which class `id` implements, with the protected members of the ancestors of the class as
-    /// public ones: a class may make public what it inherits.
-    fn reached_by(&mut self, id: u32, interface: TypeId) -> TypeId {
+    /// The type `interface`, which class `id` implements, with the protected members of the ancestors of the class
+    /// that its instances, of type `mine`, have as public ones: a class may make public what it inherits.
+    fn reached_by(&mut self, id: u32, mine: TypeId, interface: TypeId) -> TypeId {
         let opened = self.types.expand(interface);
         let Type::Object { mut properties, calls } = self.types.get(opened).clone() else { return interface };
+        let own = self.members_of(mine);
         let mut found = false;
         for property in &mut properties {
+            let is_public = own.iter().any(|p| p.name == property.name && p.access == Access::Public);
             if let Access::Protected(owner) = property.access
+                && is_public
                 && owner != id
                 && self.derives(id, owner)
             {
