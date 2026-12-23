@@ -51,6 +51,24 @@ fn the_executable_and_its_descriptions_are_in_dist() {
 }
 
 #[test]
+fn the_cache_of_the_user_keeps_its_size() {
+    let main = "export default { fetch(): string { return [1, 2].map((n) => n + 1).join(); } };\n";
+    let project = Project::app(&[("src/main.ts", main)]);
+    install(&project);
+    let objects = || {
+        let folder = project.0.join("user-cache/rt/std/v1/obj/cranelift/linux-arm64");
+        std::fs::read_dir(folder).expect("the cache").count()
+    };
+    let ran = project.rt("build --target linux-arm64");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(objects() > 1);
+    project.write("rt.toml", format!("{}\n[build]\ncache_size = \"1B\"\n", support::MANIFEST).as_bytes());
+    project.write("src/main.ts", main.replace(".join()", ".sort().at(0) + \"\"").as_bytes());
+    let ran = project.rt("build --target linux-arm64");
+    assert_eq!((ran.code, objects()), (0, 0), "{}", ran.err);
+}
+
+#[test]
 fn a_damaged_cache_is_told() {
     let project = app();
     install(&project);

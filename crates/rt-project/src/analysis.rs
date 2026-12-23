@@ -13,7 +13,7 @@ use rtc_resolve::graph::{Graph, GraphModule, build_with};
 use rtc_resolve::hash::interface;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind};
-use rtc_types::{Checked, File, Linked, check_linked};
+use rtc_types::{Checked, File, Linked, SCRIPT, check_linked};
 
 use crate::disk::Once;
 use crate::pool::Threads;
@@ -60,6 +60,26 @@ pub fn analyse(
         let chosen = &analysis.graph.entries;
         analysis.found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
     }
+    Ok(analysis)
+}
+
+/// Checks the script `path`, from the folder of the project, and what it reaches. It may wait at its top level (003
+/// FR-017), and the `tsconfig.json` that is next to it is of no interest.
+///
+/// # Errors
+///
+/// When the manifest of a dependency is wrong.
+pub fn analyse_script(
+    project: &Project,
+    path: String,
+    threads: Threads,
+    files: &(dyn SourceProvider + Sync),
+) -> Result<Analysis, ProjectError> {
+    let context = project.context()?;
+    let entries = vec![Entry { path, kind: EntryKind::Script, patterns: Vec::new() }];
+    let roots = Entries { entries, ..Entries::default() };
+    let mut analysis = built(project, &context, &roots, threads, &Once::new(files), Imported::Whole);
+    analysis.found.retain(|d| d.code != tsconfig::DRIFT);
     Ok(analysis)
 }
 
@@ -268,6 +288,7 @@ fn message(d: &rtc_types::Diagnostic) -> String {
 /// checker knows `src/main.ts`.
 fn checker_name(module: &GraphModule) -> String {
     match &module.root {
+        Root::Project if module.entry == Some(EntryKind::Script) => format!("{SCRIPT}{}", module.path),
         Root::Project => module.path.strip_prefix("src/").map_or_else(|| format!("../{}", module.path), str::to_owned),
         Root::Std | Root::Dependency(_) => name(module),
     }

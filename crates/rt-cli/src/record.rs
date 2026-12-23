@@ -13,7 +13,6 @@ use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_link::dist::Dist;
 
 use crate::build::Settings;
-use crate::cmd::clean::PROJECT_CACHE;
 
 /// A file as a build left it or read it: its size and when it changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +61,14 @@ fn same_files(stamps: &str) -> Option<Vec<PathBuf>> {
 #[must_use]
 pub fn program() -> PathBuf {
     std::env::current_exe().and_then(fs::canonicalize).unwrap_or_else(|_| toolchain())
+}
+
+/// The version of the toolchain, with the size and the time of its program: another one may compile the same code to
+/// others.
+#[must_use]
+pub fn version() -> String {
+    let about = Stamp::of(&program()).map(|stamp| format!(" {} {}", stamp.bytes, stamp.changed));
+    format!("{}{}", env!("CARGO_PKG_VERSION"), about.unwrap_or_default())
 }
 
 /// The record of a link: the same objects with the same descriptions give the same executable (013 FR-009).
@@ -135,7 +142,7 @@ impl Records {
         let key = Inputs { toolchain, abi: ABI_VERSION, module, options: &options, facts: &lock, ..Inputs::default() };
         let written = [settings.out.clone(), project.folder.join(".rt")];
         Ok(Self {
-            store: Store::new(project.folder.join(PROJECT_CACHE)),
+            store: Store::new(settings.cache.clone()),
             key: key.key("build"),
             written: written.iter().filter_map(|path| path.to_str().map(str::to_owned)).collect(),
             executable: Dist::new(&settings.out, project.manifest.text("package.name")).executable(),
