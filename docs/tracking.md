@@ -17,7 +17,7 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 
 - A generic function that is the default of a parameter did not compile. The lowering asked for the type of the function before its place gave it type arguments.
 - A program that uses one generic class as `Box<number>` and as `Box<number | undefined>` did not compile when a
-  method took or gave a `T[]`. The call goes on for the objects it can take and throws for the others (JD-041).
+  method took or gave a `T[]`. The call goes on for the objects it can take and throws for the others (JD-039).
 
 ## 23-12-2026: modules of `std/` in TypeScript, and `rt:result` (006, 029)
 

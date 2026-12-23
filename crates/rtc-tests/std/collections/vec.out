@@ -21,3 +21,4 @@ ERR_INDEX_RANGE The index 4 is out of range for a length of 4
 ERR_INDEX_RANGE The index -1 is out of range for a length of 3
 ERR_INDEX_RANGE The number -1 is less than 0
 ERR_INDEX_RANGE The number -1 is less than 0
+true
