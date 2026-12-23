@@ -79,8 +79,7 @@ impl Checker {
         if let Type::Instance { generic, args } = self.types.get(instance).clone() {
             self.keep_this(generic, &args, opened);
         }
-        let instance = opened;
-        let instance = self.array_as_object(instance);
+        let instance = self.open_list(opened);
         let id = self.new_class(name, LIBRARY_FILE, DUMMY_SP);
         self.declared.library_bases.insert(name.to_owned(), id);
         self.describe_library_base(
