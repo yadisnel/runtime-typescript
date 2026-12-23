@@ -14,6 +14,7 @@ use crate::memory::Memory;
 use crate::object::set_header;
 use crate::oom::OutOfMemory;
 use crate::params::{GcParams, SMALL_MAX};
+use crate::parked::ParkedStack;
 use crate::pool::Pool;
 use crate::roots::{RootHandle, RootSource};
 use crate::run::CollectKind;
@@ -28,6 +29,8 @@ pub(crate) struct HeapCell {
     pub(crate) memory: Memory,
     pub(crate) collector: RefCell<Collector>,
     pub(crate) pool: RefCell<Pool>,
+    /// The stacks that wait.
+    pub(crate) stacks: RefCell<Vec<ParkedStack>>,
     /// The bytes allocated since the last collection, and how many start the next one.
     pub(crate) allocated: Cell<usize>,
     pub(crate) threshold: Cell<usize>,
@@ -85,6 +88,7 @@ impl Heap {
             memory: Memory::new(limit_bytes),
             collector: RefCell::new(Collector::new(params.verify)),
             pool: RefCell::new(Pool::new(params.arena_block)),
+            stacks: RefCell::default(),
             allocated: Cell::new(0),
             threshold: Cell::new(params.min_threshold),
         });

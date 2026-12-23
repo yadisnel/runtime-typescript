@@ -80,9 +80,10 @@ impl Pool {
         id.get()
     }
 
-    /// The arena in use called `id`.
+    /// The arena in use called `id`, whose task has not ended.
     pub(crate) fn named(&self, id: ArenaId) -> Option<NonNull<Arena>> {
-        self.named.get(&id.0).copied()
+        // SAFETY: an arena with a name is alive.
+        self.named.get(&id.0).copied().filter(|arena| !unsafe { arena.as_ref() }.has_ended.get())
     }
 
     /// Ends the arena at `at`, whose blocks these are: one step per block, whatever is in them.

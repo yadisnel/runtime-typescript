@@ -1103,7 +1103,9 @@ it in the ABI without defining it again (D-057).
 extern "C-unwind" fn rt_preempt_yield();
 ```
 
-Yields a synchronous task to the reactor (009).
+Parks the running turn: gives the core to the reactor, and returns when the turn goes on (009 FR-012). The turn keeps its
+stack, its arena, its trace context and its microtasks. It returns at once when the core has 32 turns parked, or when no
+turn runs.
 
 ### `rt_promise_new`
 

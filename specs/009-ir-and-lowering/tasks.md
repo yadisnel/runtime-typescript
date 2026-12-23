@@ -31,7 +31,7 @@
 ## Phase 4: story 3, preemption and safepoints (P1)
 
 - [ ] T018 [US3] tests that loops and recursive functions get `preempt_check` and the other functions do not; scheduling test with a 10^9 loop; fail first (FR-012)
-- [ ] T019 [US3] `crates/rtc-lower/src/preempt.rs` and the stack switching path in `crates/rt-abi/src/preempt.rs` on the engine's thread facility (FR-012)
+- [ ] T019 [US3] `crates/rtc-lower/src/preempt.rs`; the turns, their owners and the parked stacks in `crates/rt-abi/src/preempt.rs`, `microtasks.rs` and `promise.rs`; the arena of a parked turn in `crates/rt-gc/src/arena.rs`; the stacks on the engine's thread facility in `crates/rt-runtime/src/turns.rs` (FR-012, FR-013)
 - [x] T020 [US3] `crates/rtc-ir/src/verify.rs`: safepoint placement and its verifier rule (FR-013, FR-003)
 - [ ] T021 [US3] `docs/tracking.md`: latency measurement of short requests under the long loop (SC-003)
 

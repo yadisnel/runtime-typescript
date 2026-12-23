@@ -8,9 +8,10 @@
 
 ## R2. Preemption of synchronous code
 
-- Decision: back-edge polls plus stack switching through the engine's `thread` facility for synchronous tasks.
+- Decision: back-edge polls plus stack switching through the engine's `thread` facility for all compiled code, in turns
+  that belong to a request (D-080).
 - Reason: Seastar's model is cooperative; rt cannot trust user loops to yield, and section 7.6 needs timeouts to cancel
-  long requests.
+  long requests. A turn that yields keeps the microtasks of its request, so none runs between two of its statements.
 
 ## R3. Block parameters instead of phi nodes
 
