@@ -14,6 +14,11 @@ use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::exceptions::Exit;
 use crate::promise_reads::CONVERTS;
 
+/// Where a promise that the analysis puts in `decision` goes: the heap when there is no arena.
+pub(crate) fn place(decision: Decision) -> Region {
+    if decision == Decision::Heap { Region::Heap } else { Region::Arena }
+}
+
 impl ModuleCx<'_> {
     /// The checker's type of the value of a promise of the type `id`; none for any other type.
     pub fn promised(&self, id: TypeId) -> Option<TypeId> {
@@ -52,11 +57,8 @@ impl FunctionCx<'_, '_> {
 
     /// Lets the function, or the top level of the module, at `span` wait.
     pub fn wait_in(&mut self, span: Span) -> Lower<()> {
-        let place = |kind| {
-            let decision = self.cx.region_of(kind, span)?;
-            Ok(if decision == Decision::Heap { Region::Heap } else { Region::Arena })
-        };
-        let suspends = Suspends { promise: place(AllocationKind::Promise)?, state: place(AllocationKind::State)? };
+        let decided = |kind| self.cx.region_of(kind, span).map(place);
+        let suspends = Suspends { promise: decided(AllocationKind::Promise)?, state: decided(AllocationKind::State)? };
         self.suspends = Some(suspends);
         Ok(())
     }
@@ -178,8 +180,16 @@ impl FunctionCx<'_, '_> {
             self.next_microtask();
             let settled = self.suspend(promise);
             let ret = self.ret.clone();
-            let value = if ret == Type::Void { None } else { Some(self.convert(settled, &ret, Span::default())?) };
-            self.body.end(Op::Return(value));
+            // Only a promise that is never fulfilled has a value that the function does not give.
+            let of = self.cx.members(&self.ty(settled));
+            let end = if ret == Type::Void {
+                Op::Return(None)
+            } else if of.iter().any(|value| self.cx.fits(value, &ret)) {
+                Op::Return(Some(self.convert(settled, &ret, Span::default())?))
+            } else {
+                Op::Unreachable
+            };
+            self.body.end(end);
         }
         self.body.handler = handler;
         Ok(())

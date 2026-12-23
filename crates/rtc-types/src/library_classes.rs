@@ -3,7 +3,7 @@
 //! own: its instances are what those signatures give, its statics the other members of the variable's type, and its
 //! constructor all the signatures that take the type arguments of the `extends` clause.
 
-use rtc_swc::ast::{Class, Expr};
+use rtc_swc::ast::{Class, Expr, NewExpr};
 use rtc_swc::common::{DUMMY_SP, Spanned};
 
 use crate::binder::Checker;
@@ -17,6 +17,42 @@ const ABSTRACT_MEMBERS: [(&str, &str); 1] = [("Iterator", "next")];
 const PROTOTYPE: &str = "prototype";
 
 impl Checker {
+    /// What `new` gives with the construct signatures `construct`. The first one of `Map` gives a `Map<any, any>`, which
+    /// TypeScript takes wherever a map goes; here the place where the map goes gives it its types, since a value has one
+    /// layout, and `any` stays for what the place does not tell.
+    pub(crate) fn construct_call(&mut self, new: &NewExpr, construct: TypeId) -> TypeId {
+        let args = new.args.as_deref().unwrap_or_default();
+        let told = self.call_expected.is_some() && new.type_args.is_none() && args.is_empty();
+        let Some(construct) = self.untyped_construct(construct).filter(|_| told) else {
+            return self.call_type(new.span, &new.callee, construct, args);
+        };
+        let Type::Object { calls, .. } = self.types.get(construct) else { return well_known::ERROR };
+        let mut open: Vec<u32> = calls.iter().flat_map(|call| call.type_params.iter().copied()).collect();
+        open.retain(|param| self.type_param(*param).default.is_none());
+        self.set_defaults(&open, Some(well_known::ERROR));
+        let ty = self.call_type(new.span, &new.callee, construct, args);
+        self.set_defaults(&open, None);
+        ty
+    }
+
+    /// The generic signatures of `construct`, when the first one takes nothing and gives a type of `any`s.
+    fn untyped_construct(&mut self, construct: TypeId) -> Option<TypeId> {
+        let Type::Object { calls, .. } = self.types.get(construct) else { return None };
+        let (first, others) = calls.split_first()?;
+        let (_, given) = self.types.reference_of(first.ret)?;
+        let is_untyped = first.params.is_empty() && given.iter().all(|ty| *ty == well_known::ERROR);
+        let generic: Vec<Signature> = others.iter().filter(|call| !call.type_params.is_empty()).cloned().collect();
+        let applies = is_untyped && !given.is_empty() && !generic.is_empty();
+        applies.then(|| self.types.intern(Type::Object { properties: Vec::new(), calls: generic }))
+    }
+
+    fn set_defaults(&mut self, params: &[u32], default: Option<TypeId>) {
+        for param in params {
+            let declared = self.types.declared_param(*param);
+            self.type_params[declared as usize].default = default;
+        }
+    }
+
     /// The class a global of the library makes as a base, built on first use; `None` for a name the library does not
     /// declare as a value that `new` takes.
     pub(crate) fn library_base(&mut self, name: &str) -> Option<u32> {

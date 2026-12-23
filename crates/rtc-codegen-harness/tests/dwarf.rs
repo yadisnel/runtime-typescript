@@ -40,6 +40,7 @@ block0:
     v7 = make_union 1, 0, v6
     call @src/app.ts#show(v7, v1)
     v8 = call @src/db.ts#total(v2, v3)
+    v9 = call @src/app.ts#sums(v4)
     return
 }
 
@@ -62,6 +63,23 @@ block0:
     v1 = load_field v0, 0
     v2 = load_field v1, 0
     return v2
+}
+
+fn @src/app.ts#sums(v0: i64) -> i64 span(src/app.ts:40:1) {
+    inlined @src/db.ts#twice span(src/app.ts:50:1) at(src/app.ts:41:5)
+    inlined @"rt:array/map.ts#add" span("rt:array/map.ts":7:1) at(src/app.ts:51:9 in 1)
+    inlined @src/db.ts#twice span(src/app.ts:50:1) at(src/app.ts:42:5)
+    inlined @src/db.ts#nothing span(src/app.ts:60:1) at(src/app.ts:43:5)
+    local n v0
+    local n v0 in 1
+    local result v1 in 2
+    local lost v0 in 4
+block0:
+    v1 = iadd.wrapping v0, v0 span("rt:array/map.ts":8:3 in 2)
+    v2 = iadd.wrapping v1, v0 span(src/app.ts:52:3 in 1)
+    v3 = iadd.wrapping v2, v2 span(src/app.ts:52:3 in 3)
+    v4 = iadd.wrapping v3, v0 span(44:3)
+    return v4
 }
 
 fn @src/app.ts#show(v0: union<1>, v1: struct<2>) -> void span(src/app.ts:20:1) {
@@ -206,6 +224,49 @@ fn a_variable_is_where_the_code_has_it() {
         let count = unit.child("count");
         assert_eq!((unit.type_of(count).name(), count.bytes(dw::DW_AT_location)[0]), ("i64", dw::DW_OP_addr.0));
         assert!(!unit.children.iter().any(|child| child.name().contains("@ready")));
+    });
+}
+
+#[test]
+fn an_inlined_call_has_its_code_its_place_and_its_variables() {
+    on_both(|objects, file, dwarf, units| {
+        let unit = &units[0];
+        let sums = unit.child("src/app.ts::sums");
+        let calls = |of: &Entry| -> Vec<Entry> {
+            of.children.iter().filter(|child| child.tag == dw::DW_TAG_inlined_subroutine).cloned().collect()
+        };
+        let names = |of: &Entry| -> Vec<String> {
+            let variables = of.children.iter().filter(|child| child.tag != dw::DW_TAG_inlined_subroutine);
+            variables.map(|child| child.name().to_owned()).collect()
+        };
+        let origin = |call: &Entry| {
+            let at = call.number(dw::DW_AT_abstract_origin);
+            unit.children.iter().find(|child| child.at == at).expect("the function").clone()
+        };
+        let place =
+            |call: &Entry| [dw::DW_AT_call_file, dw::DW_AT_call_line, dw::DW_AT_call_column].map(|a| call.number(a));
+        let [first, second] = &*calls(sums) else { panic!("{sums:?}") };
+        let [inner] = &*calls(first) else { panic!("{first:?}") };
+        assert_eq!([place(first), place(inner), place(second)], [[0, 41, 5], [0, 51, 9], [0, 42, 5]]);
+        assert_eq!(
+            [names(sums), names(first), names(inner), names(second)],
+            [vec!["n"], vec!["n"], vec!["result"], vec![]]
+        );
+        assert_eq!((origin(first).name(), origin(inner).name()), ("src/db.ts::twice", "rt:array/map.ts::add"));
+        assert_eq!(origin(first).at, origin(second).at);
+        assert_eq!(origin(first).number(dw::DW_AT_inline), u64::from(dw::DW_INL_inlined.0));
+        // The code of a call has that of the ones inside it, as the rows of the back end say.
+        let function = objects[0].lines.functions.iter().find(|f| f.symbol == "src/app.ts#sums").expect("the lines");
+        let start = address_of(file, "src/app.ts::sums");
+        for (call, numbers) in [(first, &[1, 2][..]), (inner, &[2]), (second, &[3])] {
+            let ranges = dwarf.list(".debug_rnglists", call.number(dw::DW_AT_ranges));
+            for offset in 0..function.size {
+                let row = function.rows.iter().rev().find(|row| row.offset <= offset).expect("a row");
+                let address = start + u64::from(offset);
+                let inside = ranges.iter().any(|(from, to, _)| (*from..*to).contains(&address));
+                assert_eq!(inside, numbers.contains(&row.call), "{offset}");
+            }
+        }
     });
 }
 

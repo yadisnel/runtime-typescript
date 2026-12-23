@@ -13,7 +13,7 @@ use crate::compat::admits;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
 use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Node, key_name};
 use crate::repr::Repr;
-use crate::subst::{Env, apply};
+use crate::subst::{Env, apply, open};
 
 /// The index of a shape in [`Shapes::shapes`].
 pub type ShapeId = usize;
@@ -105,7 +105,7 @@ impl Shapes {
 
     /// The shape of an object type or a tuple; none for a type whose values are not laid out by it.
     pub fn of_type(&mut self, types: &mut Interner, ty: TypeId) -> Option<ShapeId> {
-        let ty = types.expand(ty);
+        let ty = open(types, ty);
         let properties = match types.get(ty) {
             Type::Object { calls, .. } if calls.is_empty() => types.declared_properties(ty),
             Type::Tuple { elements, .. } => {
@@ -214,7 +214,7 @@ impl Shapes {
     /// Gives a place to `name`, assigned in a value of type `receiver`, when the type has it as optional.
     pub fn add_written(&mut self, types: &mut Interner, receiver: TypeId, name: &str) {
         for member in types.members(receiver) {
-            let object = types.expand(member);
+            let object = open(types, member);
             let written = types.declared_properties(object).into_iter().find(|p| p.name == name && p.optional);
             if let Some(property) = written {
                 self.add_optional(types, object, name, property.ty);
@@ -348,7 +348,7 @@ pub fn literal_properties(
 /// The properties of the object type among the members of `ty` that a literal writing the names `written` makes: the
 /// first one that has them all and requires no other, or the first object type.
 fn chosen_member(types: &mut Interner, ty: TypeId, written: &[(String, FunctionKind)]) -> Vec<Property> {
-    let members: Vec<TypeId> = types.members(ty).into_iter().map(|m| types.expand(m)).collect();
+    let members: Vec<TypeId> = types.members(ty).into_iter().map(|m| open(types, m)).collect();
     let objects: Vec<Vec<Property>> = members
         .into_iter()
         .filter(|m| matches!(types.get(*m), Type::Object { .. }))

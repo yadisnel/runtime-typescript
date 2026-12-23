@@ -65,6 +65,12 @@ pub enum Callee {
     },
     /// Any other value with a call signature: an arrow, a function expression or a parameter.
     Closure,
+    /// A value of one of several function types, or a method that objects of several types have, each with its own
+    /// signature.
+    Union {
+        /// The type of a function with the one signature the call passes its arguments through.
+        signature: TypeId,
+    },
     /// The overload, by its index among the callee's signatures, that the arguments fit.
     Overload(usize),
 }
@@ -197,6 +203,14 @@ impl Tables {
         self.keep(before.map(|callee| Replaced::Call((file, span), callee)));
     }
 
+    /// The overload that the call at `span` in `file` calls, if it is one of several.
+    pub fn overload_at(&self, file: usize, span: Span) -> Option<usize> {
+        match self.calls.get(&(file, span))? {
+            Callee::Overload(index) => Some(*index),
+            _ => None,
+        }
+    }
+
     /// Records the type of what the array pattern at `span` in `file` takes apart.
     pub fn array_pattern(&mut self, file: usize, span: Span, ty: TypeId) {
         let before = self.array_patterns.insert((file, span), ty);
@@ -306,6 +320,8 @@ pub struct Program {
     pub template_texts: Option<TypeId>,
     /// The enums.
     pub enums: Vec<crate::enum_objects::EnumIr>,
+    /// The interfaces of the library that `std/lang/` has a class for, by their name.
+    pub(crate) library_generics: HashMap<String, u32>,
     tables: Tables,
 }
 
@@ -328,6 +344,7 @@ impl Program {
             classes,
             template_texts: None,
             enums: Vec::new(),
+            library_generics: HashMap::new(),
             tables,
         };
         out.put_in_order(modules);
@@ -420,6 +437,11 @@ impl Program {
         self.tables.type_arguments(file, name.span, TypeArguments { parameters: Vec::new(), arguments });
     }
 
+    /// Gives the call at `span` of a method in the module of `file` its type arguments.
+    pub(crate) fn set_method_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
+        self.tables.type_arguments(file, span, TypeArguments { parameters: Vec::new(), arguments });
+    }
+
     /// The type of `expr`, an expression of the module of `file`, after narrowing at that use.
     #[must_use]
     pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {
@@ -449,6 +471,16 @@ impl Program {
     #[must_use]
     pub fn callee_of(&self, file: usize, call: &CallExpr) -> Option<Callee> {
         self.tables.calls.get(&(file, call.span)).copied()
+    }
+
+    /// The type of a function with the one signature that the call at `span` passes its arguments through, when what it
+    /// calls is of several function types.
+    #[must_use]
+    pub fn union_signature(&self, file: usize, span: Span) -> Option<TypeId> {
+        match self.tables.calls.get(&(file, span)) {
+            Some(Callee::Union { signature }) => Some(*signature),
+            _ => None,
+        }
     }
 
     /// The type arguments of the call or the `new` at `span` in the module of `file`, methods included.
@@ -496,10 +528,11 @@ impl Program {
     }
 
     /// Whether `file` is a module of the toolchain whose functions without a body are the runtime's: that of the error
-    /// classes (005) or one of the language core (019).
+    /// classes (005), one of the language core (019) or the `native.ts` of a module of the standard library (006).
     #[must_use]
     pub fn declares_natives(&self, file: usize) -> bool {
-        self.declares_errors(file) || self.is_core(file)
+        let is_native = |m: &ModuleIr| m.name.starts_with("rt:") && m.name.ends_with("/native.ts");
+        self.declares_errors(file) || self.is_core(file) || self.module(file).is_some_and(is_native)
     }
 
     /// Whether `file` is a module of the language core (019).

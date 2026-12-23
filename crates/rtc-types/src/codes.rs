@@ -73,10 +73,10 @@ pub const CODES: &[Code] = &[
     Code { name: NO_PROPERTY, official: &[2339, 2551, 2576], meaning: "The type has no such property" },
     Code {
         name: POSSIBLY_UNDEFINED,
-        official: &[2532, 18048, 2533, 18049, 18050],
+        official: &[2532, 18048, 2533, 18049, 18050, 2722, 2723],
         meaning: "The value may be `undefined`, or `null` and `undefined`",
     },
-    Code { name: POSSIBLY_NULL, official: &[2531, 18047, 18050], meaning: "The value may be `null`" },
+    Code { name: POSSIBLY_NULL, official: &[2531, 18047, 18050, 2721], meaning: "The value may be `null`" },
     Code { name: NOT_CALLABLE, official: &[2349, 6234], meaning: "The value is not a function" },
     Code { name: WRONG_ARITY, official: &[2554, 2555], meaning: "Wrong number of arguments" },
     Code { name: NO_OVERLOAD, official: &[2769], meaning: "No overload matches" },

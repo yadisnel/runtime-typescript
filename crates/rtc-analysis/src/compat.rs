@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use rtc_types::intern::{Access, Interner, Property, Signature, Type, TypeId};
+use rtc_types::intern::{Access, Interner, Parameter, Property, Signature, Type, TypeId, well_known};
 
 use crate::natives;
 
@@ -72,6 +72,17 @@ fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
 }
 
 impl Admits {
+    /// Whether an object whose properties only the running program knows may be of the type: it gets there from an
+    /// `unknown` that the program narrowed, so that every property the type asks for is `unknown`.
+    #[must_use]
+    pub fn dynamic(&self) -> bool {
+        let is_known = |p: &Property| !p.optional && (p.ty != well_known::UNKNOWN || p.access != Access::Public);
+        match self {
+            Admits::Anything => true,
+            Admits::Objects(objects) => objects.iter().any(|wanted| !wanted.iter().any(is_known)),
+        }
+    }
+
     /// Whether an object with `properties` may be of the type.
     #[must_use]
     pub fn object(&self, types: &Interner, properties: &[Property]) -> bool {
@@ -102,7 +113,8 @@ const BOOLEAN: Kinds = 1 << 3;
 const BIGINT: Kinds = 1 << 4;
 const SYMBOL: Kinds = 1 << 5;
 const FUNCTION: Kinds = 1 << 6;
-const OBJECT: Kinds = 1 << 7;
+const LIST: Kinds = 1 << 7;
+const OBJECT: Kinds = 1 << 8;
 
 /// How deep the results of functions and the elements of arrays are compared.
 const DEPTH: usize = 3;
@@ -132,33 +144,121 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
     }
 }
 
+/// Whether each kind of value that `given` has may be one of the type `taken`.
+fn takes(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
+    let (Some(given), Some(taken)) = (parts(types, given), parts(types, taken)) else { return true };
+    given.iter().all(|a| taken.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
+}
+
 /// Whether a function with the signature `has` may be used as one with `wanted`: it asks for no more arguments, and
-/// each parameter of one takes some value of the other's.
+/// each of its parameters takes what a call gives. The parameters of a method relate in either direction, so one of
+/// them only has to take some of it. One that gives a value is never one that does not return.
 fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), depth: usize) -> bool {
     let asked = has.params.iter().filter(|p| !p.optional && !p.rest).count();
     if asked > wanted.params.len() && !wanted.params.iter().any(|p| p.rest) {
         return false;
     }
+    let gives_nothing = |ret| parts(types, ret).is_none_or(|parts| parts.iter().any(|p| is_never(types, *p)));
+    if is_never(types, wanted.ret) && !gives_nothing(has.ret) {
+        return false;
+    }
     // A function whose result nobody reads may give anything.
     let is_unread = |call: &Signature| matches!(types.get(call.ret), Type::Void);
     let mut params = has.params.iter().zip(&wanted.params).take_while(|(a, b)| !a.rest && !b.rest);
-    params.all(|(a, b)| (a.optional && b.optional) || overlap(types, b.ty, a.ty, depth))
+    // An optional parameter also takes `undefined`, which its type may not say.
+    let is_strict = !has.method && !wanted.method;
+    let fits = |a: &Parameter, b: &Parameter| {
+        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { overlap(types, b.ty, a.ty, depth) }
+    };
+    params.all(|(a, b)| (a.optional && b.optional) || fits(a, b))
         && (is_unread(has) || is_unread(wanted) || overlap(types, has.ret, wanted.ret, depth))
+}
+
+fn is_never(types: &Interner, ty: TypeId) -> bool {
+    matches!(types.get(ty), Type::Never)
+}
+
+/// What a member of a value of no declared type holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Held {
+    Number,
+    Text,
+    Function,
+}
+
+/// The members every value has, all of them functions.
+const COMMON_MEMBERS: &str = "hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf";
+
+const NUMBER_MEMBERS: &str = "toExponential toFixed toPrecision";
+
+const FUNCTION_MEMBERS: &str = "apply bind call";
+
+const LIST_MEMBERS: &str = "\
+at concat copyWithin entries every fill filter find findIndex findLast findLastIndex flat flatMap forEach includes \
+indexOf join keys lastIndexOf map pop push reduce reduceRight reverse shift slice some sort splice toReversed toSorted \
+toSpliced unshift values with";
+
+const STRING_MEMBERS: &str = "\
+at charAt charCodeAt codePointAt concat endsWith includes indexOf isWellFormed lastIndexOf localeCompare match matchAll \
+normalize padEnd padStart repeat replace replaceAll search slice split startsWith substr substring toLocaleLowerCase \
+toLocaleUpperCase toLowerCase toUpperCase toWellFormed trim trimEnd trimStart";
+
+/// What the member `name` of the values of `kind`, holds; none when they do not have it.
+fn held_by(kind: Kinds, name: &str) -> Option<Held> {
+    let methods = match kind {
+        NUMBER => NUMBER_MEMBERS,
+        STRING => STRING_MEMBERS,
+        FUNCTION => FUNCTION_MEMBERS,
+        LIST => LIST_MEMBERS,
+        _ => "",
+    };
+    match name {
+        "length" if matches!(kind, STRING | FUNCTION | LIST) => Some(Held::Number),
+        "name" if kind == FUNCTION => Some(Held::Text),
+        "description" if kind == SYMBOL => Some(Held::Text),
+        name => {
+            let mut all = COMMON_MEMBERS.split_whitespace().chain(methods.split_whitespace());
+            all.any(|method| method == name).then_some(Held::Function)
+        }
+    }
+}
+
+/// The kinds of values, other than those of a declared type, that have the required ones of `properties`.
+fn kinds_with(types: &Interner, properties: &[Property]) -> Kinds {
+    // An element, the iterator, and a name of the compiler's own.
+    let is_named = |p: &Property| p.name.starts_with(|c: char| c.is_alphabetic() || c == '_' || c == '$');
+    let holds = |kind: Kinds, p: &Property| held_by(kind, &p.name).is_some_and(|held| may_hold(types, p.ty, held));
+    let has = |kind: Kinds, p: &Property| !is_named(p) || holds(kind, p);
+    let kinds = [NUMBER, STRING, BOOLEAN, BIGINT, SYMBOL, FUNCTION, LIST];
+    let having = kinds.into_iter().filter(|kind| properties.iter().filter(|p| !p.optional).all(|p| has(*kind, p)));
+    having.fold(0, |all, kind| all | kind)
+}
+
+/// Whether a property of type `ty` may be the member of a value that is no object, which holds `held`.
+fn may_hold(types: &Interner, ty: TypeId, held: Held) -> bool {
+    let Some(parts) = parts(types, ty) else { return true };
+    parts.into_iter().any(|part| match types.get(part) {
+        Type::Number | Type::Native(_) => held == Held::Number,
+        Type::String => held == Held::Text,
+        Type::Object { calls, .. } => calls.is_empty() || held == Held::Function,
+        _ => false,
+    })
 }
 
 fn kind(types: &Interner, part: TypeId) -> Kinds {
     match types.get(part) {
         Type::Undefined | Type::Null | Type::Void => NOTHING,
-        Type::Number | Type::NumberLiteral(_) => NUMBER,
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => NUMBER,
         Type::String | Type::StringLiteral(_) => STRING,
         Type::Boolean | Type::BooleanLiteral(_) => BOOLEAN,
         Type::BigInt => BIGINT,
         Type::Symbol => SYMBOL,
         Type::EnumMember { value, .. } => kind(types, *value),
         Type::Object { calls, .. } if !calls.is_empty() => FUNCTION,
-        Type::Object { .. } if !may_be_library(types, part) => OBJECT,
-        // An object type of members that a string or a function has takes them too.
-        Type::Array { .. } | Type::Tuple { .. } => OBJECT,
+        // An object type of members that a string, an array or a function has takes them too.
+        Type::Object { properties, .. } => OBJECT | kinds_with(types, properties),
+        Type::NonPrimitive => OBJECT | FUNCTION | LIST,
+        Type::Array { .. } | Type::Tuple { .. } => LIST,
         _ => EVERY_KIND,
     }
 }

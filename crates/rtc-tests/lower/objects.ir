@@ -680,7 +680,7 @@ block36:
     jump block38(v290) span(80:69)
 block37:
     v291 = strconst "no" span(80:86)
-    jump block38(v291) span(80:69)
+    unreachable
 block38(v292: str):
     v293 = iconst.i8 1 span(80:10)
     v294 = call_runtime rt_string_concat(v281, v292, v293)

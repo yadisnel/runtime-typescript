@@ -1,7 +1,8 @@
 //! Object literals that end up in one type (007 FR-002): the branches of a conditional, the operands of `||` and `??`,
 //! the elements of an array. Each literal takes the properties the others have as optional ones of type `undefined`, so
 //! that `(c ? { a: 1 } : { b: 2 }).a` reads a `number` or `undefined`; one that fits the type of a value beside it has
-//! that type, so that `options || {}` has the type of `options`.
+//! that type, so that `options || {}` has the type of `options`. An `[]` has the type of an array beside it: `never[]`
+//! is a subtype of any of them.
 
 use rtc_swc::ast::{BinaryOp, Expr, PropOrSpread};
 
@@ -16,9 +17,10 @@ struct Literal<'a> {
     spreads: bool,
 }
 
-/// Adds to `found` the object literals `expr` may give.
+/// Adds to `found` the object literals and the `[]` that `expr` may give.
 fn literals<'a>(expr: &'a Expr, found: &mut Vec<&'a Expr>) {
     match expr {
+        Expr::Array(array) if array.elems.is_empty() => found.push(expr),
         Expr::Paren(paren) => literals(&paren.expr, found),
         Expr::TsConstAssertion(assertion) => literals(&assertion.expr, found),
         Expr::Object(_) => found.push(expr),
@@ -34,8 +36,41 @@ fn literals<'a>(expr: &'a Expr, found: &mut Vec<&'a Expr>) {
 }
 
 impl Checker {
+    /// The types of `values`, which end up in one type, with that of an array among them for each `[]`.
+    fn join_empties(&mut self, values: &[(&Expr, TypeId)]) -> Vec<TypeId> {
+        let types: Vec<TypeId> = values.iter().map(|(_, ty)| *ty).collect();
+        values.iter().map(|value| self.beside_arrays(*value, &types)).collect()
+    }
+
+    /// The type of `value` in a union with `types`, which gives an `[]` the type of the first array among them.
+    pub(crate) fn beside_arrays(&mut self, (expr, ty): (&Expr, TypeId), types: &[TypeId]) -> TypeId {
+        let mut found = Vec::new();
+        literals(expr, &mut found);
+        if !found.iter().any(|expr| matches!(expr, Expr::Array(_))) {
+            return ty;
+        }
+        let empty = self.types.intern(Type::Array { element: well_known::NEVER, readonly: false });
+        let members: Vec<TypeId> = types.iter().flat_map(|ty| self.types.members(*ty)).collect();
+        let is_array = |ty: &TypeId| *ty != empty && matches!(self.types.get(*ty), Type::Array { .. });
+        let Some(other) = members.into_iter().find(is_array) else { return ty };
+        let changed = [(empty, other)];
+        self.retype(expr, &changed);
+        self.replaced(ty, &changed)
+    }
+
+    /// The types of `values`, which end up in one type in the context `expected`, with their literals joined. The
+    /// context gives the object literals their type.
+    pub(crate) fn join_types(&mut self, values: &[(&Expr, TypeId)], expected: Option<TypeId>) -> Vec<TypeId> {
+        let types = self.join_empties(values);
+        if expected.is_some() {
+            return types;
+        }
+        let values: Vec<(&Expr, TypeId)> = values.iter().zip(types).map(|((expr, _), ty)| (*expr, ty)).collect();
+        self.join_literals(&values)
+    }
+
     /// The types of `values`, which end up in one type, with the object literals among them joined.
-    pub(crate) fn join_literals(&mut self, values: &[(&Expr, TypeId)]) -> Vec<TypeId> {
+    fn join_literals(&mut self, values: &[(&Expr, TypeId)]) -> Vec<TypeId> {
         let types: Vec<TypeId> = values.iter().map(|(_, ty)| *ty).collect();
         let mut found = Vec::new();
         for (expr, _) in values {
@@ -164,7 +199,7 @@ impl Checker {
             Expr::Bin(bin) if matches!(bin.op, BinaryOp::LogicalOr | BinaryOp::NullishCoalescing) => {
                 self.retype(&bin.right, changed);
             }
-            Expr::Object(_) => {}
+            Expr::Object(_) | Expr::Array(_) => {}
             _ => return,
         }
         if let Some(ty) = self.ir.type_of(self.file, expr) {

@@ -292,9 +292,12 @@ impl Checker {
         if !self.iterable(ty) {
             self.report_not_iterable(ty, array.span);
         }
+        let known = std::mem::take(&mut self.declared.narrowed_parts);
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };
-            let piece = if let Pat::Rest(_) = element {
+            let piece = if let Some(ty) = known.get(&format!("[{i}]")).filter(|_| !matches!(element, Pat::Rest(_))) {
+                *ty
+            } else if let Pat::Rest(_) = element {
                 self.rest_of(ty, i)
             } else {
                 let position = u32::try_from(i).map_or(f64::INFINITY, f64::from);

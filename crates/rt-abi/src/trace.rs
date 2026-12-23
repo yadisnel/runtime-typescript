@@ -53,6 +53,8 @@ pub struct Trace {
     pub header: rt_gc::header::Header,
     /// How many addresses follow.
     pub count: usize,
+    /// How many frames the stack may have: an address has several when the compiler inlined calls there.
+    pub limit: usize,
 }
 
 /// The frame pointer of the function this is written in.
@@ -122,7 +124,8 @@ pub fn calls(limit: usize) -> Vec<usize> {
 /// The trace of the calls under way, or null when there is no frame or no memory: an error without its stack is better
 /// than none.
 fn capture() -> *mut u8 {
-    let addresses = calls(limit());
+    let limit = limit();
+    let addresses = calls(limit);
     if addresses.is_empty() {
         return std::ptr::null_mut();
     }
@@ -133,6 +136,7 @@ fn capture() -> *mut u8 {
     unsafe {
         let start = trace.cast::<Trace>();
         (*start.as_ptr()).count = addresses.len();
+        (*start.as_ptr()).limit = limit;
         start.add(1).cast::<usize>().copy_from_nonoverlapping(NonNull::from(&*addresses).cast(), addresses.len());
     }
     trace.as_ptr()
@@ -153,12 +157,12 @@ pub(crate) unsafe fn record(error: NonNull<u8>) {
     }
 }
 
-/// The addresses of the trace of an error, or `None` when it has its text already or never had a trace.
+/// The addresses of the trace of an error and how many frames they may give, or `None` when it has its text already or never had a trace.
 ///
 /// # Safety
 ///
 /// `trace` is the field of a live error.
-pub(crate) unsafe fn addresses<'t>(trace: *mut u8) -> Option<&'t [usize]> {
+pub(crate) unsafe fn addresses<'t>(trace: *mut u8) -> Option<(&'t [usize], usize)> {
     let trace = NonNull::new(trace)?;
     // SAFETY: the caller's contract; an object of kind `RAW` in that field is a trace, with its addresses after it.
     unsafe {
@@ -166,6 +170,7 @@ pub(crate) unsafe fn addresses<'t>(trace: *mut u8) -> Option<&'t [usize]> {
             return None;
         }
         let trace = trace.cast::<Trace>();
-        Some(std::slice::from_raw_parts(trace.add(1).cast().as_ptr(), trace.as_ref().count))
+        let Trace { count, limit, .. } = *trace.as_ref();
+        Some((std::slice::from_raw_parts(trace.add(1).cast().as_ptr(), count), limit))
     }
 }

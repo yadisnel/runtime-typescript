@@ -11,7 +11,9 @@ dependencies = [
  "rt-jsnum",
  "rt-libm",
  "rt-runtime",
+ "rt-std-json",
  "rt-std-lang",
+ "rt-tz",
  "xtask",
 ]
 
@@ -53,6 +55,7 @@ dependencies = [
  "rt-json-core",
  "rt-lint",
  "rt-lsp",
+ "rt-mcp",
  "rt-names",
  "rt-object",
  "rt-project",
@@ -207,6 +210,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-mcp"
+version = "0.1.0"
+dependencies = [
+ "rt-encoding-core",
+ "rt-http-proto",
+ "rt-json-core",
+ "rt-lint",
+ "rt-lsp",
+ "rt-names",
+ "rt-project",
+ "rtc-diag",
+ "rtc-resolve",
+ "rtc-swc",
+ "rtc-syntax",
+]
+
+[[package]]
 name = "rt-names"
 version = "0.1.0"
 
@@ -255,6 +275,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-sqlite"
+version = "0.1.0"
+
+[[package]]
 name = "rt-start"
 version = "0.1.0"
 dependencies = [
@@ -296,7 +320,7 @@ dependencies = [
 name = "rt-std-json"
 version = "0.1.0"
 dependencies = [
- "rt-abi",
+ "rt-jsnum",
  "rt-json-core",
 ]
 
@@ -306,6 +330,7 @@ version = "0.1.0"
 dependencies = [
  "rt-cldr",
  "rt-regex",
+ "rt-tz",
 ]
 
 [[package]]
@@ -344,6 +369,17 @@ dependencies = [
 [[package]]
 name = "rt-std-redis"
 version = "0.1.0"
+
+[[package]]
+name = "rt-std-sql"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-crypto",
+ "rt-sqlite",
+ "rt-std-encoding",
+ "rt-x509",
+]
 
 [[package]]
 name = "rt-std-storage"
@@ -423,12 +459,14 @@ dependencies = [
 name = "rtc-codegen-cranelift"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-harness",
  "rtc-cranelift",
  "rtc-ir",
  "rtc-lower",
+ "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
 ]

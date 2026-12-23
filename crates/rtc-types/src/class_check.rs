@@ -1189,7 +1189,7 @@ impl Checker {
                 let given = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
                 self.give_type_arguments(given, new.type_args.as_deref());
                 self.call_expected = expected;
-                let ty = self.call_type(new.span, &new.callee, construct, args);
+                let ty = self.construct_call(new, construct);
                 self.give_type_arguments(Vec::new(), None);
                 return ty;
             }

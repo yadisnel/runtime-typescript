@@ -1,0 +1,101 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { id: f64, nick: union<0> }
+union 0 = str | undefined
+runtime rt_cast_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @"main.ts#write<User, \"nick\">"(v0: ptr, v1: str, v2: union<0>) -> ptr span(main.ts:7:1) {
+    local object v0
+    local key v1
+    local value v2
+block0:
+    v3 = union_tag v2 span(8:3)
+    v4 = iconst.i32 1
+    v5 = icmp.eq v3, v4
+    branch v5, block1, block2
+block1:
+    v6 = strconst "string"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+block2:
+    v7 = union_payload v2, 0
+    v8 = cast.struct<0> v0
+    v9 = make_union 0, 0, v7
+    store_field.barrier v8, 1, v9
+    return v0 span(9:3)
+}
+
+fn @"main.ts#write<User, \"id\">"(v0: ptr, v1: str, v2: f64) -> ptr span(main.ts:7:1) {
+    local object v0
+    local key v1
+    local value v2
+block0:
+    v3 = cast.struct<0> v0 span(8:3)
+    store_field v3, 0, v2
+    return v0 span(9:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:12:8) {
+    local user v4
+    local other v9
+    local held v29
+block0:
+    v0 = alloc_stack struct<0> span(13:22)
+    v1 = undefined
+    v2 = make_union 0, 1, v1
+    store_field v0, 1, v2
+    v3 = fconst.f64 1.0 span(13:28)
+    store_field v0, 0, v3 span(13:22)
+    v4 = cast.ptr v0
+    v5 = alloc_stack struct<0> span(14:23)
+    v6 = undefined
+    v7 = make_union 0, 1, v6
+    store_field v5, 1, v7
+    v8 = fconst.f64 2.0 span(14:29)
+    store_field v5, 0, v8 span(14:23)
+    v9 = cast.ptr v5
+    v10 = strconst "nick" span(15:31)
+    v11 = strconst "ann" span(15:39)
+    v12 = make_union 0, 0, v11 span(15:19)
+    v13 = call @"main.ts#write<User, \"nick\">"(v4, v10, v12)
+    v14 = cast.struct<0> v13
+    v15 = load_field v14, 1
+    v16 = union_tag v15 span(15:16)
+    switch v16, block2 [0: block1]
+block1:
+    v17 = union_payload v15, 0
+    jump block3(v17)
+block2:
+    v18 = strconst "undefined"
+    jump block3(v18)
+block3(v19: str):
+    v20 = strconst "id" span(15:65)
+    v21 = fconst.f64 3.0 span(15:71)
+    v22 = call @"main.ts#write<User, \"id\">"(v4, v20, v21) span(15:53)
+    v23 = cast.struct<0> v22
+    v24 = load_field v23, 0
+    v25 = iconst.i32 10 span(15:16)
+    v26 = iconst.i8 1
+    v27 = call_runtime rt_number_to_string(v24, v25, v26)
+    v28 = iconst.i8 1
+    v29 = call_runtime rt_string_concat(v19, v27, v28)
+    v30 = strconst "nick" span(16:32)
+    v31 = cast.struct<0> v9 span(16:40)
+    v32 = load_field v31, 1
+    v33 = call @"main.ts#write<User, \"nick\">"(v4, v30, v32) span(16:20)
+    v34 = cast.struct<0> v33
+    v35 = load_field v34, 0
+    v36 = iconst.i32 10 span(16:10)
+    v37 = iconst.i8 1
+    v38 = call_runtime rt_number_to_string(v35, v36, v37)
+    v39 = iconst.i8 1
+    v40 = call_runtime rt_string_concat(v29, v38, v39)
+    return v40 span(16:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

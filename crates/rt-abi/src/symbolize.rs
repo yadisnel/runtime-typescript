@@ -5,12 +5,17 @@ use std::sync::OnceLock;
 
 /// The magic number and the version of the tables this module reads.
 const MAGIC: [u8; 4] = *b"RTLN";
-const VERSION: u16 = 1;
+const VERSION: u16 = 2;
 /// The bytes of the fixed fields, and of the start, the size and the record of a function.
 const HEADER: usize = 20;
 const FUNCTION: usize = 12;
 /// The bit of a function that is not in the source.
 const HIDDEN: u64 = 1;
+/// The bits of a row that says another file and another inlined call.
+const FILE: u64 = 1;
+const CALL: u64 = 2;
+/// The numbers of an inlined call: its flags, its name, its file, its line, its column and the call it is in.
+const CALL_FIELDS: u64 = 6;
 
 /// The place in the source of an instruction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,27 +140,105 @@ impl<'t> Lines<'t> {
         Reader { bytes: self.bytes, at: at as usize }
     }
 
-    /// The place `offset` bytes into `function`.
-    fn location(&self, function: u32, offset: u32) -> Option<Location<'t>> {
-        let mut rows = self.reader(self.field(function, 8)?);
-        let hidden = rows.unsigned()? & HIDDEN != 0;
-        let function = self.reader(rows.number()?).text()?;
+    /// The frames of the instruction `offset` bytes into `function`.
+    fn frames(&self, function: u32, offset: u32) -> Option<Frames<'t>> {
+        let mut frames = Frames { lines: *self, record: self.field(function, 8)?, place: None };
+        let mut rows = frames.rows()?;
         let count = rows.unsigned()?;
-        let (mut at, mut file, mut line, mut column) = (0_u64, 0, 0_i64, 0);
+        let mut at = 0_u64;
+        let mut place = Place::default();
         for _ in 0..count {
             let step = rows.unsigned()?;
-            at = at.checked_add(step >> 1)?;
+            at = at.checked_add(step >> 2)?;
             if at > u64::from(offset) {
                 break;
             }
-            if step & 1 != 0 {
-                file = rows.number()?;
+            if step & FILE != 0 {
+                place.file = rows.number()?;
             }
-            line = line.checked_add(rows.signed()?)?;
-            column = rows.number()?;
+            if step & CALL != 0 {
+                place.call = rows.number()?;
+            }
+            place.line = place.line.checked_add(rows.signed()?)?;
+            place.column = rows.number()?;
         }
-        let file = self.reader(self.word(self.files + file as usize * 4)?).text()?;
-        Some(Location { function, hidden, file, line: u32::try_from(line).ok()?, column })
+        frames.place = Some(place);
+        Some(frames)
+    }
+}
+
+/// A place in the numbers of the table: `call` is the inlined call that brought the code, from 1, or 0.
+#[derive(Clone, Copy, Debug, Default)]
+struct Place {
+    file: u32,
+    line: i64,
+    column: u32,
+    call: u32,
+}
+
+/// The calls that an instruction is part of, the innermost first: those whose functions the compiler inlined, and then
+/// the function that has the code.
+#[derive(Clone, Debug)]
+pub struct Frames<'t> {
+    lines: Lines<'t>,
+    record: u32,
+    place: Option<Place>,
+}
+
+impl<'t> Frames<'t> {
+    /// The record of the function at the start of the inlined call `call`, or of the function itself for 0.
+    fn of(&self, call: u32) -> Option<Reader<'t>> {
+        let mut record = self.lines.reader(self.record);
+        if call == 0 {
+            return Some(record);
+        }
+        record.unsigned()?;
+        record.unsigned()?;
+        if call > record.number()? {
+            return None;
+        }
+        for _ in 0..u64::from(call - 1) * CALL_FIELDS {
+            record.unsigned()?;
+        }
+        Some(record)
+    }
+
+    /// The record at the number of rows.
+    fn rows(&self) -> Option<Reader<'t>> {
+        let mut record = self.lines.reader(self.record);
+        record.unsigned()?;
+        record.unsigned()?;
+        for _ in 0..u64::from(record.number()?) * CALL_FIELDS {
+            record.unsigned()?;
+        }
+        Some(record)
+    }
+
+    fn location(&self, place: Place) -> Option<(Location<'t>, Option<Place>)> {
+        let mut record = self.of(place.call)?;
+        let hidden = record.unsigned()? & HIDDEN != 0;
+        let function = self.lines.reader(record.number()?).text()?;
+        let file = self.lines.word(self.lines.files + place.file as usize * 4)?;
+        let file = self.lines.reader(file).text()?;
+        let location = Location { function, hidden, file, line: u32::try_from(place.line).ok()?, column: place.column };
+        if place.call == 0 {
+            return Some((location, None));
+        }
+        let [file, line, column, call] = [record.number()?, record.number()?, record.number()?, record.number()?];
+        // A call is in the code of one before it, or of the function.
+        let around = Place { file, line: line.into(), column, call };
+        Some((location, Some(around).filter(|around| around.call < place.call)))
+    }
+}
+
+impl<'t> Iterator for Frames<'t> {
+    type Item = Location<'t>;
+
+    fn next(&mut self) -> Option<Location<'t>> {
+        let place = self.place.take()?;
+        let (location, around) = self.location(place)?;
+        self.place = around;
+        Some(location)
     }
 }
 
@@ -169,11 +252,11 @@ impl<'t> Table<'t> {
         Some(Self { lines, order })
     }
 
-    /// The place of the instruction at `address`; `None` when it is not in a function of the table.
+    /// The frames of the instruction at `address`; `None` when it is not in a function of the table.
     #[must_use]
-    pub fn find(&self, address: usize) -> Option<Location<'t>> {
+    pub fn find(&self, address: usize) -> Option<Frames<'t>> {
         let (function, offset) = self.function(address)?;
-        self.lines.location(function, offset)
+        self.lines.frames(function, offset)
     }
 
     /// The function with the instruction at `address`, and how far into it that is.
@@ -212,21 +295,21 @@ fn program() -> Option<&'static Table<'static>> {
     TABLE.get_or_init(|| Table::new(table)).as_ref()
 }
 
-/// The place in the source of the instruction at `address`, when it is compiled TypeScript.
+/// The frames of the instruction at `address`, when it is compiled TypeScript; the first one is its place in the source.
 #[must_use]
-pub fn locate(address: usize) -> Option<Location<'static>> {
+pub fn locate(address: usize) -> Option<Frames<'static>> {
     program()?.find(address)
 }
 
 /// The same as [`locate`] for a signal handler: it allocates nothing and waits for nobody, and looks at the functions one
 /// by one.
 #[must_use]
-pub fn locate_in_signal(address: usize) -> Option<Location<'static>> {
+pub fn locate_in_signal(address: usize) -> Option<Frames<'static>> {
     let lines = Lines::new(PROGRAM.get()?)?;
     let distance = lines.distance(address)?;
     let in_function = |function| Some((function, lines.offset(function, distance)?));
     let (function, offset) = (0..lines.functions).find_map(in_function)?;
-    lines.location(function, offset)
+    lines.frames(function, offset)
 }
 
 /// Whether the call that returns to `address` is in compiled code. Without a table nobody knows, and it may be.
@@ -243,7 +326,7 @@ mod tests {
     const STARTS: [i32; 2] = [100_000, -200];
 
     /// A table with `f`, of 8 bytes, at 1:2 of `a.ts`, and `g`, of 200, which the compiler added, at 70:200 of `rt:b.ts`
-    /// and from byte 130 on at 6:1 of `a.ts`.
+    /// and from byte 130 on at 6:1 of `a.ts`, in the code of `f`.
     fn table() -> Vec<u8> {
         let texts = [&b"\x04a.ts"[..], b"\x07rt:b.ts", b"\x01f", b"\x01g"];
         let first = 20 + 2 * 12 + 2 * 4;
@@ -252,19 +335,28 @@ mod tests {
             .scan(first, |at, text| Some(std::mem::replace(at, *at + u8::try_from(text.len()).unwrap())))
             .collect();
         let records =
-            [vec![0, places[2], 1, 0, 1, 2], vec![1, places[3], 2, 1, 1, 0xC6, 0, 0xC8, 1, 0x85, 2, 0, 0x40, 1]];
+            // `f` was inlined in `g`, at 9:3 of `rt:b.ts`, for the code from byte 130 on.
+            [
+                vec![0, places[2], 0, 1, 0, 1, 2],
+                vec![1, places[3], 1, 0, places[2], 1, 9, 3, 0, 2, 1, 1, 0xC6, 0, 0xC8, 1, 0x8B, 4, 0, 1, 0x40, 1],
+            ];
         let start = u32::from(first) + texts.iter().map(|text| u32::try_from(text.len()).unwrap()).sum::<u32>();
         let second = start + u32::try_from(records[0].len()).unwrap();
         let size = second + u32::try_from(records[1].len()).unwrap();
         let [f, g] = STARTS.map(i32::cast_unsigned);
         let words = [size, 2, 2, f, 8, start, g, 200, second, places[0].into(), places[1].into()];
         let words = words.iter().flat_map(|word: &u32| word.to_le_bytes()).collect();
-        [b"RTLN\x01\0\0\0".to_vec(), words, texts.concat(), records.concat()].concat()
+        [b"RTLN\x02\0\0\0".to_vec(), words, texts.concat(), records.concat()].concat()
     }
 
     /// The place `offset` bytes after the start `start` of a function.
     fn find<'t>(table: &Table<'t>, start: i32, offset: usize) -> Option<Location<'t>> {
-        table.find(table.lines.bytes.as_ptr().addr().wrapping_add_signed(start as isize) + offset)
+        all(table, start, offset).first().copied()
+    }
+
+    fn all<'t>(table: &Table<'t>, start: i32, offset: usize) -> Vec<Location<'t>> {
+        let address = table.lines.bytes.as_ptr().addr().wrapping_add_signed(start as isize) + offset;
+        table.find(address).into_iter().flatten().collect()
     }
 
     #[test]
@@ -275,9 +367,11 @@ mod tests {
         let g = Location { function: "g", hidden: true, file: "rt:b.ts", line: 70, column: 200 };
         let [at_f, at_g] = STARTS;
         assert_eq!([0, 7, 8].map(|offset| find(&table, at_f, offset)), [Some(f), Some(f), None]);
-        let later = Location { file: "a.ts", line: 6, column: 1, ..g };
+        let later = Location { line: 6, column: 1, ..f };
         assert_eq!([0, 129, 130, 199].map(|offset| find(&table, at_g, offset)), [g, g, later, later].map(Some));
-        assert_eq!([find(&table, at_g, 200), find(&table, at_g - 1, 0), table.find(0)], [None; 3]);
+        assert_eq!(all(&table, at_g, 130), [later, Location { line: 9, column: 3, ..g }]);
+        assert_eq!([find(&table, at_g, 200), find(&table, at_g - 1, 0)], [None; 2]);
+        assert!(table.find(0).is_none());
         assert!(g.is_standard() && !f.is_standard());
     }
 
@@ -303,7 +397,7 @@ mod tests {
                 damaged[at] ^= bits;
                 let Some(table) = Table::new(&damaged) else { continue };
                 for start in STARTS {
-                    let _ = find(&table, start, 130);
+                    let _ = all(&table, start, 130);
                 }
             }
         }

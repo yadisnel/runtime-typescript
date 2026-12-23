@@ -1,0 +1,12 @@
+["a0","b1","c2"]
+{"list":["a0","b1","c2"]}
+["a0","b1","c2"]
+["a0","b1",null]
+{"list":["a0","b1",null]}
+["a0","b1",null]
+["a0",null,null]
+{"list":["a0",null,null]}
+["a0",null,null]
+["a0","c1",null]
+{"list":["a0","c1",null]}
+["a0","c1",null]

@@ -1,0 +1,3 @@
+@f: the inlined call of @g is inside the call 1, which is not before it
+@f: the variable `x` is of the inlined call 2, which does not exist
+@f block0: `return` is of the inlined call 3, which does not exist

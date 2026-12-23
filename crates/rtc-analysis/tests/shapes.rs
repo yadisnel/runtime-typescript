@@ -252,6 +252,23 @@ fn objects_with_functions_of_different_types_have_different_shapes() {
 }
 
 #[test]
+fn a_function_that_does_not_take_every_argument_is_of_another_type() {
+    let text = concat!(
+        "interface Kept<T> { value: T | null; set: (value: T | PromiseLike<T>) => void }\n",
+        "interface Held<T> { value: T | null; set(value: T | string): void }\n",
+        "const number: Kept<number> = { value: null, set: () => undefined };\n",
+        "const text: Kept<string> = { value: null, set: () => undefined };\n",
+        "const method: Held<number> = { value: null, set: () => undefined };\n",
+        "export { number, text, method };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, types, shapes) = shapes(&program);
+    let admitted = |name: &str| shapes.admitted(&types, &[type_of(&program, name)]).len();
+    // The parameters of a method relate in either direction, so its type takes the two others.
+    assert_eq!((admitted("number"), admitted("text"), admitted("method")), (2, 2, 3));
+}
+
+#[test]
 fn a_shared_shape_has_the_types_of_all_its_objects() {
     let text = concat!(
         "const end: { done: boolean; value: undefined } = { done: true, value: undefined };\n",

@@ -4,11 +4,35 @@
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Property, Type as Checked, TypeId};
+use rtc_types::intern::{Property, Type as Checked, TypeId, well_known};
 use rtc_types::relate::Relations;
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::instances::ClassKey;
+use crate::types::any_closure;
+
+/// Whether values of the types `one` and `other` are told apart by nothing but what they hold.
+fn same_kind(one: &Type, other: &Type) -> bool {
+    kind_name(one) == kind_name(other)
+}
+
+fn is_list(ty: &Type) -> bool {
+    matches!(ty, Type::Array(_))
+}
+
+/// What `typeof` says of the values of `ty`, a member of a union, or the literal type they have.
+fn kind_name(ty: &Type) -> &'static str {
+    match ty {
+        Type::I1 => "boolean",
+        Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
+        Type::Str => "string",
+        Type::BigInt => "bigint",
+        Type::Closure(_) => "function",
+        Type::Null => "null",
+        Type::Undefined | Type::Void => "undefined",
+        _ => "object",
+    }
+}
 
 impl ModuleCx<'_> {
     /// The types a value of type `from` is asked for when it is cast to `to`; none when it needs no question.
@@ -48,14 +72,81 @@ impl FunctionCx<'_, '_> {
             let (wrong, next) = (self.body.block(), self.body.block());
             self.body.branch(is_one, next, wrong);
             self.body.go_to(wrong);
-            let shown = self.cx.shared.types.borrow().display(to);
-            let shown = self.string(&shown);
-            self.call_runtime("rt_cast_fail", vec![shown]);
-            self.body.end(Op::Unreachable);
+            self.cast_fails(to);
             self.body.go_to(next);
         }
         let target = self.type_at(expr)?;
         self.convert(value, &target, expr.span())
+    }
+
+    /// Throws that a value is no `ty`.
+    fn cast_fails(&mut self, ty: TypeId) {
+        let shown = self.cx.shared.types.borrow().display(ty);
+        self.is_no(&shown);
+    }
+
+    fn is_no(&mut self, shown: &str) {
+        let shown = self.string(shown);
+        self.call_runtime("rt_cast_fail", vec![shown]);
+        self.body.end(Op::Unreachable);
+    }
+
+    /// `value`, given for a parameter of type `ty`: it throws when it holds a value of a kind that `ty` does not have.
+    /// A list is one when `takes_lists` says that no object type of the parameter admits it.
+    pub fn taken(&mut self, value: Value, ty: &Type, takes_lists: bool) -> Value {
+        let source = self.ty(value);
+        let members = self.cx.members(&source);
+        let targets = self.cx.members(ty);
+        let is_refused =
+            |member: &Type| !takes_lists && matches!(member, Type::Array(_)) && !targets.iter().any(is_list);
+        // Nothing in a function of type `unknown` says how it is called.
+        let is_untold = |member: &Type| *member == any_closure();
+        let is_wrong = |member: &Type| {
+            let has_kind = targets.iter().any(|to| same_kind(member, to));
+            !self.cx.fits(member, ty) && (is_refused(member) || is_untold(member) || !has_kind)
+        };
+        let wrong: Vec<Type> = members.iter().filter(|member| is_wrong(member)).cloned().collect();
+        if wrong.is_empty() || self.body.is_dead() {
+            return value;
+        }
+        let shown: Vec<&str> = targets.iter().map(kind_name).collect();
+        let shown = shown.join(" | ");
+        if wrong.len() == members.len() {
+            self.is_no(&shown);
+            return self.never(ty.clone());
+        }
+        let (refused, next) = (self.body.block(), self.body.block());
+        let is_refused = self.holds(value, |member| wrong.contains(member));
+        self.body.branch(is_refused, refused, next);
+        self.body.go_to(refused);
+        self.is_no(&shown);
+        self.body.go_to(next);
+        value
+    }
+
+    /// `value` to be written in the property `name` of a value of one of the types `receivers`. An optional property
+    /// does not take `undefined` unless its type says so, but TypeScript lets a `T[K]` bring one: that throws.
+    pub fn accepted(&mut self, value: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
+        let ty = self.ty(value);
+        let mut members = self.cx.members(&ty);
+        let properties = self.cx.properties(receivers, name);
+        let takes = |p: &Property| !p.optional || self.cx.type_members(p.ty).contains(&well_known::UNDEFINED);
+        let Some(property) = properties.first().filter(|_| !properties.iter().any(takes)) else { return Ok(value) };
+        if !members.contains(&Type::Undefined) {
+            return Ok(value);
+        }
+        let (wrong, next) = (self.body.block(), self.body.block());
+        let is_missing = self.holds(value, |member| *member == Type::Undefined);
+        self.body.branch(is_missing, wrong, next);
+        self.body.go_to(wrong);
+        self.cast_fails(property.ty);
+        self.body.go_to(next);
+        members.retain(|member| *member != Type::Undefined);
+        if members.is_empty() {
+            return Ok(value);
+        }
+        let ty = self.cx.union(&members);
+        self.convert(value, &ty, span)
     }
 
     /// Whether `value` is of one of the types `parts`.
@@ -75,7 +166,8 @@ impl FunctionCx<'_, '_> {
         let kind = self.ty(value);
         let (join, out) = self.join(Type::I1);
         for (part, ty) in wanted {
-            if !self.cx.members(ty).contains(&kind) {
+            let is_view = self.cx.is_view(&kind) || self.cx.members(ty).iter().any(|member| self.cx.is_view(member));
+            if !(self.cx.members(ty).contains(&kind) || is_view && self.cx.fits(&kind, ty)) {
                 continue;
             }
             let (yes, next) = (self.body.block(), self.body.block());
@@ -97,8 +189,16 @@ impl FunctionCx<'_, '_> {
         if let Some(literal) = self.literal_value(ty) {
             return self.strict_equal(value, literal, span);
         }
-        if self.ty(value) != Type::Ptr {
+        let kind = self.ty(value);
+        if kind != Type::Ptr && !(self.cx.is_view(&kind) && self.cx.value_type(ty, span)? == Type::Ptr) {
             return Ok(self.boolean(true));
+        }
+        let value = self.seen_through(value);
+        if self.ty(value) != Type::Ptr {
+            return self.per_member(value, &Type::I1, |f, inner, member| {
+                let is_of = if *member == Type::Ptr { f.is_of_type(inner, ty, span)? } else { f.boolean(false) };
+                Ok(Some(is_of))
+            });
         }
         if let Some(class) = self.cx.class_named(ty) {
             let Type::Struct(shape) = self.cx.class_type(class, span)? else { return Ok(self.boolean(false)) };
