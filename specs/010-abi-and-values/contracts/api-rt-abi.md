@@ -851,7 +851,7 @@ The logarithm in base 2.
 extern "C" fn rt_math_random() -> f64;
 ```
 
-A number from 0 up to 1. Each core has its own generator, with a seed of the operating system.
+A number from 0 up to 1, with 53 bits. Each core has its own xoshiro256** generator, with a seed of the operating system (JD-013).
 
 ### `rt_math_sin`
 

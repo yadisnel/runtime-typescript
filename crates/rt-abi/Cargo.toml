@@ -18,6 +18,7 @@ rt-libm = { path = "../rt-libm" }
 rt-std-json = { path = "../rt-std-json" }
 rt-std-lang = { path = "../rt-std-lang" }
 rt-std-text = { path = "../rt-std-text" }
+rt-types = { path = "../rt-types" }
 rt-tz = { path = "../rt-tz" }
 
 # The lints of the workspace, with `unsafe` allowed (constitution, technical constraints) and its comment required.

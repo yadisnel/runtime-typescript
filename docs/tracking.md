@@ -6,6 +6,16 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: the generator of `Math.random` (019)
+
+| Item | Result |
+| --- | --- |
+| Tests | `crates/rt-abi/tests/random_seed.rs`, with the first numbers of two seeds |
+| Not checked | Linux, x86-64 and coverage |
+
+`Math.random` used xorshift128+, while JD-013 and the contract of 019 say xoshiro256**. It uses now the generator of
+`crates/rt-types/src/rng.rs`. `set_random_seed` of `rt-abi` fixes the numbers of a core, for `rt test --seed` (055).
+
 ## 23-12-2026: the count of the type arguments (007)
 
 | Item | Result |
