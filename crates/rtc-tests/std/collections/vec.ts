@@ -9,14 +9,6 @@ function thrown(run: () => void): string {
   }
 }
 
-function listOf<T>(items: readonly T[]): Vec<T> {
-  const out = new Vec<T>();
-  for (const item of items) {
-    out.push(item);
-  }
-  return out;
-}
-
 function shown<T>(items: Vec<T>): string {
   const out: string[] = [];
   for (const item of items) {
@@ -26,7 +18,7 @@ function shown<T>(items: Vec<T>): string {
 }
 
 function changes(lines: string[]): void {
-  const words = listOf(["b", "c", "d"]);
+  const words = Vec.from(["b", "c", "d"]);
   words.insert(0, "a");
   words.insert(4, "e");
   words.insert(2, "x");
@@ -38,7 +30,7 @@ function changes(lines: string[]): void {
   words.reverse();
   lines.push(`${shown(words)} ${words.contains("c")} ${words.indexOf("b")} ${words.indexOf("z")}`);
   words.reserve(7);
-  words.extend(listOf(["m", "n"]));
+  words.extend(Vec.from(["m", "n"]));
   lines.push(shown(words));
   words.shrinkToFit();
   lines.push(shown(words));
@@ -122,7 +114,7 @@ export function run(): string {
   const lines: string[] = [];
   changes(lines);
   const numbers = Vec.withCapacity<number>(6);
-  numbers.extend(listOf([1, 1, 2, NaN, NaN, 3, 1]));
+  numbers.extend(Vec.from([1, 1, 2, NaN, NaN, 3, 1]));
   lines.push(`${numbers.contains(NaN)} ${numbers.indexOf(NaN)}`);
   numbers.dedup();
   lines.push(shown(numbers));
