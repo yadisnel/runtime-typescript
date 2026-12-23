@@ -15,6 +15,7 @@ pub mod regions;
 pub mod text;
 pub mod types;
 pub mod typing;
+mod uses;
 pub mod verify;
 
 pub use func::{

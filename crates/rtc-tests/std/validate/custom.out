@@ -1,0 +1,14 @@
+ERR_UNKNOWN_REFINEMENT: No refinement "even" is declared: call custom("even", check) first
+even
+3 is odd
+ok
+ custom even 3 is odd
+ type i32 Expected i32, received string.
+/0 custom even 1 is odd, /2 custom even 5 is odd
+ok
+ custom ordered Does not pass the check ordered.
+/to required number This field is required.
+ok
+ custom short  ab  is long
+ custom short The refinement "short" is for another type
+2

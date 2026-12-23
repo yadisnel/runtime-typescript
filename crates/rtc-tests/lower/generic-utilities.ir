@@ -12,6 +12,7 @@ union 2 = str | null
 union 3 = f64 | undefined
 union 4 = ptr | undefined
 runtime rt_cast_fail(str) -> void safepoint
+runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_null_assertion_fail() -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_length(str) -> i64 nothrow
@@ -304,6 +305,8 @@ block8:
     v19 = undefined
     jump block3(v19)
 block9:
+    v20 = strconst "nick"
+    call_runtime rt_property_type_fail(v20)
     unreachable
 }
 

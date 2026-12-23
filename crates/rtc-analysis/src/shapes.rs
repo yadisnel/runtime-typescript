@@ -14,10 +14,11 @@ use crate::compat::admits;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
 use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Named, Node, key_name};
 use crate::mono::given;
-use crate::natives::RECORD_OF;
+use crate::natives::{RECORD_OF, TOLD};
 use crate::repr::Repr;
 use crate::subst::{Env, apply, open};
 use crate::uses::CallSite;
+use crate::validated::{self, Kind};
 
 /// The index of a shape in [`Shapes::shapes`].
 pub type ShapeId = usize;
@@ -78,7 +79,49 @@ pub struct Shapes {
     pub rests: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
     /// The shape of what each call of [`RECORD_OF`] makes.
     pub records: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
+    /// The shape of the objects that a validator or the call of a type guard makes of each object type.
+    pub validated: BTreeMap<TypeId, ShapeId>,
     by_fields: HashMap<ShapeKey, ShapeId>,
+    chains: BTreeMap<ShapeId, Chain>,
+    added: Vec<Added>,
+}
+
+/// What the shape of a class was made from.
+#[derive(Clone, Debug)]
+struct Chain {
+    /// The class and its ancestors, the root first, with the fields of each one.
+    levels: Vec<(ClassId, Vec<FieldSpec>)>,
+    /// How many of them are classes of errors that the runtime makes objects of too: they keep their fields.
+    fixed: usize,
+    /// How many properties the class has.
+    properties: usize,
+}
+
+/// An optional field that the program assigns to objects of classes that do not have it.
+#[derive(Clone, Debug)]
+struct Added {
+    spec: FieldSpec,
+    property: Property,
+    classes: BTreeSet<ClassId>,
+}
+
+impl Chain {
+    /// The fields that `added` gives to the class, each with its level: the one of the first ancestor that gets it, so
+    /// that a class and the ones that extend it have it at the same place.
+    fn places<'a>(&self, added: &'a [Added]) -> Vec<(usize, &'a Added)> {
+        let mut places: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+        for (order, one) in added.iter().enumerate() {
+            let is_own = self.levels.iter().flat_map(|(_, level)| level).any(|field| field.name == one.spec.name);
+            let level = self.levels.iter().position(|(class, _)| one.classes.contains(class));
+            if let Some(level) = level.filter(|_| !is_own) {
+                let place = places.entry(&one.spec.name).or_insert((level, order));
+                *place = (*place).min((level, order));
+            }
+        }
+        let mut places: Vec<(usize, usize)> = places.into_values().collect();
+        places.sort_by_key(|(_, order)| *order);
+        places.into_iter().map(|(level, order)| (level, &added[order])).collect()
+    }
 }
 
 impl Shapes {
@@ -180,6 +223,31 @@ impl Shapes {
         }
     }
 
+    /// The shapes of what `call` makes when it validates a value: a type guard, a native of `rt:validate`, or
+    /// `told`.
+    pub fn of_validated(&mut self, model: &Model<'_>, types: &mut Interner, call: &CallSite<'_>, env: &Env) {
+        let Some(callee) = call.callee() else { return };
+        let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
+        let told = match model.named(call.node.file, callee) {
+            Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
+                given(model, types, (call.node.file, span), env).first().copied()
+            }
+            Some(Named::Native(name)) if name == TOLD => {
+                match given(model, types, (call.node.file, span), env).as_slice() {
+                    [from, told] if validated::is_made_from(types, *from, *told) => Some(*told),
+                    _ => None,
+                }
+            }
+            _ => validated::guarded(model, types, (call.node.file, callee, span), env).map(|(_, ty)| ty),
+        };
+        let Some(Ok(inside)) = told.map(|ty| validated::reached(model.program, types, ty)) else { return };
+        for asked in inside.iter().filter(|asked| matches!(asked.kind, Kind::Object(_))) {
+            if let Some(id) = self.of_type(types, asked.ty) {
+                self.validated.insert(asked.ty, id);
+            }
+        }
+    }
+
     /// The shape of the instances of `class` with the type arguments `env` gives its parameters.
     pub fn of_class(&mut self, model: &Model<'_>, types: &mut Interner, class: ClassId, env: &Env) -> ShapeId {
         let key = (class, env.iter().map(|(_, ty)| *ty).collect::<Vec<_>>());
@@ -189,7 +257,8 @@ impl Shapes {
         let instance = apply(types, model.program.classes[class].instance, env);
         let properties = types.declared_properties(instance);
         let mut levels: Vec<Vec<FieldSpec>> = Vec::new();
-        for ancestor in model.ancestry(class).into_iter().rev() {
+        let classes: Vec<ClassId> = model.ancestry(class).into_iter().rev().collect();
+        for &ancestor in &classes {
             let mut level: Vec<FieldSpec> = Vec::new();
             if model.classes[ancestor].as_ref().is_some_and(|info| info.is_local) {
                 let name = format!("{CLASS_FIELD}{ancestor}");
@@ -211,22 +280,69 @@ impl Shapes {
             }
             levels.push(level);
         }
+        let is_fixed = |class: &&ClassId| model.program.declares_errors(model.program.classes[**class].file);
+        let chain = Chain {
+            fixed: classes.iter().take_while(is_fixed).count(),
+            properties: properties.len(),
+            levels: classes.into_iter().zip(levels.iter().cloned()).collect(),
+        };
         let id = self.add(types, Some(key.clone()), needs_vtable(model, class), levels, properties);
+        self.chains.insert(id, chain);
         self.classes.insert(key, id);
         id
     }
 
     /// Gives a place to the optional field `name`, of type `ty`, in every object that a value of type `receiver` may
-    /// be and that was made without it: the program assigns it through that type.
+    /// be and that was made without it: the program assigns it through that type. The errors of the runtime get none.
     pub fn add_optional(&mut self, types: &mut Interner, receiver: TypeId, name: &str, ty: TypeId) {
         let admitted = admits(types, receiver);
-        for shape in &mut self.shapes {
+        let spec = field(types, name, ty, true);
+        let property = Property { optional: true, ..Property::new(name, ty) };
+        let mut classes = BTreeSet::new();
+        let taken = self.with_method(name);
+        for (id, shape) in self.shapes.iter_mut().enumerate() {
             if member(&shape.layout, name).next().is_some() || !admitted.object(types, &shape.properties) {
                 continue;
             }
-            let spec = field(types, name, ty, true);
-            shape.layout.extend(&[spec]);
-            shape.properties.push(Property { optional: true, ..Property::new(name, ty) });
+            if let Some(chain) = self.chains.get(&id) {
+                let class = chain.levels[chain.fixed..].last().map(|(class, _)| *class);
+                classes.extend(class.filter(|class| !taken.contains(class)));
+                continue;
+            }
+            shape.layout.extend(std::slice::from_ref(&spec));
+            shape.properties.push(property.clone());
+        }
+        if classes.is_empty() {
+            return;
+        }
+        match self.added.iter_mut().find(|one| one.spec == spec) {
+            Some(known) => known.classes.extend(classes),
+            None => self.added.push(Added { spec, property, classes }),
+        }
+        self.place_added();
+    }
+
+    /// The classes where `name` is a method, with their ancestors: a field of that name would hide the method.
+    fn with_method(&self, name: &str) -> BTreeSet<ClassId> {
+        let has_method = |id: ShapeId, chain: &Chain| {
+            let is_field = chain.levels.iter().flat_map(|(_, level)| level).any(|field| field.name == name);
+            !is_field && self.shapes[id].properties[..chain.properties].iter().any(|p| p.name == name)
+        };
+        let chains = self.chains.iter().filter(|(id, chain)| has_method(**id, chain));
+        chains.flat_map(|(_, chain)| chain.levels.iter().map(|(class, _)| *class)).collect()
+    }
+
+    /// Lays out the classes again with the fields that the program adds to them.
+    fn place_added(&mut self) {
+        for (id, chain) in &self.chains {
+            let mut levels: Vec<Vec<FieldSpec>> = chain.levels.iter().map(|(_, level)| level.clone()).collect();
+            let shape = &mut self.shapes[*id];
+            shape.properties.truncate(chain.properties);
+            for (level, one) in chain.places(&self.added) {
+                levels[level].push(one.spec.clone());
+                shape.properties.push(one.property.clone());
+            }
+            shape.layout = Layout::new(&levels, shape.layout.vtable);
         }
     }
 

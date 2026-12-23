@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use rtc_types::intern::{Interner, Type, TypeId};
+use rtc_types::intern::{Interner, Signature, Type, TypeId};
 
 /// The type arguments in force in a body, by the name of the parameter; a later one hides an earlier one.
 pub type Env = Vec<(String, TypeId)>;
@@ -52,7 +52,10 @@ pub fn parts(types: &Interner, ty: TypeId) -> Vec<TypeId> {
         Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => elements.clone(),
         Type::Instance { args, .. } | Type::Utility { args, .. } => args.clone(),
         Type::Object { properties, calls } => {
-            let signatures = calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain(c.this).chain([c.ret]));
+            // The type that a guard tells may be the only place that names a type parameter.
+            let told = |c: &Signature| c.predicate.and_then(|predicate| predicate.ty);
+            let ends = |c: &Signature| [Some(c.ret), c.this, told(c)].into_iter().flatten();
+            let signatures = calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain(ends(c)));
             properties.iter().map(|p| p.ty).chain(signatures).collect()
         }
         _ => Vec::new(),

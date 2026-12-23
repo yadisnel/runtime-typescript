@@ -367,6 +367,8 @@ fn the_functions_of_rt_text_use_the_tables_of_unicode() {
             assert_eq!((text(titled).as_str(), region_of(titled)), ("\u{130}stanbul", region));
         }
         assert_eq!(rt_text_width(string("a\u{65E5}")), 3);
+        assert_eq!(["", "abc", "ae\u{301}\r\n"].map(|s| rt_text_graphemes(string(s))), [0, 3, 3]);
+        assert_eq!(["a@b", "a"].map(|s| rt_text_has_format(string(s), string("email"))), [1, 0]);
     }
     assert_eq!(['_', 'a', 'A', '7', '\u{301}'].map(|c| rt_text_class(i64::from(u32::from(c)))), [0, 1, 2, 3, 4]);
     assert_eq!([-1, i64::MAX].map(|point| rt_text_class(point)), [0, 0]);

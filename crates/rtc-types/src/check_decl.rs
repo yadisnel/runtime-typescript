@@ -252,6 +252,20 @@ impl Checker {
         }
     }
 
+    /// Whether messages write `ty` by the name that `item`, its declaration, gives it.
+    fn names_type(&self, item: &Hoisted<'_>, ty: TypeId) -> bool {
+        // The union a template literal type makes keeps no alias name: messages write its members.
+        let template = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
+            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsLitType(l) if matches!(l.lit, rtc_swc::ast::TsLit::Tpl(_))));
+        // Another name for a type that has one, `type B = A`, changes no message either.
+        let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
+            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
+        // A function type of the program is the same type as one of the library, `VoidFunction`, and has no such name.
+        let bare = crate::library::is_library_file(self.file)
+            && matches!(self.types.get(ty), Type::Object { properties, .. } if properties.is_empty());
+        !template && !renamed && !bare && self.types.takes_name(ty)
+    }
+
     /// Declares the type an alias or an interface names, and gives it.
     fn hoist_type(&mut self, item: &Hoisted<'_>) -> Option<TypeId> {
         let class = match item {
@@ -297,13 +311,7 @@ impl Checker {
         {
             self.declare_deferred(name, alias.type_params.as_deref().cloned(), (*alias.type_ann).clone());
         }
-        // The union a template literal type makes keeps no alias name: messages write its members.
-        let template = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
-            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsLitType(l) if matches!(l.lit, rtc_swc::ast::TsLit::Tpl(_))));
-        // Another name for a type that has one, `type B = A`, changes no message either.
-        let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
-            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
-        if !template && !renamed && self.types.takes_name(ty) {
+        if self.names_type(item, ty) {
             self.types.set_name(ty, name);
         }
         Some(ty)

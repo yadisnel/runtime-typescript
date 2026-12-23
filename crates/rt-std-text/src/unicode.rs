@@ -19,6 +19,19 @@ pub fn segments(text: &[u8], granularity: Granularity) -> Vec<&[u8]> {
     ends.map(|end| &text[std::mem::replace(&mut start, end)..end]).collect()
 }
 
+/// How many graphemes `text` has.
+///
+/// ```
+/// assert_eq!(rt_std_text::unicode::graphemes("e\u{301}a".as_bytes()), 2);
+/// ```
+#[must_use]
+pub fn graphemes(text: &[u8]) -> usize {
+    if text.iter().all(|byte| matches!(byte, b' '..=b'~')) {
+        return text.len();
+    }
+    breaks(Granularity::Grapheme, places(text), text.len()).count()
+}
+
 /// How many cells of a terminal `text` takes.
 #[must_use]
 pub fn width(text: &[u8]) -> usize {

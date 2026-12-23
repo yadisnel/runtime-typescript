@@ -282,6 +282,14 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
+    Entry { name: "rt_text_graphemes", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
+    Entry {
+        name: "rt_text_has_format",
+        params: &[Type::Str, Type::Str],
+        ret: Type::I8,
+        safepoint: false,
+        nothrow: true,
+    },
     Entry { name: "rt_text_class", params: &[Type::I64], ret: Type::I64, safepoint: false, nothrow: true },
     Entry {
         name: "rt_string_to_locale_case",
