@@ -9,7 +9,7 @@ use rtc_swc::common::Span;
 use crate::context::{FunctionCx, Lower};
 
 /// The names of the functions.
-pub(crate) const OPERATIONS: [&str; 5] = ["elementAt", "firstPlaces", "lengthOf", "listWith", "putAt"];
+pub(crate) const OPERATIONS: [&str; 6] = ["cloneList", "elementAt", "firstPlaces", "lengthOf", "listWith", "putAt"];
 
 impl FunctionCx<'_, '_> {
     /// The call of the function `name` with `args`.
@@ -17,6 +17,11 @@ impl FunctionCx<'_, '_> {
         let args = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
         match (name, args.as_slice()) {
             ("lengthOf", [array]) => Ok(self.length(*array)),
+            ("cloneList", [made, list]) => {
+                let args = [*made, *list].map(|array| self.cast(array, &Type::Ptr)).to_vec();
+                let copy = self.call_runtime("rt_clone_list", args);
+                Ok(self.cast(copy, &self.ty(*list)))
+            }
             ("elementAt", [array, at]) => {
                 let Type::Array(element) = self.ty(*array) else {
                     return self.fail(span, "an element of a value that is not an array");

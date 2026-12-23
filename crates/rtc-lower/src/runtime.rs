@@ -455,6 +455,7 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry { name: "rt_clone_list", params: &[Type::Ptr, Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
     of_numbers("rt_timer_new", &[], Type::I64),
     of_numbers("rt_timer_is_live", &[Type::I64], Type::I8),
     of_numbers("rt_timer_clear", &[Type::I64], Type::Void),
@@ -629,7 +630,8 @@ mod tests {
         let of_cells = include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md");
         let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
         let of_decimals = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md");
-        let contracts = [contract, of_text, of_symbols, of_hashes, of_cells, of_turns, of_decimals];
+        let of_globals = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-globals.md");
+        let contracts = [contract, of_text, of_symbols, of_hashes, of_cells, of_turns, of_decimals, of_globals];
         for entry in ENTRIES {
             let mut lines = contracts.iter().flat_map(|contract| contract.lines());
             let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));

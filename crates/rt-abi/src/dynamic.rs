@@ -81,35 +81,49 @@ impl Unknown {
     }
 }
 
-/// The value at `place` of a list, held as `held` says (`rt_gc::type_info`).
+/// How far from `place` is the value it holds as `held` says (`rt_gc::type_info`), and the bit of its way; or the value
+/// itself when it is `null` or `undefined` behind a tag.
+///
+/// # Safety
+///
+/// `place` holds a value so.
+pub(crate) unsafe fn held_at(place: *const u8, held: u32) -> Result<(usize, u32), Unknown> {
+    /// The first tag that is `null` or `undefined` of an optional value.
+    const IS_NULL: u8 = 1;
+    let ways = held & (HELD_OPTIONAL - 1);
+    if held & (HELD_UNION | HELD_OPTIONAL) == 0 {
+        return Ok((0, ways));
+    }
+    // SAFETY: the caller's contract: a tag comes before the value of these two forms.
+    let tag = unsafe { place.read() };
+    if held & HELD_UNION != 0 {
+        let way = (0..tag).fold(ways, |left, _| left & left.wrapping_sub(1));
+        return Ok((8, way.isolate_lowest_one()));
+    }
+    match tag {
+        0 => Ok((alignment(ways), ways)),
+        IS_NULL => Err(Unknown::NULL),
+        _ => Err(Unknown::UNDEFINED),
+    }
+}
+
+/// The value at `place` of a list, held as `held` says.
 ///
 /// # Safety
 ///
 /// `place` holds a value so.
 unsafe fn read_held(place: *const u8, held: u32) -> Unknown {
-    /// The first tag that is `null` or `undefined` of an optional value.
-    const IS_NULL: u8 = 1;
-    let ways = held & (HELD_OPTIONAL - 1);
-    // SAFETY: the caller's contract: a tag comes before the value of the two forms with one, and the value of an
-    // optional one is at its alignment.
+    // SAFETY: the caller's contract.
     unsafe {
-        if held & HELD_UNION != 0 {
-            let way = (0..u32::from(place.read())).fold(ways, |left, _| left & left.wrapping_sub(1));
-            return read_way(place.add(8), way.isolate_lowest_one());
+        match held_at(place, held) {
+            Ok((at, way)) => read_way(place.add(at), way),
+            Err(absent) => absent,
         }
-        if held & HELD_OPTIONAL != 0 {
-            return match place.read() {
-                0 => read_way(place.add(alignment(ways)), ways),
-                IS_NULL => Unknown::NULL,
-                _ => Unknown::UNDEFINED,
-            };
-        }
-        read_way(place, ways)
     }
 }
 
 /// The alignment of a value held in the way of the bit `way`.
-fn alignment(way: u32) -> usize {
+pub(crate) fn alignment(way: u32) -> usize {
     match way.trailing_zeros() {
         0 | 1 => 1,
         2 => 2,
@@ -319,6 +333,31 @@ pub(crate) unsafe fn push_undefined(array: NonNull<u8>) -> Result<usize, OutOfMe
 /// [`OutOfMemory`] when the core has no room.
 pub(crate) fn new_list(list: u32) -> Result<NonNull<u8>, OutOfMemory> {
     new_array(list, UNKNOWNS, 0, Region::Heap)
+}
+
+/// The table of `object`, one with any keys, and its bytes; none while it has few keys.
+///
+/// # Safety
+///
+/// `object` is a live one.
+pub(crate) unsafe fn table_size(object: NonNull<u8>) -> Option<(NonNull<u8>, usize)> {
+    // SAFETY: the caller's contract; a table starts with the number of its slots.
+    unsafe {
+        let table = NonNull::new((*object.cast::<Fields>().as_ptr()).table)?;
+        let slots = table.add(TABLE_COUNT).cast::<u32>().read() as usize;
+        Some((table, TABLE_SLOTS + slots * size_of::<u32>()))
+    }
+}
+
+/// Makes `table` the one of `object`, whose keys are in the places it says.
+///
+/// # Safety
+///
+/// `object` is a live one with any keys, and `table` a live table; both are of the heap.
+pub(crate) unsafe fn set_table(object: NonNull<u8>, table: NonNull<u8>) {
+    let made = Dynamic(object.cast());
+    // SAFETY: the caller's contract.
+    made.point(unsafe { &raw mut (*made.0.as_ptr()).table }, table);
 }
 
 fn hash(key: &[u8]) -> usize {

@@ -89,7 +89,15 @@ logged as a rejection that nothing handles (005 FR-015), and the core goes on.
 function structuredClone<T>(value: T): T;
 ```
 
-Deep copy generated per type; for serializable types (015 contract); `DataCloneError` (a `TypeError` with code `ERR_NOT_CLONEABLE`) otherwise.
+A copy of `value` and of everything it reaches, for the serializable types (015 contract). An object that is reached
+twice has one copy, so a cycle stays a cycle, and the depth of the value has no limit. A copy is never frozen. The
+objects of a class keep their class (JD-061).
+
+A function, a promise, a generator, a symbol or a weak reference anywhere in the value throws a `TypeError` with code
+`ERR_NOT_CLONEABLE`.
+
+`rt_clone_list` (010) makes the copies. A `Map` and a `Set` place an object by its address, so `std/lang/globals.ts` makes
+the hashes of their copies again.
 
 ### `setTimeout`
 

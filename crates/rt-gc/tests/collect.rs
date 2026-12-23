@@ -330,6 +330,10 @@ fn the_table_of_a_program_registers_its_types() {
         2,
         8,
         17,
+        3,
+        0,
+        8,
+        HELD_POINTER,
         351,
         16 | LIST,
         0,
@@ -345,7 +349,7 @@ fn the_table_of_a_program_registers_its_types() {
     assert_eq!([349, 350, 351, 352, 353].map(TypeInfo::is_list), [false, false, true, true, false]);
     assert_eq!([kind::ARRAY, kind::STRING].map(TypeInfo::is_list), [true, false]);
     assert_eq!([kind::FREE, 351, 352].map(TypeInfo::is_unknown_list), [false, false, true]);
-    assert_eq!([350, 351, 352].map(TypeInfo::places), [&[][..], &[8, 256], &[]]);
+    assert_eq!([350, 351, 352].map(TypeInfo::places), [&[0, 8, HELD_POINTER][..], &[8, 256], &[]]);
     assert_eq!((TypeInfo::unknown_list(), TypeInfo::places(kind::ARRAY)), (Some(352), &[8, HELD_POINTER][..]));
     let entries = [(350, 24, &[8, 17][..]), (351, 16, &[]), (352, 16, &[8])];
     for (id, size, pointer_offsets) in entries {

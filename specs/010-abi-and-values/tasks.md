@@ -93,3 +93,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 20: the timers of 019 (story 2)
 
 - [x] T042 [US2] `crates/rt-abi/tests/entry_points/timers.rs` and `crates/rt-abi/tests/timers.rs` first, then `crates/rt-abi/src/timers.rs` and `crates/rt-runtime/src/timers.rs`: `rt_timer_new`, `rt_timer_wait`, `rt_timer_is_live`, `rt_timer_clear` (FR-011)
+
+## Phase 21: the copies of 019 (story 2)
+
+- [x] T043 [US2] `crates/rt-abi/tests/entry_points/clone.rs` first, then `crates/rt-abi/src/clone_entry.rs`, with the places of every type in `crates/rtc-codegen-common/src/type_tables.rs` and `crates/rt-gc/src/type_info.rs`: `rt_clone_list` (FR-011)

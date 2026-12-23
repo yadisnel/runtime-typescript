@@ -29,8 +29,8 @@ order of their initializers, and changes only when one of those does.
 - `.rt_types` holds 32-bit words: the number of types and, for each one, its id, its size, the number of its pointers and
   their offsets, with the bit 0 set where the slot may hold something else. The bit 0 of the size is set in an array
   and in a tuple, and the bit 1 in the array of `unknown`.
-- An array and a tuple have after their offsets the number of words of their places and those words, with which
-  `rt_unknown_list` (010) reads any of them. An array has the size of an element and how it is held; a tuple has a 0 and
-  then, for each element, its offset and how it is held. That last word has a bit for each way a value is held, in the
-  order of the tags of a general union (010 `contracts/layouts.md`), the bit 16 for a value that may be `null` or
-  `undefined` behind a tag, and the bit 17 for a general union.
+- Each type has after its offsets the number of words of its places and those words, with which `rt_unknown_list` and
+  `rt_clone_list` (010) read its objects. An array has the size of an element and how it is held; a tuple and an object
+  with fields have a 0 and then, for each one, its offset and how it is held. A promise has none. That last word has a bit
+  for each way a value is held, in the order of the tags of a general union (010 `contracts/layouts.md`), the bit 16 for a
+  value that may be `null` or `undefined` behind a tag, and the bit 17 for a general union.

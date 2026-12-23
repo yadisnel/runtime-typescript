@@ -8,8 +8,19 @@ const FEW = 8;
 /** The hash of a removed entry; that of a key is not negative. */
 const REMOVED = -1;
 
+/** Any object with fields that `structuredClone` made. An `object` may be a function, which takes more than a pointer. */
+export abstract class Copied {}
+
+/** Something that has no copy, as a table with weak references. */
+export abstract class Uncloneable extends Copied {}
+
+/** Something that keeps hashes of objects, which are those of their addresses: a copy of it has to make them again. */
+export abstract class Rehashed extends Copied {
+  abstract rehash(): void;
+}
+
 /** The keys of a map or the values of a set. */
-class Keys<K> {
+class Keys<K> extends Rehashed {
   list: K[] = [];
   size = 0;
   /** The hash of each key, or `REMOVED`. */
@@ -78,6 +89,15 @@ class Keys<K> {
     this.numbers = numbers;
     this.index();
     return kept;
+  }
+
+  override rehash(): void {
+    for (let place = 0; place < this.hashes.length; place += 1) {
+      if (elementAt(this.hashes, place) !== REMOVED) {
+        this.hashes[place] = hashOf(elementAt(this.list, place));
+      }
+    }
+    this.index();
   }
 
   clear(): void {

@@ -1,9 +1,12 @@
 // The functions of the global scope (019 `contracts/api-globals.md`). The rules for the names are those of `array.ts`.
 
+import { Copied, Rehashed, Uncloneable } from "./collections.ts";
 import { Date } from "./date.ts";
 import {
   bigintFromNumber,
   bigintFromString,
+  cloneList,
+  elementAt,
   integer,
   numberParseFloat,
   numberParseInt,
@@ -117,6 +120,22 @@ export function parseFloat(text: string): number {
 
 export function parseInt(text: string, radix?: number): number {
   return numberParseInt(text, radix ?? 0);
+}
+
+/** The copy of a value in a list is that of a list with it, whatever its type is. */
+export function structuredClone<T>(value: T): T {
+  const made: Copied[] = [];
+  const copy = cloneList(made, [value]);
+  for (const part of made) {
+    if (part instanceof Rehashed) {
+      part.rehash();
+    } else if (part instanceof Uncloneable) {
+      const error = new TypeError("structuredClone cannot copy a weak reference");
+      error.code = "ERR_NOT_CLONEABLE";
+      throw error;
+    }
+  }
+  return elementAt(copy, 0);
 }
 
 export function queueMicrotask(callback: () => void): void {

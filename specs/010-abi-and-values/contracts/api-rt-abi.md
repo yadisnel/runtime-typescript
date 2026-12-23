@@ -13,8 +13,8 @@ from one string give that same string when it is the result and lives long enoug
 index may build the index of the string in the heap, which can run a collection.
 
 The functions of `rt:text` are in [their own contract](api-rt-abi-text.md), with the rules above, as are
-[those of symbols](api-rt-abi-symbols.md), [those of the hashes of keys](api-rt-abi-hashes.md) and
-[those of promises and turns](api-rt-abi-turns.md).
+[those of symbols](api-rt-abi-symbols.md), [those of the hashes of keys](api-rt-abi-hashes.md),
+[those of promises and turns](api-rt-abi-turns.md) and [those of the global scope](api-rt-abi-globals.md).
 
 Before the first call on a core the runtime makes its heap (`Heap::init_core`) and calls `rt_abi::start_core`.
 
@@ -1175,40 +1175,6 @@ extern "C" fn rt_error_set_stack_limit(limit: i32);
 ```
 
 Sets `Error.stackTraceLimit` for the errors made from then on in the core. A negative limit is 0.
-
-### `rt_timer_new`
-
-```rust
-extern "C" fn rt_timer_new() -> i64;
-```
-
-The number of a new timer of the current core. It waits for nothing until `rt_timer_wait`.
-
-### `rt_timer_wait`
-
-```rust
-extern "C" fn rt_timer_wait(promise: *mut u8, id: i64, delay: i64);
-```
-
-Settles `promise`, a pending promise of the heap without a value, when `delay` milliseconds have passed. The timers of a
-core end in the order of their times, and those of one time in the order they were set; the microtasks run after each
-one. When the timer `id` is cleared, before the call or after it, the promise stays pending.
-
-### `rt_timer_is_live`
-
-```rust
-extern "C" fn rt_timer_is_live(id: i64) -> u8;
-```
-
-Whether `rt_timer_clear` has not taken the timer `id`: 0 or 1.
-
-### `rt_timer_clear`
-
-```rust
-extern "C" fn rt_timer_clear(id: i64);
-```
-
-Clears the timer `id`. Any other number does nothing.
 
 ### `rt_checked_cast_fail`
 

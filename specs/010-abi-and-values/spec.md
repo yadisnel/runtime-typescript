@@ -35,7 +35,8 @@ As a compiler developer, I want every function generated code may call listed wi
 ends emit the same calls and the runtime can change its implementation freely.
 
 Independent test: the functions of `contracts/api-rt-abi.md` and of the contracts beside it, `api-rt-abi-text.md`,
-`api-rt-abi-symbols.md`, `api-rt-abi-turns.md`, `api-rt-abi-decimal.md` and `api-weak-cells.md`, are the exported
+`api-rt-abi-symbols.md`, `api-rt-abi-turns.md`, `api-rt-abi-decimal.md`,
+`api-rt-abi-globals.md` and `api-weak-cells.md`, are the exported
 symbols of `rt-abi`, checked by a test.
 
 ## Requirements

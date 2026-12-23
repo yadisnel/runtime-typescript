@@ -1,0 +1,241 @@
+//! The copy of `structuredClone` (010 T043), called as compiled code calls it.
+
+use std::ffi::c_void;
+use std::ptr::NonNull;
+
+use crate::common::Core;
+use crate::frames::caught;
+use rt_abi::array::Array;
+use rt_abi::clone_entry::rt_clone_list;
+use rt_abi::entry::{rt_alloc_array, rt_string_from_utf8};
+use rt_abi::error::ErrorObject;
+use rt_abi::object::kind;
+use rt_abi::string_object::bytes;
+use rt_abi::{HELD_UNION, LIST};
+use rt_gc::header::{Header, Region};
+use rt_gc::object::header;
+use rt_gc::type_info::{HELD_CLOSURE, HELD_POINTER};
+use rt_gc::{Arena, CollectKind, Heap, RootHandle, TypeInfo};
+
+const HEAP: u8 = 0;
+const ARENA: u8 = 1;
+const F64: u32 = 1 << 8;
+/// The arrays of nodes, the nodes and the promises of a program.
+const NODES: u32 = 304;
+const NODE: u32 = 320;
+const PROMISE: u32 = 321;
+static TYPES: &[u32] = &[
+    3,
+    NODES,
+    32 | LIST,
+    1,
+    25,
+    2,
+    8,
+    HELD_POINTER,
+    NODE,
+    56,
+    4,
+    8,
+    16,
+    32,
+    49,
+    9,
+    0,
+    8,
+    HELD_POINTER,
+    16,
+    HELD_POINTER,
+    24,
+    HELD_CLOSURE,
+    40,
+    HELD_UNION | F64 | HELD_POINTER,
+    PROMISE,
+    40,
+    2,
+    16,
+    24,
+    0,
+];
+/// The tags of a union of a number and a pointer.
+const NUMBER: u64 = 0;
+const POINTER: u64 = 1;
+
+/// `{ name: string, next: Node | null, run?: () => void, value: number | string }`.
+#[repr(C)]
+struct Node {
+    header: Header,
+    name: *mut u8,
+    next: *mut u8,
+    run: [usize; 2],
+    tag: u64,
+    value: u64,
+}
+
+fn start() -> Core {
+    let core = Core::start();
+    TypeInfo::register_table(TYPES);
+    core
+}
+
+fn string(text: &str, region: u8) -> *mut u8 {
+    // SAFETY: a text of that length.
+    unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), region) }
+}
+
+/// A node, which nothing keeps alive.
+fn node(name: *mut u8, next: *mut u8, region: Region) -> NonNull<Node> {
+    let size = size_of::<Node>();
+    let made = if region == Region::Arena { Arena::alloc(NODE, size) } else { Heap::alloc(NODE, size) };
+    let node = made.cast::<Node>();
+    // SAFETY: a new object of that size, which is young.
+    unsafe {
+        (*node.as_ptr()).name = name;
+        (*node.as_ptr()).next = next;
+    }
+    node
+}
+
+fn address(object: NonNull<Node>) -> *mut u8 {
+    object.cast::<u8>().as_ptr()
+}
+
+/// An array with one object, and a root that keeps it when it is of the heap.
+fn list(object: *mut u8, region: u8) -> (*mut u8, Option<RootHandle>) {
+    // SAFETY: a type of the program; the array has room for the object.
+    unsafe {
+        let list = rt_alloc_array(NODES, kind::POINTER, 8, 1, region);
+        let array = NonNull::new(list).expect("an array").cast::<Array>().as_mut();
+        array.elements.cast::<c_void>().cast::<*mut u8>().write(object);
+        array.length = 1;
+        (list, (region == HEAP).then(|| Heap::root(array_object(list))))
+    }
+}
+
+fn array_object(array: *mut u8) -> NonNull<u8> {
+    NonNull::new(array).expect("an array")
+}
+
+/// The first element of an array of nodes.
+fn first<'a>(array: *mut u8) -> &'a Node {
+    // SAFETY: a live array with a node, which a root keeps.
+    unsafe { &**array_object(array).cast::<Array>().as_ref().elements.cast::<c_void>().cast::<*const Node>() }
+}
+
+fn next(node: &Node) -> &Node {
+    // SAFETY: a live node that has another.
+    unsafe { &*node.next.cast::<c_void>().cast::<Node>() }
+}
+
+fn text(string: *mut u8) -> String {
+    // SAFETY: a live string.
+    String::from_utf8_lossy(unsafe { bytes(array_object(string)) }).into_owned()
+}
+
+/// The copy of an array, its root and the number of copies of objects with fields.
+fn cloned(array: *mut u8) -> (*mut u8, RootHandle, i64) {
+    // SAFETY: two live arrays, which roots keep.
+    unsafe {
+        let made = rt_alloc_array(NODES, kind::POINTER, 8, 0, HEAP);
+        let _made = Heap::root(array_object(made));
+        let copy = rt_clone_list(made, array);
+        (copy, Heap::root(array_object(copy)), array_object(made).cast::<Array>().as_ref().length)
+    }
+}
+
+/// The code and the message of the error of copying `object`.
+fn refused(object: *mut u8) -> (String, String) {
+    let (array, _root) = list(object, HEAP);
+    // SAFETY: two live arrays.
+    let error = unsafe {
+        let made = rt_alloc_array(NODES, kind::POINTER, 8, 0, HEAP);
+        let _made = Heap::root(array_object(made));
+        caught(|| _ = rt_clone_list(made, array)).expect("an error")
+    };
+    // SAFETY: an error of the runtime.
+    let error = unsafe { error.cast::<ErrorObject>().as_ref() };
+    (text(error.code), text(error.message))
+}
+
+#[test]
+fn what_an_arena_has_is_copied_to_the_heap() {
+    let _core = start();
+    let (copy, _root) = {
+        let _arena = Arena::enter();
+        let last = node(string("last", ARENA), std::ptr::null_mut(), Region::Arena);
+        let one = node(string("one", ARENA), address(last), Region::Arena);
+        // SAFETY: two live nodes; the first one follows the second one.
+        unsafe {
+            (*last.as_ptr()).next = address(one);
+            (*last.as_ptr()).tag = POINTER;
+            (*last.as_ptr()).value = string("held", ARENA).expose_provenance() as u64;
+        }
+        let (array, _) = list(address(one), ARENA);
+        let (copy, root, count) = cloned(array);
+        assert_eq!(count, 2);
+        (copy, root)
+    };
+    Heap::collect(CollectKind::Major);
+    let one = first(copy);
+    let last = next(one);
+    assert_eq!((text(one.name), text(last.name)), ("one".to_owned(), "last".to_owned()));
+    let held = usize::try_from(last.value).expect("an address");
+    assert_eq!((last.tag, text(std::ptr::with_exposed_provenance_mut(held))), (POINTER, "held".to_owned()));
+    assert!(std::ptr::eq(next(last), one), "a cycle stays a cycle");
+    for object in [copy, one.name, one.next, last.name] {
+        // SAFETY: live objects.
+        assert_eq!(unsafe { header(array_object(object)) }.region(), Region::Heap);
+    }
+}
+
+#[test]
+fn a_text_of_the_heap_is_shared_and_a_number_like_an_address_is_no_pointer() {
+    let _core = start();
+    let name = string("name", HEAP);
+    let _name = Heap::root(array_object(name));
+    let one = node(name, std::ptr::null_mut(), Region::Heap);
+    // SAFETY: a live node.
+    unsafe {
+        (*one.as_ptr()).tag = NUMBER;
+        (*one.as_ptr()).value = name.expose_provenance() as u64;
+    }
+    let (array, _root) = list(address(one), HEAP);
+    let (copy, _copy, _) = cloned(array);
+    let made = first(copy);
+    assert!(!std::ptr::eq(made, one.as_ptr()));
+    assert_eq!((made.name, made.next.is_null()), (name, true));
+    assert_eq!((made.tag, made.value), (NUMBER, name.expose_provenance() as u64));
+}
+
+#[test]
+fn a_long_list_needs_no_stack() {
+    const COUNT: i64 = if cfg!(miri) { 50 } else { 100_000 };
+    let _core = start();
+    let mut head = node(string("0", HEAP), std::ptr::null_mut(), Region::Heap);
+    let mut kept = Heap::root(head.cast());
+    for _ in 1..COUNT {
+        let name = string("n", HEAP);
+        let _name = Heap::root(array_object(name));
+        head = node(name, address(head), Region::Heap);
+        kept = Heap::root(head.cast());
+    }
+    let (array, _root) = list(address(head), HEAP);
+    drop(kept);
+    assert_eq!(cloned(array).2, COUNT);
+}
+
+#[test]
+fn a_function_a_promise_a_symbol_and_a_weak_reference_have_no_copy() {
+    let _core = start();
+    let one = node(string("one", HEAP), std::ptr::null_mut(), Region::Heap);
+    let _one = Heap::root(one.cast());
+    // SAFETY: a live node.
+    unsafe { (*one.as_ptr()).run = [16, 0] };
+    let says = |what: &str| ("ERR_NOT_CLONEABLE".to_owned(), format!("structuredClone cannot copy {what}"));
+    assert_eq!(refused(address(one)), says("a function"));
+    assert_eq!(refused(Heap::alloc(PROMISE, 40).as_ptr()), says("a promise or a generator"));
+    assert_eq!(refused(Heap::alloc(kind::SYMBOL, 16).as_ptr()), says("a symbol"));
+    // SAFETY: a live key, and no value.
+    let cell = unsafe { Heap::weak_cell(one.cast(), std::ptr::null_mut(), std::ptr::null_mut()) };
+    assert_eq!(refused(cell.expect("a cell").as_ptr()), says("a weak reference"));
+}

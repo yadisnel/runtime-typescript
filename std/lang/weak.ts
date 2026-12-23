@@ -9,6 +9,7 @@ import {
   weakNotice,
   weakValue,
 } from "./native.ts";
+import { Uncloneable } from "./collections.ts";
 import { checkToken, checkWeak } from "./symbol_registry.ts";
 
 /** The hash of a slot that never had an entry, and that of a slot whose entry is gone; that of a key is not negative. */
@@ -22,7 +23,7 @@ class Held<K, V> {
 }
 
 /** The entries of a weak map or a weak set: an index of cells by the hash of their keys. */
-class WeakTable<K extends WeakKey, V> {
+class WeakTable<K extends WeakKey, V> extends Uncloneable {
   /** The hash of the key of each slot, `FREE` or `GONE`. There are as many as a power of two. */
   private hashes: number[] = [];
   private cells: (Handle | undefined)[] = [];

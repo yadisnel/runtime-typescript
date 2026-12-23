@@ -1,0 +1,42 @@
+number: 4.5
+text: día
+undefined: undefined
+null: null
+bigint: 123456789012345678901234567891
+arrays: 9,2,3 1,2,3,4
+texts: a,b,c
+empty: 0
+original: {"id":7,"of":[1,"two",3],"pair":["x",{"name":"last","next":null}]}
+copy: {"id":7,"of":[1,2,3],"pair":["x",{"name":"changed","next":null}]}
+union: text
+union: true
+union: null
+union: 1208925819614629174706176
+frozen: false
+parsed: {"b":[1,{"c":null}],"a":"text"}
+cycle: true
+shared: true
+long: 1000
+map 5 found: true
+map 5 apart: false
+map 5 size: 3 -1 5
+map 5 order: n0,n3,added
+set 5: 5 true 4
+map 100 found: true
+map 100 apart: false
+map 100 size: 35 -1 100
+map 100 order: n0,n3,n6
+set 100: 100 true 99
+map with itself: true
+set with it: true
+map of texts: 1 2 false
+date: 1970-01-02T00:00:00.000Z
+bytes: 1,7,3,4 7 9,2,3,4
+error: true RangeError too far
+function: refused
+method: refused
+symbol: refused
+promise: refused
+empty weak map: refused
+empty weak set: refused
+weak map: refused

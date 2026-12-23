@@ -228,6 +228,12 @@ export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
 
+/**
+ * A copy of `list` and of all it reaches (`rt_clone_list`). The copies of the objects with fields are added to `made`,
+ * an empty array of a class.
+ */
+export declare function cloneList<T, Part>(made: Part[], list: T[]): T[];
+
 // The timers of the core, each one with its number: `timerNew` is `rt_timer_new`.
 
 export declare function timerNew(): number;

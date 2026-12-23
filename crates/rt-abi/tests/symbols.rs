@@ -18,6 +18,7 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi.md",
         "api-rt-abi-hashes.md",
         "api-rt-abi-decimal.md",
+        "api-rt-abi-globals.md",
         "api-rt-abi-symbols.md",
         "api-rt-abi-text.md",
         "api-rt-abi-turns.md",
@@ -201,8 +202,9 @@ fn linked_functions() -> [EntryPoint; 36] {
     )
 }
 
-fn linked_times() -> [EntryPoint; 8] {
+fn linked_times() -> [EntryPoint; 9] {
     linked!(
+        rt_clone_list,
         rt_date_now,
         rt_date_offset,
         rt_date_parse,
