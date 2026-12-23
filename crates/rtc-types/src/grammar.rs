@@ -185,8 +185,11 @@ impl Checker {
         }
     }
 
-    /// TS2408 at each `return` of a setter that gives a value.
-    pub(crate) fn check_setter_returns(&mut self, function: &Function) {
+    /// TS2408 at each `return` of a setter that gives a value, and TS1095 at its name, `key`, for a return type.
+    pub(crate) fn check_setter_returns(&mut self, function: &Function, key: Span) {
+        if function.return_type.is_some() {
+            self.report_official(1095, key, "A 'set' accessor cannot have a return type annotation.".to_owned());
+        }
         let mut found = GivenValues(Vec::new());
         function.body.iter().flat_map(|body| &body.stmts).for_each(|stmt| found.stmt(stmt));
         for at in found.0 {

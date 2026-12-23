@@ -158,7 +158,7 @@ impl Checker {
             self.declared.getter_return = setter.map(|ty| (ty, method.key.span()));
         }
         self.check_accessor_shape(method);
-        let ty = self.check_method(&method.function, this, contextual.as_ref());
+        let ty = self.check_method(&method.function, this, contextual.as_ref(), method.kind);
         self.declared.getter_return = None;
         self.record_inferred_member(id, method, this, ty);
     }
@@ -347,7 +347,7 @@ impl Checker {
             && let Some(param) = method.function.params.first()
         {
             self.check_setter_parameter(&param.pat);
-            self.check_setter_returns(&method.function);
+            self.check_setter_returns(&method.function, method.key.span());
         }
         if method.kind == MethodKind::Setter
             && let Some(param) = method.function.params.first()
@@ -436,7 +436,7 @@ impl Checker {
             self.declared.getter_return =
                 annotation.map(|annotation| (self.resolve(&annotation.type_ann), method.key.span));
         }
-        let ty = self.check_method(&method.function, this, contextual.as_ref());
+        let ty = self.check_method(&method.function, this, contextual.as_ref(), method.kind);
         self.declared.getter_return = None;
         if infers_return(&method.function, method.kind) {
             self.record_inferred_type(id, (method.is_static, name), &method.function, method.kind, ty);
@@ -448,7 +448,7 @@ impl Checker {
     fn check_private_setter(&mut self, method: &rtc_swc::ast::PrivateMethod, body: &[ClassMember]) {
         let getter = |m: &ClassMember| matches!(m, ClassMember::PrivateMethod(o) if o.kind == MethodKind::Getter && o.key.name == method.key.name);
         if method.kind == MethodKind::Setter {
-            self.check_setter_returns(&method.function);
+            self.check_setter_returns(&method.function, method.key.span());
         }
         if method.kind == MethodKind::Setter && !body.iter().any(getter) {
             let name = format!("#{}", method.key.name);
@@ -826,7 +826,10 @@ impl Checker {
         function: &rtc_swc::ast::Function,
         this: TypeId,
         contextual: Option<&crate::intern::Signature>,
+        kind: MethodKind,
     ) -> TypeId {
+        // The type written after a setter (TS1095) asks nothing of its body.
+        let returned = function.return_type.as_deref().filter(|_| kind != MethodKind::Setter);
         self.push_this(ThisContext::Typed(this));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
         let ty = self.with_type_params(function.type_params.as_deref(), |c| {
@@ -841,7 +844,7 @@ impl Checker {
             if let Some(own) = own {
                 c.push_this(ThisContext::Typed(own));
             }
-            let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual);
+            let ty = c.check_function(&function.params, body, returned, contextual);
             if own.is_some() {
                 c.pop_this();
             }

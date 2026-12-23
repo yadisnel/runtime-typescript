@@ -109,6 +109,7 @@ impl Checker {
             Expr::Tpl(template) => self.template(template),
             Expr::TaggedTpl(tagged) => self.tagged_template(tagged),
             Expr::Await(wait) => {
+                self.check_enum_await(wait.span);
                 // What is awaited gives the value itself or a promise of it.
                 let context = expected.filter(|e| *e != well_known::ERROR).map(|value| {
                     let promise = self.library_instance("PromiseLike", vec![value]);
@@ -407,8 +408,7 @@ impl Checker {
         } else if kind == SymbolKind::Enum {
             self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
         } else {
-            let message = format!("Block-scoped variable '{name}' used before its declaration.");
-            self.report_official(2448, ident.span, message);
+            self.report_before_declaration(ident);
             // What a function called there does with it, other than returning it, says nothing of its type.
             let depth = self.symbols[index].depth;
             let own = self.returns.iter().filter(|function| depth < function.scope).all(|f| f.returning);
@@ -422,6 +422,12 @@ impl Checker {
                 self.report(codes::UNASSIGNED, ident.span, message);
             }
         }
+    }
+
+    /// TS2448 at a use of a `let` or a `const` that runs before its declaration.
+    fn report_before_declaration(&mut self, ident: &Ident) {
+        let message = format!("Block-scoped variable '{}' used before its declaration.", ident.sym);
+        self.report_official(2448, ident.span, message);
     }
 
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
@@ -705,6 +711,10 @@ impl Checker {
     /// TS2493 for an element read past the end of a tuple, at a whole index.
     pub(crate) fn check_tuple_index(&mut self, object: TypeId, position: f64, at: Span) {
         let expanded = self.types.expand(object);
+        if let Type::Union(members) = self.types.get(expanded).clone() {
+            self.check_union_index(object, &members, position, at);
+            return;
+        }
         let Type::Tuple { elements, shape, .. } = self.types.get(expanded).clone() else { return };
         let length = elements.len();
         if shape.rest {
@@ -715,6 +725,21 @@ impl Checker {
             let shown = self.types.display(object);
             let message = format!("Tuple type '{shown}' of length '{length}' has no element at index '{position}'.");
             self.report_official(2493, at, message);
+        }
+    }
+
+    /// TS2339 for an element past the end of every tuple of a union.
+    fn check_union_index(&mut self, object: TypeId, members: &[TypeId], position: f64, at: Span) {
+        let members: Vec<TypeId> = members.iter().map(|member| self.types.expand(*member)).collect();
+        let is_past = |member: &TypeId| match self.types.get(*member) {
+            Type::Tuple { elements, shape, .. } => {
+                !shape.rest && u32::try_from(elements.len()).is_ok_and(|n| position >= f64::from(n))
+            }
+            _ => false,
+        };
+        if position.fract() == 0.0 && members.iter().all(is_past) {
+            let shown = self.types.display(object);
+            self.report(codes::NO_PROPERTY, at, format!("Property '{position}' does not exist on type '{shown}'."));
         }
     }
 
@@ -1497,7 +1522,7 @@ impl Checker {
             };
             let Some((Some(name), key_span, value)) = self.supplied(prop) else {
                 // A key whose value is not known may name any property.
-                open = true;
+                open |= self.elaborate_index(prop, properties, target, at);
                 continue;
             };
             self.duplicate_key(prop, &mut keys);
@@ -2216,6 +2241,10 @@ impl Checker {
         if !assigned {
             return well_known::UNDEFINED;
         }
+        // Code that never runs reads nothing.
+        if self.exits.dead && !deferred {
+            return well_known::ERROR;
+        }
         let here = self.narrowed(index);
         if !deferred {
             return here.unwrap_or(well_known::UNDEFINED);
@@ -2268,6 +2297,10 @@ impl Checker {
             return self.read_name(ident);
         };
         self.ir.reference(self.file, ident, index);
+        let symbol = &self.symbols[index];
+        if symbol.kind == SymbolKind::Let && !symbol.reached && !self.runs_later(index) {
+            self.report_before_declaration(ident);
+        }
         let symbol = &self.symbols[index];
         if symbol.kind == SymbolKind::Const {
             let message = format!("Cannot assign to '{}' because it is a constant.", ident.sym);

@@ -203,7 +203,7 @@ impl Checker {
     }
 
     /// Whether every value of the type is falsy.
-    fn is_falsy(&self, member: TypeId) -> bool {
+    pub(crate) fn is_falsy(&self, member: TypeId) -> bool {
         match self.types.get(member) {
             Type::Undefined | Type::Null | Type::Void => true,
             Type::BooleanLiteral(value) => !value,

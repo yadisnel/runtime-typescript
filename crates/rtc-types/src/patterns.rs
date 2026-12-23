@@ -407,6 +407,13 @@ impl Checker {
         if index == well_known::ERROR || (elements && index == well_known::NUMBER) {
             return self.element_of(expanded);
         }
+        let given: Option<Vec<TypeId>> =
+            members.iter().map(|member| self.indexed_by_signature(expanded, *member)).collect();
+        if let Some(mut given) = given {
+            // Nothing says that the key is there.
+            given.push(well_known::UNDEFINED);
+            return self.types.union(&given);
+        }
         let shown = (self.types.display(object), self.types.display(index));
         let message = format!("Type '{}' has no matching index signature for type '{}'.", shown.0, shown.1);
         self.report_official(2537, at, message);
