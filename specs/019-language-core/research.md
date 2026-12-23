@@ -53,6 +53,26 @@ from Node in these cases, which the tests leave out:
   is missing is left out: `{ hour, second, fractionalSecondDigits }` in German writes no fraction.
 - A year before the first of an Islamic calendar has the era `BH` of CLDR 48. ICU gives it a negative number.
 - A range keeps the numbering system that is asked for. V8 forgets `latn` in a locale with other digits.
+- A range of dates keeps all the fields that were asked for. ICU reads the first 50 pieces of a pattern, where each word
+  and each sign is a piece, so in Polish `{ weekday, month, minute, second, dayPeriod }` loses the part of the day.
+- An option follows the text of ECMA-402 where Node 24 departs from it. The vectors leave those cases out:
+  - `roundingIncrement` without `maximumFractionDigits` makes the maximum equal to the minimum. Node throws.
+  - `numberingSystem` and `calendar` are read in any case and in their canonical form (`islamicc`). A value that is not
+    known keeps the `nu` or the `ca` of the locale, which Node forgets.
+  - `resolvedOptions` keeps `roundingPriority` next to `stripIfInteger`, and `currencySign` with any `currencyDisplay`.
+  - `resolvedOptions` of a date names the fields that were chosen. Node finds them in the letters of the pattern, those
+    of its literal text too, and omits an era of one letter.
+  - `hour12` and `hourCycle` win over the `hc` of the locale in every case, also when `toLocaleString` adds the hour.
+  - A key of the locale that an option replaces leaves the locale of the result. Node keeps `kf` and `kn` in a collator,
+    and puts in it a `collation` that came from the options.
+  - `resolvedOptions().collation` is the name in the locale (`pinyin` in `zh-u-co-pinyin`). Node says `default` for the
+    usual collation of a language.
+- The locales are the same for every constructor. Node has a list for each: `es-MX` compares as `es` there, and
+  `PluralRules` turns `ar-EG` into `ar`. Node has no texts for `ku-IQ`, and rt has those of `lag`, `lkt`, `mgo` and `za`.
+- A time zone has its primary name in the IANA database (`Asia/Kolkata`, `Europe/Kyiv`). Node 24 gives the older names of
+  CLDR (`Asia/Calcutta`, `Europe/Kiev`).
+- `format` of a date writes the narrow space of CLDR (U+202F) as a plain one, as Node and the browsers do for the
+  programs that split the text. `formatToParts` and the ranges keep it.
 
 ## R4. How a member written in TypeScript becomes a call
 
@@ -89,5 +109,3 @@ object is when it runs, and each kind runs its own function. The linking step ke
 call, so that the analysis counts them as called. An array seen as an interface is the same array for those functions,
 which read and write it as one of `unknown`. A tuple is copied to an array for a member that only reads it, and has a
 fixed size, so one that changes it throws (JD-054).
-- A range of dates keeps all the fields that were asked for. ICU reads the first 50 pieces of a pattern, where each word
-  and each sign is a piece, so in Polish `{ weekday, month, minute, second, dayPeriod }` loses the part of the day.

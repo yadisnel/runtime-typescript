@@ -332,6 +332,7 @@ name = "rt-std-lang"
 version = "0.1.0"
 dependencies = [
  "rt-cldr",
+ "rt-collation",
  "rt-libm",
  "rt-regex",
  "rt-tz",

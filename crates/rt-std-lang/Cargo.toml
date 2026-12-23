@@ -13,6 +13,7 @@ io = false
 
 [dependencies]
 rt-cldr = { path = "../rt-cldr" }
+rt-collation = { path = "../rt-collation" }
 rt-libm = { path = "../rt-libm" }
 rt-regex = { path = "../rt-regex" }
 rt-tz = { path = "../rt-tz" }
