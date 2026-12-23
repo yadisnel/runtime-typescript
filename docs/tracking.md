@@ -5,7 +5,32 @@ added with their result, the defects found with their fixes and the coverage mea
 newest is first. The cycles of earlier days are in [docs/tracking/](tracking/), where 22-12-2026 has three
 files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking/2026-12-22-libraries.md) and
 [the services](tracking/2026-12-22-services.md). The first ones of 23-12-2026 are
-[there too](tracking/2026-12-23.md).
+[there too](tracking/2026-12-23.md), with those
+of the [lowering](tracking/2026-12-23-lowering.md).
+
+## 23-12-2026: the first blocks of an arena (011)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 011 T023 and T024 |
+| Tests | Three new ones in `crates/rt-gc/tests/arena.rs`, and `arena_memory.rs`: each of 50,000 arenas with 1 KiB of objects costs under 1.5 KiB |
+| Not checked | Linux, x86-64, coverage, Miri and SC-004 |
+
+An arena now starts with a block of 1 KiB and grows to blocks of 64 KiB (D-081). The table has the cost in nanoseconds of
+an allocation of 48 bytes, with the start and the release of its arena in it: the median of 21 rounds and their range,
+in two runs before the change and two after it.
+
+| Bytes in the arena | Before | After |
+| --- | --- | --- |
+| 512 | 6.56 [5.99-7.04], 6.60 [5.89-7.14] | 5.59 [5.24-8.00], 6.00 [5.57-7.17] |
+| 2,048 | 3.41 [3.03-3.85], 3.72 [3.53-4.04] | 3.41 [3.08-3.71], 3.46 [3.24-3.84] |
+| 16,384 | 2.85 [2.62-3.60], 2.89 [2.56-3.15] | 2.20 [2.09-2.49], 2.29 [2.17-2.72] |
+| 65,536 | 2.78 [2.61-3.00], 3.25 [2.65-3.57] | 3.09 [2.81-3.51], 2.81 [2.70-3.12] |
+| 1,048,576 | 2.47 [2.34-3.13], 3.23 [2.89-3.61] | 3.21 [2.86-3.74], 2.69 [2.55-2.91] |
+| 16,777,216 | 2.62 [2.46-3.28], 3.45 [3.09-3.93] | 2.94 [2.56-3.51], 2.82 [2.56-3.45] |
+
+Measured with `cargo run --release -p rt-gc --example arenas` on macOS arm64, with other work keeping the load of the
+machine between 14 and 19. Two runs of the same code differ by up to 32 %, so the table only rules out a large loss.
 
 ## 23-12-2026: strings that loops build (004 T018)
 
@@ -189,26 +214,6 @@ regular expression literals also reads these templates. It says which groups tak
 - `format` and `StringBuilder.append` did not take a `u64`.
 - `rt check` took a getter or a method of a class as a field that `{name}` of `format` can read. The program threw
   `ERR_FORMAT`.
-
-## 23-12-2026: the forms of FR-010 and iterators of unions (009, 007)
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | 009 T006 |
-| Tests | `language-forms`, `tagged-members` and `union-iterables` in `crates/rtc-tests/std/` and `cast-literals` in `crates/rtc-tests/lower/`, whose expected output is the one of Node; `throws-absent-property`; `absent-properties` and `pattern-defaults` in `crates/rtc-tests/types/m1/`, with the errors of `tsc` |
-| Not checked | Linux, x86-64 and coverage |
-
-### Defects found and fixed in the cycle
-
-- `values[Symbol.iterator]()` did not compile when `values` is a `number[] | Set<number> | Set<string>`.
-- The checker refused `{ x, y = x }: { x?: number; y?: number }`, whose default may be `undefined`. TypeScript accepts it
-  and leaves `undefined` in the type of `y`.
-- The texts of a tagged template did not compile as the argument of a generic function, `strings.join` and
-  `Object.isFrozen(strings)` among them.
-- `[{}] as { n?: number }[]` threw `ERR_BAD_CAST`: the literal was made with its own type and then compared with the
-  other one. It is now made with the type that `as` names, when it fits.
-- `[{ n: 1 }, {}]` in a variable was refused where a `{ n?: number }[]` is asked for. The checker did not tell the
-  property that the second literal lacks from one written as `undefined`.
 
 ## 23-12-2026: classes that extend the library, the primitive of an object and `new Array` (019, 009)
 

@@ -8,6 +8,8 @@ pub const CHUNK_SIZE: usize = 1 << 20;
 pub const SMALL_MAX: usize = 8 << 10;
 /// The largest object stored in a shared arena block.
 pub const ARENA_SHARED_MAX: usize = 16 << 10;
+/// The sizes of the first blocks of an arena, one of each. The ones after them have `GcParams::arena_block` bytes.
+pub const FIRST_ARENA_BLOCKS: [usize; 3] = [1 << 10, 4 << 10, 16 << 10];
 /// The bytes of the heap one card covers.
 pub const CARD_SIZE: usize = 512;
 
@@ -21,7 +23,7 @@ pub struct GcParams {
     pub min_threshold: usize,
     /// `gc.slice`: how long the collector works at a time while the core is idle.
     pub slice: Duration,
-    /// `gc.arena_block`: the size of a shared arena block, a power of two from 32 KiB to 1 MiB.
+    /// `gc.arena_block`: the size of a shared arena block after the first ones, a power of two from 32 KiB to 1 MiB.
     pub arena_block: usize,
     /// Whether minor collections run between the major ones (FR-007).
     pub generational: bool,
