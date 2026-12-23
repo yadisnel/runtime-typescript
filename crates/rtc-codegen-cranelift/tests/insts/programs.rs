@@ -130,6 +130,8 @@ fn insert(files: &mut MemoryProvider, folder: &Path, to: &str) {
 fn with_library(parts: &[(String, String)]) -> Vec<GraphModule> {
     let mut files = MemoryProvider::default();
     insert(&mut files, &root().join("std"), "/toolchain/std");
+    // A program cannot name a module of `web`; with this file, its tests can.
+    files.insert_file("/toolchain/std/web/mod.ts", Vec::new());
     for (name, text) in parts {
         files.insert_file(&format!("/project/{name}"), text.as_bytes().to_vec());
     }
