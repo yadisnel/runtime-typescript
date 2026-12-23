@@ -219,8 +219,8 @@ fn core_function(name: &str) -> Native {
         "mathRandom" | "dateNow" => REPORTS,
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
-        // The arrays they are given get objects of the heap.
-        "jsonElement" | "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
+        // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
+        "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => native(Arguments::Kept, Returned::Scalar),
         // The `then` of an object of the program runs later: such an object is in the heap from the start.
         "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),

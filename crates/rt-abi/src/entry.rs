@@ -41,6 +41,7 @@ pub use crate::string_entry::{
     rt_string_to_well_formed, rt_string_trim, rt_unsigned_to_string,
 };
 use crate::string_object::{self, bytes};
+use crate::symbol::symbol_entry_points;
 use crate::text_entry::text_entry_points;
 pub use crate::text_entry::{
     rt_text_class, rt_text_fold, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width,
@@ -375,6 +376,15 @@ pub unsafe extern "C" fn rt_error_capture(error: *mut u8) {
     unsafe { trace::record(object(error)) };
 }
 
+unsafe extern "C" fn error_suppress(error: *mut u8, suppressed: *mut u8) -> *mut u8 {
+    or_throw(crate::error::suppressed_error(object(error), object(suppressed)), memory_error)
+}
+
+throwing! {
+    /// The `SuppressedError` of `error`, which a disposal threw, and of the error it takes the place of.
+    fn rt_error_suppress(error: *mut u8, suppressed: *mut u8) -> *mut u8 = error_suppress;
+}
+
 unsafe extern "C" fn error_stack(error: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_error_stack`.
     or_throw(unsafe { backtrace::stack_string(object(error)) }, string_error)
@@ -538,6 +548,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_catch,
         rt_personality,
         rt_error_capture,
+        rt_error_suppress,
         rt_error_stack,
         rt_error_stack_limit,
         rt_error_set_stack_limit,
@@ -565,5 +576,6 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(regex_entry_points())
         .chain(uri_entry_points())
         .chain(hash_entry_points())
+        .chain(symbol_entry_points())
         .collect()
 }

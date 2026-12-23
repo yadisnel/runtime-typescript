@@ -12,6 +12,13 @@ fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/symbol.ts"
+file "rt:lang/symbol.ts"
+
+fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -346,7 +353,7 @@ shape 15 cell { value: f64, ready: i1 }
 shape 16 "main.ts#Words.[Symbol.iterator].next.@env" { words: struct<14>, at: struct<15> }
 shape 17 "@object.8" { done: i1, value: undefined }
 union 0 = ptr | undefined
-union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 2 = i1 | undefined
 union 3 = str | undefined
 union 4 = f64 | undefined
@@ -493,7 +500,7 @@ block27:
     v47 = cast.struct<7> v5
     v48 = load_field v47, 0
     v49 = undefined
-    v50 = make_union 1, 7, v49
+    v50 = make_union 1, 8, v49
     v51 = call_indirect v48(v50)
     jump block26(v51)
 block28:
@@ -692,7 +699,7 @@ block0:
 block1(v2: ptr):
     v3 = make_union 1, 4, v2 span(100:12)
     v4 = union_tag v3 span(101:12)
-    switch v4, block12 [0: block5, 1: block6, 2: block7, 3: block8, 4: block9, 5: block10, 6: block11]
+    switch v4, block13 [0: block5, 1: block6, 2: block7, 3: block8, 4: block9, 5: block10, 6: block11, 7: block12]
 block2:
     v5 = union_payload v3, 4 span(101:37)
     v6 = cast.struct<11> v5
@@ -706,35 +713,39 @@ block4(v9: str):
 block5:
     v10 = union_payload v3, 0 span(101:12)
     v11 = iconst.i1 0
-    jump block13(v11)
+    jump block14(v11)
 block6:
     v12 = union_payload v3, 1
     v13 = iconst.i1 0
-    jump block13(v13)
+    jump block14(v13)
 block7:
     v14 = union_payload v3, 2
     v15 = iconst.i1 0
-    jump block13(v15)
+    jump block14(v15)
 block8:
     v16 = union_payload v3, 3
     v17 = iconst.i1 0
-    jump block13(v17)
+    jump block14(v17)
 block9:
     v18 = union_payload v3, 4
     v19 = instance_of v18, struct<11>
-    jump block13(v19)
+    jump block14(v19)
 block10:
     v20 = union_payload v3, 5
     v21 = iconst.i1 0
-    jump block13(v21)
+    jump block14(v21)
 block11:
-    v22 = iconst.i1 0
-    jump block13(v22)
-block12:
+    v22 = union_payload v3, 6
     v23 = iconst.i1 0
-    jump block13(v23)
-block13(v24: i1):
-    branch v24, block2, block3
+    jump block14(v23)
+block12:
+    v24 = iconst.i1 0
+    jump block14(v24)
+block13:
+    v25 = iconst.i1 0
+    jump block14(v25)
+block14(v26: i1):
+    branch v26, block2, block3
 }
 
 fn @main.ts#taken() -> str span(main.ts:105:1) {
@@ -1139,7 +1150,7 @@ block91:
     v209 = cast.struct<7> v184
     v210 = load_field v209, 0
     v211 = undefined
-    v212 = make_union 1, 7, v211
+    v212 = make_union 1, 8, v211
     v213 = call_indirect v210(v212) unwind block78
     jump block90(v213)
 block92:
@@ -1251,7 +1262,7 @@ block124(v261: union<0>):
 block125:
     v262 = load_field v257, 1
     v263 = undefined
-    v264 = make_union 1, 7, v263
+    v264 = make_union 1, 8, v263
     v265 = call_indirect v262(v264) unwind block112
     v266 = make_union 0, 0, v265
     jump block124(v266)
@@ -1306,7 +1317,7 @@ block139(v289: union<0>):
 block140:
     v290 = load_field v285, 1
     v291 = undefined
-    v292 = make_union 1, 7, v291
+    v292 = make_union 1, 8, v291
     v293 = call_indirect v290(v292)
     v294 = make_union 0, 0, v293
     jump block139(v294)
@@ -1545,7 +1556,7 @@ block11:
     v88 = cast.struct<7> v69
     v89 = load_field v88, 0
     v90 = undefined
-    v91 = make_union 1, 7, v90
+    v91 = make_union 1, 8, v90
     v92 = call_indirect v89(v91)
     jump block10(v92)
 block12:
@@ -1647,7 +1658,7 @@ block40(v138: union<0>):
 block41:
     v139 = load_field v134, 1
     v140 = undefined
-    v141 = make_union 1, 7, v140
+    v141 = make_union 1, 8, v140
     v142 = call_indirect v139(v141) unwind block28
     v143 = make_union 0, 0, v142
     jump block40(v143)
@@ -1732,7 +1743,7 @@ block57:
     v188 = cast.struct<7> v158
     v189 = load_field v188, 0
     v190 = undefined
-    v191 = make_union 1, 7, v190
+    v191 = make_union 1, 8, v190
     v192 = call_indirect v189(v191)
     jump block56(v192)
 block58:

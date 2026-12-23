@@ -30,11 +30,13 @@ impl Checker {
         if let Type::Union(members) = self.types.get(expanded).clone() {
             return self.missing_in_union(object, &members, key, at);
         }
-        if key == well_known::ERROR && matches!(self.types.get(expanded), Type::Class(_)) {
-            return Some(self.report_untyped_key(object, at));
-        }
         if matches!(self.types.get(expanded), Type::Class(_)) {
-            return self.keyed_static(expanded, key);
+            let is_untyped = key == well_known::ERROR;
+            return if is_untyped {
+                Some(self.report_untyped_key(object, at))
+            } else {
+                self.keyed_static(expanded, key)
+            };
         }
         let Type::Object { properties, calls } = self.types.get(expanded) else { return None };
         // An object without fields may come from a type with an index signature, reported where it is written.
@@ -74,15 +76,20 @@ impl Checker {
         if names.len() < self.types.members(key).len() {
             return None;
         }
+        Some(self.keyed_by_names((object, expanded), &names, at))
+    }
+
+    /// The type of the properties `names` of `object`, whose expanded type is `expanded`; an error at the first missing.
+    fn keyed_by_names(&mut self, (object, expanded): (TypeId, TypeId), names: &[String], at: Span) -> TypeId {
         let mut found = Vec::new();
         for name in names {
-            let Some(ty) = self.property(expanded, &name) else {
-                self.report_no_key((object, expanded), &name, at);
-                return Some(well_known::ERROR);
+            let Some(ty) = self.property(expanded, name) else {
+                self.report_no_key((object, expanded), name, at);
+                return well_known::ERROR;
             };
             found.push(ty);
         }
-        Some(self.types.union(&found))
+        self.types.union(&found)
     }
 
     /// Whether `key` is a text that names nothing in `object`, which has an index signature of numbers.

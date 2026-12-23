@@ -12,6 +12,13 @@ fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/symbol.ts"
+file "rt:lang/symbol.ts"
+
+fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -138,7 +145,7 @@ file "rt:lang/iterator.ts"
 shape 0 "@object.7" vtable 0 {  }
 shape 1 "@object.9" vtable 1 {  }
 shape 2 "@tuple.str.f64" { 0: str, 1: f64 }
-union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 1 = ptr | undefined
 union 2 = closure<(undefined) -> ptr> | undefined
 vtable 0 { next(struct<0>, union<0>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<0>) -> str = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<0>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<0>) -> void = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.dispose]", take(struct<0>, f64) -> ptr = abstract, drop(struct<0>, f64) -> ptr = abstract, reduce$1(struct<0>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<0>) -> array<f64> = abstract, forEach(struct<0>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<0>, closure<(f64, f64) -> union<0>>) -> i1 = abstract, every(struct<0>, closure<(f64, f64) -> union<0>>) -> i1 = abstract }
@@ -323,7 +330,7 @@ shape 19 "@object.8" extends 9 vtable 3 { place: f64, source: struct<18> }
 shape 20 "@object.16" { done: i1, value: undefined }
 shape 21 "@object.17" { done: i1, value: f64 }
 shape 22 "@object.16" { done: i1, value: struct<6> }
-union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 vtable 0 { next(struct<8>, union<0>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<8>) -> str = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<8>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<8>) -> void = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.dispose]", take(struct<8>, f64) -> ptr = abstract, drop(struct<8>, f64) -> ptr = abstract, reduce$1(struct<8>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<8>) -> array<f64> = abstract, forEach(struct<8>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<8>, closure<(f64, f64) -> union<0>>) -> i1 = abstract, every(struct<8>, closure<(f64, f64) -> union<0>>) -> i1 = abstract }
 vtable 1 { next(struct<9>, union<0>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<9>) -> str = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<9>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<9>) -> void = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]", take(struct<9>, f64) -> ptr = abstract, drop(struct<9>, f64) -> ptr = abstract, reduce$1(struct<9>, closure<(struct<6>, struct<6>, f64) -> struct<6>>) -> struct<6> = abstract, toArray(struct<9>) -> array<struct<6>> = abstract, forEach(struct<9>, closure<(struct<6>, f64) -> void>) -> void = abstract, some(struct<9>, closure<(struct<6>, f64) -> union<0>>) -> i1 = abstract, every(struct<9>, closure<(struct<6>, f64) -> union<0>>) -> i1 = abstract }
 vtable 2 extends 0 { next(struct<17>, union<0>) -> ptr = @"rt:lang/iterable.ts#Listed<number>.next.@as.Iterator<number, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<17>) -> str = @"rt:lang/iterable.ts#Listed<number>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<8>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<8>) -> void = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.dispose]", take(struct<8>, f64) -> ptr = abstract, drop(struct<8>, f64) -> ptr = abstract, reduce$1(struct<8>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<8>) -> array<f64> = abstract, forEach(struct<8>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<8>, closure<(f64, f64) -> union<0>>) -> i1 = abstract, every(struct<8>, closure<(f64, f64) -> union<0>>) -> i1 = abstract }
@@ -839,7 +846,7 @@ shape 33 "main.ts#Table<boolean, string[]>.values.@arrow.@env" { this: struct<3>
 shape 34 "@object.16" { done: i1, value: undefined }
 shape 35 "@object.16" { done: i1, value: array<str> }
 union 0 = ptr | undefined
-union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 2 = i1 | undefined
 union 3 = struct<4> | struct<13> | struct<0> | array<str> | str | undefined
 union 4 = str | undefined
@@ -850,7 +857,6 @@ union 8 = struct<1> | null | undefined
 union 9 = struct<26> | null
 union 10 = struct<26> | null | undefined
 union 11 = array<str> | undefined
-union 12 = struct<0> | bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
 vtable 0 { next(struct<8>, union<1>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<8>) -> str = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<8>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<8>) -> void = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.dispose]", take(struct<8>, f64) -> ptr = abstract, drop(struct<8>, f64) -> ptr = abstract, reduce$1(struct<8>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<8>) -> array<f64> = abstract, forEach(struct<8>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<8>, closure<(f64, f64) -> union<1>>) -> i1 = abstract, every(struct<8>, closure<(f64, f64) -> union<1>>) -> i1 = abstract }
 vtable 1 { next(struct<9>, union<1>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<9>) -> str = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<9>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<9>) -> void = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]", take(struct<9>, f64) -> ptr = abstract, drop(struct<9>, f64) -> ptr = abstract, reduce$1(struct<9>, closure<(struct<0>, struct<0>, f64) -> struct<0>>) -> struct<0> = abstract, toArray(struct<9>) -> array<struct<0>> = abstract, forEach(struct<9>, closure<(struct<0>, f64) -> void>) -> void = abstract, some(struct<9>, closure<(struct<0>, f64) -> union<1>>) -> i1 = abstract, every(struct<9>, closure<(struct<0>, f64) -> union<1>>) -> i1 = abstract }
 declare @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.@get.[Symbol.toStringTag]"(struct<8>) -> str
@@ -1033,7 +1039,7 @@ block43:
 block44:
     v77 = cast.struct<8> v6
     v78 = undefined
-    v79 = make_union 1, 7, v78
+    v79 = make_union 1, 8, v78
     v80 = call_virtual v77, 0(v79)
     jump block37(v80)
 block45:
@@ -1042,7 +1048,7 @@ block45:
 block46:
     v82 = cast.struct<9> v6
     v83 = undefined
-    v84 = make_union 1, 7, v83
+    v84 = make_union 1, 8, v83
     v85 = call_virtual v82, 0(v84)
     jump block37(v85)
 block47:
@@ -1279,7 +1285,7 @@ block43:
 block44:
     v77 = cast.struct<8> v6
     v78 = undefined
-    v79 = make_union 1, 7, v78
+    v79 = make_union 1, 8, v78
     v80 = call_virtual v77, 0(v79)
     jump block37(v80)
 block45:
@@ -1288,7 +1294,7 @@ block45:
 block46:
     v82 = cast.struct<9> v6
     v83 = undefined
-    v84 = make_union 1, 7, v83
+    v84 = make_union 1, 8, v83
     v85 = call_virtual v82, 0(v84)
     jump block37(v85)
 block47:
@@ -1587,7 +1593,7 @@ block43:
 block44:
     v78 = cast.struct<8> v6
     v79 = undefined
-    v80 = make_union 1, 7, v79
+    v80 = make_union 1, 8, v79
     v81 = call_virtual v78, 0(v80)
     jump block37(v81)
 block45:
@@ -1596,7 +1602,7 @@ block45:
 block46:
     v83 = cast.struct<9> v6
     v84 = undefined
-    v85 = make_union 1, 7, v84
+    v85 = make_union 1, 8, v84
     v86 = call_virtual v83, 0(v85)
     jump block37(v86)
 block47:
@@ -1746,7 +1752,7 @@ block9:
 block10:
     v42 = cast.struct<8> v22
     v43 = undefined
-    v44 = make_union 1, 7, v43
+    v44 = make_union 1, 8, v43
     v45 = call_virtual v42, 0(v44)
     jump block3(v45)
 block11:
@@ -1755,7 +1761,7 @@ block11:
 block12:
     v47 = cast.struct<9> v22
     v48 = undefined
-    v49 = make_union 1, 7, v48
+    v49 = make_union 1, 8, v48
     v50 = call_virtual v47, 0(v49)
     jump block3(v50)
 block13:
@@ -1948,7 +1954,7 @@ block63:
 block64:
     v141 = cast.struct<8> v89
     v142 = undefined
-    v143 = make_union 1, 7, v142
+    v143 = make_union 1, 8, v142
     v144 = call_virtual v141, 0(v143)
     jump block57(v144)
 block65:
@@ -1957,7 +1963,7 @@ block65:
 block66:
     v146 = cast.struct<9> v89
     v147 = undefined
-    v148 = make_union 1, 7, v147
+    v148 = make_union 1, 8, v147
     v149 = call_virtual v146, 0(v148)
     jump block57(v149)
 block67:
@@ -2152,7 +2158,7 @@ block121:
 block122:
     v238 = cast.struct<8> v181
     v239 = undefined
-    v240 = make_union 1, 7, v239
+    v240 = make_union 1, 8, v239
     v241 = call_virtual v238, 0(v240) unwind block110(v219)
     jump block115(v241)
 block123:
@@ -2161,7 +2167,7 @@ block123:
 block124:
     v243 = cast.struct<9> v181
     v244 = undefined
-    v245 = make_union 1, 7, v244
+    v245 = make_union 1, 8, v244
     v246 = call_virtual v243, 0(v245) unwind block110(v219)
     jump block115(v246)
 block125:
@@ -2264,7 +2270,7 @@ block152:
 block153:
     v293 = cast.struct<8> v181
     v294 = undefined
-    v295 = make_union 1, 7, v294
+    v295 = make_union 1, 8, v294
     v296 = call_virtual v293, 0(v295) unwind block110(v274)
     jump block146(v296)
 block154:
@@ -2273,7 +2279,7 @@ block154:
 block155:
     v298 = cast.struct<9> v181
     v299 = undefined
-    v300 = make_union 1, 7, v299
+    v300 = make_union 1, 8, v299
     v301 = call_virtual v298, 0(v300) unwind block110(v274)
     jump block146(v301)
 block156:
@@ -2583,7 +2589,7 @@ block215:
 block216:
     v489 = cast.struct<8> v421
     v490 = undefined
-    v491 = make_union 1, 7, v490
+    v491 = make_union 1, 8, v490
     v492 = call_virtual v489, 0(v491)
     jump block209(v492)
 block217:
@@ -2592,7 +2598,7 @@ block217:
 block218:
     v494 = cast.struct<9> v421
     v495 = undefined
-    v496 = make_union 1, 7, v495
+    v496 = make_union 1, 8, v495
     v497 = call_virtual v494, 0(v496)
     jump block209(v497)
 block219:
@@ -2806,7 +2812,7 @@ block269:
 block270:
     v606 = cast.struct<8> v536
     v607 = undefined
-    v608 = make_union 1, 7, v607
+    v608 = make_union 1, 8, v607
     v609 = call_virtual v606, 0(v608)
     jump block263(v609)
 block271:
@@ -2815,7 +2821,7 @@ block271:
 block272:
     v611 = cast.struct<9> v536
     v612 = undefined
-    v613 = make_union 1, 7, v612
+    v613 = make_union 1, 8, v612
     v614 = call_virtual v611, 0(v613)
     jump block263(v614)
 block273:
@@ -2988,7 +2994,7 @@ block321:
 block322:
     v687 = cast.struct<8> v638
     v688 = undefined
-    v689 = make_union 1, 7, v688
+    v689 = make_union 1, 8, v688
     v690 = call_virtual v687, 0(v689)
     jump block315(v690)
 block323:
@@ -2997,7 +3003,7 @@ block323:
 block324:
     v692 = cast.struct<9> v638
     v693 = undefined
-    v694 = make_union 1, 7, v693
+    v694 = make_union 1, 8, v693
     v695 = call_virtual v692, 0(v694)
     jump block315(v695)
 block325:
@@ -3325,7 +3331,7 @@ block53:
 block54:
     v92 = cast.struct<8> v20
     v93 = undefined
-    v94 = make_union 1, 7, v93
+    v94 = make_union 1, 8, v93
     v95 = call_virtual v92, 0(v94)
     jump block47(v95)
 block55:
@@ -3334,7 +3340,7 @@ block55:
 block56:
     v97 = cast.struct<9> v20
     v98 = undefined
-    v99 = make_union 1, 7, v98
+    v99 = make_union 1, 8, v98
     v100 = call_virtual v97, 0(v99)
     jump block47(v100)
 block57:
@@ -3898,7 +3904,7 @@ block53:
 block54:
     v92 = cast.struct<8> v20
     v93 = undefined
-    v94 = make_union 1, 7, v93
+    v94 = make_union 1, 8, v93
     v95 = call_virtual v92, 0(v94)
     jump block47(v95)
 block55:
@@ -3907,7 +3913,7 @@ block55:
 block56:
     v97 = cast.struct<9> v20
     v98 = undefined
-    v99 = make_union 1, 7, v98
+    v99 = make_union 1, 8, v98
     v100 = call_virtual v97, 0(v99)
     jump block47(v100)
 block57:
@@ -4644,7 +4650,7 @@ fn @"main.ts#Mapped<number, string>.next"(v0: struct<6>) -> ptr span(main.ts:66:
 block0:
     v1 = load_field v0, 0 span(67:18)
     v2 = undefined
-    v3 = make_union 1, 7, v2
+    v3 = make_union 1, 8, v2
     v4 = instance_of v1, struct<5>
     branch v4, block2, block3
 block1(v5: ptr):
@@ -4742,77 +4748,22 @@ block25:
     v47 = iconst.i1 0 span(68:67)
     store_field v46, 0, v47 span(68:59)
     v48 = load_field v0, 1 span(68:81)
-    v49 = instance_of v5, struct<17> span(68:93)
-    branch v49, block31, block32
-block26(v50: ptr):
-    return v50 span(68:5)
+    v49 = cast.struct<18> v5 span(68:93)
+    v50 = load_field v49, 1
+    v51 = call_indirect v48(v50) span(68:81)
+    store_field v46, 1, v51 span(68:59)
+    v52 = cast.ptr v46
+    jump block26(v52) span(68:12)
+block26(v53: ptr):
+    return v53 span(68:5)
 block27:
-    v51 = union_payload v8, 0 span(68:12)
-    jump block29(v51)
+    v54 = union_payload v8, 0 span(68:12)
+    jump block29(v54)
 block28:
-    v52 = iconst.i1 0
-    jump block29(v52)
-block29(v53: i1):
-    branch v53, block24, block25
-block30(v54: union<1>):
-    v55 = union_payload v54, 2 span(68:81)
-    v56 = call_indirect v48(v55)
-    store_field v46, 1, v56 span(68:59)
-    v57 = cast.ptr v46
-    jump block26(v57) span(68:12)
-block31:
-    v58 = cast.struct<17> v5 span(68:93)
-    v59 = load_field v58, 1
-    v60 = union_tag v59
-    switch v60, block38 [0: block33, 1: block34, 2: block35, 3: block36, 4: block37]
-block32:
-    v61 = instance_of v5, struct<18>
-    branch v61, block40, block41
-block33:
-    v62 = union_payload v59, 0
-    v63 = cast.ptr v62
-    v64 = make_union 1, 4, v63
-    jump block39(v64)
-block34:
-    v65 = union_payload v59, 1
-    v66 = cast.ptr v65
-    v67 = make_union 1, 4, v66
-    jump block39(v67)
-block35:
-    v68 = union_payload v59, 2
-    v69 = cast.ptr v68
-    v70 = make_union 1, 4, v69
-    jump block39(v70)
-block36:
-    v71 = union_payload v59, 3
-    v72 = cast.ptr v71
-    v73 = make_union 1, 4, v72
-    jump block39(v73)
-block37:
-    v74 = union_payload v59, 4
-    v75 = make_union 1, 5, v74
-    jump block39(v75)
-block38:
-    v76 = undefined
-    v77 = make_union 1, 7, v76
-    jump block39(v77)
-block39(v78: union<1>):
-    jump block30(v78)
-block40:
-    v79 = cast.struct<18> v5
-    v80 = load_field v79, 1
-    v81 = make_union 1, 2, v80
-    jump block30(v81)
-block41:
-    v82 = instance_of v5, struct<19>
-    branch v82, block42, block43
-block42:
-    v83 = cast.struct<19> v5
-    v84 = load_field v83, 1
-    v85 = make_union 1, 3, v84
-    jump block30(v85)
-block43:
-    unreachable
+    v55 = iconst.i1 0
+    jump block29(v55)
+block29(v56: i1):
+    branch v56, block24, block25
 }
 
 fn @"main.ts#Mapped<number, string>.[Symbol.iterator]"(v0: struct<6>) -> ptr span(main.ts:71:3) {
@@ -4838,7 +4789,7 @@ fn @"main.ts#Mapped<[string, number], string>.next"(v0: struct<7>) -> ptr span(m
 block0:
     v1 = load_field v0, 0 span(67:18)
     v2 = undefined
-    v3 = make_union 1, 7, v2
+    v3 = make_union 1, 8, v2
     v4 = instance_of v1, struct<5>
     branch v4, block2, block3
 block1(v5: ptr):
@@ -4936,47 +4887,22 @@ block25:
     v47 = iconst.i1 0 span(68:67)
     store_field v46, 0, v47 span(68:59)
     v48 = load_field v0, 1 span(68:81)
-    v49 = instance_of v5, struct<20> span(68:93)
-    branch v49, block31, block32
-block26(v50: ptr):
-    return v50 span(68:5)
+    v49 = cast.struct<20> v5 span(68:93)
+    v50 = load_field v49, 1
+    v51 = call_indirect v48(v50) span(68:81)
+    store_field v46, 1, v51 span(68:59)
+    v52 = cast.ptr v46
+    jump block26(v52) span(68:12)
+block26(v53: ptr):
+    return v53 span(68:5)
 block27:
-    v51 = union_payload v8, 0 span(68:12)
-    jump block29(v51)
+    v54 = union_payload v8, 0 span(68:12)
+    jump block29(v54)
 block28:
-    v52 = iconst.i1 0
-    jump block29(v52)
-block29(v53: i1):
-    branch v53, block24, block25
-block30(v54: union<12>):
-    v55 = union_payload v54, 0 span(68:81)
-    v56 = call_indirect v48(v55)
-    store_field v46, 1, v56 span(68:59)
-    v57 = cast.ptr v46
-    jump block26(v57) span(68:12)
-block31:
-    v58 = cast.struct<20> v5 span(68:93)
-    v59 = load_field v58, 1
-    v60 = make_union 12, 0, v59
-    jump block30(v60)
-block32:
-    v61 = instance_of v5, struct<18>
-    branch v61, block33, block34
-block33:
-    v62 = cast.struct<18> v5
-    v63 = load_field v62, 1
-    v64 = make_union 12, 3, v63
-    jump block30(v64)
-block34:
-    v65 = instance_of v5, struct<19>
-    branch v65, block35, block36
-block35:
-    v66 = cast.struct<19> v5
-    v67 = load_field v66, 1
-    v68 = make_union 12, 4, v67
-    jump block30(v68)
-block36:
-    unreachable
+    v55 = iconst.i1 0
+    jump block29(v55)
+block29(v56: i1):
+    branch v56, block24, block25
 }
 
 fn @"main.ts#Mapped<[string, number], string>.[Symbol.iterator]"(v0: struct<7>) -> ptr span(main.ts:71:3) {

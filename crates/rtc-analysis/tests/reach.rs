@@ -161,6 +161,7 @@ fn classes_and_functions_written_as_values_are_reached_where_they_are_written() 
         "module rt:lang/iterator.ts",
         "module rt:lang/math.ts",
         "module rt:lang/native.ts",
+        "module rt:lang/symbol.ts",
         "nested",
         "new Error",
         "new Made",

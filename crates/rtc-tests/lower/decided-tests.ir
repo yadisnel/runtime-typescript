@@ -12,6 +12,13 @@ fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/symbol.ts"
+file "rt:lang/symbol.ts"
+
+fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -517,7 +524,7 @@ shape 6 "@object.5" {  }
 shape 7 "@object.6" { cause: ptr }
 union 0 = ptr | undefined
 union 1 = str | undefined
-union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 2 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
@@ -752,7 +759,7 @@ block3(v7: ptr):
 
 fn @main.ts#wrapped(v0: union<0>) -> str span(main.ts:36:1) {
     local cause v0
-    local error v30
+    local error v31
 block0:
     v1 = alloc_stack struct<5> span(37:17)
     v2 = undefined
@@ -781,7 +788,7 @@ block2:
 block3(v17: union<2>):
     v18 = make_union 1, 0, v6 span(37:17)
     v19 = union_tag v17
-    switch v19, block11 [0: block4, 1: block5, 2: block6, 3: block7, 4: block8, 5: block9, 6: block10]
+    switch v19, block12 [0: block4, 1: block5, 2: block6, 3: block7, 4: block8, 5: block9, 6: block10, 7: block11]
 block4:
     v20 = union_payload v17, 0
     unreachable
@@ -797,37 +804,40 @@ block7:
 block8:
     v24 = union_payload v17, 4
     v25 = make_union 0, 0, v24
-    jump block12(v25)
+    jump block13(v25)
 block9:
     v26 = union_payload v17, 5
     unreachable
 block10:
+    v27 = union_payload v17, 6
     unreachable
 block11:
-    v27 = undefined
-    v28 = make_union 0, 1, v27
-    jump block12(v28)
-block12(v29: union<0>):
-    call @"rt:errors.ts#TypeError.@constructor"(v1, v18, v29)
-    v30 = cast.ptr v1
-    v31 = cast.struct<0> v30 span(38:10)
-    v32 = load_field v31, 2
-    v33 = union_tag v32
-    v34 = iconst.i32 1
-    v35 = icmp.eq v33, v34
-    branch v35, block13, block14
-block13:
-    v36 = strconst "no cause" span(38:38)
-    jump block15(v36) span(38:10)
+    unreachable
+block12:
+    v28 = undefined
+    v29 = make_union 0, 1, v28
+    jump block13(v29)
+block13(v30: union<0>):
+    call @"rt:errors.ts#TypeError.@constructor"(v1, v18, v30)
+    v31 = cast.ptr v1
+    v32 = cast.struct<0> v31 span(38:10)
+    v33 = load_field v32, 2
+    v34 = union_tag v33
+    v35 = iconst.i32 1
+    v36 = icmp.eq v34, v35
+    branch v36, block14, block15
 block14:
-    v37 = cast.struct<0> v30 span(38:51)
-    v38 = load_field v37, 2
-    v39 = union_payload v38, 0
-    v40 = cast.struct<0> v39
-    v41 = load_field v40, 1
-    jump block15(v41) span(38:10)
-block15(v42: str):
-    return v42 span(38:3)
+    v37 = strconst "no cause" span(38:38)
+    jump block16(v37) span(38:10)
+block15:
+    v38 = cast.struct<0> v31 span(38:51)
+    v39 = load_field v38, 2
+    v40 = union_payload v39, 0
+    v41 = cast.struct<0> v40
+    v42 = load_field v41, 1
+    jump block16(v42) span(38:10)
+block16(v43: str):
+    return v43 span(38:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:41:8) {
@@ -966,7 +976,7 @@ block5:
 block6(v89: ptr):
     v90 = make_union 2, 4, v89 span(49:14)
     v91 = union_tag v90 span(50:18)
-    switch v91, block22 [0: block15, 1: block16, 2: block17, 3: block18, 4: block19, 5: block20, 6: block21]
+    switch v91, block23 [0: block15, 1: block16, 2: block17, 3: block18, 4: block19, 5: block20, 6: block21, 7: block22]
 block7(v92: f64):
     v93 = iconst.i32 10 span(48:18)
     v94 = iconst.i8 1
@@ -1015,35 +1025,39 @@ block14(v117: str):
 block15:
     v120 = union_payload v90, 0 span(50:18)
     v121 = iconst.i1 0
-    jump block23(v121)
+    jump block24(v121)
 block16:
     v122 = union_payload v90, 1
     v123 = iconst.i1 0
-    jump block23(v123)
+    jump block24(v123)
 block17:
     v124 = union_payload v90, 2
     v125 = iconst.i1 0
-    jump block23(v125)
+    jump block24(v125)
 block18:
     v126 = union_payload v90, 3
     v127 = iconst.i1 0
-    jump block23(v127)
+    jump block24(v127)
 block19:
     v128 = union_payload v90, 4
     v129 = instance_of v128, struct<1>
-    jump block23(v129)
+    jump block24(v129)
 block20:
     v130 = union_payload v90, 5
     v131 = iconst.i1 0
-    jump block23(v131)
+    jump block24(v131)
 block21:
-    v132 = iconst.i1 0
-    jump block23(v132)
-block22:
+    v132 = union_payload v90, 6
     v133 = iconst.i1 0
-    jump block23(v133)
-block23(v134: i1):
-    branch v134, block12, block13
+    jump block24(v133)
+block22:
+    v134 = iconst.i1 0
+    jump block24(v134)
+block23:
+    v135 = iconst.i1 0
+    jump block24(v135)
+block24(v136: i1):
+    branch v136, block12, block13
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: ptr) -> str span(main.ts:43:82) {

@@ -124,6 +124,7 @@ impl FunctionCx<'_, '_> {
             }
             ("retyped", [value]) => self.retyped(value, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
+            ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
             (
                 "keysOf" | "valuesOf" | "shownOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue",
                 [value],

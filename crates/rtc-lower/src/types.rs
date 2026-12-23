@@ -137,6 +137,7 @@ impl ModuleCx<'_> {
             Checked::Native(native) => ir_type(native),
             Checked::String | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
+            Checked::Symbol => Type::Symbol,
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.
             Checked::Unknown | Checked::Error => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
@@ -185,6 +186,7 @@ impl ModuleCx<'_> {
             well_known::STRING => Type::Str,
             well_known::BOOLEAN => Type::I1,
             well_known::BIGINT => Type::BigInt,
+            well_known::SYMBOL => Type::Symbol,
             _ => Type::F64,
         });
         let members: Vec<Type> = [Type::Ptr].into_iter().chain(held).collect();
@@ -404,8 +406,8 @@ impl ModuleCx<'_> {
     /// The type of a value whose type is not known: a union with a member for each way to hold one. An object is a
     /// `ptr`, and a function has a signature that no function of the program has, since nothing can call it.
     pub fn unknown(&mut self) -> Type {
-        let members =
-            [Type::I1, Type::F64, Type::Str, Type::BigInt, Type::Ptr, any_closure(), Type::Null, Type::Undefined];
+        let values = [Type::I1, Type::F64, Type::Str, Type::BigInt, Type::Symbol, Type::Ptr, any_closure()];
+        let members: Vec<Type> = values.into_iter().chain([Type::Null, Type::Undefined]).collect();
         self.union(&members)
     }
 

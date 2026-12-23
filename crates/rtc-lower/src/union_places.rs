@@ -11,7 +11,9 @@ use rtc_types::lists::has_member;
 use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
 use crate::operators::type_name;
+use crate::shape_walk::array_index;
 use crate::ssa::index;
+use crate::symbols::DESCRIPTION;
 
 /// The name of the length of a list.
 const LENGTH: &str = "length";
@@ -31,6 +33,7 @@ fn primitive(ty: &Type) -> Option<TypeId> {
         Type::F64 => Some(well_known::NUMBER),
         Type::I1 => Some(well_known::BOOLEAN),
         Type::BigInt => Some(well_known::BIGINT),
+        Type::Symbol => Some(well_known::SYMBOL),
         _ => None,
     }
 }
@@ -71,6 +74,7 @@ impl FunctionCx<'_, '_> {
         let at = match (part, &ty, size) {
             (Part::Named(name), Type::Array(_), _) if name == LENGTH => return Ok(Reference::Length(object)),
             (Part::Named(name), Type::Str, _) if name == LENGTH => return Ok(Reference::TextLength(object)),
+            (Part::Named(name), Type::Symbol, _) if name == DESCRIPTION => return Ok(self.description(object)),
             (Part::Named(name), _, Some(size)) if name == LENGTH => return Ok(Reference::Size(size)),
             (Part::Named(name), _, Some(size)) => {
                 let Some(position) = (0..size).find(|at| at.to_string() == *name) else {
@@ -108,9 +112,12 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The value of `part` in `object`, one of the ways to hold a value of the types `receivers`. A primitive lacks the
-    /// members that an interface says are optional.
+    /// members that an interface says are optional; a text has its units, whose names are their numbers.
     fn load_in(&mut self, object: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Value> {
-        if let (Part::Named(name), Some(primitive)) = (part, primitive(&self.ty(object)))
+        let ty = self.ty(object);
+        let is_unit = |name: &str| ty == Type::Str && array_index(name).is_some();
+        if let (Part::Named(name), Some(primitive)) = (part, primitive(&ty))
+            && !is_unit(name)
             && !has_member(&mut self.cx.shared.types.borrow_mut(), primitive, name)
         {
             return Ok(self.undefined());
