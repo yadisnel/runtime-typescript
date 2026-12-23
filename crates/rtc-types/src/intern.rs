@@ -317,6 +317,17 @@ type Substitution = Vec<(u32, TypeId)>;
 /// The number of the first type parameter a substitution renamed; those the program declares count up from zero.
 const FIRST_RENAMED: u32 = 1 << 31;
 
+/// The types of the library that declare the members of values of the language, once it is open.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct ValueTypes {
+    /// The generic `Array`.
+    pub array: Option<u32>,
+    /// The generic `ReadonlyArray`.
+    pub readonly_array: Option<u32>,
+    /// The type `String`.
+    pub string: Option<TypeId>,
+}
+
 /// The table of interned types.
 #[derive(Clone, Debug)]
 pub struct Interner {
@@ -341,6 +352,8 @@ pub struct Interner {
     generics: Vec<GenericDef>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
+    /// The library's `Array`, `ReadonlyArray` and `String`, whose members the values of the language have.
+    values: ValueTypes,
     /// The library's `Promise` and `PromiseLike`.
     promises: Vec<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
@@ -398,6 +411,7 @@ impl Default for Interner {
             opened: HashMap::new(),
             generics: Vec::new(),
             iterable: None,
+            values: ValueTypes::default(),
             promises: Vec::new(),
             class_shapes: HashMap::new(),
             orders: HashMap::new(),
@@ -867,6 +881,33 @@ impl Interner {
             return false;
         };
         !own.is_empty() && own.iter().map(|p| &p.name).eq(other.iter().map(|p| &p.name))
+    }
+
+    /// Records the types of the library that declare the members of arrays and strings.
+    pub(crate) fn set_value_types(&mut self, values: ValueTypes) {
+        self.values = values;
+    }
+
+    /// The type of the member `name` of `source`, an array, a tuple or a string, as the library declares it.
+    pub(crate) fn declared_member(&mut self, source: TypeId, name: &str) -> Option<TypeId> {
+        let (element, readonly) = match self.get(source).clone() {
+            Type::Array { element, readonly } => (element, readonly),
+            Type::Tuple { elements, readonly, .. } => (self.union(&elements), readonly),
+            Type::String | Type::StringLiteral(_) => {
+                let string = self.values.string?;
+                return self.member_of(string, name);
+            }
+            _ => return None,
+        };
+        let generic = if readonly { self.values.readonly_array } else { self.values.array }?;
+        let array = self.intern(Type::Instance { generic, args: vec![element] });
+        self.member_of(array, name)
+    }
+
+    fn member_of(&mut self, ty: TypeId, name: &str) -> Option<TypeId> {
+        let object = self.expand_once(ty);
+        let Type::Object { properties, .. } = self.get(object) else { return None };
+        properties.iter().find(|property| property.name == name).map(|property| property.ty)
     }
 
     /// Records which generic is the library's `Iterable`.

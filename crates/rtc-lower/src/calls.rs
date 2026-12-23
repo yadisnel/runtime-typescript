@@ -242,6 +242,11 @@ impl FunctionCx<'_, '_> {
         ready: impl Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         let name = written_name(&member.prop);
+        if let Some(name) = &name
+            && let Some(value) = self.call_by_kind((member, name), object, callee, arguments, &ready)?
+        {
+            return Ok(value);
+        }
         if let (Type::Array(element), Some(name)) = (self.ty(object), &name)
             && name.parse::<f64>().is_err()
         {
@@ -261,7 +266,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The call of the function in `place`, a member.
-    fn call_place(
+    pub fn call_place(
         &mut self,
         place: &Reference,
         span: Span,
@@ -307,7 +312,13 @@ impl FunctionCx<'_, '_> {
         Ok(self.call_op(Op::CallIndirect { closure, args }, signature.ret.clone()))
     }
 
-    fn array_method(&mut self, array: Value, element: &Type, name: &str, arguments: &Arguments<'_>) -> Lower<Value> {
+    pub fn array_method(
+        &mut self,
+        array: Value,
+        element: &Type,
+        name: &str,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
         if name != "push" {
             return self.fail(arguments.span, format!("the method `{name}` of an array"));
         }
@@ -343,7 +354,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The same, after `first`, the value of the first argument when the call has it already.
-    fn args_after(
+    pub fn args_after(
         &mut self,
         first: Option<Value>,
         arguments: &Arguments<'_>,

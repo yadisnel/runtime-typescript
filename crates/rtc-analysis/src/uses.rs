@@ -47,6 +47,12 @@ impl<'p> CallSite<'p> {
         }
     }
 
+    /// Where it is written.
+    #[must_use]
+    pub fn span(&self) -> Span {
+        self.node.span()
+    }
+
     /// Whether it is `super(…)`.
     #[must_use]
     pub fn is_super(&self) -> bool {

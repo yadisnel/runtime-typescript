@@ -460,8 +460,9 @@ impl FunctionCx<'_, '_> {
                 return Ok(());
             }
             At::Length(_) => {
-                self.refuse_for_lists("a write of the length of an object that may be a list".to_owned(), span);
-                self.body.end(Op::Unreachable);
+                let value = self.fitted(value, &Type::F64, span)?;
+                let list = self.listed(slot.object, true);
+                self.write_length(list, value);
                 return Ok(());
             }
         }

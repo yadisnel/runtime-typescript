@@ -2,7 +2,7 @@
 //! the place of each call of it.
 
 use rtc_swc::ast::{CallExpr, Callee, Expr, OptChainBase};
-use rtc_types::intern::well_known;
+use rtc_types::intern::{Type, well_known};
 use rtc_types::ir::Program;
 use rtc_types::walk::{Visit, walk_expr, walk_module};
 use rtc_types::{File, check, text_of};
@@ -139,4 +139,52 @@ fn a_program_with_errors_keeps_its_calls() {
     let checked = check(&[File { name: "main.ts", text: "export const n: string = [1].at(0);\n" }]);
     assert_eq!(checked.diagnostics.len(), 1);
     assert_eq!((names(&checked.program), calls(&checked.program)), (vec!["main.ts"], vec![call(".", 1, 0)]));
+}
+
+/// The kinds of receiver that the calls in `body` of a member of `value`, of type `ty`, have a function for.
+fn kinds(ty: &str, body: &str) -> Vec<&'static str> {
+    struct Spans(Vec<rtc_swc::common::Span>);
+    impl<'a> Visit<'a> for Spans {
+        fn expr(&mut self, expr: &'a Expr) {
+            if let Expr::Call(call) = expr {
+                self.0.push(call.span);
+            }
+            walk_expr(self, expr);
+        }
+    }
+    let program = checked(&format!("export function f(value: {ty}): unknown {{\n  return {body};\n}}\n"));
+    let mut spans = Spans(Vec::new());
+    walk_module(&mut spans, &program.module(0).expect("main.ts").ast);
+    let calls = spans.0.into_iter().flat_map(|span| program.kinds_at(0, span));
+    let kind = |receiver| match program.types.get(receiver) {
+        Type::Array { element: well_known::UNKNOWN, .. } => "a list",
+        Type::Array { .. } => "an array",
+        Type::String => "string",
+        Type::Number => "number",
+        _ => "other",
+    };
+    calls.map(|call| kind(call.receiver)).collect()
+}
+
+#[test]
+fn a_call_keeps_what_each_kind_of_receiver_runs() {
+    let cases: [(&str, &str, &[&str]); 9] = [
+        (
+            "string | string[] | { includes(x: string): boolean; own: 1 }",
+            "value.includes(\"a\")",
+            &["string", "an array"],
+        ),
+        ("{ includes(x: string): boolean }", "value.includes(\"a\")", &["a list", "string"]),
+        ("{ push(x: string): number }", "value.push(\"a\")", &["a list"]),
+        ("{ at(i: number): number | undefined }", "value.at(0)", &["a list"]),
+        // No array gives a number for every position.
+        ("{ at(i: number): number }", "value.at(0)", &[]),
+        ("{ find(id: string): string }", "value.find(\"a\")", &[]),
+        ("{ slice(from: number): unknown; name: string }", "value.slice(1)", &[]),
+        ("{ indexOf: (x: string) => number }", "value.indexOf(\"a\")", &["a list", "string"]),
+        ("{ toFixed(digits: number): string }", "value.toFixed(1)", &["number"]),
+    ];
+    for (ty, body, expected) in cases {
+        assert_eq!(kinds(ty, body), expected, "{ty}");
+    }
 }

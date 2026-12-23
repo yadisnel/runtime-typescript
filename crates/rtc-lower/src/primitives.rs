@@ -111,7 +111,7 @@ impl FunctionCx<'_, '_> {
                 return of_text(f);
             }
             let value = f.returned(object, (key, member), &[], span)?;
-            if f.ty(value).is_object() { of_text(f) } else { then(f, value) }
+            f.unless_object(value, result, then, &of_text)
         };
         self.by_class(object, &holders, (result, span), of_method, |f| {
             f.by_property(object, (types, VALUE_OF, hint), (result, span), then, &of_text)
@@ -120,6 +120,31 @@ impl FunctionCx<'_, '_> {
 
     fn derives_from_date(&self, key: ClassKey) -> bool {
         self.cx.shared.instances.ancestry(key).iter().any(|key| self.is_date(*key))
+    }
+
+    /// What `then` makes of `value` when it is a primitive, and what `other` makes when it is an object. An object type
+    /// may admit both: a string has every member of `{ valueOf(): unknown }`.
+    fn unless_object(
+        &mut self,
+        value: Value,
+        result: &Type,
+        then: Then<'_>,
+        other: &dyn Fn(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let ty = self.ty(value);
+        if ty.is_object() {
+            return other(self);
+        }
+        if !self.cx.members(&ty).iter().any(Type::is_object) {
+            return then(self, value);
+        }
+        self.per_member(
+            value,
+            result,
+            |f, inner, member| {
+                if member.is_object() { other(f).map(Some) } else { then(f, inner).map(Some) }
+            },
+        )
     }
 
     /// What the method `member` of `object`, of the class `key` or of one that extends it, returns.
@@ -155,8 +180,7 @@ impl FunctionCx<'_, '_> {
                 args.push(f.convert(value, ty, span)?);
             }
             let value = f.call_op(Op::CallIndirect { closure, args }, signature.ret);
-            let made = if f.ty(value).is_object() { other(f) } else { then(f, value) };
-            made.map(Some)
+            f.unless_object(value, result, then, other).map(Some)
         })
     }
 }

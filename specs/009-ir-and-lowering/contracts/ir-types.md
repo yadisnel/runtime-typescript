@@ -27,7 +27,9 @@ The IR says what a union holds and 010 says how it is laid out: `union 0 = struc
 
 A value of an object type is a `ptr`, since object types are structural and one of them admits objects of several
 shapes. A field is reached through a `cast` to a shape that has it, which says that the object keeps the field at the
-place that shape gives it. When the shapes of a type disagree (`ByShape` in 008), the code asks with `instance_of`.
+place that shape gives it. When the shapes of a type disagree (`ByShape` in 008), the code asks with `instance_of`. An
+object type that also takes a primitive is a union of `ptr` with the type of each one it takes: `{ length: number }` is
+`ptr | str`.
 
 A value of type `unknown` is a union with a member for each way to hold a value: `bigint | closure<(rawptr) -> void> | f64
 | i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function

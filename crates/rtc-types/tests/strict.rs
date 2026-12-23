@@ -329,7 +329,12 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const shared: unknown = Symbol.for(\"k\");\n", "strict::symbol", 1, 32),
     ("export const own: unique symbol = Symbol();\n", "", 0, 0),
     ("const extra = { b: 2 };\nexport const merged: unknown = Object.assign({ a: 1 }, extra);\n", "", 0, 0),
-    ("declare const sizes: number[];\nexport const spread: number[] = new Array(...sizes);\n", "strict::array-holes", 2, 33),
+    (
+        "declare const sizes: number[];\nexport const spread: number[] = new Array(...sizes);\n",
+        "strict::array-holes",
+        2,
+        33,
+    ),
     ("export const pairs: number[] = new Array(1, 2);\n", "", 0, 0),
     ("export const named: string[] = new Array(\"a\");\n", "", 0, 0),
     ("declare const o: { __proto__: object | null };\no.__proto__ = null;\n", "strict::prototype", 2, 1),
