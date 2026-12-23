@@ -10,6 +10,9 @@ publish.workspace = true
 
 [dependencies]
 rt-abi = { path = "../rt-abi" }
+rt-cldr = { path = "../rt-cldr" }
+rt-collation = { path = "../rt-collation" }
+rt-std-lang = { path = "../rt-std-lang" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }
 rtc-codegen-common = { path = "../rtc-codegen-common" }

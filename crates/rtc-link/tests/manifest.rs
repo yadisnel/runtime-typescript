@@ -195,6 +195,7 @@ fn the_licenses_are_the_ones_of_what_the_program_links() {
         [
             "rt",
             "rt-cldr",
+            "rt-collation",
             "rt-engine",
             "rt-engine",
             "rt-libm",

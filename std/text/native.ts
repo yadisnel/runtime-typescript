@@ -14,8 +14,8 @@ export declare function shownOf<Self, Held>(value: Self): Held[];
 /** What a code point is in a word: 0 nothing, 1 a letter, 2 a capital, 3 a number and 4 a mark. */
 export declare function textClass(point: number): number;
 export declare function textFold(text: string): string;
-/** The graphemes of a text, or its words and what is between them. */
-export declare function textSegments(text: string, words: boolean): string[];
+/** The graphemes (0) of a text, or its words and what is between them (1). */
+export declare function textSegments(text: string, granularity: number): string[];
 /** A word in title case, by the rules of a locale or of none when `tag` is empty. */
 export declare function textTitle(word: string, tag: string): string;
 /** A text with the characters of each reference of HTML in its place. */

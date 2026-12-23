@@ -31,7 +31,6 @@ fn assert_reasons(cases: &[(&str, &str, &str)]) {
 #[test]
 fn a_construct_without_a_rule_is_named() {
     let cases = [
-        ("a: number[]", "a.toLocaleString();", "the method `toLocaleString` of an array"),
         (
             "a: { n: number }",
             "const o = { n: 1 }; const b: { n: number | string } = o; b.n = \"x\";",
@@ -55,7 +54,6 @@ fn a_construct_without_a_rule_is_named() {
             "a class without this static method as its receiver",
         ),
         ("n: number", "enum E { A = 0 / 0 } E[n];", "the names of an enum with a `NaN`"),
-        ("s: string", "s.localeCompare(s);", "this member of a string"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function as a value"),
         ("", "const o = { m<T>(t: T): T { return t; } }; o.m(1);", "a generic function as a value"),
@@ -114,7 +112,7 @@ fn a_class_without_a_rule_is_named() {
 
 #[test]
 fn only_the_function_with_the_construct_is_left_out() {
-    let text = "export function bad(): void {\n  const inner = () => 1;\n  inner();\n  `a`.localeCompare(`a`);\n}\nexport function good(): number {\n  return 1;\n}\n";
+    let text = "export function bad(): void {\n  const inner = () => 1;\n  inner();\n  new SharedArrayBuffer(8);\n}\nexport function good(): number {\n  return 1;\n}\n";
     let lowered = lowered(text, Options::default());
     let module = &lowered.program.modules[0];
     let names: Vec<&str> = module.functions.iter().map(|f| f.name.as_str()).collect();

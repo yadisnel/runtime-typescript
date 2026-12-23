@@ -119,6 +119,26 @@ pub fn is_space(c: char) -> bool {
     (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
 }
 
+/// The number that `digits` write in `radix`, a power of two, rounded once: to the nearest double, and to the even one
+/// of two at the same distance. None when they are not digits of it.
+fn power_of_two_digits(digits: &str, radix: u32) -> Option<f64> {
+    /// A number from here on has more bits than a double, and room for one more digit.
+    const ENOUGH: u64 = 1 << 58;
+    let bits = radix.trailing_zeros();
+    let (mut high, mut dropped, mut has_rest) = (0u64, 0i32, false);
+    for c in digits.chars() {
+        let digit = c.to_digit(radix)?;
+        if high < ENOUGH {
+            high = high << bits | u64::from(digit);
+        } else {
+            dropped = dropped.saturating_add(i32::try_from(bits).ok()?);
+            has_rest |= digit != 0;
+        }
+    }
+    let rounded = (high | u64::from(has_rest)) as f64;
+    (!digits.is_empty()).then(|| if dropped == 0 { rounded } else { rounded * 2f64.powi(dropped) })
+}
+
 /// `ToNumber` of a string.
 pub fn parse(s: &str) -> f64 {
     let t = s.trim_matches(is_space);
@@ -127,15 +147,7 @@ pub fn parse(s: &str) -> f64 {
     }
     for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
         if let Some(rest) = t.strip_prefix(prefix) {
-            if rest.is_empty() {
-                return f64::NAN;
-            }
-            let mut v = 0f64;
-            for c in rest.chars() {
-                let Some(d) = c.to_digit(radix) else { return f64::NAN };
-                v = v * f64::from(radix) + f64::from(d);
-            }
-            return v;
+            return power_of_two_digits(rest, radix).unwrap_or(f64::NAN);
         }
     }
     match t {

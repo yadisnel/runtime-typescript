@@ -58,6 +58,7 @@ fn text(module: &Module, ty: &Type) -> String {
         Type::RawPtr => named("address"),
         Type::Str => named("string"),
         Type::BigInt => named("bigint"),
+        Type::Decimal => named("decimal"),
         Type::Symbol => named("symbol"),
         Type::Null => named("null"),
         Type::Undefined => named("undefined"),

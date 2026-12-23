@@ -321,9 +321,14 @@ impl FunctionCx<'_, '_> {
     }
 
     fn has_key(&mut self, object: Value, key: &Key, of: (&[TypeId], Span)) -> Lower<Value> {
+        if self.cx.is_view(&self.ty(object)) {
+            // The question is of the list and not of its view.
+            let seen = self.seen_through(object);
+            return self.has_key(seen, key, of);
+        }
         match self.ty(object) {
             Type::Union(_) => self.per_member(object, &Type::I1, |f, inner, member| {
-                let has_keys = member.is_object() || matches!(member, Type::Closure(_));
+                let has_keys = member.is_object() || matches!(member, Type::Closure(_) | Type::Str);
                 if has_keys { f.has_key(inner, key, of).map(Some) } else { Ok(None) }
             }),
             Type::Array(_) => {
@@ -337,6 +342,11 @@ impl FunctionCx<'_, '_> {
             }
             Type::Struct(_) | Type::Ptr => self.object_has_key(object, key, of),
             Type::Closure(_) => Ok(self.function_has_key(key)),
+            // Only an `Iterable` that is a text gets here, and `in` takes objects.
+            Type::Str => {
+                self.is_no("object");
+                Ok(self.never(Type::I1))
+            }
             ty => self.fail(of.1, format!("`in` on a value of type {ty}")),
         }
     }

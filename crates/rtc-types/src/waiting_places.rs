@@ -88,7 +88,9 @@ impl Checker {
     pub(crate) fn with_named_type<R>(&mut self, name: &str, ty: TypeId, read: impl FnOnce(&mut Self) -> R) -> R {
         self.push_scope();
         self.declare_type(name, ty);
+        self.declared.substituted.push(name.to_owned());
         let result = read(self);
+        self.declared.substituted.pop();
         self.pop_scope();
         result
     }

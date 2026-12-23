@@ -1,4 +1,5 @@
 import { localeChecked, textClass, textSegments, textTitle } from "./native.ts";
+import { WORDS } from "./unicode.ts";
 
 // The classes of `textClass`.
 const NOTHING = 0;
@@ -63,5 +64,5 @@ export function kebabCase(s: string): string {
 /** Each word of `s` with a capital and the rest in lower case, by the rules of `locale`. */
 export function titleCase(s: string, locale?: string): string {
   const tag = locale === undefined ? "" : localeChecked(locale);
-  return textSegments(s, true).map((segment) => textTitle(segment, tag)).join("");
+  return textSegments(s, WORDS).map((segment) => textTitle(segment, tag)).join("");
 }

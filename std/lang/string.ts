@@ -4,6 +4,7 @@
 //
 // An index becomes a whole number when the runtime takes it, 0 for a NaN.
 
+import { comparedTexts } from "./intl.ts";
 import {
   integer,
   localeChecked,
@@ -193,6 +194,15 @@ function preferred(locales?: string | string[]): string {
   return first ?? "";
 }
 
+export function localeCompare(
+  self: string,
+  that: string,
+  locales?: Intl.LocalesArgument,
+  options?: Intl.CollatorOptions,
+): number {
+  return comparedTexts(self, that, locales, options);
+}
+
 export function toLocaleLowerCase(self: string, locales?: string | string[]): string {
   return stringToLocaleCase(self, preferred(locales), false);
 }
@@ -230,5 +240,9 @@ export function trimStart(self: string): string {
 }
 
 export function valueOf(self: string): string {
+  return self;
+}
+
+export function toLocaleString(self: string): string {
   return self;
 }

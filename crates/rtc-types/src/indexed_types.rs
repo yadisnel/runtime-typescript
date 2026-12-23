@@ -1,6 +1,7 @@
 //! Indexed access types that wait for a type parameter (007 FR-001): `T[K]` is a type of its own until an instantiation
 //! gives its parts. It is read as what its constraints give, and takes what every property it may name takes.
 
+use rtc_swc::ast::TsType;
 use rtc_swc::common::Span;
 
 use crate::binder::Checker;
@@ -84,12 +85,30 @@ impl Checker {
         if [object, index].contains(&well_known::ERROR) || !(self.types.waits(object) || self.types.waits(index)) {
             return;
         }
-        let keys = self.keyof(object);
+        let keys = self.keys_written(object);
         if keys == well_known::ERROR || self.assignable(index, keys) {
             return;
         }
         let (index, object) = (self.types.display(index), self.types.display(object));
         self.report_official(2536, at, format!("Type '{index}' cannot be used to index type '{object}'."));
+    }
+
+    /// `keyof object`, also of a mapped type that waits and of which only what is written is known yet, as while the
+    /// declarations are read.
+    fn keys_written(&mut self, object: TypeId) -> TypeId {
+        let expanded = self.types.expand(object);
+        let Type::Utility { name, args } = self.types.get(expanded).clone() else { return self.keyof(object) };
+        if self.types.template(expanded).is_some() || !crate::waiting_places::waits_at_place(&name) {
+            return self.keyof(object);
+        }
+        let template = self.at_place(&name, &args, |checker, written| match written {
+            TsType::TsMappedType(mapped) => checker.mapped_template(mapped, &name),
+            _ => None,
+        });
+        match template.flatten() {
+            Some(template) => self.keys_given(&template),
+            None => self.keyof(object),
+        }
     }
 
     /// `object[index]` of a value: the error type when nothing can be told of it yet.
@@ -137,7 +156,29 @@ impl Checker {
             });
             return found.collect();
         }
+        if matches!(self.types.get(object), Type::Array { .. }) || self.types.get(object).is_text() {
+            let at = |c: &mut Self, key: &String| {
+                if key.parse::<f64>().is_ok() { Some(c.element_of(object)) } else { c.property(object, key) }
+            };
+            return keys.iter().filter_map(|key| at(self, key)).collect();
+        }
         keys.iter().filter_map(|key| self.property(object, key)).collect()
+    }
+
+    /// Whether `index` may be any key of a type that is not known, which may have more than its constraint.
+    fn is_open_key(&self, index: TypeId) -> bool {
+        match self.types.get(index) {
+            Type::Param(param) => self.types.constraint(*param).is_some_and(|bound| self.is_open_key(bound)),
+            Type::Utility { name, args } => name == KEYOF && self.types.waits(args[0]),
+            Type::Union(members) => members.iter().any(|member| self.is_open_key(*member)),
+            Type::Intersection(members) => {
+                let is_kind = |ty: &TypeId| matches!(*ty, well_known::STRING | well_known::NUMBER | well_known::SYMBOL);
+                // `keyof T & string` leaves out the keys that are no strings, and `keyof T & "a"` all but one.
+                let mut others = members.iter().filter(|member| !is_kind(member));
+                others.all(|member| self.is_open_key(*member))
+            }
+            _ => false,
+        }
     }
 
     fn bounds_of(&mut self, object: TypeId, index: TypeId) -> Bounds {
@@ -150,30 +191,28 @@ impl Checker {
         if self.is_bare(object) {
             return Bounds { read: well_known::UNKNOWN, write: well_known::NEVER };
         }
-        if self.is_every_key(index)
+        if self.is_open_key(index)
             && let Some(bounds) = self.bounds_of_list(object)
         {
             return bounds;
         }
-        let index = self.constraint_of(index);
         // What a mapped type gives for `K` is its template with `K`, which rt does not keep.
         if self.declared.mapped_objects.contains(&object) {
             return OPEN;
         }
+        if object != well_known::ERROR && self.is_open_key(index) {
+            let value = self.indexed_by_signature(object, well_known::STRING);
+            return value.map_or(Bounds { read: well_known::UNKNOWN, write: well_known::NEVER }, |value| Bounds {
+                read: value,
+                write: value,
+            });
+        }
+        let index = self.constraint_of(index);
         let found = self.properties_at(object, index);
         if found.is_empty() {
             return OPEN;
         }
         Bounds { read: self.types.union(&found), write: self.types.intersect(&found) }
-    }
-
-    /// Whether `index` is `keyof` something, or a type parameter that is.
-    fn is_every_key(&self, index: TypeId) -> bool {
-        let constraint = match self.types.get(index) {
-            Type::Param(param) => self.types.constraint(*param),
-            _ => Some(index),
-        };
-        constraint.is_some_and(|ty| matches!(self.types.get(ty), Type::Utility { name, .. } if name == KEYOF))
     }
 
     /// What is known of `list[K]` when `K` is any of its keys: an element, its length or one of its methods. Nothing
@@ -225,7 +264,13 @@ impl Checker {
             Some(bounds) => bounds.read,
             None => self.apparent_utility(object),
         };
-        if known == object || known == well_known::ERROR { Some(well_known::ERROR) } else { self.property(known, name) }
+        match known {
+            // Nothing is known of the value, which has no member then.
+            well_known::UNKNOWN => None,
+            well_known::ERROR => Some(well_known::ERROR),
+            _ if known == object => Some(well_known::ERROR),
+            _ => self.property(known, name),
+        }
     }
 
     /// The type an operator or a condition reads a value of type `ty` as: what is known of an indexed access.

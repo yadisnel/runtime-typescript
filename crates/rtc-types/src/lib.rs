@@ -24,6 +24,7 @@ mod ambient;
 mod annex_b;
 mod arithmetic;
 mod array_interfaces;
+mod array_joins;
 mod array_lengths;
 mod assign_patterns;
 mod binder;
@@ -36,13 +37,16 @@ mod class_overloads;
 mod classes;
 pub mod codes;
 mod comparable;
+mod complexity;
 mod conditional_types;
+mod constant_parts;
 mod constraint_cycles;
 mod contexts;
 mod control_flow;
 pub mod declarations;
 mod decorators;
 mod default_cycles;
+mod default_specifiers;
 pub mod describe;
 mod discriminants;
 mod early_inference;
@@ -98,6 +102,7 @@ mod library_classes;
 mod links;
 pub mod lists;
 mod literal_accessors;
+mod literal_candidates;
 mod literal_freshness;
 mod literal_indexes;
 mod literal_keys;
@@ -117,11 +122,13 @@ mod narrowing;
 mod native_values;
 pub mod numeric;
 mod objects;
+mod operand_assignments;
 mod optional_chains;
 mod order;
 mod overload_fit;
 mod overloads;
 mod pattern_groups;
+mod pattern_literals;
 mod pattern_shapes;
 mod patterns;
 mod predicates;
@@ -146,11 +153,13 @@ mod truthiness;
 pub mod tuples;
 mod type_argument_counts;
 mod type_env;
+mod type_index_errors;
 mod type_names;
 mod type_ops;
 mod union_calls;
 mod unions;
 mod unknown_use;
+mod unused_directives;
 mod using;
 mod utility_types;
 mod variance;
@@ -243,15 +252,29 @@ pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
 pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
+    parse_file(file.text.as_bytes(), kind_of(file)).program
+}
+
+fn kind_of(file: &File<'_>) -> FileKind {
     let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
-    let kind = if file.name.ends_with(".d.ts") {
+    if file.name.ends_with(".d.ts") {
         FileKind::Dts
     } else if tsx {
         FileKind::Tsx
     } else {
         FileKind::Ts
-    };
-    parse_file(file.text.as_bytes(), kind).program
+    }
+}
+
+/// The comments of the files `written` in the program that expect an error of `found` and have none.
+fn unused_directives(written: &[File<'_>], found: &[Diagnostic]) -> Vec<Diagnostic> {
+    let expecting = written.iter().enumerate().filter(|(_, file)| file.text.contains("@ts-expect-error"));
+    expecting
+        .flat_map(|(index, file)| {
+            let comments = parse_file(file.text.as_bytes(), kind_of(file)).comments;
+            unused_directives::check(index, file.text, &comments, found)
+        })
+        .collect()
 }
 
 /// Checks the modules of a program already parsed, one per file.
@@ -288,6 +311,11 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
     }
 }
 
+/// The module of `file`, with nothing known of it yet.
+fn module_info(file: &File<'_>) -> modules::ModuleInfo {
+    modules::ModuleInfo { name: file.name.replace('\\', "/"), text: file.text.to_owned(), ..Default::default() }
+}
+
 /// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
 /// that may name one.
 fn check_with_links(
@@ -312,14 +340,7 @@ fn check_with_links(
         files.push(File { name: library::ERRORS_NAME, text: ERRORS });
         modules.extend(files.last().map(parse));
     }
-    checker.modules = files
-        .iter()
-        .map(|file| modules::ModuleInfo {
-            name: file.name.replace('\\', "/"),
-            text: file.text.to_owned(),
-            ..Default::default()
-        })
-        .collect();
+    checker.modules = files.iter().map(module_info).collect();
     if let Some(text) = environment {
         checker.declare_environment(text);
     }
@@ -342,6 +363,8 @@ fn check_with_links(
     if !of_the_text.is_empty() {
         diagnostics.retain(|d| of_the_text.contains(&(d.file, d.start, d.official)));
     }
+    let unused = unused_directives(&files[..written], &diagnostics);
+    diagnostics.extend(unused);
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     let strict = strict_rules::check(&program, &texts, &diagnostics);

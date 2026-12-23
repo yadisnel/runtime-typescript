@@ -30,3 +30,11 @@ export class Point {
   }
 }
 export const kind: typeof step = 1;
+class Held {
+  [Symbol.dispose](): void {}
+}
+export function once(): number {
+  for (using held = new Held(); ; ) {
+    return 1;
+  }
+}

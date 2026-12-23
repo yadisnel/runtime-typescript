@@ -21,7 +21,7 @@ use crate::ssa::index;
 use crate::types::any_closure;
 
 /// The module of `std/lang/` with the iterator of a list.
-const ITERABLES: &str = "rt:lang/iterable.ts";
+const ITERABLES: &str = "rt:lang/iterator.ts";
 
 /// The value of the program that the view stands for.
 const OBJECT: u32 = 0;

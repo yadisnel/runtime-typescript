@@ -12,18 +12,23 @@ use std::process::{Command, Output};
 
 use common::Folder;
 use image::{manifest, section};
+use rt_cldr::{BUNDLES, Bundles};
 use rt_names::{LINUX_ARM64, LINUX_X64, Target};
+use rt_std_lang::intl::service::Data;
 use rtc_link::dist::{DebugInfo, Dist};
 use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::link::Link;
 use rtc_link::sections::Sections;
 
-/// The program object of 012: a type for the collector, the initializers, and no module binding.
+/// The objects of 012 and 017: a type for the collector, the initializers, no module binding and the table of lines.
 const PROGRAM: &str = r#"
 #![no_std]
 #[used]
 #[unsafe(link_section = ".rt_types")]
 static TYPES: [u32; 6] = [1, 300, 24, 2, 8, 17];
+/// A table of lines without functions or files.
+#[unsafe(no_mangle)]
+static rt_program_lines: [u32; 5] = [u32::from_le_bytes(*b"RTLN"), 2, 20, 0, 20];
 unsafe extern "C" {
     fn write(file: i32, bytes: *const u8, len: usize) -> isize;
 }
@@ -82,12 +87,18 @@ fn build(folder: &Folder, libc: Libc, debug: DebugInfo) -> Dist {
     let toolchain = Toolchain::new(folder.path());
     let files = inputs(&toolchain, target(), libc, &program, Path::new("/")).expect("every file");
     let manifest = manifest(target(), libc);
-    let sections = Sections { sbom: SBOM, licenses: "The licenses\n", ..Sections::default() };
+    let sections = Sections { sbom: SBOM, licenses: "The licenses\n", locales: &locales(), ..Sections::default() };
     let dist = Dist::new(folder.path().join("dist"), "hello");
     let link = Link::read(files, &manifest, sections).expect("the files");
     let linked = link.run(debug.option(&dist.debug_name())).expect("a program");
     dist.write(&linked, SBOM).expect("written");
     dist
+}
+
+/// The data of a program with the locales `en` and `es`.
+fn locales() -> Vec<u8> {
+    let bundles = Bundles::new(BUNDLES).expect("the data").select(&["en", "es"]);
+    Data { bundles: &bundles, collation_root: b"", collation_locales: b"", usual: "es" }.to_section()
 }
 
 /// Runs the executable without the variables of this process, and gives what it writes.
@@ -107,6 +118,7 @@ fn check(name: &str, libc: Libc) {
     assert_eq!(run(&dist, Some("--rt-sbom")).trim_end(), SBOM);
     assert_eq!(run(&dist, Some("--rt-licenses")), "The licenses\n");
     let executable = std::fs::read(dist.executable()).expect("the executable");
+    assert_eq!(section(&executable, ".rt_locales"), Some(&locales()[..]));
     assert_eq!(section(&executable, ".interp").is_some(), libc == Libc::Gnu);
 }
 

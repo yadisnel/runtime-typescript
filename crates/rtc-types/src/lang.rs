@@ -16,7 +16,7 @@ use crate::File;
 use crate::array_lengths::{filled, may_be_length};
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
-use crate::lang_classes::Classes;
+use crate::lang_classes::{Classes, is_of_intl, name_in_intl};
 use crate::lang_constants::constants;
 use crate::lang_iterables::{self, ITERABLE};
 use crate::lang_receivers::{elements_of_arrays, receiver};
@@ -30,20 +30,24 @@ const FOLDER: &str = "rt:lang/";
 /// The global whose members are the names of the global scope.
 const GLOBAL: &str = "globalThis";
 
+/// The namespace whose classes and functions one of the modules has.
+pub(crate) const INTL: &str = "Intl";
+
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 23] = [
+const MODULES: [(&str, &str, Option<&str>); 25] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
+    ("rt:lang/array_async.ts", include_str!("../../../std/lang/array_async.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/string_patterns.ts", include_str!("../../../std/lang/string_patterns.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
     ("rt:lang/number.ts", include_str!("../../../std/lang/number.ts"), Some("Number")),
     ("rt:lang/bigint.ts", include_str!("../../../std/lang/bigint.ts"), Some("BigInt")),
     ("rt:lang/symbol.ts", include_str!("../../../std/lang/symbol.ts"), Some("Symbol")),
+    ("rt:lang/symbol_registry.ts", include_str!("../../../std/lang/symbol_registry.ts"), Some("Symbol")),
     ("rt:lang/boolean.ts", include_str!("../../../std/lang/boolean.ts"), Some("Boolean")),
     ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
     ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
-    ("rt:lang/iterable.ts", include_str!("../../../std/lang/iterable.ts"), Some(ITERABLE)),
-    ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), None),
+    ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), Some(ITERABLE)),
     ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
     ("rt:lang/weak.ts", include_str!("../../../std/lang/weak.ts"), None),
     ("rt:lang/array_buffer.ts", include_str!("../../../std/lang/array_buffer.ts"), None),
@@ -52,6 +56,7 @@ const MODULES: [(&str, &str, Option<&str>); 23] = [
     ("rt:lang/data_view.ts", include_str!("../../../std/lang/data_view.ts"), None),
     ("rt:lang/date.ts", include_str!("../../../std/lang/date.ts"), None),
     ("rt:lang/regexp.ts", include_str!("../../../std/lang/regexp.ts"), None),
+    ("rt:lang/intl.ts", include_str!("../../../std/lang/intl.ts"), Some(INTL)),
     ("rt:lang/json.ts", include_str!("../../../std/lang/json.ts"), Some("JSON")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
@@ -82,6 +87,7 @@ const NEW: &str = "new";
 
 /// The member that `Array.from` calls for something with a length that is not iterable.
 const FROM_LENGTH: &str = "fromLength";
+const FROM_ASYNC_LENGTH: &str = "fromAsyncLength";
 /// The function that `new Array(n).fill(value)` calls.
 const FILLED: &str = "filled";
 
@@ -317,6 +323,9 @@ pub(crate) struct Calls<'p> {
 impl Calls<'_> {
     fn change(&mut self, expr: &mut Expr) {
         let given = self.program.type_of(self.file, expr);
+        if let Some(change) = self.of_intl(expr, given) {
+            *expr = change;
+        }
         match expr {
             Expr::Call(call) => self.call(call, given),
             Expr::OptChain(chain) => self.chain(chain, given),
@@ -346,6 +355,25 @@ impl Calls<'_> {
             }
             _ => crate::instance_tests::call_has_instance(self.program, self.file, expr),
         }
+    }
+
+    /// `Intl.NumberFormat` as the name of the class, and `Intl.NumberFormat()` as `new Intl.NumberFormat()`; none for any
+    /// other expression. `given` is its type.
+    fn of_intl(&mut self, expr: &Expr, given: Option<TypeId>) -> Option<Expr> {
+        let change = match expr {
+            Expr::Member(MemberExpr { span, obj, prop: MemberProp::Ident(name) }) if self.global(obj) == Some(INTL) => {
+                Expr::Ident(Ident::from((name_in_intl(&name.sym)?.into(), *span)))
+            }
+            Expr::Call(CallExpr { span, ctxt, callee: Callee::Expr(callee), args, .. })
+                if self.global(callee).is_some_and(is_of_intl) =>
+            {
+                let (callee, args) = (callee.clone(), Some(args.clone()));
+                Expr::New(NewExpr { span: *span, ctxt: *ctxt, callee, args, type_args: None })
+            }
+            _ => return None,
+        };
+        self.program.set_type(self.file, &change, given?);
+        Some(change)
     }
 
     /// `new Promise(f)` as a call of the function that makes one; none for a class that `std/lang/` does not make.
@@ -638,7 +666,7 @@ impl Calls<'_> {
             self.program.set_receivers(self.file, span, arrays);
             (&members.of_values, global, Some(elements))
         };
-        let written = if self.is_length_alone((global, &name.sym), args) { FROM_LENGTH } else { &name.sym };
+        let written = self.for_length_alone((global, &name.sym), args).unwrap_or(&name.sym);
         let of_iterable = if global == "Promise" { self.for_iterable((group, global, written), args) } else { None };
         let of_pattern = if global == "String" { self.with_pattern(written, args) } else { None };
         let of_pattern = of_pattern.and_then(|name| find(group, global, &name, args, takes_function));
@@ -676,10 +704,14 @@ impl Calls<'_> {
         properties.into_iter().find(|property| property.name == name).map(|property| property.ty)
     }
 
-    /// Whether the member is `Array.from` and what `args` gives it has a length and is not iterable.
-    fn is_length_alone(&mut self, (global, name): (&str, &str), args: &[ExprOrSpread]) -> bool {
-        let Some(first) = args.first().filter(|_| global == "Array" && name == "from") else { return false };
-        crate::lang_classes::has_length_alone(self.program, self.file, &first.expr)
+    /// The function for `Array.from` or `Array.fromAsync` when what `args` gives it has a length and is not iterable.
+    fn for_length_alone(&mut self, member: (&str, &str), args: &[ExprOrSpread]) -> Option<&'static str> {
+        let function = match member {
+            ("Array", "from") => FROM_LENGTH,
+            ("Array", "fromAsync") => FROM_ASYNC_LENGTH,
+            _ => return None,
+        };
+        crate::lang_classes::has_length_alone(self.program, self.file, &args.first()?.expr).then_some(function)
     }
 
     /// Records that the call at `span` with `args`, which gives a `result`, is one of `found`, and gives the name to
@@ -717,7 +749,9 @@ impl Calls<'_> {
         let given: Vec<TypeId> = elements.into_iter().chain(given.into_iter().flatten()).collect();
         found.parameters.iter().enumerate().fold(Vec::new(), |mut all: Vec<TypeId>, (i, param)| {
             let default = param.default.and_then(|default| all.get(default).copied());
-            let told = self.told(param, args, result).or(given.get(i).copied()).or(default);
+            let settles = param.name == SETTLED;
+            let given = given.get(i).map(|ty| if settles { self.program.types.settled(*ty) } else { *ty });
+            let told = self.told(param, args, result).or(given).or(default);
             all.push(told.or_else(|| self.type_of_arguments(args, param)).unwrap_or(well_known::UNKNOWN));
             all
         })

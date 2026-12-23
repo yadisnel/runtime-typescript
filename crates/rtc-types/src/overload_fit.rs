@@ -87,7 +87,7 @@ impl Checker {
         if overload.ret != well_known::VOID && !self.relates(implementation.ret, overload.ret) {
             return false;
         }
-        if overload.max_args().is_some_and(|most| implementation.min_args() > most) {
+        if overload.max_args().is_some_and(|most| self.types.least_arguments(implementation) > most) {
             return false;
         }
         let count = implementation.params.len().max(overload.params.len());
