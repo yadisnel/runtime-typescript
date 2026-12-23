@@ -103,6 +103,21 @@ async function each(): Promise<void> {
   }
   const all = await Promise.allSettled([1, 2].map((n) => (n > 1 ? Promise.reject(new Error("two")) : n)));
   note(all.map((result) => result.status).join(" "));
+  note(`any ${await Promise.any([failed, Promise.resolve("good"), Promise.resolve("late")])}`);
+  try {
+    await Promise.any([failed, Promise.reject(new Error("also"))]);
+  } catch (error) {
+    note(describe(error));
+    if (error instanceof AggregateError) {
+      note(error.errors.map((inner) => describe(inner)).join("; "));
+    }
+  }
+  const none: Promise<number>[] = [];
+  try {
+    await Promise.any(none);
+  } catch (error) {
+    note(describe(error));
+  }
 }
 
 export async function run(): Promise<string> {
