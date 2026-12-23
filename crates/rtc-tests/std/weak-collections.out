@@ -1,0 +1,9 @@
+point true,list true,one true,other true,plain true,undefined false,undefined false,undefined false
+,false,true,1,2,true,false,false,3
+416167 334
+1000
+true,true,false,true,true,true,false,false
+true,5,5,true,3,true
+WeakMap,WeakSet,WeakRef,FinalizationRegistry
+true,false,true,true,false,true
+TypeError,TypeError,TypeError,kept,kept,none

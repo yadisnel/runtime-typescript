@@ -84,6 +84,7 @@ mod types;
 mod union_places;
 mod union_receivers;
 mod views;
+mod weak;
 
 /// What the build asks of the lowering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

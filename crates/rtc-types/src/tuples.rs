@@ -1,9 +1,10 @@
 //! Tuples (007 FR-001, FR-002): their optional elements and their rest element, and how the elements of one stand for
 //! the parameters of a function whose rest parameter has a tuple type.
 
-use rtc_swc::ast::{Pat, TsTupleElement, TsTupleType, TsType};
+use rtc_swc::ast::{ArrayLit, Expr, Pat, TsTupleElement, TsTupleType, TsType};
 
 use crate::binder::Checker;
+use crate::flow::unparenthesized;
 use crate::intern::{Interner, Parameter, Signature, Type, TypeId, well_known};
 
 /// Which elements of a tuple a value may leave out. The elements that may be left out come after the others, and the
@@ -152,6 +153,55 @@ impl Checker {
         let is_rest = shape.rest && position + 1 == elements.len();
         Some(if is_rest { self.types.union(&[ty, well_known::UNDEFINED]) } else { ty })
     }
+
+    /// Records the tuples that the array literal `expr` lists as the one that an iterable of type `target` gives, which
+    /// `expr` fits: `[[1, "a"], ["b", "c"]]` where an `Iterable<[number | string, string]>` is expected has tuples of
+    /// that one type. Their own types would have been two.
+    pub(crate) fn record_iterated_tuples(&mut self, expr: &Expr, target: TypeId) {
+        let Expr::Array(array) = unparenthesized(expr) else { return };
+        let mut elements = Vec::new();
+        for member in self.types.members(target) {
+            let opened = self.types.expand(member);
+            if !matches!(self.types.get(opened), Type::Array { .. } | Type::Tuple { .. } | Type::Null | Type::Undefined)
+            {
+                elements.extend(self.iterated(member));
+            }
+        }
+        let [element] = elements[..] else { return };
+        let opened = self.types.expand(element);
+        let Type::Tuple { elements, shape, .. } = self.types.get(opened).clone() else { return };
+        let items: Vec<&Expr> = array.elems.iter().flatten().map(|item| &*item.expr).collect();
+        let is_one =
+            |item: &&Expr| matches!(unparenthesized(item), Expr::Array(tuple) if is_plain(tuple, elements.len()));
+        if !shape.is_fixed() || array.elems.iter().flatten().any(|i| i.spread.is_some()) || !items.iter().all(is_one) {
+            return;
+        }
+        let list = self.types.intern(Type::Array { element: opened, readonly: false });
+        self.record_literal(expr, list);
+    }
+
+    /// Records the array literal `expr`, and the ones it has inside, as what a value of type `target` has there. Any
+    /// other expression keeps its type.
+    fn record_literal(&mut self, expr: &Expr, target: TypeId) {
+        let Expr::Array(array) = unparenthesized(expr) else { return };
+        let opened = self.types.expand(target);
+        let count = array.elems.len();
+        let elements = match self.types.get(opened).clone() {
+            Type::Tuple { elements, shape, .. } if shape.is_fixed() && is_plain(array, elements.len()) => elements,
+            Type::Array { element, .. } if is_plain(array, count) => vec![element; count],
+            _ => return self.record_iterated_tuples(expr, target),
+        };
+        self.ir.expression(self.file, expr, opened);
+        self.ir.expression(self.file, unparenthesized(expr), opened);
+        for (item, element) in array.elems.iter().flatten().zip(elements) {
+            self.record_literal(&item.expr, element);
+        }
+    }
+}
+
+/// Whether `literal` writes each of `count` elements.
+fn is_plain(literal: &ArrayLit, count: usize) -> bool {
+    literal.elems.len() == count && literal.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none()))
 }
 
 /// How an element of a tuple type is written.

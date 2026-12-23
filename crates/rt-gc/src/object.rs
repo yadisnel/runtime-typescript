@@ -39,6 +39,8 @@ pub mod kind {
     pub const UNION_24: u32 = 10;
     /// An object whose keys only the running program knows: one that `JSON.parse` makes.
     pub const DYNAMIC: u32 = 11;
+    /// A weak cell, [`WeakCell`](crate::weak::WeakCell).
+    pub const WEAK_CELL: u32 = 13;
     /// `Error`; its built-in subclasses follow in the order of `rt_abi::error::ErrorClass`.
     pub const ERROR: u32 = 16;
     /// The first id of a program's types.

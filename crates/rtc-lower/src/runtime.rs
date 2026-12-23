@@ -322,6 +322,15 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_weak_new",
+        params: &[Type::Ptr, Type::Ptr, Type::Ptr],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_weak_value", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry { name: "rt_weak_deref", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     of_bytes("rt_bytes_resize", &[Type::Ptr, Type::I64], Type::Void),
     Entry { name: "rt_bytes_take", params: &[Type::Ptr, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
     of_bytes("rt_bytes_copy", &[Type::Ptr, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::Void),
@@ -496,7 +505,10 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
+        let contract = concat!(
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md")
+        );
         for entry in ENTRIES {
             let line = contract.lines().find(|line| line.contains(&format!("fn {}(", entry.name)));
             let line = line.expect("a function of the contract");

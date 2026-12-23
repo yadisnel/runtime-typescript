@@ -12,6 +12,7 @@ use rt_abi::entry::{
 };
 use rt_abi::fail::{EXIT_ABORT, EXIT_OUT_OF_MEMORY, set_end};
 use rt_abi::object::kind;
+use rt_abi::weak_entry::rt_weak_new;
 use rt_gc::{Arena, GcParams, TypeInfo};
 
 const NODE: u32 = 270;
@@ -47,6 +48,17 @@ fn arena_reason() {
     }
 }
 
+/// The same with the target of a weak reference.
+fn arena_target() {
+    let _core = Core::start();
+    let _request = Arena::enter();
+    // SAFETY: an object of the arena, bytes of the heap and no notice.
+    unsafe {
+        let held = rt_alloc_heap(kind::RAW, 16);
+        rt_weak_new(rt_alloc_arena(kind::RAW, 16), held, std::ptr::null_mut());
+    }
+}
+
 fn out_of_memory() {
     let _core = Core::with(1 << 20, GcParams::default());
     // SAFETY: bytes.
@@ -60,9 +72,10 @@ fn violation() {
 /// The name of a case, whether it says how the process ends, what it runs, its exit code and what it writes.
 type Case = (&'static str, bool, fn(), Option<i32>, &'static str);
 
-const CASES: [Case; 5] = [
+const CASES: [Case; 6] = [
     ("arena-store", true, arena_store, Some(EXIT_ABORT), "rt: arena pointer stored in heap: an object of type 270 in"),
     ("arena-reason", true, arena_reason, Some(EXIT_ABORT), "an object of type 1 in one of type 271"),
+    ("arena-target", true, arena_target, Some(EXIT_ABORT), "an object of type 1 in one of type 13"),
     ("out-of-memory", true, out_of_memory, Some(EXIT_OUT_OF_MEMORY), "rt: core 0: ERR_OUT_OF_MEMORY: the core has no"),
     ("violation", true, violation, Some(EXIT_ABORT), "an object of type 7 in one of type 3"),
     // Without a runtime that says how to end, the process still ends, by a signal.

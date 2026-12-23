@@ -195,6 +195,18 @@ export declare function bytesFromBase64(
 ): number;
 export declare function bytesFromHex(bytes: object, text: string): number;
 
+// The weak cells of the collector (010 `contracts/layouts.md`), as an `object`.
+
+/** A cell whose `value` lives while `target`, an object or a function, does; the cell does not keep `target`
+ * alive. `notice` tells of its death. */
+export declare function weakCell<T>(target: T, value: object, notice?: object): object;
+/** What calls `run` in a microtask, once for all the cells with this notice whose target a collection found dead. */
+export declare function weakNotice(run: () => void): object;
+/** The value of a cell, or `undefined` when its target died. */
+export declare function weakValue<T>(cell: object): T | undefined;
+/** The same, and the target stays alive until the task and its microtasks end. */
+export declare function weakDeref<T>(cell: object): T | undefined;
+
 // The functions of the runtime over instants, in whole milliseconds: `dateNow` is `rt_date_now`.
 
 /** The time that the clock of the core had in this turn of its reactor. */
