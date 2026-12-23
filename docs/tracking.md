@@ -15,9 +15,9 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 
 ### Defects found and fixed in the cycle
 
-- A string of `split`, or a name of `Object.keys`, that was kept after its list died was in the arena of the request, and
-  the write barrier stopped the program. The escape analysis did not know that a native function makes those strings in
-  the same region as the list.
+- The write barrier stopped a program that kept a string of `split`, or a name of `Object.keys`, after its list died:
+  the string was in the arena of the request. The escape analysis did not know that a native function makes those
+  strings in the same region as the list.
 
 ## 23-12-2026: the ordered structures of `rt:collections` (023)
 
