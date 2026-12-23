@@ -90,8 +90,12 @@ impl Checker {
         if predicate.asserts {
             return Vec::new();
         }
+        predicate.ty.map_or_else(Vec::new, |asked| self.facts_of_predicate(subject, asked, truthy))
+    }
+
+    /// What a predicate that `subject` is an `asked` tells where it is `truthy`.
+    pub(crate) fn facts_of_predicate(&mut self, subject: &Expr, asked: TypeId, truthy: bool) -> Vec<Fact> {
         let Some((symbol, ty)) = self.reference(subject) else { return Vec::new() };
-        let Some(asked) = predicate.ty else { return Vec::new() };
         let kept = if truthy { self.narrowed_to(ty, asked, false) } else { self.narrowed_from(ty, asked, false) };
         // A value of a type without `undefined` comes from a chain that did not stop.
         let is_there = truthy && asked != well_known::ERROR && !self.assignable(well_known::UNDEFINED, asked);

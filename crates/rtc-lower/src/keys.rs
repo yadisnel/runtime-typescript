@@ -37,10 +37,8 @@ pub(crate) enum Named {
 impl ModuleCx<'_> {
     /// The keys that the value of `expr` may be; none when its type is not of literals alone.
     fn keys(&self, expr: &Expr) -> Vec<Key> {
-        if let Expr::Member(member) = bare(expr)
-            && matches!(&*member.obj, Expr::Ident(object) if &*object.sym == "Symbol")
-        {
-            return written_name(&member.prop).map(|name| Key::Text(format!("[Symbol.{name}]"))).into_iter().collect();
+        if let Some(name) = rtc_analysis::model::symbol_key(bare(expr)) {
+            return vec![Key::Text(name)];
         }
         match bare(expr) {
             Expr::Lit(Lit::Str(text)) => {

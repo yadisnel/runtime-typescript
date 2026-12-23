@@ -360,6 +360,12 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
         0,
         0,
     ),
+    (
+        "class Tagged {\n  readonly [Symbol.toStringTag] = \"t\";\n}\nexport const text = String(new Tagged());\n",
+        "",
+        0,
+        0,
+    ),
     ("class Plain {\n  a = 1;\n}\nexport const text = String(new Plain());\n", "strict::object-coercion", 4, 28),
     ("declare const fn: () => number;\nexport const product = fn * 2;\n", "", 0, 0),
     ("declare const point: { x: number };\nexport const product = point * 2;\n", "", 0, 0),

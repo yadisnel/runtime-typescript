@@ -1786,8 +1786,7 @@ impl Checker {
                 self.logical(binary.op, left, right)
             }
             BinaryOp::InstanceOf => {
-                self.check_instanceof_operand(left, binary.left.span());
-                self.check_instanceof_class(right, binary.right.span());
+                self.check_instance_test(binary, left, right);
                 well_known::BOOLEAN
             }
             BinaryOp::In => {
@@ -1930,22 +1929,6 @@ impl Checker {
             Type::Intersection(members) => members.iter().any(|part| self.is_object_like(*part)),
             _ => false,
         })
-    }
-
-    /// TS2358 for a left operand of `instanceof` that is a primitive in every member: no object can be one.
-    fn check_instanceof_operand(&mut self, left: TypeId, at: Span) {
-        if self.is_primitive(left) {
-            let message = "The left-hand side of an 'instanceof' expression must be of type 'any', an object type or a type parameter.";
-            self.report_official(2358, at, message.to_owned());
-        }
-    }
-
-    /// TS2359 for a right operand of `instanceof` that is a primitive, which has no instances.
-    fn check_instanceof_class(&mut self, right: TypeId, at: Span) {
-        if self.is_primitive(right) {
-            let message = "The right-hand side of an 'instanceof' expression must be either of type 'any', a class, function, or other type assignable to the 'Function' interface type, or an object type with a 'Symbol.hasInstance' method.";
-            self.report_official(2359, at, message.to_owned());
-        }
     }
 
     /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot

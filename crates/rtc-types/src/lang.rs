@@ -333,7 +333,7 @@ impl Calls<'_> {
                     }
                 }
             }
-            _ => {}
+            _ => crate::instance_tests::call_has_instance(self.program, self.file, expr),
         }
     }
 
