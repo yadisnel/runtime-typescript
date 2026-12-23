@@ -14,9 +14,7 @@ interface Mapped extends Keys<Mapped> {
   name: "";
 }
 
-interface Tree extends Array<Tree> {
-  label: string;
-}
+interface Tree extends Array<Tree> {}
 
 type List<T> = { items: T[] };
 interface Node extends List<Node> {

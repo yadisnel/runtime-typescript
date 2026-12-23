@@ -72,6 +72,8 @@ pub struct CallOp {
     pub callees: Vec<CalleeOp>,
     /// The receiver.
     pub this: Option<Var>,
+    /// The value of the function when its name says which one it is and it has an environment.
+    pub named: Option<Var>,
     /// The arguments; a spread one stands for all from its position on.
     pub arguments: Vec<Argument>,
     /// The position of the array the caller makes of the arguments a rest parameter takes, the last argument; it is

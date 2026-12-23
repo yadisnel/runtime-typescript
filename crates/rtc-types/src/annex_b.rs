@@ -104,7 +104,7 @@ pub(crate) fn member_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
     let Some(instead) = instead else { return };
     let Some(ty) = rules.type_of(&member.obj) else { return };
     let types = &rules.program.types;
-    let is_text = |ty| matches!(types.get(ty), Type::String | Type::StringLiteral(_));
+    let is_text = |ty| matches!(types.get(ty), Type::String | Type::Template { .. } | Type::StringLiteral(_));
     let is_owner = types.members(ty).into_iter().any(|ty| match name.as_str() {
         "compile" => rules.type_name(ty) == "RegExp",
         _ => is_text(ty) || rules.type_name(ty) == "String",

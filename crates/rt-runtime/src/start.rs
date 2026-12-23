@@ -135,10 +135,14 @@ pub fn run(image: Image, program: Program) -> i32 {
     });
     match crate::Runtime::builder().build() {
         Ok(runtime) => runtime.run(move |_| async move {
-            if let Some(started) = (program.initialize)()
-                && let Err(rejection) = started.await
-            {
-                rt_abi::fail::end_uncaught(&rejection.text());
+            match crate::turn(crate::Owner::CORE, program.initialize).await {
+                Ok(Some(started)) => {
+                    if let Err(rejection) = started.await {
+                        rt_abi::fail::end_uncaught(&rejection.text());
+                    }
+                }
+                Ok(None) => {}
+                Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
             }
             0
         }),

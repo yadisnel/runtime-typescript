@@ -16,7 +16,7 @@ use crate::reach::Reach;
 pub struct Buffer {
     /// The variable.
     pub variable: SymbolId,
-    /// The assignments that append to it, in order.
+    /// The expressions that make its strings, in order: the assignment in `s += x`, and `s + x` in `s = s + x`.
     pub appends: Vec<Node>,
 }
 
@@ -83,19 +83,20 @@ impl Scan<'_, '_> {
         self.model.symbol(self.file, ident)
     }
 
-    /// The variable `expr` appends to and what it appends: `s += x`, or `s = s + x`.
-    fn append<'a>(&self, expr: &'a Expr) -> Option<(SymbolId, Vec<&'a Expr>)> {
+    /// The variable `expr` appends to, the expression that makes its string and what it appends: `s += x`, or
+    /// `s = s + x`.
+    fn append<'a>(&self, expr: &'a Expr) -> Option<(SymbolId, &'a Expr, Vec<&'a Expr>)> {
         let Expr::Assign(assign) = expr else { return None };
         let AssignTarget::Simple(SimpleAssignTarget::Ident(target)) = &assign.left else { return None };
         let symbol = self.symbol(&target.id)?;
         let types = &self.model.program.types;
-        let is_text = |ty| matches!(types.get(ty), Type::String | Type::StringLiteral(_));
+        let is_text = |ty| matches!(types.get(ty), Type::String | Type::Template { .. } | Type::StringLiteral(_));
         let ty = self.model.program.symbols[symbol].ty;
         if ty != well_known::STRING && !types.members(ty).into_iter().all(is_text) {
             return None;
         }
         match assign.op {
-            AssignOp::AddAssign => Some((symbol, vec![&assign.right])),
+            AssignOp::AddAssign => Some((symbol, expr, vec![&assign.right])),
             AssignOp::Assign => {
                 let mut parts = Vec::new();
                 let mut left = peel(&assign.right);
@@ -107,7 +108,7 @@ impl Scan<'_, '_> {
                     left = peel(&binary.left);
                 }
                 let starts = matches!(left, Expr::Ident(first) if self.symbol(first) == Some(symbol));
-                (starts && !parts.is_empty()).then_some((symbol, parts))
+                (starts && !parts.is_empty()).then_some((symbol, peel(&assign.right), parts))
             }
             _ => None,
         }
@@ -117,9 +118,9 @@ impl Scan<'_, '_> {
 impl<'a> Visit<'a> for Scan<'_, '_> {
     fn stmt(&mut self, stmt: &'a Stmt) {
         if let Stmt::Expr(statement) = stmt
-            && let Some((symbol, parts)) = self.append(peel(&statement.expr))
+            && let Some((symbol, text, parts)) = self.append(peel(&statement.expr))
         {
-            let node = Node::new(self.file, rtc_swc::common::Spanned::span(peel(&statement.expr)));
+            let node = Node::new(self.file, rtc_swc::common::Spanned::span(text));
             self.appends.entry(symbol).or_default().push(node);
             return parts.into_iter().for_each(|e| self.expr(e));
         }

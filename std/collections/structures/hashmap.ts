@@ -122,7 +122,10 @@ export class HashMap<K, V> extends Table<K> {
   }
 
   private walk(): FromLast<[K, V]> {
-    return new FromLast(() => this.size, (place): [K, V] => [elementAt(this.items, place), elementAt(this.held, place)]);
+    return new FromLast(
+      () => this.size,
+      (place): [K, V] => [elementAt(this.items, place), elementAt(this.held, place)],
+    );
   }
 
   private placeOf(k: K): i64 {

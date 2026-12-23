@@ -1,7 +1,7 @@
 //! Conditional types (007 FR-001): `A extends B ? X : Y` is worked out once what it compares is known, member by member
 //! when `A` is a type parameter that stands for a union. Until then it waits (`waiting_places.rs`).
 
-use rtc_swc::ast::{TsConditionalType, TsType, TsTypeParam};
+use rtc_swc::ast::{TsConditionalType, TsLit, TsType, TsTypeParam};
 
 use crate::binder::Checker;
 use crate::indexed_types::Bounds;
@@ -154,10 +154,13 @@ impl Checker {
             let ty = self.types.intern(Type::Param(*id));
             self.declare_type(&param.name.sym, ty);
         }
+        let texts = names_in_templates(&conditional.extends_type);
         for (param, id) in inferred.iter().zip(&ids) {
             if let Some(constraint) = &param.constraint {
                 let constraint = self.resolve(constraint);
                 self.types.set_constraint(*id, constraint);
+            } else if texts.contains(&param.name.sym.to_string()) {
+                self.types.set_constraint(*id, well_known::STRING);
             }
         }
         let extends = self.resolve(&conditional.extends_type);
@@ -304,6 +307,27 @@ impl Checker {
         let branches = [&conditional.true_type, &conditional.false_type].map(|branch| self.resolve(branch));
         self.types.intersect(&branches)
     }
+}
+
+/// The names of the `infer` that are a part of a template literal type of `ty`, which are texts.
+fn names_in_templates(ty: &TsType) -> Vec<String> {
+    struct Finder(Vec<String>);
+    impl<'a> crate::walk::Visit<'a> for Finder {
+        fn ts_type(&mut self, ty: &'a TsType) {
+            if let TsType::TsLitType(literal) = ty
+                && let TsLit::Tpl(template) = &literal.lit
+            {
+                self.0.extend(template.types.iter().filter_map(|part| match part.as_ref() {
+                    TsType::TsInferType(infer) => Some(infer.type_param.name.sym.to_string()),
+                    _ => None,
+                }));
+            }
+            crate::walk::walk_type(self, ty);
+        }
+    }
+    let mut finder = Finder(Vec::new());
+    crate::walk::Visit::ts_type(&mut finder, ty);
+    finder.0
 }
 
 /// The type parameters an `extends` side declares with `infer`, outside nested conditional types, each name once.

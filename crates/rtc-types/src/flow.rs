@@ -521,9 +521,7 @@ impl Checker {
         let holds = |member: &TypeId| {
             let Type::Object { properties, .. } = self.types.get(*member) else { return !present };
             let Some(own) = properties.iter().find(|p| p.name == key) else { return !present };
-            let is_filler =
-                own.optional && own.ty == well_known::UNDEFINED && self.declared.joined_literals.contains(member);
-            if present { !is_filler } else { own.optional }
+            if present { own.place != crate::intern::Place::Absent } else { own.optional }
         };
         self.types.members(ty).into_iter().filter(holds).collect()
     }
@@ -962,7 +960,7 @@ const ALL_TAGS: [&str; 8] = ["string", "number", "boolean", "bigint", "symbol", 
 
 fn typeof_tag(ty: &Type) -> &'static str {
     match ty {
-        Type::String | Type::StringLiteral(_) => "string",
+        Type::String | Type::Template { .. } | Type::StringLiteral(_) => "string",
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => "number",
         Type::Boolean | Type::BooleanLiteral(_) => "boolean",
         Type::BigInt => "bigint",

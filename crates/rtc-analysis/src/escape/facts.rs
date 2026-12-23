@@ -247,6 +247,7 @@ pub fn is_core_value(model: &Model<'_>, ty: Option<TypeId>) -> bool {
                 Type::Array { .. }
                     | Type::Tuple { .. }
                     | Type::String
+                    | Type::Template { .. }
                     | Type::StringLiteral(_)
                     | Type::Number
                     | Type::Native(_)

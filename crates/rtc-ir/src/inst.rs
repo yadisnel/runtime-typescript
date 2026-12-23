@@ -221,7 +221,7 @@ named! {
 named! {
     /// How the island emitter computes an instruction with 64-bit integers (FR-017).
     JsNumber {
-        /// As a `number`, checked to stay within ±2^53.
+        /// As a `number`: its values are shown to stay within ±(2^53 − 1).
         Number = "number",
         /// As a `bigint`.
         BigInt = "bigint",

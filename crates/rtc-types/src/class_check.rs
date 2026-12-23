@@ -1387,6 +1387,7 @@ impl Checker {
                     | Type::Utility { .. }
                     | Type::Unknown
                     | Type::String
+                    | Type::Template { .. }
                     | Type::StringLiteral(_)
                     | Type::Number
                     | Type::Native(_)

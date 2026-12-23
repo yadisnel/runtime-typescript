@@ -30,7 +30,7 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 20] = [
+const MODULES: [(&str, &str, Option<&str>); 21] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
@@ -43,6 +43,7 @@ const MODULES: [(&str, &str, Option<&str>); 20] = [
     ("rt:lang/iterable.ts", include_str!("../../../std/lang/iterable.ts"), Some(ITERABLE)),
     ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), None),
     ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
+    ("rt:lang/weak.ts", include_str!("../../../std/lang/weak.ts"), None),
     ("rt:lang/array_buffer.ts", include_str!("../../../std/lang/array_buffer.ts"), None),
     ("rt:lang/typed_array.ts", include_str!("../../../std/lang/typed_array.ts"), None),
     ("rt:lang/typed_arrays.ts", include_str!("../../../std/lang/typed_arrays.ts"), None),
@@ -188,6 +189,7 @@ pub(crate) struct Members {
 pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
     crate::enum_objects::change(program, &mut modules);
+    crate::function_properties::change(program, &mut modules);
     let members = Members::of(program, &modules);
     let classes = Classes::of(program, &mut modules);
     for module in &mut modules {

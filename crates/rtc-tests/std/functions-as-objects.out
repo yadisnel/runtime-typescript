@@ -1,0 +1,14 @@
+function,function,point 1,list of 2,object
+true,true,false,false
+1,true,true
+function,true,true
+undefined,function,true
+function,function,true
+add,double,list,false
+2,true,false
+true,function
+the same one
+true,{"list":[null]},0
+function|[object |1,2|[object 
+5,none,none
+true/false,true/false,true/true,false/false,false/true

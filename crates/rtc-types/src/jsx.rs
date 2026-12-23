@@ -358,7 +358,7 @@ impl Checker {
         let is_list = |checker: &Self, ty: TypeId| {
             matches!(
                 checker.types.get(ty),
-                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
+                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::Template { .. } | Type::StringLiteral(_)
             )
         };
         let members = self.types.members(wanted);

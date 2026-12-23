@@ -365,7 +365,9 @@ export class BTreeMap<K, V> {
     return this.range();
   }
 
-  private walk<R>(from: K[], isWithin: (k: K) => boolean, shown: (k: K, v: V) => R): IteratorObject<R> {
+  private walk<R>(from: K[], isWithin: (k: K) => boolean, shown: (k: K, v: V) => R): IteratorObject<
+    R,
+  > {
     const source: Source<K, V> = {
       root: () => this.root,
       version: () => this.changes,

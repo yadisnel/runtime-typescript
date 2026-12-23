@@ -174,7 +174,11 @@ export abstract class Table<K> {
     const tags = retyped<i64, u64>(hash & TAG) * ONES;
     let group = (hash >> TAG_BITS) & last;
     for (let step: i64 = 1;; step += 1) {
-      for (let found = zeroBytes(elementAt(this.controls, group) ^ tags); found !== 0; found &= found - 1) {
+      for (
+        let found = zeroBytes(elementAt(this.controls, group) ^ tags);
+        found !== 0;
+        found &= found - 1
+      ) {
         const slot = group * GROUP + retyped<u64, i64>(firstSlot(found));
         if (elementAt(this.places, slot) === place) {
           return slot;
@@ -197,7 +201,11 @@ export abstract class Table<K> {
 
   private mark(group: i64, slot: u64, control: u64): void {
     const shift = slot * 8;
-    putAt(this.controls, (elementAt(this.controls, group) & ~(BYTE << shift)) | (control << shift), group);
+    putAt(
+      this.controls,
+      (elementAt(this.controls, group) & ~(BYTE << shift)) | (control << shift),
+      group,
+    );
   }
 }
 

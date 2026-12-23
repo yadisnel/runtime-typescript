@@ -3,6 +3,7 @@
 
 import { ArrayBuffer, detached, MAX_INDEX, outOfRange, toIndex, View } from "./array_buffer.ts";
 import {
+  type Handle,
   bytesGetBigint,
   bytesGetNumber,
   bytesLength,
@@ -25,7 +26,7 @@ const BIGUINT64 = 11;
 
 export class DataView extends View {
   readonly #buffer: ArrayBuffer;
-  readonly #bytes: object;
+  readonly #bytes: Handle;
   readonly #start: number;
   /** How many bytes it has; `MAX_INDEX` when it goes up to the end of a resizable buffer. */
   readonly #size: number;

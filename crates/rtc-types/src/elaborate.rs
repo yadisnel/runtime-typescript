@@ -79,7 +79,7 @@ impl Checker {
             Type::Tuple { elements, shape, .. } => {
                 elements[..elements.len() - usize::from(shape.rest)].get(index).copied()
             }
-            Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some(well_known::STRING),
             _ => self.own_property(ty, &index.to_string()).or_else(|| self.own_property(ty, NUMBER_INDEX_KEY)),
         }
     }
@@ -123,8 +123,8 @@ impl Checker {
     /// What the object type `ty` asks of property `name`, through an index signature when it does not name it.
     fn asked_of(&mut self, ty: TypeId, name: &str) -> Option<TypeId> {
         let ty = self.types.expand(ty);
-        let Type::Object { properties, .. } = self.types.get(ty) else { return None };
-        crate::check_expr::wanted_property(properties, name).map(|property| property.ty)
+        let Type::Object { properties, .. } = self.types.get(ty).clone() else { return None };
+        self.wanted_property(&properties, name).map(|property| property.ty)
     }
 
     /// The member of a union a value is most like, whose parts explain the error: for an object literal the first that
@@ -229,7 +229,7 @@ impl Checker {
             // One array type among types no array fits: the literal is checked against it.
             Type::Union(members) => {
                 let only = self.only_array(&members)?;
-                let is_string = |m: &TypeId| matches!(self.types.get(*m), Type::String | Type::StringLiteral(_));
+                let is_string = |m: &TypeId| self.types.get(*m).is_text();
                 if members.iter().any(is_string) {
                     return self.array_beside_string(expr, only, at, argument);
                 }
@@ -343,7 +343,11 @@ impl Checker {
         }
         // The literal is an array all the same, with room for what the object type says that it holds.
         let element = if element == well_known::ERROR { self.types.widen(given) } else { element };
-        let made = self.types.intern(Type::Array { element, readonly: false });
+        let made = if self.types.is_array_interface(target) {
+            target
+        } else {
+            self.types.intern(Type::Array { element, readonly: false })
+        };
         self.ir.expression(self.file, expr, made);
         target
     }
