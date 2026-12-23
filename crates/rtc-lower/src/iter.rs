@@ -32,7 +32,7 @@ impl FunctionCx<'_, '_> {
             f.bind(pat, value, types, mode)?;
             f.loop_body(labels, &stmt.body, next, exit)
         };
-        self.each(source, &types, stmt.right.span(), step)
+        self.building(stmt.span, |f| f.each(source, &types, stmt.right.span(), step))
     }
 
     /// Runs `body` with each value of `source`, of one of the checker's types `types`, and the types of the value. `next`

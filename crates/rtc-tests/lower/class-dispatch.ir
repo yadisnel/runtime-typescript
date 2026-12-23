@@ -19,6 +19,9 @@ global 2 @main.ts#Base.@static.made: f64
 global 3 @main.ts#Base.@static.log: union<0>
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 
 fn @main.ts#describe(v0: ptr) -> str span(main.ts:86:1) {
     local item v0
@@ -572,32 +575,39 @@ block0:
 fn @main.ts#Base.join(v0: struct<0>, v1: array<str>) -> str span(main.ts:26:3) {
     local parts v1
     local out v2
-    local out v13
-    local out v4
-    local part v8
+    local out v7
+    local part v12
     local this v0
 block0:
     v2 = load_field v0, 1 span(27:15)
-    v3 = iconst.i64 0 span(28:5)
-    jump block1(v2, v3)
-block1(v4: str, v5: i64):
-    v6 = array_len v1
-    v7 = icmp.slt v5, v6
-    branch v7, block2, block4
-block2:
-    v8 = load_elem v1, v5
-    v9 = strconst "-" span(29:14)
-    v10 = iconst.i8 1
-    v11 = call_runtime rt_string_concat(v9, v8, v10)
-    v12 = iconst.i8 1 span(29:7)
-    v13 = call_runtime rt_string_concat(v4, v11, v12)
-    jump block3 span(28:5)
-block3:
-    v14 = iconst.i64 1
-    v15 = iadd.wrapping v5, v14
-    jump block1(v13, v15)
+    v3 = iconst.i8 1 span(28:5)
+    v4 = call_runtime rt_string_buffer_new(v3)
+    call_runtime rt_string_buffer_append(v4, v2)
+    v5 = iconst.i64 0
+    jump block3(v5)
+block1:
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_string_buffer_finish(v4, v6)
+    return v7 span(31:5)
+block2(v8: ptr):
+    throw v8 span(28:5)
+block3(v9: i64):
+    v10 = array_len v1
+    v11 = icmp.slt v9, v10
+    branch v11, block4, block6
 block4:
-    return v4 span(31:5)
+    v12 = load_elem v1, v9
+    v13 = strconst "-" span(29:14)
+    v14 = iconst.i8 1
+    v15 = call_runtime rt_string_concat(v13, v12, v14) unwind block2
+    call_runtime rt_string_buffer_append(v4, v15) unwind block2 span(29:7)
+    jump block5 span(28:5)
+block5:
+    v16 = iconst.i64 1
+    v17 = iadd.wrapping v9, v16
+    jump block3(v17)
+block6:
+    jump block1
 }
 
 fn @main.ts#Base.find(v0: struct<0>, v1: str) -> union<1> span(main.ts:33:3) {

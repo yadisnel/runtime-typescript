@@ -32,6 +32,9 @@ vtable 1 extends 0 { area(struct<9>) -> f64 = @main.ts#inherited.Derived.area }
 global 0 @main.ts#blocks: str
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 runtime rt_tdz_fail(str) -> void safepoint
 
 fn @main.ts#maker(v0: str) -> closure<(f64) -> ptr> span(main.ts:7:1) {
@@ -131,9 +134,8 @@ fn @main.ts#inherited(v0: f64) -> str span(main.ts:42:1) {
     local Derived v8
     local shapes v10
     local text v15
-    local text v51
-    local text v17
-    local shape v21
+    local text v20
+    local shape v31
     local Base v2
     local Derived v8
 block0:
@@ -160,61 +162,69 @@ block0:
     v14 = cast.ptr v13
     array_push v10, v14 span(62:26)
     v15 = strconst "" span(63:14)
-    v16 = iconst.i64 0 span(64:3)
-    jump block1(v15, v16)
-block1(v17: str, v18: i64):
-    v19 = array_len v10
-    v20 = icmp.slt v18, v19
-    branch v20, block2, block4
-block2:
-    v21 = load_elem v10, v18
-    v22 = cast.struct<8> v21 span(65:16)
-    v23 = call_virtual v22, 0()
-    v24 = iconst.i32 10 span(65:13)
-    v25 = iconst.i8 1
-    v26 = call_runtime rt_number_to_string(v23, v24, v25)
-    v27 = strconst ","
-    v28 = iconst.i8 1
-    v29 = call_runtime rt_string_concat(v26, v27, v28)
-    v30 = instance_of v21, struct<9> span(65:32)
-    branch v30, block6, block7
-block3:
-    v31 = iconst.i64 1 span(64:3)
-    v32 = iadd.wrapping v18, v31
-    jump block1(v51, v32)
+    v16 = iconst.i8 1 span(64:3)
+    v17 = call_runtime rt_string_buffer_new(v16)
+    call_runtime rt_string_buffer_append(v17, v15)
+    v18 = iconst.i64 0
+    jump block3(v18)
+block1:
+    v19 = iconst.i8 1
+    v20 = call_runtime rt_string_buffer_finish(v17, v19)
+    v21 = call @main.ts#inherited.Derived.@static.both(v8) span(67:17)
+    v22 = iconst.i8 1 span(67:10)
+    v23 = call_runtime rt_string_concat(v20, v21, v22)
+    v24 = call @main.ts#inherited.Base.@static.of.@of.main.ts#inherited.Derived(v8) span(67:34)
+    v25 = iconst.i8 0 span(67:10)
+    v26 = call_runtime rt_string_concat(v23, v24, v25)
+    return v26 span(67:3)
+block2(v27: ptr):
+    throw v27 span(64:3)
+block3(v28: i64):
+    v29 = array_len v10
+    v30 = icmp.slt v28, v29
+    branch v30, block4, block6
 block4:
-    v33 = call @main.ts#inherited.Derived.@static.both(v8) span(67:17)
-    v34 = iconst.i8 1 span(67:10)
-    v35 = call_runtime rt_string_concat(v17, v33, v34)
-    v36 = call @main.ts#inherited.Base.@static.of.@of.main.ts#inherited.Derived(v8) span(67:34)
-    v37 = iconst.i8 0 span(67:10)
-    v38 = call_runtime rt_string_concat(v35, v36, v37)
-    return v38 span(67:3)
-block5(v39: i1):
-    branch v39, block9, block10 span(65:13)
+    v31 = load_elem v10, v28
+    v32 = cast.struct<8> v31 span(65:16)
+    v33 = call_virtual v32, 0() unwind block2
+    v34 = iconst.i32 10 span(65:13)
+    v35 = iconst.i8 1
+    v36 = call_runtime rt_number_to_string(v33, v34, v35) unwind block2
+    v37 = strconst ","
+    v38 = iconst.i8 1
+    v39 = call_runtime rt_string_concat(v36, v37, v38) unwind block2
+    v40 = instance_of v31, struct<9> span(65:32)
+    branch v40, block8, block9
+block5:
+    v41 = iconst.i64 1 span(64:3)
+    v42 = iadd.wrapping v28, v41
+    jump block3(v42)
 block6:
-    v40 = cast.struct<9> v21 span(65:32)
-    v41 = load_field v40, 2
-    v42 = icmp.eq v41, v8
-    jump block5(v42)
-block7:
-    v43 = iconst.i1 0
-    jump block5(v43)
-block8(v44: str):
-    v45 = iconst.i8 1 span(65:13)
-    v46 = call_runtime rt_string_concat(v29, v44, v45)
-    v47 = strconst " "
-    v48 = iconst.i8 1
-    v49 = call_runtime rt_string_concat(v46, v47, v48)
-    v50 = iconst.i8 1 span(65:5)
-    v51 = call_runtime rt_string_concat(v17, v49, v50)
-    jump block3 span(64:3)
+    jump block1
+block7(v43: i1):
+    branch v43, block11, block12 span(65:13)
+block8:
+    v44 = cast.struct<9> v31 span(65:32)
+    v45 = load_field v44, 2
+    v46 = icmp.eq v45, v8
+    jump block7(v46)
 block9:
-    v52 = strconst "true" span(65:13)
-    jump block8(v52)
-block10:
-    v53 = strconst "false"
-    jump block8(v53)
+    v47 = iconst.i1 0
+    jump block7(v47)
+block10(v48: str):
+    v49 = iconst.i8 1 span(65:13)
+    v50 = call_runtime rt_string_concat(v39, v48, v49) unwind block2
+    v51 = strconst " "
+    v52 = iconst.i8 1
+    v53 = call_runtime rt_string_concat(v50, v51, v52) unwind block2
+    call_runtime rt_string_buffer_append(v17, v53) unwind block2 span(65:5)
+    jump block5 span(64:3)
+block11:
+    v54 = strconst "true" span(65:13)
+    jump block10(v54)
+block12:
+    v55 = strconst "false"
+    jump block10(v55)
 }
 
 fn @main.ts#hoisted() -> str span(main.ts:70:1) {
@@ -285,13 +295,12 @@ block2:
 fn @main.ts#eachStep() -> str span(main.ts:84:1) {
     local all v1
     local text v21
-    local text v33
-    local text v23
+    local text v26
     local i v3
     local i v19
     local i v4
     local Step v11
-    local step v27
+    local step v31
     local Step v11
 block0:
     v0 = iconst.i64 0 span(85:24)
@@ -326,38 +335,46 @@ block3:
     jump block1(v19) span(86:3)
 block4:
     v21 = strconst "" span(94:14)
-    v22 = iconst.i64 0 span(95:3)
-    jump block5(v21, v22)
-block5(v23: str, v24: i64):
-    v25 = array_len v1
-    v26 = icmp.slt v24, v25
-    branch v26, block6, block8
-block6:
-    v27 = load_elem v1, v24
-    v28 = instance_of v27, struct<3> span(96:13)
-    branch v28, block10, block11
-block7:
-    v29 = iconst.i64 1 span(95:3)
-    v30 = iadd.wrapping v24, v29
-    jump block5(v33, v30)
+    v22 = iconst.i8 0 span(95:3)
+    v23 = call_runtime rt_string_buffer_new(v22)
+    call_runtime rt_string_buffer_append(v23, v21)
+    v24 = iconst.i64 0
+    jump block7(v24)
+block5:
+    v25 = iconst.i8 0
+    v26 = call_runtime rt_string_buffer_finish(v23, v25)
+    return v26 span(98:3)
+block6(v27: ptr):
+    throw v27 span(95:3)
+block7(v28: i64):
+    v29 = array_len v1
+    v30 = icmp.slt v28, v29
+    branch v30, block8, block10
 block8:
-    return v23 span(98:3)
-block9(v31: str):
-    v32 = iconst.i8 0 span(96:5)
-    v33 = call_runtime rt_string_concat(v23, v31, v32)
-    jump block7 span(95:3)
+    v31 = load_elem v1, v28
+    v32 = instance_of v31, struct<3> span(96:13)
+    branch v32, block12, block13
+block9:
+    v33 = iconst.i64 1 span(95:3)
+    v34 = iadd.wrapping v28, v33
+    jump block7(v34)
 block10:
-    v34 = cast.struct<3> v27 span(96:13)
-    v35 = call @main.ts#maker.Item.name(v34)
-    jump block9(v35)
-block11:
-    v36 = instance_of v27, struct<16>
-    branch v36, block12, block13
+    jump block5
+block11(v35: str):
+    call_runtime rt_string_buffer_append(v23, v35) unwind block6 span(96:5)
+    jump block9 span(95:3)
 block12:
-    v37 = cast.struct<16> v27
-    v38 = call @main.ts#eachStep.Step.name(v37)
-    jump block9(v38)
+    v36 = cast.struct<3> v31 span(96:13)
+    v37 = call @main.ts#maker.Item.name(v36) unwind block6
+    jump block11(v37)
 block13:
+    v38 = instance_of v31, struct<16>
+    branch v38, block14, block15
+block14:
+    v39 = cast.struct<16> v31
+    v40 = call @main.ts#eachStep.Step.name(v39) unwind block6
+    jump block11(v40)
+block15:
     unreachable
 }
 
@@ -365,15 +382,13 @@ fn @main.ts#sameClass() -> str span(main.ts:101:1) {
     local tests v1
     local objects v3
     local text v27
-    local text v49
-    local text v29
-    local text v37
+    local text v32
     local i v5
     local i v25
     local i v6
     local Own v13
-    local test v33
-    local object v41
+    local test v37
+    local object v44
     local Own v13
 block0:
     v0 = iconst.i64 0 span(102:49)
@@ -416,46 +431,54 @@ block3:
     jump block1(v25) span(104:3)
 block4:
     v27 = strconst "" span(111:14)
-    v28 = iconst.i64 0 span(112:3)
-    jump block5(v27, v28)
-block5(v29: str, v30: i64):
-    v31 = array_len v1
-    v32 = icmp.slt v30, v31
-    branch v32, block6, block8
-block6:
-    v33 = load_elem v1, v30
-    v34 = iconst.i64 0 span(113:5)
-    jump block9(v29, v34)
-block7:
-    v35 = iconst.i64 1 span(112:3)
-    v36 = iadd.wrapping v30, v35
-    jump block5(v37, v36)
+    v28 = iconst.i8 0 span(112:3)
+    v29 = call_runtime rt_string_buffer_new(v28)
+    call_runtime rt_string_buffer_append(v29, v27)
+    v30 = iconst.i64 0
+    jump block7(v30)
+block5:
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_string_buffer_finish(v29, v31)
+    return v32 span(117:3)
+block6(v33: ptr):
+    throw v33 span(112:3)
+block7(v34: i64):
+    v35 = array_len v1
+    v36 = icmp.slt v34, v35
+    branch v36, block8, block10
 block8:
-    return v29 span(117:3)
-block9(v37: str, v38: i64):
-    v39 = array_len v3 span(113:5)
-    v40 = icmp.slt v38, v39
-    branch v40, block10, block12
+    v37 = load_elem v1, v34
+    v38 = iconst.i64 0 span(113:5)
+    jump block11(v38)
+block9:
+    v39 = iconst.i64 1 span(112:3)
+    v40 = iadd.wrapping v34, v39
+    jump block7(v40)
 block10:
-    v41 = load_elem v3, v38
-    v42 = call_indirect v33(v41) span(114:15)
-    branch v42, block13, block14
-block11:
-    v43 = iconst.i64 1 span(113:5)
-    v44 = iadd.wrapping v38, v43
-    jump block9(v49, v44)
+    jump block5
+block11(v41: i64):
+    v42 = array_len v3 span(113:5)
+    v43 = icmp.slt v41, v42
+    branch v43, block12, block14
 block12:
-    jump block7 span(112:3)
+    v44 = load_elem v3, v41
+    v45 = call_indirect v37(v44) unwind block6 span(114:15)
+    branch v45, block15, block16
 block13:
-    v45 = strconst "y" span(114:30)
-    jump block15(v45) span(114:15)
+    v46 = iconst.i64 1 span(113:5)
+    v47 = iadd.wrapping v41, v46
+    jump block11(v47)
 block14:
-    v46 = strconst "n" span(114:36)
-    jump block15(v46) span(114:15)
-block15(v47: str):
-    v48 = iconst.i8 0 span(114:7)
-    v49 = call_runtime rt_string_concat(v37, v47, v48)
-    jump block11 span(113:5)
+    jump block9 span(112:3)
+block15:
+    v48 = strconst "y" span(114:30)
+    jump block17(v48) span(114:15)
+block16:
+    v49 = strconst "n" span(114:36)
+    jump block17(v49) span(114:15)
+block17(v50: str):
+    call_runtime rt_string_buffer_append(v29, v50) unwind block6 span(114:7)
+    jump block13 span(113:5)
 }
 
 fn @main.ts#sameClass.@arrow(v0: struct<18>, v1: ptr) -> i1 span(main.ts:108:16) {
@@ -498,9 +521,8 @@ fn @main.ts#run() -> str span(main.ts:155:8) {
     local first v7
     local texts v9
     local out v34
-    local out v50
-    local out v41
-    local text v45
+    local out v44
+    local text v49
 block0:
     v0 = strconst "a" span(156:19)
     v1 = call @main.ts#maker(v0) span(156:13)
@@ -557,39 +579,47 @@ block6(v20: str):
     v32 = array_len v9
     v33 = sitof.f64 v32
     v34 = strconst "" span(162:13)
-    v35 = iconst.i64 0 span(163:3)
-    jump block11(v34, v35)
+    v35 = iconst.i8 1 span(163:3)
+    v36 = call_runtime rt_string_buffer_new(v35)
+    call_runtime rt_string_buffer_append(v36, v34)
+    v37 = iconst.i64 0
+    jump block13(v37)
 block7:
-    v36 = cast.struct<3> v13 span(160:32)
-    v37 = call @main.ts#maker.Item.name(v36)
-    jump block6(v37)
+    v38 = cast.struct<3> v13 span(160:32)
+    v39 = call @main.ts#maker.Item.name(v38)
+    jump block6(v39)
 block8:
-    v38 = instance_of v13, struct<16>
-    branch v38, block9, block10
+    v40 = instance_of v13, struct<16>
+    branch v40, block9, block10
 block9:
-    v39 = cast.struct<16> v13
-    v40 = call @main.ts#eachStep.Step.name(v39)
-    jump block6(v40)
+    v41 = cast.struct<16> v13
+    v42 = call @main.ts#eachStep.Step.name(v41)
+    jump block6(v42)
 block10:
     unreachable
-block11(v41: str, v42: i64):
-    v43 = array_len v9 span(163:3)
-    v44 = icmp.slt v42, v43
-    branch v44, block12, block14
-block12:
-    v45 = load_elem v9, v42
-    v46 = strconst "\n" span(164:12)
-    v47 = iconst.i8 1
-    v48 = call_runtime rt_string_concat(v45, v46, v47)
-    v49 = iconst.i8 1 span(164:5)
-    v50 = call_runtime rt_string_concat(v41, v48, v49)
-    jump block13 span(163:3)
-block13:
-    v51 = iconst.i64 1
-    v52 = iadd.wrapping v42, v51
-    jump block11(v50, v52)
+block11:
+    v43 = iconst.i8 1 span(163:3)
+    v44 = call_runtime rt_string_buffer_finish(v36, v43)
+    return v44 span(166:3)
+block12(v45: ptr):
+    throw v45 span(163:3)
+block13(v46: i64):
+    v47 = array_len v9
+    v48 = icmp.slt v46, v47
+    branch v48, block14, block16
 block14:
-    return v41 span(166:3)
+    v49 = load_elem v9, v46
+    v50 = strconst "\n" span(164:12)
+    v51 = iconst.i8 1
+    v52 = call_runtime rt_string_concat(v49, v50, v51) unwind block12
+    call_runtime rt_string_buffer_append(v36, v52) unwind block12 span(164:5)
+    jump block15 span(163:3)
+block15:
+    v53 = iconst.i64 1
+    v54 = iadd.wrapping v46, v53
+    jump block13(v54)
+block16:
+    jump block11
 }
 
 fn @main.ts#maker.Item.@constructor(v0: struct<3>, v1: ptr, v2: f64) -> void span(main.ts:9:3) {

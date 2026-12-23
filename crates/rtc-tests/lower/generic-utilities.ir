@@ -16,6 +16,9 @@ runtime rt_null_assertion_fail() -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_length(str) -> i64 nothrow
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 
 fn @"main.ts#read<User, \"id\">"(v0: ptr, v1: str) -> f64 span(main.ts:12:1) {
     local object v0
@@ -682,15 +685,14 @@ fn @main.ts#run() -> str span(main.ts:62:8) {
     local user v5
     local out v31
     local out v50
-    local out v66
-    local out v114
-    local out v132
-    local out v158
-    local out v181
-    local out v60
-    local made v183
-    local cell v186
-    local name v64
+    local out v63
+    local out v116
+    local out v134
+    local out v160
+    local out v183
+    local made v185
+    local cell v188
+    local name v77
 block0:
     v0 = alloc_arena struct<0> span(63:22)
     v1 = undefined
@@ -768,254 +770,262 @@ block3(v29: str):
     array_push v52, v56 span(66:29)
     v57 = strconst "name" span(66:60)
     v58 = call @"main.ts#column<User | { id: number; name: string; }, \"name\">"(v52, v57) span(66:22)
-    v59 = iconst.i64 0 span(66:3)
-    jump block4(v50, v59)
-block4(v60: str, v61: i64):
-    v62 = array_len v58
-    v63 = icmp.slt v61, v62
-    branch v63, block5, block7
-block5:
-    v64 = load_elem v58, v61
-    v65 = iconst.i8 1 span(66:69)
-    v66 = call_runtime rt_string_concat(v60, v64, v65)
-    jump block6 span(66:3)
-block6:
-    v67 = iconst.i64 1
-    v68 = iadd.wrapping v61, v67
-    jump block4(v66, v68)
+    v59 = iconst.i8 1 span(66:3)
+    v60 = call_runtime rt_string_buffer_new(v59)
+    call_runtime rt_string_buffer_append(v60, v50)
+    v61 = iconst.i64 0
+    jump block6(v61)
+block4:
+    v62 = iconst.i8 1
+    v63 = call_runtime rt_string_buffer_finish(v60, v62)
+    v64 = strconst "nick" span(67:15)
+    v65 = strconst "a" span(67:23)
+    v66 = make_union 0, 0, v65 span(67:3)
+    v67 = call @"main.ts#write<User, \"nick\">"(v5, v64, v66)
+    v68 = strconst "id" span(68:15)
+    v69 = fconst.f64 7.0 span(68:21)
+    v70 = call @"main.ts#write<User, \"id\">"(v5, v68, v69) span(68:3)
+    v71 = strconst " " span(69:10)
+    v72 = instance_of v5, struct<0> span(69:14)
+    branch v72, block11, block12
+block5(v73: ptr):
+    throw v73 span(66:3)
+block6(v74: i64):
+    v75 = array_len v58
+    v76 = icmp.slt v74, v75
+    branch v76, block7, block9
 block7:
-    v69 = strconst "nick" span(67:15)
-    v70 = strconst "a" span(67:23)
-    v71 = make_union 0, 0, v70 span(67:3)
-    v72 = call @"main.ts#write<User, \"nick\">"(v5, v69, v71)
-    v73 = strconst "id" span(68:15)
-    v74 = fconst.f64 7.0 span(68:21)
-    v75 = call @"main.ts#write<User, \"id\">"(v5, v73, v74) span(68:3)
-    v76 = strconst " " span(69:10)
-    v77 = instance_of v5, struct<0> span(69:14)
-    branch v77, block9, block10
-block8(v78: union<0>):
-    v79 = union_tag v78 span(69:10)
-    switch v79, block16 [0: block15]
+    v77 = load_elem v58, v74
+    call_runtime rt_string_buffer_append(v60, v77) unwind block5 span(66:69)
+    jump block8 span(66:3)
+block8:
+    v78 = iconst.i64 1
+    v79 = iadd.wrapping v74, v78
+    jump block6(v79)
 block9:
-    v80 = cast.struct<0> v5 span(69:14)
-    v81 = load_field v80, 2
-    jump block8(v81)
-block10:
-    v82 = instance_of v5, struct<1>
-    branch v82, block11, block12
+    jump block4
+block10(v80: union<0>):
+    v81 = union_tag v80 span(69:10)
+    switch v81, block18 [0: block17]
 block11:
-    v83 = cast.struct<1> v5
-    v84 = load_field v83, 2
-    v85 = make_union 0, 0, v84
-    jump block8(v85)
+    v82 = cast.struct<0> v5 span(69:14)
+    v83 = load_field v82, 2
+    jump block10(v83)
 block12:
-    v86 = instance_of v5, struct<3>
-    branch v86, block13, block14
+    v84 = instance_of v5, struct<1>
+    branch v84, block13, block14
 block13:
-    v87 = cast.struct<3> v5
-    v88 = load_field v87, 2
-    jump block8(v88)
+    v85 = cast.struct<1> v5
+    v86 = load_field v85, 2
+    v87 = make_union 0, 0, v86
+    jump block10(v87)
 block14:
-    v89 = undefined
-    v90 = make_union 0, 1, v89
-    jump block8(v90)
+    v88 = instance_of v5, struct<3>
+    branch v88, block15, block16
 block15:
-    v91 = union_payload v78, 0 span(69:10)
-    jump block17(v91)
+    v89 = cast.struct<3> v5
+    v90 = load_field v89, 2
+    jump block10(v90)
 block16:
-    v92 = strconst "undefined"
-    jump block17(v92)
-block17(v93: str):
-    v94 = iconst.i8 1
-    v95 = call_runtime rt_string_concat(v76, v93, v94)
-    v96 = instance_of v5, struct<0> span(69:26)
-    branch v96, block19, block20
-block18(v97: f64):
-    v98 = iconst.i32 10 span(69:10)
-    v99 = iconst.i8 1
-    v100 = call_runtime rt_number_to_string(v97, v98, v99)
+    v91 = undefined
+    v92 = make_union 0, 1, v91
+    jump block10(v92)
+block17:
+    v93 = union_payload v80, 0 span(69:10)
+    jump block19(v93)
+block18:
+    v94 = strconst "undefined"
+    jump block19(v94)
+block19(v95: str):
+    v96 = iconst.i8 1
+    v97 = call_runtime rt_string_concat(v71, v95, v96)
+    v98 = instance_of v5, struct<0> span(69:26)
+    branch v98, block21, block22
+block20(v99: f64):
+    v100 = iconst.i32 10 span(69:10)
     v101 = iconst.i8 1
-    v102 = call_runtime rt_string_concat(v95, v100, v101)
-    v103 = iconst.i64 2 span(69:47)
-    v104 = alloc_arena array<str>, v103
-    v105 = strconst "id" span(69:48)
-    array_push v104, v105 span(69:47)
-    v106 = strconst "nick" span(69:54)
-    array_push v104, v106 span(69:47)
-    v107 = call @"main.ts#keep<User>"(v104, v5) span(69:36)
-    v108 = iconst.i32 10 span(69:10)
-    v109 = iconst.i8 1
-    v110 = call_runtime rt_number_to_string(v107, v108, v109)
+    v102 = call_runtime rt_number_to_string(v99, v100, v101)
+    v103 = iconst.i8 1
+    v104 = call_runtime rt_string_concat(v97, v102, v103)
+    v105 = iconst.i64 2 span(69:47)
+    v106 = alloc_arena array<str>, v105
+    v107 = strconst "id" span(69:48)
+    array_push v106, v107 span(69:47)
+    v108 = strconst "nick" span(69:54)
+    array_push v106, v108 span(69:47)
+    v109 = call @"main.ts#keep<User>"(v106, v5) span(69:36)
+    v110 = iconst.i32 10 span(69:10)
     v111 = iconst.i8 1
-    v112 = call_runtime rt_string_concat(v102, v110, v111)
-    v113 = iconst.i8 1 span(69:3)
-    v114 = call_runtime rt_string_concat(v60, v112, v113)
-    v115 = strconst " " span(70:10)
-    v116 = null span(70:37)
-    v117 = strconst "x" span(70:43)
-    v118 = make_union 2, 1, v116 span(70:14)
-    v119 = call @"main.ts#present<string | null>"(v118, v117)
-    v120 = iconst.i8 1 span(70:10)
-    v121 = call_runtime rt_string_concat(v115, v119, v120)
-    v122 = fconst.f64 3.0 span(70:78)
-    v123 = fconst.f64 4.0 span(70:81)
-    v124 = make_union 3, 0, v122 span(70:50)
-    v125 = call @"main.ts#present<number | undefined>"(v124, v123)
-    v126 = iconst.i32 10 span(70:10)
-    v127 = iconst.i8 1
-    v128 = call_runtime rt_number_to_string(v125, v126, v127)
+    v112 = call_runtime rt_number_to_string(v109, v110, v111)
+    v113 = iconst.i8 1
+    v114 = call_runtime rt_string_concat(v104, v112, v113)
+    v115 = iconst.i8 1 span(69:3)
+    v116 = call_runtime rt_string_concat(v63, v114, v115)
+    v117 = strconst " " span(70:10)
+    v118 = null span(70:37)
+    v119 = strconst "x" span(70:43)
+    v120 = make_union 2, 1, v118 span(70:14)
+    v121 = call @"main.ts#present<string | null>"(v120, v119)
+    v122 = iconst.i8 1 span(70:10)
+    v123 = call_runtime rt_string_concat(v117, v121, v122)
+    v124 = fconst.f64 3.0 span(70:78)
+    v125 = fconst.f64 4.0 span(70:81)
+    v126 = make_union 3, 0, v124 span(70:50)
+    v127 = call @"main.ts#present<number | undefined>"(v126, v125)
+    v128 = iconst.i32 10 span(70:10)
     v129 = iconst.i8 1
-    v130 = call_runtime rt_string_concat(v121, v128, v129)
-    v131 = iconst.i8 1 span(70:3)
-    v132 = call_runtime rt_string_concat(v114, v130, v131)
-    v133 = strconst " " span(71:10)
-    v134 = alloc_stack struct<3> span(71:25)
-    v135 = undefined
-    v136 = make_union 0, 1, v135
-    store_field v134, 1, v136
+    v130 = call_runtime rt_number_to_string(v127, v128, v129)
+    v131 = iconst.i8 1
+    v132 = call_runtime rt_string_concat(v123, v130, v131)
+    v133 = iconst.i8 1 span(70:3)
+    v134 = call_runtime rt_string_concat(v116, v132, v133)
+    v135 = strconst " " span(71:10)
+    v136 = alloc_stack struct<3> span(71:25)
     v137 = undefined
     v138 = make_union 0, 1, v137
-    store_field v134, 2, v138
-    v139 = fconst.f64 3.0 span(71:31)
-    store_field v134, 0, v139 span(71:25)
-    v140 = cast.ptr v134
-    v141 = strconst "none" span(71:36)
-    v142 = call @"main.ts#fill<User>"(v140, v141) span(71:14)
-    v143 = iconst.i8 1 span(71:10)
-    v144 = call_runtime rt_string_concat(v133, v142, v143)
-    v145 = alloc_stack struct<3> span(71:57)
-    v146 = undefined
-    v147 = make_union 0, 1, v146
-    store_field v145, 1, v147
+    store_field v136, 1, v138
+    v139 = undefined
+    v140 = make_union 0, 1, v139
+    store_field v136, 2, v140
+    v141 = fconst.f64 3.0 span(71:31)
+    store_field v136, 0, v141 span(71:25)
+    v142 = cast.ptr v136
+    v143 = strconst "none" span(71:36)
+    v144 = call @"main.ts#fill<User>"(v142, v143) span(71:14)
+    v145 = iconst.i8 1 span(71:10)
+    v146 = call_runtime rt_string_concat(v135, v144, v145)
+    v147 = alloc_stack struct<3> span(71:57)
     v148 = undefined
     v149 = make_union 0, 1, v148
-    store_field v145, 2, v149
-    v150 = strconst "given" span(71:65)
-    v151 = make_union 0, 0, v150 span(71:57)
-    store_field v145, 1, v151
-    v152 = cast.ptr v145
-    v153 = strconst "none" span(71:76)
-    v154 = call @"main.ts#fill<User>"(v152, v153) span(71:46)
-    v155 = iconst.i8 1 span(71:10)
-    v156 = call_runtime rt_string_concat(v144, v154, v155)
-    v157 = iconst.i8 1 span(71:3)
-    v158 = call_runtime rt_string_concat(v132, v156, v157)
-    v159 = strconst " " span(72:10)
-    v160 = iconst.i64 1 span(72:26)
-    v161 = alloc_arena array<ptr>, v160
-    array_push v161, v5
-    v162 = call @"main.ts#first<User>"(v161) span(72:14)
-    v163 = instance_of v162, struct<0>
-    branch v163, block31, block32
-block19:
-    v164 = cast.struct<0> v5 span(69:26)
-    v165 = load_field v164, 0
-    jump block18(v165)
-block20:
-    v166 = instance_of v5, struct<1>
-    branch v166, block21, block22
+    store_field v147, 1, v149
+    v150 = undefined
+    v151 = make_union 0, 1, v150
+    store_field v147, 2, v151
+    v152 = strconst "given" span(71:65)
+    v153 = make_union 0, 0, v152 span(71:57)
+    store_field v147, 1, v153
+    v154 = cast.ptr v147
+    v155 = strconst "none" span(71:76)
+    v156 = call @"main.ts#fill<User>"(v154, v155) span(71:46)
+    v157 = iconst.i8 1 span(71:10)
+    v158 = call_runtime rt_string_concat(v146, v156, v157)
+    v159 = iconst.i8 1 span(71:3)
+    v160 = call_runtime rt_string_concat(v134, v158, v159)
+    v161 = strconst " " span(72:10)
+    v162 = iconst.i64 1 span(72:26)
+    v163 = alloc_arena array<ptr>, v162
+    array_push v163, v5
+    v164 = call @"main.ts#first<User>"(v163) span(72:14)
+    v165 = instance_of v164, struct<0>
+    branch v165, block33, block34
 block21:
-    v167 = cast.struct<1> v5
-    v168 = load_field v167, 0
-    jump block18(v168)
+    v166 = cast.struct<0> v5 span(69:26)
+    v167 = load_field v166, 0
+    jump block20(v167)
 block22:
-    v169 = instance_of v5, struct<2>
-    branch v169, block23, block24
+    v168 = instance_of v5, struct<1>
+    branch v168, block23, block24
 block23:
-    v170 = cast.struct<2> v5
-    v171 = load_field v170, 0
-    jump block18(v171)
+    v169 = cast.struct<1> v5
+    v170 = load_field v169, 0
+    jump block20(v170)
 block24:
-    v172 = instance_of v5, struct<3>
-    branch v172, block25, block26
+    v171 = instance_of v5, struct<2>
+    branch v171, block25, block26
 block25:
-    v173 = cast.struct<3> v5
-    v174 = has_field v173, 0
-    branch v174, block28, block29
+    v172 = cast.struct<2> v5
+    v173 = load_field v172, 0
+    jump block20(v173)
 block26:
-    unreachable
-block27(v175: f64):
-    jump block18(v175)
+    v174 = instance_of v5, struct<3>
+    branch v174, block27, block28
+block27:
+    v175 = cast.struct<3> v5
+    v176 = has_field v175, 0
+    branch v176, block30, block31
 block28:
-    v176 = load_field v173, 0
-    jump block27(v176)
-block29:
     unreachable
-block30(v177: str):
-    v178 = iconst.i8 1 span(72:10)
-    v179 = call_runtime rt_string_concat(v159, v177, v178)
-    v180 = iconst.i8 1 span(72:3)
-    v181 = call_runtime rt_string_concat(v158, v179, v180)
-    v182 = strconst "name" span(73:28)
-    v183 = call @"main.ts#entry<User, \"name\">"(v5, v182) span(73:16)
-    v184 = alloc_stack struct<5> span(74:16)
-    v185 = strconst "id" span(74:31)
-    call @"main.ts#Cell<User, \"id\">.@constructor"(v184, v5, v185) span(74:16)
-    v186 = cast.ptr v184
-    v187 = strconst " " span(75:10)
-    v188 = iconst.i8 1
-    v189 = call_runtime rt_string_concat(v181, v187, v188)
-    v190 = cast.struct<4> v183 span(75:20)
-    v191 = load_field v190, 0
-    v192 = iconst.i8 1 span(75:10)
-    v193 = call_runtime rt_string_concat(v189, v191, v192)
-    v194 = strconst "="
-    v195 = iconst.i8 1
-    v196 = call_runtime rt_string_concat(v193, v194, v195)
-    v197 = cast.struct<4> v183 span(75:32)
-    v198 = load_field v197, 1
-    v199 = call_runtime rt_string_length(v198)
-    v200 = sitof.f64 v199
-    v201 = iconst.i32 10 span(75:10)
-    v202 = iconst.i8 1
-    v203 = call_runtime rt_number_to_string(v200, v201, v202)
-    v204 = iconst.i8 1
-    v205 = call_runtime rt_string_concat(v196, v203, v204)
-    v206 = strconst " "
-    v207 = iconst.i8 1
-    v208 = call_runtime rt_string_concat(v205, v206, v207)
-    v209 = cast.struct<5> v186 span(75:53)
-    v210 = load_field v209, 1
-    v211 = iconst.i8 1 span(75:10)
-    v212 = call_runtime rt_string_concat(v208, v210, v211)
-    v213 = cast.struct<5> v186 span(75:64)
-    v214 = call @"main.ts#Cell<User, \"id\">.get"(v213)
-    v215 = fconst.f64 2.0 span(75:77)
-    v216 = fmul v214, v215 span(75:64)
-    v217 = iconst.i32 10 span(75:10)
-    v218 = iconst.i8 1
-    v219 = call_runtime rt_number_to_string(v216, v217, v218)
-    v220 = iconst.i8 1
-    v221 = call_runtime rt_string_concat(v212, v219, v220)
-    return v221 span(75:3)
+block29(v177: f64):
+    jump block20(v177)
+block30:
+    v178 = load_field v175, 0
+    jump block29(v178)
 block31:
-    v222 = cast.struct<0> v162 span(72:14)
-    v223 = load_field v222, 1
-    jump block30(v223)
-block32:
-    v224 = instance_of v162, struct<1>
-    branch v224, block33, block34
+    unreachable
+block32(v179: str):
+    v180 = iconst.i8 1 span(72:10)
+    v181 = call_runtime rt_string_concat(v161, v179, v180)
+    v182 = iconst.i8 1 span(72:3)
+    v183 = call_runtime rt_string_concat(v160, v181, v182)
+    v184 = strconst "name" span(73:28)
+    v185 = call @"main.ts#entry<User, \"name\">"(v5, v184) span(73:16)
+    v186 = alloc_stack struct<5> span(74:16)
+    v187 = strconst "id" span(74:31)
+    call @"main.ts#Cell<User, \"id\">.@constructor"(v186, v5, v187) span(74:16)
+    v188 = cast.ptr v186
+    v189 = strconst " " span(75:10)
+    v190 = iconst.i8 1
+    v191 = call_runtime rt_string_concat(v183, v189, v190)
+    v192 = cast.struct<4> v185 span(75:20)
+    v193 = load_field v192, 0
+    v194 = iconst.i8 1 span(75:10)
+    v195 = call_runtime rt_string_concat(v191, v193, v194)
+    v196 = strconst "="
+    v197 = iconst.i8 1
+    v198 = call_runtime rt_string_concat(v195, v196, v197)
+    v199 = cast.struct<4> v185 span(75:32)
+    v200 = load_field v199, 1
+    v201 = call_runtime rt_string_length(v200)
+    v202 = sitof.f64 v201
+    v203 = iconst.i32 10 span(75:10)
+    v204 = iconst.i8 1
+    v205 = call_runtime rt_number_to_string(v202, v203, v204)
+    v206 = iconst.i8 1
+    v207 = call_runtime rt_string_concat(v198, v205, v206)
+    v208 = strconst " "
+    v209 = iconst.i8 1
+    v210 = call_runtime rt_string_concat(v207, v208, v209)
+    v211 = cast.struct<5> v188 span(75:53)
+    v212 = load_field v211, 1
+    v213 = iconst.i8 1 span(75:10)
+    v214 = call_runtime rt_string_concat(v210, v212, v213)
+    v215 = cast.struct<5> v188 span(75:64)
+    v216 = call @"main.ts#Cell<User, \"id\">.get"(v215)
+    v217 = fconst.f64 2.0 span(75:77)
+    v218 = fmul v216, v217 span(75:64)
+    v219 = iconst.i32 10 span(75:10)
+    v220 = iconst.i8 1
+    v221 = call_runtime rt_number_to_string(v218, v219, v220)
+    v222 = iconst.i8 1
+    v223 = call_runtime rt_string_concat(v214, v221, v222)
+    return v223 span(75:3)
 block33:
-    v225 = cast.struct<1> v162
-    v226 = load_field v225, 1
-    jump block30(v226)
+    v224 = cast.struct<0> v164 span(72:14)
+    v225 = load_field v224, 1
+    jump block32(v225)
 block34:
-    v227 = instance_of v162, struct<2>
-    branch v227, block35, block36
+    v226 = instance_of v164, struct<1>
+    branch v226, block35, block36
 block35:
-    v228 = cast.struct<2> v162
-    v229 = load_field v228, 1
-    jump block30(v229)
+    v227 = cast.struct<1> v164
+    v228 = load_field v227, 1
+    jump block32(v228)
 block36:
-    v230 = instance_of v162, struct<3>
-    branch v230, block37, block38
+    v229 = instance_of v164, struct<2>
+    branch v229, block37, block38
 block37:
-    v231 = cast.struct<3> v162
-    v232 = load_field v231, 1
-    v233 = union_payload v232, 0
-    jump block30(v233)
+    v230 = cast.struct<2> v164
+    v231 = load_field v230, 1
+    jump block32(v231)
 block38:
+    v232 = instance_of v164, struct<3>
+    branch v232, block39, block40
+block39:
+    v233 = cast.struct<3> v164
+    v234 = load_field v233, 1
+    v235 = union_payload v234, 0
+    jump block32(v235)
+block40:
     unreachable
 }
 

@@ -706,6 +706,16 @@ impl Frame<'_, '_> {
                 let parts: Vec<String> = parts.borrow().iter().map(text_in).collect();
                 Data::Text(parts.join(&self.text(args[1])))
             }
+            "rt_string_buffer_new" => Data::Array(Rc::default()),
+            "rt_string_buffer_append" => {
+                let Data::Array(parts) = self.get(args[0]) else { panic!("{} is not a buffer", args[0]) };
+                parts.borrow_mut().push(self.get(args[1]));
+                Data::Unit
+            }
+            "rt_string_buffer_finish" => {
+                let Data::Array(parts) = self.get(args[0]) else { panic!("{} is not a buffer", args[0]) };
+                Data::Text(parts.borrow().iter().map(text_in).collect())
+            }
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_integer_to_string" => Data::Text(self.int(args[0]).to_string()),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),

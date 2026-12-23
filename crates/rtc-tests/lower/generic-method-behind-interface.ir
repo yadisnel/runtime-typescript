@@ -2,7 +2,10 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.0" {  }
 shape 1 "@object.1" {  }
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#shown(v0: ptr, v1: f64) -> str span(main.ts:18:8) {
@@ -31,9 +34,8 @@ block5:
 fn @main.ts#each() -> str span(main.ts:22:8) {
     local showers v1
     local out v6
-    local out v19
-    local out v8
-    local shower v12
+    local out v11
+    local shower v16
 block0:
     v0 = iconst.i64 2 span(23:29)
     v1 = alloc_arena array<ptr>, v0
@@ -46,28 +48,36 @@ block0:
     v5 = cast.ptr v4
     array_push v1, v5 span(23:29)
     v6 = strconst "" span(24:13)
-    v7 = iconst.i64 0 span(25:3)
-    jump block1(v6, v7)
-block1(v8: str, v9: i64):
-    v10 = array_len v1
-    v11 = icmp.slt v9, v10
-    branch v11, block2, block4
-block2:
-    v12 = load_elem v1, v9
-    v13 = fconst.f64 3.0 span(26:29)
-    v14 = call @main.ts#shown(v12, v13) span(26:15)
-    v15 = strconst ";" span(26:12)
-    v16 = iconst.i8 1
-    v17 = call_runtime rt_string_concat(v14, v15, v16)
-    v18 = iconst.i8 1 span(26:5)
-    v19 = call_runtime rt_string_concat(v8, v17, v18)
-    jump block3 span(25:3)
-block3:
-    v20 = iconst.i64 1
-    v21 = iadd.wrapping v9, v20
-    jump block1(v19, v21)
+    v7 = iconst.i8 1 span(25:3)
+    v8 = call_runtime rt_string_buffer_new(v7)
+    call_runtime rt_string_buffer_append(v8, v6)
+    v9 = iconst.i64 0
+    jump block3(v9)
+block1:
+    v10 = iconst.i8 1
+    v11 = call_runtime rt_string_buffer_finish(v8, v10)
+    return v11 span(28:3)
+block2(v12: ptr):
+    throw v12 span(25:3)
+block3(v13: i64):
+    v14 = array_len v1
+    v15 = icmp.slt v13, v14
+    branch v15, block4, block6
 block4:
-    return v8 span(28:3)
+    v16 = load_elem v1, v13
+    v17 = fconst.f64 3.0 span(26:29)
+    v18 = call @main.ts#shown(v16, v17) unwind block2 span(26:15)
+    v19 = strconst ";" span(26:12)
+    v20 = iconst.i8 1
+    v21 = call_runtime rt_string_concat(v18, v19, v20) unwind block2
+    call_runtime rt_string_buffer_append(v8, v21) unwind block2 span(26:5)
+    jump block5 span(25:3)
+block5:
+    v22 = iconst.i64 1
+    v23 = iadd.wrapping v13, v22
+    jump block3(v23)
+block6:
+    jump block1
 }
 
 fn @main.ts#run() -> str span(main.ts:31:8) {

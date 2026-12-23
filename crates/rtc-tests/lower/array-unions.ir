@@ -24,6 +24,9 @@ global 0 @main.ts#reads: f64
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 runtime rt_string_length(str) -> i64 nothrow
 runtime rt_list_length(ptr) -> i64 nothrow
 
@@ -427,146 +430,153 @@ block20(v35: f64):
 fn @main.ts#sum(v0: union<8>) -> str span(main.ts:19:1) {
     local items v0
     local out v1
-    local out v70
-    local out v4
+    local out v7
     local i v3
-    local i v17
-    local i v5
+    local i v21
+    local i v9
 block0:
     v1 = strconst "" span(20:13)
     v2 = fconst.f64 0.0 span(21:16)
     v3 = iconst.i64 0 span(21:3)
-    jump block1(v1, v3)
-block1(v4: str, v5: i64):
-    v6 = sitof.f64 v5 span(21:19)
-    v7 = union_tag v0 span(21:23)
-    v8 = iconst.i32 0
-    v9 = icmp.eq v7, v8
-    branch v9, block5, block6
-block2:
-    v10 = sitof.f64 v5 span(21:55)
-    v11 = union_tag v0 span(21:49)
+    v4 = iconst.i8 1
+    v5 = call_runtime rt_string_buffer_new(v4)
+    call_runtime rt_string_buffer_append(v5, v1)
+    jump block3(v3)
+block1:
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_string_buffer_finish(v5, v6)
+    return v7 span(22:3)
+block2(v8: ptr):
+    throw v8 span(21:3)
+block3(v9: i64):
+    v10 = sitof.f64 v9 span(21:19)
+    v11 = union_tag v0 span(21:23)
     v12 = iconst.i32 0
     v13 = icmp.eq v11, v12
-    branch v13, block12, block13
-block3:
-    v14 = sitof.f64 v5 span(21:37)
-    v15 = fconst.f64 1.0
-    v16 = iconst.i64 1
-    v17 = iadd.wrapping v5, v16
-    v18 = sitof.f64 v17
-    jump block1(v70, v17) span(21:3)
+    branch v13, block7, block8
 block4:
-    return v4 span(22:3)
+    v14 = sitof.f64 v9 span(21:55)
+    v15 = union_tag v0 span(21:49)
+    v16 = iconst.i32 0
+    v17 = icmp.eq v15, v16
+    branch v17, block14, block15
 block5:
-    v19 = union_payload v0, 0 span(21:23)
-    v20 = array_len v19
-    v21 = sitof.f64 v20
-    jump block7
+    v18 = sitof.f64 v9 span(21:37)
+    v19 = fconst.f64 1.0
+    v20 = iconst.i64 1
+    v21 = iadd.wrapping v9, v20
+    v22 = sitof.f64 v21
+    jump block3(v21) span(21:3)
 block6:
-    v22 = union_tag v0
-    v23 = iconst.i32 1
-    v24 = icmp.eq v22, v23
-    branch v24, block8, block9
+    jump block1
 block7:
-    jump block11(v21)
+    v23 = union_payload v0, 0 span(21:23)
+    v24 = array_len v23
+    v25 = sitof.f64 v24
+    jump block9
 block8:
-    v25 = union_payload v0, 1
-    v26 = array_len v25
-    v27 = sitof.f64 v26
-    jump block10
+    v26 = union_tag v0
+    v27 = iconst.i32 1
+    v28 = icmp.eq v26, v27
+    branch v28, block10, block11
 block9:
-    unreachable
+    jump block13(v25)
 block10:
-    jump block11(v27)
-block11(v28: f64):
-    v29 = fcmp.lt v6, v28 span(21:19)
-    branch v29, block2, block4 span(21:3)
-block12:
-    v30 = union_payload v0, 0 span(21:49)
-    v31 = array_len v30
-    jump block15
-block13:
-    v32 = union_tag v0
-    v33 = iconst.i32 1
-    v34 = icmp.eq v32, v33
-    branch v34, block22, block23
-block14(v35: union<1>):
-    jump block21
-block15:
-    v36 = icmp.ult v5, v31
-    branch v36, block16, block17
-block16:
-    v37 = load_elem v30, v5
-    v38 = union_tag v37
-    switch v38, block19 [0: block18]
-block17:
-    v39 = undefined
-    v40 = make_union 1, 2, v39
-    jump block14(v40)
-block18:
-    v41 = union_payload v37, 0
-    v42 = make_union 1, 0, v41
-    jump block20(v42)
-block19:
-    v43 = union_payload v37, 1
-    v44 = make_union 1, 1, v43
-    jump block20(v44)
-block20(v45: union<1>):
-    jump block14(v45)
-block21:
-    jump block29(v35)
-block22:
-    v46 = union_payload v0, 1
-    v47 = array_len v46
-    jump block25
-block23:
+    v29 = union_payload v0, 1
+    v30 = array_len v29
+    v31 = sitof.f64 v30
+    jump block12
+block11:
     unreachable
-block24(v48: union<2>):
-    jump block28
+block12:
+    jump block13(v31)
+block13(v32: f64):
+    v33 = fcmp.lt v10, v32 span(21:19)
+    branch v33, block4, block6 span(21:3)
+block14:
+    v34 = union_payload v0, 0 span(21:49)
+    v35 = array_len v34
+    jump block17
+block15:
+    v36 = union_tag v0
+    v37 = iconst.i32 1
+    v38 = icmp.eq v36, v37
+    branch v38, block24, block25
+block16(v39: union<1>):
+    jump block23
+block17:
+    v40 = icmp.ult v9, v35
+    branch v40, block18, block19
+block18:
+    v41 = load_elem v34, v9
+    v42 = union_tag v41
+    switch v42, block21 [0: block20]
+block19:
+    v43 = undefined
+    v44 = make_union 1, 2, v43
+    jump block16(v44)
+block20:
+    v45 = union_payload v41, 0
+    v46 = make_union 1, 0, v45
+    jump block22(v46)
+block21:
+    v47 = union_payload v41, 1
+    v48 = make_union 1, 1, v47
+    jump block22(v48)
+block22(v49: union<1>):
+    jump block16(v49)
+block23:
+    jump block31(v39)
+block24:
+    v50 = union_payload v0, 1
+    v51 = array_len v50
+    jump block27
 block25:
-    v49 = icmp.ult v5, v47
-    branch v49, block26, block27
-block26:
-    v50 = load_elem v46, v5
-    v51 = make_union 2, 0, v50
-    jump block24(v51)
+    unreachable
+block26(v52: union<2>):
+    jump block30
 block27:
-    v52 = undefined
-    v53 = make_union 2, 1, v52
-    jump block24(v53)
+    v53 = icmp.ult v9, v51
+    branch v53, block28, block29
 block28:
-    v54 = union_tag v48
-    switch v54, block31 [0: block30]
-block29(v55: union<1>):
-    v56 = union_tag v55 span(21:42)
-    switch v56, block35 [0: block33, 1: block34]
+    v54 = load_elem v50, v9
+    v55 = make_union 2, 0, v54
+    jump block26(v55)
+block29:
+    v56 = undefined
+    v57 = make_union 2, 1, v56
+    jump block26(v57)
 block30:
-    v57 = union_payload v48, 0 span(21:49)
-    v58 = make_union 1, 0, v57
-    jump block32(v58)
-block31:
-    v59 = undefined
-    v60 = make_union 1, 2, v59
-    jump block32(v60)
-block32(v61: union<1>):
-    jump block29(v61)
+    v58 = union_tag v52
+    switch v58, block33 [0: block32]
+block31(v59: union<1>):
+    v60 = union_tag v59 span(21:42)
+    switch v60, block37 [0: block35, 1: block36]
+block32:
+    v61 = union_payload v52, 0 span(21:49)
+    v62 = make_union 1, 0, v61
+    jump block34(v62)
 block33:
-    v62 = union_payload v55, 0 span(21:42)
-    v63 = iconst.i32 10
-    v64 = iconst.i8 1
-    v65 = call_runtime rt_number_to_string(v62, v63, v64)
-    jump block36(v65)
-block34:
-    v66 = union_payload v55, 1
-    jump block36(v66)
+    v63 = undefined
+    v64 = make_union 1, 2, v63
+    jump block34(v64)
+block34(v65: union<1>):
+    jump block31(v65)
 block35:
-    v67 = strconst "undefined"
-    jump block36(v67)
-block36(v68: str):
-    v69 = iconst.i8 1
-    v70 = call_runtime rt_string_concat(v4, v68, v69)
-    jump block3 span(21:3)
+    v66 = union_payload v59, 0 span(21:42)
+    v67 = iconst.i32 10
+    v68 = iconst.i8 1
+    v69 = call_runtime rt_number_to_string(v66, v67, v68) unwind block2
+    jump block38(v69)
+block36:
+    v70 = union_payload v59, 1
+    jump block38(v70)
+block37:
+    v71 = strconst "undefined"
+    jump block38(v71)
+block38(v72: str):
+    call_runtime rt_string_buffer_append(v5, v72) unwind block2
+    jump block5 span(21:3)
 }
 
 fn @main.ts#size(v0: union<9>) -> f64 span(main.ts:25:1) {

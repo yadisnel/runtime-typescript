@@ -319,9 +319,12 @@ declare @"rt:lang/promise.ts#resolve<number, number>"(f64) -> promise<f64>
 declare @"rt:lang/globals.ts#String<number>"(f64) -> str
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<1>) -> str
 runtime rt_string_length(str) -> i64 nothrow
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
 runtime rt_string_char_at(str, i64, i8) -> str safepoint
-runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 
 fn @main.ts#sum(v0: array<f64>) -> f64 span(main.ts:2:1) {
@@ -386,11 +389,10 @@ block11(v28: f64):
 fn @main.ts#backwards(v0: str) -> str span(main.ts:10:1) {
     local text v0
     local out v1
-    local out v34
-    local out v7
+    local out v10
     local i v6
-    local i v18
-    local i v8
+    local i v22
+    local i v12
 block0:
     v1 = strconst "" span(11:13)
     v2 = call_runtime rt_string_length(v0) span(12:16)
@@ -398,53 +400,61 @@ block0:
     v4 = fconst.f64 1.0 span(12:30)
     v5 = fsub v3, v4 span(12:16)
     v6 = ftosi.i64 v5 span(12:3)
-    jump block1(v1, v6)
-block1(v7: str, v8: i64):
-    v9 = sitof.f64 v8 span(12:33)
-    v10 = fconst.f64 0.0 span(12:38)
-    v11 = iconst.i64 0 span(12:33)
-    v12 = icmp.sge v8, v11
-    branch v12, block2, block4 span(12:3)
-block2:
-    v13 = sitof.f64 v8 span(13:17)
-    v14 = call_runtime rt_string_length(v0) span(13:12)
-    jump block6
-block3:
-    v15 = sitof.f64 v8 span(12:41)
-    v16 = fconst.f64 1.0 span(12:46)
-    v17 = iconst.i64 1 span(12:41)
-    v18 = isub.wrapping v8, v17
-    v19 = sitof.f64 v18
-    jump block1(v34, v18) span(12:3)
+    v7 = iconst.i8 1
+    v8 = call_runtime rt_string_buffer_new(v7)
+    call_runtime rt_string_buffer_append(v8, v1)
+    jump block3(v6)
+block1:
+    v9 = iconst.i8 1
+    v10 = call_runtime rt_string_buffer_finish(v8, v9)
+    return v10 span(15:3)
+block2(v11: ptr):
+    throw v11 span(12:3)
+block3(v12: i64):
+    v13 = sitof.f64 v12 span(12:33)
+    v14 = fconst.f64 0.0 span(12:38)
+    v15 = iconst.i64 0 span(12:33)
+    v16 = icmp.sge v12, v15
+    branch v16, block4, block6 span(12:3)
 block4:
-    return v7 span(15:3)
-block5(v20: union<1>):
-    v21 = union_tag v20 span(13:12)
-    v22 = iconst.i32 1
-    v23 = icmp.eq v21, v22
-    branch v23, block9, block10
+    v17 = sitof.f64 v12 span(13:17)
+    v18 = call_runtime rt_string_length(v0) span(13:12)
+    jump block8
+block5:
+    v19 = sitof.f64 v12 span(12:41)
+    v20 = fconst.f64 1.0 span(12:46)
+    v21 = iconst.i64 1 span(12:41)
+    v22 = isub.wrapping v12, v21
+    v23 = sitof.f64 v22
+    jump block3(v22) span(12:3)
 block6:
-    v24 = icmp.ult v8, v14
-    branch v24, block7, block8
-block7:
-    v25 = iconst.i8 0
-    v26 = call_runtime rt_string_char_at(v0, v8, v25)
-    v27 = make_union 1, 0, v26
-    jump block5(v27)
+    jump block1
+block7(v24: union<1>):
+    v25 = union_tag v24 span(13:12)
+    v26 = iconst.i32 1
+    v27 = icmp.eq v25, v26
+    branch v27, block11, block12
 block8:
-    v28 = undefined
-    v29 = make_union 1, 1, v28
-    jump block5(v29)
+    v28 = icmp.ult v12, v18
+    branch v28, block9, block10
 block9:
-    v30 = strconst "" span(13:23)
-    jump block11(v30) span(13:12)
+    v29 = iconst.i8 0
+    v30 = call_runtime rt_string_char_at(v0, v12, v29) unwind block2
+    v31 = make_union 1, 0, v30
+    jump block7(v31)
 block10:
-    v31 = union_payload v20, 0
-    jump block11(v31)
-block11(v32: str):
-    v33 = iconst.i8 1 span(13:5)
-    v34 = call_runtime rt_string_concat(v7, v32, v33)
-    jump block3 span(12:3)
+    v32 = undefined
+    v33 = make_union 1, 1, v32
+    jump block7(v33)
+block11:
+    v34 = strconst "" span(13:23)
+    jump block13(v34) span(13:12)
+block12:
+    v35 = union_payload v24, 0
+    jump block13(v35)
+block13(v36: str):
+    call_runtime rt_string_buffer_append(v8, v36) unwind block2 span(13:5)
+    jump block5 span(12:3)
 }
 
 fn @main.ts#steps(v0: f64) -> str span(main.ts:18:1) {

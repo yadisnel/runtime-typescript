@@ -21,6 +21,7 @@ mod assign;
 pub mod async_sm;
 mod awaits;
 mod body;
+mod buffers;
 mod builtins_object;
 mod calls;
 mod captures;
