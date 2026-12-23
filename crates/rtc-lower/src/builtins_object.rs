@@ -137,7 +137,7 @@ impl FunctionCx<'_, '_> {
             Type::Array(element) => self.each_index(value, 0, |f, at, _, _| {
                 if part != Part::Key {
                     let held = f.element(value, at, &element);
-                    return f.push_fitting(out, held, span);
+                    return f.push_held(out, ("", held), part, span);
                 }
                 let at = f.as_number(at);
                 let key = f.text_of(at, &[], REGION_HEAP, span)?;
@@ -172,10 +172,31 @@ impl FunctionCx<'_, '_> {
         self.cast(units, &Type::array(Type::Str))
     }
 
-    /// The same for an object that is no list.
+    /// The same for an object whose type may not tell that it is a list.
     fn append_of_object(&mut self, out: Value, value: Value, part: Part, of: (&[TypeId], Span)) -> Lower<()> {
         let (types, span) = of;
         let value = self.never_a_list(value, "the properties of an `Iterable` that may be a list", span);
+        if !self.may_be_list(value, types) {
+            return self.append_of_no_list(out, value, part, of);
+        }
+        self.as_list_or(
+            value,
+            (&Type::Undefined, span),
+            |f, list| {
+                f.append_properties(out, list, part, of)?;
+                Ok(f.undefined())
+            },
+            |f| {
+                f.append_of_no_list(out, value, part, of)?;
+                Ok(f.undefined())
+            },
+        )?;
+        Ok(())
+    }
+
+    /// The same for an object that is no list.
+    fn append_of_no_list(&mut self, out: Value, value: Value, part: Part, of: (&[TypeId], Span)) -> Lower<()> {
+        let (types, span) = of;
         if !self.may_be_dynamic(value, types) {
             return self.append_known(out, value, part, of);
         }

@@ -68,6 +68,7 @@ that no code is listed twice.
 | `ERR_SQL_DECODE` | `SqlError` | 036 | A column does not decode into the row type |
 | `ERR_SQL_NO_ROWS` | `SqlError` | 036 | `one()` found no row |
 | `ERR_SQL_TOO_MANY_ROWS` | `SqlError` | 036 | `one()` found several rows |
+| `ERR_TEMPLATE` | `SyntaxError` | 025 | Template of `Template.compile` that is malformed |
 | `ERR_TEST_SKIP` | `Error` | 055 | A test tried to skip itself |
 | `ERR_TIMEOUT` | `TimeoutError` | 030 | A timeout elapsed |
 | `ERR_TIME_RANGE` | `RangeError` | 028 | Date beyond the supported range |

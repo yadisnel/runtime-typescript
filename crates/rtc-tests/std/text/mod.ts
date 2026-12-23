@@ -77,15 +77,15 @@ export declare class Regex<Groups> {
   readonly flags: string;
 }
 
-export declare class Template<Vars> {
+export declare class Template<Vars extends object> {
   private constructor();
-  static compile<Vars>(source: string): Template<Vars>;
+  static compile<Vars extends object>(source: string): Template<Vars>;
   render(vars: Vars): string;
   renderTo(out: StringBuilder, vars: Vars): void;
 }
 
 // What the contracts name and do not declare.
 
-export type Formattable = string | number | i64 | bigint | boolean | null | undefined | object;
+export type Formattable = string | number | i64 | u64 | bigint | boolean | null | undefined | object;
 type Groups = object;
 export interface RegexMatch<G> { readonly text: string; readonly index: i64; readonly groups: G }
