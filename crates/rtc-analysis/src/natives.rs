@@ -211,8 +211,10 @@ fn core_function(name: &str) -> Native {
     match name {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
-        // core.
-        "rejectPromise" | "detached" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
+        // core. The functions of keys call methods of the program, which may keep their object.
+        "rejectPromise" | "detached" | "keyHash" | "isSameKey" | "naturalOrder" => {
+            Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
+        }
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         "mathRandom" | "dateNow" => REPORTS,
         // They call getters and `toJSON`, which may keep their object.
@@ -234,10 +236,10 @@ fn reading_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
-        "hashOf" | "integer" | "lengthOf" | "textClass" | "textWidth" | "wholeOf" | "pointOf" | "numberOf"
-        | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
-        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
+        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "textClass" | "textWidth" | "wholeOf"
+        | "pointOf" | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber"
+        | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed"
+        | "stringLastIndexOf" | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"

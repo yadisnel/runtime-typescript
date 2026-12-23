@@ -24,6 +24,13 @@ impl Interner {
         id
     }
 
+    /// Whether `id` is the type of the objects of a class.
+    #[must_use]
+    pub fn is_of_class(&self, id: TypeId) -> bool {
+        let Type::Object { properties, .. } = self.get(id) else { return false };
+        properties.iter().any(|p| p.name == crate::inferred_members::CLASS)
+    }
+
     /// The properties of an object type in their declaration order; the ones no declaration ordered come last, by
     /// name. Empty for any other type.
     #[must_use]

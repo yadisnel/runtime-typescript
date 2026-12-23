@@ -35,6 +35,18 @@ pub extern "C" fn rt_number_hash(number: f64) -> i32 {
     hash(number.to_bits())
 }
 
+/// The hash of a whole number of 64 bits.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_integer_hash(number: i64) -> i32 {
+    hash(number)
+}
+
+/// The hash of a key of several parts: `before`, that of the ones already read, and `part`, that of the next one.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_hash_join(before: i32, part: i32) -> i32 {
+    hash([before, part])
+}
+
 /// The hash of a `bigint`, by its value.
 ///
 /// # Safety
@@ -55,6 +67,6 @@ pub extern "C" fn rt_object_hash(object: *mut u8) -> i32 {
     hash(object.addr())
 }
 
-pub(crate) fn hash_entry_points() -> [EntryPoint; 4] {
-    named![rt_string_hash, rt_number_hash, rt_bigint_hash, rt_object_hash]
+pub(crate) fn hash_entry_points() -> [EntryPoint; 6] {
+    named![rt_string_hash, rt_number_hash, rt_integer_hash, rt_hash_join, rt_bigint_hash, rt_object_hash]
 }
