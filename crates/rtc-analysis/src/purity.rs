@@ -458,7 +458,7 @@ impl Reader<'_, '_> {
                 self.converts(expr);
             }
         }
-        let copies = name == "valuesOf" || library.is_some_and(|name| name == "Object" || name == "JSON");
+        let copies = natives::lists_values(&name) || library.is_some_and(|name| name == "Object" || name == "JSON");
         if self.protocols.contains(&Protocol::Copy) && copies {
             self.at_least(Purity::Impure);
         }

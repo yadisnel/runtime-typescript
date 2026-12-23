@@ -7,6 +7,10 @@ export declare function wholeOf(value: number): i64;
 /** A whole number as an integer of 32 bits. */
 export declare function pointOf(value: number): i32;
 export declare function numberOf(value: i64): number;
+/** The names of the enumerable properties of a value, in order. */
+export declare function keysOf<Self>(value: Self): string[];
+/** Their values, in the same order. One that is not a `Held` gives its text. */
+export declare function shownOf<Self, Held>(value: Self): Held[];
 /** What a code point is in a word: 0 nothing, 1 a letter, 2 a capital, 3 a number and 4 a mark. */
 export declare function textClass(point: number): number;
 export declare function textFold(text: string): string;

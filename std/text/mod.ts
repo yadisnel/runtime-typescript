@@ -3,6 +3,7 @@
 export { type Formattable, StringBuilder } from "./builder.ts";
 export { camelCase, kebabCase, pascalCase, snakeCase, titleCase } from "./case.ts";
 export { levenshtein, similarity } from "./distance.ts";
+export { format, formatTo } from "./format.ts";
 export { escapeHtml, unescapeHtml } from "./html.ts";
 export { dedent, indent, shorten, wrap } from "./layout.ts";
 export { slugify } from "./slug.ts";

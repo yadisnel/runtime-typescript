@@ -113,9 +113,10 @@ impl FunctionCx<'_, '_> {
                 let region = self.string_region(arguments.span)?;
                 self.text_of(value, &types, region, arguments.span)?
             }
-            ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
-                self.about_properties(name, value, arguments.span)?
-            }
+            (
+                "keysOf" | "valuesOf" | "shownOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue",
+                [value],
+            ) => self.about_properties(name, value, arguments.span)?,
             ("toNumber", [value]) => {
                 let value = self.expr(value)?;
                 self.number_of(value, arguments.span)?
