@@ -3,6 +3,7 @@
 //
 // Each function waits for as many microtasks as the steps of ECMAScript take, so the callbacks run in the same order.
 
+import { from$1 } from "./array.ts";
 import {
   detached,
   elementAt,
@@ -244,6 +245,10 @@ export function all<Self, Made, Held>(values: Self): Promise<Made> {
   return gathered.promise;
 }
 
+export function all$i<Yielded, Made, Held>(values: Iterable<Yielded>): Promise<Made> {
+  return all<Yielded[], Made, Held>(from$1(values));
+}
+
 async function describe<Made, Held, Settled>(
   all: Gathered<Made, Held>,
   value: Settled | PromiseLike<Settled>,
@@ -266,6 +271,12 @@ export function allSettled<Self, Made, Held, Settled>(values: Self): Promise<Mad
     detached(describe(gathered, elementAt(given, place), place));
   }
   return gathered.promise;
+}
+
+export function allSettled$i<Yielded, Made, Held, Settled>(values: Iterable<Yielded>): Promise<
+  Made,
+> {
+  return allSettled<Yielded[], Made, Held, Settled>(from$1(values));
 }
 
 /** What `any` gathers: the errors it has, in their places, and how many promises it waits for. */
@@ -318,6 +329,10 @@ export function any<Self, Made>(values: Self): Promise<Made> {
   return attempts.resolvers.promise;
 }
 
+export function any$i<Yielded, Made>(values: Iterable<Yielded>): Promise<Made> {
+  return any<Yielded[], Made>(from$1(values));
+}
+
 async function run<Made>(value: Made | PromiseLike<Made>, resolvers: Resolvers<Made>): Promise<
   void,
 > {
@@ -334,4 +349,8 @@ export function race<Self, Made>(values: Self): Promise<Made> {
     detached(run(value, resolvers));
   }
   return resolvers.promise;
+}
+
+export function race$i<Yielded, Made>(values: Iterable<Yielded>): Promise<Made> {
+  return race<Yielded[], Made>(from$1(values));
 }

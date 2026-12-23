@@ -1,0 +1,9 @@
+error[text::format-args]: the template asks for the argument 1, and the call gives one
+ --> src/main.ts:4:17
+  |
+4 |   return format("{} has {} items", name);
+  |                 ^^^^^^^^^^^^^^^^^
+  |
+  = help: Give the call an argument for each placeholder, or write `{{` and `}}` for a brace that is text.
+
+1 error
