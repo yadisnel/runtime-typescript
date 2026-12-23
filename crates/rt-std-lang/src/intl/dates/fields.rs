@@ -2,7 +2,7 @@
 
 use rt_cldr::Bundles;
 
-use super::skeleton::{Item, Patterns, items, joint, standard};
+use super::skeleton::{Hours, Item, Patterns, items, joint, standard};
 use super::zone::ZoneName;
 use crate::intl::list::Width;
 
@@ -248,7 +248,7 @@ pub(super) fn chosen<'a>(
     let patterns = || Patterns::new(&texts, table, decimal);
     let (date, time) = match shown {
         Shown::Fields(fields) => {
-            let pattern = patterns().best(&fields.skeleton(hours));
+            let pattern = patterns().best(&fields.skeleton(hours), Hours::AsAsked);
             return Chosen { items: with_hours(&pattern, hours), of_date: None, of_time: None };
         }
         Shown::Styles { date, time } => (date, time),
@@ -268,7 +268,7 @@ pub(super) fn chosen<'a>(
         Item::Literal(_) => None,
     });
     if own_hours.is_some_and(|own| own != hours) {
-        let pattern = patterns().best(&skeleton_with_hours(&pattern, hours));
+        let pattern = patterns().best(&skeleton_with_hours(&pattern, hours), Hours::AsAsked);
         return Chosen { items: with_hours(&pattern, hours), of_date: None, of_time: None };
     }
     Chosen {

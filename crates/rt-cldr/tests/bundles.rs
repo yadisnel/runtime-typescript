@@ -67,6 +67,18 @@ fn a_locale_inherits_from_its_parents() {
 }
 
 #[test]
+fn the_tables_of_a_path_go_from_the_locale_to_the_root() {
+    let bytes = sample();
+    let all = Bundles::new(&bytes).unwrap();
+    let mexico = all.open("locales", "es_MX");
+    let keys: Vec<Vec<&str>> =
+        mexico.tables("names").into_iter().map(|table| table.iter().map(|(key, _)| key).collect()).collect();
+    assert_eq!(keys, [vec!["d"], vec!["a", "b"], vec!["a", "b", "c"]]);
+    assert!(mexico.tables("days").is_empty(), "an array is no table");
+    assert!(mexico.tables("nothing").is_empty());
+}
+
+#[test]
 fn an_alias_goes_on_from_the_locale() {
     let bytes = sample();
     let all = Bundles::new(&bytes).unwrap();

@@ -6,6 +6,7 @@ use rt_std_lang::intl::dates::{
     DateOptions, DateTimeFormat, Digits, Fields, HourCycle, Length, Month, PartKind, Shown, TimeZone, ZoneName,
 };
 use rt_std_lang::intl::list::Width;
+use rt_std_lang::intl::number::Source;
 use rt_tz::Zone;
 
 fn width(name: &str) -> Option<Width> {
@@ -95,6 +96,26 @@ fn the_parts_are_those_of_node() {
         let parts = formatter(&bundles, &all).parts(all[6].parse().unwrap());
         let given = parts.iter().map(ToString::to_string).collect::<Vec<_>>().join("|");
         if given != all[7] {
+            wrong.push(format!("{line}\n    gives\t{given}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{} are wrong:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn the_parts_of_the_ranges_are_those_of_node() {
+    let bundles = Bundles::new(BUNDLES).unwrap();
+    let mut wrong = Vec::new();
+    for line in include_str!("ranges.tsv").lines() {
+        let all: Vec<&str> = line.split('\t').collect();
+        let parts = formatter(&bundles, &all).range_parts(all[6].parse().unwrap(), all[7].parse().unwrap());
+        let sign = |source: Source| match source {
+            Source::Shared => "",
+            Source::Start => "<",
+            Source::End => ">",
+        };
+        let given = parts.iter().map(|(source, part)| format!("{}{part}", sign(*source))).collect::<Vec<_>>().join("|");
+        if given != all[8] {
             wrong.push(format!("{line}\n    gives\t{given}"));
         }
     }

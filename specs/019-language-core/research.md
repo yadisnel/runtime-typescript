@@ -89,3 +89,5 @@ object is when it runs, and each kind runs its own function. The linking step ke
 call, so that the analysis counts them as called. An array seen as an interface is the same array for those functions,
 which read and write it as one of `unknown`. A tuple is copied to an array for a member that only reads it, and has a
 fixed size, so one that changes it throws (JD-054).
+- A range of dates keeps all the fields that were asked for. ICU reads the first 50 pieces of a pattern, where each word
+  and each sign is a piece, so in Polish `{ weekday, month, minute, second, dayPeriod }` loses the part of the day.
