@@ -12,7 +12,7 @@ Tests of each story come first and are seen to fail.
 - [ ] T003 [US1] `std/result/mod.ts`: `Result.prototype.toOption`, `Result.try`, `Result.fromPromise`, `Result.all`, `Option`, `some`, `none`, `Option.prototype.isSome`, `Option.prototype.isNone`, `Option.prototype.map`, `Option.prototype.andThen`, `Option.prototype.filter`, `Option.prototype.unwrap`, `Option.prototype.unwrapOr` (FR-001, FR-002, FR-003)
 - [ ] T004 [US1] `std/result/mod.ts`: `Option.prototype.okOr`, `Option.prototype.toNullable`, `Option.from` (FR-001, FR-002, FR-003)
 - [ ] T005 inlining and `match` lowering check on generated code (FR-003)
-- [ ] T006 `ERR_UNWRAP` registered in 005 (FR-004)
+- [x] T006 `ERR_UNWRAP` registered in 005 (FR-004)
 
 ## Phase 3: closing
 - [ ] T007 `docs/tracking.md`: benchmark against exceptions (SC-002)

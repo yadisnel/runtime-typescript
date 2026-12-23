@@ -173,7 +173,7 @@ block4:
     branch v15, block12, block13
 block5:
     v16 = strconst "" span(252:56)
-    jump block7(v16) span(252:16)
+    unreachable
 block6:
     v17 = union_tag v8 span(252:61)
     switch v17, block10 [0: block9]

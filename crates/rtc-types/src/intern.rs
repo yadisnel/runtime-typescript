@@ -809,6 +809,17 @@ impl Interner {
         self.record_origin(to, given);
     }
 
+    /// Notes that `to`, what `from` is with the types of `map`, comes from the instance `from` does, with its type
+    /// arguments given those types.
+    fn carry_opened(&mut self, from: TypeId, to: TypeId, map: &[(u32, TypeId)]) {
+        if from == to {
+            return;
+        }
+        let Some((generic, arguments)) = self.opened.get(&from).cloned().flatten() else { return };
+        let given = arguments.into_iter().map(|ty| self.substitute(ty, map)).collect();
+        self.record_opened(to, generic, given);
+    }
+
     /// What the alias or the generic type `id` instantiates stands for, one step down.
     pub fn expand_once(&mut self, id: TypeId) -> TypeId {
         let Type::Instance { generic, args } = self.get(id).clone() else { return id };
@@ -935,6 +946,7 @@ impl Interner {
         };
         self.name_instance(id, result, map);
         self.carry_origin(id, result, map);
+        self.carry_opened(id, result, map);
         self.instances.insert(key, result);
         result
     }

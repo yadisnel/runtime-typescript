@@ -192,7 +192,7 @@ pub fn function(name: &str) -> Native {
 /// It puts its second argument, or what that one holds, in the first.
 const FLAT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
-/// The function `name` of `std/lang/native.ts`.
+/// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
     if matches!(name, "flatInto" | "fulfilPromise") {
         return FLAT_INTO;
@@ -291,12 +291,20 @@ pub fn constructor(name: &str) -> Native {
 mod tests {
     use super::{OPAQUE, function};
 
+    /// The names a `native.ts` declares.
+    fn declared(text: &str) -> Vec<&str> {
+        let names = text.lines().filter_map(|line| line.strip_prefix("export declare function "));
+        names.filter_map(|line| line.split(['<', '(']).next()).collect()
+    }
+
     #[test]
-    fn every_function_of_the_core_has_a_rule() {
-        let declared = include_str!("../../../std/lang/native.ts");
-        let names = declared.lines().filter_map(|line| line.strip_prefix("export declare function "));
-        let names: Vec<&str> = names.filter_map(|line| line.split(['<', '(']).next()).collect();
-        assert!(names.contains(&"elementAt"), "{names:?}");
+    fn every_native_function_of_the_library_has_a_rule() {
+        let library = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
+        let modules = std::fs::read_dir(library).expect("the library").map(|entry| entry.expect("a module").path());
+        let files = modules.map(|module| module.join("native.ts")).filter(|file| file.is_file());
+        let texts: Vec<String> = files.map(|file| std::fs::read_to_string(file).expect("a file")).collect();
+        let names: Vec<&str> = texts.iter().flat_map(|text| declared(text)).collect();
+        assert!(names.contains(&"elementAt") && names.contains(&"textOf"), "{names:?}");
         let opaque: Vec<&&str> = names.iter().filter(|name| function(name) == OPAQUE).collect();
         assert!(opaque.is_empty(), "{opaque:?}");
     }

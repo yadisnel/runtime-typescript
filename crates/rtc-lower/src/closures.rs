@@ -109,6 +109,10 @@ impl FunctionCx<'_, '_> {
             self.cx.adapters.insert(key, name.clone());
             let environment = Environment { ty: env.clone(), places: Vec::new(), this: None, scope: None };
             crate::functions::emit(self.cx, name.clone(), span, to, Some(environment), |f, params| {
+                if f.takes_never(&from.params, &to.params) {
+                    f.body.end(Op::Unreachable);
+                    return Ok(());
+                }
                 let inner = f.captured(0);
                 let inner = f.cast(inner, &ty);
                 let args = f.passed(params, &from.params, span)?;
@@ -128,6 +132,12 @@ impl FunctionCx<'_, '_> {
         self.store_field(object, 0, held);
         let ty = Type::Closure(Box::new(to.clone()));
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
+    }
+
+    /// Whether a function with the parameters `own` cannot be called through one with the parameters `given`, which
+    /// passes it nothing it takes: the type of that parameter is `never`, of which there is no value.
+    fn takes_never(&self, own: &[Type], given: &[Type]) -> bool {
+        own.iter().zip(given).any(|(own, given)| *given == Type::Undefined && !self.cx.fits(given, own))
     }
 
     /// A closure of the function `name` of the module, whose code `lower` gives from its parameters the first time

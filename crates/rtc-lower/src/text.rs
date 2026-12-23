@@ -15,6 +15,8 @@ use crate::ssa::index;
 
 /// The radix numbers are written in.
 const DECIMAL: i64 = 10;
+/// The text of any function: the executable has no source text to give (JD-038).
+const FUNCTION_TEXT: &str = "function () { [native code] }";
 /// The name every shape of a tuple starts with.
 pub(crate) const TUPLE: &str = "@tuple.";
 
@@ -54,6 +56,7 @@ impl FunctionCx<'_, '_> {
                 self.per_member(value, &Type::Str, |f, inner, _| f.text_of(inner, types, region, span).map(Some))
             }
             Type::Array(element) => self.text_of_array(value, &element, (types, region), span),
+            Type::Closure(_) => Ok(self.string(FUNCTION_TEXT)),
             Type::Struct(shape) if self.is_tuple(shape) => self.text_of_tuple(value, shape, (types, region), span),
             Type::Struct(_) | Type::Ptr => {
                 let value = self.never_a_list(value, "the text of an `Iterable` that may be a list", span);

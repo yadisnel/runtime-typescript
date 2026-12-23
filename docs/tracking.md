@@ -52,6 +52,30 @@ which `Promise.try` needs to pass to a function the arguments that follow it.
 - `f.apply(null)` for a function that needs arguments, and a write of `f.name` or `f.length`, passed or had another
   error than the one of tsc.
 
+## 23-12-2026: modules of `std/` in TypeScript, and `rt:result` (006, 029)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 029 T006. T001 to T005 stay open: `Result.all`, the layout without allocation (FR-002) and the check of the inlined code (FR-003) are not done |
+| Tests | Four programs of `rt:result` and three of the language, each with its output in Node, run as native code on arm64; one program of types against the official compiler; which values an object type admits; two constructs that are refused |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-002 |
+
+A module `rt:*` goes to native code as any other file of the program does. It can call the native functions its
+`native.ts` declares.
+
+`Result.all` needs the types that wait for a type parameter (`OkTypes<T>`) in the checker and in the lowering, which do
+not have them.
+
+### Defects found and fixed in the cycle
+
+- A union of functions of different signatures kept nothing that told which one it held, and a call used the signature
+  of the first. Such a union holds one function now, whose signature answers for all of them.
+- The analysis admitted a string or an array where an object with a `name` is asked for.
+  A program with two types for one generic class did not compile when both reached a call.
+- Measuring how a generic type uses its parameter lost where its types came from. Inference then read their members
+  and not their type arguments.
+- Inference from a generic function left the type parameters of that function in the result.
+
 ## 22-12-2026: functions that wait (009)
 
 | Item | Result |

@@ -604,11 +604,8 @@ impl Checker {
         self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
     }
 
-    /// Infers the type parameters of `params` that `target` mentions from a value of type `source` given for it.
-    pub(crate) fn infer(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
-        if source == well_known::ERROR {
-            return;
-        }
+    /// The types that an inference into `target` from a `source` reads of each: those of their members.
+    fn inferred_sides(&mut self, source: TypeId, target: TypeId) -> (TypeId, TypeId) {
         // A class value given for an object type infers from its static side.
         let source = match (self.types.get(source), self.types.get(target)) {
             (Type::Class(class), Type::Object { .. } | Type::Class(_)) => {
@@ -622,6 +619,15 @@ impl Checker {
             Type::Class(class) => self.types.class_shape(*class).unwrap_or(target),
             _ => target,
         };
+        (source, target)
+    }
+
+    /// Infers the type parameters of `params` that `target` mentions from a value of type `source` given for it.
+    pub(crate) fn infer(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        if source == well_known::ERROR {
+            return;
+        }
+        let (source, target) = self.inferred_sides(source, target);
         // Each member of a union gives what it tells of a structure.
         if let Type::Union(members) = self.types.get(source).clone()
             && !matches!(self.types.get(target), Type::Param(_) | Type::Union(_))
@@ -632,6 +638,12 @@ impl Checker {
             return;
         }
         let source = self.source_of(source, target);
+        if let Some(arguments) = self.same_generic(target, source) {
+            for (argument, from) in arguments {
+                self.infer(argument, from, params, map);
+            }
+            return;
+        }
         match self.types.get(target).clone() {
             Type::Intersection(members) => {
                 for member in members {
@@ -658,6 +670,13 @@ impl Checker {
             }
             _ => {}
         }
+    }
+
+    /// The type arguments of two references to one generic, one beside the other; none for any other pair.
+    fn same_generic(&self, one: TypeId, other: TypeId) -> Option<Vec<(TypeId, TypeId)>> {
+        let (generic, arguments) = self.types.reference_of(one)?;
+        let (from, given) = self.types.reference_of(other)?;
+        (generic == from).then(|| arguments.into_iter().zip(given).collect())
     }
 
     /// What inference reads of an intersection for a `target` that has a structure: what is known of its parts, together.
@@ -707,35 +726,56 @@ impl Checker {
                 self.infer(property.ty, own, params, map);
             }
         }
-        let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) else { return };
-        if call.type_params.is_empty() || from_call.type_params.is_empty() {
-            return self.infer_signature(call, from_call, params, map);
+        // The last signatures go together, and a function with one gives it to every one of an intersection.
+        for (position, call) in calls.iter().rev().enumerate() {
+            let paired = if from_calls.len() == 1 { from_calls.first() } else { from_calls.iter().rev().nth(position) };
+            if let Some(from_call) = paired {
+                self.infer_call(call, from_call, params, map);
+            }
         }
-        // Two generic methods, `union` of two sets: the type parameters of the one given mean nothing outside it.
+    }
+
+    /// Inference into a call signature from another. Of two generic methods, `union` of two sets, the type parameters of
+    /// the one given mean nothing outside it, so what names them tells nothing.
+    fn infer_call(&mut self, call: &Signature, from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        if call.type_params.is_empty() || from.type_params.is_empty() {
+            let from = self.base_signature(from);
+            return self.infer_signature(call, &from, params, map);
+        }
         let mut told = Vec::new();
-        self.infer_signature(call, from_call, params, &mut told);
+        self.infer_signature(call, from, params, &mut told);
         for (param, ty) in told {
-            if !self.types.mentions_any(ty, &from_call.type_params) && map.iter().all(|(known, _)| *known != param) {
+            if !self.types.mentions_any(ty, &from.type_params) && map.iter().all(|(known, _)| *known != param) {
                 self.add_candidate(param, ty, map);
             }
         }
     }
 
-    fn infer_signature(
-        &mut self,
-        call: &Signature,
-        from_call: &Signature,
-        params: &[u32],
-        map: &mut Vec<(u32, TypeId)>,
-    ) {
+    fn infer_signature(&mut self, call: &Signature, from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         // The function's own type parameters are not the ones to infer, though one has the name of another.
         let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
-        self.infer_params(&call.params, from_call, params, map);
-        self.infer(call.ret, from_call.ret, params, map);
-        let told = [call, from_call].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
+        self.infer_params(&call.params, from, params, map);
+        self.infer(call.ret, from.ret, params, map);
+        let told = [call, from].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
         if let [Some(asked), Some(told)] = told {
             self.infer(asked, told, params, map);
         }
+    }
+
+    /// What a generic signature tells an inference: each of its type parameters is its constraint, or `unknown`. A
+    /// parameter that such a constraint names again is `unknown` there.
+    fn base_signature(&mut self, signature: &Signature) -> Signature {
+        if signature.type_params.is_empty() {
+            return signature.clone();
+        }
+        let own = &signature.type_params;
+        let unknown: Vec<(u32, TypeId)> = own.iter().map(|param| (*param, well_known::UNKNOWN)).collect();
+        let constraint = |checker: &mut Self, param: u32| {
+            let constraint = checker.types.constraint(param).unwrap_or(well_known::UNKNOWN);
+            (param, checker.types.substitute(constraint, &unknown))
+        };
+        let map: Vec<(u32, TypeId)> = own.iter().map(|param| constraint(self, *param)).collect();
+        self.types.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &map)
     }
 
     /// What a list or a string has at each index.
@@ -794,13 +834,27 @@ impl Checker {
         let (open, fixed): (Vec<TypeId>, Vec<TypeId>) = members.iter().copied().partition(is_open);
         // A member that names the parameters inside (`T[]`, `PromiseLike<T>`, `(x: T) => U`) infers from the members of
         // the value of its kind; the rest goes to the bare parameters.
+        let shapes = fixed.iter().copied().filter(|m| self.types.mentions_any(*m, params));
+        let mut pairs = Vec::new();
+        for shape in shapes.collect::<Vec<_>>() {
+            pairs.extend(self.types.members(source).into_iter().map(|member| (shape, member)));
+        }
+        // The references to one generic go together, and what is left of both sides by its structure. A thenable takes
+        // every promise there is: the library writes `T | PromiseLike<T>` where the official one gives `Awaited<T>`.
+        let (named, others): (Vec<_>, Vec<_>) =
+            pairs.into_iter().partition(|(shape, member)| self.same_generic(*shape, *member).is_some());
+        let is_thenable = |shape: TypeId| {
+            self.types.reference_of(shape).is_some_and(|(generic, _)| self.is_thenable_generic(generic))
+        };
+        let is_left = |pair: &(TypeId, TypeId)| {
+            is_thenable(pair.0) || named.iter().all(|(shape, member)| *shape != pair.0 && *member != pair.1)
+        };
+        let others = others.into_iter().filter(is_left).collect::<Vec<_>>();
         let mut taken = Vec::new();
-        for shape in fixed.iter().copied().filter(|m| self.types.mentions_any(*m, params)).collect::<Vec<_>>() {
-            for member in self.types.members(source) {
-                if self.same_shape(shape, member) {
-                    self.infer(shape, member, params, map);
-                    taken.push(member);
-                }
+        for (shape, member) in named.into_iter().chain(others) {
+            if self.same_generic(shape, member).is_some() || self.same_shape(shape, member) {
+                self.infer(shape, member, params, map);
+                taken.push(member);
             }
         }
         // What the fixed members do not take goes to the open one; when they take it all, it still does when

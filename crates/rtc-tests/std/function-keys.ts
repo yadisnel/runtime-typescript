@@ -54,6 +54,11 @@ note(a.next === b.next, Counter.zero === Counter.zero);
 const maybe: (() => number) | undefined = calls.length > 0 ? a.next : undefined;
 note(maybe === undefined, maybe === b.next, maybe === Counter.zero);
 
+// Seen as a map of unknown keys, it takes no new function: nothing says how to call one.
+const counts = new Map<Listener, number>([[first, 1]]);
+const open: Map<unknown, number> = counts;
+note(open.get(first), open.has(second), counts.size);
+
 export function run(): string {
   return lines.join("\n");
 }
