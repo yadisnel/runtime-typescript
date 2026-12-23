@@ -50,6 +50,74 @@ function changes(lines: string[]): void {
   lines.push(thrown(() => words.at(0)));
 }
 
+/** The most elements that the comparison with an array keeps. */
+const MOST = 100;
+
+function isSame(items: Vec<number>, model: readonly number[]): boolean {
+  let at = 0;
+  for (const item of items) {
+    if (model[at] !== item) {
+      return false;
+    }
+    at += 1;
+  }
+  return at === model.length && items.capacity >= items.length;
+}
+
+/** Compares a list with an array over operations that a generator of numbers chooses. */
+function agrees(steps: number): boolean {
+  const items = new Vec<number>();
+  const model: number[] = [];
+  let seed = 7;
+  const next = (limit: number): number => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % limit;
+  };
+  for (let step = 0; step < steps; step += 1) {
+    const choice = next(6);
+    // The same place as an index of the list and as one of the array.
+    let place: i64 = 0;
+    let index = 0;
+    for (const end = next(model.length + 1); index < end; index += 1) {
+      place += 1;
+    }
+    const isInside = index < model.length;
+    if (choice === 0) {
+      items.push(step);
+      model.push(step);
+    } else if (choice === 1 || (choice === 2 && !isInside)) {
+      items.insert(place, step);
+      model.splice(index, 0, step);
+    } else if (choice === 2) {
+      items.set(place, step);
+      model[index] = step;
+    } else if (choice === 3 && isInside) {
+      if (items.remove(place) !== model.splice(index, 1)[0]) {
+        return false;
+      }
+    } else if (choice === 4 && isInside) {
+      const last = model.pop();
+      const wanted = index < model.length ? model[index] : last;
+      if (index < model.length && last !== undefined) {
+        model[index] = last;
+      }
+      if (items.swapRemove(place) !== wanted) {
+        return false;
+      }
+    } else if (items.pop() !== model.pop()) {
+      return false;
+    }
+    if (model.length > MOST) {
+      items.truncate(place);
+      model.length = index;
+    }
+    if (step % 100 === 0 && !isSame(items, model)) {
+      return false;
+    }
+  }
+  return isSame(items, model);
+}
+
 export function run(): string {
   const lines: string[] = [];
   changes(lines);
@@ -75,5 +143,6 @@ export function run(): string {
   lines.push(thrown(() => numbers.remove(-1)));
   lines.push(thrown(() => numbers.truncate(-1)));
   lines.push(thrown(() => numbers.reserve(-1)));
+  lines.push(`${agrees(100000)}`);
   return lines.join("\n");
 }

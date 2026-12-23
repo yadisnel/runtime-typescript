@@ -9,3 +9,4 @@ true false true true false false
 ERR_INDEX_RANGE The number -1 is less than 0
 ERR_INDEX_RANGE The number -2 is less than 0
 ERR_INDEX_RANGE The number -1 is less than 0
+true

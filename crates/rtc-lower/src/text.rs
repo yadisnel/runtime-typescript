@@ -15,7 +15,7 @@ use crate::ssa::index;
 
 /// The radix numbers are written in.
 const DECIMAL: i64 = 10;
-/// The text of any function: the executable has no source text to give (JD-040).
+/// The text of any function: the executable has no source text to give (JD-038).
 const FUNCTION_TEXT: &str = "function () { [native code] }";
 /// The name every shape of a tuple starts with.
 pub(crate) const TUPLE: &str = "@tuple.";
