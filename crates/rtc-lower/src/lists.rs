@@ -21,12 +21,12 @@ impl FunctionCx<'_, '_> {
                 let Type::Array(element) = self.ty(*array) else {
                     return self.fail(span, "an element of a value that is not an array");
                 };
-                // `std/lang` gives the place as a `number`.
-                let at = if self.ty(*at) == Type::I64 { *at } else { self.whole(*at) };
+                let at = self.list_place(*at, span)?;
                 Ok(self.element(*array, at, &element))
             }
             ("firstPlaces", [array, length]) => {
-                self.body.effect(Op::ArrayTruncate { array: *array, length: *length });
+                let length = self.list_place(*length, span)?;
+                self.body.effect(Op::ArrayTruncate { array: *array, length });
                 Ok(self.undefined())
             }
             ("putAt", [array, value, at]) => {
@@ -34,7 +34,8 @@ impl FunctionCx<'_, '_> {
                     return self.fail(span, "an element of a value that is not an array");
                 };
                 let value = self.fitted(*value, &element, span)?;
-                self.store_element(*array, *at, value);
+                let at = self.list_place(*at, span)?;
+                self.store_element(*array, at, value);
                 Ok(self.undefined())
             }
             ("listWith", [capacity]) => {
@@ -42,9 +43,14 @@ impl FunctionCx<'_, '_> {
                 let element = element.map(|ty| self.cx.value_type(ty, span)).transpose()?;
                 let Some(element) = element else { return self.fail(span, "an array of elements of no type") };
                 let region = self.cx.region_of(AllocationKind::Native, span)?;
-                Ok(self.new_array(&element, *capacity, region))
+                let capacity = self.list_place(*capacity, span)?;
+                Ok(self.new_array(&element, capacity, region))
             }
             _ => self.fail(span, "an operation with other arguments"),
         }
+    }
+    /// A place in an array as an integer: `std/lang` gives it as a `number`.
+    fn list_place(&mut self, at: Value, span: Span) -> Lower<Value> {
+        if self.ty(at) == Type::F64 { Ok(self.whole(at)) } else { self.convert(at, &Type::I64, span) }
     }
 }

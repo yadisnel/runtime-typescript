@@ -178,7 +178,7 @@ class Entries<K, V, R> implements Iterator<R> {
   private descend(from: Node<K, V>): void {
     let node = from;
     while (true) {
-      const place: i64 = lengthOf(this.from) === 0 ? 0 : this.source.bound(node, elementAt(this.from, 0), this.isAfter);
+      const place = lengthOf(this.from) === 0 ? 0 : this.source.bound(node, elementAt(this.from, 0), this.isAfter);
       this.path.push(node);
       this.places.push(place);
       if (node.isLeaf()) {
