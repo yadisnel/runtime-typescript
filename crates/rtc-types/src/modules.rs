@@ -11,7 +11,6 @@ use rtc_swc::common::{Span, Spanned};
 use crate::binder::{Checker, Scope, SymbolKind};
 use crate::codes;
 use crate::intern::{Property, Type, TypeId, well_known};
-use crate::links::Links;
 use crate::namespaces::NamedType;
 
 /// What a module exports under one name.
@@ -814,52 +813,4 @@ pub(crate) fn missing_export(module_name: &str, imported: &str, has_default: boo
     } else {
         (2305, format!("Module '\"{module_name}\"' has no exported member '{imported}'."))
     }
-}
-
-/// The order to hoist modules in: each after the modules it imports, a cycle in the order of the files.
-pub(crate) fn hoisting_order(links: &Links, modules: &[Option<Module>]) -> Vec<usize> {
-    let deps: Vec<Vec<usize>> = modules
-        .iter()
-        .enumerate()
-        .map(|(i, module)| {
-            module
-                .iter()
-                .flat_map(|m| &m.body)
-                .filter_map(|item| sources(item))
-                .filter_map(|s| links.target(i, s))
-                .chain(module.iter().flat_map(|m| crate::import_types::imported_by_types(m, links, i)))
-                .collect()
-        })
-        .collect();
-    let mut order = Vec::new();
-    let mut state = vec![0_u8; modules.len()];
-    for start in 0..modules.len() {
-        visit(start, &deps, &mut state, &mut order);
-    }
-    order
-}
-
-/// Adds `module` to `order` after its dependencies; a module met again on the path closes a cycle.
-fn visit(module: usize, deps: &[Vec<usize>], state: &mut [u8], order: &mut Vec<usize>) {
-    if state[module] != 0 {
-        return;
-    }
-    state[module] = 1;
-    for dep in &deps[module] {
-        visit(*dep, deps, state, order);
-    }
-    state[module] = 2;
-    order.push(module);
-}
-
-/// The module an import or a re-export names.
-fn sources(item: &ModuleItem) -> Option<&str> {
-    let ModuleItem::ModuleDecl(decl) = item else { return None };
-    let source = match decl {
-        ModuleDecl::Import(import) => &import.src,
-        ModuleDecl::ExportNamed(named) => named.src.as_ref()?,
-        ModuleDecl::ExportAll(all) => &all.src,
-        _ => return None,
-    };
-    source.value.as_str()
 }

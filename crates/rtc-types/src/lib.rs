@@ -89,6 +89,7 @@ mod mapped_types;
 mod merging;
 mod missing_names;
 mod module_aliases;
+mod module_cycles;
 mod modules;
 mod namespaces;
 mod narrowing;
@@ -233,23 +234,19 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
 /// Hoists and checks the modules; each comes after those it imports.
 fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>]) {
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
-    // its signatures name what they import; an import in a cycle is bound when the module is checked.
+    // its signatures name what they import.
     checker.check_alias_cycles(modules);
     let mut hoisted = vec![false; modules.len()];
-    let order = modules::hoisting_order(&checker.links, modules);
+    let mut groups = module_cycles::hoisting_groups(&checker.links, modules);
     // Any module may name the error classes, which name nothing of theirs.
-    let order: Vec<usize> = checker.declared.errors.into_iter().chain(order).take(modules.len()).collect();
-    for index in order.iter().copied() {
-        checker.enter_module(index);
-        if let Some(module) = &modules[index] {
-            checker.check_constraint_cycles(module);
-            checker.bind_early_imports(module, &hoisted);
-            checker.hoist_module(module);
-            checker.collect_exports(index, module);
-        }
-        hoisted[index] = true;
-        checker.leave_module();
+    if let Some(errors) = checker.declared.errors {
+        groups.retain(|group| *group != [errors]);
+        groups.insert(0, vec![errors]);
     }
+    for group in &groups {
+        checker.hoist_group(group, modules, &mut hoisted);
+    }
+    let order: Vec<usize> = groups.concat();
     // Every import is bound before the first module is checked, and each module comes after those it imports.
     for pass in [binder::Checker::bind_other_imports, binder::Checker::check_module] {
         for index in order.iter().copied() {
