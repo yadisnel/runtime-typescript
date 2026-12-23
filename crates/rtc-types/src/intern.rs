@@ -754,6 +754,18 @@ impl Interner {
         }
     }
 
+    /// Gives `generic` the body `body`: the types that had the one before are instances of it.
+    pub(crate) fn change_body(&mut self, generic: u32, body: TypeId) {
+        let before = self.generic_body(generic);
+        let args = self.generic_params(generic).into_iter().map(|param| self.intern(Type::Param(param))).collect();
+        self.close_opened(generic);
+        if matches!(self.get(before), Type::Object { .. }) {
+            let object = std::mem::replace(&mut self.types[before.0 as usize], Type::Instance { generic, args });
+            self.ids.remove(&object);
+        }
+        self.set_generic_body(generic, body);
+    }
+
     /// Makes the body of `generic`, which has no type parameters, the name of the type: that object is what the types
     /// that name it have.
     pub(crate) fn close_body(&mut self, generic: u32) {
@@ -951,6 +963,19 @@ impl Interner {
     /// Takes the default of type parameter `param` away.
     pub(crate) fn forget_type_default(&mut self, param: u32) {
         self.defaults.remove(&param);
+    }
+
+    /// The type of the function `ty` with the signatures of `other` after its own, each one once: a declaration may be
+    /// read more than once.
+    pub(crate) fn with_calls_of(&mut self, ty: TypeId, other: TypeId) -> TypeId {
+        let calls_of = |types: &Self, ty: TypeId| match types.get(ty) {
+            Type::Object { calls, .. } => calls.clone(),
+            _ => Vec::new(),
+        };
+        let mut calls = calls_of(self, ty);
+        let added: Vec<Signature> = calls_of(self, other).into_iter().filter(|call| !calls.contains(call)).collect();
+        calls.extend(added);
+        self.intern(Type::Object { properties: Vec::new(), calls })
     }
 
     /// The constraint of type parameter `param`, if it has one.

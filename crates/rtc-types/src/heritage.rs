@@ -201,7 +201,9 @@ impl Checker {
     /// base given too few or too many, TS2344 for one that breaks its constraint, TS2315 for a base that is not
     /// generic.
     fn check_base_type_arguments(&mut self, class: &Class) {
-        let Some(Expr::Ident(base)) = class.super_class.as_deref() else { return };
+        let Some(Expr::Ident(base)) = class.super_class.as_deref() else {
+            return self.check_computed_base_arguments(class);
+        };
         let library = self.lookup_type_name(&base.sym).is_none();
         if library {
             // TS2508 says when no constructor takes them.
@@ -228,6 +230,31 @@ impl Checker {
         }
     }
 
+    /// The type arguments of a base that an expression gives, as `extends make()<string>`: the class it makes takes as
+    /// many as it declares (TS2314), or none (TS2315).
+    fn check_computed_base_arguments(&mut self, class: &Class) {
+        let Some(base) = class.super_class.as_deref() else { return };
+        let Some(ty) = self.ir.type_of(self.file, base) else { return };
+        let Type::Class(id) = *self.types.get(ty) else { return };
+        if self.fits_base(class, id) {
+            return;
+        }
+        let params = self.classes[id as usize].construct.type_params.clone();
+        let most = params.len();
+        let least = params.iter().filter(|param| self.types.type_default(**param).is_none()).count();
+        let name = self.classes[id as usize].name.clone();
+        let end = class.super_type_params.as_ref().map_or(base.span().hi, |args| args.span.hi);
+        let at = Span { lo: base.span().lo, hi: end };
+        let (official, message) = if most == 0 {
+            (2315, format!("Type '{name}' is not generic."))
+        } else if least == most {
+            (2314, format!("Generic type '{name}' requires {most} type argument(s)."))
+        } else {
+            (2707, format!("Generic type '{name}' requires between {least} and {most} type arguments."))
+        };
+        self.report_official(official, at, message);
+    }
+
     /// TS2416 for a member that does not fit the same member of the base or of an interface the class implements;
     /// TS2420 for an interface the class does not fit otherwise (a member it lacks).
     pub(crate) fn check_class_heritage(&mut self, id: u32, class: &Class, name_span: Span) {
@@ -243,8 +270,9 @@ impl Checker {
                 self.report_official(2422, implemented.span, message.to_owned());
                 continue;
             }
-            let fits = self.relations.assignable(&mut self.types, mine, interface);
             let shown = self.types.display(interface);
+            let interface = self.reached_by(id, mine, interface);
+            let fits = self.relations.assignable(&mut self.types, mine, interface);
             if fits {
                 self.mismatched_members(class, mine, interface, (id, &shown));
                 continue;
@@ -262,6 +290,52 @@ impl Checker {
         let shown = if shown.is_empty() { base_info.name } else { format!("{}<{}>", base_info.name, shown.join(", ")) };
         if !self.mismatched_members(class, mine, theirs, (id, &shown)) {
             self.check_whole_base((id, base), (mine, theirs), name_span);
+        }
+    }
+
+    /// The type `interface`, which class `id` implements, with the protected members of the ancestors of the class
+    /// that its instances, of type `mine`, have as public ones: a class may make public what it inherits.
+    fn reached_by(&mut self, id: u32, mine: TypeId, interface: TypeId) -> TypeId {
+        let opened = self.types.expand(interface);
+        let Type::Object { mut properties, calls } = self.types.get(opened).clone() else { return interface };
+        let own = self.members_of(mine);
+        let mut found = false;
+        for property in &mut properties {
+            let is_public = own.iter().any(|p| p.name == property.name && p.access == Access::Public);
+            if let Access::Protected(owner) = property.access
+                && is_public
+                && owner != id
+                && self.derives(id, owner)
+            {
+                property.access = Access::Public;
+                found = true;
+            }
+        }
+        if found { self.types.intern(Type::Object { properties, calls }) } else { interface }
+    }
+
+    /// TS2320 at an interface of class `id`'s name that extends a type with a member the base of the class has with
+    /// another type.
+    pub(crate) fn check_merged_bases(&mut self, id: u32, interfaces: &[TsInterfaceDecl]) {
+        let Some(base) = self.classes[id as usize].base else { return };
+        let inherited = self.members_of(self.classes[base as usize].instance);
+        for interface in interfaces {
+            for clause in &interface.extends {
+                let Some(parent) = self.heritage_type(clause) else { continue };
+                let opened = self.types.expand(parent);
+                let differs = self.members_of(opened).iter().any(|own| {
+                    let theirs =
+                        inherited.iter().find(|p| p.name == own.name && p.name != crate::inferred_members::CLASS);
+                    theirs.is_some_and(|theirs| !self.identical_property(own, theirs))
+                });
+                if differs {
+                    let (name, shown) = (&interface.id.sym, self.clause_name(clause));
+                    let first = &self.classes[base as usize].name;
+                    let message =
+                        format!("Interface '{name}' cannot simultaneously extend types '{first}' and '{shown}'.");
+                    self.report_official(2320, interface.id.span, message);
+                }
+            }
         }
     }
 

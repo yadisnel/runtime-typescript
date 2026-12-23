@@ -327,15 +327,18 @@ block38:
     v73 = strconst "undefined"
     jump block39(v73)
 block39(v74: str):
-    return v74 span(11:3)
-block40(v75: str):
-    jump block39(v75) span(11:10)
+    v75 = strconst ""
+    v76 = iconst.i8 1
+    v77 = call_runtime rt_string_concat(v74, v75, v76)
+    return v77 span(11:3)
+block40(v78: str):
+    jump block39(v78) span(11:10)
 block41:
-    v76 = strconst "true"
-    jump block40(v76)
+    v79 = strconst "true"
+    jump block40(v79)
 block42:
-    v77 = strconst "false"
-    jump block40(v77)
+    v80 = strconst "false"
+    jump block40(v80)
 }
 
 fn @main.ts#clear(v0: union<0>) -> f64 span(main.ts:14:1) {
@@ -1361,7 +1364,10 @@ block9:
     v19 = strconst "undefined"
     jump block10(v19)
 block10(v20: str):
-    return v20 span(54:3)
+    v21 = strconst ""
+    v22 = iconst.i8 1
+    v23 = call_runtime rt_string_concat(v20, v21, v22)
+    return v23 span(54:3)
 }
 
 fn @main.ts#next() -> f64 span(main.ts:59:1) {

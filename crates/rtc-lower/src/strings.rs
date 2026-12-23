@@ -9,13 +9,15 @@ use rtc_types::intern::TypeId;
 
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
+use crate::primitives::Hint;
+use crate::text::is_plain;
 
 impl FunctionCx<'_, '_> {
     /// `left + right`, where one of them is a string.
     pub fn concat(&mut self, [left, right]: [Value; 2], types: [TypeId; 2], span: Span) -> Lower<Value> {
         let region = self.string_region(span)?;
-        let left = self.text_of(left, &types[..1], region, span)?;
-        let right = self.text_of(right, &types[1..], region, span)?;
+        let left = self.text_by(left, (&types[..1], Hint::Either), region, span)?;
+        let right = self.text_by(right, (&types[1..], Hint::Either), region, span)?;
         Ok(self.join_text(left, right, region))
     }
 
@@ -71,6 +73,8 @@ impl FunctionCx<'_, '_> {
     /// A template literal: its texts and the text of its values, in order.
     pub fn template(&mut self, template: &Tpl) -> Lower<Value> {
         let region = if template.exprs.is_empty() { REGION_HEAP } else { self.string_region(template.span)? };
+        // Whether the text of the value may be of another string, which lives where that one does.
+        let mut is_shared = false;
         let mut out = None;
         let mut exprs = template.exprs.iter();
         for quasi in &template.quasis {
@@ -83,11 +87,18 @@ impl FunctionCx<'_, '_> {
             if let Some(expr) = exprs.next() {
                 let value = self.expr(expr)?;
                 let types = [self.checked(expr)?];
+                is_shared = !is_plain(&self.ty(value)) || self.ty(value) == Type::Str;
                 let text = self.text_of(value, &types, region, expr.span())?;
                 out = Some(self.after(out, text, region));
             }
         }
-        Ok(out.unwrap_or_else(|| self.string("")))
+        let out = out.unwrap_or_else(|| self.string(""));
+        let pieces = template.quasis.iter().filter(|quasi| !quasi.raw.is_empty()).count() + template.exprs.len();
+        if pieces > 1 || !is_shared {
+            return Ok(out);
+        }
+        let nothing = self.string("");
+        Ok(self.join_text(out, nothing, region))
     }
 
     fn after(&mut self, before: Option<Value>, text: Value, region: i64) -> Value {

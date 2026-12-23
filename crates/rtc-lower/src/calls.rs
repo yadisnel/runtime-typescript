@@ -44,7 +44,10 @@ impl FunctionCx<'_, '_> {
     /// The call `expr` of what `callee` gives.
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
-            self.call_declared(symbol, None, callee, arguments)?
+            match self.call_of_format(symbol, arguments)? {
+                Some(value) => value,
+                None => self.call_declared(symbol, None, callee, arguments)?,
+            }
         } else if let Some((symbol, function)) =
             self.cx.named(callee).and_then(|symbol| Some((symbol, self.cx.generic_function(symbol)?)))
         {
@@ -53,20 +56,21 @@ impl FunctionCx<'_, '_> {
         } else if let Some(name) = self.cx.runtime_name(callee) {
             self.call_of_runtime(&name, arguments)?
         } else if let Expr::SuperProp(prop) = callee {
-            self.call_super(prop, arguments)?
+            self.call_super((prop, callee), arguments)?
         } else if let (Expr::Member(member), None) = (callee, self.cx.named(callee)) {
             self.call_of_member(member, callee, arguments)?
         } else {
             let closure = self.expr(callee)?;
             self.call_value(closure, callee, arguments)?
         };
-        if self.checked(expr)? == well_known::NEVER {
+        let to = self.checked(expr)?;
+        if to == well_known::NEVER {
             // The value stands for one of any type: the code it goes to does not run.
             let value = self.never(Type::Undefined);
             self.body.kill();
             return Ok(value);
         }
-        Ok(value)
+        self.of_overload(value, callee, to, arguments.span)
     }
 
     /// The call of the declared function `symbol` that `callee` names; `first` is the value of an argument before those
@@ -78,7 +82,10 @@ impl FunctionCx<'_, '_> {
         callee: &Expr,
         arguments: &Arguments<'_>,
     ) -> Lower<Value> {
-        let given = self.cx.given(arguments.span);
+        let given = match self.cx.given_each(arguments.span).as_slice() {
+            [given] => given.clone(),
+            lists => return self.call_for_each_array((symbol, lists), first, arguments),
+        };
         let (function, ty) = self.function_named(symbol, &given, callee.span())?;
         let signature = self.cx.signature_of(ty, callee.span())?;
         let args = self.args_after(first, arguments, self.cx.has_rest(ty), &signature.params)?;
@@ -118,7 +125,7 @@ impl FunctionCx<'_, '_> {
                 [value],
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
-            ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
+            ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;
@@ -141,8 +148,9 @@ impl FunctionCx<'_, '_> {
         Ok(Some(value))
     }
 
-    /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
-    fn converted_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+    /// The call at `span` of `hashOf`, `keyOf` or `toNumber`.
+    fn of_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+        let types = self.cx.given(span);
         let value = self.expr(value)?;
         match name {
             "hashOf" => {
@@ -150,7 +158,7 @@ impl FunctionCx<'_, '_> {
                 Ok(self.as_number(hash))
             }
             "keyOf" => self.map_key(value, span),
-            _ => self.number_of(value, span),
+            _ => self.number_of(value, &types, span),
         }
     }
 

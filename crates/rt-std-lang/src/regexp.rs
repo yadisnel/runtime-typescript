@@ -15,7 +15,7 @@
 use std::fmt::{self, Write as _};
 use std::ops::{BitOr, Range};
 
-pub use rt_regex::Match;
+pub use rt_regex::{Assertion, Match, Shape};
 use rt_regex::{BudgetedMatch, Regex};
 
 use crate::wtf8::{code_points, from_units, units};
@@ -78,7 +78,8 @@ impl Flags {
     }
 
     /// Whether the text is read by code points.
-    const fn by_code_points(self) -> bool {
+    #[must_use]
+    pub const fn by_code_points(self) -> bool {
         self.has(Self::UNICODE) || self.has(Self::UNICODE_SETS)
     }
 
@@ -182,6 +183,38 @@ impl<'t> Text<'t> {
     }
 }
 
+/// The characters of a source: units, or code points with the flags `u` and `v`.
+type Characters = std::vec::IntoIter<u32>;
+
+/// What `parse` reads in `source` with these flags.
+fn read<T>(
+    source: &[u8],
+    flags: &[u8],
+    parse: impl FnOnce(Characters, rt_regex::Flags) -> Result<T, rt_regex::Error>,
+) -> Result<(Flags, T), Invalid> {
+    let Some(parsed) = Flags::parse(flags) else {
+        let flags = String::from_utf8_lossy(flags);
+        return Err(Invalid(format!("Invalid flags supplied to RegExp constructor '{flags}'")));
+    };
+    let characters: Vec<u32> =
+        if parsed.by_code_points() { code_points(source).collect() } else { units(source).map(u32::from).collect() };
+    let read = parse(characters.into_iter(), parsed.of_engine()).map_err(|error| {
+        let source = String::from_utf8_lossy(source);
+        Invalid(format!("Invalid regular expression: /{source}/{parsed}: {error}"))
+    })?;
+    Ok((parsed, read))
+}
+
+/// The flags and the tree of `new RegExp(source, flags)`, for an automaton; no tree when the pattern has a lookaround
+/// or a reference to a group.
+///
+/// # Errors
+///
+/// [`Invalid`] when `flags` or `source` is not valid.
+pub fn shape(source: &[u8], flags: &[u8]) -> Result<(Flags, Option<Shape>), Invalid> {
+    read(source, flags, rt_regex::shape)
+}
+
 /// A regular expression.
 #[derive(Debug)]
 pub struct Pattern {
@@ -197,19 +230,7 @@ impl Pattern {
     ///
     /// [`Invalid`] when `flags` or `source` is not valid.
     pub fn new(source: &[u8], flags: &[u8]) -> Result<Self, Invalid> {
-        let Some(parsed) = Flags::parse(flags) else {
-            let flags = String::from_utf8_lossy(flags);
-            return Err(Invalid(format!("Invalid flags supplied to RegExp constructor '{flags}'")));
-        };
-        let regex = if parsed.by_code_points() {
-            Regex::from_unicode(code_points(source), parsed.of_engine())
-        } else {
-            Regex::from_unicode(units(source).map(u32::from), parsed.of_engine())
-        };
-        let regex = regex.map_err(|error| {
-            let source = String::from_utf8_lossy(source);
-            Invalid(format!("Invalid regular expression: /{source}/{parsed}: {error}"))
-        })?;
+        let (parsed, regex) = read(source, flags, Regex::from_unicode)?;
         Ok(Self { names: names_of(&regex), regex, flags: parsed })
     }
 

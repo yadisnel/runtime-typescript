@@ -302,7 +302,7 @@ impl FunctionCx<'_, '_> {
             Key::Text(text) => *text,
         };
         // An index is the text of a whole number below the length.
-        let number = self.number_of(text, span)?;
+        let number = self.number_of(text, &[], span)?;
         let at = self.whole(number);
         let whole = self.as_number(at);
         let whole = self.text_of(whole, &[], REGION_HEAP, span)?;

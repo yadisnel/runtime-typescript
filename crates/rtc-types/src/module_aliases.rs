@@ -226,7 +226,10 @@ impl Checker {
             }
             self.bind_module_alias(alias, target);
             self.check_type_only_path(alias, target);
-            self.check_alias_target(target, alias.is_export);
+            let exports = listed_exports(module, &alias.id.sym);
+            if self.check_alias_target(target, alias.is_export || !exports.is_empty()) && !exports.is_empty() {
+                self.report_unresolved_alias(alias, &exports);
+            }
             self.check_alias_conflict(alias, module);
         }
     }
@@ -333,14 +336,15 @@ impl Checker {
     }
 
     /// The first name must be an enum or a namespace, and an enum must have the member after it.
-    fn check_alias_target(&mut self, target: &TsEntityName, exported: bool) {
+    /// Whether nothing declares it.
+    fn check_alias_target(&mut self, target: &TsEntityName, exported: bool) -> bool {
         let mut path = target;
         let mut member = None;
         while let TsEntityName::TsQualifiedName(qualified) = path {
             member = Some(&qualified.right);
             path = &qualified.left;
         }
-        let TsEntityName::Ident(root) = path else { return };
+        let TsEntityName::Ident(root) = path else { return false };
         let name = &root.sym;
         let declared = self.lookup_type_name(name);
         let is_enum = declared.is_some_and(|ty| {
@@ -352,16 +356,29 @@ impl Checker {
                 let message = format!("Namespace '{name}' has no exported member '{}'.", member.sym);
                 self.report_official(2694, member.span, message);
             }
-        } else if self.lookup_namespace(name).is_none() && self.modelled_namespace(name).is_none() {
+        } else if &**name != "globalThis"
+            && self.lookup_namespace(name).is_none()
+            && self.modelled_namespace(name).is_none()
+        {
             if declared.is_some() {
                 let message = format!("'{name}' only refers to a type, but is being used as a namespace here.");
                 self.report_official(2702, root.span, message);
-                return;
+                return false;
             }
             if exported && self.lookup(name).is_none() {
                 self.unbound_name(root);
             }
             self.report_official(2503, root.span, format!("Cannot find namespace '{name}'."));
+            return true;
+        }
+        false
+    }
+
+    /// TS2303 at an alias of a name nothing declares and at its `exports`, the places where a list exports it: the
+    /// official compiler looks for it in itself.
+    fn report_unresolved_alias(&mut self, alias: &TsImportEqualsDecl, exports: &[Span]) {
+        for at in std::iter::once(&alias.span).chain(exports) {
+            self.report_official(2303, *at, format!("Circular definition of import alias '{}'.", alias.id.sym));
         }
     }
 
@@ -437,4 +454,17 @@ fn entity_alias(item: &ModuleItem) -> Option<&TsImportEqualsDecl> {
         }
         _ => None,
     }
+}
+
+/// Where the lists of a module export its own `name`.
+fn listed_exports(module: &Module, name: &str) -> Vec<Span> {
+    let lists = module.body.iter().filter_map(|item| match item {
+        ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(list)) if list.src.is_none() => Some(list),
+        _ => None,
+    });
+    let named = lists.flat_map(|list| &list.specifiers).filter_map(|specifier| match specifier {
+        ExportSpecifier::Named(named) if text(&named.orig) == name => Some(named.span),
+        _ => None,
+    });
+    named.collect()
 }

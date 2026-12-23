@@ -70,14 +70,18 @@ impl Checker {
             return well_known::ERROR;
         }
         let expected = self.call_expected.take();
+        if args.iter().any(|a| a.spread.is_some()) {
+            let calls = calls.iter().enumerate().filter(|(_, s)| type_args.is_empty() || takes(self, s));
+            let calls: Vec<(usize, &Signature)> = calls.collect();
+            return self.spread_overload((span, called), &calls, args, (&type_args, expected));
+        }
         let candidates: Vec<(usize, &Signature)> = calls
             .iter()
             .enumerate()
             .filter(|(_, s)| args.len() >= self.least_arguments(s) && s.max_args().is_none_or(|max| args.len() <= max))
             .filter(|(_, s)| type_args.is_empty() || takes(self, s))
             .collect();
-        let spread = args.iter().any(|a| a.spread.is_some());
-        if let ([(index, only)], false) = (candidates.as_slice(), spread) {
+        if let [(index, only)] = candidates.as_slice() {
             self.ir.call(self.file, span, crate::ir::Callee::Overload(*index));
             self.call_expected = expected;
             return self.call_only(span, only, &type_args, args);
@@ -250,10 +254,15 @@ impl Checker {
 
     /// TS2769: at the argument the last overload rejects, or at the call when no parameter of it stands there.
     fn report_no_overload(&mut self, span: Span, calls: &[Signature], given: &Given<'_>, misfits: &[Misfit]) {
-        let at = misfits.last().map_or(span, |(i, ty, wanted)| {
-            let argument = &given.args[*i].expr;
-            self.misfits(argument, *ty, *wanted).first().map_or(argument.span(), |(_, _, at)| *at)
-        });
+        // The parts of a literal that do not fit, for the last signature that says which they are.
+        let mut places = misfits.last().map_or(vec![span], |(at, ..)| vec![given.args[*at].expr.span()]);
+        for (at, ty, wanted) in misfits.iter().rev() {
+            let parts = self.misfits(&given.args[*at].expr, *ty, *wanted);
+            if !parts.is_empty() {
+                places = parts.into_iter().map(|(_, _, at)| at).collect();
+                break;
+            }
+        }
         // The functions typed by a signature are checked with the first one's types.
         if let Some(first) = calls.first() {
             let untyped = |a: &ExprOrSpread| needs_context(&a.expr) || is_array_literal(&a.expr);
@@ -262,6 +271,8 @@ impl Checker {
                 self.check_expr(&arg.expr, context);
             }
         }
-        self.report(codes::NO_OVERLOAD, at, "No overload matches this call.".to_owned());
+        for at in places {
+            self.report(codes::NO_OVERLOAD, at, "No overload matches this call.".to_owned());
+        }
     }
 }

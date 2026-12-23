@@ -37,7 +37,8 @@ pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic
                     && type_errors.iter().any(|e| e.file == d.file && e.start >= start && e.end <= end)
             })
         };
-        out.extend(rules.out.into_iter().filter(|d| !broken(d)));
+        // What the official compiler reports too is an error beside any other.
+        out.extend(rules.out.into_iter().filter(|d| d.official != 0 || !broken(d)));
     }
     out.sort_by_key(|d| (d.file, d.start, d.end));
     out
@@ -91,6 +92,8 @@ pub(crate) struct Rules<'a> {
     satisfies: usize,
     /// The `Symbol()` calls that initialize a `const` declared `unique symbol`, which the rules accept.
     pub unique_symbols: Vec<Span>,
+    /// The `new Array(n)` that a `.fill(value)` leaves without holes.
+    pub filled_arrays: Vec<Span>,
 }
 
 impl<'a> Rules<'a> {
@@ -109,6 +112,7 @@ impl<'a> Rules<'a> {
             class_members: Vec::new(),
             object_members: Vec::new(),
             unique_symbols: Vec::new(),
+            filled_arrays: Vec::new(),
             satisfies: 0,
             decorators: Vec::new(),
         }

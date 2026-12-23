@@ -1,9 +1,10 @@
 //! The strict-mode rules over expressions (007 T011): calls, `new`, members, assignments, operators and `await`.
 
-use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, MemberExpr, MemberProp, NewExpr, UnaryOp};
+use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, Lit, MemberExpr, MemberProp, NewExpr, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::annex_b;
+use crate::array_lengths::{filled, may_be_length};
 use crate::binder::offset;
 use crate::intern::{Type, well_known};
 use crate::ir::SymbolKind;
@@ -107,6 +108,11 @@ fn call_rules(rules: &mut Rules<'_>, call: &CallExpr) {
     }
     let Callee::Expr(callee) = &call.callee else { return };
     let callee = strip(callee);
+    if let Some((array, made)) = filled(callee, &call.args)
+        && rules.is_global(array, "Array")
+    {
+        rules.filled_arrays.push(made.span);
+    }
     if !global_call_rules(rules, call, callee) {
         object_call_rules(rules, call, callee);
     }
@@ -125,6 +131,8 @@ fn global_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) -> b
         if let Some(argument) = call.args.first() {
             coercion_rule(rules, &argument.expr, false);
         }
+    } else if rules.is_global(callee, "Array") {
+        array_of_length(rules, &call.args, call.span);
     } else if rules.is_global(callee, "Symbol") || is_global_member(rules, callee, "Symbol", "for") {
         if !rules.unique_symbols.contains(&call.span) {
             let message = "a symbol other than the well-known ones is a key that no shape declares".to_owned();
@@ -171,20 +179,24 @@ fn new_rules(rules: &mut Rules<'_>, new: &NewExpr) {
         function_constructor(rules, new.span);
     } else if rules.is_global(callee, "Proxy") {
         proxy(rules, new.span);
-    } else if rules.is_global(callee, "Array")
-        && let Some([only]) = new.args.as_deref()
-        && only.spread.is_none()
-        && rules
-            .type_of(&only.expr)
-            .is_some_and(|ty| matches!(rules.program.types.get(ty), Type::Number | Type::NumberLiteral(_)))
-    {
-        let label = match strip(&only.expr) {
-            Expr::Lit(Lit::Num(n)) => format!("an array of {} holes", rules.source(n.span)),
-            _ => "an array of holes".to_owned(),
-        };
-        let message = "'new Array(n)' makes an array of holes".to_owned();
-        rules.emit_at("strict::array-holes", new.span, message, label);
+    } else if rules.is_global(callee, "Array") {
+        array_of_length(rules, new.args.as_deref().unwrap_or_default(), new.span);
     }
+}
+
+/// `new Array(…)` and `Array(…)` whose only argument may be a number, which is then the length of an array of holes.
+fn array_of_length(rules: &mut Rules<'_>, args: &[ExprOrSpread], span: Span) {
+    let [only] = args else { return };
+    let Some(ty) = rules.type_of(&only.expr).filter(|_| !rules.filled_arrays.contains(&span)) else { return };
+    if !may_be_length(&mut rules.program.types.clone(), ty, only.spread.is_some()) {
+        return;
+    }
+    let label = match strip(&only.expr) {
+        Expr::Lit(Lit::Num(n)) => format!("an array of {} holes", rules.source(n.span)),
+        _ => "an array of holes".to_owned(),
+    };
+    let message = "'new Array(n)' makes an array of holes".to_owned();
+    rules.emit_at("strict::array-holes", span, message, label);
 }
 
 /// `new Map()` where nothing tells the types of its keys and values, which are then `any`.

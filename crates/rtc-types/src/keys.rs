@@ -20,6 +20,9 @@ impl Checker {
         if let Type::Union(members) = self.types.get(expanded).clone() {
             return self.missing_in_union(object, &members, key, at);
         }
+        if key == well_known::ERROR && matches!(self.types.get(expanded), Type::Class(_)) {
+            return Some(self.report_untyped_key(object, at));
+        }
         let Type::Object { properties, calls } = self.types.get(expanded) else { return None };
         // An object without fields may come from a type with an index signature, reported where it is written.
         // A function takes properties assigned to it, which the checker does not follow.
@@ -41,6 +44,9 @@ impl Checker {
         if self.indexed_by_signature(expanded, key).is_some() {
             return None;
         }
+        if key == well_known::ERROR {
+            return Some(self.report_untyped_key(object, at));
+        }
         let names = self.literal_keys(key);
         if names.is_empty() {
             let open = matches!(self.types.get(key), Type::String | Type::Number | Type::Native(_) | Type::Symbol);
@@ -61,6 +67,16 @@ impl Checker {
             found.push(ty);
         }
         Some(self.types.union(&found))
+    }
+
+    /// TS7053 for a key of any type, which names no property; the type it gives.
+    fn report_untyped_key(&mut self, object: TypeId, at: Span) -> TypeId {
+        let shown = self.types.display(object);
+        let message = format!(
+            "Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{shown}'."
+        );
+        self.report_numbered(codes::IMPLICIT_ANY, NO_INDEX, at, message);
+        well_known::ERROR
     }
 
     /// TS7053 for a key of literals that one of the object types `members` of the union `object` lacks; `None` when all

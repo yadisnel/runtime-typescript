@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use rt_regex::{BudgetedMatch, Flags, Regex, backtracks_exponentially, needs_backtracking};
+use rt_regex::{BudgetedMatch, Flags, Regex, backtracks_exponentially, shape};
 
 /// `regex.max_steps` of 056.
 const MAX_STEPS: u64 = 1_000_000;
@@ -117,20 +117,23 @@ fn a_long_loop_without_characters_ends_at_once() {
 }
 
 #[test]
-fn a_pattern_needs_backtracking_with_a_lookaround_or_a_reference() {
-    let needs = |p: &str| needs_backtracking(p.chars().map(u32::from), Flags::default()).ok();
+fn a_pattern_has_no_tree_with_a_lookaround_or_a_reference() {
+    let has_tree = |p: &str| {
+        let tree = shape(p.chars().map(u32::from), Flags::default());
+        tree.ok().map(|tree| tree.is_some())
+    };
     for pattern in [
         "(a)\\1",
         "(?:b|(?<x>a)\\k<x>)+",
         "a(?=b)",
         "(?:(?<!a)b){2,3}",
     ] {
-        assert_eq!(needs(pattern), Some(true), "{pattern}");
+        assert_eq!(has_tree(pattern), Some(false), "{pattern}");
     }
     for pattern in ["(a+)+$", "[(?=a)]", "^a|\\bb"] {
-        assert_eq!(needs(pattern), Some(false), "{pattern}");
+        assert_eq!(has_tree(pattern), Some(true), "{pattern}");
     }
-    assert_eq!(needs("(a"), None);
+    assert_eq!(has_tree("(a"), None);
 }
 
 #[test]
