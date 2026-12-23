@@ -42,7 +42,7 @@ fn property_name(name: &str) -> &str {
 }
 
 /// The index of an array that `name` is.
-fn array_index(name: &str) -> Option<u32> {
+pub(crate) fn array_index(name: &str) -> Option<u32> {
     name.parse::<u32>().ok().filter(|index| *index != u32::MAX && index.to_string() == name)
 }
 

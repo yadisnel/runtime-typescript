@@ -59,14 +59,29 @@ impl FunctionCx<'_, '_> {
         list: impl FnOnce(&mut Self, Value) -> Lower<Value>,
         known: impl FnOnce(&mut Self) -> Lower<Value>,
     ) -> Lower<Value> {
+        let elements = |f: &mut Self| {
+            let elements = f.unknown_list(object);
+            let value = list(f, elements)?;
+            f.convert(value, result, span)
+        };
+        self.when_list(object, result, elements, known)
+    }
+
+    /// The value, of type `result`, that `list` makes when `object` is a list, and that `known` makes for any other
+    /// object.
+    pub fn when_list(
+        &mut self,
+        object: Value,
+        result: &Type,
+        list: impl FnOnce(&mut Self) -> Lower<Value>,
+        known: impl FnOnce(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
         let (join, out) = self.join(result.clone());
         let (inside, other) = (self.body.block(), self.body.block());
         let is_list = self.is_list_object(object);
         self.body.branch(is_list, inside, other);
         self.body.go_to(inside);
-        let elements = self.unknown_list(object);
-        let value = list(self, elements)?;
-        let value = self.convert(value, result, span)?;
+        let value = list(self)?;
         self.body.jump_with(join, value);
         self.body.go_to(other);
         let is_first = self.no_lists.insert(object);

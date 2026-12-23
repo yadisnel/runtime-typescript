@@ -51,6 +51,11 @@ impl ArrayContext {
 }
 
 impl Checker {
+    /// The places that the object type `ty` names from `0` on, which make an array literal a tuple there.
+    fn named_places(&self, ty: TypeId) -> Vec<TypeId> {
+        (0_usize..).map_while(|place| self.own_property(ty, &place.to_string())).collect()
+    }
+
     /// What a context of type `expected` expects of an array literal: the first tuple among its members, or else the
     /// element of the first array, iterable or type with an index signature of numbers.
     pub(crate) fn array_context(&mut self, expected: TypeId) -> ArrayContext {
@@ -66,6 +71,10 @@ impl Checker {
                     context.element = self.iterated(member).or(indexed);
                 }
                 _ => {}
+            }
+            let places = self.named_places(member);
+            if context.tuple.is_none() && !places.is_empty() {
+                context.tuple = Some((places, TupleShape::default()));
             }
         }
         context

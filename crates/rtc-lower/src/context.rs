@@ -142,7 +142,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub scope: Option<Scope>,
     /// The tuples and the empty arrays of literals that nothing else has yet, with where they go.
     pub fresh: HashMap<Value, rtc_analysis::escape::Region>,
-    /// The objects that a question to the runtime found to be no list, in the code that runs then.
+    /// The objects that are no list: those of a literal, and those that a question to the runtime found to be none, in
+    /// the code that runs then.
     pub no_lists: HashSet<Value>,
     /// The values that surely point to an object made here in the frame or in the arena.
     pub local: HashSet<Value>,

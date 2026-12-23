@@ -367,7 +367,7 @@ impl Relations {
         }
         let taken = |p: &&Property| {
             !crate::intern::is_signature_key(&p.name)
-                && (wanted.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok())
+                && (wanted.name == STRING_INDEX_KEY || crate::enum_constants::is_number_name(&p.name))
         };
         source.iter().filter(taken).all(|p| self.assignable(types, p.ty, wanted.ty))
     }
@@ -674,6 +674,14 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         _ => &["toLocaleString", "toString", "valueOf"],
     };
     let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
+    if let Type::Tuple { elements, shape, .. } = types.get(source)
+        && crate::enum_constants::is_number_name(name)
+    {
+        // Only the places that every value has are its properties.
+        let (present, _) = shape.lengths(elements.len());
+        let position = name.parse::<usize>().ok().filter(|position| *position < present);
+        return position.map(|position| elements[position]);
+    }
     if name == "length"
         && let Type::Tuple { elements, shape, .. } = types.get(source)
     {

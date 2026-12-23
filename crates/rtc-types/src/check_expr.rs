@@ -707,10 +707,7 @@ impl Checker {
                     && let Type::StringLiteral(key) = self.types.get(index)
                     && self.own_property(object, &key.clone()).is_none()
                 {
-                    let message =
-                        "Element implicitly has an 'any' type because index expression is not of type 'number'.";
-                    self.report_numbered(codes::IMPLICIT_ANY, 7015, computed.expr.span(), message.to_owned());
-                    return well_known::ERROR;
+                    return self.report_not_number(computed.expr.span());
                 }
                 self.check_tuple_indexes(object, index, computed.expr.span());
                 if matches!(crate::flow::unparenthesized(&member.obj), Expr::Object(literal) if self.has_known_keys(literal))
@@ -856,11 +853,7 @@ impl Checker {
             let position = self.types.intern(Type::NumberLiteral(f64::from(position).to_bits()));
             return self.indexed(object, position, at);
         }
-        self.property(object, name).unwrap_or_else(|| {
-            let message = "Element implicitly has an 'any' type because index expression is not of type 'number'.";
-            self.report_numbered(codes::IMPLICIT_ANY, 7015, at, message.to_owned());
-            well_known::ERROR
-        })
+        self.property(object, name).unwrap_or_else(|| self.report_not_number(at))
     }
 
     /// `object[index]` of an object: the property a literal names, or what an index signature gives.
@@ -903,7 +896,7 @@ impl Checker {
                     .iter()
                     .find(|p| p.name == name)
                     .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty });
-                own.or_else(|| self.string_index(&properties, name))
+                own.or_else(|| self.index_member(&properties, name))
                     .or_else(|| if calls.is_empty() { None } else { self.types.function_member(&calls, name) })
                     .or_else(|| builtins::object_member(&mut self.types, name))
             }
@@ -953,10 +946,14 @@ impl Checker {
         Some(self.returning_receiver(found, constraint, object))
     }
 
-    /// What the string index signature of an object gives a property it does not declare, `undefined` included.
-    fn string_index(&mut self, properties: &[Property], name: &str) -> Option<TypeId> {
-        let index = properties.iter().find(|p| p.name == crate::intern::STRING_INDEX_KEY)?.ty;
-        (!crate::intern::is_signature_key(name)).then(|| self.types.union(&[index, well_known::UNDEFINED]))
+    /// What the index signature of an object that takes `name`, a property it does not declare, gives it, `undefined`
+    /// included: that of numbers when the name is a number and there is one, or else that of strings.
+    fn index_member(&mut self, properties: &[Property], name: &str) -> Option<TypeId> {
+        if crate::intern::is_signature_key(name) {
+            return None;
+        }
+        let index = wanted_property(properties, name)?.ty;
+        Some(self.types.union(&[index, well_known::UNDEFINED]))
     }
 
     pub(crate) fn missing_property(&mut self, object: TypeId, name: &str, at: Span) {
@@ -2680,7 +2677,7 @@ fn is_value(prop: &Prop) -> bool {
 /// What `properties` say of the property `name` of a value: the property itself, or the index signature that takes it.
 pub(crate) fn wanted_property<'p>(properties: &'p [Property], name: &str) -> Option<&'p Property> {
     let find = |key: &str| properties.iter().find(|p| p.name == key);
-    let numeric = || if name.parse::<f64>().is_ok() { find(crate::intern::NUMBER_INDEX_KEY) } else { None };
+    let numeric = || find(crate::intern::NUMBER_INDEX_KEY).filter(|_| crate::enum_constants::is_number_name(name));
     find(name).or_else(numeric).or_else(|| find(crate::intern::STRING_INDEX_KEY))
 }
 
