@@ -2,8 +2,8 @@
 6 state heap
 7 object heap
 9 object heap
-11 state arena
-12 object arena
+11 state heap
+12 object heap
 14 object heap
 16 object heap
-18 object arena
+18 object heap

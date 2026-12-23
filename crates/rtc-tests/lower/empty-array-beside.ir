@@ -319,7 +319,7 @@ file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
 shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<3>, code: union<2>, "@trace": ptr, items: union<0> }
 shape 2 "@object.1" { items: union<0> }
-shape 3 "@object.2" { done: i1, value: undefined, items: union<0> }
+shape 3 "@object.2" { value: undefined, done: i1, items: union<0> }
 union 0 = array<f64> | undefined
 union 1 = array<str> | null
 union 2 = str | undefined

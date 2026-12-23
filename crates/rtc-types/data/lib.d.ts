@@ -277,13 +277,14 @@ interface StringIterator<T> extends IteratorObject<T, undefined, unknown> {
 interface SetIterator<T> extends IteratorObject<T, undefined, unknown> {
   [Symbol.iterator](): SetIterator<T>;
 }
+// The value is the first field, as in the steps that V8 makes: the order shows in the text of a step (JD-011).
 interface IteratorYieldResult<TYield> {
-  done?: false;
   value: TYield;
+  done?: false;
 }
 interface IteratorReturnResult<TReturn> {
-  done: true;
   value: TReturn;
+  done: true;
 }
 type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
 interface Iterator<T, TReturn = any, TNext = any> {

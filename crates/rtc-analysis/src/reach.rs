@@ -133,6 +133,12 @@ impl Walk<'_, '_> {
             self.symbol(functions.adopted);
             self.symbol(functions.forwarded);
         }
+        // The code of a generator calls them.
+        if let Some(functions) = &self.model.program.generators {
+            for symbol in [functions.made, functions.made_async, functions.yielded, functions.ended] {
+                self.symbol(symbol);
+            }
+        }
         for name in IMPLICIT_MEMBERS {
             self.members.insert((name.to_owned(), None, false));
         }

@@ -14,7 +14,7 @@ use rtc_ir::{
 const NAMES: &[&str] = &["f", "src/a-b.ts#g", "a b", "\"q\\", "[Symbol.iterator]", "ñ", "line\nend", "-x", "7", ""];
 
 /// The number of variants of [`Op`] that [`Gen::op`] draws from.
-pub const OPS: usize = 44;
+pub const OPS: usize = 46;
 /// The number of the instruction of constant bytes.
 const BYTES: usize = 43;
 
@@ -187,6 +187,8 @@ impl Gen {
             39 => Op::PromiseResolve { promise: value, value: self.maybe(Self::value) },
             40 => Op::PromiseReject { promise: value, error: self.value() },
             41 => Op::PreemptCheck,
+            42 => Op::Begin { then: self.edge() },
+            43 => Op::Yield { value, tell: self.maybe(Self::value), then: self.edge() },
             _ => self.pick(&[Op::Safepoint, Op::Breakpoint]),
         }
     }
@@ -220,7 +222,8 @@ impl Gen {
             ret: self.ty(),
             suspends: self.maybe(|g| {
                 let mut region = || g.pick(&[Region::Heap, Region::Arena]);
-                Suspends { promise: region(), state: region() }
+                let (promise, state) = (region(), region());
+                Suspends { promise: g.flag().then_some(promise), state }
             }),
             span: self.span(),
             inlined: self.many(|g| InlinedCall { function: g.name(), span: g.span(), at: g.span() }),

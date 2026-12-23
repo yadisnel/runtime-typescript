@@ -26,11 +26,20 @@ const MAX_STEPS: usize = 64;
 pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     let Some(parts) = parts(types, ty) else { return Admits::Anything };
     let objects = parts.into_iter().filter_map(|part| match types.get(part) {
+        Type::Object { properties, .. } if types.is_last_step(part) => {
+            Some(properties.iter().map(may_be_none).collect())
+        }
         Type::Object { properties, .. } => Some(properties.clone()),
         Type::NonPrimitive => Some(Vec::new()),
         _ => None,
     });
     Admits::Objects(objects.collect())
+}
+
+/// The property `property` of the last step of an iterator: a generator that never returns has one when it is closed.
+fn may_be_none(property: &Property) -> Property {
+    let ty = if property.ty == well_known::NEVER { well_known::UNDEFINED } else { property.ty };
+    Property { ty, ..property.clone() }
 }
 
 /// Whether a value of type `ty` may be one of the library or of the language core: an array, a string, a number, or

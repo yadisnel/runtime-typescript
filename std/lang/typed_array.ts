@@ -526,10 +526,10 @@ class ElementIterator<T extends number | bigint, U> extends Iterator<U> {
     const place = this.#place;
     if (place < 0 || place >= this.#list.checkedLength$()) {
       this.#place = -1;
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     this.#place = place + 1;
-    return { done: false, value: this.#read(this.#list.load$(place), place) };
+    return { value: this.#read(this.#list.load$(place), place), done: false };
   }
 }
 

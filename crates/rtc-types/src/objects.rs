@@ -404,6 +404,7 @@ impl Checker {
                 is_expression: true,
             };
             let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual.as_ref());
+            c.record_generator(function, ty);
             let this = c.declared_this(function);
             c.with_receiver(ty, this)
         });

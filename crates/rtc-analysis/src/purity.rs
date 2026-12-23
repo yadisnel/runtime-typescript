@@ -553,7 +553,7 @@ impl<'a> Visit<'a> for Reader<'_, '_> {
         match stmt {
             Stmt::ForOf(looping) => {
                 self.iterates(&looping.right);
-                if matches!(looping.left, ForHead::UsingDecl(_)) {
+                if looping.is_await || matches!(looping.left, ForHead::UsingDecl(_)) {
                     self.at_least(Purity::Impure);
                 }
             }
@@ -612,7 +612,8 @@ impl<'a> Visit<'a> for Reader<'_, '_> {
                     self.at_least(Purity::Impure);
                 }
             }
-            Expr::Yield(e) if e.delegate => e.arg.iter().for_each(|e| self.iterates(e)),
+            // The code that asks for the next value runs there.
+            Expr::Yield(_) => self.at_least(Purity::Impure),
             Expr::Await(_) if self.protocols.contains(&Protocol::Settle) => self.at_least(Purity::Impure),
             _ => {}
         }

@@ -289,8 +289,8 @@ fn member<'l>(layout: &'l Layout, name: &str) -> impl Iterator<Item = &'l Field>
 }
 
 /// A field of type `ty`; an optional one also holds `undefined` when its type says so.
-fn field(types: &Interner, name: &str, ty: TypeId, optional: bool) -> FieldSpec {
-    let repr = Repr::of(types, ty);
+fn field(types: &mut Interner, name: &str, ty: TypeId, optional: bool) -> FieldSpec {
+    let repr = Repr::held(types, ty);
     let absence = match (optional, &repr) {
         (false, _) => Absence::Never,
         (true, Repr::Pointer) if !types.members(ty).contains(&well_known::UNDEFINED) => Absence::Undefined,

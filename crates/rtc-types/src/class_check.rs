@@ -819,6 +819,7 @@ impl Checker {
             if own.is_some() {
                 c.pop_this();
             }
+            c.record_generator(function, ty);
             if body.is_some() && function.return_type.is_none() {
                 c.record_inferred_return(function, ty);
             }

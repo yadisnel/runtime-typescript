@@ -18,7 +18,7 @@ const TYPED_ARRAYS: &str = "rt:lang/typed_arrays.ts";
 const WEAK: &str = "rt:lang/weak.ts";
 
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 26] = [
+const CLASSES: [(&str, &str, &str); 28] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
     ("WeakMap", "WeakMap", WEAK),
@@ -31,6 +31,8 @@ const CLASSES: [(&str, &str, &str); 26] = [
     ("MapIterator", "Iterator", "rt:lang/iterator.ts"),
     ("SetIterator", "Iterator", "rt:lang/iterator.ts"),
     ("StringIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("Generator", "Generator", "rt:lang/generator.ts"),
+    ("AsyncGenerator", "AsyncGenerator", "rt:lang/generator.ts"),
     ("ArrayBuffer", "ArrayBuffer", "rt:lang/array_buffer.ts"),
     ("DataView", "DataView", "rt:lang/data_view.ts"),
     ("Int8Array", "Int8Array", TYPED_ARRAYS),

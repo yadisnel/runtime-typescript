@@ -9,7 +9,10 @@ use crate::types::{SIMPLE_TYPES, Signature, Type};
 
 impl Display for Suspends {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "async.{}.{}", self.promise.suffix(), self.state.suffix())
+        match self.promise {
+            Some(promise) => write!(f, "async.{}.{}", promise.suffix(), self.state.suffix()),
+            None => write!(f, "generator.{}", self.state.suffix()),
+        }
     }
 }
 
@@ -270,6 +273,9 @@ fn print_terminator(op: &Op) -> String {
         Op::Return(None) => "return".to_owned(),
         Op::Return(Some(value)) => format!("return {value}"),
         Op::Throw(value) => format!("throw {value}"),
+        Op::Begin { then } => format!("begin {then}"),
+        Op::Yield { value, tell: None, then } => format!("yield {value}, {then}"),
+        Op::Yield { value, tell: Some(tell), then } => format!("yield {value} to {tell}, {then}"),
         Op::Suspend { promise, then } => format!("suspend {promise}, {then}"),
         _ => "unreachable".to_owned(),
     }

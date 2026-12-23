@@ -31,6 +31,15 @@ fn reached(program: &Program, receivers: Receivers) -> BTreeSet<String> {
     names(&model, &reach(&model, &[], receivers))
 }
 
+/// The same, without what the library reaches by itself.
+fn reached_in_main(program: &Program, receivers: Receivers) -> BTreeSet<String> {
+    let model = Model::new(program);
+    let mut found = reach(&model, &[], receivers);
+    let main = program.modules.iter().find(|module| module.name == "main.ts").map(|module| module.file);
+    found.functions.retain(|id| Some(model.functions[*id].node.file) == main);
+    names(&model, &found)
+}
+
 fn set(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|n| (*n).to_owned()).collect()
 }
@@ -134,7 +143,7 @@ fn implicit_calls_reach_conversions_and_protocols() {
     );
     let program = program(&[("main.ts", text)]);
     let expected = ["[Symbol.iterator]", "module main.ts", "new Span", "toString"];
-    assert_eq!(reached(&program, Receivers::Types), set(&expected));
+    assert_eq!(reached_in_main(&program, Receivers::Types), set(&expected));
 }
 
 #[test]

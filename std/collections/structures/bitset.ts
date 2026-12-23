@@ -124,12 +124,12 @@ class Ones extends Iterator<i64> {
       this.at += 1;
       if (this.at >= lengthOf(this.words)) {
         this.at = lengthOf(this.words);
-        return { done: true, value: undefined };
+        return { value: undefined, done: true };
       }
       this.word = elementAt(this.words, this.at);
     }
     const bit = zerosBelow(this.word);
     this.word &= ~(LOWEST << bit);
-    return { done: false, value: this.at * WORD_BITS + bit };
+    return { value: this.at * WORD_BITS + bit, done: false };
   }
 }

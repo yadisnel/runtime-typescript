@@ -222,6 +222,13 @@ impl Parser {
             }
             "return" => Op::Return(self.returned_value()),
             "throw" => Op::Throw(self.value()?),
+            "begin" => Op::Begin { then: self.edge()? },
+            "yield" => {
+                let value = self.value()?;
+                let tell = if self.eat_word("to") { Some(self.value()?) } else { None };
+                self.comma()?;
+                Op::Yield { value, tell, then: self.edge()? }
+            }
             "suspend" => {
                 let promise = self.value()?;
                 self.comma()?;
