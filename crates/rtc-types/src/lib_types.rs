@@ -3,7 +3,7 @@
 //! `library.rs` declares. Each stays an instance of its generic, so its type arguments can be read.
 
 use crate::binder::Checker;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Type, TypeId, ValueTypes, well_known};
 
 /// The generics of the library whose type arguments the checker reads.
 const LIBRARY: [&str; 16] = [
@@ -88,6 +88,16 @@ impl Checker {
         }
     }
 
+    /// Opens the library and records its declarations of arrays and strings, which any comparison may need.
+    pub(crate) fn record_value_types(&mut self) {
+        let values = ValueTypes {
+            array: self.library_generic_type("Array").map(|(_, generic)| generic),
+            readonly_array: self.library_generic_type("ReadonlyArray").map(|(_, generic)| generic),
+            string: self.library_type("String"),
+        };
+        self.types.set_value_types(values);
+    }
+
     /// An instance of the library generic `name` with `args`.
     pub(crate) fn library_instance(&mut self, name: &str, args: Vec<TypeId>) -> TypeId {
         match self.library_generic(name) {
@@ -96,7 +106,7 @@ impl Checker {
                 let params = self.types.generic_params(generic);
                 let missing = params.iter().skip(args.len());
                 let defaults: Vec<TypeId> =
-                    missing.map(|p| self.type_param(*p).default.unwrap_or(well_known::UNKNOWN)).collect();
+                    missing.map(|p| self.types.type_default(*p).unwrap_or(well_known::UNKNOWN)).collect();
                 let args = args.into_iter().chain(defaults).collect();
                 self.types.intern(Type::Instance { generic, args })
             }

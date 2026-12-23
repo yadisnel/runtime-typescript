@@ -28,7 +28,9 @@ impl Checker {
             MemberProp::PrivateName(_) => return None,
         };
         let (symbol, ty) = self.reference(&member.obj)?;
-        let ty = self.opened(ty);
+        // A name of the library may stand for a union: `IteratorResult<T, TReturn>`.
+        let opened = self.opened(ty);
+        let ty = self.types.expand(opened);
         let Type::Union(members) = self.types.get(ty).clone() else { return None };
         let mut held = Vec::new();
         for candidate in members.iter().filter(|m| **m != well_known::NULL && **m != well_known::UNDEFINED) {

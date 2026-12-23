@@ -20,8 +20,21 @@ impl Checker {
         if depth == 0 || self.assignable(source, target) {
             return true;
         }
+        // Nothing is asked of a mapped type that waits for a type parameter, unless it makes its properties optional.
+        if [source, target].iter().any(|ty| self.types.template(*ty).is_some_and(|template| !template.optional)) {
+            return true;
+        }
+        let (source, target) = (self.waiting_as(source), self.waiting_as(target));
         let (sources, targets) = (self.known_members(source), self.compared_members(target));
         sources.iter().any(|s| targets.iter().any(|t| self.member_overlaps((source, *s), (target, *t), depth)))
+    }
+
+    /// What is known of `ty` when it is a conditional or a mapped type that waits, or itself.
+    fn waiting_as(&self, ty: TypeId) -> TypeId {
+        match self.types.get(ty) {
+            Type::Utility { name, .. } if crate::waiting_places::waits_at_place(name) => self.read_as(ty),
+            _ => ty,
+        }
     }
 
     /// The members of the type of a value: the keys of an unknown type are texts, numbers or symbols.

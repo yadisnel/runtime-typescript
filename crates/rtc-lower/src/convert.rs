@@ -53,7 +53,7 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         if self.cx.is_list(&source) && self.cx.members(target).contains(&Type::Ptr) {
-            let object = self.as_object(value);
+            let object = self.as_object(value, span)?;
             return self.convert(object, target, span);
         }
         if let Some(value) = self.as_view(value, target, span)? {
@@ -81,7 +81,7 @@ impl FunctionCx<'_, '_> {
     fn held_by_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
         let source = self.ty(value);
         if self.cx.is_list(&source) {
-            return Ok(self.as_object(value));
+            return self.as_object(value, span);
         }
         if matches!(source, Type::Promise(_)) {
             // What waits for an `unknown` reads it as a promise of any value.
@@ -244,7 +244,7 @@ impl FunctionCx<'_, '_> {
                 Ok(self.not(is_zero))
             }
             Type::Union(_) => self.per_member(value, &Type::I1, |f, inner, _| f.truthy(inner, span).map(Some)),
-            Type::Closure(_) => Ok(self.boolean(true)),
+            Type::Closure(_) | Type::Symbol => Ok(self.boolean(true)),
             ty if self.cx.is_view(ty) => {
                 let whole = self.seen_through(value);
                 self.truthy(whole, span)

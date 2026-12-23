@@ -58,7 +58,7 @@ fn new_buffer(
 /// # Safety
 ///
 /// Both are live, `array` is writable, and `buffer` lives as long as it.
-unsafe fn set_buffer(array: NonNull<Array>, buffer: NonNull<Elements>, capacity: i64) {
+pub(crate) unsafe fn set_buffer(array: NonNull<Array>, buffer: NonNull<Elements>, capacity: i64) {
     let object = array.as_ptr();
     // SAFETY: the caller's contract. An arena buffer only goes to an arena array, so the barrier finds nothing.
     unsafe {

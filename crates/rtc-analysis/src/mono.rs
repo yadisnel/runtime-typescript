@@ -4,8 +4,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use rtc_swc::common::{BytePos, Span, Spanned};
+use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Interner, Signature, TypeId, well_known};
+use rtc_types::lang_kinds::KindCall;
 
 use crate::called::{chosen, function_arguments, method_arguments};
 use crate::inspect::inspected;
@@ -66,9 +67,10 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         ids: HashMap::new(),
         edges: Vec::new(),
         guessed: Vec::new(),
+        callers: Vec::new(),
         generic: generic_methods(model),
         methods: Vec::new(),
-        seen: HashSet::new(),
+        seen: HashMap::new(),
         depths: HashMap::new(),
     };
     if maker.is_adopted(THEN) {
@@ -132,6 +134,22 @@ pub fn given_each(model: &Model<'_>, types: &mut Interner, (file, span): (usize,
     lists
 }
 
+/// What the call at `span` in `file` runs for each kind of receiver of the library, in code where the type arguments of
+/// `env` are in force.
+#[must_use]
+pub fn kinds(model: &Model<'_>, types: &mut Interner, (file, span): (usize, Span), env: &Env) -> Vec<KindCall> {
+    let mut concrete = |ty: TypeId| {
+        let ty = apply(types, ty, env);
+        open(types, ty)
+    };
+    let calls = model.program.kinds_at(file, span).iter().map(|call| KindCall {
+        receiver: concrete(call.receiver),
+        symbol: call.symbol,
+        arguments: call.arguments.iter().map(|ty| concrete(*ty)).collect(),
+    });
+    calls.collect()
+}
+
 /// The class that `class` with the type arguments `env` extends, with its own type arguments.
 pub fn base(model: &Model<'_>, types: &mut Interner, class: ClassId, env: &Env) -> Option<(ClassId, Env)> {
     let info = model.classes[class].as_ref()?;
@@ -178,7 +196,10 @@ struct Maker<'m, 'p> {
     generic: HashSet<String>,
     /// The calls of those names.
     methods: Vec<MethodCall>,
-    seen: HashSet<MethodCall>,
+    /// The position of each one in `methods`.
+    seen: HashMap<MethodCall, usize>,
+    /// The instantiations that make each of `methods`, by its position there.
+    callers: Vec<(InstanceId, usize)>,
     depths: HashMap<TypeId, usize>,
 }
 
@@ -303,6 +324,9 @@ impl Maker<'_, '_> {
             let at = asked[*from].iter().position(|target| target == to);
             at.map(|at| asked[*from].swap_remove(at));
         }
+        for (from, method) in &self.callers {
+            asked[*from].extend(self.statics_called(&self.methods[*method]));
+        }
         while let Some(from) = pending.pop() {
             let mut needed = std::mem::take(&mut asked[from]);
             needed.extend(self.members_with(from));
@@ -312,6 +336,21 @@ impl Maker<'_, '_> {
                 }
             }
         }
+    }
+
+    /// The instantiations of the static methods of one name with the type arguments a call gives; those of an object
+    /// come with its constructor.
+    fn statics_called(&self, MethodCall { name, arguments, .. }: &MethodCall) -> Vec<InstanceId> {
+        let is_called = |instance: &Instance| {
+            let of = &self.model.functions[instance.function];
+            let own = instance.env.iter().rev().zip(arguments.iter().rev());
+            of.is_static
+                && of.name == *name
+                && of.type_params.len() == arguments.len()
+                && own.into_iter().all(|((_, ty), given)| ty == given)
+        };
+        let instances = self.mono.instances.iter().enumerate();
+        instances.filter(|(_, instance)| is_called(instance)).map(|(id, _)| id).collect()
     }
 
     /// The instantiations an object needs when `constructor` is of one: the methods of its class with the same type
@@ -347,7 +386,7 @@ impl Maker<'_, '_> {
 
     fn call(&mut self, from: InstanceId, file: usize, call: &CallSite<'_>, env: &Env) {
         let Some(callee) = call.callee() else { return };
-        let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
+        let span = call.span();
         let arguments = given(self.model, &mut self.mono.types, (file, span), env);
         if !self.is_shallow(call.node, &arguments) {
             return;
@@ -355,20 +394,21 @@ impl Maker<'_, '_> {
         let targets = match self.model.named(file, callee) {
             Some(Named::Function(function)) if self.is_generic(function) => {
                 let info = &self.model.functions[function];
+                let lists = given_each(self.model, &mut self.mono.types, (file, span), env);
                 let around = outer(self.model, info.parent, env);
-                let (model, types) = (self.model, &mut self.mono.types);
-                let through = chosen(model, types, (file, callee, span), env);
+                let through = chosen(self.model, &mut self.mono.types, (file, callee, span), env);
                 let mut made = Vec::new();
-                for list in given_each(model, &mut self.mono.types, (file, span), env) {
+                for list in lists {
                     let types = &mut self.mono.types;
-                    let list = function_arguments(model, types, (function, &around), (&list, through.as_ref()));
+                    let list = function_arguments(self.model, types, (function, &around), (&list, through.as_ref()));
                     made.push(self.instance(function, extended(around.clone(), &info.type_params, &list)));
                 }
                 made
             }
             Some(Named::Class(class)) => Vec::from_iter(self.new_class(class, &arguments, env)),
             _ => {
-                self.method_call((file, callee, span), &arguments, env);
+                self.method_call((from, file, callee, span), &arguments, env);
+                self.kind_calls(from, (file, span), env);
                 Vec::new()
             }
         };
@@ -378,10 +418,24 @@ impl Maker<'_, '_> {
         }
     }
 
+    /// The generic functions that the call at `span` runs for each kind of receiver.
+    fn kind_calls(&mut self, from: InstanceId, (file, span): (usize, Span), env: &Env) {
+        for call in kinds(self.model, &mut self.mono.types, (file, span), env) {
+            let function = call.symbol.and_then(|symbol| self.model.function_of(symbol));
+            let Some(function) = function.filter(|f| self.is_generic(*f)) else { continue };
+            let info = &self.model.functions[function];
+            let around = outer(self.model, info.parent, env);
+            let types = &mut self.mono.types;
+            let arguments = function_arguments(self.model, types, (function, &around), (&call.arguments, None));
+            let made = self.instance(function, extended(around, &info.type_params, &arguments));
+            self.edges[from].push(made);
+        }
+    }
+
     /// Notes the call at `span` of `callee`, a member of an object, when a class of the program has a generic method it may be.
     fn method_call(
         &mut self,
-        (file, callee, span): (usize, &rtc_swc::ast::Expr, Span),
+        (from, file, callee, span): (InstanceId, usize, &rtc_swc::ast::Expr, Span),
         arguments: &[TypeId],
         env: &Env,
     ) {
@@ -393,9 +447,11 @@ impl Maker<'_, '_> {
         let through = chosen(self.model, &mut self.mono.types, (file, callee, span), env);
         for name in names {
             let call = MethodCall { name, arguments: arguments.to_vec(), called: through.clone() };
-            if self.seen.insert(call.clone()) {
+            let at = *self.seen.entry(call.clone()).or_insert(self.methods.len());
+            if at == self.methods.len() {
                 self.methods.push(call);
             }
+            self.callers.push((from, at));
         }
     }
 
@@ -490,7 +546,9 @@ impl Maker<'_, '_> {
     /// The names of the member that a call in `file` may call.
     fn called_members(&self, file: usize, callee: &rtc_swc::ast::Expr) -> Vec<String> {
         match peel(callee) {
-            rtc_swc::ast::Expr::SuperProp(property) => crate::model::super_name(&property.prop).into_iter().collect(),
+            rtc_swc::ast::Expr::SuperProp(property) => {
+                self.model.super_name(file, &property.prop).into_iter().collect()
+            }
             _ => callee_member(callee).map_or_else(Vec::new, |member| self.model.member_names(file, &member.prop)),
         }
     }

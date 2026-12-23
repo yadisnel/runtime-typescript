@@ -263,6 +263,15 @@ impl Pattern {
         self.search(text, at, self.flags.has(Flags::STICKY))
     }
 
+    /// The match that begins at `at`.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Steps`].
+    pub fn match_at(&self, text: &Text<'_>, at: usize) -> Result<Option<Match>, Failure> {
+        self.search(text, at, true)
+    }
+
     fn search(&self, text: &Text<'_>, at: usize, only_there: bool) -> Result<Option<Match>, Failure> {
         let Some(left) = text.len().checked_sub(at) else { return Ok(None) };
         let steps = MAX_STEPS.saturating_add(STEPS_PER_UNIT.saturating_mul(left as u64));
@@ -301,7 +310,8 @@ impl Pattern {
     }
 
     /// The place after the character at `at`.
-    fn after(&self, text: &Text<'_>, at: usize) -> usize {
+    #[must_use]
+    pub fn after(&self, text: &Text<'_>, at: usize) -> usize {
         if self.flags.by_code_points() && text.has_pair_at(at) { at + 2 } else { at + 1 }
     }
 
@@ -311,16 +321,35 @@ impl Pattern {
     ///
     /// [`Failure::TooLong`].
     pub fn replace(&self, text: &Text<'_>, matches: &[Match], replacement: &[u8]) -> Result<Vec<u8>, Failure> {
+        let places = |found: &Match| (0..=found.captures.len()).map(|group| found.group(group)).collect();
+        self.replace_found(text, &matches.iter().map(places).collect::<Vec<_>>(), replacement)
+    }
+
+    /// The same for matches of another engine: the place of each whole match, and after it those of its groups when
+    /// `replacement` has a `$`.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::TooLong`].
+    pub fn replace_found(
+        &self,
+        text: &Text<'_>,
+        matches: &[Vec<Option<Range<usize>>>],
+        replacement: &[u8],
+    ) -> Result<Vec<u8>, Failure> {
         let parts = self.parts(replacement);
         let mut pieces = Vec::new();
         let mut done = 0;
         for found in matches {
-            pieces.push(Piece::Cut(done..found.range.start));
-            done = found.range.end;
+            let Some(whole) = found.first().cloned().flatten() else { continue };
+            pieces.push(Piece::Cut(done..whole.start));
+            done = whole.end;
             pieces.extend(parts.iter().filter_map(|part| match part {
                 Part::Text(text) => Some(Piece::Text(text)),
-                Part::Groups(groups) => groups.iter().find_map(|group| found.group(*group)).map(Piece::Cut),
-                Part::Before => Some(Piece::Cut(0..found.range.start)),
+                Part::Groups(groups) => {
+                    groups.iter().find_map(|group| found.get(*group).cloned().flatten()).map(Piece::Cut)
+                }
+                Part::Before => Some(Piece::Cut(0..whole.start)),
                 Part::After => Some(Piece::Cut(done..text.len())),
             }));
         }

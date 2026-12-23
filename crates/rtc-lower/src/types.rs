@@ -138,6 +138,7 @@ impl ModuleCx<'_> {
             Checked::Native(native) => ir_type(native),
             Checked::String | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
+            Checked::Symbol => Type::Symbol,
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.
             Checked::Unknown | Checked::Error => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
@@ -159,8 +160,9 @@ impl ModuleCx<'_> {
                     // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
                     [] => self.unknown(),
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
-                    _ => self
-                        .naming_itself(id, span, |cx| Ok(cx.view_type(id, &properties, span)?.unwrap_or(Type::Ptr)))?,
+                    _ => self.naming_itself(id, span, |cx| {
+                        Ok(cx.view_type(id, &properties, span)?.unwrap_or_else(|| cx.object_type(id)))
+                    })?,
                 }
             }
             Checked::Class(_) => self.constructor_type(id, span)?,
@@ -176,6 +178,20 @@ impl ModuleCx<'_> {
                 return self.fail(span, format!("a value of type `{shown}`"));
             }
         })
+    }
+
+    /// The type of the values of the object type `id`: an object, or one of the primitives that have its members.
+    fn object_type(&mut self, id: TypeId) -> Type {
+        let taken = self.shared.lists.borrow_mut().primitives(&mut self.shared.types.borrow_mut(), id);
+        let held = taken.into_iter().map(|primitive| match primitive {
+            well_known::STRING => Type::Str,
+            well_known::BOOLEAN => Type::I1,
+            well_known::BIGINT => Type::BigInt,
+            well_known::SYMBOL => Type::Symbol,
+            _ => Type::F64,
+        });
+        let members: Vec<Type> = [Type::Ptr].into_iter().chain(held).collect();
+        self.union(&members)
     }
 
     /// The type of the class whose checker's type is `id`, as the function that makes its objects.
@@ -391,8 +407,8 @@ impl ModuleCx<'_> {
     /// The type of a value whose type is not known: a union with a member for each way to hold one. An object is a
     /// `ptr`, and a function has a signature that no function of the program has, since nothing can call it.
     pub fn unknown(&mut self) -> Type {
-        let members =
-            [Type::I1, Type::F64, Type::Str, Type::BigInt, Type::Ptr, any_closure(), Type::Null, Type::Undefined];
+        let values = [Type::I1, Type::F64, Type::Str, Type::BigInt, Type::Symbol, Type::Ptr, any_closure()];
+        let members: Vec<Type> = values.into_iter().chain([Type::Null, Type::Undefined]).collect();
         self.union(&members)
     }
 

@@ -45,7 +45,7 @@ impl Calls<'_> {
         let object = self.program.types.union(&present);
         let name = if self.is_list(object) {
             OF_LIST
-        } else if self.may_be_list(object) {
+        } else if self.may_iterate_list(object) {
             OF_ANY
         } else {
             return None;
@@ -89,16 +89,20 @@ impl Calls<'_> {
     }
 
     /// Whether some value of type `ty` may be a list: all it asks for is an iterator, and it is no class.
-    fn may_be_list(&mut self, ty: TypeId) -> bool {
+    fn may_iterate_list(&mut self, ty: TypeId) -> bool {
         if self.is_class(ty) {
             return false;
         }
         let ty = self.program.types.expand(ty);
         match self.program.types.get(ty).clone() {
-            Type::Union(members) => members.into_iter().any(|member| self.is_list(member) || self.may_be_list(member)),
-            Type::Param(param) => {
-                self.program.types.constraint(param).is_some_and(|bound| self.is_list(bound) || self.may_be_list(bound))
+            Type::Union(members) => {
+                members.into_iter().any(|member| self.is_list(member) || self.may_iterate_list(member))
             }
+            Type::Param(param) => self
+                .program
+                .types
+                .constraint(param)
+                .is_some_and(|bound| self.is_list(bound) || self.may_iterate_list(bound)),
             _ => {
                 let properties = self.program.types.object_properties(ty).unwrap_or_default();
                 matches!(&properties[..], [only] if only.name == ITERATOR && !only.optional)

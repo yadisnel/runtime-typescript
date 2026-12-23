@@ -8,7 +8,7 @@ use rtc_swc::ast::{
     AssignPat, BindingIdent, Class, Expr, Ident, Lit, MemberExpr, MemberProp, Module, ObjectLit, OptChainBase, Pat,
     Prop, PropName, PropOrSpread, Stmt, SuperProp,
 };
-use rtc_swc::common::Span;
+use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::{Program, SymbolId};
 
@@ -38,6 +38,12 @@ impl Node {
     #[must_use]
     pub fn new(file: usize, span: Span) -> Self {
         Self { file, lo: span.lo.0, hi: span.hi.0 }
+    }
+
+    /// Where the node is in its file.
+    #[must_use]
+    pub fn span(self) -> Span {
+        Span { lo: BytePos(self.lo), hi: BytePos(self.hi) }
     }
 }
 
@@ -186,6 +192,8 @@ pub struct Model<'p> {
     pub(crate) class_symbols: HashMap<SymbolId, ClassId>,
     /// The class of the object a variable nothing assigns again is declared with.
     pub(crate) made: HashMap<SymbolId, ClassId>,
+    /// The variables that nothing assigns again and are declared with an object literal.
+    pub(crate) objects: HashSet<SymbolId>,
     pub(crate) by_decl: HashMap<Node, SymbolId>,
     /// The function each binding is declared in.
     pub(crate) owners: HashMap<SymbolId, FunctionId>,
@@ -222,6 +230,12 @@ impl<'p> Model<'p> {
     #[must_use]
     pub fn made_with(&self, symbol: SymbolId) -> Option<ClassId> {
         self.made.get(&symbol).copied()
+    }
+
+    /// Whether `symbol` always holds the object of the literal it is declared with.
+    #[must_use]
+    pub fn is_literal_object(&self, symbol: SymbolId) -> bool {
+        self.objects.contains(&symbol)
     }
 
     /// The class `symbol` always stands for: a declared one, or the literal of a binding nothing assigns again.
@@ -404,11 +418,8 @@ impl<'p> Model<'p> {
     /// The names a computed key may have: the members of its literal type, or the well-known symbol it reads.
     #[must_use]
     pub fn key_names(&self, file: usize, key: &Expr) -> Vec<String> {
-        if let Expr::Member(member) = key
-            && let Expr::Ident(object) = member.obj.as_ref()
-            && &*object.sym == "Symbol"
-        {
-            return member_name(&member.prop).map(|name| format!("[Symbol.{name}]")).into_iter().collect();
+        if let Some(name) = self.symbol_key(file, key) {
+            return vec![name];
         }
         match peel(key) {
             Expr::Lit(Lit::Str(text)) => return vec![text.value.to_string_lossy().into_owned()],
@@ -417,6 +428,33 @@ impl<'p> Model<'p> {
         }
         let Some(ty) = self.program.type_of(file, key) else { return Vec::new() };
         self.program.types.members(ty).into_iter().filter_map(|member| self.literal_name(member)).collect()
+    }
+
+    /// The name of the member that a symbol is the key of: a well-known one, as `[Symbol.iterator]`, or one that a
+    /// constant holds.
+    #[must_use]
+    pub fn symbol_key(&self, file: usize, key: &Expr) -> Option<String> {
+        match peel(key) {
+            Expr::Ident(name) => self.program.unique_key(file, name).map(str::to_owned),
+            Expr::Member(member) => {
+                let Expr::Ident(object) = member.obj.as_ref() else { return None };
+                let name = (&*object.sym == "Symbol").then(|| member_name(&member.prop))??;
+                Some(format!("[Symbol.{name}]"))
+            }
+            _ => None,
+        }
+    }
+
+    /// The name that `super.name` writes in `file`.
+    #[must_use]
+    pub fn super_name(&self, file: usize, prop: &SuperProp) -> Option<String> {
+        match prop {
+            SuperProp::Ident(name) => Some(name.sym.to_string()),
+            SuperProp::Computed(computed) => match peel(&computed.expr) {
+                Expr::Lit(Lit::Str(text)) => Some(text.value.to_string_lossy().into_owned()),
+                key => self.symbol_key(file, key),
+            },
+        }
     }
 
     /// The name that a value of the literal type `ty` is as a key.
@@ -466,18 +504,6 @@ pub fn member_name(prop: &MemberProp) -> Option<String> {
         MemberProp::PrivateName(name) => Some(format!("#{}", name.name)),
         MemberProp::Computed(computed) => match computed.expr.as_ref() {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-            _ => None,
-        },
-    }
-}
-
-/// The name `super.name` writes.
-#[must_use]
-pub fn super_name(prop: &SuperProp) -> Option<String> {
-    match prop {
-        SuperProp::Ident(name) => Some(name.sym.to_string()),
-        SuperProp::Computed(computed) => match peel(&computed.expr) {
-            Expr::Lit(Lit::Str(text)) => Some(text.value.to_string_lossy().into_owned()),
             _ => None,
         },
     }

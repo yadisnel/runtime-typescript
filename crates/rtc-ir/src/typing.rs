@@ -77,6 +77,7 @@ impl<'a> Typing<'a> {
             }
             Op::Strconst(_) => Ok(Type::Str),
             Op::Bigconst(_) => Ok(Type::BigInt),
+            Op::Bytesconst(_) => Ok(Type::Ptr),
             Op::Null => Ok(Type::Null),
             Op::Undefined => Ok(Type::Undefined),
             Op::Int { args, .. } => {
@@ -432,8 +433,8 @@ fn convert(op: ConvertOp, from: &Type, to: &Type) -> Typed<Type> {
         ConvertOp::ToInt => (from, to) == (&Type::F64, &Type::I32),
         ConvertOp::Cast => {
             let closures = matches!((from, to), (Type::Closure(_), Type::Closure(_)));
-            // `null`, `undefined` and a string are held as pointers too.
-            let held = matches!((from, to), (Type::Str | Type::Null | Type::Undefined, Type::Ptr));
+            // `null`, `undefined`, a string and a symbol are held as pointers too.
+            let held = matches!((from, to), (Type::Str | Type::Symbol | Type::Null | Type::Undefined, Type::Ptr));
             // The environment and the address of the code of a closure.
             let parts = matches!((from, to), (Type::Closure(_), Type::Ptr | Type::I64));
             // The bits of an integer, with a sign or without.

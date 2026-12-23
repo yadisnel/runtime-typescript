@@ -36,6 +36,7 @@ pub(crate) fn type_name(ty: &Type) -> &'static str {
         ty if is_number(ty) => "number",
         Type::Str => "string",
         Type::BigInt => "bigint",
+        Type::Symbol => "symbol",
         Type::Undefined => "undefined",
         Type::Closure(_) => "function",
         _ => "object",
@@ -120,6 +121,7 @@ impl FunctionCx<'_, '_> {
                 Ok(self.body.emit(Op::Convert { op: ConvertOp::Sitof, ty: Type::F64, arg: int }, Type::F64))
             }
             Type::BigInt => Ok(self.call_runtime("rt_bigint_to_number", vec![value])),
+            Type::Symbol => Ok(self.never_converted(true, Type::F64)),
             Type::Null => Ok(self.number(0.0)),
             Type::Undefined => Ok(self.number(f64::NAN)),
             Type::Union(_) => {
@@ -352,7 +354,7 @@ impl FunctionCx<'_, '_> {
                 let right = if b.is_object() { self.seen_through(right) } else { right };
                 self.strict_equal(left, right, span)
             }
-            (a, b) if a.is_object() && b.is_object() => {
+            (a, b) if (a.is_object() && b.is_object()) || (*a == Type::Symbol && a == b) => {
                 let (left, right) = (self.cast(left, &Type::Ptr), self.cast(right, &Type::Ptr));
                 Ok(self.compare(IntCond::Eq, left, right))
             }

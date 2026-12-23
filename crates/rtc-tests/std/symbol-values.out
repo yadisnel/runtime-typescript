@@ -1,0 +1,12 @@
+Symbol(key),Symbol(key),Symbol(),Symbol(n7),Symbol(Symbol.iterator),Symbol(Symbol.asyncIterator)
+3,3,-,2,15,20
+true,false,true,true,true
+3,2,4,false,3
+symbol of key,string,number,object,symbol of Symbol.dispose
+TEXT,Symbol(key),key,none,there,missing
+5,a,{"a":1,"list":[null,2]},[null,"key",1,null,null]
+1,true,0,6
+symbol,Symbol(key),true,key,false
+TypeError: Cannot convert a Symbol value to a string,TypeError: Cannot convert a Symbol value to a number,TypeError: Cannot convert a Symbol value to a string
+Symbol(key),Symbol(),bare
+{"a":3},3,a,3,12,x,2,6,0,true,true,false,true,false

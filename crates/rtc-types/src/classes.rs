@@ -242,7 +242,7 @@ impl Checker {
     pub(crate) fn argument_map(&mut self, args: &[TypeId], params: &[u32]) -> Vec<(u32, TypeId)> {
         let mut map: Vec<(u32, TypeId)> = Vec::new();
         for (i, param) in params.iter().enumerate() {
-            let default = self.type_param(*param).default;
+            let default = self.types.type_default(*param);
             let ty = args.get(i).copied().or_else(|| default.map(|ty| self.types.substitute(ty, &map)));
             map.push((*param, ty.unwrap_or(well_known::ERROR)));
         }
@@ -256,7 +256,7 @@ impl Checker {
         }
         let given = class.super_type_params.as_ref().map_or(0, |given| given.params.len());
         let params = &self.classes[base as usize].construct.type_params;
-        given <= params.len() && params[given..].iter().all(|param| self.type_param(*param).default.is_some())
+        given <= params.len() && params[given..].iter().all(|param| self.types.type_default(*param).is_some())
     }
 
     /// Builds the entry of class `id` from its declaration and gives its instance type.
@@ -318,6 +318,8 @@ impl Checker {
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;
+        self.types.set_class_base(id, base);
+        let info = &mut self.classes[id as usize];
         info.base_arguments = base_arguments;
         info.overloads = overloads;
         info.base_overloads = base_overloads;
@@ -427,8 +429,8 @@ impl Checker {
         let symbol = self.lookup(&ident.sym)?;
         // An imported name reads the `const` its module declares.
         let symbol = self.symbols[symbol].alias.unwrap_or(symbol);
-        if self.declared.unique_symbols.contains(&symbol) {
-            return Some(format!("[{}]", ident.sym));
+        if let Some(name) = self.ir.unique_key(symbol) {
+            return Some(name.to_owned());
         }
         // One with an annotation has its type, which says what key it is.
         if !self.declared.widening_consts.contains(&symbol) {
@@ -567,6 +569,11 @@ impl Checker {
                 self.method_member(name, &method.function, shape, out);
             }
             ClassMember::Constructor(constructor) => self.constructor_member(id, constructor, out),
+            ClassMember::TsIndexSignature(signature) => {
+                if let Some(property) = self.index_signature(signature) {
+                    push_member(out, property, signature.is_static, false);
+                }
+            }
             _ => {}
         }
     }
@@ -742,6 +749,23 @@ impl Checker {
         self.types.intern(Type::Object { properties, calls: Vec::new() })
     }
 
+    /// The type of `new C(…)` in a field's initializer: a generic class needs its type arguments, and the ones that
+    /// the values give are known once the body is checked.
+    fn new_initializer(&mut self, new: &rtc_swc::ast::NewExpr) -> TypeId {
+        let Expr::Ident(class) = new.callee.as_ref() else { return well_known::ERROR };
+        let count = self.lookup_generic(&class.sym).map_or(0, |(params, _)| params.len());
+        if count == 0 {
+            return self.lookup_type_name(&class.sym).unwrap_or(well_known::ERROR);
+        }
+        let written = new.type_args.as_ref().filter(|arguments| arguments.params.len() == count);
+        let Some(arguments) = written else { return well_known::ERROR };
+        self.resolve(&rtc_swc::ast::TsType::TsTypeRef(rtc_swc::ast::TsTypeRef {
+            span: Span { lo: class.span.lo, hi: arguments.span.hi },
+            type_name: rtc_swc::ast::TsEntityName::Ident(class.clone()),
+            type_params: Some(arguments.clone()),
+        }))
+    }
+
     /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
     /// a template string, an array or an object of such values, a new instance of a class, or the signature a function
     /// annotates; the error type otherwise, until the body is checked.
@@ -759,10 +783,7 @@ impl Checker {
                 let element = self.types.union(&elements);
                 self.types.intern(Type::Array { element, readonly: false })
             }
-            Expr::New(new) => match new.callee.as_ref() {
-                Expr::Ident(ident) => self.lookup_type_name(&ident.sym).unwrap_or(well_known::ERROR),
-                _ => well_known::ERROR,
-            },
+            Expr::New(new) => self.new_initializer(new),
             Expr::Paren(paren) => self.initializer_type(&paren.expr),
             // A function has the parameters it annotates; what it returns is known once its body is checked.
             Expr::Arrow(arrow) => self.with_type_params(arrow.type_params.as_deref(), |c| {

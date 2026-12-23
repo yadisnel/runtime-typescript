@@ -21,6 +21,22 @@ function shown(templates: readonly string[], value: number): string {
   return templates.map((template) => `[${format(template, value)}]`).join(" ");
 }
 
+function lists(): string {
+  const points = [new Point(1, 2), new Point(3, 4)];
+  const pieces = [
+    format("{} {} {} {}", [1, 2], [], [[1], [2, 3]], points),
+    format("{:?} {:?} {:?}", [1, "a"], [], { rows: [[1], []] }),
+    format(["{", "} {:", "?}"].join(""), points, [["x"], []]),
+  ];
+  return pieces.join(" | ");
+}
+
+function integers(most: u64, less: i64): string {
+  const small: u32 = 4294967295;
+  const known = format("{} {:x} {:>5} {:?} {}", most, most, less, most, small);
+  return `${known} | ${format(["{", "} {:", "#x} {:", "e}"].join(""), most, most, less)}`;
+}
+
 export function run(): string {
   const out = new StringBuilder();
   formatTo(out, "{}-{}", 1, "two");
@@ -40,6 +56,8 @@ export function run(): string {
     format("{:?} {:?} {:?} {:?}", 'a "b"\n', 1.5, 2n, null),
     format("{:?} {:?} {:?}", { name: "Ana", at: new Point(1, 2) }, { a: "x" }, {}),
     format(["{", "name}"].join(""), { tags: ["x", "y"], name: "Ana" }),
+    lists(),
+    integers(18446744073709551615, -5),
     thrown(() => format(["{", "}"].join(""))),
     thrown(() => format(["{", "3}"].join(""), 1)),
     thrown(() => format(["{", "name}"].join(""), { other: 1 })),

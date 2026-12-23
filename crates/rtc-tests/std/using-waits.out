@@ -1,0 +1,4 @@
+both: slow,plain,picked,quick [quick t0 (picked t1 picked) t2 plain (slow t3 slow) t4 t5]
+nothing: nothing [null after t0 t1 t2 t3 t4 t5]
+thrown: disposal over object [t0 t1 t2 t3 t4 t5]
+each: onetwo [(one one) t0 (two t1 two) t2 t3 t4 t5]

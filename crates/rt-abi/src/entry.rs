@@ -18,6 +18,7 @@ pub use crate::bigint_entry::{
     rt_bigint_binary, rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string,
     rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
+use crate::bytes_entry::bytes_entry_points;
 use crate::date_entry::date_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
@@ -26,6 +27,10 @@ use crate::json_entry::json_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
 use crate::promise;
+use crate::regex_entry::regex_entry_points;
+pub use crate::regex_entry::{
+    rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test,
+};
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_build,
@@ -36,6 +41,7 @@ pub use crate::string_entry::{
     rt_string_to_lower_case, rt_string_to_upper_case, rt_string_to_well_formed, rt_string_trim, rt_unsigned_to_string,
 };
 use crate::string_object::{self, bytes};
+use crate::symbol::symbol_entry_points;
 use crate::text_entry::text_entry_points;
 pub use crate::text_entry::{
     rt_text_class, rt_text_fold, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width,
@@ -370,6 +376,15 @@ pub unsafe extern "C" fn rt_error_capture(error: *mut u8) {
     unsafe { trace::record(object(error)) };
 }
 
+unsafe extern "C" fn error_suppress(error: *mut u8, suppressed: *mut u8) -> *mut u8 {
+    or_throw(crate::error::suppressed_error(object(error), object(suppressed)), memory_error)
+}
+
+throwing! {
+    /// The `SuppressedError` of `error`, which a disposal threw, and of the error it takes the place of.
+    fn rt_error_suppress(error: *mut u8, suppressed: *mut u8) -> *mut u8 = error_suppress;
+}
+
 unsafe extern "C" fn error_stack(error: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_error_stack`.
     or_throw(unsafe { backtrace::stack_string(object(error)) }, string_error)
@@ -533,6 +548,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_catch,
         rt_personality,
         rt_error_capture,
+        rt_error_suppress,
         rt_error_stack,
         rt_error_stack_limit,
         rt_error_set_stack_limit,
@@ -549,6 +565,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
     own.into_iter()
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
+        .chain(bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
@@ -556,7 +573,9 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(json_entry_points())
         .chain(unicode_entry_points())
         .chain(text_entry_points())
+        .chain(regex_entry_points())
         .chain(uri_entry_points())
         .chain(hash_entry_points())
+        .chain(symbol_entry_points())
         .collect()
 }

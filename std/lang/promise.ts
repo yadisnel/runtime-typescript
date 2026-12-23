@@ -85,7 +85,7 @@ function refuseAll(made: Promise<unknown>, followers: readonly Follower[], reaso
 
 /** Settles `made`, which stands for an object with a `then`, and what follows it, with what its `then` gives. */
 function settleAll(made: Promise<unknown>, followers: readonly Follower[], value: unknown): void {
-  const inner = promiseOf<unknown, unknown>(value);
+  const inner: Promise<unknown> | undefined = promiseOf(value);
   if (!inner) {
     fulfilPromise(made, value);
     for (const follower of followers) {
@@ -129,7 +129,9 @@ async function followAll(
 }
 
 /** Calls `then` in a microtask of its own; only the first call of the functions it gets does anything. */
-async function start(then: Then, made: Promise<unknown>, followers: readonly Follower[]): Promise<void> {
+async function start(then: Then, made: Promise<unknown>, followers: readonly Follower[]): Promise<
+  void,
+> {
   await undefined;
   let isResolved = false;
   const reject = (reason: unknown): void => {
@@ -139,12 +141,15 @@ async function start(then: Then, made: Promise<unknown>, followers: readonly Fol
     }
   };
   try {
-    then((value) => {
-      if (!isResolved) {
-        isResolved = true;
-        settleAll(made, followers, value);
-      }
-    }, reject);
+    then(
+      (value) => {
+        if (!isResolved) {
+          isResolved = true;
+          settleAll(made, followers, value);
+        }
+      },
+      reject,
+    );
   } catch (error) {
     reject(error);
   }
@@ -152,7 +157,7 @@ async function start(then: Then, made: Promise<unknown>, followers: readonly Fol
 
 /** The promise that stands for an object of the program with this `then`. The compiler calls it. */
 export function adopted(then: Then): Promise<unknown> {
-  const made = pendingPromise<unknown>();
+  const made: Promise<unknown> = pendingPromise();
   const followers: Follower[] = [];
   adoptPromise(made, followers);
   detached(start(then, made, followers));
