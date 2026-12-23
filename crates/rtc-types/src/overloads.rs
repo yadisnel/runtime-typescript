@@ -6,10 +6,18 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
+use crate::elaborate::{value_at, written_keys};
 use crate::intern::{Signature, TypeId, well_known};
 
-/// Why a signature does not take the arguments: the argument, its type and the parameter's.
-type Misfit = (usize, TypeId, TypeId);
+/// Why a signature does not take the arguments.
+struct Misfit {
+    /// The argument it does not take, its type and what is asked of it.
+    argument: usize,
+    ty: TypeId,
+    wanted: TypeId,
+    /// The property of a literal that nothing asks for, when all the others fit.
+    excess: Option<Span>,
+}
 
 /// What the call being resolved gives every signature tried.
 pub(crate) struct Given<'a> {
@@ -22,13 +30,14 @@ pub(crate) struct Given<'a> {
     pub expected: Option<TypeId>,
 }
 
-/// Whether an argument is an array literal, whose elements each signature may read as a tuple.
-fn is_array_literal(expr: &Expr) -> bool {
-    matches!(crate::flow::unparenthesized(expr), Expr::Array(_))
-}
-
+/// Whether an argument is an array or an object literal, which each signature may read in its own way.
 fn is_literal(expr: &Expr) -> bool {
     matches!(crate::flow::unparenthesized(expr), Expr::Array(_) | Expr::Object(_))
+}
+
+/// Whether an argument is a literal that needs no function of it typed first.
+fn is_plain_literal(expr: &Expr) -> bool {
+    is_literal(expr) && !needs_context(expr)
 }
 
 /// Whether an argument takes types from the signature: a function with a parameter of no type, or an object literal
@@ -138,7 +147,7 @@ impl Checker {
 
     /// The type of an argument that needs no context, the error type of any other.
     pub(crate) fn type_alone(&mut self, argument: &Expr) -> TypeId {
-        if needs_context(argument) || is_array_literal(argument) {
+        if needs_context(argument) || is_literal(argument) {
             well_known::ERROR
         } else {
             self.check_expr(argument, None)
@@ -154,7 +163,7 @@ impl Checker {
                 continue;
             }
             let mut types = given.types.clone();
-            for (ty, arg) in types.iter_mut().zip(given.args).filter(|(_, arg)| is_array_literal(&arg.expr)) {
+            for (ty, arg) in types.iter_mut().zip(given.args).filter(|(_, arg)| is_plain_literal(&arg.expr)) {
                 *ty = self.ir.type_of(self.file, &arg.expr).unwrap_or(well_known::ERROR);
             }
             let types = &self.inferred_arguments(signature, (given.args, &types), given.expected);
@@ -192,13 +201,17 @@ impl Checker {
         };
         let reported = self.diagnostics.len();
         let mut types = given.types.clone();
-        for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| is_array_literal(&a.expr)) {
+        for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| is_plain_literal(&a.expr)) {
             let context = self.overload_parameter(signature, i);
             let context = context.and_then(|ty| self.open_context(ty, &signature.type_params));
             types[i] = self.check_expr(&arg.expr, context);
         }
         let first = instantiate(self, &types);
-        if let Some(misfit) = self.first_misfit(&first, &types) {
+        if let Some(misfit) = self.type_misfit(&first, &types) {
+            self.diagnostics.truncate(reported);
+            return Err(misfit);
+        }
+        if let Some(misfit) = self.excess_misfit(given.args, &types, &first) {
             self.diagnostics.truncate(reported);
             return Err(misfit);
         }
@@ -211,7 +224,8 @@ impl Checker {
             types[i] = self.check_expr(&arg.expr, context);
         }
         let whole = instantiate(self, &types);
-        match self.first_misfit(&whole, &types) {
+        let misfit = self.type_misfit(&whole, &types);
+        match misfit.or_else(|| self.excess_misfit(given.args, &types, &whole)) {
             None => {
                 self.record_arguments(given.args, &types, &whole);
                 Ok(whole.ret)
@@ -221,6 +235,35 @@ impl Checker {
                 Err(misfit)
             }
         }
+    }
+
+    /// The first argument whose type `signature` does not take.
+    fn type_misfit(&mut self, signature: &Signature, types: &[TypeId]) -> Option<Misfit> {
+        let (argument, ty, wanted) = self.first_misfit(signature, types)?;
+        Some(Misfit { argument, ty, wanted, excess: None })
+    }
+
+    /// The first literal with a property that its parameter of `signature`, which takes the rest of it, does not know.
+    fn excess_misfit(&mut self, args: &[ExprOrSpread], types: &[TypeId], signature: &Signature) -> Option<Misfit> {
+        args.iter().zip(types).enumerate().find_map(|(argument, (arg, ty))| {
+            if arg.spread.is_some() || !is_literal(&arg.expr) || *ty == well_known::ERROR {
+                return None;
+            }
+            let wanted = self.overload_parameter(signature, argument)?;
+            let excess = Some(*self.unknown_keys(&arg.expr, wanted).first()?);
+            Some(Misfit { argument, ty: *ty, wanted, excess })
+        })
+    }
+
+    /// The keys of the literal `expr`, and of those in it, that `wanted` does not know.
+    fn unknown_keys(&mut self, expr: &Expr, wanted: TypeId) -> Vec<Span> {
+        let reported = self.diagnostics.len();
+        self.check_literal(expr, wanted);
+        let errors = self.diagnostics.split_off(reported);
+        let is_unknown = |key: &Span| {
+            errors.iter().any(|e| e.code == codes::EXCESS_PROPERTY && e.start == crate::binder::offset(key.lo))
+        };
+        written_keys(expr).into_iter().filter(is_unknown).collect()
     }
 
     /// Records what the parameters of `signature`, the one chosen, make of `args`, of types `types`: the type
@@ -235,13 +278,17 @@ impl Checker {
         }
     }
 
-    /// Gives the literal `expr`, which fits `expected`, the types that it asks for. The calls inside it leave the type
-    /// arguments of the one around it as they were.
+    /// Gives the literal `expr`, which fits `expected`, the types that it asks for.
     fn settle_literal(&mut self, expr: &Expr, expected: TypeId) {
         let reported = self.diagnostics.len();
+        self.check_literal(expr, expected);
+        self.diagnostics.truncate(reported);
+    }
+
+    /// Checks a literal against `expected`. The calls inside it leave the type arguments of the one around it as they were.
+    fn check_literal(&mut self, expr: &Expr, expected: TypeId) {
         let (parameters, arguments) = (self.last_type_parameters.clone(), self.last_type_arguments.clone());
         self.check_against(expr, expected, expr.span(), true);
-        self.diagnostics.truncate(reported);
         (self.last_type_parameters, self.last_type_arguments) = (parameters, arguments);
     }
 
@@ -252,20 +299,36 @@ impl Checker {
         Some(if rest { self.element_of(ty) } else { ty })
     }
 
+    /// Where `argument` is wrong: at the parts that do not fit, at a property that nothing asks for when what is around it
+    /// is wrong as a whole, or at all of it.
+    fn misfit_places(&mut self, argument: &Expr, misfit: &Misfit) -> Vec<Span> {
+        let parts = self.misfits(argument, misfit.ty, misfit.wanted);
+        let unknown = match misfit.excess {
+            Some(excess) => vec![excess],
+            None if is_literal(argument) => self.unknown_keys(argument, misfit.wanted),
+            None => Vec::new(),
+        };
+        if parts.is_empty() {
+            return vec![unknown.first().copied().unwrap_or_else(|| argument.span())];
+        }
+        let inside = |(_, _, part): (TypeId, TypeId, Span)| {
+            let value = value_at(argument, part).map_or(part, Spanned::span);
+            unknown.iter().copied().find(|key| value.lo <= key.lo && key.hi <= value.hi && *key != part).unwrap_or(part)
+        };
+        parts.into_iter().map(inside).collect()
+    }
+
     /// TS2769: at the argument the last overload rejects, or at the call when no parameter of it stands there.
     fn report_no_overload(&mut self, span: Span, calls: &[Signature], given: &Given<'_>, misfits: &[Misfit]) {
-        // The parts of a literal that do not fit, for the last signature that says which they are.
-        let mut places = misfits.last().map_or(vec![span], |(at, ..)| vec![given.args[*at].expr.span()]);
-        for (at, ty, wanted) in misfits.iter().rev() {
-            let parts = self.misfits(&given.args[*at].expr, *ty, *wanted);
-            if !parts.is_empty() {
-                places = parts.into_iter().map(|(_, _, at)| at).collect();
-                break;
-            }
+        // The parts of a literal that do not fit, or all of the argument when no part alone is wrong.
+        let mut places = vec![span];
+        if let Some(misfit) = misfits.last() {
+            let argument = &given.args[misfit.argument].expr;
+            places = self.misfit_places(argument, misfit);
         }
         // The functions typed by a signature are checked with the first one's types.
         if let Some(first) = calls.first() {
-            let untyped = |a: &ExprOrSpread| needs_context(&a.expr) || is_array_literal(&a.expr);
+            let untyped = |a: &ExprOrSpread| needs_context(&a.expr) || is_literal(&a.expr);
             for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| untyped(a)) {
                 let context = first.params.get(i).map(|p| p.ty);
                 self.check_expr(&arg.expr, context);

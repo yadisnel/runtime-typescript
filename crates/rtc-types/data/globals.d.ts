@@ -131,7 +131,7 @@ interface SuppressedErrorConstructor {
 
 interface BigInt {
   toString(radix?: number): string;
-  toLocaleString(locales?: string | string[], options?: BigIntToLocaleStringOptions): string;
+  toLocaleString(locales?: Intl$LocalesArgument, options?: BigIntToLocaleStringOptions): string;
   valueOf(): bigint;
   readonly [Symbol.toStringTag]: "BigInt";
 }
@@ -174,7 +174,8 @@ interface Number {
   toExponential(fractionDigits?: number): string;
   toPrecision(precision?: number): string;
   valueOf(): number;
-  toLocaleString(locales?: string | string[]): string;
+  toLocaleString(locales?: string | string[], options?: Intl$NumberFormatOptions): string;
+  toLocaleString(locales?: Intl$LocalesArgument, options?: Intl$NumberFormatOptions): string;
 }
 declare var Number: NumberConstructor;
 interface NumberConstructor {
@@ -291,9 +292,6 @@ declare var FinalizationRegistry: FinalizationRegistryConstructor;
 interface FinalizationRegistryConstructor {
   readonly prototype: FinalizationRegistry<any>;
   new <T>(cleanupCallback: (heldValue: T) => void): FinalizationRegistry<T>;
-}
-interface StringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
-  [Symbol.iterator](): StringIterator<T>;
 }
 interface RegExpStringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
   [Symbol.iterator](): RegExpStringIterator<T>;

@@ -24,7 +24,9 @@ fn read(answer: &str) -> String {
 /// The options that a formatter resolves for `locales`.
 fn resolved(service: &Service<'_>, kind: Kind, locales: &str, asked: &[(&str, &str)]) -> String {
     let mut options = Options::default();
-    asked.iter().for_each(|(name, value)| options.put(name, value));
+    for (name, value) in asked {
+        options.put(name, value);
+    }
     service.resolve(kind, locales, &options.to_string()).expect("options that are right")
 }
 

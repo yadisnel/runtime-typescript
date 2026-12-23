@@ -131,7 +131,7 @@ impl Checker {
     /// otherwise, or TS2552 with the `close` name that may be meant.
     fn report_unknown_type(&mut self, name: &Ident, close: Option<&str>) {
         let shown = &name.sym;
-        if self.lookup_namespace(shown).is_some() {
+        if self.lookup_namespace(shown).is_some() || self.is_library_intl(name) {
             let message = format!("Cannot use namespace '{shown}' as a type.");
             self.report_official(2709, name.span, message);
         } else if self.lookup(shown).is_some() || crate::builtins::lib_value(shown) {
@@ -494,7 +494,9 @@ impl Names<'_> {
         if local.is_some_and(|m| m.barred) {
             self.found.push(Found::Barred(name.clone()));
         } else if local.is_none() && self.checker.lookup_type_name(text).is_none() {
-            if crate::missing_names::is_missing_type(text) {
+            if self.checker.is_library_intl(name) {
+                self.found.push(Found::Type(name.clone(), None));
+            } else if crate::missing_names::is_missing_type(text) {
                 self.found.push(Found::Missing(name.clone()));
             } else if !crate::builtins::lib_type(text) {
                 self.found.push(Found::Type(name.clone(), self.closest_type(text)));

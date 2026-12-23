@@ -96,7 +96,8 @@ impl Checker {
             _ => {
                 let ty = self.inherit_this(body, &[]);
                 if ty != body {
-                    self.types.set_name(ty, &ident.sym);
+                    let shown = self.shown_name(&ident.sym);
+                    self.types.set_name(ty, shown);
                 }
                 Some(ty)
             }
