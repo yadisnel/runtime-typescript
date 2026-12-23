@@ -11,6 +11,7 @@ use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 use rtc_types::lang_kinds::is_change;
 
+use crate::alloc::REGION_HEAP;
 use crate::assign::Reference;
 use crate::calls::Arguments;
 use crate::context::{FunctionCx, Lower, ModuleCx};
@@ -97,6 +98,15 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let (ty, span) = (self.ty(value), called.arguments.span);
         if let Some(kind) = called.kinds.iter().find(|kind| kind.receiver == ty) {
             return self.call_of_library(value, kind, called);
+        }
+        if matches!(ty, Type::Closure(_)) {
+            if called.name == "toString" && called.arguments.args.is_empty() {
+                return self.text_of(value, &[], REGION_HEAP, called.member.span);
+            }
+            return match self.function_method(called.member, value, called.arguments)? {
+                Some(result) => Ok(result),
+                None => self.fail(span, format!("`{}` of a function", called.name)),
+            };
         }
         let mut receivers = Vec::new();
         let of = self.checked(&called.member.obj)?;

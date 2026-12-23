@@ -224,6 +224,12 @@ fn core_function(name: &str) -> Native {
         // The `then` of an object of the program runs later: such an object is in the heap from the start.
         "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
+        // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
+        // may be another value later.
+        "weakCell" | "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
+        "weakValue" | "weakDeref" => {
+            Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
+        }
         "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),

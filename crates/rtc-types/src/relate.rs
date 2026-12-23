@@ -419,7 +419,7 @@ impl Relations {
             return self.compare(types, &instantiated, target, position);
         }
         let (source, target) = (&types.spread_params(source), &types.spread_params(target));
-        if target.max_args().is_some_and(|max| source.min_args() > max) {
+        if target.max_args().is_some_and(|max| types.least_arguments(source) > max) {
             return false;
         }
         let params_fit = source.params.iter().enumerate().all(|(i, s)| {

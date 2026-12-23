@@ -141,7 +141,7 @@ impl Checker {
     pub(crate) fn spread_call(&mut self, called: Span, signature: &Signature, args: &[ExprOrSpread]) -> TypeId {
         let passed = self.passed(args);
         let is_counted = !passed.iter().any(|p| matches!(p, Passed::Many(..)));
-        let (min, max) = (self.least_arguments(signature), signature.max_args());
+        let (min, max) = (self.types.least_arguments(signature), signature.max_args());
         if is_counted && (passed.len() < min || max.is_some_and(|max| passed.len() > max)) {
             let at = if passed.len() < min { called } else { passed[max.unwrap_or(min)].span() };
             self.report_count(at, passed.len(), min, max);
@@ -211,7 +211,7 @@ impl Checker {
 
     /// Whether `signature` takes as many values as `passed` gives: a spread of unknown length goes after those it asks for.
     fn takes_count(&mut self, signature: &Signature, passed: &[Passed<'_>]) -> bool {
-        let (min, max) = (self.least_arguments(signature), signature.max_args());
+        let (min, max) = (self.types.least_arguments(signature), signature.max_args());
         match passed.iter().position(|value| matches!(value, Passed::Many(..))) {
             Some(at) => at >= min && max.is_none(),
             None => passed.len() >= min && max.is_none_or(|max| passed.len() <= max),

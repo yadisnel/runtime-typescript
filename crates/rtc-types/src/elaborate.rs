@@ -343,7 +343,11 @@ impl Checker {
         }
         // The literal is an array all the same, with room for what the object type says that it holds.
         let element = if element == well_known::ERROR { self.types.widen(given) } else { element };
-        let made = self.types.intern(Type::Array { element, readonly: false });
+        let made = if self.types.is_array_interface(target) {
+            target
+        } else {
+            self.types.intern(Type::Array { element, readonly: false })
+        };
         self.ir.expression(self.file, expr, made);
         target
     }

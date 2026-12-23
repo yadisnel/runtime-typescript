@@ -118,6 +118,9 @@ pub fn for_official(number: u32) -> &'static str {
     CODES.iter().find(|code| code.official.contains(&number)).map_or(OTHER, |code| code.name)
 }
 
+/// `strict::array-property`, which the checker reports with the members that an interface inherits.
+pub const ARRAY_PROPERTY: &str = "strict::array-property";
+
 /// `strict::dynamic-key`, which the checker reports with the types it knows.
 pub const DYNAMIC_KEY: &str = "strict::dynamic-key";
 
@@ -128,6 +131,7 @@ pub const STRICT: &[&str] = &[
     "strict::any",
     "strict::arguments",
     "strict::array-holes",
+    ARRAY_PROPERTY,
     "strict::class-factory",
     "strict::decorator-shape",
     "strict::delete",
