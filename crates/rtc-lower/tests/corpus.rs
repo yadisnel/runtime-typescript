@@ -5,6 +5,7 @@
 mod support;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::Here;
@@ -75,56 +76,83 @@ fn inlined(lowered: &Lowered, expected: &Result<String, (String, String)>) -> Re
     if ran == *expected { Ok(()) } else { Err(format!("gives {ran:?}")) }
 }
 
+/// What is wrong with the IR that the program at `path` gives, and with what it does when it runs.
+fn problems(path: &Path, bless: bool) -> Vec<String> {
+    let name = path.file_stem().expect("a name").to_string_lossy().into_owned();
+    let text = std::fs::read_to_string(path).expect("a program");
+    let lowered = lowered(&text, Options::default());
+    if !lowered.unsupported.is_empty() {
+        return vec![format!("{name}: {:?}", lowered.unsupported)];
+    }
+    let mut wrong = Vec::new();
+    let mut ir = String::new();
+    for module in &lowered.program.modules {
+        let printed = print(module);
+        assert_eq!(parse(&printed).as_ref(), Ok(module), "{name}\n{printed}");
+        assert_eq!(verify(module), Ok(()), "{name}\n{printed}");
+        ir.push_str(&printed);
+    }
+    let file = path.with_extension("ir");
+    if bless {
+        std::fs::write(&file, &ir).expect("the IR is written");
+    }
+    if std::fs::read_to_string(&file).unwrap_or_default() != ir {
+        wrong.push(format!("{name}: another IR\n{ir}"));
+    }
+    let ran = run_in_every_form(&name, &lowered);
+    wrong.extend(inlined(&lowered, &ran).err().map(|error| format!("{name}, with its calls inlined: {error}")));
+    wrong.extend(without_integers(&text, &ran).err().map(|error| format!("{name}, without integers: {error}")));
+    let expected = match text.lines().next().and_then(|l| l.strip_prefix("// @throws: ")) {
+        // The runtime function that throws and what it is given, or the name of a binding read too early.
+        Some(thrown) => {
+            let (function, given) = thrown.split_once(": ").unwrap_or(("rt_tdz_fail", thrown));
+            Err((function.to_owned(), given.to_owned()))
+        }
+        None => Ok(std::fs::read_to_string(path.with_extension("out")).expect("an .out file")),
+    };
+    if ran != expected {
+        wrong.push(format!("{name}: gives {ran:?}, expected {expected:?}"));
+    }
+    wrong
+}
+
+/// What the program gives, the same with its `async` functions split, marked for JavaScript and with its safepoints.
+fn run_in_every_form(name: &str, lowered: &Lowered) -> Result<String, (String, String)> {
+    let mut split = lowered.program.clone();
+    async_sm::split(&mut split);
+    for module in &split.modules {
+        assert_eq!(verify(module), Ok(()), "{name}\n{}", print(module));
+    }
+    let ran = Machine::new(&split).run("main.ts#run");
+    let mut marked = split.clone();
+    js_lowering::mark(&mut marked);
+    assert_eq!(Machine::new(&marked).run("main.ts#run"), ran, "{name}, marked for JavaScript");
+    let mut scheduled = split;
+    preempt::add(&mut scheduled);
+    stack_check::add(&mut scheduled);
+    assert!(scheduled.modules.iter().all(|m| verify_scheduled(m).is_ok()), "{name}");
+    assert_eq!(Machine::new(&scheduled).run("main.ts#run"), ran, "{name}");
+    ran
+}
+
+/// How many programs run at once: the number in `RT_WORKERS`, for a machine that other builds share, or one per core.
+fn workers() -> usize {
+    let limit = std::env::var("RT_WORKERS").ok().and_then(|n| n.parse().ok()).filter(|n| *n > 0);
+    limit.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, std::num::NonZero::get))
+}
+
 #[test]
 fn programs_lower_to_their_ir_and_run() {
     let bless = std::env::var_os("RT_LOWER_BLESS").is_some();
-    let mut wrong = Vec::new();
-    for path in programs() {
-        let name = path.file_stem().expect("a name").to_string_lossy().into_owned();
-        let text = std::fs::read_to_string(&path).expect("a program");
-        let lowered = lowered(&text, Options::default());
-        assert_eq!(lowered.unsupported, [], "{name}");
-        let mut ir = String::new();
-        for module in &lowered.program.modules {
-            let printed = print(module);
-            assert_eq!(parse(&printed).as_ref(), Ok(module), "{name}\n{printed}");
-            assert_eq!(verify(module), Ok(()), "{name}\n{printed}");
-            ir.push_str(&printed);
-        }
-        let file = path.with_extension("ir");
-        if bless {
-            std::fs::write(&file, &ir).expect("the IR is written");
-        }
-        if std::fs::read_to_string(&file).unwrap_or_default() != ir {
-            wrong.push(format!("{name}: another IR\n{ir}"));
-        }
-        let mut split = lowered.program.clone();
-        async_sm::split(&mut split);
-        for module in &split.modules {
-            assert_eq!(verify(module), Ok(()), "{name}\n{}", print(module));
-        }
-        let ran = Machine::new(&split).run("main.ts#run");
-        wrong.extend(inlined(&lowered, &ran).err().map(|error| format!("{name}, with its calls inlined: {error}")));
-        wrong.extend(without_integers(&text, &ran).err().map(|error| format!("{name}, without integers: {error}")));
-        let mut marked = split.clone();
-        js_lowering::mark(&mut marked);
-        assert_eq!(Machine::new(&marked).run("main.ts#run"), ran, "{name}, marked for JavaScript");
-        let mut scheduled = split.clone();
-        preempt::add(&mut scheduled);
-        stack_check::add(&mut scheduled);
-        assert!(scheduled.modules.iter().all(|m| verify_scheduled(m).is_ok()), "{name}");
-        assert_eq!(Machine::new(&scheduled).run("main.ts#run"), ran, "{name}");
-        let expected = match text.lines().next().and_then(|l| l.strip_prefix("// @throws: ")) {
-            // The runtime function that throws and what it is given, or the name of a binding read too early.
-            Some(thrown) => {
-                let (function, given) = thrown.split_once(": ").unwrap_or(("rt_tdz_fail", thrown));
-                Err((function.to_owned(), given.to_owned()))
-            }
-            None => Ok(std::fs::read_to_string(path.with_extension("out")).expect("an .out file")),
-        };
-        if ran != expected {
-            wrong.push(format!("{name}: gives {ran:?}, expected {expected:?}"));
-        }
-    }
+    let (programs, next) = (programs(), AtomicUsize::new(0));
+    let run = || {
+        let taken = std::iter::from_fn(|| programs.get(next.fetch_add(1, Ordering::Relaxed)));
+        taken.flat_map(|path| problems(path, bless)).collect::<Vec<_>>()
+    };
+    let mut wrong: Vec<String> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..workers()).map(|_| scope.spawn(run)).collect();
+        threads.into_iter().flat_map(|thread| thread.join().expect("every check of the programs passes")).collect()
+    });
+    wrong.sort();
     assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.join("\n"));
 }
