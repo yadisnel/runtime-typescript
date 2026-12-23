@@ -44,6 +44,7 @@ mod decorators;
 mod default_cycles;
 pub mod describe;
 mod discriminants;
+mod early_inference;
 mod elaborate;
 mod enum_constants;
 mod enum_merges;

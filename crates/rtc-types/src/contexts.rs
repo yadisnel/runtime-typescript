@@ -123,7 +123,10 @@ impl Checker {
         let map: Vec<(u32, TypeId)> = type_params
             .iter()
             .filter_map(|p| {
-                let known = self.types.constraint(*p).filter(|c| !self.types.mentions_param(*c));
+                let known = self
+                    .types
+                    .constraint(*p)
+                    .filter(|c| !self.types.mentions_param(*c) || self.types.is_same_for_any_key(*c, type_params));
                 let itself = known.is_some_and(|c| self.keeps_literals(c));
                 (!itself).then_some((*p, known.unwrap_or(well_known::ERROR)))
             })
