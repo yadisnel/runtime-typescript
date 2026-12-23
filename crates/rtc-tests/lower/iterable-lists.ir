@@ -2465,7 +2465,7 @@ block15:
 block16:
     v41 = union_payload v32, 0
     v42 = call_indirect v1(v26, v41) span(37:55)
-    v43 = iconst.i8 1 span(37:48)
+    v43 = iconst.i8 0 span(37:48)
     v44 = call_runtime rt_string_concat(v4, v42, v43)
     jump block3 span(37:5)
 }

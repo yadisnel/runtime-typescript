@@ -1,5 +1,5 @@
 /** The error of a position out of a structure of `length` elements. */
-export function outOfRange(place: i64, length: i64): RangeError {
+function outOfRange(place: i64, length: i64): RangeError {
   const error = new RangeError(`The index ${place} is out of range for a length of ${length}`);
   error.code = "ERR_INDEX_RANGE";
   return error;

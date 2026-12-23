@@ -104,7 +104,9 @@ impl FunctionCx<'_, '_> {
         let is_untold = |member: &Type| *member == any_closure();
         let is_wrong = |member: &Type| {
             let has_kind = targets.iter().any(|to| same_kind(member, to));
-            !self.cx.fits(member, ty) && (is_refused(member) || is_untold(member) || !has_kind)
+            // A promise that does not fit holds nothing that the one asked for may hold.
+            let is_other = matches!(member, Type::Promise(_));
+            !self.cx.fits(member, ty) && (is_refused(member) || is_untold(member) || is_other || !has_kind)
         };
         let wrong: Vec<Type> = members.iter().filter(|member| is_wrong(member)).cloned().collect();
         if wrong.is_empty() || self.body.is_dead() {

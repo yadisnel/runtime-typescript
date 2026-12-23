@@ -126,9 +126,9 @@ impl FunctionCx<'_, '_> {
         })
     }
 
-    /// Whether the method of the class `key` takes one of `values`, or gives a `result`, as an array whose elements are
-    /// held in another way: `number[]` where the type of the object says `(number | undefined)[]`. Such an array cannot
-    /// be read as the other, so an object of that class does not go on.
+    /// Whether the method of the class `key` takes one of `values`, or gives a `result`, as an array or an `Iterable`
+    /// whose elements are held in another way: `number[]` where the type of the object says `(number | undefined)[]`.
+    /// Neither can be read as the other, so an object of that class does not go on.
     fn moves_other_list(
         &mut self,
         (key, member): (ClassKey, Member<'_>),
@@ -137,7 +137,9 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<bool> {
         let owner = self.cx.owner(key, member).unwrap_or(key);
         let method = self.cx.member(owner, member, span)?;
-        let is_other = |from: &Type, to: &Type| matches!(from, Type::Array(_)) && !self.cx.fits(from, to);
+        let is_other = |from: &Type, to: &Type| {
+            (matches!(from, Type::Array(_)) || self.cx.out.is_iterable(from)) && !self.cx.fits(from, to)
+        };
         let takes = values.iter().zip(method.own_params()).any(|(value, param)| is_other(&self.ty(*value), param));
         Ok(takes || (*result != Type::Undefined && is_other(&method.signature.ret, result)))
     }

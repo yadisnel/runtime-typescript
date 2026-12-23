@@ -6,6 +6,30 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: `Date`, `JSON` and the iterables of `Promise` (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None of the main lane; the lanes have sections of their own |
+| Tests | `json-stringify`, `json-replacer`, `map-nested`, `native-branches`, `promise-members` and `promise-iterables` in `crates/rtc-tests/std/`; the first forms of a literal in a branch in `crates/rtc-types/tests/numeric.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+`Promise.any` is written, now that an array goes where an `Iterable` is asked for. 019 T022 stays open for the objects of
+a program that have a `then`, which the lowering does not take as promises yet.
+
+### Defects found and fixed in the cycle
+
+- `JSON.stringify(undefined)` gave `undefined` where its type says `string`. It throws `ERR_JSON_NO_TEXT` (JD-048).
+- An array or an object written as an argument of a function with overloads kept the type of its own elements instead of
+  the one of the parameter.
+- `Date.UTC(2026)` did not compile, and `JSON.stringify` wrote `{}` for a `Date`.
+- `Object.isFrozen` gave `true` for an object that lives in a frame.
+- With `start` of type `i64`, `start < 0 ? 0 : start` was a `number`, so the operators beside it refused it.
+- `Promise.all`, `Promise.allSettled`, `Promise.any` and `Promise.race` of a `Set` or of an iterator read the private
+  fields of the object as if they were the promises.
+- A program with a `Set` of promises of numbers and another of promises of strings did not compile, because any promise
+  was taken as any other. Nor did one with `Vec<number>` and `Vec<number | undefined>` that called `extend` (JD-039).
+
 ## 23-12-2026: `Set`, functions as keys and iterators (019)
 
 | Item | Result |
@@ -51,6 +75,17 @@ which `Promise.try` needs to pass to a function the arguments that follow it.
   function went on, so the verifier refused the program.
 - `f.apply(null)` for a function that needs arguments, and a write of `f.name` or `f.length`, passed or had another
   error than the one of tsc.
+
+## 23-12-2026: `format` of `rt:text` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T001. `format` and `formatTo` read their template when the call runs, and `rt check` compares one that is a literal or a constant with the arguments (`text::format-args`). T008 stays open: a literal template is not compiled to code of its own yet |
+| Tests | The program `format.ts`, run as native code on arm64; `crates/rt-std-text/tests/format.rs`; the page of the code and `crates/rt-cli/tests/text_templates.rs` |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-003 |
+
+`format` does not take an array in this branch. `{:?}` shows an array inside an object as its text. Both wait for the
+lists in object types of 009.
 
 ## 23-12-2026: Unicode, names, slugs, layout and HTML of `rt:text` (025)
 
