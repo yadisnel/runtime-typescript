@@ -282,6 +282,7 @@ impl FunctionCx<'_, '_> {
             Reference::View { view, at, holders } => self.write_view((*view, *at), holders, value, span),
             Reference::Position { tuple, field, ty } => {
                 let value = self.fitted(value, ty, span)?;
+                self.cx.note_tuple_write(self.body.type_of(*tuple), span);
                 self.store_position(*tuple, *field, value);
                 Ok(())
             }

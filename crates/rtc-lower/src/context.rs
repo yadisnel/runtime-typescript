@@ -23,6 +23,7 @@ use crate::inline::Marks;
 use crate::instances::{ClassKey, Instances};
 use crate::iterable_views::Views;
 use crate::places::Place;
+use crate::tuple_lists::TupleLists;
 use crate::{Options, Unsupported, runtime};
 
 /// The result of lowering a construct.
@@ -58,6 +59,8 @@ pub(crate) struct Shared<'a> {
     pub held: RefCell<Held>,
     /// The lists it sees as an `Iterable`.
     pub views: RefCell<Views>,
+    /// The tuples given as arrays, and what would show that those are copies.
+    pub tuple_lists: RefCell<TupleLists>,
     /// The types a list may be seen as.
     pub lists: RefCell<Lists>,
     /// The calls that are inlined.

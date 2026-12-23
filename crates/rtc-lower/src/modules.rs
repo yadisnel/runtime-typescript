@@ -56,6 +56,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
+        tuple_lists: RefCell::default(),
         lists: RefCell::default(),
         marks: RefCell::default(),
     };
@@ -69,6 +70,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         out.unsupported.extend(cx.unsupported);
     }
     out.unsupported.extend(shared.views.take().unsupported());
+    out.unsupported.extend(shared.tuple_lists.take().unsupported(&shared.types.borrow()));
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();

@@ -39,7 +39,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     }
 
     /// An array of `element` with the elements of `tuple`.
-    fn elements_of_tuple(&mut self, tuple: Value, element: &Type, span: Span) -> Lower<Value> {
+    pub fn elements_of_tuple(&mut self, tuple: Value, element: &Type, span: Span) -> Lower<Value> {
         let values = self.positions(tuple, span)?;
         let length = self.int(Type::I64, i64::from(index(values.len())));
         let list = self.new_array(element, length, Region::Heap);
@@ -58,6 +58,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             let value = self.element(list, place, element);
             values.push(self.given_back(value, &self.cx.field_of(&ty, at), span)?);
         }
+        self.cx.note_tuple_write(&ty, span);
         for (at, value) in values.into_iter().enumerate() {
             self.store_position(tuple, index(at), value);
         }

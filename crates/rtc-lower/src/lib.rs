@@ -95,6 +95,7 @@ mod text;
 mod text_format;
 mod text_patterns;
 mod thenables;
+mod tuple_lists;
 mod tuple_members;
 mod tuple_reads;
 mod tuple_views;

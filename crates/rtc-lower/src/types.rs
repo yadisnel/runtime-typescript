@@ -377,6 +377,7 @@ impl ModuleCx<'_> {
             || self.shows(member, target)
             || self.array_in(member, target).is_some()
             || self.tuple_in(member, target).is_some()
+            || self.list_of_tuple(member, target).is_some()
             || self.fits_held(member, target)
             || self.adopts(member, target)
             || self.fits_view(member, target)

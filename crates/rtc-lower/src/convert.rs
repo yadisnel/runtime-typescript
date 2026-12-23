@@ -49,6 +49,10 @@ impl FunctionCx<'_, '_> {
             let value = self.held_by_unknown(value, span)?;
             return self.convert(value, target, span);
         }
+        if let Some(list) = self.cx.list_of_tuple(&source, target) {
+            let list = self.list_from_tuple(value, &list, span)?;
+            return self.convert(list, target, span);
+        }
         if let (Type::Closure(from), Some(to)) = (&source, self.cx.closure_in(target)) {
             let adapted = self.adapted(value, from, &to, span)?;
             return self.convert(adapted, target, span);

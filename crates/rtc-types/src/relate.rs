@@ -189,7 +189,11 @@ impl Relations {
                 (*tr || !*sr) && self.assignable(types, *se, *te)
             }
             (Type::Tuple { elements, readonly: sr, .. }, Type::Array { element, readonly: tr }) => {
-                (*tr || !*sr) && elements.iter().all(|e| self.assignable(types, *e, *element))
+                let fits = (*tr || !*sr) && elements.iter().all(|e| self.assignable(types, *e, *element));
+                if fits && !*tr {
+                    types.note_written_as_list(elements, *element);
+                }
+                fits
             }
             (
                 Type::Tuple { elements: se, readonly: sr, shape: from },
