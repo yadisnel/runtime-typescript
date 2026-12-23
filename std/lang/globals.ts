@@ -25,6 +25,11 @@ export function BigInt<T>(value: T): bigint {
   return value ? 1n : 0n;
 }
 
+/** `Array(…)` without `new`, which makes the same array. */
+export function Array<Made>(...items: Made[]): Made[] {
+  return items;
+}
+
 /** `Date()` without `new`: the time now as text. */
 export function Date$0(): string {
   return new Date().toString();

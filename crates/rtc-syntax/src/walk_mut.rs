@@ -3,10 +3,10 @@
 
 use rtc_swc::ast::{
     ArrayPat, ArrowFunctionBody, AssignTarget, AssignTargetPat, Callee, Class, ClassMember, Constructor, Decl,
-    DefaultDecl, Expr, ForHead, Function, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementChild, JSXExpr,
-    MemberProp, Module, ModuleDecl, ModuleItem, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop,
-    PropName, PropOrSpread, SimpleAssignTarget, Stmt, SuperProp, TsNamespaceBody, TsParamPropParam, VarDeclOrExpr,
-    VarDeclarator,
+    DefaultDecl, Expr, ForHead, Function, Ident, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementChild, JSXExpr,
+    Key, MemberProp, Module, ModuleDecl, ModuleItem, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat,
+    PrivateName, Prop, PropName, PropOrSpread, SimpleAssignTarget, Stmt, SuperProp, TsNamespaceBody, TsParamPropParam,
+    VarDeclOrExpr, VarDeclarator,
 };
 
 /// What changes a module as it is walked.
@@ -18,6 +18,15 @@ pub trait Change {
     fn decl(&mut self, _decl: &mut Decl) -> Vec<Stmt> {
         Vec::new()
     }
+
+    /// Starts the members of a class, called `name` where it is declared.
+    fn enter_class(&mut self, _name: Option<&Ident>, _class: &Class) {}
+
+    /// Ends the members of the class entered last.
+    fn leave_class(&mut self) {}
+
+    /// Changes a private name, where a class declares it or where it is used.
+    fn private_name(&mut self, _name: &mut PrivateName) {}
 }
 
 /// The change of each expression alone.
@@ -70,7 +79,7 @@ impl Walk<'_> {
             ModuleItem::Stmt(stmt) => self.stmt(stmt),
             ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => self.expr(&mut export.expr),
             ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => match &mut export.decl {
-                DefaultDecl::Class(class) => self.class(&mut class.class),
+                DefaultDecl::Class(class) => self.class(class.ident.as_ref(), &mut class.class),
                 DefaultDecl::Fn(function) => self.function(&mut function.function),
                 DefaultDecl::TsInterfaceDecl(_) => {}
             },
@@ -188,7 +197,7 @@ impl Walk<'_> {
             Decl::Var(var) => self.declarators(&mut var.decls),
             Decl::Using(using) => self.declarators(&mut using.decls),
             Decl::Fn(function) => self.function(&mut function.function),
-            Decl::Class(class) => self.class(&mut class.class),
+            Decl::Class(class) => self.class(Some(&class.ident), &mut class.class),
             Decl::TsEnum(e) => e.members.iter_mut().for_each(|member| self.exprs(&mut member.init)),
             Decl::TsModule(module) => {
                 let mut body = module.body.as_mut();
@@ -248,9 +257,10 @@ impl Walk<'_> {
         function.body.iter_mut().for_each(|body| self.stmts(&mut body.stmts));
     }
 
-    fn class(&mut self, class: &mut Class) {
+    fn class(&mut self, name: Option<&Ident>, class: &mut Class) {
         class.decorators.iter_mut().for_each(|decorator| self.expr(&mut decorator.expr));
         self.exprs(&mut class.super_class);
+        self.change.enter_class(name, class);
         for member in &mut class.body {
             match member {
                 ClassMember::Constructor(constructor) => self.constructor(constructor),
@@ -258,21 +268,31 @@ impl Walk<'_> {
                     self.key(&mut method.key);
                     self.function(&mut method.function);
                 }
-                ClassMember::PrivateMethod(method) => self.function(&mut method.function),
+                ClassMember::PrivateMethod(method) => {
+                    self.change.private_name(&mut method.key);
+                    self.function(&mut method.function);
+                }
                 ClassMember::ClassProp(prop) => {
                     self.key(&mut prop.key);
                     prop.decorators.iter_mut().for_each(|decorator| self.expr(&mut decorator.expr));
                     self.exprs(&mut prop.value);
                 }
                 ClassMember::PrivateProp(prop) => {
+                    self.change.private_name(&mut prop.key);
                     prop.decorators.iter_mut().for_each(|decorator| self.expr(&mut decorator.expr));
                     self.exprs(&mut prop.value);
                 }
                 ClassMember::StaticBlock(block) => self.stmts(&mut block.body.stmts),
-                ClassMember::AutoAccessor(accessor) => self.exprs(&mut accessor.value),
+                ClassMember::AutoAccessor(accessor) => {
+                    if let Key::Private(name) = &mut accessor.key {
+                        self.change.private_name(name);
+                    }
+                    self.exprs(&mut accessor.value);
+                }
                 ClassMember::TsIndexSignature(_) | ClassMember::Empty(_) => {}
             }
         }
+        self.change.leave_class();
     }
 
     fn constructor(&mut self, constructor: &mut Constructor) {
@@ -356,7 +376,8 @@ impl Walk<'_> {
                 }
             }
             Expr::Fn(f) => self.function(&mut f.function),
-            Expr::Class(c) => self.class(&mut c.class),
+            Expr::PrivateName(name) => self.change.private_name(name),
+            Expr::Class(c) => self.class(c.ident.as_ref(), &mut c.class),
             Expr::TsAs(e) => self.expr(&mut e.expr),
             Expr::TsTypeAssertion(e) => self.expr(&mut e.expr),
             Expr::TsSatisfies(e) => self.expr(&mut e.expr),
@@ -391,8 +412,10 @@ impl Walk<'_> {
 
     fn member(&mut self, obj: &mut Expr, prop: &mut MemberProp) {
         self.expr(obj);
-        if let MemberProp::Computed(computed) = prop {
-            self.expr(&mut computed.expr);
+        match prop {
+            MemberProp::Computed(computed) => self.expr(&mut computed.expr),
+            MemberProp::PrivateName(name) => self.change.private_name(name),
+            MemberProp::Ident(_) => {}
         }
     }
 

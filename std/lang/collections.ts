@@ -206,8 +206,8 @@ class Entries<K, T> extends Iterator<T> {
 }
 
 export class Map<K, V> {
-  private readonly names: Keys<K> = new Keys<K>();
-  private held: V[] = [];
+  readonly #names: Keys<K> = new Keys<K>();
+  #held: V[] = [];
 
   constructor(entries?: Iterable<readonly [K, V]> | null) {
     if (entries !== undefined && entries !== null) {
@@ -238,47 +238,47 @@ export class Map<K, V> {
   }
 
   get size(): number {
-    return this.names.size;
+    return this.#names.size;
   }
 
   get<S>(key: S): V | undefined {
-    const place = this.names.placeOf(key);
-    return place < 0 ? undefined : elementAt(this.held, place);
+    const place = this.#names.placeOf(key);
+    return place < 0 ? undefined : elementAt(this.#held, place);
   }
 
   has<S>(key: S): boolean {
-    return this.names.placeOf(key) >= 0;
+    return this.#names.placeOf(key) >= 0;
   }
 
   set(key: K, value: V): Map<K, V> {
-    const place = this.names.add(key);
-    if (place === this.held.length) {
-      this.held.push(value);
+    const place = this.#names.add(key);
+    if (place === this.#held.length) {
+      this.#held.push(value);
     } else {
-      this.held[place] = value;
+      this.#held[place] = value;
     }
     return this;
   }
 
   delete<S>(key: S): boolean {
-    const place = this.names.placeOf(key);
+    const place = this.#names.placeOf(key);
     if (place < 0) {
       return false;
     }
-    this.names.remove(place);
-    if (this.names.isSparse) {
+    this.#names.remove(place);
+    if (this.#names.isSparse) {
       const held: V[] = [];
-      for (const kept of this.names.packed()) {
-        held.push(elementAt(this.held, kept));
+      for (const kept of this.#names.packed()) {
+        held.push(elementAt(this.#held, kept));
       }
-      this.held = held;
+      this.#held = held;
     }
     return true;
   }
 
   clear(): void {
-    this.names.clear();
-    this.held = [];
+    this.#names.clear();
+    this.#held = [];
   }
 
   forEach(visit: (value: V, key: K, map: Map<K, V>) => void): void {
@@ -289,19 +289,19 @@ export class Map<K, V> {
 
   entries(): Iterator<[K, V]> {
     const read = (place: number): [K, V] => [
-      elementAt(this.names.list, place),
-      elementAt(this.held, place),
+      elementAt(this.#names.list, place),
+      elementAt(this.#held, place),
     ];
-    return new Entries<K, [K, V]>(this.names, "Map Iterator", read);
+    return new Entries<K, [K, V]>(this.#names, "Map Iterator", read);
   }
 
   keys(): Iterator<K> {
-    return new Entries<K, K>(this.names, "Map Iterator", (place) =>
-      elementAt(this.names.list, place));
+    return new Entries<K, K>(this.#names, "Map Iterator", (place) =>
+      elementAt(this.#names.list, place));
   }
 
   values(): Iterator<V> {
-    return new Entries<K, V>(this.names, "Map Iterator", (place) => elementAt(this.held, place));
+    return new Entries<K, V>(this.#names, "Map Iterator", (place) => elementAt(this.#held, place));
   }
 
   [Symbol.iterator](): Iterator<[K, V]> {
@@ -334,12 +334,12 @@ function sizeOf(other: { readonly size: number }): number {
 }
 
 export class Set<T> {
-  private readonly kept: Keys<T> = new Keys<T>();
+  readonly #kept: Keys<T> = new Keys<T>();
 
   constructor(values?: Iterable<T> | null) {
     if (values !== undefined && values !== null) {
       for (const value of values) {
-        this.kept.add(value);
+        this.add(value);
       }
     }
   }
@@ -349,32 +349,32 @@ export class Set<T> {
   }
 
   get size(): number {
-    return this.kept.size;
+    return this.#kept.size;
   }
 
   has<S>(value: S): boolean {
-    return this.kept.placeOf(value) >= 0;
+    return this.#kept.placeOf(value) >= 0;
   }
 
   add(value: T): Set<T> {
-    this.kept.add(value);
+    this.#kept.add(value);
     return this;
   }
 
   delete<S>(value: S): boolean {
-    const place = this.kept.placeOf(value);
+    const place = this.#kept.placeOf(value);
     if (place < 0) {
       return false;
     }
-    this.kept.remove(place);
-    if (this.kept.isSparse) {
-      this.kept.packed();
+    this.#kept.remove(place);
+    if (this.#kept.isSparse) {
+      this.#kept.packed();
     }
     return true;
   }
 
   clear(): void {
-    this.kept.clear();
+    this.#kept.clear();
   }
 
   forEach(visit: (value: T, same: T, set: Set<T>) => void): void {
@@ -385,10 +385,10 @@ export class Set<T> {
 
   entries(): Iterator<[T, T]> {
     const read = (place: number): [T, T] => {
-      const value = elementAt(this.kept.list, place);
+      const value = elementAt(this.#kept.list, place);
       return [value, value];
     };
-    return new Entries<T, [T, T]>(this.kept, "Set Iterator", read);
+    return new Entries<T, [T, T]>(this.#kept, "Set Iterator", read);
   }
 
   keys(): Iterator<T> {
@@ -469,12 +469,12 @@ export class Set<T> {
   }
 
   isSupersetOf(other: SetLike<unknown>): boolean {
-    return this.size >= sizeOf(other) && this.agrees(other.keys(), true);
+    return this.size >= sizeOf(other) && this.#agrees(other.keys(), true);
   }
 
   isDisjointFrom(other: SetLike<unknown>): boolean {
     if (this.size > sizeOf(other)) {
-      return this.agrees(other.keys(), false);
+      return this.#agrees(other.keys(), false);
     }
     for (const value of this) {
       if (other.has(value)) {
@@ -485,7 +485,7 @@ export class Set<T> {
   }
 
   /** Whether this set has each of `keys`, or none of them; the first that says no closes them. */
-  private agrees(keys: Keyed<unknown>, has: boolean): boolean {
+  #agrees(keys: Keyed<unknown>, has: boolean): boolean {
     for (let step = keys.next(); step.done !== true; step = keys.next()) {
       if (this.has(step.value) !== has) {
         keys.return?.();
@@ -496,8 +496,8 @@ export class Set<T> {
   }
 
   values(): Iterator<T> {
-    return new Entries<T, T>(this.kept, "Set Iterator", (place) =>
-      elementAt(this.kept.list, place));
+    return new Entries<T, T>(this.#kept, "Set Iterator", (place) =>
+      elementAt(this.#kept.list, place));
   }
 
   [Symbol.iterator](): Iterator<T> {

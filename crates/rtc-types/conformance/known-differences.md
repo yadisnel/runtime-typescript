@@ -6,3 +6,8 @@ command `cargo xtask tsc-agree` reads the first column.
 | Test | Cause |
 | --- | --- |
 | `conformance/controlFlow/controlFlowIfStatement` | `JSON.parse` returns `unknown` and not `any` (019 FR-009, 003 FR-015), so its result is not assigned to another type before it is checked. |
+| `conformance/jsdoc/tsNoCheckForTypescript` | No comment turns the checker off (063, `contracts/api-fmt-lint.md`), so the errors of a file with `@ts-nocheck` are reported. |
+| `conformance/jsdoc/tsNoCheckForTypescriptComments1` | No comment turns the checker off (063, `contracts/api-fmt-lint.md`), so the errors of a file with `@ts-nocheck` are reported. |
+| `conformance/jsdoc/tsNoCheckForTypescriptComments2` | No comment turns the checker off (063, `contracts/api-fmt-lint.md`), so the errors of a file with `@ts-nocheck` are reported. |
+| `compiler/promiseTry` | No comment turns the checker off (063, `contracts/api-fmt-lint.md`), so the error on the line below a `@ts-expect-error` is reported. |
+| `compiler/unusedImportWithSpread` | No comment turns the checker off (063, `contracts/api-fmt-lint.md`), so the error on the line below a `@ts-ignore` is reported. |

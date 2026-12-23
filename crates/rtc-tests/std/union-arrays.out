@@ -1,1 +1,15 @@
-2 3 4 A B X Y | 8 T 9 10 U A B | 3 p null | 1+2+3+4+5 | A B | 7 | 2 3 4 | late | 40000 | 1,2,3;a,b;;x,y | 2 3 4 A B 
+0:number:1,1:number:2.5,2:number:3 1-2.5-3 3 2 3
+0:string:a,1:string:b a-b 2 1 b
+0:boolean:true,1:boolean:false true-false 2 1 false
+  0 0 undefined
+1|2
+x|y
+22 bb undefined
+true false -1 2
+true true 1 2
+none
+1+2
+p+q
+true 321
+true ba
+3 4

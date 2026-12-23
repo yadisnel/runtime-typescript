@@ -64,6 +64,24 @@ export function fromLength<T, U>(
   return out;
 }
 
+/** `new Array(…)` of its elements: one that has only a length does not compile (JD-007). */
+function made<Made>(...items: Made[]): Made[] {
+  return items;
+}
+export { made as new };
+
+/** `new Array(length).fill(value)`. */
+export function filled<Made>(length: number, value: Made): Made[] {
+  if (!(length >= 0 && length < 2 ** 32 && integer(length) === length)) {
+    throw new RangeError("Invalid array length");
+  }
+  const out: Made[] = [];
+  for (let index = 0; index < length; index += 1) {
+    out.push(value);
+  }
+  return out;
+}
+
 export function at<T>(self: readonly T[], place: number): T | undefined {
   const whole = integer(place);
   return self[whole < 0 ? self.length + whole : whole];

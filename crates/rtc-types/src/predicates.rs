@@ -93,7 +93,11 @@ impl Checker {
         let Some((symbol, ty)) = self.reference(subject) else { return Vec::new() };
         let Some(asked) = predicate.ty else { return Vec::new() };
         let kept = if truthy { self.narrowed_to(ty, asked, false) } else { self.narrowed_from(ty, asked, false) };
-        vec![(symbol, kept)]
+        // A value of a type without `undefined` comes from a chain that did not stop.
+        let is_there = truthy && asked != well_known::ERROR && !self.assignable(well_known::UNDEFINED, asked);
+        let mut facts = if is_there { self.chain_facts(subject) } else { Vec::new() };
+        facts.push((symbol, kept));
+        facts
     }
 
     /// What a call statement of an assertion function tells about the code after it.

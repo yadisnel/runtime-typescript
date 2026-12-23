@@ -274,7 +274,8 @@ impl Checker {
             return self.library_argument(declared, &names, 1).unwrap_or(well_known::ERROR);
         }
         if kind.is_async {
-            return self.library_argument(declared, &["Promise"], 0).unwrap_or(well_known::ERROR);
+            // Another type is TS1064, and what is returned still fits what awaiting it gives.
+            return self.library_argument(declared, &["Promise"], 0).unwrap_or_else(|| self.awaited(declared));
         }
         declared
     }
@@ -311,11 +312,12 @@ impl Checker {
 
     /// The type a `yield` of a generator declared to return `declared` must fit.
     pub(crate) fn yield_target(&mut self, kind: FunctionKind, declared: Option<TypeId>) -> Option<TypeId> {
-        let names = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };
-        declared.and_then(|d| {
-            self.library_argument(d, &names, 0)
-                .or_else(|| self.library_argument(d, &["Iterable", "IterableIterator"], 0))
-        })
+        let names = if kind.is_async {
+            ["AsyncGenerator", "AsyncIterator", "AsyncIterable", "AsyncIterableIterator"]
+        } else {
+            ["Generator", "Iterator", "Iterable", "IterableIterator"]
+        };
+        declared.and_then(|d| self.library_argument(d, &names, 0))
     }
 
     /// What iterating a value of a type that is no generator gives; none for one that cannot be iterated.

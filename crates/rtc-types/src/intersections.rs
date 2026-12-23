@@ -246,7 +246,7 @@ impl Interner {
     }
 
     /// Whether every member of a type has one value.
-    fn is_unit_type(&self, id: TypeId) -> bool {
+    pub(crate) fn is_unit_type(&self, id: TypeId) -> bool {
         self.members(id).into_iter().all(|m| {
             matches!(
                 self.get(m),

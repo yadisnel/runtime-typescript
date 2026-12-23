@@ -85,7 +85,10 @@ fn by_name(index: &HashMap<String, usize>, from: &str, specifier: &str) -> Optio
         let name = if joined.is_empty() { "index.ts".to_owned() } else { format!("{joined}/index.ts") };
         return index.get(&name).copied();
     }
-    let stem = joined.strip_suffix(".js").map_or_else(|| joined.to_owned(), |s| format!("{s}.ts"));
+    // `.mjs` and `.cjs` name the module compiled from a `.mts` or a `.cts`.
+    let written = [(".js", ".ts"), (".mjs", ".mts"), (".cjs", ".cts")];
+    let source = written.iter().find_map(|(built, own)| joined.strip_suffix(built).map(|s| format!("{s}{own}")));
+    let stem = source.unwrap_or_else(|| joined.to_owned());
     [stem.as_str(), joined]
         .iter()
         .flat_map(|base| EXTENSIONS.iter().map(move |extension| format!("{base}{extension}")))

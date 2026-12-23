@@ -1,6 +1,6 @@
 //! The walk that changes expressions meets every one, wherever it is.
 
-use rtc_swc::ast::{Decl, EmptyStmt, Expr, Lit, Number, Stmt};
+use rtc_swc::ast::{Class, Decl, EmptyStmt, Expr, Ident, Lit, Number, PrivateName, Stmt};
 use rtc_swc::common::DUMMY_SP;
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_syntax::walk::{Visit, walk_expr, walk_module};
@@ -150,4 +150,41 @@ fn one_expression_is_changed_alone() {
         }
     });
     assert!(matches!(value, Expr::Lit(Lit::Num(Number { value: 2.0, .. }))));
+}
+
+/// Writes down each private name with the classes around it.
+#[derive(Default)]
+struct PrivateNames {
+    around: Vec<String>,
+    found: Vec<String>,
+}
+
+impl Change for PrivateNames {
+    fn expr(&mut self, _expr: &mut Expr) {}
+
+    fn enter_class(&mut self, name: Option<&Ident>, class: &Class) {
+        let name = name.map_or("-", |name| &*name.sym);
+        self.around.push(format!("{name}{}", class.body.len()));
+    }
+
+    fn leave_class(&mut self) {
+        self.around.pop();
+    }
+
+    fn private_name(&mut self, name: &mut PrivateName) {
+        self.found.push(format!("{}#{}", self.around.join("."), name.name));
+    }
+}
+
+#[test]
+fn each_private_name_is_met_inside_its_class() {
+    let text = "export default class { #a = 1; accessor #b = 2; }
+        class C extends f(class { #c; }) { #d() { this.#e; o?.#f; #g in o; this.#h = 3; } }
+        const v = class N { static { class I { static #i; } this.#j; } };";
+    let mut module = parse_file(text.as_bytes(), FileKind::Ts).program.expect("the text parses");
+    let mut names = PrivateNames::default();
+    change_module(&mut module, &mut names);
+    let expected = "-2#a -2#b -1#c C1#d C1#e C1#f C1#g C1#h N1.I1#i N1#j";
+    assert_eq!(names.found.join(" "), expected);
+    assert!(names.around.is_empty());
 }
