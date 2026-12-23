@@ -1693,8 +1693,11 @@ impl Checker {
             return ty;
         }
         if has_context {
-            self.check_against(&assign.right, ty, assign.right.span(), false);
-            return ty;
+            // The default takes the place of `undefined`, unless it may be `undefined` itself.
+            let given = self.check_against(&assign.right, ty, assign.left.span(), false);
+            let is_object = matches!(crate::flow::unparenthesized(&assign.right), rtc_swc::ast::Expr::Object(_));
+            let stays = !is_object && self.types.members(given).contains(&well_known::UNDEFINED);
+            return if stays { ty } else { self.types.without_undefined(ty) };
         }
         self.default_value(&assign.left, &assign.right)
     }
