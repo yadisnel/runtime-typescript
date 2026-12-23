@@ -93,7 +93,10 @@ impl Checker {
                 BinaryOp::NotEqEq | BinaryOp::NotEq => self.equality(&binary.left, &binary.right, !truthy, binary.op),
                 BinaryOp::InstanceOf => {
                     let mut facts = if truthy { self.chain_facts(&binary.left) } else { Vec::new() };
-                    facts.extend(self.instance_test(&binary.left, &binary.right, truthy));
+                    match self.instance_facts(&binary.left, &binary.right, truthy) {
+                        Some(told) => facts.extend(told),
+                        None => facts.extend(self.instance_test(&binary.left, &binary.right, truthy)),
+                    }
                     facts
                 }
                 BinaryOp::In => self.in_test(&binary.left, &binary.right, truthy).into_iter().collect(),

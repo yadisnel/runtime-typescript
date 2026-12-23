@@ -381,11 +381,8 @@ impl<'p> Model<'p> {
     /// The names a computed key may have: the members of its literal type, or the well-known symbol it reads.
     #[must_use]
     pub fn key_names(&self, file: usize, key: &Expr) -> Vec<String> {
-        if let Expr::Member(member) = key
-            && let Expr::Ident(object) = member.obj.as_ref()
-            && &*object.sym == "Symbol"
-        {
-            return member_name(&member.prop).map(|name| format!("[Symbol.{name}]")).into_iter().collect();
+        if let Some(name) = symbol_key(key) {
+            return vec![name];
         }
         match peel(key) {
             Expr::Lit(Lit::Str(text)) => return vec![text.value.to_string_lossy().into_owned()],
@@ -455,9 +452,18 @@ pub fn super_name(prop: &SuperProp) -> Option<String> {
         SuperProp::Ident(name) => Some(name.sym.to_string()),
         SuperProp::Computed(computed) => match peel(&computed.expr) {
             Expr::Lit(Lit::Str(text)) => Some(text.value.to_string_lossy().into_owned()),
-            _ => None,
+            key => symbol_key(key),
         },
     }
+}
+
+/// The name of the member that a well-known symbol is the key of, as `[Symbol.iterator]`.
+#[must_use]
+pub fn symbol_key(key: &Expr) -> Option<String> {
+    let Expr::Member(member) = peel(key) else { return None };
+    let Expr::Ident(object) = member.obj.as_ref() else { return None };
+    let name = (&*object.sym == "Symbol").then(|| member_name(&member.prop))??;
+    Some(format!("[Symbol.{name}]"))
 }
 
 /// The names the key of a pattern may be: one, or for a computed key the ones of its literal type.

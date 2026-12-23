@@ -179,8 +179,10 @@ fn protocols(model: &Model<'_>) -> BTreeSet<Protocol> {
         "toString" | "valueOf" | "toJSON" | "[Symbol.toPrimitive]" => Some(Protocol::Convert),
         "[Symbol.iterator]" | "[Symbol.asyncIterator]" => Some(Protocol::Iterate),
         "then" => Some(Protocol::Settle),
-        // The text of an error reads them.
-        "name" | "message" if f.kind == FunctionKind::Getter && f.class.is_some() => Some(Protocol::Convert),
+        // The text of an error or of an object reads them.
+        "name" | "message" | "[Symbol.toStringTag]" if f.kind == FunctionKind::Getter && f.class.is_some() => {
+            Some(Protocol::Convert)
+        }
         _ if f.is_generator => Some(Protocol::Iterate),
         _ if f.kind == FunctionKind::Getter && f.class.is_none() => Some(Protocol::Copy),
         _ => None,
