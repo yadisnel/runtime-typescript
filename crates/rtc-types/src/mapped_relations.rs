@@ -105,6 +105,11 @@ impl Interner {
         self.templates.get(&id)
     }
 
+    /// Whether `id` is a mapped type that waits and gives each key a type that names none of `params`.
+    pub(crate) fn is_same_for_any_key(&self, id: TypeId, params: &[u32]) -> bool {
+        self.template(id).is_some_and(|given| given.name.is_none() && !self.mentions_any(given.value, params))
+    }
+
     /// Records what the mapped type `id` gives for any of its keys.
     pub fn set_template(&mut self, id: TypeId, template: Template) {
         self.templates.insert(id, template);

@@ -487,7 +487,12 @@ impl Checker {
         for arg in args {
             places.push(types.len());
             if is_function(&arg.expr) {
-                types.push(well_known::ERROR);
+                let known = if given.is_empty() {
+                    self.early_argument(signature, types.len(), &arg.expr)
+                } else {
+                    well_known::ERROR
+                };
+                types.push(known);
                 continue;
             }
             let param = signature.params.get(types.len()).or_else(|| signature.params.last().filter(|p| p.rest));

@@ -183,8 +183,19 @@ impl Checker {
     pub(crate) fn contextual_property(&mut self, expected: TypeId, name: &str) -> Option<TypeId> {
         let expected = self.types.expand(expected);
         let found: Vec<TypeId> =
-            self.types.members(expected).into_iter().filter_map(|m| self.property(m, name)).collect();
+            self.types.members(expected).into_iter().filter_map(|m| self.contextual_member(m, name)).collect();
         if found.is_empty() { None } else { Some(self.types.union(&found)) }
+    }
+
+    /// What the member `expected` of a context says of the property `name`; a mapped type that waits says it of any key.
+    fn contextual_member(&mut self, expected: TypeId, name: &str) -> Option<TypeId> {
+        if let Some(template) = self.types.template(expected).filter(|template| template.name.is_none()) {
+            let (key, value) = (template.key, template.value);
+            let name = self.types.intern(Type::StringLiteral(name.to_owned()));
+            let ty = self.types.substitute(value, &[(key, name)]);
+            return Some(self.settle(ty));
+        }
+        self.property(expected, name)
     }
 
     /// The members of the union `expected` that take a text where `object` has a template, and `undefined` where it leaves
