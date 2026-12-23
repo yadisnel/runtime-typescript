@@ -888,7 +888,7 @@ impl Checker {
         match (self.types.get(shape), self.types.get(source)) {
             (Type::Instance { generic: a, .. }, Type::Instance { generic: b, .. }) if a == b => true,
             (Type::Instance { generic, .. }, _) if self.is_thenable_generic(*generic) => {
-                self.promised(source).is_some()
+                self.promised(source).is_some() || self.is_thenable(source)
             }
             // An iterable is read by what it yields.
             (Type::Instance { generic, .. }, _) if self.is_iterable_generic(*generic) => self.iterable(source),
