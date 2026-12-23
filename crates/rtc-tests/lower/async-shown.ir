@@ -123,23 +123,23 @@ module "rt:lang/globals.ts"
 file "rt:lang/globals.ts"
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
-fn @"rt:lang/globals.ts#String<number>"(v0: f64) -> str span("rt:lang/globals.ts":53:8) {
+fn @"rt:lang/globals.ts#String<number>"(v0: f64) -> str span("rt:lang/globals.ts":58:8) {
     local value v0
 block0:
-    v1 = iconst.i32 10 span(54:10)
+    v1 = iconst.i32 10 span(59:10)
     v2 = iconst.i8 1
     v3 = call_runtime rt_number_to_string(v0, v1, v2)
-    return v3 span(54:3)
+    return v3 span(59:3)
 }
 
-fn @"rt:lang/globals.ts#String<boolean>"(v0: i1) -> str span("rt:lang/globals.ts":53:8) {
+fn @"rt:lang/globals.ts#String<boolean>"(v0: i1) -> str span("rt:lang/globals.ts":58:8) {
     local value v0
 block0:
-    branch v0, block2, block3 span(54:10)
+    branch v0, block2, block3 span(59:10)
 block1(v1: str):
-    return v1 span(54:3)
+    return v1 span(59:3)
 block2:
-    v2 = strconst "true" span(54:10)
+    v2 = strconst "true" span(59:10)
     jump block1(v2)
 block3:
     v3 = strconst "false"

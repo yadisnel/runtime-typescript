@@ -190,7 +190,7 @@ block0:
     return v3 span(29:3)
 }
 
-fn @"rt:lang/array.ts#indexOf<object>"(v0: array<ptr>, v1: ptr, v2: union<0>) -> f64 span("rt:lang/array.ts":239:8) {
+fn @"rt:lang/array.ts#indexOf<object>"(v0: array<ptr>, v1: ptr, v2: union<0>) -> f64 span("rt:lang/array.ts":257:8) {
     local self v0
     local value v1
     local from v2
@@ -199,43 +199,43 @@ fn @"rt:lang/array.ts#indexOf<object>"(v0: array<ptr>, v1: ptr, v2: union<0>) ->
     local index v18
     local index v12
 block0:
-    v3 = array_len v0 span(240:18)
+    v3 = array_len v0 span(258:18)
     v4 = sitof.f64 v3
-    v5 = union_tag v2 span(241:20)
+    v5 = union_tag v2 span(259:20)
     v6 = iconst.i32 1
     v7 = icmp.eq v5, v6
     branch v7, block1, block2
 block1:
-    v8 = fconst.f64 0.0 span(241:41)
-    jump block3(v8) span(241:20)
+    v8 = fconst.f64 0.0 span(259:41)
+    jump block3(v8) span(259:20)
 block2:
-    v9 = union_payload v2, 0 span(241:54)
-    v10 = call @"rt:lang/array.ts#position"(v9, v4) span(241:45)
-    jump block3(v10) span(241:20)
+    v9 = union_payload v2, 0 span(259:54)
+    v10 = call @"rt:lang/array.ts#position"(v9, v4) span(259:45)
+    jump block3(v10) span(259:20)
 block3(v11: f64):
-    jump block4(v11) span(241:3)
+    jump block4(v11) span(259:3)
 block4(v12: f64):
-    v13 = fcmp.lt v12, v4 span(241:69)
-    branch v13, block5, block7 span(241:3)
+    v13 = fcmp.lt v12, v4 span(259:69)
+    branch v13, block5, block7 span(259:3)
 block5:
-    v14 = ftosi.i64 v12 span(242:9)
+    v14 = ftosi.i64 v12 span(260:9)
     v15 = load_elem v0, v14
     v16 = icmp.eq v15, v1
-    branch v16, block8, block9 span(242:5)
+    branch v16, block8, block9 span(260:5)
 block6:
-    v17 = fconst.f64 1.0 span(241:94)
-    v18 = fadd v12, v17 span(241:85)
-    jump block4(v18) span(241:3)
+    v17 = fconst.f64 1.0 span(259:94)
+    v18 = fadd v12, v17 span(259:85)
+    jump block4(v18) span(259:3)
 block7:
-    v19 = fconst.f64 1.0 span(246:11)
-    v20 = fneg v19 span(246:10)
-    return v20 span(246:3)
+    v19 = fconst.f64 1.0 span(264:11)
+    v20 = fneg v19 span(264:10)
+    return v20 span(264:3)
 block8:
-    return v12 span(243:7)
+    return v12 span(261:7)
 block9:
-    jump block10 span(242:5)
+    jump block10 span(260:5)
 block10:
-    jump block6 span(241:3)
+    jump block6 span(259:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {

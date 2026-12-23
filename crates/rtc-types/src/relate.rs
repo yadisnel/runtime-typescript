@@ -298,38 +298,6 @@ impl Relations {
         None
     }
 
-    /// An object whose property is a union of literals (`{ flag: boolean }`) fits a union of objects when each
-    /// object it stands for, one per literal of that property, fits it (`{ flag: true } | { flag: false }`), as the
-    /// official compiler relates discriminated unions.
-    fn fits_by_discriminant(&mut self, types: &mut Interner, source: TypeId, from: &Type, target: TypeId) -> bool {
-        let Type::Object { properties, calls } = from else { return false };
-        if !calls.is_empty() {
-            return false;
-        }
-        for (i, property) in properties.iter().enumerate() {
-            let literals = match types.get(property.ty) {
-                Type::Boolean => {
-                    vec![types.intern(Type::BooleanLiteral(true)), types.intern(Type::BooleanLiteral(false))]
-                }
-                Type::Union(members) if members.len() <= DISCRIMINANT_LIMIT => members.clone(),
-                _ => continue,
-            };
-            if !literals.iter().all(|l| is_unit(types.get(*l))) {
-                continue;
-            }
-            let fits = literals.iter().all(|literal| {
-                let mut narrowed = properties.clone();
-                narrowed[i] = Property { ty: *literal, ..narrowed[i].clone() };
-                let part = types.intern(Type::Object { properties: narrowed, calls: Vec::new() });
-                part != source && self.assignable(types, part, target)
-            });
-            if fits {
-                return true;
-            }
-        }
-        false
-    }
-
     fn object_to_object(
         &mut self,
         types: &mut Interner,
@@ -750,14 +718,6 @@ fn symbol_member(types: &mut Interner, name: &str) -> Option<TypeId> {
         "[Symbol.toStringTag]" => Some(well_known::STRING),
         _ => crate::builtins::object_member(types, name),
     }
-}
-
-/// How many values a discriminant property may have for an object to be related member by member.
-const DISCRIMINANT_LIMIT: usize = 25;
-
-/// Whether a type has one value: a literal or an enum member.
-fn is_unit(ty: &Type) -> bool {
-    matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
 }
 
 /// The type of the elements of an object that has the members of an array, those that write it too unless the array

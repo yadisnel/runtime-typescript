@@ -136,12 +136,12 @@ struct Inherited {
 
 /// The members a class declares, before its base's are added.
 #[derive(Default)]
-struct Members {
+pub(crate) struct Members {
     instance: Vec<Property>,
     statics: Vec<Property>,
-    construct: Option<Vec<Parameter>>,
+    pub(crate) construct: Option<Vec<Parameter>>,
     /// The parameters of the constructors without a body, before the one that has it.
-    overloads: Vec<Vec<Parameter>>,
+    pub(crate) overloads: Vec<Vec<Parameter>>,
     abstracts: Vec<String>,
     implemented: Vec<String>,
 }
@@ -250,7 +250,7 @@ impl Checker {
     }
 
     /// Whether the `extends` clause of `class` gives as many type arguments as its base takes.
-    fn fits_base(&self, class: &Class, base: u32) -> bool {
+    pub(crate) fn fits_base(&self, class: &Class, base: u32) -> bool {
         if self.classes[base as usize].library.is_some() {
             return true;
         }
@@ -295,7 +295,7 @@ impl Checker {
         let Inherited { instance, statics, mut abstracts, base_arguments, .. } = inherited;
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
-        let instance = self.with_declared(id, with_own(instance, members.instance));
+        let instance = self.with_declared((id, &mut abstracts), with_own(instance, members.instance));
         let mut statics = with_own(statics, members.statics);
         statics.sort_by(|a, b| a.name.cmp(&b.name));
         let open = self.types.object(instance, Vec::new());
@@ -328,8 +328,14 @@ impl Checker {
     }
 
     /// The members `instance` of the class `id` with those that an interface of its name adds, and its own mark.
-    fn with_declared(&mut self, id: u32, mut instance: Vec<Property>) -> Vec<Property> {
+    /// None of the members added is one of `abstracts` after that.
+    fn with_declared(
+        &mut self,
+        (id, abstracts): (u32, &mut Vec<String>),
+        mut instance: Vec<Property>,
+    ) -> Vec<Property> {
         for added in self.class_interface_members(id) {
+            abstracts.retain(|name| *name != added.name);
             if instance.iter().all(|p| p.name != added.name) {
                 instance.push(added);
             }
@@ -626,7 +632,7 @@ impl Checker {
     }
 
     /// A constructor: its parameters make the construct signature, its parameter properties are fields.
-    fn constructor_member(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor, out: &mut Members) {
+    pub(crate) fn constructor_member(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor, out: &mut Members) {
         let mut params = Vec::new();
         for param in &constructor.params {
             match param {
@@ -703,7 +709,8 @@ impl Checker {
     }
 
     fn constructor_parameter(&mut self, pat: &Pat) -> Parameter {
-        self.parameter(pat, None)
+        let taken = self.parameter(pat, None);
+        self.shaped_parameter(pat, taken)
     }
 
     /// The literal type of an initializer that is a literal (a negated number included).

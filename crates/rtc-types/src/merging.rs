@@ -114,6 +114,7 @@ impl Checker {
             let same: Vec<TsInterfaceDecl> =
                 items.iter().filter_map(interface_of).filter(|i| i.id.sym == class.ident.sym).cloned().collect();
             if !same.is_empty() {
+                self.check_merged_members(Some(&class.class), &same.iter().collect::<Vec<_>>());
                 let class = (&class.ident, class.class.type_params.as_deref());
                 let interfaces = same.iter().map(|i| (&i.id, i.type_params.as_deref()));
                 self.check_merged_type_params(&[class].into_iter().chain(interfaces).collect::<Vec<_>>());
@@ -143,6 +144,11 @@ impl Checker {
         self.declared.class_interfaces.get(&id).into_iter().flatten().flat_map(method_names).collect()
     }
 
+    /// Whether an interface of class `id`'s name extends another type.
+    pub(crate) fn merged_interface_extends(&self, id: u32) -> bool {
+        self.declared.class_interfaces.get(&id).into_iter().flatten().any(|interface| !interface.extends.is_empty())
+    }
+
     /// Whether an interface adds its members to a class of its list.
     pub(crate) fn joins_class(&self, interface: &TsInterfaceDecl) -> bool {
         let lo = interface.id.span.lo;
@@ -170,6 +176,7 @@ impl Checker {
             }
         }
         for group in groups.into_iter().filter(|g| g.len() > 1) {
+            self.check_merged_members(None, &group);
             // Declarations of different type parameters do not merge (TS2428): each keeps its own.
             let parameters: Vec<Declared> = group.iter().map(|i| (&i.id, i.type_params.as_deref())).collect();
             if !self.check_merged_type_params(&parameters) {
@@ -350,6 +357,15 @@ impl Checker {
         (clauses, own)
     }
 
+    /// What a property gives when it is read: `undefined` too when it is optional.
+    fn read_type(&mut self, property: &Property) -> TypeId {
+        if property.optional {
+            self.types.union(&[property.ty, crate::intern::well_known::UNDEFINED])
+        } else {
+            property.ty
+        }
+    }
+
     /// TS2717 at each property of a later declaration of an interface that an earlier one declares with another
     /// type.
     pub(crate) fn check_redeclared_properties(&mut self, interface: &TsInterfaceDecl) {
@@ -365,13 +381,37 @@ impl Checker {
                 declared.extend(properties);
             }
         }
+        self.check_same_types(&declared, &earlier, interface);
+    }
+
+    /// TS2717 at each property of the interfaces of class `id`'s name that the class declares with another type.
+    pub(crate) fn check_class_redeclared(&mut self, id: u32, class: &rtc_swc::ast::Class) {
+        let Some(interfaces) = self.declared.class_interfaces.get(&id).cloned() else { return };
+        let own: Vec<String> = class.body.iter().filter_map(crate::member_merges::property_name).collect();
+        let Type::Object { properties, .. } = self.types.get(self.classes[id as usize].instance).clone() else {
+            return;
+        };
+        self.check_merged_bases(id, &interfaces);
+        let declared: Vec<Property> = properties.into_iter().filter(|p| own.contains(&p.name)).collect();
+        for interface in &interfaces {
+            self.check_same_types(&declared, &[], interface);
+        }
+    }
+
+    /// TS2717 at each property of `interface` that has another type in `declared`, the properties of the declarations
+    /// before it, of which `earlier` are interfaces.
+    fn check_same_types(&mut self, declared: &[Property], earlier: &[TsInterfaceDecl], interface: &TsInterfaceDecl) {
         let ty = self.object_type(&interface.body.body, true);
         let Type::Object { properties: mine, .. } = self.types.get(ty).clone() else { return };
         for member in &interface.body.body {
             let TsTypeElement::TsPropertySignature(signature) = member else { continue };
             let Some(name) = signature_name(signature) else { continue };
-            let Some(first) = declared.iter().find(|p| p.name == name).map(|p| p.ty) else { continue };
-            let Some(here) = mine.iter().find(|p| p.name == name).map(|p| p.ty) else { continue };
+            // A method of the name is TS2300 at both.
+            if earlier.iter().any(|declaration| method_names(declaration).contains(&name)) {
+                continue;
+            }
+            let Some(first) = declared.iter().find(|p| p.name == name).map(|p| self.read_type(p)) else { continue };
+            let Some(here) = mine.iter().find(|p| p.name == name).map(|p| self.read_type(p)) else { continue };
             // `unique symbol`, which reads as `symbol`, is a type of its own at each declaration.
             let earlier_unique = earlier.iter().any(|d| declares_unique(&d.body.body, &name));
             let unique = earlier_unique || declares_unique(&interface.body.body, &name);
