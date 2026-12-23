@@ -428,7 +428,9 @@ fn convert(op: ConvertOp, from: &Type, to: &Type) -> Typed<Type> {
             let held = matches!((from, to), (Type::Str | Type::Null | Type::Undefined, Type::Ptr));
             // The environment and the address of the code of a closure.
             let parts = matches!((from, to), (Type::Closure(_), Type::Ptr | Type::I64));
-            closures || parts || held || (from.is_object() && to.is_object())
+            // The bits of an integer, with a sign or without.
+            let bits = matches!(widths, (Some(a), Some(b)) if a == b);
+            closures || bits || parts || held || (from.is_object() && to.is_object())
         }
     };
     ensure(fits, || format!("`{}` does not convert {from} to {to}", op.name()))?;

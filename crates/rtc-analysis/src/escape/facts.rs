@@ -135,6 +135,23 @@ impl Facts {
         self.stored.contains(name)
     }
 
+    /// Whether `JSON.stringify` may run code of the program: a `toJSON` or a getter of an object literal.
+    #[must_use]
+    pub fn runs_in_json(&self, model: &Model<'_>) -> bool {
+        let name = "toJSON";
+        let is_method = !self.methods(model, None, name, FunctionKind::Method).is_empty();
+        is_method || self.is_stored(name) || !self.held_accessors.is_empty()
+    }
+
+    /// The getters of the classes that have objects.
+    #[must_use]
+    pub fn getters(&self, model: &Model<'_>) -> Vec<FunctionId> {
+        let ancestors = self.instantiated.iter().flat_map(|class| model.ancestry(*class));
+        let methods = ancestors.filter_map(|class| model.classes[class].as_ref()).flat_map(|info| &info.methods);
+        let getters = methods.filter(|method| method.kind == FunctionKind::Getter && !method.is_static);
+        getters.filter_map(|method| method.function).collect::<BTreeSet<_>>().into_iter().collect()
+    }
+
     /// Whether `name` is an accessor of some class or literal.
     #[must_use]
     pub fn is_accessor(&self, name: &str) -> bool {

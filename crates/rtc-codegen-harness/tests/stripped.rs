@@ -101,7 +101,8 @@ fn check(target: Target) {
                 // The table looks for the distance from its own bytes.
                 let distance = (start + u64::from(row.offset)).wrapping_sub(address);
                 let at = bytes.as_ptr().addr().wrapping_add(usize::try_from(distance).expect("64 bits"));
-                let place = table.find(at).expect("a place");
+                let mut frames = table.find(at).expect("a place");
+                let place = frames.next().expect("a frame");
                 assert_eq!(place.function, frame(&function.symbol).text);
                 assert_eq!(
                     (place.file, place.line, place.column),

@@ -53,6 +53,7 @@ interface Date {
 interface DateConstructor {
   new (value: number | string | Date): Date;
   new (): Date;
+  new (value: number | string): Date;
   new (year: number, monthIndex: number, date?: number, hours?: number, minutes?: number, seconds?: number, ms?: number): Date;
   (): string;
   readonly prototype: Date;
@@ -129,7 +130,7 @@ interface Map<K, V> {
   forEach(callbackfn: (value: V, key: K, map: Map<K, V>) => void, thisArg?: any): void;
   get(key: K): V | undefined;
   has(key: K): boolean;
-  set(key: K, value: V): Map<K, V>;
+  set(key: K, value: V): this;
   readonly size: number;
   entries(): MapIterator<[K, V]>;
   keys(): MapIterator<K>;
@@ -138,8 +139,9 @@ interface Map<K, V> {
 }
 interface MapConstructor {
   readonly [Symbol.species]: any;
-  new <K = any, V = any>(entries?: Iterable<readonly [K, V]> | null): Map<K, V>;
-  new <K = any, V = any>(entries?: readonly (readonly [K, V])[] | null): Map<K, V>;
+  new (): Map<any, any>;
+  new <K, V>(entries?: Iterable<readonly [K, V]> | null): Map<K, V>;
+  new <K, V>(entries?: readonly (readonly [K, V])[] | null): Map<K, V>;
   readonly prototype: Map<any, any>;
   groupBy<K, T>(items: Iterable<T>, keySelector: (item: T, index: number) => K): Map<K, T[]>;
 }
@@ -162,7 +164,7 @@ interface ReadonlySetLike<T> {
 }
 interface Set<T> {
   readonly [Symbol.toStringTag]: string;
-  add(value: T): Set<T>;
+  add(value: T): this;
   clear(): void;
   delete(value: T): boolean;
   forEach(callbackfn: (value: T, value2: T, set: Set<T>) => void, thisArg?: any): void;
@@ -259,11 +261,10 @@ interface IteratorObject<T, TReturn = unknown, TNext = unknown> {
   find(predicate: (value: T, index: number) => unknown): T | undefined;
 }
 interface IteratorConstructor {
-  new <T, TResult = undefined, TNext = unknown>(): IteratorObject<T, TResult, TNext>;
   readonly prototype: IteratorObject<any, any, any>;
   from<T>(value: Iterator<T, unknown, undefined> | Iterable<T, unknown, undefined>): IteratorObject<T, undefined, unknown>;
 }
-declare var Iterator: IteratorConstructor;
+declare var Iterator: IteratorConstructor & (abstract new <T, TResult = undefined, TNext = unknown>() => IteratorObject<T, TResult, TNext>);
 interface ArrayIterator<T> extends IteratorObject<T, undefined, unknown> {
   [Symbol.iterator](): ArrayIterator<T>;
 }

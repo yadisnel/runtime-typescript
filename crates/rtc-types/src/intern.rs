@@ -754,15 +754,22 @@ impl Interner {
         }
     }
 
-    /// Makes the object that a `generic` without parameters stands for, which is what expanding it gives, an instance of
-    /// it, before it has another body.
+    /// Makes the body of `generic`, which has no type parameters, the name of the type: that object is what the types
+    /// that name it have.
     pub(crate) fn close_body(&mut self, generic: u32) {
-        if !self.generic_params(generic).is_empty() {
-            return;
-        }
         let body = self.generic_body(generic);
-        let object = std::mem::replace(&mut self.types[body.0 as usize], Type::Instance { generic, args: Vec::new() });
-        self.ids.remove(&object);
+        if matches!(self.get(body), Type::Object { .. }) {
+            let named = Type::Instance { generic, args: Vec::new() };
+            let object = std::mem::replace(&mut self.types[body.0 as usize], named);
+            self.ids.remove(&object);
+        }
+    }
+
+    /// The properties of `ty` when it is an object.
+    pub(crate) fn object_properties(&mut self, ty: TypeId) -> Option<Vec<Property>> {
+        let object = self.expand(ty);
+        let Type::Object { properties, .. } = self.get(object) else { return None };
+        Some(properties.clone())
     }
 
     /// Forgets the instances the objects `types` come from.
@@ -776,6 +783,15 @@ impl Interner {
     #[must_use]
     pub(crate) fn opened_from(&self, ty: TypeId) -> Option<(u32, &[TypeId])> {
         self.opened.get(&ty)?.as_ref().map(|(generic, args)| (*generic, args.as_slice()))
+    }
+
+    /// The generic type that `ty` is an instance of, with its type arguments, also once it was expanded.
+    pub(crate) fn reference_of(&self, ty: TypeId) -> Option<(u32, Vec<TypeId>)> {
+        match self.get(ty) {
+            Type::Instance { generic, args } => Some((*generic, args.clone())),
+            Type::Object { .. } => self.opened_from(ty).map(|(generic, args)| (generic, args.to_vec())),
+            _ => None,
+        }
     }
 
     /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
@@ -815,6 +831,17 @@ impl Interner {
         let Some(arguments) = self.origins.get(&from).cloned() else { return };
         let given = arguments.map(|own| own.into_iter().map(|(p, ty)| (p, self.substitute(ty, map))).collect());
         self.record_origin(to, given);
+    }
+
+    /// Notes that `to`, what `from` is with the types of `map`, comes from the instance `from` does, with its type
+    /// arguments given those types.
+    fn carry_opened(&mut self, from: TypeId, to: TypeId, map: &[(u32, TypeId)]) {
+        if from == to {
+            return;
+        }
+        let Some((generic, arguments)) = self.opened.get(&from).cloned().flatten() else { return };
+        let given = arguments.into_iter().map(|ty| self.substitute(ty, map)).collect();
+        self.record_opened(to, generic, given);
     }
 
     /// What the alias or the generic type `id` instantiates stands for, one step down.
@@ -921,6 +948,11 @@ impl Interner {
         self.defaults.insert(param, default);
     }
 
+    /// Takes the default of type parameter `param` away.
+    pub(crate) fn forget_type_default(&mut self, param: u32) {
+        self.defaults.remove(&param);
+    }
+
     /// The constraint of type parameter `param`, if it has one.
     #[must_use]
     pub fn constraint(&self, param: u32) -> Option<TypeId> {
@@ -980,6 +1012,7 @@ impl Interner {
         };
         self.name_instance(id, result, map);
         self.carry_origin(id, result, map);
+        self.carry_opened(id, result, map);
         self.instances.insert(key, result);
         result
     }

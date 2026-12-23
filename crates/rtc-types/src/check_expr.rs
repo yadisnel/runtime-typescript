@@ -384,6 +384,21 @@ impl Checker {
         well_known::ERROR
     }
 
+    /// Whether a read of `name` here runs before its declaration.
+    pub(crate) fn is_early_read(&self, name: &str) -> bool {
+        self.lookup(name).is_some_and(|index| !self.symbols[index].reached && !self.runs_later(index))
+    }
+
+    /// Whether the code being checked runs after the scope of the symbol `index` is whole: in a function called later,
+    /// or in the value of an instance field.
+    fn runs_later(&self, index: usize) -> bool {
+        let symbol = &self.symbols[index];
+        let out_of_turn = self.declared.late_marks.is_some() && symbol.depth <= self.declared.late_depth;
+        out_of_turn
+            || self.declared.field_scopes.iter().any(|scope| symbol.depth < *scope)
+            || self.returns.iter().any(|function| symbol.depth < function.scope && function.runs != BodyRuns::Here)
+    }
+
     /// A read of a class, an enum, a `let` or a `const` that runs before its declaration.
     fn report_early_read(&mut self, ident: &Ident, index: usize) {
         let name: &str = &ident.sym;
@@ -411,10 +426,20 @@ impl Checker {
         }
     }
 
+    /// The type of the value that the shorthand property `ident` takes, a read of that name.
+    pub(crate) fn shorthand_type(&mut self, ident: &Ident) -> TypeId {
+        let ty = self.read_name(ident);
+        self.ir.expression(self.file, &Expr::Ident(ident.clone()), ty);
+        ty
+    }
+
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
     /// suggestion), and `type::unassigned` when a `let` is read before every path assigns it (TS2454).
     pub fn read_name(&mut self, ident: &Ident) -> TypeId {
         let name: &str = &ident.sym;
+        if let Some(ty) = self.later_parameter(ident) {
+            return ty;
+        }
         let Some(index) = self.lookup(name) else {
             return self.unbound_name(ident);
         };
@@ -437,8 +462,7 @@ impl Checker {
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
         // The body of a function called where it is written runs there.
-        let runs_later = late
-            || self.returns.iter().any(|function| symbol.depth < function.scope && function.runs != BodyRuns::Here);
+        let runs_later = self.runs_later(index);
         if !symbol.reached && !runs_later && !in_types {
             self.report_early_read(ident, index);
             let symbol = &self.symbols[index];
@@ -643,6 +667,7 @@ impl Checker {
                 };
                 if found.is_some() {
                     self.check_access(object, name);
+                    self.check_abstract_read(&member.obj, &name.sym, name.span);
                     self.check_field_order(member, name);
                     self.record_method_receiver(member, object, &name.sym);
                 }
@@ -668,7 +693,7 @@ impl Checker {
                     return well_known::ERROR;
                 }
                 self.check_tuple_indexes(object, index, computed.expr.span());
-                if matches!(crate::flow::unparenthesized(&member.obj), Expr::Object(_))
+                if matches!(crate::flow::unparenthesized(&member.obj), Expr::Object(literal) if self.has_known_keys(literal))
                     && let Some(ty) = self.literal_element(object, index, member.span)
                 {
                     return ty;
@@ -719,7 +744,7 @@ impl Checker {
 
     /// The type of `object[index]`: an element of a tuple at a literal index, or an array or string element that
     /// may be `undefined` (`noUncheckedIndexedAccess`).
-    fn indexed(&mut self, object: TypeId, index: TypeId, at: Span) -> TypeId {
+    pub(crate) fn indexed(&mut self, object: TypeId, index: TypeId, at: Span) -> TypeId {
         // A numeric enum's object reads a member's name by its value.
         if self.numeric_enum_objects.contains(&object)
             && matches!(self.types.get(index), Type::Number | Type::NumberLiteral(_))
@@ -758,6 +783,7 @@ impl Checker {
                 known if known != object => self.indexed(known, index, at),
                 _ => well_known::ERROR,
             },
+            Type::Union(members) => self.indexed_union(&members, index, at),
             _ => well_known::ERROR,
         }
     }
@@ -1118,7 +1144,11 @@ impl Checker {
             }
             return given;
         }
-        let resolved = self.resolved_callee(callee);
+        let expanded = self.types.expand(callee_type);
+        let resolved = match self.types.get(expanded) {
+            Type::Union(_) => crate::ir::Callee::Union { signature: apparent },
+            _ => self.resolved_callee(callee),
+        };
         self.ir.call(self.file, span, resolved);
         let given = std::mem::take(&mut self.call_type_args);
         let return_context = self.call_expected.take();
@@ -1503,6 +1533,8 @@ impl Checker {
         let union = self.declared.union_context.take();
         let mut keys = crate::literal_keys::WrittenKeys::default();
         let mut overwritten: Vec<(String, Span)> = Vec::new();
+        let mut excess: Option<(String, Span)> = None;
+        let mut misfits = false;
         for (position, prop) in object.props.iter().enumerate() {
             let prop = match prop {
                 PropOrSpread::Spread(spread) => {
@@ -1522,27 +1554,30 @@ impl Checker {
             self.duplicate_key(prop, &mut keys);
             // The last property of a name is the one the literal has: only its value is held against the target.
             if is_overwritten(&name, prop, &object.props[position + 1..]) {
-                if let Supplied::Value(value) | Supplied::Computed(value) = value {
-                    self.check_expr(value, wanted_property(properties, &name).map(|wanted| wanted.ty));
-                }
+                self.check_overwritten(value, wanted_property(properties, &name));
                 overwritten.push((name.clone(), key_span));
                 seen.push(name);
                 continue;
             }
             if !self.lacks_context(union, &name, value) {
                 let reported = self.diagnostics.len();
-                self.elaborate_property(&name, key_span, value, properties, target);
-                self.repeat_misfit(reported, key_span, overwritten.iter().filter(|(key, _)| *key == name));
+                if self.elaborate_property(&name, key_span, value, properties) {
+                    misfits |= self.has_misfit(reported, key_span, value);
+                    self.repeat_misfit(reported, key_span, overwritten.iter().filter(|(key, _)| *key == name));
+                } else {
+                    excess.get_or_insert((name.clone(), key_span));
+                }
             }
             seen.push(name);
         }
-        // A property the target does not know is the only error the official compiler gives for the literal.
-        if seen.iter().any(|name| wanted_property(properties, name).is_none()) {
+        if let Some((name, key)) = excess {
+            if !misfits {
+                self.report_excess(&name, key, target);
+            }
             return;
         }
         if !open {
-            seen.extend(spread_names);
-            self.report_missing_property(properties, &seen, target, at);
+            self.report_missing_property(properties, (seen, spread_names), target, at);
         }
     }
 
@@ -1560,6 +1595,28 @@ impl Checker {
         false
     }
 
+    /// Whether what was reported from `reported` on says that the property at `key`, whose value is `value`, does not fit:
+    /// an error in the body of a function is its own.
+    fn has_misfit(&self, reported: usize, key: Span, value: Supplied<'_>) -> bool {
+        let has_body = match value {
+            Supplied::Value(Expr::Arrow(arrow)) => matches!(*arrow.body, ArrowFunctionBody::FunctionBody(_)),
+            Supplied::Value(Expr::Fn(_)) => true,
+            _ => false,
+        };
+        self.diagnostics[reported..].iter().any(|error| {
+            [codes::NOT_ASSIGNABLE, codes::EXCESS_PROPERTY].contains(&error.code)
+                && (!has_body || error.start == crate::binder::offset(key.lo))
+        })
+    }
+
+    /// TS2353 at the first property of a literal, called `name`, that `target` does not know.
+    pub(crate) fn report_excess(&mut self, name: &str, key: Span, target: TypeId) {
+        let shown = self.types.display(target);
+        let message =
+            format!("Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'.");
+        self.report(codes::EXCESS_PROPERTY, key, message);
+    }
+
     /// Repeats the misfit reported from `reported` on at the key `at` of a property at the keys of the ones it overwrites.
     fn repeat_misfit<'k>(&mut self, reported: usize, at: Span, overwritten: impl Iterator<Item = &'k (String, Span)>) {
         let is_misfit = |error: &&crate::Diagnostic| {
@@ -1574,13 +1631,35 @@ impl Checker {
         }
     }
 
-    /// The first of `properties` that a literal must have and does not, among those `seen`.
-    fn report_missing_property(&mut self, properties: &[Property], seen: &[String], target: TypeId, at: Span) {
+    /// The value of a property that a later one of its name replaces, checked where the target wants `wanted`.
+    fn check_overwritten(&mut self, value: Supplied<'_>, wanted: Option<&Property>) {
+        if let Supplied::Value(value) | Supplied::Computed(value) = value {
+            self.check_expr(value, wanted.map(|wanted| wanted.ty));
+        }
+    }
+
+    /// The first of `properties` that a literal must have and does not, among those it writes, `seen`, and those its
+    /// spreads bring; none when it writes one the target does not know, which is said instead.
+    fn report_missing_property(
+        &mut self,
+        properties: &[Property],
+        (mut seen, spread): (Vec<String>, Vec<String>),
+        target: TypeId,
+        at: Span,
+    ) {
+        if seen.iter().any(|name| wanted_property(properties, name).is_none()) {
+            return;
+        }
+        seen.extend(spread);
         let missing = properties
             .iter()
             .filter(|p| !p.optional && !crate::intern::is_index_key(&p.name))
-            .find(|p| !seen.contains(&p.name));
-        if let Some(first) = missing {
+            .filter(|p| !seen.contains(&p.name));
+        // What every object has (`toString`) is there without being written.
+        let absent = missing
+            .into_iter()
+            .find(|p| builtins::object_member(&mut self.types, &p.name).is_none_or(|own| !self.assignable(own, p.ty)));
+        if let Some(first) = absent {
             let shown = self.types.display(target);
             let message =
                 format!("Property '{}' is missing in type '{{}}' but required in type '{shown}'.", missing_name(first));
@@ -1589,25 +1668,13 @@ impl Checker {
     }
 
     /// One property of an object literal checked against the target's property of that name: TS2322 at its key when
-    /// its value does not fit, `type::excess-property` (TS2353) when the target has no such property.
-    fn elaborate_property(
-        &mut self,
-        name: &str,
-        key_span: Span,
-        value: Supplied<'_>,
-        properties: &[Property],
-        target: TypeId,
-    ) {
+    /// its value does not fit. `false` when the target has no such property: its value has no context then.
+    fn elaborate_property(&mut self, name: &str, key_span: Span, value: Supplied<'_>, properties: &[Property]) -> bool {
         let Some(wanted) = wanted_property(properties, name) else {
             if let Supplied::Value(value) | Supplied::Computed(value) = value {
                 self.check_expr(value, None);
             }
-            let shown = self.types.display(target);
-            let message = format!(
-                "Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'."
-            );
-            self.report(codes::EXCESS_PROPERTY, key_span, message);
-            return;
+            return false;
         };
         let ty = match value {
             // The type of an optional property is a union with `undefined`, whose misfit is the whole function.
@@ -1616,7 +1683,7 @@ impl Checker {
             }
             Supplied::Value(value) => {
                 self.check_against(value, wanted.ty, key_span, false);
-                return;
+                return true;
             }
             Supplied::Typed(ty) => ty,
             Supplied::Computed(value) => {
@@ -1628,17 +1695,18 @@ impl Checker {
                     );
                     self.report_numbered(codes::NOT_ASSIGNABLE, 2418, key_span, message);
                 }
-                return;
+                return true;
             }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
-                self.read_name(&ident)
+                self.shorthand_type(&ident)
             }
         };
         if !self.assignable(ty, wanted.ty) {
             let message = self.not_assignable(ty, wanted.ty, false);
             self.report(codes::NOT_ASSIGNABLE, key_span, message);
         }
+        true
     }
 
     /// A binary operation: operands that may be `undefined` in arithmetic and relations (TS18048, TS2532), and
@@ -1676,6 +1744,7 @@ impl Checker {
             }
             BinaryOp::InstanceOf => {
                 self.check_instanceof_operand(left, binary.left.span());
+                self.check_instanceof_class(right, binary.right.span());
                 well_known::BOOLEAN
             }
             BinaryOp::In => {
@@ -1828,6 +1897,14 @@ impl Checker {
         }
     }
 
+    /// TS2359 for a right operand of `instanceof` that is a primitive, which has no instances.
+    fn check_instanceof_class(&mut self, right: TypeId, at: Span) {
+        if self.is_primitive(right) {
+            let message = "The right-hand side of an 'instanceof' expression must be either of type 'any', a class, function, or other type assignable to the 'Function' interface type, or an object type with a 'Symbol.hasInstance' method.";
+            self.report_official(2359, at, message.to_owned());
+        }
+    }
+
     /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot
     /// overlap are `type::comparison` (TS2367).
     fn equality_type(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
@@ -1906,7 +1983,9 @@ impl Checker {
         for member in self.types.members(ty) {
             match self.types.get(member) {
                 Type::Param(param) => match self.types.constraint(*param) {
-                    Some(constraint) if constraint != member => out.extend(self.compared_members(constraint)),
+                    Some(constraint) if constraint != member && constraint != well_known::UNKNOWN => {
+                        out.extend(self.compared_members(constraint));
+                    }
                     _ => out.push(member),
                 },
                 Type::Intersection(members) => {
@@ -2289,6 +2368,7 @@ impl Checker {
             _ => false,
         });
         self.check_write_access(object, name);
+        self.check_abstract_read(&member.obj, &name.sym, name.span);
         self.check_field_order(member, name);
         if readonly && !self.initializing(member) {
             let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
@@ -2338,6 +2418,11 @@ impl Checker {
             Type::Class(id) => self.classes[*id as usize].statics.iter().any(|p| p.name == key && p.readonly),
             _ => false,
         };
+        if self.is_private_method(expanded, &key) {
+            let message = format!("Cannot assign to private method '{key}'. Private methods are not writable.");
+            self.report_official(2803, name.span, message);
+            return well_known::ERROR;
+        }
         // An accessor lives on the prototype: a constructor does not initialize it.
         let accessor = self.classes.iter().any(|c| c.instance == expanded && c.prototype_members.contains(&key));
         if readonly && (accessor || !self.initializing(member)) {
@@ -2347,6 +2432,13 @@ impl Checker {
         }
         let read = self.private_member(object, &name.name, name.span);
         self.written_type(object, &key).unwrap_or(read)
+    }
+
+    /// Whether `key` is a private method of `object`, and not an accessor.
+    fn is_private_method(&self, object: TypeId, key: &str) -> bool {
+        let Some(ty) = self.own_property(object, key) else { return false };
+        let is_callable = matches!(self.types.get(ty), Type::Object { calls, .. } if calls.iter().any(|c| c.method));
+        is_callable && self.classes.iter().any(|c| c.instance == object && c.prototype_members.iter().any(|m| m == key))
     }
 
     /// A write at an index of a readonly array or tuple.
@@ -2379,44 +2471,49 @@ impl Checker {
                 self.check_field_order(member, name);
                 self.assign_property(object, member, name)
             }
-            MemberProp::Computed(computed) => {
-                let index = self.check_expr(&computed.expr, None);
-                let index = self.as_index(index);
-                if self.writes_readonly_signature(object, index, member.span) {
-                    return well_known::ERROR;
-                }
-                if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
-                    // A constructor may write the readonly fields of its object.
-                    if !matches!(member.obj.as_ref(), Expr::This(_)) {
-                        self.check_written_keys(object, index, computed.expr.span());
-                    }
-                    return self.written_by_keys(object, index).unwrap_or(ty);
-                }
-                // Which property is written waits for the type parameter: the value must fit any.
-                if self.types.mentions_param(index) {
-                    return self.indexed_type(object, index);
-                }
-                if matches!(
-                    self.types.get(object),
-                    Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }
-                ) {
-                    self.report_readonly_element(object, computed, member.span);
-                    return well_known::ERROR;
-                }
-                let expanded = self.types.expand(object);
-                match self.types.get(expanded).clone() {
-                    Type::Array { element, .. } => element,
-                    Type::Tuple { elements, .. } => {
-                        self.written_position(object, &elements, index, computed.expr.span())
-                    }
-                    Type::Object { .. } => self.indexed_by_signature(expanded, index).unwrap_or(well_known::ERROR),
-                    _ => well_known::ERROR,
-                }
-            }
+            MemberProp::Computed(computed) => self.assign_element(object, member, computed),
             MemberProp::PrivateName(name) => {
                 self.check_private_field_order(member, name);
                 self.assign_private(object, member, name)
             }
+        }
+    }
+
+    /// The type that `object[computed]`, the target `member` of an assignment, takes.
+    fn assign_element(&mut self, object: TypeId, member: &MemberExpr, computed: &ComputedPropName) -> TypeId {
+        let index = self.check_expr(&computed.expr, None);
+        let index = self.as_index(index);
+        if self.writes_readonly_signature(object, index, member.span) {
+            return well_known::ERROR;
+        }
+        if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
+            // A constructor may write the readonly fields of its object.
+            if !matches!(member.obj.as_ref(), Expr::This(_)) {
+                self.check_written_keys(object, index, computed.expr.span());
+            }
+            return self.written_by_keys(object, index).unwrap_or(ty);
+        }
+        // Which property is written waits for the type parameter: the value must fit any.
+        if self.types.mentions_param(index) {
+            return self.indexed_type(object, index);
+        }
+        if matches!(self.types.get(object), Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }) {
+            self.report_readonly_element(object, computed, member.span);
+            return well_known::ERROR;
+        }
+        let expanded = self.types.expand(object);
+        match self.types.get(expanded).clone() {
+            Type::Array { element, .. } => element,
+            Type::Tuple { elements, .. } => self.written_position(object, &elements, index, computed.expr.span()),
+            Type::Object { .. } => self.indexed_by_signature(expanded, index).unwrap_or(well_known::ERROR),
+            Type::Union(members) => {
+                let wanted = self.written_in_union(&members, index, computed.expr.span());
+                wanted.unwrap_or_else(|| {
+                    self.report_readonly_element(object, computed, member.span);
+                    well_known::ERROR
+                })
+            }
+            _ => well_known::ERROR,
         }
     }
 }

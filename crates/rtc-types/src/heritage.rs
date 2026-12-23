@@ -202,8 +202,13 @@ impl Checker {
     /// generic.
     fn check_base_type_arguments(&mut self, class: &Class) {
         let Some(Expr::Ident(base)) = class.super_class.as_deref() else { return };
-        if self.lookup_type_name(&base.sym).is_none() {
-            return;
+        let library = self.lookup_type_name(&base.sym).is_none();
+        if library {
+            // TS2508 says when no constructor takes them.
+            let base = class.super_type_params.as_ref().and_then(|_| self.library_base(&base.sym));
+            if base.is_none_or(|base| self.library_constructs(class, base).is_empty()) {
+                return;
+            }
         }
         let arguments: Vec<&rtc_swc::ast::TsType> =
             class.super_type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
@@ -211,7 +216,8 @@ impl Checker {
         let spans: Vec<Span> = arguments.iter().map(|a| Spanned::span(*a)).collect();
         let end = class.super_type_params.as_ref().map_or(base.span.hi, |a| a.span.hi);
         let at = Span { lo: base.span.lo, hi: end };
-        match self.lookup_generic(&base.sym) {
+        let generic = if library { self.undeclared_generic(&base.sym) } else { self.lookup_generic(&base.sym) };
+        match generic {
             Some((params, generic)) if !params.is_empty() => {
                 self.instantiate_named(&base.sym, generic, &params, &args, &spans, at);
             }
@@ -232,6 +238,11 @@ impl Checker {
         let mine = self.seen_from(info.instance, this);
         for implemented in &class.implements {
             let Some(interface) = self.heritage_type(implemented) else { continue };
+            if matches!(self.types.get(interface), Type::Param(_)) || self.is_primitive(interface) {
+                let message = "A class can only implement an object type or intersection of object types with statically known members.";
+                self.report_official(2422, implemented.span, message.to_owned());
+                continue;
+            }
             let fits = self.relations.assignable(&mut self.types, mine, interface);
             let shown = self.types.display(interface);
             if fits {
@@ -245,7 +256,7 @@ impl Checker {
         }
         let Some(base) = info.base else { return };
         let base_info = self.classes[base as usize].clone();
-        let map = self.base_argument_map(class, &base_info.construct.type_params);
+        let map = self.base_argument_map(class, base);
         let theirs = self.inherit_this(base_info.instance, &map);
         let shown: Vec<String> = map.iter().map(|(_, ty)| self.types.display(*ty)).collect();
         let shown = if shown.is_empty() { base_info.name } else { format!("{}<{}>", base_info.name, shown.join(", ")) };
@@ -270,7 +281,11 @@ impl Checker {
             return;
         }
         let (class, parent) = (format!("typeof {class}"), format!("typeof {parent}"));
-        let (own, inherited) = (self.static_members(id), self.static_members(base));
+        let (mut own, mut inherited) = (self.static_members(id), self.static_members(base));
+        if let Some((mine, theirs)) = self.library_prototypes(id, base) {
+            own.push(mine);
+            inherited.push(theirs);
+        }
         let reason = access_conflict((&own, &class), (&inherited, &parent)).or_else(|| {
             let name = self.unfit_member(&own, &inherited)?;
             Some(format!("Types of property '{name}' are incompatible."))

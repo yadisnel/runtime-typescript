@@ -4,28 +4,57 @@ use crate::binder::Checker;
 use crate::intern::{Interner, Parameter, Signature, Type, TypeId};
 
 impl Checker {
-    /// A union of functions called as one: each member with one signature that is not generic. It takes what every
-    /// member takes, the intersection of their types at each position, and returns any of their results, telling what
-    /// any of their predicates about one target tells.
+    /// A union of functions called as one: each member with one signature. It takes what every member takes, the
+    /// intersection of their types at each position, and returns any of their results, telling what any of their
+    /// predicates about one target tells. Those with type parameters have the same ones, which are then its own.
     pub(crate) fn union_callee(&mut self, members: &[TypeId]) -> Option<TypeId> {
         let mut signatures = Vec::new();
         for member in members {
             let member = self.apparent_callee(*member);
             let Type::Object { calls, .. } = self.types.get(member) else { return None };
             let [signature] = calls.as_slice() else { return None };
-            if !signature.type_params.is_empty() {
-                return None;
-            }
             signatures.push(signature.clone());
         }
+        let type_params = self.share_type_parameters(&mut signatures)?;
         let params = self.union_parameters(&signatures)?;
         let rets: Vec<TypeId> = signatures.iter().map(|s| s.ret).collect();
         let ret = self.types.union(&rets);
         let predicate = union_predicate(&signatures, &mut self.types);
         let receivers: Vec<TypeId> = signatures.iter().filter_map(|s| s.this).collect();
         let this = (!receivers.is_empty()).then(|| self.intersection(&receivers));
-        let calls = vec![Signature { predicate, this, ..Signature::new(params, ret) }];
+        let calls = vec![Signature { type_params, predicate, this, ..Signature::new(params, ret) }];
         Some(self.types.intern(Type::Object { properties: Vec::new(), calls }))
+    }
+
+    /// Gives every generic one of `signatures` the type parameters of the first, which are returned; none when they are
+    /// not as many or differ in a constraint or a default.
+    fn share_type_parameters(&mut self, signatures: &mut [Signature]) -> Option<Vec<u32>> {
+        let mut generic = signatures.iter_mut().filter(|s| !s.type_params.is_empty());
+        let Some(first) = generic.next() else { return Some(Vec::new()) };
+        let shared = first.type_params.clone();
+        for signature in generic {
+            let own = std::mem::take(&mut signature.type_params);
+            if own.len() != shared.len() {
+                return None;
+            }
+            let map: Vec<(u32, TypeId)> =
+                own.iter().zip(&shared).map(|(own, shared)| (*own, self.types.intern(Type::Param(*shared)))).collect();
+            if own.iter().zip(&shared).any(|(own, shared)| !self.is_same_parameter(*own, *shared, &map)) {
+                return None;
+            }
+            *signature = self.types.substitute_signature(signature, &map);
+        }
+        Some(shared)
+    }
+
+    /// Whether two type parameters have the same constraint and default, where `map` gives those of the first the names
+    /// of those of the second.
+    fn is_same_parameter(&mut self, one: u32, other: u32, map: &[(u32, TypeId)]) -> bool {
+        let of = |checker: &Self, param| (checker.types.constraint(param), checker.types.type_default(param));
+        let (constraint, default) = of(self, one);
+        let mut renamed = |ty: Option<TypeId>| ty.map(|ty| self.types.substitute(ty, map));
+        let renamed = (renamed(constraint), renamed(default));
+        renamed == of(self, other)
     }
 
     /// The parameters of `signatures` called as one, as many as the longest has; a position may be left out when none

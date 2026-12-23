@@ -33,10 +33,10 @@ block1(v2: closure<(f64, union<0>) -> union<1>>):
 block2:
     v8 = cast.struct<0> v0 span(9:13)
     v9 = load_field v8, 0
-    v10 = alloc_beside struct<3>, v9
-    v11 = cast.closure<(rawptr) -> void> v9
-    store_field.barrier v10, 0, v11
-    v12 = make_closure @main.ts#@adapter.0, v10
+    v10 = cast.closure<(rawptr) -> void> v9
+    v11 = alloc_beside struct<3>, v9
+    store_field.barrier v11, 0, v10
+    v12 = make_closure @main.ts#@adapter.0, v11
     jump block1(v12)
 block3:
     v13 = instance_of v0, struct<1>
@@ -44,10 +44,10 @@ block3:
 block4:
     v14 = cast.struct<1> v0
     v15 = load_field v14, 0
-    v16 = alloc_beside struct<3>, v15
-    v17 = cast.closure<(rawptr) -> void> v15
-    store_field.barrier v16, 0, v17
-    v18 = make_closure @main.ts#@adapter.1, v16
+    v16 = cast.closure<(rawptr) -> void> v15
+    v17 = alloc_beside struct<3>, v15
+    store_field.barrier v17, 0, v16
+    v18 = make_closure @main.ts#@adapter.1, v17
     jump block1(v18)
 block5:
     v19 = instance_of v0, struct<2>
@@ -55,10 +55,10 @@ block5:
 block6:
     v20 = cast.struct<2> v0
     v21 = load_field v20, 0
-    v22 = alloc_beside struct<3>, v21
-    v23 = cast.closure<(rawptr) -> void> v21
-    store_field.barrier v22, 0, v23
-    v24 = make_closure @main.ts#@adapter.2, v22
+    v22 = cast.closure<(rawptr) -> void> v21
+    v23 = alloc_beside struct<3>, v21
+    store_field.barrier v23, 0, v22
+    v24 = make_closure @main.ts#@adapter.2, v23
     jump block1(v24)
 block7:
     unreachable
@@ -87,10 +87,10 @@ block11(v35: closure<(f64, union<0>) -> union<1>>):
 block12:
     v41 = cast.struct<0> v0 span(9:30)
     v42 = load_field v41, 0
-    v43 = alloc_beside struct<3>, v42
-    v44 = cast.closure<(rawptr) -> void> v42
-    store_field.barrier v43, 0, v44
-    v45 = make_closure @main.ts#@adapter.0, v43
+    v43 = cast.closure<(rawptr) -> void> v42
+    v44 = alloc_beside struct<3>, v42
+    store_field.barrier v44, 0, v43
+    v45 = make_closure @main.ts#@adapter.0, v44
     jump block11(v45)
 block13:
     v46 = instance_of v0, struct<1>
@@ -98,10 +98,10 @@ block13:
 block14:
     v47 = cast.struct<1> v0
     v48 = load_field v47, 0
-    v49 = alloc_beside struct<3>, v48
-    v50 = cast.closure<(rawptr) -> void> v48
-    store_field.barrier v49, 0, v50
-    v51 = make_closure @main.ts#@adapter.1, v49
+    v49 = cast.closure<(rawptr) -> void> v48
+    v50 = alloc_beside struct<3>, v48
+    store_field.barrier v50, 0, v49
+    v51 = make_closure @main.ts#@adapter.1, v50
     jump block11(v51)
 block15:
     v52 = instance_of v0, struct<2>
@@ -109,10 +109,10 @@ block15:
 block16:
     v53 = cast.struct<2> v0
     v54 = load_field v53, 0
-    v55 = alloc_beside struct<3>, v54
-    v56 = cast.closure<(rawptr) -> void> v54
-    store_field.barrier v55, 0, v56
-    v57 = make_closure @main.ts#@adapter.2, v55
+    v55 = cast.closure<(rawptr) -> void> v54
+    v56 = alloc_beside struct<3>, v54
+    store_field.barrier v56, 0, v55
+    v57 = make_closure @main.ts#@adapter.2, v56
     jump block11(v57)
 block17:
     unreachable
@@ -254,10 +254,10 @@ block1(v2: closure<(f64) -> f64>):
 block2:
     v6 = cast.struct<0> v0 span(20:18)
     v7 = load_field v6, 0
-    v8 = alloc_beside struct<3>, v7
-    v9 = cast.closure<(rawptr) -> void> v7
-    store_field.barrier v8, 0, v9
-    v10 = make_closure @main.ts#@adapter.3, v8
+    v8 = cast.closure<(rawptr) -> void> v7
+    v9 = alloc_beside struct<3>, v7
+    store_field.barrier v9, 0, v8
+    v10 = make_closure @main.ts#@adapter.3, v9
     jump block1(v10)
 block3:
     v11 = instance_of v0, struct<1>
@@ -281,10 +281,10 @@ block8:
     branch v18, block9, block10
 block9:
     v19 = cast.struct<1> v0
-    v20 = alloc_beside struct<3>, v4
-    v21 = cast.closure<(rawptr) -> void> v4
-    store_field.barrier v20, 0, v21
-    v22 = make_closure @main.ts#@adapter.3, v20
+    v20 = cast.closure<(rawptr) -> void> v4
+    v21 = alloc_beside struct<3>, v4
+    store_field.barrier v21, 0, v20
+    v22 = make_closure @main.ts#@adapter.3, v21
     store_field.barrier v19, 0, v22
     v23 = undefined
     jump block6(v23)
@@ -297,10 +297,10 @@ block11(v24: closure<(f64) -> f64>):
 block12:
     v27 = cast.struct<0> v0 span(22:10)
     v28 = load_field v27, 0
-    v29 = alloc_beside struct<3>, v28
-    v30 = cast.closure<(rawptr) -> void> v28
-    store_field.barrier v29, 0, v30
-    v31 = make_closure @main.ts#@adapter.3, v29
+    v29 = cast.closure<(rawptr) -> void> v28
+    v30 = alloc_beside struct<3>, v28
+    store_field.barrier v30, 0, v29
+    v31 = make_closure @main.ts#@adapter.3, v30
     jump block11(v31)
 block13:
     v32 = instance_of v0, struct<1>
@@ -354,28 +354,28 @@ block0:
     v5 = alloc_arena struct<8> span(28:13)
     store_field v5, 0, v0
     v6 = make_closure @main.ts#run.@arrow, v5
-    v7 = alloc_beside struct<3>, v6 span(28:5)
-    v8 = cast.closure<(rawptr) -> void> v6
-    store_field.barrier v7, 0, v8
-    v9 = make_closure @main.ts#@adapter.4, v7
+    v7 = cast.closure<(rawptr) -> void> v6 span(28:5)
+    v8 = alloc_beside struct<3>, v6
+    store_field.barrier v8, 0, v7
+    v9 = make_closure @main.ts#@adapter.4, v8
     store_field v4, 0, v9
     v10 = cast.ptr v4
     array_push v3, v10 span(27:33)
     v11 = alloc_arena struct<7> span(29:5)
     v12 = make_closure @main.ts#run.@arrow@2 span(29:13)
-    v13 = alloc_beside struct<3>, v12 span(29:5)
-    v14 = cast.closure<(rawptr) -> void> v12
-    store_field.barrier v13, 0, v14
-    v15 = make_closure @main.ts#@adapter.5, v13
+    v13 = cast.closure<(rawptr) -> void> v12 span(29:5)
+    v14 = alloc_beside struct<3>, v12
+    store_field.barrier v14, 0, v13
+    v15 = make_closure @main.ts#@adapter.5, v14
     store_field v11, 0, v15
     v16 = cast.ptr v11
     array_push v3, v16 span(27:33)
     v17 = alloc_arena struct<7> span(30:5)
     v18 = make_closure @main.ts#run.@arrow@3 span(30:13)
-    v19 = alloc_beside struct<3>, v18 span(30:5)
-    v20 = cast.closure<(rawptr) -> void> v18
-    store_field.barrier v19, 0, v20
-    v21 = make_closure @main.ts#@adapter.6, v19
+    v19 = cast.closure<(rawptr) -> void> v18 span(30:5)
+    v20 = alloc_beside struct<3>, v18
+    store_field.barrier v20, 0, v19
+    v21 = make_closure @main.ts#@adapter.6, v20
     store_field v17, 0, v21
     v22 = cast.ptr v17
     array_push v3, v22 span(27:33)
@@ -501,10 +501,10 @@ block8:
     v125 = call_runtime rt_string_concat(v122, v123, v124)
     v126 = alloc_heap struct<4> span(38:30)
     v127 = make_closure @main.ts#run.@arrow@4 span(38:38)
-    v128 = alloc_beside struct<3>, v127 span(38:30)
-    v129 = cast.closure<(rawptr) -> void> v127
-    store_field.barrier v128, 0, v129
-    v130 = make_closure @main.ts#@adapter.7, v128
+    v128 = cast.closure<(rawptr) -> void> v127 span(38:30)
+    v129 = alloc_beside struct<3>, v127
+    store_field.barrier v129, 0, v128
+    v130 = make_closure @main.ts#@adapter.7, v129
     store_field.barrier v126, 0, v130
     v131 = cast.ptr v126
     v132 = call @main.ts#read(v131) span(38:25)

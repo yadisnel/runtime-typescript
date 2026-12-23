@@ -8,7 +8,7 @@ functions. A back end needs nothing else to compile it (012 FR-005).
 
 | Type | Text | Meaning |
 | --- | --- | --- |
-| Integers | `i1`, `i8`, `i16`, `i32`, `i64` | Machine integers; an instruction says whether it reads them as signed or unsigned |
+| Integers | `i1`, `i8`, `i16`, `i32`, `u32`, `i64`, `u64` | Machine integers. The type says whether the value of a list, a field or a union has a sign (a `u8` is an `i8`), and an instruction says how it reads its operands |
 | Floats | `f32`, `f64` | IEEE 754 |
 | Collected pointer | `ptr` | Any object of the collected heap: a caught error, the environment of a closure that captures nothing |
 | Raw pointer | `rawptr` | An address the collector does not own |
@@ -87,7 +87,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
-| Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, or one closure type to another, unchecked) |
+| Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, one closure type to another, or the bits of an integer as another of its width, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
 | Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `alloc_beside`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |
 | Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of`, `checked_cast` |

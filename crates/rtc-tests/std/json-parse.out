@@ -1,0 +1,41 @@
+null
+true
+false
+0
+-500
+Infinity
+""
+[]
+{}
+[[], {}, [[1]]]
+{0: 4, 1: 3, b: 5, a: 2}
+{list: [1, 2.5, "three", null, true], deep: {x: {y: []}}}
+"é
+😀/"
+{__proto__: 1, length: 2, toString: 3}
+5.5
+-2 -1 -1
+"a" without a note
+[1] b
+no name
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+SyntaxError
+true false true true false
+a,list
+true false true
+true true false false false true true false
+3 true false
+{a: [1], list: [10, 20, "new"]}
+0,1,b,2,a,gone,d,c,
+{a: [2, undefined, {b: 4}], c: {d: null}}
+[1]
+["", 7]

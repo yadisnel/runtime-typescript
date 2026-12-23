@@ -506,6 +506,167 @@ extern "C-unwind" fn rt_number_to_precision(value: f64, precision: i32, region: 
 
 `value.toPrecision(precision)`. A precision outside 1 to 100 throws `RangeError` `ERR_DIGITS`.
 
+### `rt_date_now`
+
+```rust
+extern "C" fn rt_date_now() -> i64;
+```
+
+`Date.now()`: the milliseconds since the epoch that the clock of the core had in this turn of the reactor.
+
+### `rt_date_offset`
+
+```rust
+extern "C" fn rt_date_offset(time: i64, local: u8) -> i64;
+```
+
+The milliseconds that the clocks of the zone of the process add to UTC at `time`. With `local`, `time` is what the clocks
+show: for a time that they jump over it is the offset before the change, and for one that they show twice that of the first.
+The zone is the one that `TZ` names, read once: UTC without it and for a name that the IANA database does not have.
+
+### `rt_date_parse`
+
+```rust
+extern "C" fn rt_date_parse(s: *mut u8) -> f64;
+```
+
+`Date.parse(s)`, with NaN for a text in another format.
+
+### `rt_date_zone_name`
+
+```rust
+extern "C-unwind" fn rt_date_zone_name(time: i64, region: u8) -> *mut u8;
+```
+
+The English name of the time that the zone of the process has at `time`, `Central European Standard Time`, or `GMT+03:00`
+for a zone without a name in CLDR.
+
+### `rt_json_parse`
+
+```rust
+extern "C-unwind" fn rt_json_parse(text: *mut u8, made: *mut u8);
+```
+
+`JSON.parse(text)`: adds the value to `made`, an empty array of `unknown` in the heap. Its objects are dynamic objects
+(`contracts/layouts.md`) and its arrays, arrays of `unknown`. A text that is not JSON throws `SyntaxError` with the line
+and the column in its message, and the codes of 026: `ERR_JSON_SYNTAX`, `ERR_JSON_DEPTH`.
+
+### `rt_json_element`
+
+```rust
+extern "C-unwind" fn rt_json_element(value: *mut u8, at: i64, made: *mut u8);
+```
+
+Adds to `made`, an array of `unknown` in the heap, the element that `value`, an array or a tuple, has at `at` when it is
+called: `undefined` past its end and for any other object.
+
+### `rt_json_object`
+
+```rust
+extern "C-unwind" fn rt_json_object(keys: *mut u8, values: *mut u8, made: *mut u8);
+```
+
+Adds to `made`, an array of `unknown` in the heap, a dynamic object with the strings of the array `keys` as its keys and
+the elements of `values`, an array of `unknown`, as their values. The keys that are array indices go first, by number.
+
+### `rt_json_string`
+
+```rust
+extern "C-unwind" fn rt_json_string(buffer: *mut u8, s: *mut u8);
+```
+
+Adds to an append buffer the JSON of a string: with its quotes, its escapes and its lone surrogates escaped.
+
+### `rt_json_number`
+
+```rust
+extern "C-unwind" fn rt_json_number(buffer: *mut u8, value: f64);
+```
+
+Adds the JSON of a number: `null` for an infinity and a NaN.
+
+### `rt_json_integer`
+
+```rust
+extern "C-unwind" fn rt_json_integer(buffer: *mut u8, value: i64, is_unsigned: u8);
+```
+
+Adds the digits of an integer: those of a `u64` when `is_unsigned` is not 0.
+
+### `rt_json_key`
+
+```rust
+extern "C-unwind" fn rt_json_key(buffer: *mut u8, key: *mut u8);
+```
+
+Adds the key of the next value and its colon, after a comma unless the last thing the buffer has is the `{` of the object.
+
+### `rt_json_enter`
+
+```rust
+extern "C-unwind" fn rt_json_enter(open: *mut u8, value: *mut u8);
+```
+
+Adds an object to `open`, the array of those whose text has not ended. When it is one of them the value holds itself, and
+it throws `TypeError` `ERR_JSON_CYCLE`.
+
+### `rt_json_leave`
+
+```rust
+extern "C" fn rt_json_leave(open: *mut u8);
+```
+
+Takes the last object out of `open`.
+
+### `rt_json_bigint_fail`
+
+```rust
+extern "C-unwind" fn rt_json_bigint_fail();
+```
+
+Throws the `TypeError` `ERR_JSON_BIGINT` of a `bigint` that `JSON.stringify` meets.
+
+### `rt_json_indent`
+
+```rust
+extern "C-unwind" fn rt_json_indent(text: *mut u8, indent: *mut u8, region: u8) -> *mut u8;
+```
+
+The JSON `text`, which is in one line, with a line for each entry, `indent` once for each level and a space after each key.
+
+### `rt_dynamic_keys`
+
+```rust
+extern "C" fn rt_dynamic_keys(value: *mut u8) -> *mut u8;
+```
+
+The array of the keys of a dynamic object, or null for any other object. Only the runtime writes to it.
+
+### `rt_dynamic_values`
+
+```rust
+extern "C" fn rt_dynamic_values(value: *mut u8) -> *mut u8;
+```
+
+The array of its values, in the order of the keys, or null for any other object.
+
+### `rt_dynamic_find`
+
+```rust
+extern "C" fn rt_dynamic_find(value: *mut u8, key: *mut u8) -> i64;
+```
+
+The place of `key` among the keys of a dynamic object: −1 when it does not have it, and −2 for any other object.
+
+### `rt_unknown_list`
+
+```rust
+extern "C-unwind" fn rt_unknown_list(value: *mut u8) -> *mut u8;
+```
+
+The elements of an array or a tuple as an array of `unknown`: `value` itself when it is one, and else a new one. Any other
+object throws `TypeError` `ERR_BAD_CAST`.
+
 ### `rt_math_acos`
 
 ```rust

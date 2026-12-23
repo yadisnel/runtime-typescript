@@ -1249,10 +1249,10 @@ block0:
     v44 = iconst.i8 0
     v45 = call_runtime rt_string_concat(v42, v43, v44)
     v46 = make_closure @main.ts#run.@arrow span(197:48)
-    v47 = alloc_beside struct<5>, v46 span(197:43)
-    v48 = cast.closure<(rawptr) -> void> v46
-    store_field.barrier v47, 0, v48
-    v49 = make_closure @main.ts#@adapter.0, v47
+    v47 = cast.closure<(rawptr) -> void> v46 span(197:43)
+    v48 = alloc_beside struct<5>, v46
+    store_field.barrier v48, 0, v47
+    v49 = make_closure @main.ts#@adapter.0, v48
     v50 = call @main.ts#text(v49)
     v51 = iconst.i8 0 span(197:8)
     v52 = call_runtime rt_string_concat(v45, v50, v51)
@@ -1302,29 +1302,29 @@ block0:
     call_indirect v90(v91) span(201:3)
     v92 = load_global 0 span(202:3)
     v93 = make_closure @main.ts#run.@arrow@2 span(202:16)
-    v94 = alloc_beside struct<5>, v93 span(202:11)
-    v95 = cast.closure<(rawptr) -> void> v93
-    store_field.barrier v94, 0, v95
-    v96 = make_closure @main.ts#@adapter.0, v94
+    v94 = cast.closure<(rawptr) -> void> v93 span(202:11)
+    v95 = alloc_beside struct<5>, v93
+    store_field.barrier v95, 0, v94
+    v96 = make_closure @main.ts#@adapter.0, v95
     v97 = call @main.ts#text(v96)
     v98 = strconst " " span(202:8)
     v99 = iconst.i8 0
     v100 = call_runtime rt_string_concat(v97, v98, v99)
     v101 = make_closure @main.ts#run.@arrow@3 span(202:43)
-    v102 = alloc_beside struct<5>, v101 span(202:38)
-    v103 = cast.closure<(rawptr) -> void> v101
-    store_field.barrier v102, 0, v103
-    v104 = make_closure @main.ts#@adapter.0, v102
+    v102 = cast.closure<(rawptr) -> void> v101 span(202:38)
+    v103 = alloc_beside struct<5>, v101
+    store_field.barrier v103, 0, v102
+    v104 = make_closure @main.ts#@adapter.0, v103
     v105 = call @main.ts#text(v104)
     v106 = iconst.i8 0 span(202:8)
     v107 = call_runtime rt_string_concat(v100, v105, v106)
     call_indirect v92(v107) span(202:3)
     v108 = load_global 0 span(203:3)
     v109 = make_closure @main.ts#run.@arrow@4 span(203:13)
-    v110 = alloc_beside struct<5>, v109 span(203:8)
-    v111 = cast.closure<(rawptr) -> void> v109
-    store_field.barrier v110, 0, v111
-    v112 = make_closure @main.ts#@adapter.1, v110
+    v110 = cast.closure<(rawptr) -> void> v109 span(203:8)
+    v111 = alloc_beside struct<5>, v109
+    store_field.barrier v111, 0, v110
+    v112 = make_closure @main.ts#@adapter.1, v111
     v113 = call @main.ts#text(v112)
     call_indirect v108(v113) span(203:3)
     v114 = load_global 0 span(204:3)

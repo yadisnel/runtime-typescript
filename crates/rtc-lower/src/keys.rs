@@ -1,6 +1,6 @@
 //! Computed keys: the names a key may be, by its literal type, and what to do for each when it runs.
 
-use rtc_ir::{Type, Value};
+use rtc_ir::{BlockId, Type, Value};
 use rtc_swc::ast::{Expr, Lit, MemberExpr, MemberProp, PropName};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Type as Checked, TypeId};
@@ -52,6 +52,11 @@ impl ModuleCx<'_> {
         let Some(ty) = self.program().type_of(self.file, expr) else { return Vec::new() };
         let members = self.type_members(self.concrete(ty)).into_iter().map(|member| self.key(member));
         members.collect::<Option<Vec<_>>>().unwrap_or_default()
+    }
+
+    /// Whether only the value of the key of `member` tells which member it is.
+    pub fn is_position(&self, member: &MemberExpr) -> bool {
+        matches!(&member.prop, MemberProp::Computed(computed) if self.keys(&computed.expr).is_empty())
     }
 
     fn key(&self, ty: TypeId) -> Option<Key> {
@@ -146,6 +151,11 @@ impl FunctionCx<'_, '_> {
             self.body.go_to(next);
         }
         self.body.end(rtc_ir::Op::Unreachable);
+        self.join_ways(ways, span)
+    }
+
+    /// The value of the path that runs, each with the block it ends in, as a value of any of their types.
+    pub fn join_ways(&mut self, ways: Vec<(BlockId, Value)>, span: Span) -> Lower<Value> {
         let types: Vec<Type> = ways.iter().map(|(_, made)| self.ty(*made)).collect();
         let ty = self.cx.union(&types);
         let (join, out) = self.join(ty.clone());

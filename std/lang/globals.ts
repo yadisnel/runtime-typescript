@@ -1,5 +1,6 @@
 // The functions of the global scope (019 `contracts/api-globals.md`). The rules for the names are those of `array.ts`.
 
+import { Date } from "./date.ts";
 import {
   bigintFromNumber,
   bigintFromString,
@@ -22,6 +23,11 @@ export function BigInt<T>(value: T): bigint {
     return bigintFromString(value);
   }
   return value ? 1n : 0n;
+}
+
+/** `Date()` without `new`: the time now as text. */
+export function Date$0(): string {
+  return new Date().toString();
 }
 
 export function Boolean$0(): boolean {

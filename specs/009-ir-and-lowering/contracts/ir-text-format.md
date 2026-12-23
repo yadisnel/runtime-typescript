@@ -45,6 +45,9 @@ block4(v12: ptr):
 - `local name v3` between the line of the function and `block0` says that the value holds the variable `name` of the
   source, for the debugger (017 FR-002). `local name v3, 0, 1` says that the variable is in the field 1 of the object
   that the field 0 of the value holds. A variable that takes several values has a line for each one.
+- `inlined @f span(src/f.ts:1:1) at(src/main.ts:4:5)` before the variables says that the function has the code of `f`,
+  whose call was at the second place. The calls count from 1. `in 2` at the end of a span or of a `local` says that the
+  code or the variable comes from the call 2, and at the end of `at` that the call was itself in that code.
 - An instruction is written `[value =] name operands [unwind block] [js(number)] [span(line:column)]`. Its span is
   written when it differs from the one of the instruction before it, starting from the span of the function. It names
   the file, `span(src/other.ts:4:9)`, when the file is not the one of the function.

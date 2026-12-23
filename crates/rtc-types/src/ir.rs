@@ -3,7 +3,7 @@
 //! expression its type after narrowing, each name reference its symbol and each call its resolved callee. The nodes
 //! keep their spans, which key the tables.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::mem::Discriminant;
 
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
@@ -65,6 +65,12 @@ pub enum Callee {
     },
     /// Any other value with a call signature: an arrow, a function expression or a parameter.
     Closure,
+    /// A value of one of several function types, or a method that objects of several types have, each with its own
+    /// signature.
+    Union {
+        /// The type of a function with the one signature the call passes its arguments through.
+        signature: TypeId,
+    },
     /// The overload, by its index among the callee's signatures, that the arguments fit.
     Overload(usize),
 }
@@ -105,6 +111,9 @@ pub struct ClassIr {
     pub file: usize,
     /// The span of its name at the declaration, or of the class when it has none.
     pub decl: Span,
+    /// The name of the library's global it is (`Map`), for one that a class of the program extends: it has no
+    /// declaration in [`Program::modules`].
+    pub library: Option<String>,
 }
 
 /// One module of the program.
@@ -142,6 +151,8 @@ pub(crate) struct Tables {
     references: HashMap<(usize, Span), SymbolId>,
     calls: HashMap<(usize, Span), Callee>,
     array_patterns: HashMap<(usize, Span), TypeId>,
+    /// The function expressions whose `this` has the type that the function type expected there declares.
+    pub contextual_this: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
     contexts: HashMap<(usize, Span), TypeId>,
@@ -437,6 +448,13 @@ impl Program {
         self.tables.type_of(file, expr)
     }
 
+    /// Whether the function expression at `span` in the module of `file` takes the type of its `this` from the function
+    /// type expected there.
+    #[must_use]
+    pub fn has_contextual_this(&self, file: usize, span: Span) -> bool {
+        self.tables.contextual_this.contains(&(file, span))
+    }
+
     /// The type of what the array pattern at `span` in the module of `file` takes apart.
     #[must_use]
     pub fn array_pattern_at(&self, file: usize, span: Span) -> Option<TypeId> {
@@ -453,6 +471,16 @@ impl Program {
     #[must_use]
     pub fn callee_of(&self, file: usize, call: &CallExpr) -> Option<Callee> {
         self.tables.calls.get(&(file, call.span)).copied()
+    }
+
+    /// The type of a function with the one signature that the call at `span` passes its arguments through, when what it
+    /// calls is of several function types.
+    #[must_use]
+    pub fn union_signature(&self, file: usize, span: Span) -> Option<TypeId> {
+        match self.tables.calls.get(&(file, span)) {
+            Some(Callee::Union { signature }) => Some(*signature),
+            _ => None,
+        }
     }
 
     /// The type arguments of the call or the `new` at `span` in the module of `file`, methods included.
@@ -500,10 +528,11 @@ impl Program {
     }
 
     /// Whether `file` is a module of the toolchain whose functions without a body are the runtime's: that of the error
-    /// classes (005) or one of the language core (019).
+    /// classes (005), one of the language core (019) or the `native.ts` of a module of the standard library (006).
     #[must_use]
     pub fn declares_natives(&self, file: usize) -> bool {
-        self.declares_errors(file) || self.is_core(file)
+        let is_native = |m: &ModuleIr| m.name.starts_with("rt:") && m.name.ends_with("/native.ts");
+        self.declares_errors(file) || self.is_core(file) || self.module(file).is_some_and(is_native)
     }
 
     /// Whether `file` is a module of the language core (019).

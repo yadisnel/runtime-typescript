@@ -1,0 +1,16 @@
+half 21
+kept 42
+true false ok ok
+value 42
+half 22
+7 is odd
+kept 7
+true true ok err
+value 7
+x at 1
+kept x
+false true err err
+error x
+2-4-6
+true false
+3 is odd

@@ -8,7 +8,7 @@ use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::compat::{Admits, admits};
-use crate::model::{ClassId, FunctionId, Model, Node};
+use crate::model::{ClassId, FunctionId, FunctionKind, MethodInfo, Model, Node};
 use crate::uses::{MemberUse, MemberUseKind, NameUse, Uses};
 
 /// The members that native code, a statement or an operator calls without naming them: the conversions to a string
@@ -32,6 +32,9 @@ pub(crate) const IMPLICIT_MEMBERS: [&str; 16] = [
     "handleEvent",
 ];
 
+/// The module of the functions that the compiler and the runtime have, and the one that reads a property of any name.
+const PROPERTY_OF: (&str, &str) = ("rt:lang/native.ts", "propertyOf");
+
 /// What the use of a member tells of its receiver.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Receivers {
@@ -52,6 +55,8 @@ pub struct Reach {
     pub instantiated: BTreeSet<ClassId>,
     /// The bindings something reads or writes.
     pub bindings: BTreeSet<SymbolId>,
+    /// Whether it reads properties by names that only the running program knows, so every getter may run.
+    pub reads_by_name: bool,
 }
 
 /// What the program of `model` reaches from its entry points and from `exports`, names other code calls: each one a
@@ -77,6 +82,7 @@ pub fn reach_resolved(
         pending: Vec::new(),
         members: BTreeSet::new(),
         admitted: HashMap::new(),
+        property_of: property_of(model),
     };
     walk.start(exports);
     loop {
@@ -96,6 +102,13 @@ struct Walk<'m, 'p> {
     /// The members used so far: name, type of the receiver, whether from `super`.
     members: BTreeSet<(String, Option<TypeId>, bool)>,
     admitted: HashMap<TypeId, Admits>,
+    /// The function that reads a property of any name.
+    property_of: Option<SymbolId>,
+}
+
+fn property_of(model: &Model<'_>) -> Option<SymbolId> {
+    let module = model.program.modules.iter().find(|module| module.name == PROPERTY_OF.0)?;
+    model.export(module.file, PROPERTY_OF.1)
 }
 
 impl Walk<'_, '_> {
@@ -207,6 +220,8 @@ impl Walk<'_, '_> {
 
     /// Reaches the methods the members used so far may be; whether any was new.
     fn reach_methods(&mut self) -> bool {
+        let had_names = self.found.reads_by_name;
+        self.found.reads_by_name |= self.property_of.is_some_and(|symbol| self.found.bindings.contains(&symbol));
         let mut reached = Vec::new();
         let used: Vec<(String, Option<TypeId>, bool)> = self.members.iter().cloned().collect();
         for class in self.found.instantiated.clone() {
@@ -218,7 +233,9 @@ impl Walk<'_, '_> {
             let symbols = self.model.ancestry(class).into_iter().filter_map(|c| self.model.classes[c].as_ref());
             for info in symbols {
                 // The iteration and disposal protocols call the members named after well-known symbols.
-                let implicit = info.methods.iter().filter(|m| m.name.starts_with("[Symbol."));
+                let is_read =
+                    |m: &MethodInfo| self.found.reads_by_name && m.kind == FunctionKind::Getter && !m.is_static;
+                let implicit = info.methods.iter().filter(|m| m.name.starts_with("[Symbol.") || is_read(m));
                 reached.extend(implicit.filter_map(|m| m.function));
             }
         }
@@ -233,7 +250,7 @@ impl Walk<'_, '_> {
         for function in reached {
             self.function(function);
         }
-        self.found.functions.len() > before
+        self.found.functions.len() > before || !had_names && self.found.reads_by_name
     }
 
     fn instance_methods(&self, class: ClassId, name: &str, on_super: bool) -> Vec<FunctionId> {

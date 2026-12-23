@@ -8,6 +8,7 @@ use rtc_swc::ast::{
     TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType,
     TsMappedType, TsTplLitType, TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
 };
+use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, Settling};
 use crate::indexed_types::INDEXED;
@@ -308,7 +309,7 @@ impl Checker {
             (true, false) => (2531, 18047, "null"),
             (true, true) => (2533, 18049, "null' or 'undefined"),
         };
-        let at = rtc_swc::common::Spanned::span(written);
+        let at = written.span();
         match written {
             TsEntityName::Ident(name) => {
                 self.report_official(named, at, format!("'{}' is possibly '{what}'.", name.sym));
@@ -326,6 +327,9 @@ impl Checker {
         let object = self.resolve(&access.obj_type);
         let object = self.opened(object);
         let index = self.resolve(&access.index_type);
+        if self.check_shared_property(object, index, access.index_type.span()) {
+            return well_known::ERROR;
+        }
         self.check_index_type(object, index, access.span);
         self.indexed_type(object, index)
     }
@@ -530,7 +534,7 @@ impl Checker {
         let message = format!(
             "Type '{shown}' is not assignable to type 'string | number | bigint | boolean | null | undefined'."
         );
-        let at = rtc_swc::common::Spanned::span(part);
+        let at = part.span();
         self.report_numbered(crate::codes::NOT_ASSIGNABLE, 2322, at, message);
     }
 

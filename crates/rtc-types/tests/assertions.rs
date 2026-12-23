@@ -14,7 +14,7 @@ declare const fn1: { (x: string): void; k: string };
 declare const u1: { k: "a" | "b" };
 "#;
 
-const OVERLAPS: [&str; 8] = [
+const OVERLAPS: [&str; 9] = [
     r#"{ skins: [], mode: { value: "" } } as Settings"#,
     r#"{ a: "x", c: "y" } as Foo"#,
     "{ y: 1 } as P",
@@ -23,6 +23,7 @@ const OVERLAPS: [&str; 8] = [
     "o1 as { k: string }",
     r#"{ k: "a" } as typeof fn1"#,
     r#"u1 as { k: "b" | "c" }"#,
+    "<T extends unknown>() => o1 as T",
 ];
 
 #[test]

@@ -2,6 +2,8 @@
 //! optional where the other type needs it, one member of a union is enough, and a text or a number is one of the members
 //! of an enum with its value.
 
+use rtc_swc::ast::{ObjectLit, Prop, PropOrSpread};
+
 use crate::binder::Checker;
 use crate::intern::{Access, Property, Type, TypeId, well_known};
 
@@ -69,6 +71,17 @@ impl Checker {
         // A private or a protected member is the one of its class.
         let is_public = found.access == Access::Public && wanted.access == Access::Public;
         is_public && self.overlaps_within(found.ty, wanted.ty, depth - 1)
+    }
+
+    /// Whether every key of a literal names its property: one known by its type alone may name any.
+    pub(crate) fn has_known_keys(&mut self, literal: &ObjectLit) -> bool {
+        literal.props.iter().all(|prop| match prop {
+            PropOrSpread::Prop(prop) => match prop.as_ref() {
+                Prop::KeyValue(pair) => self.literal_key_name(&pair.key, true).is_some(),
+                _ => true,
+            },
+            PropOrSpread::Spread(_) => true,
+        })
     }
 
     /// `{ … }[key]`, an element of an object literal read where it is written: a name it does not have gives `undefined`

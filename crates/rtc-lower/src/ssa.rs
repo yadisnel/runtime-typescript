@@ -213,12 +213,13 @@ impl Construction {
             values.entry(phi.var).or_default().insert(phi.value);
         }
         let mut out = Vec::new();
-        for Named { name, origin, path } in named {
+        for Named { name, origin, path, call } in named {
             let holders = match origin {
                 Origin::Var(var) => values.get(&var.0).cloned().unwrap_or_default(),
                 Origin::Value(value) => BTreeSet::from([self.resolve(*value)]),
             };
-            out.extend(holders.into_iter().map(|value| Local { name: name.clone(), value, path: path.clone() }));
+            let holding = |value| Local { name: name.clone(), value, path: path.clone(), call: *call };
+            out.extend(holders.into_iter().map(holding));
         }
         out
     }
@@ -259,7 +260,7 @@ impl Construction {
 }
 
 /// Drops the `null` and `undefined` constants nothing reads: the value of an expression whose value does not matter.
-fn remove_unused_units(blocks: &mut [Block]) {
+pub(crate) fn remove_unused_units(blocks: &mut [Block]) {
     let used: BTreeSet<Value> = blocks.iter().flat_map(|b| &b.insts).flat_map(Inst::uses).collect();
     for block in blocks {
         block.insts.retain(|inst| {
@@ -270,7 +271,7 @@ fn remove_unused_units(blocks: &mut [Block]) {
 }
 
 /// Numbers the values in the order their definitions are written, and drops the variables of those without one.
-fn renumber(params: &mut [Param], locals: &mut Vec<Local>, blocks: &mut [Block], count: usize) {
+pub(crate) fn renumber(params: &mut [Param], locals: &mut Vec<Local>, blocks: &mut [Block], count: usize) {
     let mut numbers = vec![None; count];
     let mut next = 0;
     let mut define = |value: &mut Value| {

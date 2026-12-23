@@ -17,6 +17,7 @@ use crate::exprs::bare;
 use crate::keys::{Key, Named};
 use crate::ssa::index;
 use crate::types::is_unit;
+use crate::union_places::Part;
 
 /// A place the program can name, with the values that tell which one it is.
 #[derive(Clone, Debug)]
@@ -54,6 +55,18 @@ pub(crate) enum Reference {
     Unit {
         text: Value,
         at: Value,
+    },
+    /// The element of a tuple at an index that only runs tell, as a `number`.
+    PositionAt {
+        tuple: Value,
+        at: Value,
+    },
+    /// A member of a value held in one of several ways, each with its own place.
+    OfUnion {
+        value: Value,
+        /// The types of the value.
+        receivers: Vec<TypeId>,
+        part: Part,
     },
     /// One of several members, which the value of a key tells.
     Keyed {
@@ -141,18 +154,7 @@ impl FunctionCx<'_, '_> {
                 let at = self.position(member, "this member of a string")?;
                 Ok(Reference::Unit { text: object, at })
             }
-            Type::Struct(shape) => {
-                let fields = &self.cx.out.shapes[shape as usize].fields;
-                if written.as_deref() == Some("length") {
-                    return Ok(Reference::Size(fields.len()));
-                }
-                let fields = fields.clone();
-                self.keyed(member, |f, name| {
-                    let found = fields.iter().position(|field| field.name == name);
-                    let Some(field) = found else { return f.fail(span, "this member of a tuple") };
-                    Ok(Reference::Position { tuple: object, field: index(field), ty: fields[field].ty.clone() })
-                })
-            }
+            Type::Struct(shape) => self.member_of_tuple(member, object, shape),
             Type::Ptr => {
                 if let Some(place) = self.enum_name(member, object)? {
                     return Ok(place);
@@ -163,12 +165,32 @@ impl FunctionCx<'_, '_> {
                 }
                 self.keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }))
             }
+            Type::Union(_) => self.member_of_union(member, object),
             ty => self.fail(span, format!("a member of a value of type {ty}")),
         }
     }
 
+    /// The place `member` names in the tuple `object`, laid out as `shape`.
+    fn member_of_tuple(&mut self, member: &MemberExpr, object: Value, shape: u32) -> Lower<Reference> {
+        let (span, written) = (member.span, written_name(&member.prop));
+        let fields = &self.cx.out.shapes[shape as usize].fields;
+        if written.as_deref() == Some("length") {
+            return Ok(Reference::Size(fields.len()));
+        }
+        let fields = fields.clone();
+        if written.is_none() && self.cx.is_position(member) {
+            let at = self.position(member, "this member of a tuple")?;
+            return Ok(Reference::PositionAt { tuple: object, at });
+        }
+        self.keyed(member, |f, name| {
+            let found = fields.iter().position(|field| field.name == name);
+            let Some(field) = found else { return f.fail(span, "this member of a tuple") };
+            Ok(Reference::Position { tuple: object, field: index(field), ty: fields[field].ty.clone() })
+        })
+    }
+
     /// The index `member` reads, as a `number`; `named` says what a member that is no index is.
-    fn position(&mut self, member: &MemberExpr, named: &str) -> Lower<Value> {
+    pub fn position(&mut self, member: &MemberExpr, named: &str) -> Lower<Value> {
         let MemberProp::Computed(computed) = &member.prop else {
             return self.fail(member.span, named);
         };
@@ -181,7 +203,11 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The place `place` gives for the name of `member`, or the ones for each name its key may be.
-    fn keyed(&mut self, member: &MemberExpr, place: impl Fn(&Self, String) -> Lower<Reference>) -> Lower<Reference> {
+    pub fn keyed(
+        &mut self,
+        member: &MemberExpr,
+        place: impl Fn(&Self, String) -> Lower<Reference>,
+    ) -> Lower<Reference> {
         match self.named_member(&member.prop)? {
             Some(Named::One(name)) => place(self, name),
             Some(Named::OneOf(key, keys)) => {
@@ -215,6 +241,8 @@ impl FunctionCx<'_, '_> {
             Reference::Keyed { key, keys, places } => {
                 self.choose((*key, keys), span, |f, position| f.load(&places[position], span))
             }
+            Reference::PositionAt { tuple, at } => self.read_position(*tuple, *at, span),
+            Reference::OfUnion { value, receivers, part } => self.load_of_union(*value, receivers, part, span),
             Reference::Size(size) => Ok(self.number(f64::from(index(*size)))),
         }
     }
@@ -249,6 +277,10 @@ impl FunctionCx<'_, '_> {
                 })?;
                 Ok(())
             }
+            Reference::OfUnion { value: object, receivers, part } => {
+                self.store_of_union((*object, receivers, part), value, span)
+            }
+            Reference::PositionAt { .. } => self.fail(span, "a write of a tuple at any index"),
             Reference::EnumName { .. } => self.fail(span, "a write into an enum"),
             Reference::Raw(_) => self.fail(span, "a write of the texts of a template"),
             Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),
@@ -328,7 +360,9 @@ impl FunctionCx<'_, '_> {
         let left = self.operand(&reference, asserted, span)?;
         let right = self.expr(&assign.right)?;
         let types = [self.target_type(simple)?, self.checked(&assign.right)?];
-        self.note(left, types[0]);
+        // An earlier assignment may tell which of its types the place holds.
+        let held = self.cx.value_type(types[0], span)?;
+        let left = if types[0] == well_known::ERROR { left } else { self.convert(left, &held, span)? };
         let value = self.operator(op, [left, right], types, assign.span)?;
         self.store(&reference, value, span)?;
         Ok(value)
@@ -365,8 +399,6 @@ impl FunctionCx<'_, '_> {
         };
         let reference = self.reference(arg)?;
         let old = self.operand(&reference, asserted, arg.span())?;
-        let read = self.checked(arg)?;
-        self.note(old, read);
         let (old, one) = if self.ty(old) == Type::BigInt {
             (old, self.body.emit(Op::Bigconst("1".to_owned()), Type::BigInt))
         } else if let Some(one) = self.native_one(old) {

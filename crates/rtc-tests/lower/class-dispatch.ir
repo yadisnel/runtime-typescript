@@ -369,10 +369,10 @@ block6(v37: str):
     v68 = strconst "own" span(105:32)
     store_field v67, 0, v68 span(105:23)
     v69 = make_closure @main.ts#run.@arrow span(105:45)
-    v70 = alloc_beside struct<4>, v69 span(105:23)
-    v71 = cast.closure<(rawptr) -> void> v69
-    store_field.barrier v70, 0, v71
-    v72 = make_closure @main.ts#@adapter.0, v70
+    v70 = cast.closure<(rawptr) -> void> v69 span(105:23)
+    v71 = alloc_beside struct<4>, v69
+    store_field.barrier v71, 0, v70
+    v72 = make_closure @main.ts#@adapter.0, v71
     store_field v67, 1, v72
     v73 = cast.ptr v67
     v74 = call @main.ts#describe(v73) span(105:14)

@@ -12,6 +12,8 @@ pub struct Span {
     pub line: u32,
     /// The column, from 1.
     pub column: u32,
+    /// Which of the calls of [`Function::inlined`] brought the code, from 1; 0 for the code of the function itself.
+    pub call: u32,
 }
 
 /// The modules of a program.
@@ -166,6 +168,19 @@ pub struct Local {
     /// The fields that lead from the object to the variable: one for the environment of a closure or for the cell of a
     /// variable that a closure writes, and two for a cell in an environment.
     pub path: Vec<u32>,
+    /// Which of the calls of [`Function::inlined`] it is a variable of, from 1; 0 for one of the function itself.
+    pub call: u32,
+}
+
+/// A call whose function runs where the call was.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InlinedCall {
+    /// The name of the function.
+    pub function: String,
+    /// Where the function is declared.
+    pub span: Span,
+    /// The place of the call. Its own [`Span::call`] is that of a call before this one.
+    pub at: Span,
 }
 
 /// Where an `async` function puts what lives longer than its call.
@@ -190,6 +205,8 @@ pub struct Function {
     pub suspends: Option<Suspends>,
     /// Where it is declared.
     pub span: Span,
+    /// The calls whose functions it has the code of, each after the one that brought it.
+    pub inlined: Vec<InlinedCall>,
     /// The variables of the source that its values hold. They give no code, so a pass that removes a value removes its
     /// variables with it.
     pub locals: Vec<Local>,
@@ -213,6 +230,9 @@ impl Function {
 /// The start of the name of the shape of an `Iterable`. A value of the type is an object of the shape, which stands for a
 /// list, or any other object that has an iterator.
 pub const ITERABLE: &str = "@iterable.";
+
+/// The [`Module::identity`] of an array of values whose type is not known.
+pub const UNKNOWN_ARRAY: &str = "array<(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined)>";
 
 impl Module {
     /// Whether `ty` is the type of an `Iterable`, whose shape does not tell what object a value is.
