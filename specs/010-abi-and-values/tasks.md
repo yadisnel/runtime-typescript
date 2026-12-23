@@ -81,3 +81,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 14: the keys of 023 (story 2)
 
 - [x] T036 [US2] `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_integer_hash`, `rt_hash_join` (FR-011)
+
+## Phase 15: the decimals of 022 (story 2)
+
+- [x] T038 [US2] `crates/rt-abi/tests/entry_points/decimals.rs` and `tests/decimal.rs` first, then `crates/rt-abi/src/decimal_math.rs`, `wide.rs`, `decimal_entry.rs` and `bigint_entry.rs`: `rt_decimal_add`, `rt_decimal_multiply`, `rt_decimal_divide`, `rt_decimal_remainder`, `rt_decimal_round`, `rt_decimal_with_scale`, `rt_decimal_negate`, `rt_decimal_compare`, `rt_decimal_scale`, `rt_decimal_parse`, `rt_decimal_from_long`, `rt_decimal_from_number`, `rt_decimal_to_long`, `rt_decimal_to_number`, `rt_decimal_to_string`, `rt_bigint_low` (FR-011, FR-013)

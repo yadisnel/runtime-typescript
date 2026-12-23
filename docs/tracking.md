@@ -8,6 +8,35 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [there too](tracking/2026-12-23.md), with those
 of the [lowering](tracking/2026-12-23-lowering.md).
 
+## 23-12-2026: the symbols of `Symbol.for` (019)
+
+`Symbol.for` and `Symbol.keyFor` compile (T021). The table of a core is in `std/lang/symbol_registry.ts`, which a program
+has when it uses one of the two or a weak collection. `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` throw
+`TypeError` for those symbols, with the messages of Node. `crates/rtc-tests/std/registered-symbols.ts` has the output of
+Node. Linux, x86-64, Miri and the coverage are not checked.
+
+## 23-12-2026: `rt:num` (022)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 022 T001 to T011 and T013, 010 T038 |
+| Open tasks | 022 T012 needs `comptime` (015); T014 is the coverage; T015, `decimal.prototype.format`, needs `Intl.NumberFormat` (019) |
+| Tests | The programs of `crates/rtc-tests/std/num/`, `bigint-comparisons` and `inherited-members`; `crates/rt-abi/tests/decimal.rs`; `native_integers` in `rtc-codegen-cranelift` reads the machine-independent code of the sums; `bigint-comparisons` and `numeric-orders` in the corpus of types, recorded with tsc |
+| Measured | 300 000 random operations on decimals give what the `decimal` module of Python gives |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+An `add` of two `i32` compiles to one instruction, and a test of its result for `null` to a branch on the overflow
+flag. The cases of IBM for decimals were run and are not in the repository, since they have no license that allows it.
+
+### Defects found and fixed in the cycle
+
+- After `if (a === 0n) return`, the checker took `a` for a value of no type, and the code that followed ended the
+  process.
+- `<` between a `T extends number` and a `bigint` was an error of types.
+- The test of an optional number for `null` built its tag before it compared it. It reads the tag that is there.
+- A member of a value of type `Readonly<Uint8Array>` or `Readonly<Date>` ended the process: an object was admitted by a
+  type only when its class declared `toLocaleString`, which each object inherits.
+
 ## 23-12-2026: the first blocks of an arena (011)
 
 | Item | Result |
@@ -63,8 +92,8 @@ at fault: those strings are in the arena, which is freed when the request ends, 
 property that holds a declared function is direct. `rt:num` (022) needs it for `i32.parse` and the rest.
 
 A symbol is a key of `WeakMap` and `WeakSet` and a target of `WeakRef` and `FinalizationRegistry`, and `new WeakSet()`
-compiles with no types. `Symbol.for` does not compile yet, so no program has a registered symbol, which
-those classes refuse.
+compiles with no types. Those of `Symbol.for`, which those
+classes refuse, came later in the day.
 
 | What | Result |
 | --- | --- |

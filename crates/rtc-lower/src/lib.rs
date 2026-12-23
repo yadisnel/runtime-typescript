@@ -64,6 +64,7 @@ mod lists;
 mod locals;
 mod math;
 mod modules;
+mod num_intrinsics;
 mod objects;
 mod operators;
 mod overflow;
