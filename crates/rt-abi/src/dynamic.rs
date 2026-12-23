@@ -135,7 +135,14 @@ unsafe fn read_way(place: *const u8, way: u32) -> Unknown {
             3 => Unknown::number(place.cast::<i32>().read().into()),
             4 => Unknown::number(place.cast::<u32>().read().into()),
             5 => Unknown::number(place.cast::<f32>().read().into()),
-            6 => Unknown::number(nearest(place.cast::<i64>().read())),
+            6 => {
+                let value = place.cast::<i64>().read();
+                Unknown::number(nearest(i32::try_from(value >> 32).unwrap_or(0).into(), value.cast_unsigned()))
+            }
+            7 => {
+                let value = place.cast::<u64>().read();
+                Unknown::number(nearest(u32::try_from(value >> 32).unwrap_or(0).into(), value))
+            }
             8 => Unknown::number(place.cast::<f64>().read()),
             9 => Unknown { tag: 2, payload: [place.cast::<u64>().read(), 0] },
             10 => Unknown { tag: 3, payload: [place.cast::<u64>().read(), 0] },
@@ -145,11 +152,44 @@ unsafe fn read_way(place: *const u8, way: u32) -> Unknown {
     }
 }
 
-/// The double nearest to `value`: both halves are exact, and only their sum is rounded.
-fn nearest(value: i64) -> f64 {
+/// The double nearest to the integer whose high half is `high` and whose bits are `bits`: both halves are exact, and
+/// only their sum is rounded.
+fn nearest(high: f64, bits: u64) -> f64 {
     const HALF: f64 = 4_294_967_296.0;
-    let low = u32::try_from(value & i64::from(u32::MAX)).unwrap_or(0);
-    f64::from(i32::try_from(value >> 32).unwrap_or(0)) * HALF + f64::from(low)
+    high * HALF + f64::from(u32::try_from(bits & u64::from(u32::MAX)).unwrap_or(0))
+}
+
+/// The element `at` of `list`, whose places are `first` and `others`.
+///
+/// # Safety
+///
+/// `list` is a live list of those places with that element.
+unsafe fn read_place(list: NonNull<u8>, (first, others): (u32, &[u32]), at: usize) -> Unknown {
+    // SAFETY: the caller's contract.
+    unsafe {
+        if first == 0 {
+            read_held(list.as_ptr().add(others[at * 2] as usize), others[at * 2 + 1])
+        } else {
+            read_held(slot::<u8>(list, at * first as usize), others[0])
+        }
+    }
+}
+
+/// The element `at` of `list`, an array or a tuple: `undefined` past its end and for any other object.
+///
+/// # Safety
+///
+/// `list` is a live object.
+pub(crate) unsafe fn unknown_element(list: NonNull<u8>, at: usize) -> Unknown {
+    // SAFETY: the caller's contract.
+    let id = unsafe { header(list) }.type_id();
+    let places = if TypeInfo::is_list(id) { TypeInfo::places(id).split_first() } else { None };
+    let Some((first, others)) = places else { return Unknown::UNDEFINED };
+    // SAFETY: a live list, and an element that it has.
+    unsafe {
+        let count = if *first == 0 { others.len() / 2 } else { length(list) };
+        if at < count { read_place(list, (*first, others), at) } else { Unknown::UNDEFINED }
+    }
 }
 
 /// The elements of `list` as an array of `unknown`: `list` itself when it is one, and else a new one. None when
@@ -176,14 +216,7 @@ pub(crate) unsafe fn unknown_elements(list: NonNull<u8>) -> Result<Option<NonNul
     let made = new_array(unknown, UNKNOWNS, i64::try_from(count).unwrap_or(i64::MAX), region)?;
     for at in 0..count {
         // SAFETY: a place of a live list, held as its type says, and an element that the new array has room for.
-        unsafe {
-            let value = if *first == 0 {
-                read_held(list.as_ptr().add(others[at * 2] as usize), others[at * 2 + 1])
-            } else {
-                read_held(slot::<u8>(list, at * *first as usize), others[0])
-            };
-            set_unknown(made, at, value);
-        }
+        unsafe { set_unknown(made, at, read_place(list, (*first, others), at)) };
     }
     // SAFETY: a new array, whose elements are all there.
     unsafe {

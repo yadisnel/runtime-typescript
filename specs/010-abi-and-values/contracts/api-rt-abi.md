@@ -518,6 +518,15 @@ extern "C-unwind" fn rt_json_parse(text: *mut u8, made: *mut u8);
 (`contracts/layouts.md`) and its arrays, arrays of `unknown`. A text that is not JSON throws `SyntaxError` with the line
 and the column in its message, and the codes of 026: `ERR_JSON_SYNTAX`, `ERR_JSON_DEPTH`.
 
+### `rt_json_element`
+
+```rust
+extern "C-unwind" fn rt_json_element(value: *mut u8, at: i64, made: *mut u8);
+```
+
+Adds to `made`, an array of `unknown` in the heap, the element that `value`, an array or a tuple, has at `at` when it is
+called: `undefined` past its end and for any other object.
+
 ### `rt_json_object`
 
 ```rust

@@ -3,6 +3,7 @@
 import {
   elementAt,
   integer,
+  jsonElement,
   jsonIndent,
   jsonObject,
   jsonParse,
@@ -133,17 +134,19 @@ class Writer {
       throw error;
     }
     this.#open.push(value);
-    const text = Array.isArray(value) ? this.#list(value) : this.#object(value);
+    const object: object = value;
+    const text = Array.isArray(value) ? this.#list(object, value.length) : this.#object(object);
     this.#open.pop();
     return text;
   }
 
-  #list(list: unknown[]): string {
+  /** The text of a list that had `length` elements: a `toJSON` may change them while it is written. */
+  #list(list: object, length: number): string {
     const parts: string[] = [];
-    const length = list.length;
     for (let index = 0; index < length; index += 1) {
-      const held = index < list.length ? elementAt(list, index) : undefined;
-      parts.push(this.#held(`${index}`, held) ?? "null");
+      const made: unknown[] = [];
+      jsonElement(list, index, made);
+      parts.push(this.#held(`${index}`, elementAt(made, 0)) ?? "null");
     }
     return `[${parts.join(",")}]`;
   }

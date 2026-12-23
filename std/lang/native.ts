@@ -134,6 +134,8 @@ export declare function dateZoneName(time: number): string;
 
 // The functions of the runtime over JSON: `jsonParse` is `rt_json_parse`. They add what they make to `made`.
 
+/** The element that `list`, an array or a tuple, has now at `index`: `undefined` past its end. */
+export declare function jsonElement(list: object, index: number, made: unknown[]): void;
 /** An object with these keys and their values. */
 export declare function jsonObject(
   names: readonly string[],
