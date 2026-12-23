@@ -9,6 +9,7 @@ use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
 use rtc_types::intern::{TypeId, well_known};
 
+use crate::alloc::REGION_HEAP;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
@@ -20,6 +21,7 @@ use crate::ssa::index;
 const DECIMAL: i64 = 10;
 /// The text of any function: the executable has no source text to give (JD-038).
 const FUNCTION_TEXT: &str = "function () { [native code] }";
+const TO_STRING_TAG: &str = "[Symbol.toStringTag]";
 /// The name every shape of a tuple starts with.
 pub(crate) const TUPLE: &str = "@tuple.";
 
@@ -188,7 +190,8 @@ impl FunctionCx<'_, '_> {
         Ok(self.joined(parts, region))
     }
 
-    /// The text of an object: what its `toString` gives, and `"[object Object]"` for one without it.
+    /// The text of an object: what its `toString` gives, and `"[object Object]"` for one without it, with its
+    /// `[Symbol.toStringTag]` in the place of `Object`.
     pub fn text_of_object(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
         let member = Member::method("toString");
         let holders = self.holders(object, types, member);
@@ -207,13 +210,38 @@ impl FunctionCx<'_, '_> {
                 // The object may have one that its type does not tell.
                 f.with_field(object, (types, member.name, span), &Type::Str, |f, held| {
                     let Some(held) = held.filter(|held| f.cx.fits(&f.ty(*held), &closure)) else {
-                        return Ok(Some(f.string("[object Object]")));
+                        return f.tagged_text(object, types, span).map(Some);
                     };
                     let closure = f.convert(held, &closure, span)?;
                     Ok(Some(f.call_op(Op::CallIndirect { closure, args: Vec::new() }, Type::Str)))
                 })
             },
         )
+    }
+
+    /// `[object Tag]`, with what the `[Symbol.toStringTag]` of `object` gives when it is a string.
+    fn tagged_text(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+        let member = Member::getter(TO_STRING_TAG);
+        let holders = self.holders(object, types, member);
+        let of_getter = |f: &mut Self, key| {
+            let tag = f.invoke(object, (key, member), &[], (&Type::Str, span))?;
+            Ok(f.text_with_tag(tag))
+        };
+        self.by_class(object, &holders, (&Type::Str, span), of_getter, |f| {
+            f.with_field(object, (types, TO_STRING_TAG, span), &Type::Str, |f, held| {
+                let tag = held.filter(|held| f.ty(*held) == Type::Str);
+                Ok(Some(match tag {
+                    Some(tag) => f.text_with_tag(tag),
+                    None => f.string("[object Object]"),
+                }))
+            })
+        })
+    }
+
+    fn text_with_tag(&mut self, tag: Value) -> Value {
+        let (open, close) = (self.string("[object "), self.string("]"));
+        let opened = self.join_text(open, tag, REGION_HEAP);
+        self.join_text(opened, close, REGION_HEAP)
     }
 
     /// Appends `value` to `target`, or, when it is a list and `depth` is above 0, each of its elements in the same way

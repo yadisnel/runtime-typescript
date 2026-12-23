@@ -418,7 +418,7 @@ fn coercion_rules(rules: &mut Rules<'_>, expr: &Expr) {
 fn class_without_to_string(rules: &Rules<'_>, expr: &Expr) -> Option<String> {
     let ty = rules.type_of(expr)?;
     let class = rules.program.class_of_instance(ty)?;
-    let converts = |name: &str| name == "toString" || name == "[Symbol.toPrimitive]";
+    let converts = |name: &str| matches!(name, "toString" | "[Symbol.toPrimitive]" | "[Symbol.toStringTag]");
     let has = matches!(rules.program.types.get(ty), Type::Object { properties, .. } if properties.iter().any(|p| converts(&p.name)));
     (!has).then(|| rules.program.classes[class].name.clone())
 }

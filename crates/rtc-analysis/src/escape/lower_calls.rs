@@ -1,7 +1,7 @@
 //! Reads the calls of a function: what each one calls, by name, by the type of its receiver or by value, and the
 //! accesses to members that run an accessor.
 
-use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, SuperProp, TaggedTpl};
+use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, TaggedTpl};
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::lang_kinds::PUSH;
 
@@ -18,6 +18,8 @@ use crate::uses::CallForm;
 
 /// The method that gives what `JSON.stringify` writes in place of an object.
 const TO_JSON: &str = "toJSON";
+/// The property with the word that the text of an object has.
+const TO_STRING_TAG: &str = "[Symbol.toStringTag]";
 
 impl<'p> Lower<'_, 'p> {
     /// The call `form`; the node of its result.
@@ -211,11 +213,7 @@ impl<'p> Lower<'_, 'p> {
             return self.member_callees(callee, member);
         }
         if let Expr::SuperProp(property) = peel(callee) {
-            let name = match &property.prop {
-                SuperProp::Ident(_) => super_name(&property.prop),
-                SuperProp::Computed(_) => None,
-            };
-            let found = name.and_then(|name| {
+            let found = super_name(&property.prop).and_then(|name| {
                 self.base()?.1.and_then(|base| self.model.method(base, &name, FunctionKind::Method, false)?.function)
             });
             let callee = found.map_or(CalleeOp::Native(natives::OPAQUE), |f| CalleeOp::Functions(vec![f]));
@@ -450,6 +448,11 @@ impl<'p> Lower<'_, 'p> {
         } else if methods.is_empty() {
             return None;
         }
+        Some(self.run_on(this, callees))
+    }
+
+    /// Calls `callees` on `this` without arguments; the node of the result.
+    fn run_on(&mut self, this: Var, callees: Vec<CalleeOp>) -> Var {
         let (thrown, result) = (self.thrown, self.var());
         self.push(Op::Call(CallOp {
             callees,
@@ -460,7 +463,7 @@ impl<'p> Lower<'_, 'p> {
             thrown,
             join: Join::Awaited,
         }));
-        Some(result)
+        result
     }
 
     /// What the function `name` of the library calls of its first argument `value`; gives the text of `textOf`.
@@ -510,6 +513,10 @@ impl<'p> Lower<'_, 'p> {
                 if let Some(given) = self.implicit(value, ty, name) {
                     self.push(Op::Flow(given, text));
                 }
+            }
+            let tags = self.facts.methods(self.model, ty, TO_STRING_TAG, FunctionKind::Getter);
+            if !tags.is_empty() {
+                self.run_on(value, vec![CalleeOp::Functions(tags)]);
             }
         }
         text
