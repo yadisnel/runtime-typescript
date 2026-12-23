@@ -172,7 +172,7 @@ fn fields<'t>(parts: &[&'t str], is_key: impl Fn(&str) -> bool) -> (Vec<&'t str>
 }
 
 /// The value of an extension that `value` is another name of.
-fn meant_value(bundles: &Bundles<'_>, key: &str, value: String) -> String {
+pub(super) fn meant_value(bundles: &Bundles<'_>, key: &str, value: String) -> String {
     let types = |bundle: &str, table: &str, name: &str| {
         bundles.supplemental(bundle)?.get(table)?.as_table()?.get(name)?.as_table()?.get(&value)?.as_str()
     };

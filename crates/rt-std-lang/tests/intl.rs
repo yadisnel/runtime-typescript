@@ -8,6 +8,8 @@ mod dates;
 mod decimal;
 #[path = "intl/number.rs"]
 mod number;
+#[path = "intl/options.rs"]
+mod options;
 #[path = "intl/plural.rs"]
 mod plural;
 #[path = "intl/tags.rs"]

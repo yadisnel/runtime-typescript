@@ -7,4 +7,5 @@ pub mod names;
 pub mod number;
 pub mod plural;
 pub mod relative;
+pub mod resolve;
 pub mod tag;
