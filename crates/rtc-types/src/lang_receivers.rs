@@ -50,7 +50,7 @@ pub(crate) fn elements_of_arrays(types: &mut Interner, ty: TypeId) -> Vec<TypeId
 }
 
 /// The members of `ty` but `undefined` and `null`, which a value has before a `?.`.
-fn present(types: &Interner, ty: TypeId) -> Vec<TypeId> {
+pub(crate) fn present(types: &Interner, ty: TypeId) -> Vec<TypeId> {
     let members = types.members(ty).into_iter();
     members.filter(|ty| !matches!(types.get(*ty), Type::Undefined | Type::Null)).collect()
 }

@@ -12,6 +12,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
 use rtc_types::intern::{Interner, TypeId};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
+use rtc_types::lists::Lists;
 
 use crate::alloc::Held;
 use crate::assign::written_name;
@@ -57,6 +58,8 @@ pub(crate) struct Shared<'a> {
     pub held: RefCell<Held>,
     /// The lists it sees as an `Iterable`.
     pub views: RefCell<Views>,
+    /// The types a list may be seen as.
+    pub lists: RefCell<Lists>,
     /// The calls that are inlined.
     pub marks: RefCell<Marks>,
 }

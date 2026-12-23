@@ -94,7 +94,7 @@ impl FunctionCx<'_, '_> {
         self.never(result.clone())
     }
 
-    fn is_no(&mut self, shown: &str) {
+    pub fn is_no(&mut self, shown: &str) {
         let shown = self.string(shown);
         self.call_runtime("rt_cast_fail", vec![shown]);
         self.body.end(Op::Unreachable);

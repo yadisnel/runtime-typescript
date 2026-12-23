@@ -55,6 +55,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
+        lists: RefCell::default(),
         marks: RefCell::default(),
     };
     let mut out = Lowered::default();

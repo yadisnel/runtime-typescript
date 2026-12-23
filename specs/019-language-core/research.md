@@ -55,6 +55,9 @@ elements, when they are no pairs), and `Self` the type of the argument written w
 backend; members of a runtime library compiled beforehand, which cannot be specialized for the element type nor inline
 the function they are given.
 
-**Limit**: a receiver whose type is an interface or a union that also admits an array or a string
-(`interface Listed { at(i: number): number | undefined }`) keeps its member access; its members are found when the
-program runs, by the type of the object (T046).
+**Receivers of several kinds**: a call whose receiver is of an interface or a union that also admits an array, a string or
+another primitive (`interface Listed { at(i: number): number | undefined }`) is not rewritten. The program asks what the
+object is when it runs, and each kind runs its own function. The linking step keeps the functions of each kind next to the
+call, so that the analysis counts them as called. An array seen as an interface is the same array for those functions,
+which read and write it as one of `unknown`. A tuple is copied to an array for a member that only reads it, and has a
+fixed size, so one that changes it throws (JD-054).

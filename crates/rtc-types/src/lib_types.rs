@@ -3,7 +3,7 @@
 //! `library.rs` declares. Each stays an instance of its generic, so its type arguments can be read.
 
 use crate::binder::Checker;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Type, TypeId, ValueTypes, well_known};
 
 /// The generics of the library whose type arguments the checker reads.
 const LIBRARY: [&str; 16] = [
@@ -86,6 +86,16 @@ impl Checker {
                 }
             }
         }
+    }
+
+    /// Opens the library and records its declarations of arrays and strings, which any comparison may need.
+    pub(crate) fn record_value_types(&mut self) {
+        let values = ValueTypes {
+            array: self.library_generic_type("Array").map(|(_, generic)| generic),
+            readonly_array: self.library_generic_type("ReadonlyArray").map(|(_, generic)| generic),
+            string: self.library_type("String"),
+        };
+        self.types.set_value_types(values);
     }
 
     /// An instance of the library generic `name` with `args`.

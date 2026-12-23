@@ -101,9 +101,6 @@ impl FunctionCx<'_, '_> {
     }
 
     fn object_pattern(&mut self, pat: &ObjectPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
-        if self.ty(value) != Type::Ptr {
-            return self.fail(pat.span, "an object pattern on this value");
-        }
         for prop in &pat.props {
             match prop {
                 ObjectPatProp::KeyValue(pair) => {
@@ -116,6 +113,9 @@ impl FunctionCx<'_, '_> {
                         piece = self.or_default(piece, default)?;
                     }
                     self.bind(&Pat::Ident(assign.key.clone()), piece, &[], mode)?;
+                }
+                ObjectPatProp::Rest(_) if self.ty(value) != Type::Ptr => {
+                    return self.fail(pat.span, "the rest of a value that may be no object");
                 }
                 ObjectPatProp::Rest(rest) => {
                     let object = self.object_rest(value, types, rest)?;
@@ -133,14 +133,14 @@ impl FunctionCx<'_, '_> {
             Named::OneOf(key, keys) => {
                 let options: Vec<String> = keys.iter().map(Key::name).collect();
                 let of = options.iter().flat_map(|name| self.cx.properties(types, name)).map(|p| p.ty).collect();
-                let read = |f: &mut Self, position: usize| f.read_property(object, types, &options[position], span);
+                let read = |f: &mut Self, position: usize| f.read_member(object, types, &options[position], span);
                 Ok((self.choose((*key, keys), span, read)?, of))
             }
         }
     }
 
     fn property_part(&mut self, object: Value, types: &[TypeId], name: &str, span: Span) -> Lower<Part> {
-        let value = self.read_property(object, types, name, span)?;
+        let value = self.read_member(object, types, name, span)?;
         let of = self.cx.properties(types, name).into_iter().map(|p| p.ty).collect();
         Ok((value, of))
     }

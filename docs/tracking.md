@@ -6,6 +6,30 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: members of a value of several kinds (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T011, T018 and T046 |
+| Tests | `text-members`, `math-functions`, `mixed-receivers`, `listed-interfaces`, `primitives-as-interfaces` and `members-of-primitives` in `crates/rtc-tests/std/` print what Node prints; `listed-tuples` has the difference JD-054; `members-of-values` and `interfaces-of-arrays` in `crates/rtc-tests/types/m1/` have the errors of TypeScript 7.0.2; `a_call_keeps_what_each_kind_of_receiver_runs` in `crates/rtc-types/tests/lang.rs`; `27-mixed-receivers` in `crates/rtc-tests/analysis/escape-soundness/` |
+| Not checked | Linux, x86-64 and coverage |
+
+### Defects found and fixed in the cycle
+
+- `value.includes(x)` where `value` is a `string | string[]` or an object of the program did not compile, nor did a
+  member of an array called through an interface.
+- The read of `length` through an interface ended the program with a segmentation fault when the program had a class
+  with a getter of that name and also gave the interface a list. The code called the getter on the list.
+- A string or a number did not compile where an interface of members that it has is asked for, as `{ length: number }`.
+- An object pattern such as `const { length } = "abc"` did not compile on an array or a string.
+- A write of `length` through an interface did not compile when the program gave it a list.
+- The primitive of an object whose type also admits a string made the compiler overflow its stack, as with
+  `class Itself { valueOf(): Itself }`.
+- The checker took any array where an interface asks for a method that arrays have, whatever the type of the method.
+  It gave no error for `const users: { find(id: string): string } = words`.
+- Two types with overloads were compared with the type parameters of each signature, which refuses an array of numbers
+  where an interface that extends `Array<number | string>` is asked for. TypeScript takes any type for them.
+
 ## 23-12-2026: the types of the groups of `re` (025)
 
 | Item | Result |

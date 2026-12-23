@@ -340,7 +340,12 @@ impl Relations {
                 }
             }
         }
-        target_calls.iter().all(|t| source_calls.iter().any(|s| self.signature(types, s, t)))
+        if let ([source], [target]) = (source_calls, target_calls) {
+            return self.signature(types, source, target);
+        }
+        // Among overloads the type parameters of a signature take anything, as in the official compiler.
+        let [source, target] = [source_calls, target_calls].map(|calls| erased(types, calls));
+        target.iter().all(|t| source.iter().any(|s| self.signature(types, s, t)))
     }
 
     /// Whether a function or a constructor has the member `wanted` every one has.
@@ -523,6 +528,18 @@ fn element_type(types: &mut Interner, source: TypeId) -> Option<TypeId> {
     }
 }
 
+/// `calls` with the error type, which fits everything, in place of their own type parameters.
+fn erased(types: &mut Interner, calls: &[Signature]) -> Vec<Signature> {
+    let erase = |call: &Signature| {
+        let map: Vec<(u32, TypeId)> = call.type_params.iter().map(|param| (*param, well_known::ERROR)).collect();
+        if map.is_empty() {
+            return call.clone();
+        }
+        types.substitute_signature(&Signature { type_params: Vec::new(), ..call.clone() }, &map)
+    };
+    calls.iter().map(erase).collect()
+}
+
 /// A generic `source` instantiated for a call through `target`: each of its type parameters takes what the target's
 /// parameters give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its
 /// constraint, or `unknown`, when neither does.
@@ -663,8 +680,7 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
 }
 
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
-/// number, and that of a tuple the number of its elements; the other members the library declares read as the error
-/// type, which fits any target.
+/// number, that of a tuple the number of its elements, and the others are those the library declares.
 pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
@@ -700,6 +716,9 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         Type::BigInt => return Some(types.intern(Type::StringLiteral("BigInt".to_owned()))),
         Type::Symbol => return symbol_member(types, name),
         _ => {}
+    }
+    if let Some(declared) = types.declared_member(source, name) {
+        return Some(declared);
     }
     // A readonly array or tuple has none of the members that change it.
     let mutable =
