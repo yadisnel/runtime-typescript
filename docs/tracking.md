@@ -6,6 +6,16 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: the coverage of the diagnostics (016)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T011 of 016 |
+| Coverage | `rtc-diag`: 98.9 % of the lines, 97.6 % of the functions and 96.5 % of the branches, on macOS arm64 |
+
+The examples of `mockFetch` and `policy` that `rt explain --from` shows are now shorter, without what the compiler
+infers.
+
 ## 23-12-2026: the generator of `Math.random` (019)
 
 | Item | Result |
