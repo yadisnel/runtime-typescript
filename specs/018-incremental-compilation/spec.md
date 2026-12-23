@@ -42,7 +42,7 @@ Acceptance scenarios:
 
 - **FR-001**: The cache stores, per module: parse result summary, check summary (007 FR-009), typed IR, analysis
   facts that are module-local, lowered IR, and object code per back end and target.
-- **FR-002**: Keys are BLAKE3 hashes of: the toolchain version and ABI version; the module bytes; the interface hashes
+- **FR-002**: Keys are BLAKE3 hashes of: the toolchain version, the size and the time of its program, and the ABI version; the module bytes; the interface hashes
   of its direct imports; the compiler options that affect the stage (mode, target, CPU level, features).
 - **FR-003**: Whole-program facts of 008 (monomorphization sets, escape summaries, devirtualization) are recomputed on
   every build from cached per-module summaries; their result for a module is part of that module's codegen key, so a
@@ -52,7 +52,7 @@ Acceptance scenarios:
 - **FR-005**: The cache is safe under concurrent builds: entries are written to a temporary file and renamed; a lock
   file per project serializes link steps only.
 - **FR-006**: `rt clean` removes `.rt/cache/`; `rt clean --global` removes the user cache; the user cache is trimmed to
-  `cache.max_size` (default 10 GiB) by least recent use at the end of a build.
+  `build.cache_size` (default 10 GiB) by least recent use at the end of a build that adds to it.
 - **FR-007**: The registry (061) stores the cached IR of each package version per target; `rt` downloads it when the
   content hash matches the published source, and otherwise compiles locally.
 - **FR-008**: `rt build --timings` prints the time of each stage and each module, and the cache hit rate.

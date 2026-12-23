@@ -13,6 +13,7 @@ pub use lang::text_of;
 use library::ERRORS;
 use links::Links;
 pub use rtc_syntax::walk;
+pub use strict_calls::SCRIPT;
 use tagged::TEMPLATE_TEXTS;
 
 mod abstract_reads;

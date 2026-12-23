@@ -20,7 +20,7 @@ fn lowered(body: &str) -> Lowered {
         workers: NonZeroUsize::new(2).expect("two"),
         ..CodegenOptions::new(Target::Arm64, BuildMode::Development)
     };
-    let driver = Driver { backend: &Cranelift, store: None, options: &options, toolchain: "0.1.0" };
+    let driver = Driver { backend: &Cranelift, store: None, shared: None, options: &options, toolchain: "0.1.0" };
     driver.lower(&checked.program, &files, vec![(0, "run".to_owned())]).expect("a program that compiles")
 }
 

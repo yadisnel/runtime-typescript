@@ -76,7 +76,13 @@ Two builds of a project at once give one executable after the other: the second 
 rt run <script.ts> [-- args…]
 ```
 
-Compiles a standalone script with Cranelift, caches it, and runs it with the arguments; top-level `await` allowed (003).
+Compiles a script with Cranelift and runs it with the arguments after `--`; top-level `await` is allowed (003 FR-017). The
+exit code is that of the script.
+
+The script belongs to the project of the nearest `rt.toml`, from its folder up, and imports the packages of that manifest.
+Without one it is a program of its own, which imports `rt:*` modules and files. The executable stays in the cache: that
+of the project, or `scripts/` in the cache of the user. While nothing that it was made from changes, it runs again without
+compiling (018 FR-010).
 
 ### `rt clean`
 

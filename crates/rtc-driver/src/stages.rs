@@ -23,6 +23,9 @@ use rtc_types::ir::Program;
 use crate::timings::{ModuleTime, Stage, Timings};
 use crate::workers::Threads;
 
+/// The start of the name of a module of the standard library.
+const STANDARD: &str = "rt:";
+
 /// How the programs of a command are compiled.
 #[derive(Clone, Copy)]
 pub struct Driver<'a> {
@@ -30,6 +33,9 @@ pub struct Driver<'a> {
     pub backend: &'a (dyn Backend + Sync),
     /// The cache of the project; without one, every module is compiled.
     pub store: Option<&'a Store>,
+    /// The cache that every project of the user shares, for the modules of the standard library; without one, they go
+    /// with the others.
+    pub shared: Option<&'a Store>,
     /// The options of the build.
     pub options: &'a CodegenOptions,
     /// The version of the toolchain.
@@ -173,21 +179,22 @@ impl Driver<'_> {
         compile: impl FnOnce() -> Result<ObjectFile, CodegenError>,
     ) -> Result<Made, CodegenError> {
         let start = Instant::now();
+        let store = self.shared.filter(|_| name.starts_with(STANDARD)).or(self.store);
         let kind = Kind::Object { backend: self.backend.name(), target: self.options.target.name() };
         let time = |cached| ModuleTime { name: name.to_owned(), cached, time: start.elapsed() };
-        let found = self.store.map_or(Found::Missing, |store| store.get(kind, &key));
+        let found = store.map_or(Found::Missing, |store| store.get(kind, &key));
         let damaged = match found {
             Found::Entry(bytes) => {
                 if let Some(object) = ObjectFile::decode(&bytes) {
                     return Ok(Made { object, time: time(true), damaged: None, unwritten: None });
                 }
-                self.store.map(|store| store.path(kind, &key))
+                store.map(|store| store.path(kind, &key))
             }
             Found::Damaged(path) => Some(path),
             Found::Missing => None,
         };
         let object = compile()?;
-        let unwritten = self.store.and_then(|store| store.put(kind, &key, &object.encode()).err());
+        let unwritten = store.and_then(|store| store.put(kind, &key, &object.encode()).err());
         Ok(Made { object, time: time(false), damaged, unwritten })
     }
 }

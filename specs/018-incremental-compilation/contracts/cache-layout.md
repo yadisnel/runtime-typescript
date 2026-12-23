@@ -8,7 +8,10 @@
     link/<target>/<mode>/   (the objects of the last link, by their place in it)
     link.lock               (held by the build that links)
 ~/.cache/rt/
-  std/<toolchain>/...   deps/<name>@<version>/<target>/...
+  std/v<cache-version>/obj/...        (the objects of the modules of the standard library)
+  scripts/v<cache-version>/...        (the cache of the scripts without a project, 040 FR-009)
+  scripts/run/<id>/                   (the executable of each one)
+  deps/<name>@<version>/<target>/...
 ```
 
 Each entry ends with a 32-byte BLAKE3 of its content, checked on read. It is written in a file `.writing-*` of the same

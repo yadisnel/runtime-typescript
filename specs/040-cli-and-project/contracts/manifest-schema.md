@@ -13,6 +13,7 @@
 | `build.inline_max`, `build.embed` | size, `"auto" \| "all" \| "none"` | 100 KiB, `"auto"` | 045 |
 | `build.cpu` | `"baseline" \| "x86-64-v3" \| "native" \| …` | `"baseline"` | 012, 052 |
 | `build.deny_warnings` | bool | false | 016 |
+| `build.cache_size` | size of the cache of the user | 10 GiB | 018 |
 | `database.url`, `database.<name>.url` | string | none | 036 |
 | `log.*` | see 038 | see 038 | 038 |
 | `i18n.locales`, `i18n.default` | list, string | `["en"]`, `"en"` | 049 |

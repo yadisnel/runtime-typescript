@@ -21,7 +21,7 @@ use rtc_link::inputs::Libc;
 use crate::args::Invocation;
 use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, table};
 use crate::cmd::check::{printed, without_project};
-use crate::cmd::clean::size;
+use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
 use crate::cmd::project;
 use crate::commands::{Output, exit};
 use crate::record::Records;
@@ -65,7 +65,8 @@ fn up_to_date(invocation: &Invocation, path: &str, bytes: u64) -> Output {
 /// The target of this machine.
 const HOST: Target = if cfg!(target_arch = "x86_64") { LINUX_X64 } else { LINUX_ARM64 };
 
-fn settings(invocation: &Invocation, project: &Project) -> Settings {
+/// The settings that the command line and the manifest give.
+pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     // The names that no target has are usage errors, found when the arguments are read.
     let target = invocation.value("--target").and_then(Target::from_name).unwrap_or(HOST);
     let libc = if invocation.value("--libc") == Some("gnu") { Libc::Gnu } else { Libc::Musl };
@@ -77,7 +78,8 @@ fn settings(invocation: &Invocation, project: &Project) -> Settings {
     }
     let out = invocation.value("--out").map_or(project.folder.join("dist"), |out| invocation.folder().join(out));
     let debug = DebugInfo::of(invocation.has("--strip"), invocation.has("--split-debuginfo"));
-    Settings { target, libc, debug, out, code }
+    let cache = project.folder.join(PROJECT_CACHE);
+    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code }
 }
 
 /// A build that is under way.

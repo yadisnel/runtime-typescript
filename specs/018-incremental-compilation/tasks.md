@@ -13,7 +13,7 @@
 ## Phase 2: story 2, shared artefacts (P2)
 
 - [ ] T006 [US2] user cache for `std/` and dependencies; registry IR download with hash check (FR-004, FR-007)
-- [ ] T007 [US2] `rt clean`, `rt clean --global` and trimming by size (FR-006)
+- [x] T007 [US2] `rt clean`, `rt clean --global` and trimming by size (FR-006)
 
 ## Phase 3: closing
 

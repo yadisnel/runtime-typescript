@@ -1,0 +1,130 @@
+//! `rt run`: a script compiled once and run with its arguments (040 FR-009).
+
+use std::os::unix::process::CommandExt as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use rt_names::MANIFEST_FILE;
+use rt_project::analysis::analyse_script;
+use rt_project::disk::Disk;
+use rt_project::pool::{Threads, deep};
+use rt_project::project::{Project, ProjectError};
+use rt_project::schema::is_name;
+use rt_project::trace::Traced;
+use rtc_diag::Report;
+
+use crate::args::{Invocation, UsageError};
+use crate::build::{Failure, Settings, build, lower};
+use crate::cmd::build::settings;
+use crate::cmd::check::{in_folder, printed, without_project};
+use crate::cmd::clean::user_cache;
+use crate::commands::{Output, exit};
+use crate::record::Records;
+
+/// The folder of the executables of scripts, in the cache that their modules use.
+const EXECUTABLES: &str = "run";
+/// The folder of the scripts without a project, in the cache of the user.
+const SCRIPTS: &str = "scripts";
+/// The name of a script whose file cannot name a package.
+const UNNAMED: &str = "script";
+/// The extensions of the files that are programs (006 FR-001).
+const EXTENSIONS: [&str; 3] = ["ts", "tsx", "mts"];
+
+/// Compiles the script when it has changed, and leaves the process to it.
+pub fn run(invocation: &Invocation) -> Output {
+    let made = script(invocation).and_then(|script| made(invocation, &script));
+    let (executable, warnings) = match made {
+        Ok(made) => made,
+        Err(output) => return output,
+    };
+    // What follows is of the program, so what rt has to say goes first. A reader that is gone reads neither.
+    let _ = warnings.print();
+    let error = Command::new(&executable).args(&invocation.rest).current_dir(invocation.folder()).exec();
+    Output::error(&format!("cannot run `{}`: {error}", executable.display()), exit::ENVIRONMENT)
+}
+
+/// The path of the script, after links.
+fn script(invocation: &Invocation) -> Result<PathBuf, Output> {
+    let wrong = |message: String| Output::usage(&UsageError { message, command: Some(invocation.command.name) });
+    let given = invocation.arguments.first().ok_or_else(|| wrong("`rt run` needs the path of a script".to_owned()))?;
+    let path = in_folder(invocation, given);
+    let is_program = path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| EXTENSIONS.contains(&ext));
+    if !is_program || given.ends_with(".d.ts") {
+        return Err(wrong(format!("`{given}` is not a TypeScript program")));
+    }
+    path.canonicalize().map_err(|error| wrong(format!("cannot read `{given}`: {error}")))
+}
+
+/// The executable of the script, and what the compiler warns of it.
+fn made(invocation: &Invocation, script: &Path) -> Result<(PathBuf, Output), Output> {
+    let (project, cache) = project_of(invocation, script)?;
+    let id = rt_blake3::hash(script.as_os_str().as_encoded_bytes());
+    // Half of the hash tells the scripts of a cache apart.
+    let id = id.first_chunk().map_or(0, |half| u128::from_be_bytes(*half));
+    let out = cache.join(EXECUTABLES).join(format!("{id:032x}"));
+    let settings = Settings { out, cache, ..settings(invocation, &project) };
+    let missing = |error: ProjectError| without_project(invocation, error);
+    let records = Records::new(&project, &settings).map_err(missing)?;
+    if let Some((executable, _)) = records.unchanged() {
+        return Ok((executable, Output::default()));
+    }
+    deep(|| compiled(invocation, &project, script, &settings, &records))
+}
+
+/// The project that the script is in, with the folder of its cache.
+fn project_of(invocation: &Invocation, script: &Path) -> Result<(Project, PathBuf), Output> {
+    let folder = script.parent().unwrap_or(script);
+    let given = invocation.value("--manifest-path").map(|path| in_folder(invocation, path));
+    let manifest = given.or_else(|| folder.ancestors().map(|dir| dir.join(MANIFEST_FILE)).find(|path| path.is_file()));
+    let missing = |error: ProjectError| without_project(invocation, error);
+    if let Some(manifest) = manifest {
+        let project = Project::find(folder, manifest.to_str()).map_err(missing)?;
+        let cache = project.folder.join(crate::cmd::clean::PROJECT_CACHE);
+        return Ok((project, cache));
+    }
+    let Some(cache) = user_cache() else {
+        return Err(Output::error("neither `XDG_CACHE_HOME` nor `HOME` is set", exit::ENVIRONMENT));
+    };
+    let name = script.file_stem().and_then(|name| name.to_str()).filter(|name| is_name(name)).unwrap_or(UNNAMED);
+    let text = format!("[package]\nname = \"{name}\"\nversion = \"0.0.0\"\n");
+    let project = Project::of(&folder.join(MANIFEST_FILE), &text).map_err(missing)?;
+    Ok((project, cache.join(SCRIPTS)))
+}
+
+fn compiled(
+    invocation: &Invocation,
+    project: &Project,
+    script: &Path,
+    settings: &Settings,
+    records: &Records,
+) -> Result<(PathBuf, Output), Output> {
+    let outside = || {
+        let message = format!("`{}` is not in the project `{}`", script.display(), project.folder.display());
+        Output::error(&message, exit::USAGE)
+    };
+    let path = script.strip_prefix(&project.folder).ok().and_then(Path::to_str).ok_or_else(outside)?;
+    let files = Traced::new(&Disk, &records.written);
+    let threads = Threads::of(invocation.value("--jobs"));
+    let analysis = analyse_script(project, path.to_owned(), threads, &files);
+    let mut analysis = analysis.map_err(|error| without_project(invocation, error))?;
+    let trace = files.finish();
+    let report = Report::new(std::mem::take(&mut analysis.found));
+    let mut output = printed(invocation, &report, &analysis.sources);
+    if report.fails(project.manifest.on("build.deny_warnings")) {
+        output.code = exit::FAILURE;
+        return Err(output);
+    }
+    analysis.checked = analysis.checked.link();
+    let done = lower(&analysis, settings).and_then(|lowered| build(project, lowered, settings));
+    let done = done.map_err(|failure| match failure {
+        Failure::Other(message) => Output::error(&message, exit::FAILURE),
+        Failure::Found(found) => {
+            Output { code: exit::FAILURE, ..printed(invocation, &Report::new(found), &analysis.sources) }
+        }
+    })?;
+    if report.diagnostics.is_empty() && done.warnings.is_empty() {
+        records.keep(&trace, &done.files);
+    }
+    output.err.extend(done.warnings.iter().map(|warning| format!("warning: {warning}\n")));
+    Ok((done.executable, output))
+}

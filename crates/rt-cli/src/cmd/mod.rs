@@ -17,6 +17,7 @@ pub mod lsp;
 pub mod mcp;
 pub mod new;
 pub mod rtx;
+pub mod run;
 pub mod version;
 
 use rt_project::project::{Project, ProjectError};
