@@ -6,4 +6,5 @@
 pub mod dfa;
 pub mod format;
 pub mod html;
+pub mod template;
 pub mod unicode;

@@ -96,10 +96,12 @@ O(n) once; the builder is reusable.
 ### `re`
 
 ```ts
-function re(strings: TemplateStringsArray, ...subs: never[]): Regex<Groups>;
+function re<Groups>(strings: TemplateStringsArray, ...subs: never[]): Regex<Groups>;
 ```
 
-Tagged template for a regular expression compiled at build time to a DFA when the pattern allows it (no backreferences or lookaround, and tables of 256 KiB or less) and to `regress` otherwise; named groups become the typed `Groups`. Flags go after a final `/` inside the template, for example ``re`\d+/gi` ``.
+Tagged template for a regular expression compiled at build time to a DFA when the pattern allows it (no backreferences or lookaround, and tables of 256 KiB or less) and to `regress` otherwise; named groups become the typed `Groups`. Flags go after a final `/` inside the template, for example ``re`\d+/gi` ``; any other `/` is a character of the pattern.
+
+The compiler gives `Groups` from the pattern, as an object with a property for each name: a `string` when the group takes part in every match, or else a `string | undefined`, as with ``re`(?<year>\d{4})(?<month>\d{2})?` ``. A name that is in several alternatives is one property. A type argument that is written has to take that object. A pattern with a wrong syntax is an error of `rt check`, with the number of the official compiler for a literal.
 
 ### `Regex`
 
@@ -384,10 +386,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `Template.compile`
 
 ```ts
-static compile<Vars>(source: string): Template<Vars>;
+static compile<Vars extends object>(source: string): Template<Vars>;
 ```
 
-Compiles a text template with `{{ name }}`, `{{#each items}}…{{/each}}`, `{{#if cond}}…{{else}}…{{/if}}` and filters `{{ value | upper }}`; with a literal or `comptime` source the template is checked against `Vars` at build time (`text::template-var`).
+Compiles a text template with `{{ name }}`, `{{#each items}}…{{/each}}`, `{{#if cond}}…{{else}}…{{/if}}` and filters `{{ value | upper }}`; with a literal or `comptime` source the template is checked against `Vars` at build time (`text::template-var`). A template that is wrong throws a `SyntaxError` `ERR_TEMPLATE`.
+
+- A variable is a name or several with dots, `customer.name`. The first name is a field of the element of the nearest `{{#each}}` that has it, or else of `Vars`; `this` is that element, or `Vars` outside every `{{#each}}`. The fields are those that the object itself has, so a getter of its class is not one.
+- `{{ value }}` writes nothing for `null`, `undefined` and a field that the object does not have.
+- `{{#if value}}` tests it as the `if` of the language does.
+- `{{#each items}}` goes over an array. Both blocks can have an `{{else}}`: the one of `{{#each}}` is for an array without elements, and for a value that is not an array.
+- The filters are `lower`, `title`, `trim` and `upper`, applied from left to right as in `{{ name | trim | upper }}`.
+- A `{{` always starts a tag, and any other brace is text.
 
 ### `Template.prototype.render`
 

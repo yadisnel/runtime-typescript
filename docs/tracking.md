@@ -6,6 +6,36 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: the types of the groups of `re` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. The tag and `Regex` belong to T004 and T005 |
+| Tests | `crates/rtc-types/tests/pattern_groups.rs`, and a program in `crates/rt-cli/tests/text_templates.rs` |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`crates/rtc-types/src/pattern_groups.rs` gives the type argument of `re` from the names of its pattern. The reader of
+regular expression literals also reads these templates. It says which groups take part in every match.
+
+## 23-12-2026: `Template` of `rt:text` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T007 and T010 |
+| Tests | `text/template` and `list-properties` in `crates/rtc-tests/std/`, lists and `u64` in `text/format`; `crates/rt-std-text/tests/template.rs`; the programs of `text::template-var` in `crates/rt-cli/tests/text_templates.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+`rt check` reads a template of `Template.compile` that is a literal or a constant. Each error is at its tag.
+`Vars` has to be an object, which the contract did not say.
+
+### Defects found and fixed in the cycle
+
+- `Object.keys`, `Object.values` and `Object.entries` of a list seen as an `object` threw `ERR_BAD_CAST`, and so did
+  `{:?}` of `format`.
+- `format` and `StringBuilder.append` did not take a `u64`.
+- `rt check` took a getter or a method of a class as a field that `{name}` of `format` can read. The program threw
+  `ERR_FORMAT`.
+
 ## 23-12-2026: classes that extend the library, the primitive of an object and `new Array` (019, 009)
 
 | Item | Result |

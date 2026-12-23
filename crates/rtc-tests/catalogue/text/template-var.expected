@@ -1,0 +1,9 @@
+error[text::template-var]: the variables of the template have no `user`
+ --> src/main.ts:3:63
+  |
+3 | const greeting = Template.compile<{ name: string }>("Hello {{ user }}");
+  |                                                               ^^^^
+  |
+  = help: Name a field of the type argument of `Template.compile`, or add the field to that type.
+
+1 error
