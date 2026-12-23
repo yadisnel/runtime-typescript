@@ -106,7 +106,7 @@ impl<'a> ModuleCx<'a> {
                 continue;
             }
             let named = |p: &&Property| p.name == placed.name;
-            let fits = |p: &&Property| named(p) && Repr::of(&self.shared.types.borrow(), p.ty) == placed.repr;
+            let fits = |p: &&Property| named(p) && Repr::held(&mut self.shared.types.borrow_mut(), p.ty) == placed.repr;
             let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
             let own = found.properties.iter().find(named).map(|p| p.ty);
             if placed.repr.has_closure() {
@@ -211,7 +211,13 @@ impl FunctionCx<'_, '_> {
         }
         let names = [name, &format!("{accessor}{name}")];
         let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, &names);
-        let properties = self.cx.properties(receivers, name);
+        let mut properties = self.cx.properties(receivers, name);
+        if name == "value" && self.cx.may_be_last_step(receivers) {
+            let types = &mut *self.cx.shared.types.borrow_mut();
+            for property in &mut properties {
+                property.ty = types.union(&[property.ty, well_known::UNDEFINED]);
+            }
+        }
         let mut views = Vec::new();
         for (shape, placed) in places {
             views.push((self.cx.shape_type(shape, &properties, span)?, placed));
@@ -402,6 +408,7 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         self.with_field(object, (receivers, name, span), ty, |f, value| {
             let Some(value) = value else { return f.absent(ty, span) };
+            let value = f.given_as(value, ty);
             let held = f.ty(value);
             let takes = |member: &Type| f.cx.fits(member, ty) || f.cx.is_match_as_texts(member, ty);
             if f.cx.members(&held).iter().any(takes) {
@@ -411,6 +418,15 @@ impl FunctionCx<'_, '_> {
                 Ok(None)
             }
         })
+    }
+
+    /// `value`, read from a field as a `ty`. TypeScript gives the last step of a generator the type of what it returns, and
+    /// the generator that a caller closed, or asks once more, returns `undefined`: a type without it throws.
+    fn given_as(&mut self, value: Value, ty: &Type) -> Value {
+        let has_nothing = |f: &Self, ty: &Type| f.cx.members(ty).contains(&Type::Undefined);
+        let held = self.ty(value);
+        let is_open = held != Type::Undefined && has_nothing(self, &held) && !has_nothing(self, ty);
+        if is_open { self.taken(value, ty, true) } else { value }
     }
 
     /// What `each` makes, of type `result`, of the value in the field `name` of `object`, which it gets with the type the
@@ -454,7 +470,7 @@ impl FunctionCx<'_, '_> {
         let has = self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
         self.body.branch(has, held, missing);
         self.body.go_to(held);
-        let value = self.load_field(slot.object, slot.field, slot.ty.clone());
+        let value = self.load_slot(slot);
         let value = each(self, Some(value))?;
         self.finish_path(join, value);
         self.body.go_to(missing);
@@ -462,6 +478,20 @@ impl FunctionCx<'_, '_> {
         self.finish_path(join, value);
         self.body.go_to(join);
         Ok(Some(out))
+    }
+
+    /// What the field of `slot` holds. Objects that hold tuples of other types have the same shape, so an object seen
+    /// through its type is asked for the one that the type says.
+    fn load_slot(&mut self, slot: &Slot) -> Value {
+        let held = self.load_field(slot.object, slot.field, slot.ty.clone());
+        let object = self.ty(slot.object);
+        if let Type::Struct(shape) = object
+            && self.cx.class_of(&object).is_none()
+        {
+            let name = self.cx.out.shapes[shape as usize].fields[slot.field as usize].name.clone();
+            self.only_its_tuples(held, &name);
+        }
+        held
     }
 
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
@@ -472,7 +502,7 @@ impl FunctionCx<'_, '_> {
             At::Dynamic(at) => return self.dynamic_value(slot, at),
             At::Length(length) => return self.whole_number(length),
         }
-        let held = self.load_field(slot.object, slot.field, slot.ty.clone());
+        let held = self.load_slot(slot);
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor && !setter.params.is_empty() => self.undefined(),
             Type::Closure(getter) if slot.is_accessor => {

@@ -657,7 +657,12 @@ impl Checker {
         let iterated = self.check_loop_source(&head, &looping.right);
         let iterated = self.known(&looping.right, iterated);
         self.check_iterated(iterated, looping.right.span(), looping.is_await);
-        let element = self.element_of(iterated);
+        let element = if looping.is_await {
+            self.record_delegation(iterated, (looping.span.lo, looping.right.span()), true);
+            self.awaited_element(iterated)
+        } else {
+            self.element_of(iterated)
+        };
         let element = self.opened_elements(&looping.left, &looping.right, element);
         self.check_each(&looping.body, |c| match &looping.left {
             ForHead::VarDecl(var) => c.bind_loop_variable(var, element),

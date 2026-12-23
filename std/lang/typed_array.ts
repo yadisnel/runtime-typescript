@@ -490,6 +490,19 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return this.values();
   }
 
+  // What a `for…of` goes over the elements with (009 `contracts/cursors.md`).
+  protected first$(): number {
+    return this.checkedLength$() > 0 ? 0 : -1;
+  }
+
+  protected after$(at: number): number {
+    return at + 1 < this.checkedLength$() ? at + 1 : -1;
+  }
+
+  protected value$(at: number): T {
+    return this.load$(at);
+  }
+
   /** An iterator of what `read` gives of each element. */
   #iterator<U>(read: (value: T, place: number) => U): Iterator<U> {
     this.checkedLength$();
@@ -536,10 +549,10 @@ class ElementIterator<T extends number | bigint, U> extends Iterator<U> {
     const place = this.#place;
     if (place < 0 || place >= this.#list.checkedLength$()) {
       this.#place = -1;
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     this.#place = place + 1;
-    return { done: false, value: this.#read(this.#list.load$(place), place) };
+    return { value: this.#read(this.#list.load$(place), place), done: false };
   }
 }
 

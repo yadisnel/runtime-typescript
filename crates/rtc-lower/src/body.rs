@@ -94,6 +94,11 @@ impl Body {
         value
     }
 
+    /// The types of the parameters of the function.
+    pub fn param_types(&self) -> Vec<Type> {
+        self.params.iter().map(|param| param.ty.clone()).collect()
+    }
+
     /// The type of `value`.
     pub fn type_of(&self, value: Value) -> &Type {
         &self.types[value.0 as usize]
