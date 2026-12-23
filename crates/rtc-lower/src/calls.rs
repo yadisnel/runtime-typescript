@@ -44,7 +44,10 @@ impl FunctionCx<'_, '_> {
     /// The call `expr` of what `callee` gives.
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
-            self.call_declared(symbol, None, callee, arguments)?
+            match self.call_of_format(symbol, arguments)? {
+                Some(value) => value,
+                None => self.call_declared(symbol, None, callee, arguments)?,
+            }
         } else if let Some((symbol, function)) =
             self.cx.named(callee).and_then(|symbol| Some((symbol, self.cx.generic_function(symbol)?)))
         {

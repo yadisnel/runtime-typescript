@@ -209,7 +209,10 @@ block52:
     v91 = union_payload v85, 1
     jump block53(v91)
 block53(v92: str):
-    return v92 span(4:3)
+    v93 = strconst ""
+    v94 = iconst.i8 1
+    v95 = call_runtime rt_string_concat(v92, v93, v94)
+    return v95 span(4:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:7:8) {

@@ -3,19 +3,15 @@
 
 use std::ops::Range;
 
-use rt_std_text::format::{Argument, Invalid, NUMBER_KINDS, Placeholder, placeholders};
+use rt_std_text::format::{Argument, Invalid, NUMBER_KINDS, Part, Placeholder, parts};
+use rtc_analysis::templates;
 use rtc_diag::Code;
-use rtc_swc::ast::{CallExpr, Callee, Expr, Ident, Lit, MemberExpr, MemberProp};
+use rtc_swc::ast::{CallExpr, Callee, Expr, Ident, MemberExpr, MemberProp};
 use rtc_swc::common::Spanned;
 use rtc_syntax::walk::{Visit, walk_expr, walk_module};
 use rtc_types::Checked;
 use rtc_types::intern::{Interner, Type, TypeId, well_known};
 use rtc_types::ir::{Program, SymbolId};
-
-/// The folder of the modules of `rt:text`, by its name in the program.
-const MODULE: &str = "rt:text/";
-/// The functions, each with the place of its template among its arguments.
-const FUNCTIONS: [(&str, usize); 2] = [("format", 0), ("formatTo", 1)];
 
 /// A template that its call does not fit, at some bytes of a module of the program.
 #[derive(Debug, PartialEq, Eq)]
@@ -45,10 +41,16 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
     let types = &mut checked.program.types;
     let mut out = Vec::new();
     for call in calls {
-        let messages = match placeholders(&call.template) {
+        let messages = match parts(&call.template) {
             Err(Invalid::Brace(_)) => vec!["a brace of the template has no pair; `{{` and `}}` are a brace".to_owned()],
             Err(Invalid::Spec(at)) => vec![format!("`{}` is not a specifier of a format", &call.template[at])],
-            Ok(found) => found.iter().filter_map(|one| problem(types, &call, one)).collect(),
+            Ok(found) => {
+                let placeholders = found.iter().filter_map(|part| match part {
+                    Part::Value(placeholder) => Some(placeholder),
+                    Part::Text(_) => None,
+                });
+                placeholders.filter_map(|one| problem(types, &call, one)).collect()
+            }
         };
         out.extend(messages.into_iter().map(|message| Misfit { file: call.file, at: call.at.clone(), message }));
     }
@@ -70,7 +72,7 @@ fn problem(types: &mut Interner, call: &Call, placeholder: &Placeholder) -> Opti
             Field::Missing => return Some(format!("the last argument has no field `{name}`")),
         },
     };
-    let kind = placeholder.kind.filter(|kind| NUMBER_KINDS.contains(*kind))?;
+    let kind = placeholder.spec.kind.filter(|kind| NUMBER_KINDS.contains(*kind))?;
     let is_other = types.members(ty).into_iter().all(|member| is_no_number(types, member));
     is_other.then(|| format!("`{kind}` is for a number, and the argument is of type `{}`", types.display(ty)))
 }
@@ -153,7 +155,7 @@ impl Finder<'_, '_> {
         Some(Call {
             file: self.file,
             at: span.lo.0.saturating_sub(1)..span.hi.0.saturating_sub(1),
-            template: self.text(&template.expr)?,
+            template: templates::known_text(self.program, self.file, &template.expr)?,
             has_spread: arguments.len() < given.len(),
             arguments,
         })
@@ -186,21 +188,6 @@ impl Finder<'_, '_> {
     /// The place of the template among the arguments of the function `symbol`, when it is one of `rt:text`.
     fn place_of_template(&self, symbol: SymbolId) -> Option<usize> {
         let info = &self.program.symbols[symbol];
-        let (_, place) = FUNCTIONS.into_iter().find(|(name, _)| *name == info.name)?;
-        self.program.module(info.file)?.name.starts_with(MODULE).then_some(place)
-    }
-
-    /// The text of `expr`, when it is a literal or a constant that holds one.
-    fn text(&self, expr: &Expr) -> Option<String> {
-        match expr {
-            Expr::Lit(Lit::Str(text)) => text.value.as_str().map(str::to_owned),
-            Expr::Tpl(template) if template.exprs.is_empty() => {
-                template.quasis.first()?.cooked.as_ref()?.as_str().map(str::to_owned)
-            }
-            _ => match self.program.types.get(self.program.type_of(self.file, expr)?) {
-                Type::StringLiteral(text) => Some(text.clone()),
-                _ => None,
-            },
-        }
+        templates::place(self.program, info.file, &info.name)
     }
 }

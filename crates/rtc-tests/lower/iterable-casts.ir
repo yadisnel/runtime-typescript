@@ -266,7 +266,10 @@ block8:
     v15 = strconst "undefined"
     jump block9(v15)
 block9(v16: str):
-    return v16 span(31:3)
+    v17 = strconst "" span(31:10)
+    v18 = iconst.i8 1
+    v19 = call_runtime rt_string_concat(v16, v17, v18)
+    return v19 span(31:3)
 }
 
 fn @main.ts#strings(v0: union<5>) -> str span(main.ts:34:1) {

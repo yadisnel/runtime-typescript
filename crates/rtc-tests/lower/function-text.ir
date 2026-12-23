@@ -235,6 +235,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_value_is_array(ptr) -> i8 nothrow
 runtime rt_unknown_list(ptr) -> ptr safepoint
 runtime rt_string_join(ptr, str, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#named(v0: f64) -> f64 span(main.ts:1:1) {
     local n v0
@@ -282,34 +283,37 @@ block8:
     v19 = strconst "undefined"
     jump block9(v19)
 block9(v20: str):
-    return v20 span(6:3)
-block10(v21: str):
-    jump block9(v21) span(6:10)
+    v21 = strconst ""
+    v22 = iconst.i8 1
+    v23 = call_runtime rt_string_concat(v20, v21, v22)
+    return v23 span(6:3)
+block10(v24: str):
+    jump block9(v24) span(6:10)
 block11:
-    v22 = strconst "true"
-    jump block10(v22)
+    v25 = strconst "true"
+    jump block10(v25)
 block12:
-    v23 = strconst "false"
-    jump block10(v23)
-block13(v24: str):
-    jump block9(v24)
+    v26 = strconst "false"
+    jump block10(v26)
+block13(v27: str):
+    jump block9(v27)
 block14:
-    v25 = call_runtime rt_unknown_list(v13)
-    v26 = cast.array<union<0>> v25
-    v27 = call @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v26)
-    jump block13(v27)
+    v28 = call_runtime rt_unknown_list(v13)
+    v29 = cast.array<union<0>> v28
+    v30 = call @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v29)
+    jump block13(v30)
 block15:
-    v28 = instance_of v13, struct<0>
-    branch v28, block17, block18
-block16(v29: str):
-    jump block13(v29)
+    v31 = instance_of v13, struct<0>
+    branch v31, block17, block18
+block16(v32: str):
+    jump block13(v32)
 block17:
-    v30 = cast.struct<0> v13
-    v31 = call @"rt:errors.ts#Error.toString"(v30)
-    jump block16(v31)
+    v33 = cast.struct<0> v13
+    v34 = call @"rt:errors.ts#Error.toString"(v33)
+    jump block16(v34)
 block18:
-    v32 = strconst "[object Object]"
-    jump block16(v32)
+    v35 = strconst "[object Object]"
+    jump block16(v35)
 }
 
 fn @"main.ts#@text.0.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v0: array<union<0>>) -> str span(main.ts:6:13) {
@@ -424,26 +428,29 @@ block3(v9: union<3>):
     v11 = alloc_arena array<str>, v10
     v12 = make_closure @main.ts#named.@value span(11:14)
     v13 = strconst "function () { [native code] }" span(11:11)
-    array_push v11, v13 span(11:10)
-    v14 = make_closure @main.ts#named.@value span(11:29)
-    v15 = cast.closure<(rawptr) -> void> v14 span(11:23)
-    v16 = make_union 0, 1, v15
-    v17 = call @main.ts#shown(v16)
-    array_push v11, v17 span(11:10)
-    v18 = call @"rt:lang/globals.ts#String<string | VoidFunction>"(v9) span(11:37)
-    array_push v11, v18 span(11:10)
-    v19 = strconst "a" span(11:59)
-    v20 = make_union 0, 5, v19 span(11:53)
-    v21 = call @main.ts#shown(v20)
+    v14 = strconst ""
+    v15 = iconst.i8 1
+    v16 = call_runtime rt_string_concat(v13, v14, v15)
+    array_push v11, v16 span(11:10)
+    v17 = make_closure @main.ts#named.@value span(11:29)
+    v18 = cast.closure<(rawptr) -> void> v17 span(11:23)
+    v19 = make_union 0, 1, v18
+    v20 = call @main.ts#shown(v19)
+    array_push v11, v20 span(11:10)
+    v21 = call @"rt:lang/globals.ts#String<string | VoidFunction>"(v9) span(11:37)
     array_push v11, v21 span(11:10)
-    v22 = null span(11:71)
-    v23 = make_union 0, 6, v22 span(11:65)
+    v22 = strconst "a" span(11:59)
+    v23 = make_union 0, 5, v22 span(11:53)
     v24 = call @main.ts#shown(v23)
     array_push v11, v24 span(11:10)
-    v25 = strconst "\n" span(11:83)
-    v26 = make_union 2, 0, v25 span(11:10)
-    v27 = call @"rt:lang/array.ts#join<string>"(v11, v26)
-    return v27 span(11:3)
+    v25 = null span(11:71)
+    v26 = make_union 0, 6, v25 span(11:65)
+    v27 = call @main.ts#shown(v26)
+    array_push v11, v27 span(11:10)
+    v28 = strconst "\n" span(11:83)
+    v29 = make_union 2, 0, v28 span(11:10)
+    v30 = call @"rt:lang/array.ts#join<string>"(v11, v29)
+    return v30 span(11:3)
 }
 
 fn @main.ts#run.@arrow(v0: ptr) -> void span(main.ts:10:60) {
