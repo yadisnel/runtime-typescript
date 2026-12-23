@@ -108,7 +108,7 @@ function lengths(out: string[]): void {
   out.push(Uint8Array.from({ length: 3, 0: 1, 2: 300 }).join(), Int16Array.from({ length: 0 }).join());
   out.push(BigInt64Array.from({ length: 2 }, (_, place) => BigInt(place)).join());
   out.push(nameOf(() => new BigInt64Array({ length: 1 })), new BigInt64Array({ length: 1, 0: 9n }).join());
-  out.push(like(new Int8Array([4, 6])));
+  out.push(like(new Int8Array([4, 6])), like({ length: 1, 0: 8 }));
   out.push(Array.from({ length: 2, 0: "a", 1: "b" }, (text, place) => `${text}${place}`).join());
   out.push(Array.from({ length: 2 }, (_, place) => place).join());
 }
