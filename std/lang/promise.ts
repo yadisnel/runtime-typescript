@@ -268,6 +268,56 @@ export function allSettled<Self, Made, Held, Settled>(values: Self): Promise<Mad
   return gathered.promise;
 }
 
+/** What `any` gathers: the errors it has, in their places, and how many promises it waits for. */
+interface Attempts<Made> {
+  resolvers: Resolvers<Made>;
+  errors: unknown[];
+  left: number;
+}
+
+function rejectAll<Made>(attempts: Attempts<Made>): void {
+  const errors: Error[] = [];
+  for (const error of attempts.errors) {
+    errors.push(retyped(error));
+  }
+  attempts.resolvers.reject(new AggregateError(errors, "All promises were rejected"));
+}
+
+async function tryOne<Made>(
+  attempts: Attempts<Made>,
+  value: Made | PromiseLike<Made>,
+  place: number,
+): Promise<void> {
+  try {
+    attempts.resolvers.resolve(retyped(await value));
+  } catch (error) {
+    attempts.errors[place] = error;
+    attempts.left -= 1;
+    if (attempts.left === 0) {
+      rejectAll(attempts);
+    }
+  }
+}
+
+export function any<Self, Made>(values: Self): Promise<Made> {
+  const given = valuesOf<Self, Made | PromiseLike<Made>>(values);
+  const attempts: Attempts<Made> = {
+    resolvers: withResolvers<Made>(),
+    errors: [],
+    left: given.length,
+  };
+  for (let place = 0; place < given.length; place += 1) {
+    attempts.errors.push(undefined);
+  }
+  if (given.length === 0) {
+    rejectAll(attempts);
+  }
+  for (let place = 0; place < given.length; place += 1) {
+    detached(tryOne(attempts, elementAt(given, place), place));
+  }
+  return attempts.resolvers.promise;
+}
+
 async function run<Made>(value: Made | PromiseLike<Made>, resolvers: Resolvers<Made>): Promise<
   void,
 > {
