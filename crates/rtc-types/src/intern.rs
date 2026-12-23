@@ -532,6 +532,14 @@ impl Interner {
         }
     }
 
+    /// How few arguments a call of `signature` may pass: the last parameters may be left out when they take `void`.
+    #[must_use]
+    pub fn least_arguments(&self, signature: &Signature) -> usize {
+        let required = &signature.params[..signature.min_args()];
+        let takes_void = |p: &&Parameter| self.members(p.ty).contains(&well_known::VOID);
+        required.len() - required.iter().rev().take_while(takes_void).count()
+    }
+
     /// The type a literal widens to in a mutable location (`let`, an array element, a property of a fresh object):
     /// its primitive, member by member.
     pub fn widen(&mut self, id: TypeId) -> TypeId {
