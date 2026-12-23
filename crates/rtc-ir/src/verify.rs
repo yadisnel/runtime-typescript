@@ -189,6 +189,25 @@ fn function(module: &Module, function: &Function) -> Vec<VerifyError> {
     parts(&signature).into_iter().flat_map(|ty| missing_types(module, ty)).for_each(|e| errors.add(e));
     let async_ret = function.suspends.is_none() || matches!(function.ret, Type::Promise(_));
     errors.require(async_ret, || format!("an `async` function returns {}, not a promise", function.ret));
+    for (known, call) in (0..).zip(&function.inlined) {
+        for span in [call.span, call.at] {
+            errors.require((span.file as usize) < module.files.len(), || {
+                format!("the inlined call of @{} has a span without a file", call.function)
+            });
+            errors.require(span.call <= known, || {
+                format!(
+                    "the inlined call of @{} is inside the call {}, which is not before it",
+                    call.function, span.call
+                )
+            });
+        }
+    }
+    let calls = function.inlined.len();
+    for local in &function.locals {
+        errors.require(local.call as usize <= calls, || {
+            format!("the variable `{}` is of the inlined call {}, which does not exist", local.name, local.call)
+        });
+    }
     errors.require(!function.blocks.is_empty(), || "it has no blocks".to_owned());
     for (id, block) in function.numbered_blocks() {
         errors.place = format!("@{} {id}", function.name);
@@ -224,6 +243,9 @@ fn structure(module: &Module, function: &Function, id: BlockId, errors: &mut Err
         errors.require(!middle, || format!("`{text}` is a terminator in the middle of the block"));
         errors
             .require((inst.span.file as usize) < module.files.len(), || format!("`{text}` has a span without a file"));
+        errors.require(inst.span.call as usize <= function.inlined.len(), || {
+            format!("`{text}` is of the inlined call {}, which does not exist", inst.span.call)
+        });
         for edge in inst.all_edges() {
             let known = (edge.block.0 as usize) < function.blocks.len();
             errors.require(known, || format!("`{text}` goes to {}, which does not exist", edge.block));

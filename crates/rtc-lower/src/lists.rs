@@ -49,6 +49,7 @@ impl FunctionCx<'_, '_> {
             _ => self.fail(span, "an operation with other arguments"),
         }
     }
+
     /// A place in an array as an integer: `std/lang` gives it as a `number`.
     fn list_place(&mut self, at: Value, span: Span) -> Lower<Value> {
         if self.ty(at) == Type::F64 { Ok(self.whole(at)) } else { self.convert(at, &Type::I64, span) }

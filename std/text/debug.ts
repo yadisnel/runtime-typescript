@@ -1,11 +1,11 @@
-import { keysOf, shownOf } from "./native.ts";
 import type { Formattable } from "./builder.ts";
+import { keysOf, shownOf } from "./native.ts";
 
-const ESCAPED = '"\\\n\r\t';
-const ESCAPES: readonly string[] = ['\\"', "\\\\", "\\n", "\\r", "\\t"];
+const ESCAPED = "\"\\\n\r\t";
+const ESCAPES: readonly string[] = ["\\\"", "\\\\", "\\n", "\\r", "\\t"];
 
 function quoted(text: string): string {
-  let out = '"';
+  let out = "\"";
   for (const c of text) {
     out += ESCAPES[ESCAPED.indexOf(c)] ?? c;
   }
@@ -22,7 +22,9 @@ function propertiesOf(value: object, around: readonly object[]): string {
     return `[${values.join(", ")}]`;
   }
   const names = keysOf(value);
-  return names.length === 0 ? "{}" : `{ ${names.map((name, i) => `${name}: ${values[i] ?? ""}`).join(", ")} }`;
+  return names.length === 0
+    ? "{}"
+    : `{ ${names.map((name, i) => `${name}: ${values[i] ?? ""}`).join(", ")} }`;
 }
 
 function shown(value: Formattable, around: readonly object[]): string {

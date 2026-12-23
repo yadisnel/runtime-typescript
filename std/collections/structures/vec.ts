@@ -1,9 +1,9 @@
+import { elementAt, firstPlaces, lengthOf, listWith, putAt } from "../native.ts";
 import { checkCount, checkPlace } from "./bounds.ts";
 import { insertAt, removeAt } from "./lists.ts";
 import { orderOf, sameKey } from "./order.ts";
 import { sortStable, sortUnstable } from "./sort.ts";
 import { Walk } from "./walk.ts";
-import { elementAt, firstPlaces, lengthOf, listWith, putAt } from "../native.ts";
 
 /** The room that the first element makes in a list without any. */
 const FIRST_ROOM: i64 = 4;

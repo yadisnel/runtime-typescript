@@ -107,10 +107,22 @@ block16:
     call_runtime rt_cast_fail(v23)
     unreachable
 block17:
-    v24 = union_payload v0, 2
-    v25 = cast.struct<2> v24 span(23:10)
-    v26 = load_field v25, 1
-    return v26 span(23:3)
+    v24 = union_tag v0
+    switch v24, block20 [0: block18, 1: block19]
+block18:
+    v25 = union_payload v0, 0
+    v26 = cast.ptr v25
+    jump block21(v26)
+block19:
+    v27 = union_payload v0, 1
+    unreachable
+block20:
+    v28 = union_payload v0, 2
+    jump block21(v28)
+block21(v29: ptr):
+    v30 = cast.struct<2> v29 span(23:10)
+    v31 = load_field v30, 1
+    return v31 span(23:3)
 }
 
 fn @main.ts#first(v0: union<0>) -> f64 span(main.ts:26:1) {

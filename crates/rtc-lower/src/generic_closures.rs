@@ -1,0 +1,110 @@
+//! Generic functions that a binding holds (008 FR-007, 009 FR-008): one declared inside another function, and an arrow or
+//! a function expression that a name is declared with. Their code depends on the type arguments of each use, so the
+//! binding keeps what they capture, or `null` when they capture nothing, and each use makes the closure it needs.
+
+use rtc_analysis::model::FunctionId;
+use rtc_analysis::mono::{extended, outer};
+use rtc_ir::{Op, Type, Value};
+use rtc_swc::ast::Expr;
+use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::Type as Checked;
+use rtc_types::ir::SymbolId;
+
+use crate::captures::declared;
+use crate::context::{FunctionCx, Lower, ModuleCx};
+use crate::exprs::bare;
+use crate::functions::{Environment, Source, emit};
+use crate::ssa::index;
+
+impl ModuleCx<'_> {
+    /// The generic function that `symbol` always holds, unless a module declares it at its top level.
+    pub fn generic_function(&self, symbol: SymbolId) -> Option<FunctionId> {
+        let symbol = declared(self.program(), symbol);
+        let id = self.shared.model.function_of(symbol).filter(|_| !self.is_function(symbol))?;
+        let Checked::Object { calls, .. } = self.structure(self.program().symbols[symbol].ty) else { return None };
+        // A type written for the binding may make it a function that is not generic.
+        calls.iter().any(|call| !call.type_params.is_empty()).then_some(id)
+    }
+}
+
+impl FunctionCx<'_, '_> {
+    /// Gives `symbol` the generic function that `init` writes.
+    pub fn define_generic(&mut self, symbol: SymbolId, init: &Expr) -> Lower<()> {
+        let source = match bare(init) {
+            Expr::Arrow(arrow) => Some(Source::arrow(arrow)),
+            Expr::Fn(function) => Source::function(&function.function),
+            _ => None,
+        };
+        let Some(source) = source else { return self.fail(init.span(), "this generic function") };
+        let own = if let Expr::Fn(function) = bare(init) { function.ident.as_ref() } else { None };
+        // The checker gives the name of the expression a symbol only where its code can read it.
+        let own = own.filter(|ident| self.cx.declared(ident).is_ok()).map(|ident| self.open(ident)).transpose()?;
+        let kept = self.generic_closures(symbol, &source)?;
+        for symbol in own.into_iter().chain([symbol]) {
+            self.define(symbol, kept, init.span())?;
+        }
+        Ok(())
+    }
+
+    /// Lowers the generic function `source`, which `symbol` holds, with each list of type arguments the program gives
+    /// it here. The value is what they capture.
+    pub fn generic_closures(&mut self, symbol: SymbolId, source: &Source<'_>) -> Lower<Value> {
+        self.cx.runs_through(source)?;
+        let Some(id) = self.cx.generic_function(symbol) else {
+            return self.fail(source.span, "a generic function as a value");
+        };
+        let captured = self.cx.captures.of(source.span).to_vec();
+        let this = if self.cx.captures.uses_this(source.span) { self.this_object() } else { None };
+        let name = format!("{}.{}", self.name, self.cx.symbol_name(symbol));
+        let (kept, places) = self.environment(&name, &captured, this, source.span)?;
+        let shape = kept.map(|kept| self.ty(kept));
+        let shared = self.cx.shared;
+        let around = outer(shared.model, shared.model.functions[id].parent, &self.cx.env);
+        let instances = shared.instances.functions.get(&id).into_iter().flatten();
+        for (env, name) in instances.filter(|(env, _)| env.starts_with(&around)) {
+            // The code of a `finally` is lowered once for each way out of its `try`.
+            if !self.cx.made.insert(name.clone()) {
+                continue;
+            }
+            let ty = self.cx.instantiated(self.cx.program().symbols[symbol].ty, env);
+            let this = this.map(|_| index(captured.len()));
+            let environment = Environment { ty: Type::Ptr, places: places.clone(), this, scope: self.scope };
+            let outside = std::mem::replace(&mut self.cx.env, env.clone());
+            let signature = self.cx.signature_of(ty, source.span);
+            let types = self.cx.parameter_types(ty);
+            let done = signature.and_then(|signature| {
+                emit(self.cx, name.clone(), source.span, &signature, Some(environment), |f, params| {
+                    if let (Some(env), Some(shape)) = (f.env, &shape) {
+                        f.env = Some(f.cast(env, shape));
+                    }
+                    f.code(source, params, &types)
+                })
+            });
+            self.cx.env = outside;
+            done?;
+        }
+        let kept = kept.unwrap_or_else(|| self.body.emit(Op::Null, Type::Null));
+        Ok(self.cast(kept, &Type::Ptr))
+    }
+
+    /// The closure of the generic function `id`, which `symbol` holds, with the type arguments given at `span`.
+    pub fn generic_value(&mut self, symbol: SymbolId, id: FunctionId, span: Span) -> Lower<Value> {
+        let shared = self.cx.shared;
+        let info = &shared.model.functions[id];
+        let env = extended(outer(shared.model, info.parent, &self.cx.env), &info.type_params, &self.cx.given(span));
+        let Some(name) = shared.instances.name_of(id, &env) else {
+            return self.fail(span, "a function the analysis did not find");
+        };
+        let kept = self.read(symbol, span)?;
+        let held = &self.cx.program().symbols[declared(self.cx.program(), symbol)];
+        let ty = self.cx.instantiated(held.ty, &env);
+        let signature = self.cx.signature_of(ty, span)?;
+        if held.file != self.cx.file {
+            let mut whole = signature.clone();
+            whole.params.insert(0, Type::Ptr);
+            self.cx.declare(name, whole);
+        }
+        let ty = Type::Closure(Box::new(signature));
+        Ok(self.body.emit(Op::MakeClosure { function: name.to_owned(), env: Some(kept) }, ty))
+    }
+}

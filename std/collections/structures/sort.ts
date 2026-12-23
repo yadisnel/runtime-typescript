@@ -19,7 +19,12 @@ function swap<T>(items: T[], one: i64, other: i64): void {
  * Sorts the elements from `low` up to `high` by insertion. Equal elements keep their order. It stops after `most` moves,
  * and then gives false.
  */
-function insertionSort<T>(items: T[], [low, high]: readonly [i64, i64], most: i64, compare: Compare<T>): boolean {
+function insertionSort<T>(
+  items: T[],
+  [low, high]: readonly [i64, i64],
+  most: i64,
+  compare: Compare<T>,
+): boolean {
   let moves: i64 = 0;
   for (let at = low + 1; at < high; at += 1) {
     const value = elementAt(items, at);
@@ -38,12 +43,19 @@ function insertionSort<T>(items: T[], [low, high]: readonly [i64, i64], most: i6
 }
 
 /** Merges the sorted runs from `low` to `middle` and from there to `high` of `from` into `to`. */
-function merge<T>(from: readonly T[], to: T[], runs: readonly [i64, i64, i64], compare: Compare<T>): void {
+function merge<T>(
+  from: readonly T[],
+  to: T[],
+  runs: readonly [i64, i64, i64],
+  compare: Compare<T>,
+): void {
   const [low, middle, high] = runs;
   let left = low;
   let right = middle;
   for (let at = low; at < high; at += 1) {
-    const takesLeft = left < middle && (right >= high || compare(elementAt(from, right), elementAt(from, left)) >= 0);
+    const takesLeft =
+      left < middle &&
+      (right >= high || compare(elementAt(from, right), elementAt(from, left)) >= 0);
     if (takesLeft) {
       putAt(to, elementAt(from, left), at);
       left += 1;
@@ -74,7 +86,12 @@ export function sortStable<T>(items: T[], compare: Compare<T>): T[] {
   }
   for (let width = SHORT; width < length; width *= 2) {
     for (let low: i64 = 0; low < length; low += 2 * width) {
-      merge(from, to, [low, smaller(low + width, length), smaller(low + 2 * width, length)], compare);
+      merge(
+        from,
+        to,
+        [low, smaller(low + width, length), smaller(low + 2 * width, length)],
+        compare,
+      );
     }
     const merged = to;
     to = from;
@@ -84,11 +101,19 @@ export function sortStable<T>(items: T[], compare: Compare<T>): T[] {
 }
 
 /** Moves the element at `root` down the heap that starts at `low` and has `length` elements. */
-export function sink<T>(items: T[], low: i64, [root, length]: readonly [i64, i64], compare: Compare<T>): void {
+export function sink<T>(
+  items: T[],
+  low: i64,
+  [root, length]: readonly [i64, i64],
+  compare: Compare<T>,
+): void {
   let parent = root;
   while (2 * parent + 1 < length) {
     let child = 2 * parent + 1;
-    if (child + 1 < length && compare(elementAt(items, low + child), elementAt(items, low + child + 1)) < 0) {
+    if (
+      child + 1 < length &&
+      compare(elementAt(items, low + child), elementAt(items, low + child + 1)) < 0
+    ) {
       child += 1;
     }
     if (compare(elementAt(items, low + parent), elementAt(items, low + child)) >= 0) {
@@ -111,7 +136,11 @@ function heapSort<T>(items: T[], low: i64, high: i64, compare: Compare<T>): void
 }
 
 /** Puts the elements at three places in order. */
-function sortThree<T>(items: T[], [one, two, three]: readonly [i64, i64, i64], compare: Compare<T>): void {
+function sortThree<T>(
+  items: T[],
+  [one, two, three]: readonly [i64, i64, i64],
+  compare: Compare<T>,
+): void {
   if (compare(elementAt(items, two), elementAt(items, one)) < 0) {
     swap(items, one, two);
   }
@@ -204,7 +233,11 @@ function sortRun<T>(items: T[], from: i64, high: i64, limit: i64, compare: Compa
       }
       breakPattern(items, low, middle);
       breakPattern(items, middle + 1, high);
-    } else if (swaps === 0 && isFinished(items, low, middle, compare) && isFinished(items, middle + 1, high, compare)) {
+    } else if (
+      swaps === 0 &&
+      isFinished(items, low, middle, compare) &&
+      isFinished(items, middle + 1, high, compare)
+    ) {
       return;
     }
     sortRun(items, low, middle, left, compare);

@@ -11,8 +11,12 @@ pub enum Type {
     I16,
     /// A 32-bit integer.
     I32,
+    /// A 32-bit integer without a sign.
+    U32,
     /// A 64-bit integer.
     I64,
+    /// A 64-bit integer without a sign.
+    U64,
     /// A 32-bit float.
     F32,
     /// A 64-bit float.
@@ -49,7 +53,9 @@ pub const SIMPLE_TYPES: &[(&str, Type)] = &[
     ("i8", Type::I8),
     ("i16", Type::I16),
     ("i32", Type::I32),
+    ("u32", Type::U32),
     ("i64", Type::I64),
+    ("u64", Type::U64),
     ("f32", Type::F32),
     ("f64", Type::F64),
     ("ptr", Type::Ptr),
@@ -87,8 +93,8 @@ impl Type {
             Type::I1 => Some(1),
             Type::I8 => Some(8),
             Type::I16 => Some(16),
-            Type::I32 => Some(32),
-            Type::I64 => Some(64),
+            Type::I32 | Type::U32 => Some(32),
+            Type::I64 | Type::U64 => Some(64),
             _ => None,
         }
     }

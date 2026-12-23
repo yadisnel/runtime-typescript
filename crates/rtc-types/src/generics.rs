@@ -255,6 +255,11 @@ impl Checker {
         if let Some(expected) = return_context {
             self.infer(signature.ret, expected, &signature.type_params, &mut told);
         }
+        // What breaks the constraint of a parameter is a result that no call gives.
+        told.retain(|(param, ty)| {
+            let constraint = self.types.constraint(*param).filter(|c| !self.types.mentions_param(*c));
+            constraint.is_none_or(|constraint| self.assignable(*ty, constraint))
+        });
         told
     }
 
@@ -730,11 +735,25 @@ impl Checker {
         }
     }
 
-    /// Inference into a call signature from another.
+    /// Inference into a call signature from another. Of two generic methods, `union` of two sets, the type parameters of
+    /// the one given mean nothing outside it, so what names them tells nothing.
     fn infer_call(&mut self, call: &Signature, from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        if call.type_params.is_empty() || from.type_params.is_empty() {
+            let from = self.base_signature(from);
+            return self.infer_signature(call, &from, params, map);
+        }
+        let mut told = Vec::new();
+        self.infer_signature(call, from, params, &mut told);
+        for (param, ty) in told {
+            if !self.types.mentions_any(ty, &from.type_params) && map.iter().all(|(known, _)| *known != param) {
+                self.add_candidate(param, ty, map);
+            }
+        }
+    }
+
+    fn infer_signature(&mut self, call: &Signature, from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         // The function's own type parameters are not the ones to infer, though one has the name of another.
         let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
-        let from = &self.base_signature(from);
         self.infer_params(&call.params, from, params, map);
         self.infer(call.ret, from.ret, params, map);
         let told = [call, from].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));

@@ -4,10 +4,10 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use rt_abi::LIST;
 use rt_abi::error::ErrorClass;
 use rt_abi::object::kind::FIRST_PROGRAM;
-use rtc_ir::{Module, Op, Type};
+use rt_abi::{LIST, UNKNOWN_LIST};
+use rtc_ir::{Module, Op, Type, UNKNOWN_ARRAY};
 
 use crate::layout::{BuiltInLayout, ShapeLayout, ValueLayout};
 
@@ -15,6 +15,12 @@ use crate::layout::{BuiltInLayout, ShapeLayout, ValueLayout};
 /// generic one named `array`.
 fn is_list(key: &str) -> bool {
     key.starts_with("@tuple.") || (key.starts_with("array<") && key.ends_with('>'))
+}
+
+/// What the size of the type `key` says besides its bytes.
+fn size_marks(key: &str) -> u32 {
+    let unknown = if key == UNKNOWN_ARRAY { UNKNOWN_LIST } else { 0 };
+    unknown | if is_list(key) { LIST } else { 0 }
 }
 
 /// Whether `key` is that of a promise.
@@ -42,6 +48,8 @@ pub struct TypeEntry {
     pub size: u32,
     /// The offsets of its pointers, as the collector takes them.
     pub pointers: Vec<u32>,
+    /// For a list, what it has in each place, as the runtime reads it.
+    pub places: Vec<u32>,
     /// The functions of its vtable, when it has one; none for an abstract method.
     pub vtable: Option<Vec<Option<String>>>,
 }
@@ -66,6 +74,7 @@ impl TypeFragment {
                 extends: shape.extends.map(|parent| ShapeLayout::of(module, parent).key),
                 size: layout.size,
                 pointers: layout.pointers(),
+                places: tuple_places(&layout),
                 vtable: slots.map(|slots| slots.iter().map(|slot| slot.function.clone()).collect()),
                 key: layout.key,
             }
@@ -75,11 +84,12 @@ impl TypeFragment {
             Type::Promise(value) => Some(BuiltInLayout::promise(module, &value)),
             _ => None,
         });
-        let built_in = built_in.map(|BuiltInLayout { key, size, pointers }| TypeEntry {
+        let built_in = built_in.map(|BuiltInLayout { key, size, pointers, places }| TypeEntry {
             key,
             extends: None,
             size,
             pointers,
+            places,
             vtable: None,
         });
         let mut types: Vec<TypeEntry> = shapes.chain(built_in).collect();
@@ -93,12 +103,21 @@ impl TypeFragment {
     }
 }
 
+/// The places of a tuple, as the runtime reads them; none for another shape.
+fn tuple_places(layout: &ShapeLayout) -> Vec<u32> {
+    if !is_list(&layout.key) {
+        return Vec::new();
+    }
+    [0].into_iter().chain(layout.fields.iter().flat_map(|field| [field.offset, field.value.held()])).collect()
+}
+
 /// The types of the objects without a shape that a module makes or tells apart in a union.
 fn objects(module: &Module) -> Vec<Type> {
     let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
     let made = insts.filter_map(|inst| match &inst.op {
         Op::Alloc { ty, .. } => Some(ty.clone()),
         Op::PromiseNew { ty, .. } => Some(Type::promise(ty.clone())),
+        Op::Convert { ty, .. } if module.is_made_by_runtime(ty) => Some(ty.clone()),
         _ => None,
     });
     made.chain(module.unions.iter().flatten().cloned()).collect()
@@ -185,10 +204,12 @@ impl TypeTable {
         let mut types: Vec<&NumberedType> = self.types.values().collect();
         types.sort_by_key(|ty| ty.id);
         let words = types.iter().flat_map(|ty| {
-            let pointers = &ty.entry.pointers;
-            [ty.id, ty.entry.size | if is_list(&ty.entry.key) { LIST } else { 0 }, count(pointers.len())]
+            let TypeEntry { key, pointers, places, .. } = &ty.entry;
+            let places = is_list(key).then(|| [count(places.len())].into_iter().chain(places.iter().copied()));
+            [ty.id, ty.entry.size | size_marks(&ty.entry.key), count(pointers.len())]
                 .into_iter()
                 .chain(pointers.iter().copied())
+                .chain(places.into_iter().flatten())
         });
         [count(types.len())].into_iter().chain(words).flat_map(u32::to_le_bytes).collect()
     }
@@ -209,7 +230,7 @@ pub fn runtime_errors(key: &str) -> Option<Range<u32>> {
 mod tests {
     use rtc_ir::parser::parse;
 
-    use super::{LIST, TypeFragment, TypeTable, runtime_errors};
+    use super::{LIST, TypeFragment, TypeTable, UNKNOWN_ARRAY, UNKNOWN_LIST, runtime_errors};
 
     fn fragment(text: &str) -> TypeFragment {
         TypeFragment::of(&parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module"))
@@ -270,8 +291,23 @@ mod tests {
         assert_eq!(ids, (256..).zip(expected).collect::<Vec<_>>());
         let bytes = table.encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-        assert_eq!(words[words.len() - 7..], [259, 16 | LIST, 0, 260, 32 | LIST, 1, 25]);
+        assert_eq!(words[words.len() - 14..], [259, 16 | LIST, 0, 3, 0, 8, 256, 260, 32 | LIST, 1, 25, 2, 8, 256]);
         assert_eq!(words[..8], [5, 256, 16, 0, 257, 16, 0, 258]);
+    }
+
+    #[test]
+    fn the_array_of_unknown_values_is_marked() {
+        let text = "union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined\n\
+                    union 1 = array<union<0>> | array<f64>\n";
+        let table = TypeTable::join([&fragment(text)]).expect("a table");
+        let marked = |key: &str| {
+            let bytes = table.encode();
+            let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+            let id = table.types().find(|ty| ty.entry.key == key).expect("a type").id;
+            let at = words.iter().position(|word| *word == id).expect("an entry");
+            words[at + 1]
+        };
+        assert_eq!((marked(UNKNOWN_ARRAY), marked("array<f64>")), (32 | LIST | UNKNOWN_LIST, 32 | LIST));
     }
 
     #[test]

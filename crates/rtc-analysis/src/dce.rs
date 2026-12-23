@@ -23,17 +23,19 @@ pub struct Live {
     pub bindings: BTreeSet<SymbolId>,
     /// The text of the string literals.
     pub strings: BTreeSet<String>,
+    /// Whether it reads properties by names that only the running program knows.
+    pub reads_by_name: bool,
 }
 
 /// What the program of `model` needs, with the calls resolved as in `targets`. `exports` are names other code
 /// calls, each a file and an exported name.
 #[must_use]
 pub fn live(model: &Model<'_>, exports: &[(usize, String)], targets: &Targets) -> Live {
-    let Reach { functions, classes, instantiated, bindings } =
+    let Reach { functions, classes, instantiated, bindings, reads_by_name } =
         reach_resolved(model, exports, Receivers::Types, Some(&targets.members));
     let initializers = model.binding_uses.iter().filter(|(symbol, _)| bindings.contains(symbol)).map(|(_, u)| u);
     let uses = functions.iter().map(|id| &model.uses[*id]).chain(initializers);
     let strings = uses.flat_map(|u| u.strings.iter().map(|(_, text)| text.clone())).collect();
     let bindings = bindings.into_iter().filter(|symbol| model.is_global(*symbol)).collect();
-    Live { functions, classes, instantiated, bindings, strings }
+    Live { functions, classes, instantiated, bindings, strings, reads_by_name }
 }

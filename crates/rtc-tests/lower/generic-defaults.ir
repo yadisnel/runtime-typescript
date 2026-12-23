@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@object.0" { by?: closure<(str, str) -> i1> }
-shape 1 "@adapter.@env" { function: closure<() -> i1> }
+shape 1 "@adapter.@env" { function: closure<(rawptr) -> void> }
 union 0 = closure<(str, str) -> i1> | undefined
 union 1 = closure<(f64, f64) -> i1> | undefined
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
@@ -229,29 +229,30 @@ block1(v47: str):
     v52 = call_runtime rt_string_concat(v49, v50, v51)
     v53 = alloc_stack struct<0> span(21:85)
     v54 = make_closure @main.ts#run.@arrow@2 span(21:91)
-    v55 = alloc_beside struct<1>, v54 span(21:85)
-    store_field.barrier v55, 0, v54
-    v56 = make_closure @main.ts#@adapter.0, v55
-    store_field v53, 0, v56
-    v57 = cast.ptr v53
-    v58 = call @main.ts#fixed(v57) span(21:79)
-    branch v58, block5, block6 span(21:10)
+    v55 = cast.closure<(rawptr) -> void> v54 span(21:85)
+    v56 = alloc_beside struct<1>, v54
+    store_field.barrier v56, 0, v55
+    v57 = make_closure @main.ts#@adapter.0, v56
+    store_field v53, 0, v57
+    v58 = cast.ptr v53
+    v59 = call @main.ts#fixed(v58) span(21:79)
+    branch v59, block5, block6 span(21:10)
 block2:
-    v59 = strconst "true"
-    jump block1(v59)
-block3:
-    v60 = strconst "false"
+    v60 = strconst "true"
     jump block1(v60)
-block4(v61: str):
-    v62 = iconst.i8 1
-    v63 = call_runtime rt_string_concat(v52, v61, v62)
-    return v63 span(21:3)
+block3:
+    v61 = strconst "false"
+    jump block1(v61)
+block4(v62: str):
+    v63 = iconst.i8 1
+    v64 = call_runtime rt_string_concat(v52, v62, v63)
+    return v64 span(21:3)
 block5:
-    v64 = strconst "true" span(21:10)
-    jump block4(v64)
-block6:
-    v65 = strconst "false"
+    v65 = strconst "true" span(21:10)
     jump block4(v65)
+block6:
+    v66 = strconst "false"
+    jump block4(v66)
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: str, v2: str) -> i1 span(main.ts:20:35) {
@@ -272,8 +273,9 @@ block0:
 fn @main.ts#@adapter.0(v0: struct<1>, v1: str, v2: str) -> i1 span(main.ts:21:87) {
 block0:
     v3 = load_field v0, 0
-    v4 = call_indirect v3()
-    return v4
+    v4 = cast.closure<() -> i1> v3
+    v5 = call_indirect v4()
+    return v5
 }
 
 fn @main.ts#@init() -> void span(main.ts:2:1) {

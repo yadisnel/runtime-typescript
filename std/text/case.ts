@@ -21,7 +21,8 @@ function wordsOf(s: string): string[] {
       last += last === "" ? "" : c;
       continue;
     }
-    const isStart = now === NOTHING || (now === CAPITAL && (before === LETTER || before === NUMBER));
+    const isStart =
+      now === NOTHING || (now === CAPITAL && (before === LETTER || before === NUMBER));
     if (isStart && word !== "") {
       out.push(word);
       word = "";

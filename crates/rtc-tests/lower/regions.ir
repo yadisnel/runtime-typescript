@@ -2,7 +2,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.2" { x: f64, y: f64 }
 shape 1 main.ts#local.@arrow.@env { point: ptr }
-shape 2 "@adapter.@env" { function: closure<(f64) -> str> }
+shape 2 "@adapter.@env" { function: closure<(rawptr) -> void> }
 shape 3 cell { value: f64 }
 shape 4 main.ts#adapted.@arrow.@env { calls: struct<3>, base: str }
 shape 5 main.ts#adapted.@arrow@2.@env { base: str }
@@ -128,17 +128,19 @@ block0:
 fn @main.ts#adapt(v0: closure<(f64) -> str>) -> closure<(f64, str) -> str> span(main.ts:32:1) {
     local text v0
 block0:
-    v1 = alloc_beside struct<2>, v0 span(33:3)
-    store_field.barrier v1, 0, v0
-    v2 = make_closure @main.ts#@adapter.0, v1
-    return v2
+    v1 = cast.closure<(rawptr) -> void> v0 span(33:3)
+    v2 = alloc_beside struct<2>, v0
+    store_field.barrier v2, 0, v1
+    v3 = make_closure @main.ts#@adapter.0, v2
+    return v3
 }
 
 fn @main.ts#@adapter.0(v0: struct<2>, v1: f64, v2: str) -> str span(main.ts:33:3) {
 block0:
     v3 = load_field v0, 0
-    v4 = call_indirect v3(v1)
-    return v4
+    v4 = cast.closure<(f64) -> str> v3
+    v5 = call_indirect v4(v1)
+    return v5
 }
 
 fn @main.ts#adapted(v0: str) -> str span(main.ts:36:1) {
@@ -221,18 +223,19 @@ block0:
 fn @main.ts#adaptedHere(v0: str) -> str span(main.ts:48:1) {
     local base v0
     local text v2
-    local wide v4
+    local wide v5
 block0:
     v1 = alloc_arena struct<6> span(49:16)
     store_field.barrier v1, 0, v0
     v2 = make_closure @main.ts#adaptedHere.@arrow, v1
-    v3 = alloc_beside struct<2>, v2 span(50:3)
-    store_field.barrier v3, 0, v2
-    v4 = make_closure @main.ts#@adapter.0, v3
-    v5 = fconst.f64 1.0 span(51:15)
-    v6 = strconst "" span(51:18)
-    v7 = call_indirect v4(v5, v6) span(51:10)
-    return v7 span(51:3)
+    v3 = cast.closure<(rawptr) -> void> v2 span(50:3)
+    v4 = alloc_beside struct<2>, v2
+    store_field.barrier v4, 0, v3
+    v5 = make_closure @main.ts#@adapter.0, v4
+    v6 = fconst.f64 1.0 span(51:15)
+    v7 = strconst "" span(51:18)
+    v8 = call_indirect v5(v6, v7) span(51:10)
+    return v8 span(51:3)
 }
 
 fn @main.ts#adaptedHere.@arrow(v0: struct<6>, v1: f64) -> str span(main.ts:49:16) {

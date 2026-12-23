@@ -14,6 +14,8 @@ use rtc_types::ir::SymbolId;
 
 mod alloc;
 mod arena_check;
+mod array_reads;
+mod array_views;
 mod arrays;
 mod assign;
 pub mod async_sm;
@@ -33,16 +35,24 @@ mod context;
 mod convert;
 mod destructure;
 mod dispatch;
+mod dynamic;
 mod enums;
 mod exceptions;
 mod exprs;
+mod function_identity;
 mod function_members;
 mod functions;
+mod generic_closures;
+mod hash;
+pub mod inline;
 mod instances;
 mod integers;
 mod iter;
+mod iterable_views;
 mod iterators;
+mod json_codegen;
 mod keys;
+mod list_objects;
 mod lists;
 mod locals;
 mod math;
@@ -53,8 +63,12 @@ mod overflow;
 mod places;
 pub mod preempt;
 mod promise_reads;
+mod promises;
 mod recursive;
 mod runtime;
+mod shape_walk;
+mod shared_values;
+mod shown;
 mod ssa;
 pub mod stack_check;
 mod statics;
@@ -64,6 +78,7 @@ mod tagged;
 mod text;
 mod text_format;
 mod types;
+mod union_places;
 
 /// What the build asks of the lowering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -99,6 +114,8 @@ pub struct Lowered {
     pub program: rtc_ir::Program,
     /// The constructs without a rule.
     pub unsupported: Vec<Unsupported>,
+    /// The calls that [`inline::run`] inlines.
+    pub inlined: inline::Marks,
 }
 
 /// Lowers the program that `analysis` is of, the checked program of `files`, which has no errors.

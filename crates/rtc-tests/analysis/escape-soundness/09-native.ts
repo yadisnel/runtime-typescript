@@ -4,8 +4,9 @@ export default {
   fetch(): number {
     const given = { n: 1 };
     const printed = { n: 2 };
+    const counted = { n: 3 };
     register(given);
     console.log(printed);
-    return JSON.stringify(printed).length;
+    return JSON.stringify(printed).length + Object.keys(counted).length;
   },
 };

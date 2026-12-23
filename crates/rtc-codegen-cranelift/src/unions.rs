@@ -156,7 +156,7 @@ impl<'m> FunctionCx<'_, 'm> {
     /// The index of the member that `word` is among members held as pointers.
     fn pointer_tag(&mut self, members: &[(i64, &Type)], word: ir::Value) -> Codegen<ir::Value> {
         let (units, mut objects): (Vec<_>, Vec<_>) = members.iter().copied().partition(|(_, member)| is_unit(member));
-        // `ptr` is any object the others are not, and a class is told from its superclass.
+        // `ptr`, or else an `Iterable`, is any object the others are not, and a class is told from its superclass.
         objects.sort_by_key(|(_, member)| self.depth(member));
         let (done, object) = (self.b.create_block(), self.b.create_block());
         let result = self.b.append_block_param(done, types::I32);
@@ -211,9 +211,15 @@ impl<'m> FunctionCx<'_, 'm> {
         Ok(index)
     }
 
-    /// How many classes a member has above it, after `ptr`.
+    /// How many classes a member has above it, after `ptr` and `Iterable`.
     fn depth(&self, member: &Type) -> u32 {
-        let mut depth = u32::from(*member != Type::Ptr);
+        if *member == Type::Ptr {
+            return 0;
+        }
+        if self.cx.ir.is_iterable(member) {
+            return 1;
+        }
+        let mut depth = 2;
         let mut shape = if let Type::Struct(shape) = member { Some(*shape) } else { None };
         while let Some(id) = shape {
             depth += 1;

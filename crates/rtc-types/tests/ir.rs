@@ -137,6 +137,20 @@ fn names_resolve_to_their_symbols_with_their_kinds() {
 }
 
 #[test]
+fn a_global_of_the_library_is_the_base_of_the_class_that_extends_it() {
+    let program = one(concat!(
+        "class Cache<K, V> extends Map<K, V> {}\nclass Names extends Cache<string, string> {}\n",
+        "export const names = new Names([[\"a\", \"b\"]]);\n",
+    ));
+    let class = |name: &str| program.classes.iter().find(|c| c.name == name).expect("the class");
+    let base = |name: &str| class(name).base.map(|base| &program.classes[base]).expect("its base");
+    assert_eq!(base("Cache").name, "Map");
+    assert_eq!(base("Cache").library.as_deref(), Some("Map"));
+    assert_eq!(base("Names").name, "Cache");
+    assert_eq!(base("Names").library, None);
+}
+
+#[test]
 fn calls_resolve_to_their_callees() {
     let program = one(concat!(
         "function g(n: number): number {\n  return n;\n}\n",

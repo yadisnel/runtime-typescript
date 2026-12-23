@@ -22,6 +22,8 @@ pub(crate) struct Named {
     pub origin: Origin,
     /// The fields that lead to it from the object at its origin.
     pub path: Vec<u32>,
+    /// The inlined call it is a variable of, as in [`rtc_ir::Local::call`].
+    pub call: u32,
 }
 
 impl FunctionCx<'_, '_> {
@@ -37,14 +39,14 @@ impl FunctionCx<'_, '_> {
                 Place::CapturedCell { field, .. } => (Origin::Value(self.env?), vec![field, CELL_VALUE]),
                 Place::Environment => return None,
             };
-            Some(Named { name: self.cx.symbol_name(*symbol), origin, path })
+            Some(Named { name: self.cx.symbol_name(*symbol), origin, path, call: 0 })
         });
         let this = self.this.and_then(|this| {
             let (origin, path) = match this {
                 Receiver::Value(value) => (Origin::Value(value), Vec::new()),
                 Receiver::Captured(field) => (Origin::Value(self.env?), vec![field]),
             };
-            Some(Named { name: "this".to_owned(), origin, path })
+            Some(Named { name: "this".to_owned(), origin, path, call: 0 })
         });
         variables.chain(this).collect()
     }

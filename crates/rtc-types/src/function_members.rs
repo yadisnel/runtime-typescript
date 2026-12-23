@@ -19,10 +19,12 @@ impl Interner {
             }
             ("apply", Some(last)) => {
                 let own = self.without_type_params(last);
-                let optional = own.params.iter().all(|param| param.optional || param.rest);
                 let ty = self.tuple_of_params(&own.params);
-                let args = Parameter { name: "argArray".to_owned(), ty, optional, rest: false };
-                Some(self.method(vec![called(receiver(&own), vec![args], own.ret)]))
+                let args = Parameter { name: "argArray".to_owned(), ty, optional: false, rest: false };
+                // Only a function that needs no arguments is applied without a list of them.
+                let alone = self.method(vec![Signature { this: own.this, ..Signature::new(Vec::new(), own.ret) }]);
+                let alone = Signature { this: Some(alone), ..called(receiver(&own), Vec::new(), own.ret) };
+                Some(self.method(vec![alone, called(receiver(&own), vec![args], own.ret)]))
             }
             ("bind", Some(last)) => {
                 let bound = self.bound(last);
@@ -49,10 +51,24 @@ impl Interner {
             // A rest parameter takes the values given here and those of each call.
             let left = if given[count - 1].rest { &own.params[count - 1..] } else { left };
             let ret = self.method(vec![Signature::new(left.to_vec(), own.ret)]);
-            let given = given.iter().map(|param| Parameter { optional: false, ..param.clone() });
-            out.push(called(this.clone(), given.collect(), ret));
+            let mut given: Vec<Parameter> =
+                given.iter().map(|param| Parameter { optional: false, ..param.clone() }).collect();
+            // The signature before this one is that of a call that gives nothing to the rest parameter.
+            if let Some(rest) = given.last().filter(|param| param.rest).cloned() {
+                let first = self.rest_element(rest.ty);
+                given.insert(count - 1, Parameter { ty: first, rest: false, ..rest });
+            }
+            out.push(called(this.clone(), given, ret));
         }
         out
+    }
+
+    /// What a rest parameter of type `ty` takes.
+    fn rest_element(&self, ty: TypeId) -> TypeId {
+        match self.get(ty) {
+            Type::Array { element, .. } => *element,
+            _ => ty,
+        }
     }
 
     /// The signature with the constraint of each of its type parameters in its place, or `unknown`: the call of the
@@ -84,6 +100,11 @@ impl Checker {
         let plain = self.types.method(vec![plain]);
         self.record_function_value(&member.obj, object, plain);
     }
+}
+
+/// Whether every function has a property `name` that nothing assigns.
+pub(crate) fn is_fixed_in_functions(name: &str) -> bool {
+    matches!(name, "length" | "name")
 }
 
 /// The parameter for the receiver of a function.

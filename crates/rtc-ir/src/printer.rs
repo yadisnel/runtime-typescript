@@ -2,7 +2,7 @@
 
 use std::fmt::{Display, Write as _};
 
-use crate::func::{Function, Local, Module, Param, Shape, Span, Suspends, Vtable};
+use crate::func::{Function, InlinedCall, Local, Module, Param, Shape, Span, Suspends, Vtable};
 use crate::inst::{Edge, Inst, Op, Value};
 use crate::text::{name, quote};
 use crate::types::{SIMPLE_TYPES, Signature, Type};
@@ -140,7 +140,7 @@ fn params(params: &[Param]) -> String {
 pub fn print_function(module: &Module, function: &Function) -> String {
     let file = |span: Span| {
         let file = module.files.get(span.file as usize).map_or("", String::as_str);
-        format!("{}:{}:{}", name(file), span.line, span.column)
+        format!("{}:{}:{}{}", name(file), span.line, span.column, inside(span.call))
     };
     let suspends = function.suspends.map_or_else(String::new, |suspends| format!(" {suspends}"));
     let mut out = format!(
@@ -150,8 +150,11 @@ pub fn print_function(module: &Module, function: &Function) -> String {
         function.ret,
         file(function.span)
     );
+    for InlinedCall { function, span, at } in &function.inlined {
+        line(&mut out, format_args!("    inlined @{} span({}) at({})", name(function), file(*span), file(*at)));
+    }
     for local in &function.locals {
-        line(&mut out, format_args!("    local {} {}", name(&local.name), print_place(local)));
+        line(&mut out, format_args!("    local {} {}{}", name(&local.name), print_place(local), inside(local.call)));
     }
     let mut last = function.span;
     for (id, block) in function.numbered_blocks() {
@@ -160,7 +163,9 @@ pub fn print_function(module: &Module, function: &Function) -> String {
         for inst in &block.insts {
             let span = match inst.span {
                 span if span == last => String::new(),
-                span if span.file == function.span.file => format!(" span({}:{})", span.line, span.column),
+                span if span.file == function.span.file => {
+                    format!(" span({}:{}{})", span.line, span.column, inside(span.call))
+                }
                 span => format!(" span({})", file(span)),
             };
             last = inst.span;
@@ -169,6 +174,11 @@ pub fn print_function(module: &Module, function: &Function) -> String {
     }
     out.push_str("}\n");
     out
+}
+
+/// ` in N` for what the inlined call `N` brought.
+fn inside(call: u32) -> String {
+    if call == 0 { String::new() } else { format!(" in {call}") }
 }
 
 /// The value of a variable and the fields that lead to it.
@@ -217,6 +227,7 @@ fn print_op(op: &Op) -> String {
         Op::PromiseNew { region, ty } => format!("promise_new.{} {ty}", region.suffix()),
         Op::PromiseWait { promise, state, resume } => format!("promise_wait {promise}, {state}, @{}", name(resume)),
         Op::PromiseOf { promise, value } => format!("promise_of {promise}, {}", name(value)),
+        Op::ArrayOf { object, element } => format!("array_of {object}, {}", name(element)),
         Op::PromiseResolve { promise, value } => format!("promise_resolve {promise}{}", tail(*value)),
         Op::PromiseReject { promise, error } => format!("promise_reject {promise}, {error}"),
         Op::PreemptCheck => "preempt_check".to_owned(),

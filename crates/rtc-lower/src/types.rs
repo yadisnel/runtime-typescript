@@ -1,9 +1,9 @@
 //! The IR types of the checker's types.
 
-use rtc_analysis::subst::{Env, apply};
+use rtc_analysis::subst::{Env, apply, open};
 use rtc_ir::Type;
 use rtc_swc::common::Span;
-use rtc_types::intern::{CONSTRUCT_KEY, Property, Signature, Type as Checked, TypeId};
+use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as Checked, TypeId, well_known};
 
 use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
@@ -36,7 +36,7 @@ impl ModuleCx<'_> {
             if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
                 return id;
             }
-            let members: Vec<TypeId> = members.into_iter().map(|m| types.expand(m)).collect();
+            let members: Vec<TypeId> = members.into_iter().map(|m| open(types, m)).collect();
             id = types.union(&members);
         }
     }
@@ -89,6 +89,14 @@ impl ModuleCx<'_> {
         Ok(stored)
     }
 
+    /// The type of the class value `id`: the function that makes its instances.
+    fn constructor_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
+        let class = self.program().classes.iter().find(|c| c.value == id);
+        let Some(class) = class else { return self.fail(span, "a class of the library as a value") };
+        let construct = class.construct.clone();
+        Ok(Type::Closure(Box::new(self.signature(&construct, span)?)))
+    }
+
     /// The type of a value of the checker's type `id`. The result of a `void` function is `undefined` as a value, and
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
@@ -108,6 +116,7 @@ impl ModuleCx<'_> {
             Checked::Unknown | Checked::Error => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
             Checked::Union(members) => {
+                let members = self.without_empty_lists(&members);
                 let stored = members.iter().map(|m| self.value_type(*m, span)).collect::<Lower<Vec<_>>>()?;
                 self.check_functions(&members, &stored, span)?;
                 self.union(&stored)
@@ -121,16 +130,14 @@ impl ModuleCx<'_> {
             Checked::Object { properties, calls } if calls.is_empty() => {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {
+                    // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
+                    [] => self.unknown(),
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
-                    _ => Type::Ptr,
+                    _ => self
+                        .naming_itself(id, span, |cx| Ok(cx.view_type(id, &properties, span)?.unwrap_or(Type::Ptr)))?,
                 }
             }
-            Checked::Class(_) => {
-                let class = self.program().classes.iter().find(|c| c.value == id);
-                let Some(class) = class else { return self.fail(span, "a class of the library as a value") };
-                let construct = class.construct.clone();
-                Type::Closure(Box::new(self.signature(&construct, span)?))
-            }
+            Checked::Class(_) => self.constructor_type(id, span)?,
             Checked::Array { element, .. } => {
                 self.naming_itself(id, span, |cx| Ok(Type::array(cx.value_type(element, span)?)))?
             }
@@ -210,10 +217,10 @@ impl ModuleCx<'_> {
             return self.fail(span, "a generic function as a value");
         }
         let mut params = Vec::new();
-        for param in &signature.params {
+        for param in &self.taken(&signature.params) {
             let ty = self.value_type(param.ty, span)?;
             if param.rest && !matches!(ty, Type::Array(_)) {
-                return self.fail(span, "a rest parameter whose type is a tuple");
+                return self.fail(span, "this type of a rest parameter");
             }
             params.push(if param.optional { self.union(&[ty, Type::Undefined]) } else { ty });
         }
@@ -233,11 +240,31 @@ impl ModuleCx<'_> {
         matches!(self.structure(self.concrete(id)), Checked::Object { calls, .. } if !calls.is_empty())
     }
 
+    /// The parameters `params` as a call passes them: a rest parameter whose type is a tuple is one for each element.
+    pub fn taken(&self, params: &[Parameter]) -> Vec<Parameter> {
+        let mut out = params.to_vec();
+        let Some(rest) = params.last().filter(|param| param.rest) else { return out };
+        let Checked::Tuple { elements, shape, .. } = self.structure(self.concrete(rest.ty)) else { return out };
+        out.pop();
+        let named = elements.len() - usize::from(shape.rest);
+        for (place, ty) in elements.into_iter().enumerate() {
+            let is_rest = place >= named;
+            let ty = if is_rest {
+                self.shared.types.borrow_mut().intern(Checked::Array { element: ty, readonly: false })
+            } else {
+                ty
+            };
+            let optional = !is_rest && place >= named - shape.optional;
+            out.push(Parameter { name: rest.name.clone(), ty, optional, rest: is_rest });
+        }
+        out
+    }
+
     /// The types of the parameters of a function whose checker's type is `id`.
     pub fn parameter_types(&self, id: TypeId) -> Vec<TypeId> {
         match self.structure(self.concrete(id)) {
             Checked::Object { calls, .. } => {
-                calls.iter().take(1).flat_map(|c| &c.params).map(|p| self.concrete(p.ty)).collect()
+                calls.iter().take(1).flat_map(|c| self.taken(&c.params)).map(|p| self.concrete(p.ty)).collect()
             }
             _ => Vec::new(),
         }
@@ -260,7 +287,9 @@ impl ModuleCx<'_> {
     /// Whether the function whose checker's type is `id` ends in a rest parameter.
     pub fn has_rest(&self, id: TypeId) -> bool {
         self.type_members(id).into_iter().any(|member| match self.structure(member) {
-            Checked::Object { calls, .. } => calls.iter().any(|c| c.params.last().is_some_and(|p| p.rest)),
+            Checked::Object { calls, .. } => {
+                calls.iter().any(|c| self.taken(&c.params).last().is_some_and(|param| param.rest))
+            }
             _ => false,
         })
     }
@@ -309,10 +338,33 @@ impl ModuleCx<'_> {
         self.members(target).contains(member)
             || self.adapts(member, target)
             || (matches!(member, Type::Closure(_)) && self.is_unknown(target))
-            || (matches!(member, Type::Promise(_)) && self.promise_in(target).is_some())
+            || self.shows(member, target)
+            || self.array_in(member, target).is_some()
             || self.fits_held(member, target)
+            || self.fits_view(member, target)
             || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.is_unknown(target))
+            || (*member == Type::Ptr && self.takes_unknown_list(target))
+            || (self.is_list(member) && self.members(target).contains(&Type::Ptr))
+    }
+
+    /// Whether `member` is a promise that can be seen as the one `target` holds: some value of it is one that the other
+    /// has. A promise with no value goes where one of any value is asked for, and the other way round.
+    fn shows(&self, member: &Type, target: &Type) -> bool {
+        let (Type::Promise(own), Some(Type::Promise(asked))) = (member, self.promise_in(target)) else { return false };
+        let is_empty = |ty: &Type| matches!(ty, Type::Void | Type::Undefined);
+        // A type that names itself may have this same pair of types inside: they meet.
+        let is_open = |ty: &Type| matches!(ty, Type::Closure(_) | Type::Promise(_)) || self.held(ty).is_some();
+        is_empty(own)
+            || is_empty(&asked)
+            || self.members(own).iter().any(|value| is_open(value) || self.fits(value, &asked))
+    }
+
+    /// Whether `target` takes an object of no known type only as an array of `unknown`, which the program narrowed it to.
+    pub fn takes_unknown_list(&self, target: &Type) -> bool {
+        let members = self.members(target);
+        let is_list = |ty: &Type| matches!(ty, Type::Array(element) if self.is_unknown(element));
+        !members.contains(&Type::Ptr) && members.iter().any(is_list)
     }
 
     /// Whether `member` is a function that can be called as the one `target` holds: each of its parameters takes some
@@ -349,6 +401,16 @@ impl ModuleCx<'_> {
         self.out.identity(ty)
     }
 
+    /// `members` without the type of the literal `[]` when another one is an array, which that literal becomes.
+    fn without_empty_lists(&self, members: &[TypeId]) -> Vec<TypeId> {
+        let element = |ty: &TypeId| match self.structure(*ty) {
+            Checked::Array { element, .. } => Some(element),
+            _ => None,
+        };
+        let has_list = members.iter().any(|ty| element(ty).is_some_and(|of| of != well_known::NEVER));
+        members.iter().copied().filter(|ty| !has_list || element(ty) != Some(well_known::NEVER)).collect()
+    }
+
     /// The type of a value of one of `members`: the only one, or the union of all, the same one whatever their
     /// order and in every module. `null` and `undefined` come last. The promises are one, of any of their values, and so
     /// are the functions, since nothing in a function value tells its signature.
@@ -374,6 +436,7 @@ impl ModuleCx<'_> {
             flat.push(one);
             by_text(self, &mut flat);
         }
+        let flat = self.without_viewed(flat);
         if let [only] = flat.as_slice() {
             return only.clone();
         }

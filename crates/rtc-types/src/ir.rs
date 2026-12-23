@@ -3,7 +3,7 @@
 //! expression its type after narrowing, each name reference its symbol and each call its resolved callee. The nodes
 //! keep their spans, which key the tables.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::mem::Discriminant;
 
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
@@ -111,6 +111,9 @@ pub struct ClassIr {
     pub file: usize,
     /// The span of its name at the declaration, or of the class when it has none.
     pub decl: Span,
+    /// The name of the library's global it is (`Map`), for one that a class of the program extends: it has no
+    /// declaration in [`Program::modules`].
+    pub library: Option<String>,
 }
 
 /// One module of the program.
@@ -148,6 +151,8 @@ pub(crate) struct Tables {
     references: HashMap<(usize, Span), SymbolId>,
     calls: HashMap<(usize, Span), Callee>,
     array_patterns: HashMap<(usize, Span), TypeId>,
+    /// The function expressions whose `this` has the type that the function type expected there declares.
+    pub contextual_this: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
     contexts: HashMap<(usize, Span), TypeId>,
@@ -196,6 +201,14 @@ impl Tables {
     pub fn call(&mut self, file: usize, span: Span, callee: Callee) {
         let before = self.calls.insert((file, span), callee);
         self.keep(before.map(|callee| Replaced::Call((file, span), callee)));
+    }
+
+    /// The overload that the call at `span` in `file` calls, if it is one of several.
+    pub fn overload_at(&self, file: usize, span: Span) -> Option<usize> {
+        match self.calls.get(&(file, span))? {
+            Callee::Overload(index) => Some(*index),
+            _ => None,
+        }
     }
 
     /// Records the type of what the array pattern at `span` in `file` takes apart.
@@ -307,6 +320,8 @@ pub struct Program {
     pub template_texts: Option<TypeId>,
     /// The enums.
     pub enums: Vec<crate::enum_objects::EnumIr>,
+    /// The interfaces of the library that `std/lang/` has a class for, by their name.
+    pub(crate) library_generics: HashMap<String, u32>,
     tables: Tables,
 }
 
@@ -329,6 +344,7 @@ impl Program {
             classes,
             template_texts: None,
             enums: Vec::new(),
+            library_generics: HashMap::new(),
             tables,
         };
         out.put_in_order(modules);
@@ -421,10 +437,22 @@ impl Program {
         self.tables.type_arguments(file, name.span, TypeArguments { parameters: Vec::new(), arguments });
     }
 
+    /// Gives the call at `span` of a method in the module of `file` its type arguments.
+    pub(crate) fn set_method_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
+        self.tables.type_arguments(file, span, TypeArguments { parameters: Vec::new(), arguments });
+    }
+
     /// The type of `expr`, an expression of the module of `file`, after narrowing at that use.
     #[must_use]
     pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {
         self.tables.type_of(file, expr)
+    }
+
+    /// Whether the function expression at `span` in the module of `file` takes the type of its `this` from the function
+    /// type expected there.
+    #[must_use]
+    pub fn has_contextual_this(&self, file: usize, span: Span) -> bool {
+        self.tables.contextual_this.contains(&(file, span))
     }
 
     /// The type of what the array pattern at `span` in the module of `file` takes apart.

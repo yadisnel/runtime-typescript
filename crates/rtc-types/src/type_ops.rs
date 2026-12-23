@@ -8,10 +8,12 @@ use rtc_swc::ast::{
     TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType,
     TsMappedType, TsTplLitType, TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
 };
+use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, Settling};
 use crate::indexed_types::INDEXED;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::mapped_types::MAPPED;
 
 /// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
 pub(crate) const KEYOF: &str = "keyof";
@@ -67,6 +69,10 @@ impl Checker {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
                 self.types.intersect(&members)
             }
+            Type::Instance { generic, args } => {
+                let args = args.into_iter().map(|a| self.settle_at(a, next)).collect();
+                self.types.intern(Type::Instance { generic, args })
+            }
             Type::Array { element, readonly } => {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
@@ -93,6 +99,11 @@ impl Checker {
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
     /// worked out; the utility itself when that still names type parameters.
     pub(crate) fn apparent_utility(&mut self, ty: TypeId) -> TypeId {
+        if let Type::Utility { name, args } = self.types.get(ty).clone()
+            && name.starts_with(MAPPED)
+        {
+            return self.apparent_mapped(&name, &args);
+        }
         let map: Vec<(u32, TypeId)> = self
             .types
             .params_in(ty)
@@ -110,6 +121,7 @@ impl Checker {
             (INDEXED, [object, index]) => return Some(self.indexed_type(*object, *index)),
             (KEYOF, [object]) => return Some(self.keyof(*object)),
             (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
+            _ if name.starts_with(MAPPED) => return Some(self.mapped_type(name, args)),
             _ => {}
         }
         if args.contains(&well_known::ERROR) {
@@ -126,30 +138,16 @@ impl Checker {
             return pending;
         }
         let args: Vec<TypeId> = args.iter().map(|a| self.opened(*a)).collect();
+        if let Some(known) = self.types.known_utility(name, &args) {
+            return known;
+        }
         match (name, args.as_slice()) {
-            ("Partial" | "Required" | "Readonly", [object]) => self.modify(*object, name),
-            ("Pick" | "Omit", [object, keys]) => {
-                let keys = self.literal_keys(*keys);
-                let keep = name == "Pick";
-                self.select(*object, |p| keys.contains(&p.name) == keep)
-            }
-            ("Record", [keys, value]) => self.record(*keys, *value),
-            ("NonNullable", [ty]) => {
-                let kept: Vec<TypeId> = self
-                    .types
-                    .members(*ty)
-                    .into_iter()
-                    .filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
-                    .collect();
-                self.types.union(&kept)
-            }
             ("Exclude" | "Extract", [ty, other]) => {
                 let keep = name == "Extract";
                 let kept: Vec<TypeId> =
                     self.types.members(*ty).into_iter().filter(|m| self.assignable(*m, *other) == keep).collect();
                 self.types.union(&kept)
             }
-            ("ThisType", [_]) => self.object_of(Vec::new()),
             (_, [ty]) => self.distributed_utility(name, *ty),
             _ => well_known::ERROR,
         }
@@ -202,71 +200,14 @@ impl Checker {
         }
     }
 
-    /// `Partial`, `Required` or `Readonly` of an object type; a primitive stays as it is, as a mapped type over a
-    /// primitive gives the primitive.
-    fn modify(&mut self, object: TypeId, how: &str) -> TypeId {
-        let Type::Object { properties, calls } = self.types.get(object).clone() else {
-            return match self.types.get(object) {
-                Type::String
-                | Type::Number
-                | Type::Native(_)
-                | Type::Boolean
-                | Type::BigInt
-                | Type::Symbol
-                | Type::StringLiteral(_)
-                | Type::NumberLiteral(_)
-                | Type::BooleanLiteral(_)
-                | Type::Undefined
-                | Type::Null => object,
-                _ if how == "Readonly" => self.readonly_of(object),
-                _ => well_known::ERROR,
-            };
-        };
-        let properties = properties
-            .into_iter()
-            .map(|p| match how {
-                "Partial" => Property { optional: true, ..p },
-                "Required" => Property { optional: false, ..p },
-                _ => Property { readonly: true, ..p },
-            })
-            .collect();
-        self.types.object_like(object, Type::Object { properties, calls })
-    }
-
-    fn readonly_of(&mut self, ty: TypeId) -> TypeId {
-        match self.types.get(ty).clone() {
-            Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
-            Type::Tuple { elements, shape, .. } => self.types.intern(Type::Tuple { elements, readonly: true, shape }),
-            _ => well_known::ERROR,
-        }
-    }
-
-    /// The properties of an object type that `keep` keeps.
-    fn select(&mut self, object: TypeId, keep: impl Fn(&Property) -> bool) -> TypeId {
-        if !matches!(self.types.get(object), Type::Object { .. }) {
-            return well_known::ERROR;
-        }
-        let properties = self.types.declared_properties(object).into_iter().filter(|p| keep(p)).collect();
-        self.object_of(properties)
-    }
-
-    fn object_of(&mut self, properties: Vec<Property>) -> TypeId {
-        self.types.object(properties, Vec::new())
-    }
-
     /// The names a union of string or number literal types, or of members of an enum, holds.
     pub(crate) fn literal_keys(&self, keys: TypeId) -> Vec<String> {
-        self.types.members(keys).into_iter().filter_map(|m| self.literal_name(m)).collect()
+        self.types.literal_names(keys)
     }
 
     /// The property a literal type names; a member of an enum names what its value does.
     pub(crate) fn literal_name(&self, key: TypeId) -> Option<String> {
-        match self.types.get(key) {
-            Type::StringLiteral(s) => Some(s.clone()),
-            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
-            Type::EnumMember { value, .. } => self.literal_name(*value),
-            _ => None,
-        }
+        self.types.literal_name(key)
     }
 
     /// `keyof T`: the union of the names of an object type's properties.
@@ -368,7 +309,7 @@ impl Checker {
             (true, false) => (2531, 18047, "null"),
             (true, true) => (2533, 18049, "null' or 'undefined"),
         };
-        let at = rtc_swc::common::Spanned::span(written);
+        let at = written.span();
         match written {
             TsEntityName::Ident(name) => {
                 self.report_official(named, at, format!("'{}' is possibly '{what}'.", name.sym));
@@ -386,6 +327,9 @@ impl Checker {
         let object = self.resolve(&access.obj_type);
         let object = self.opened(object);
         let index = self.resolve(&access.index_type);
+        if self.check_shared_property(object, index, access.index_type.span()) {
+            return well_known::ERROR;
+        }
         self.check_index_type(object, index, access.span);
         self.indexed_type(object, index)
     }
@@ -404,6 +348,9 @@ impl Checker {
             }
             _ => None,
         };
+        if let Some(ty) = source.and_then(|source| self.mapped_over_keys(mapped, source)) {
+            return ty;
+        }
         let keys = self.resolve(constraint);
         if let Type::Param(_) = self.types.get(keys) {
             return self.mapped_over_parameter(mapped, keys);
@@ -427,7 +374,7 @@ impl Checker {
             let readonly = modifier(mapped.readonly, original.as_ref().is_some_and(|p| p.readonly));
             properties.push(Property { optional, readonly, ..Property::new(name, ty) });
         }
-        let object = self.object_of(properties);
+        let object = self.types.object(properties, Vec::new());
         self.declared.mapped_objects.insert(object);
         object
     }
@@ -587,7 +534,7 @@ impl Checker {
         let message = format!(
             "Type '{shown}' is not assignable to type 'string | number | bigint | boolean | null | undefined'."
         );
-        let at = rtc_swc::common::Spanned::span(part);
+        let at = part.span();
         self.report_numbered(crate::codes::NOT_ASSIGNABLE, 2322, at, message);
     }
 
@@ -611,7 +558,7 @@ impl Checker {
 const MAX_TEMPLATE_TEXTS: usize = 100_000;
 
 /// A modifier of a mapped type applied to what the property had: `?` and `+?` set it, `-?` clears it.
-fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
+pub(crate) fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
     match modifier {
         Some(TruePlusMinus::True | TruePlusMinus::Plus) => true,
         Some(TruePlusMinus::Minus) => false,

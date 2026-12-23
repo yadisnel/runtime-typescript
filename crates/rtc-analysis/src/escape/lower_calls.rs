@@ -5,7 +5,7 @@ use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp
 use rtc_types::intern::{Type, TypeId};
 
 use crate::escape::facts::is_core_value;
-use crate::escape::graph::{Label, Var};
+use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
 use crate::model::{
@@ -14,6 +14,9 @@ use crate::model::{
 use crate::natives::{self, Arguments, Native, Returned};
 use crate::templates;
 use crate::uses::CallForm;
+
+/// The method that gives what `JSON.stringify` writes in place of an object.
+const TO_JSON: &str = "toJSON";
 
 impl<'p> Lower<'_, 'p> {
     /// The call `form`; the node of its result.
@@ -56,10 +59,8 @@ impl<'p> Lower<'_, 'p> {
                 arguments.extend(self.argument(expr, false));
             }
         }
-        if let (Some(Named::Native(name)), [text]) = (self.model.named(self.file, callee), arguments.as_slice())
-            && name == "textOf"
-        {
-            self.convert(text.value, text.ty);
+        if let (Some(Named::Native(name)), Some(first)) = (self.model.named(self.file, callee), arguments.first()) {
+            self.implied_by(&name, first.value, first.ty);
         }
         let rest = self.rest(&callees, self.type_of(callee));
         let arguments = self.packed(arguments, rest, node);
@@ -192,7 +193,7 @@ impl<'p> Lower<'_, 'p> {
 
     fn native_function(&self, name: &str) -> Native {
         if self.facts.nocapture.contains(name) {
-            return Native { arguments: Arguments::Read, result: Returned::Anything, callback: None, pure: false };
+            return Native { arguments: Arguments::Read, ..natives::OPAQUE };
         }
         natives::function(name)
     }
@@ -422,6 +423,38 @@ impl<'p> Lower<'_, 'p> {
         Some(result)
     }
 
+    /// What the function `name` of the library calls of its first argument `value`.
+    fn implied_by(&mut self, name: &str, value: Var, ty: Option<TypeId>) {
+        match name {
+            "textOf" => self.convert(value, ty),
+            // Any object inside may have a `toJSON` or a getter, which may keep it.
+            "toJsonText" if self.facts.runs_in_json(self.model) => {
+                self.push(Op::Raise(value, Level::Core, Reason::Native, true));
+                self.implicit(value, None, TO_JSON);
+            }
+            "toJsonValue" => {
+                if let Some(given) = self.implicit(value, None, TO_JSON) {
+                    self.push(Op::Raise(given, Level::Core, Reason::Native, true));
+                }
+            }
+            "propertyOf" => {
+                let getters = self.facts.getters(self.model);
+                let (thrown, result) = (self.thrown, self.var());
+                self.push(Op::Call(CallOp {
+                    callees: vec![CalleeOp::Functions(getters)],
+                    this: Some(value),
+                    arguments: Vec::new(),
+                    rest: None,
+                    result,
+                    thrown,
+                    join: Join::Awaited,
+                }));
+                self.push(Op::Raise(result, Level::Core, Reason::Native, true));
+            }
+            _ => {}
+        }
+    }
+
     /// `value` turned into text.
     pub fn convert(&mut self, value: Var, ty: Option<TypeId>) {
         if !is_core_value(self.model, ty) {
@@ -499,4 +532,4 @@ pub fn rest_position(model: &Model<'_>, id: FunctionId) -> Option<usize> {
 }
 
 /// A native function of the class a class of the program extends.
-const OWN: Native = Native { arguments: Arguments::Receiver, result: Returned::Scalar, callback: None, pure: true };
+const OWN: Native = Native { arguments: Arguments::Receiver, result: Returned::Scalar, pure: true, ..natives::OPAQUE };

@@ -15,6 +15,7 @@ use links::Links;
 pub use rtc_syntax::walk;
 use tagged::TEMPLATE_TEXTS;
 
+mod abstract_reads;
 mod accessibility;
 mod accessor_signatures;
 mod alias_cycles;
@@ -68,17 +69,22 @@ pub mod ir;
 mod joined_literals;
 mod jsx;
 mod keys;
+mod known_utilities;
 mod lang;
+mod lang_classes;
 mod late;
 mod late_returns;
+mod later_parameters;
 mod lib_types;
 mod library;
+mod library_classes;
 mod links;
 mod literal_accessors;
 mod literal_freshness;
 mod literal_keys;
 mod mapped_inference;
 mod mapped_templates;
+mod mapped_types;
 mod merging;
 mod missing_names;
 mod module_aliases;
@@ -90,6 +96,7 @@ pub mod numeric;
 mod objects;
 mod optional_chains;
 mod order;
+mod overload_fit;
 mod overloads;
 mod patterns;
 mod predicates;
@@ -355,6 +362,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             statics: c.statics.clone(),
             file: c.file,
             decl: c.decl,
+            library: c.library.clone(),
         })
         .collect();
     let types = std::mem::take(&mut checker.types);
@@ -363,6 +371,11 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
     program.enums = checker.enums();
+    let generics = lang_classes::interfaces().filter_map(|name| {
+        let (_, generic) = checker.library_scope_of(name)?.generic_of(name)?;
+        Some((name.to_owned(), generic))
+    });
+    program.library_generics = generics.collect();
     program
 }
 

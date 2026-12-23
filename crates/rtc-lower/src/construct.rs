@@ -156,8 +156,15 @@ impl FunctionCx<'_, '_> {
         keys: &[ClassKey],
         span: Span,
     ) -> Lower<Value> {
-        if *ty != Type::Ptr {
+        if *ty != Type::Ptr && !self.cx.is_view(ty) {
             return Ok(self.boolean(false));
+        }
+        let value = self.seen_through(value);
+        if self.ty(value) != Type::Ptr {
+            return self.per_member(value, &Type::I1, |f, inner, member| {
+                let member = member.clone();
+                f.is_instance((inner, &member), of, keys, span).map(Some)
+            });
         }
         if let ([only], None) = (keys, of.environment)
             && let Type::Struct(shape) = self.cx.class_type(*only, span)?

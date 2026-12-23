@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use rtc_types::intern::{Access, Interner, Property, Signature, Type, TypeId};
+use rtc_types::intern::{Access, Interner, Parameter, Property, Signature, Type, TypeId, well_known};
 
 use crate::natives;
 
@@ -48,6 +48,20 @@ pub fn may_be_library(types: &Interner, ty: TypeId) -> bool {
     })
 }
 
+/// Whether an array or a tuple may be a value of the object type `ty`: `is_member` says that every list has a property.
+#[must_use]
+pub fn may_be_list(types: &Interner, ty: TypeId, is_member: impl Fn(&str) -> bool) -> bool {
+    let is_index = |name: &str| name.parse::<u32>().is_ok();
+    let Some(parts) = parts(types, ty) else { return true };
+    parts.into_iter().any(|part| match types.get(part) {
+        Type::Object { properties, .. } => {
+            properties.iter().filter(|p| !p.optional).all(|p| is_index(&p.name) || is_member(&p.name))
+        }
+        Type::NonPrimitive => true,
+        _ => false,
+    })
+}
+
 /// The types `ty` is made of, with unions, instantiations and constraints followed; none when it may be anything.
 fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
     let mut out = Vec::new();
@@ -72,6 +86,17 @@ fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
 }
 
 impl Admits {
+    /// Whether an object whose properties only the running program knows may be of the type: it gets there from an
+    /// `unknown` that the program narrowed, so that every property the type asks for is `unknown`.
+    #[must_use]
+    pub fn dynamic(&self) -> bool {
+        let is_known = |p: &Property| !p.optional && (p.ty != well_known::UNKNOWN || p.access != Access::Public);
+        match self {
+            Admits::Anything => true,
+            Admits::Objects(objects) => objects.iter().any(|wanted| !wanted.iter().any(is_known)),
+        }
+    }
+
     /// Whether an object with `properties` may be of the type.
     #[must_use]
     pub fn object(&self, types: &Interner, properties: &[Property]) -> bool {
@@ -133,8 +158,15 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
     }
 }
 
+/// Whether each kind of value that `given` has may be one of the type `taken`.
+fn takes(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
+    let (Some(given), Some(taken)) = (parts(types, given), parts(types, taken)) else { return true };
+    given.iter().all(|a| taken.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
+}
+
 /// Whether a function with the signature `has` may be used as one with `wanted`: it asks for no more arguments, and
-/// each parameter of one takes some value of the other's. One that gives a value is never one that does not return.
+/// each of its parameters takes what a call gives. The parameters of a method relate in either direction, so one of
+/// them only has to take some of it. One that gives a value is never one that does not return.
 fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), depth: usize) -> bool {
     let asked = has.params.iter().filter(|p| !p.optional && !p.rest).count();
     if asked > wanted.params.len() && !wanted.params.iter().any(|p| p.rest) {
@@ -147,7 +179,12 @@ fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), dept
     // A function whose result nobody reads may give anything.
     let is_unread = |call: &Signature| matches!(types.get(call.ret), Type::Void);
     let mut params = has.params.iter().zip(&wanted.params).take_while(|(a, b)| !a.rest && !b.rest);
-    params.all(|(a, b)| (a.optional && b.optional) || overlap(types, b.ty, a.ty, depth))
+    // An optional parameter also takes `undefined`, which its type may not say.
+    let is_strict = !has.method && !wanted.method;
+    let fits = |a: &Parameter, b: &Parameter| {
+        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { overlap(types, b.ty, a.ty, depth) }
+    };
+    params.all(|(a, b)| (a.optional && b.optional) || fits(a, b))
         && (is_unread(has) || is_unread(wanted) || overlap(types, has.ret, wanted.ret, depth))
 }
 
@@ -234,6 +271,7 @@ fn kind(types: &Interner, part: TypeId) -> Kinds {
         Type::Object { calls, .. } if !calls.is_empty() => FUNCTION,
         // An object type of members that a string, an array or a function has takes them too.
         Type::Object { properties, .. } => OBJECT | kinds_with(types, properties),
+        Type::NonPrimitive => OBJECT | FUNCTION | LIST,
         Type::Array { .. } | Type::Tuple { .. } => LIST,
         _ => EVERY_KIND,
     }

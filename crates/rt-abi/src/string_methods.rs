@@ -483,7 +483,7 @@ pub(crate) fn new_buffer(region: Region) -> Result<NonNull<u8>, OutOfMemory> {
 /// # Safety
 ///
 /// `buffer` is a live append buffer, and nothing writes it while the result is used.
-unsafe fn buffer_text<'a>(buffer: NonNull<u8>) -> &'a [u8] {
+pub(crate) unsafe fn buffer_text<'a>(buffer: NonNull<u8>) -> &'a [u8] {
     // SAFETY: the caller's contract; a buffer without text may have no elements.
     unsafe {
         let array = buffer.cast::<Array>().as_ref();
@@ -502,9 +502,23 @@ unsafe fn buffer_text<'a>(buffer: NonNull<u8>) -> &'a [u8] {
 ///
 /// `buffer` is a live append buffer and `string` a live string.
 pub(crate) unsafe fn append(buffer: NonNull<u8>, string: NonNull<u8>) -> Result<(), MakeError> {
+    // SAFETY: the caller's contract.
+    unsafe { append_bytes(buffer, bytes(string)) }
+}
+
+/// Adds `more`, WTF-8, to an append buffer.
+///
+/// # Errors
+///
+/// As [`append`].
+///
+/// # Safety
+///
+/// `buffer` is a live append buffer.
+pub(crate) unsafe fn append_bytes(buffer: NonNull<u8>, more: &[u8]) -> Result<(), MakeError> {
     // SAFETY: the caller's contract. The text of the buffer is not used after the write.
     unsafe {
-        let (before, more) = (buffer_text(buffer), bytes(string));
+        let before = buffer_text(buffer);
         if more.is_empty() {
             return Ok(());
         }

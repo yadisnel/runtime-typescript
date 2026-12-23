@@ -1,6 +1,6 @@
+import { elementAt, firstPlaces, lengthOf, putAt } from "../native.ts";
 import { insertAt, removeAt, takeFrom } from "./lists.ts";
 import { orderOf } from "./order.ts";
-import { elementAt, firstPlaces, lengthOf, putAt } from "../native.ts";
 
 /** A node has up to 16 children, so up to 15 keys. */
 const MOST_KEYS: i64 = 15;
@@ -178,7 +178,9 @@ class Entries<K, V, R> implements Iterator<R> {
   private descend(from: Node<K, V>): void {
     let node = from;
     while (true) {
-      const place = lengthOf(this.from) === 0 ? 0 : this.source.bound(node, elementAt(this.from, 0), this.isAfter);
+      const place = lengthOf(this.from) === 0
+        ? 0
+        : this.source.bound(node, elementAt(this.from, 0), this.isAfter);
       this.path.push(node);
       this.places.push(place);
       if (node.isLeaf()) {

@@ -1,7 +1,7 @@
 //! The instructions on objects, arrays and module bindings (012 FR-001), with the layouts of 010.
 
 use rtc_analysis::repr::Repr;
-use rtc_codegen_common::data::immortal_header;
+use rtc_codegen_common::data::frame_header;
 use rtc_codegen_common::layout::{ARRAY_OF_STRINGS, BuiltInLayout, Part, Pointer, ValueLayout, WORD, holds_pointer};
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
@@ -92,9 +92,19 @@ impl FunctionCx<'_, '_> {
                 let id = self.header_type(*promise);
                 Ok(vec![self.is_instance(id, &format!("promise<{value}>"))?])
             }
+            Op::ArrayOf { object, element } => Ok(vec![self.is_array_of(*object, element)?]),
             Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),
             op => self.calls(op, ty),
         }
+    }
+
+    /// Whether the header of `object` is that of an array of `element`.
+    fn is_array_of(&mut self, object: Value, element: &str) -> Codegen<ir::Value> {
+        let id = self.header_type(object);
+        if element == Type::Str.to_string() {
+            return Ok(self.b.ins().icmp_imm_u(IntCC::Equal, id, i64::from(ARRAY_OF_STRINGS)));
+        }
+        self.is_instance(id, &format!("array<{element}>"))
     }
 
     /// The layout of the field `field` of the object `object`.
@@ -221,7 +231,7 @@ impl FunctionCx<'_, '_> {
     fn stack_object(&mut self, id: ir::Value, size: u32) -> ir::Value {
         let object = self.slot(size);
         let id = self.b.ins().uextend(types::I64, id);
-        let header = self.b.ins().bor_imm_s(id, immortal_header().cast_signed());
+        let header = self.b.ins().bor_imm_s(id, frame_header().cast_signed());
         self.b.ins().store(MemFlagsData::trusted(), header, object, 0);
         let zero = self.int(types::I64, 0);
         for at in (WORD..size).step_by(WORD as usize) {

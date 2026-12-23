@@ -1,6 +1,6 @@
 //! The accessors of an object literal, `{ get size() { … }, set size(value) { … } }`, as the property they make.
 
-use rtc_swc::ast::{GetterProp, ObjectLit, Pat, Prop, PropName, PropOrSpread, SetterProp, TsTypeAnn};
+use rtc_swc::ast::{Function, GetterProp, ObjectLit, Param, Pat, Prop, PropName, PropOrSpread, SetterProp, TsTypeAnn};
 
 use crate::binder::Checker;
 use crate::check_decl::pattern_annotation;
@@ -60,9 +60,14 @@ fn same_name(one: &PropName, other: &PropName) -> bool {
     prop_name(one).is_some_and(|name| prop_name(other) == Some(name))
 }
 
+/// The parameter of a setter that takes the value: a `this` before it says what the setter is called on.
+pub(crate) fn written_parameter(setter: &Function) -> Option<&Param> {
+    setter.params.iter().find(|param| !matches!(&param.pat, Pat::Ident(name) if &*name.id.sym == "this"))
+}
+
 /// The type written for the parameter of a setter.
 fn setter_annotation(setter: &SetterProp) -> Option<&TsTypeAnn> {
-    let param = &setter.function.params.first()?.pat;
+    let param = &written_parameter(&setter.function)?.pat;
     let param = if let Pat::Assign(assign) = param { &assign.left } else { param };
     match param {
         Pat::Ident(name) => name.type_ann.as_deref(),

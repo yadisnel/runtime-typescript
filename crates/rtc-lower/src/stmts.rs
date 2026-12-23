@@ -34,6 +34,10 @@ impl FunctionCx<'_, '_> {
         let Some(source) = Source::function(&function.function) else {
             return self.fail(function.ident.span, "a function with overloads");
         };
+        if self.cx.generic_function(symbol).is_some() {
+            let kept = self.generic_closures(symbol, &source)?;
+            return self.define(symbol, kept, function.ident.span);
+        }
         let ty = self.cx.program().symbols[symbol].ty;
         let value = self.closure(&format!("{}.{}", self.name, function.ident.sym), &source, ty)?;
         self.define(symbol, value, function.ident.span)
@@ -269,6 +273,13 @@ impl FunctionCx<'_, '_> {
                     Some(self.cx.declared(&name.id)?).filter(|s| self.cx.shared.model.class_of(*s).is_some())
             {
                 self.class_expr(class, Some(symbol))?;
+                continue;
+            }
+            if let (Some(init), Pat::Ident(name)) = (&declarator.init, &declarator.name)
+                && let Some(symbol) =
+                    Some(self.cx.declared(&name.id)?).filter(|s| self.cx.generic_function(*s).is_some())
+            {
+                self.define_generic(symbol, init)?;
                 continue;
             }
             if let Some(init) = &declarator.init {

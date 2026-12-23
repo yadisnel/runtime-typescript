@@ -1,6 +1,6 @@
+import { elementAt, lengthOf, putAt, retyped } from "../native.ts";
 import { checkCount } from "./bounds.ts";
 import { Walk } from "./walk.ts";
-import { elementAt, lengthOf, putAt, retyped } from "../native.ts";
 
 /** The places of the first ring; every ring has a power of two. */
 const FIRST_RING: i64 = 8;

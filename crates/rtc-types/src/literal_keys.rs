@@ -142,6 +142,18 @@ impl Checker {
     }
 }
 
+/// Whether a computed key is written as a literal, with its sign if it is a number.
+pub(crate) fn is_literal_expr(key: &Expr) -> bool {
+    match key {
+        Expr::Lit(Lit::Str(_) | Lit::Num(_)) => true,
+        Expr::Tpl(text) => text.exprs.is_empty(),
+        Expr::Unary(unary) => {
+            matches!(unary.op, UnaryOp::Plus | UnaryOp::Minus) && matches!(unary.arg.as_ref(), Expr::Lit(Lit::Num(_)))
+        }
+        _ => false,
+    }
+}
+
 /// The name a key gives its property, a computed key of a literal included: `[1]` and `[+1]` name `1`, `[-1]` names
 /// `-1`, `["a"]` names `a`, as the official compiler reads them for duplicates.
 pub(crate) fn literal_key(key: &PropName) -> Option<String> {

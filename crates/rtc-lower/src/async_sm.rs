@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_ir::cfg::Cfg;
 use rtc_ir::inst::{IntCond, UnaryOp};
+use rtc_ir::regions::Regions;
 use rtc_ir::typing::Typing;
 use rtc_ir::{BlockId, Edge, Field, Function, Inst, Module, Op, Program, Shape, Suspends, Type, Value};
 
@@ -21,12 +22,13 @@ const FIRST_SLOT: usize = 2;
 /// The state of a promise that was rejected (010).
 const REJECTED: i64 = 2;
 
-/// Replaces every `async` function of `program`, and the reads of promises shown as others.
+/// Replaces every `async` function of `program`, and the reads of arrays and of promises shown as others.
 ///
 /// # Panics
 ///
 /// When a function reads a value that a path to it does not define: the verifier refuses it.
 pub fn split(program: &mut Program) {
+    crate::array_reads::change(program);
     for module in &mut program.modules {
         let mut position = 0;
         while position < module.functions.len() {
@@ -38,6 +40,7 @@ pub fn split(program: &mut Program) {
             let count = parts.functions.len();
             module.functions.splice(position..=position, parts.functions);
             module.shapes.extend(parts.shape);
+            (position..position + count).for_each(|index| add_barriers(module, index));
             position += count;
         }
     }
@@ -195,12 +198,14 @@ impl<'m> Source<'m> {
             name: local.name.clone(),
             origin: origin(local.value),
             path: local.path.clone(),
+            call: local.call,
         });
         let named: Vec<Named> = named.collect();
         // Every value the code reads is defined on each path to it: the function was in SSA form, and a wait keeps
         // what is live after it.
         let (params, locals, blocks) = copy.body.finish(&named).expect("a value that every path to its use defines");
-        Function { name, params, ret, suspends: None, span: self.function.span, locals, blocks }
+        let (span, inlined) = (self.function.span, self.function.inlined.clone());
+        Function { name, params, ret, suspends: None, span, inlined, locals, blocks }
     }
 }
 
@@ -281,6 +286,38 @@ struct Copy<'c, 'm> {
     /// The block that rejects the promise with the error it gets.
     failed: BlockId,
     waits: Option<Waits<'c, 'm>>,
+}
+
+/// The stores of `function` that lack a barrier, by the position of their block and their own. Their object was made in
+/// the arena before a wait, and what gives it back does not say so.
+fn without_barrier(module: &Module, function: &Function) -> Vec<(usize, usize)> {
+    let regions = Regions::new(function);
+    let types = types_of(module, function);
+    let insts = function
+        .blocks
+        .iter()
+        .enumerate()
+        .flat_map(|(at, block)| (0..).zip(&block.insts).map(move |(i, inst)| ((at, i), inst)));
+    let lacks = |inst: &Inst| match &inst.op {
+        Op::StoreField { object: target, value, barrier: false, .. }
+        | Op::StoreElem { array: target, value, barrier: false, .. }
+        | Op::ArrayPush { array: target, value, barrier: false } => {
+            regions.may_be_in_heap(*target) && module.is_collected(&types[value.0 as usize])
+        }
+        _ => false,
+    };
+    insts.filter(|(_, inst)| lacks(inst)).map(|(place, _)| place).collect()
+}
+
+/// Gives a barrier to the stores of the function `index` of `module` that lack it.
+fn add_barriers(module: &mut Module, index: usize) {
+    for (block, inst) in without_barrier(module, &module.functions[index]) {
+        if let Op::StoreField { barrier, .. } | Op::StoreElem { barrier, .. } | Op::ArrayPush { barrier, .. } =
+            &mut module.functions[index].blocks[block].insts[inst].op
+        {
+            *barrier = true;
+        }
+    }
 }
 
 impl<'c, 'm> Copy<'c, 'm> {
@@ -379,7 +416,9 @@ impl<'c, 'm> Copy<'c, 'm> {
         for edge in copy.all_edges_mut() {
             edge.block = self.numbers[edge.block.0 as usize];
         }
-        if copy.unwind.is_none() && self.source.module.can_throw(inst) {
+        // `array_reads` left the stores that never throw.
+        let is_store = matches!(inst.op, Op::StoreElem { .. } | Op::ArrayPush { .. });
+        if copy.unwind.is_none() && !is_store && self.source.module.can_throw(inst) {
             copy.unwind = Some(crate::body::to(self.failed));
         }
         copy.result = inst.result.map(|value| self.values[value.0 as usize]);

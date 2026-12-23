@@ -36,6 +36,15 @@ impl Numeric {
     }
 }
 
+/// Adds to `out` the literals that `expr` gives; whether it gives nothing else.
+fn results(expr: &Expr, out: &mut Vec<Literal>) -> bool {
+    match expr {
+        Expr::Paren(paren) => results(&paren.expr, out),
+        Expr::Cond(cond) => results(&cond.cons, out) && results(&cond.alt, out),
+        _ => literal_of(expr).map(|literal| out.push(literal)).is_some(),
+    }
+}
+
 impl Checker {
     /// The native type `ty` is.
     pub(crate) fn native(&self, ty: TypeId) -> Option<Native> {
@@ -93,16 +102,31 @@ impl Checker {
         (self.taken_beside(&binary.left, left, right), self.taken_beside(&binary.right, right, left))
     }
 
-    /// The type of the operand `expr`, of type `ty`, beside one of type `other`.
+    /// The type of the operand or of the branch `expr`, of type `ty`, beside one of type `other`. The literals that a
+    /// conditional gives are taken like one written in its place.
     pub(crate) fn taken_beside(&mut self, expr: &Expr, ty: TypeId, other: TypeId) -> TypeId {
         let other = self.non_null(other);
         let Some(native) = self.numeric_operand(other).and_then(Numeric::native) else { return ty };
-        if literal_of(expr).is_none_or(|literal| native.takes_literal(literal).is_err()) {
+        let mut given = Vec::new();
+        if !results(expr, &mut given) || !given.iter().all(|literal| native.takes_literal(*literal).is_ok()) {
             return ty;
         }
         let taken = self.types.intern(Type::Native(native));
-        self.ir.expression(self.file, expr, taken);
+        self.record_taken(expr, taken);
         taken
+    }
+
+    /// Records `taken` as the type of `expr` and of what it gives.
+    fn record_taken(&mut self, expr: &Expr, taken: TypeId) {
+        self.ir.expression(self.file, expr, taken);
+        match expr {
+            Expr::Paren(paren) => self.record_taken(&paren.expr, taken),
+            Expr::Cond(cond) => {
+                self.record_taken(&cond.cons, taken);
+                self.record_taken(&cond.alt, taken);
+            }
+            _ => {}
+        }
     }
 
     /// Whether a value of `source` becomes one of `target` with the conversions rt makes on its own; `None` when
