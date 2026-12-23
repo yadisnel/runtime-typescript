@@ -80,8 +80,9 @@ pub(crate) struct DeclaredState {
     pub alias_depth: usize,
     /// The `const`s whose value may be a constant enum expression, with that value.
     pub const_values: HashMap<usize, Expr>,
-    /// The `const`s that hold a `Symbol()` of their own, with no annotation: each is a `unique symbol` key.
-    pub unique_symbols: HashSet<usize>,
+    /// The names as keys of the `const`s that hold a `Symbol()` of their own, by the file and the place where each is
+    /// declared.
+    pub unique_keys: HashMap<(usize, BytePos), String>,
     /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
     /// are built first.
     pub pending_keys: HashMap<String, String>,

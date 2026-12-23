@@ -232,7 +232,7 @@ impl Function {
 pub const ITERABLE: &str = "@iterable.";
 
 /// The [`Module::identity`] of an array of values whose type is not known.
-pub const UNKNOWN_ARRAY: &str = "array<(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined)>";
+pub const UNKNOWN_ARRAY: &str = "array<(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|symbol|null|undefined)>";
 
 impl Module {
     /// Whether `ty` is the type of an `Iterable`, whose shape does not tell what object a value is.
@@ -283,7 +283,7 @@ impl Module {
     #[must_use]
     pub fn is_collected(&self, ty: &Type) -> bool {
         match ty {
-            Type::Str | Type::BigInt | Type::Closure(_) => true,
+            Type::Str | Type::BigInt | Type::Symbol | Type::Closure(_) => true,
             Type::Union(id) => self.unions.get(*id as usize).is_some_and(|m| m.iter().any(|t| self.is_collected(t))),
             _ => ty.is_object(),
         }

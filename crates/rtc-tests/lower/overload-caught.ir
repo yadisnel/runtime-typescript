@@ -12,6 +12,13 @@ fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/symbol.ts"
+file "rt:lang/symbol.ts"
+
+fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -247,27 +254,27 @@ file "rt:lang/promise.ts"
 union 0 = f64 | str
 union 1 = promise<union<0>> | undefined
 
-fn @"rt:lang/promise.ts#resolve<number, string | number>"(v0: f64) -> promise<union<0>> span("rt:lang/promise.ts":221:8) {
+fn @"rt:lang/promise.ts#resolve<number, string | number>"(v0: f64) -> promise<union<0>> span("rt:lang/promise.ts":226:8) {
     local value v0
     local followed v2
     local promise v5
 block0:
-    v1 = undefined span(222:20)
+    v1 = undefined span(227:20)
     v2 = make_union 1, 1, v1
-    v3 = union_tag v2 span(223:3)
+    v3 = union_tag v2 span(228:3)
     switch v3, block5 [0: block4]
 block1:
-    v4 = union_payload v2, 0 span(224:12)
-    return v4 span(224:5)
+    v4 = union_payload v2, 0 span(229:12)
+    return v4 span(229:5)
 block2:
-    jump block3 span(223:3)
+    jump block3 span(228:3)
 block3:
-    v5 = promise_new.arena union<0> span(226:19)
-    v6 = make_union 0, 0, v0 span(227:26)
-    promise_resolve v5, v6 span(227:3)
-    return v5 span(228:3)
+    v5 = promise_new.arena union<0> span(231:19)
+    v6 = make_union 0, 0, v0 span(232:26)
+    promise_resolve v5, v6 span(232:3)
+    return v5 span(233:3)
 block4:
-    v7 = union_payload v2, 0 span(223:3)
+    v7 = union_payload v2, 0 span(228:3)
     v8 = iconst.i1 1
     jump block6(v8)
 block5:
@@ -289,7 +296,7 @@ union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | str
 union 3 = array<f64> | array<str>
-union 4 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 4 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 global 0 @main.ts#lines: array<str>
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<1>) -> str
 declare @"rt:lang/array.ts#map<Shown, string>"(array<union<0>>, closure<(union<0>, f64, array<union<0>>) -> str>) -> array<str>

@@ -397,10 +397,20 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_string_hash", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_bigint_hash", params: &[Type::BigInt], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_symbol_new", params: &[Type::Ptr], ret: Type::Symbol, safepoint: true, nothrow: false },
+    Entry { name: "rt_symbol_known", params: &[Type::I32], ret: Type::Symbol, safepoint: false, nothrow: true },
+    Entry { name: "rt_symbol_convert_fail", params: &[Type::I32], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_object_hash", params: &[Type::Ptr], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_find", params: &[Type::Ptr, Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_keys", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_values", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry {
+        name: "rt_error_suppress",
+        params: &[Type::Ptr, Type::Ptr],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_error_stack", params: &[Type::Ptr], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_error_stack_limit", params: &[], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_error_set_stack_limit", params: &[Type::I32], ret: Type::Void, safepoint: false, nothrow: true },
@@ -553,9 +563,11 @@ mod tests {
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
         let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
         let of_text = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md");
+        let of_symbols = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md");
+        let contracts = [contract, of_text, of_symbols];
         for entry in ENTRIES {
-            let line =
-                contract.lines().chain(of_text.lines()).find(|line| line.contains(&format!("fn {}(", entry.name)));
+            let mut lines = contracts.iter().flat_map(|contract| contract.lines());
+            let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));
             let line = line.expect("a function of the contract");
             assert_eq!(entry.nothrow, !line.contains("\"C-unwind\""), "{}", entry.name);
         }

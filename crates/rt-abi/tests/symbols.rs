@@ -1,5 +1,5 @@
 //! The exported symbols are those of the contract (010 SC-002): the entry points of `contracts/api-rt-abi.md`
-//! and `contracts/api-rt-abi-text.md`, all of them and no other. The engine defines `rt_need_preempt` (D-057).
+//! and the contracts beside it, all of them and no other. The engine defines `rt_need_preempt` (D-057).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -14,7 +14,7 @@ fn read(path: &str) -> String {
 
 /// The headings of the contract that name a function.
 fn contract() -> BTreeSet<String> {
-    let files = ["api-rt-abi.md", "api-rt-abi-text.md"];
+    let files = ["api-rt-abi.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md"];
     let text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
@@ -126,12 +126,13 @@ fn linked_bytes() -> [EntryPoint; 12] {
 }
 
 /// Those of errors and of what ends a program.
-fn linked_failures() -> [EntryPoint; 16] {
+fn linked_failures() -> [EntryPoint; 17] {
     linked!(
         rt_throw,
         rt_catch,
         rt_personality,
         rt_error_capture,
+        rt_error_suppress,
         rt_error_stack,
         rt_error_stack_limit,
         rt_error_set_stack_limit,
@@ -251,16 +252,23 @@ fn linked_regexes() -> [EntryPoint; 6] {
     linked!(rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test)
 }
 
-fn linked_hashes() -> [EntryPoint; 4] {
-    linked!(rt_bigint_hash, rt_number_hash, rt_object_hash, rt_string_hash)
+fn linked_keys() -> [EntryPoint; 7] {
+    linked!(
+        rt_bigint_hash,
+        rt_number_hash,
+        rt_object_hash,
+        rt_string_hash,
+        rt_symbol_convert_fail,
+        rt_symbol_known,
+        rt_symbol_new
+    )
 }
 
 #[test]
 fn compiled_code_links_with_each_name() {
     let values =
         [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
-    let mut linked =
-        [&linked_functions()[..], &linked_failures(), &linked_hashes(), &linked_regexes(), &values].concat();
+    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_keys(), &linked_regexes(), &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

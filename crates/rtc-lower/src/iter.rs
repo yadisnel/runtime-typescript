@@ -20,7 +20,7 @@ impl FunctionCx<'_, '_> {
         let (pat, mode): (&Pat, Mode) = match &stmt.left {
             ForHead::VarDecl(vars) => (&vars.decls[0].name, Mode::Declare),
             ForHead::Pat(pat) => (pat, Mode::Assign),
-            ForHead::UsingDecl(using) => return self.fail(using.span, "a `using` in a loop"),
+            ForHead::UsingDecl(using) => (&using.decls[0].name, Mode::Declare),
         };
         let types = [self.checked(&stmt.right)?];
         let source = self.expr(&stmt.right)?;
@@ -30,7 +30,10 @@ impl FunctionCx<'_, '_> {
                 names(pat).into_iter().try_for_each(|ident| f.open(ident).map(|_| ()))?;
             }
             f.bind(pat, value, types, mode)?;
-            f.loop_body(labels, &stmt.body, next, exit)
+            let ForHead::UsingDecl(using) = &stmt.left else { return f.loop_body(labels, &stmt.body, next, exit) };
+            f.using_each((using, value, types), (next, exit), |f, next, exit| {
+                f.loop_body(labels, &stmt.body, next, exit)
+            })
         };
         self.each(source, &types, stmt.right.span(), step)
     }

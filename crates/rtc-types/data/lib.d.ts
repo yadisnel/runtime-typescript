@@ -268,10 +268,6 @@ declare var Iterator: IteratorConstructor & (abstract new <T, TResult = undefine
 interface ArrayIterator<T> extends IteratorObject<T, undefined, unknown> {
   [Symbol.iterator](): ArrayIterator<T>;
 }
-interface StringIterator<T> extends IteratorObject<T, undefined, unknown> {
-  next(): IteratorResult<T, any>;
-  [Symbol.iterator](): StringIterator<T>;
-}
 interface MapIterator<T> extends IteratorObject<T, undefined, unknown> {
   [Symbol.iterator](): MapIterator<T>;
 }

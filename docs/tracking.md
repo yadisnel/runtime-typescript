@@ -25,6 +25,34 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 - `["a"]` did not fit `{ 0: string }`, nor did a tuple.
 - The `[]` of `list &&= []` had the type of the list, so that `(list &&= []).push(1)` was no error.
 
+## 23-12-2026: numbers, plurals, lists, names and tags of `Intl` in the runtime (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. T035 to T037 also need dates, collation, segments and the TypeScript side |
+| Tests | `crates/rt-std-lang/tests/intl/` compares numbers, plurals, lists, relative times, names and the canonical form of tags with 31,300 results of Node 24.14; `research.md` of 019 says where rt differs and why |
+| Not checked | Linux, x86-64, coverage and the names that no test asks for |
+
+## 23-12-2026: symbols as values, `using` (019, 005, 010)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T020 and T021; 005 T001, T002 and T003; 010 T034 |
+| Tests | `symbol-values`, `symbol-keys`, `using-blocks` and `using-waits` in `crates/rtc-tests/std/` print what Node prints; `symbol-constants`, `instance-methods` and `using-members` in `crates/rtc-tests/types/m1/` have the errors of TypeScript 7.0.2; `symbol_values` and `the_error_of_a_disposal_keeps_the_one_it_takes_the_place_of` in `crates/rt-abi/tests/entry_points/` |
+| Not checked | Linux, x86-64 and coverage |
+
+A `symbol` is a type of the IR. The well-known ones never change, so they are in read-only memory and the collector does
+not visit them, while the others are in the heap with the string that describes them. A symbol that only runs tell has
+no rule on the left of `in`.
+
+### Defects found and fixed in the cycle
+
+- `Object.keys`, `Object.values`, `Object.entries` and `JSON.stringify` gave the properties whose key is a symbol.
+- A constant that holds a symbol had the key of any other of the same name in another module. Imported with another name,
+  it had a key that no type declares.
+- `{ [KEY]: 5 }` did not compile when `KEY` holds a symbol of its own.
+- A method `[Symbol.asyncDispose]` that gives a `Promise<number>` was taken by `await using`, which TypeScript refuses.
+
 ## 23-12-2026: members of a value of several kinds (019)
 
 | Item | Result |
@@ -149,52 +177,3 @@ as ECMA-262 says; the one of Node goes on.
   template still used it.
 - A literal with numbers as names given to a parameter `ArrayLike` did not compile, nor did an empty list in one branch of
   a conditional whose type is a list or something else.
-
-## 23-12-2026: `Date`, `JSON` and the iterables of `Promise` (019)
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | None of the main lane; the lanes have sections of their own |
-| Tests | `json-stringify`, `json-replacer`, `map-nested`, `native-branches`, `promise-members` and `promise-iterables` in `crates/rtc-tests/std/`; the first forms of a literal in a branch in `crates/rtc-types/tests/numeric.rs` |
-| Not checked | Linux, x86-64 and coverage |
-
-`Promise.any` is written. 019 T022 stays open for the objects of
-a program that have a `then`, which the lowering does not take as promises yet.
-
-### Defects found and fixed in the cycle
-
-- `JSON.stringify(undefined)` gave `undefined` where its type says `string`. It throws `ERR_JSON_NO_TEXT` (JD-048).
-- An array or an object written as an argument of a function with overloads kept the type of its own elements instead of
-  the one of the parameter.
-- `Date.UTC(2026)` did not compile.
-- `JSON.stringify` wrote `{}` for a `Date`.
-- `Object.isFrozen` gave `true` for an object that lives in a frame.
-- With `start` of type `i64`, `start < 0 ? 0 : start` was a `number`, so the operators beside it refused it.
-- `Promise.all`, `Promise.allSettled`, `Promise.any` and `Promise.race` of a `Set` or of an iterator read the private
-  fields of the object as if they were the promises.
-- A program with a `Set` of promises of numbers and another of promises of strings did not compile, because any promise
-  was taken as any other. Nor did one with `Vec<number>` and `Vec<number | undefined>` that called `extend` (JD-039).
-- The text of an object with a `toString` of its own was `[object Object]` when its type did not tell, as in a parameter
-  of type `object`, and `value.toString()` did not compile there.
-- The literal `[5]` given to `concat` did not compile when an array of numbers was seen as one of a wider type.
-
-## 23-12-2026: `Set`, functions as keys and iterators (019)
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | 019 T012. T013 also needs `WeakMap`, and T028 `flatMap` and `Iterator.from` |
-| Tests | `sets`, `set-operations`, `function-keys`, `map-annotations` and `iterators` print what Node prints; `function-identity`, `never-values`, `empty-array-beside`, `optional-methods` and `generic-method-behind-interface` in the corpus of the lowering |
-| Not checked | Linux, x86-64 and coverage |
-
-Two functions are the same one when their code and their environment are. Each module made its own closure of a function
-of another module that it read as a value, so the program now keeps one of each. JD-036 and JD-037 have the differences
-from JavaScript.
-
-### Defects found and fixed in the cycle
-
-- `new Map()` in a declaration with its type gave a `Map<unknown, unknown>`, and the code that read it took another
-  layout for it: a program that went over the map stopped with a segmentation fault. Where nothing tells its types, it is
-  now `strict::any`.
-- A method called on `list ?? []` was not compiled, nor was `list ??= []`.
-- `return fail()`, with a function that never returns, was not compiled.
-- `source.return?.()` called code that did not exist when the class of the object only declared the method.

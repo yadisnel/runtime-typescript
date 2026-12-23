@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 1 = ptr | undefined
 union 2 = i1 | undefined
 runtime rt_value_is_array(ptr) -> i8 nothrow
@@ -15,7 +15,7 @@ block0:
     v1 = union_tag v0 span(3:10)
     v2 = iconst.i32 4
     v3 = icmp.eq v1, v2
-    v4 = iconst.i32 6
+    v4 = iconst.i32 7
     v5 = icmp.eq v1, v4
     v6 = bor v3, v5
     return v6 span(3:3)

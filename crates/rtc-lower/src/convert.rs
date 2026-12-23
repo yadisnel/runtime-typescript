@@ -244,7 +244,7 @@ impl FunctionCx<'_, '_> {
                 Ok(self.not(is_zero))
             }
             Type::Union(_) => self.per_member(value, &Type::I1, |f, inner, _| f.truthy(inner, span).map(Some)),
-            Type::Closure(_) => Ok(self.boolean(true)),
+            Type::Closure(_) | Type::Symbol => Ok(self.boolean(true)),
             ty if self.cx.is_view(ty) => {
                 let whole = self.seen_through(value);
                 self.truthy(whole, span)

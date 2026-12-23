@@ -26,6 +26,25 @@
 - `Granularity::Word` follows UAX #29. The words of `Intl.Segmenter` in Node come from the rules of ICU
   (`brkitr/rules/word.txt`) and its dictionaries for Chinese, Japanese, Thai, Lao, Khmer and Burmese; T037 adds both.
 
+### Where `Intl` follows ICU and where it does not
+
+ECMA-402 leaves the text to the implementation. `crates/rt-std-lang/src/intl/` follows the rules of ICU 78.2, and its
+tests compare the parts of thousands of combinations of locale, options and value with those of Node 24.14. It differs
+from Node in these cases, which the tests leave out:
+
+- A plural rule sees every digit of the number. ICU sees the last 18, and for `1e21` it chooses the form of zero.
+- Two ends of a range with the same text are written once with the sign of what is approximate, as ECMA-402 says. ICU
+  compares the values, and writes `0–0` for `0` and `-0` without signs.
+- What goes before the number has one order. ICU writes `% +1` alone and `+% 1-2` in a range, in Basque.
+- The source of each part of a range is the end it comes from. ICU does not count the space that it puts next to the
+  code of a currency, and marks the parts after it one character early.
+- The aliases of languages are those of CLDR 48. V8 leaves `tw` and `bh` as they are, and has `nsl` for `sgn-NO`. It
+  also makes a keyword of the variant `posix`, which UTS #35 keeps.
+- `Intl.DisplayNames` names each variant of a language. ICU looks for all of them as one name and writes the codes when
+  there are several. The name of `und` is the one of CLDR, `Unknown language`; ICU writes `root`.
+- `Intl.DisplayNames` reads `gb` as `GB`, as ECMA-402 says. V8 looks for a region or a script with the case it has.
+- A range keeps the numbering system that is asked for. V8 forgets `latn` in a locale with other digits.
+
 ## R4. How a member written in TypeScript becomes a call
 
 **Decision**: a module of `std/lang/` joins the program when a file of it writes the name of one of its members. It is

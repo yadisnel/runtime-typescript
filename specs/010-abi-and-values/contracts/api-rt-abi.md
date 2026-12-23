@@ -12,7 +12,8 @@ infinity is the greatest or the least `i64`, and so is the end of a call that gi
 from one string give that same string when it is the result and lives long enough for `region`. A function that reads an
 index may build the index of the string in the heap, which can run a collection.
 
-The functions of `rt:text` are in [their own contract](api-rt-abi-text.md), with the rules above.
+The functions of `rt:text` are in [their own contract](api-rt-abi-text.md), with the rules above, as are
+[those of symbols](api-rt-abi-symbols.md).
 
 Before the first call on a core the runtime makes its heap (`Heap::init_core`) and calls `rt_abi::start_core`.
 
@@ -1098,6 +1099,14 @@ extern "C" fn rt_error_capture(error: *mut u8);
 
 Records the return addresses of the calls of compiled code under way in a new error, up to `rt_error_stack_limit`, by
 walking the frame pointers (005 FR-007). The errors the runtime makes have theirs already.
+
+### `rt_error_suppress`
+
+```rust
+extern "C-unwind" fn rt_error_suppress(error: *mut u8, suppressed: *mut u8) -> *mut u8;
+```
+
+The `SuppressedError` of `error`, which the end of a `using` threw while `suppressed` left its block.
 
 ### `rt_error_stack`
 

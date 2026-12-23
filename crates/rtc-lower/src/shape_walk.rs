@@ -47,9 +47,11 @@ pub(crate) fn array_index(name: &str) -> Option<u32> {
 }
 
 impl ModuleCx<'_> {
-    /// The fields of the shape `id` that hold the properties `Object.keys` gives, in its order.
+    /// The fields of the shape `id` that hold the properties `Object.keys` gives, in its order: none has a symbol as its
+    /// key.
     fn enumerable(&self, id: ShapeId) -> Vec<&Placed> {
         let mut fields = own(&self.shapes().shapes[id].layout.fields);
+        fields.retain(|field| !self.program().is_symbol_key(property_name(&field.name)));
         if let Some(key) = self.shared.instances.of_shape(id) {
             fields.retain(|field| !self.is_hidden(key, property_name(&field.name)));
         }

@@ -68,6 +68,7 @@ impl FunctionCx<'_, '_> {
                 let args = vec![value, self.int(Type::I32, DECIMAL), self.int(Type::I8, region)];
                 Ok(self.call_runtime("rt_bigint_to_string", args))
             }
+            Type::Symbol => Ok(self.never_converted(false, Type::Str)),
             Type::Null => Ok(self.string("null")),
             Type::Undefined => Ok(self.string("undefined")),
             Type::Union(_) => {

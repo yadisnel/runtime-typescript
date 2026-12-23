@@ -328,7 +328,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             return self.json_value(inner, types, place, out, span);
         }
         match ty {
-            Type::Undefined | Type::Void | Type::Closure(_) => {
+            Type::Undefined | Type::Void | Type::Closure(_) | Type::Symbol => {
                 if matches!(place, Place::Element(_) | Place::Position(_)) {
                     self.json_start(place, out);
                     out.pending.push_str("null");
@@ -626,7 +626,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// Whether the property in `slot`, of one of the types `types`, is always written.
     fn is_surely_written(&self, slot: &Slot, types: &[TypeId]) -> bool {
         let is_left_out = |ty: &Type| match ty {
-            Type::Undefined | Type::Void | Type::Closure(_) => true,
+            Type::Undefined | Type::Void | Type::Closure(_) | Type::Symbol => true,
             Type::Struct(_) | Type::Ptr => self.cx.held(ty).is_some() || !self.json_converters(ty, types).is_empty(),
             _ => false,
         };

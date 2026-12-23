@@ -694,6 +694,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         _ => &["toLocaleString", "toString", "valueOf"],
     };
     let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
+    let is_text = matches!(types.get(source), Type::String | Type::StringLiteral(_));
     if let Type::Tuple { elements, shape, .. } = types.get(source)
         && crate::enum_constants::is_number_name(name)
     {
@@ -708,14 +709,12 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         let (length, shape) = (elements.len(), *shape);
         return Some(types.tuple_length(length, shape));
     }
-    if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
+    if name == "length" && (array || is_text) {
         return Some(well_known::NUMBER);
     }
-    if name == "[Symbol.iterator]" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
-        return Some(well_known::ERROR);
-    }
     // The declarations of a string have its members of Annex B, which only their use reports.
-    if matches!(types.get(source), Type::String | Type::StringLiteral(_)) && crate::annex_b::is_of_string(name) {
+    let is_iterator = name == "[Symbol.iterator]" && (array || is_text);
+    if is_iterator || (is_text && crate::annex_b::is_of_string(name)) {
         return Some(well_known::ERROR);
     }
     match types.get(source) {

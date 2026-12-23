@@ -17,6 +17,7 @@ use crate::exprs::bare;
 use crate::indexed::Index;
 use crate::keys::{Key, Named};
 use crate::ssa::index;
+use crate::symbols::DESCRIPTION;
 use crate::types::is_unit;
 use crate::union_places::Part;
 
@@ -165,6 +166,7 @@ impl FunctionCx<'_, '_> {
                 Ok(Reference::Element { array: object, at, element: *element })
             }
             Type::Str if written.as_deref() == Some("length") => Ok(Reference::TextLength(object)),
+            Type::Symbol if written.as_deref() == Some(DESCRIPTION) => Ok(self.description(object)),
             Type::Str => {
                 let at = self.position(member, "this member of a string")?;
                 Ok(Reference::Unit { text: object, at })
@@ -311,6 +313,9 @@ impl FunctionCx<'_, '_> {
     pub fn member(&mut self, expr: &Expr, member: &MemberExpr) -> Lower<Value> {
         if let Some(value) = self.function_constant(member)? {
             return Ok(value);
+        }
+        if let Some(symbol) = self.known_symbol(member) {
+            return Ok(symbol);
         }
         let reference = self.reference(expr)?;
         let value = self.load(&reference, member.span)?;
