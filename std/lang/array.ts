@@ -5,7 +5,7 @@
 // The length is read once, before the first call of a callback. An array that a callback makes shorter has no holes to
 // visit, so the walk ends with it.
 
-import { type Iterator, ListIterator } from "./iterator.ts";
+import { elementsLike, type Iterator, ListIterator, type Sized } from "./iterator.ts";
 import {
   elementAt,
   flatInto,
@@ -51,15 +51,13 @@ export function from$1<T>(items: Iterable<T>): T[] {
   return out;
 }
 
-/** What `Array.from` gives of something with a length and no elements. */
-export function fromLength<T, U>(
-  items: { readonly length: number },
-  change: (value: T | undefined, index: number) => U,
-): U[] {
-  const length = integer(items.length);
+/** What `Array.from` gives of something with a length that is not iterable. */
+export function fromLength<T, U>(items: Sized, change: (value: T | undefined, index: number) => U): U[] {
   const out: U[] = [];
-  for (let index = 0; index < length; index += 1) {
-    out.push(change(undefined, index));
+  let index = 0;
+  for (const value of elementsLike<T>(items)) {
+    out.push(change(value, index));
+    index += 1;
   }
   return out;
 }
