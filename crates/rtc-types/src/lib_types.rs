@@ -6,7 +6,7 @@ use crate::binder::Checker;
 use crate::intern::{Type, TypeId, well_known};
 
 /// The generics of the library whose type arguments the checker reads.
-const LIBRARY: [&str; 15] = [
+const LIBRARY: [&str; 16] = [
     "Promise",
     "PromiseLike",
     "Generator",
@@ -20,6 +20,7 @@ const LIBRARY: [&str; 15] = [
     "ArrayIterator",
     "MapIterator",
     "SetIterator",
+    "StringIterator",
     "IteratorObject",
     "IteratorResult",
 ];
@@ -29,7 +30,7 @@ pub(crate) const ITERATOR: &str = "[Symbol.iterator]";
 const ASYNC_ITERATOR: &str = "[Symbol.asyncIterator]";
 
 /// The generics a `for…of` or a `for await…of` iterates, whose first type argument is the element.
-const ITERATED: [&str; 10] = [
+const ITERATED: [&str; 11] = [
     "Generator",
     "Iterable",
     "IterableIterator",
@@ -39,6 +40,7 @@ const ITERATED: [&str; 10] = [
     "ArrayIterator",
     "MapIterator",
     "SetIterator",
+    "StringIterator",
     "IteratorObject",
 ];
 
@@ -94,7 +96,7 @@ impl Checker {
                 let params = self.types.generic_params(generic);
                 let missing = params.iter().skip(args.len());
                 let defaults: Vec<TypeId> =
-                    missing.map(|p| self.type_param(*p).default.unwrap_or(well_known::UNKNOWN)).collect();
+                    missing.map(|p| self.types.type_default(*p).unwrap_or(well_known::UNKNOWN)).collect();
                 let args = args.into_iter().chain(defaults).collect();
                 self.types.intern(Type::Instance { generic, args })
             }
@@ -213,7 +215,9 @@ impl Checker {
             )
         {
             let element = self.element_of(object);
-            let iterator = self.library_instance("IterableIterator", vec![element]);
+            let is_text = matches!(self.types.get(object), Type::String | Type::StringLiteral(_));
+            let iterator =
+                self.library_instance(if is_text { "StringIterator" } else { "ArrayIterator" }, vec![element]);
             return Some(crate::builtins::function(&mut self.types, &[], iterator));
         }
         let name = format!("[Symbol.{}]", name.sym);

@@ -220,6 +220,35 @@ impl Checker {
         own(numeric, NUMBER_INDEX_KEY).or_else(|| own(numeric || textual, STRING_INDEX_KEY))
     }
 
+    /// TS2542 at `at` for a write of `object` at `key` that goes through a readonly index signature, and whether it does.
+    /// One readonly signature among the types of a union is enough.
+    pub(crate) fn writes_readonly_signature(&mut self, object: TypeId, key: TypeId, at: Span) -> bool {
+        let apparent = match *self.types.get(object) {
+            Type::Param(param) => self.types.constraint(param).unwrap_or(object),
+            _ => object,
+        };
+        let parts: Vec<TypeId> = self.types.members(apparent).into_iter().map(|part| self.types.expand(part)).collect();
+        let is_readonly = parts.into_iter().any(|part| self.has_readonly_signature(part, key));
+        if is_readonly {
+            let shown = self.types.display(apparent);
+            let message = format!("Index signature in type '{shown}' only permits reading.");
+            self.report_numbered(codes::READONLY, 2542, at, message);
+        }
+        is_readonly
+    }
+
+    /// Whether `key` names none of the properties of `object` and the index signature that takes it is readonly.
+    fn has_readonly_signature(&self, object: TypeId, key: TypeId) -> bool {
+        let Type::Object { properties, .. } = self.types.get(object) else { return false };
+        if self.indexed_by_signature(object, key).is_none() {
+            return false;
+        }
+        let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_) | Type::Native(_));
+        let find = |name: &str| properties.iter().find(|property| property.name == name);
+        let signature = if numeric { find(NUMBER_INDEX_KEY) } else { None };
+        signature.or_else(|| find(STRING_INDEX_KEY)).is_some_and(|signature| signature.readonly)
+    }
+
     fn report_dynamic_key(&mut self, object: TypeId, key: TypeId, at: Span) {
         let (object, key) = (self.types.display(object), self.types.display(key));
         self.diagnostics.push(crate::Diagnostic {

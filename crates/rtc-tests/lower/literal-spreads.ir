@@ -147,15 +147,15 @@ union 1 = str | undefined
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#join<string | number>"(v0: array<union<0>>, v1: union<1>) -> str span("rt:lang/array.ts":267:8) {
+fn @"rt:lang/array.ts#join<string | number>"(v0: array<union<0>>, v1: union<1>) -> str span("rt:lang/array.ts":268:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(268:27)
+    v2 = iconst.i64 0 span(269:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(269:3)
+    v4 = iconst.i64 0 span(270:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -163,34 +163,34 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(270:16)
+    v9 = iconst.i1 0 span(271:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(269:3)
+    v10 = iconst.i64 1 span(270:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(272:10)
-    v13 = union_tag v1 span(272:28)
+    v12 = cast.ptr v3 span(273:10)
+    v13 = union_tag v1 span(273:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block12, block13
 block5:
-    v16 = strconst "" span(270:56)
+    v16 = strconst "" span(271:56)
     unreachable
 block6:
-    v17 = union_tag v8 span(270:61)
+    v17 = union_tag v8 span(271:61)
     switch v17, block10 [0: block9]
 block7(v18: str):
-    array_push.barrier v3, v18 span(270:5)
+    array_push.barrier v3, v18 span(271:5)
     v19 = array_len v3
     v20 = sitof.f64 v19
-    jump block3 span(269:3)
+    jump block3 span(270:3)
 block8:
-    v21 = iconst.i1 0 span(270:39)
-    branch v21, block5, block6 span(270:16)
+    v21 = iconst.i1 0 span(271:39)
+    branch v21, block5, block6 span(271:16)
 block9:
-    v22 = union_payload v8, 0 span(270:61)
+    v22 = union_payload v8, 0 span(271:61)
     v23 = iconst.i32 10
     v24 = iconst.i8 1
     v25 = call_runtime rt_number_to_string(v22, v23, v24)
@@ -199,17 +199,17 @@ block10:
     v26 = union_payload v8, 1
     jump block11(v26)
 block11(v27: str):
-    jump block7(v27) span(270:16)
+    jump block7(v27) span(271:16)
 block12:
-    v28 = strconst "," span(272:54)
-    jump block14(v28) span(272:28)
+    v28 = strconst "," span(273:54)
+    jump block14(v28) span(273:28)
 block13:
-    v29 = union_payload v1, 0 span(272:60)
-    jump block14(v29) span(272:28)
+    v29 = union_payload v1, 0 span(273:60)
+    jump block14(v29) span(273:28)
 block14(v30: str):
-    v31 = iconst.i8 1 span(272:10)
+    v31 = iconst.i8 1 span(273:10)
     v32 = call_runtime rt_string_join(v12, v30, v31)
-    return v32 span(272:3)
+    return v32 span(273:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {

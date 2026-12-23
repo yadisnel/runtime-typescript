@@ -668,7 +668,7 @@ impl Checker {
     }
 
     /// The symbol of the property `member` once it is assigned: the one a condition gave it, or one of its own when
-    /// its type is a union, the only ones an assignment narrows.
+    /// its type is a union, the only ones an assignment narrows. An element of a list may be missing until then.
     pub(crate) fn assigned_path(&mut self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
         if let Some(symbol) = self.narrowed_path(member) {
             return Some(symbol);

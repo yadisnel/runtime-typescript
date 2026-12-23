@@ -1,0 +1,127 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.1" vtable 0 {  }
+shape 1 "@object.0" extends 0 vtable 1 {  }
+shape 2 "@object.3" vtable 2 {  }
+shape 3 "@object.2" extends 2 vtable 3 {  }
+vtable 0 { same(struct<0>) -> ptr = abstract, put(struct<0>, f64) -> void = @"main.ts#Base<number>.put" }
+vtable 1 extends 0 { same(struct<1>) -> ptr = abstract, put(struct<0>, f64) -> void = @"main.ts#Base<number>.put" }
+vtable 2 { same(struct<2>) -> ptr = abstract, put(struct<2>, str) -> void = @"main.ts#Base<string>.put" }
+vtable 3 extends 2 { same(struct<3>) -> ptr = @main.ts#Open.same, put(struct<2>, str) -> void = @"main.ts#Base<string>.put" }
+global 0 @main.ts#written: str
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @main.ts#run() -> str span(main.ts:30:8) {
+block0:
+    v0 = strconst "" span(31:13)
+    store_global 0, v0 span(31:3)
+    v1 = alloc_stack struct<1> span(32:3)
+    v2 = fconst.f64 3.0 span(32:12)
+    call @main.ts#Same.@constructor(v1, v2) span(32:3)
+    v3 = cast.ptr v1
+    v4 = alloc_stack struct<3> span(33:3)
+    v5 = strconst "four" span(33:12)
+    call @main.ts#Open.@constructor(v4, v5) span(33:3)
+    v6 = cast.ptr v4
+    v7 = cast.struct<2> v6
+    v8 = call_virtual v7, 0()
+    v9 = strconst "five" span(33:31)
+    v10 = cast.struct<2> v8 span(33:3)
+    call @"main.ts#Base<string>.put"(v10, v9)
+    v11 = load_global 0 span(34:10)
+    return v11 span(34:3)
+}
+
+fn @"main.ts#Base<number>.@constructor"(v0: struct<0>, v1: f64) -> void span(main.ts:5:1) {
+    local value v1
+    local this v0
+block0:
+    call @"main.ts#Base<number>.#start"(v0, v1) span(7:5)
+    return span(5:1)
+}
+
+fn @"main.ts#Base<number>.#start"(v0: struct<0>, v1: f64) -> void span(main.ts:10:3) {
+    local value v1
+    local this v0
+block0:
+    call @"main.ts#Base<number>.put"(v0, v1) span(11:5)
+    return span(10:3)
+}
+
+fn @"main.ts#Base<number>.put"(v0: struct<0>, v1: f64) -> void span(main.ts:13:3) {
+    local value v1
+    local this v0
+block0:
+    v2 = load_global 0 span(14:18)
+    v3 = strconst " " span(14:15)
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_string_concat(v2, v3, v4)
+    v6 = iconst.i32 10
+    v7 = iconst.i8 0
+    v8 = call_runtime rt_number_to_string(v1, v6, v7)
+    v9 = iconst.i8 0
+    v10 = call_runtime rt_string_concat(v5, v8, v9)
+    store_global 0, v10 span(14:5)
+    return span(13:3)
+}
+
+fn @"main.ts#Base<string>.@constructor"(v0: struct<2>, v1: str) -> void span(main.ts:5:1) {
+    local value v1
+    local this v0
+block0:
+    call @"main.ts#Base<string>.#start"(v0, v1) span(7:5)
+    return span(5:1)
+}
+
+fn @"main.ts#Base<string>.#start"(v0: struct<2>, v1: str) -> void span(main.ts:10:3) {
+    local value v1
+    local this v0
+block0:
+    call @"main.ts#Base<string>.put"(v0, v1) span(11:5)
+    return span(10:3)
+}
+
+fn @"main.ts#Base<string>.put"(v0: struct<2>, v1: str) -> void span(main.ts:13:3) {
+    local value v1
+    local this v0
+block0:
+    v2 = load_global 0 span(14:18)
+    v3 = strconst " " span(14:15)
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_string_concat(v2, v3, v4)
+    v6 = iconst.i8 0
+    v7 = call_runtime rt_string_concat(v5, v1, v6)
+    store_global 0, v7 span(14:5)
+    return span(13:3)
+}
+
+fn @main.ts#Same.@constructor(v0: struct<1>, v1: f64) -> void span(main.ts:18:1) {
+    local this v0
+block0:
+    v2 = cast.struct<0> v0
+    call @"main.ts#Base<number>.@constructor"(v2, v1)
+    return
+}
+
+fn @main.ts#Open.@constructor(v0: struct<3>, v1: str) -> void span(main.ts:24:1) {
+    local this v0
+block0:
+    v2 = cast.struct<2> v0
+    call @"main.ts#Base<string>.@constructor"(v2, v1)
+    return
+}
+
+fn @main.ts#Open.same(v0: struct<3>) -> ptr span(main.ts:25:3) {
+    local this v0
+block0:
+    v1 = cast.ptr v0 span(26:12)
+    return v1 span(26:5)
+}
+
+fn @main.ts#@init() -> void span(main.ts:3:1) {
+block0:
+    v0 = strconst "" span(3:15)
+    store_global 0, v0 span(3:1)
+    return
+}

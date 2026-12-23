@@ -227,3 +227,17 @@ fn a_generic_class_expression_and_an_optional_generic_call_are_instantiated() {
     assert_eq!(instances(text, "read"), ["T=number =0"]);
     assert_eq!(instances(text, "pass"), ["T=number U=string =0"]);
 }
+
+#[test]
+fn a_static_method_called_with_an_unknown_has_its_instantiation() {
+    let text = concat!(
+        "class Lists {\n  static size<T>(list: readonly T[] | number): number {\n",
+        "    return typeof list === \"number\" ? list : list.length;\n  }\n",
+        "  static idle<T>(list: readonly T[] | number): number { return Lists.size<T>(list); }\n}\n",
+        "console.log(Lists.size(3));\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (model, mono) = mono(&program);
+    let named = mono.instances.iter().filter(|instance| model.functions[instance.function].name == "size");
+    assert_eq!(named.map(|instance| instance.is_asked).collect::<Vec<_>>(), [true]);
+}

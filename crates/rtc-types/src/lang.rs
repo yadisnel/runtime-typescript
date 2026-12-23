@@ -5,9 +5,9 @@
 use std::collections::HashMap;
 
 use rtc_swc::ast::{
-    BinaryOp, CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, Lit, MemberExpr, MemberProp, Module,
-    ModuleDecl, ModuleItem, NewExpr, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt,
-    TaggedTpl, Tpl, TplElement, TsEntityName, TsType, UnaryOp,
+    CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, Lit, MemberExpr, MemberProp, Module, ModuleDecl,
+    ModuleItem, NewExpr, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt, TaggedTpl, Tpl,
+    TplElement, TsEntityName, TsType,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk_mut::change_expressions;
@@ -17,6 +17,7 @@ use crate::array_lengths::{filled, may_be_length};
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
 use crate::lang_classes::Classes;
+use crate::lang_constants::constants;
 use crate::lang_receivers::{elements_of_arrays, receiver};
 use crate::lib_types::ITERATOR;
 
@@ -27,7 +28,7 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 14] = [
+const MODULES: [(&str, &str, Option<&str>); 18] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
@@ -38,6 +39,10 @@ const MODULES: [(&str, &str, Option<&str>); 14] = [
     ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
     ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), None),
     ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
+    ("rt:lang/array_buffer.ts", include_str!("../../../std/lang/array_buffer.ts"), None),
+    ("rt:lang/typed_array.ts", include_str!("../../../std/lang/typed_array.ts"), None),
+    ("rt:lang/typed_arrays.ts", include_str!("../../../std/lang/typed_arrays.ts"), None),
+    ("rt:lang/data_view.ts", include_str!("../../../std/lang/data_view.ts"), None),
     ("rt:lang/date.ts", include_str!("../../../std/lang/date.ts"), None),
     ("rt:lang/json.ts", include_str!("../../../std/lang/json.ts"), Some("JSON")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
@@ -78,6 +83,11 @@ const RECEIVER: &str = "self";
 /// Whether `name` is the name of a module of the language core.
 pub(crate) fn is_core(name: &str) -> bool {
     name.starts_with(FOLDER)
+}
+
+/// Whether `text` is that of a module of the language core, which has another name when `std/` is itself the project.
+pub(crate) fn is_text_of_core(text: &str) -> bool {
+    MODULES.iter().any(|(_, module, _)| *module == text)
 }
 
 /// The text of the module `name` of the language core or of the error classes, which a program has without a file.
@@ -270,31 +280,6 @@ fn forwarded(program: &Program, file: usize, function: &Function) -> Option<Nati
     program.declares_natives(info.file).then_some(native)
 }
 
-/// The constants that `module` exports: each is a number, or an operation on numbers.
-fn constants(module: &Module) -> Vec<(String, f64)> {
-    let exports = module.body.iter().filter_map(|item| match item {
-        ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => match &export.decl {
-            Decl::Var(var) => var.decls.first(),
-            _ => None,
-        },
-        _ => None,
-    });
-    let values = exports.filter_map(|var| match &var.name {
-        Pat::Ident(name) => Some((name.id.sym.to_string(), value_of(var.init.as_deref()?)?)),
-        _ => None,
-    });
-    values.collect()
-}
-
-fn value_of(expr: &Expr) -> Option<f64> {
-    match expr {
-        Expr::Lit(Lit::Num(number)) => Some(number.value),
-        Expr::Unary(unary) if unary.op == UnaryOp::Minus => value_of(&unary.arg).map(|value| -value),
-        Expr::Bin(binary) if binary.op == BinaryOp::Div => Some(value_of(&binary.left)? / value_of(&binary.right)?),
-        _ => None,
-    }
-}
-
 /// The template of `tagged` with its texts as they are written, which is what `String.raw` gives.
 fn as_written(tagged: &TaggedTpl) -> Tpl {
     let text = |quasi: &TplElement| TplElement { cooked: Some(quasi.raw.clone().into()), ..quasi.clone() };
@@ -323,6 +308,11 @@ impl Calls<'_> {
             }
             Expr::New(new) => {
                 if let Some(call) = self.construction(new, given) {
+                    *expr = Expr::Call(call);
+                    if let Some(given) = given {
+                        self.program.set_type(self.file, expr, given);
+                    }
+                } else if let Some(call) = self.classes.of_length(self.program, self.file, new) {
                     *expr = Expr::Call(call);
                     if let Some(given) = given {
                         self.program.set_type(self.file, expr, given);
@@ -429,6 +419,7 @@ impl Calls<'_> {
     fn call(&mut self, call: &mut CallExpr, given: Option<TypeId>) {
         let is_plain = call.args.iter().all(|arg| arg.spread.is_none());
         if let Callee::Expr(callee) = &mut call.callee {
+            self.classes.choose_from(self.program, self.file, (callee, &call.args));
             self.choose_method(callee, is_plain.then_some(call.args.len()), (call.span, given));
         }
         let Callee::Expr(callee) = &call.callee else { return };
@@ -451,6 +442,8 @@ impl Calls<'_> {
         if let Some((name, receiver)) = found {
             call.args.splice(0..0, receiver);
             call.callee = Callee::Expr(Box::new(Expr::Ident(name)));
+        } else if let Expr::Member(member) = unparenthesized(callee) {
+            self.classes.call(self.program, self.file, (member, call.span));
         }
         if let Callee::Expr(callee) = &call.callee {
             self.instantiate_values(callee, &mut call.args, call.span);
@@ -486,7 +479,7 @@ impl Calls<'_> {
         let (Some(result), Some(signature)) = (result, self.signature(ty)) else { return };
         let arguments = signature.type_params.iter().map(|param| self.taken_by(*param, signature.ret, result));
         if let Some(arguments) = arguments.collect::<Option<Vec<TypeId>>>().filter(|all| !all.is_empty()) {
-            self.program.set_method_arguments(self.file, span, arguments);
+            self.program.set_arguments(self.file, span, arguments);
         }
     }
 
@@ -586,7 +579,9 @@ impl Calls<'_> {
             },
             _ => return,
         };
-        let Some((name, receiver)) = self.member(member, &call.args, (call.span, given)) else { return };
+        let Some((name, receiver)) = self.member(member, &call.args, (call.span, given)) else {
+            return self.classes.call(self.program, self.file, (member, call.span));
+        };
         call.args.splice(0..0, receiver);
         *call.callee = Expr::Ident(name);
         self.instantiate_values(&call.callee, &mut call.args, call.span);
@@ -688,10 +683,7 @@ impl Calls<'_> {
     /// Whether the member is `Array.from` and what `args` gives it has a length and is not iterable.
     fn is_length_alone(&mut self, (global, name): (&str, &str), args: &[ExprOrSpread]) -> bool {
         let Some(first) = args.first().filter(|_| global == "Array" && name == "from") else { return false };
-        let Some(ty) = self.program.type_of(self.file, &first.expr) else { return false };
-        let ty = self.program.types.expand(ty);
-        matches!(self.program.types.get(ty), Type::Object { properties, .. }
-            if properties.iter().all(|property| property.name != ITERATOR))
+        crate::lang_classes::has_length_alone(self.program, self.file, &first.expr)
     }
 
     /// Records that the call at `span` with `args`, which gives a `result`, is one of `found`, and gives the name to

@@ -4,7 +4,7 @@
 export declare function elementAt<T>(values: readonly T[], place: number): T;
 /** `value` without its decimals: 0 for a NaN, and the nearest `i64` for one out of its range. */
 export declare function integer(value: number): number;
-/** The same value, of a type that the caller has proved. */
+/** The same value, of a type that the caller has proved: what it cannot be is code that never runs. */
 export declare function retyped<T, U>(value: T): U;
 /** Appends `value` to `values`, or its elements when it is an array, those of an element too while `depth` allows. */
 export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
@@ -125,6 +125,75 @@ export declare function numberToExponential(value: number, digits: number): stri
 export declare function numberToFixed(value: number, digits: number): string;
 export declare function numberToPrecision(value: number, precision: number): string;
 export declare function numberToString(value: number, radix: number): string;
+
+// The bytes of an `ArrayBuffer`: an array of `u8`, which `std/lang/typed_arrays.ts` sees as an `object`. `Kind` is the
+// number of a class of typed arrays (010 `contracts/layouts.md`). Every place is a whole number inside the bytes, which
+// nothing checks.
+
+/** The number that `Kind` is. */
+export declare function elementNumber<Kind>(): number;
+/** The bytes of an element. */
+export declare function elementWidth<Kind>(): number;
+/** The element at `place`, counted in elements. */
+export declare function bytesLoad<Kind, T>(bytes: object, place: number): T;
+export declare function bytesStore<Kind, T>(bytes: object, place: number, value: T): void;
+/** Bytes with room for `capacity`, none in use. */
+export declare function bytesNew(capacity: number): object;
+export declare function bytesLength(bytes: object): number;
+
+// The functions of the runtime over them: `bytesCopy` is `rt_bytes_copy`.
+
+export declare function bytesResize(bytes: object, length: number): void;
+export declare function bytesTake(to: object, from: object): void;
+export declare function bytesCopy(
+  to: object,
+  place: number,
+  from: object,
+  start: number,
+  length: number,
+): void;
+export declare function bytesSort(bytes: object, element: number, start: number, end: number): void;
+export declare function bytesGetNumber(
+  bytes: object,
+  element: number,
+  place: number,
+  isLittle: boolean,
+): number;
+export declare function bytesSetNumber(
+  bytes: object,
+  element: number,
+  place: number,
+  value: number,
+  isLittle: boolean,
+): void;
+export declare function bytesGetBigint(
+  bytes: object,
+  element: number,
+  place: number,
+  isLittle: boolean,
+): bigint;
+export declare function bytesSetBigint(
+  bytes: object,
+  place: number,
+  value: bigint,
+  isLittle: boolean,
+): void;
+export declare function bytesToBase64(
+  bytes: object,
+  start: number,
+  end: number,
+  isUrl: boolean,
+  isPadded: boolean,
+): string;
+export declare function bytesToHex(bytes: object, start: number, end: number): string;
+/** How many characters it read, or -1 less that many when what follows them is malformed. */
+export declare function bytesFromBase64(
+  bytes: object,
+  text: string,
+  isUrl: boolean,
+  last: number,
+): number;
+export declare function bytesFromHex(bytes: object, text: string): number;
 
 // The functions of the runtime over instants, in whole milliseconds: `dateNow` is `rt_date_now`.
 

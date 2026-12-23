@@ -231,6 +231,10 @@ fn reading_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
+        "bytesNew" | "bytesGetBigint" => Returned::Fresh,
+        "bytesToBase64" | "bytesToHex" => Returned::String,
+        // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
+        _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
         "hashOf" | "integer" | "lengthOf" | "textClass" | "textWidth" | "wholeOf" | "pointOf" | "numberOf"
         | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
         | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"

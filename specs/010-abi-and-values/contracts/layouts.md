@@ -50,6 +50,24 @@ for anonymous object types the shape keeps declaration order as well, so `JSON.s
 The implementations are `ObjectLayout` in `crates/rt-abi/src/layouts.rs` and `Layout` in
 `crates/rtc-analysis/src/layout.rs`; `crates/rtc-analysis/tests/layout.rs` compares them.
 
+## Bytes of an `ArrayBuffer`
+
+An `ArrayBuffer` (019 FR-013) is an object of a class of `std/lang` that points to an array of `u8`. The length of that
+array is the `byteLength` of the buffer and its capacity is at least the `maxByteLength`; the bytes past the length are
+zero. A typed array and a `DataView` point to the same array of `u8`, so they see each change of its length. When the
+buffer gives its bytes to another one, the array keeps no buffer and its length is 0.
+
+The elements of a typed array have their native width, with the least significant byte first, from a place that is a
+multiple of that width. The buffer starts at a multiple of 16, so each element is aligned.
+
+| Number | Class | Element |
+| --- | --- | --- |
+| 0, 1, 2 | `Int8Array`, `Uint8Array`, `Uint8ClampedArray` | 1 byte |
+| 3, 4 | `Int16Array`, `Uint16Array` | 2 bytes |
+| 5, 6 | `Int32Array`, `Uint32Array` | 4 bytes |
+| 7, 8, 9 | `Float16Array`, `Float32Array`, `Float64Array` | binary16, binary32 and binary64 of IEEE 754 |
+| 10, 11 | `BigInt64Array`, `BigUint64Array` | 8 bytes, the low 64 bits of the `bigint` |
+
 ## Built-in type ids
 
 | Id | Kind |

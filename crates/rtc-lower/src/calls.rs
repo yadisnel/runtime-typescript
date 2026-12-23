@@ -128,7 +128,7 @@ impl FunctionCx<'_, '_> {
                 [value],
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
-            ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
+            ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;
@@ -143,13 +143,16 @@ impl FunctionCx<'_, '_> {
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
-            _ => return self.native_function(name, &args, arguments.span),
+            _ => match self.over_bytes(name, &args, arguments.span)? {
+                Some(value) => value,
+                None => return self.native_function(name, &args, arguments.span),
+            },
         };
         Ok(Some(value))
     }
 
-    /// The call at `span` of `hashOf`, `keyOf` or `toNumber`.
-    fn of_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+    /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
+    fn converted_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let types = self.cx.given(span);
         let value = self.expr(value)?;
         match name {

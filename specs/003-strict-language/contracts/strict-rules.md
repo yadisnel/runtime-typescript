@@ -64,7 +64,7 @@ program per accepted row and one rejected program per code.
 | --- | --- | --- |
 | `any` (annotation, inference, `as any`) | `strict::any` | The concrete type, or `unknown` narrowed by a guard |
 | Index with a dynamic key on an object (`obj[k]`, `k: string`) | `strict::dynamic-key` | `HashMap<K, V>` from `rt:collections` |
-| Index signatures `{ [k: string]: T }`, `Record<string, T>` | `strict::index-signature` | `HashMap<string, T>` |
+| Index signatures `{ [k: string]: T }`, in a class too, and `Record<string, T>` | `strict::index-signature` | `HashMap<string, T>` |
 | `delete obj.x` | `strict::delete` | Declare the field optional and set it to `undefined`, or use a map |
 | Adding a property not in the type | `strict::add-property` | Declare the field, optional if needed |
 | `eval`, indirect `eval` | `strict::eval` | None: rt has no code evaluation |

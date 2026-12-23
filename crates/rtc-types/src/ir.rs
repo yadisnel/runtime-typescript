@@ -483,8 +483,8 @@ impl Program {
         }
     }
 
-    /// Gives the call at `span` of a method in the module of `file` its type arguments.
-    pub(crate) fn set_method_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
+    /// Gives the call at `span` of the module of `file` its type arguments, which take the place of those it has.
+    pub(crate) fn set_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
         self.tables.type_arguments(file, span, TypeArguments { parameters: Vec::new(), arguments });
     }
 

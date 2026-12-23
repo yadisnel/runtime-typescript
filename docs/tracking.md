@@ -33,6 +33,30 @@ files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](track
 - After the merge of the overloads, `new Day(5)` threw `ERR_BAD_CAST` when `Day` extends `Date` without a constructor:
   the class kept the overloads of the declaration of the library.
 
+## 23-12-2026: `ArrayBuffer`, the typed arrays and `DataView` (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 010 T032, 019 T029, T030, T032, T033 and T034. T031 also needs `Number.prototype.toLocaleString` (T016) |
+| Tests | `typed-array-buffers`, `typed-array-elements`, `typed-array-members`, `typed-array-iterators`, `data-views` and `empty-lists-beside` print what Node prints; `uint8array-text` and `uint8array-set-text` have the cases of test262 |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+`xs[i]` and `xs[i] = v` read and write the bytes without a call. An iterator that ended stays ended when its buffer grows,
+as ECMA-262 says; the one of Node goes on.
+
+### Defects found and fixed in the cycle
+
+- The checker took a write through a readonly index signature, the read of a missing element in `xs[i] += 1`, an index
+  signature in a class, `new WeakMap<string, number>()` and `new Uint8Array(["a"])`.
+- `ArrayBuffer.isView` told nothing about its argument, because the file of its declaration does not see
+  `ArrayBufferView`. `next().value` of the iterators of the library was `any`.
+- `new Map<string>()` had lost its error (TS2743).
+- `Array.from({ length: 2, 0: "a" })` lost the elements and their type.
+- A generic static method called with an `unknown` type argument had no code, and a text could be freed while a
+  template still used it.
+- A literal with numbers as names given to a parameter `ArrayLike` did not compile, nor did an empty list in one branch of
+  a conditional whose type is a list or something else.
+
 ## 23-12-2026: `Date`, `JSON` and the iterables of `Promise` (019)
 
 | Item | Result |

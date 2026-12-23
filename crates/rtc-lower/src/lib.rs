@@ -82,6 +82,7 @@ mod text_format;
 mod types;
 mod union_places;
 mod union_receivers;
+mod views;
 
 /// What the build asks of the lowering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

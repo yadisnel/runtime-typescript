@@ -28,7 +28,7 @@ that no code is listed twice.
 | `ERR_RADIX` | `RangeError` | 010 | `toString` with a radix outside 2 to 36 |
 | `ERR_URI` | `URIError` | 010 | `encodeURI` or a relative of a lone surrogate, or `decodeURI` or a relative of an escape that is not of UTF-8 |
 | `ERR_BASE32` | `SyntaxError` | 027 | Malformed base32 input |
-| `ERR_BASE64` | `SyntaxError` | 027 | Malformed base64 input |
+| `ERR_BASE64` | `SyntaxError` | 019, 027 | Malformed base64 input |
 | `ERR_CORE_STOPPED` | `Error` | 030 | The target core stopped during `submitTo` |
 | `ERR_CRYPTO_AUTH` | `CryptoError` | 046 | Authentication tag or signature did not verify |
 | `ERR_CRYPTO_INPUT` | `CryptoError` | 046 | Invalid input or parameter to a primitive |
@@ -37,14 +37,15 @@ that no code is listed twice.
 | `ERR_DATE_INVALID` | `RangeError` | 019 | `toISOString` or `toJSON` of an invalid `Date` |
 | `ERR_DECIMAL_RANGE` | `RangeError` | 022 | `decimal` value beyond 28 digits |
 | `ERR_DESTINATION_BLOCKED` | `TypeError` | 034 | Outbound request to a destination the policy refuses |
+| `ERR_DETACHED` | `TypeError` | 019 | A view of an `ArrayBuffer` that was transferred or is now too short for it |
 | `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name is not in the DNS or has no records of the type |
 | `ERR_DNS_NO_SERVER` | `NetError` | 032 | Every DNS server failed or did not answer in time |
-| `ERR_EMPTY_REDUCE` | `TypeError` | 019 | `reduce` or `reduceRight` of an empty array without an initial value |
+| `ERR_EMPTY_REDUCE` | `TypeError` | 019 | `reduce` or `reduceRight` of an empty array or typed array without an initial value |
 | `ERR_ENCODING_INVALID_DATA` | `TypeError` | 021 | Invalid bytes for the encoding with `fatal: true` |
 | `ERR_ENV_MISSING` | `Error` | 039 | Required environment variable missing |
 | `ERR_FS_UNSAFE_REMOVE` | `FsError` | 031 | Removal of `/`, the project root or a folder that contains it |
 | `ERR_FORMAT` | `SyntaxError` | 025 | Template of `format` that is malformed, or that asks for an argument or a field that is not given |
-| `ERR_HEX` | `SyntaxError` | 027 | Malformed hexadecimal input |
+| `ERR_HEX` | `SyntaxError` | 019, 027 | Malformed hexadecimal input |
 | `ERR_INDEX_RANGE` | `RangeError` | 019, 023, 024 | Index outside an array, a collection or a buffer |
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |
 | `ERR_INVALID_PATH` | `TypeError` | 031 | Path that is empty or has a NUL byte |
@@ -59,6 +60,7 @@ that no code is listed twice.
 | `ERR_NATIVE_PANIC` | `Error` | 060 | A Rust panic inside an exported native function |
 | `ERR_NOT_CLONEABLE` | `TypeError` | 019 | `structuredClone` of a value that is not serializable |
 | `ERR_NOT_INTERACTIVE` | `Error` | 039 | Prompt without a terminal |
+| `ERR_NOT_RESIZABLE` | `TypeError` | 019 | `resize` of an `ArrayBuffer` without `maxByteLength` |
 | `ERR_NUM_PARSE` | `SyntaxError` | 022, 029 | String is not a number of the requested type |
 | `ERR_OUT_OF_MEMORY` | `RangeError` | 011 | The core cannot allocate within its limit |
 | `ERR_REGEX_STEPS` | `RangeError` | 056 | Regular expression exceeded its step limit |

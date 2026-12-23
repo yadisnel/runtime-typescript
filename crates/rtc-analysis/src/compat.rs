@@ -107,13 +107,22 @@ impl Admits {
     }
 }
 
-/// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes; a
-/// private or protected one is the same only when the same class declares it.
+/// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes.
 fn has_all(types: &Interner, has: &[Property], wanted: &[Property]) -> bool {
     wanted.iter().all(|w| match has.iter().find(|p| p.name == w.name) {
-        Some(p) => (w.access == Access::Public || p.access == w.access) && may_fit(types, p, w),
+        Some(p) => may_be_same(p.access, w.access) && may_fit(types, p, w),
         None => w.optional,
     })
+}
+
+/// Whether a member of access `has` may be the one of access `wanted`. A private one is the same only when the same class
+/// declares it; a subclass declares a protected one again, with its access or as a public one.
+fn may_be_same(has: Access, wanted: Access) -> bool {
+    match wanted {
+        Access::Public => true,
+        Access::Protected(_) => !matches!(has, Access::Private(_)),
+        Access::Private(_) => has == wanted,
+    }
 }
 
 /// A set of kinds of values, a bit each.

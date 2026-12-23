@@ -4,7 +4,7 @@
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, SuperProp};
 use rtc_types::intern::{Type, TypeId};
 
-use crate::escape::facts::is_core_value;
+use crate::escape::facts::{is_core_value, may_be_text};
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
@@ -59,12 +59,16 @@ impl<'p> Lower<'_, 'p> {
                 arguments.extend(self.argument(expr, false));
             }
         }
-        if let (Some(Named::Native(name)), Some(first)) = (self.model.named(self.file, callee), arguments.first()) {
-            self.implied_by(&name, first.value, first.ty);
-        }
+        let text = match (self.model.named(self.file, callee), arguments.first()) {
+            (Some(Named::Native(name)), Some(first)) => self.implied_by(&name, first.value, first.ty),
+            _ => None,
+        };
         let rest = self.rest(&callees, self.type_of(callee));
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
+        if let Some(text) = text {
+            self.push(Op::Flow(text, result));
+        }
         let thrown = self.thrown;
         self.push(Op::Call(CallOp { callees, this, arguments, rest, result, thrown, join }));
         Some(result)
@@ -423,10 +427,13 @@ impl<'p> Lower<'_, 'p> {
         Some(result)
     }
 
-    /// What the function `name` of the library calls of its first argument `value`.
-    fn implied_by(&mut self, name: &str, value: Var, ty: Option<TypeId>) {
+    /// What the function `name` of the library calls of its first argument `value`; gives the text of `textOf`.
+    fn implied_by(&mut self, name: &str, value: Var, ty: Option<TypeId>) -> Option<Var> {
         match name {
-            "textOf" | "toNumber" => self.convert(value, ty),
+            "textOf" => return Some(self.convert(value, ty)),
+            "toNumber" => {
+                self.convert(value, ty);
+            }
             // Any object inside may have a `toJSON` or a getter, which may keep it.
             "toJsonText" if self.facts.runs_in_json(self.model) => {
                 self.push(Op::Raise(value, Level::Core, Reason::Native, true));
@@ -453,15 +460,23 @@ impl<'p> Lower<'_, 'p> {
             }
             _ => {}
         }
+        None
     }
 
-    /// `value` turned into a text or a number.
-    pub fn convert(&mut self, value: Var, ty: Option<TypeId>) {
+    /// `value` turned into a text or a number: itself when it is a string, or what its method gives.
+    pub fn convert(&mut self, value: Var, ty: Option<TypeId>) -> Var {
+        let text = self.var();
+        if may_be_text(self.model, ty) {
+            self.push(Op::Flow(value, text));
+        }
         if !is_core_value(self.model, ty) {
             for name in ["toString", "valueOf", "[Symbol.toPrimitive]"] {
-                self.implicit(value, ty, name);
+                if let Some(given) = self.implicit(value, ty, name) {
+                    self.push(Op::Flow(given, text));
+                }
             }
         }
+        text
     }
 
     /// An element of `source`, which a `for…of`, a spread, an array pattern or a `yield*` goes over.
