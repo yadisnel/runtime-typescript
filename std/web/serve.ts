@@ -1,6 +1,7 @@
 // What the server calls for each request of an application: a program whose `src/main.ts` exports by default an object
 // with a `fetch` (014 FR-001).
 import { elementAt } from "../lang/native.ts";
+import { Ctx } from "./context.ts";
 import { HttpError } from "./http_error.ts";
 import {
   requestAnswer,
@@ -21,7 +22,7 @@ const INTERNAL_ERROR = 500;
 
 /** The default export of `src/main.ts`, with the types that a program writes. */
 export interface Application {
-  fetch(request: Request): Promise<Response> | Response;
+  fetch(request: Request, ctx: Ctx): Promise<Response> | Response;
 }
 
 function received(id: number): Request {
@@ -37,7 +38,8 @@ function received(id: number): Request {
 }
 
 async function answer(id: number, app: Application): Promise<void> {
-  const response = await app.fetch(received(id));
+  const ctx = Ctx.of(received(id), {});
+  const response = await app.fetch(ctx.req, ctx);
   if (response.type === "error") {
     throw new TypeError("The program answered with 'Response.error()'");
   }
@@ -45,7 +47,7 @@ async function answer(id: number, app: Application): Promise<void> {
     id,
     response.status,
     response.statusText,
-    texts(response.headers),
+    texts(ctx.answered(response)),
     await response.text(),
   );
 }

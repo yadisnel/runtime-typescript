@@ -76,6 +76,7 @@ export declare class Server {
 
 export declare class Ctx<P extends object = object, S extends object = object> {
   private constructor();
+  static of<P extends object>(req: Request, params: P): Ctx<P>;
   readonly req: Request;
   readonly url: URL;
   readonly method: string;
@@ -99,6 +100,7 @@ export declare class Ctx<P extends object = object, S extends object = object> {
   stream(source: ReadableStream<Uint8Array> | AsyncIterable<string | Bytes>, init?: ResponseInit): Response;
   file(path: string, options?: { contentType?: string; download?: string }): Promise<Response>;
   header(name: string, value: string): void;
+  answered(response: Response): Headers;
   waitUntil(p: Promise<unknown>): void;
 }
 
