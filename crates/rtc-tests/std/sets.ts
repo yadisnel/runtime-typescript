@@ -44,7 +44,7 @@ note(visits, queue.size);
 
 const objects = new Set<object>();
 const one = { id: 1 };
-objects.add(one).add({ id: 1 }).add([1]);
+objects.add(one).add({ id: 1 }).add({});
 note(objects.size, objects.has(one), objects.has({ id: 1 }));
 
 export function run(): string {

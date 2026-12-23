@@ -197,7 +197,10 @@ impl Checker {
         let Some(op) = crate::arithmetic::of_assignment(assign.op) else { return value };
         let value = self.taken_beside(&assign.right, value, target);
         let result = match op {
-            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => self.logical(op, read, value),
+            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
+                let value = self.beside_arrays((&assign.right, value), &[read]);
+                self.logical(op, read, value)
+            }
             _ => {
                 let operation = Operation { op, assigns: true, at: assign.span };
                 self.operate(operation, Operand { ty: read, at }, Operand { ty: value, at: assign.right.span() })

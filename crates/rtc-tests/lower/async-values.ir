@@ -5,6 +5,20 @@ fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/math.ts"
+file "rt:lang/math.ts"
+
+fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -115,20 +129,27 @@ block0:
     store_global 0, v0 span(8:8)
     return span(5:1)
 }
+module "rt:lang/iterator.ts"
+file "rt:lang/iterator.ts"
+
+fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
+block0:
+    return
+}
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
 union 0 = str | undefined
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":213:8) {
+fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":247:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(214:27)
+    v2 = iconst.i64 0 span(248:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(215:3)
+    v4 = iconst.i64 0 span(249:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -136,44 +157,44 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(216:16)
+    v9 = iconst.i1 0 span(250:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(215:3)
+    v10 = iconst.i64 1 span(249:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(218:10)
-    v13 = union_tag v1 span(218:28)
+    v12 = cast.ptr v3 span(252:10)
+    v13 = union_tag v1 span(252:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block9, block10
 block5:
-    v16 = strconst "" span(216:56)
-    jump block7(v16) span(216:16)
+    v16 = strconst "" span(250:56)
+    jump block7(v16) span(250:16)
 block6:
     jump block7(v8)
 block7(v17: str):
-    array_push.barrier v3, v17 span(216:5)
+    array_push.barrier v3, v17 span(250:5)
     v18 = array_len v3
     v19 = sitof.f64 v18
-    jump block3 span(215:3)
+    jump block3 span(249:3)
 block8:
-    v20 = iconst.i1 0 span(216:39)
-    branch v20, block5, block6 span(216:16)
+    v20 = iconst.i1 0 span(250:39)
+    branch v20, block5, block6 span(250:16)
 block9:
-    v21 = strconst "," span(218:54)
-    jump block11(v21) span(218:28)
+    v21 = strconst "," span(252:54)
+    jump block11(v21) span(252:28)
 block10:
-    v22 = union_payload v1, 0 span(218:60)
-    jump block11(v22) span(218:28)
+    v22 = union_payload v1, 0 span(252:60)
+    jump block11(v22) span(252:28)
 block11(v23: str):
-    v24 = iconst.i8 1 span(218:10)
+    v24 = iconst.i8 1 span(252:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
-    return v25 span(218:3)
+    return v25 span(252:3)
 }
 
-fn @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> str>) -> array<str> span("rt:lang/array.ts":236:8) {
+fn @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> str>) -> array<str> span("rt:lang/array.ts":274:8) {
     local self v0
     local callback v1
     local made v3
@@ -182,34 +203,34 @@ fn @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v0:
     local index v15
     local index v7
 block0:
-    v2 = iconst.i64 0 span(240:21)
+    v2 = iconst.i64 0 span(278:21)
     v3 = alloc_arena array<str>, v2
-    v4 = array_len v0 span(241:18)
+    v4 = array_len v0 span(279:18)
     v5 = sitof.f64 v4
-    v6 = fconst.f64 0.0 span(242:20)
-    jump block1(v6) span(242:3)
+    v6 = fconst.f64 0.0 span(280:20)
+    jump block1(v6) span(280:3)
 block1(v7: f64):
-    v8 = fcmp.lt v7, v5 span(242:23)
-    branch v8, block5, block4 span(242:3)
+    v8 = fcmp.lt v7, v5 span(280:23)
+    branch v8, block5, block4 span(280:3)
 block2:
-    v9 = ftosi.i64 v7 span(243:24)
+    v9 = ftosi.i64 v7 span(281:24)
     v10 = load_elem v0, v9
-    v11 = call_indirect v1(v10, v7, v0) span(243:15)
-    array_push.barrier v3, v11 span(243:5)
+    v11 = call_indirect v1(v10, v7, v0) span(281:15)
+    array_push.barrier v3, v11 span(281:5)
     v12 = array_len v3
     v13 = sitof.f64 v12
-    jump block3 span(242:3)
+    jump block3 span(280:3)
 block3:
-    v14 = fconst.f64 1.0 span(242:71)
-    v15 = fadd v7, v14 span(242:62)
-    jump block1(v15) span(242:3)
+    v14 = fconst.f64 1.0 span(280:71)
+    v15 = fadd v7, v14 span(280:62)
+    jump block1(v15) span(280:3)
 block4:
-    return v3 span(245:3)
+    return v3 span(283:3)
 block5:
-    v16 = array_len v0 span(242:49)
+    v16 = array_len v0 span(280:49)
     v17 = sitof.f64 v16
-    v18 = fcmp.lt v7, v17 span(242:41)
-    branch v18, block2, block4 span(242:3)
+    v18 = fcmp.lt v7, v17 span(280:41)
+    branch v18, block2, block4 span(280:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -224,7 +245,7 @@ shape 2 "@object.2" { x: f64, y?: f64, name: str }
 shape 3 "@object.4" { x: f64, y?: f64 }
 shape 4 "@tuple.str.ptr" { 0: str, 1: ptr }
 shape 5 "@object.3" { first: ptr, second: str }
-shape 6 "@adapter.@env" { function: closure<(ptr) -> str> }
+shape 6 "@adapter.@env" { function: closure<(rawptr) -> void> }
 shape 7 "@error.Error" vtable 0 { name: str, message: str, cause: union<4>, code: union<3>, "@trace": ptr }
 shape 8 "@object.1" { total: f64, step: f64 }
 union 0 = f64 | promise<f64>
@@ -527,49 +548,50 @@ block12:
 block13:
     v40 = make_closure @main.ts#gathered.@arrow span(73:22)
     v41 = alloc_beside struct<6>, v40 span(73:13)
-    store_field.barrier v41, 0, v40
-    v42 = make_closure @main.ts#@adapter.0, v41
-    v43 = call @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v1, v42)
-    v44 = undefined
-    v45 = make_union 3, 1, v44
-    v46 = call @"rt:lang/array.ts#join<string>"(v43, v45)
-    v47 = strconst " " span(73:10)
-    v48 = iconst.i8 0
-    v49 = call_runtime rt_string_concat(v46, v47, v48)
-    v50 = load_field v8, 0 span(73:55)
-    v51 = iconst.i8 0 span(73:10)
-    v52 = call_runtime rt_string_concat(v49, v50, v51)
-    v53 = load_field v8, 1 span(73:65)
-    v54 = instance_of v53, struct<7>
-    branch v54, block15, block16
-block14(v55: str):
-    v56 = iconst.i8 0 span(73:10)
-    v57 = call_runtime rt_string_concat(v52, v55, v56)
-    v58 = strconst " "
-    v59 = iconst.i8 0
-    v60 = call_runtime rt_string_concat(v57, v58, v59)
-    v61 = cast.struct<5> v29 span(73:81)
-    v62 = load_field v61, 0
-    v63 = cast.struct<2> v62
-    v64 = load_field v63, 2
-    v65 = iconst.i8 0 span(73:10)
-    v66 = call_runtime rt_string_concat(v60, v64, v65)
-    v67 = cast.struct<5> v29 span(73:99)
-    v68 = load_field v67, 1
-    v69 = iconst.i8 0 span(73:10)
-    v70 = call_runtime rt_string_concat(v66, v68, v69)
-    return v70 span(73:3)
+    v42 = cast.closure<(rawptr) -> void> v40
+    store_field.barrier v41, 0, v42
+    v43 = make_closure @main.ts#@adapter.0, v41
+    v44 = call @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v1, v43)
+    v45 = undefined
+    v46 = make_union 3, 1, v45
+    v47 = call @"rt:lang/array.ts#join<string>"(v44, v46)
+    v48 = strconst " " span(73:10)
+    v49 = iconst.i8 0
+    v50 = call_runtime rt_string_concat(v47, v48, v49)
+    v51 = load_field v8, 0 span(73:55)
+    v52 = iconst.i8 0 span(73:10)
+    v53 = call_runtime rt_string_concat(v50, v51, v52)
+    v54 = load_field v8, 1 span(73:65)
+    v55 = instance_of v54, struct<7>
+    branch v55, block15, block16
+block14(v56: str):
+    v57 = iconst.i8 0 span(73:10)
+    v58 = call_runtime rt_string_concat(v53, v56, v57)
+    v59 = strconst " "
+    v60 = iconst.i8 0
+    v61 = call_runtime rt_string_concat(v58, v59, v60)
+    v62 = cast.struct<5> v29 span(73:81)
+    v63 = load_field v62, 0
+    v64 = cast.struct<2> v63
+    v65 = load_field v64, 2
+    v66 = iconst.i8 0 span(73:10)
+    v67 = call_runtime rt_string_concat(v61, v65, v66)
+    v68 = cast.struct<5> v29 span(73:99)
+    v69 = load_field v68, 1
+    v70 = iconst.i8 0 span(73:10)
+    v71 = call_runtime rt_string_concat(v67, v69, v70)
+    return v71 span(73:3)
 block15:
-    v71 = cast.struct<7> v53 span(73:65)
-    v72 = load_field v71, 0
-    jump block14(v72)
+    v72 = cast.struct<7> v54 span(73:65)
+    v73 = load_field v72, 0
+    jump block14(v73)
 block16:
-    v73 = instance_of v53, struct<2>
-    branch v73, block17, block18
+    v74 = instance_of v54, struct<2>
+    branch v74, block17, block18
 block17:
-    v74 = cast.struct<2> v53
-    v75 = load_field v74, 2
-    jump block14(v75)
+    v75 = cast.struct<2> v54
+    v76 = load_field v75, 2
+    jump block14(v76)
 block18:
     unreachable
 }
@@ -585,8 +607,9 @@ block0:
 fn @main.ts#@adapter.0(v0: struct<6>, v1: ptr, v2: f64, v3: array<ptr>) -> str span(main.ts:73:13) {
 block0:
     v4 = load_field v0, 0
-    v5 = call_indirect v4(v1)
-    return v5
+    v5 = cast.closure<(ptr) -> str> v4
+    v6 = call_indirect v5(v1)
+    return v6
 }
 
 fn @main.ts#run() -> promise<str> async.arena.arena span(main.ts:76:8) {

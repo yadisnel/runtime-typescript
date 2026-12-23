@@ -57,6 +57,7 @@ struct MethodShape {
     access: Access,
     is_static: bool,
     is_abstract: bool,
+    is_optional: bool,
 }
 
 /// What a class takes from its base.
@@ -374,6 +375,7 @@ impl Checker {
                     access: access(method.accessibility, id),
                     is_static: method.is_static,
                     is_abstract: method.is_abstract,
+                    is_optional: method.is_optional,
                 };
                 self.method_member(name, &method.function, shape, out);
             }
@@ -384,6 +386,7 @@ impl Checker {
                     access: Access::Private(id),
                     is_static: method.is_static,
                     is_abstract: false,
+                    is_optional: false,
                 };
                 self.method_member(name, &method.function, shape, out);
             }
@@ -492,7 +495,7 @@ impl Checker {
         shape: MethodShape,
         out: &mut Members,
     ) {
-        let MethodShape { kind, access, is_static, is_abstract } = shape;
+        let MethodShape { kind, access, is_static, is_abstract, is_optional } = shape;
         let signature = Signature { method: true, ..self.first_call(function) };
         let (ty, readonly) = match kind {
             MethodKind::Method => {
@@ -523,7 +526,7 @@ impl Checker {
             return;
         }
         let place = if is_static { Place::Own } else { Place::Prototype };
-        let property = Property { name, ty, optional: false, readonly, access, place, setter: None };
+        let property = Property { name, ty, optional: is_optional, readonly, access, place, setter: None };
         push_member(out, property, is_static, is_abstract);
     }
 

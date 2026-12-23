@@ -279,8 +279,8 @@ impl Checker {
     fn conditional(&mut self, cond: &rtc_swc::ast::CondExpr, expected: Option<TypeId>) -> TypeId {
         let ty = self.each_branch(cond, |c, branch| c.check_expr(branch, expected));
         let types = [&cond.cons, &cond.alt].map(|branch| self.ir.type_of(self.file, branch));
-        let (None, [Some(yes), Some(no)]) = (expected, types) else { return ty };
-        let joined = self.join_literals(&[(&cond.cons, yes), (&cond.alt, no)]);
+        let [Some(yes), Some(no)] = types else { return ty };
+        let joined = self.join_types(&[(&cond.cons, yes), (&cond.alt, no)], expected);
         self.types.union(&joined)
     }
 
@@ -1032,6 +1032,9 @@ impl Checker {
     /// TS2349 for a call of a `callee` without call signatures, at its name when it is a member; TS6234 when it is an
     /// accessor called without arguments, which was meant to be read.
     fn report_not_callable(&mut self, callee: &Expr, ty: TypeId, is_bare: bool) {
+        if self.report_missing_callee(callee, ty) {
+            return;
+        }
         let shown = self.types.display(ty);
         let member = match callee {
             Expr::Member(member) => Some(member),
@@ -1062,6 +1065,26 @@ impl Checker {
             let message = format!("This expression is not callable.\n  Type '{shown}' has no call signatures.");
             self.report(codes::NOT_CALLABLE, at, message);
         }
+    }
+
+    /// TS2721, TS2722 or TS2723 for a call of a function that may be `null` or `undefined`, an optional method for one;
+    /// false when `ty` is not one.
+    fn report_missing_callee(&mut self, callee: &Expr, ty: TypeId) -> bool {
+        let members = self.types.members(ty);
+        let (missing, present): (Vec<TypeId>, Vec<TypeId>) =
+            members.into_iter().partition(|m| [well_known::NULL, well_known::UNDEFINED].contains(m));
+        let present = self.types.union(&present);
+        if missing.is_empty() || self.first_signature(present).is_none() {
+            return false;
+        }
+        let (code, official, shown) = match missing.as_slice() {
+            [well_known::NULL] => (codes::POSSIBLY_NULL, 2721, "'null'"),
+            [well_known::UNDEFINED] => (codes::POSSIBLY_UNDEFINED, 2722, "'undefined'"),
+            _ => (codes::POSSIBLY_UNDEFINED, 2723, "'null' or 'undefined'"),
+        };
+        let message = format!("Cannot invoke an object which is possibly {shown}.");
+        self.report_numbered(code, official, callee.span(), message);
+        true
     }
 
     /// A call of a callee of type `callee_type`.
@@ -1646,9 +1669,9 @@ impl Checker {
                 self.equality_type(binary, left, right)
             }
             BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
-                let joins = expected.is_none() && binary.op != BinaryOp::LogicalAnd;
                 let values = [(binary.left.as_ref(), left), (binary.right.as_ref(), right)];
-                let right = if joins { self.join_literals(&values)[1] } else { right };
+                let joins = binary.op != BinaryOp::LogicalAnd;
+                let right = if joins { self.join_types(&values, expected)[1] } else { right };
                 self.logical(binary.op, left, right)
             }
             BinaryOp::InstanceOf => {

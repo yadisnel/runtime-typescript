@@ -61,7 +61,10 @@ impl FunctionCx<'_, '_> {
             self.call_value(closure, callee, arguments)?
         };
         if self.checked(expr)? == well_known::NEVER {
-            return Ok(self.never(Type::Undefined));
+            // The value stands for one of any type: the code it goes to does not run.
+            let value = self.never(Type::Undefined);
+            self.body.kill();
+            return Ok(value);
         }
         Ok(value)
     }
@@ -276,7 +279,7 @@ impl FunctionCx<'_, '_> {
         if let Reference::Property { object, receivers, name } = place {
             let holders = self.holders(*object, receivers, Member::method(name));
             if !holders.classes.is_empty() {
-                return self.call_method((*object, receivers, name), &holders, callee, arguments);
+                return self.call_method((*object, receivers, name), &holders, callee, arguments, ready);
             }
         }
         let value = self.load(place, span)?;

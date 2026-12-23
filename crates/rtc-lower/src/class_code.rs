@@ -38,7 +38,7 @@ impl<'a> ModuleCx<'a> {
         self.env.clone_from(&instance.env);
         if self.shapes().shapes[instance.shape].layout.vtable {
             for (first, name, kind) in self.slot_members(key) {
-                let done = self.bridge(key, first, Member { name: &name, kind, args: &[] }, span);
+                let done = self.bridge(key, first, Member { name: &name, kind, args: &[], called: &[] }, span);
                 self.unsupported.extend(done.err());
             }
         }
@@ -71,7 +71,7 @@ impl<'a> ModuleCx<'a> {
         self.runs_through(&source)?;
         let own = self.env.len() - info.type_params.len();
         let args: Vec<TypeId> = self.env[own..].iter().map(|(_, ty)| *ty).collect();
-        let member = Member { name: &info.name, kind: info.kind, args: &args };
+        let member = Member { name: &info.name, kind: info.kind, args: &args, called: &[] };
         if info.is_static {
             for this in [class].into_iter().chain(self.copies(class, member)) {
                 let Some(function) = self.static_function((this, class), member, source.span)? else { continue };

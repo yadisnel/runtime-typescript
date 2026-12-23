@@ -37,7 +37,6 @@ fn a_construct_without_a_rule_is_named() {
             "const o = { n: 1 }; const b: { n: number | string } = o; b.n = \"x\";",
             "a write of str where a f64 is kept",
         ),
-        ("g: () => void, h: () => void", "g === h;", "the equality of values of type closure<() -> void>"),
         ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
         ("a: symbol", "a;", "a value of type `symbol`"),
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),

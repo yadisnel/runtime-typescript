@@ -63,6 +63,9 @@ const RETURNED: &str = "Returned";
 /// The name of the member that `new` calls.
 const NEW: &str = "new";
 
+/// The member that `Array.from` calls for something with a length that is not iterable.
+const FROM_LENGTH: &str = "fromLength";
+
 /// The parameter of a function of `std/lang/` that takes the receiver of its member.
 const RECEIVER: &str = "self";
 
@@ -318,6 +321,11 @@ impl Calls<'_> {
                     if let Some(given) = given {
                         self.program.set_type(self.file, expr, given);
                     }
+                } else if let Some(call) = self.classes.of_length(self.program, self.file, new) {
+                    *expr = Expr::Call(call);
+                    if let Some(given) = given {
+                        self.program.set_type(self.file, expr, given);
+                    }
                 }
             }
             _ => {}
@@ -389,6 +397,11 @@ impl Calls<'_> {
     }
 
     fn call(&mut self, call: &mut CallExpr, given: Option<TypeId>) {
+        let is_plain = call.args.iter().all(|arg| arg.spread.is_none());
+        if let Callee::Expr(callee) = &mut call.callee {
+            self.classes.choose_from(self.program, self.file, (callee, &call.args));
+            self.choose_method(callee, is_plain.then_some(call.args.len()), (call.span, given));
+        }
         let Callee::Expr(callee) = &call.callee else { return };
         let found = match unparenthesized(callee) {
             Expr::Member(member) => self.member(member, &call.args, (call.span, given)),
@@ -409,6 +422,50 @@ impl Calls<'_> {
         }
         if let Callee::Expr(callee) = &call.callee {
             self.instantiate_values(callee, &mut call.args, call.span);
+        }
+    }
+
+    /// Makes `callee`, a method that the library declares with many signatures, the one that the class of `std/lang/`
+    /// has for `count` arguments, in the call at `span` that gives a `result`.
+    fn choose_method(&mut self, callee: &mut Expr, count: Option<usize>, (span, result): (Span, Option<TypeId>)) {
+        let Some(ty) = self.program.type_of(self.file, callee) else { return };
+        let Expr::Member(member) = callee else { return };
+        let MemberProp::Ident(name) = &mut member.prop else { return };
+        if !matches!(self.program.types.get(ty), Type::Object { calls, .. } if calls.len() > 1) {
+            return;
+        }
+        let Some(object) = self.program.type_of(self.file, &member.obj) else { return };
+        let object = self.program.types.expand(object);
+        let Type::Object { properties, .. } = self.program.types.get(object) else { return };
+        let exact = count.map(|count| format!("{}${count}", name.sym));
+        let named = |name: &str| properties.iter().find(|property| property.name == name);
+        let Some(method) = exact.and_then(|exact| named(&exact)).or_else(|| named(&name.sym)) else { return };
+        let ty = method.ty;
+        name.sym = method.name.as_str().into();
+        self.program.set_type(self.file, callee, ty);
+        let (Some(result), Some(signature)) = (result, self.signature(ty)) else { return };
+        let arguments = signature.type_params.iter().map(|param| self.taken_by(*param, signature.ret, result));
+        if let Some(arguments) = arguments.collect::<Option<Vec<TypeId>>>().filter(|all| !all.is_empty()) {
+            self.program.set_arguments(self.file, span, arguments);
+        }
+    }
+
+    /// What the type parameter `param` of a method that returns a `declared` takes in a call that gives a `result`.
+    fn taken_by(&mut self, param: u32, declared: TypeId, result: TypeId) -> Option<TypeId> {
+        let types = &mut self.program.types;
+        let is_it = |types: &Interner, ty: TypeId| matches!(types.get(ty), Type::Param(of) if *of == param);
+        if is_it(types, declared) {
+            return Some(result);
+        }
+        match (types.get(declared).clone(), types.get(result).clone()) {
+            (Type::Instance { args, .. }, Type::Instance { args: given, .. }) => {
+                let at = args.iter().position(|arg| is_it(types, *arg))?;
+                given.get(at).copied()
+            }
+            (Type::Union(members), _) if members.iter().any(|member| is_it(types, *member)) => {
+                Some(types.without_undefined(result))
+            }
+            _ => None,
         }
     }
 
@@ -520,10 +577,17 @@ impl Calls<'_> {
             let (global, elements) = receiver(&mut self.program.types, object)?;
             (&members.of_values, global, Some(elements))
         };
-        let found = find(group, global, &name.sym, args, takes_function)?;
+        let written = if self.is_length_alone((global, &name.sym), args) { FROM_LENGTH } else { &name.sym };
+        let found = find(group, global, written, args, takes_function)?;
         let object = elements.is_some().then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
         let elements = elements.unwrap_or_default();
         Some((self.name_of(found, Ident::from(name.clone()), (args, elements), (span, result)), object))
+    }
+
+    /// Whether the member is `Array.from` and what `args` gives it has a length and is not iterable.
+    fn is_length_alone(&mut self, (global, name): (&str, &str), args: &[ExprOrSpread]) -> bool {
+        let Some(first) = args.first().filter(|_| global == "Array" && name == "from") else { return false };
+        crate::lang_classes::has_length_alone(self.program, self.file, &first.expr)
     }
 
     /// Records that the call at `span` with `args`, which gives a `result`, is one of `found`, and gives the name to

@@ -5,6 +5,20 @@ fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/math.ts"
+file "rt:lang/math.ts"
+
+fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -115,20 +129,27 @@ block0:
     store_global 0, v0 span(8:8)
     return span(5:1)
 }
+module "rt:lang/iterator.ts"
+file "rt:lang/iterator.ts"
+
+fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
+block0:
+    return
+}
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
 union 0 = str | undefined
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":213:8) {
+fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":247:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(214:27)
+    v2 = iconst.i64 0 span(248:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(215:3)
+    v4 = iconst.i64 0 span(249:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -136,44 +157,44 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(216:16)
+    v9 = iconst.i1 0 span(250:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(215:3)
+    v10 = iconst.i64 1 span(249:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(218:10)
-    v13 = union_tag v1 span(218:28)
+    v12 = cast.ptr v3 span(252:10)
+    v13 = union_tag v1 span(252:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block9, block10
 block5:
-    v16 = strconst "" span(216:56)
-    jump block7(v16) span(216:16)
+    v16 = strconst "" span(250:56)
+    jump block7(v16) span(250:16)
 block6:
     jump block7(v8)
 block7(v17: str):
-    array_push.barrier v3, v17 span(216:5)
+    array_push.barrier v3, v17 span(250:5)
     v18 = array_len v3
     v19 = sitof.f64 v18
-    jump block3 span(215:3)
+    jump block3 span(249:3)
 block8:
-    v20 = iconst.i1 0 span(216:39)
-    branch v20, block5, block6 span(216:16)
+    v20 = iconst.i1 0 span(250:39)
+    branch v20, block5, block6 span(250:16)
 block9:
-    v21 = strconst "," span(218:54)
-    jump block11(v21) span(218:28)
+    v21 = strconst "," span(252:54)
+    jump block11(v21) span(252:28)
 block10:
-    v22 = union_payload v1, 0 span(218:60)
-    jump block11(v22) span(218:28)
+    v22 = union_payload v1, 0 span(252:60)
+    jump block11(v22) span(252:28)
 block11(v23: str):
-    v24 = iconst.i8 1 span(218:10)
+    v24 = iconst.i8 1 span(252:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
-    return v25 span(218:3)
+    return v25 span(252:3)
 }
 
-fn @"rt:lang/array.ts#reduce<number, number>"(v0: array<f64>, v1: closure<(f64, f64, f64, array<f64>) -> f64>, v2: f64) -> f64 span("rt:lang/array.ts":264:8) {
+fn @"rt:lang/array.ts#reduce<number, number>"(v0: array<f64>, v1: closure<(f64, f64, f64, array<f64>) -> f64>, v2: f64) -> f64 span("rt:lang/array.ts":302:8) {
     local self v0
     local callback v1
     local initial v2
@@ -185,29 +206,29 @@ fn @"rt:lang/array.ts#reduce<number, number>"(v0: array<f64>, v1: closure<(f64, 
     local index v13
     local index v7
 block0:
-    v3 = array_len v0 span(270:18)
+    v3 = array_len v0 span(308:18)
     v4 = sitof.f64 v3
-    v5 = fconst.f64 0.0 span(271:20)
-    jump block1(v2, v5) span(271:3)
+    v5 = fconst.f64 0.0 span(309:20)
+    jump block1(v2, v5) span(309:3)
 block1(v6: f64, v7: f64):
-    v8 = fcmp.lt v7, v4 span(271:23)
-    branch v8, block5, block4 span(271:3)
+    v8 = fcmp.lt v7, v4 span(309:23)
+    branch v8, block5, block4 span(309:3)
 block2:
-    v9 = ftosi.i64 v7 span(272:41)
+    v9 = ftosi.i64 v7 span(310:41)
     v10 = load_elem v0, v9
-    v11 = call_indirect v1(v6, v10, v7, v0) span(272:19)
-    jump block3 span(271:3)
+    v11 = call_indirect v1(v6, v10, v7, v0) span(310:19)
+    jump block3 span(309:3)
 block3:
-    v12 = fconst.f64 1.0 span(271:71)
-    v13 = fadd v7, v12 span(271:62)
-    jump block1(v11, v13) span(271:3)
+    v12 = fconst.f64 1.0 span(309:71)
+    v13 = fadd v7, v12 span(309:62)
+    jump block1(v11, v13) span(309:3)
 block4:
-    return v6 span(274:3)
+    return v6 span(312:3)
 block5:
-    v14 = array_len v0 span(271:49)
+    v14 = array_len v0 span(309:49)
     v15 = sitof.f64 v14
-    v16 = fcmp.lt v7, v15 span(271:41)
-    branch v16, block2, block4 span(271:3)
+    v16 = fcmp.lt v7, v15 span(309:41)
+    branch v16, block2, block4 span(309:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -219,7 +240,7 @@ file "main.ts"
 shape 0 "@tuple.f64.str" { 0: f64, 1: str }
 shape 1 "@tuple.f64" { 0: f64 }
 shape 2 "@tuple." {  }
-shape 3 "@adapter.@env" { function: closure<(f64, f64) -> f64> }
+shape 3 "@adapter.@env" { function: closure<(rawptr) -> void> }
 shape 4 "@tuple.f64.f64" { 0: f64, 1: f64 }
 shape 5 "@tuple.f64.ptr" { 0: f64, 1: ptr }
 shape 6 "@object.1" { kept: struct<5> }
@@ -322,10 +343,11 @@ block0:
     v1 = make_closure @main.ts#all.@arrow span(24:24)
     v2 = fconst.f64 0.0 span(24:53)
     v3 = alloc_beside struct<3>, v1 span(24:10)
-    store_field.barrier v3, 0, v1
-    v4 = make_closure @main.ts#@adapter.0, v3
-    v5 = call @"rt:lang/array.ts#reduce<number, number>"(v0, v4, v2)
-    return v5 span(24:3)
+    v4 = cast.closure<(rawptr) -> void> v1
+    store_field.barrier v3, 0, v4
+    v5 = make_closure @main.ts#@adapter.0, v3
+    v6 = call @"rt:lang/array.ts#reduce<number, number>"(v0, v5, v2)
+    return v6 span(24:3)
 }
 
 fn @main.ts#all.@arrow(v0: ptr, v1: f64, v2: f64) -> f64 span(main.ts:24:24) {
@@ -339,8 +361,9 @@ block0:
 fn @main.ts#@adapter.0(v0: struct<3>, v1: f64, v2: f64, v3: f64, v4: array<f64>) -> f64 span(main.ts:24:10) {
 block0:
     v5 = load_field v0, 0
-    v6 = call_indirect v5(v1, v2)
-    return v6
+    v6 = cast.closure<(f64, f64) -> f64> v5
+    v7 = call_indirect v6(v1, v2)
+    return v7
 }
 
 fn @main.ts#run() -> str span(main.ts:27:8) {

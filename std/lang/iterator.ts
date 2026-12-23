@@ -1,8 +1,10 @@
-// `Iterator` and its helpers (019 FR-012). The iterators of the library extend the class, and the type
-// `IteratorObject` of the global scope is this class.
+// `Iterator` and its helpers (019 FR-012). The iterators of the library extend the class, and `IteratorObject`, the
+// type of what they give, is this class.
+import { elementAt, retyped } from "./native.ts";
 
 export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
   abstract next(value?: TNext): IteratorResult<T, TReturn>;
+  return?(value?: TReturn): IteratorResult<T, TReturn>;
 
   get [Symbol.toStringTag](): string {
     return "Iterator";
@@ -12,11 +14,303 @@ export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
     return this;
   }
 
+  [Symbol.dispose](): void {
+    this.return?.();
+  }
+
+  map<U>(change: (value: T, index: number) => U): Iterator<U> {
+    return new Mapped<T, U>(this, change);
+  }
+
+  /** `S` is what `keeps` proves of the values it accepts, or `T`. */
+  filter<S = T>(keeps: (value: T, index: number) => unknown): Iterator<S> {
+    return new Filtered<T, S>(this, keeps);
+  }
+
+  take(limit: number): Iterator<T> {
+    return new Taken<T>(this, countOf(this, limit));
+  }
+
+  drop(limit: number): Iterator<T> {
+    return new Dropped<T>(this, countOf(this, limit));
+  }
+
+  reduce$1(join: (total: T, value: T, index: number) => T): T {
+    const first = this.next();
+    if (first.done === true) {
+      throw new TypeError("Reduce of a done iterator with no initial value");
+    }
+    return folded<T, T>(this, join, first.value, 1);
+  }
+
+  reduce<U>(join: (total: U, value: T, index: number) => U, initial: U): U {
+    return folded<T, U>(this, join, initial, 0);
+  }
+
   toArray(): T[] {
     const out: T[] = [];
     for (let step = this.next(); step.done !== true; step = this.next()) {
       out.push(step.value);
     }
     return out;
+  }
+
+  forEach(visit: (value: T, index: number) => void): void {
+    let index = 0;
+    for (let step = this.next(); step.done !== true; step = this.next()) {
+      try {
+        visit(step.value, index);
+      } catch (error) {
+        abandon(this, error);
+      }
+      index += 1;
+    }
+  }
+
+  some(accepts: (value: T, index: number) => unknown): boolean {
+    return search<T>(this, accepts, true) !== undefined;
+  }
+
+  every(accepts: (value: T, index: number) => unknown): boolean {
+    return search<T>(this, accepts, false) === undefined;
+  }
+
+  find<S = T>(accepts: (value: T, index: number) => unknown): S | undefined {
+    const found = search<T>(this, accepts, true);
+    return found === undefined ? undefined : retyped<T, S>(found.value);
+  }
+}
+
+/** What an iterator reads from. */
+interface Source<T> {
+  next(): IteratorResult<T, unknown>;
+  return?(): IteratorResult<T, unknown>;
+}
+
+const END: IteratorReturnResult<undefined> = { done: true, value: undefined };
+
+/** Closes `source` and throws `error`, also when closing it throws another. */
+function abandon<T>(source: Source<T>, error: unknown): never {
+  try {
+    source.return?.();
+  } finally {
+    throw error;
+  }
+}
+
+/** A limit as a whole number; one that is not from 0 up closes `source`. */
+function countOf<T>(source: Source<T>, limit: number): number {
+  const count = Math.trunc(limit);
+  if (count >= 0) {
+    return count;
+  }
+  return abandon(source, new RangeError(`${limit} must be positive`));
+}
+
+function folded<T, U>(
+  source: Source<T>,
+  join: (total: U, value: T, index: number) => U,
+  initial: U,
+  first: number,
+): U {
+  let total = initial;
+  let index = first;
+  for (let step = source.next(); step.done !== true; step = source.next()) {
+    try {
+      total = join(total, step.value, index);
+    } catch (error) {
+      abandon(source, error);
+    }
+    index += 1;
+  }
+  return total;
+}
+
+/** The first value for which `accepts` gives `wanted`, in an object; the iterator is closed then. */
+function search<T>(
+  source: Source<T>,
+  accepts: (value: T, index: number) => unknown,
+  wanted: boolean,
+): { value: T } | undefined {
+  let index = 0;
+  for (let step = source.next(); step.done !== true; step = source.next()) {
+    let found: boolean;
+    try {
+      found = Boolean(accepts(step.value, index)) === wanted;
+    } catch (error) {
+      abandon(source, error);
+    }
+    if (found) {
+      source.return?.();
+      return { value: step.value };
+    }
+    index += 1;
+  }
+  return undefined;
+}
+
+/** Where a helper is: before its first value, between two, making one, or at the end. */
+type Stage = "fresh" | "paused" | "running" | "done";
+
+/** What the methods of an iterator that take a function give: an iterator that reads from another one. */
+abstract class Helper<T, U> extends Iterator<U> {
+  private stage: Stage = "fresh";
+
+  constructor(protected readonly source: Source<T>) {
+    super();
+  }
+
+  override get [Symbol.toStringTag](): string {
+    return "Iterator Helper";
+  }
+
+  /** The next value, or the end. */
+  protected abstract advance(): IteratorResult<U, undefined>;
+
+  /** Closes what the helper reads from. */
+  protected close(): void {
+    this.source.return?.();
+  }
+
+  override next(): IteratorResult<U, undefined> {
+    if (this.stage === "done") {
+      return END;
+    }
+    this.start();
+    let ended = true;
+    try {
+      const step = this.advance();
+      ended = step.done === true;
+      return step;
+    } finally {
+      this.stage = ended ? "done" : "paused";
+    }
+  }
+
+  override return(): IteratorResult<U, undefined> {
+    if (this.stage === "fresh") {
+      this.stage = "done";
+      this.close();
+    } else if (this.stage !== "done") {
+      this.start();
+      try {
+        this.close();
+      } finally {
+        this.stage = "done";
+      }
+    }
+    return END;
+  }
+
+  private start(): void {
+    if (this.stage === "running") {
+      throw new TypeError("Generator is already running");
+    }
+    this.stage = "running";
+  }
+
+  /** `call` of a value and its index, which closes the source when it throws. */
+  protected ask<R>(call: (value: T, index: number) => R, value: T, index: number): R {
+    try {
+      return call(value, index);
+    } catch (error) {
+      abandon(this.source, error);
+    }
+  }
+}
+
+class Mapped<T, U> extends Helper<T, U> {
+  private index = 0;
+
+  constructor(source: Source<T>, private readonly change: (value: T, index: number) => U) {
+    super(source);
+  }
+
+  protected override advance(): IteratorResult<U, undefined> {
+    const step = this.source.next();
+    if (step.done === true) {
+      return END;
+    }
+    const value = this.ask(this.change, step.value, this.index);
+    this.index += 1;
+    return { done: false, value };
+  }
+}
+
+class Filtered<T, S> extends Helper<T, S> {
+  private index = 0;
+
+  constructor(source: Source<T>, private readonly keeps: (value: T, index: number) => unknown) {
+    super(source);
+  }
+
+  protected override advance(): IteratorResult<S, undefined> {
+    for (let step = this.source.next(); step.done !== true; step = this.source.next()) {
+      const kept = this.ask(this.keeps, step.value, this.index);
+      this.index += 1;
+      if (kept) {
+        return { done: false, value: retyped<T, S>(step.value) };
+      }
+    }
+    return END;
+  }
+}
+
+class Taken<T> extends Helper<T, T> {
+  constructor(source: Source<T>, private left: number) {
+    super(source);
+  }
+
+  protected override advance(): IteratorResult<T, undefined> {
+    if (this.left === 0) {
+      this.close();
+      return END;
+    }
+    this.left -= 1;
+    const step = this.source.next();
+    return step.done === true ? END : { done: false, value: step.value };
+  }
+}
+
+class Dropped<T> extends Helper<T, T> {
+  constructor(source: Source<T>, private left: number) {
+    super(source);
+  }
+
+  protected override advance(): IteratorResult<T, undefined> {
+    for (; this.left > 0; this.left -= 1) {
+      if (this.source.next().done === true) {
+        return END;
+      }
+    }
+    const step = this.source.next();
+    return step.done === true ? END : { done: false, value: step.value };
+  }
+}
+
+/** What `keys`, `values` and `entries` of an array give: it reads each element when it gets there. */
+export class ListIterator<T, U> extends Iterator<U> {
+  /** The next place; -1 at the end. */
+  private place = 0;
+
+  constructor(
+    private readonly list: readonly T[],
+    private readonly read: (value: T, place: number) => U,
+  ) {
+    super();
+  }
+
+  override get [Symbol.toStringTag](): string {
+    return "Array Iterator";
+  }
+
+  override next(): IteratorResult<U, undefined> {
+    const place = this.place;
+    if (place < 0 || place >= this.list.length) {
+      this.place = -1;
+      return END;
+    }
+    this.place = place + 1;
+    return { done: false, value: this.read(elementAt(this.list, place), place) };
   }
 }
