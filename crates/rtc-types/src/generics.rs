@@ -470,7 +470,7 @@ impl Checker {
     /// The signature a generic call uses: the arguments that are not functions are checked first and give their
     /// types; functions are checked against the parameter types those give, and their own types add to the
     /// inference.
-    pub(crate) fn instantiate_at_call(
+    pub(crate) fn instantiate_with_literals(
         &mut self,
         signature: &Signature,
         given: &[TypeId],
@@ -1056,10 +1056,8 @@ impl Checker {
                 // Literals of one primitive join in a union, as the official compiler's common supertype does.
                 let chosen = if self.literals_of_one_primitive(&[first_core, candidate_core]) {
                     self.types.union(&[first_core, candidate_core])
-                } else if !self.assignable(candidate_core, first_core) && self.assignable(first_core, candidate_core) {
-                    candidate_core
                 } else {
-                    first_core
+                    self.common_candidate(first_core, candidate_core)
                 };
                 let mut members = vec![chosen];
                 for both in [first, candidate] {

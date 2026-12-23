@@ -104,6 +104,7 @@ impl Checker {
             MemberProp::Ident(name) => Some(name.sym.to_string()),
             MemberProp::Computed(computed) => match computed.expr.as_ref() {
                 Expr::Lit(rtc_swc::ast::Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+                Expr::Tpl(_) => crate::classes::template_text(&computed.expr),
                 expr => {
                     let key = ComputedPropName { span: computed.span, expr: Box::new(expr.clone()) };
                     self.class_key_name(&PropName::Computed(key))

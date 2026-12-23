@@ -15,6 +15,8 @@ pub struct Relations {
     pub(crate) cache: HashMap<(TypeId, TypeId), bool>,
     /// The generics whose instances are being expanded on the way to the current comparison, outermost first.
     pub(crate) expanding: Vec<u32>,
+    /// The pairs of unions with too many members to compare.
+    pub(crate) given_up: std::collections::HashSet<(TypeId, TypeId)>,
     /// How each generic compared so far uses its parameters, with the body it was measured on.
     pub(crate) variances: HashMap<u32, (TypeId, crate::variance::Measured)>,
 }
@@ -43,6 +45,9 @@ impl Relations {
     }
 
     fn decide(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        if let Some(related) = self.large_unions(types, source, target) {
+            return related;
+        }
         let (from, to) = (types.get(source).clone(), types.get(target).clone());
         if self.part_fits(types, &from, (&to, target)) {
             return true;
@@ -51,10 +56,8 @@ impl Relations {
             return related;
         }
         let open = waits_unknown(types, source) || waits_unknown(types, target);
-        if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to) {
-            return true;
-        }
-        if self.fits_mapped(types, source, target) {
+        let fits = open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to);
+        if fits || self.fits_mapped(types, source, target) {
             return true;
         }
         match (&from, &to) {
