@@ -243,10 +243,12 @@ dependencies = [
  "rt-json-core",
  "rt-lint",
  "rt-names",
+ "rt-std-text",
  "rt-toml",
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
+ "rtc-swc",
  "rtc-syntax",
  "rtc-types",
 ]

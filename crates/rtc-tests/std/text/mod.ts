@@ -86,6 +86,6 @@ export declare class Template<Vars> {
 
 // What the contracts name and do not declare.
 
-export type Formattable = string | number | i64 | bigint | boolean | Date;
+export type Formattable = string | number | i64 | bigint | boolean | null | undefined | object;
 type Groups = object;
 export interface RegexMatch<G> { readonly text: string; readonly index: i64; readonly groups: G }
