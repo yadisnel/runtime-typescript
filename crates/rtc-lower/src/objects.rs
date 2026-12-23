@@ -35,8 +35,18 @@ pub(crate) struct Slot {
     pub absence: Absence,
     /// Whether it holds a function of an accessor in place of the value.
     pub is_accessor: bool,
-    /// For an object that `JSON.parse` made, the place of the value in `object`, the array of its values.
-    pub at: Option<Value>,
+    pub at: At,
+}
+
+/// Where the value of a [`Slot`] is.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum At {
+    /// In the field.
+    Field,
+    /// For an object that `JSON.parse` made, at this place of `object`, the array of its values.
+    Dynamic(Value),
+    /// In no field: it is this length of a list.
+    Length(Value),
 }
 
 /// An object under construction, with the names and the types of its fields.
@@ -206,6 +216,22 @@ impl FunctionCx<'_, '_> {
         (accessor, result): (&str, &Type),
         mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
     ) -> Lower<Value> {
+        if self.may_have_length(object, (receivers, name, span)) {
+            return self.per_length(object, result, &mut each, |f, each| {
+                f.per_object_slot(object, (receivers, name, span), (accessor, result), each)
+            });
+        }
+        self.per_object_slot(object, (receivers, name, span), (accessor, result), each)
+    }
+
+    /// The same for an object that is no list.
+    fn per_object_slot(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        (accessor, result): (&str, &Type),
+        mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
+    ) -> Lower<Value> {
         if self.may_be_dynamic(object, receivers) {
             return self.per_kind_of_object(object, (receivers, name, span), result, &mut each, |f, each| {
                 f.per_static_slot(object, (receivers, name, span), (accessor, result), each)
@@ -307,7 +333,7 @@ impl FunctionCx<'_, '_> {
             ty: self.type_of_field(view),
             absence: view.1.absence,
             is_accessor: is_accessor(&view.1.name),
-            at: None,
+            at: At::Field,
         }
     }
 
@@ -385,8 +411,10 @@ impl FunctionCx<'_, '_> {
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
     /// setter.
     fn held_in(&mut self, slot: &Slot) -> Value {
-        if let Some(at) = slot.at {
-            return self.dynamic_value(slot, at);
+        match slot.at {
+            At::Field => {}
+            At::Dynamic(at) => return self.dynamic_value(slot, at),
+            At::Length(length) => return self.as_number(length),
         }
         let held = self.load_field(slot.object, slot.field, slot.ty.clone());
         match &slot.ty {
@@ -404,7 +432,7 @@ impl FunctionCx<'_, '_> {
         let from = self.ty(value);
         let members = self.cx.members(&from);
         let fitting = members.iter().filter(|member| self.cx.fits(member, &slot.ty)).count();
-        if slot.at.is_some() || slot.is_accessor || fitting == members.len() {
+        if !matches!(slot.at, At::Field) || slot.is_accessor || fitting == members.len() {
             return Ok(value);
         }
         if fitting == 0 {
@@ -421,11 +449,19 @@ impl FunctionCx<'_, '_> {
     }
 
     fn write_slot(&mut self, slot: &Slot, value: Value, span: Span) -> Lower<()> {
-        if let Some(at) = slot.at {
-            let unknown = self.cx.unknown();
-            let value = self.convert(value, &unknown, span)?;
-            self.store_element(slot.object, at, value);
-            return Ok(());
+        match slot.at {
+            At::Field => {}
+            At::Dynamic(at) => {
+                let unknown = self.cx.unknown();
+                let value = self.convert(value, &unknown, span)?;
+                self.store_element(slot.object, at, value);
+                return Ok(());
+            }
+            At::Length(_) => {
+                self.refuse_for_lists("a write of the length of an object that may be a list".to_owned(), span);
+                self.body.end(Op::Unreachable);
+                return Ok(());
+            }
         }
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor => {

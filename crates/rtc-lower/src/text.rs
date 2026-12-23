@@ -66,6 +66,9 @@ impl FunctionCx<'_, '_> {
             Type::Struct(shape) if self.is_tuple(shape) => self.text_of_tuple(value, shape, (types, region), span),
             Type::Struct(_) | Type::Ptr => {
                 let value = self.never_a_list(value, "the text of an `Iterable` that may be a list", span);
+                if self.may_be_list(value, types) {
+                    self.refuse_for_lists("the text of an object that may be a list".to_owned(), span);
+                }
                 self.text_of_object(value, types, span)
             }
             ty => self.fail(span, format!("the text of a value of type {ty}")),

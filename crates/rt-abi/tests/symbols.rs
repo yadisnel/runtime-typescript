@@ -165,7 +165,7 @@ fn linked_dates() -> [EntryPoint; 4] {
     linked!(rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name)
 }
 
-fn linked_json() -> [EntryPoint; 14] {
+fn linked_json() -> [EntryPoint; 15] {
     linked!(
         rt_dynamic_find,
         rt_dynamic_keys,
@@ -180,6 +180,7 @@ fn linked_json() -> [EntryPoint; 14] {
         rt_json_object,
         rt_json_parse,
         rt_json_string,
+        rt_list_length,
         rt_unknown_list
     )
 }

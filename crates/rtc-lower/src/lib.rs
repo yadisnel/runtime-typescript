@@ -48,6 +48,7 @@ mod iterable_views;
 mod iterators;
 mod json_codegen;
 mod keys;
+mod list_objects;
 mod locals;
 mod math;
 mod modules;

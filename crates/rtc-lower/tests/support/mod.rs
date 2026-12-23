@@ -702,12 +702,16 @@ impl Frame<'_, '_> {
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }
-            "rt_value_is_array" => Data::Int(i64::from(match self.get(args[0]) {
-                Data::Array(_) => true,
-                Data::Object(object) => object.shapes.iter().any(|shape| shape.starts_with("@tuple.")),
-                _ => false,
-            })),
             // Nothing of these programs writes into a frozen object.
+            "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
+            "rt_null_assertion_fail" => return Err(failure(function, String::new())),
+            other => self.about_object(other, args),
+        })
+    }
+
+    /// The functions that ask an object what it is.
+    fn about_object(&self, function: &str, args: &[Value]) -> Data {
+        match function {
             "rt_error_stack_limit" => Data::Int(self.machine.stack_limit.get()),
             "rt_error_set_stack_limit" => {
                 self.machine.stack_limit.set(self.int(args[0]));
@@ -720,10 +724,20 @@ impl Frame<'_, '_> {
                 let [name, message] = ["name", "message"].map(|field| text_in(&fields[field]));
                 Data::Text(if message.is_empty() { name } else { format!("{name}: {message}") })
             }
-            "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
-            "rt_null_assertion_fail" => return Err(failure(function, String::new())),
+            "rt_list_length" => Data::Int(match self.get(args[0]) {
+                Data::Array(items) => int_of(items.borrow().len()),
+                Data::Object(object) if object.shapes.iter().any(|shape| shape.starts_with("@tuple.")) => {
+                    int_of(object.fields.borrow().len())
+                }
+                _ => -1,
+            }),
+            "rt_value_is_array" => Data::Int(i64::from(match self.get(args[0]) {
+                Data::Array(_) => true,
+                Data::Object(object) => object.shapes.iter().any(|shape| shape.starts_with("@tuple.")),
+                _ => false,
+            })),
             other => panic!("{other}"),
-        })
+        }
     }
 }
 
