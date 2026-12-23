@@ -35,7 +35,7 @@ pub(crate) enum Export {
 }
 
 /// One module of the program.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct ModuleInfo {
     /// Its path, relative to the project's `src`, with `/` between folders.
     pub name: String,

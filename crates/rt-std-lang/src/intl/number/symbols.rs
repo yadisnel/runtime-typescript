@@ -6,8 +6,8 @@ use super::unit::spaced;
 use super::{Numbers, Part, PartKind};
 
 #[derive(Clone, Debug)]
-pub(super) struct Symbols<'a> {
-    pub(super) decimal: &'a str,
+pub(in crate::intl) struct Symbols<'a> {
+    pub(in crate::intl) decimal: &'a str,
     group: &'a str,
     pub(super) minus: &'a str,
     pub(super) plus: &'a str,
@@ -38,7 +38,7 @@ impl<'a> Symbols<'a> {
     }
 
     /// `text`, of ASCII digits, in the digits of the numbering system.
-    pub(super) fn digits(&self, text: &str) -> String {
+    pub(in crate::intl) fn digits(&self, text: &str) -> String {
         if self.digits.is_empty() {
             return text.to_owned();
         }
@@ -86,7 +86,8 @@ impl<'a> Symbols<'a> {
     }
 }
 
-fn digits(bundles: &Bundles<'_>, numbering: &str) -> Vec<char> {
+/// The digits from 0 to 9 of a numbering system; empty for those of ASCII.
+pub(in crate::intl) fn digits(bundles: &Bundles<'_>, numbering: &str) -> Vec<char> {
     if numbering == "latn" {
         return Vec::new();
     }

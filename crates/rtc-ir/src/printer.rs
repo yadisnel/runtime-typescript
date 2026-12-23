@@ -3,7 +3,7 @@
 use std::fmt::{Display, Write as _};
 
 use crate::func::{Function, InlinedCall, Local, Module, Param, Shape, Span, Suspends, Vtable};
-use crate::inst::{Edge, Inst, Op, Value};
+use crate::inst::{Edge, Inst, OR_NULL, Op, Value};
 use crate::text::{hex, name, quote};
 use crate::types::{SIMPLE_TYPES, Signature, Type};
 
@@ -208,6 +208,10 @@ fn print_op(op: &Op) -> String {
         Op::Int { op, overflow, unsigned, args } => {
             let unsigned = if *unsigned { ".unsigned" } else { "" };
             format!("{}.{}{unsigned} {}", op.name(), overflow.name(), values(args))
+        }
+        Op::IntOrNull { union, op, unsigned, args } => {
+            let unsigned = if *unsigned { ".unsigned" } else { "" };
+            format!("{}.{OR_NULL}{unsigned} {union}, {}", op.name(), values(args))
         }
         Op::Binary { op, args } => format!("{} {}", op.name(), values(args)),
         Op::Unary { op, arg } => format!("{} {arg}", op.name()),

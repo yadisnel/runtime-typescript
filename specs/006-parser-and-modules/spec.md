@@ -85,6 +85,7 @@ Acceptance scenarios:
   does not use npm packages, and for a package of that table it names the `rt:*` alternative.
 - **FR-008**: `crate:<name>` resolves to the generated declarations of a crate of `rt.toml` (060); `rt:<module>` and
   `rtx:<module>` to the standard library of the toolchain, and `rt:<module>/<sub>` to a submodule the module exports.
+  In the project of the standard library itself, `rt:*` names its own modules.
 - **FR-009**: Asset imports (`.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.gif`, `.svg`, `.css`, `.module.css`,
   `.woff2`, `.ttf`, `.otf`, `.txt`, `.md`) become asset modules of 045; a missing asset file is `module::not-found`.
 - **FR-010**: The entry points are `src/main.ts` if present, every `.ts` and `.tsx` file under `src/routes/`,

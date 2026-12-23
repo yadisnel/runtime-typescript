@@ -41,6 +41,9 @@ impl FunctionCx<'_, '_> {
         if let Some(class) = self.class_value(callee)? {
             return self.object_of(class, &arguments);
         }
+        if let Some(value) = self.fused(call)? {
+            return Ok(value);
+        }
         self.call_with(expr, callee, &arguments)
     }
 
@@ -126,6 +129,7 @@ impl FunctionCx<'_, '_> {
             }
             ("retyped", [value]) => self.retyped(value, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
+            ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
             (
                 "keysOf" | "valuesOf" | "shownOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue",
@@ -139,14 +143,7 @@ impl FunctionCx<'_, '_> {
             }
             ("keyHash" | "isSameKey", args) => self.about_key(args, arguments.span)?,
             ("naturalOrder", args) => self.natural_order(args, arguments.span)?,
-            ("flatInto", [target, value, depth]) => {
-                let target = self.expr(target)?;
-                let value = self.expr(value)?;
-                let depth = self.expr(depth)?;
-                let depth = self.whole(depth);
-                self.flat_into(target, value, depth, arguments.span)?;
-                self.undefined()
-            }
+            ("flatInto", [target, value, depth]) => self.flattened([target, value, depth], arguments.span)?,
             (
                 "pendingPromise" | "fulfilPromise" | "rejectPromise" | "promiseOf" | "adoptPromise" | "followersOf"
                 | "forward" | "detached" | "listOf",
@@ -155,6 +152,9 @@ impl FunctionCx<'_, '_> {
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
             _ if crate::weak::OPERATIONS.contains(&name) => self.weak_operation(name, &args, arguments.span)?,
+            _ if crate::num_intrinsics::OPERATIONS.contains(&name) => {
+                self.num_operation(name, &args, arguments.span)?
+            }
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
             _ => match self.over_bytes(name, &args, arguments.span)? {
                 Some(value) => value,
@@ -162,6 +162,16 @@ impl FunctionCx<'_, '_> {
             },
         };
         Ok(Some(value))
+    }
+
+    /// The call `flatInto(target, value, depth)` at `span`.
+    fn flattened(&mut self, [target, value, depth]: [&Expr; 3], span: Span) -> Lower<Value> {
+        let target = self.expr(target)?;
+        let value = self.expr(value)?;
+        let depth = self.expr(depth)?;
+        let depth = self.whole(depth);
+        self.flat_into(target, value, depth, span)?;
+        Ok(self.undefined())
     }
 
     /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
@@ -226,7 +236,7 @@ impl FunctionCx<'_, '_> {
         }
         let given = self.call_runtime(function, values);
         let value = match self.ty(given) {
-            Type::I64 | Type::I32 => self.as_number(given),
+            Type::I64 | Type::I32 if !runtime::gives_integers(function) => self.as_number(given),
             Type::I8 => {
                 let zero = self.int(Type::I8, 0);
                 self.compare(IntCond::Ne, given, zero)

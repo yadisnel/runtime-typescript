@@ -93,7 +93,9 @@ impl Checker {
         let candidates: Vec<(usize, &Signature)> = calls
             .iter()
             .enumerate()
-            .filter(|(_, s)| args.len() >= s.min_args() && s.max_args().is_none_or(|max| args.len() <= max))
+            .filter(|(_, s)| {
+                args.len() >= self.types.least_arguments(s) && s.max_args().is_none_or(|max| args.len() <= max)
+            })
             .filter(|(_, s)| type_args.is_empty() || takes(self, s))
             .collect();
         match candidates.as_slice() {
@@ -115,7 +117,7 @@ impl Checker {
     /// The call of a tag through `signature`, whose first argument is the array of the template's texts.
     fn check_tag_call(&mut self, tagged: &TaggedTpl, signature: &Signature, texts: TypeId) -> TypeId {
         let signature = &self.types.spread_params(signature);
-        let (least, most) = (signature.min_args(), signature.max_args());
+        let (least, most) = (self.types.least_arguments(signature), signature.max_args());
         let given = tagged.tpl.exprs.len() + 1;
         let place = |at: usize| -> Span {
             at.checked_sub(1).and_then(|part| tagged.tpl.exprs.get(part)).map_or(tagged.tpl.span, Spanned::span)

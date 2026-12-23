@@ -2,6 +2,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.0" { name: str, age: f64 }
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @"main.ts#described<string>"(v0: str) -> str span(main.ts:9:1) {
@@ -110,7 +111,9 @@ block1:
 block2:
     jump block3 span(20:3)
 block3:
-    unreachable span(23:10)
+    v3 = strconst "never" span(23:10)
+    call_runtime rt_cast_fail(v3)
+    unreachable
 }
 
 fn @"main.ts#sized<\"abc\">"(v0: str) -> f64 span(main.ts:26:1) {
@@ -119,12 +122,14 @@ block0:
     v1 = iconst.i1 0 span(27:10)
     branch v1, block1, block2
 block1:
-    unreachable span(27:38)
+    v2 = strconst "never" span(27:38)
+    call_runtime rt_cast_fail(v2)
+    unreachable
 block2:
-    v2 = fconst.f64 0.0 span(27:50)
-    jump block3(v2) span(27:10)
-block3(v3: f64):
-    return v3 span(27:3)
+    v3 = fconst.f64 0.0 span(27:50)
+    jump block3(v3) span(27:10)
+block3(v4: f64):
+    return v4 span(27:3)
 }
 
 fn @"main.ts#sized<4>"(v0: f64) -> f64 span(main.ts:26:1) {

@@ -27,7 +27,7 @@ const LIBRARY: [&str; 16] = [
 
 /// The names of the members that give an iterator.
 pub(crate) const ITERATOR: &str = "[Symbol.iterator]";
-const ASYNC_ITERATOR: &str = "[Symbol.asyncIterator]";
+pub(crate) const ASYNC_ITERATOR: &str = "[Symbol.asyncIterator]";
 
 /// The generics a `for…of` or a `for await…of` iterates, whose first type argument is the element.
 const ITERATED: [&str; 11] = [

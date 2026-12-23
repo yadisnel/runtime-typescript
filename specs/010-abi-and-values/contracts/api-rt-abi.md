@@ -13,7 +13,8 @@ from one string give that same string when it is the result and lives long enoug
 index may build the index of the string in the heap, which can run a collection.
 
 The functions of `rt:text` are in [their own contract](api-rt-abi-text.md), with the rules above, as are
-[those of symbols](api-rt-abi-symbols.md) and [those of promises and turns](api-rt-abi-turns.md).
+[those of symbols](api-rt-abi-symbols.md), [those of the hashes of keys](api-rt-abi-hashes.md) and
+[those of promises and turns](api-rt-abi-turns.md).
 
 Before the first call on a core the runtime makes its heap (`Heap::init_core`) and calls `rt_abi::start_core`.
 
@@ -354,55 +355,6 @@ extern "C-unwind" fn rt_locale_checked(tag: *mut u8) -> *mut u8;
 
 `tag` itself. One that the grammar of ECMA-402 does not have throws `RangeError` `ERR_LOCALE`.
 
-### `rt_string_hash`
-
-```rust
-extern "C" fn rt_string_hash(s: *mut u8) -> i32;
-```
-
-The hash of `s` as the key of a `Map` or a `Set`, from 0 to 2^31 - 1. It is of its text, with a secret that each process
-picks, so nobody outside can prepare many keys with the same hash. The three functions below use that secret too.
-
-### `rt_number_hash`
-
-```rust
-extern "C" fn rt_number_hash(number: f64) -> i32;
-```
-
-The same for a number: 0 and -0 have one hash, and so does every `NaN`.
-
-### `rt_integer_hash`
-
-```rust
-extern "C" fn rt_integer_hash(number: i64) -> i32;
-```
-
-The hash of a whole number of 64 bits, with the secret of `rt_string_hash`. `HashMap` calls it and `rt_hash_join` (023).
-
-### `rt_hash_join`
-
-```rust
-extern "C" fn rt_hash_join(before: i32, part: i32) -> i32;
-```
-
-The hash of a key of several parts: `before` is that of the ones already read and `part` that of the next one.
-
-### `rt_bigint_hash`
-
-```rust
-extern "C" fn rt_bigint_hash(value: u64) -> i32;
-```
-
-The same for a `bigint`, by its value.
-
-### `rt_object_hash`
-
-```rust
-extern "C" fn rt_object_hash(object: *mut u8) -> i32;
-```
-
-The same for an object, by its address, which the collector does not change.
-
 ### `rt_string_buffer_new`
 
 ```rust
@@ -577,6 +529,56 @@ extern "C-unwind" fn rt_date_zone_name(time: i64, region: u8) -> *mut u8;
 
 The English name of the time that the zone of the process has at `time`, `Central European Standard Time`, or `GMT+03:00`
 for a zone without a name in CLDR.
+
+### `rt_intl_resolve`
+
+```rust
+extern "C-unwind" fn rt_intl_resolve(kind: i32, locales: *mut u8, options: *mut u8, region: u8) -> *mut u8;
+```
+
+The options of a formatter of `Intl`, completed as ECMA-402 says (019 FR-014). `kind` is the number of its constructor
+and a space ends each tag of `locales`. What it does not take throws `RangeError` or `TypeError` `ERR_INTL_VALUE`.
+
+### `rt_intl_values`
+
+```rust
+extern "C-unwind" fn rt_intl_values(about: i32, texts: *mut u8, options: *mut u8, region: u8) -> *mut u8;
+```
+
+The canonical tags of `texts` when `about` is 0, those with texts in the program when it is 1, and the values of the
+option that `texts` names when it is 2. Each has a space at its end.
+
+### `rt_intl_ask`
+
+```rust
+extern "C-unwind" fn rt_intl_ask(kind: i32, resolved: *mut u8, question: *mut u8, region: u8) -> *mut u8;
+```
+
+What the formatter with the options `resolved` answers: the parts of a value, a range, a category of plural, a name.
+
+### `rt_intl_number`
+
+```rust
+extern "C-unwind" fn rt_intl_number(resolved: *mut u8, value: f64, region: u8) -> *mut u8;
+```
+
+The text of a number.
+
+### `rt_intl_date`
+
+```rust
+extern "C-unwind" fn rt_intl_date(kind: i32, resolved: *mut u8, time: i64, region: u8) -> *mut u8;
+```
+
+The text of an instant, in milliseconds since the epoch.
+
+### `rt_intl_compare`
+
+```rust
+extern "C" fn rt_intl_compare(resolved: *mut u8, a: *mut u8, b: *mut u8) -> i32;
+```
+
+The order of two texts for a collator: -1, 0 or 1.
 
 ### `rt_json_parse`
 
@@ -1056,6 +1058,14 @@ extern "C-unwind" fn rt_bigint_from_string(text: *mut u8, region: u8) -> u64;
 
 `BigInt(text)`. A text that is no integer throws `SyntaxError` `ERR_BIGINT_SYNTAX`; one of more than 2^20 bits,
 `RangeError` `ERR_BIGINT_RANGE`.
+
+### `rt_bigint_low`
+
+```rust
+extern "C" fn rt_bigint_low(a: u64) -> i64;
+```
+
+The low 64 bits of `a` in two's complement.
 
 ### `rt_bigint_to_number`
 

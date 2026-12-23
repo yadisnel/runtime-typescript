@@ -3,8 +3,8 @@
 //! puts an error on the part that does not fit, as the official compiler does.
 
 use rtc_swc::ast::{
-    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, MemberExpr, MemberProp,
-    ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
+    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, Lit, MemberExpr,
+    MemberProp, ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
 };
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
@@ -48,8 +48,7 @@ impl Checker {
                 Callee::Super(_) => self.super_call(call),
                 Callee::Import(_) => {
                     // `import("./m")` names a module of the program (TS2307).
-                    if let Some(Expr::Lit(rtc_swc::ast::Lit::Str(source))) = call.args.first().map(|a| a.expr.as_ref())
-                    {
+                    if let Some(Expr::Lit(Lit::Str(source))) = call.args.first().map(|a| a.expr.as_ref()) {
                         self.resolve_source(source);
                     }
                     for arg in &call.args {
@@ -102,7 +101,7 @@ impl Checker {
 
     /// `-1` and `+1` have the literal type of the number they write.
     fn signed_literal(&mut self, unary: &rtc_swc::ast::UnaryExpr) -> Option<TypeId> {
-        let Expr::Lit(rtc_swc::ast::Lit::Num(n)) = unary.arg.as_ref() else { return None };
+        let Expr::Lit(Lit::Num(n)) = unary.arg.as_ref() else { return None };
         let value = match unary.op {
             UnaryOp::Minus => -n.value,
             UnaryOp::Plus => n.value,
@@ -247,18 +246,14 @@ impl Checker {
             | Expr::Arrow(_)
             | Expr::Fn(_)
             | Expr::Class(_)
-            | Expr::Lit(rtc_swc::ast::Lit::Regex(_)) => Some(true),
-            Expr::Lit(rtc_swc::ast::Lit::Str(s)) => Some(!s.value.to_string_lossy().is_empty()),
+            | Expr::Lit(Lit::Regex(_)) => Some(true),
+            Expr::Lit(Lit::Str(s)) => Some(!s.value.to_string_lossy().is_empty()),
             Expr::Tpl(template) if template.exprs.is_empty() => {
                 Some(template.quasis.iter().any(|q| q.cooked.as_ref().is_some_and(|c| !c.to_string_lossy().is_empty())))
             }
-            Expr::Lit(rtc_swc::ast::Lit::Null(_)) => Some(false),
+            Expr::Lit(Lit::Null(_)) => Some(false),
             // `0` and `1` are written on purpose (`while (1)`); another number literal is always truthy.
-            Expr::Lit(rtc_swc::ast::Lit::Num(n))
-                if ![0.0_f64, 1.0].iter().any(|v| v.to_bits() == n.value.to_bits()) =>
-            {
-                Some(true)
-            }
+            Expr::Lit(Lit::Num(n)) if ![0.0_f64, 1.0].iter().any(|v| v.to_bits() == n.value.to_bits()) => Some(true),
             Expr::Ident(ident) if &*ident.sym == "undefined" => Some(false),
             Expr::Unary(unary) if unary.op == UnaryOp::Void => Some(false),
             _ => None,
@@ -900,6 +895,12 @@ impl Checker {
         self.inferred_member(object, name).or_else(|| self.type_late_property(object, name)).or(declared)
     }
 
+    /// The member `name` of the interface `interface` of the library.
+    fn library_member(&mut self, interface: &str, name: &str) -> Option<TypeId> {
+        let interface = self.library_type(interface)?;
+        self.own_property(interface, name)
+    }
+
     /// The same as the type of `object` says it.
     pub(crate) fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
@@ -925,6 +926,10 @@ impl Checker {
                 let string = self.library_type("String")?;
                 self.own_property(string, name).or_else(|| builtins::object_member(&mut self.types, name))
             }
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) if name == LOCALE_TEXT => {
+                self.library_member("Number", name)
+            }
+            Type::BigInt if name == LOCALE_TEXT => self.library_member("BigInt", name),
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) => builtins::number_member(&mut self.types, name),
             Type::BigInt => builtins::bigint_member(&mut self.types, name),
             Type::Boolean | Type::BooleanLiteral(_) => builtins::boolean_member(&mut self.types, name),
@@ -1043,17 +1048,20 @@ impl Checker {
     /// expression's name for a name or a property read, TS2532 otherwise.
     pub(crate) fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         let members = self.types.members(ty);
-        let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
+        // What a type parameter may hold and is `null` or `undefined` too, `T & null`, counts as them.
+        let is = |types: &Interner, member: TypeId, value| types.conjuncts(member).contains(&value);
+        let null = members.iter().any(|m| is(&self.types, *m, well_known::NULL));
+        let undefined = members.iter().any(|m| is(&self.types, *m, well_known::UNDEFINED));
         if !null && !undefined {
             return self.known(expr, ty);
         }
-        let rest: Vec<TypeId> =
-            members.into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED).collect();
+        let nullish = |m: &TypeId| is(&self.types, *m, well_known::NULL) || is(&self.types, *m, well_known::UNDEFINED);
+        let rest: Vec<TypeId> = members.into_iter().filter(|m| !nullish(m)).collect();
         let rest = self.types.union(&rest);
         let rest = if rest == well_known::NEVER { well_known::ERROR } else { rest };
         // The literal itself cannot be used (TS18050); a name or an expression may be null or undefined.
         let literal = match strip_parens(expr) {
-            Expr::Lit(rtc_swc::ast::Lit::Null(_)) => Some("null"),
+            Expr::Lit(Lit::Null(_)) => Some("null"),
             // By its name, as the official compiler checks it, even where a parameter takes that name.
             Expr::Ident(ident) if &*ident.sym == "undefined" => Some("undefined"),
             _ => None,
@@ -1893,8 +1901,11 @@ impl Checker {
         }
         let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
         // An `i64` or a `u64` is no `number`, and is ordered like one.
-        let both_numeric =
-            [wide_left, wide_right].into_iter().all(|ty| self.is_native_number(ty) || self.assignable(ty, numeric));
+        let both_numeric = [wide_left, wide_right].into_iter().all(|ty| {
+            let ty = self.constraint_of(ty);
+            let members = self.types.members(ty);
+            members.into_iter().all(|member| self.is_native_number(member) || self.assignable(member, numeric))
+        });
         if both_numeric || self.comparable(wide_left, wide_right) {
             return;
         }
@@ -2021,11 +2032,14 @@ impl Checker {
         })
     }
 
-    /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot
-    /// overlap are `type::comparison` (TS2367).
+    /// An equality: a fresh object, array, function or regular expression never equals another value (TS2839), and
+    /// operands that cannot overlap are `type::comparison` (TS2367).
     fn equality_type(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
-        // A new object or array is never the same object as another value.
-        let fresh = |e: &Expr| matches!(strip_parens(e), Expr::Object(_) | Expr::Array(_));
+        // What the expression makes is never the same object as another value.
+        let fresh = |e: &Expr| {
+            let made = strip_parens(e);
+            matches!(made, Expr::Object(_) | Expr::Array(_) | Expr::Fn(_) | Expr::Class(_) | Expr::Lit(Lit::Regex(_)))
+        };
         if fresh(&binary.left) || fresh(&binary.right) {
             let equal = matches!(binary.op, BinaryOp::EqEq | BinaryOp::EqEqEq);
             let message = format!(
@@ -2590,7 +2604,7 @@ impl Checker {
         // A literal index of a readonly tuple names one of its elements (TS2540, at the index); any
         // other index goes through the index signature (TS2542, at the access).
         let element = match (self.types.get(object), computed.expr.as_ref()) {
-            (Type::Tuple { elements, .. }, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => (0..elements.len())
+            (Type::Tuple { elements, .. }, Expr::Lit(Lit::Num(n))) => (0..elements.len())
                 .filter_map(|i| u32::try_from(i).ok())
                 .find(|i| f64::from(*i).total_cmp(&n.value).is_eq()),
             _ => None,
@@ -2690,6 +2704,9 @@ pub(crate) fn entity_name(expr: &Expr) -> Option<String> {
         _ => key_name(expr),
     }
 }
+
+/// The member of a number and of a `bigint` whose types are those of `Intl`, which the library declares.
+const LOCALE_TEXT: &str = "toLocaleString";
 
 /// The globals of Node.js for which the official compiler suggests installing their types; the others are
 /// unknown names like any other.

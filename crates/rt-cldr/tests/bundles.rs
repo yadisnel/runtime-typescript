@@ -67,6 +67,18 @@ fn a_locale_inherits_from_its_parents() {
 }
 
 #[test]
+fn the_tables_of_a_path_go_from_the_locale_to_the_root() {
+    let bytes = sample();
+    let all = Bundles::new(&bytes).unwrap();
+    let mexico = all.open("locales", "es_MX");
+    let keys: Vec<Vec<&str>> =
+        mexico.tables("names").into_iter().map(|table| table.iter().map(|(key, _)| key).collect()).collect();
+    assert_eq!(keys, [vec!["d"], vec!["a", "b"], vec!["a", "b", "c"]]);
+    assert!(mexico.tables("days").is_empty(), "an array is no table");
+    assert!(mexico.tables("nothing").is_empty());
+}
+
+#[test]
 fn an_alias_goes_on_from_the_locale() {
     let bytes = sample();
     let all = Bundles::new(&bytes).unwrap();
@@ -153,5 +165,26 @@ fn the_data_of_cldr() {
         assert_eq!(bundles.open("region", "es_MX").str("Countries/DE"), Some("Alemania"));
         assert_eq!(bundles.supplemental("likelySubtags").unwrap().get("es"), Some(Value::Str("es_Latn_ES")));
         assert!(bundles.supplemental("plurals").is_some());
+    }
+}
+
+#[test]
+fn a_locale_without_its_script_reads_the_data_of_the_likely_one() {
+    let all = Bundles::new(BUNDLES).unwrap();
+    assert_eq!(all.chain("zh_TW")[0], "zh_Hant_TW");
+    assert!(all.chain("kk_CN").iter().any(|bundle| bundle.starts_with("kk_Arab")));
+    assert!(all.has("es_MX") && all.has("zh_Hant_TW"));
+    assert!(!all.has("qq") && !all.has("es_QQ"));
+}
+
+#[test]
+fn a_part_keeps_the_digits_of_the_currencies() {
+    let all = Bundles::new(BUNDLES).unwrap();
+    let part = all.select(&["es_MX"]);
+    let part = Bundles::new(&part).unwrap();
+    for bundles in [&all, &part] {
+        let data = bundles.without_locale("curr").expect("the data of the currencies");
+        let currencies = data.get("CurrencyMeta").and_then(Value::as_table).unwrap();
+        assert!(currencies.get("JPY").is_some(), "the digits of the yen");
     }
 }

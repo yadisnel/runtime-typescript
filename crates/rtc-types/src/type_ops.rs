@@ -137,6 +137,12 @@ impl Checker {
         {
             return Some(picked);
         }
+        if let ("NonNullable", [ty]) = (name, args)
+            && self.types.mentions_param(*ty)
+        {
+            let object = self.empty_object();
+            return Some(self.types.intersect(&[*ty, object]));
+        }
         args.iter()
             .any(|a| self.types.mentions_param(*a))
             .then(|| self.types.intern(Type::Utility { name: name.to_owned(), args: args.to_vec() }))

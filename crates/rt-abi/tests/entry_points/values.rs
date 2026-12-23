@@ -11,11 +11,11 @@ use rt_abi::bigint::{as_inline, inline};
 use rt_abi::date_entry::{rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name, set_clock};
 use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary,
-    rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_to_number,
-    rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_object_freeze,
-    rt_object_is_frozen, rt_promise_adopt, rt_promise_followers, rt_promise_new, rt_promise_reject, rt_promise_resolve,
-    rt_string_compare, rt_string_concat, rt_string_from_utf8, rt_string_to_number, rt_string_utf16_index,
-    rt_value_is_array, rt_write_barrier,
+    rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_low,
+    rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string,
+    rt_object_freeze, rt_object_is_frozen, rt_promise_adopt, rt_promise_followers, rt_promise_new, rt_promise_reject,
+    rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8, rt_string_to_number,
+    rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Flags, Region};
@@ -31,7 +31,7 @@ use rt_abi::string_object::{Literal, StringObject, bytes};
 use rt_abi::uri_entry::{rt_string_uri_decode, rt_string_uri_encode};
 use rt_gc::{Arena, CollectKind, GcParams, Heap, TaskKind, TypeInfo};
 
-const HEAP: u8 = 0;
+pub const HEAP: u8 = 0;
 const ARENA: u8 = 1;
 const NODE: u32 = 260;
 /// `promise <i64>`, `promise <string>`, `promise <string | f64>` and `promise <void>`.
@@ -59,7 +59,7 @@ fn region(pointer: *mut u8) -> Region {
     unsafe { header(live(pointer)) }.region()
 }
 
-fn string(text: &str, to: u8) -> *mut u8 {
+pub fn string(text: &str, to: u8) -> *mut u8 {
     // SAFETY: the bytes of a text.
     unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), to) }
 }
@@ -69,7 +69,7 @@ fn string_fields(string: *mut u8) -> &'static StringObject {
     unsafe { live(string).cast().as_ref() }
 }
 
-fn text(string: *mut u8) -> Vec<u8> {
+pub fn text(string: *mut u8) -> Vec<u8> {
     // SAFETY: a live string.
     unsafe { bytes(live(string)) }.to_vec()
 }
@@ -91,7 +91,7 @@ fn resolve<T: Copy>(promise: *mut u8, value: T) {
 }
 
 /// The `code` of the error `f` throws.
-fn code<T>(mut f: impl FnMut() -> T) -> String {
+pub fn code<T>(mut f: impl FnMut() -> T) -> String {
     let error = caught(|| {
         f();
     })
@@ -502,6 +502,16 @@ fn a_bigint_comes_from_a_number_or_a_text_and_gives_a_number() {
             assert_eq!(code(|| rt_bigint_unary(op, 1 << 53, large, HEAP)), "ERR_BIGINT_RANGE");
         }
     }
+}
+
+#[test]
+fn the_low_bits_of_a_bigint_are_in_twos_complement() {
+    let _core = start();
+    // SAFETY: values and texts the runtime made.
+    let low = |digits: &str| unsafe { rt_bigint_low(rt_bigint_from_string(string(digits, HEAP), HEAP)) };
+    assert_eq!([low("0"), low("-1"), low("5")], [0, -1, 5]);
+    assert_eq!([low("9223372036854775808"), low("-9223372036854775809")], [i64::MIN, i64::MAX]);
+    assert_eq!([low("18446744073709551617"), low("-36893488147419103235")], [1, -3]);
 }
 
 #[test]

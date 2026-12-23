@@ -331,7 +331,7 @@ impl Checker {
         }
         let literal = crate::late_returns::LateLiteral {
             this,
-            object: std::rc::Rc::new(object.clone()),
+            object: std::sync::Arc::new(object.clone()),
             context,
             module: self.file,
             depth: self.scopes.len(),

@@ -194,6 +194,11 @@ impl Checker {
         if self.is_bare(object) {
             return Bounds { read: well_known::UNKNOWN, write: well_known::NEVER };
         }
+        if self.is_open_key(index)
+            && let Some(bounds) = self.bounds_of_list(object)
+        {
+            return bounds;
+        }
         // What a mapped type gives for `K` is its template with `K`, which rt does not keep.
         if self.declared.mapped_objects.contains(&object) {
             return OPEN;
@@ -221,6 +226,17 @@ impl Checker {
             current = self.types.constraint(*param)?;
         }
         (current != ty && self.types.template(current).is_some()).then_some(current)
+    }
+
+    /// What is known of `list[K]` when `K` is any of its keys: an element, its length or one of its methods. Nothing
+    /// fits all of them.
+    fn bounds_of_list(&mut self, list: TypeId) -> Option<Bounds> {
+        if !matches!(self.types.get(list), Type::Array { .. } | Type::Tuple { .. }) {
+            return None;
+        }
+        let members = ["length", "at"].map(|name| self.property(list, name));
+        let all: Vec<TypeId> = [Some(self.element_of(list))].into_iter().chain(members).flatten().collect();
+        Some(Bounds { read: self.types.union(&all), write: well_known::NEVER })
     }
 
     /// What is known of a type: the constraint of a type parameter, `unknown` without one, and the keys of the

@@ -1,78 +1,91 @@
 # Contract: `rt:num`
 
-Exports of `rt:num`. `IntType` is `i32 | i64 | u8 | u32 | u64`; `NumType` adds `f32` and `f64`; `RoundingMode` is the union of the seven modes; `NumError` has `code` and `message`.
+Exports of `rt:num`. `IntType` is `i32 | i64 | u8 | u32 | u64`, and `NumType` adds `f32` and `f64`. `NumSource` is
+`number | i64 | u64 | bigint | string`, and `IntSource` is the same without `string`: an `i64` and a `u64` do not
+widen to `number` (004). `RoundingMode` is `"half-even" | "half-up" | "half-down" | "up" | "down" | "ceil" | "floor"`.
+`NumError` is `SyntaxError | RangeError`, with its `code` and its `message`.
 
 ### `i32`
 
 ```ts
-function i32(value: number | bigint | string): i32;
+function i32(value: NumSource): i32;
 ```
 
-Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN` and infinities throw `ERR_NOT_FINITE`; strings are parsed as decimal integers or floats.
+Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN`
+and infinities throw `ERR_NOT_FINITE`; a string is a decimal number with a sign, a point and an exponent or without
+them, and every digit of a string without an exponent counts. Any other string throws `SyntaxError` `ERR_NUM_PARSE`.
 
 ### `i64`
 
 ```ts
-function i64(value: number | bigint | string): i64;
+function i64(value: NumSource): i64;
 ```
 
-Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN` and infinities throw `ERR_NOT_FINITE`; strings are parsed as decimal integers or floats.
+Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN`
+and infinities throw `ERR_NOT_FINITE`; a string is a decimal number with a sign, a point and an exponent or without
+them, and every digit of a string without an exponent counts. Any other string throws `SyntaxError` `ERR_NUM_PARSE`.
 
 ### `u8`
 
 ```ts
-function u8(value: number | bigint | string): u8;
+function u8(value: NumSource): u8;
 ```
 
-Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN` and infinities throw `ERR_NOT_FINITE`; strings are parsed as decimal integers or floats.
+Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN`
+and infinities throw `ERR_NOT_FINITE`; a string is a decimal number with a sign, a point and an exponent or without
+them, and every digit of a string without an exponent counts. Any other string throws `SyntaxError` `ERR_NUM_PARSE`.
 
 ### `u32`
 
 ```ts
-function u32(value: number | bigint | string): u32;
+function u32(value: NumSource): u32;
 ```
 
-Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN` and infinities throw `ERR_NOT_FINITE`; strings are parsed as decimal integers or floats.
+Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN`
+and infinities throw `ERR_NOT_FINITE`; a string is a decimal number with a sign, a point and an exponent or without
+them, and every digit of a string without an exponent counts. Any other string throws `SyntaxError` `ERR_NUM_PARSE`.
 
 ### `u64`
 
 ```ts
-function u64(value: number | bigint | string): u64;
+function u64(value: NumSource): u64;
 ```
 
-Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN` and infinities throw `ERR_NOT_FINITE`; strings are parsed as decimal integers or floats.
+Converts explicitly: floats are truncated toward zero; a value out of range throws `RangeError` `ERR_INT_RANGE`; `NaN`
+and infinities throw `ERR_NOT_FINITE`; a string is a decimal number with a sign, a point and an exponent or without
+them, and every digit of a string without an exponent counts. Any other string throws `SyntaxError` `ERR_NUM_PARSE`.
 
 ### `f32`
 
 ```ts
-function f32(value: number | bigint | string): f32;
+function f32(value: NumSource): f32;
 ```
 
-Widens or rounds to nearest; strings are parsed with ECMAScript rules.
+The value of the type nearest to `Number(value)`. A string that is no number gives `NaN`, as in ECMAScript.
 
 ### `f64`
 
 ```ts
-function f64(value: number | bigint | string): f64;
+function f64(value: NumSource): f64;
 ```
 
-Widens or rounds to nearest; strings are parsed with ECMAScript rules.
+The value of the type nearest to `Number(value)`. A string that is no number gives `NaN`, as in ECMAScript.
 
 ### `i32.wrapping`
 
 ```ts
-function wrapping(value: number | bigint): i32;
+function wrapping(value: IntSource): i32;
 ```
 
-Converts with modular wrapping instead of throwing.
+The low bits of `value` without its fraction, in two's complement; 0 for `NaN` and the infinities.
 
 ### `i32.saturating`
 
 ```ts
-function saturating(value: number | bigint): i32;
+function saturating(value: IntSource): i32;
 ```
 
-Converts clamping to the range.
+`value` without its fraction, or the limit of the type nearest to it; 0 for `NaN`.
 
 ### `i32.MIN`
 
@@ -80,7 +93,7 @@ Converts clamping to the range.
 const MIN: i32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The least `i32`.
 
 ### `i32.MAX`
 
@@ -88,7 +101,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 const MAX: i32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The greatest `i32`.
 
 ### `i32.parse`
 
@@ -96,7 +109,9 @@ Behaviour as described; errors carry the stable codes of this specification.
 function parse(s: string, radix?: i32): i32;
 ```
 
-Strict integer parsing: optional sign, digits of the radix, no whitespace; `SyntaxError` `ERR_NUM_PARSE` or `RangeError` `ERR_INT_RANGE`.
+Strict integer parsing: optional sign, one or more digits of the radix, which is 10 when it is left out, and no
+whitespace. Throws `SyntaxError` `ERR_NUM_PARSE`, `RangeError` `ERR_INT_RANGE`, and `RangeError` `ERR_RADIX` for a radix
+outside 2 to 36.
 
 ### `i32.tryParse`
 
@@ -104,23 +119,23 @@ Strict integer parsing: optional sign, digits of the radix, no whitespace; `Synt
 function tryParse(s: string, radix?: i32): Result<i32, NumError>;
 ```
 
-D-011 variant.
+What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
 
 ### `i64.wrapping`
 
 ```ts
-function wrapping(value: number | bigint): i64;
+function wrapping(value: IntSource): i64;
 ```
 
-Converts with modular wrapping instead of throwing.
+The low bits of `value` without its fraction, in two's complement; 0 for `NaN` and the infinities.
 
 ### `i64.saturating`
 
 ```ts
-function saturating(value: number | bigint): i64;
+function saturating(value: IntSource): i64;
 ```
 
-Converts clamping to the range.
+`value` without its fraction, or the limit of the type nearest to it; 0 for `NaN`.
 
 ### `i64.MIN`
 
@@ -128,7 +143,7 @@ Converts clamping to the range.
 const MIN: i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The least `i64`.
 
 ### `i64.MAX`
 
@@ -136,7 +151,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 const MAX: i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The greatest `i64`.
 
 ### `i64.parse`
 
@@ -144,7 +159,9 @@ Behaviour as described; errors carry the stable codes of this specification.
 function parse(s: string, radix?: i32): i64;
 ```
 
-Strict integer parsing: optional sign, digits of the radix, no whitespace; `SyntaxError` `ERR_NUM_PARSE` or `RangeError` `ERR_INT_RANGE`.
+Strict integer parsing: optional sign, one or more digits of the radix, which is 10 when it is left out, and no
+whitespace. Throws `SyntaxError` `ERR_NUM_PARSE`, `RangeError` `ERR_INT_RANGE`, and `RangeError` `ERR_RADIX` for a radix
+outside 2 to 36.
 
 ### `i64.tryParse`
 
@@ -152,23 +169,23 @@ Strict integer parsing: optional sign, digits of the radix, no whitespace; `Synt
 function tryParse(s: string, radix?: i32): Result<i64, NumError>;
 ```
 
-D-011 variant.
+What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
 
 ### `u8.wrapping`
 
 ```ts
-function wrapping(value: number | bigint): u8;
+function wrapping(value: IntSource): u8;
 ```
 
-Converts with modular wrapping instead of throwing.
+The low bits of `value` without its fraction, in two's complement; 0 for `NaN` and the infinities.
 
 ### `u8.saturating`
 
 ```ts
-function saturating(value: number | bigint): u8;
+function saturating(value: IntSource): u8;
 ```
 
-Converts clamping to the range.
+`value` without its fraction, or the limit of the type nearest to it; 0 for `NaN`.
 
 ### `u8.MIN`
 
@@ -176,7 +193,7 @@ Converts clamping to the range.
 const MIN: u8;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The least `u8`.
 
 ### `u8.MAX`
 
@@ -184,7 +201,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 const MAX: u8;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The greatest `u8`.
 
 ### `u8.parse`
 
@@ -192,7 +209,9 @@ Behaviour as described; errors carry the stable codes of this specification.
 function parse(s: string, radix?: i32): u8;
 ```
 
-Strict integer parsing: optional sign, digits of the radix, no whitespace; `SyntaxError` `ERR_NUM_PARSE` or `RangeError` `ERR_INT_RANGE`.
+Strict integer parsing: optional sign, one or more digits of the radix, which is 10 when it is left out, and no
+whitespace. Throws `SyntaxError` `ERR_NUM_PARSE`, `RangeError` `ERR_INT_RANGE`, and `RangeError` `ERR_RADIX` for a radix
+outside 2 to 36.
 
 ### `u8.tryParse`
 
@@ -200,23 +219,23 @@ Strict integer parsing: optional sign, digits of the radix, no whitespace; `Synt
 function tryParse(s: string, radix?: i32): Result<u8, NumError>;
 ```
 
-D-011 variant.
+What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
 
 ### `u32.wrapping`
 
 ```ts
-function wrapping(value: number | bigint): u32;
+function wrapping(value: IntSource): u32;
 ```
 
-Converts with modular wrapping instead of throwing.
+The low bits of `value` without its fraction, in two's complement; 0 for `NaN` and the infinities.
 
 ### `u32.saturating`
 
 ```ts
-function saturating(value: number | bigint): u32;
+function saturating(value: IntSource): u32;
 ```
 
-Converts clamping to the range.
+`value` without its fraction, or the limit of the type nearest to it; 0 for `NaN`.
 
 ### `u32.MIN`
 
@@ -224,7 +243,7 @@ Converts clamping to the range.
 const MIN: u32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The least `u32`.
 
 ### `u32.MAX`
 
@@ -232,7 +251,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 const MAX: u32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The greatest `u32`.
 
 ### `u32.parse`
 
@@ -240,7 +259,9 @@ Behaviour as described; errors carry the stable codes of this specification.
 function parse(s: string, radix?: i32): u32;
 ```
 
-Strict integer parsing: optional sign, digits of the radix, no whitespace; `SyntaxError` `ERR_NUM_PARSE` or `RangeError` `ERR_INT_RANGE`.
+Strict integer parsing: optional sign, one or more digits of the radix, which is 10 when it is left out, and no
+whitespace. Throws `SyntaxError` `ERR_NUM_PARSE`, `RangeError` `ERR_INT_RANGE`, and `RangeError` `ERR_RADIX` for a radix
+outside 2 to 36.
 
 ### `u32.tryParse`
 
@@ -248,23 +269,23 @@ Strict integer parsing: optional sign, digits of the radix, no whitespace; `Synt
 function tryParse(s: string, radix?: i32): Result<u32, NumError>;
 ```
 
-D-011 variant.
+What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
 
 ### `u64.wrapping`
 
 ```ts
-function wrapping(value: number | bigint): u64;
+function wrapping(value: IntSource): u64;
 ```
 
-Converts with modular wrapping instead of throwing.
+The low bits of `value` without its fraction, in two's complement; 0 for `NaN` and the infinities.
 
 ### `u64.saturating`
 
 ```ts
-function saturating(value: number | bigint): u64;
+function saturating(value: IntSource): u64;
 ```
 
-Converts clamping to the range.
+`value` without its fraction, or the limit of the type nearest to it; 0 for `NaN`.
 
 ### `u64.MIN`
 
@@ -272,7 +293,7 @@ Converts clamping to the range.
 const MIN: u64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The least `u64`.
 
 ### `u64.MAX`
 
@@ -280,7 +301,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 const MAX: u64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The greatest `u64`.
 
 ### `u64.parse`
 
@@ -288,7 +309,9 @@ Behaviour as described; errors carry the stable codes of this specification.
 function parse(s: string, radix?: i32): u64;
 ```
 
-Strict integer parsing: optional sign, digits of the radix, no whitespace; `SyntaxError` `ERR_NUM_PARSE` or `RangeError` `ERR_INT_RANGE`.
+Strict integer parsing: optional sign, one or more digits of the radix, which is 10 when it is left out, and no
+whitespace. Throws `SyntaxError` `ERR_NUM_PARSE`, `RangeError` `ERR_INT_RANGE`, and `RangeError` `ERR_RADIX` for a radix
+outside 2 to 36.
 
 ### `u64.tryParse`
 
@@ -296,7 +319,7 @@ Strict integer parsing: optional sign, digits of the radix, no whitespace; `Synt
 function tryParse(s: string, radix?: i32): Result<u64, NumError>;
 ```
 
-D-011 variant.
+What `parse` gives, or the error it throws as the error of the `Result` (D-011). A wrong radix throws.
 
 ### `idiv`
 
@@ -336,7 +359,7 @@ function checkedAdd<T extends IntType>(a: T, b: T): T | null;
 function checkedSub<T extends IntType>(a: T, b: T): T | null;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The difference, or `null` on overflow in every build.
 
 ### `checkedMul`
 
@@ -344,7 +367,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function checkedMul<T extends IntType>(a: T, b: T): T | null;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The product, or `null` on overflow in every build.
 
 ### `wrappingAdd`
 
@@ -360,7 +383,7 @@ Modular in every build.
 function wrappingSub<T extends IntType>(a: T, b: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The low bits of the difference in every build.
 
 ### `wrappingMul`
 
@@ -368,7 +391,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function wrappingMul<T extends IntType>(a: T, b: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The low bits of the product in every build.
 
 ### `saturatingAdd`
 
@@ -376,7 +399,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function saturatingAdd<T extends IntType>(a: T, b: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The sum, or the limit of the type nearest to it.
 
 ### `saturatingSub`
 
@@ -384,7 +407,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function saturatingSub<T extends IntType>(a: T, b: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The difference, or the limit of the type nearest to it.
 
 ### `saturatingMul`
 
@@ -392,7 +415,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function saturatingMul<T extends IntType>(a: T, b: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The product, or the limit of the type nearest to it.
 
 ### `popcount`
 
@@ -400,7 +423,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function popcount<T extends IntType>(a: T): i32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+How many bits of `a` are 1, in two's complement.
 
 ### `leadingZeros`
 
@@ -408,7 +431,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function leadingZeros<T extends IntType>(a: T): i32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+How many bits are 0 above the highest 1; the width of the type for 0.
 
 ### `trailingZeros`
 
@@ -416,7 +439,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function trailingZeros<T extends IntType>(a: T): i32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+How many bits are 0 below the lowest 1; the width of the type for 0.
 
 ### `rotateLeft`
 
@@ -424,7 +447,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 function rotateLeft<T extends IntType>(a: T, n: i32): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The bits of `a` moved `n` places up, those that fall off at the top brought in at the bottom. `n` counts modulo the
+width of the type, so a negative one rotates to the right.
 
 ### `rotateRight`
 
@@ -432,7 +456,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 function rotateRight<T extends IntType>(a: T, n: i32): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The bits of `a` moved `n` places down, those that fall off at the bottom brought in at the top, with `n` as in
+`rotateLeft`.
 
 ### `byteSwap`
 
@@ -440,7 +465,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function byteSwap<T extends IntType>(a: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The bytes of `a` in the opposite order; a `u8` is its own.
 
 ### `isPowerOfTwo`
 
@@ -448,7 +473,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function isPowerOfTwo<T extends IntType>(a: T): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Whether `a` is 1, 2, 4 and so on; `false` for 0 and for a negative one.
 
 ### `abs`
 
@@ -464,7 +489,8 @@ Overflow on `MIN` per 004 FR-006.
 function clamp<T extends NumType>(v: T, lo: T, hi: T): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+`lo` when `v` is below it, `hi` when `v` is above it, and `v` otherwise, a `NaN` too. When `lo` is above `hi` the result
+is `hi`.
 
 ### `bigintModPow`
 
@@ -472,7 +498,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 function bigintModPow(base: bigint, exp: bigint, mod: bigint): bigint;
 ```
 
-Constant-time-independent fast modular exponentiation.
+`base` to the power `exp`, modulo the magnitude of `mod`: from 0 up to it. Its time depends on the values, so it is not
+for secret keys. `RangeError` `ERR_DIV_ZERO` when `mod` is 0 and `ERR_BIGINT_RANGE` when `exp` is negative.
 
 ### `bigintGcd`
 
@@ -480,7 +507,7 @@ Constant-time-independent fast modular exponentiation.
 function bigintGcd(a: bigint, b: bigint): bigint;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The greatest common divisor, never negative; 0 when both are 0.
 
 ### `bigintSqrt`
 
@@ -488,7 +515,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function bigintSqrt(a: bigint): bigint;
 ```
 
-Integer square root; `RangeError` for negatives.
+The greatest integer whose square is not above `a`; `RangeError` `ERR_BIGINT_RANGE` for a negative one.
 
 ### `bigintBitLength`
 
@@ -496,7 +523,7 @@ Integer square root; `RangeError` for negatives.
 function bigintBitLength(a: bigint): i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+How many bits the magnitude of `a` has; 0 for 0.
 
 ### `bigintToBytes`
 
@@ -504,7 +531,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 function bigintToBytes(a: bigint, order?: "be" | "le"): Uint8Array;
 ```
 
-Two's complement minimal length.
+The two's complement of `a` in as few bytes as hold it with its sign: 127 is one byte and 128 is two. `order` is `"be"`
+when it is left out.
 
 ### `bigintFromBytes`
 
@@ -512,7 +540,8 @@ Two's complement minimal length.
 function bigintFromBytes(b: Uint8Array, order?: "be" | "le", signed?: boolean): bigint;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The integer of the bytes, in two's complement unless `signed` is `false`. `order` is `"be"` when it is left out. No
+bytes are 0.
 
 ### `decimal`
 
@@ -528,7 +557,10 @@ class decimal { private constructor(); }
 static from(value: string | i64 | i32 | bigint, scale?: i32): decimal;
 ```
 
-Exact; strings in plain or exponent notation; `RangeError` `ERR_DECIMAL_RANGE` beyond 28 digits.
+The exact value, with the scale it is written with, or with `scale` digits after the point: `decimal.from(5, 2)` is
+`5.00`. A string has a sign or not, digits with a point or without it, and an exponent or none; any other throws
+`SyntaxError` `ERR_NUM_PARSE`. A value that needs more than 28 digits, or more than `scale` after the point, throws
+`RangeError` `ERR_DECIMAL_RANGE`.
 
 ### `decimal.fromNumber`
 
@@ -536,7 +568,8 @@ Exact; strings in plain or exponent notation; `RangeError` `ERR_DECIMAL_RANGE` b
 static fromNumber(value: f64, scale: i32, mode?: RoundingMode): decimal;
 ```
 
-Explicit lossy conversion from a float, rounded to `scale`.
+The exact value of the float rounded to `scale` digits: `fromNumber(2.675, 2)` is `2.67`, since the float is below
+2.675. `ERR_NOT_FINITE` for `NaN` and the infinities, `ERR_DECIMAL_RANGE` when it does not fit.
 
 ### `decimal.parse`
 
@@ -544,7 +577,8 @@ Explicit lossy conversion from a float, rounded to `scale`.
 static parse(s: string): decimal;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The value of a text, with the scale that it is written with: `1.50` has 2. The notation is that of `decimal.from`.
+Throws `SyntaxError` `ERR_NUM_PARSE` or `RangeError` `ERR_DECIMAL_RANGE`.
 
 ### `decimal.tryParse`
 
@@ -552,7 +586,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 static tryParse(s: string): Result<decimal, NumError>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+What `decimal.parse` gives, or the error it throws as the error of the `Result` (D-011).
 
 ### `decimal.ZERO`
 
@@ -560,7 +594,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 static readonly ZERO: decimal;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The value 0, with scale 0.
 
 ### `decimal.ONE`
 
@@ -568,7 +602,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 static readonly ONE: decimal;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The value 1, with scale 0.
 
 ### `decimal.prototype.add`
 
@@ -576,7 +610,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 add(other: decimal): decimal;
 ```
 
-Exact; overflow throws `ERR_DECIMAL_RANGE`.
+Exact, with the greater of both scales, less the zeros at the end that do not fit. A sum of more than 28 digits throws
+`RangeError` `ERR_DECIMAL_RANGE`.
 
 ### `decimal.prototype.sub`
 
@@ -584,7 +619,7 @@ Exact; overflow throws `ERR_DECIMAL_RANGE`.
 sub(other: decimal): decimal;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Exact, as `add`.
 
 ### `decimal.prototype.mul`
 
@@ -592,7 +627,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 mul(other: decimal): decimal;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Exact: the scale is the sum of both, less the zeros at the end that do not fit; `ERR_DECIMAL_RANGE` when the product
+needs more than 28 digits.
 
 ### `decimal.prototype.div`
 
@@ -600,7 +636,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 div(other: decimal, scale?: i32, mode?: RoundingMode): decimal;
 ```
 
-Default scale 28 trimmed of trailing zeros; `ERR_DIV_ZERO`.
+The quotient rounded to `scale` digits after the point; `ERR_DECIMAL_RANGE` when it does not fit in 28 digits with them.
+Without `scale` it keeps as many as fit, up to 28 after the point, and no zeros at the end. `RangeError` `ERR_DIV_ZERO`.
 
 ### `decimal.prototype.rem`
 
@@ -608,7 +645,7 @@ Default scale 28 trimmed of trailing zeros; `ERR_DIV_ZERO`.
 rem(other: decimal): decimal;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+What the division rounded towards zero leaves, with the sign of `this`. Exact; `ERR_DIV_ZERO`.
 
 ### `decimal.prototype.neg`
 
@@ -616,7 +653,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 neg(): decimal;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The value with the opposite sign; 0 has none.
 
 ### `decimal.prototype.abs`
 
@@ -624,7 +661,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 abs(): decimal;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The value without its sign.
 
 ### `decimal.prototype.round`
 
@@ -632,7 +669,9 @@ Behaviour as described; errors carry the stable codes of this specification.
 round(scale: i32, mode?: RoundingMode): decimal;
 ```
 
-Modes `half-even` (default), `half-up`, `half-down`, `up`, `down`, `ceil`, `floor`.
+The value with `scale` digits after the point; itself when it has no more. `mode` is `"half-even"` when it is left out.
+`half-` modes round to the nearest and break a tie as they say, `up` goes away from zero, `down` towards it, `ceil` up
+and `floor` down. `scale` is 0 to 28 (`ERR_DECIMAL_RANGE`).
 
 ### `decimal.prototype.compare`
 
@@ -640,7 +679,7 @@ Modes `half-even` (default), `half-up`, `half-down`, `up`, `down`, `ceil`, `floo
 compare(other: decimal): -1 | 0 | 1;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+-1, 0 or 1 when `this` is less than `other`, equal or greater, by their values.
 
 ### `decimal.prototype.equals`
 
@@ -656,7 +695,7 @@ Numeric equality: `1.0` equals `1.00`.
 lt(other: decimal): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Whether `this` is less than `other`.
 
 ### `decimal.prototype.lte`
 
@@ -664,7 +703,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 lte(other: decimal): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Whether `this` is not greater than `other`.
 
 ### `decimal.prototype.gt`
 
@@ -672,7 +711,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 gt(other: decimal): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Whether `this` is greater than `other`.
 
 ### `decimal.prototype.gte`
 
@@ -680,7 +719,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 gte(other: decimal): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Whether `this` is not less than `other`.
 
 ### `decimal.prototype.isZero`
 
@@ -688,7 +727,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 isZero(): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Whether the value is 0, with any scale.
 
 ### `decimal.prototype.sign`
 
@@ -696,7 +735,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 sign(): -1 | 0 | 1;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+-1, 0 or 1 for a value below 0, 0 or one above it.
 
 ### `decimal.prototype.scale`
 
@@ -704,7 +743,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 readonly scale: i32;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+How many digits are after the point, the zeros at the end included.
 
 ### `decimal.prototype.toFixed`
 
@@ -712,7 +751,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 toFixed(scale: i32, mode?: RoundingMode): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The text of the value rounded to `scale` digits after the point, with zeros up to that many. `scale` is 0 to 28
+(`ERR_DECIMAL_RANGE`), and `mode` is `"half-even"` when it is left out.
 
 ### `decimal.prototype.toString`
 
@@ -736,7 +776,7 @@ Serialized as a string so no precision is lost.
 toNumber(): f64;
 ```
 
-Explicit lossy conversion.
+The number nearest to the value.
 
 ### `decimal.prototype.toI64`
 
@@ -744,7 +784,8 @@ Explicit lossy conversion.
 toI64(mode?: RoundingMode): i64;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The value rounded to an integer; `RangeError` `ERR_INT_RANGE` when an `i64` does not hold it. `mode` is `"half-even"`
+when it is left out.
 
 ### `decimal.prototype.format`
 

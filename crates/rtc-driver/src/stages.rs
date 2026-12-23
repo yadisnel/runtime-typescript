@@ -14,6 +14,7 @@ use rtc_analysis::analyze;
 use rtc_analysis::parallel::in_parallel;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
+use rtc_codegen_common::rt_lines;
 use rtc_ir::printer::print;
 use rtc_lower::{Unsupported, async_sm, inline, lower, preempt, stack_check};
 use rtc_types::File;
@@ -38,7 +39,7 @@ pub struct Driver<'a> {
 /// The objects of a program.
 #[derive(Debug)]
 pub struct Built {
-    /// One per module, in the order of the program, and the program object at the end.
+    /// One per module, in the order of the program, then the program object and the table of lines.
     pub objects: Vec<ObjectFile>,
     /// How long it took.
     pub timings: Timings,
@@ -132,6 +133,9 @@ impl Driver<'_> {
             built.damaged.extend(made.damaged);
             built.unwritten = built.unwritten.or(made.unwritten);
         }
+        let fragments: Vec<_> = built.objects.iter().map(|object| &object.lines).collect();
+        let lines = rt_lines::object(&fragments, self.options.target).map_err(BuildError::Codegen)?;
+        built.objects.push(lines);
         Ok(built)
     }
 

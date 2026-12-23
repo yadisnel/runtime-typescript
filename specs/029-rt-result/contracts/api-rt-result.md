@@ -145,7 +145,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 function all<T extends readonly Result<unknown, unknown>[]>(rs: T): Result<OkTypes<T>, ErrTypes<T>>;
 ```
 
-First error wins.
+First error wins. `OkTypes<T>` has the type of the value of each result, a tuple when `T` is one, and `ErrTypes<T>` is the
+type of any of their errors.
 
 ### `Option`
 
