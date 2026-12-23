@@ -6,6 +6,22 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: elements held by their type and the seed of the hashes (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T014 of 023 |
+| Tests | `collections/specialization` in `crates/rtc-tests/std/` and `crates/rt-abi/tests/hash_seed.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+A program of the tests can now ask for a text of its code, with a line `// @has: `. The one of T014 found that `Deque`
+kept each element in a union with `undefined`, against FR-004. It has two lists of `T` now, one for each end.
+
+`set_hash_seed` of `rt-abi` fixes the secret of the hashes of a process. With 10^5 keys prepared for a known seed, a
+search looks at more than 10 groups under that seed and at fewer than 2 under another one (SC-003). The table of
+that test is a model in Rust of the one in `std/collections/`. T013 stays open for `--seed`, because
+`rt test` does not exist yet (055 T006).
+
 ## 23-12-2026: `HashMap` and `HashSet` of `rt:collections` (023)
 
 | Item | Result |

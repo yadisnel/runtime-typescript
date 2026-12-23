@@ -536,7 +536,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 pushBack(v: T): void;
 ```
 
-Ring buffer, amortized O(1).
+Amortized O(1), as `pushFront`, `popBack` and `popFront`. Each end of the queue is that of a list of `T`, so the elements are stored by their own type (FR-004).
 
 ### `Deque.prototype.pushFront`
 

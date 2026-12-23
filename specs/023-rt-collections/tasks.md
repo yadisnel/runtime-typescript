@@ -20,7 +20,7 @@ Tests of each story come first and are seen to fail.
 - [x] T011 [US1] `std/collections/`: `Hasher`, `Comparable` (FR-001)
 - [x] T012 `crates/rtc-lower/src/hashable.rs`: generated `Hashable` and `Comparable` implementations (FR-003)
 - [ ] T013 per-process seed, `--seed` and the flooding test (FR-002, SC-003)
-- [ ] T014 `std/collections/tests/specialization.test.ts`: unboxed specialization check on generated code (FR-004)
+- [x] T014 `crates/rtc-tests/std/collections/specialization.ts`: unboxed specialization check on generated code (FR-004)
 - [x] T015 [US2] `BTreeMap` order-16 node tests (FR-005)
 - [ ] T016 per-core copies through `submitTo`, JSON and `structuredClone` support (FR-006, FR-007)
 
