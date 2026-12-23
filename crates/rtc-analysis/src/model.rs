@@ -275,6 +275,12 @@ impl<'p> Model<'p> {
         self.by_decl.get(&Node::new(info.file, info.decl)).copied().unwrap_or(current)
     }
 
+    /// Whether something assigns `symbol` after its declaration.
+    #[must_use]
+    pub fn is_assigned(&self, symbol: SymbolId) -> bool {
+        self.assigned.contains(&symbol)
+    }
+
     /// The function `symbol` belongs to; module bindings belong to the initialization of their module.
     #[must_use]
     pub fn owner(&self, symbol: SymbolId) -> Option<FunctionId> {

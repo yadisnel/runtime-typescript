@@ -1,0 +1,9 @@
+error[comptime::not-serializable]: `handler` of the result has the type `() => string`, which cannot be written in the executable
+ --> src/main.ts:1:15
+  |
+1 | const route = comptime(() => ({ path: "/", handler: () => "home" }));
+  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Return data: primitives, arrays, objects, `Map`, `Set`, `Date` or `Uint8Array`.
+
+1 error

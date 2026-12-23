@@ -150,3 +150,13 @@ fn a_misspelt_type_is_told_the_closest_one() {
         assert_eq!(messages(&format!("{types}export {declared}\n")), [want], "{declared}");
     }
 }
+
+/// `VoidFunction` is the type of every function without parameters and result. The library gives it that name, and the
+/// program that wrote the call reads the call.
+#[test]
+fn a_function_type_of_the_library_names_no_other() {
+    let text = "export const held = new WeakRef({});\nconst f: () => void = () => {};\nexport const n: number = f;\n";
+    let found = rtc_types::check(&[rtc_types::File { name: "main.ts", text }]).diagnostics;
+    let messages: Vec<&str> = found.iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(messages, ["Type '() => void' is not assignable to type 'number'."]);
+}

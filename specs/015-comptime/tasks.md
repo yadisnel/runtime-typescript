@@ -5,7 +5,7 @@
 ## Phase 1: story 1, tables at build time (P1)
 
 - [ ] T001 [US1] `crates/rtc-tests/comptime/`: primes table, file reading, capture errors, non-serializable results, thrown errors; fail first (FR-001, FR-002, FR-008)
-- [ ] T002 [US1] `crates/rtc-comptime/src/find.rs` and `check.rs` (FR-001, FR-002)
+- [x] T002 [US1] `crates/rtc-comptime/src/find.rs` and `check.rs` (FR-001, FR-002)
 - [ ] T003 [US1] `crates/rtc-comptime/src/worker.rs`: worker program built with Cranelift for the host (FR-003)
 - [ ] T004 [US1] `crates/rtc-comptime/src/serialize.rs`: results to read-only constants (FR-006)
 - [ ] T005 [US1] `crates/rtc-comptime/tests/`: removal of comptime-only functions, symbol test (FR-007, SC-003)
