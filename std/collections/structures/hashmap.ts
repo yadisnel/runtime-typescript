@@ -1,6 +1,5 @@
 import { elementAt, firstPlaces, putAt } from "../native.ts";
 import { checkCount } from "./bounds.ts";
-import { hashOf } from "./hashing.ts";
 import { FromLast, Table } from "./table.ts";
 
 /** A map by the value of its keys: two objects with the same properties are one key. */
@@ -39,12 +38,12 @@ export class HashMap<K, V> extends Table<K> {
 
   /** Gives `k` the value `v`, and returns the one it had. */
   set(k: K, v: V): V | undefined {
-    return this.put(k, hashOf(k), v);
+    return this.put(k, this.hashOfNew(k), v);
   }
 
   /** Gives `k` what `f` makes of the value it has. */
   update(k: K, f: (v: V | undefined) => V): V {
-    const hash = hashOf(k);
+    const hash = this.hashOfNew(k);
     const place = this.search(k, hash);
     const value = f(place < 0 ? undefined : elementAt(this.held, place));
     // `f` may have changed the map.
@@ -54,7 +53,7 @@ export class HashMap<K, V> extends Table<K> {
 
   /** The value of `k`, which gets the one of `f` when it has none. */
   getOrInsert(k: K, f: () => V): V {
-    const hash = hashOf(k);
+    const hash = this.hashOfNew(k);
     const place = this.search(k, hash);
     if (place >= 0) {
       return elementAt(this.held, place);
@@ -133,7 +132,7 @@ export class HashMap<K, V> extends Table<K> {
   }
 
   private placeOf(k: K): i64 {
-    return this.search(k, hashOf(k));
+    return this.search(k, this.hashOf(k));
   }
 
   private put(k: K, hash: i64, v: V): V | undefined {

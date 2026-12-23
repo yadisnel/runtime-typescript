@@ -12,12 +12,25 @@ publish.workspace = true
 io = false
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rtc-analysis = { path = "../rtc-analysis" }
+rtc-codegen-common = { path = "../rtc-codegen-common" }
+rtc-codegen-harness = { path = "../rtc-codegen-harness" }
+rtc-ir = { path = "../rtc-ir" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-types = { path = "../rtc-types" }
 
 [dev-dependencies]
+rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
+rtc-lower = { path = "../rtc-lower" }
+rtc-resolve = { path = "../rtc-resolve" }
 rtc-syntax = { path = "../rtc-syntax" }
 
 [lints]
 workspace = true
+
+# A process runs one program, so the test runs itself for each of them (`harness = false`).
+[[test]]
+name = "programs"
+path = "tests/programs/main.rs"
+harness = false

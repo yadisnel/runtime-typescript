@@ -12,6 +12,8 @@ use rtc_swc::common::Span;
 use rtc_types::File;
 use rtc_types::ir::SymbolId;
 
+pub use comptime::{Call as ComptimeCall, Evaluated, PREPARE};
+
 mod alloc;
 mod arena_check;
 mod array_reads;
@@ -32,6 +34,7 @@ mod class_env;
 mod classes;
 mod closures;
 mod comparable;
+mod comptime;
 mod construct;
 mod context;
 mod convert;
@@ -138,13 +141,21 @@ pub struct Lowered {
     pub unsupported: Vec<Unsupported>,
     /// The calls that [`inline::run`] inlines.
     pub inlined: inline::Marks,
+    /// The functions that give what the calls of `comptime` give.
+    pub evaluated: Vec<Evaluated>,
 }
 
 /// Lowers the program that `analysis` is of, the checked program of `files`, which has no errors.
 #[must_use]
 pub fn lower(analysis: Analysis<'_>, files: &[File<'_>], options: Options) -> Lowered {
+    lower_with(analysis, files, options, &[])
+}
+
+/// The same for a program with `calls` of `comptime`: each one calls a function of its own, which the build runs.
+#[must_use]
+pub fn lower_with(analysis: Analysis<'_>, files: &[File<'_>], options: Options, calls: &[ComptimeCall]) -> Lowered {
     let program = analysis.model.program;
     let declared = program.symbols.iter().enumerate();
     let symbols: HashMap<(usize, Span), SymbolId> = declared.map(|(id, s)| ((s.file, s.decl), id)).collect();
-    modules::lower(analysis, files, options, &symbols)
+    modules::lower(analysis, files, (options, calls), &symbols)
 }

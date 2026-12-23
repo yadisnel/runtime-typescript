@@ -113,27 +113,30 @@ impl FunctionCx<'_, '_> {
     /// Gives a name of the function a place, without a value.
     pub fn open(&mut self, ident: &Ident) -> Lower<SymbolId> {
         let symbol = self.cx.declared(ident)?;
-        if !self.is_local(symbol) {
-            return Ok(symbol);
+        if self.is_local(symbol) {
+            self.open_symbol(symbol, ident.span)?;
         }
-        let ty = self.cx.symbol_type(symbol, ident.span)?;
+        Ok(symbol)
+    }
+
+    /// The same for a variable of a function by its symbol.
+    pub fn open_symbol(&mut self, symbol: SymbolId, span: Span) -> Lower<()> {
+        let ty = self.cx.symbol_type(symbol, span)?;
         let known = self.places.get(&symbol).copied();
         let place = if let Some(cell) = self.cx.captures.cells.get(&symbol).copied() {
             let shape = self.cx.cell_type(ty, cell.late);
-            let region = self.cx.region_of_cell(symbol, ident.span)?;
+            let region = self.cx.region_of_cell(symbol, span)?;
             let object = self.alloc(shape.clone(), region);
             // The block can run again: its variables are the same, with a new cell.
             let var = if let Some(Place::Cell { cell, .. }) = known { cell } else { self.body.var(shape) };
             self.body.set(var, object);
             Place::Cell { cell: var, late: cell.late }
         } else {
-            {
-                let ty = self.cx.held_type(symbol, ty);
-                known.unwrap_or_else(|| Place::Value(self.body.var(ty)))
-            }
+            let ty = self.cx.held_type(symbol, ty);
+            known.unwrap_or_else(|| Place::Value(self.body.var(ty)))
         };
         self.places.insert(symbol, place);
-        Ok(symbol)
+        Ok(())
     }
 
     /// Gives a declared name its first value.

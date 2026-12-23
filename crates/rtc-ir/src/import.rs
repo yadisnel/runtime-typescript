@@ -3,13 +3,24 @@
 
 use std::collections::HashMap;
 
-use rtc_ir::{Declaration, Function, Global, Module, Op, Shape, Signature, Slot, Span, Type, Vtable};
+use crate::{
+    Constant, ConstantObject, Declaration, Field, Function, Global, Module, Op, RuntimeFunction, Shape, Signature,
+    Slot, Span, Type, Vtable,
+};
 
-use crate::ssa::index;
+fn index(count: usize) -> u32 {
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+/// `ty`, a type of `from`, with the numbers of `to`.
+pub fn ty(from: &Module, to: &mut Module, ty: &Type) -> Type {
+    Import::new(from, to).ty(ty)
+}
 
 /// `function`, a function of `from`, with the numbers of `to`.
-pub(super) fn function(from: &Module, to: &mut Module, mut function: Function) -> Function {
-    let mut import = Import { from, to, shapes: HashMap::new(), unions: HashMap::new(), vtables: HashMap::new() };
+#[must_use]
+pub fn function(from: &Module, to: &mut Module, mut function: Function) -> Function {
+    let mut import = Import::new(from, to);
     for param in function.params.iter_mut().chain(function.blocks.iter_mut().flat_map(|block| &mut block.params)) {
         param.ty = import.ty(&param.ty);
     }
@@ -35,7 +46,11 @@ struct Import<'m> {
     vtables: HashMap<u32, u32>,
 }
 
-impl Import<'_> {
+impl<'m> Import<'m> {
+    fn new(from: &'m Module, to: &'m mut Module) -> Self {
+        Self { from, to, shapes: HashMap::new(), unions: HashMap::new(), vtables: HashMap::new() }
+    }
+
     fn span(&mut self, span: Span) -> Span {
         let name = &self.from.files[span.file as usize];
         let known = self.to.files.iter().position(|file| file == name);
@@ -78,7 +93,7 @@ impl Import<'_> {
         let new = index(self.to.shapes.len());
         self.shapes.insert(id, new);
         self.to.shapes.push(Shape { name: shape.name.clone(), extends, vtable: None, fields: Vec::new() });
-        let fields = shape.fields.iter().map(|field| rtc_ir::Field { ty: self.ty(&field.ty), ..field.clone() });
+        let fields = shape.fields.iter().map(|field| Field { ty: self.ty(&field.ty), ..field.clone() });
         let fields = fields.collect();
         let vtable = shape.vtable.map(|vtable| self.vtable(vtable));
         let made = &mut self.to.shapes[new as usize];
@@ -88,7 +103,7 @@ impl Import<'_> {
 
     /// Whether `other`, a shape of the target, is `shape`.
     fn is_same(&self, shape: &Shape, other: &Shape) -> bool {
-        let alike = |(a, b): (&rtc_ir::Field, &rtc_ir::Field)| {
+        let alike = |(a, b): (&Field, &Field)| {
             a.name == b.name && a.optional == b.optional && self.from.identity(&a.ty) == self.to.identity(&b.ty)
         };
         shape.name == other.name
@@ -155,10 +170,18 @@ impl Import<'_> {
         }))
     }
 
+    /// The same objects, of the types of the target.
+    fn constant(&mut self, id: u32) -> u32 {
+        let objects = &self.from.constants[id as usize].objects;
+        let objects = objects.iter().map(|o| ConstantObject { ty: self.ty(&o.ty), items: o.items.clone() }).collect();
+        self.to.constants.push(Constant { objects });
+        index(self.to.constants.len() - 1)
+    }
+
     fn runtime(&mut self, name: &str) {
         if self.to.runtime_function(name).is_none() {
             let function = self.from.runtime_function(name).cloned();
-            let function = function.map(|f| rtc_ir::RuntimeFunction { signature: self.signature(&f.signature), ..f });
+            let function = function.map(|f| RuntimeFunction { signature: self.signature(&f.signature), ..f });
             self.to.runtime.extend(function);
         }
     }
@@ -171,6 +194,7 @@ impl Import<'_> {
             Op::LoadGlobal(global) | Op::StoreGlobal { global, .. } => *global = self.global(*global),
             Op::Call { function, .. } | Op::MakeClosure { function, .. } => self.declare(function),
             Op::PromiseWait { resume, .. } => self.declare(resume),
+            Op::LoadConstant(constant) => *constant = self.constant(*constant),
             Op::CallRuntime { function, .. } => self.runtime(function),
             _ => {}
         }

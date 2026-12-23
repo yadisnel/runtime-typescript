@@ -679,12 +679,13 @@ The decision that makes an experimental module stable (040 FR-014) has this form
 - Context: the tests of a back end have to run what it generates, before the linker of 013 exists and also on a Mac,
   whose system does not run ELF files. Reading a relocatable object, copying its sections to executable memory and
   calling them needs `unsafe`, which the constitution allows in `rt-engine`, `rt-gc`, `rt-abi` and where a decision says.
-- Decision: `crates/rtc-codegen-harness` does it, for the tests of 012 and 052 only: no crate depends on it outside
-  `[dev-dependencies]`, and `check-deps` lets it hold `unsafe`. It applies the relocations of the same ELF objects that
+- Decision: `crates/rtc-codegen-harness` does it, for the tests of 012 and 052 and for the worker of `comptime` (015),
+  which runs what it compiled for the machine of the build: `rtc-comptime` depends on it, and any other crate has it only
+  in `[dev-dependencies]`. `check-deps` lets it hold `unsafe`. It applies the relocations of the same ELF objects that
   the linker takes, gives the runtime functions of `rt-abi` as symbols, registers the unwind tables and resolves the
   thread-local symbols of one thread. It runs the code of the architecture of the machine: x86_64 and aarch64 on Linux,
   aarch64 on a Mac.
-- Affects: 012, 052
+- Affects: 012, 015, 052
 
 ## D-065. What `rt-link` takes from `wild`
 

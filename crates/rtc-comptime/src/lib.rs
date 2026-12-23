@@ -1,6 +1,11 @@
-//! Compile-time evaluation (015): the calls of `comptime` in a program, and what they may take and give.
+//! Compile-time evaluation (015): the calls of `comptime` in a program, what they may take and give, the program that
+//! runs them in the build, and their results as constants of the executable.
 
 #![forbid(unsafe_code)]
 
 pub mod check;
+pub mod embed;
 pub mod find;
+pub mod serialize;
+pub mod trim;
+pub mod worker;

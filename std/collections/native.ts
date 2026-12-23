@@ -16,8 +16,15 @@ export declare function firstPlaces<T>(values: T[], length: i64): void;
 export declare function listWith<T>(capacity: i64): T[];
 /** The same value, of a type that the caller has proved. */
 export declare function retyped<T, U>(value: T): U;
+/** The secret of the hashes of a new table: 0 is that of the process. A program that a build runs has 1, that of the
+ * tables it leaves in the executable, which any process knows. */
+export declare function hashSecret(): number;
 /** A number of 32 bits for a key, by what its declared type has. `own` gives that of an object of `Hashable`. */
-export declare function keyHash<K>(key: K, own: (part: Hashable) => number): number;
+export declare function keyHash<K>(
+  key: K,
+  own: (part: Hashable, secret: number) => number,
+  secret: number,
+): number;
 /** Whether two values are the same key, by the same rules. */
 export declare function isSameKey<K>(
   one: K,
@@ -35,9 +42,9 @@ export declare function naturalOrder<T>(
   none: () => i32,
 ): i32;
 /** The hash of a whole number. */
-export declare function integerHash(value: i64): number;
+export declare function integerHash(value: i64, secret: number): number;
 /** The hash of several parts: that of the ones already read, and that of the next one. */
-export declare function hashJoin(before: number, part: number): number;
+export declare function hashJoin(before: number, part: number, secret: number): number;
 /** The whole part of a number. */
 export declare function wholeOf(value: number): i64;
 /** The same value, or 0 for -0: the key that a table keeps for it. */

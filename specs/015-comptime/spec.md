@@ -47,8 +47,11 @@ Acceptance scenarios:
   other `comptime` results; anything else is `comptime::capture`.
 - **FR-002**: The result type must be serializable (`contracts/serializable.md`); otherwise `comptime::not-serializable`
   naming the offending field type.
-- **FR-003**: The compiler compiles the transitive closure of `f` with Cranelift for the host, links it with the host
-  runtime into a `comptime` worker program, cached by the hash of its inputs (018).
+- **FR-003**: The compiler compiles the transitive closure of `f` with Cranelift for the host, and a child process of the
+  compiler loads the objects in memory with the runtime it already has and runs them (D-064). Of the statements of a
+  module of the program run only the declarations that `f` reaches: that of each variable it reads, of each class it uses
+  and what these need in turn. Any other statement, such as a call that fills a map after its declaration, does not run.
+  A variable whose declaration uses `await` has no value there: `comptime::capture`.
 - **FR-004**: The worker runs as a child process with: Landlock read access only to the declared paths (project
   `[comptime] read`, package `rt.toml` `[comptime] read` relative to the package root) and to the toolchain's `std/`; no
   write access; a seccomp filter that denies network system calls and process creation; `RLIMIT_AS` of
@@ -59,8 +62,9 @@ Acceptance scenarios:
   `rt:crypto` hashing, `rt:time` formatting with a fixed clock (`SOURCE_DATE_EPOCH`) and `Math.random` with a fixed seed
   are available; `fetch`, `rt:net`, `rt:http` client, `rt:sql`, write functions of `rt:fs` and `Date.now` of the real
   clock throw `comptime::denied-*` errors.
-- **FR-006**: The result is serialized by the generated serializer of its type and embedded as read-only data with
-  immortal headers (011 FR-010), with strings precomputed (004 FR-015).
+- **FR-006**: The result is written by the type of each of its objects as a constant of the IR, and embedded as read-only
+  data with immortal headers (011 FR-010), with strings precomputed (004 FR-015). The tables of its collections use the
+  secret of hashes that every process knows (010 `contracts/api-rt-abi-hashes.md`).
 - **FR-007**: The functions reachable only from `comptime` closures are removed from the executable (008 FR-010).
 - **FR-008**: Errors thrown in `comptime` become build errors with the `comptime::threw` code, the error message and
   the TypeScript stack.

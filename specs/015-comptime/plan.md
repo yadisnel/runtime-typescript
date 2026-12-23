@@ -4,8 +4,8 @@
 
 ## Summary
 
-`rtc-comptime` finds `comptime` calls in the typed IR, checks captures and result types, builds the worker program with
-Cranelift, runs it confined, deserializes the results and hands them to the lowering as constants. The confinement code
+`rtc-comptime` finds `comptime` calls in the checked program, checks captures and result types, builds the worker program with
+Cranelift, runs it confined and puts the results in the IR of the program as constants. The confinement code
 lives in `rt-cli/src/sandbox.rs` (Landlock, seccomp, rlimits).
 
 ## Technical context
@@ -31,7 +31,7 @@ lives in `rt-cli/src/sandbox.rs` (Landlock, seccomp, rlimits).
 ## Structure
 
 ```text
-crates/rtc-comptime/src/{lib.rs, find.rs, check.rs, worker.rs, serialize.rs, cache.rs}
+crates/rtc-comptime/src/{lib.rs, find.rs, check.rs, trim.rs, worker.rs, serialize.rs, embed.rs, cache.rs}
 crates/rt-cli/src/sandbox.rs
 std/comptime/ (the fixed clock, seeded random and denial shims)
 ```

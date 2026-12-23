@@ -111,7 +111,8 @@ impl Constant {
 impl Module {
     /// Whether a value of type `ty` can be an object made as `made`: one of the same type, of a subclass, or any one
     /// when the type does not tell.
-    fn holds(&self, made: &Type, ty: &Type) -> bool {
+    #[must_use]
+    pub fn holds(&self, made: &Type, ty: &Type) -> bool {
         if made == ty || *ty == Type::Ptr || self.is_iterable(ty) {
             return true;
         }

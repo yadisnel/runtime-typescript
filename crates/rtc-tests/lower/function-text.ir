@@ -189,11 +189,11 @@ fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) 
 block0:
     v0 = iconst.i1 1 span(13:1)
     store_global 0, v0
-    v1 = iconst.i1 1 span(189:1)
+    v1 = iconst.i1 1 span(207:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(216:8)
+    v2 = iconst.i1 1 span(234:8)
     store_global 2, v2
-    v3 = iconst.i1 1 span(357:8)
+    v3 = iconst.i1 1 span(375:8)
     store_global 3, v3
     return span(4:1)
 }
@@ -256,7 +256,7 @@ file "rt:lang/globals.ts"
 union 0 = closure<() -> void> | str
 declare @"rt:lang/symbol.ts#toString"(symbol) -> str
 
-fn @"rt:lang/globals.ts#String<string | VoidFunction>"(v0: union<0>) -> str span("rt:lang/globals.ts":60:8) {
+fn @"rt:lang/globals.ts#String<string | (() => void)>"(v0: union<0>) -> str span("rt:lang/globals.ts":60:8) {
     local value v0
 block0:
     v1 = iconst.i1 0 span(61:10)
@@ -392,7 +392,7 @@ union 3 = closure<() -> void> | str
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<2>) -> str
-declare @"rt:lang/globals.ts#String<string | VoidFunction>"(union<3>) -> str
+declare @"rt:lang/globals.ts#String<string | (() => void)>"(union<3>) -> str
 runtime rt_bigint_to_string(bigint, i32, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_value_is_array(ptr) -> i8 nothrow
@@ -611,7 +611,7 @@ block3(v9: union<3>):
     v19 = make_union 0, 1, v18
     v20 = call @main.ts#shown(v19)
     array_push v11, v20 span(11:10)
-    v21 = call @"rt:lang/globals.ts#String<string | VoidFunction>"(v9) span(11:37)
+    v21 = call @"rt:lang/globals.ts#String<string | (() => void)>"(v9) span(11:37)
     array_push v11, v21 span(11:10)
     v22 = strconst "a" span(11:59)
     v23 = make_union 0, 5, v22 span(11:53)

@@ -37,7 +37,8 @@ pub struct Problem {
     pub refused: Refused,
 }
 
-/// The collections of the language, whose objects are written when what they hold is.
+/// The collections of the language, whose objects are written when what they hold is. They find an object by its address,
+/// which is another one in each process, so an object is no key of theirs.
 const COLLECTIONS: [&str; 2] = ["Map", "Set"];
 /// The other objects of the language that are written. The rest hold what only a running program has.
 const VALUES: [&str; 2] = ["Date", "Uint8Array"];
@@ -51,6 +52,9 @@ pub fn captures(model: &Model<'_>, site: &Site<'_>, sites: &[Site<'_>]) -> Vec<P
     let inside = inside(model, function);
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
+    if uses_this(model, function) {
+        out.push(Problem { node: site.node, refused: Refused::Capture { name: Some("this".to_owned()) } });
+    }
     for (symbol, span) in inside.iter().flat_map(|id| names(&model.uses[*id])) {
         if seen.insert(symbol) && !is_known(model, symbol, &inside, sites) {
             let name = Some(model.program.symbols[symbol].name.clone());
@@ -68,6 +72,13 @@ fn inside(model: &Model<'_>, function: FunctionId) -> BTreeSet<FunctionId> {
         parents.into_iter().any(|parent| parent == function)
     };
     (0..model.functions.len()).filter(|id| is_inside(*id)).collect()
+}
+
+/// Whether an arrow function, or one written in it, uses the `this` or the `super` of the code around it.
+fn uses_this(model: &Model<'_>, id: FunctionId) -> bool {
+    let is_arrow = |id: FunctionId| model.functions[id].kind == FunctionKind::Arrow;
+    let mut within = (id + 1..model.functions.len()).filter(|f| model.functions[*f].parent == Some(id));
+    is_arrow(id) && (model.uses[id].uses_this || within.any(|f| uses_this(model, f)))
 }
 
 /// The names a function uses, each with where when it is read as a value.
@@ -112,7 +123,8 @@ impl Walk<'_> {
         }
         if let Some((name, arguments)) = self.program.library_interface(ty) {
             return if COLLECTIONS.contains(&name) {
-                self.all(&arguments, |_| path.to_owned())
+                let key = arguments.first().filter(|key| self.has_identity(**key));
+                key.map(|key| (path.to_owned(), *key)).or_else(|| self.all(&arguments, |_| path.to_owned()))
             } else {
                 (!VALUES.contains(&name)).then(|| (path.to_owned(), ty))
             };
@@ -131,6 +143,16 @@ impl Walk<'_> {
             Type::Object { calls, .. } if !calls.is_empty() => Some((path.to_owned(), ty)),
             Type::Object { .. } => self.properties(opened, path),
             _ => None,
+        }
+    }
+
+    /// Whether a value of type `ty` may be an object, which is the same only as itself.
+    fn has_identity(&mut self, ty: TypeId) -> bool {
+        let opened = self.program.types.expand(ty);
+        match self.program.types.get(opened).clone() {
+            Type::Array { .. } | Type::Tuple { .. } | Type::Object { .. } | Type::Intersection(_) => true,
+            Type::Union(members) => members.iter().any(|member| self.has_identity(*member)),
+            _ => false,
         }
     }
 

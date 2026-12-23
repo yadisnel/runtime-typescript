@@ -514,7 +514,14 @@ dependencies = [
 name = "rtc-comptime"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
+ "rtc-codegen-harness",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-resolve",
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
