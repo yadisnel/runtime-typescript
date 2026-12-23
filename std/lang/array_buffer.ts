@@ -2,7 +2,7 @@
 // share, and its length is the `byteLength` of the buffer (010 `contracts/layouts.md`): what makes the buffer shorter,
 // or leaves it without bytes, is seen by each view.
 
-import { bytesCopy, bytesLength, bytesNew, bytesResize, bytesTake, integer } from "./native.ts";
+import { bytesCopy, bytesLength, bytesNew, bytesResize, bytesTake, type Handle, integer } from "./native.ts";
 
 /** The greatest index of ECMAScript. */
 export const MAX_INDEX = 9007199254740991;
@@ -40,7 +40,7 @@ export function position(index: number, length: number): number {
 }
 
 /** Bytes with room for `room`, the first `length` of them in use and zero. */
-function newBytes(length: number, room: number): object {
+function newBytes(length: number, room: number): Handle {
   if (room > MAX_BYTES) {
     throw outOfRange("Array buffer allocation failed");
   }
@@ -53,7 +53,7 @@ function newBytes(length: number, room: number): object {
 export abstract class View {}
 
 export class ArrayBuffer {
-  #bytes: object;
+  #bytes: Handle;
   #room: number;
   #isResizable: boolean;
   #isDetached: boolean = false;
@@ -74,12 +74,12 @@ export class ArrayBuffer {
   }
 
   /** The bytes of `buffer`, for its views. No program can name this member. */
-  static bytesOf$(buffer: ArrayBuffer): object {
+  static bytesOf$(buffer: ArrayBuffer): Handle {
     return buffer.#bytes;
   }
 
   /** A buffer with `bytes`. No program can name this member. */
-  static withBytes$(bytes: object): ArrayBuffer {
+  static withBytes$(bytes: Handle): ArrayBuffer {
     const buffer = new ArrayBuffer(0);
     buffer.#bytes = bytes;
     buffer.#room = bytesLength(bytes);

@@ -42,7 +42,8 @@ impl FunctionCx<'_, '_> {
         if ty == Type::Ptr {
             let mut objects = Vec::new();
             for receiver in receivers {
-                if self.cx.value_type(*receiver, span)? == Type::Ptr {
+                let ty = self.cx.value_type(*receiver, span)?;
+                if self.cx.members(&ty).contains(&Type::Ptr) {
                     objects.push(*receiver);
                 }
             }

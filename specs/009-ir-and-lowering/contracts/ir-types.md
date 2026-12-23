@@ -37,6 +37,9 @@ A value of type `unknown` is a union with a member for each way to hold a value:
 | i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function
 of the source has: `typeof` tells it, and nothing calls it.
 
+A value of type `object` is the union of the last two, `closure<(rawptr) -> void> | ptr`: a function is an `object` too.
+An interface that only gives a name to an array type, `interface Row extends Array<string> {}`, is that `array<T>`.
+
 A type whose only property is a required `[Symbol.iterator]` is a `struct<N>` whose shape is named `@iterable.` and the
 type of its values. A value of the type is an object of that shape or any other object with an iterator, and
 `instance_of` tells which. An object of the shape stands for an array, a tuple or a string, and its fields are the value

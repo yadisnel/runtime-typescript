@@ -72,6 +72,8 @@ pub(crate) const OF_EVERY_ARRAY: [&str; 38] = [
     "with",
     "toLocaleString",
 ];
+/// The members that every function has (ECMA-262 §20.2.3 and §20.2.4).
+const OF_EVERY_FUNCTION: [&str; 7] = ["length", "name", "apply", "bind", "call", "arguments", "caller"];
 
 /// The key on the left of `in`.
 enum Key {
@@ -288,7 +290,8 @@ impl FunctionCx<'_, '_> {
     fn has_key(&mut self, object: Value, key: &Key, of: (&[TypeId], Span)) -> Lower<Value> {
         match self.ty(object) {
             Type::Union(_) => self.per_member(object, &Type::I1, |f, inner, member| {
-                if member.is_object() { f.has_key(inner, key, of).map(Some) } else { Ok(None) }
+                let has_keys = member.is_object() || matches!(member, Type::Closure(_));
+                if has_keys { f.has_key(inner, key, of).map(Some) } else { Ok(None) }
             }),
             Type::Array(_) => {
                 let length = self.length(object);
@@ -300,8 +303,19 @@ impl FunctionCx<'_, '_> {
                 self.has_index(size, key, of.1)
             }
             Type::Struct(_) | Type::Ptr => self.object_has_key(object, key, of),
+            Type::Closure(_) => Ok(self.function_has_key(key)),
             ty => self.fail(of.1, format!("`in` on a value of type {ty}")),
         }
+    }
+
+    fn function_has_key(&mut self, key: &Key) -> Value {
+        let (join, out) = self.join(Type::I1);
+        self.known_keys(key, &OF_EVERY_FUNCTION, join);
+        self.known_keys(key, &OF_EVERY_OBJECT, join);
+        let none = self.boolean(false);
+        self.body.jump_with(join, none);
+        self.body.go_to(join);
+        out
     }
 
     /// Whether `key` is `name`; none when the program writes another one.

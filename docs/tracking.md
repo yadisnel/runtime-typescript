@@ -6,6 +6,25 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: interfaces over arrays, and functions as an `object` (009, 003, 007)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None |
+| Tests | `array-interfaces` and `functions-as-objects` in `crates/rtc-tests/std/` print what Node prints; `strict::array-property` has its cases in `crates/rtc-types/tests/strict.rs`, `strict/rejected/` and `catalogue/` |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+`interface Row extends Array<string> {}` is the array type itself once the checker ends. One that adds a property is
+`strict::array-property`, because a value of it could only be made with a cast.
+
+### Defects found and fixed in the cycle
+
+- A write at an index of such an interface, its methods and its elements did not compile.
+- A function given where `object` is asked for did not compile. An `object` is now a union of an object and a function
+  in the IR. What the library keeps for itself, the bytes of a buffer and the weak cells, has the type `Handle` and stays
+  one pointer.
+- The lowering read past the fields of a shape when an object of the frame and one of another shape met in a union.
+
 ## 23-12-2026: weak references (019, 011, 010)
 
 | Item | Result |
