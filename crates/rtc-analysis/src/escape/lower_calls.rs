@@ -77,14 +77,6 @@ impl<'p> Lower<'_, 'p> {
         Some(result)
     }
 
-    /// The value of the function that `callee` names, when it captures something.
-    fn named_environment(&mut self, callee: &'p Expr) -> Option<Var> {
-        match self.model.named(self.file, callee) {
-            Some(Named::Function(id)) if self.facts.has_environment(id) => self.expr(callee),
-            _ => None,
-        }
-    }
-
     /// The arguments of the function of a tagged template.
     fn tagged_arguments(&mut self, tagged: &'p TaggedTpl) -> Vec<Argument> {
         // The strings come first: a frozen array made once.
@@ -93,6 +85,14 @@ impl<'p> Lower<'_, 'p> {
             arguments.extend(self.argument(expr, false));
         }
         arguments
+    }
+
+    /// The value of the function that `callee` names, when it captures something.
+    fn named_environment(&mut self, callee: &'p Expr) -> Option<Var> {
+        match self.model.named(self.file, callee) {
+            Some(Named::Function(id)) if self.facts.has_environment(id) => self.expr(callee),
+            _ => None,
+        }
     }
 
     /// Whether the code of the call may make the text, in place of the function.
@@ -451,7 +451,7 @@ impl<'p> Lower<'_, 'p> {
         }
         let (this, thrown) = (Some(object), self.thrown);
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees, this, arguments, rest: None, named: None, result, thrown, join }));
+        self.push(Op::Call(CallOp { callees, this, named: None, arguments, rest: None, result, thrown, join }));
     }
 
     /// Calls the methods of the program that `name`, a member the language calls by itself, is on `this`.

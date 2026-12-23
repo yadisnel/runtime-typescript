@@ -582,7 +582,8 @@ mod tests {
         let of_text = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md");
         let of_symbols = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md");
         let of_cells = include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md");
-        let contracts = [contract, of_text, of_symbols, of_cells];
+        let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
+        let contracts = [contract, of_text, of_symbols, of_cells, of_turns];
         for entry in ENTRIES {
             let mut lines = contracts.iter().flat_map(|contract| contract.lines());
             let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));
