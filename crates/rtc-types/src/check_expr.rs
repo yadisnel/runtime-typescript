@@ -2514,7 +2514,7 @@ fn is_value(prop: &Prop) -> bool {
 }
 
 /// What `properties` say of the property `name` of a value: the property itself, or the index signature that takes it.
-fn wanted_property<'p>(properties: &'p [Property], name: &str) -> Option<&'p Property> {
+pub(crate) fn wanted_property<'p>(properties: &'p [Property], name: &str) -> Option<&'p Property> {
     let find = |key: &str| properties.iter().find(|p| p.name == key);
     let numeric = || if name.parse::<f64>().is_ok() { find(crate::intern::NUMBER_INDEX_KEY) } else { None };
     find(name).or_else(numeric).or_else(|| find(crate::intern::STRING_INDEX_KEY))
