@@ -1240,6 +1240,15 @@ extern "C-unwind" fn rt_cast_fail(expected: *mut u8) -> !;
 
 Throws `TypeError` `ERR_BAD_CAST`, for a cast to some members of a union; `expected` is a string with the type.
 
+### `rt_group_fail`
+
+```rust
+extern "C-unwind" fn rt_group_fail(group: i64) -> !;
+```
+
+Throws `TypeError` `ERR_BAD_CAST`, for a group of a match that took no part in it where a text is asked for (JD-057).
+The message has the number of the group; `group` is negative when the code does not know it.
+
 ### `rt_property_type_fail`
 
 ```rust

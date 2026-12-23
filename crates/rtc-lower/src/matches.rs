@@ -2,7 +2,7 @@
 //! (010 `contracts/layouts.md`). Only a read of one of them looks at the object.
 
 use rtc_analysis::escape::Region;
-use rtc_ir::{Type, Value};
+use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::Span;
 use rtc_types::intern::{Type as Checked, TypeId, well_known};
 
@@ -75,7 +75,45 @@ impl FunctionCx<'_, '_> {
     /// `value`, a group of a match, for a `ty`: it throws when it took no part and `ty` is a text (JD-057).
     pub fn group_as(&mut self, value: Value, ty: &Type) -> Value {
         let from = self.ty(value);
-        if self.cx.is_group_as_text(&from, ty) { self.taken(value, ty, true) } else { value }
+        if !self.cx.is_group_as_text(&from, ty) {
+            return value;
+        }
+        self.groups.entry(value).or_insert(None);
+        self.taken(value, ty, true)
+    }
+
+    /// Notes that `value` was read from a place of a list, for the error of a group that took no part.
+    pub fn read_at(&mut self, value: Value, (list, at): (Value, Value)) {
+        if self.cx.members(&self.ty(value)) == [Type::Str, Type::Undefined] {
+            self.groups.insert(value, Some((list, at)));
+        }
+    }
+
+    /// The same for the parameters `values` of a function that the members of an array call: the place comes after the
+    /// element, and then the array.
+    pub fn read_by_member(&mut self, values: &[Value]) {
+        for given in values.windows(3) {
+            let [value, at, list] = given else { continue };
+            let is_list = self.ty(*list) == Type::array(self.ty(*value));
+            if is_list && self.ty(*at) == Type::F64 && self.cx.members(&self.ty(*value)) == [Type::Str, Type::Undefined]
+            {
+                let at = self.whole(*at);
+                self.groups.insert(*value, Some((*list, at)));
+            }
+        }
+    }
+
+    /// Throws the error of a group that took no part, read from a place of a list if the code knows which.
+    pub fn is_no_group(&mut self, read: Option<(Value, Value)>) {
+        let group = match read {
+            Some((list, at)) => {
+                let list = self.cast(list, &Type::Ptr);
+                self.call_runtime("rt_group_place", vec![list, at])
+            }
+            None => self.int(Type::I64, -1),
+        };
+        self.call_runtime("rt_group_fail", vec![group]);
+        self.body.end(Op::Unreachable);
     }
 
     /// The groups of `list`, a match, in a new list of texts as a `target`.
@@ -88,6 +126,7 @@ impl FunctionCx<'_, '_> {
         let texts = self.new_array(&text, length, Region::Heap);
         self.each_below(length, |f, at| {
             let group = f.element(list, at, held);
+            f.read_at(group, (list, at));
             f.append_value(texts, group, span)
         })?;
         self.convert(texts, target, span)

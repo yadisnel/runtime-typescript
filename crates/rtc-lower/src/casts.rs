@@ -136,7 +136,10 @@ impl FunctionCx<'_, '_> {
         let is_refused = self.holds(value, |member| wrong.contains(member));
         self.body.branch(is_refused, refused, next);
         self.body.go_to(refused);
-        self.is_no(&shown);
+        match self.groups.get(&value).copied() {
+            Some(at) if self.cx.is_group_as_text(&source, ty) => self.is_no_group(at),
+            _ => self.is_no(&shown),
+        }
         self.body.go_to(next);
         value
     }

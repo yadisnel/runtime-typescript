@@ -43,6 +43,9 @@ of `replace` may now name the groups, which was what 019 T010 waited for.
 pointer more, to the object with `index`, `input`, `groups` and `indices`; the other arrays cost what they did. The
 tables of a literal pattern are made when the program is compiled.
 
+The error of a group that took no part (JD-057) has its number: "The group 2 took no part in the match". The places of a
+copy, as `m.slice(2)`, are not those of the match, so its error is "A group of the match took no part".
+
 ### Defects found and fixed in the cycle
 
 - `RegExpStringIterator` and `RegExpIndicesArray` were declared twice in the files of the library, so the result of

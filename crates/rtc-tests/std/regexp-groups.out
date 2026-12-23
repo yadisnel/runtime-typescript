@@ -1,10 +1,13 @@
 ab+a+b
-TypeError The value is not of the type 'string'
+TypeError The group 1 took no part in the match: `m[1]` and `m.at(1)` give it as `undefined`
 ABAB
-TypeError The value is not of the type 'string'
+TypeError The group 1 took no part in the match: `m[1]` and `m.at(1)` give it as `undefined`
 ab-a-b
-TypeError The value is not of the type 'string'
-TypeError The value is not of the type 'string'
+TypeError The group 1 took no part in the match: `m[1]` and `m.at(1)` give it as `undefined`
+TypeError The group 1 took no part in the match: `m[1]` and `m.at(1)` give it as `undefined`
+TypeError The group 2 took no part in the match: `m[2]` and `m.at(2)` give it as `undefined`
+TypeError A group of the match took no part: `m[i]` and `m.at(i)` give it as `undefined`
+TypeError The group 2 took no part in the match: `m[2]` and `m.at(2)` give it as `undefined`
 one two three
 undefined b
 b//b

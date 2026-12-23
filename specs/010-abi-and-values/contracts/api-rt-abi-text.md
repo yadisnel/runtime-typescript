@@ -146,6 +146,15 @@ extern "C-unwind" fn rt_match_list(list: *mut u8, record: *mut u8, region: u8) -
 What `RegExp.prototype.exec` gives: an array with the elements of `list`, which nothing uses after the call, and the
 object `record`, with the properties that an array lacks (`layouts.md`).
 
+### `rt_group_place`
+
+```rust
+unsafe extern "C" fn rt_group_place(list: *mut u8, at: i64) -> i64;
+```
+
+Gives `at` when `list` is the array of a match, whose places are the numbers of the groups, and -1 for any other array,
+as the one that `slice` gives. `rt_group_fail` takes the result.
+
 ### `rt_match_record`
 
 ```rust

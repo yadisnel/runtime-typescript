@@ -149,6 +149,9 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub scope: Option<Scope>,
     /// The tuples and the empty arrays of literals that nothing else has yet, with where they go.
     pub fresh: HashMap<Value, rtc_analysis::escape::Region>,
+    /// The values that a group of a match may be, each with the list it was read from and its place there, if the code
+    /// knows them.
+    pub groups: HashMap<Value, Option<(Value, Value)>>,
     /// The objects that are no list: those of a literal, and those that a question to the runtime found to be none, in
     /// the code that runs then.
     pub no_lists: HashSet<Value>,
@@ -298,6 +301,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             this: None,
             scope: None,
             fresh: HashMap::new(),
+            groups: HashMap::new(),
             no_lists: HashSet::new(),
         }
     }

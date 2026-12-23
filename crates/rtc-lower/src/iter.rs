@@ -51,6 +51,7 @@ impl FunctionCx<'_, '_> {
         match &ty {
             Type::Array(element) => self.each_index(source, 0, |f, at, next, exit| {
                 let value = f.element(source, at, element);
+                f.read_at(value, (source, at));
                 let types = f.cx.element_types(types, 0);
                 body(f, value, &types, next, exit)
             }),

@@ -119,6 +119,7 @@ impl FunctionCx<'_, '_> {
                 }
                 let inner = f.captured(0);
                 let inner = f.cast(inner, &ty);
+                f.read_by_member(params);
                 let given = f.rearranged(params, (to, from), span)?;
                 let args = f.passed(&given, &from.params, span)?;
                 let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());

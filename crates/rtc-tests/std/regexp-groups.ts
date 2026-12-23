@@ -30,6 +30,19 @@ export function run(): string {
     }
     return all;
   }));
+  const third = /(a)(x)?(b)?/.exec("a") ?? whole;
+  out.push(textOf(() => joined(third)), textOf(() => third.slice(2).join("+")));
+  out.push(textOf(() => {
+    let all = "";
+    third.forEach((part) => {
+      if (all.length > 0) {
+        all += part.toUpperCase();
+      } else {
+        all = part.toUpperCase();
+      }
+    });
+    return all;
+  }));
   const words: string[] = "one two".match(/\w+/g) ?? [];
   words.push("three");
   out.push(words.join(" "), `${partial[1]} ${partial[2]}`, partial.join("/"));
