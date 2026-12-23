@@ -20,6 +20,7 @@ use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
 use crate::body::{Body, to};
 use crate::captures::{Captures, names};
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
+use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
 use crate::{Lowered, Options, functions};
@@ -238,7 +239,12 @@ impl ModuleCx<'_> {
         if function.cx.shared.model.waits_at_top(module.file) {
             function.wait_in(module.ast.span)?;
         }
-        function.items(&module.ast.body, module)?;
+        let stmts = module.ast.body.iter().filter_map(|item| match item {
+            ModuleItem::Stmt(stmt) => Some(stmt),
+            ModuleItem::ModuleDecl(_) => None,
+        });
+        let waits = function.waits_of(stmts);
+        function.items(&module.ast.body, module, waits)?;
         function.body.end(Op::Return(None));
         let done = function.finish(module.ast.span)?;
         self.out.functions.insert(position, done);
@@ -248,10 +254,10 @@ impl ModuleCx<'_> {
 
 impl FunctionCx<'_, '_> {
     /// The statements `items` of the module; what follows a `using` runs before it disposes of its value.
-    fn items(&mut self, items: &[ModuleItem], module: &ModuleIr) -> Lower<()> {
+    fn items(&mut self, items: &[ModuleItem], module: &ModuleIr, waits: Option<Waits>) -> Lower<()> {
         for (at, item) in items.iter().enumerate() {
             if let ModuleItem::Stmt(Stmt::Decl(Decl::Using(using))) = item {
-                return self.using(using, &|f| f.items(&items[at + 1..], module));
+                return self.using(using, waits, &|f, waits| f.items(&items[at + 1..], module, waits));
             }
             self.item(item, module)?;
         }

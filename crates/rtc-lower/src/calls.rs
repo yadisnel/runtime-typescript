@@ -15,6 +15,7 @@ use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
+use crate::integers::is_number;
 use crate::math::{CONVERSIONS, OPERATIONS};
 use crate::runtime;
 
@@ -140,14 +141,9 @@ impl FunctionCx<'_, '_> {
             ("listedLength" | "listedAt", [source, ..]) => {
                 self.listed_part(source, args.get(1).copied(), arguments.span)?
             }
-            ("flatInto", [target, value, depth]) => {
-                let target = self.expr(target)?;
-                let value = self.expr(value)?;
-                let depth = self.expr(depth)?;
-                let depth = self.whole(depth);
-                self.flat_into(target, value, depth, arguments.span)?;
-                self.undefined()
-            }
+            ("keyHash" | "isSameKey", args) => self.about_key(args, arguments.span)?,
+            ("naturalOrder", args) => self.natural_order(args, arguments.span)?,
+            ("flatInto", [target, value, depth]) => self.flattened([target, value, depth], arguments.span)?,
             (
                 "pendingPromise" | "fulfilPromise" | "rejectPromise" | "promiseOf" | "adoptPromise" | "followersOf"
                 | "forward" | "detached" | "listOf",
@@ -156,6 +152,9 @@ impl FunctionCx<'_, '_> {
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
             _ if crate::weak::OPERATIONS.contains(&name) => self.weak_operation(name, &args, arguments.span)?,
+            _ if crate::num_intrinsics::OPERATIONS.contains(&name) => {
+                self.num_operation(name, &args, arguments.span)?
+            }
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
             _ => match self.over_bytes(name, &args, arguments.span)? {
                 Some(value) => value,
@@ -163,6 +162,16 @@ impl FunctionCx<'_, '_> {
             },
         };
         Ok(Some(value))
+    }
+
+    /// The call `flatInto(target, value, depth)` at `span`.
+    fn flattened(&mut self, [target, value, depth]: [&Expr; 3], span: Span) -> Lower<Value> {
+        let target = self.expr(target)?;
+        let value = self.expr(value)?;
+        let depth = self.expr(depth)?;
+        let depth = self.whole(depth);
+        self.flat_into(target, value, depth, span)?;
+        Ok(self.undefined())
     }
 
     /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
@@ -185,6 +194,12 @@ impl FunctionCx<'_, '_> {
         let target = self.cx.given(span).get(1).copied();
         let target = target.map(|ty| self.cx.value_type(ty, span)).transpose()?;
         let target = target.unwrap_or_else(|| self.ty(value));
+        // Between two integers of a width, the same bits.
+        let source = self.ty(value);
+        let bits = source.int_bits().filter(|_| is_number(&source) && is_number(&target));
+        if bits.is_some() && bits == target.int_bits() {
+            return Ok(self.widened(value, &target));
+        }
         // A value of no type that the target takes is on a path that nothing takes.
         let source = self.cx.members(&self.ty(value));
         if !source.iter().any(|member| self.cx.fits(member, &target)) {
@@ -221,7 +236,7 @@ impl FunctionCx<'_, '_> {
         }
         let given = self.call_runtime(function, values);
         let value = match self.ty(given) {
-            Type::I64 | Type::I32 => self.as_number(given),
+            Type::I64 | Type::I32 if !runtime::gives_integers(function) => self.as_number(given),
             Type::I8 => {
                 let zero = self.int(Type::I8, 0);
                 self.compare(IntCond::Ne, given, zero)

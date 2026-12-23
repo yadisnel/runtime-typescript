@@ -10,6 +10,8 @@ use rtc_analysis::analyze;
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
+use rtc_ir::Program;
+use rtc_ir::printer::print;
 use rtc_lower::{Options, async_sm, inline, lower, preempt, stack_check};
 use rtc_resolve::entries::{Entries, Entry, EntryKind};
 use rtc_resolve::graph::{GraphModule, build};
@@ -53,9 +55,10 @@ pub fn abort(text: &str) -> Option<&str> {
     text.lines().next().and_then(|line| line.strip_prefix("// @aborts: "))
 }
 
-/// Whether the output of the program at `path` is that of each build, so it runs in both.
+/// Whether the program at `path` runs in both builds: one of `overflow`, or one with an output of its own in a release
+/// build.
 pub fn has_two_builds(path: &Path) -> bool {
-    path.parent().is_some_and(|folder| folder.ends_with("overflow"))
+    path.parent().is_some_and(|folder| folder.ends_with("overflow")) || path.with_extension("release.out").is_file()
 }
 
 /// The program of `files` with the types of the environment.
@@ -129,6 +132,18 @@ fn parts(text: &str) -> (Vec<(String, String)>, Option<Vec<GraphModule>>) {
     (all.collect(), Some(modules))
 }
 
+/// Looks in the code of the program for the text of each of its lines `// @has: `.
+fn has_what_it_says(text: &str, program: &Program) {
+    let mut asked = text.lines().filter_map(|line| line.strip_prefix("// @has: ")).peekable();
+    if asked.peek().is_none() {
+        return;
+    }
+    let code: String = program.modules.iter().map(print).collect();
+    for part in asked {
+        assert!(code.contains(part), "the code does not have `{part}`");
+    }
+}
+
 pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let (parts, modules) = parts(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
@@ -152,6 +167,7 @@ pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let lowered = lower(analysis, &inputs, Options { release });
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
+    has_what_it_says(text, &program);
     inline::run(&mut program, &lowered.inlined);
     async_sm::split(&mut program);
     preempt::add(&mut program);

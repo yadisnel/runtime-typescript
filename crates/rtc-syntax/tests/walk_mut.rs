@@ -37,7 +37,7 @@ a?.[102]; a?.b(103); (a?.b)(104);
 async function* h() { await 105; yield 106; for await (const j of 107) 108; }
 enum E { F = 109 }
 namespace N.M { 110; }
-using u = 111;
+using u = 111; for (using v = 113; 114; 115) 116;
 export default 112;
 ";
 
@@ -187,4 +187,34 @@ fn each_private_name_is_met_inside_its_class() {
     let expected = "-2#a -2#b -1#c C1#d C1#e C1#f C1#g C1#h N1.I1#i N1#j";
     assert_eq!(names.found.join(" "), expected);
     assert!(names.around.is_empty());
+}
+
+/// Takes out each statement that is a number, and counts the expressions met.
+#[derive(Default)]
+struct WithoutNumbers {
+    statements: usize,
+    expressions: usize,
+}
+
+impl Change for WithoutNumbers {
+    fn expr(&mut self, _expr: &mut Expr) {
+        self.expressions += 1;
+    }
+
+    fn before_statement(&mut self, stmt: &mut Stmt) {
+        self.statements += 1;
+        if matches!(stmt, Stmt::Expr(statement) if matches!(&*statement.expr, Expr::Lit(_))) {
+            *stmt = Stmt::Empty(EmptyStmt { span: DUMMY_SP });
+        }
+    }
+}
+
+#[test]
+fn a_statement_is_changed_before_its_parts() {
+    let text = "1; a; function f() { 2; b; } { 3; c; }";
+    let mut module = parse_file(text.as_bytes(), FileKind::Ts).program.expect("the text parses");
+    let mut change = WithoutNumbers::default();
+    change_module(&mut module, &mut change);
+    // The numbers are gone when the parts are walked.
+    assert_eq!((change.statements, change.expressions), (8, 3));
 }

@@ -181,6 +181,9 @@ impl FunctionCx<'_, '_> {
 
     /// `value`, which is a `target`, as one: an array of a wider element is the array that it was made as.
     fn told(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+        if self.fresh.contains_key(&value) {
+            return self.convert(value, target, span);
+        }
         let source = self.ty(value);
         let members = self.cx.members(&source);
         let has_lists = self.cx.members(target).iter().any(|ty| matches!(ty, Type::Array(_)));

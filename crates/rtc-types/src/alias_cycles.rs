@@ -4,7 +4,7 @@
 //! being resolved, and everything between the two ends of a cycle has a circular type.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_swc::ast::{
     Decl, Expr, Pat, TsConditionalType, TsEntityName, TsIndexedAccessType, TsInterfaceDecl, TsLit, TsMappedType,
@@ -128,7 +128,7 @@ fn alias_params(params: Option<&TsTypeParamDecl>) -> impl Iterator<Item = &TsTyp
 
 /// The parameters of an alias inside its own declaration.
 fn open(alias: &TsTypeAliasDecl) -> Env<'_> {
-    Rc::new(alias_params(alias.type_params.as_deref()).map(|p| (&*p.name.sym, Bound::Open)).collect())
+    Arc::new(alias_params(alias.type_params.as_deref()).map(|p| (&*p.name.sym, Bound::Open)).collect())
 }
 
 /// The type an element of a tuple is written with.
@@ -167,11 +167,11 @@ impl<'a> Resolution<'_, 'a> {
             return false;
         }
         self.depth += 1;
-        self.stack.push(Step { target, at, name: name.to_owned(), env: Rc::clone(env), circular: false });
+        self.stack.push(Step { target, at, name: name.to_owned(), env: Arc::clone(env), circular: false });
         resolve(self);
         let circular = self.stack.pop().is_some_and(|step| step.circular);
         self.depth -= 1;
-        self.done.push((target, at, name.to_owned(), Rc::clone(env), circular));
+        self.done.push((target, at, name.to_owned(), Arc::clone(env), circular));
         circular
     }
 
@@ -387,7 +387,7 @@ impl<'a> Resolution<'_, 'a> {
 
     /// Keeps that the type arguments of `ty` were read with it: nothing waits for them.
     fn arguments_known(&mut self, ty: &TsType, env: &Env<'a>) {
-        self.done.push((Target::Arguments, ty.span(), String::new(), Rc::clone(env), false));
+        self.done.push((Target::Arguments, ty.span(), String::new(), Arc::clone(env), false));
     }
 
     /// The type arguments of an array, a tuple or a reference, when its members are used: TS4109 or TS4110 when they
@@ -481,7 +481,7 @@ impl<'a> Resolution<'_, 'a> {
                     Some(_) => return Vec::new(),
                     None => {}
                 }
-                let Some(alias) = self.aliases.get(name).copied() else { return vec![(ty, Rc::clone(env))] };
+                let Some(alias) = self.aliases.get(name).copied() else { return vec![(ty, Arc::clone(env))] };
                 if self.alias(name) || self.stack.iter().any(|s| s.target == Target::Alias && s.at == alias.id.span) {
                     return Vec::new();
                 }
@@ -512,7 +512,7 @@ impl<'a> Resolution<'_, 'a> {
                 _ => Vec::new(),
             },
             TsType::TsArrayType(_) | TsType::TsTupleType(_) | TsType::TsTypeLit(_) | TsType::TsMappedType(_) => {
-                vec![(ty, Rc::clone(env))]
+                vec![(ty, Arc::clone(env))]
             }
             _ => Vec::new(),
         }
@@ -562,7 +562,7 @@ impl<'a> Resolution<'_, 'a> {
         let Some(template) = mapped.type_ann.as_deref() else { return };
         let mut inner = env.as_ref().clone();
         inner.push((&mapped.type_param.name.sym, Bound::Key(name.to_owned())));
-        let inner: Env<'a> = Rc::new(inner);
+        let inner: Env<'a> = Arc::new(inner);
         let before = self.done.len();
         let circular =
             self.step(Target::MappedProperty, (mapped.span, name), env, |r| r.read(template, &inner, Place::Inside));
@@ -608,16 +608,16 @@ impl<'a> Resolution<'_, 'a> {
     fn elements(&mut self, ty: &'a TsType, index: &'a TsType, env: &Env<'a>) -> Vec<(&'a TsType, Env<'a>)> {
         let names = index_names(index, env);
         match ty {
-            TsType::TsArrayType(array) => vec![(&array.elem_type, Rc::clone(env))],
+            TsType::TsArrayType(array) => vec![(&array.elem_type, Arc::clone(env))],
             TsType::TsTupleType(tuple) => {
                 let chosen = |i: usize| names.is_empty() || names.contains(&i.to_string());
                 let elements = tuple.elem_types.iter().enumerate().filter(|(i, _)| chosen(*i));
-                elements.map(|(_, e)| (element_type(e), Rc::clone(env))).collect()
+                elements.map(|(_, e)| (element_type(e), Arc::clone(env))).collect()
             }
             _ => {
                 let found: Vec<&'a TsType> =
                     names.iter().flat_map(|name| self.property(ty, name)).map(|(annotation, _)| annotation).collect();
-                found.into_iter().map(|annotation| (annotation, Rc::clone(env))).collect()
+                found.into_iter().map(|annotation| (annotation, Arc::clone(env))).collect()
             }
         }
     }

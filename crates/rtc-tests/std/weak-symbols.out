@@ -1,5 +1,7 @@
-one two undefined true
-true false false
-true true false false
-second true
-1 2 undefined
+first second known false
+true false false true
+true true true false false
+true false
+true one
+true false
+1 2 3

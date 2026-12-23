@@ -29,4 +29,5 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::fallthrough` | 7029 | A `case` clause falls through to the next |
 | `type::await-non-promise` | 1308, 2801 | `await` misuse |
 | `type::jsx` | 2604, 2786, 2769 | Invalid JSX element or props |
+| `type::not-hashable` | none | A key of `HashMap` or `HashSet` whose type does not say when two are the same; an error of rt |
 | `type::other` | any other | The official message, for rare errors |

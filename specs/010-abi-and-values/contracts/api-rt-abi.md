@@ -13,7 +13,8 @@ from one string give that same string when it is the result and lives long enoug
 index may build the index of the string in the heap, which can run a collection.
 
 The functions of `rt:text` are in [their own contract](api-rt-abi-text.md), with the rules above, as are
-[those of symbols](api-rt-abi-symbols.md) and [those of promises and turns](api-rt-abi-turns.md).
+[those of symbols](api-rt-abi-symbols.md), [those of the hashes of keys](api-rt-abi-hashes.md) and
+[those of promises and turns](api-rt-abi-turns.md).
 
 Before the first call on a core the runtime makes its heap (`Heap::init_core`) and calls `rt_abi::start_core`.
 
@@ -353,39 +354,6 @@ extern "C-unwind" fn rt_locale_checked(tag: *mut u8) -> *mut u8;
 ```
 
 `tag` itself. One that the grammar of ECMA-402 does not have throws `RangeError` `ERR_LOCALE`.
-
-### `rt_string_hash`
-
-```rust
-extern "C" fn rt_string_hash(s: *mut u8) -> i32;
-```
-
-The hash of `s` as the key of a `Map` or a `Set`, from 0 to 2^31 - 1. It is of its text, with a secret that each process
-picks, so nobody outside can prepare many keys with the same hash. The three functions below use that secret too.
-
-### `rt_number_hash`
-
-```rust
-extern "C" fn rt_number_hash(number: f64) -> i32;
-```
-
-The same for a number: 0 and -0 have one hash, and so does every `NaN`.
-
-### `rt_bigint_hash`
-
-```rust
-extern "C" fn rt_bigint_hash(value: u64) -> i32;
-```
-
-The same for a `bigint`, by its value.
-
-### `rt_object_hash`
-
-```rust
-extern "C" fn rt_object_hash(object: *mut u8) -> i32;
-```
-
-The same for an object, by its address, which the collector does not change.
 
 ### `rt_string_buffer_new`
 
@@ -904,7 +872,7 @@ The logarithm in base 2.
 extern "C" fn rt_math_random() -> f64;
 ```
 
-A number from 0 up to 1. Each core has its own generator, with a seed of the operating system.
+A number from 0 up to 1, with 53 bits. Each core has its own xoshiro256** generator, with a seed of the operating system (JD-013).
 
 ### `rt_math_sin`
 
@@ -1090,6 +1058,14 @@ extern "C-unwind" fn rt_bigint_from_string(text: *mut u8, region: u8) -> u64;
 
 `BigInt(text)`. A text that is no integer throws `SyntaxError` `ERR_BIGINT_SYNTAX`; one of more than 2^20 bits,
 `RangeError` `ERR_BIGINT_RANGE`.
+
+### `rt_bigint_low`
+
+```rust
+extern "C" fn rt_bigint_low(a: u64) -> i64;
+```
+
+The low 64 bits of `a` in two's complement.
 
 ### `rt_bigint_to_number`
 

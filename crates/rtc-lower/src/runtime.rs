@@ -26,6 +26,11 @@ const fn of_bytes(name: &'static str, params: &'static [Type], ret: Type) -> Ent
     Entry { name, params, ret, safepoint: false, nothrow: true }
 }
 
+/// A function that may throw an error, which it makes in the heap.
+const fn throwing(name: &'static str, params: &'static [Type], ret: Type) -> Entry {
+    Entry { name, params, ret, safepoint: true, nothrow: false }
+}
+
 /// A function that gives the text of a number.
 const fn text_of_number(name: &'static str) -> Entry {
     Entry { name, params: &[Type::F64, Type::I32, Type::I8], ret: Type::Str, safepoint: true, nothrow: false }
@@ -361,6 +366,7 @@ const ENTRIES: &[Entry] = &[
         safepoint: false,
         nothrow: true,
     },
+    Entry { name: "rt_bigint_low", params: &[Type::BigInt], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_bigint_to_number", params: &[Type::BigInt], ret: Type::F64, safepoint: false, nothrow: true },
     Entry {
         name: "rt_bigint_compare",
@@ -376,6 +382,21 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    throwing("rt_decimal_add", &[Type::Decimal, Type::Decimal], Type::Decimal),
+    of_numbers("rt_decimal_compare", &[Type::Decimal, Type::Decimal], Type::I32),
+    throwing("rt_decimal_divide", &[Type::Decimal, Type::Decimal, Type::I32, Type::I32], Type::Decimal),
+    of_numbers("rt_decimal_from_long", &[Type::I64], Type::Decimal),
+    throwing("rt_decimal_from_number", &[Type::F64, Type::I32, Type::I32], Type::Decimal),
+    throwing("rt_decimal_multiply", &[Type::Decimal, Type::Decimal], Type::Decimal),
+    of_numbers("rt_decimal_negate", &[Type::Decimal], Type::Decimal),
+    throwing("rt_decimal_parse", &[Type::Str], Type::Decimal),
+    throwing("rt_decimal_remainder", &[Type::Decimal, Type::Decimal], Type::Decimal),
+    throwing("rt_decimal_round", &[Type::Decimal, Type::I32, Type::I32], Type::Decimal),
+    of_numbers("rt_decimal_scale", &[Type::Decimal], Type::I32),
+    throwing("rt_decimal_to_long", &[Type::Decimal, Type::I32], Type::I64),
+    of_numbers("rt_decimal_to_number", &[Type::Decimal], Type::F64),
+    throwing("rt_decimal_to_string", &[Type::Decimal, Type::I8], Type::Str),
+    throwing("rt_decimal_with_scale", &[Type::Decimal, Type::I32], Type::Decimal),
     Entry {
         name: "rt_weak_new",
         params: &[Type::Ptr, Type::Ptr, Type::Ptr],
@@ -417,6 +438,8 @@ const ENTRIES: &[Entry] = &[
     of_bytes("rt_bytes_from_hex", &[Type::Ptr, Type::Str], Type::I64),
     Entry { name: "rt_string_hash", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_integer_hash", params: &[Type::I64], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_hash_join", params: &[Type::I32, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_bigint_hash", params: &[Type::BigInt], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_symbol_new", params: &[Type::Ptr], ret: Type::Symbol, safepoint: true, nothrow: false },
     Entry { name: "rt_symbol_known", params: &[Type::I32], ret: Type::Symbol, safepoint: false, nothrow: true },
@@ -560,6 +583,11 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
     ENTRIES.iter().find(|entry| entry.name == snake).map(|entry| (entry.name, entry.params))
 }
 
+/// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
+pub(crate) fn gives_integers(name: &str) -> bool {
+    name == "rt_bigint_low" || name.starts_with("rt_decimal_")
+}
+
 /// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
 pub(crate) fn gives_numbers(name: &str) -> bool {
     matches!(name, "rt_regex_matches" | "rt_regex_split")
@@ -593,9 +621,11 @@ mod tests {
         let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
         let of_text = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md");
         let of_symbols = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md");
+        let of_hashes = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-hashes.md");
         let of_cells = include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md");
         let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
-        let contracts = [contract, of_text, of_symbols, of_cells, of_turns];
+        let of_decimals = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md");
+        let contracts = [contract, of_text, of_symbols, of_hashes, of_cells, of_turns, of_decimals];
         for entry in ENTRIES {
             let mut lines = contracts.iter().flat_map(|contract| contract.lines());
             let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));

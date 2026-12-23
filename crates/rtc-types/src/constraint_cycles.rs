@@ -3,7 +3,7 @@
 //! type; an object, an array or a `keyof` ends the search.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_swc::ast::{Decl, Module, TsType, TsTypeAliasDecl, TsTypeParamDecl};
 use rtc_swc::common::{Span, Spanned};
@@ -113,7 +113,7 @@ impl Checker {
         let constrained = params.params.iter().filter_map(|p| Some((&*p.name.sym, p.constraint.as_deref()?)));
         let mut walk =
             Constraints { aliases, params: constrained.collect(), stack: Vec::new(), circular: Vec::new(), depth: 0 };
-        let env: Env<'a> = Rc::default();
+        let env: Env<'a> = Arc::default();
         for (name, constraint) in walk.params.clone() {
             walk.constraint(name, constraint, &env);
         }

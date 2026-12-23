@@ -5,6 +5,7 @@ shape 1 Point3 extends 0 { x: f64, name: str, note?: str, z: f64 }
 shape 2 Animal vtable 0 { age: i32 }
 shape 3 Env { count: i64 }
 union 0 = str | f64 | undefined
+union 1 = i32 | null
 vtable 0 { speak(struct<2>, i32) -> str = @speak, move(struct<2>) -> void = abstract }
 global 0 @total: f64
 global 1 extern @other.name: str
@@ -54,6 +55,14 @@ block0:
     v23 = icmp.ule v0, v0
     v24 = fcmp.ne v1, v1
     v25 = idiv.wrapping.unsigned v0, v0
+    v26 = rotl v0, v0
+    v27 = popcnt v0
+    v28 = clz v0
+    v29 = ctz v0
+    v30 = bswap v0
+    v31 = iadd.or_null 1, v0, v0
+    v32 = isub.or_null.unsigned 1, v0, v0
+    v33 = imul.or_null 1, v0, v0
     return
 }
 

@@ -85,6 +85,10 @@ the error table of 010, with the trace in the hidden field `@trace`, which `rt_e
 
 `this` as a type never reaches the IR: 007 puts the class in its place.
 
+A property that a program gives to a function (`f.name = value` in the scope that declares `f`) is a variable called
+`f.name`. The first statement that gives it declares it (JD-056). One that only ever holds a declared function is that
+function, so a call of it is direct. A function seen through a type with properties is a closure without them.
+
 A method read as a value is the closure `Class.method.@value`, which has no object: called, it throws `TypeError`
 `ERR_NULL_ASSERTION` when the method uses `this`. A class used as a value is the closure `Class.@new`.
 
@@ -93,9 +97,9 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Family | Instructions |
 | --- | --- |
 | Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `bytesconst`, `null`, `undefined` |
-| Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
+| Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are; `iadd.or_null`, `isub.or_null` and `imul.or_null` give a union of the type and `null`, which is `null` when the result does not fit |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
-| Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
+| Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`, `rotl`, `popcnt`, `clz`, `ctz`, `bswap`; the count of a shift or of a rotation is taken modulo the width |
 | Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, one closure type to another, or the bits of an integer as another of its width, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
 | Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `alloc_beside`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |

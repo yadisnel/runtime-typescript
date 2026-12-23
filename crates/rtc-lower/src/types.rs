@@ -11,6 +11,9 @@ use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
 use crate::ssa::index;
 
+/// The only property of the type that `std/num/native.ts` gives to the bits of a `decimal`.
+const DIGITS_KEY: &str = "digits$";
+
 /// The last `own` type arguments of `env`.
 fn own_arguments(env: &Env, own: usize) -> Vec<TypeId> {
     env[env.len() - own..].iter().map(|(_, ty)| *ty).collect()
@@ -152,18 +155,20 @@ impl ModuleCx<'_> {
                 self.check_functions(&members, &stored, span)?;
                 self.union(&stored)
             }
-            Checked::Object { properties, calls } if properties.is_empty() && !calls.is_empty() => {
+            // The properties of a function live apart from it.
+            Checked::Object { calls, .. } if !calls.is_empty() => {
                 self.naming_itself(id, span, |cx| Ok(Type::Closure(Box::new(cx.signature(&cx.joined(&calls), span)?))))?
             }
             // A function is an `object` too.
             Checked::NonPrimitive => self.union(&[Type::Ptr, any_closure()]),
             // A value is stored as the part that says how: the primitive of `string & { tag: 1 }`.
             Checked::Intersection(members) => self.stored_part(&members, span)?,
-            Checked::Object { properties, calls } if calls.is_empty() => {
+            Checked::Object { properties, .. } => {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {
                     // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
                     [] => self.unknown(),
+                    [only] if only.name == DIGITS_KEY => Type::Decimal,
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
                     _ => self.naming_itself(id, span, |cx| {
                         Ok(cx.view_type(id, &properties, span)?.unwrap_or_else(|| cx.object_type(id)))
@@ -481,7 +486,8 @@ impl ModuleCx<'_> {
 
 /// The ways to hold a value whose type is not known.
 fn unknown_members() -> [Type; 9] {
-    [Type::I1, Type::F64, Type::Str, Type::BigInt, Type::Symbol, Type::Ptr, any_closure(), Type::Null, Type::Undefined]
+    use Type::{BigInt, F64, I1, Null, Ptr, Str, Symbol, Undefined};
+    [I1, F64, Str, BigInt, Symbol, Ptr, any_closure(), Null, Undefined]
 }
 
 /// The type of a function in a value whose type is not known.

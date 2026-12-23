@@ -4,12 +4,13 @@
 
 ## Summary
 
-The module is TypeScript over intrinsics the compiler lowers to native instructions; `decimal` arithmetic is TypeScript over 128-bit integer helpers in `rt-abi`.
+The module is TypeScript over intrinsics the compiler lowers to native instructions; `decimal` is a class whose arithmetic is in
+`rt-abi`, in Rust over 128-bit integers.
 
 ## Technical context
 
 - Language: rt TypeScript and Rust intrinsics.
-- Testing: unit tests, decimal test cases, generated-code checks.
+- Testing: programs of `crates/rtc-tests/std/num/`, operations on decimals, generated-code checks.
 
 ## Constitution check
 
@@ -29,9 +30,11 @@ The module is TypeScript over intrinsics the compiler lowers to native instructi
 ## Structure
 
 ```text
-std/num/{mod.ts, convert.ts, ops.ts, decimal.ts, bigint.ts, tests/}
+std/num/{mod.ts, convert.ts, parse.ts, ops.ts, decimal.ts, bigint.ts, errors.ts, types.ts, native.ts}
 crates/rtc-lower/src/num_intrinsics.rs
-crates/rt-abi/src/decimal.rs
+crates/rt-abi/src/{decimal.rs, decimal_math.rs, decimal_entry.rs, wide.rs}
+crates/rtc-tests/std/num/
+crates/rt-abi/tests/{decimal.rs, data/}
 ```
 
 ## Performance budget

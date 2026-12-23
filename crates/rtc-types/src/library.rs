@@ -2,7 +2,7 @@
 //! first time a program names something it declares. Their types and values are what a name no scope of the program
 //! binds stands for.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_swc::ast::{Decl, Expr, Ident, MemberProp, Module, ModuleItem, Pat, Stmt};
 use rtc_syntax::parse::{FileKind, parse_file};
@@ -55,13 +55,13 @@ const LATER: &[(&str, &str, &str)] =
 
 thread_local! {
     /// The parsed declarations, shared by the checkers of a thread.
-    static MODULES: [std::cell::OnceCell<Rc<Module>>; FILES] = const { [const { std::cell::OnceCell::new() }; FILES] };
+    static MODULES: [std::cell::OnceCell<Arc<Module>>; FILES] = const { [const { std::cell::OnceCell::new() }; FILES] };
 }
 
 /// The parsed declarations of a file of the library.
-fn module(file: usize) -> Rc<Module> {
-    let parse = || Rc::new(parse_file(TEXTS[file].as_bytes(), FileKind::Dts).program.expect("the library parses"));
-    MODULES.with(|modules| Rc::clone(modules[file].get_or_init(parse)))
+fn module(file: usize) -> Arc<Module> {
+    let parse = || Arc::new(parse_file(TEXTS[file].as_bytes(), FileKind::Dts).program.expect("the library parses"));
+    MODULES.with(|modules| Arc::clone(modules[file].get_or_init(parse)))
 }
 
 /// The names the library's declarations declare, sorted, each with the file that declares it.

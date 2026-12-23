@@ -212,6 +212,7 @@ impl Checker {
         }
         if kind == SymbolKind::Const && binding.type_ann.is_none() {
             self.declared.widening_consts.insert(index);
+            self.record_const_object(declarator, index);
         }
         if kind == SymbolKind::Const
             && let Some((_, init)) = constant_of(declarator)

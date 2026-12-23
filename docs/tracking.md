@@ -41,6 +41,35 @@ the cases.
 `Intl.Segmenter` splits by the rules of UAX #29. ICU also has dictionaries for Chinese, Japanese and Thai, which join
 several signs in one word; rt gives each sign of those scripts on its own (JD-053).
 
+## 23-12-2026: the symbols of `Symbol.for` (019)
+
+`Symbol.for` and `Symbol.keyFor` compile (T021). The table of a core is in `std/lang/symbol_registry.ts`, which a program
+has when it uses one of the two or a weak collection. `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` throw
+`TypeError` for those symbols, with the messages of Node. `crates/rtc-tests/std/registered-symbols.ts` has the output of
+Node. Linux, x86-64, Miri and the coverage are not checked.
+
+## 23-12-2026: `rt:num` (022)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 022 T001 to T011 and T013, 010 T038 |
+| Open tasks | 022 T012 needs `comptime` (015); T014 is the coverage; T015, `decimal.prototype.format`, needs `Intl.NumberFormat` (019) |
+| Tests | The programs of `crates/rtc-tests/std/num/`, `bigint-comparisons` and `inherited-members`; `crates/rt-abi/tests/decimal.rs`; `native_integers` in `rtc-codegen-cranelift` reads the machine-independent code of the sums; `bigint-comparisons` and `numeric-orders` in the corpus of types, recorded with tsc |
+| Measured | 300 000 random operations on decimals give what the `decimal` module of Python gives |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+An `add` of two `i32` compiles to one instruction, and a test of its result for `null` to a branch on the overflow
+flag. The cases of IBM for decimals were run and are not in the repository, since they have no license that allows it.
+
+### Defects found and fixed in the cycle
+
+- After `if (a === 0n) return`, the checker took `a` for a value of no type, and the code that followed ended the
+  process.
+- `<` between a `T extends number` and a `bigint` was an error of types.
+- The test of an optional number for `null` built its tag before it compared it. It reads the tag that is there.
+- A member of a value of type `Readonly<Uint8Array>` or `Readonly<Date>` ended the process: an object was admitted by a
+  type only when its class declared `toLocaleString`, which each object inherits.
+
 ## 23-12-2026: the first blocks of an arena (011)
 
 | Item | Result |
@@ -89,6 +118,25 @@ about 20, so 64 and 128 cannot be told apart. Linux, x86_64 and an idle machine 
 A loop that concatenates 10 bytes 7,150 times ended in `ERR_OUT_OF_MEMORY` in the test harness. The collector is not
 at fault: those strings are in the arena, which is freed when the request ends, and their copies add up to 255 MiB of the
 256 MiB that the harness gives.
+
+## 23-12-2026: the properties of functions, and symbols as weak keys (009, 019)
+
+`f.name = value` in the scope that declares `f` compiles: the property is a variable of its own, and a call of a
+property that holds a declared function is direct. `rt:num` (022) needs it for `i32.parse` and the rest.
+
+A symbol is a key of `WeakMap` and `WeakSet` and a target of `WeakRef` and `FinalizationRegistry`, and `new WeakSet()`
+compiles with no types. Those of `Symbol.for`, which those
+classes refuse, came later in the day.
+
+| What | Result |
+| --- | --- |
+| Tests | `crates/rtc-tests/std/function-properties.ts` and `weak-symbols.ts`, with the output of Node; the suites of `rtc-types`, `rtc-syntax` and `rtc-lower` |
+| Not checked | Coverage, Miri, Linux and the whole suite of `rtc-codegen-cranelift` |
+
+### Defects found and fixed in the cycle
+
+- The checker gave no type to a property whose value is not a literal, as in `f.half = half` or `f.total = start`, so its
+  uses were not checked. It now takes the type of the value.
 
 ## 23-12-2026: interfaces over arrays, and functions as an `object` (009, 003, 007)
 
@@ -197,6 +245,102 @@ no rule on the left of `in`.
   It gave no error for `const users: { find(id: string): string } = words`.
 - Two types with overloads were compared with the type parameters of each signature, which refuses an array of numbers
   where an interface that extends `Array<number | string>` is asked for. TypeScript takes any type for them.
+
+## 23-12-2026: types that wait in generic bodies and `Result.all` (007, 029)
+
+| Item | Result |
+| --- | --- |
+| Tests | `mapped-conditional` and `list-keys` in `crates/rtc-tests/types/m1/`, `waiting-types` and `cast-empty-list` in `crates/rtc-tests/lower/`, `result/all` in `crates/rtc-tests/std/` |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`Result.all` gives the values of a list or a tuple of results, or the first error. Writing it found three defects.
+
+- A generic function with a conditional or a mapped type over its type parameter did not compile. Such a type is read
+  again in the text of the program when its parameters are known, which takes the checker. The types now keep it
+  (`waiting_reader.rs`) for the passes that come after.
+- `T[K]` with `K` any key of a list `T` fitted every type. A list was then accepted for any mapped type over it. `T[K]`
+  is now read as an element, the length or a method of the list.
+- `[] as number[]` threw `ERR_BAD_CAST`. The cast asked the empty list what it was made as, when it had no type yet.
+
+## 23-12-2026: the coverage of the diagnostics (016)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T011 of 016 |
+| Coverage | `rtc-diag`: 98.9 % of the lines, 97.6 % of the functions and 96.5 % of the branches, on macOS arm64 |
+
+The examples of `mockFetch` and `policy` that `rt explain --from` shows are now shorter, without what the compiler
+infers.
+
+## 23-12-2026: the generator of `Math.random` (019)
+
+| Item | Result |
+| --- | --- |
+| Tests | `crates/rt-abi/tests/random_seed.rs`, with the first numbers of two seeds |
+| Not checked | Linux, x86-64 and coverage |
+
+`Math.random` used xorshift128+, while JD-013 and the contract of 019 say xoshiro256**. It uses now the generator of
+`crates/rt-types/src/rng.rs`. `set_random_seed` of `rt-abi` fixes the numbers of a core, for `rt test --seed` (055).
+
+## 23-12-2026: the count of the type arguments (007)
+
+| Item | Result |
+| --- | --- |
+| Tests | `type-argument-counts` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`new Pair<string>("a", 1)` gives TS2558 when `Pair` has two type parameters. It had no error before. As in the official
+compiler, that is the only error of its call, whose type is the one that the signature returns. A function among the
+arguments of such a call also had `type::implicit-any` in its parameters.
+
+## 23-12-2026: elements held by their type and the seed of the hashes (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T014 of 023 |
+| Tests | `collections/specialization` in `crates/rtc-tests/std/` and `crates/rt-abi/tests/hash_seed.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+A program of the tests can now ask for a text of its code, with a line `// @has: `. The one of T014 found that `Deque`
+kept each element in a union with `undefined`, against FR-004. It has two lists of `T` now, one for each end.
+
+`set_hash_seed` of `rt-abi` fixes the secret of the hashes of a process. With 10^5 keys prepared for a known seed, a
+search looks at more than 10 groups under that seed and at fewer than 2 under another one (SC-003). The table of
+that test is a model in Rust of the one in `std/collections/`. T013 stays open for `--seed`, because
+`rt test` does not exist yet (055 T006).
+
+## 23-12-2026: `HashMap` and `HashSet` of `rt:collections` (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T001 to T008 and T010 to T012 of 023, T036 of 010 |
+| Tests | `collections/hashmap`, `hashset`, `hashable`, `hashable-objects` and `comparable`, and `native-classes`, in `crates/rtc-tests/std/`; `crates/rtc-types/tests/hashable.rs`; `iterator-objects`, `generic-field-initializers` and `parameter-defaults-in-context` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage, SC-002, SC-003 and a round of `tsc-agree` |
+
+The table is in TypeScript, in `std/collections/structures/table.ts`, and `HashMap` agrees with a `Map` over 10^5
+operations. `crates/rtc-lower/src/hashable.rs` makes the hash and the equality of a key from its declared type, and a
+type that has none, such as an array or a class without `hash` and `equals`, is the new error `type::not-hashable`.
+`crates/rtc-lower/src/comparable.rs` makes the natural order in the same way.
+
+The methods that give something to walk now return `IteratorObject<T>`, in 023 and in 025, so their results have `map`,
+`filter` and `toArray`.
+
+These defects appeared while the programs of the tests were written. The programs named above cover them:
+
+- A field without a type and with the value `new C<K>()` had the type of `C` with its own type parameters.
+- The parameter of `(n = 0) => …` kept the `undefined` that its context allows.
+- The analysis took a native number of 64 bits for a pointer, so it could merge the code for `i64` with the code for
+  objects.
+- A method of a generic class did not compile when the program had the class with other type arguments that are held in
+  another way, as `Box<number>` and `Box<i64>`.
+- The type of the groups of `re` was a second type, apart from an equal one that the program writes.
+
+The programs of the catalogue and of the equivalents are now checked with `std/collections/` itself, which has every
+symbol of the contract. The declarations in `crates/rtc-tests/std/collections/` stay to be compared with the contract.
+
+A call of a method of an object looks at each class that the object can be of, and one generic class with many type
+arguments counts once for each. A program with 24 types of key took 25 seconds in the tests, with a compiler built
+without optimizations that compiles it for two processors. The tests have it in two programs, of 5 and 12 seconds.
 
 ## 23-12-2026: `re` and `Regex` of `rt:text` (025)
 

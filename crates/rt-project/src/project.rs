@@ -96,11 +96,18 @@ impl Project {
         }
         Ok(Context {
             project: disk::text(&self.folder).unwrap_or_default(),
-            toolchain: disk::text(&toolchain()).unwrap_or_default(),
+            toolchain: disk::text(&self.toolchain()).unwrap_or_default(),
             rtx: self.manifest.on("features.rtx"),
             dependencies,
             crates: names("crates").collect(),
         })
+    }
+
+    /// The folder with the `std/` that the project imports as `rt:*`: the one of the program, or the one above the
+    /// project when it is that library, which imports the modules it is made of.
+    fn toolchain(&self) -> PathBuf {
+        let is_library = self.folder.ends_with("std") && exports(&self.manifest).contains_key(LIBRARY_ONLY);
+        self.folder.parent().filter(|_| is_library).map_or_else(toolchain, Path::to_path_buf)
     }
 
     /// The entry points of the project, the files it exports as a package among them.
@@ -129,6 +136,9 @@ impl Project {
 fn unreadable(path: &Path, error: &std::io::Error) -> ProjectError {
     ProjectError::Missing(format!("cannot read `{}`: {error}", path.display()))
 }
+
+/// What only the standard library exports: the names of the functions of the runtime.
+const LIBRARY_ONLY: &str = "./lang/native";
 
 /// A dependency in a folder, with the files its manifest exports.
 fn dependency(folder: &Path) -> Result<Dependency, ProjectError> {

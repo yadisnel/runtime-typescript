@@ -30,30 +30,30 @@ impl Checker {
         if let Type::Union(members) = self.types.get(expanded).clone() {
             return self.missing_in_union(object, &members, key, at);
         }
-        if matches!(self.types.get(expanded), Type::Class(_)) {
-            let is_untyped = key == well_known::ERROR;
-            return if is_untyped {
-                Some(self.report_untyped_key(object, at))
-            } else {
-                self.keyed_static(expanded, key)
-            };
-        }
-        let Type::Object { properties, calls } = self.types.get(expanded) else { return None };
-        // An object without fields may come from a type with an index signature, reported where it is written.
-        // A function takes properties assigned to it, which the checker does not follow.
-        let is_open = |checker: &Self| {
-            checker.tagged_class(expanded).is_some_and(|id| checker.declared.open_classes.contains(&id))
-        };
-        if properties.is_empty() || is_open(self) || !calls.is_empty() || self.numeric_enum_objects.contains(&expanded)
-        {
-            return None;
-        }
         // A well-known symbol, or a constant that holds a symbol of its own, names a member too.
         if key == well_known::SYMBOL
             && let Some(name) = self.symbol_key_name(written)
             && let Some(ty) = self.property(expanded, &name)
         {
             return Some(ty);
+        }
+        if let Type::Class(class) = *self.types.get(expanded) {
+            return self.keyed_class((object, expanded), class, key, at);
+        }
+        if let Some(name) = value_object(self.types.get(expanded)) {
+            return Some(self.keyed_value((expanded, name), key, at));
+        }
+        if let Some(ty) = self.keyed_by_text(expanded, key) {
+            return Some(ty);
+        }
+        let Type::Object { properties, calls } = self.types.get(expanded) else { return None };
+        // An object without fields may come from a type with an index signature, reported where it is written.
+        let is_open = |checker: &Self| {
+            checker.tagged_class(expanded).is_some_and(|id| checker.declared.open_classes.contains(&id))
+        };
+        let is_bare = properties.is_empty() && calls.is_empty();
+        if is_bare || is_open(self) || self.numeric_enum_objects.contains(&expanded) {
+            return None;
         }
         // An index signature takes every key of its kind.
         if self.indexed_by_signature(expanded, key).is_some() {
@@ -92,6 +92,99 @@ impl Checker {
         self.types.union(&found)
     }
 
+    /// `object[key]` of the class `class`: its static members that `key` names, or an error at `at` when it names none.
+    fn keyed_class(&mut self, (object, opened): (TypeId, TypeId), class: u32, key: TypeId, at: Span) -> Option<TypeId> {
+        if key == well_known::ERROR {
+            return Some(self.report_untyped_key(object, at));
+        }
+        let found = self.keyed_static(opened, key);
+        if found.is_some() || self.declared.open_classes.contains(&class) {
+            return found;
+        }
+        let names = self.literal_keys(key);
+        if let Some(missing) = names.iter().find(|name| self.property(opened, name).is_none()) {
+            self.report_no_key((object, opened), missing, at);
+        } else if matches!(self.types.get(key), Type::String | Type::Number | Type::Native(_) | Type::Symbol) {
+            self.report_dynamic_key(object, key, at);
+        } else {
+            return None;
+        }
+        Some(well_known::ERROR)
+    }
+
+    /// What `object[key] = value` takes of a list or a text whose `key` is a text, and of a text with any other key: only
+    /// a list has elements to write, and what else is named must be a member. `None` for an element of a list.
+    pub(crate) fn written_by_text(
+        &mut self,
+        object: TypeId,
+        key: TypeId,
+        (at, key_at): (Span, Span),
+    ) -> Option<TypeId> {
+        let object = self.types.expand(object);
+        let is_text = self.types.get(object).is_text();
+        if !is_text && !matches!(self.types.get(object), Type::Array { .. } | Type::Tuple { .. }) {
+            return None;
+        }
+        let name = self.literal_name(key);
+        let is_place = name.as_ref().map_or_else(
+            || matches!(self.types.get(key), Type::Number | Type::Native(_)),
+            |name| name.parse::<f64>().is_ok(),
+        );
+        if is_place && is_text {
+            let message = "Index signature in type 'String' only permits reading.".to_owned();
+            self.report_numbered(codes::READONLY, 2542, at, message);
+            return Some(well_known::ERROR);
+        }
+        if is_place || !matches!(self.types.get(key), Type::String | Type::Template { .. } | Type::StringLiteral(_)) {
+            return None;
+        }
+        let Some(member) = name.as_ref().and_then(|name| self.property(object, name)) else {
+            return Some(self.report_not_number(key_at));
+        };
+        if is_text && name.as_deref() == Some("length") {
+            let message = "Cannot assign to 'length' because it is a read-only property.".to_owned();
+            self.report_numbered(codes::READONLY, 2540, key_at, message);
+            return Some(well_known::ERROR);
+        }
+        Some(member)
+    }
+
+    /// `object[key]` for a text that names no known member of `object`, whose class has a member named by some text.
+    fn keyed_by_text(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
+        let is_text = matches!(self.types.get(key), Type::String | Type::StringLiteral(_));
+        let is_known = self.literal_name(key).is_some_and(|name| self.property(object, &name).is_some());
+        if is_text && !is_known { self.member_of_any_name(object) } else { None }
+    }
+
+    /// What `object` may have under any name when its class has a member named by some text: that of any of its members,
+    /// or nothing.
+    pub(crate) fn member_of_any_name(&mut self, object: TypeId) -> Option<TypeId> {
+        let object = self.types.expand(object);
+        let class = self.tagged_class(object)?;
+        if !self.declared.text_named.contains(&class) {
+            return None;
+        }
+        let Type::Object { properties, .. } = self.types.get(object) else { return None };
+        let named = properties.iter().filter(|p| p.name != crate::inferred_members::CLASS);
+        let types: Vec<TypeId> = named.map(|p| p.ty).chain([well_known::UNDEFINED]).collect();
+        Some(self.types.union(&types))
+    }
+
+    /// `object[key]` of a number, a boolean, a big integer or a symbol, whose members those of the object `name` are.
+    fn keyed_value(&mut self, (object, name): (TypeId, &str), key: TypeId, at: Span) -> TypeId {
+        let names = self.literal_keys(key);
+        let found: Option<Vec<TypeId>> = names.iter().map(|name| self.property(object, name)).collect();
+        if let Some(found) = found.filter(|found| !found.is_empty() && found.len() == self.types.members(key).len()) {
+            return self.types.union(&found);
+        }
+        let shown = if key == well_known::ERROR { "any".to_owned() } else { self.types.display(key) };
+        let message = format!(
+            "Element implicitly has an 'any' type because expression of type '{shown}' can't be used to index type '{name}'."
+        );
+        self.report_numbered(codes::IMPLICIT_ANY, NO_INDEX, at, message);
+        well_known::ERROR
+    }
+
     /// Whether `key` is a text that names nothing in `object`, which has an index signature of numbers.
     fn asks_number(&mut self, object: TypeId, key: TypeId) -> bool {
         matches!(self.types.get(key), Type::String | Type::Template { .. } | Type::StringLiteral(_))
@@ -124,7 +217,7 @@ impl Checker {
         let has_fields = |ty: &TypeId| match self.types.get(*ty) {
             Type::Object { properties, calls } => {
                 let is_open = properties.iter().any(|p| crate::intern::is_index_key(&p.name));
-                calls.is_empty() && !properties.is_empty() && !is_open
+                !(is_open || properties.is_empty() && calls.is_empty())
             }
             _ => false,
         };
@@ -309,5 +402,16 @@ impl Checker {
             label: format!("the type '{object}' has no fixed shape for a key of type '{key}'"),
             official: NO_INDEX,
         });
+    }
+}
+
+/// The object of the library whose members a value of type `ty` has, for a primitive that is no text.
+fn value_object(ty: &Type) -> Option<&'static str> {
+    match ty {
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some("Number"),
+        Type::Boolean | Type::BooleanLiteral(_) => Some("Boolean"),
+        Type::BigInt => Some("BigInt"),
+        Type::Symbol => Some("Symbol"),
+        _ => None,
     }
 }

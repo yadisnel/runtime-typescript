@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_swc::ast::{
     AssignExpr, AssignOp, AssignTarget, AssignTargetPat, BinaryOp, ClassMember, Decl, Expr, ForHead, JSXElement,
-    JSXElementName, Pat, PropOrSpread, SimpleAssignTarget, Stmt, UnaryOp, VarDeclarator,
+    JSXElementName, Pat, PropOrSpread, SimpleAssignTarget, Stmt, UnaryOp, VarDeclOrExpr, VarDeclarator,
 };
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
@@ -557,11 +557,17 @@ impl<'a> Visit<'a> for Reader<'_, '_> {
     }
 
     fn stmt(&mut self, stmt: &'a Stmt) {
-        if let Stmt::ForOf(looping) = stmt {
-            self.iterates(&looping.right);
-            if matches!(looping.left, ForHead::UsingDecl(_)) {
+        match stmt {
+            Stmt::ForOf(looping) => {
+                self.iterates(&looping.right);
+                if matches!(looping.left, ForHead::UsingDecl(_)) {
+                    self.at_least(Purity::Impure);
+                }
+            }
+            Stmt::For(looping) if matches!(looping.init, Some(VarDeclOrExpr::UsingDecl(_))) => {
                 self.at_least(Purity::Impure);
             }
+            _ => {}
         }
         walk_stmt(self, stmt);
     }

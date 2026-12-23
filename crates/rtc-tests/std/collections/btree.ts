@@ -1,9 +1,9 @@
 import { BTreeMap } from "rt:collections";
 
-function listed<T>(items: Iterator<T>, shown: (item: T) => string): string {
+function listed<T>(items: IteratorObject<T>, shown: (item: T) => string): string {
   const out: string[] = [];
-  for (let step = items.next(); step.done !== true; step = items.next()) {
-    out.push(shown(step.value));
+  for (const item of items) {
+    out.push(shown(item));
   }
   return out.join(" ");
 }
@@ -88,6 +88,7 @@ export function run(): string {
     words.set(word, 1);
   }
   lines.push(listed(words.keys(), (word) => word));
+  lines.push(words.keys().filter((word) => word !== "b").toArray().join(""));
   lines.push(`${agrees(100000, 700)} ${agrees(3000, 12)}`);
   return lines.join("\n");
 }

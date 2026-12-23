@@ -16,6 +16,7 @@ dependencies = [
  "rt-std-json",
  "rt-std-lang",
  "rt-std-text",
+ "rt-types",
  "rt-tz",
  "xtask",
 ]
@@ -489,6 +490,7 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-cldr",
+ "rt-gc",
  "rt-std-lang",
  "rtc-analysis",
  "rtc-codegen-common",

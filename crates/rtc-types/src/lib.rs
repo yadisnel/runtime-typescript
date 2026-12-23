@@ -38,13 +38,16 @@ mod class_overloads;
 mod classes;
 pub mod codes;
 mod comparable;
+mod complexity;
 mod conditional_types;
+mod constant_parts;
 mod constraint_cycles;
 mod contexts;
 mod control_flow;
 pub mod declarations;
 mod decorators;
 mod default_cycles;
+mod default_specifiers;
 pub mod describe;
 mod discriminants;
 mod early_inference;
@@ -62,9 +65,11 @@ mod field_types;
 mod field_values;
 mod flow;
 mod function_members;
+mod function_properties;
 mod generic_values;
 mod generics;
 mod grammar;
+mod hashable;
 mod heritage;
 mod import_types;
 mod imports;
@@ -97,6 +102,7 @@ mod library_classes;
 mod links;
 pub mod lists;
 mod literal_accessors;
+mod literal_candidates;
 mod literal_freshness;
 mod literal_indexes;
 mod literal_keys;
@@ -116,11 +122,13 @@ mod narrowing;
 mod native_values;
 pub mod numeric;
 mod objects;
+mod operand_assignments;
 mod optional_chains;
 mod order;
 mod overload_fit;
 mod overloads;
 mod pattern_groups;
+mod pattern_literals;
 mod pattern_shapes;
 mod patterns;
 mod predicates;
@@ -143,16 +151,20 @@ mod thenables;
 mod this_types;
 mod truthiness;
 pub mod tuples;
+mod type_argument_counts;
 mod type_env;
+mod type_index_errors;
 mod type_names;
 mod type_ops;
 mod union_calls;
 mod unions;
 mod unknown_use;
+mod unused_directives;
 mod using;
 mod utility_types;
 mod variance;
 mod waiting_places;
+mod waiting_reader;
 mod weak_types;
 
 /// One module of the program: its name, as imports name it, and its text.
@@ -240,15 +252,29 @@ pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
 pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
+    parse_file(file.text.as_bytes(), kind_of(file)).program
+}
+
+fn kind_of(file: &File<'_>) -> FileKind {
     let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
-    let kind = if file.name.ends_with(".d.ts") {
+    if file.name.ends_with(".d.ts") {
         FileKind::Dts
     } else if tsx {
         FileKind::Tsx
     } else {
         FileKind::Ts
-    };
-    parse_file(file.text.as_bytes(), kind).program
+    }
+}
+
+/// The comments of the files `written` in the program that expect an error of `found` and have none.
+fn unused_directives(written: &[File<'_>], found: &[Diagnostic]) -> Vec<Diagnostic> {
+    let expecting = written.iter().enumerate().filter(|(_, file)| file.text.contains("@ts-expect-error"));
+    expecting
+        .flat_map(|(index, file)| {
+            let comments = parse_file(file.text.as_bytes(), kind_of(file)).comments;
+            unused_directives::check(index, file.text, &comments, found)
+        })
+        .collect()
 }
 
 /// Checks the modules of a program already parsed, one per file.
@@ -285,6 +311,11 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
     }
 }
 
+/// The module of `file`, with nothing known of it yet.
+fn module_info(file: &File<'_>) -> modules::ModuleInfo {
+    modules::ModuleInfo { name: file.name.replace('\\', "/"), text: file.text.to_owned(), ..Default::default() }
+}
+
 /// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
 /// that may name one.
 fn check_with_links(
@@ -309,14 +340,7 @@ fn check_with_links(
         files.push(File { name: library::ERRORS_NAME, text: ERRORS });
         modules.extend(files.last().map(parse));
     }
-    checker.modules = files
-        .iter()
-        .map(|file| modules::ModuleInfo {
-            name: file.name.replace('\\', "/"),
-            text: file.text.to_owned(),
-            ..Default::default()
-        })
-        .collect();
+    checker.modules = files.iter().map(module_info).collect();
     if let Some(text) = environment {
         checker.declare_environment(text);
     }
@@ -328,7 +352,7 @@ fn check_with_links(
         modules.truncate(files.len() - 1);
     }
     let mut program = typed_ir(&mut checker, modules);
-    let mut diagnostics = checker.diagnostics;
+    let mut diagnostics = std::mem::take(&mut checker.diagnostics);
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
     // as the official compiler does; the order of the errors at one place stays that of the checks.
@@ -339,14 +363,22 @@ fn check_with_links(
     if !of_the_text.is_empty() {
         diagnostics.retain(|d| of_the_text.contains(&(d.file, d.start, d.official)));
     }
+    let unused = unused_directives(&files[..written], &diagnostics);
+    diagnostics.extend(unused);
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     let strict = strict_rules::check(&program, &texts, &diagnostics);
     diagnostics.extend(strict);
     diagnostics.retain(|d| d.file < written);
+    close(&mut program, checker);
+    Checked { diagnostics, program }
+}
+
+/// Leaves `program` as the passes after `checker` read it.
+fn close(program: &mut ir::Program, checker: binder::Checker) {
     let modules = program.take_modules();
     program.set_modules(modules);
-    Checked { diagnostics, program }
+    program.types.reader = waiting_reader::Reader::of(checker);
 }
 
 /// The typed IR of a checked program: the checker's symbols, types and tables, with the modules that parsed.
@@ -375,6 +407,11 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut known = HashMap::new();
     tables.map_types(&mut |ty| *known.entry(ty).or_insert_with(|| checker.without_this(ty)));
     let symbols = symbol_table(checker);
+    let mut function_properties = checker.function_properties();
+    for property in &mut function_properties {
+        let opened = checker.opened(property.ty);
+        property.ty = checker.without_this(opened);
+    }
     let classes = checker.classes.iter().map(classes::ClassInfo::described).collect();
     let mut types = std::mem::take(&mut checker.types);
     types.open_array_interfaces();
@@ -383,6 +420,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
     program.enums = checker.enums();
+    program.function_properties = function_properties;
     program.library_generics = class_interfaces(checker);
     program
 }

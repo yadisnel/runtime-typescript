@@ -8,7 +8,7 @@ use rtc_swc::ast::{
     ModuleDecl, ModuleItem, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropName,
     PropOrSpread, SimpleAssignTarget, Stmt, TsFnOrConstructorType, TsFnParam, TsImportType, TsInterfaceDecl, TsLit,
     TsNamespaceBody, TsParamPropParam, TsType, TsTypeElement, TsTypeParamDecl, TsTypeParamInstantiation,
-    TsTypeQueryExpr, TsUnionOrIntersectionType, VarDecl, VarDeclOrExpr,
+    TsTypeQueryExpr, TsUnionOrIntersectionType, UsingDecl, VarDecl, VarDeclOrExpr,
 };
 
 /// The hooks of a walk; each one's default goes on into the node's children.
@@ -145,6 +145,7 @@ fn walk_loop<'a, V: Visit<'a> + ?Sized>(v: &mut V, stmt: &'a Stmt) {
         Stmt::For(looping) => {
             match &looping.init {
                 Some(VarDeclOrExpr::VarDecl(var)) => walk_var(v, var),
+                Some(VarDeclOrExpr::UsingDecl(using)) => walk_using(v, using),
                 Some(VarDeclOrExpr::Expr(e)) => v.expr(e),
                 None => {}
             }
@@ -169,10 +170,14 @@ fn head<'a, V: Visit<'a> + ?Sized>(v: &mut V, head: &'a ForHead) {
     match head {
         ForHead::VarDecl(var) => walk_var(v, var),
         ForHead::Pat(pat) => v.pat(pat),
-        ForHead::UsingDecl(using) => using.decls.iter().for_each(|d| {
-            v.pat(&d.name);
-            d.init.iter().for_each(|e| v.expr(e));
-        }),
+        ForHead::UsingDecl(using) => walk_using(v, using),
+    }
+}
+
+fn walk_using<'a, V: Visit<'a> + ?Sized>(v: &mut V, using: &'a UsingDecl) {
+    for declarator in &using.decls {
+        v.pat(&declarator.name);
+        declarator.init.iter().for_each(|e| v.expr(e));
     }
 }
 
