@@ -4,8 +4,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use rtc_swc::common::{BytePos, Span, Spanned};
+use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Interner, Signature, TypeId, well_known};
+use rtc_types::lang_kinds::KindCall;
 
 use crate::called::{chosen, function_arguments, method_arguments};
 use crate::inspect::inspected;
@@ -128,6 +129,22 @@ pub fn given_each(model: &Model<'_>, types: &mut Interner, (file, span): (usize,
         }
     }
     lists
+}
+
+/// What the call at `span` in `file` runs for each kind of receiver of the library, in code where the type arguments of
+/// `env` are in force.
+#[must_use]
+pub fn kinds(model: &Model<'_>, types: &mut Interner, (file, span): (usize, Span), env: &Env) -> Vec<KindCall> {
+    let mut concrete = |ty: TypeId| {
+        let ty = apply(types, ty, env);
+        open(types, ty)
+    };
+    let calls = model.program.kinds_at(file, span).iter().map(|call| KindCall {
+        receiver: concrete(call.receiver),
+        symbol: call.symbol,
+        arguments: call.arguments.iter().map(|ty| concrete(*ty)).collect(),
+    });
+    calls.collect()
 }
 
 /// The class that `class` with the type arguments `env` extends, with its own type arguments.
@@ -355,7 +372,7 @@ impl Maker<'_, '_> {
 
     fn call(&mut self, from: InstanceId, file: usize, call: &CallSite<'_>, env: &Env) {
         let Some(callee) = call.callee() else { return };
-        let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
+        let span = call.span();
         let arguments = given(self.model, &mut self.mono.types, (file, span), env);
         if !self.is_shallow(call.node, &arguments) {
             return;
@@ -377,12 +394,27 @@ impl Maker<'_, '_> {
             Some(Named::Class(class)) => Vec::from_iter(self.new_class(class, &arguments, env)),
             _ => {
                 self.method_call((from, file, callee, span), &arguments, env);
+                self.kind_calls(from, (file, span), env);
                 Vec::new()
             }
         };
         for target in targets {
             self.edges[from].push(target);
             self.mono.calls.insert((from, call.node), target);
+        }
+    }
+
+    /// The generic functions that the call at `span` runs for each kind of receiver.
+    fn kind_calls(&mut self, from: InstanceId, (file, span): (usize, Span), env: &Env) {
+        for call in kinds(self.model, &mut self.mono.types, (file, span), env) {
+            let function = call.symbol.and_then(|symbol| self.model.function_of(symbol));
+            let Some(function) = function.filter(|f| self.is_generic(*f)) else { continue };
+            let info = &self.model.functions[function];
+            let around = outer(self.model, info.parent, env);
+            let types = &mut self.mono.types;
+            let arguments = function_arguments(self.model, types, (function, &around), (&call.arguments, None));
+            let made = self.instance(function, extended(around, &info.type_params, &arguments));
+            self.edges[from].push(made);
         }
     }
 

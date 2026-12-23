@@ -10,6 +10,7 @@ use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
+use crate::lang_kinds::KindCall;
 use crate::library::ERRORS_NAME;
 
 /// The index of a symbol in [`Program::symbols`].
@@ -174,6 +175,10 @@ pub(crate) struct Tables {
     type_arguments: HashMap<(usize, Span), TypeArguments>,
     /// The calls of a member of a value that may be one of several arrays, with the type of the elements of each.
     receivers: HashMap<(usize, Span), Vec<TypeId>>,
+    /// The calls of a member of a value that may be of the library or any other object, with what each kind runs.
+    kinds: HashMap<(usize, Span), Vec<KindCall>>,
+    /// Whether one of them, or a write of `length`, may be of an array seen as an object.
+    has_called_lists: bool,
     contexts: HashMap<(usize, Span), TypeId>,
     /// The types of the functions with a body that have overloads, by the span of the function.
     implementations: HashMap<(usize, Span), TypeId>,
@@ -205,6 +210,11 @@ pub struct TypeArguments {
 }
 
 impl Tables {
+    /// Notes that some array may be changed or called through an object type.
+    pub(crate) fn note_called_lists(&mut self) {
+        self.has_called_lists = true;
+    }
+
     /// Records the type of `expr` in `file`; a node checked again keeps the type of its last check.
     pub fn expression(&mut self, file: usize, expr: &Expr, ty: TypeId) {
         let key = NodeKey { file, span: expr.span(), kind: std::mem::discriminant(expr) };
@@ -321,6 +331,9 @@ impl Tables {
         let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
         let receivers = self.receivers.values_mut().flatten();
         instantiated.chain(given).chain(receivers).for_each(|ty| *ty = f(*ty));
+        for call in self.kinds.values_mut().flatten() {
+            call.arguments.iter_mut().chain([&mut call.receiver]).for_each(|ty| *ty = f(*ty));
+        }
     }
 
     /// The instantiations recorded.
@@ -483,6 +496,24 @@ impl Program {
         }
     }
 
+    /// Notes that some call may be of a member of an array through an object type.
+    pub(crate) fn note_called_lists(&mut self) {
+        self.tables.note_called_lists();
+    }
+
+    /// Whether some call of a member, or some write of `length`, may be of an array through an object type.
+    #[must_use]
+    pub fn has_called_lists(&self) -> bool {
+        self.tables.has_called_lists
+    }
+
+    /// Records what the call at `span` in the module of `file` runs for each kind of receiver of the library.
+    pub(crate) fn set_kinds(&mut self, file: usize, span: Span, calls: Vec<KindCall>) {
+        if !calls.is_empty() {
+            self.tables.kinds.insert((file, span), calls);
+        }
+    }
+
     /// Gives the call at `span` of the module of `file` its type arguments, which take the place of those it has.
     pub(crate) fn set_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
         self.tables.type_arguments(file, span, TypeArguments { parameters: Vec::new(), arguments });
@@ -554,6 +585,13 @@ impl Program {
     #[must_use]
     pub fn receivers_at(&self, file: usize, span: Span) -> &[TypeId] {
         self.tables.receivers.get(&(file, span)).map_or(&[], Vec::as_slice)
+    }
+
+    /// What the call at `span` of a member in the module of `file` runs when its receiver is a value of the library, for
+    /// each kind of them that it may be. Any other receiver is an object with a method.
+    #[must_use]
+    pub fn kinds_at(&self, file: usize, span: Span) -> &[KindCall] {
+        self.tables.kinds.get(&(file, span)).map_or(&[], Vec::as_slice)
     }
 
     /// The type that the object literal at `span` of the module of `file` is given to, or that the object pattern there

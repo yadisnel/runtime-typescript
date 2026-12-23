@@ -374,6 +374,9 @@ impl<'p> Collector<'p> {
     fn call(&mut self, span: Span, form: CallForm<'p>) {
         let site = CallSite { node: Node::new(self.file, span), form, loops: self.loops };
         self.uses().calls.push(site);
+        for kind in self.model.program.kinds_at(self.file, span) {
+            self.uses().names.extend(kind.symbol.map(|symbol| (symbol, NameUse::Called)));
+        }
         if let Some(callee) = site.callee() {
             self.callee(callee);
         }

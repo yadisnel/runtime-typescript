@@ -3,6 +3,7 @@
 
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, SuperProp};
 use rtc_types::intern::{Type, TypeId};
+use rtc_types::lang_kinds::PUSH;
 
 use crate::escape::facts::{is_core_value, may_be_text};
 use crate::escape::graph::{Label, Level, Reason, Var};
@@ -63,7 +64,10 @@ impl<'p> Lower<'_, 'p> {
             (Some(Named::Native(name)), Some(first)) => self.implied_by(&name, first.value, first.ty),
             _ => None,
         };
-        let rest = self.rest(&callees, self.type_of(callee));
+        let of_kinds = this.map(|this| self.calls_of_kinds(this, &arguments, node)).unwrap_or_default();
+        // A callee of several function types passes its arguments through one signature.
+        let ty = self.model.program.union_signature(self.file, node.span()).or_else(|| self.type_of(callee));
+        let rest = self.rest(&callees, ty);
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
         if let Some(text) = text {
@@ -71,6 +75,9 @@ impl<'p> Lower<'_, 'p> {
         }
         let thrown = self.thrown;
         self.push(Op::Call(CallOp { callees, this, arguments, rest, result, thrown, join }));
+        for given in of_kinds {
+            self.push(Op::Flow(given, result));
+        }
         Some(result)
     }
 
@@ -81,6 +88,32 @@ impl<'p> Lower<'_, 'p> {
             let info = &self.model.functions[*id];
             templates::makes_text(self.model.program, info.node.file, &info.name)
         })
+    }
+
+    /// The calls of what the one at `node` runs when its receiver `this`, their first argument, is a value of the
+    /// library; the nodes of their results.
+    fn calls_of_kinds(&mut self, this: Var, arguments: &[Argument], node: Node) -> Vec<Var> {
+        let kinds = self.model.program.kinds_at(self.file, node.span());
+        let functions: Vec<FunctionId> =
+            kinds.iter().filter_map(|kind| kind.symbol.and_then(|symbol| self.model.function_of(symbol))).collect();
+        let mut results = Vec::new();
+        if let Some(push) = kinds.iter().find(|kind| kind.symbol.is_none()).and_then(|_| natives::method(PUSH)) {
+            let (result, thrown) = (self.var(), self.thrown);
+            let callees = vec![CalleeOp::Native(push)];
+            let (this, arguments, join) = (Some(this), arguments.to_vec(), Join::Floating);
+            self.push(Op::Call(CallOp { callees, this, arguments, rest: None, result, thrown, join }));
+        }
+        for function in functions {
+            let receiver = Argument { value: this, spread: false, ty: None };
+            let arguments = [receiver].into_iter().chain(arguments.iter().copied()).collect();
+            let rest = rest_position(self.model, function);
+            let arguments = self.packed(arguments, rest, node);
+            let (callees, result, thrown) = (vec![CalleeOp::Functions(vec![function])], self.var(), self.thrown);
+            let join = Join::Floating;
+            self.push(Op::Call(CallOp { callees, this: None, arguments, rest, result, thrown, join }));
+            results.push(result);
+        }
+        results
     }
 
     /// The position of the rest parameter of what a call calls, whose type is `ty`: the caller goes by the type, which

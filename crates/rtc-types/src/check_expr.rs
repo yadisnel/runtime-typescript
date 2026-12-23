@@ -2436,6 +2436,9 @@ impl Checker {
         self.check_write_access(object, name);
         self.check_abstract_read(&member.obj, &name.sym, name.span);
         self.check_field_order(member, name);
+        if name.sym == *"length" && parts.iter().any(|part| matches!(self.types.get(*part), Type::Object { .. })) {
+            self.ir.note_called_lists();
+        }
         if readonly && !self.initializing(member) {
             let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
             self.report(codes::READONLY, name.span, message);
