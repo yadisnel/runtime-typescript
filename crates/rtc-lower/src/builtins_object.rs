@@ -21,6 +21,8 @@ enum Part {
     Key,
     /// Its value.
     Value,
+    /// Its value, or the text of one that the list cannot hold.
+    Shown,
 }
 
 /// Whether a value of type `ty` is an object with a header. A function has none, nor a property to write.
@@ -35,9 +37,10 @@ impl FunctionCx<'_, '_> {
         let value = self.expr(value)?;
         match (name, types.as_slice()) {
             ("keysOf", [of, ..]) => self.properties_of(value, (Part::Key, &Type::Str), &[*of], span),
-            ("valuesOf", [of, held]) => {
+            ("valuesOf" | "shownOf", [of, held]) => {
                 let element = self.cx.value_type(*held, span)?;
-                self.properties_of(value, (Part::Value, &element), &[*of], span)
+                let part = if name == "shownOf" { Part::Shown } else { Part::Value };
+                self.properties_of(value, (part, &element), &[*of], span)
             }
             ("isList", _) => Ok(self.is_list(value, &types, true)),
             ("isArrayValue", _) => Ok(self.is_list(value, &types, false)),
@@ -95,7 +98,11 @@ impl FunctionCx<'_, '_> {
         types: &[TypeId],
         span: Span,
     ) -> Lower<Value> {
-        let what = if part == Part::Key { "keys" } else { "values" };
+        let what = match part {
+            Part::Key => "keys",
+            Part::Value => "values",
+            Part::Shown => "shown",
+        };
         let (from, to) = (self.ty(value), self.cx.identity(element));
         let mut name = vec![format!("{}#@{what}.{}.{to}", self.cx.out.name, self.cx.identity(&from))];
         if name[0].contains("ptr") {
@@ -128,7 +135,7 @@ impl FunctionCx<'_, '_> {
                 Ok(())
             }
             Type::Array(element) => self.each_index(value, 0, |f, at, _, _| {
-                if part == Part::Value {
+                if part != Part::Key {
                     let held = f.element(value, at, &element);
                     return f.push_fitting(out, held, span);
                 }
@@ -145,7 +152,7 @@ impl FunctionCx<'_, '_> {
                 for (position, field) in fields.into_iter().enumerate() {
                     let held = match part {
                         Part::Key => self.string(&position.to_string()),
-                        Part::Value => self.load_field(value, index(position), field.ty),
+                        Part::Value | Part::Shown => self.load_field(value, index(position), field.ty),
                     };
                     self.push_fitting(out, held, span)?;
                 }
@@ -158,7 +165,7 @@ impl FunctionCx<'_, '_> {
                     let Type::Array(element) = f.ty(from) else { return Ok(()) };
                     f.each_index(from, 0, |f, at, _, _| {
                         let held = f.element(from, at, &element);
-                        f.push_held(out, ("", held), span)
+                        f.push_held(out, ("", held), part, span)
                     })
                 },
                 |f| f.append_known(out, value, part, of),
@@ -181,9 +188,9 @@ impl FunctionCx<'_, '_> {
     fn append_known(&mut self, out: Value, value: Value, part: Part, (types, span): (&[TypeId], Span)) -> Lower<()> {
         let value = self.never_a_list(value, "the properties of an `Iterable` that may be a list", span);
         self.each_property(value, types, span, |f, name, slot| {
-            if part == Part::Value {
+            if part != Part::Key {
                 let held = f.present_in(slot, span)?;
-                return f.push_held(out, (name, held), span);
+                return f.push_held(out, (name, held), part, span);
             }
             let key = f.string(name);
             f.push_fitting(out, key, span)
@@ -232,18 +239,22 @@ impl FunctionCx<'_, '_> {
 
     /// Appends to `out` the value `held` of the property `name`. The object may be of a type with more properties than
     /// the one the program sees, and a value that no element can be is an error.
-    fn push_held(&mut self, out: Value, (name, held): (&str, Value), span: Span) -> Lower<()> {
+    fn push_held(&mut self, out: Value, (name, held): (&str, Value), part: Part, span: Span) -> Lower<()> {
         let Type::Array(element) = self.ty(out) else { return self.fail(span, "a list that is not an array") };
         let ty = self.ty(held);
         if self.cx.members(&ty).iter().all(|member| self.cx.fits(member, &element)) {
             return self.push_fitting(out, held, span);
         }
         if !matches!(ty, Type::Union(_)) {
+            if part == Part::Shown {
+                let text = self.text_of(held, &[], REGION_HEAP, span)?;
+                return self.push_fitting(out, text, span);
+            }
             self.wrong_property(name);
             return Ok(());
         }
         self.per_member(held, &Type::Undefined, |f, inner, _| {
-            f.push_held(out, (name, inner), span)?;
+            f.push_held(out, (name, inner), part, span)?;
             Ok(Some(f.undefined()))
         })?;
         Ok(())
