@@ -102,7 +102,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`, `rotl`, `popcnt`, `clz`, `ctz`, `bswap`; the count of a shift or of a rotation is taken modulo the width |
 | Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, one closure type to another, or the bits of an integer as another of its width, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
-| Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `alloc_beside`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |
+| Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `alloc_beside`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `load_bytes`, `store_bytes`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |
 | Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of`, `checked_cast` |
 | Closures | `make_closure`, `bind_closure` |
 | Calls | `call`, `call_indirect`, `call_virtual`, `call_runtime`, each with an optional unwind edge |
@@ -116,6 +116,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 - `cast.ptr` also takes a string, `null` and `undefined`, which are held as pointers. Of a closure, `cast.ptr` gives its
   environment, null when it captures nothing, and `cast.i64` the address of its code.
 - `load_elem` and `store_elem` do not check the index: the lowering emits the check, so a pass can remove it.
+- `load_bytes` and `store_bytes` read and write the bytes of a number of 8 to 64 bits at any place of an `array<i8>`, with no
+  alignment. The lowest byte is the first one, or the highest with `.be`. They do not check the place either.
 - `array_push` appends one element and grows the buffer when it is full. `array_truncate` lowers the length and keeps the
   buffer; the lowering checks that the new length is not above the one the array has.
 - The buffer of the texts of a tagged template has one more element after its length, the array of the texts as written.

@@ -82,4 +82,4 @@ that no code is listed twice.
 | `ERR_UNEXPECTED_END` | `RangeError` | 024 | Read past the end of a buffer |
 | `ERR_UNWRAP` | `TypeError` | 029 | `unwrap` on an error or `none` |
 | `ERR_UPDATE_TAG_CONTEXT` | `Error` | 066 | `updateTag` outside a server action |
-| `ERR_VIEW_MUTATED` | `TypeError` | 024 | A buffer was written after `Bytes.view` (development builds) |
+| `ERR_VIEW_MUTATED` | `TypeError` | 024 | A buffer was written after `Bytes.view` (development builds), or resized or transferred (every build) |

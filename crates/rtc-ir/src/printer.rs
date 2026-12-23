@@ -3,7 +3,7 @@
 use std::fmt::{Display, Write as _};
 
 use crate::func::{Function, InlinedCall, Local, Module, Param, Shape, Span, Suspends, Vtable};
-use crate::inst::{Edge, Inst, OR_NULL, Op, Value};
+use crate::inst::{BIG, Edge, Inst, OR_NULL, Op, Value};
 use crate::text::{hex, name, quote};
 use crate::types::{SIMPLE_TYPES, Signature, Type};
 
@@ -246,6 +246,7 @@ fn print_op(op: &Op) -> String {
 
 fn print_memory(op: &Op) -> Option<String> {
     let mark = |barrier: bool| if barrier { ".barrier" } else { "" };
+    let order = |big: bool| if big { format!(".{BIG}") } else { String::new() };
     Some(match op {
         Op::LoadField { object, field } => format!("load_field {object}, {field}"),
         Op::StoreField { object, field, value, barrier } => {
@@ -256,6 +257,8 @@ fn print_memory(op: &Op) -> Option<String> {
         Op::StoreElem { array, index, value, barrier } => {
             format!("store_elem{} {array}, {index}, {value}", mark(*barrier))
         }
+        Op::LoadBytes { ty, big, array, at } => format!("load_bytes{}.{ty} {array}, {at}", order(*big)),
+        Op::StoreBytes { big, array, at, value } => format!("store_bytes{} {array}, {at}, {value}", order(*big)),
         Op::ArrayPush { array, value, barrier } => format!("array_push{} {array}, {value}", mark(*barrier)),
         Op::ArrayTruncate { array, length } => format!("array_truncate {array}, {length}"),
         Op::LoadGlobal(global) => format!("load_global {global}"),

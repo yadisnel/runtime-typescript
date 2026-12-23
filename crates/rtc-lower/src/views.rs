@@ -64,6 +64,15 @@ const ELEMENTS: [Element; 12] = [
 ];
 
 impl Element {
+    pub(crate) fn ty(&self) -> &Type {
+        &self.ty
+    }
+
+    /// Whether it is an integer below 0 when its highest bit is 1.
+    pub(crate) fn has_sign(&self) -> bool {
+        self.held == Held::Signed
+    }
+
     /// The bytes of one, as the power of two that they are.
     fn width_bits(&self) -> i64 {
         match self.ty {
@@ -114,7 +123,7 @@ impl ModuleCx<'_> {
     }
 
     /// The elements that the first type argument of the call at `span` is the number of.
-    fn elements_given(&self, span: Span) -> Lower<&'static Element> {
+    pub fn elements_given(&self, span: Span) -> Lower<&'static Element> {
         let given = self.given(span).first().map(|ty| self.structure(*ty));
         let number =
             given.and_then(|ty| if let Checked::NumberLiteral(bits) = ty { Some(f64::from_bits(bits)) } else { None });
@@ -306,6 +315,7 @@ impl FunctionCx<'_, '_> {
 
     /// Writes `value` at the place `place`, in elements, of `bytes`.
     fn store_element_of(&mut self, bytes: Value, place: Value, element: &Element, value: Value) {
+        self.check_writable(bytes);
         let narrow = |f: &mut Self, op, value| {
             f.body.emit(Op::Convert { op, ty: element.ty.clone(), arg: value }, element.ty.clone())
         };
@@ -365,7 +375,7 @@ impl FunctionCx<'_, '_> {
             }
             ("bytesNew", [capacity]) => {
                 let capacity = self.expr(capacity)?;
-                let capacity = self.whole(capacity);
+                let capacity = self.list_place(capacity, span)?;
                 let region = self.cx.region_of(AllocationKind::Native, span)?;
                 let region = if region == Decision::Stack { Decision::Arena } else { region };
                 let bytes = self.new_array(&Type::I8, capacity, region);
@@ -398,8 +408,27 @@ impl FunctionCx<'_, '_> {
         Ok(Some(value))
     }
 
+    /// The bytes of the buffer of `array`, a typed array.
+    pub fn bytes_of_view(&mut self, array: &Expr, span: Span) -> Lower<Value> {
+        let receivers = self.checked(array)?;
+        let receivers = self.cx.type_members(receivers);
+        let object = self.expr(array)?;
+        let holders = Holders { classes: self.views_of(object, &receivers), others: false };
+        self.by_class(
+            object,
+            &holders,
+            (&Type::Ptr, span),
+            |f, key| {
+                let (view, _) = f.seen_as(object, key, span)?;
+                let bytes = f.bytes_view(view, span)?.bytes;
+                Ok(f.cast(bytes, &Type::Ptr))
+            },
+            |f| Ok(f.never(Type::Ptr)),
+        )
+    }
+
     /// The value of `expr`, an `object` of the library, as the array of bytes that it is.
-    fn bytes(&mut self, expr: &Expr) -> Lower<Value> {
+    pub fn bytes(&mut self, expr: &Expr) -> Lower<Value> {
         let bytes = self.expr(expr)?;
         Ok(self.cast(bytes, &Type::array(Type::I8)))
     }

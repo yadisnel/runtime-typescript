@@ -10,6 +10,7 @@ mod relocate;
 use std::cell::Cell;
 use std::ptr::NonNull;
 
+use rt_abi::header::Region;
 use rt_abi::promise::{Promise, PromiseState};
 use rt_abi::{LIST, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
@@ -148,6 +149,27 @@ impl Program {
             unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
         self.run(|| {
             let result = NonNull::new(function()).expect("a string");
+            // SAFETY: the string the function gave; nothing has collected since.
+            String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
+        })
+    }
+
+    /// Calls `name`, a function that takes two strings, throws nothing and gives a string.
+    ///
+    /// # Panics
+    ///
+    /// When there is no such function or its result is not a string.
+    #[must_use]
+    pub fn call_with(&self, name: &str, texts: [&str; 2]) -> String {
+        // SAFETY: the caller names a function of this type.
+        let function = unsafe {
+            std::mem::transmute::<*const (), extern "C-unwind" fn(*mut u8, *mut u8) -> *mut u8>(self.function(name))
+        };
+        self.run(|| {
+            let [one, other] = texts.map(|text| {
+                string_object::from_utf8(text.as_bytes(), Region::Arena).expect("room for the text").as_ptr()
+            });
+            let result = NonNull::new(function(one, other)).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
         })

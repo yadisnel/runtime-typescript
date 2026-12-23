@@ -394,7 +394,7 @@ fn run_miri(root: &Path, shell: &mut dyn Shell) -> Result<(), Error> {
         println!("miri: no crate yet ({} arrive with 002, 010 and 011)", gates::MIRI_CRATES.join(", "));
     }
     gates::run_all(shell, &steps).map_err(Error::Failed)?;
-    for target in fuzz::targets(root).map_err(Error::Failed)? {
+    for target in fuzz::miri_targets(root).map_err(Error::Failed)? {
         fuzz::replay_miri(root, &target).map_err(Error::Failed)?;
     }
     Ok(())

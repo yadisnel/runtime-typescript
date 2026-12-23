@@ -1,0 +1,16 @@
+seen: 0701020504000000
+element: written
+another view: written
+fill: written
+set: written
+sort: written
+data view: written
+outside: written
+after: 0106080509000102
+transfer: TypeError ERR_VIEW_MUTATED
+kept: 8 8
+resize: TypeError ERR_VIEW_MUTATED
+room: 00000000 4
+as array: written
+a copy: written
+own writes: cde 2

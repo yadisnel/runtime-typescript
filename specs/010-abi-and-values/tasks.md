@@ -85,3 +85,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 15: the decimals of 022 (story 2)
 
 - [x] T900 [US2] `crates/rt-abi/tests/entry_points/decimals.rs` and `tests/decimal.rs` first, then `crates/rt-abi/src/decimal_math.rs`, `wide.rs`, `decimal_entry.rs` and `bigint_entry.rs`: `rt_decimal_add`, `rt_decimal_multiply`, `rt_decimal_divide`, `rt_decimal_remainder`, `rt_decimal_round`, `rt_decimal_with_scale`, `rt_decimal_negate`, `rt_decimal_compare`, `rt_decimal_scale`, `rt_decimal_parse`, `rt_decimal_from_long`, `rt_decimal_from_number`, `rt_decimal_to_long`, `rt_decimal_to_number`, `rt_decimal_to_string`, `rt_bigint_low` (FR-011, FR-013)
+
+## Phase 18: the bytes of 024 (story 2)
+
+- [x] T040 [US2] `crates/rt-abi/tests/entry_points/shared_bytes.rs` and `tests/byte_search.rs` first, then `crates/rt-abi/src/shared_bytes.rs` and `byte_search.rs`: `rt_bytes_check`, `rt_bytes_compare`, `rt_bytes_in_text`, `rt_bytes_index_of`, `rt_bytes_index_of_byte`, `rt_bytes_put_text`, `rt_bytes_same`, `rt_bytes_to_text` (FR-011)

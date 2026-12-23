@@ -938,3 +938,18 @@ The decision that makes an experimental module stable (040 FR-014) has this form
 - An arena that grows past 21 KiB takes three blocks more than before. A core that has used the four sizes reserves up to
   3 MiB more, of which only the pages in use are resident.
 - Affects: 009, 011
+
+## D-082. The engine reads into the memory of a `Bytes`
+
+- Date and author: 23-12-2026, session, on 024 T008
+- Context: 024 FR-003 asks that a `Bytes` has what a socket or a file gave without a copy, and that the memory is free
+  when the last one dies. The plan was a `Bytes` with a handle to a `temporary_buffer` of the engine. The memory of that
+  buffer comes from `malloc`, while the elements of an array follow a preamble that the collector reads, and an arena
+  runs no finalizers that could release it.
+- Decision: the memory is an array of the heap from the start. `rt-std-bytes` lends its elements to the engine as a
+  `temporary_buffer` whose deleter keeps the array alive. When the read ends, the array goes to the `Bytes`. The
+  collector does not move it, and frees it when nothing has it, also when the `Bytes` was in an arena.
+- `rt-std-bytes` keeps its `unsafe` in `src/shared.rs`. The rest of the crate denies it, and `cargo xtask check-deps`
+  fails when another file lifts the lint.
+- A `Bytes` with a few bytes of a read keeps the memory of the whole read.
+- Affects: 001, 024, 031, 032

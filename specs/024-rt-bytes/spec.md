@@ -27,9 +27,11 @@ Acceptance scenarios:
 
 - **FR-001**: Every symbol of `contracts/api-rt-bytes.md` exists with its signature and behaviour.
 - **FR-002**: `Bytes.slice`, `Bytes.view`, `BytesMut.freeze` and `BytesMut.splitTo` never copy bytes; in development builds,
-  writing to the `Uint8Array` behind a `Bytes.view` throws `TypeError` `ERR_VIEW_MUTATED`.
-- **FR-003**: `Bytes` values received from `rt:net`, `rt:fs` and `rt:http` share the engine's buffers; a buffer is released when the last `Bytes` that uses it dies (collector or arena).
-- **FR-004**: Reads past the end throw `ERR_UNEXPECTED_END` without moving `position`; integer reads use unaligned loads.
+  writing to the `Uint8Array` behind a `Bytes.view` throws `TypeError` `ERR_VIEW_MUTATED`. `resize` and `transfer` of its
+  `ArrayBuffer` throw it in every build, since they would leave the `Bytes` without its memory.
+- **FR-003**: `Bytes` values received from `rt:net`, `rt:fs` and `rt:http` have the memory that the engine read into (D-082); it is released when the last `Bytes` that uses it dies (collector or arena).
+- **FR-004**: Reads past the end throw `ERR_UNEXPECTED_END` without moving `position`; the numbers use unaligned loads and stores, the
+  `load_bytes` and `store_bytes` of 009.
 - **FR-005**: `constantTimeEquals` takes time independent of the contents, checked by a timing test with dudect-style statistics.
 
 ### Success criteria

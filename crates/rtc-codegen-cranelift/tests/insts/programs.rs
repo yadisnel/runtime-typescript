@@ -179,7 +179,7 @@ pub fn read(text: &str, path: &Path, release: bool) -> Test {
     }
     let output = |extension| std::fs::read_to_string(path.with_extension(extension)).expect("what the program gives");
     let expected = match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
-        Some(_) if release => output("release.out"),
+        _ if release && path.with_extension("release.out").is_file() => output("release.out"),
         Some(thrown) => message(thrown),
         None => output("out"),
     };

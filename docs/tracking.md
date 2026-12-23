@@ -8,6 +8,27 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [there too](tracking/2026-12-23.md), with those
 of the [lowering](tracking/2026-12-23-lowering.md).
 
+## 23-12-2026: `rt:bytes` (024)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 024 T001 to T007 and T009, 010 T040 |
+| Open tasks | 024 T008 needs its run on Linux, where the engine is; T010 needs its 24 hours on both architectures; T011 is the benchmark and T012 the coverage |
+| Tests | The programs of `crates/rtc-tests/std/bytes/`, `readonly-casts`, `bytes.ir` in `rtc-codegen-cranelift`, `byte_search` and `shared_bytes` in `rt-abi`, `texts` in `rtc-codegen-harness` and `shared` in `rt-std-bytes` |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+A part of a `Bytes` has the bytes of the whole. The program `no-copies.ts` takes 1000 parts of 8 MiB with 256 MiB of memory.
+The same program with a copy of each part ends with `ERR_OUT_OF_MEMORY`. In a development build a write through an array whose bytes a
+`Bytes` has throws `ERR_VIEW_MUTATED`. `fuzz/targets/reader.rs` runs a compiled program with every method of `Reader`
+and compares it with a model in Rust; 539 202 inputs in 60 seconds gave no difference on the Mac.
+
+The memory of a `Bytes` is always an array of the collector, which the engine reads into (D-082).
+
+### Defects found and fixed in the cycle
+
+- `value as Uint8Array` threw `ERR_BAD_CAST` when `value` was a `Readonly<Uint8Array>`, and the same with `Date`. The
+  checker relates neither type to the other, which left the cast without a class to ask for.
+
 ## 23-12-2026: the symbols of `Symbol.for` (019)
 
 `Symbol.for` and `Symbol.keyFor` compile (T021). The table of a core is in `std/lang/symbol_registry.ts`, which a program

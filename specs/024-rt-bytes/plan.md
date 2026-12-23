@@ -4,7 +4,7 @@
 
 ## Summary
 
-TypeScript classes over `Uint8Array` storage and engine buffer handles.
+TypeScript classes over arrays of bytes of the collector, which the engine reads into (D-082).
 
 ## Technical context
 
@@ -29,8 +29,11 @@ TypeScript classes over `Uint8Array` storage and engine buffer handles.
 ## Structure
 
 ```text
-std/bytes/{mod.ts, bytes.ts, bytes_mut.ts, reader.ts, writer.ts, tests/}
-crates/rt-std-bytes/src/shared.rs
+std/bytes/{mod.ts, bytes.ts, bytes_mut.ts, reader.ts, writer.ts, errors.ts, native.ts}
+crates/rtc-tests/std/bytes/
+crates/rtc-lower/src/shared_bytes.rs
+crates/rt-abi/src/{shared_bytes.rs, byte_search.rs}
+crates/rt-std-bytes/{src/shared.rs, tests/shared.rs, tests/lent.rs}
 fuzz/targets/reader.rs
 ```
 

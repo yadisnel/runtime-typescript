@@ -1,0 +1,22 @@
+[package]
+name = "rt-std-bytes"
+description = "The native part of rt:bytes (024): the buffers where the engine reads what a Bytes then has."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[dependencies]
+rt-abi = { path = "../rt-abi" }
+rt-gc = { path = "../rt-gc" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rt-engine = { path = "../rt-engine" }
+
+[lints]
+workspace = true

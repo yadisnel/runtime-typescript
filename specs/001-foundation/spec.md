@@ -185,7 +185,8 @@ Acceptance scenarios:
   SanitizerCoverage, with debug assertions and overflow checks on, and link libFuzzer built from the `compiler-rt` of
   the pinned LLVM source tree of D-052, so no nightly flag and no third-party crate is needed. AddressSanitizer needs a
   nightly flag and is not used; the unsafe code of the fuzzed crates is covered instead by replaying every corpus under
-  `cargo xtask miri`. Each target has a committed seed corpus under `fuzz/corpus/<target>/`, every crash is minimized
+  `cargo xtask miri`, except those of the targets that load compiled programs with `rtc-codegen-harness`, whose machine
+  code Miri does not interpret. Each target has a committed seed corpus under `fuzz/corpus/<target>/`, every crash is minimized
   and saved as a regression test, an input that runs longer than 10 seconds is a failure saved the same way (unminimized)
   and fails the replay too, and `cargo xtask fuzz --all --time 60` is a gate of `cargo xtask ci`; each target runs
   24 hours on both architectures before its specification closes.

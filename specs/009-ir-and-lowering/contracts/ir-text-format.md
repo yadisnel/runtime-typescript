@@ -66,6 +66,7 @@ block4(v12: ptr):
 | `alloc_heap struct<0>`, `alloc_heap array<i32>, v1`, `alloc_beside struct<0>, v1` | The type; the capacity of an array, or the value the object will hold |
 | `load_field v1, 0`, `store_field.barrier v1, 0, v2`, `has_field v1, 1` | The object, the index of the field, the value |
 | `load_elem v1, v2`, `store_elem v1, v2, v3`, `array_push v1, v2` | The array, the index, the value |
+| `load_bytes.i32 v1, v2`, `load_bytes.be.f64 v1, v2`, `store_bytes.be v1, v2, v3` | The array of bytes, the place, the value; `.be` when the highest byte is the first |
 | `array_truncate v1, v2` | The array, the new length |
 | `load_global 0`, `store_global 0, v1` | The index of the global, the value |
 | `make_union 0, 1, v1`, `union_tag v1`, `union_payload v1, 1` | The union, the index of the member, the value |

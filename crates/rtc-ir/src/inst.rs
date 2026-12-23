@@ -66,6 +66,8 @@ named! {
 
 /// The suffix of [`Op::IntOrNull`] in the text format, where the others have an [`Overflow`].
 pub(crate) const OR_NULL: &str = "or_null";
+/// What the accesses to bytes have after their name when the highest byte is the first.
+pub(crate) const BIG: &str = "be";
 
 named! {
     /// An operation on two values of the same type whose result depends only on them.
@@ -402,6 +404,28 @@ pub enum Op {
         /// Whether it runs the write barrier with the arena check.
         barrier: bool,
     },
+    /// The number whose bytes start at any place of an array of bytes, unchecked.
+    LoadBytes {
+        /// The type of the number.
+        ty: Type,
+        /// Whether its first byte is the highest.
+        big: bool,
+        /// The array of `i8`.
+        array: Value,
+        /// The place of its first byte.
+        at: Value,
+    },
+    /// Writes the bytes of a number at any place of an array of bytes, unchecked.
+    StoreBytes {
+        /// Whether its first byte is the highest.
+        big: bool,
+        /// The array of `i8`.
+        array: Value,
+        /// The place of its first byte.
+        at: Value,
+        /// The number.
+        value: Value,
+    },
     /// Drops the elements of an array from a length on, which is not above the one it has.
     ArrayTruncate {
         /// The array.
@@ -671,8 +695,10 @@ impl Op {
             Op::StoreField { object, value, .. } | Op::BindClosure { closure: object, object: value } => {
                 vec![*object, *value]
             }
-            Op::LoadElem { array, index } => vec![*array, *index],
-            Op::StoreElem { array, index, value, .. } => vec![*array, *index, *value],
+            Op::LoadElem { array, index } | Op::LoadBytes { array, at: index, .. } => vec![*array, *index],
+            Op::StoreElem { array, index, value, .. } | Op::StoreBytes { array, at: index, value, .. } => {
+                vec![*array, *index, *value]
+            }
             Op::ArrayPush { array, value, .. } => vec![*array, *value],
             Op::ArrayTruncate { array, length } => vec![*array, *length],
             Op::Call { args, .. } | Op::CallRuntime { args, .. } => args.clone(),
@@ -717,11 +743,14 @@ impl Op {
             Op::StoreField { object: a, value: b, .. }
             | Op::BindClosure { closure: a, object: b }
             | Op::LoadElem { array: a, index: b }
+            | Op::LoadBytes { array: a, at: b, .. }
             | Op::ArrayPush { array: a, value: b, .. }
             | Op::ArrayTruncate { array: a, length: b }
             | Op::PromiseReject { promise: a, error: b }
             | Op::PromiseWait { promise: a, state: b, .. } => each(&mut [a, b]),
-            Op::StoreElem { array, index, value, .. } => each(&mut [array, index, value]),
+            Op::StoreElem { array, index, value, .. } | Op::StoreBytes { array, at: index, value, .. } => {
+                each(&mut [array, index, value]);
+            }
             Op::Call { args, .. } | Op::CallRuntime { args, .. } => each(&mut args.iter_mut().collect::<Vec<_>>()),
             Op::CallIndirect { closure: callee, args } | Op::CallVirtual { object: callee, args, .. } => {
                 each(&mut [callee]);

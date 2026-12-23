@@ -1,0 +1,46 @@
+text: 61c3b1e282acf09f9880
+lone: 61efbfbd62
+list: 01ff
+copy: 020304
+buffer: 0102030405
+empty: 0 [] 0
+concat: 0203040405
+concat none: 0
+length: 11
+at: 104 100
+at end: RangeError ERR_INDEX_RANGE
+at below: RangeError ERR_INDEX_RANGE
+at part: RangeError ERR_INDEX_RANGE
+slice: world
+slice both: llo
+slice negative: worl
+slice past: [] [hello world] []
+slice of slice: 6f20
+slice all: true
+equals: true false false
+compare: -1 1 0 1
+compare high: 1
+starts: true false false
+ends: true false false
+ends empty: true true
+constant: true false
+constant array: true false
+index: 0 12 -1
+index none: -1 -1
+index byte: 3 10 -1
+index negative: 12
+index empty: 0 4 15
+split: two|three|two
+split byte: |wo, |hree, |wo
+split none: two
+split empty: t|w|o
+split nothing: 1
+split nothing by nothing: 0
+hex: fbefff01
+base64: ++//AQ== --__AQ
+text: a�b
+fatal: TypeError ERR_ENCODING_INVALID_DATA
+fatal good: añ
+array: 7,255,1 239
+view: 2 239 255 undefined 1
+lengths: true

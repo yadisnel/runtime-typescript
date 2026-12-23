@@ -51,7 +51,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// A place in an array as an integer: `std/lang` gives it as a `number`.
-    fn list_place(&mut self, at: Value, span: Span) -> Lower<Value> {
+    pub fn list_place(&mut self, at: Value, span: Span) -> Lower<Value> {
         if self.ty(at) == Type::F64 { Ok(self.whole(at)) } else { self.convert(at, &Type::I64, span) }
     }
 }
