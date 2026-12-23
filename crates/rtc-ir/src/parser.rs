@@ -242,6 +242,11 @@ impl Parser {
                 let vtable = self.vtable()?;
                 self.module.vtables.push(vtable);
             }
+            "constant" => {
+                self.index(self.module.constants.len())?;
+                let constant = self.constant()?;
+                self.module.constants.push(constant);
+            }
             "global" => {
                 self.index(self.module.globals.len())?;
                 let global = self.global()?;

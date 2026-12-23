@@ -1,0 +1,9 @@
+error[comptime::capture]: the build does not know the value of `size`
+ --> src/main.ts:2:26
+  |
+2 |   return comptime(() => [size, size * size]);
+  |                          ^^^^
+  |
+  = help: Move the value to a `const` of the module, or to another `comptime` call.
+
+1 error
