@@ -371,6 +371,22 @@ extern "C" fn rt_number_hash(number: f64) -> i32;
 
 The same for a number: 0 and -0 have one hash, and so does every `NaN`.
 
+### `rt_integer_hash`
+
+```rust
+extern "C" fn rt_integer_hash(number: i64) -> i32;
+```
+
+The hash of a whole number of 64 bits, with the secret of `rt_string_hash`. `HashMap` calls it and `rt_hash_join` (023).
+
+### `rt_hash_join`
+
+```rust
+extern "C" fn rt_hash_join(before: i32, part: i32) -> i32;
+```
+
+The hash of a key of several parts: `before` is that of the ones already read and `part` that of the next one.
+
 ### `rt_bigint_hash`
 
 ```rust
@@ -854,7 +870,7 @@ The logarithm in base 2.
 extern "C" fn rt_math_random() -> f64;
 ```
 
-A number from 0 up to 1. Each core has its own generator, with a seed of the operating system.
+A number from 0 up to 1, with 53 bits. Each core has its own xoshiro256** generator, with a seed of the operating system (JD-013).
 
 ### `rt_math_sin`
 

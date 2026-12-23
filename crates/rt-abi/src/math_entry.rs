@@ -1,7 +1,9 @@
 //! The entry points of `Math` that no machine instruction computes (FR-011, 019 FR-006), over `rt-libm`.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::hash::{BuildHasher, RandomState};
+
+use rt_types::Rng;
 
 use crate::entry::{EntryPoint, named};
 
@@ -10,16 +12,10 @@ const PAST_F16: f64 = 65_520.0;
 /// The exponent of the least normal number of 16 bits, and the bits of its fraction.
 const LEAST_EXPONENT_F16: i32 = -14;
 const FRACTION_BITS_F16: i32 = 10;
-/// The low half of a word, and what it shifts for the word to keep 53 bits.
-const LOW_HALF: u64 = 0xffff_ffff;
-const UNUSED_BITS: u32 = 11;
-/// The values of the last bit of each half: 2⁻³² and 2⁻⁵³.
-const HIGH_UNIT: f64 = 1.0 / 4_294_967_296.0;
-const UNIT: f64 = f64::EPSILON / 2.0;
 
 thread_local! {
-    /// The state of the generator of this core, all zeros before its first number.
-    static STATE: Cell<[u64; 2]> = const { Cell::new([0; 2]) };
+    /// The generator of this core, from its first number on.
+    static GENERATOR: RefCell<Option<Rng>> = const { RefCell::new(None) };
 }
 
 /// The arc cosine.
@@ -169,26 +165,20 @@ pub extern "C" fn rt_math_clz32(x: f64) -> i32 {
     rt_jsnum::number::to_uint32(x).leading_zeros().cast_signed()
 }
 
-/// A number from 0 up to 1 of the generator of this core, `xorshift128+`, whose seed is of the operating system.
+/// A number from 0 up to 1 of the generator of this core, xoshiro256**, whose seed is of the operating system (JD-013).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_math_random() -> f64 {
-    let state = STATE.get();
-    let [mut a, b] = if state == [0; 2] { seed() } else { state };
-    a ^= a << 23;
-    a ^= a >> 17;
-    a ^= b;
-    a ^= b >> 26;
-    STATE.set([b, a]);
-    let word = a.wrapping_add(b);
-    // The high half, and the bits of the low one that a number has room for.
-    let [high, low] = [word >> 32, (word & LOW_HALF) >> UNUSED_BITS].map(|half| u32::try_from(half).unwrap_or(0));
-    f64::from(high) * HIGH_UNIT + f64::from(low) * UNIT
+    GENERATOR.with_borrow_mut(|generator| generator.get_or_insert_with(|| Rng::new(seed())).next_f64())
 }
 
-/// Two words of the operating system, not both zero.
-fn seed() -> [u64; 2] {
-    let words = [0_u64, 1].map(|which| RandomState::new().hash_one(which));
-    if words == [0; 2] { [1, 0] } else { words }
+/// Makes the numbers of `Math.random` on this core, from the next one on, those of `seed`.
+pub fn set_random_seed(seed: u64) {
+    GENERATOR.set(Some(Rng::new(seed)));
+}
+
+/// A word of the operating system.
+fn seed() -> u64 {
+    RandomState::new().hash_one(0_u64)
 }
 
 /// The functions of this module.

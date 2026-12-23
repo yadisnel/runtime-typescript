@@ -15,6 +15,7 @@ use crate::class_env::ClassRef;
 use crate::classes::{Callable, Member};
 use crate::context::{FunctionCx, Lower};
 use crate::instances::ClassKey;
+use crate::integers::is_number;
 use crate::iterators::ITERATOR;
 use crate::ssa::index;
 use crate::statics::uses_this;
@@ -159,7 +160,8 @@ impl FunctionCx<'_, '_> {
 
     /// Whether the method of the class `key` takes one of `values`, or gives a `result`, as an array or an `Iterable`
     /// whose elements are held in another way: `number[]` where the type of the object says `(number | undefined)[]`.
-    /// Neither can be read as the other, so an object of that class does not go on.
+    /// Neither can be read as the other, so an object of that class does not go on. The same goes for an object of a
+    /// class with other type arguments, whose method takes other numbers, other objects or functions of them.
     fn moves_other_list(
         &mut self,
         (key, member): (ClassKey, Member<'_>),
@@ -171,6 +173,12 @@ impl FunctionCx<'_, '_> {
         let is_other = |from: &Type, to: &Type| {
             (matches!(from, Type::Array(_)) || self.cx.out.is_iterable(from)) && !self.cx.fits(from, to)
         };
+        let is_apart = |from: &Type, to: &Type| {
+            let is_told = |member: &Type| matches!(member, Type::Struct(_) | Type::Closure(_)) || is_number(member);
+            let members = self.cx.members(from);
+            !members.is_empty() && members.iter().all(|member| is_told(member) && !self.cx.fits(member, to))
+        };
+        let is_other = |from: &Type, to: &Type| is_other(from, to) || is_apart(from, to);
         let takes = values.iter().zip(method.own_params()).any(|(value, param)| is_other(&self.ty(*value), param));
         Ok(takes || (*result != Type::Undefined && is_other(&method.signature.ret, result)))
     }

@@ -3681,7 +3681,7 @@ example = '''
 import { HashMap } from "rt:collections";
 import { mockFetch, test } from "rt:test";
 test("asks the server", async () => {
-  const server = mockFetch(new HashMap([["https://example.com/", (_req: Request) => new Response("hello")]]));
+  const server = mockFetch(new HashMap([["https://example.com/", () => new Response("hello")]]));
   await fetch("https://example.com/");
   server.restore();
 });
@@ -3772,7 +3772,7 @@ example = '''
 import { can, policy } from "rt:auth";
 interface User { id: string }
 interface Post { author: string }
-const posts = policy<User, Post, "edit">({ edit: (user, post) => user.id === post.author });
+const posts = policy({ edit: (user: User, post: Post) => user.id === post.author });
 export const mayEdit = (user: User, post: Post): Promise<boolean> => can(posts, user, "edit", post);
 '''
 

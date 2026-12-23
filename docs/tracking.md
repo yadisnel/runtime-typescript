@@ -165,6 +165,86 @@ no rule on the left of `in`.
 - Two types with overloads were compared with the type parameters of each signature, which refuses an array of numbers
   where an interface that extends `Array<number | string>` is asked for. TypeScript takes any type for them.
 
+## 23-12-2026: the coverage of the diagnostics (016)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T011 of 016 |
+| Coverage | `rtc-diag`: 98.9 % of the lines, 97.6 % of the functions and 96.5 % of the branches, on macOS arm64 |
+
+The examples of `mockFetch` and `policy` that `rt explain --from` shows are now shorter, without what the compiler
+infers.
+
+## 23-12-2026: the generator of `Math.random` (019)
+
+| Item | Result |
+| --- | --- |
+| Tests | `crates/rt-abi/tests/random_seed.rs`, with the first numbers of two seeds |
+| Not checked | Linux, x86-64 and coverage |
+
+`Math.random` used xorshift128+, while JD-013 and the contract of 019 say xoshiro256**. It uses now the generator of
+`crates/rt-types/src/rng.rs`. `set_random_seed` of `rt-abi` fixes the numbers of a core, for `rt test --seed` (055).
+
+## 23-12-2026: the count of the type arguments (007)
+
+| Item | Result |
+| --- | --- |
+| Tests | `type-argument-counts` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`new Pair<string>("a", 1)` gives TS2558 when `Pair` has two type parameters. It had no error before. As in the official
+compiler, that is the only error of its call, whose type is the one that the signature returns. A function among the
+arguments of such a call also had `type::implicit-any` in its parameters.
+
+## 23-12-2026: elements held by their type and the seed of the hashes (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T014 of 023 |
+| Tests | `collections/specialization` in `crates/rtc-tests/std/` and `crates/rt-abi/tests/hash_seed.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+A program of the tests can now ask for a text of its code, with a line `// @has: `. The one of T014 found that `Deque`
+kept each element in a union with `undefined`, against FR-004. It has two lists of `T` now, one for each end.
+
+`set_hash_seed` of `rt-abi` fixes the secret of the hashes of a process. With 10^5 keys prepared for a known seed, a
+search looks at more than 10 groups under that seed and at fewer than 2 under another one (SC-003). The table of
+that test is a model in Rust of the one in `std/collections/`. T013 stays open for `--seed`, because
+`rt test` does not exist yet (055 T006).
+
+## 23-12-2026: `HashMap` and `HashSet` of `rt:collections` (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T001 to T008 and T010 to T012 of 023, T036 of 010 |
+| Tests | `collections/hashmap`, `hashset`, `hashable`, `hashable-objects` and `comparable`, and `native-classes`, in `crates/rtc-tests/std/`; `crates/rtc-types/tests/hashable.rs`; `iterator-objects`, `generic-field-initializers` and `parameter-defaults-in-context` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage, SC-002, SC-003 and a round of `tsc-agree` |
+
+The table is in TypeScript, in `std/collections/structures/table.ts`, and `HashMap` agrees with a `Map` over 10^5
+operations. `crates/rtc-lower/src/hashable.rs` makes the hash and the equality of a key from its declared type, and a
+type that has none, such as an array or a class without `hash` and `equals`, is the new error `type::not-hashable`.
+`crates/rtc-lower/src/comparable.rs` makes the natural order in the same way.
+
+The methods that give something to walk now return `IteratorObject<T>`, in 023 and in 025, so their results have `map`,
+`filter` and `toArray`.
+
+These defects appeared while the programs of the tests were written. The programs named above cover them:
+
+- A field without a type and with the value `new C<K>()` had the type of `C` with its own type parameters.
+- The parameter of `(n = 0) => …` kept the `undefined` that its context allows.
+- The analysis took a native number of 64 bits for a pointer, so it could merge the code for `i64` with the code for
+  objects.
+- A method of a generic class did not compile when the program had the class with other type arguments that are held in
+  another way, as `Box<number>` and `Box<i64>`.
+- The type of the groups of `re` was a second type, apart from an equal one that the program writes.
+
+The programs of the catalogue and of the equivalents are now checked with `std/collections/` itself, which has every
+symbol of the contract. The declarations in `crates/rtc-tests/std/collections/` stay to be compared with the contract.
+
+A call of a method of an object looks at each class that the object can be of, and one generic class with many type
+arguments counts once for each. A program with 24 types of key took 25 seconds in the tests, with a compiler built
+without optimizations that compiles it for two processors. The tests have it in two programs, of 5 and 12 seconds.
+
 ## 23-12-2026: `re` and `Regex` of `rt:text` (025)
 
 | Item | Result |

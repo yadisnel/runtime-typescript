@@ -7,10 +7,10 @@ function shown<Groups>(found: RegexMatch<Groups> | null): string {
 }
 
 /** What `of` gives for each match. */
-function each<Groups>(all: Iterator<RegexMatch<Groups>>, of: (groups: Groups) => string): string {
+function each<Groups>(all: IteratorObject<RegexMatch<Groups>>, of: (groups: Groups) => string): string {
   const given: string[] = [];
-  for (let step = all.next(); !step.done; step = all.next()) {
-    given.push(of(step.value.groups));
+  for (const found of all) {
+    given.push(of(found.groups));
   }
   return given.join("+");
 }

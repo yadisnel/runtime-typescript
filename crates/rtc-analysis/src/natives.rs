@@ -211,8 +211,8 @@ fn core_function(name: &str) -> Native {
     match name {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
-        // core.
-        "rejectPromise" | "detached" | "adoptPromise" | "forward" => {
+        // core. The functions of keys call methods of the program, which may keep their object.
+        "rejectPromise" | "detached" | "adoptPromise" | "forward" | "keyHash" | "isSameKey" | "naturalOrder" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
         }
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
@@ -249,10 +249,12 @@ fn reading_function(name: &str) -> Native {
         "bytesToBase64" | "bytesToHex" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "integer" | "lengthOf" | "listedLength" | "textClass" | "textWidth" | "wholeOf" | "pointOf"
-        | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
-        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
+        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass" | "textWidth"
+        | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList"
+        | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
+        | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" | "regexTest" => {
+            Returned::Scalar
+        }
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"

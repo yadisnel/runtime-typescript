@@ -39,6 +39,7 @@ impl Checker {
             is_infer: false,
         });
         self.type_param_ids.insert((self.file, param.name.span), id);
+        self.note_key_parameter(&param.name.sym, id);
         id
     }
 
@@ -680,6 +681,13 @@ impl Checker {
 
     /// Records the type arguments the last generic signature took as those of the call or the `new` at `span`.
     pub(crate) fn record_type_arguments(&mut self, span: Span) {
+        let written = self.call_type_arg_spans.clone();
+        self.record_type_arguments_at(span, &written);
+    }
+
+    /// The same with the places of the type arguments, for a call that has them `written`.
+    pub(crate) fn record_type_arguments_at(&mut self, span: Span, written: &[Span]) {
+        self.check_key_type(span, written);
         let parameters = self.last_type_parameters.clone();
         let arguments = self.last_type_arguments.clone();
         self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
