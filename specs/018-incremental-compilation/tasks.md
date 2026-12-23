@@ -19,3 +19,7 @@
 
 - [ ] T008 `dev-cycle` and no-change rebuild measurements (SC-001, SC-002)
 - [ ] T009 coverage of `rtc-cache` and `rtc-driver` at 95 % (SC-003)
+
+## Phase 4: a build without changes (story 1)
+
+- [x] T010 [US1] `crates/rt-project/tests/trace.rs` and `crates/rt-cli/tests/rebuild.rs` first, then `crates/rt-project/src/trace.rs` and `crates/rt-cli/src/record.rs`: the record of a build and the build that finds nothing changed (FR-010, SC-002)

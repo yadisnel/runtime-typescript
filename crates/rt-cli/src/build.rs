@@ -23,6 +23,7 @@ use rtc_link::sbom::{self, Contents};
 use rtc_link::sections::Sections;
 
 use crate::cmd::clean::PROJECT_CACHE;
+use crate::record::{self, LinkRecord};
 
 /// What the command line and the manifest say of a build.
 #[derive(Clone, Debug)]
@@ -65,6 +66,8 @@ pub struct Done {
     pub timings: Timings,
     /// What the person should know, one line for each.
     pub warnings: Vec<String>,
+    /// The files of the toolchain that the link read, and those it wrote.
+    pub files: Vec<PathBuf>,
 }
 
 /// The code generator that takes a target of the command line.
@@ -116,14 +119,27 @@ pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result
         Locales { all: &project.manifest.names("i18n.locales"), usual: project.manifest.text("i18n.default") };
     let locales = rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)?;
     let built = driver(settings, Some(&store)).compile(lowered).map_err(|error| refused(error, &[]))?;
-    let warnings = warnings(&built);
     // Two builds of a project write the same files, so the second waits for the first.
     let _lock = store.lock_link().map_err(|error| Failure::io(store.root(), &error))?;
+    let manifest = manifest(project, settings);
+    let dist = Dist::new(&settings.out, &manifest.name);
+    let done = |files: Vec<PathBuf>| -> Result<Done, Failure> {
+        let executable = dist.executable();
+        let size = fs::metadata(&executable).map_err(|error| Failure::io(&executable, &error))?.len();
+        Ok(Done { executable, size, timings: built.timings.clone(), warnings: warnings(&built), files })
+    };
+    let described = format!("{manifest:?} {:?} {} {locales:?}", settings.debug, settings.out.display());
+    let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
+    if let Some(files) = record.unchanged() {
+        return done(files);
+    }
     let folder = store.link_folder(settings.target.name, settings.code.mode.name());
     let program = Program { application: objects(&folder, &built)?, ..Program::default() };
     let inputs = inputs(&Toolchain::new(toolchain()), settings.target, settings.libc, &program, Path::new("/"))
         .map_err(Failure::Found)?;
-    let manifest = manifest(project, settings);
+    let mut files: Vec<PathBuf> = inputs.iter().map(|input| input.path.clone()).collect();
+    files.retain(|path| !path.starts_with(&folder) && path.is_file());
+    files.push(record::program());
     let bill = sbom::json_of(&Contents {
         name: &manifest.name,
         version: &manifest.version,
@@ -136,12 +152,12 @@ pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result
     });
     let licenses = licenses::text(&program.std_crates, settings.libc);
     let sections = Sections { sbom: &bill, licenses: &licenses, locales: &locales, ..Sections::default() };
-    let dist = Dist::new(&settings.out, &manifest.name);
     let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
     let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
     dist.write(&linked, &bill).map_err(|error| Failure::Other(error.to_string()))?;
-    let size = linked.executable.len() as u64;
-    Ok(Done { executable: dist.executable(), size, timings: built.timings, warnings })
+    files.extend(dist.written());
+    record.keep(&files);
+    done(files)
 }
 
 /// Writes the objects where the linker reads them, by their place in the program.

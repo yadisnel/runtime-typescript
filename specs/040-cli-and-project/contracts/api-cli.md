@@ -65,6 +65,9 @@ prints what the compiler decides at a line, or in a whole module, and builds not
 forms `llvm` and `asm` come with 052. `--timings` prints the time of each stage and of each module, and how many
 objects came from the cache (018 FR-008).
 
+When nothing that the last build read or wrote has changed, `rt build` prints that the executable is up to date and does
+nothing else (018 FR-010).
+
 Two builds of a project at once give one executable after the other: the second waits for the link of the first.
 
 ### `rt run`

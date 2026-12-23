@@ -57,6 +57,10 @@ Acceptance scenarios:
   content hash matches the published source, and otherwise compiles locally.
 - **FR-008**: `rt build --timings` prints the time of each stage and each module, and the cache hit rate.
 - **FR-009**: A corrupted cache entry (bad checksum) is deleted and rebuilt with a warning, never used.
+- **FR-010**: A build without diagnostics leaves the record of what it asked the file system and what it was told: the
+  bytes of each file, the names in each folder it listed, where each path led, and what was not there. The next build
+  with the same manifest and options asks the same again. When every answer is the same, and the files of the toolchain
+  and of `dist/` are as the build left them, it does nothing else.
 
 ### Success criteria
 

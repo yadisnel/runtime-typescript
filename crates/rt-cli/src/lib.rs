@@ -7,5 +7,6 @@ pub mod build;
 pub mod cmd;
 pub mod commands;
 pub mod lock;
+pub mod record;
 pub mod toolchain;
 pub mod watch;

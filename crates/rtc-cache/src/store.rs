@@ -21,6 +21,8 @@ static WRITTEN: AtomicU64 = AtomicU64::new(0);
 /// What an entry is, which gives its folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind<'a> {
+    /// The record of the last build with a manifest and its options (018 FR-010).
+    Build,
     /// The summary of what the parser gives.
     Parse,
     /// The summary of what the checker gives, with the interface of the module.
@@ -39,6 +41,7 @@ pub enum Kind<'a> {
 impl Kind<'_> {
     fn folder(self) -> PathBuf {
         match self {
+            Self::Build => PathBuf::from("build"),
             Self::Parse => PathBuf::from("parse"),
             Self::Check => PathBuf::from("check"),
             Self::Ir => PathBuf::from("ir"),

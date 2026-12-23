@@ -20,6 +20,7 @@ workspace = true
 
 [dependencies]
 rt-abi = { path = "../rt-abi" }
+rt-blake3 = { path = "../rt-blake3" }
 rt-fmt = { path = "../rt-fmt" }
 rt-json-core = { path = "../rt-json-core" }
 rt-lint = { path = "../rt-lint" }
