@@ -18,7 +18,7 @@ use std::fmt;
 use rt_cldr::{Bundles, Table, Value};
 
 pub use self::fields::{Digits, Fields, HourCycle, Length, Month, Shown};
-pub use self::zone::{TimeZone, ZoneName};
+pub use self::zone::{TimeZone, ZoneName, primary_zone};
 
 use self::calendar::{Calendar, Day};
 use self::interval::{Intervals, Plan};
@@ -101,6 +101,9 @@ pub struct Part {
     /// Its text.
     pub text: String,
 }
+
+/// What separates `AM` from the hour in CLDR.
+const NARROW_SPACE: char = '\u{202f}';
 
 /// The options, already resolved.
 #[derive(Clone, Copy, Debug)]
@@ -253,10 +256,19 @@ impl<'a> DateTimeFormat<'a> {
         self.names.parts(&self.pattern, &self.moment(time)).into_iter().map(|(_, part)| part).collect()
     }
 
-    /// The text of `time`.
+    /// The text of `time`. The narrow space that CLDR writes before `AM` is a space here, as in Node and in browsers:
+    /// programs that read the hour look for it. The parts keep the narrow one.
     #[must_use]
     pub fn format(&self, time: i64) -> String {
-        self.parts(time).into_iter().map(|part| part.text).collect()
+        self.parts(time).into_iter().map(|part| part.text.replace(NARROW_SPACE, " ")).collect()
+    }
+
+    /// The letters of the fields of its pattern, with how many times each one is.
+    pub fn letters(&self) -> impl Iterator<Item = (char, usize)> {
+        self.pattern.items.iter().filter_map(|item| match item {
+            Item::Field(letter, count) => Some((*letter, *count)),
+            Item::Literal(_) => None,
+        })
     }
 
     /// The parts of the text of the time from `start` to `end`. Two that are shown the same are written once.

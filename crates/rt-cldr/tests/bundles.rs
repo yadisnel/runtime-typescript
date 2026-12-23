@@ -167,3 +167,24 @@ fn the_data_of_cldr() {
         assert!(bundles.supplemental("plurals").is_some());
     }
 }
+
+#[test]
+fn a_locale_without_its_script_reads_the_data_of_the_likely_one() {
+    let all = Bundles::new(BUNDLES).unwrap();
+    assert_eq!(all.chain("zh_TW")[0], "zh_Hant_TW");
+    assert!(all.chain("kk_CN").iter().any(|bundle| bundle.starts_with("kk_Arab")));
+    assert!(all.has("es_MX") && all.has("zh_Hant_TW"));
+    assert!(!all.has("qq") && !all.has("es_QQ"));
+}
+
+#[test]
+fn a_part_keeps_the_digits_of_the_currencies() {
+    let all = Bundles::new(BUNDLES).unwrap();
+    let part = all.select(&["es_MX"]);
+    let part = Bundles::new(&part).unwrap();
+    for bundles in [&all, &part] {
+        let data = bundles.without_locale("curr").expect("the data of the currencies");
+        let currencies = data.get("CurrencyMeta").and_then(Value::as_table).unwrap();
+        assert!(currencies.get("JPY").is_some(), "the digits of the yen");
+    }
+}

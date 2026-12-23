@@ -6,17 +6,6 @@ use rt_std_lang::intl::names::{DisplayNames, Named};
 use rt_std_lang::intl::number::PartKind;
 use rt_std_lang::intl::relative::{RelativeTimeFormat, TimeUnit};
 
-const UNITS: [TimeUnit; 8] = [
-    TimeUnit::Second,
-    TimeUnit::Minute,
-    TimeUnit::Hour,
-    TimeUnit::Day,
-    TimeUnit::Week,
-    TimeUnit::Month,
-    TimeUnit::Quarter,
-    TimeUnit::Year,
-];
-
 fn width(name: &str) -> Width {
     match name {
         "long" => Width::Long,
@@ -63,7 +52,7 @@ fn the_relative_times_are_those_of_node() {
         let all: Vec<&str> = line.split('\t').collect();
         let locale = all[0].replace('-', "_");
         let format = RelativeTimeFormat::new(&bundles, &locale, all[1], width(all[2]), all[3] == "auto");
-        let unit = UNITS.into_iter().find(|unit| unit.name() == all[4]).unwrap();
+        let unit = TimeUnit::ALL.into_iter().find(|unit| unit.name() == all[4]).unwrap();
         let parts = format.parts(all[5].parse().unwrap(), unit).into_iter().map(|part| match part.kind {
             PartKind::Literal => format!("literal={}", part.text),
             kind => format!("{}:{}={}", kind.name(), unit.name(), part.text),

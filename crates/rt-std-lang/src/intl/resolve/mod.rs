@@ -1,14 +1,23 @@
 //! The options of the formatters of `Intl`: what a program asks for, checked and completed as ECMA-402 says. The answer
 //! is what `resolvedOptions` gives.
 
+mod collator;
+mod date;
 mod digits;
 mod locale;
 mod number;
+mod words;
 
 use std::fmt;
 
+pub use self::collator::{collation, collation_names, collator_options};
+pub use self::date::{Purpose, date_format, date_options, date_resolved};
 pub use self::locale::{Locales, available, numbering_systems};
 pub use self::number::{number_format, number_options};
+pub use self::words::{
+    Names, PluralRules, display_names, list_format, list_options, name_options, plural_options, plural_rules,
+    relative_format, relative_options, segment_options, supported, time_unit,
+};
 
 /// Between two options, and between the name of one and its value.
 const BETWEEN: char = '\u{1e}';
@@ -68,6 +77,15 @@ impl Options {
     /// Adds an option at the end.
     pub fn put(&mut self, name: &str, value: impl fmt::Display) {
         self.0.push((name.to_owned(), value.to_string()));
+    }
+
+    /// Adds the options of `others` at the end.
+    fn extend(&mut self, others: Options) {
+        self.0.extend(others.0);
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 
     fn put_some(&mut self, name: &str, value: Option<impl fmt::Display>) {

@@ -70,6 +70,22 @@ fn minutes(text: &str) -> Option<i64> {
     Some((days * 24 + hour) * 60 + minute)
 }
 
+/// What a table of names of zones says of `name`, which has bars.
+fn renamed<'a>(types: Option<Table<'a>>, table: &str, name: &str) -> Option<&'a str> {
+    types?.get(table)?.as_table()?.get("timezone")?.as_table()?.get(&name.replace('/', ":"))?.as_str()
+}
+
+/// The primary name of a zone of the database: `Asia/Kolkata` for `Asia/Calcutta`, `UTC` for `GMT`.
+#[must_use]
+pub fn primary_zone(bundles: &Bundles<'_>, name: &str) -> String {
+    let types = bundles.supplemental("timezoneTypes");
+    let name = renamed(types, "typeAlias", name).unwrap_or(name);
+    if ["Etc/UTC", "Etc/GMT", "UTC"].contains(&name) {
+        return "UTC".to_owned();
+    }
+    renamed(types, "ianaMap", name).unwrap_or(name).to_owned()
+}
+
 impl<'a> ZoneNames<'a> {
     pub(super) fn new(bundles: &Bundles<'a>, locale: &str) -> ZoneNames<'a> {
         ZoneNames {
@@ -100,9 +116,7 @@ impl<'a> ZoneNames<'a> {
 
     /// The name of a zone in CLDR, with the bars as its keys have them.
     fn canonical(&self, name: &str) -> String {
-        let key = name.replace('/', ":");
-        let alias = || self.types?.get("typeAlias")?.as_table()?.get("timezone")?.as_table()?.get(&key)?.as_str();
-        alias().map_or_else(|| key.clone(), |name| name.replace('/', ":"))
+        renamed(self.types, "typeAlias", name).unwrap_or(name).replace('/', ":")
     }
 
     /// The name of a kind (`ls` is the long one of the standard time) of a zone, or of its metazone.
