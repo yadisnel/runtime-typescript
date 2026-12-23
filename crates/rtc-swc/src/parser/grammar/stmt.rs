@@ -297,6 +297,31 @@ impl<I: Tokens> Parser<I> {
 
         self.assert_and_bump(Token::Using);
 
+        let decls = self.parse_using_declarators()?;
+
+        if !self.syntax().explicit_resource_management() {
+            self.emit_err(self.span(start), SyntaxError::UsingDeclNotEnabled);
+        }
+
+        if !self
+            .statement_ctx()
+            .contains(StatementContext::ALLOW_USING_DECL)
+        {
+            self.emit_err(self.span(start), SyntaxError::UsingDeclNotAllowed);
+        }
+
+        self.check_using_declarators(start, &decls);
+
+        self.expect_general_semi()?;
+
+        Ok(Some(Box::new(UsingDecl {
+            span: self.span(start),
+            is_await,
+            decls,
+        })))
+    }
+
+    fn parse_using_declarators(&mut self) -> PResult<Vec<VarDeclarator>> {
         let mut decls = Vec::new();
         loop {
             // Handle
@@ -315,18 +340,11 @@ impl<I: Tokens> Parser<I> {
             }
         }
 
-        if !self.syntax().explicit_resource_management() {
-            self.emit_err(self.span(start), SyntaxError::UsingDeclNotEnabled);
-        }
+        Ok(decls)
+    }
 
-        if !self
-            .statement_ctx()
-            .contains(StatementContext::ALLOW_USING_DECL)
-        {
-            self.emit_err(self.span(start), SyntaxError::UsingDeclNotAllowed);
-        }
-
-        for decl in &decls {
+    fn check_using_declarators(&mut self, start: BytePos, decls: &[VarDeclarator]) {
+        for decl in decls {
             match decl.name {
                 Pat::Ident(..) => {}
                 _ => {
@@ -338,14 +356,22 @@ impl<I: Tokens> Parser<I> {
                 self.emit_err(self.span(start), SyntaxError::InitRequiredForUsingDecl);
             }
         }
+    }
 
-        self.expect_general_semi()?;
-
-        Ok(Some(Box::new(UsingDecl {
+    /// The rest of `for (using name = value; …; …)`, whose keywords `start` begins and are read.
+    ///
+    /// rt: SWC took `using` for a name here and refused the declaration.
+    fn parse_using_for_head(&mut self, start: BytePos, is_await: bool) -> PResult<TempForHead> {
+        let decls = with_grammar_context!(self, [~In, ?Yield, ?Await], |p| p
+            .parse_using_declarators())?;
+        self.check_using_declarators(start, &decls);
+        let using = Box::new(UsingDecl {
             span: self.span(start),
             is_await,
             decls,
-        })))
+        });
+        expect!(self, Token::Semi);
+        self.parse_normal_for_head(Some(VarDeclOrExpr::UsingDecl(using)))
     }
 
     pub(super) fn parse_for_head(&mut self) -> PResult<TempForHead> {
@@ -468,10 +494,13 @@ impl<I: Tokens> Parser<I> {
                 && (maybe_await_using_decl || !self.input().is(Token::Of))
                 // rt: at the end of the file there is no token to peek at, which SWC asserted in debug builds.
                 && !self.input().is(Token::Eof)
-                && (peek!(self).is_some_and(|peek| peek == Token::Of || peek == Token::In))
             {
-                is_using_decl = maybe_using_decl;
-                is_await_using_decl = maybe_await_using_decl;
+                if peek!(self).is_some_and(|peek| peek == Token::Of || peek == Token::In) {
+                    is_using_decl = maybe_using_decl;
+                    is_await_using_decl = maybe_await_using_decl;
+                } else if self.is_ident_ref() && !self.input().had_line_break_before_cur() {
+                    return self.parse_using_for_head(start, maybe_await_using_decl);
+                }
             }
         }
 

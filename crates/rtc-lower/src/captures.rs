@@ -7,7 +7,8 @@ use rtc_analysis::collect::field_name;
 use rtc_analysis::model::{Model, Param};
 use rtc_swc::ast::{
     AssignExpr, AssignTarget, AssignTargetPat, Callee, Class, Constructor, Decl, Expr, ForHead, ForOfStmt, ForStmt,
-    Function, Ident, Module, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, VarDecl, VarDeclOrExpr,
+    Function, Ident, Module, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, UsingDecl, VarDecl,
+    VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
@@ -191,6 +192,12 @@ impl Walk<'_> {
         }
     }
 
+    fn declare_using(&mut self, using: &UsingDecl) {
+        for declarator in &using.decls {
+            self.declare(&declarator.name, declarator.span.hi.0);
+        }
+    }
+
     /// Walks a function created at `created`.
     fn enter(&mut self, span: Span, created: u32, params: &[&Pat], walk: impl FnOnce(&mut Self)) {
         self.closures.push(Closure { span, arrow: false, created, loops: self.loops.clone() });
@@ -232,6 +239,10 @@ impl Walk<'_> {
             Some(VarDeclOrExpr::VarDecl(decl)) => {
                 self.declare_vars(decl);
                 decl.decls.iter().filter_map(|d| d.init.as_deref()).for_each(|e| self.expr(e));
+            }
+            Some(VarDeclOrExpr::UsingDecl(using)) => {
+                self.declare_using(using);
+                using.decls.iter().filter_map(|d| d.init.as_deref()).for_each(|e| self.expr(e));
             }
             Some(VarDeclOrExpr::Expr(expr)) => self.expr(expr),
             None => {}
@@ -356,7 +367,7 @@ impl<'a> Visit<'a> for Walk<'_> {
             Decl::Fn(function) => self.declare_name(&function.ident, self.block),
             Decl::Var(vars) => self.declare_vars(vars),
             Decl::Class(class) => self.declare_name(&class.ident, class.class.span.hi.0),
-            Decl::Using(using) => using.decls.iter().for_each(|d| self.declare(&d.name, d.span.hi.0)),
+            Decl::Using(using) => self.declare_using(using),
             _ => {}
         }
         if let Decl::Class(class) = decl {
