@@ -625,21 +625,31 @@ block1:
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = load_field v1, 0
-    v5 = fconst.f64 1.0
-    v6 = fadd v4, v5
-    v7 = load_field v0, 0
-    store_field v7, 0, v6
-    v8 = load_field v0, 1 span(32:14)
+    v4 = load_field v0, 0
+    v5 = load_field v4, 0
+    v6 = fconst.f64 1.0
+    v7 = fadd v5, v6
+    v8 = load_field v0, 0
     v9 = load_field v8, 1
     branch v9, block4, block3
 block3:
-    v10 = strconst "kept"
+    v10 = strconst "calls"
     call_runtime rt_tdz_fail(v10)
     unreachable
 block4:
-    v11 = load_field v8, 0
-    return v11 span(32:7)
+    v11 = load_field v0, 0
+    store_field v11, 0, v7
+    v12 = load_field v0, 1 span(32:14)
+    v13 = load_field v12, 1
+    branch v13, block6, block5
+block5:
+    v14 = strconst "kept"
+    call_runtime rt_tdz_fail(v14)
+    unreachable
+block6:
+    v15 = load_field v0, 1
+    v16 = load_field v15, 0
+    return v16 span(32:7)
 }
 
 fn @"main.ts#counter.set value"(v0: struct<10>, v1: str) -> void span(main.ts:34:5) {
@@ -653,7 +663,15 @@ block0:
     v6 = iconst.i8 0
     v7 = call_runtime rt_string_concat(v4, v5, v6)
     v8 = load_field v0, 0 span(35:7)
-    store_field.barrier v8, 0, v7
+    v9 = load_field v8, 1
+    branch v9, block2, block1
+block1:
+    v10 = strconst "kept"
+    call_runtime rt_tdz_fail(v10)
+    unreachable
+block2:
+    v11 = load_field v0, 0
+    store_field.barrier v11, 0, v7
     return span(34:5)
 }
 
@@ -668,8 +686,9 @@ block1:
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = load_field v1, 0
-    return v4 span(38:7)
+    v4 = load_field v0, 0
+    v5 = load_field v4, 0
+    return v5 span(38:7)
 }
 
 fn @main.ts#run() -> str span(main.ts:43:8) {
@@ -1037,18 +1056,20 @@ block1:
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = load_field v1, 0
-    v5 = load_field v0, 0 span(52:21)
-    v6 = load_field v5, 1
-    branch v6, block4, block3
+    v4 = load_field v0, 0
+    v5 = load_field v4, 0
+    v6 = load_field v0, 0 span(52:21)
+    v7 = load_field v6, 1
+    branch v7, block4, block3
 block3:
-    v7 = strconst "side"
-    call_runtime rt_tdz_fail(v7)
+    v8 = strconst "side"
+    call_runtime rt_tdz_fail(v8)
     unreachable
 block4:
-    v8 = load_field v5, 0
-    v9 = fmul v4, v8 span(52:14)
-    return v9 span(52:7)
+    v9 = load_field v0, 0
+    v10 = load_field v9, 0
+    v11 = fmul v5, v10 span(52:14)
+    return v11 span(52:7)
 }
 
 fn @"main.ts#run.get value"(v0: struct<14>) -> f64 span(main.ts:64:5) {
@@ -1062,8 +1083,9 @@ block1:
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = load_field v1, 0
-    return v4 span(65:7)
+    v4 = load_field v0, 0
+    v5 = load_field v4, 0
+    return v5 span(65:7)
 }
 
 fn @"main.ts#run.set value"(v0: struct<15>, v1: f64) -> void span(main.ts:67:5) {
@@ -1073,7 +1095,15 @@ block0:
     v2 = fconst.f64 10.0 span(68:21)
     v3 = fmul v1, v2 span(68:14)
     v4 = load_field v0, 0 span(68:7)
-    store_field v4, 0, v3
+    v5 = load_field v4, 1
+    branch v5, block2, block1
+block1:
+    v6 = strconst "kept"
+    call_runtime rt_tdz_fail(v6)
+    unreachable
+block2:
+    v7 = load_field v0, 0
+    store_field v7, 0, v3
     return span(67:5)
 }
 

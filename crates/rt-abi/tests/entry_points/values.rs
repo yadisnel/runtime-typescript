@@ -28,6 +28,10 @@ use rt_abi::object::{header, kind};
 use rt_abi::promise::{FLAG_ADOPTED, FLAG_HANDLED, Promise, PromiseState, VALUE_OFFSET};
 use rt_abi::string::{FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, JsString};
 use rt_abi::string_object::{Literal, StringObject, bytes};
+use rt_abi::time_entry::{
+    Clocks, rt_time_duration, rt_time_monotonic, rt_time_name, rt_time_now, rt_zone_count, rt_zone_find,
+    rt_zone_instant, rt_zone_name, rt_zone_next, rt_zone_offset, rt_zone_system, set_clocks,
+};
 use rt_abi::uri_entry::{rt_string_uri_decode, rt_string_uri_encode};
 use rt_gc::{Arena, CollectKind, GcParams, Heap, TaskKind, TypeInfo};
 
@@ -805,4 +809,32 @@ fn a_date_has_the_clock_and_the_zone_of_the_process() {
     let parse = |text: &[u8]| unsafe { rt_date_parse(rt_string_from_utf8(text.as_ptr(), text.len(), HEAP)) };
     assert_eq!(parse(b"2026-07-15T10:30:15.250Z").to_bits(), 1_784_111_415_250.0_f64.to_bits());
     assert!(parse(b"tomorrow").is_nan());
+}
+
+#[test]
+fn rt_time_has_two_clocks_and_the_zones_by_their_place() {
+    let _core = start();
+    set_clocks(Clocks { now: || 1_797_961_506_123_456_789, monotonic: || 5 });
+    assert_eq!((rt_time_now(), rt_time_monotonic()), (1_797_961_506_123_456_789, 5));
+    // SAFETY: live strings.
+    let string = |text: &str| unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), HEAP) };
+    // SAFETY: live strings.
+    let shown = |made: *mut u8| unsafe { bytes(live(made)) }.to_vec();
+    // SAFETY: live strings.
+    let durations = ["1h30m", "1 h", "200000d"].map(|text| unsafe { rt_time_duration(string(text)) });
+    assert_eq!(durations, [5_400_000_000_000, i64::MIN, i64::MIN + 1]);
+    // SAFETY: live strings.
+    let names = [11, 12, -1].map(|place| shown(unsafe { rt_time_name(string("es"), place, HEAP) }));
+    assert_eq!(names, [&b"diciembre"[..], b"lun", b""]);
+    // SAFETY: live strings.
+    let [madrid, nowhere] = ["Europe/Madrid", "Nowhere"].map(|name| unsafe { rt_zone_find(string(name)) });
+    assert_eq!((nowhere, madrid < rt_zone_count()), (-1, true));
+    // SAFETY: a zone of the database.
+    let zone_name = |place: i32| shown(unsafe { rt_zone_name(place, HEAP) });
+    assert_eq!(zone_name(madrid), b"Europe/Madrid");
+    let change = 1_774_746_000;
+    assert_eq!((rt_zone_offset(madrid, change), rt_zone_next(madrid, change - 1)), (7200, change));
+    assert_eq!(rt_zone_instant(madrid, change + 7200), change);
+    let zone = rt_std_lang::date::zone(std::env::var("TZ").ok().as_deref());
+    assert_eq!(zone_name(rt_zone_system()), zone.name().as_bytes());
 }

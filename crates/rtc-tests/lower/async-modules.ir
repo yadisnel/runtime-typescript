@@ -531,7 +531,7 @@ block5:
 }
 
 fn @main.ts#@init() -> promise<void> async.heap.heap span(main.ts:1:1) {
-    local error v25
+    local error v27
 block0:
     v0 = strconst "start" span(4:6)
     v1 = call @trace.ts#note(v0) span(4:1)
@@ -556,8 +556,8 @@ block4:
     store_global 4, v9 span(16:1)
     v10 = iconst.i1 1
     store_global 5, v10
-    v11 = call @main.ts#refuse() unwind block11 span(18:9)
-    suspend v11, block12 unwind block11 span(18:3)
+    v11 = call @main.ts#refuse() unwind block13 span(18:9)
+    suspend v11, block14 unwind block13 span(18:3)
 block5:
     v12 = strconst "retries" span(8:8)
     call_runtime rt_tdz_fail(v12)
@@ -578,65 +578,79 @@ block8:
     suspend v19, block9 span(9:14)
 block9(v20: f64):
     v21 = fadd v17, v20 span(9:3)
+    v22 = load_global 2
+    branch v22, block11, block10
+block10:
+    v23 = strconst "retries"
+    call_runtime rt_tdz_fail(v23)
+    unreachable
+block11:
     store_global 1, v21
     jump block2 span(8:1)
-block10:
-    v22 = load_global 6 span(28:6)
-    v23 = call @trace.ts#note(v22) span(28:1)
-    return span(1:1)
-block11(v24: ptr):
-    v25 = make_union 2, 4, v24 span(19:10)
-    v26 = union_tag v25 span(20:13)
-    switch v26, block24 [0: block16, 1: block17, 2: block18, 3: block19, 4: block20, 5: block21, 6: block22, 7: block23]
 block12:
-    jump block10 span(17:1)
-block13:
-    v27 = union_payload v25, 4 span(20:38)
-    v28 = cast.struct<0> v27
-    v29 = load_field v28, 1
-    jump block15(v29) span(20:13)
+    v24 = load_global 6 span(28:6)
+    v25 = call @trace.ts#note(v24) span(28:1)
+    return span(1:1)
+block13(v26: ptr):
+    v27 = make_union 2, 4, v26 span(19:10)
+    v28 = union_tag v27 span(20:13)
+    switch v28, block26 [0: block18, 1: block19, 2: block20, 3: block21, 4: block22, 5: block23, 6: block24, 7: block25]
 block14:
-    v30 = strconst "another" span(20:54)
-    jump block15(v30) span(20:13)
-block15(v31: str):
-    store_global 4, v31 span(20:3)
-    jump block10 span(17:1)
+    jump block12 span(17:1)
+block15:
+    v29 = union_payload v27, 4 span(20:38)
+    v30 = cast.struct<0> v29
+    v31 = load_field v30, 1
+    jump block17(v31) span(20:13)
 block16:
-    v32 = union_payload v25, 0 span(20:13)
-    v33 = iconst.i1 0
-    jump block25(v33)
-block17:
-    v34 = union_payload v25, 1
-    v35 = iconst.i1 0
-    jump block25(v35)
+    v32 = strconst "another" span(20:54)
+    jump block17(v32) span(20:13)
+block17(v33: str):
+    v34 = load_global 5 span(20:3)
+    branch v34, block29, block28
 block18:
-    v36 = union_payload v25, 2
-    v37 = iconst.i1 0
-    jump block25(v37)
+    v35 = union_payload v27, 0 span(20:13)
+    v36 = iconst.i1 0
+    jump block27(v36)
 block19:
-    v38 = union_payload v25, 3
-    v39 = iconst.i1 0
-    jump block25(v39)
+    v37 = union_payload v27, 1
+    v38 = iconst.i1 0
+    jump block27(v38)
 block20:
-    v40 = union_payload v25, 4
-    v41 = instance_of v40, struct<0>
-    jump block25(v41)
+    v39 = union_payload v27, 2
+    v40 = iconst.i1 0
+    jump block27(v40)
 block21:
-    v42 = union_payload v25, 5
-    v43 = iconst.i1 0
-    jump block25(v43)
+    v41 = union_payload v27, 3
+    v42 = iconst.i1 0
+    jump block27(v42)
 block22:
-    v44 = union_payload v25, 6
-    v45 = iconst.i1 0
-    jump block25(v45)
+    v43 = union_payload v27, 4
+    v44 = instance_of v43, struct<0>
+    jump block27(v44)
 block23:
+    v45 = union_payload v27, 5
     v46 = iconst.i1 0
-    jump block25(v46)
+    jump block27(v46)
 block24:
-    v47 = iconst.i1 0
-    jump block25(v47)
-block25(v48: i1):
-    branch v48, block13, block14
+    v47 = union_payload v27, 6
+    v48 = iconst.i1 0
+    jump block27(v48)
+block25:
+    v49 = iconst.i1 0
+    jump block27(v49)
+block26:
+    v50 = iconst.i1 0
+    jump block27(v50)
+block27(v51: i1):
+    branch v51, block15, block16
+block28:
+    v52 = strconst "failure" span(20:3)
+    call_runtime rt_tdz_fail(v52)
+    unreachable
+block29:
+    store_global 4, v33
+    jump block12 span(17:1)
 }
 module "rt:start"
 file "rt:start"

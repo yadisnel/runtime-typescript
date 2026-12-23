@@ -274,6 +274,9 @@ impl FunctionCx<'_, '_> {
         if let Some(class) = self.class_value(&member.obj)? {
             let through = self.cx.chosen(callee, arguments.span);
             return self.per_name(member, |f, name| {
+                if let Some(value) = f.known_duration(class, name, arguments)? {
+                    return Ok(value);
+                }
                 let method = Member { called: through.as_ref(), ..Member::method(name) };
                 if let Some(value) = f.call_static(class, class.class, method, arguments)? {
                     return Ok(value);

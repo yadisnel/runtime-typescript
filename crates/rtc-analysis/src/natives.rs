@@ -216,7 +216,7 @@ fn core_function(name: &str) -> Native {
             Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
         }
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        "mathRandom" | "dateNow" => REPORTS,
+        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" => REPORTS,
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
@@ -261,7 +261,9 @@ pub const TOLD: &str = "told";
 fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        "dateOffset" | "dateParse" | "intlCompare" => Returned::Scalar,
+        "dateOffset" | "dateParse" | "intlCompare" | "timeDuration" => Returned::Scalar,
+        "timeName" | "zoneName" => Returned::String,
+        _ if name.starts_with("zone") => Returned::Scalar,
         _ if NUMBER_OPERATIONS.split_whitespace().any(|operation| operation == name) => Returned::Scalar,
         "dateZoneName" | "decimalToString" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => {
             Returned::String

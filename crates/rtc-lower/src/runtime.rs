@@ -71,6 +71,23 @@ const ENTRIES: &[Entry] = &[
     of_locale("rt_intl_number", &[Type::Str, Type::F64, Type::I8]),
     of_locale("rt_intl_resolve", &[Type::I32, Type::Str, Type::Str, Type::I8]),
     of_locale("rt_intl_values", &[Type::I32, Type::Str, Type::Str, Type::I8]),
+    of_numbers("rt_time_duration", &[Type::Str], Type::I64),
+    of_numbers("rt_time_monotonic", &[], Type::I64),
+    Entry {
+        name: "rt_time_name",
+        params: &[Type::Str, Type::I32, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    of_numbers("rt_time_now", &[], Type::I64),
+    of_numbers("rt_zone_count", &[], Type::I32),
+    of_numbers("rt_zone_find", &[Type::Str], Type::I32),
+    of_numbers("rt_zone_instant", &[Type::I32, Type::I64], Type::I64),
+    Entry { name: "rt_zone_name", params: &[Type::I32, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
+    of_numbers("rt_zone_next", &[Type::I32, Type::I64], Type::I64),
+    of_numbers("rt_zone_offset", &[Type::I32, Type::I64], Type::I32),
+    of_numbers("rt_zone_system", &[], Type::I32),
     of_numbers("rt_math_acos", &[Type::F64], Type::F64),
     of_numbers("rt_math_acosh", &[Type::F64], Type::F64),
     of_numbers("rt_math_asin", &[Type::F64], Type::F64),
@@ -602,7 +619,8 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 /// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
 pub(crate) fn gives_integers(name: &str) -> bool {
     let of_bytes = ["rt_bytes_compare", "rt_bytes_in_text", "rt_bytes_index_of", "rt_bytes_index_of_byte"];
-    name == "rt_bigint_low" || name.starts_with("rt_decimal_") || of_bytes.contains(&name)
+    let of_module = ["rt_decimal_", "rt_time_", "rt_zone_"].iter().any(|module| name.starts_with(module));
+    name == "rt_bigint_low" || of_module || of_bytes.contains(&name)
 }
 
 /// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
@@ -643,7 +661,8 @@ mod tests {
         let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
         let of_decimals = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md");
         let of_bytes = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md");
-        let contracts = [contract, of_bytes, of_text, of_symbols, of_hashes, of_cells, of_turns, of_decimals];
+        let of_time = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-time.md");
+        let contracts = [contract, of_bytes, of_text, of_symbols, of_hashes, of_cells, of_turns, of_decimals, of_time];
         for entry in ENTRIES {
             let mut lines = contracts.iter().flat_map(|contract| contract.lines());
             let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));

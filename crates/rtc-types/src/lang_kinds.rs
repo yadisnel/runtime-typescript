@@ -46,6 +46,8 @@ impl Calls<'_> {
         let mut calls: Vec<KindCall> = Vec::new();
         for part in self.receivers_of(ty) {
             let part = self.program.types.widen(part);
+            // The members of an array work on the elements of a tuple.
+            let part = array_of(&mut self.program.types, part).unwrap_or(part);
             let kind = receiver(&mut self.program.types, part);
             let (receiver, (global, elements)) = match kind {
                 Some(kind) => (part, kind),
@@ -93,6 +95,18 @@ impl Calls<'_> {
         own.retain(|ty| receiver(types, *ty).is_some_and(|(of, _)| of == global));
         if own.is_empty() { result } else { types.union(&own) }
     }
+}
+
+/// The type of an array with the elements of the tuple `ty`; none when it is no tuple of a known length.
+fn array_of(types: &mut Interner, ty: TypeId) -> Option<TypeId> {
+    let ty = types.expand(ty);
+    let Type::Tuple { elements, shape, .. } = types.get(ty).clone() else { return None };
+    if !shape.is_fixed() {
+        return None;
+    }
+    let element = types.union(&elements);
+    let element = types.widen(element);
+    Some(types.intern(Type::Array { element, readonly: false }))
 }
 
 /// The types that a value of type `ty` may be of, but `undefined` and `null`.

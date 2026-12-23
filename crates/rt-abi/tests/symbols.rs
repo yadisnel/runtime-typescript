@@ -21,6 +21,7 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-decimal.md",
         "api-rt-abi-symbols.md",
         "api-rt-abi-text.md",
+        "api-rt-abi-time.md",
         "api-rt-abi-turns.md",
         "api-weak-cells.md",
     ];
@@ -212,6 +213,22 @@ fn linked_intl() -> [EntryPoint; 6] {
     linked!(rt_intl_ask, rt_intl_compare, rt_intl_date, rt_intl_number, rt_intl_resolve, rt_intl_values)
 }
 
+fn linked_times() -> [EntryPoint; 11] {
+    linked!(
+        rt_time_duration,
+        rt_time_monotonic,
+        rt_time_name,
+        rt_time_now,
+        rt_zone_count,
+        rt_zone_find,
+        rt_zone_instant,
+        rt_zone_name,
+        rt_zone_next,
+        rt_zone_offset,
+        rt_zone_system
+    )
+}
+
 fn linked_json() -> [EntryPoint; 16] {
     linked!(
         rt_dynamic_find,
@@ -321,6 +338,7 @@ fn compiled_code_links_with_each_name() {
     let values = [
         &linked_string_methods()[..],
         &linked_dates(),
+        &linked_times(),
         &linked_intl(),
         &linked_json(),
         &linked_math(),

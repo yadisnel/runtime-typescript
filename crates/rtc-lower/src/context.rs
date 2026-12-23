@@ -53,6 +53,8 @@ pub(crate) struct Shared<'a> {
     pub told: Told,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
+    /// Those of them whose declaration gives no value.
+    pub blank: HashSet<SymbolId>,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
     /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.

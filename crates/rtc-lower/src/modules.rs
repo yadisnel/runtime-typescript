@@ -18,7 +18,7 @@ use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
 
 use crate::body::{Body, to};
-use crate::captures::{Captures, names};
+use crate::captures::{Captures, blanks, names};
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
@@ -35,8 +35,9 @@ type Symbols = HashMap<(usize, Span), SymbolId>;
 pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Options, symbols: &Symbols) -> Lowered {
     let program = analysis.model.program;
     let modules: Vec<&ModuleIr> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
-    let functions = modules.iter().flat_map(|module| function_ids(&analysis.model, module)).collect::<HashMap<_, _>>();
-    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols)).collect();
+    let functions = modules.iter().flat_map(|m| function_ids(&analysis.model, m)).collect::<HashMap<_, _>>();
+    let blank = modules.iter().flat_map(|m| blank_bindings(program, m, symbols)).collect::<HashSet<_>>();
+    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols)).chain(blank.iter().copied()).collect();
     let mut types = std::mem::take(&mut analysis.mono.types);
     let instances = Instances::new(&analysis, &mut types, &functions.values().copied().collect());
     let model = &analysis.model;
@@ -53,6 +54,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         written_statics: written_members(model),
         told: Told::of(model),
         late,
+        blank,
         instances,
         parses: program.modules.iter().any(|module| module.name == JSON),
         recursive: RefCell::new(Vec::new()),
@@ -319,6 +321,13 @@ fn late_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> Has
     }
     out.retain(|symbol| reads.found.contains(symbol));
     out
+}
+
+/// The bindings of a module without a value where they are declared.
+fn blank_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> Vec<SymbolId> {
+    let declarations = module.ast.body.iter().filter_map(declaration);
+    let variables = declarations.filter_map(|decl| if let Decl::Var(vars) = decl { Some(vars) } else { None });
+    variables.flat_map(|vars| blanks(program, module.file, symbols, vars)).collect()
 }
 
 /// The bindings of a module that have no value until `item` runs.

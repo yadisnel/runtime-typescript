@@ -5,6 +5,7 @@
 
 pub mod analysis;
 pub mod disk;
+mod durations;
 pub mod fix;
 pub mod jsonc;
 pub mod linted;

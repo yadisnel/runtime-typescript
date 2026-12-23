@@ -36,8 +36,9 @@ block1:
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = load_field v1, 0
-    return v4 span(3:16)
+    v4 = load_field v0, 0
+    v5 = load_field v4, 0
+    return v5 span(3:16)
 }
 
 fn @main.ts#@init() -> void span(main.ts:2:1) {
