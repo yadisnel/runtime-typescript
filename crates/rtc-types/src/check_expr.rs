@@ -280,6 +280,7 @@ impl Checker {
         let ty = self.each_branch(cond, |c, branch| c.check_expr(branch, expected));
         let types = [&cond.cons, &cond.alt].map(|branch| self.ir.type_of(self.file, branch));
         let [Some(yes), Some(no)] = types else { return ty };
+        let (yes, no) = (self.taken_beside(&cond.cons, yes, no), self.taken_beside(&cond.alt, no, yes));
         let joined = self.join_types(&[(&cond.cons, yes), (&cond.alt, no)], expected);
         self.types.union(&joined)
     }
