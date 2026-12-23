@@ -1,0 +1,28 @@
+/items/0/id integer [i32] [number]
+/items/0/a~1b~0c type [string] [number]
+/items/0/size integer [u8] [number]
+/items/1 type [object] [number]
+/items/2/id required [i32] [undefined]
+/items/2/size type [u8] [null]
+/state enum ["closed" | "open"] [string]
+/shape/side type [i32] [string]
+/pair minLength [2] [array]
+/note type [string | null] [number]
+/mixed/1 type [number] [string]
+/many type [string | boolean] [object]
+--
+ type [object] [null]
+ type [object] [array]
+ type [i32] [string]
+ type [object] [object]
+/radius required [number] [undefined]
+ type [array] [object]
+ maxLength [1] [array]
+ enum [true] [boolean]
+ type [null] [undefined]
+320 depth 64
+100
+ValidationError
+ERR_VALIDATION
+/id: Expected i32, received string.
+/a~1b~0c: This field is required.

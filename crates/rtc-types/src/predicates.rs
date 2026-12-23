@@ -134,7 +134,7 @@ impl Checker {
         let callee_type = self.ir.type_of(self.file, callee)?;
         let args: Vec<TypeId> =
             call.args.iter().map(|a| self.ir.type_of(self.file, &a.expr).unwrap_or(well_known::ERROR)).collect();
-        let signature = self.predicate_signature(callee_type, &args)?;
+        let signature = self.predicate_signature(callee_type, &self.written_arguments(call), &args)?;
         let predicate = signature.predicate?;
         let subject = match predicate.target {
             PredicateTarget::Param(index) => call.args.get(index).map(|a| a.expr.as_ref())?,
@@ -146,9 +146,15 @@ impl Checker {
         Some((predicate, subject))
     }
 
-    /// The signature with a predicate a call with arguments of types `args` uses: the only one, or the first
-    /// overload they fit; a generic one instantiated by them.
-    fn predicate_signature(&mut self, callee_type: TypeId, args: &[TypeId]) -> Option<Signature> {
+    /// The type arguments that `call` writes, with the defaults of those it leaves out; none when it writes none.
+    fn written_arguments(&self, call: &CallExpr) -> Vec<TypeId> {
+        let given = call.type_args.as_ref().and_then(|_| self.ir.type_arguments_of(self.file, call.span));
+        given.map(|given| given.arguments.clone()).unwrap_or_default()
+    }
+
+    /// The signature with a predicate that a call with the type arguments `given` and arguments of types `args` uses:
+    /// the only one, or the first overload they fit; a generic one instantiated by them.
+    fn predicate_signature(&mut self, callee_type: TypeId, given: &[TypeId], args: &[TypeId]) -> Option<Signature> {
         let callee_type = self.apparent_callee(callee_type);
         let Type::Object { calls, .. } = self.types.get(callee_type).clone() else { return None };
         let fits = |c: &mut Self, s: &Signature| calls.len() == 1 || c.first_misfit(s, args).is_none();
@@ -156,6 +162,10 @@ impl Checker {
         for signature in &calls {
             let signature = if signature.type_params.is_empty() {
                 signature.clone()
+            } else if given.len() == signature.type_params.len() {
+                let map: Vec<(u32, TypeId)> =
+                    signature.type_params.iter().copied().zip(given.iter().copied()).collect();
+                self.types.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &map)
             } else {
                 self.instantiate_call(signature, &[], args, None)
             };

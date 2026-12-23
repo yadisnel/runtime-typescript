@@ -80,6 +80,8 @@ that no code is listed twice.
 | `ERR_TZ_GAP` | `RangeError` | 028 | Local time inside a daylight saving gap with `reject` |
 | `ERR_TZ_UNKNOWN` | `RangeError` | 028 | Unknown time zone identifier |
 | `ERR_UNEXPECTED_END` | `RangeError` | 024 | Read past the end of a buffer |
+| `ERR_UNKNOWN_REFINEMENT` | `Error` | 048 | Validation of a type whose `Custom` refinement nobody has declared |
 | `ERR_UNWRAP` | `TypeError` | 029 | `unwrap` on an error or `none` |
 | `ERR_UPDATE_TAG_CONTEXT` | `Error` | 066 | `updateTag` outside a server action |
+| `ERR_VALIDATION` | `Error` | 048 | A value is not of the type that `validate` was asked for |
 | `ERR_VIEW_MUTATED` | `TypeError` | 024 | A buffer was written after `Bytes.view` (development builds), or resized or transferred (every build) |

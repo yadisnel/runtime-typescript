@@ -1,0 +1,21 @@
+a 1 c
+b 2 d
+TypeError ERR_BAD_CAST
+no
+no
+d
+Error undefined
+TypeError ERR_BAD_CAST
+A
+null
+TypeError ERR_BAD_CAST
+b
+null
+y+z
+no
+d
+d
+no
+no
+b
+b

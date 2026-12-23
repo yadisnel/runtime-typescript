@@ -23,6 +23,7 @@ use crate::inline::Marks;
 use crate::instances::{ClassKey, Instances};
 use crate::iterable_views::Views;
 use crate::places::Place;
+use crate::told::Told;
 use crate::{Options, Unsupported, runtime};
 
 /// The result of lowering a construct.
@@ -48,6 +49,8 @@ pub(crate) struct Shared<'a> {
     pub functions: HashMap<SymbolId, FunctionId>,
     /// The names of the static fields the program writes.
     pub written_statics: HashSet<String>,
+    /// What the program asks its type guards about.
+    pub told: Told,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
     /// The types that name themselves, by the number of their shape.

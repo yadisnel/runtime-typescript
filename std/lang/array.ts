@@ -6,15 +6,7 @@
 // visit, so the walk ends with it.
 
 import { elementsLike, type Iterator, ListIterator, type Sized } from "./iterator.ts";
-import {
-  elementAt,
-  flatInto,
-  integer,
-  isArrayValue,
-  retyped,
-  stringJoin,
-  textOf,
-} from "./native.ts";
+import { elementAt, flatInto, integer, isArrayValue, stringJoin, textOf, told } from "./native.ts";
 
 /** The position that `index` names in a list of `length` elements, a negative one counted from the end. */
 function position(index: number, length: number): number {
@@ -155,7 +147,7 @@ export function filter<T, S = T>(
   for (let index = 0; index < length && index < self.length; index += 1) {
     const value = elementAt(self, index);
     if (predicate(value, index, self)) {
-      kept.push(retyped<T, S>(value));
+      kept.push(told<T, S>(value));
     }
   }
   return kept;
@@ -169,7 +161,7 @@ export function find<T, S = T>(
   for (let index = 0; index < length && index < self.length; index += 1) {
     const value = elementAt(self, index);
     if (predicate(value, index, self)) {
-      return retyped<T, S>(value);
+      return told<T, S>(value);
     }
   }
   return undefined;
@@ -196,7 +188,7 @@ export function findLast<T, S = T>(
     if (index < self.length) {
       const value = elementAt(self, index);
       if (predicate(value, index, self)) {
-        return retyped<T, S>(value);
+        return told<T, S>(value);
       }
     }
   }

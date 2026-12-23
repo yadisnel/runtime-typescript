@@ -662,7 +662,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     }
 
     /// The property `name` of `object`, an object of any type that is not a list: `undefined` when it has none.
-    fn property_of(&mut self, object: Value, name: Value, span: Span) -> Lower<Value> {
+    pub fn property_of(&mut self, object: Value, name: Value, span: Span) -> Lower<Value> {
         let unknown = self.cx.unknown();
         let function = format!("{}#@property", self.cx.out.name);
         if self.cx.made.insert(function.clone()) {

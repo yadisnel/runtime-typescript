@@ -20,7 +20,7 @@ Independent test: the error corpus of `std/json/tests/errors/`.
 
 Acceptance scenarios:
 
-1. Given `{"name": 3}` for `{ name: string; age: i32 }`, when parsed, then `ValidationError` lists `$.name: expected string, got number` and `$.age: required field missing`.
+1. Given `{"name": 3}` for `{ name: string; age: i32 }`, when parsed, then `ValidationError` lists `/name: expected string, got number` and `/age: required field missing`.
 
 ### Story 2: fast serialization (P1)
 

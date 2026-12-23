@@ -1,0 +1,9 @@
+error[validate::type]: no value can be validated as a `() => string`
+ --> src/main.ts:9:18
+  |
+9 |   return validate<Event>(value);
+  |                  ^^^^^^^
+  |
+  = help: Validate a type of `string`, `number`, `boolean`, `null`, literals, enums, arrays, tuples, object types and unions of them, and make the class or the function from it.
+
+1 error

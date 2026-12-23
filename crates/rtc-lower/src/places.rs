@@ -240,6 +240,17 @@ impl FunctionCx<'_, '_> {
         self.body.go_to(next);
     }
 
+    /// Lets the function write `symbol` when it has it by value: in a variable of its own, from its start on.
+    pub fn own_copy(&mut self, symbol: SymbolId) {
+        let (Some(Place::Captured(field)), Some(env)) = (self.places.get(&symbol).copied(), self.env) else { return };
+        let here = self.body.here();
+        let value = self.captured(field);
+        let var = self.body.var(self.ty(value));
+        self.body.set(var, value);
+        self.body.move_to_start(here, env);
+        self.places.insert(symbol, Place::Value(var));
+    }
+
     /// What a closure that captures `symbol` keeps in its environment: the value, or the cell.
     pub fn capture(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
         Ok(match self.place(symbol, span)? {

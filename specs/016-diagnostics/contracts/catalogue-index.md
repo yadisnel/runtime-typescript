@@ -23,6 +23,7 @@
 | `content::` | 069 | `content::frontmatter` |
 | `time::` | 028 | `time::bad-duration` |
 | `text::` | 025 | `text::format-args` |
+| `validate::` | 048 | `validate::type` |
 | `core::` | 030 | `core::not-sendable` |
 | `habit::` | 016 | `habit::react-use-state` |
 

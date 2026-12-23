@@ -2,7 +2,7 @@
 //! accesses to members that run an accessor.
 
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, TaggedTpl};
-use rtc_types::intern::{Type, TypeId};
+use rtc_types::intern::{Predicate, Type, TypeId};
 use rtc_types::lang_kinds::PUSH;
 
 use crate::escape::facts::{is_core_value, may_be_text};
@@ -15,6 +15,7 @@ use crate::model::{
 use crate::natives::{self, Arguments, Native, Returned};
 use crate::templates;
 use crate::uses::CallForm;
+use crate::validated::{guard_of, guarded_argument, is_primitive};
 
 /// The method that gives what `JSON.stringify` writes in place of an object.
 const TO_JSON: &str = "toJSON";
@@ -58,6 +59,7 @@ impl<'p> Lower<'_, 'p> {
             CallForm::Tagged(tagged) => self.tagged_arguments(tagged),
             _ => self.arguments(arguments),
         };
+        self.keep_guarded(callee, this, &arguments);
         let text = match (self.model.named(self.file, callee), arguments.first()) {
             (Some(Named::Native(name)), Some(first)) => self.implied_by(&name, first.value, first.ty),
             _ => None,
@@ -75,6 +77,40 @@ impl<'p> Lower<'_, 'p> {
             self.push(Op::Flow(given, result));
         }
         Some(result)
+    }
+
+    /// Moves to the heap the argument that a type guard makes a value of its type of: the new one holds what is inside.
+    fn keep_guarded(&mut self, callee: &Expr, this: Option<Var>, arguments: &[Argument]) {
+        self.keep_for_guards(this, arguments);
+        let types = &self.model.program.types;
+        let Some((at, told)) = guarded_argument(self.model, self.file, callee) else { return };
+        let is_open = |ty: &TypeId| matches!(types.get(*ty), Type::Unknown | Type::Param(_));
+        let Some(argument) = arguments.get(at) else { return };
+        let takes_any = argument.ty.is_none_or(|ty| types.members(ty).iter().any(is_open));
+        if takes_any && !types.members(told).iter().all(|ty| is_primitive(types, *ty)) {
+            self.push(Op::Raise(argument.value, Level::Core, Reason::Native, true));
+        }
+    }
+
+    /// The same for a call given a type guard, as `values.filter(isUser)`: what it calls may make one of any value of
+    /// the receiver or of the other arguments.
+    fn keep_for_guards(&mut self, this: Option<Var>, arguments: &[Argument]) {
+        let is_guard = |argument: &&Argument| argument.ty.is_some_and(|ty| self.makes_values(ty));
+        let (guards, others): (Vec<&Argument>, Vec<&Argument>) = arguments.iter().partition(is_guard);
+        if guards.is_empty() {
+            return;
+        }
+        for value in this.into_iter().chain(others.into_iter().map(|argument| argument.value)) {
+            self.push(Op::Raise(value, Level::Core, Reason::Native, true));
+        }
+    }
+
+    /// Whether a function of type `ty` is a type guard that takes a value of no known type for an object of one.
+    fn makes_values(&self, ty: TypeId) -> bool {
+        let types = &self.model.program.types;
+        let Some((Predicate { ty: Some(told), .. }, Some(from))) = guard_of(types, ty) else { return false };
+        let is_open = |ty: &TypeId| matches!(types.get(*ty), Type::Unknown | Type::Param(_));
+        types.members(from).iter().any(is_open) && !types.members(told).iter().all(|ty| is_primitive(types, *ty))
     }
 
     /// The arguments of the function of a tagged template.

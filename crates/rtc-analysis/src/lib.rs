@@ -28,6 +28,7 @@ pub mod shapes;
 pub mod subst;
 pub mod templates;
 pub mod uses;
+pub mod validated;
 
 use std::collections::BTreeSet;
 
@@ -119,6 +120,7 @@ fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono) -> Shapes {
         }
         for call in &model.uses[instance.function].calls {
             shapes.of_record(model, &mut mono.types, call, &instance.env);
+            shapes.of_validated(model, &mut mono.types, call, &instance.env);
         }
     }
     for (file, literal, object) in model.binding_uses.values().flat_map(|u| &u.objects) {

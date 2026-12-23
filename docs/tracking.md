@@ -8,6 +8,36 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [there too](tracking/2026-12-23.md), with those
 of the [lowering](tracking/2026-12-23-lowering.md).
 
+## 23-12-2026: `rt:validate` (048)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 048 T001 to T006, 010 T042 |
+| Open tasks | The benchmark (048 T007) and the coverage (048 T008) |
+| Tests | The programs of `crates/rtc-tests/std/validate/`, `optional-field-of-classes`, `spread-of-missing` in the corpus of the lowering, `accepted-refinement-brands` in the strict suite, `explicit-predicates` and `optional-brands` in the corpus of types, recorded with tsc; `validated` and `shapes` in `rtc-analysis`; `validated_types` in `rt-cli`; `formats` in `rt-std-validate` |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+The compiler writes for each type a function that checks a value, one that notes every issue and one that makes the
+value of the type. The first makes no value, except for a type with `Trim` or `Custom` and for an array with elements
+of a type, which it copies to an `unknown[]`. The second runs only for a
+value that the first refused. The call of a type guard of the program uses the same functions: the name that it narrows
+holds a value of the type from then on (JD-058).
+
+### Defects found and fixed in the cycle
+
+- A type guard that accepted an object of `JSON.parse` left the program with an object that has no fields at the places
+  that the compiled code reads.
+- The elements that `filter`, `find` and `findLast` give for a type guard had the same defect and stopped the program.
+- After a guard returned `false` for a value of its own type, a read took it for another type: the text `"abc"` was the
+  number 0. It throws `ERR_BAD_CAST` now.
+- Messages called any `() => void` by the name of an interface of the library, `VoidFunction`.
+- `(v: unknown) => v is T` as the type of a parameter lost its `T` when nothing else in the type named it.
+- An optional property written through a type that takes any object, as `{ next?: Link }`, got a place of its own in each
+  class. A program with a class that extends another did not compile. The objects of `Error` that the runtime makes had no
+  room for the property, and the write went past their end; it throws `ERR_BAD_CAST` now (JD-046).
+- `{ ...value }` did not compile when `value` may be `undefined` or `false`.
+- A value of type `unknown` that a guard narrows to an array or a tuple did not compile.
+
 ## 23-12-2026: `rt:bytes` (024)
 
 | Item | Result |

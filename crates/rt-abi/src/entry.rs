@@ -46,7 +46,8 @@ use crate::string_object::{self, bytes};
 use crate::symbol::symbol_entry_points;
 use crate::text_entry::text_entry_points;
 pub use crate::text_entry::{
-    rt_text_class, rt_text_fold, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width,
+    rt_text_class, rt_text_fold, rt_text_graphemes, rt_text_has_format, rt_text_segments, rt_text_title,
+    rt_text_unescape, rt_text_width,
 };
 use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};

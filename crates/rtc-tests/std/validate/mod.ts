@@ -1,7 +1,5 @@
-// The exports of `rt:validate` as its contracts declare them, for the programs of the suites until `std/validate` exists.
+// The exports of `rt:validate` as its contract declares them, for the programs of the suites that have no `std`.
 
-import type { HashMap } from "rt:collections";
-import type { JsonValue } from "rt:json";
 import type { Result } from "rt:result";
 
 export declare function validate<T>(value: unknown): T;
@@ -12,39 +10,46 @@ export declare function is<T>(value: unknown): value is T;
 
 export declare function validator<T>(): Validator<T>;
 
-export declare class ValidationError extends Error { code: "ERR_VALIDATION"; issues: ValidationIssue[] }
+export interface Validator<T> { validate(value: unknown): T; tryValidate(value: unknown): Result<T, ValidationError>; }
 
-export type Min<N extends number> = { readonly __min: N };
+export declare class ValidationError extends Error { readonly code: "ERR_VALIDATION"; readonly issues: readonly ValidationIssue[]; }
 
-export type Max<N extends number> = { readonly __max: N };
+export interface ValidationIssue { readonly path: string; readonly code: IssueCode; readonly message: string; readonly params: ValidationParams; }
 
-export type MinLength<N extends number> = { readonly __minLength: N };
+export interface ValidationParams { readonly expected: string; readonly received: string; }
 
-export type MaxLength<N extends number> = { readonly __maxLength: N };
+export type IssueCode = "required" | "type" | "enum" | "integer" | "min" | "max" | "minLength" | "maxLength" | "pattern" | "format" | "unknownField" | "depth" | "custom";
 
-export type Pattern<R extends string> = { readonly __pattern: R };
+export type Min<N extends number> = { readonly __min?: N };
 
-export type Email = string & { readonly __format: "email" };
+export type Max<N extends number> = { readonly __max?: N };
 
-export type Url = string & { readonly __format: "url" };
+export type MinLength<N extends number> = { readonly __minLength?: N };
 
-export type Uuid = string & { readonly __format: "uuid" };
+export type MaxLength<N extends number> = { readonly __maxLength?: N };
 
-export type Iso8601 = string & { readonly __format: "date-time" };
+export type Pattern<R extends string> = { readonly __pattern?: R };
 
-export type Trim = { readonly __trim: true };
+export type Email = string & { readonly __format?: "email" };
 
-export type Integer = { readonly __integer: true };
+export type Url = string & { readonly __format?: "url" };
+
+export type Uuid = string & { readonly __format?: "uuid" };
+
+export type Iso8601 = string & { readonly __format?: "date-time" };
+
+export type Trim = { readonly __trim?: true };
+
+export type Integer = { readonly __integer?: true };
+
+export type Custom<Name extends string> = { readonly __custom?: Name };
 
 export declare function custom<T>(name: string, check: (v: T) => string | null): Refinement<T>;
 
+export interface Refinement<T> { readonly name: string; check(v: T): string | null; }
+
 export declare function messages(locale: string, table: Partial<Record<IssueCode, string>>): void;
 
-export declare function jsonSchema<T>(): JsonValue;
+export declare function followLocale(active: () => string): void;
 
-// What the contracts name and do not declare.
-
-export interface Validator<T> { validate(value: unknown): T; tryValidate(value: unknown): Result<T, ValidationError> }
-export interface ValidationIssue { path: string; code: IssueCode; message: string; params: HashMap<string, string> }
-export type IssueCode = "type" | "required" | "min" | "max" | "min_length" | "max_length" | "pattern" | "email" | "url" | "uuid" | "custom";
-export interface Refinement<T> { readonly name: string; check(v: T): string | null }
+export declare function jsonSchema<T>(): unknown;

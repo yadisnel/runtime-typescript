@@ -1,0 +1,15 @@
+/email: format email, /age: min 18
+ok | ok | ok | : min 0 | : max 150
+ok | ok | : integer integer | : type number
+ok | ok | ok | : minLength 1 | : maxLength 2
+: minLength 1 | ok | : maxLength 1 | /0: type string
+ok | : pattern ^\d{4}-[A-Z]{3}$ | : pattern ^\d{4}-[A-Z]{3}$
+ok | : format email | : format email | : format email
+: format url | ok | : format url | : format url
+: format uuid | : format uuid | ok | : format uuid
+: format date-time | : format date-time | : format date-time | ok
+[a b] : minLength 1
+[ab]
+ok
+: minLength 2
+a

@@ -17,6 +17,11 @@ impl FunctionCx<'_, '_> {
     pub fn keep_automaton(&mut self, tag: &Expr, template: &Tpl) {
         let ([text], true) = (template.quasis.as_slice(), self.is_tag_of_patterns(tag)) else { return };
         let (source, flags) = split_template(&text.raw);
+        self.known_automaton(source, flags);
+    }
+
+    /// Gives the runtime the automaton of the pattern `source`.
+    pub fn known_automaton(&mut self, source: &str, flags: &str) {
         // The checker reported a wrong pattern, and one without an automaton uses the other engine.
         let Ok(Some(tables)) = dfa::compile(source.as_bytes(), flags.as_bytes()) else { return };
         let (source, flags) = (self.string(source), self.string(flags));

@@ -1,4 +1,4 @@
-// @throws: rt_cast_fail: Iterable
+// @throws: rt_cast_fail: Iterable<number, any, any>
 function isIterable(value: unknown): value is Iterable<number> {
   return typeof value === "object";
 }

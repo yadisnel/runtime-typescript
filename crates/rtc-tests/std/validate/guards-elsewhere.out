@@ -1,0 +1,23 @@
+a+b
+a
+a+b
+a+b
+a
+b
+ab
+TypeError ERR_BAD_CAST
+user
+no
+no
+short AB
+TypeError ERR_BAD_CAST
+number 2.0
+other
+short
+big 10
+t
+TypeError ERR_BAD_CAST
+a
+TypeError ERR_BAD_CAST
+2
+/range: 3 is after 2

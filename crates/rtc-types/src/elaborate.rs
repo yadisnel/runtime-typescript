@@ -80,6 +80,8 @@ impl Checker {
                 elements[..elements.len() - usize::from(shape.rest)].get(index).copied()
             }
             Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some(well_known::STRING),
+            // A list with members of its own, as `string[] & MinLength<1>`.
+            Type::Intersection(parts) => parts.iter().find_map(|part| self.expected_element(*part, index)),
             _ => self.own_property(ty, &index.to_string()).or_else(|| self.own_property(ty, NUMBER_INDEX_KEY)),
         }
     }

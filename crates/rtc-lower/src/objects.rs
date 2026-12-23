@@ -10,9 +10,9 @@ use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
 use rtc_ir::{Field, Op, Type, Value};
-use rtc_swc::ast::{Expr, Function, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
+use rtc_swc::ast::{Expr, Function, ObjectLit, Prop, PropName, RestPat};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Parameter, Place, Property, Signature, Type as Checked, TypeId, well_known};
+use rtc_types::intern::{Parameter, Property, Signature, Type as Checked, TypeId, well_known};
 
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
@@ -551,7 +551,11 @@ impl FunctionCx<'_, '_> {
             |f| {
                 let is_open = f.property_type(receivers, name, span)?.is_some_and(|ty| f.cx.is_unknown(&ty));
                 f.per_slot(object, (receivers, name, span), (SETTER, &Type::Undefined), |f, slot| {
-                    let Some(slot) = slot else { return Ok(None) };
+                    // The runtime makes the objects of the error classes, with room for their own fields (JD-046).
+                    let Some(slot) = slot else {
+                        f.wrong_property(name);
+                        return Ok(Some(f.undefined()));
+                    };
                     // A literal has no room for a property that only the one beside it has.
                     let is_checked = is_open || slot.ty == Type::Undefined;
                     let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
@@ -589,13 +593,14 @@ impl FunctionCx<'_, '_> {
     pub fn fitted(&mut self, value: Value, ty: &Type, span: Span) -> Lower<Value> {
         let from = self.ty(value);
         if self.cx.members(&from).iter().any(|m| !self.cx.fits(m, ty)) {
+            let (from, ty) = (self.cx.identity(&from), self.cx.identity(ty));
             return self.fail(span, format!("a write of {from} where a {ty} is kept"));
         }
         self.convert(value, ty, span)
     }
 
     /// Whether `object` holds the property `name`, and what `then` does with its value when it does.
-    fn when_present(
+    pub fn when_present(
         &mut self,
         object: Value,
         (receivers, name, span): (&[TypeId], &str, Span),
@@ -649,7 +654,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// What the literal `expr` makes.
-    fn made_by_literal(&self, expr: &Expr, literal: &ObjectLit) -> Option<Made> {
+    pub fn made_by_literal(&self, expr: &Expr, literal: &ObjectLit) -> Option<Made> {
         let (file, arguments) = (self.cx.file, self.cx.arguments());
         let shape = *self.cx.shapes().literals.get(&(Node::new(file, literal.span), arguments))?;
         let types = &mut *self.cx.shared.types.borrow_mut();
@@ -658,7 +663,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// What the rest `rest` of an object pattern makes.
-    fn made_by_rest(&self, rest: &RestPat) -> Option<Made> {
+    pub fn made_by_rest(&self, rest: &RestPat) -> Option<Made> {
         let (file, arguments) = (self.cx.file, self.cx.arguments());
         let shape = *self.cx.shapes().rests.get(&(Node::new(file, rest.span), arguments))?;
         let ty = self.cx.concrete(rest_type(self.cx.shared.model, file, rest)?);
@@ -668,9 +673,19 @@ impl FunctionCx<'_, '_> {
     /// A new object of the shape `made`, which the literal, the pattern or the call at `span` makes. A field that marks its absence with
     /// `undefined` starts with it, since the zeroed memory of the allocation means `null`.
     pub fn build(&mut self, made: Option<Made>, (kind, span): (AllocationKind, Span)) -> Lower<Building> {
+        let region = self.cx.region_of(kind, span)?;
+        self.build_in(made, region, span)
+    }
+
+    /// The same in `region`.
+    pub fn build_in(
+        &mut self,
+        made: Option<Made>,
+        region: rtc_analysis::escape::Region,
+        span: Span,
+    ) -> Lower<Building> {
         let Some(made) = made else { return self.fail(span, "an object without a shape") };
         let ty = self.cx.shape_type(made.shape, &made.properties, span)?;
-        let region = self.cx.region_of(kind, span)?;
         let object = self.alloc(ty.clone(), region);
         let Type::Struct(shape) = ty else { return self.fail(span, "an object without a shape") };
         let absences = self.cx.absences(made.shape);
@@ -688,77 +703,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// Copies to the object the fields it has in common with `source`.
-    fn copy(&mut self, building: &Building, source: Value, receivers: &[TypeId], span: Span) -> Lower<()> {
-        for (name, ..) in &building.fields {
-            let properties = self.cx.properties(receivers, name);
-            if !properties.is_empty() && properties.iter().all(|p| p.place == Place::SetOnly) {
-                let undefined = self.undefined();
-                self.put(building, name, undefined, span)?;
-                continue;
-            }
-            // A method is not a field of its object, so there is nothing to copy.
-            if properties.is_empty()
-                || self
-                    .cx
-                    .shapes()
-                    .places(&self.cx.shared.types.borrow(), receivers, &[name, &format!("{GETTER}{name}")])
-                    .0
-                    .is_empty()
-            {
-                continue;
-            }
-            self.when_present(source, (receivers, name, span), |f, value| f.put(building, name, value, span))?;
-        }
-        Ok(())
-    }
-
-    /// What the rest of an object pattern gives: a new object with the fields the pattern does not name.
-    pub fn object_rest(&mut self, source: Value, receivers: &[TypeId], rest: &RestPat) -> Lower<Value> {
-        let building = self.build(self.made_by_rest(rest), (AllocationKind::Object, rest.span))?;
-        self.copy(&building, source, receivers, rest.span)?;
-        Ok(self.cast(building.object, &Type::Ptr))
-    }
-
-    pub fn object_literal(&mut self, expr: &Expr, literal: &ObjectLit) -> Lower<Value> {
-        let building = self.build(self.made_by_literal(expr, literal), (AllocationKind::Object, literal.span))?;
-        for (position, prop) in literal.props.iter().enumerate() {
-            match prop {
-                PropOrSpread::Spread(spread) => {
-                    let receivers = [self.checked(&spread.expr)?];
-                    let source = self.expr(&spread.expr)?;
-                    if self.ty(source) != Type::Ptr {
-                        return self.fail(spread.expr.span(), "a spread of a value that is not always an object");
-                    }
-                    if self.may_replace_accessor(&literal.props[..position], &receivers)? {
-                        return self.fail(spread.expr.span(), "a spread that may replace an accessor");
-                    }
-                    self.copy(&building, source, &receivers, spread.expr.span())?;
-                }
-                PropOrSpread::Prop(prop) => self.property(&building, prop)?,
-            }
-        }
-        Ok(self.cast(building.object, &Type::Ptr))
-    }
-
-    /// Whether an object of one of the types `receivers` has an optional property that one of `before` is an accessor of.
-    fn may_replace_accessor(&mut self, before: &[PropOrSpread], receivers: &[TypeId]) -> Lower<bool> {
-        for prop in before {
-            let PropOrSpread::Prop(prop) = prop else { continue };
-            let key = match prop.as_ref() {
-                Prop::Getter(getter) => &getter.key,
-                Prop::Setter(setter) => &setter.key,
-                _ => continue,
-            };
-            let name = self.key_of(key)?;
-            if self.cx.properties(receivers, &name).iter().any(|p| p.optional) {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    fn property(&mut self, building: &Building, prop: &Prop) -> Lower<()> {
+    pub fn property(&mut self, building: &Building, prop: &Prop) -> Lower<()> {
         let span = prop.span();
         let (name, value) = match prop {
             Prop::Shorthand(ident) => {

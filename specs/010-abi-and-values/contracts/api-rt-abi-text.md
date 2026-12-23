@@ -53,6 +53,22 @@ extern "C" fn rt_text_class(point: i64) -> i64;
 
 What the code point `point` is in a word: 0 nothing, 1 a letter, 2 a capital, 3 a number and 4 a mark.
 
+### `rt_text_graphemes`
+
+```rust
+extern "C" fn rt_text_graphemes(s: *mut u8) -> i64;
+```
+
+How many extended grapheme clusters `s` has. The validators of `rt:validate` call it and the one that follows (048).
+
+### `rt_text_has_format`
+
+```rust
+extern "C" fn rt_text_has_format(s: *mut u8, name: *mut u8) -> u8;
+```
+
+1 when `s` is of the format `name` (`email`, `url`, `uuid` or `date-time`), and 0 when it is not.
+
 ### `rt_regex_known`
 
 ```rust

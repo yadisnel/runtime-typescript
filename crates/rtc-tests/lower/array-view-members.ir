@@ -153,10 +153,10 @@ union 0 = f64 | str
 union 1 = array<union<0>> | ptr
 runtime rt_value_is_array(ptr) -> i8 nothrow
 
-fn @"rt:lang/array.ts#isArray<Value[] | { name: string; }>"(v0: union<1>) -> i1 span("rt:lang/array.ts":28:8) {
+fn @"rt:lang/array.ts#isArray<Value[] | { name: string; }>"(v0: union<1>) -> i1 span("rt:lang/array.ts":20:8) {
     local value v0
 block0:
-    v1 = union_tag v0 span(29:10)
+    v1 = union_tag v0 span(21:10)
     v2 = iconst.i32 1
     v3 = icmp.eq v1, v2
     branch v3, block1, block3
@@ -167,9 +167,9 @@ block1:
     v7 = icmp.ne v5, v6
     jump block2(v7)
 block2(v8: i1):
-    return v8 span(29:3)
+    return v8 span(21:3)
 block3:
-    v9 = union_tag v0 span(29:10)
+    v9 = union_tag v0 span(21:10)
     v10 = iconst.i32 0
     v11 = icmp.eq v9, v10
     jump block2(v11)

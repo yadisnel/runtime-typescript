@@ -18,3 +18,4 @@ mod text_format;
 mod text_names;
 mod text_template;
 pub mod tsconfig;
+mod validated_types;

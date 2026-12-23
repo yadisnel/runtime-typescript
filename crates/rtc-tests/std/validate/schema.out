@@ -1,0 +1,115 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "type": "object",
+ "properties": {
+  "email": {
+   "type": "string",
+   "format": "email"
+  },
+  "site": {
+   "type": "string",
+   "format": "uri"
+  },
+  "age": {
+   "type": "integer",
+   "minimum": 18,
+   "maximum": 2147483647
+  },
+  "rate": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
+  },
+  "count": {
+   "type": "integer"
+  },
+  "code": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 9,
+   "pattern": "^a\"\\d$"
+  },
+  "tags": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 5
+  },
+  "pair": {
+   "type": "array",
+   "prefixItems": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "boolean"
+    }
+   ],
+   "minItems": 2,
+   "maxItems": 2
+  },
+  "state": {
+   "enum": [
+    "off",
+    "on",
+    null
+   ]
+  },
+  "one": {
+   "const": 1
+  },
+  "either": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "number"
+    }
+   ]
+  },
+  "any": {},
+  "maybe": {
+   "type": "string"
+  },
+  "tree": {
+   "$ref": "#/$defs/type1"
+  }
+ },
+ "required": [
+  "email",
+  "age",
+  "rate",
+  "count",
+  "code",
+  "tags",
+  "pair",
+  "state",
+  "one",
+  "either",
+  "tree"
+ ],
+ "$defs": {
+  "type1": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": "string"
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/type1"
+     }
+    }
+   },
+   "required": [
+    "value",
+    "children"
+   ]
+  }
+ }
+}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","$ref":"#/$defs/type1","$defs":{"type1":{"type":"object","properties":{"value":{"type":"string"},"children":{"type":"array","items":{"$ref":"#/$defs/type1"}}},"required":["value","children"]}}}
+{"$schema":"https://json-schema.org/draft/2020-12/schema","anyOf":[{"type":"integer","minimum":0,"maximum":255},{"type":"null"}]}

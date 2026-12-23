@@ -2,7 +2,8 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
-use rtc_analysis::natives;
+use rtc_analysis::natives::{self, TOLD};
+use rtc_analysis::validated::NATIVES;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -68,6 +69,7 @@ impl FunctionCx<'_, '_> {
             let closure = self.expr(callee)?;
             self.call_value(closure, callee, arguments)?
         };
+        self.keep_told(callee, arguments, value)?;
         let to = self.checked(expr)?;
         if to == well_known::NEVER {
             // The value stands for one of any type: the code it goes to does not run.
@@ -124,7 +126,7 @@ impl FunctionCx<'_, '_> {
                 let whole = self.whole(value);
                 self.as_number(whole)
             }
-            ("retyped", [value]) => self.retyped(value, arguments.span)?,
+            ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
             (
@@ -133,6 +135,7 @@ impl FunctionCx<'_, '_> {
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
+            (name, args) if NATIVES.contains(&name) => self.about_validation(name, args, arguments.span)?,
             ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
                 self.listed_part(source, args.get(1).copied(), arguments.span)?
@@ -187,9 +190,14 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// The call `retyped(value)` at `span`: the value as the type the call gives.
-    fn retyped(&mut self, value: &Expr, span: Span) -> Lower<Value> {
+    /// The call `name(value)` at `span` of a function that gives a value as another type.
+    fn of_known_type(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let value = self.expr(value)?;
+        if name == TOLD { self.accepted_by_guard(value, span) } else { self.retyped(value, span) }
+    }
+
+    /// The call `retyped(value)` at `span`: the value as the type the call gives.
+    pub fn retyped(&mut self, value: Value, span: Span) -> Lower<Value> {
         let target = self.cx.given(span).get(1).copied();
         let target = target.map(|ty| self.cx.value_type(ty, span)).transpose()?;
         let target = target.unwrap_or_else(|| self.ty(value));

@@ -89,3 +89,4 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 18: the bytes of 024 (story 2)
 
 - [x] T040 [US2] `crates/rt-abi/tests/entry_points/shared_bytes.rs` and `tests/byte_search.rs` first, then `crates/rt-abi/src/shared_bytes.rs` and `byte_search.rs`: `rt_bytes_check`, `rt_bytes_compare`, `rt_bytes_in_text`, `rt_bytes_index_of`, `rt_bytes_index_of_byte`, `rt_bytes_put_text`, `rt_bytes_same`, `rt_bytes_to_text` (FR-011)
+- [x] T042 [US2] `crates/rt-std-validate/tests/` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-validate/src/` and `crates/rt-abi/src/text_entry.rs`: `rt_text_graphemes`, `rt_text_has_format` (FR-011)

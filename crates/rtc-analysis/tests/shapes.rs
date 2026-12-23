@@ -355,3 +355,43 @@ fn a_private_field_is_of_its_class_only() {
     assert!(matches!(shapes.access(&types, type_of(&program, "a"), "v"), FieldAccess::Fixed(_)));
     assert!(matches!(shapes.access(&types, type_of(&program, "anything"), "v"), FieldAccess::ByShape(_)));
 }
+
+#[test]
+fn an_optional_field_has_one_place_in_a_class_and_in_those_that_extend_it() {
+    let text = concat!(
+        "interface Link { next?: Link }\ninterface Sized { size: number; next?: Link }\n",
+        "class Base { flag = true }\nclass Middle extends Base { size = 1 }\nclass Leaf extends Middle { name = \"\" }\n",
+        "class Apart { next = 1 }\nclass Root { flag = 1 }\nclass Walk extends Root { next(): void {} }\nclass Status extends Error { status = 1 }\n",
+        "export function take(link: Link, sized: Sized): void {}\nexport { Leaf, Apart, Status, Walk };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, mut types, mut shapes) = shapes(&program);
+    let shown = |shapes: &Shapes| {
+        ["Base", "Middle", "Leaf", "Apart", "Error", "Root", "Walk", "Status"].map(|name| {
+            let class = program.classes.iter().position(|c| c.name == name).expect("the class");
+            let id = shapes.classes[&(class, Vec::new())];
+            assert_eq!(
+                shapes.shapes[id].properties.iter().filter(|p| p.name == "next" && p.optional).count() == 1,
+                fields(shapes, id).contains(" next@"),
+                "{name}"
+            );
+            fields(shapes, id)
+        })
+    };
+    let before = shown(&shapes);
+    let [link, sized] = ["link", "sized"].map(|name| type_of(&program, name));
+    shapes.add_written(&mut types, sized, "next");
+    let [base, middle, leaf, ..] = shown(&shapes);
+    assert_eq!(base, before[0], "it has no `size`");
+    assert_eq!(middle, "flag@8 size@16 next@24? size 32");
+    assert_eq!(leaf, "flag@8 size@16 next@24? name@32 size 40");
+    // The type that takes every class moves the field to the first one.
+    shapes.add_written(&mut types, link, "next");
+    let [base, middle, leaf, .., status] = shown(&shapes);
+    assert_eq!(base, "flag@8 next@16? size 24");
+    assert_eq!(middle, "flag@8 next@16? size@24 size 32");
+    assert_eq!(leaf, "flag@8 next@16? size@24 name@32 size 40");
+    // One has a field of that name, the runtime makes the errors, and the field would hide a method.
+    assert_eq!(shown(&shapes)[3..7], before[3..7]);
+    assert!(status.ends_with("status@56 next@64? size 72"), "{status}");
+}

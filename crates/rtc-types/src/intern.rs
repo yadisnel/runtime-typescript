@@ -1355,15 +1355,8 @@ impl Interner {
             }
             Type::Union(_) | Type::Intersection(_) if self.names.contains_key(&id) => self.names[&id].clone(),
             Type::Union(members) => {
-                // The official compiler writes the members in the order of `display_key`, with `null` and
-                // `undefined` last: `string | number | boolean | null | undefined`.
-                let nullish = [well_known::NULL, well_known::UNDEFINED];
-                let mut first: Vec<(DisplayKey, TypeId)> =
-                    members.iter().filter(|m| !nullish.contains(m)).map(|m| (self.display_key(*m), *m)).collect();
-                first.sort_by(|(a, _), (b, _)| a.cmp(b));
-                let last = nullish.iter().filter(|n| members.contains(n));
-                let ordered = first.iter().map(|(_, m)| m).chain(last);
-                let inner: Vec<String> = ordered.map(|m| self.display_member(*m, next)).collect();
+                let ordered = self.in_display_order(members);
+                let inner: Vec<String> = ordered.into_iter().map(|m| self.display_member(m, next)).collect();
                 inner.join(" | ")
             }
             Type::Intersection(members) => {
@@ -1427,6 +1420,18 @@ impl Interner {
             _ => false,
         };
         if open { format!("({shown})") } else { shown }
+    }
+
+    /// The members of a union in the order in which the official compiler writes them: the one of `display_key`, with
+    /// `null` and `undefined` last, as in `string | number | boolean | null | undefined`.
+    #[must_use]
+    pub fn in_display_order(&self, members: &[TypeId]) -> Vec<TypeId> {
+        let nullish = [well_known::NULL, well_known::UNDEFINED];
+        let mut first: Vec<(DisplayKey, TypeId)> =
+            members.iter().filter(|m| !nullish.contains(m)).map(|m| (self.display_key(*m), *m)).collect();
+        first.sort_by(|(a, _), (b, _)| a.cmp(b));
+        let last = nullish.into_iter().filter(|n| members.contains(n));
+        first.into_iter().map(|(_, m)| m).chain(last).collect()
     }
 
     /// A member of a union: a function type is written in parentheses.

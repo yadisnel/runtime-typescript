@@ -6,6 +6,8 @@ export declare function elementAt<T>(values: readonly T[], place: number): T;
 export declare function integer(value: number): number;
 /** The same value, of a type that the caller has proved: what it cannot be is code that never runs. */
 export declare function retyped<T, U>(value: T): U;
+/** `value`, which a type guard has accepted as an `S`. An `unknown` becomes one, and what is none throws. */
+export declare function told<T, S>(value: T): S;
 /** Appends `value` to `values`, or its elements when it is an array, those of an element too while `depth` allows. */
 export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
 /** The names of the enumerable properties of a value, in order. */

@@ -276,6 +276,11 @@ impl Tables {
         self.keep(before.map(|arguments| Replaced::TypeArguments((file, span), arguments)));
     }
 
+    /// The type arguments recorded for the call or the `new` at `span` in `file`.
+    pub fn type_arguments_of(&self, file: usize, span: Span) -> Option<&TypeArguments> {
+        self.type_arguments.get(&(file, span))
+    }
+
     /// Records the type that the object literal at `span` in `file` is given to, or that the object pattern there
     /// takes apart.
     pub fn context(&mut self, file: usize, span: Span, ty: TypeId) {

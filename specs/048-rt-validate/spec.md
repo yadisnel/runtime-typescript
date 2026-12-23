@@ -20,7 +20,7 @@ Independent test: the validation corpus of every refinement and format.
 
 Acceptance scenarios:
 
-1. Given `{ "email": "x", "age": 12 }`, when validated, then the issues are `$.email: format email` and `$.age: min 18`.
+1. Given `{ "email": "x", "age": 12 }`, when validated, then the issues are `/email: format email` and `/age: min 18`.
 
 ### Story 2: messages in the user's language (P2)
 
@@ -33,12 +33,17 @@ Independent test: the same input with the `es` locale active.
 ### Functional requirements
 
 - **FR-001**: Every symbol of `contracts/api-rt-validate.md` exists with its behaviour.
-- **FR-002**: Validators are generated per type at compile time and shared by every use; they never allocate on success.
+- **FR-002**: Validators are generated per type at compile time and shared by every use; on success they
+  allocate the value they give, and a copy of each array whose elements have a type for the compiler.
 - **FR-003**: Refinement brands are optional brand properties for the official compiler, so refined types stay valid TypeScript (principle I), and checks for rt.
 - **FR-004**: Every issue has a JSON-pointer path, a code from the contract's issue list, parameters and a message; validation reports up to 100 issues.
 - **FR-005**: Messages default to English and Spanish and are overridable per locale; with `rt:i18n` they follow the active locale.
 - **FR-006**: `jsonSchema<T>()` produces JSON Schema 2020-12 at compile time.
-- **FR-007**: `is<T>` narrows `unknown` and `JsonValue` (003 FR-015).
+- **FR-007**: `is<T>` narrows an `unknown` (003 FR-015), and the name it narrows holds the typed value from then on
+  (JD-058). A guard that a program writes gets the same treatment: a value of `JSON.parse` that it accepts becomes a `T`,
+  or the call throws `TypeError` with code `ERR_BAD_CAST`. The elements that `filter`, `find` and `findLast` give for a
+  guard are of its type too. Where the guard returns `false`, a read of a value that is a `T` all the same throws that
+  error.
 
 ### Success criteria
 
@@ -48,5 +53,10 @@ Independent test: the same input with the `es` locale active.
 
 ## Edge cases
 
-- A recursive type: validated with a depth limit of 64.
+- A recursive type: validated with a depth limit of 64; a deeper value gives the issue `depth`.
+- A union: with literals only, a value that is none of them gives `enum`. When one member is of the kind of the value, or
+  has its discriminant, the issues are those of that member. Otherwise the issue is `type`.
+- An optional property: it may be missing or `undefined`, and then the `T` does not have it.
+- A type with a class, a function, a symbol, a `bigint`, an index signature or a tuple of any length:
+  `validate::type` when the program is checked. A `Pattern` that is no regular expression: `validate::pattern`.
 - A refinement on a union member: applied only when that member matches.

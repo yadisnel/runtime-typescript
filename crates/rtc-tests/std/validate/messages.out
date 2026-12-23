@@ -1,0 +1,19 @@
+/name: The length must be 3 or less.
+/age: Must be 18 or more.
+/kind: This field is required.
+--
+/name: La longitud debe ser 3 o menos.
+/age: Debe ser 18 o más.
+/kind: Este campo es obligatorio.
+--
+/name: La longitud debe ser 3 o menos.
+/age: Debe ser 18 o más.
+/kind: Falta "a" | "b", llegó undefined
+--
+/name: The length must be 3 or less.
+/age: Au moins 18
+/kind: This field is required.
+--
+/name: La longitud debe ser 3 o menos.
+/age: Mínimo 18
+/kind: Este campo es obligatorio.

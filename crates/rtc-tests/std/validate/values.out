@@ -1,0 +1,10 @@
+t true null 0.5
+-2 9007199254740991 255
+true p7 1,2.5 4
+false false {"x":[1]} 4,3
+e
+{"text":"t","flag":true,"nothing":null,"half":0.5,"int":-3,"big":9007199254740991,"small":255,"color":"blue","pair":["p",7],"list":[1,2.5],"either":4,"any":{"x":[1]},"shapes":[{"kind":"square","side":2},{"kind":"circle","radius":1.5}],"a_b":{"c/d":"e"}}
+6
+s 1 null 4
+5
+abc

@@ -1,6 +1,6 @@
 // `Iterator` and its helpers (019 FR-012). The iterators of the library extend the class, and `IteratorObject`, the
 // type of what they give, is this class.
-import { elementAt, integer, keysOf, retyped, textOf, valuesOf } from "./native.ts";
+import { elementAt, integer, keysOf, retyped, textOf, told, valuesOf } from "./native.ts";
 
 export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
   abstract next(value?: TNext): IteratorResult<T, TReturn>;
@@ -77,7 +77,7 @@ export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
 
   find<S = T>(accepts: (value: T, index: number) => unknown): S | undefined {
     const found = search<T>(this, accepts, true);
-    return found === undefined ? undefined : retyped<T, S>(found.value);
+    return found === undefined ? undefined : told<T, S>(found.value);
   }
 }
 
@@ -249,7 +249,7 @@ class Filtered<T, S> extends Helper<T, S> {
       const kept = this.ask(this.keeps, step.value, this.index);
       this.index += 1;
       if (kept) {
-        return { done: false, value: retyped<T, S>(step.value) };
+        return { done: false, value: told<T, S>(step.value) };
       }
     }
     return END;

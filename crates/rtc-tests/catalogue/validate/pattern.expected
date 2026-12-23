@@ -1,0 +1,9 @@
+error[validate::pattern]: `^[0-9{4}$` is not a regular expression
+ --> src/main.ts:4:18
+  |
+4 |   return validate<string & Pattern<"^[0-9{4}$">>(value);
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write the pattern as in a regular expression with the flag `u`, with each `\` twice, since it is inside a string.
+
+1 error

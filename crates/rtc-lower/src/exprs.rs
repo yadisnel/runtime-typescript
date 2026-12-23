@@ -154,14 +154,23 @@ impl FunctionCx<'_, '_> {
         if self.cx.program().type_of(self.cx.file, expr).is_none_or(|ty| ty == well_known::ERROR) {
             return Ok(value);
         }
+        let checked = self.checked(expr)?;
+        let is_told = self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr);
+        if checked == well_known::NEVER && is_told && !self.body.is_dead() {
+            let ty = self.ty(value);
+            return Ok(self.fail_cast(checked, &ty));
+        }
         // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`.
-        if self.checked(expr)? == well_known::NEVER {
+        if checked == well_known::NEVER {
             let ty = self.ty(value);
             let value = self.never(ty);
             self.body.kill();
             return Ok(value);
         }
         let ty = self.type_at(expr)?;
+        if is_told {
+            self.read_told(expr, value, &ty)?;
+        }
         self.convert(value, &ty, expr.span())
     }
 

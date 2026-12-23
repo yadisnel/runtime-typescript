@@ -138,6 +138,14 @@ impl FunctionCx<'_, '_> {
         }
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);
+            if self.cx.narrows_to_list(target) {
+                return self.per_member(value, target, |f, inner, member| {
+                    if *member == Type::Ptr {
+                        return f.known_list(inner, target, span).map(Some);
+                    }
+                    if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
+                });
+            }
         }
         match shared.as_slice() {
             [] => self.fail(span, format!("a conversion from {source} to {target}")),
