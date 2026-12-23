@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod date;
 pub mod locale;
 pub mod regexp;
 pub mod string;

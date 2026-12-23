@@ -20,8 +20,18 @@ export declare function setFrozen<Self>(value: Self): void;
 export declare function isFrozenValue<Self>(value: Self): boolean;
 /** Whether a value is an array, a tuple or a string, which have a `length` that `keysOf` does not give. */
 export declare function isList<Self>(value: Self): boolean;
+/** A number of 32 bits for a value, the same for two values that are the same key of a map. */
+export declare function hashOf<T>(value: T): number;
+/** The same value, or 0 for -0: the key that a map keeps for it. */
+export declare function keyOf<T>(value: T): T;
 /** The text of a value, as a template gives it. */
 export declare function textOf<T>(value: T): string;
+/** The JSON of a value in one line; `undefined` when JSON has none for it. */
+export declare function toJsonText<Of>(value: Of): string | undefined;
+/** What the `toJSON` of a value gives for the property `key`, or the value when it has none. */
+export declare function toJsonValue<Of>(value: Of, key: string): unknown;
+/** The property `name` of an object that is no array, also one that its class has a getter for. */
+export declare function propertyOf(object: object, name: string): unknown;
 /** The number of a value, as `+value` gives it. */
 export declare function toNumber<T>(value: T): number;
 
@@ -116,6 +126,31 @@ export declare function numberToFixed(value: number, digits: number): string;
 export declare function numberToPrecision(value: number, precision: number): string;
 export declare function numberToString(value: number, radix: number): string;
 
+// The functions of the runtime over instants, in whole milliseconds: `dateNow` is `rt_date_now`.
+
+/** The time that the clock of the core had in this turn of its reactor. */
+export declare function dateNow(): number;
+/** What the zone of the program adds to UTC at `time`, or when its clocks show `time` with `isLocal`. */
+export declare function dateOffset(time: number, isLocal: boolean): number;
+export declare function dateParse(text: string): number;
+/** `Central European Standard Time`. */
+export declare function dateZoneName(time: number): string;
+
+// The functions of the runtime over JSON: `jsonParse` is `rt_json_parse`. They add what they make to `made`.
+
+/** The element that `list`, an array or a tuple, has now at `index`: `undefined` past its end. */
+export declare function jsonElement(list: object, place: number, made: unknown[]): void;
+/** An object with these keys and their values. */
+export declare function jsonObject(
+  names: readonly string[],
+  values: readonly unknown[],
+  made: unknown[],
+): void;
+/** `text`, the JSON of a value in one line, with a line for each entry and `indent` for each level. */
+export declare function jsonIndent(text: string, indent: string): string;
+/** The value of a text. */
+export declare function jsonParse(text: string, made: unknown[]): void;
+
 // The functions of the runtime over a `bigint`.
 
 export declare function bigintFromNumber(value: number): bigint;
@@ -124,3 +159,18 @@ export declare function bigintToNumber(value: bigint): number;
 export declare function bigintToString(value: bigint, radix: number): string;
 /** `operator` is 2 for `asIntN` and 3 for `asUintN`. */
 export declare function bigintUnary(operator: number, bits: number, value: bigint): bigint;
+
+// The promises, which the compiler makes and settles as it does those of an `async` function.
+
+/** A promise that nothing has settled. */
+export declare function pendingPromise<T>(): Promise<T>;
+/** Fulfils a pending promise with a value that is no promise. */
+export declare function fulfilPromise<T>(made: Promise<T>, value: T): void;
+/** Rejects a pending promise with an `Error`, which the caller has proved it is. */
+export declare function rejectPromise<T>(made: Promise<T>, error: unknown): void;
+/** Whether a value is a promise. */
+export declare function isPromise<T>(value: T): boolean;
+/** Lets `task` run without anyone waiting for it: it settles another promise with its errors and never rejects. */
+export declare function detached(task: Promise<void>): void;
+/** The array or the tuple `Made` with these values, which the caller has proved that they fit. */
+export declare function listOf<T, Made>(values: readonly T[]): Made;

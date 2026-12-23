@@ -624,9 +624,18 @@ impl Interner {
         params
     }
 
-    /// Whether a type holds a utility type waiting for its arguments, not looking inside generic instances.
+    /// Whether a type holds a utility type waiting for its arguments, those of a generic type included.
     #[must_use]
     pub fn mentions_utility(&self, id: TypeId) -> bool {
+        self.reaches_utility(id, false)
+    }
+
+    /// The same, looking into the type arguments of the generic types too.
+    pub(crate) fn names_utility(&self, id: TypeId) -> bool {
+        self.reaches_utility(id, true)
+    }
+
+    fn reaches_utility(&self, id: TypeId, in_arguments: bool) -> bool {
         let mut seen = std::collections::HashSet::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
@@ -635,6 +644,7 @@ impl Interner {
             }
             match self.get(current) {
                 Type::Utility { .. } => return true,
+                Type::Instance { args, .. } if in_arguments => pending.extend(args),
                 Type::Array { element, .. } => pending.push(*element),
                 Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
                     pending.extend(elements);
@@ -643,6 +653,7 @@ impl Interner {
                     pending.extend(properties.iter().flat_map(Property::types));
                     pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
                 }
+                Type::Instance { args, .. } => pending.extend(args),
                 _ => {}
             }
         }
@@ -716,6 +727,43 @@ impl Interner {
             .entry(ty)
             .and_modify(|known| *known = known.take().filter(|k| Some(k) == instance.as_ref()))
             .or_insert(instance);
+    }
+
+    /// The generic type whose body is `body`.
+    pub(crate) fn generic_with_body(&self, body: TypeId) -> Option<u32> {
+        let position = self.generics.iter().position(|generic| generic.body == body);
+        position.and_then(|generic| u32::try_from(generic).ok())
+    }
+
+    /// Makes the objects that `generic` was expanded to instances of it again, since it has another body.
+    pub(crate) fn close_opened(&mut self, generic: u32) {
+        let of_it = self.opened.iter().filter_map(|(ty, from)| {
+            from.as_ref().filter(|(of, _)| *of == generic).map(|(_, args)| (*ty, args.clone()))
+        });
+        let of_it: Vec<(TypeId, Vec<TypeId>)> = of_it.collect();
+        for (ty, args) in of_it {
+            self.opened.remove(&ty);
+            let object = std::mem::replace(&mut self.types[ty.0 as usize], Type::Instance { generic, args });
+            self.ids.remove(&object);
+        }
+    }
+
+    /// Makes the body of `generic`, which has no type parameters, the name of the type: that object is what the types
+    /// that name it have.
+    pub(crate) fn close_body(&mut self, generic: u32) {
+        let body = self.generic_body(generic);
+        if matches!(self.get(body), Type::Object { .. }) {
+            let named = Type::Instance { generic, args: Vec::new() };
+            let object = std::mem::replace(&mut self.types[body.0 as usize], named);
+            self.ids.remove(&object);
+        }
+    }
+
+    /// The properties of `ty` when it is an object.
+    pub(crate) fn object_properties(&mut self, ty: TypeId) -> Option<Vec<Property>> {
+        let object = self.expand(ty);
+        let Type::Object { properties, .. } = self.get(object) else { return None };
+        Some(properties.clone())
     }
 
     /// Forgets the instances the objects `types` come from.
@@ -1049,6 +1097,9 @@ impl Interner {
             return format!("keyof {}", shown.join(", "));
         }
         let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, depth)).collect();
+        if name.starts_with(crate::mapped_types::MAPPED) {
+            return crate::mapped_types::display(name, &shown);
+        }
         format!("{name}<{}>", shown.join(", "))
     }
 

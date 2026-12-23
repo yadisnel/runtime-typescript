@@ -306,7 +306,8 @@ impl<L: Language, W: Write> Session<'_, L, W> {
 }
 
 /// The text of a panic.
-fn reason(panic: &(dyn std::any::Any + Send)) -> &str {
+#[must_use]
+pub fn reason(panic: &(dyn std::any::Any + Send)) -> &str {
     let text = panic.downcast_ref::<String>().map(String::as_str);
     text.or_else(|| panic.downcast_ref::<&str>().copied()).unwrap_or("a panic without a message")
 }

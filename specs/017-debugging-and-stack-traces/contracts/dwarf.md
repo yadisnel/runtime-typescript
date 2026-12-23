@@ -18,6 +18,9 @@ in its source path and asks for it to be in `auto-load safe-path`. `rt debug` lo
 - Its parameters come first and then its variables. The location of each one is a list. In a range it is a register, a
   place of the frame, the pieces of a value of several scalars, or the address of a field for a variable in a cell or in
   the environment of a closure. A range without a place is a variable optimized out.
+- An inlined call is an entry of the function that has its code, or of the call whose code it was in, with the code it
+  takes, the place of the call and the variables of its function. The name and the declaration of the function are in one
+  entry of the unit for all its calls. A call that left no code has no entry.
 - A binding of the module is a variable of the unit at the address of its global.
 
 ## Types

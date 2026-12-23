@@ -1,5 +1,13 @@
 import { Items } from "./items.ts";
-import { localeChecked, pointOf, textClass, textFold, textSegments, textWidth, wholeOf } from "./native.ts";
+import {
+  localeChecked,
+  pointOf,
+  textClass,
+  textFold,
+  textSegments,
+  textWidth,
+  wholeOf,
+} from "./native.ts";
 
 type Form = "NFC" | "NFD" | "NFKC" | "NFKD";
 

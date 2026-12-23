@@ -1,0 +1,122 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" {  }
+shape 1 "@object.1" {  }
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @main.ts#shown(v0: ptr, v1: f64) -> str span(main.ts:18:8) {
+    local shower v0
+    local value v1
+block0:
+    v2 = instance_of v0, struct<0> span(19:10)
+    branch v2, block2, block3
+block1(v3: str):
+    return v3 span(19:3)
+block2:
+    v4 = cast.struct<0> v0 span(19:10)
+    v5 = call @"main.ts#Any.show<number>"(v4, v1)
+    jump block1(v5)
+block3:
+    v6 = instance_of v0, struct<1>
+    branch v6, block4, block5
+block4:
+    v7 = cast.struct<1> v0
+    v8 = call @main.ts#Doubled.show(v7, v1)
+    jump block1(v8)
+block5:
+    unreachable
+}
+
+fn @main.ts#each() -> str span(main.ts:22:8) {
+    local showers v1
+    local out v6
+    local out v19
+    local out v8
+    local shower v12
+block0:
+    v0 = iconst.i64 2 span(23:29)
+    v1 = alloc_arena array<ptr>, v0
+    v2 = alloc_arena struct<0> span(23:30)
+    call @main.ts#Any.@constructor(v2)
+    v3 = cast.ptr v2
+    array_push v1, v3 span(23:29)
+    v4 = alloc_arena struct<1> span(23:41)
+    call @main.ts#Doubled.@constructor(v4)
+    v5 = cast.ptr v4
+    array_push v1, v5 span(23:29)
+    v6 = strconst "" span(24:13)
+    v7 = iconst.i64 0 span(25:3)
+    jump block1(v6, v7)
+block1(v8: str, v9: i64):
+    v10 = array_len v1
+    v11 = icmp.slt v9, v10
+    branch v11, block2, block4
+block2:
+    v12 = load_elem v1, v9
+    v13 = fconst.f64 3.0 span(26:29)
+    v14 = call @main.ts#shown(v12, v13) span(26:15)
+    v15 = strconst ";" span(26:12)
+    v16 = iconst.i8 1
+    v17 = call_runtime rt_string_concat(v14, v15, v16)
+    v18 = iconst.i8 1 span(26:5)
+    v19 = call_runtime rt_string_concat(v8, v17, v18)
+    jump block3 span(25:3)
+block3:
+    v20 = iconst.i64 1
+    v21 = iadd.wrapping v9, v20
+    jump block1(v19, v21)
+block4:
+    return v8 span(28:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:31:8) {
+block0:
+    v0 = call @main.ts#each() span(32:10)
+    return v0 span(32:3)
+}
+
+fn @main.ts#Any.@constructor(v0: struct<0>) -> void span(main.ts:6:1) {
+    local this v0
+block0:
+    return
+}
+
+fn @"main.ts#Any.show<number>"(v0: struct<0>, v1: f64) -> str span(main.ts:7:3) {
+    local value v1
+    local this v0
+block0:
+    v2 = strconst "any " span(8:12)
+    v3 = iconst.i32 10
+    v4 = iconst.i8 1
+    v5 = call_runtime rt_number_to_string(v1, v3, v4)
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_string_concat(v2, v5, v6)
+    return v7 span(8:5)
+}
+
+fn @main.ts#Doubled.@constructor(v0: struct<1>) -> void span(main.ts:12:1) {
+    local this v0
+block0:
+    return
+}
+
+fn @main.ts#Doubled.show(v0: struct<1>, v1: f64) -> str span(main.ts:13:3) {
+    local value v1
+    local this v0
+block0:
+    v2 = strconst "doubled " span(14:12)
+    v3 = fconst.f64 2.0 span(14:31)
+    v4 = fmul v1, v3 span(14:23)
+    v5 = iconst.i32 10 span(14:12)
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_number_to_string(v4, v5, v6)
+    v8 = iconst.i8 1
+    v9 = call_runtime rt_string_concat(v2, v7, v8)
+    return v9 span(14:5)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

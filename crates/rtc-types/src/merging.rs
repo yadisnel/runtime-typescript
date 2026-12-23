@@ -56,6 +56,9 @@ pub(crate) fn declared_type_name(item: &Hoisted<'_>) -> Option<(String, bool, rt
     }
 }
 
+/// The name of a declaration and its type parameters.
+type Declared<'a> = (&'a rtc_swc::ast::Ident, Option<&'a rtc_swc::ast::TsTypeParamDecl>);
+
 /// A property signature's name, when it is written as one.
 fn signature_name(signature: &rtc_swc::ast::TsPropertySignature) -> Option<String> {
     match signature.key.as_ref() {
@@ -110,6 +113,11 @@ impl Checker {
             let Hoisted::Decl(Decl::Class(class)) = *item else { continue };
             let same: Vec<TsInterfaceDecl> =
                 items.iter().filter_map(interface_of).filter(|i| i.id.sym == class.ident.sym).cloned().collect();
+            if !same.is_empty() {
+                let class = (&class.ident, class.class.type_params.as_deref());
+                let interfaces = same.iter().map(|i| (&i.id, i.type_params.as_deref()));
+                self.check_merged_type_params(&[class].into_iter().chain(interfaces).collect::<Vec<_>>());
+            }
             if !same.is_empty() && class.class.type_params.is_none() {
                 let id = self.class_id(class.ident.span, &class.ident.sym);
                 self.declared.class_interfaces.insert(id, same);
@@ -163,7 +171,8 @@ impl Checker {
         }
         for group in groups.into_iter().filter(|g| g.len() > 1) {
             // Declarations of different type parameters do not merge (TS2428): each keeps its own.
-            if !self.check_merged_type_params(&group) {
+            let parameters: Vec<Declared> = group.iter().map(|i| (&i.id, i.type_params.as_deref())).collect();
+            if !self.check_merged_type_params(&parameters) {
                 continue;
             }
             let first = self.interface_key(group[0]);
@@ -175,29 +184,28 @@ impl Checker {
         }
     }
 
-    /// TS2428 at each declaration of a merged interface when they do not declare the same type parameters: as many,
-    /// of the same names, with the same constraints; whether they do.
-    fn check_merged_type_params(&mut self, group: &[&TsInterfaceDecl]) -> bool {
+    /// TS2428 at each declaration of a merged type when they do not declare the same type parameters: as many, of the
+    /// same names, with the same constraints; whether they do.
+    fn check_merged_type_params(&mut self, group: &[Declared<'_>]) -> bool {
         let text = self.modules.get(self.file).map(|m| m.text.clone()).unwrap_or_default();
         let source = |span: rtc_swc::common::Span| {
             let (lo, hi) = (crate::binder::offset(span.lo) as usize, crate::binder::offset(span.hi) as usize);
             text.get(lo..hi).unwrap_or_default().to_owned()
         };
-        let shape = |interface: &TsInterfaceDecl| -> Vec<(String, Option<String>)> {
-            interface
-                .type_params
+        let shape = |(_, type_params): &Declared<'_>| -> Vec<(String, Option<String>)> {
+            type_params
                 .iter()
                 .flat_map(|p| &p.params)
                 .map(|p| (p.name.sym.to_string(), p.constraint.as_ref().map(|c| source(c.span()))))
                 .collect()
         };
-        let first = shape(group[0]);
-        if group.iter().all(|interface| shape(interface) == first) {
+        let first = shape(&group[0]);
+        if group.iter().all(|declared| shape(declared) == first) {
             return true;
         }
-        for interface in group {
-            let message = format!("All declarations of '{}' must have identical type parameters.", interface.id.sym);
-            self.report_official(2428, interface.id.span, message);
+        for (name, _) in group {
+            let message = format!("All declarations of '{}' must have identical type parameters.", name.sym);
+            self.report_official(2428, name.span, message);
         }
         false
     }

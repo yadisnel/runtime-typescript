@@ -1,0 +1,119 @@
+//! The inlined calls (009 T024, FR-010): which go, which stay, and what each function keeps of them. `corpus.rs` runs
+//! every program with and without them.
+
+use rtc_analysis::analyze;
+use rtc_analysis::parallel::Here;
+use rtc_ir::{Function, Op, Program};
+use rtc_lower::{Options, inline, lower};
+use rtc_types::{File, check};
+
+/// The program of these files, whose `main.ts` exports `run`, with its calls inlined.
+fn inlined(files: &[(&str, &str)]) -> Program {
+    let inputs: Vec<File<'_>> = files.iter().map(|(name, text)| File { name, text }).collect();
+    let checked = check(&inputs).link();
+    assert_eq!(checked.diagnostics, []);
+    let main = files.iter().position(|(name, _)| *name == "main.ts").expect("a main.ts");
+    let options = rtc_analysis::Options { handlers: vec![(main, "run".to_owned())], ..Default::default() };
+    let mut lowered = lower(analyze(&checked.program, &options, &Here), &inputs, Options::default());
+    assert_eq!(lowered.unsupported, []);
+    inline::run(&mut lowered.program, &lowered.inlined);
+    lowered.program
+}
+
+fn function<'p>(program: &'p Program, name: &str) -> &'p Function {
+    let mut functions = program.modules.iter().flat_map(|module| &module.functions);
+    functions.find(|function| function.name == name).unwrap_or_else(|| panic!("no {name}"))
+}
+
+/// The functions of the modules of the program itself.
+fn names(program: &Program) -> Vec<&str> {
+    let functions = program.modules.iter().filter(|m| !m.name.starts_with("rt:")).flat_map(|m| &m.functions);
+    functions.map(|function| function.name.as_str()).filter(|name| !name.ends_with("@init")).collect()
+}
+
+/// The functions that `function` still calls or makes closures of.
+fn named(function: &Function) -> Vec<&str> {
+    let insts = function.blocks.iter().flat_map(|block| &block.insts);
+    let names = insts.filter_map(|inst| match &inst.op {
+        Op::Call { function, .. } | Op::MakeClosure { function, .. } => Some(function.as_str()),
+        Op::CallIndirect { .. } => Some("a closure"),
+        _ => None,
+    });
+    names.collect()
+}
+
+#[test]
+fn a_small_call_leaves_the_code_of_its_function() {
+    let text = "function add(a: number, b: number): number { return a + b; }\nexport function run(): number {\n  return add(1, 2) + add(3, 4);\n}\n";
+    let program = inlined(&[("main.ts", text)]);
+    let run = function(&program, "main.ts#run");
+    assert_eq!(named(run), Vec::<&str>::new());
+    let calls: Vec<_> =
+        run.inlined.iter().map(|c| (c.function.as_str(), c.span.line, c.at.line, c.at.column)).collect();
+    assert_eq!(calls, [("main.ts#add", 1, 3, 10), ("main.ts#add", 1, 3, 22)]);
+    let sums = run.blocks.iter().flat_map(|b| &b.insts).filter(|i| matches!(i.op, Op::Binary { .. }));
+    let mut places: Vec<_> = sums.map(|inst| (inst.span.line, inst.span.call)).collect();
+    places.sort_unstable();
+    assert_eq!(places, [(1, 1), (1, 2), (3, 0)]);
+    let variables = run.locals.iter().map(|local| (local.name.as_str(), local.call)).collect::<Vec<_>>();
+    assert_eq!(variables, [("a", 1), ("b", 1), ("a", 2), ("b", 2)]);
+}
+
+#[test]
+fn a_function_called_once_leaves_no_copy() {
+    let text = "function outer(n: number): number { return inner(n) * 2; }\nfunction inner(n: number): number { return n + 1; }\nexport function run(): number { return outer(1); }\n";
+    let program = inlined(&[("main.ts", text)]);
+    assert_eq!(names(&program), ["main.ts#run"]);
+    let run = function(&program, "main.ts#run");
+    // The call of `inner` was in the code of `outer`.
+    let calls: Vec<_> = run.inlined.iter().map(|call| (call.function.as_str(), call.at.call)).collect();
+    assert_eq!(calls, [("main.ts#outer", 0), ("main.ts#inner", 1)]);
+}
+
+#[test]
+fn a_function_that_reaches_itself_keeps_its_calls() {
+    let text = "function even(n: number): boolean { return n === 0 || odd(n - 1); }\nfunction odd(n: number): boolean { return n !== 0 && even(n - 1); }\nexport function run(): boolean { return even(4); }\n";
+    let program = inlined(&[("main.ts", text)]);
+    assert_eq!(named(function(&program, "main.ts#run")), ["main.ts#even"]);
+    assert_eq!(named(function(&program, "main.ts#even")), ["main.ts#odd"]);
+}
+
+#[test]
+fn a_closure_given_to_the_library_is_inlined_with_the_function_that_calls_it() {
+    let text = "export function run(): number {\n  const by = [2].length;\n  let sum = 0;\n  [1, 2].map((x) => x * by).forEach((x, i) => { sum += x + i; });\n  return sum;\n}\n";
+    let program = inlined(&[("main.ts", text)]);
+    let run = function(&program, "main.ts#run");
+    assert_eq!(named(run), Vec::<&str>::new());
+    assert_eq!(names(&program), ["main.ts#run"]);
+}
+
+#[test]
+fn a_function_of_another_module_brings_its_file() {
+    let other = "let count = 0;\nexport class Counter { value = count; }\nexport function next(): Counter { count += 1; return new Counter(); }\n";
+    let main =
+        "import { next } from \"./other.ts\";\nexport function run(): number { return next().value + next().value; }\n";
+    let program = inlined(&[("other.ts", other), ("main.ts", main)]);
+    let module = program.modules.iter().find(|module| module.name == "main.ts").expect("the module");
+    assert_eq!(module.files, ["main.ts", "other.ts"]);
+    assert!(module.globals.iter().any(|global| global.name == "other.ts#count" && global.external));
+    let run = function(&program, "main.ts#run");
+    assert!(!named(run).contains(&"other.ts#next"));
+    assert_eq!(run.inlined[0].span.file, 1);
+}
+
+#[test]
+fn an_error_of_inlined_code_goes_where_that_of_the_call_did() {
+    let text = "function f(n: number): number { if (n > 1) { throw new Error(\"n\"); } return n; }\nexport function run(): number {\n  try { return f(1) + f(2); } catch { return 0; }\n}\n";
+    let program = inlined(&[("main.ts", text)]);
+    let run = function(&program, "main.ts#run");
+    let throws: Vec<_> = run.blocks.iter().flat_map(|b| &b.insts).filter(|i| matches!(i.op, Op::Throw(_))).collect();
+    assert_eq!(throws.len(), 2);
+    assert!(throws.iter().all(|inst| inst.unwind.is_some() && inst.span.call > 0));
+}
+
+#[test]
+fn a_function_that_waits_keeps_its_call() {
+    let text = "async function later(): Promise<number> { return 1; }\nexport async function run(): Promise<number> { return await later(); }\n";
+    let program = inlined(&[("main.ts", text)]);
+    assert_eq!(named(function(&program, "main.ts#run")), ["main.ts#later"]);
+}

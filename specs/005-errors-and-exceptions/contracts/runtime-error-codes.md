@@ -34,6 +34,7 @@ that no code is listed twice.
 | `ERR_CRYPTO_INPUT` | `CryptoError` | 046 | Invalid input or parameter to a primitive |
 | `ERR_CRYPTO_KEY` | `CryptoError` | 046 | Invalid or unusable key |
 | `ERR_CRYPTO_RANDOM` | `CryptoError` | 046 | The system gave no random bytes |
+| `ERR_DATE_INVALID` | `RangeError` | 019 | `toISOString` or `toJSON` of an invalid `Date` |
 | `ERR_DECIMAL_RANGE` | `RangeError` | 022 | `decimal` value beyond 28 digits |
 | `ERR_DESTINATION_BLOCKED` | `TypeError` | 034 | Outbound request to a destination the policy refuses |
 | `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name is not in the DNS or has no records of the type |
@@ -47,7 +48,10 @@ that no code is listed twice.
 | `ERR_INDEX_RANGE` | `RangeError` | 019, 023, 024 | Index outside an array, a collection or a buffer |
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |
 | `ERR_INVALID_PATH` | `TypeError` | 031 | Path that is empty or has a NUL byte |
+| `ERR_JSON_BIGINT` | `TypeError` | 019 | `JSON.stringify` of a value with a `bigint` |
+| `ERR_JSON_CYCLE` | `TypeError` | 019 | `JSON.stringify` of a value that holds itself |
 | `ERR_JSON_DEPTH` | `SyntaxError` | 026 | JSON nested deeper than 512 levels |
+| `ERR_JSON_NO_TEXT` | `TypeError` | 019 | `JSON.stringify` of `undefined`, a function or a value whose `toJSON` gives one (JD-048) |
 | `ERR_JSON_SYNTAX` | `SyntaxError` | 026 | Text that is not JSON |
 | `ERR_JSON_UTF8` | `SyntaxError` | 026 | Invalid UTF-8 in JSON bytes |
 | `ERR_JWKS_UNAVAILABLE` | `Error` | 047 | JSON Web Key Set unreachable past its cache |

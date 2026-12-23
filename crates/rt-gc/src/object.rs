@@ -37,6 +37,8 @@ pub mod kind {
     pub const UNION_16: u32 = 9;
     /// Element type: a general union of 24 bytes.
     pub const UNION_24: u32 = 10;
+    /// An object whose keys only the running program knows: one that `JSON.parse` makes.
+    pub const DYNAMIC: u32 = 11;
     /// `Error`; its built-in subclasses follow in the order of `rt_abi::error::ErrorClass`.
     pub const ERROR: u32 = 16;
     /// The first id of a program's types.

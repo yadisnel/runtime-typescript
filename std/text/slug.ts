@@ -5,11 +5,11 @@ const LETTERS =
   "ßæœøđðþłıħŋŧĸſə" +
   "αβγδεζηθικλμνξοπρσςτυφχψω" +
   "абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґўђјљњћџѓќѕ";
-const IN_ASCII =
-  ("ss ae oe o d d th l i h ng t k s e " +
-    "a v g d e z i th i k l m n x o p r s s t y f ch ps o " +
-    "a b v g d e e zh z i y k l m n o p r s t u f kh ts ch sh shch - y - e yu ya i yi ye g u dj j lj nj c dz gj kj dz")
-    .split(" ");
+const IN_ASCII = (
+  "ss ae oe o d d th l i h ng t k s e " +
+  "a v g d e z i th i k l m n x o p r s s t y f ch ps o " +
+  "a b v g d e e zh z i y k l m n o p r s t u f kh ts ch sh shch - y - e yu ya i yi ye g u dj j lj nj c dz gj kj dz"
+).split(" ");
 /** What a letter that has no sound becomes in `IN_ASCII`. */
 const SILENT = "-";
 const MARK = 4;
@@ -90,5 +90,7 @@ export function slugify(s: string, options: SlugOptions = {}): string {
     return slug;
   }
   const cut = slug.slice(0, numberOf(most < 0 ? 0 : most));
-  return separator !== "" && cut.endsWith(separator) ? cut.slice(0, cut.length - separator.length) : cut;
+  return separator !== "" && cut.endsWith(separator)
+    ? cut.slice(0, cut.length - separator.length)
+    : cut;
 }

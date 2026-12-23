@@ -4,8 +4,6 @@
 //! written, through a cast. When the shapes a type admits hold the field at different places, the code asks the object
 //! which shape it has.
 
-use std::collections::BTreeSet;
-
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::Node;
@@ -19,6 +17,7 @@ use rtc_types::intern::{Parameter, Place, Property, Signature, Type as Checked, 
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::Source;
+use crate::shape_walk::is_accessor;
 use crate::ssa::index;
 
 /// The shape of the objects a place of the program makes, with the properties of their type.
@@ -36,6 +35,18 @@ pub(crate) struct Slot {
     pub absence: Absence,
     /// Whether it holds a function of an accessor in place of the value.
     pub is_accessor: bool,
+    pub at: At,
+}
+
+/// Where the value of a [`Slot`] is.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum At {
+    /// In the field.
+    Field,
+    /// For an object that `JSON.parse` made, at this place of `object`, the array of its values.
+    Dynamic(Value),
+    /// In no field: it is this length of a list.
+    Length(Value),
 }
 
 /// An object under construction, with the names and the types of its fields.
@@ -131,40 +142,9 @@ impl<'a> ModuleCx<'a> {
     }
 }
 
-/// Those of `fields`, which are in declaration order, that `Object.keys` gives, in its order: the indices of an array by
-/// number, then the rest. A private name is not a property, nor is what the compiler adds. The two functions of an
-/// accessor are one property, whose getter stands for it if there is one.
-fn enumerable(fields: &[Placed]) -> Vec<&Placed> {
-    let is_added = |name: &str| name.starts_with(CLASS_FIELD) || name == TRACE_FIELD || name.starts_with('#');
-    let mut seen = BTreeSet::new();
-    let named = fields.iter().filter(|f| !is_added(&f.name) && seen.insert(property_name(&f.name)));
-    let getter =
-        |field: &Placed| fields.iter().find(|f| f.name.strip_prefix(GETTER) == Some(property_name(&field.name)));
-    let named = named.map(|field| getter(field).unwrap_or(field));
-    let (mut indices, others): (Vec<&Placed>, Vec<&Placed>) =
-        named.partition(|f| array_index(property_name(&f.name)).is_some());
-    indices.sort_by_key(|field| array_index(property_name(&field.name)));
-    indices.into_iter().chain(others).collect()
-}
-
-/// Whether the field `name` holds a function of an accessor.
-fn is_accessor(name: &str) -> bool {
-    name.starts_with(GETTER) || name.starts_with(SETTER)
-}
-
-/// The name of the property whose value, or one of whose accessors, the field `name` holds.
-fn property_name(name: &str) -> &str {
-    name.strip_prefix(GETTER).or_else(|| name.strip_prefix(SETTER)).unwrap_or(name)
-}
-
-/// The index of an array that `name` is.
-fn array_index(name: &str) -> Option<u32> {
-    name.parse::<u32>().ok().filter(|index| *index != u32::MAX && index.to_string() == name)
-}
-
 impl ModuleCx<'_> {
     /// How many superclasses the class of the objects of type `ty` has.
-    fn ancestors(&self, ty: &Type) -> usize {
+    pub fn ancestors(&self, ty: &Type) -> usize {
         let Type::Struct(shape) = ty else { return 0 };
         let above = |shape: &u32| self.out.shapes[*shape as usize].extends;
         std::iter::successors(above(shape), above).count()
@@ -214,7 +194,9 @@ impl FunctionCx<'_, '_> {
         if let Some(key) = self.cx.class_of(&ty) {
             let shape = self.cx.shared.instances.classes[key].shape;
             let placed = shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone()));
-            return Ok((placed.into_iter().collect(), false));
+            // A class has no place for an optional method that it declares and does not have.
+            let absent = placed.is_none();
+            return Ok((placed.into_iter().collect(), absent));
         }
         let names = [name, &format!("{accessor}{name}")];
         let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, &names);
@@ -230,6 +212,38 @@ impl FunctionCx<'_, '_> {
     /// results, of type `result`; it gets no place for an object without the field, and gives none for one the value
     /// cannot be.
     fn per_slot(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        (accessor, result): (&str, &Type),
+        mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
+    ) -> Lower<Value> {
+        if self.may_have_length(object, (receivers, name, span)) {
+            return self.per_length(object, result, &mut each, |f, each| {
+                f.per_object_slot(object, (receivers, name, span), (accessor, result), each)
+            });
+        }
+        self.per_object_slot(object, (receivers, name, span), (accessor, result), each)
+    }
+
+    /// The same for an object that is no list.
+    fn per_object_slot(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        (accessor, result): (&str, &Type),
+        mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
+    ) -> Lower<Value> {
+        if self.may_be_dynamic(object, receivers) {
+            return self.per_kind_of_object(object, (receivers, name, span), result, &mut each, |f, each| {
+                f.per_static_slot(object, (receivers, name, span), (accessor, result), each)
+            });
+        }
+        self.per_static_slot(object, (receivers, name, span), (accessor, result), each)
+    }
+
+    /// The same for an object of one of the shapes of the program.
+    fn per_static_slot(
         &mut self,
         object: Value,
         (receivers, name, span): (&[TypeId], &str, Span),
@@ -295,7 +309,7 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn finish_path(&mut self, join: rtc_ir::BlockId, value: Option<Value>) {
+    pub fn finish_path(&mut self, join: rtc_ir::BlockId, value: Option<Value>) {
         match value {
             Some(value) => self.body.jump_with(join, value),
             None => self.body.end(Op::Unreachable),
@@ -312,7 +326,7 @@ impl FunctionCx<'_, '_> {
         self.cx.out.shapes[shape as usize].fields[self.position_of(view)].ty.clone()
     }
 
-    fn slot(&mut self, object: Value, view: &(Type, Placed)) -> Slot {
+    pub fn slot(&mut self, object: Value, view: &(Type, Placed)) -> Slot {
         let object = self.cast(object, &view.0);
         let field = index(self.position_of(view));
         Slot {
@@ -321,6 +335,7 @@ impl FunctionCx<'_, '_> {
             ty: self.type_of_field(view),
             absence: view.1.absence,
             is_accessor: is_accessor(&view.1.name),
+            at: At::Field,
         }
     }
 
@@ -398,6 +413,11 @@ impl FunctionCx<'_, '_> {
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
     /// setter.
     fn held_in(&mut self, slot: &Slot) -> Value {
+        match slot.at {
+            At::Field => {}
+            At::Dynamic(at) => return self.dynamic_value(slot, at),
+            At::Length(length) => return self.as_number(length),
+        }
         let held = self.load_field(slot.object, slot.field, slot.ty.clone());
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor && !setter.params.is_empty() => self.undefined(),
@@ -408,7 +428,43 @@ impl FunctionCx<'_, '_> {
         }
     }
 
+    /// `value`, written to the property `name` of type `unknown`, as what the object in `slot` holds there: an object of
+    /// a narrower type throws for any other.
+    fn checked_for(&mut self, slot: &Slot, value: Value, name: &str, span: Span) -> Lower<Value> {
+        let from = self.ty(value);
+        let members = self.cx.members(&from);
+        let fitting = members.iter().filter(|member| self.cx.fits(member, &slot.ty)).count();
+        if !matches!(slot.at, At::Field) || slot.is_accessor || fitting == members.len() {
+            return Ok(value);
+        }
+        if fitting == 0 {
+            self.wrong_property(name);
+            return Ok(self.never(slot.ty.clone()));
+        }
+        self.per_member(value, &slot.ty, |f, inner, member| {
+            if f.cx.fits(member, &slot.ty) {
+                return f.convert(inner, &slot.ty, span).map(Some);
+            }
+            f.wrong_property(name);
+            Ok(None)
+        })
+    }
+
     fn write_slot(&mut self, slot: &Slot, value: Value, span: Span) -> Lower<()> {
+        match slot.at {
+            At::Field => {}
+            At::Dynamic(at) => {
+                let unknown = self.cx.unknown();
+                let value = self.convert(value, &unknown, span)?;
+                self.store_element(slot.object, at, value);
+                return Ok(());
+            }
+            At::Length(_) => {
+                self.refuse_for_lists("a write of the length of an object that may be a list".to_owned(), span);
+                self.body.end(Op::Unreachable);
+                return Ok(());
+            }
+        }
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor => {
                 let args = self.passed(&[value], &setter.params, span)?;
@@ -441,6 +497,7 @@ impl FunctionCx<'_, '_> {
         value: Value,
         span: Span,
     ) -> Lower<()> {
+        let value = self.accepted(value, receivers, name, span)?;
         let member = Member::setter(name);
         let holders = self.holders(object, receivers, member);
         self.by_class(
@@ -449,8 +506,10 @@ impl FunctionCx<'_, '_> {
             (&Type::Undefined, span),
             |f, class| f.invoke(object, (class, member), &[value], (&Type::Undefined, span)),
             |f| {
+                let is_open = f.property_type(receivers, name, span)?.is_some_and(|ty| f.cx.is_unknown(&ty));
                 f.per_slot(object, (receivers, name, span), (SETTER, &Type::Undefined), |f, slot| {
                     let Some(slot) = slot else { return Ok(None) };
+                    let value = if is_open { f.checked_for(slot, value, name, span)? } else { value };
                     f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))
                 })
@@ -521,15 +580,8 @@ impl FunctionCx<'_, '_> {
     }
 
     /// What `then` does when the object holds the field of `slot`.
-    fn when_there(&mut self, slot: &Slot, then: impl FnOnce(&mut Self) -> Lower<()>) -> Lower<()> {
-        let has = match slot.absence {
-            Absence::Never => return then(self),
-            Absence::Bit => self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1),
-            Absence::Undefined => {
-                let value = self.load_field(slot.object, slot.field, slot.ty.clone());
-                self.holds(value, |member| *member != Type::Undefined)
-            }
-        };
+    pub fn when_there(&mut self, slot: &Slot, then: impl FnOnce(&mut Self) -> Lower<()>) -> Lower<()> {
+        let Some(has) = self.is_there(slot) else { return then(self) };
         let (held, next) = (self.body.block(), self.body.block());
         self.body.branch(has, held, next);
         self.body.go_to(held);
@@ -539,41 +591,16 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// Lowers `then` for each enumerable property that `object`, of one of the types `receivers`, holds, with its name
-    /// and its place, in the order of ECMAScript.
-    pub fn each_property(
-        &mut self,
-        object: Value,
-        receivers: &[TypeId],
-        span: Span,
-        mut then: impl FnMut(&mut Self, &str, &Slot) -> Lower<()>,
-    ) -> Lower<()> {
-        let next = self.body.block();
-        let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), receivers);
-        let mut views = Vec::new();
-        for shape in shapes {
-            views.push((self.cx.shape_type(shape, &[], span)?, shape));
-        }
-        // An object of a class is one of its superclass too, so the class asks first.
-        views.sort_by_key(|(ty, _)| std::cmp::Reverse(self.cx.ancestors(ty)));
-        for (ty, id) in views {
-            let Type::Struct(shape) = ty else { continue };
-            let (yes, other) = (self.body.block(), self.body.block());
-            let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
-            self.body.branch(held, yes, other);
-            self.body.go_to(yes);
-            let layout = &self.cx.shapes().shapes[id].layout;
-            for placed in enumerable(&layout.fields) {
-                let slot = self.slot(object, &(ty.clone(), placed.clone()));
-                self.when_there(&slot, |f| then(f, property_name(&placed.name), &slot))?;
+    /// Whether the object holds the field of `slot`; none when every one does.
+    pub fn is_there(&mut self, slot: &Slot) -> Option<Value> {
+        match slot.absence {
+            Absence::Never => None,
+            Absence::Bit => Some(self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1)),
+            Absence::Undefined => {
+                let value = self.load_field(slot.object, slot.field, slot.ty.clone());
+                Some(self.holds(value, |member| *member != Type::Undefined))
             }
-            self.body.jump(next);
-            self.body.go_to(other);
         }
-        // An `unknown` that `typeof` says is an object may be one of no shape: a list, a promise.
-        self.wrong_property("");
-        self.body.go_to(next);
-        Ok(())
     }
 
     /// What the literal `expr` makes.

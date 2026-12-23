@@ -1,4 +1,4 @@
 3 object heap
 5 object heap
 6 object stack
-9 string arena
+7 object stack

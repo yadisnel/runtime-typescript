@@ -310,15 +310,18 @@ impl Checker {
         for item in array.elems.iter().flatten() {
             types.push(self.check_against(&item.expr, element, item.expr.span(), false));
         }
+        let given = self.types.union(&types);
         if self.diagnostics.len() == reported {
-            let element = self.types.union(&types);
-            let ty = self.types.intern(Type::Array { element, readonly: false });
+            let ty = self.types.intern(Type::Array { element: given, readonly: false });
             if !self.assignable(ty, target) {
                 let message = self.not_assignable(ty, target, argument);
                 self.report(codes::NOT_ASSIGNABLE, at, message);
             }
         }
-        self.ir.expression(self.file, expr, target);
+        // The literal is an array all the same, with room for what the object type says that it holds.
+        let element = if element == well_known::ERROR { self.types.widen(given) } else { element };
+        let made = self.types.intern(Type::Array { element, readonly: false });
+        self.ir.expression(self.file, expr, made);
         target
     }
 
@@ -408,11 +411,7 @@ impl Checker {
             let PropOrSpread::Prop(prop) = prop else { continue };
             let Some((name, at)) = named_key(prop) else { continue };
             if objects.iter().all(|member| self.property(*member, &name).is_none()) && !objects.is_empty() {
-                let shown = self.types.display(target);
-                let message = format!(
-                    "Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'."
-                );
-                self.report(codes::EXCESS_PROPERTY, at, message);
+                self.report_excess(&name, at, target);
                 return true;
             }
         }

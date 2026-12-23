@@ -11,9 +11,10 @@ use rtc_codegen_cranelift::Cranelift;
 use rtc_driver::{BuildError, Built, Driver, Stage};
 use rtc_types::{File, check};
 
-const TOTAL: &str = "export function total(n: number): number {\n  let sum = 0;\n  \
+// A function that calls itself is never inlined, so its code is only in its module.
+const TOTAL: &str = "export function total(n: number): number {\n  if (n > 9) { return total(9); }\n  let sum = 0;\n  \
     for (let i = 0; i < n; i++) { sum += i * 2; }\n  return sum;\n}\n";
-const NAMES: &str = "export function name(n: number): string {\n  let text = \"\";\n  \
+const NAMES: &str = "export function name(n: number): string {\n  if (n > 9) { return name(9); }\n  let text = \"\";\n  \
     for (let i = 0; i < n; i++) { text += \"a\"; }\n  return text;\n}\n";
 const MAIN: &str = "import { total } from \"./total\";\nimport { name } from \"./names\";\n\
     export function run(): string { return name(2) + total(3); }\n";
@@ -86,6 +87,15 @@ fn a_change_in_a_body_compiles_its_module() {
     assert_eq!(project.compiled(), ["total.ts"]);
     project.change("total.ts", "i * 3", "i * 2");
     assert_eq!(project.compiled(), [""; 0], "the entry of the text before is still there");
+}
+
+#[test]
+fn a_change_in_an_inlined_body_compiles_the_modules_with_its_code() {
+    let mut project = Project::new();
+    project.change("total.ts", TOTAL, "export function total(n: number): number {\n  return n * 2;\n}\n");
+    project.compiled();
+    project.change("total.ts", "n * 2", "n * 3");
+    assert_eq!(project.compiled(), ["main.ts"], "nothing else calls it, so its module has no copy");
 }
 
 #[test]

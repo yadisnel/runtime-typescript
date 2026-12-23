@@ -18,28 +18,42 @@ use crate::trace;
 const MAX_CAUSES: usize = 8;
 const CAUSED_BY: &str = "\nCaused by: ";
 /// The file with the classes of the errors, whose constructors are not part of a stack.
-const ERROR_CLASSES: &str = "rt:lang/errors.ts";
+const ERROR_CLASSES: &str = "rt:errors.ts";
 
-/// The lines of the frames that return to `addresses`, each one after the end of the line before.
-fn frames(addresses: &[usize], full: bool) -> String {
+/// The lines of the first `limit` frames of the calls that return to `addresses`, each one after the end of the line
+/// before. The constructors of the error classes, which are not shown, do not count.
+fn frames(addresses: &[usize], limit: usize, full: bool) -> String {
     let mut out = String::new();
     let mut native = false;
     let mut first = true;
+    let mut left = limit;
     for address in addresses {
+        if left == 0 {
+            break;
+        }
         // The address is the one after the call.
-        let place = locate(address.wrapping_sub(1));
-        let is_native = place.is_none();
+        let places = locate(address.wrapping_sub(1));
+        let is_native = places.is_none();
         if full && is_native && !native {
             out.push_str("\n    at <native>");
         }
         native = is_native;
-        let Some(place) = place else { continue };
-        let Location { function, hidden, file, line, column } = place;
-        let shown = !hidden && file != ERROR_CLASSES;
-        if full || shown && (first || !place.is_standard()) {
-            let _ = write!(out, "\n    at {function} ({file}:{line}:{column})");
+        left -= usize::from(is_native);
+        let counts = |place: &Location<'_>| full || place.file != ERROR_CLASSES;
+        for place in places.into_iter().flatten() {
+            if counts(&place) {
+                if left == 0 {
+                    break;
+                }
+                left -= 1;
+            }
+            let Location { function, hidden, file, line, column } = place;
+            let shown = !hidden && file != ERROR_CLASSES;
+            if full || shown && (first || !place.is_standard()) {
+                let _ = write!(out, "\n    at {function} ({file}:{line}:{column})");
+            }
+            first &= !shown;
         }
-        first &= !shown;
     }
     out
 }
@@ -47,13 +61,13 @@ fn frames(addresses: &[usize], full: bool) -> String {
 /// The calls of compiled code under way, one per line, each one after the end of the line before.
 #[must_use]
 pub fn here() -> String {
-    frames(&trace::calls(trace::DEFAULT_LIMIT), trace::is_full())
+    frames(&trace::calls(trace::DEFAULT_LIMIT), trace::DEFAULT_LIMIT, trace::is_full())
 }
 
 /// Writes ` (GET src/app.ts:21:8)` for an address of compiled code and nothing for any other. A signal handler may call
 /// it.
 pub fn note(address: usize, write: &mut dyn FnMut(&str)) {
-    let Some(place) = locate_in_signal(address) else { return };
+    let Some(place) = locate_in_signal(address).and_then(|mut frames| frames.next()) else { return };
     for piece in [" (", place.function, " ", place.file, ":"] {
         write(piece);
     }
@@ -103,7 +117,8 @@ pub unsafe fn stack(error: NonNull<u8>) -> String {
                 break;
             }
             out.push_str(&text(error));
-            out.push_str(&frames(trace::addresses(fields.trace).unwrap_or_default(), trace::is_full()));
+            let (addresses, limit) = trace::addresses(fields.trace).unwrap_or_default();
+            out.push_str(&frames(addresses, limit, trace::is_full()));
             next = NonNull::new(fields.cause).filter(|cause| cause.addr().get() != UNDEFINED);
         }
     }

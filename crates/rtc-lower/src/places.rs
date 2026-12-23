@@ -65,10 +65,10 @@ impl ModuleCx<'_> {
     }
 
     /// The type of a variable: the one it is declared with. The binding of a class declared in a function holds the
-    /// environment of the class.
+    /// environment of the class, and that of a generic function what it captures.
     pub fn symbol_type(&mut self, symbol: SymbolId, span: Span) -> Lower<Type> {
         let symbol = declared(self.program(), symbol);
-        if self.shared.model.class_of(symbol).is_some() {
+        if self.shared.model.class_of(symbol).is_some() || self.generic_function(symbol).is_some() {
             return Ok(Type::Ptr);
         }
         self.value_type(self.program().symbols[symbol].ty, span)

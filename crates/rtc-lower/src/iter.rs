@@ -54,7 +54,7 @@ impl FunctionCx<'_, '_> {
             Type::Str => {
                 self.each_symbol(source, |f, value, next, exit| body(f, value, &[well_known::STRING], next, exit))
             }
-            Type::Struct(_) if self.cx.tuple_size(&ty).is_some() => {
+            Type::Struct(_) if self.cx.is_tuple(&ty) => {
                 let (parts, types) = self.tuple_parts(source, types, span)?;
                 self.each(parts, &types, span, body)
             }
@@ -62,6 +62,10 @@ impl FunctionCx<'_, '_> {
                 let iterator = self.iterator(source, types, span)?;
                 let types = iterator.values().to_vec();
                 self.each_value(&iterator, |f, value, next, exit| body(f, value, &types, next, exit))
+            }
+            Type::Union(_) => {
+                let values = self.any_iterable(source, types, span)?;
+                self.each(values, types, span, body)
             }
             _ => self.fail(span, "the values of this value"),
         }

@@ -5,12 +5,14 @@
 use rtc_analysis::escape::Region;
 use rtc_ir::inst::{ConvertOp, IntCond, IntOp, Overflow};
 use rtc_ir::{Op, Signature, Type, Value};
+use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{TypeId, well_known};
 
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
+use crate::integers::is_number;
 use crate::ssa::index;
 
 /// The radix numbers are written in.
@@ -21,11 +23,18 @@ const FUNCTION_TEXT: &str = "function () { [native code] }";
 pub(crate) const TUPLE: &str = "@tuple.";
 
 impl FunctionCx<'_, '_> {
+    /// The text of `expr`, the argument of the call of `textOf` at `span`.
+    pub fn text_of_expr(&mut self, expr: &Expr, span: Span) -> Lower<Value> {
+        let types = self.cx.given(span);
+        let value = self.expr(expr)?;
+        let region = self.string_region(span)?;
+        self.text_of(value, &types, region, span)
+    }
+
     /// The text of `value`, of one of the types `types` when it is an object. A string made for it goes in `region`.
     pub fn text_of(&mut self, value: Value, types: &[TypeId], region: i64, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::Str => Ok(value),
-            Type::I8 | Type::I32 | Type::I64 => Ok(self.text_of_native(value, types, region)),
             Type::F32 => {
                 let number = self.as_float(value);
                 self.text_of(number, types, region, span)
@@ -34,6 +43,7 @@ impl FunctionCx<'_, '_> {
                 let (radix, region) = (self.int(Type::I32, DECIMAL), self.int(Type::I8, region));
                 Ok(self.call_runtime("rt_number_to_string", vec![value, radix, region]))
             }
+            ty if is_number(&ty) => Ok(self.text_of_native(value, region)),
             Type::I1 => {
                 let (join, out) = self.join(Type::Str);
                 let (yes, no) = (self.body.block(), self.body.block());
@@ -58,9 +68,26 @@ impl FunctionCx<'_, '_> {
             Type::Array(element) => self.text_of_array(value, &element, (types, region), span),
             Type::Closure(_) => Ok(self.string(FUNCTION_TEXT)),
             Type::Struct(shape) if self.is_tuple(shape) => self.text_of_tuple(value, shape, (types, region), span),
-            Type::Struct(_) | Type::Ptr => self.text_of_object(value, types, span),
+            Type::Struct(_) | Type::Ptr => {
+                let value = self.never_a_list(value, "the text of an `Iterable` that may be a list", span);
+                if self.may_be_list(value, types) {
+                    return self.as_list_or(
+                        value,
+                        (&Type::Str, span),
+                        |f, list| f.text_of_list(list, region, span),
+                        |f| f.text_of_object(value, types, span),
+                    );
+                }
+                self.text_of_object(value, types, span)
+            }
             ty => self.fail(span, format!("the text of a value of type {ty}")),
         }
+    }
+
+    /// The text of `list`, an array of `unknown`.
+    pub fn text_of_list(&mut self, list: Value, region: i64, span: Span) -> Lower<Value> {
+        let Type::Array(element) = self.ty(list) else { return self.fail(span, "a list that is not an array") };
+        self.text_of_elements(list, &element, (&[well_known::UNKNOWN], region), span)
     }
 
     pub fn is_tuple(&self, shape: u32) -> bool {
@@ -105,6 +132,17 @@ impl FunctionCx<'_, '_> {
         span: Span,
     ) -> Lower<Value> {
         let types = self.cx.element_types(types, 0);
+        self.text_of_elements(array, element, (&types, region), span)
+    }
+
+    /// The same for an array whose elements are of one of the types `types` when they are objects.
+    fn text_of_elements(
+        &mut self,
+        array: Value,
+        element: &Type,
+        (types, region): (&[TypeId], i64),
+        span: Span,
+    ) -> Lower<Value> {
         let mut name = vec![format!("{}#@text.{region}.{}", self.cx.out.name, self.cx.identity(element))];
         let native = types.iter().any(|ty| !self.cx.natives_in(*ty).is_empty());
         if name[0].contains("ptr") || native {
@@ -119,7 +157,7 @@ impl FunctionCx<'_, '_> {
                 let parts = f.new_array(&Type::Str, length, Region::Both);
                 f.each_index(params[0], 0, |f, at, _, _| {
                     let value = f.element(params[0], at, element);
-                    let text = f.text_of_element(value, &types, region, span)?;
+                    let text = f.text_of_element(value, types, region, span)?;
                     f.push(parts, text);
                     Ok(())
                 })?;
@@ -151,7 +189,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The text of an object: what its `toString` gives, and `"[object Object]"` for one without it.
-    fn text_of_object(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+    pub fn text_of_object(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
         // They come before `toString`, the second only in a sum, which reads neither from a plain object.
         for name in ["[Symbol.toPrimitive]", "valueOf"] {
             if !self.holders(object, types, Member::method(name)).classes.is_empty() {
@@ -166,13 +204,20 @@ impl FunctionCx<'_, '_> {
             (&Type::Str, span),
             |f, key| f.invoke(object, (key, member), &[], (&Type::Str, span)),
             |f| {
-                let Some(property) = f.property_type(types, member.name, span)? else {
-                    return Ok(f.string("[object Object]"));
-                };
-                let held = f.read_field(object, types, member.name, (&property, span))?;
                 let closure = Type::closure(Vec::new(), Type::Str);
-                let closure = f.convert(held, &closure, span)?;
-                Ok(f.call_op(Op::CallIndirect { closure, args: Vec::new() }, Type::Str))
+                if let Some(property) = f.property_type(types, member.name, span)? {
+                    let held = f.read_field(object, types, member.name, (&property, span))?;
+                    let closure = f.convert(held, &closure, span)?;
+                    return Ok(f.call_op(Op::CallIndirect { closure, args: Vec::new() }, Type::Str));
+                }
+                // The object may have one that its type does not tell.
+                f.with_field(object, (types, member.name, span), &Type::Str, |f, held| {
+                    let Some(held) = held.filter(|held| f.cx.fits(&f.ty(*held), &closure)) else {
+                        return Ok(Some(f.string("[object Object]")));
+                    };
+                    let closure = f.convert(held, &closure, span)?;
+                    Ok(Some(f.call_op(Op::CallIndirect { closure, args: Vec::new() }, Type::Str)))
+                })
             },
         )
     }
@@ -256,18 +301,6 @@ impl FunctionCx<'_, '_> {
 }
 
 /// Whether the text of a value of this type runs no code of the program.
-pub const fn is_plain(ty: &Type) -> bool {
-    matches!(
-        ty,
-        Type::Str
-            | Type::F64
-            | Type::F32
-            | Type::I64
-            | Type::I32
-            | Type::I8
-            | Type::I1
-            | Type::BigInt
-            | Type::Null
-            | Type::Undefined
-    )
+pub fn is_plain(ty: &Type) -> bool {
+    is_number(ty) || matches!(ty, Type::Str | Type::I1 | Type::BigInt | Type::Null | Type::Undefined)
 }

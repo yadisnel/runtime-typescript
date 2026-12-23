@@ -578,6 +578,9 @@ fn declare_all(stmts: &[Stmt], scope: &mut HashMap<String, Meaning>) {
         if let Stmt::Decl(decl) = stmt {
             declare(decl, scope);
         }
+        for decl in crate::check_decl::lone_types(stmt) {
+            declare(decl, scope);
+        }
     }
 }
 

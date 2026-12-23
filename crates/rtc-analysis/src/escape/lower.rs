@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use rtc_swc::ast::{
     AssignOp, BinaryOp, Class, ClassMember, Decl, DefaultDecl, Expr, ForHead, JSXAttrOrSpread, JSXAttrValue,
     JSXElement, JSXElementChild, JSXExpr, Lit, ModuleDecl, ModuleItem, ObjectLit, OptChainBase, Pat, Prop,
-    PropOrSpread, Stmt, UnaryOp, VarDecl, VarDeclOrExpr,
+    PropOrSpread, RestPat, Stmt, UnaryOp, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::Spanned;
 use rtc_types::intern::{Type, TypeId, well_known};
@@ -17,6 +17,7 @@ use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::ops::{AllocationKind, Flow, Join, Op, SiteOp};
 use crate::model::{Body, FunctionId, FunctionKind, Model, Node, Param, peel, super_name};
 use crate::repr::Repr;
+use crate::shapes::rest_type;
 use crate::uses::CallForm;
 
 /// The reader of one function.
@@ -147,13 +148,32 @@ impl<'p> Lower<'_, 'p> {
         var
     }
 
+    /// The value of the rest parameter `rest`: `given`, the array the caller makes, or a tuple with its elements.
+    fn rest_parameter(&mut self, rest: &RestPat, given: Var) -> Var {
+        let of = rest_type(self.model, self.file, rest).map(|ty| self.model.program.types.get(ty));
+        if of.is_none_or(|of| matches!(of, Type::Array { .. })) {
+            return given;
+        }
+        let tuple = self.site(self.node(rest), AllocationKind::Array);
+        let element = self.load(given);
+        self.push(Op::Store { value: element, object: tuple });
+        // A type parameter may stand for an array too.
+        let either = self.var();
+        self.push(Op::Flow(tuple, either));
+        self.push(Op::Flow(given, either));
+        either
+    }
+
     fn parameters(&mut self) {
         let params = self.model.functions[self.id].params.clone();
         for (index, param) in params.iter().enumerate() {
             let given = self.label(Label::Param(index));
             match param {
-                // The caller makes the array of the extra arguments.
-                Param::Pattern(Pat::Rest(rest)) => self.pattern(&rest.arg, Some(given)),
+                // The caller makes the array of the extra arguments, and the function its tuple.
+                Param::Pattern(Pat::Rest(rest)) => {
+                    let value = self.rest_parameter(rest, given);
+                    self.pattern(&rest.arg, Some(value));
+                }
                 Param::Pattern(pat) => self.pattern(pat, Some(given)),
                 Param::Field(binding) => {
                     if let Some(symbol) = self.model.declared(self.file, &binding.id) {

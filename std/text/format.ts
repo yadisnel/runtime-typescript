@@ -1,7 +1,17 @@
 import { type Formattable, StringBuilder, textOf } from "./builder.ts";
 import { debugText } from "./debug.ts";
 import { keysOf, shownOf } from "./native.ts";
-import { DEBUG, digitsOf, EXPONENT, pointsOf, RADIXES, RADIX_KINDS, type Spec, specOf, templateError } from "./spec.ts";
+import {
+  DEBUG,
+  digitsOf,
+  EXPONENT,
+  pointsOf,
+  RADIXES,
+  RADIX_KINDS,
+  type Spec,
+  specOf,
+  templateError,
+} from "./spec.ts";
 
 function isNegative(value: number | i64 | bigint): boolean {
   return typeof value === "bigint" ? value < 0n : Number(value) < 0;
@@ -21,12 +31,17 @@ function inRadix(value: number | i64 | bigint, kind: string): string {
 function digits(value: number | i64 | bigint, spec: Spec): string {
   if (spec.kind === EXPONENT) {
     const places = spec.precision < 0 ? undefined : spec.precision;
-    return Number(value).toExponential(places).replace("-", isNegative(value) ? "" : "-").replace("e+", "e");
+    return Number(value)
+      .toExponential(places)
+      .replace("-", isNegative(value) ? "" : "-")
+      .replace("e+", "e");
   }
   if (spec.kind !== "") {
     return inRadix(value, spec.kind);
   }
-  const text = spec.precision < 0 || typeof value === "bigint" ? `${value}` : Number(value).toFixed(spec.precision);
+  const text = spec.precision < 0 || typeof value === "bigint"
+    ? `${value}`
+    : Number(value).toFixed(spec.precision);
   return text.replace("-", "");
 }
 
@@ -134,7 +149,11 @@ function write(out: StringBuilder, template: string, args: readonly Formattable[
     const colon = inside.indexOf(":");
     const name = colon < 0 ? inside : inside.slice(0, colon);
     const place = digitsOf(name);
-    const value = name === "" ? argumentAt(args, next) : place < 0 ? fieldOf(args[args.length - 1], name) : argumentAt(args, place);
+    const value = name === ""
+      ? argumentAt(args, next)
+      : place < 0
+      ? fieldOf(args[args.length - 1], name)
+      : argumentAt(args, place);
     next += name === "" ? 1 : 0;
     const { fill, align, plus, prefix, zeros, width, precision, kind } = specOf(
       colon < 0 ? "" : inside.slice(colon + 1),

@@ -106,7 +106,13 @@ impl Checker {
                 facts.extend(self.truth_of_reference(test, truthy));
                 facts
             }
-            Expr::Assign(_) => self.truth_of_reference(test, truthy).into_iter().collect(),
+            // `k = test` tells what `test` tells, and what `k` holds.
+            Expr::Assign(assign) => {
+                let is_plain = assign.op == rtc_swc::ast::AssignOp::Assign;
+                let mut facts = if is_plain { self.facts(&assign.right, truthy) } else { Vec::new() };
+                facts.extend(self.truth_of_reference(test, truthy));
+                facts
+            }
             Expr::Seq(seq) => seq.exprs.last().map(|last| self.facts(last, truthy)).unwrap_or_default(),
             _ => Vec::new(),
         }
@@ -182,7 +188,24 @@ impl Checker {
             }
         }
         facts.extend(self.value_equality(left, right, equal, loose));
+        for (test, other) in [(left, right), (right, left)] {
+            if let Expr::Lit(Lit::Bool(literal)) = unparenthesized(other) {
+                facts.extend(self.tested_against(test, equal == literal.value));
+            }
+        }
         facts
+    }
+
+    /// What a condition compared with `true` or `false` (`isText(v) === true`) tells when it is `truthy`; a property read
+    /// tells nothing but its own value.
+    fn tested_against(&mut self, test: &Expr, truthy: bool) -> Vec<Fact> {
+        match unparenthesized(test) {
+            Expr::Member(_) | Expr::OptChain(_) => Vec::new(),
+            name @ Expr::Ident(_) => {
+                self.alias_of(name, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default()
+            }
+            condition => self.facts(condition, truthy),
+        }
     }
 
     /// `name === value` for a literal, `null` or `undefined`: what `name` may hold.
@@ -626,13 +649,33 @@ impl Checker {
             return Some(symbol);
         }
         let (root, path) = self.member_path(member)?;
-        let name = path.rsplit('.').next().filter(|name| !name.starts_with('['))?;
         let object = self.ir.type_of(self.file, &member.obj)?;
-        let ty = self.property(object, name)?;
+        let ty = match (path.rsplit('.').next()?, &member.prop) {
+            (name, rtc_swc::ast::MemberProp::Computed(computed)) if name.starts_with('[') => {
+                let index = self.ir.type_of(self.file, &computed.expr)?;
+                self.indexed(object, index, member.span)
+            }
+            (name, _) => self.property(object, name)?,
+        };
         if !matches!(self.types.get(ty), Type::Union(_) | Type::Boolean) {
             return None;
         }
         self.symbol_at(&root, path.clone(), ty)
+    }
+
+    /// What is known here of the elements of `value`, a name or a chain of reads, by the part of their path: `[0]`.
+    pub(crate) fn narrowed_parts(&self, value: &Expr) -> HashMap<String, TypeId> {
+        let value = without_assertions(value);
+        let (root, prefix) = match (value, self.property_path(value)) {
+            (Expr::Ident(name), _) => (name.sym.to_string(), String::new()),
+            (_, Some((root, path))) => (root, format!("{path}.")),
+            _ => return HashMap::new(),
+        };
+        let root = if root == THIS { self.declared.this_symbols.last().copied().flatten() } else { self.lookup(&root) };
+        let of_value = self.path_symbols.iter().filter(|((of, _), _)| Some(*of) == root);
+        let parts = of_value.filter_map(|((_, path), symbol)| Some((path.strip_prefix(&prefix)?, *symbol)));
+        let parts = parts.filter(|(part, _)| part.starts_with('[') && !part.contains('.'));
+        parts.filter_map(|(part, symbol)| Some((part.to_owned(), self.narrowed(symbol)?))).collect()
     }
 
     /// The symbol of a property read `root.a.b` whose root is a name: found, or made with the read's type as its

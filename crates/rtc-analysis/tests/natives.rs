@@ -1,4 +1,4 @@
-//! The rules of the native functions of the library.
+//! The rules of the native functions of `std/` (008): each one has its own.
 
 use rtc_analysis::natives::{OPAQUE, function};
 

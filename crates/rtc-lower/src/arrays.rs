@@ -6,25 +6,47 @@ use rtc_ir::inst::{ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{ArrayLit, Expr};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Type as Checked, TypeId};
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::ssa::index;
+use crate::text::TUPLE;
 
 impl ModuleCx<'_> {
     /// The type of a tuple with these elements: a shape whose fields are the positions.
     pub fn tuple(&mut self, elements: &[TypeId], span: Span) -> Lower<Type> {
         let types = elements.iter().map(|e| self.value_type(*e, span)).collect::<Lower<Vec<_>>>()?;
+        Ok(self.tuple_of(types))
+    }
+
+    /// The same, of the elements `types`.
+    pub fn tuple_of(&mut self, types: Vec<Type>) -> Type {
         let texts: Vec<String> = types.iter().map(|ty| self.identity(ty)).collect();
         let fields = types.into_iter().enumerate().map(|(i, ty)| Field { name: i.to_string(), ty, optional: false });
         let fields = fields.collect();
-        Ok(self.shape(&format!("@tuple.{}", texts.join(".")), fields))
+        self.shape(&format!("{TUPLE}{}", texts.join(".")), fields)
+    }
+
+    /// Whether `ty` is the type of a tuple.
+    pub fn is_tuple(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Struct(shape) if self.out.shapes[*shape as usize].name.starts_with(TUPLE))
+    }
+
+    /// Whether `ty` is the type of an array or of a tuple.
+    pub fn is_list(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Array(_)) || self.is_tuple(ty)
+    }
+
+    /// The type of the elements of the tuple type `ty` from the position `from` on; any other type as it is.
+    pub fn tuple_from(&self, ty: TypeId, from: usize) -> TypeId {
+        let Checked::Tuple { elements, shape, .. } = self.structure(self.concrete(ty)) else { return ty };
+        self.shared.types.borrow_mut().tuple_from(&elements, shape, from)
     }
 
     /// How many elements a tuple has; none for any other type.
     pub fn tuple_size(&self, ty: &Type) -> Option<usize> {
         let Type::Struct(shape) = ty else { return None };
-        Some(self.out.shapes[*shape as usize].fields.len())
+        self.is_tuple(ty).then(|| self.out.shapes[*shape as usize].fields.len())
     }
 }
 
@@ -51,26 +73,47 @@ impl FunctionCx<'_, '_> {
         from: i64,
         body: impl FnOnce(&mut Self, Value, rtc_ir::BlockId, rtc_ir::BlockId) -> Lower<()>,
     ) -> Lower<()> {
+        self.each_step(from, |f| f.length(array), body)
+    }
+
+    /// Runs `body` with each number from 0 on, below `end`.
+    pub fn each_below(&mut self, end: Value, body: impl FnOnce(&mut Self, Value) -> Lower<()>) -> Lower<()> {
+        self.each_step(0, |_| end, |f, at, _, _| body(f, at))
+    }
+
+    /// Runs `body` with each number from `from` on, below what `end` gives at that step.
+    fn each_step(
+        &mut self,
+        from: i64,
+        end: impl FnOnce(&mut Self) -> Value,
+        body: impl FnOnce(&mut Self, Value, rtc_ir::BlockId, rtc_ir::BlockId) -> Lower<()>,
+    ) -> Lower<()> {
         let position = self.body.var(Type::I64);
         let start = self.int(Type::I64, from);
         self.body.set(position, start);
         let (head, inside, next, exit) = (self.body.block(), self.body.block(), self.body.block(), self.body.block());
         self.body.jump(head);
         self.body.go_to(head);
-        let (at, length) = (self.body.get(position), self.length(array));
-        let more = self.compare(IntCond::Slt, at, length);
+        let (at, end) = (self.body.get(position), end(self));
+        let more = self.compare(IntCond::Slt, at, end);
         self.body.branch(more, inside, exit);
         self.body.go_to(inside);
         body(self, at, next, exit)?;
         self.body.jump(next);
         self.body.go_to(next);
-        let (at, one) = (self.body.get(position), self.int(Type::I64, 1));
-        let add = Op::Int { op: IntOp::Add, overflow: Overflow::Wrapping, unsigned: false, args: [at, one] };
-        let following = self.body.emit(add, Type::I64);
+        let at = self.body.get(position);
+        let following = self.following(at);
         self.body.set(position, following);
         self.body.jump(head);
         self.body.go_to(exit);
         Ok(())
+    }
+
+    /// The position after `at`.
+    pub fn following(&mut self, at: Value) -> Value {
+        let one = self.int(Type::I64, 1);
+        let add = Op::Int { op: IntOp::Add, overflow: Overflow::Wrapping, unsigned: false, args: [at, one] };
+        self.body.emit(add, Type::I64)
     }
 
     /// The element of `array` at an index below its length.
@@ -89,6 +132,9 @@ impl FunctionCx<'_, '_> {
         let capacity = self.int(Type::I64, i64::from(index(literal.elems.len())));
         let region = self.cx.region_of(AllocationKind::Array, literal.span)?;
         let array = self.new_array(&element, capacity, region);
+        if literal.elems.is_empty() && element == Type::Undefined {
+            self.fresh.insert(array, region);
+        }
         for item in literal.elems.iter().flatten() {
             let value = self.expr(&item.expr)?;
             if item.spread.is_some() {
@@ -106,15 +152,26 @@ impl FunctionCx<'_, '_> {
         let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
         let region = self.cx.region_of(AllocationKind::Object, literal.span)?;
         let object = self.alloc(Type::Struct(shape), region);
-        for (position, (item, ty)) in literal.elems.iter().flatten().zip(types).enumerate() {
-            if item.spread.is_some() {
-                return self.fail(literal.span, "a spread in a tuple");
-            }
+        let mut positions = types.iter().enumerate().map(|(i, ty)| (index(i), ty));
+        for item in literal.elems.iter().flatten() {
             let value = self.expr(&item.expr)?;
-            let value = self.fitted(value, &ty, item.expr.span())?;
-            self.store_field(object, index(position), value);
+            let parts = if item.spread.is_some() { self.positions(value, item.expr.span())? } else { vec![value] };
+            for (part, (position, ty)) in parts.into_iter().zip(&mut positions) {
+                let part = self.fitted(part, ty, item.expr.span())?;
+                self.store_field(object, position, part);
+            }
         }
+        self.fresh.insert(object, region);
         Ok(object)
+    }
+
+    /// The elements of `tuple`, in order.
+    pub fn positions(&mut self, tuple: Value, span: Span) -> Lower<Vec<Value>> {
+        let ty = self.ty(tuple);
+        let Some(size) = self.cx.tuple_size(&ty) else {
+            return self.fail(span, "a spread of any length where each value has its place");
+        };
+        Ok((0..size).map(|at| self.load_field(tuple, index(at), self.cx.field_of(&ty, at))).collect())
     }
 
     /// The whole part of a `number`: 0 for a NaN, and the nearest `i64` for one out of its range.
@@ -164,6 +221,26 @@ impl FunctionCx<'_, '_> {
         self.body.jump_with(join, undefined);
         self.body.go_to(join);
         Ok(out)
+    }
+
+    /// `tuple[at]`: `undefined` when `at` is not the index of an element.
+    pub fn read_position(&mut self, tuple: Value, at: Value, span: Span) -> Lower<Value> {
+        let ty = self.ty(tuple);
+        let mut ways = Vec::new();
+        for position in 0..self.cx.tuple_size(&ty).unwrap_or_default() {
+            let (chosen, next) = (self.body.block(), self.body.block());
+            let wanted = self.number(f64::from(index(position)));
+            let is_here = self.float(FloatCond::Eq, at, wanted);
+            self.body.branch(is_here, chosen, next);
+            self.body.go_to(chosen);
+            ways.push((chosen, self.load_field(tuple, index(position), self.cx.field_of(&ty, position))));
+            self.body.go_to(next);
+        }
+        let missing = self.body.block();
+        self.body.jump(missing);
+        self.body.go_to(missing);
+        ways.push((missing, self.undefined()));
+        self.join_ways(ways, span)
     }
 
     /// `array.length = value`: any value but a whole number up to the length throws `ERR_INDEX_GAP`.

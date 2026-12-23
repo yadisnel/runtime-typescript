@@ -68,7 +68,8 @@ export function similarity(a: string, b: string): f64 {
     return 0;
   }
   const moved = one.filter((c, i) => c !== other[i]).length / 2;
-  const jaro = (one.length / from.length + one.length / to.length + (one.length - moved) / one.length) / 3;
+  const jaro =
+    (one.length / from.length + one.length / to.length + (one.length - moved) / one.length) / 3;
   let prefix = 0;
   while (prefix < PREFIX_LETTERS && prefix < from.length && from[prefix] === to[prefix]) {
     prefix += 1;

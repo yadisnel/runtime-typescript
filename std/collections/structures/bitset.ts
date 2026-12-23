@@ -1,6 +1,6 @@
-import { checkCount } from "./bounds.ts";
-import { bitsIn, zerosBelow } from "./bits.ts";
 import { elementAt, lengthOf, putAt } from "../native.ts";
+import { bitsIn, zerosBelow } from "./bits.ts";
+import { checkCount } from "./bounds.ts";
 
 /** The bits of a word, and the shift and the mask that give the word and the bit of a position. */
 const WORD_BITS: i64 = 64;

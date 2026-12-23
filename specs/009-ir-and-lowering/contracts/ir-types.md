@@ -8,7 +8,7 @@ functions. A back end needs nothing else to compile it (012 FR-005).
 
 | Type | Text | Meaning |
 | --- | --- | --- |
-| Integers | `i1`, `i8`, `i16`, `i32`, `i64` | Machine integers; an instruction says whether it reads them as signed or unsigned |
+| Integers | `i1`, `i8`, `i16`, `i32`, `u32`, `i64`, `u64` | Machine integers. The type says whether the value of a list, a field or a union has a sign (a `u8` is an `i8`), and an instruction says how it reads its operands |
 | Floats | `f32`, `f64` | IEEE 754 |
 | Collected pointer | `ptr` | Any object of the collected heap: a caught error, the environment of a closure that captures nothing |
 | Raw pointer | `rawptr` | An address the collector does not own |
@@ -32,6 +32,13 @@ place that shape gives it. When the shapes of a type disagree (`ByShape` in 008)
 A value of type `unknown` is a union with a member for each way to hold a value: `bigint | closure<(rawptr) -> void> | f64
 | i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function
 of the source has: `typeof` tells it, and nothing calls it.
+
+A type whose only property is a required `[Symbol.iterator]` is a `struct<N>` whose shape is named `@iterable.` and the
+type of its values. A value of the type is an object of that shape or any other object with an iterator, and
+`instance_of` tells which. An object of the shape stands for an array, a tuple or a string, and its fields are the value
+of the program, the list, and two functions that give the length of the list and the element at an index. The lowering
+makes one where a list becomes an `Iterable`, and gives the value of the program back where the type becomes `unknown` or
+another object type. In a union, an object of no other member belongs to the `Iterable`.
 
 ## Declarations of a module
 
@@ -80,7 +87,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
-| Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, or one closure type to another, unchecked) |
+| Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, one closure type to another, or the bits of an integer as another of its width, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
 | Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `alloc_beside`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |
 | Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of`, `checked_cast` |
@@ -93,7 +100,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 
 - `idiv` and `irem` throw `ERR_DIV_ZERO` in both modes; the other integer operations throw only when `checked`.
 - `checked_cast` gives the object as one of the class, or throws `ERR_BAD_CAST`; `null` and `undefined` are of no class.
-- `cast.ptr` also takes a string, `null` and `undefined`, which are held as pointers.
+- `cast.ptr` also takes a string, `null` and `undefined`, which are held as pointers. Of a closure, `cast.ptr` gives its
+  environment, null when it captures nothing, and `cast.i64` the address of its code.
 - `load_elem` and `store_elem` do not check the index: the lowering emits the check, so a pass can remove it.
 - `array_push` appends one element and grows the buffer when it is full. `array_truncate` lowers the length and keeps the
   buffer; the lowering checks that the new length is not above the one the array has.

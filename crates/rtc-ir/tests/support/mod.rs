@@ -6,8 +6,8 @@ use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Ove
 use rtc_ir::text::Wtf8;
 use rtc_ir::types::SIMPLE_TYPES;
 use rtc_ir::{
-    Block, BlockId, Declaration, Edge, Field, Function, Global, Inst, Local, Module, Op, Param, RuntimeFunction, Shape,
-    Signature, Slot, Span, Suspends, Type, Value, Vtable,
+    Block, BlockId, Declaration, Edge, Field, Function, Global, InlinedCall, Inst, Local, Module, Op, Param,
+    RuntimeFunction, Shape, Signature, Slot, Span, Suspends, Type, Value, Vtable,
 };
 
 /// The names the generator draws: plain ones, one with each kind of character that needs quotes, and an empty one.
@@ -93,7 +93,7 @@ impl Gen {
 
     fn span(&mut self) -> Span {
         let file = u32::try_from(self.rng.range(0, self.files)).expect("a small number");
-        Span { file, line: 1 + self.small(), column: 1 + self.small() }
+        Span { file, line: 1 + self.small(), column: 1 + self.small(), call: self.small() }
     }
 
     fn float_bits(&mut self) -> u64 {
@@ -153,6 +153,7 @@ impl Gen {
             23 => Op::UnionPayload { value, member: field },
             24 if self.maybe(Self::value).is_some() => Op::CheckedCast { value, shape: field },
             24 if self.flag() => Op::PromiseOf { promise: value, value: self.name() },
+            24 if self.flag() => Op::ArrayOf { object: value, element: self.name() },
             24 => Op::InstanceOf { value, shape: field },
             25 if self.flag() => Op::BindClosure { closure: object, object: value },
             25 => Op::MakeClosure { function: self.name(), env: self.maybe(Self::value) },
@@ -197,7 +198,7 @@ impl Gen {
             op,
             unwind: self.maybe(Self::edge),
             js: self.maybe(|g| g.pick(JsNumber::ALL)),
-            span: if self.flag() { self.span() } else { Span { file: 0, line: 1, column: 1 } },
+            span: if self.flag() { self.span() } else { Span { file: 0, line: 1, column: 1, call: 0 } },
         }
     }
 
@@ -218,7 +219,13 @@ impl Gen {
                 Suspends { promise: region(), state: region() }
             }),
             span: self.span(),
-            locals: self.many(|g| Local { name: g.name(), value: g.value(), path: g.many(Self::small) }),
+            inlined: self.many(|g| InlinedCall { function: g.name(), span: g.span(), at: g.span() }),
+            locals: self.many(|g| Local {
+                name: g.name(),
+                value: g.value(),
+                path: g.many(Self::small),
+                call: g.small(),
+            }),
             blocks,
         }
     }
@@ -258,7 +265,7 @@ impl Gen {
 
     /// A module of one function that holds `op`.
     pub fn module_of(op: Op) -> Module {
-        let span = Span { file: 0, line: 1, column: 1 };
+        let span = Span { file: 0, line: 1, column: 1, call: 0 };
         let inst = Inst { result: Some(Value(1)), op, unwind: None, js: None, span };
         Module {
             name: "m".to_owned(),
@@ -269,6 +276,7 @@ impl Gen {
                 ret: Type::Void,
                 suspends: None,
                 span,
+                inlined: Vec::new(),
                 locals: Vec::new(),
                 blocks: vec![Block { params: Vec::new(), insts: vec![inst] }],
             }],

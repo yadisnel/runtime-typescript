@@ -47,7 +47,7 @@ impl Interner {
     }
 
     /// The tuple of the elements of another from `start` on.
-    pub(crate) fn tuple_from(&mut self, elements: &[TypeId], shape: TupleShape, start: usize) -> TypeId {
+    pub fn tuple_from(&mut self, elements: &[TypeId], shape: TupleShape, start: usize) -> TypeId {
         let length = elements.len();
         let start = start.min(length - usize::from(shape.rest));
         let named = length - usize::from(shape.rest) - start;

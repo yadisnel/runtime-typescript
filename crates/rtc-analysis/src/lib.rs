@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod called;
 pub mod collect;
 pub mod compat;
 pub mod concat;
@@ -87,6 +88,7 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
         classes: live.classes.clone(),
         instantiated: live.instantiated.clone(),
         bindings: reach.bindings.clone(),
+        reads_by_name: live.reads_by_name,
     };
     let mut mono = mono::monomorphize(&model, &live_reach);
     let shapes = shapes_of(&model, &mut mono);

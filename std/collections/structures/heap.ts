@@ -1,8 +1,8 @@
+import { elementAt, firstPlaces, lengthOf, putAt } from "../native.ts";
 import { orderOf } from "./order.ts";
 import { sink } from "./sort.ts";
 import { Vec } from "./vec.ts";
 import { Walk } from "./walk.ts";
-import { elementAt, firstPlaces, lengthOf, putAt } from "../native.ts";
 
 /** A heap whose top is its largest element. The children of the one at `i` are at `2 * i + 1` and `2 * i + 2`. */
 export class BinaryHeap<T> {

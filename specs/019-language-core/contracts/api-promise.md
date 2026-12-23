@@ -8,7 +8,8 @@ Microtask semantics of 009.
 constructor(executor: (resolve: (v: T | PromiseLike<T>) => void, reject: (e: Error) => void) => void);
 ```
 
-Rejection reasons are `Error` values (005).
+Rejection reasons are `Error` values (005). The types take any reason, as the official ones do; a promise rejected with
+another value is rejected with a `TypeError` whose code is `ERR_BAD_CAST`, as `throw` does with it (JD-004).
 
 ### `Promise.prototype.then`
 

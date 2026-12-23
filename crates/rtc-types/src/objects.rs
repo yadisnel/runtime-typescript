@@ -9,7 +9,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
-use crate::literal_accessors::{getter_annotation, is_getter_of};
+use crate::literal_accessors::{getter_annotation, is_getter_of, written_parameter};
 use crate::literal_keys::WrittenKeys;
 use crate::tuples::TupleShape;
 
@@ -53,31 +53,12 @@ impl Checker {
         if context.tuple.is_some() && counted {
             return self.types.tuple(elements, false, TupleShape::default());
         }
-        self.type_empty_elements(&written, &mut elements);
-        if expected.is_none() {
-            let values: Vec<(&Expr, TypeId)> = written.iter().map(|(place, expr)| (*expr, elements[*place])).collect();
-            for ((place, _), ty) in written.iter().zip(self.join_literals(&values)) {
-                elements[*place] = ty;
-            }
+        let values: Vec<(&Expr, TypeId)> = written.iter().map(|(place, expr)| (*expr, elements[*place])).collect();
+        for ((place, _), ty) in written.iter().zip(self.join_types(&values, expected)) {
+            elements[*place] = ty;
         }
         let element = if elements.is_empty() { well_known::NEVER } else { self.types.union(&elements) };
         self.types.intern(Type::Array { element, readonly: false })
-    }
-
-    /// Gives each `[]` of `[[1], []]` the type of an array beside it: `never[]` is a subtype of any of them.
-    fn type_empty_elements(&mut self, written: &[(usize, &Expr)], elements: &mut [TypeId]) {
-        let is_empty = |types: &crate::intern::Interner, ty: TypeId| matches!(types.get(ty), Type::Array { element, .. } if *element == well_known::NEVER);
-        let other = elements
-            .iter()
-            .copied()
-            .find(|ty| matches!(self.types.get(*ty), Type::Array { .. }) && !is_empty(&self.types, *ty));
-        let Some(other) = other else { return };
-        for (place, expr) in written {
-            if is_empty(&self.types, elements[*place]) {
-                elements[*place] = other;
-                self.ir.expression(self.file, expr, other);
-            }
-        }
     }
 
     /// An object literal: its properties with widened types, the properties of what it spreads, and methods and
@@ -137,7 +118,7 @@ impl Checker {
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             let Prop::Setter(setter) = prop.as_ref() else { continue };
-            let Some(param) = setter.function.params.first().filter(|p| !crate::generics::untyped(&p.pat)) else {
+            let Some(param) = written_parameter(&setter.function).filter(|p| !crate::generics::untyped(&p.pat)) else {
                 continue;
             };
             let Some(name) = prop_name(&setter.key) else { continue };

@@ -167,6 +167,31 @@ fn linked_functions() -> [EntryPoint; 33] {
     )
 }
 
+fn linked_dates() -> [EntryPoint; 4] {
+    linked!(rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name)
+}
+
+fn linked_json() -> [EntryPoint; 16] {
+    linked!(
+        rt_dynamic_find,
+        rt_dynamic_keys,
+        rt_dynamic_values,
+        rt_json_bigint_fail,
+        rt_json_element,
+        rt_json_enter,
+        rt_json_indent,
+        rt_json_integer,
+        rt_json_key,
+        rt_json_leave,
+        rt_json_number,
+        rt_json_object,
+        rt_json_parse,
+        rt_json_string,
+        rt_list_length,
+        rt_unknown_list
+    )
+}
+
 fn linked_math() -> [(&'static str, *const ()); 29] {
     linked!(
         rt_math_acos,
@@ -201,9 +226,14 @@ fn linked_math() -> [(&'static str, *const ()); 29] {
     )
 }
 
+fn linked_hashes() -> [EntryPoint; 4] {
+    linked!(rt_bigint_hash, rt_number_hash, rt_object_hash, rt_string_hash)
+}
+
 #[test]
 fn compiled_code_links_with_each_name() {
-    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_string_methods(), &linked_math()].concat();
+    let values = [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math()].concat();
+    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_hashes(), &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

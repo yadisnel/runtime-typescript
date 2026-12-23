@@ -29,10 +29,10 @@ const BIGINT_OPERATORS: [BinaryOp; 11] = [
 ];
 
 /// What `typeof` gives for a value of type `ty`.
-fn type_name(ty: &Type) -> &'static str {
+pub(crate) fn type_name(ty: &Type) -> &'static str {
     match ty {
         Type::I1 => "boolean",
-        Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
+        ty if is_number(ty) => "number",
         Type::Str => "string",
         Type::BigInt => "bigint",
         Type::Undefined => "undefined",
@@ -52,12 +52,7 @@ impl FunctionCx<'_, '_> {
                 let truth = self.truthy(value, unary.span)?;
                 Ok(self.not(truth))
             }
-            UnaryOp::TypeOf => match self.ty(value) {
-                Type::Union(_) => {
-                    self.per_member(value, &Type::Str, |f, _, member| Ok(Some(f.string(type_name(member)))))
-                }
-                ty => Ok(self.string(type_name(&ty))),
-            },
+            UnaryOp::TypeOf => self.type_of(value),
             UnaryOp::Plus => self.number_of(value, unary.span),
             UnaryOp::Minus if self.ty(value) == Type::F64 => {
                 Ok(self.body.emit(Op::Unary { op: Un::Fneg, arg: value }, Type::F64))
@@ -75,6 +70,31 @@ impl FunctionCx<'_, '_> {
             }
             _ => self.fail(unary.span, format!("`{}` on this value", unary.op.as_str())),
         }
+    }
+
+    /// `typeof value`.
+    fn type_of(&mut self, value: Value) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Union(_) => self.per_member(value, &Type::Str, |f, inner, _| f.type_of(inner).map(Some)),
+            ty if self.cx.is_view(&ty) => {
+                let whole = self.seen_through(value);
+                self.type_of(whole)
+            }
+            ty => Ok(self.string(type_name(&ty))),
+        }
+    }
+
+    /// Whether `typeof value` is `name`.
+    fn is_named(&mut self, value: Value, name: &str) -> Lower<Value> {
+        let ty = self.ty(value);
+        if self.cx.is_view(&ty) {
+            let whole = self.seen_through(value);
+            return self.is_named(whole, name);
+        }
+        if self.cx.members(&ty).iter().any(|member| self.cx.is_view(member)) {
+            return self.per_member(value, &Type::I1, |f, inner, _| f.is_named(inner, name).map(Some));
+        }
+        Ok(self.holds(value, |member| name == type_name(member)))
     }
 
     /// The `ToNumber` of ECMAScript.
@@ -123,6 +143,9 @@ impl FunctionCx<'_, '_> {
             }
             _ => {}
         }
+        if let Some(value) = self.order_of_unions(op, [left, right], types, span)? {
+            return Ok(value);
+        }
         match (self.ty(left), self.ty(right)) {
             (Type::F64, Type::F64) => self.numeric(op, left, right, span),
             (Type::Str, _) | (_, Type::Str) if op == BinaryOp::Add => self.concat([left, right], types, span),
@@ -144,6 +167,32 @@ impl FunctionCx<'_, '_> {
             }
             _ => self.no_operator(op, span),
         }
+    }
+
+    /// `left op right`, an order, when one side is a union of numbers of several types: that of the number it holds.
+    fn order_of_unions(
+        &mut self,
+        op: BinaryOp,
+        [left, right]: [Value; 2],
+        types: [TypeId; 2],
+        span: Span,
+    ) -> Lower<Option<Value>> {
+        let holds_numbers = |f: &Self, value: Value| {
+            let ty = f.ty(value);
+            matches!(ty, Type::Union(_)) && f.cx.members(&ty).iter().all(is_number)
+        };
+        if order(op).is_none() {
+            return Ok(None);
+        }
+        if holds_numbers(self, left) {
+            let each = |f: &mut Self, inner, _: &Type| f.operator(op, [inner, right], types, span).map(Some);
+            return self.per_member(left, &Type::I1, each).map(Some);
+        }
+        if holds_numbers(self, right) {
+            let each = |f: &mut Self, inner, _: &Type| f.operator(op, [left, inner], types, span).map(Some);
+            return self.per_member(right, &Type::I1, each).map(Some);
+        }
+        Ok(None)
     }
 
     /// A binary operator on two `bigint` values.
@@ -212,10 +261,16 @@ impl FunctionCx<'_, '_> {
             (_, Type::Union(_)) => {
                 self.per_member(right, &Type::I1, |f, inner, _| f.strict_equal(left, inner, span).map(Some))
             }
+            (a, b) if self.cx.is_view(a) || self.cx.is_view(b) => {
+                let left = if a.is_object() { self.seen_through(left) } else { left };
+                let right = if b.is_object() { self.seen_through(right) } else { right };
+                self.strict_equal(left, right, span)
+            }
             (a, b) if a.is_object() && b.is_object() => {
                 let (left, right) = (self.cast(left, &Type::Ptr), self.cast(right, &Type::Ptr));
                 Ok(self.compare(IntCond::Eq, left, right))
             }
+            (Type::Closure(_), Type::Closure(_)) => self.same_function(left, right, span),
             (a, b) if a != b => Ok(self.boolean(false)),
             (Type::F64, _) => Ok(self.float(FloatCond::Eq, left, right)),
             (Type::I1, _) => Ok(self.body.emit(Op::Icmp { cond: IntCond::Eq, args: [left, right] }, Type::I1)),
@@ -260,7 +315,7 @@ impl FunctionCx<'_, '_> {
             _ => return Ok(None),
         };
         let value = self.expr(operand)?;
-        let held = self.holds(value, |member| name.value.as_str() == Some(type_name(member)));
+        let held = self.is_named(value, name.value.as_str().unwrap_or_default())?;
         Ok(Some(if negated { self.not(held) } else { held }))
     }
 }

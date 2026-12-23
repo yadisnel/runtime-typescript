@@ -5,8 +5,8 @@ export { camelCase, kebabCase, pascalCase, snakeCase, titleCase } from "./case.t
 export { levenshtein, similarity } from "./distance.ts";
 export { format, formatTo } from "./format.ts";
 export { escapeHtml, unescapeHtml } from "./html.ts";
-export { dedent, indent, shorten, wrap } from "./layout.ts";
-export { slugify } from "./slug.ts";
+export { dedent, indent, shorten, wrap, type WrapOptions } from "./layout.ts";
+export { type SlugOptions, slugify } from "./slug.ts";
 export {
   caseFold,
   codePoints,

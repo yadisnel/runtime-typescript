@@ -1,0 +1,31 @@
+1,2,3,4,5,6
+10,21,32,43,54,65
+2,4,6
+1,2
+5,6
+ none
+21
+-123456
+1 0
+2 1
+true false
+false true
+4 undefined
+<5>
+<7>
+true undefined
+2
+undefined
+true
+RangeError: -1 must be positive
+RangeError: NaN must be positive
+TypeError: Reduce of a done iterator with no initial value
+Error: two
+Error: each
+0 a
+1 b
+2 c
+0,1,2 aa,bb,cc
+0,1,4 3
+Array Iterator Iterator Helper
+true true

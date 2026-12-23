@@ -48,6 +48,11 @@ impl FunctionCx<'_, '_> {
                 Some(value) => value,
                 None => self.call_declared(symbol, None, callee, arguments)?,
             }
+        } else if let Some((symbol, function)) =
+            self.cx.named(callee).and_then(|symbol| Some((symbol, self.cx.generic_function(symbol)?)))
+        {
+            let closure = self.generic_value(symbol, function, arguments.span)?;
+            self.call_value(closure, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
             self.call_of_runtime(&name, arguments)?
         } else if let Expr::SuperProp(prop) = callee {
@@ -59,7 +64,10 @@ impl FunctionCx<'_, '_> {
             self.call_value(closure, callee, arguments)?
         };
         if self.checked(expr)? == well_known::NEVER {
-            return Ok(self.never(Type::Undefined));
+            // The value stands for one of any type: the code it goes to does not run.
+            let value = self.never(Type::Undefined);
+            self.body.kill();
+            return Ok(value);
         }
         Ok(value)
     }
@@ -85,11 +93,13 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.call_of_core(name, arguments)? {
             return Ok(value);
         }
-        if name != "captureStack" {
-            return self.fail(arguments.span, "the stack of an error");
-        }
+        let function = match name {
+            "captureStack" => "rt_error_capture",
+            "stackOf" => "rt_error_stack",
+            _ => return self.fail(arguments.span, format!("the function `{name}` of the runtime")),
+        };
         let args = self.args(arguments, false, &[Type::Ptr])?;
-        Ok(self.call_runtime("rt_error_capture", args))
+        Ok(self.call_runtime(function, args))
     }
 
     /// The call of a function of a `native.ts` that is an operation of the IR; none for any other.
@@ -104,26 +114,14 @@ impl FunctionCx<'_, '_> {
                 let whole = self.whole(value);
                 self.as_number(whole)
             }
-            ("retyped", [value]) => {
-                let value = self.expr(value)?;
-                let target = self.cx.given(arguments.span).get(1).copied();
-                let target = target.map(|ty| self.cx.value_type(ty, arguments.span)).transpose()?;
-                self.convert(value, &target.unwrap_or_else(|| self.ty(value)), arguments.span)?
-            }
-            ("textOf", [value]) => {
-                let types = self.cx.given(arguments.span);
-                let value = self.expr(value)?;
-                let region = self.string_region(arguments.span)?;
-                self.text_of(value, &types, region, arguments.span)?
-            }
+            ("retyped", [value]) => self.retyped(value, arguments.span)?,
+            ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             (
                 "keysOf" | "valuesOf" | "shownOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue",
                 [value],
             ) => self.about_properties(name, value, arguments.span)?,
-            ("toNumber", [value]) => {
-                let value = self.expr(value)?;
-                self.number_of(value, arguments.span)?
-            }
+            ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
+            ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;
@@ -132,12 +130,42 @@ impl FunctionCx<'_, '_> {
                 self.flat_into(target, value, depth, arguments.span)?;
                 self.undefined()
             }
+            ("pendingPromise" | "fulfilPromise" | "rejectPromise" | "isPromise" | "detached" | "listOf", args) => {
+                self.of_promises(name, args, arguments.span)?
+            }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
             _ => return self.native_function(name, &args, arguments.span),
         };
         Ok(Some(value))
+    }
+
+    /// The call at `span` of `hashOf`, `keyOf` or `toNumber`.
+    fn of_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+        let value = self.expr(value)?;
+        match name {
+            "hashOf" => {
+                let hash = self.hash_of(value, span)?;
+                Ok(self.as_number(hash))
+            }
+            "keyOf" => self.map_key(value, span),
+            _ => self.number_of(value, span),
+        }
+    }
+
+    /// The call `retyped(value)` at `span`: the value as the type the call gives.
+    fn retyped(&mut self, value: &Expr, span: Span) -> Lower<Value> {
+        let value = self.expr(value)?;
+        let target = self.cx.given(span).get(1).copied();
+        let target = target.map(|ty| self.cx.value_type(ty, span)).transpose()?;
+        let target = target.unwrap_or_else(|| self.ty(value));
+        // A value of no type that the target takes is on a path that nothing takes.
+        let source = self.cx.members(&self.ty(value));
+        if !source.iter().any(|member| self.cx.fits(member, &target)) {
+            return Ok(self.never(target));
+        }
+        self.convert(value, &target, span)
     }
 
     /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is
@@ -226,7 +254,7 @@ impl FunctionCx<'_, '_> {
             Reference::Keyed { key, keys, places } => self.choose((key, &keys), member.span, |f, position| {
                 f.call_place(&places[position], member.span, callee, arguments, &ready)
             }),
-            place => self.call_place(&place, member.span, callee, arguments, ready),
+            place => self.call_place(&place, member.span, callee, arguments, &ready),
         }
     }
 
@@ -237,12 +265,28 @@ impl FunctionCx<'_, '_> {
         span: Span,
         callee: &Expr,
         arguments: &Arguments<'_>,
-        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
+        ready: &dyn Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         if let Reference::Property { object, receivers, name } = place {
+            if *name == "toString" && arguments.args.is_empty() && self.property_type(receivers, name, span)?.is_none()
+            {
+                // The one that every object has.
+                if !self.may_be_list(*object, receivers) {
+                    return self.text_of_object(*object, receivers, span);
+                }
+                return self.as_list_or(
+                    *object,
+                    (&Type::Str, span),
+                    |f, list| {
+                        let region = f.string_region(arguments.span)?;
+                        f.text_of_list(list, region, span)
+                    },
+                    |f| f.text_of_object(*object, receivers, span),
+                );
+            }
             let holders = self.holders(*object, receivers, Member::method(name));
             if !holders.classes.is_empty() {
-                return self.call_method((*object, receivers, name), &holders, callee, arguments);
+                return self.call_method((*object, receivers, name), &holders, callee, arguments, ready);
             }
         }
         let value = self.load(place, span)?;
@@ -348,7 +392,7 @@ impl FunctionCx<'_, '_> {
             let value = self.expr(&arg.expr)?;
             let span = arg.expr.span();
             match self.ty(value) {
-                Type::Struct(_) if arg.spread.is_some() => {
+                ty if arg.spread.is_some() && self.cx.is_tuple(&ty) => {
                     let values = self.positions(value, span)?;
                     self.push_all(array, values, element, span)?;
                 }
@@ -368,15 +412,6 @@ impl FunctionCx<'_, '_> {
             self.push(array, value);
         }
         Ok(())
-    }
-
-    /// The values of the positions of `tuple`, which an argument spreads.
-    fn positions(&mut self, tuple: Value, span: Span) -> Lower<Vec<Value>> {
-        let Type::Struct(shape) = self.ty(tuple) else {
-            return self.fail(span, "a spread argument of any length for a parameter that is not a rest");
-        };
-        let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
-        Ok((0..).zip(types).map(|(at, ty)| self.load_field(tuple, at, ty)).collect())
     }
 }
 

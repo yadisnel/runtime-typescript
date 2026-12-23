@@ -25,9 +25,8 @@ pub fn bigint(digits: &str) -> Result<BigIntImage, String> {
     rt_abi::image::bigint(digits).ok_or_else(|| format!("`{digits}` is not a bigint"))
 }
 
-/// The bits of the header of an object that no collector manages, without its type id: those of a constant, and of an
-/// object in the frame of a function.
+/// The bits of the header of an object in the frame of a function, without its type id.
 #[must_use]
-pub fn immortal_header() -> u64 {
-    Header::immortal(0).bits()
+pub fn frame_header() -> u64 {
+    Header::in_frame(0).bits()
 }
