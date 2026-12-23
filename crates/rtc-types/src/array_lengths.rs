@@ -26,7 +26,7 @@ pub(crate) fn may_be_length(types: &mut Interner, ty: TypeId, is_spread: bool) -
             Type::Tuple { elements, .. } => {
                 elements.first().is_some_and(|first| elements.len() == 1 && may_be_length(types, *first, false))
             }
-            Type::String | Type::StringLiteral(_) => false,
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => false,
             _ => true,
         };
     }
