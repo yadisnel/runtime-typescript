@@ -131,7 +131,7 @@ impl FunctionCx<'_, '_> {
             return self.function_value(symbol, ident.span);
         }
         if let Some(function) = self.cx.generic_function(symbol) {
-            return self.generic_value(symbol, function, ident.span);
+            return self.generic_value(symbol, function, None, ident.span);
         }
         let value = self.read(symbol, ident.span)?;
         self.narrowed(expr, value)
@@ -143,7 +143,7 @@ impl FunctionCx<'_, '_> {
             return self.function_value(symbol, span);
         }
         match self.cx.generic_function(symbol) {
-            Some(function) => self.generic_value(symbol, function, span),
+            Some(function) => self.generic_value(symbol, function, None, span),
             None => self.read(symbol, span),
         }
     }

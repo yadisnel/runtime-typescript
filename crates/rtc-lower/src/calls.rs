@@ -51,12 +51,14 @@ impl FunctionCx<'_, '_> {
         } else if let Some((symbol, function)) =
             self.cx.named(callee).and_then(|symbol| Some((symbol, self.cx.generic_function(symbol)?)))
         {
-            let closure = self.generic_value(symbol, function, arguments.span)?;
+            let through = self.cx.chosen(callee, arguments.span);
+            let closure = self.generic_value(symbol, function, through.as_ref(), arguments.span)?;
             self.call_value(closure, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
             self.call_of_runtime(&name, arguments)?
         } else if let Expr::SuperProp(prop) = callee {
-            self.call_super((prop, callee), arguments)?
+            let through = self.cx.chosen(callee, arguments.span);
+            self.call_super(prop, through.as_ref(), arguments)?
         } else if let (Expr::Member(member), None) = (callee, self.cx.named(callee)) {
             self.call_of_member(member, callee, arguments)?
         } else {
@@ -86,7 +88,8 @@ impl FunctionCx<'_, '_> {
             [given] => given.clone(),
             lists => return self.call_for_each_array((symbol, lists), first, arguments),
         };
-        let (function, ty) = self.function_named(symbol, &given, callee.span())?;
+        let through = self.cx.chosen(callee, arguments.span);
+        let (function, ty) = self.function_named(symbol, (&given, through.as_ref()), callee.span())?;
         let signature = self.cx.signature_of(ty, callee.span())?;
         let args = self.args_after(first, arguments, self.cx.has_rest(ty), &signature.params)?;
         Ok(self.call_op(Op::Call { function, args }, signature.ret))
@@ -221,8 +224,10 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         if let Some(class) = self.class_value(&member.obj)? {
+            let through = self.cx.chosen(callee, arguments.span);
             return self.per_name(member, |f, name| {
-                if let Some(value) = f.call_static(class, class.class, name, arguments)? {
+                let method = Member { called: through.as_ref(), ..Member::method(name) };
+                if let Some(value) = f.call_static(class, class.class, method, arguments)? {
                     return Ok(value);
                 }
                 let closure = f.read_static(class, name, member.span)?;

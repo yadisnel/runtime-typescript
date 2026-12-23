@@ -16,6 +16,7 @@ pub mod inline;
 pub mod inspect;
 pub mod int_infer;
 pub mod layout;
+pub mod matching;
 pub mod model;
 pub mod mono;
 pub mod natives;

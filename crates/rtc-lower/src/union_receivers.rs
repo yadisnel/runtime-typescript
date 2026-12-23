@@ -49,7 +49,7 @@ impl FunctionCx<'_, '_> {
 
     /// The function `symbol` with the type arguments `given`.
     fn callee_of(&mut self, symbol: SymbolId, given: &[TypeId], span: Span) -> Lower<Callee> {
-        let (name, ty) = self.function_named(symbol, given, span)?;
+        let (name, ty) = self.function_named(symbol, (given, None), span)?;
         if self.cx.has_rest(ty) {
             return self.fail(span, "a list of arguments for a value that may be one of several arrays");
         }
