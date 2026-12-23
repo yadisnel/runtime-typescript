@@ -211,7 +211,9 @@ fn symbol_constructor(types: &mut Interner) -> TypeId {
     properties.push(Property::new("for", for_key));
     properties.push(Property::new("keyFor", key_for));
     properties.sort_by(|a, b| a.name.cmp(&b.name));
-    types.intern(Type::Object { properties, calls })
+    let constructor = types.intern(Type::Object { properties, calls });
+    types.set_name(constructor, "SymbolConstructor");
+    constructor
 }
 
 /// The global `BigInt`: called, it makes a `bigint` (it cannot be constructed); `asIntN` and `asUintN` wrap one to a

@@ -156,6 +156,10 @@ fn classes_and_functions_written_as_values_are_reached_where_they_are_written() 
         "module main.ts",
         "module rt:errors.ts",
         "module rt:lang/array.ts",
+        "module rt:lang/date.ts",
+        "module rt:lang/globals.ts",
+        "module rt:lang/iterator.ts",
+        "module rt:lang/math.ts",
         "module rt:lang/native.ts",
         "nested",
         "new Error",
@@ -180,6 +184,59 @@ fn members_of_unknown_generic_and_nominal_receivers_reach_what_they_admit() {
     let runs = found.functions.iter().filter(|f| model.functions[**f].name == "run").count();
     assert_eq!(runs, 2, "the constraint of T admits both classes");
     assert!(names(&model, &found).contains("go"));
+}
+
+/// The classes whose `run` a call through the interface `Holder` with the member `value: {held}` reaches.
+fn runs_of(held: &str) -> BTreeSet<String> {
+    let classes = [
+        ("Text", "string"),
+        ("Count", "number"),
+        ("Call", "() => void"),
+        ("Id", "symbol"),
+        ("Item", "Thing"),
+        ("List", "string[]"),
+    ];
+    let classes = classes.map(|(name, ty)| {
+        let run = format!("run(): void {{ run{name}(); }}");
+        format!(
+            "export class {name} {{ constructor(readonly value: {ty}) {{}} {run} }}\nfunction run{name}(): void {{}}\n"
+        )
+    });
+    let text = format!(
+        "interface Thing {{ readonly name: string; readonly size: number }}\n{}\n\
+         interface Holder {{ readonly value: {held}; run(): void }}\n\
+         export function go(holder: Holder): void {{ holder.run(); }}\n\
+         new Text(\"\"); new Count(1); new Call(() => {{}}); new Id(Symbol.iterator); new Item({{ name: \"\", size: 1 }}); new List([]);\n\
+         declare const holder: Holder;\ngo(holder);\n",
+        classes.join("")
+    );
+    let program = program(&[("main.ts", &text)]);
+    let reached = reached(&program, Receivers::Types);
+    reached
+        .into_iter()
+        .filter_map(|name| name.strip_prefix("run").filter(|n| !n.is_empty()).map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn a_value_that_is_no_object_is_of_the_object_types_of_its_members_alone() {
+    // An object may have more members than its type says, so `Item` is always one of them.
+    let cases: [(&str, &[&str]); 10] = [
+        ("{ pop(): string | undefined }", &["Item", "List"]),
+        ("{ readonly name: string }", &["Call", "Item"]),
+        ("{ readonly size: number }", &["Item"]),
+        ("{ readonly length: number }", &["Call", "Item", "List", "Text"]),
+        ("{ readonly length: string }", &["Item"]),
+        ("{ toFixed(): string }", &["Count", "Item"]),
+        ("{ trim(): string }", &["Item", "Text"]),
+        ("{ readonly description: string | undefined }", &["Id", "Item"]),
+        ("{ toString(): string }", &["Call", "Count", "Id", "Item", "List", "Text"]),
+        ("{ readonly name: string; readonly size: number }", &["Item"]),
+    ];
+    for (held, expected) in cases {
+        let found = runs_of(held);
+        assert_eq!(found.iter().map(String::as_str).collect::<Vec<_>>(), expected, "{held}");
+    }
 }
 
 #[test]

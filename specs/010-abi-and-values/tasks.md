@@ -47,3 +47,13 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 - [x] T024 [US2] `crates/rt-abi/tests/entry_points/values.rs` first, then `crates/rt-abi/src/uri_entry.rs`: `rt_string_uri_encode`, `rt_string_uri_decode` (FR-011)
 - [x] T025 [US2] `crates/rt-abi/tests/entry_points/exceptions.rs` first, then `crates/rt-abi/src/entry.rs` and `bigint_entry.rs`: `rt_bigint_compare_number`, `rt_bigint_from_number`, `rt_bigint_from_string`, `rt_bigint_to_number`, `rt_property_type_fail`, `rt_cast_fail`, `rt_value_is_array`, `rt_object_freeze`, `rt_object_is_frozen` (FR-011)
 - [x] T026 [US2] `crates/rt-std-lang/tests/string.rs` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-lang/src/string.rs`, `locale.rs` and `crates/rt-abi/src/unicode_entry.rs`: `rt_string_normalize`, `rt_string_to_locale_case`, `rt_locale_checked` (FR-011)
+
+## Phase 7: the keys of `Map` and `Set` of 019 (story 2)
+
+- [x] T027 [US2] `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_string_hash`, `rt_number_hash`, `rt_bigint_hash`, `rt_object_hash` (FR-011)
+
+## Phase 8: `Date` and `JSON` of 019 (story 2)
+
+- [x] T028 [US2] `crates/rt-std-lang/tests/date.rs` and `crates/rt-abi/tests/entry_points/values.rs` first, then `crates/rt-std-lang/src/date.rs` and `crates/rt-abi/src/date_entry.rs`: `rt_date_now`, `rt_date_offset`, `rt_date_parse`, `rt_date_zone_name` (FR-011)
+- [x] T029 [US2] `crates/rt-gc/tests/collect.rs` and `crates/rt-abi/tests/entry_points/json.rs` first, then `crates/rt-gc/src/type_info.rs`, `crates/rt-abi/src/dynamic.rs` and `json_entry.rs`: `rt_json_parse`, `rt_json_object`, `rt_json_element`, `rt_dynamic_keys`, `rt_dynamic_values`, `rt_dynamic_find`, `rt_unknown_list` (FR-011)
+- [x] T030 [US2] `crates/rt-abi/tests/entry_points/json.rs` first, then `crates/rt-abi/src/json_write.rs`: `rt_json_string`, `rt_json_number`, `rt_json_integer`, `rt_json_key`, `rt_json_enter`, `rt_json_leave`, `rt_json_bigint_fail`, `rt_json_indent` (FR-011)

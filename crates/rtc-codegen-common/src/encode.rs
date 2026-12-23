@@ -1,6 +1,8 @@
 //! An object as the bytes that the cache of the compiler keeps (018 FR-001). The key of an entry has the version of the
 //! toolchain, so the form changes freely between versions.
 
+use rtc_ir::{InlinedCall, Span};
+
 use crate::backend::ObjectFile;
 use crate::rt_lines::{FunctionLines, LineFragment, Row};
 use crate::type_tables::{GlobalEntry, TypeEntry, TypeFragment};
@@ -16,7 +18,14 @@ impl ObjectFile {
         out.list(&self.lines.functions, |out, function| {
             out.text(&function.symbol);
             out.number(function.size);
-            out.list(&function.rows, |out, row| [row.offset, row.file, row.line, row.column].map(|n| out.number(n)));
+            out.list(&function.inlined, |out, call| {
+                out.text(&call.function);
+                out.span(call.span);
+                out.span(call.at);
+            });
+            out.list(&function.rows, |out, row| {
+                out.numbers([row.offset, row.file, row.line, row.column, row.call]);
+            });
         });
         out.types(&self.types);
         out.0
@@ -32,7 +41,12 @@ impl ObjectFile {
             lines: LineFragment {
                 files: from.list(Reader::text)?,
                 functions: from.list(|from| {
-                    Some(FunctionLines { symbol: from.text()?, size: from.number()?, rows: from.list(Reader::row)? })
+                    Some(FunctionLines {
+                        symbol: from.text()?,
+                        size: from.number()?,
+                        inlined: from.list(Reader::inlined)?,
+                        rows: from.list(Reader::row)?,
+                    })
                 })?,
             },
             types: from.types()?,
@@ -58,6 +72,16 @@ struct Writer(Vec<u8>);
 impl Writer {
     fn number(&mut self, number: u32) {
         self.0.extend_from_slice(&number.to_le_bytes());
+    }
+
+    fn numbers<const N: usize>(&mut self, numbers: [u32; N]) {
+        for number in numbers {
+            self.number(number);
+        }
+    }
+
+    fn span(&mut self, span: Span) {
+        self.numbers([span.file, span.line, span.column, span.call]);
     }
 
     fn length(&mut self, length: usize) {
@@ -91,6 +115,7 @@ impl Writer {
             out.optional(ty.extends.as_ref(), |out, parent| out.text(parent));
             out.number(ty.size);
             out.list(&ty.pointers, |out, at| out.number(*at));
+            out.list(&ty.places, |out, word| out.number(*word));
             out.optional(ty.vtable.as_ref(), |out, slots| {
                 out.list(slots, |out, slot| out.optional(slot.as_ref(), |out, function| out.text(function)));
             });
@@ -114,6 +139,14 @@ impl<'a> Reader<'a> {
 
     fn number(&mut self) -> Option<u32> {
         Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?))
+    }
+
+    fn numbers<const N: usize>(&mut self) -> Option<[u32; N]> {
+        let mut out = [0; N];
+        for number in &mut out {
+            *number = self.number()?;
+        }
+        Some(out)
     }
 
     fn length(&mut self) -> Option<usize> {
@@ -140,7 +173,17 @@ impl<'a> Reader<'a> {
     }
 
     fn row(&mut self) -> Option<Row> {
-        Some(Row { offset: self.number()?, file: self.number()?, line: self.number()?, column: self.number()? })
+        let [offset, file, line, column, call] = self.numbers()?;
+        Some(Row { offset, file, line, column, call })
+    }
+
+    fn span(&mut self) -> Option<Span> {
+        let [file, line, column, call] = self.numbers()?;
+        Some(Span { file, line, column, call })
+    }
+
+    fn inlined(&mut self) -> Option<InlinedCall> {
+        Some(InlinedCall { function: self.text()?, span: self.span()?, at: self.span()? })
     }
 
     fn types(&mut self) -> Option<TypeFragment> {
@@ -150,6 +193,7 @@ impl<'a> Reader<'a> {
                 extends: from.optional(Self::text)?.pop(),
                 size: from.number()?,
                 pointers: from.list(Self::number)?,
+                places: from.list(Self::number)?,
                 vtable: from.optional(|from| from.list(|from| Some(from.optional(Self::text)?.pop())))?.pop(),
             })
         })?;
@@ -160,6 +204,8 @@ impl<'a> Reader<'a> {
 
 #[cfg(test)]
 mod tests {
+    use rtc_ir::{InlinedCall, Span};
+
     use super::{FunctionLines, GlobalEntry, LineFragment, ObjectFile, Row, TypeEntry, TypeFragment};
 
     fn object() -> ObjectFile {
@@ -168,15 +214,18 @@ mod tests {
             extends: extends.map(str::to_owned),
             size: 24,
             pointers: vec![8, 17],
+            places: vec![8, 256],
             vtable,
         };
-        let row = Row { offset: 1, file: 0, line: 2, column: 3 };
+        let row = Row { offset: 1, file: 0, line: 2, column: 3, call: 1 };
+        let place = |call| Span { file: 0, line: 4, column: 5, call };
+        let inlined = vec![InlinedCall { function: "g".to_owned(), span: place(0), at: place(1) }];
         ObjectFile {
             name: "src/año.ts".to_owned(),
             bytes: vec![0x7f, b'E', b'L', b'F'],
             lines: LineFragment {
                 files: vec!["src/año.ts".to_owned()],
-                functions: vec![FunctionLines { symbol: "f".to_owned(), size: 9, rows: vec![row, row] }],
+                functions: vec![FunctionLines { symbol: "f".to_owned(), size: 9, inlined, rows: vec![row, row] }],
             },
             types: TypeFragment {
                 types: vec![entry("A", None, None), entry("B", Some("A"), Some(vec![None, Some("m".to_owned())]))],

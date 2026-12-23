@@ -7,6 +7,8 @@ mod common;
 mod exceptions;
 #[cfg_attr(miri, path = "frames_miri.rs")]
 mod frames;
+mod hashes;
+mod json;
 mod numbers;
 mod settled;
 mod strings;

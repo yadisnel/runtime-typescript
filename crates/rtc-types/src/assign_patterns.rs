@@ -58,10 +58,18 @@ impl Checker {
     /// gives what they leave of it.
     pub(crate) fn assign_parts(&mut self, pattern: &Pat, value: &Expr) -> TypeId {
         let ty = self.destructured_init(pattern, value);
-        self.declared.pattern_place = if matches!(pattern, Pat::Object(_)) { self.place_of(value) } else { None };
+        self.know_parts(pattern, value);
         self.check_abstract_parts(pattern, value);
         self.assign_pattern(pattern, ty);
         ty
+    }
+
+    /// Notes, for the next pattern bound, which is `pattern`, what the conditions around tell of the parts of `value`.
+    pub(crate) fn know_parts(&mut self, pattern: &Pat, value: &Expr) {
+        self.declared.pattern_place = if matches!(pattern, Pat::Object(_)) { self.place_of(value) } else { None };
+        if matches!(pattern, Pat::Array(_)) {
+            self.declared.narrowed_parts = self.narrowed_parts(value);
+        }
     }
 
     /// Assigns each part of `ty` to the names and the members of `pat`.

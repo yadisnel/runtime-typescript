@@ -1,0 +1,23 @@
+0 undefined false
+2 32 28 false
+ana 32
+eva 28
+true false 1 undefined
+eva 28 2
+ana 1 2
+0 false
+zero none 2
+true false
+false true
+666 221555889 996004 undefined 250000
+7 text number yes undefined
+null undefined bigint
+large
+origin undefined
+1 a
+3 c
+4 d
+1 again
+3 0 true Map
+3,4,1 c,d,again
+1,3,5 2,4

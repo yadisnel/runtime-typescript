@@ -45,6 +45,18 @@ block1(v1: ptr):
     return v1
 }
 
+fn @src/app.ts#inlining() -> ptr span(src/app.ts:40:1) {
+    inlined @src/app.ts#outer span(src/app.ts:50:1) at(src/app.ts:41:5)
+    inlined @"rt:array/map.ts#map" span(src/app.ts:51:1) at(src/app.ts:52:3 in 1)
+    inlined @src/app.ts#outer.@arrow span(src/app.ts:53:1) at(src/app.ts:54:7 in 2)
+block0:
+    v0 = strconst "x"
+    call_runtime rt_tdz_fail(v0) unwind block1 span(55:9 in 3)
+    unreachable
+block1(v1: ptr):
+    return v1
+}
+
 fn @src/app.ts#deep(v0: i64) -> ptr span(src/app.ts:30:1) {
 block0:
     v1 = iconst.i64 0
@@ -165,8 +177,14 @@ fn frames(app: &App) {
 fn limits(app: &App) {
     let lines = |depth| stack(app.error("src/app.ts::deep", depth)).lines().count() - 1;
     assert_eq!((rt_error_stack_limit(), lines(3)), (32, 7));
+    // An inlined call is a frame as the others, and counts for the limit.
+    let inlined = |app: &App| stack(app.error("src/app.ts::inlining", 0));
+    let four = "\n    at <anonymous> (src/app.ts:55:9)\n    at map (src/app.ts:54:7)\n    at outer (src/app.ts:52:3)";
+    assert_eq!(inlined(app), format!("{HEADER}{four}\n    at inlining (src/app.ts:41:5)"));
     // Two of the 32 frames are not shown.
     assert_eq!(lines(100), 30);
+    rt_error_set_stack_limit(3);
+    assert_eq!(inlined(app), format!("{HEADER}{four}"));
     rt_error_set_stack_limit(1);
     assert_eq!(stack(app.get()), format!("{HEADER}\n    at fail (src/app.ts:4:12)"));
     for none in [0, -1] {

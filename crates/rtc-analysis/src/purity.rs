@@ -169,6 +169,11 @@ enum Protocol {
     Copy,
 }
 
+/// Whether the function `name` of the library, or of `library`, reads every property of what it is given.
+fn copies(library: Option<&str>, name: &str) -> bool {
+    matches!(name, "valuesOf" | "toJsonText") || matches!(library, Some("Object" | "JSON"))
+}
+
 fn protocols(model: &Model<'_>) -> BTreeSet<Protocol> {
     let of = |f: &crate::model::FunctionInfo<'_>| match &*f.name {
         "toString" | "valueOf" | "toJSON" | "[Symbol.toPrimitive]" => Some(Protocol::Convert),
@@ -427,7 +432,7 @@ impl Reader<'_, '_> {
         let reads_clock = matches!(
             (library.as_deref(), member.as_deref()),
             (Some("Math"), Some("random")) | (Some("Date" | "performance"), Some("now"))
-        ) || name == "mathRandom"
+        ) || matches!(&*name, "mathRandom" | "dateNow")
             || (call.is_new() && name == "Date" && call.arguments().is_empty());
         if reads_clock {
             return self.at_least(Purity::ReadsOnly);
@@ -458,8 +463,7 @@ impl Reader<'_, '_> {
                 self.converts(expr);
             }
         }
-        let copies = name == "valuesOf" || library.is_some_and(|name| name == "Object" || name == "JSON");
-        if self.protocols.contains(&Protocol::Copy) && copies {
+        if self.protocols.contains(&Protocol::Copy) && copies(library.as_deref(), &name) {
             self.at_least(Purity::Impure);
         }
         if native.callback.is_some() {

@@ -13,9 +13,11 @@ use crate::builtins;
 use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
+use crate::function_members::is_fixed_in_functions;
 use crate::intern::{Interner, Place, Property, Signature, Type, TypeId, well_known};
 use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
+use crate::tuples::TupleShape;
 
 impl Checker {
     /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
@@ -140,7 +142,10 @@ impl Checker {
                 ty
             }
             Expr::This(this) => self.this_value(this.span),
-            Expr::SuperProp(prop) => self.super_member(prop),
+            Expr::SuperProp(prop) => {
+                let declared = self.super_member(prop);
+                self.narrowed_super(prop).unwrap_or(declared)
+            }
             Expr::Class(class) => self.class_expr(class, expected),
             Expr::OptChain(chain) => self.optional_chain(chain),
             Expr::Seq(seq) => self.sequence(seq, expected),
@@ -287,8 +292,9 @@ impl Checker {
     fn conditional(&mut self, cond: &rtc_swc::ast::CondExpr, expected: Option<TypeId>) -> TypeId {
         let ty = self.each_branch(cond, |c, branch| c.check_expr(branch, expected));
         let types = [&cond.cons, &cond.alt].map(|branch| self.ir.type_of(self.file, branch));
-        let (None, [Some(yes), Some(no)]) = (expected, types) else { return ty };
-        let joined = self.join_literals(&[(&cond.cons, yes), (&cond.alt, no)]);
+        let [Some(yes), Some(no)] = types else { return ty };
+        let (yes, no) = (self.taken_beside(&cond.cons, yes, no), self.taken_beside(&cond.alt, no, yes));
+        let joined = self.join_types(&[(&cond.cons, yes), (&cond.alt, no)], expected);
         self.types.union(&joined)
     }
 
@@ -437,6 +443,13 @@ impl Checker {
     fn report_before_declaration(&mut self, ident: &Ident) {
         let message = format!("Block-scoped variable '{}' used before its declaration.", ident.sym);
         self.report_official(2448, ident.span, message);
+    }
+
+    /// The type of the value that the shorthand property `ident` takes, a read of that name.
+    pub(crate) fn shorthand_type(&mut self, ident: &Ident) -> TypeId {
+        let ty = self.read_name(ident);
+        self.ir.expression(self.file, &Expr::Ident(ident.clone()), ty);
+        ty
     }
 
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
@@ -770,7 +783,7 @@ impl Checker {
 
     /// The type of `object[index]`: an element of a tuple at a literal index, or an array or string element that
     /// may be `undefined` (`noUncheckedIndexedAccess`).
-    fn indexed(&mut self, object: TypeId, index: TypeId, at: Span) -> TypeId {
+    pub(crate) fn indexed(&mut self, object: TypeId, index: TypeId, at: Span) -> TypeId {
         // A numeric enum's object reads a member's name by its value.
         if self.numeric_enum_objects.contains(&object)
             && matches!(self.types.get(index), Type::Number | Type::NumberLiteral(_))
@@ -786,25 +799,7 @@ impl Checker {
             return self.indexed_by_name(object, &name, at);
         }
         match self.types.get(object).clone() {
-            Type::Tuple { elements, shape, .. } => {
-                // One literal, or a union of them.
-                let mut read = Vec::new();
-                for member in self.types.members(index) {
-                    let Type::NumberLiteral(bits) = self.types.get(member) else { break };
-                    let bits = *bits;
-                    let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
-                    // A whole index past the elements the type names is one of its rest.
-                    let past = f64::from_bits(bits) >= 0.0 && f64::from_bits(bits).fract() == 0.0;
-                    let at = (0..elements.len()).find(|i| position(*i)).or_else(|| past.then_some(elements.len()));
-                    let element = at.and_then(|at| self.tuple_element(&elements, shape, at));
-                    read.push(element.unwrap_or(well_known::UNDEFINED));
-                }
-                if read.len() == self.types.members(index).len() {
-                    return self.types.union(&read);
-                }
-                let union = self.types.union(&elements);
-                self.types.union(&[union, well_known::UNDEFINED])
-            }
+            Type::Tuple { elements, shape, .. } => self.indexed_tuple(&elements, shape, index),
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
             // A type parameter is indexed as its constraint.
@@ -817,12 +812,41 @@ impl Checker {
                 self.known_indexed(object, index)
             }
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
+            Type::Utility { name, .. } if name.starts_with(crate::mapped_types::MAPPED) => {
+                match self.apparent_utility(object) {
+                    known if known != object => self.indexed(known, index, at),
+                    _ => well_known::ERROR,
+                }
+            }
             Type::Intersection(members) => match self.types.constrained(&members) {
                 known if known != object => self.indexed(known, index, at),
                 _ => well_known::ERROR,
             },
+            Type::Union(members) => self.indexed_union(&members, index, at),
             _ => well_known::ERROR,
         }
+    }
+
+    /// `tuple[index]`: the element at a literal position, or at each one of a union of them; any element for another
+    /// index.
+    fn indexed_tuple(&mut self, elements: &[TypeId], shape: TupleShape, index: TypeId) -> TypeId {
+        // One literal, or a union of them.
+        let mut read = Vec::new();
+        for member in self.types.members(index) {
+            let Type::NumberLiteral(bits) = self.types.get(member) else { break };
+            let bits = *bits;
+            let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
+            // A whole index past the elements the type names is one of its rest.
+            let past = f64::from_bits(bits) >= 0.0 && f64::from_bits(bits).fract() == 0.0;
+            let at = (0..elements.len()).find(|i| position(*i)).or_else(|| past.then_some(elements.len()));
+            let element = at.and_then(|at| self.tuple_element(elements, shape, at));
+            read.push(element.unwrap_or(well_known::UNDEFINED));
+        }
+        if read.len() == self.types.members(index).len() {
+            return self.types.union(&read);
+        }
+        let union = self.types.union(elements);
+        self.types.union(&[union, well_known::UNDEFINED])
     }
 
     /// `text["length"]`: the member of that name, or the element when the name is a position (`pair["0"]`); TS7015 for
@@ -1073,6 +1097,9 @@ impl Checker {
     /// TS2349 for a call of a `callee` without call signatures, at its name when it is a member; TS6234 when it is an
     /// accessor called without arguments, which was meant to be read.
     fn report_not_callable(&mut self, callee: &Expr, ty: TypeId, is_bare: bool) {
+        if self.report_missing_callee(callee, ty) {
+            return;
+        }
         let shown = self.types.display(ty);
         let member = match callee {
             Expr::Member(member) => Some(member),
@@ -1105,6 +1132,26 @@ impl Checker {
         }
     }
 
+    /// TS2721, TS2722 or TS2723 for a call of a function that may be `null` or `undefined`, an optional method for one;
+    /// false when `ty` is not one.
+    fn report_missing_callee(&mut self, callee: &Expr, ty: TypeId) -> bool {
+        let members = self.types.members(ty);
+        let (missing, present): (Vec<TypeId>, Vec<TypeId>) =
+            members.into_iter().partition(|m| [well_known::NULL, well_known::UNDEFINED].contains(m));
+        let present = self.types.union(&present);
+        if missing.is_empty() || self.first_signature(present).is_none() {
+            return false;
+        }
+        let (code, official, shown) = match missing.as_slice() {
+            [well_known::NULL] => (codes::POSSIBLY_NULL, 2721, "'null'"),
+            [well_known::UNDEFINED] => (codes::POSSIBLY_UNDEFINED, 2722, "'undefined'"),
+            _ => (codes::POSSIBLY_UNDEFINED, 2723, "'null' or 'undefined'"),
+        };
+        let message = format!("Cannot invoke an object which is possibly {shown}.");
+        self.report_numbered(code, official, callee.span(), message);
+        true
+    }
+
     /// A call of a callee of type `callee_type`.
     pub(crate) fn call_type(
         &mut self,
@@ -1130,9 +1177,17 @@ impl Checker {
             && calls.len() > 1
         {
             let calls = calls.clone();
-            return self.overloaded_call((span, called_at(callee, span)), &calls, args);
+            let given = self.overloaded_call((span, called_at(callee, span)), &calls, args);
+            if let Some(chosen) = self.ir.overload_at(self.file, span).and_then(|index| calls.get(index)) {
+                self.check_receiver(chosen, callee, span);
+            }
+            return given;
         }
-        let resolved = self.resolved_callee(callee);
+        let expanded = self.types.expand(callee_type);
+        let resolved = match self.types.get(expanded) {
+            Type::Union(_) => crate::ir::Callee::Union { signature: apparent },
+            _ => self.resolved_callee(callee),
+        };
         self.ir.call(self.file, span, resolved);
         let given = std::mem::take(&mut self.call_type_args);
         let return_context = self.call_expected.take();
@@ -1687,7 +1742,7 @@ impl Checker {
             }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
-                self.read_name(&ident)
+                self.shorthand_type(&ident)
             }
         };
         if !self.assignable(ty, wanted.ty) {
@@ -1725,9 +1780,9 @@ impl Checker {
                 self.equality_type(binary, left, right)
             }
             BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
-                let joins = expected.is_none() && binary.op != BinaryOp::LogicalAnd;
                 let values = [(binary.left.as_ref(), left), (binary.right.as_ref(), right)];
-                let right = if joins { self.join_literals(&values)[1] } else { right };
+                let joins = binary.op != BinaryOp::LogicalAnd;
+                let right = if joins { self.join_types(&values, expected)[1] } else { right };
                 self.logical(binary.op, left, right)
             }
             BinaryOp::InstanceOf => {
@@ -2338,7 +2393,14 @@ impl Checker {
         // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
         let parts: Vec<TypeId> = self.types.members(object).iter().flat_map(|m| self.types.conjuncts(*m)).collect();
         let readonly = parts.iter().any(|member| match self.types.get(*member) {
-            Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
+            Type::Object { properties, calls } => match properties.iter().find(|p| p.name == *name.sym) {
+                Some(property) => property.readonly,
+                None => !calls.is_empty() && is_fixed_in_functions(&name.sym),
+            },
+            Type::Class(id) => {
+                is_fixed_in_functions(&name.sym)
+                    && self.classes[*id as usize].statics.iter().all(|p| p.name != *name.sym)
+            }
             _ => false,
         });
         self.check_write_access(object, name);
@@ -2469,6 +2531,13 @@ impl Checker {
                         self.written_position(object, &elements, index, computed.expr.span())
                     }
                     Type::Object { .. } => self.indexed_by_signature(expanded, index).unwrap_or(well_known::ERROR),
+                    Type::Union(members) => {
+                        let wanted = self.written_in_union(&members, index, computed.expr.span());
+                        wanted.unwrap_or_else(|| {
+                            self.report_readonly_element(object, computed, member.span);
+                            well_known::ERROR
+                        })
+                    }
                     _ => well_known::ERROR,
                 }
             }

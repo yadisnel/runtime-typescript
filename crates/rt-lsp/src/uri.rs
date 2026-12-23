@@ -12,8 +12,14 @@ pub fn path(uri: &str) -> Option<String> {
     if !rest.starts_with('/') {
         return None;
     }
-    let mut out = Vec::with_capacity(rest.len());
-    let mut bytes = rest.bytes();
+    decoded(rest).filter(|path| !path.contains('\0'))
+}
+
+/// A text with each `%XX` as its byte; none when one is cut or wrong, or the bytes are not UTF-8.
+#[must_use]
+pub fn decoded(text: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(text.len());
+    let mut bytes = text.bytes();
     while let Some(byte) = bytes.next() {
         if byte == b'%' {
             let mut digit = || char::from(bytes.next()?).to_digit(16);
@@ -23,7 +29,7 @@ pub fn path(uri: &str) -> Option<String> {
             out.push(byte);
         }
     }
-    String::from_utf8(out).ok().filter(|path| !path.contains('\0'))
+    String::from_utf8(out).ok()
 }
 
 /// The URI of an absolute path.

@@ -8,15 +8,18 @@ Numbers are little-endian; places are bytes from the start of the table.
 
 | Part | Content |
 | --- | --- |
-| Header | magic `RTLN`, version u16 (1), u16 zero, and three u32: the size of the table, the number of functions and the number of files |
+| Header | magic `RTLN`, version u16 (2), u16 zero, and three u32: the size of the table, the number of functions and the number of files |
 | Functions | per function, three u32: how far it is from the table (signed, a relocation relative to the table), its size and the place of its record |
 | Files | per file, u32: the place of its path |
 | Texts | a length in LEB128 and the bytes in UTF-8, each text once |
-| Records | per function, in unsigned LEB128: flags (bit 0: the compiler added the function), the place of its name, the number of rows; then the rows |
+| Records | per function, in unsigned LEB128: flags (bit 0: the compiler added the function), the place of its name and the number of inlined calls; per call, the flags and the place of the name of its function, the file, the line and the column of the call, and the inlined call it is in, from 1, or 0; then the number of rows and the rows |
 
-- A row has the bytes since the row before, times two, plus one when the file changes; the index of the file when it
+- A row has the bytes since the row before, times four, plus one when the file changes and two when the inlined call
+  changes; the index of the file when it changes; the number of the inlined call that brought the code, or 0, when it
   changes; the lines since the row before in signed LEB128; and the column. The first row counts from the offset, the file
   and the line 0. A row holds up to the next one.
+- An instruction of an inlined call has one frame for its function, one for each call around it and one for the function
+  that has the code. `Error.stackTraceLimit` counts them all.
 - The functions are in the order of the modules, and the linker decides where each one goes. The first lookup of the
   process orders their indices by address, and each lookup is a binary search among them and a walk of the rows of one
   function.

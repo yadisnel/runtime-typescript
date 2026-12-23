@@ -25,4 +25,4 @@
 ## Phase 4: variables and inlined calls (story 1)
 
 - [x] T012 [US1] the `.ir` files of `crates/rtc-tests/lower`, then `crates/rtc-lower/src/locals.rs`: the variables of the source in the IR, with those a closure captures (FR-002)
-- [ ] T013 [US1] `crates/rtc-codegen-common/src/dwarf.rs`: the inlined calls, once 009 T024 inlines them in the IR (FR-001)
+- [x] T013 [US1] `crates/rtc-codegen-common/src/dwarf/inlined.rs`: the inlined calls, once 009 T024 inlines them in the IR (FR-001)

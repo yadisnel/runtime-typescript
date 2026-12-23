@@ -1,0 +1,11 @@
+TypeError ERR_UNWRAP The result is an error <- no
+TypeError ERR_UNWRAP a number <- no
+RangeError - out
+TypeError ERR_UNWRAP a number <- out
+TypeError ERR_UNWRAP The option is none
+nothing
+3
+3
+empty
+empty
+true a

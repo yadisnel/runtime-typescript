@@ -11,7 +11,10 @@ fn setup() -> (MemoryProvider, Context) {
     for file in [
         "/t/std/sql/mod.ts",
         "/t/std/sql/pool.ts",
+        "/t/std/sql/native.ts",
+        "/t/std/sql/parts/row.ts",
         "/t/std/sql/README.md",
+        "/t/std/lang/array.ts",
         "/t/std/http/mod.ts",
         "/t/std/rtx/ai/mod.ts",
     ] {
@@ -66,6 +69,21 @@ fn std_errors_list_what_exists() {
     assert_eq!(err("rt:empty").code, codes::UNKNOWN_STD, "a folder without mod.ts");
     assert_eq!(err("rt:rtx").code, codes::UNKNOWN_STD, "rtx is not a module of rt:");
     assert_eq!(ok("rt:sql/pool").path, "sql/pool.ts");
+}
+
+#[test]
+fn what_a_module_keeps_for_itself_is_no_submodule() {
+    for own in ["rt:sql/native", "rt:sql/parts/row", "rt:sql/parts", "rt:sql/mod"] {
+        let e = err(own);
+        assert_eq!(e.code, codes::UNKNOWN_STD, "{own}");
+        assert!(e.message.ends_with("there are pool"), "{}", e.message);
+    }
+    assert_eq!(err("rt:lang/array").code, codes::UNKNOWN_STD, "the language core is no module");
+    let (p, c) = setup();
+    let from = ModuleRef { root: Root::Std, path: "sql/mod.ts".to_owned() };
+    for (specifier, path) in [("./native.ts", "sql/native.ts"), ("./parts/row.ts", "sql/parts/row.ts")] {
+        assert_eq!(resolve(&p, &c, &from, specifier, false).expect(specifier).path, path);
+    }
 }
 
 #[test]

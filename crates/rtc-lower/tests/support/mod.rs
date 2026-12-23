@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::hash::BuildHasher;
 use std::rc::Rc;
 
 use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
@@ -418,7 +419,15 @@ impl Frame<'_, '_> {
             }
             ConvertOp::Fext => Data::Float(self.float(arg)),
             ConvertOp::Ftrunc => Data::Float(rounded(self.float(arg), ty)),
-            ConvertOp::Cast => self.get(arg),
+            ConvertOp::Cast => match (self.get(arg), ty) {
+                // The two words of a closure.
+                (Data::Closure(_, env), Type::Ptr) => env.map_or(Data::Unit, |env| *env),
+                (Data::Closure(function, _), Type::I64) => {
+                    let hash = std::hash::BuildHasherDefault::<std::hash::DefaultHasher>::default().hash_one(function);
+                    Data::Int(hash.cast_signed())
+                }
+                (value, _) => value,
+            },
         }
     }
 
@@ -471,6 +480,7 @@ impl Frame<'_, '_> {
             Data::Object(object) => Rc::as_ptr(&object).addr(),
             Data::Array(items) => Rc::as_ptr(&items).addr(),
             Data::Promise(promise) => Rc::as_ptr(&promise).addr(),
+            Data::Unit => 0,
             other => panic!("{other:?} has no identity"),
         }
     }
@@ -561,9 +571,10 @@ impl Frame<'_, '_> {
                 let data = object(*value).fields.borrow().get(&name(*value, *field)).cloned();
                 // A flag starts as false and the state of a state machine as 0: the allocation gives zeroed memory.
                 let flag = matches!(self.shape(*value).fields[*field as usize].ty, Type::I1 | Type::I32);
-                data.unwrap_or_else(|| {
+                let data = data.unwrap_or_else(|| {
                     if flag { Data::Int(0) } else { panic!("{} was never stored", name(*value, *field)) }
-                })
+                });
+                read_as(module, &self.shape(*value).fields[*field as usize].ty, data)
             }
             Op::StoreField { object: target, field, value, .. } => {
                 object(*target).fields.borrow_mut().insert(name(*target, *field), self.get(*value));
@@ -699,12 +710,24 @@ impl Frame<'_, '_> {
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }
+            "rt_value_is_array" => Data::Int(i64::from(match self.get(args[0]) {
+                Data::Array(_) => true,
+                Data::Object(object) => object.shapes.iter().any(|shape| shape.starts_with("@tuple.")),
+                _ => false,
+            })),
             // Nothing of these programs writes into a frozen object.
             "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
             "rt_null_assertion_fail" => return Err(failure(function, String::new())),
             other => panic!("{other}"),
         })
     }
+}
+
+/// `data`, a text that a shape keeps as a `str`, read with a shape of the same layout that has a union there.
+fn read_as(module: &Module, ty: &Type, data: Data) -> Data {
+    let (Type::Union(union), Data::Text(_)) = (ty, &data) else { return data };
+    let member = module.unions[*union as usize].iter().position(|member| *member == Type::Str).expect("a `str`");
+    Data::Union(u32::try_from(member).expect("a member"), Box::new(data))
 }
 
 fn text_in(data: &Data) -> String {

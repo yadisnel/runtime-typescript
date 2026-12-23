@@ -18,7 +18,9 @@ use crate::assign::written_name;
 use crate::body::Body;
 use crate::captures::Captures;
 use crate::exceptions::Cleanup;
+use crate::inline::Marks;
 use crate::instances::{ClassKey, Instances};
+use crate::iterable_views::Views;
 use crate::places::Place;
 use crate::{Options, Unsupported, runtime};
 
@@ -49,8 +51,14 @@ pub(crate) struct Shared<'a> {
     pub late: HashSet<SymbolId>,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
+    /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
+    pub parses: bool,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,
+    /// The lists it sees as an `Iterable`.
+    pub views: RefCell<Views>,
+    /// The calls that are inlined.
+    pub marks: RefCell<Marks>,
 }
 
 /// The state of a module.
@@ -111,6 +119,8 @@ pub(crate) struct Target {
 pub(crate) struct FunctionCx<'m, 'a> {
     pub cx: &'m mut ModuleCx<'a>,
     pub body: Body,
+    /// The expression being lowered.
+    pub source: Span,
     pub name: String,
     /// Where each symbol of the function lives.
     pub places: HashMap<SymbolId, Place>,
@@ -130,8 +140,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The instance the function runs on.
     pub this: Option<Receiver>,
     pub scope: Option<Scope>,
-    /// The native numeric types a value can hold, for those whose expression has one.
-    pub natives: HashMap<Value, Vec<rtc_types::numeric::Native>>,
+    /// The tuples and the empty arrays of literals that nothing else has yet, with where they go.
+    pub fresh: HashMap<Value, rtc_analysis::escape::Region>,
     /// The values that surely point to an object made here in the frame or in the arena.
     pub local: HashSet<Value>,
 }
@@ -174,7 +184,7 @@ impl<'a> ModuleCx<'a> {
     /// The place of `span` in the source; the positions of the parser start at 1.
     pub fn span(&self, span: Span) -> rtc_ir::Span {
         let position = self.index.position(span.lo.0.saturating_sub(1));
-        rtc_ir::Span { file: 0, line: position.line, column: position.column }
+        rtc_ir::Span { file: 0, line: position.line, column: position.column, call: 0 }
     }
 
     pub fn fail<T>(&self, span: Span, what: impl Into<String>) -> Lower<T> {
@@ -256,6 +266,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         Self {
             cx,
             body,
+            source: span,
             name,
             places: HashMap::new(),
             ret,
@@ -268,7 +279,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             env: None,
             this: None,
             scope: None,
-            natives: HashMap::new(),
+            fresh: HashMap::new(),
         }
     }
 
@@ -279,8 +290,9 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// Runs `lower` with the place of `span` for its instructions, and goes back to the one before.
     pub fn at<T>(&mut self, span: Span, lower: impl FnOnce(&mut Self) -> Lower<T>) -> Lower<T> {
         let before = std::mem::replace(&mut self.body.span, self.cx.span(span));
+        let around = std::mem::replace(&mut self.source, span);
         let out = lower(self);
-        self.body.span = before;
+        (self.body.span, self.source) = (before, around);
         out
     }
 
@@ -309,6 +321,9 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
 
     /// Adds a call that gives a `ret`.
     pub fn call_op(&mut self, op: Op, ret: Type) -> Value {
+        if let Op::Call { function, .. } = &op {
+            self.mark_call(function);
+        }
         if ret == Type::Void {
             self.body.effect(op);
             return self.undefined();
@@ -347,7 +362,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             Ok(done) => done,
             Err(var) => return self.cx.fail(span, format!("variable {} read before it has a value", var.0)),
         };
-        Ok(Function { name, params, ret, suspends, span: at, locals, blocks })
+        Ok(Function { name, params, ret, suspends, span: at, inlined: Vec::new(), locals, blocks })
     }
 
     /// Whether the symbol is a binding of a function, and not of a module.

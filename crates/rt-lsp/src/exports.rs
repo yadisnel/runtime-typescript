@@ -49,7 +49,8 @@ fn of_variables(var: &VarDecl, out: &mut Vec<(String, bool)>) {
 }
 
 /// The names a module exports by itself, and whether each one is only a type.
-fn exported(module: &Module) -> Vec<(String, bool)> {
+#[must_use]
+pub fn exported(module: &Module) -> Vec<(String, bool)> {
     let mut out = Vec::new();
     for item in &module.body {
         match item {

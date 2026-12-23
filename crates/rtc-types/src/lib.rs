@@ -71,7 +71,9 @@ pub mod ir;
 mod joined_literals;
 mod jsx;
 mod keys;
+mod known_utilities;
 mod lang;
+mod lang_classes;
 mod late;
 mod late_returns;
 mod later_parameters;
@@ -86,6 +88,7 @@ mod literal_keys;
 mod loop_types;
 mod mapped_inference;
 mod mapped_templates;
+mod mapped_types;
 mod member_merges;
 mod merging;
 mod missing_names;
@@ -374,6 +377,11 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
     program.enums = checker.enums();
+    let generics = lang_classes::interfaces().filter_map(|name| {
+        let (_, generic) = checker.library_scope_of(name)?.generic_of(name)?;
+        Some((name.to_owned(), generic))
+    });
+    program.library_generics = generics.collect();
     program
 }
 

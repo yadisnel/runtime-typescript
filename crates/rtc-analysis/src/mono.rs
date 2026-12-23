@@ -2,16 +2,17 @@
 //! program reaches, and the merging of those whose code is the same. The bodies are not copied: an [`Instance`] is a
 //! function with the type arguments in force in it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_swc::common::{BytePos, Span, Spanned};
 use rtc_types::intern::{Interner, TypeId, well_known};
 
+use crate::called::{called_params, method_arguments};
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
 use crate::repr::Repr;
-use crate::subst::{Env, apply, parts};
+use crate::subst::{Env, apply, open, parts};
 use crate::uses::{CallSite, NameUse};
 
 /// How deep a type argument may nest (003, `strict::generic-depth`).
@@ -65,7 +66,9 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         ids: HashMap::new(),
         edges: Vec::new(),
         guessed: Vec::new(),
+        generic: generic_methods(model),
         methods: Vec::new(),
+        seen: HashSet::new(),
         depths: HashMap::new(),
     };
     for id in &reach.functions {
@@ -100,7 +103,7 @@ pub fn given(model: &Model<'_>, types: &mut Interner, (file, span): (usize, Span
     // `Box<string>` written and the type `new Box("")` makes are one type.
     let concrete = given.into_iter().map(|ty| {
         let ty = apply(types, ty, env);
-        types.expand(ty)
+        open(types, ty)
     });
     concrete.collect()
 }
@@ -125,6 +128,16 @@ pub fn scope(model: &Model<'_>, id: FunctionId) -> Vec<String> {
     names
 }
 
+/// A call of a method that may be generic.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct MethodCall {
+    name: String,
+    /// Its type arguments; none when it is made through a type whose method is not generic.
+    arguments: Vec<TypeId>,
+    /// The types of the parameters of the method it is made through, when it has no type arguments.
+    called: Vec<TypeId>,
+}
+
 struct Maker<'m, 'p> {
     model: &'m Model<'p>,
     reach: &'m Reach,
@@ -134,8 +147,11 @@ struct Maker<'m, 'p> {
     edges: Vec<Vec<InstanceId>>,
     /// Those of `edges`, by the one they come from, that go to a generic function without its type arguments.
     guessed: Vec<(InstanceId, InstanceId)>,
-    /// The type arguments given to generic methods, by the name called.
-    methods: Vec<(String, Vec<TypeId>)>,
+    /// The names of the generic methods of the program.
+    generic: HashSet<String>,
+    /// The calls of those names.
+    methods: Vec<MethodCall>,
+    seen: HashSet<MethodCall>,
     depths: HashMap<TypeId, usize>,
 }
 
@@ -304,19 +320,33 @@ impl Maker<'_, '_> {
             }
             Some(Named::Class(class)) => self.new_class(class, &arguments, env),
             _ => {
-                let names = if arguments.is_empty() { Vec::new() } else { self.called_members(file, callee) };
-                for name in names {
-                    let method = (name, arguments.clone());
-                    if !self.methods.contains(&method) {
-                        self.methods.push(method);
-                    }
-                }
+                self.method_call((file, callee), &arguments, env);
                 None
             }
         };
         if let Some(target) = target {
             self.edges[from].push(target);
             self.mono.calls.insert((from, call.node), target);
+        }
+    }
+
+    /// Notes the call of `callee`, a member of an object, when a class of the program has a generic method it may be.
+    fn method_call(&mut self, (file, callee): (usize, &rtc_swc::ast::Expr), arguments: &[TypeId], env: &Env) {
+        let mut names = self.called_members(file, callee);
+        names.retain(|name| self.generic.contains(name));
+        if names.is_empty() {
+            return;
+        }
+        let given = if arguments.is_empty() {
+            called_params(self.model, &mut self.mono.types, (file, callee), env)
+        } else {
+            Vec::new()
+        };
+        for name in names {
+            let call = MethodCall { name, arguments: arguments.to_vec(), called: given.clone() };
+            if self.seen.insert(call.clone()) {
+                self.methods.push(call);
+            }
         }
     }
 
@@ -397,10 +427,11 @@ impl Maker<'_, '_> {
             self.instance(function, env);
             return;
         }
+        let calls = self.methods.iter().filter(|call| call.name == method.name);
         let given: Vec<Vec<TypeId>> =
-            self.methods.iter().filter(|(name, _)| *name == method.name).map(|(_, a)| a.clone()).collect();
-        for arguments in given.iter().filter(|a| a.len() == own.len()) {
-            let own = own.iter().cloned().zip(arguments.iter().copied());
+            calls.map(|call| method_arguments(self.model, function, &call.arguments, &call.called)).collect();
+        for arguments in given {
+            let own = own.iter().cloned().zip(arguments);
             self.instance(function, env.iter().cloned().chain(own).collect());
         }
     }
@@ -412,6 +443,13 @@ impl Maker<'_, '_> {
             _ => callee_member(callee).map_or_else(Vec::new, |member| self.model.member_names(file, &member.prop)),
         }
     }
+}
+
+/// The names of the generic methods of the classes of `model`.
+fn generic_methods(model: &Model<'_>) -> HashSet<String> {
+    let methods = model.classes.iter().flatten().flat_map(|class| &class.methods);
+    let is_generic = |function: FunctionId| !model.functions[function].type_params.is_empty();
+    methods.filter(|method| method.function.is_some_and(is_generic)).map(|method| method.name.clone()).collect()
 }
 
 /// What tells the code of one argument apart: its representation, and its type where the code looks into it.

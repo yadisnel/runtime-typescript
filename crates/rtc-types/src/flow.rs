@@ -21,6 +21,12 @@ pub(crate) type Fact = (usize, TypeId);
 /// The symbol of a name and the path of the properties read from it, joined by dots.
 pub(crate) type Place = (usize, String);
 
+/// The root and the path of `super.name`: a property of `this` that no program can name otherwise.
+fn super_path(read: &rtc_swc::ast::SuperPropExpr) -> Option<(String, String)> {
+    let rtc_swc::ast::SuperProp::Ident(name) = &read.prop else { return None };
+    Some((THIS.to_owned(), format!("super.{}", name.sym)))
+}
+
 impl Checker {
     /// Opens a frame of narrowed types holding `facts`.
     pub fn push_facts(&mut self, facts: Vec<Fact>) {
@@ -98,7 +104,7 @@ impl Checker {
                 let array = if truthy { self.is_array_test(call) } else { None };
                 array.map_or_else(|| self.predicate_facts(call, truthy), |fact| vec![fact])
             }
-            Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) => {
+            Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) | Expr::SuperProp(_) => {
                 // A `const` that holds a condition tells what the condition tells, and its own truthiness.
                 let mut facts =
                     self.alias_of(test, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default();
@@ -559,7 +565,7 @@ impl Checker {
         let expr = without_assertions(expr);
         let symbol = match expr {
             Expr::Ident(ident) => self.lookup(&ident.sym)?,
-            Expr::Member(_) | Expr::OptChain(_) => self.path_symbol(expr)?,
+            Expr::Member(_) | Expr::OptChain(_) | Expr::SuperProp(_) => self.path_symbol(expr)?,
             Expr::This(_) => self.this_symbol()?,
             // An assignment gives what its target holds after it, and a comma what its last operand gives.
             Expr::Assign(assign) if is_plain_or_logical(assign.op) => self.target_symbol(&assign.left)?,
@@ -574,6 +580,9 @@ impl Checker {
 
     /// The root name and the path of a chain of property reads, `a.b.c` as `("a", "b.c")`.
     fn property_path(&self, expr: &Expr) -> Option<(String, String)> {
+        if let Expr::SuperProp(read) = without_assertions(expr) {
+            return super_path(read);
+        }
         self.member_path(property_read(expr)?)
     }
 
@@ -665,13 +674,40 @@ impl Checker {
             return Some(symbol);
         }
         let (root, path) = self.member_path(member)?;
-        let name = path.rsplit('.').next().filter(|name| !name.starts_with('['))?;
         let object = self.ir.type_of(self.file, &member.obj)?;
-        let ty = self.property(object, name)?;
+        let ty = match (path.rsplit('.').next()?, &member.prop) {
+            (name, rtc_swc::ast::MemberProp::Computed(computed)) if name.starts_with('[') => {
+                let index = self.ir.type_of(self.file, &computed.expr)?;
+                self.indexed(object, index, member.span)
+            }
+            (name, _) => self.property(object, name)?,
+        };
         if !matches!(self.types.get(ty), Type::Union(_) | Type::Boolean) {
             return None;
         }
         self.symbol_at(&root, path.clone(), ty)
+    }
+
+    /// What is known here of the elements of `value`, a name or a chain of reads, by the part of their path: `[0]`.
+    pub(crate) fn narrowed_parts(&self, value: &Expr) -> HashMap<String, TypeId> {
+        let value = without_assertions(value);
+        let (root, prefix) = match (value, self.property_path(value)) {
+            (Expr::Ident(name), _) => (name.sym.to_string(), String::new()),
+            (_, Some((root, path))) => (root, format!("{path}.")),
+            _ => return HashMap::new(),
+        };
+        let root = if root == THIS { self.declared.this_symbols.last().copied().flatten() } else { self.lookup(&root) };
+        let of_value = self.path_symbols.iter().filter(|((of, _), _)| Some(*of) == root);
+        let parts = of_value.filter_map(|((_, path), symbol)| Some((path.strip_prefix(&prefix)?, *symbol)));
+        let parts = parts.filter(|(part, _)| part.starts_with('[') && !part.contains('.'));
+        parts.filter_map(|(part, symbol)| Some((part.to_owned(), self.narrowed(symbol)?))).collect()
+    }
+
+    /// The type the conditions around `super.name` leave it, if any does.
+    pub(crate) fn narrowed_super(&self, read: &rtc_swc::ast::SuperPropExpr) -> Option<TypeId> {
+        let this = self.declared.this_symbols.last().copied().flatten()?;
+        let symbol = self.path_symbols.get(&(this, super_path(read)?.1))?;
+        self.narrowed(*symbol)
     }
 
     /// The symbol of a property read `root.a.b` whose root is a name: found, or made with the read's type as its

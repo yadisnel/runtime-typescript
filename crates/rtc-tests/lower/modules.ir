@@ -49,7 +49,7 @@ fn @main.ts#run() -> str span(main.ts:13:8) {
 block0:
     v0 = fconst.f64 4.0 span(14:8)
     v1 = call @base.ts#bump(v0) span(14:3)
-    v2 = make_closure @main.ts#base.ts#bump.@value span(15:13)
+    v2 = make_closure @base.ts#bump.@value span(15:13)
     v3 = fconst.f64 10.0 span(16:5)
     v4 = call_indirect v2(v3) span(16:3)
     v5 = load_global 0 span(17:13)
@@ -65,7 +65,7 @@ block0:
     return v14 span(17:3)
 }
 
-fn @main.ts#base.ts#bump.@value(v0: ptr, v1: f64) -> f64 span(main.ts:15:13) {
+fn @base.ts#bump.@value(v0: ptr, v1: f64) -> f64 span(main.ts:15:13) {
 block0:
     v2 = call @base.ts#bump(v1)
     return v2

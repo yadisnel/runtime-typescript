@@ -8,6 +8,9 @@ Tests of each story come first and are seen to fail.
 
 - [ ] T001 `crates/rt-sqlite`: SQLite amalgamation at a pinned release with its SHA-256, built by `build.rs` with the image's C compiler and no build crate; its declarations written by hand in `src/ffi.rs` (FR-009)
 
+The Rust and the C of T001 are in `crates/rt-sqlite`, with a safe connection over the declarations, and their tests pass on
+macOS. T001 still needs a run in the Linux image: the tests on both targets and a static program that links musl.
+
 ## Phase 2: tests first
 - [ ] T002 [US1] `crates/rtc-tests/sql/` injection corpus and `sql::*` diagnostics; fail first (FR-002)
 - [ ] T003 [US2] `std/sql/tests/`: shared driver suite against PostgreSQL, MySQL, MariaDB and SQLite in Docker; fail first (FR-003, FR-004, FR-005)
@@ -20,9 +23,16 @@ Tests of each story come first and are seen to fail.
 - [ ] T008 [US3] `std/sqlite/` and `crates/rt-std-sql/src/sqlite.rs`: `sqlite.open`, `sqlite.backup` (FR-001, FR-009)
 - [ ] T009 `crates/rtc-types/src/sql_check.rs`: the compile-time rules of `sql` (FR-002)
 - [ ] T010 `crates/rt-std-sql/src/decode.rs`: row decoding generated per row type (FR-003)
-- [ ] T011 `crates/rt-std-sql/src/pool.rs`: per-core pools and signal-aware waits (FR-004)
+- [x] T011 `crates/rt-std-sql/src/pool.rs`: per-core pools and signal-aware waits (FR-004)
 - [ ] T012 `std/sql/migrate.ts`: migrations with checksums and advisory locks, run before readiness (FR-006)
 - [ ] T013 `std/sql/telemetry.ts`: spans and metrics per statement fingerprint (FR-010)
+
+The Rust part of T006, T007, T008 and T010 is in `crates/rt-std-sql`, without sockets: `postgres/` and `mysql/` give the bytes to
+write and the events of a connection, and `decode.rs` puts a row in the fields of a row type.
+`sqlite.rs` opens a database and maps its values, and the copy of a database is `Connection::backup` of `rt-sqlite`. T008
+still needs `std/sqlite/` and its calls on the blocking pool. T006 and T007 still need
+`std/postgres/`, `std/mysql/` and a run against the servers of T003. T010 needs the compiler to write the fields of each row
+type. The targets of T020 exist with their corpora, and their 24 hours are still to run.
 
 ## SQL checked against the schema
 

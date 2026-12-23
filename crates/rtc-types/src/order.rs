@@ -6,7 +6,7 @@ use crate::intern::{Interner, Property, Signature, Type, TypeId};
 
 impl Interner {
     /// The object type of `properties`, given in their declaration order.
-    pub(crate) fn object(&mut self, properties: Vec<Property>, calls: Vec<Signature>) -> TypeId {
+    pub fn object(&mut self, properties: Vec<Property>, calls: Vec<Signature>) -> TypeId {
         let order: Vec<String> = properties.iter().map(|p| p.name.clone()).collect();
         let mut properties = properties;
         properties.sort_by(|a, b| a.name.cmp(&b.name));

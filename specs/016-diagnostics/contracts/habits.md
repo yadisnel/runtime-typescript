@@ -36,5 +36,5 @@ module declares itself is not a habit.
   `module::unsupported-scheme` too. The names `process` and `Buffer` of a habit do not give `type::unknown-name`, nor its
   `any` `strict::any`.
 - `crates/rt-cli/tests/habits.rs` runs the suite. The programs in rt import modules of the standard library: a module
-  that `std/` does not have yet is read from its declarations in `crates/rtc-tests/std/`, and a test compares them with
+  that `std/` does not have whole is read from its declarations in `crates/rtc-tests/std/`, and a test compares them with
   the contracts that describe the module.

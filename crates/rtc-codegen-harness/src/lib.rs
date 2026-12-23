@@ -11,7 +11,7 @@ use std::cell::Cell;
 use std::ptr::NonNull;
 
 use rt_abi::promise::{Promise, PromiseState};
-use rt_abi::{microtasks, start_core, string_object, symbolize};
+use rt_abi::{LIST, microtasks, start_core, string_object, symbolize};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
 use rt_gc::{Arena, GcParams, Heap};
@@ -203,10 +203,14 @@ impl Program {
 /// `table` is a whole table.
 unsafe fn table_words(table: *const u32) -> usize {
     let mut words = 1;
-    // SAFETY: the caller's contract; each type says how many offsets follow it.
+    // SAFETY: the caller's contract; each type says how many offsets follow it, and a list how many words after them.
     unsafe {
         for _ in 0..*table {
+            let is_list = *table.add(words + 1) & LIST != 0;
             words += 3 + *table.add(words + 2) as usize;
+            if is_list {
+                words += 1 + *table.add(words) as usize;
+            }
         }
     }
     words

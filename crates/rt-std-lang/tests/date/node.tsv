@@ -1,0 +1,2471 @@
+zone	Africa/Abidjan	1705276800000	0	Greenwich Mean Time
+zone	Africa/Abidjan	1721001600000	0	Greenwich Mean Time
+zone	Africa/Accra	1705276800000	0	Greenwich Mean Time
+zone	Africa/Accra	1721001600000	0	Greenwich Mean Time
+zone	Africa/Addis_Ababa	1705276800000	10800000	East Africa Time
+zone	Africa/Addis_Ababa	1721001600000	10800000	East Africa Time
+zone	Africa/Algiers	1705276800000	3600000	Central European Standard Time
+zone	Africa/Algiers	1721001600000	3600000	Central European Standard Time
+zone	Africa/Asmara	1705276800000	10800000	East Africa Time
+zone	Africa/Asmara	1721001600000	10800000	East Africa Time
+zone	Africa/Asmera	1705276800000	10800000	East Africa Time
+zone	Africa/Asmera	1721001600000	10800000	East Africa Time
+zone	Africa/Bamako	1705276800000	0	Greenwich Mean Time
+zone	Africa/Bamako	1721001600000	0	Greenwich Mean Time
+zone	Africa/Bangui	1705276800000	3600000	West Africa Time
+zone	Africa/Bangui	1721001600000	3600000	West Africa Time
+zone	Africa/Banjul	1705276800000	0	Greenwich Mean Time
+zone	Africa/Banjul	1721001600000	0	Greenwich Mean Time
+zone	Africa/Bissau	1705276800000	0	Greenwich Mean Time
+zone	Africa/Bissau	1721001600000	0	Greenwich Mean Time
+zone	Africa/Blantyre	1705276800000	7200000	Central Africa Time
+zone	Africa/Blantyre	1721001600000	7200000	Central Africa Time
+zone	Africa/Brazzaville	1705276800000	3600000	West Africa Time
+zone	Africa/Brazzaville	1721001600000	3600000	West Africa Time
+zone	Africa/Bujumbura	1705276800000	7200000	Central Africa Time
+zone	Africa/Bujumbura	1721001600000	7200000	Central Africa Time
+zone	Africa/Cairo	1705276800000	7200000	Eastern European Standard Time
+zone	Africa/Cairo	1721001600000	10800000	Eastern European Summer Time
+zone	Africa/Casablanca	1705276800000	3600000	GMT+01:00
+zone	Africa/Casablanca	1721001600000	3600000	GMT+01:00
+zone	Africa/Ceuta	1705276800000	3600000	Central European Standard Time
+zone	Africa/Ceuta	1721001600000	7200000	Central European Summer Time
+zone	Africa/Conakry	1705276800000	0	Greenwich Mean Time
+zone	Africa/Conakry	1721001600000	0	Greenwich Mean Time
+zone	Africa/Dakar	1705276800000	0	Greenwich Mean Time
+zone	Africa/Dakar	1721001600000	0	Greenwich Mean Time
+zone	Africa/Dar_es_Salaam	1705276800000	10800000	East Africa Time
+zone	Africa/Dar_es_Salaam	1721001600000	10800000	East Africa Time
+zone	Africa/Djibouti	1705276800000	10800000	East Africa Time
+zone	Africa/Djibouti	1721001600000	10800000	East Africa Time
+zone	Africa/Douala	1705276800000	3600000	West Africa Time
+zone	Africa/Douala	1721001600000	3600000	West Africa Time
+zone	Africa/El_Aaiun	1705276800000	3600000	GMT+01:00
+zone	Africa/El_Aaiun	1721001600000	3600000	GMT+01:00
+zone	Africa/Freetown	1705276800000	0	Greenwich Mean Time
+zone	Africa/Freetown	1721001600000	0	Greenwich Mean Time
+zone	Africa/Gaborone	1705276800000	7200000	Central Africa Time
+zone	Africa/Gaborone	1721001600000	7200000	Central Africa Time
+zone	Africa/Harare	1705276800000	7200000	Central Africa Time
+zone	Africa/Harare	1721001600000	7200000	Central Africa Time
+zone	Africa/Johannesburg	1705276800000	7200000	South Africa Standard Time
+zone	Africa/Johannesburg	1721001600000	7200000	South Africa Standard Time
+zone	Africa/Juba	1705276800000	7200000	Central Africa Time
+zone	Africa/Juba	1721001600000	7200000	Central Africa Time
+zone	Africa/Kampala	1705276800000	10800000	East Africa Time
+zone	Africa/Kampala	1721001600000	10800000	East Africa Time
+zone	Africa/Khartoum	1705276800000	7200000	Central Africa Time
+zone	Africa/Khartoum	1721001600000	7200000	Central Africa Time
+zone	Africa/Kigali	1705276800000	7200000	Central Africa Time
+zone	Africa/Kigali	1721001600000	7200000	Central Africa Time
+zone	Africa/Kinshasa	1705276800000	3600000	West Africa Time
+zone	Africa/Kinshasa	1721001600000	3600000	West Africa Time
+zone	Africa/Lagos	1705276800000	3600000	West Africa Time
+zone	Africa/Lagos	1721001600000	3600000	West Africa Time
+zone	Africa/Libreville	1705276800000	3600000	West Africa Time
+zone	Africa/Libreville	1721001600000	3600000	West Africa Time
+zone	Africa/Lome	1705276800000	0	Greenwich Mean Time
+zone	Africa/Lome	1721001600000	0	Greenwich Mean Time
+zone	Africa/Luanda	1705276800000	3600000	West Africa Time
+zone	Africa/Luanda	1721001600000	3600000	West Africa Time
+zone	Africa/Lubumbashi	1705276800000	7200000	Central Africa Time
+zone	Africa/Lubumbashi	1721001600000	7200000	Central Africa Time
+zone	Africa/Lusaka	1705276800000	7200000	Central Africa Time
+zone	Africa/Lusaka	1721001600000	7200000	Central Africa Time
+zone	Africa/Malabo	1705276800000	3600000	West Africa Time
+zone	Africa/Malabo	1721001600000	3600000	West Africa Time
+zone	Africa/Maputo	1705276800000	7200000	Central Africa Time
+zone	Africa/Maputo	1721001600000	7200000	Central Africa Time
+zone	Africa/Maseru	1705276800000	7200000	South Africa Standard Time
+zone	Africa/Maseru	1721001600000	7200000	South Africa Standard Time
+zone	Africa/Mbabane	1705276800000	7200000	South Africa Standard Time
+zone	Africa/Mbabane	1721001600000	7200000	South Africa Standard Time
+zone	Africa/Mogadishu	1705276800000	10800000	East Africa Time
+zone	Africa/Mogadishu	1721001600000	10800000	East Africa Time
+zone	Africa/Monrovia	1705276800000	0	Greenwich Mean Time
+zone	Africa/Monrovia	1721001600000	0	Greenwich Mean Time
+zone	Africa/Nairobi	1705276800000	10800000	East Africa Time
+zone	Africa/Nairobi	1721001600000	10800000	East Africa Time
+zone	Africa/Ndjamena	1705276800000	3600000	West Africa Time
+zone	Africa/Ndjamena	1721001600000	3600000	West Africa Time
+zone	Africa/Niamey	1705276800000	3600000	West Africa Time
+zone	Africa/Niamey	1721001600000	3600000	West Africa Time
+zone	Africa/Nouakchott	1705276800000	0	Greenwich Mean Time
+zone	Africa/Nouakchott	1721001600000	0	Greenwich Mean Time
+zone	Africa/Ouagadougou	1705276800000	0	Greenwich Mean Time
+zone	Africa/Ouagadougou	1721001600000	0	Greenwich Mean Time
+zone	Africa/Porto-Novo	1705276800000	3600000	West Africa Time
+zone	Africa/Porto-Novo	1721001600000	3600000	West Africa Time
+zone	Africa/Sao_Tome	1705276800000	0	Greenwich Mean Time
+zone	Africa/Sao_Tome	1721001600000	0	Greenwich Mean Time
+zone	Africa/Timbuktu	1705276800000	0	Greenwich Mean Time
+zone	Africa/Timbuktu	1721001600000	0	Greenwich Mean Time
+zone	Africa/Tripoli	1705276800000	7200000	Eastern European Standard Time
+zone	Africa/Tripoli	1721001600000	7200000	Eastern European Standard Time
+zone	Africa/Tunis	1705276800000	3600000	Central European Standard Time
+zone	Africa/Tunis	1721001600000	3600000	Central European Standard Time
+zone	Africa/Windhoek	1705276800000	7200000	Central Africa Time
+zone	Africa/Windhoek	1721001600000	7200000	Central Africa Time
+zone	America/Adak	1705276800000	-36000000	Hawaii-Aleutian Standard Time
+zone	America/Adak	1721001600000	-32400000	Hawaii-Aleutian Daylight Time
+zone	America/Anchorage	1705276800000	-32400000	Alaska Standard Time
+zone	America/Anchorage	1721001600000	-28800000	Alaska Daylight Time
+zone	America/Anguilla	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Anguilla	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Antigua	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Antigua	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Araguaina	1705276800000	-10800000	Brasilia Standard Time
+zone	America/Araguaina	1721001600000	-10800000	Brasilia Standard Time
+zone	America/Argentina/Buenos_Aires	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Buenos_Aires	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/Catamarca	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Catamarca	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/ComodRivadavia	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/ComodRivadavia	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/Cordoba	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Cordoba	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/Jujuy	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Jujuy	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/La_Rioja	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/La_Rioja	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/Mendoza	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Mendoza	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/Rio_Gallegos	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Rio_Gallegos	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/Salta	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Salta	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/San_Juan	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/San_Juan	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/San_Luis	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/San_Luis	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/Tucuman	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Tucuman	1721001600000	-10800000	Argentina Standard Time
+zone	America/Argentina/Ushuaia	1705276800000	-10800000	Argentina Standard Time
+zone	America/Argentina/Ushuaia	1721001600000	-10800000	Argentina Standard Time
+zone	America/Aruba	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Aruba	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Asuncion	1705276800000	-10800000	Paraguay Summer Time
+zone	America/Asuncion	1721001600000	-14400000	Paraguay Standard Time
+zone	America/Atikokan	1705276800000	-18000000	Eastern Standard Time
+zone	America/Atikokan	1721001600000	-18000000	Eastern Standard Time
+zone	America/Atka	1705276800000	-36000000	Hawaii-Aleutian Standard Time
+zone	America/Atka	1721001600000	-32400000	Hawaii-Aleutian Daylight Time
+zone	America/Bahia	1705276800000	-10800000	Brasilia Standard Time
+zone	America/Bahia	1721001600000	-10800000	Brasilia Standard Time
+zone	America/Bahia_Banderas	1705276800000	-21600000	Central Standard Time
+zone	America/Bahia_Banderas	1721001600000	-21600000	Central Standard Time
+zone	America/Barbados	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Barbados	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Belem	1705276800000	-10800000	Brasilia Standard Time
+zone	America/Belem	1721001600000	-10800000	Brasilia Standard Time
+zone	America/Belize	1705276800000	-21600000	Central Standard Time
+zone	America/Belize	1721001600000	-21600000	Central Standard Time
+zone	America/Blanc-Sablon	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Blanc-Sablon	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Boa_Vista	1705276800000	-14400000	Amazon Standard Time
+zone	America/Boa_Vista	1721001600000	-14400000	Amazon Standard Time
+zone	America/Bogota	1705276800000	-18000000	Colombia Standard Time
+zone	America/Bogota	1721001600000	-18000000	Colombia Standard Time
+zone	America/Boise	1705276800000	-25200000	Mountain Standard Time
+zone	America/Boise	1721001600000	-21600000	Mountain Daylight Time
+zone	America/Buenos_Aires	1705276800000	-10800000	Argentina Standard Time
+zone	America/Buenos_Aires	1721001600000	-10800000	Argentina Standard Time
+zone	America/Cambridge_Bay	1705276800000	-25200000	Mountain Standard Time
+zone	America/Cambridge_Bay	1721001600000	-21600000	Mountain Daylight Time
+zone	America/Campo_Grande	1705276800000	-14400000	Amazon Standard Time
+zone	America/Campo_Grande	1721001600000	-14400000	Amazon Standard Time
+zone	America/Cancun	1705276800000	-18000000	Eastern Standard Time
+zone	America/Cancun	1721001600000	-18000000	Eastern Standard Time
+zone	America/Caracas	1705276800000	-14400000	Venezuela Time
+zone	America/Caracas	1721001600000	-14400000	Venezuela Time
+zone	America/Catamarca	1705276800000	-10800000	Argentina Standard Time
+zone	America/Catamarca	1721001600000	-10800000	Argentina Standard Time
+zone	America/Cayenne	1705276800000	-10800000	French Guiana Time
+zone	America/Cayenne	1721001600000	-10800000	French Guiana Time
+zone	America/Cayman	1705276800000	-18000000	Eastern Standard Time
+zone	America/Cayman	1721001600000	-18000000	Eastern Standard Time
+zone	America/Chicago	1705276800000	-21600000	Central Standard Time
+zone	America/Chicago	1721001600000	-18000000	Central Daylight Time
+zone	America/Chihuahua	1705276800000	-21600000	Central Standard Time
+zone	America/Chihuahua	1721001600000	-21600000	Central Standard Time
+zone	America/Ciudad_Juarez	1705276800000	-25200000	Mountain Standard Time
+zone	America/Ciudad_Juarez	1721001600000	-21600000	Mountain Daylight Time
+zone	America/Coral_Harbour	1705276800000	-18000000	Eastern Standard Time
+zone	America/Coral_Harbour	1721001600000	-18000000	Eastern Standard Time
+zone	America/Cordoba	1705276800000	-10800000	Argentina Standard Time
+zone	America/Cordoba	1721001600000	-10800000	Argentina Standard Time
+zone	America/Costa_Rica	1705276800000	-21600000	Central Standard Time
+zone	America/Costa_Rica	1721001600000	-21600000	Central Standard Time
+zone	America/Coyhaique	1705276800000	-10800000	GMT-03:00
+zone	America/Coyhaique	1721001600000	-14400000	GMT-03:00
+zone	America/Creston	1705276800000	-25200000	Mountain Standard Time
+zone	America/Creston	1721001600000	-25200000	Mountain Standard Time
+zone	America/Cuiaba	1705276800000	-14400000	Amazon Standard Time
+zone	America/Cuiaba	1721001600000	-14400000	Amazon Standard Time
+zone	America/Curacao	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Curacao	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Danmarkshavn	1705276800000	0	Greenwich Mean Time
+zone	America/Danmarkshavn	1721001600000	0	Greenwich Mean Time
+zone	America/Dawson	1705276800000	-25200000	Yukon Time
+zone	America/Dawson	1721001600000	-25200000	Yukon Time
+zone	America/Dawson_Creek	1705276800000	-25200000	Mountain Standard Time
+zone	America/Dawson_Creek	1721001600000	-25200000	Mountain Standard Time
+zone	America/Denver	1705276800000	-25200000	Mountain Standard Time
+zone	America/Denver	1721001600000	-21600000	Mountain Daylight Time
+zone	America/Detroit	1705276800000	-18000000	Eastern Standard Time
+zone	America/Detroit	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Dominica	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Dominica	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Edmonton	1705276800000	-25200000	Mountain Standard Time
+zone	America/Edmonton	1721001600000	-21600000	Mountain Daylight Time
+zone	America/Eirunepe	1705276800000	-18000000	Acre Standard Time
+zone	America/Eirunepe	1721001600000	-18000000	Acre Standard Time
+zone	America/El_Salvador	1705276800000	-21600000	Central Standard Time
+zone	America/El_Salvador	1721001600000	-21600000	Central Standard Time
+zone	America/Ensenada	1705276800000	-28800000	Pacific Standard Time
+zone	America/Ensenada	1721001600000	-25200000	Pacific Daylight Time
+zone	America/Fort_Nelson	1705276800000	-25200000	Mountain Standard Time
+zone	America/Fort_Nelson	1721001600000	-25200000	Mountain Standard Time
+zone	America/Fort_Wayne	1705276800000	-18000000	Eastern Standard Time
+zone	America/Fort_Wayne	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Fortaleza	1705276800000	-10800000	Brasilia Standard Time
+zone	America/Fortaleza	1721001600000	-10800000	Brasilia Standard Time
+zone	America/Glace_Bay	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Glace_Bay	1721001600000	-10800000	Atlantic Daylight Time
+zone	America/Godthab	1705276800000	-7200000	Greenland Standard Time
+zone	America/Godthab	1721001600000	-3600000	Greenland Summer Time
+zone	America/Goose_Bay	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Goose_Bay	1721001600000	-10800000	Atlantic Daylight Time
+zone	America/Grand_Turk	1705276800000	-18000000	Eastern Standard Time
+zone	America/Grand_Turk	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Grenada	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Grenada	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Guadeloupe	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Guadeloupe	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Guatemala	1705276800000	-21600000	Central Standard Time
+zone	America/Guatemala	1721001600000	-21600000	Central Standard Time
+zone	America/Guayaquil	1705276800000	-18000000	Ecuador Time
+zone	America/Guayaquil	1721001600000	-18000000	Ecuador Time
+zone	America/Guyana	1705276800000	-14400000	Guyana Time
+zone	America/Guyana	1721001600000	-14400000	Guyana Time
+zone	America/Halifax	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Halifax	1721001600000	-10800000	Atlantic Daylight Time
+zone	America/Havana	1705276800000	-18000000	Cuba Standard Time
+zone	America/Havana	1721001600000	-14400000	Cuba Daylight Time
+zone	America/Hermosillo	1705276800000	-25200000	Mexican Pacific Standard Time
+zone	America/Hermosillo	1721001600000	-25200000	Mexican Pacific Standard Time
+zone	America/Indiana/Indianapolis	1705276800000	-18000000	Eastern Standard Time
+zone	America/Indiana/Indianapolis	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Indiana/Knox	1705276800000	-21600000	Central Standard Time
+zone	America/Indiana/Knox	1721001600000	-18000000	Central Daylight Time
+zone	America/Indiana/Marengo	1705276800000	-18000000	Eastern Standard Time
+zone	America/Indiana/Marengo	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Indiana/Petersburg	1705276800000	-18000000	Eastern Standard Time
+zone	America/Indiana/Petersburg	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Indiana/Tell_City	1705276800000	-21600000	Central Standard Time
+zone	America/Indiana/Tell_City	1721001600000	-18000000	Central Daylight Time
+zone	America/Indiana/Vevay	1705276800000	-18000000	Eastern Standard Time
+zone	America/Indiana/Vevay	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Indiana/Vincennes	1705276800000	-18000000	Eastern Standard Time
+zone	America/Indiana/Vincennes	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Indiana/Winamac	1705276800000	-18000000	Eastern Standard Time
+zone	America/Indiana/Winamac	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Indianapolis	1705276800000	-18000000	Eastern Standard Time
+zone	America/Indianapolis	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Inuvik	1705276800000	-25200000	Mountain Standard Time
+zone	America/Inuvik	1721001600000	-21600000	Mountain Daylight Time
+zone	America/Iqaluit	1705276800000	-18000000	Eastern Standard Time
+zone	America/Iqaluit	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Jamaica	1705276800000	-18000000	Eastern Standard Time
+zone	America/Jamaica	1721001600000	-18000000	Eastern Standard Time
+zone	America/Jujuy	1705276800000	-10800000	Argentina Standard Time
+zone	America/Jujuy	1721001600000	-10800000	Argentina Standard Time
+zone	America/Juneau	1705276800000	-32400000	Alaska Standard Time
+zone	America/Juneau	1721001600000	-28800000	Alaska Daylight Time
+zone	America/Kentucky/Louisville	1705276800000	-18000000	Eastern Standard Time
+zone	America/Kentucky/Louisville	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Kentucky/Monticello	1705276800000	-18000000	Eastern Standard Time
+zone	America/Kentucky/Monticello	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Knox_IN	1705276800000	-21600000	Central Standard Time
+zone	America/Knox_IN	1721001600000	-18000000	Central Daylight Time
+zone	America/Kralendijk	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Kralendijk	1721001600000	-14400000	Atlantic Standard Time
+zone	America/La_Paz	1705276800000	-14400000	Bolivia Time
+zone	America/La_Paz	1721001600000	-14400000	Bolivia Time
+zone	America/Lima	1705276800000	-18000000	Peru Standard Time
+zone	America/Lima	1721001600000	-18000000	Peru Standard Time
+zone	America/Los_Angeles	1705276800000	-28800000	Pacific Standard Time
+zone	America/Los_Angeles	1721001600000	-25200000	Pacific Daylight Time
+zone	America/Louisville	1705276800000	-18000000	Eastern Standard Time
+zone	America/Louisville	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Lower_Princes	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Lower_Princes	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Maceio	1705276800000	-10800000	Brasilia Standard Time
+zone	America/Maceio	1721001600000	-10800000	Brasilia Standard Time
+zone	America/Managua	1705276800000	-21600000	Central Standard Time
+zone	America/Managua	1721001600000	-21600000	Central Standard Time
+zone	America/Manaus	1705276800000	-14400000	Amazon Standard Time
+zone	America/Manaus	1721001600000	-14400000	Amazon Standard Time
+zone	America/Marigot	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Marigot	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Martinique	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Martinique	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Matamoros	1705276800000	-21600000	Central Standard Time
+zone	America/Matamoros	1721001600000	-18000000	Central Daylight Time
+zone	America/Mazatlan	1705276800000	-25200000	Mexican Pacific Standard Time
+zone	America/Mazatlan	1721001600000	-25200000	Mexican Pacific Standard Time
+zone	America/Mendoza	1705276800000	-10800000	Argentina Standard Time
+zone	America/Mendoza	1721001600000	-10800000	Argentina Standard Time
+zone	America/Menominee	1705276800000	-21600000	Central Standard Time
+zone	America/Menominee	1721001600000	-18000000	Central Daylight Time
+zone	America/Merida	1705276800000	-21600000	Central Standard Time
+zone	America/Merida	1721001600000	-21600000	Central Standard Time
+zone	America/Metlakatla	1705276800000	-32400000	Alaska Standard Time
+zone	America/Metlakatla	1721001600000	-28800000	Alaska Daylight Time
+zone	America/Mexico_City	1705276800000	-21600000	Central Standard Time
+zone	America/Mexico_City	1721001600000	-21600000	Central Standard Time
+zone	America/Miquelon	1705276800000	-10800000	St. Pierre & Miquelon Standard Time
+zone	America/Miquelon	1721001600000	-7200000	St. Pierre & Miquelon Daylight Time
+zone	America/Moncton	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Moncton	1721001600000	-10800000	Atlantic Daylight Time
+zone	America/Monterrey	1705276800000	-21600000	Central Standard Time
+zone	America/Monterrey	1721001600000	-21600000	Central Standard Time
+zone	America/Montevideo	1705276800000	-10800000	Uruguay Standard Time
+zone	America/Montevideo	1721001600000	-10800000	Uruguay Standard Time
+zone	America/Montreal	1705276800000	-18000000	Eastern Standard Time
+zone	America/Montreal	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Montserrat	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Montserrat	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Nassau	1705276800000	-18000000	Eastern Standard Time
+zone	America/Nassau	1721001600000	-14400000	Eastern Daylight Time
+zone	America/New_York	1705276800000	-18000000	Eastern Standard Time
+zone	America/New_York	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Nipigon	1705276800000	-18000000	Eastern Standard Time
+zone	America/Nipigon	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Nome	1705276800000	-32400000	Alaska Standard Time
+zone	America/Nome	1721001600000	-28800000	Alaska Daylight Time
+zone	America/Noronha	1705276800000	-7200000	Fernando de Noronha Standard Time
+zone	America/Noronha	1721001600000	-7200000	Fernando de Noronha Standard Time
+zone	America/North_Dakota/Beulah	1705276800000	-21600000	Central Standard Time
+zone	America/North_Dakota/Beulah	1721001600000	-18000000	Central Daylight Time
+zone	America/North_Dakota/Center	1705276800000	-21600000	Central Standard Time
+zone	America/North_Dakota/Center	1721001600000	-18000000	Central Daylight Time
+zone	America/North_Dakota/New_Salem	1705276800000	-21600000	Central Standard Time
+zone	America/North_Dakota/New_Salem	1721001600000	-18000000	Central Daylight Time
+zone	America/Nuuk	1705276800000	-7200000	Greenland Standard Time
+zone	America/Nuuk	1721001600000	-3600000	Greenland Summer Time
+zone	America/Ojinaga	1705276800000	-21600000	Central Standard Time
+zone	America/Ojinaga	1721001600000	-18000000	Central Daylight Time
+zone	America/Panama	1705276800000	-18000000	Eastern Standard Time
+zone	America/Panama	1721001600000	-18000000	Eastern Standard Time
+zone	America/Pangnirtung	1705276800000	-18000000	Eastern Standard Time
+zone	America/Pangnirtung	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Paramaribo	1705276800000	-10800000	Suriname Time
+zone	America/Paramaribo	1721001600000	-10800000	Suriname Time
+zone	America/Phoenix	1705276800000	-25200000	Mountain Standard Time
+zone	America/Phoenix	1721001600000	-25200000	Mountain Standard Time
+zone	America/Port-au-Prince	1705276800000	-18000000	Eastern Standard Time
+zone	America/Port-au-Prince	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Port_of_Spain	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Port_of_Spain	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Porto_Acre	1705276800000	-18000000	Acre Standard Time
+zone	America/Porto_Acre	1721001600000	-18000000	Acre Standard Time
+zone	America/Porto_Velho	1705276800000	-14400000	Amazon Standard Time
+zone	America/Porto_Velho	1721001600000	-14400000	Amazon Standard Time
+zone	America/Puerto_Rico	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Puerto_Rico	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Punta_Arenas	1705276800000	-10800000	GMT-03:00
+zone	America/Punta_Arenas	1721001600000	-10800000	GMT-03:00
+zone	America/Rainy_River	1705276800000	-21600000	Central Standard Time
+zone	America/Rainy_River	1721001600000	-18000000	Central Daylight Time
+zone	America/Rankin_Inlet	1705276800000	-21600000	Central Standard Time
+zone	America/Rankin_Inlet	1721001600000	-18000000	Central Daylight Time
+zone	America/Recife	1705276800000	-10800000	Brasilia Standard Time
+zone	America/Recife	1721001600000	-10800000	Brasilia Standard Time
+zone	America/Regina	1705276800000	-21600000	Central Standard Time
+zone	America/Regina	1721001600000	-21600000	Central Standard Time
+zone	America/Resolute	1705276800000	-21600000	Central Standard Time
+zone	America/Resolute	1721001600000	-18000000	Central Daylight Time
+zone	America/Rio_Branco	1705276800000	-18000000	Acre Standard Time
+zone	America/Rio_Branco	1721001600000	-18000000	Acre Standard Time
+zone	America/Rosario	1705276800000	-10800000	Argentina Standard Time
+zone	America/Rosario	1721001600000	-10800000	Argentina Standard Time
+zone	America/Santa_Isabel	1705276800000	-28800000	Pacific Standard Time
+zone	America/Santa_Isabel	1721001600000	-25200000	Pacific Daylight Time
+zone	America/Santarem	1705276800000	-10800000	Brasilia Standard Time
+zone	America/Santarem	1721001600000	-10800000	Brasilia Standard Time
+zone	America/Santiago	1705276800000	-10800000	Chile Summer Time
+zone	America/Santiago	1721001600000	-14400000	Chile Standard Time
+zone	America/Santo_Domingo	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Santo_Domingo	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Sao_Paulo	1705276800000	-10800000	Brasilia Standard Time
+zone	America/Sao_Paulo	1721001600000	-10800000	Brasilia Standard Time
+zone	America/Scoresbysund	1705276800000	-3600000	Greenland Standard Time
+zone	America/Scoresbysund	1721001600000	-3600000	Greenland Summer Time
+zone	America/Shiprock	1705276800000	-25200000	Mountain Standard Time
+zone	America/Shiprock	1721001600000	-21600000	Mountain Daylight Time
+zone	America/Sitka	1705276800000	-32400000	Alaska Standard Time
+zone	America/Sitka	1721001600000	-28800000	Alaska Daylight Time
+zone	America/St_Barthelemy	1705276800000	-14400000	Atlantic Standard Time
+zone	America/St_Barthelemy	1721001600000	-14400000	Atlantic Standard Time
+zone	America/St_Johns	1705276800000	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	1721001600000	-9000000	Newfoundland Daylight Time
+zone	America/St_Kitts	1705276800000	-14400000	Atlantic Standard Time
+zone	America/St_Kitts	1721001600000	-14400000	Atlantic Standard Time
+zone	America/St_Lucia	1705276800000	-14400000	Atlantic Standard Time
+zone	America/St_Lucia	1721001600000	-14400000	Atlantic Standard Time
+zone	America/St_Thomas	1705276800000	-14400000	Atlantic Standard Time
+zone	America/St_Thomas	1721001600000	-14400000	Atlantic Standard Time
+zone	America/St_Vincent	1705276800000	-14400000	Atlantic Standard Time
+zone	America/St_Vincent	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Swift_Current	1705276800000	-21600000	Central Standard Time
+zone	America/Swift_Current	1721001600000	-21600000	Central Standard Time
+zone	America/Tegucigalpa	1705276800000	-21600000	Central Standard Time
+zone	America/Tegucigalpa	1721001600000	-21600000	Central Standard Time
+zone	America/Thule	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Thule	1721001600000	-10800000	Atlantic Daylight Time
+zone	America/Thunder_Bay	1705276800000	-18000000	Eastern Standard Time
+zone	America/Thunder_Bay	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Tijuana	1705276800000	-28800000	Pacific Standard Time
+zone	America/Tijuana	1721001600000	-25200000	Pacific Daylight Time
+zone	America/Toronto	1705276800000	-18000000	Eastern Standard Time
+zone	America/Toronto	1721001600000	-14400000	Eastern Daylight Time
+zone	America/Tortola	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Tortola	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Vancouver	1705276800000	-28800000	Pacific Standard Time
+zone	America/Vancouver	1721001600000	-25200000	Pacific Daylight Time
+zone	America/Virgin	1705276800000	-14400000	Atlantic Standard Time
+zone	America/Virgin	1721001600000	-14400000	Atlantic Standard Time
+zone	America/Whitehorse	1705276800000	-25200000	Yukon Time
+zone	America/Whitehorse	1721001600000	-25200000	Yukon Time
+zone	America/Winnipeg	1705276800000	-21600000	Central Standard Time
+zone	America/Winnipeg	1721001600000	-18000000	Central Daylight Time
+zone	America/Yakutat	1705276800000	-32400000	Alaska Standard Time
+zone	America/Yakutat	1721001600000	-28800000	Alaska Daylight Time
+zone	America/Yellowknife	1705276800000	-25200000	Mountain Standard Time
+zone	America/Yellowknife	1721001600000	-21600000	Mountain Daylight Time
+zone	Antarctica/Casey	1705276800000	28800000	Australian Western Standard Time
+zone	Antarctica/Casey	1721001600000	28800000	Australian Western Standard Time
+zone	Antarctica/Davis	1705276800000	25200000	Davis Time
+zone	Antarctica/Davis	1721001600000	25200000	Davis Time
+zone	Antarctica/DumontDUrville	1705276800000	36000000	Dumont d’Urville Time
+zone	Antarctica/DumontDUrville	1721001600000	36000000	Dumont d’Urville Time
+zone	Antarctica/Macquarie	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Antarctica/Macquarie	1721001600000	36000000	Australian Eastern Standard Time
+zone	Antarctica/Mawson	1705276800000	18000000	Mawson Time
+zone	Antarctica/Mawson	1721001600000	18000000	Mawson Time
+zone	Antarctica/McMurdo	1705276800000	46800000	New Zealand Daylight Time
+zone	Antarctica/McMurdo	1721001600000	43200000	New Zealand Standard Time
+zone	Antarctica/Palmer	1705276800000	-10800000	GMT-03:00
+zone	Antarctica/Palmer	1721001600000	-10800000	GMT-03:00
+zone	Antarctica/Rothera	1705276800000	-10800000	Rothera Time
+zone	Antarctica/Rothera	1721001600000	-10800000	Rothera Time
+zone	Antarctica/South_Pole	1705276800000	46800000	New Zealand Daylight Time
+zone	Antarctica/South_Pole	1721001600000	43200000	New Zealand Standard Time
+zone	Antarctica/Syowa	1705276800000	10800000	Syowa Time
+zone	Antarctica/Syowa	1721001600000	10800000	Syowa Time
+zone	Antarctica/Troll	1705276800000	0	Greenwich Mean Time
+zone	Antarctica/Troll	1721001600000	7200000	GMT+02:00
+zone	Antarctica/Vostok	1705276800000	18000000	Vostok Time
+zone	Antarctica/Vostok	1721001600000	18000000	Vostok Time
+zone	Arctic/Longyearbyen	1705276800000	3600000	Central European Standard Time
+zone	Arctic/Longyearbyen	1721001600000	7200000	Central European Summer Time
+zone	Asia/Aden	1705276800000	10800000	Arabian Standard Time
+zone	Asia/Aden	1721001600000	10800000	Arabian Standard Time
+zone	Asia/Almaty	1705276800000	21600000	Kazakhstan Time
+zone	Asia/Almaty	1721001600000	18000000	Kazakhstan Time
+zone	Asia/Amman	1705276800000	10800000	GMT+03:00
+zone	Asia/Amman	1721001600000	10800000	GMT+03:00
+zone	Asia/Anadyr	1705276800000	43200000	Kamchatka Standard Time
+zone	Asia/Anadyr	1721001600000	43200000	Kamchatka Standard Time
+zone	Asia/Aqtau	1705276800000	18000000	Kazakhstan Time
+zone	Asia/Aqtau	1721001600000	18000000	Kazakhstan Time
+zone	Asia/Aqtobe	1705276800000	18000000	Kazakhstan Time
+zone	Asia/Aqtobe	1721001600000	18000000	Kazakhstan Time
+zone	Asia/Ashgabat	1705276800000	18000000	Turkmenistan Standard Time
+zone	Asia/Ashgabat	1721001600000	18000000	Turkmenistan Standard Time
+zone	Asia/Ashkhabad	1705276800000	18000000	Turkmenistan Standard Time
+zone	Asia/Ashkhabad	1721001600000	18000000	Turkmenistan Standard Time
+zone	Asia/Atyrau	1705276800000	18000000	Kazakhstan Time
+zone	Asia/Atyrau	1721001600000	18000000	Kazakhstan Time
+zone	Asia/Baghdad	1705276800000	10800000	Arabian Standard Time
+zone	Asia/Baghdad	1721001600000	10800000	Arabian Standard Time
+zone	Asia/Bahrain	1705276800000	10800000	Arabian Standard Time
+zone	Asia/Bahrain	1721001600000	10800000	Arabian Standard Time
+zone	Asia/Baku	1705276800000	14400000	Azerbaijan Standard Time
+zone	Asia/Baku	1721001600000	14400000	Azerbaijan Standard Time
+zone	Asia/Bangkok	1705276800000	25200000	Indochina Time
+zone	Asia/Bangkok	1721001600000	25200000	Indochina Time
+zone	Asia/Barnaul	1705276800000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Barnaul	1721001600000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Beirut	1705276800000	7200000	Eastern European Standard Time
+zone	Asia/Beirut	1721001600000	10800000	Eastern European Summer Time
+zone	Asia/Bishkek	1705276800000	21600000	Kyrgyzstan Time
+zone	Asia/Bishkek	1721001600000	21600000	Kyrgyzstan Time
+zone	Asia/Brunei	1705276800000	28800000	Brunei Time
+zone	Asia/Brunei	1721001600000	28800000	Brunei Time
+zone	Asia/Calcutta	1705276800000	19800000	India Standard Time
+zone	Asia/Calcutta	1721001600000	19800000	India Standard Time
+zone	Asia/Chita	1705276800000	32400000	Yakutsk Standard Time
+zone	Asia/Chita	1721001600000	32400000	Yakutsk Standard Time
+zone	Asia/Choibalsan	1705276800000	28800000	Ulaanbaatar Standard Time
+zone	Asia/Choibalsan	1721001600000	28800000	Ulaanbaatar Standard Time
+zone	Asia/Chongqing	1705276800000	28800000	China Standard Time
+zone	Asia/Chongqing	1721001600000	28800000	China Standard Time
+zone	Asia/Chungking	1705276800000	28800000	China Standard Time
+zone	Asia/Chungking	1721001600000	28800000	China Standard Time
+zone	Asia/Colombo	1705276800000	19800000	India Standard Time
+zone	Asia/Colombo	1721001600000	19800000	India Standard Time
+zone	Asia/Dacca	1705276800000	21600000	Bangladesh Standard Time
+zone	Asia/Dacca	1721001600000	21600000	Bangladesh Standard Time
+zone	Asia/Damascus	1705276800000	10800000	GMT+03:00
+zone	Asia/Damascus	1721001600000	10800000	GMT+03:00
+zone	Asia/Dhaka	1705276800000	21600000	Bangladesh Standard Time
+zone	Asia/Dhaka	1721001600000	21600000	Bangladesh Standard Time
+zone	Asia/Dili	1705276800000	32400000	Timor-Leste Time
+zone	Asia/Dili	1721001600000	32400000	Timor-Leste Time
+zone	Asia/Dubai	1705276800000	14400000	Gulf Standard Time
+zone	Asia/Dubai	1721001600000	14400000	Gulf Standard Time
+zone	Asia/Dushanbe	1705276800000	18000000	Tajikistan Time
+zone	Asia/Dushanbe	1721001600000	18000000	Tajikistan Time
+zone	Asia/Famagusta	1705276800000	7200000	Eastern European Standard Time
+zone	Asia/Famagusta	1721001600000	10800000	Eastern European Summer Time
+zone	Asia/Gaza	1705276800000	7200000	Eastern European Standard Time
+zone	Asia/Gaza	1721001600000	10800000	Eastern European Summer Time
+zone	Asia/Harbin	1705276800000	28800000	China Standard Time
+zone	Asia/Harbin	1721001600000	28800000	China Standard Time
+zone	Asia/Hebron	1705276800000	7200000	Eastern European Standard Time
+zone	Asia/Hebron	1721001600000	10800000	Eastern European Summer Time
+zone	Asia/Ho_Chi_Minh	1705276800000	25200000	Indochina Time
+zone	Asia/Ho_Chi_Minh	1721001600000	25200000	Indochina Time
+zone	Asia/Hong_Kong	1705276800000	28800000	Hong Kong Standard Time
+zone	Asia/Hong_Kong	1721001600000	28800000	Hong Kong Standard Time
+zone	Asia/Hovd	1705276800000	25200000	Khovd Standard Time
+zone	Asia/Hovd	1721001600000	25200000	Khovd Standard Time
+zone	Asia/Irkutsk	1705276800000	28800000	Irkutsk Standard Time
+zone	Asia/Irkutsk	1721001600000	28800000	Irkutsk Standard Time
+zone	Asia/Istanbul	1705276800000	10800000	Türkiye Standard Time
+zone	Asia/Istanbul	1721001600000	10800000	Türkiye Standard Time
+zone	Asia/Jakarta	1705276800000	25200000	Western Indonesia Time
+zone	Asia/Jakarta	1721001600000	25200000	Western Indonesia Time
+zone	Asia/Jayapura	1705276800000	32400000	Eastern Indonesia Time
+zone	Asia/Jayapura	1721001600000	32400000	Eastern Indonesia Time
+zone	Asia/Jerusalem	1705276800000	7200000	Israel Standard Time
+zone	Asia/Jerusalem	1721001600000	10800000	Israel Daylight Time
+zone	Asia/Kabul	1705276800000	16200000	Afghanistan Time
+zone	Asia/Kabul	1721001600000	16200000	Afghanistan Time
+zone	Asia/Kamchatka	1705276800000	43200000	Kamchatka Standard Time
+zone	Asia/Kamchatka	1721001600000	43200000	Kamchatka Standard Time
+zone	Asia/Karachi	1705276800000	18000000	Pakistan Standard Time
+zone	Asia/Karachi	1721001600000	18000000	Pakistan Standard Time
+zone	Asia/Kashgar	1705276800000	21600000	GMT+06:00
+zone	Asia/Kashgar	1721001600000	21600000	GMT+06:00
+zone	Asia/Kathmandu	1705276800000	20700000	Nepal Time
+zone	Asia/Kathmandu	1721001600000	20700000	Nepal Time
+zone	Asia/Katmandu	1705276800000	20700000	Nepal Time
+zone	Asia/Katmandu	1721001600000	20700000	Nepal Time
+zone	Asia/Khandyga	1705276800000	32400000	Yakutsk Standard Time
+zone	Asia/Khandyga	1721001600000	32400000	Yakutsk Standard Time
+zone	Asia/Kolkata	1705276800000	19800000	India Standard Time
+zone	Asia/Kolkata	1721001600000	19800000	India Standard Time
+zone	Asia/Krasnoyarsk	1705276800000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Krasnoyarsk	1721001600000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Kuala_Lumpur	1705276800000	28800000	Malaysia Time
+zone	Asia/Kuala_Lumpur	1721001600000	28800000	Malaysia Time
+zone	Asia/Kuching	1705276800000	28800000	Malaysia Time
+zone	Asia/Kuching	1721001600000	28800000	Malaysia Time
+zone	Asia/Kuwait	1705276800000	10800000	Arabian Standard Time
+zone	Asia/Kuwait	1721001600000	10800000	Arabian Standard Time
+zone	Asia/Macao	1705276800000	28800000	China Standard Time
+zone	Asia/Macao	1721001600000	28800000	China Standard Time
+zone	Asia/Macau	1705276800000	28800000	China Standard Time
+zone	Asia/Macau	1721001600000	28800000	China Standard Time
+zone	Asia/Magadan	1705276800000	39600000	Magadan Standard Time
+zone	Asia/Magadan	1721001600000	39600000	Magadan Standard Time
+zone	Asia/Makassar	1705276800000	28800000	Central Indonesia Time
+zone	Asia/Makassar	1721001600000	28800000	Central Indonesia Time
+zone	Asia/Manila	1705276800000	28800000	Philippine Standard Time
+zone	Asia/Manila	1721001600000	28800000	Philippine Standard Time
+zone	Asia/Muscat	1705276800000	14400000	Gulf Standard Time
+zone	Asia/Muscat	1721001600000	14400000	Gulf Standard Time
+zone	Asia/Nicosia	1705276800000	7200000	Eastern European Standard Time
+zone	Asia/Nicosia	1721001600000	10800000	Eastern European Summer Time
+zone	Asia/Novokuznetsk	1705276800000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Novokuznetsk	1721001600000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Novosibirsk	1705276800000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Novosibirsk	1721001600000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Omsk	1705276800000	21600000	Omsk Standard Time
+zone	Asia/Omsk	1721001600000	21600000	Omsk Standard Time
+zone	Asia/Oral	1705276800000	18000000	Kazakhstan Time
+zone	Asia/Oral	1721001600000	18000000	Kazakhstan Time
+zone	Asia/Phnom_Penh	1705276800000	25200000	Indochina Time
+zone	Asia/Phnom_Penh	1721001600000	25200000	Indochina Time
+zone	Asia/Pontianak	1705276800000	25200000	Western Indonesia Time
+zone	Asia/Pontianak	1721001600000	25200000	Western Indonesia Time
+zone	Asia/Pyongyang	1705276800000	32400000	Korean Standard Time
+zone	Asia/Pyongyang	1721001600000	32400000	Korean Standard Time
+zone	Asia/Qatar	1705276800000	10800000	Arabian Standard Time
+zone	Asia/Qatar	1721001600000	10800000	Arabian Standard Time
+zone	Asia/Qostanay	1705276800000	21600000	Kazakhstan Time
+zone	Asia/Qostanay	1721001600000	18000000	Kazakhstan Time
+zone	Asia/Qyzylorda	1705276800000	18000000	Kazakhstan Time
+zone	Asia/Qyzylorda	1721001600000	18000000	Kazakhstan Time
+zone	Asia/Rangoon	1705276800000	23400000	Myanmar Time
+zone	Asia/Rangoon	1721001600000	23400000	Myanmar Time
+zone	Asia/Riyadh	1705276800000	10800000	Arabian Standard Time
+zone	Asia/Riyadh	1721001600000	10800000	Arabian Standard Time
+zone	Asia/Saigon	1705276800000	25200000	Indochina Time
+zone	Asia/Saigon	1721001600000	25200000	Indochina Time
+zone	Asia/Sakhalin	1705276800000	39600000	Magadan Standard Time
+zone	Asia/Sakhalin	1721001600000	39600000	Magadan Standard Time
+zone	Asia/Samarkand	1705276800000	18000000	Uzbekistan Standard Time
+zone	Asia/Samarkand	1721001600000	18000000	Uzbekistan Standard Time
+zone	Asia/Seoul	1705276800000	32400000	Korean Standard Time
+zone	Asia/Seoul	1721001600000	32400000	Korean Standard Time
+zone	Asia/Shanghai	1705276800000	28800000	China Standard Time
+zone	Asia/Shanghai	1721001600000	28800000	China Standard Time
+zone	Asia/Singapore	1705276800000	28800000	Singapore Standard Time
+zone	Asia/Singapore	1721001600000	28800000	Singapore Standard Time
+zone	Asia/Srednekolymsk	1705276800000	39600000	Magadan Standard Time
+zone	Asia/Srednekolymsk	1721001600000	39600000	Magadan Standard Time
+zone	Asia/Taipei	1705276800000	28800000	Taiwan Standard Time
+zone	Asia/Taipei	1721001600000	28800000	Taiwan Standard Time
+zone	Asia/Tashkent	1705276800000	18000000	Uzbekistan Standard Time
+zone	Asia/Tashkent	1721001600000	18000000	Uzbekistan Standard Time
+zone	Asia/Tbilisi	1705276800000	14400000	Georgia Standard Time
+zone	Asia/Tbilisi	1721001600000	14400000	Georgia Standard Time
+zone	Asia/Tehran	1705276800000	12600000	Iran Standard Time
+zone	Asia/Tehran	1721001600000	12600000	Iran Standard Time
+zone	Asia/Tel_Aviv	1705276800000	7200000	Israel Standard Time
+zone	Asia/Tel_Aviv	1721001600000	10800000	Israel Daylight Time
+zone	Asia/Thimbu	1705276800000	21600000	Bhutan Time
+zone	Asia/Thimbu	1721001600000	21600000	Bhutan Time
+zone	Asia/Thimphu	1705276800000	21600000	Bhutan Time
+zone	Asia/Thimphu	1721001600000	21600000	Bhutan Time
+zone	Asia/Tokyo	1705276800000	32400000	Japan Standard Time
+zone	Asia/Tokyo	1721001600000	32400000	Japan Standard Time
+zone	Asia/Tomsk	1705276800000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Tomsk	1721001600000	25200000	Krasnoyarsk Standard Time
+zone	Asia/Ujung_Pandang	1705276800000	28800000	Central Indonesia Time
+zone	Asia/Ujung_Pandang	1721001600000	28800000	Central Indonesia Time
+zone	Asia/Ulaanbaatar	1705276800000	28800000	Ulaanbaatar Standard Time
+zone	Asia/Ulaanbaatar	1721001600000	28800000	Ulaanbaatar Standard Time
+zone	Asia/Ulan_Bator	1705276800000	28800000	Ulaanbaatar Standard Time
+zone	Asia/Ulan_Bator	1721001600000	28800000	Ulaanbaatar Standard Time
+zone	Asia/Urumqi	1705276800000	21600000	GMT+06:00
+zone	Asia/Urumqi	1721001600000	21600000	GMT+06:00
+zone	Asia/Ust-Nera	1705276800000	36000000	Vladivostok Standard Time
+zone	Asia/Ust-Nera	1721001600000	36000000	Vladivostok Standard Time
+zone	Asia/Vientiane	1705276800000	25200000	Indochina Time
+zone	Asia/Vientiane	1721001600000	25200000	Indochina Time
+zone	Asia/Vladivostok	1705276800000	36000000	Vladivostok Standard Time
+zone	Asia/Vladivostok	1721001600000	36000000	Vladivostok Standard Time
+zone	Asia/Yakutsk	1705276800000	32400000	Yakutsk Standard Time
+zone	Asia/Yakutsk	1721001600000	32400000	Yakutsk Standard Time
+zone	Asia/Yangon	1705276800000	23400000	Myanmar Time
+zone	Asia/Yangon	1721001600000	23400000	Myanmar Time
+zone	Asia/Yekaterinburg	1705276800000	18000000	Yekaterinburg Standard Time
+zone	Asia/Yekaterinburg	1721001600000	18000000	Yekaterinburg Standard Time
+zone	Asia/Yerevan	1705276800000	14400000	Armenia Standard Time
+zone	Asia/Yerevan	1721001600000	14400000	Armenia Standard Time
+zone	Atlantic/Azores	1705276800000	-3600000	Azores Standard Time
+zone	Atlantic/Azores	1721001600000	0	Azores Summer Time
+zone	Atlantic/Bermuda	1705276800000	-14400000	Atlantic Standard Time
+zone	Atlantic/Bermuda	1721001600000	-10800000	Atlantic Daylight Time
+zone	Atlantic/Canary	1705276800000	0	Western European Standard Time
+zone	Atlantic/Canary	1721001600000	3600000	Western European Summer Time
+zone	Atlantic/Cape_Verde	1705276800000	-3600000	Cape Verde Standard Time
+zone	Atlantic/Cape_Verde	1721001600000	-3600000	Cape Verde Standard Time
+zone	Atlantic/Faeroe	1705276800000	0	Western European Standard Time
+zone	Atlantic/Faeroe	1721001600000	3600000	Western European Summer Time
+zone	Atlantic/Faroe	1705276800000	0	Western European Standard Time
+zone	Atlantic/Faroe	1721001600000	3600000	Western European Summer Time
+zone	Atlantic/Jan_Mayen	1705276800000	3600000	Central European Standard Time
+zone	Atlantic/Jan_Mayen	1721001600000	7200000	Central European Summer Time
+zone	Atlantic/Madeira	1705276800000	0	Western European Standard Time
+zone	Atlantic/Madeira	1721001600000	3600000	Western European Summer Time
+zone	Atlantic/Reykjavik	1705276800000	0	Greenwich Mean Time
+zone	Atlantic/Reykjavik	1721001600000	0	Greenwich Mean Time
+zone	Atlantic/South_Georgia	1705276800000	-7200000	South Georgia Time
+zone	Atlantic/South_Georgia	1721001600000	-7200000	South Georgia Time
+zone	Atlantic/St_Helena	1705276800000	0	Greenwich Mean Time
+zone	Atlantic/St_Helena	1721001600000	0	Greenwich Mean Time
+zone	Atlantic/Stanley	1705276800000	-10800000	Falkland Islands Standard Time
+zone	Atlantic/Stanley	1721001600000	-10800000	Falkland Islands Standard Time
+zone	Australia/ACT	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/ACT	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/Adelaide	1705276800000	37800000	Australian Central Daylight Time
+zone	Australia/Adelaide	1721001600000	34200000	Australian Central Standard Time
+zone	Australia/Brisbane	1705276800000	36000000	Australian Eastern Standard Time
+zone	Australia/Brisbane	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/Broken_Hill	1705276800000	37800000	Australian Central Daylight Time
+zone	Australia/Broken_Hill	1721001600000	34200000	Australian Central Standard Time
+zone	Australia/Canberra	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/Canberra	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/Currie	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/Currie	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/Darwin	1705276800000	34200000	Australian Central Standard Time
+zone	Australia/Darwin	1721001600000	34200000	Australian Central Standard Time
+zone	Australia/Eucla	1705276800000	31500000	Australian Central Western Standard Time
+zone	Australia/Eucla	1721001600000	31500000	Australian Central Western Standard Time
+zone	Australia/Hobart	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/Hobart	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/LHI	1705276800000	39600000	Lord Howe Daylight Time
+zone	Australia/LHI	1721001600000	37800000	Lord Howe Standard Time
+zone	Australia/Lindeman	1705276800000	36000000	Australian Eastern Standard Time
+zone	Australia/Lindeman	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/Lord_Howe	1705276800000	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	1721001600000	37800000	Lord Howe Standard Time
+zone	Australia/Melbourne	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/Melbourne	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/NSW	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/NSW	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/North	1705276800000	34200000	Australian Central Standard Time
+zone	Australia/North	1721001600000	34200000	Australian Central Standard Time
+zone	Australia/Perth	1705276800000	28800000	Australian Western Standard Time
+zone	Australia/Perth	1721001600000	28800000	Australian Western Standard Time
+zone	Australia/Queensland	1705276800000	36000000	Australian Eastern Standard Time
+zone	Australia/Queensland	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/South	1705276800000	37800000	Australian Central Daylight Time
+zone	Australia/South	1721001600000	34200000	Australian Central Standard Time
+zone	Australia/Sydney	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/Sydney	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/Tasmania	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/Tasmania	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/Victoria	1705276800000	39600000	Australian Eastern Daylight Time
+zone	Australia/Victoria	1721001600000	36000000	Australian Eastern Standard Time
+zone	Australia/West	1705276800000	28800000	Australian Western Standard Time
+zone	Australia/West	1721001600000	28800000	Australian Western Standard Time
+zone	Australia/Yancowinna	1705276800000	37800000	Australian Central Daylight Time
+zone	Australia/Yancowinna	1721001600000	34200000	Australian Central Standard Time
+zone	Brazil/Acre	1705276800000	-18000000	Acre Standard Time
+zone	Brazil/Acre	1721001600000	-18000000	Acre Standard Time
+zone	Brazil/DeNoronha	1705276800000	-7200000	Fernando de Noronha Standard Time
+zone	Brazil/DeNoronha	1721001600000	-7200000	Fernando de Noronha Standard Time
+zone	Brazil/East	1705276800000	-10800000	Brasilia Standard Time
+zone	Brazil/East	1721001600000	-10800000	Brasilia Standard Time
+zone	Brazil/West	1705276800000	-14400000	Amazon Standard Time
+zone	Brazil/West	1721001600000	-14400000	Amazon Standard Time
+zone	CET	1705276800000	3600000	Central European Standard Time
+zone	CET	1721001600000	7200000	Central European Summer Time
+zone	CST6CDT	1705276800000	-21600000	Central Standard Time
+zone	CST6CDT	1721001600000	-18000000	Central Daylight Time
+zone	Canada/Atlantic	1705276800000	-14400000	Atlantic Standard Time
+zone	Canada/Atlantic	1721001600000	-10800000	Atlantic Daylight Time
+zone	Canada/Central	1705276800000	-21600000	Central Standard Time
+zone	Canada/Central	1721001600000	-18000000	Central Daylight Time
+zone	Canada/Eastern	1705276800000	-18000000	Eastern Standard Time
+zone	Canada/Eastern	1721001600000	-14400000	Eastern Daylight Time
+zone	Canada/Mountain	1705276800000	-25200000	Mountain Standard Time
+zone	Canada/Mountain	1721001600000	-21600000	Mountain Daylight Time
+zone	Canada/Newfoundland	1705276800000	-12600000	Newfoundland Standard Time
+zone	Canada/Newfoundland	1721001600000	-9000000	Newfoundland Daylight Time
+zone	Canada/Pacific	1705276800000	-28800000	Pacific Standard Time
+zone	Canada/Pacific	1721001600000	-25200000	Pacific Daylight Time
+zone	Canada/Saskatchewan	1705276800000	-21600000	Central Standard Time
+zone	Canada/Saskatchewan	1721001600000	-21600000	Central Standard Time
+zone	Canada/Yukon	1705276800000	-25200000	Yukon Time
+zone	Canada/Yukon	1721001600000	-25200000	Yukon Time
+zone	Chile/Continental	1705276800000	-10800000	Chile Summer Time
+zone	Chile/Continental	1721001600000	-14400000	Chile Standard Time
+zone	Chile/EasterIsland	1705276800000	-18000000	Easter Island Summer Time
+zone	Chile/EasterIsland	1721001600000	-21600000	Easter Island Standard Time
+zone	Cuba	1705276800000	-18000000	Cuba Standard Time
+zone	Cuba	1721001600000	-14400000	Cuba Daylight Time
+zone	EET	1705276800000	7200000	Eastern European Standard Time
+zone	EET	1721001600000	10800000	Eastern European Summer Time
+zone	EST	1705276800000	-18000000	Eastern Standard Time
+zone	EST	1721001600000	-18000000	Eastern Standard Time
+zone	EST5EDT	1705276800000	-18000000	Eastern Standard Time
+zone	EST5EDT	1721001600000	-14400000	Eastern Daylight Time
+zone	Egypt	1705276800000	7200000	Eastern European Standard Time
+zone	Egypt	1721001600000	10800000	Eastern European Summer Time
+zone	Eire	1705276800000	0	Greenwich Mean Time
+zone	Eire	1721001600000	3600000	Irish Standard Time
+zone	Etc/GMT	1705276800000	0	Greenwich Mean Time
+zone	Etc/GMT	1721001600000	0	Greenwich Mean Time
+zone	Etc/GMT+0	1705276800000	0	Greenwich Mean Time
+zone	Etc/GMT+0	1721001600000	0	Greenwich Mean Time
+zone	Etc/GMT+1	1705276800000	-3600000	GMT-01:00
+zone	Etc/GMT+1	1721001600000	-3600000	GMT-01:00
+zone	Etc/GMT+10	1705276800000	-36000000	GMT-10:00
+zone	Etc/GMT+10	1721001600000	-36000000	GMT-10:00
+zone	Etc/GMT+11	1705276800000	-39600000	GMT-11:00
+zone	Etc/GMT+11	1721001600000	-39600000	GMT-11:00
+zone	Etc/GMT+12	1705276800000	-43200000	GMT-12:00
+zone	Etc/GMT+12	1721001600000	-43200000	GMT-12:00
+zone	Etc/GMT+2	1705276800000	-7200000	GMT-02:00
+zone	Etc/GMT+2	1721001600000	-7200000	GMT-02:00
+zone	Etc/GMT+3	1705276800000	-10800000	GMT-03:00
+zone	Etc/GMT+3	1721001600000	-10800000	GMT-03:00
+zone	Etc/GMT+4	1705276800000	-14400000	GMT-04:00
+zone	Etc/GMT+4	1721001600000	-14400000	GMT-04:00
+zone	Etc/GMT+5	1705276800000	-18000000	GMT-05:00
+zone	Etc/GMT+5	1721001600000	-18000000	GMT-05:00
+zone	Etc/GMT+6	1705276800000	-21600000	GMT-06:00
+zone	Etc/GMT+6	1721001600000	-21600000	GMT-06:00
+zone	Etc/GMT+7	1705276800000	-25200000	GMT-07:00
+zone	Etc/GMT+7	1721001600000	-25200000	GMT-07:00
+zone	Etc/GMT+8	1705276800000	-28800000	GMT-08:00
+zone	Etc/GMT+8	1721001600000	-28800000	GMT-08:00
+zone	Etc/GMT+9	1705276800000	-32400000	GMT-09:00
+zone	Etc/GMT+9	1721001600000	-32400000	GMT-09:00
+zone	Etc/GMT-0	1705276800000	0	Greenwich Mean Time
+zone	Etc/GMT-0	1721001600000	0	Greenwich Mean Time
+zone	Etc/GMT-1	1705276800000	3600000	GMT+01:00
+zone	Etc/GMT-1	1721001600000	3600000	GMT+01:00
+zone	Etc/GMT-10	1705276800000	36000000	GMT+10:00
+zone	Etc/GMT-10	1721001600000	36000000	GMT+10:00
+zone	Etc/GMT-11	1705276800000	39600000	GMT+11:00
+zone	Etc/GMT-11	1721001600000	39600000	GMT+11:00
+zone	Etc/GMT-12	1705276800000	43200000	GMT+12:00
+zone	Etc/GMT-12	1721001600000	43200000	GMT+12:00
+zone	Etc/GMT-13	1705276800000	46800000	GMT+13:00
+zone	Etc/GMT-13	1721001600000	46800000	GMT+13:00
+zone	Etc/GMT-14	1705276800000	50400000	GMT+14:00
+zone	Etc/GMT-14	1721001600000	50400000	GMT+14:00
+zone	Etc/GMT-2	1705276800000	7200000	GMT+02:00
+zone	Etc/GMT-2	1721001600000	7200000	GMT+02:00
+zone	Etc/GMT-3	1705276800000	10800000	GMT+03:00
+zone	Etc/GMT-3	1721001600000	10800000	GMT+03:00
+zone	Etc/GMT-4	1705276800000	14400000	GMT+04:00
+zone	Etc/GMT-4	1721001600000	14400000	GMT+04:00
+zone	Etc/GMT-5	1705276800000	18000000	GMT+05:00
+zone	Etc/GMT-5	1721001600000	18000000	GMT+05:00
+zone	Etc/GMT-6	1705276800000	21600000	GMT+06:00
+zone	Etc/GMT-6	1721001600000	21600000	GMT+06:00
+zone	Etc/GMT-7	1705276800000	25200000	GMT+07:00
+zone	Etc/GMT-7	1721001600000	25200000	GMT+07:00
+zone	Etc/GMT-8	1705276800000	28800000	GMT+08:00
+zone	Etc/GMT-8	1721001600000	28800000	GMT+08:00
+zone	Etc/GMT-9	1705276800000	32400000	GMT+09:00
+zone	Etc/GMT-9	1721001600000	32400000	GMT+09:00
+zone	Etc/GMT0	1705276800000	0	Greenwich Mean Time
+zone	Etc/GMT0	1721001600000	0	Greenwich Mean Time
+zone	Etc/Greenwich	1705276800000	0	Greenwich Mean Time
+zone	Etc/Greenwich	1721001600000	0	Greenwich Mean Time
+zone	Etc/UCT	1705276800000	0	Coordinated Universal Time
+zone	Etc/UCT	1721001600000	0	Coordinated Universal Time
+zone	Etc/UTC	1705276800000	0	Coordinated Universal Time
+zone	Etc/UTC	1721001600000	0	Coordinated Universal Time
+zone	Etc/Universal	1705276800000	0	Coordinated Universal Time
+zone	Etc/Universal	1721001600000	0	Coordinated Universal Time
+zone	Etc/Zulu	1705276800000	0	Coordinated Universal Time
+zone	Etc/Zulu	1721001600000	0	Coordinated Universal Time
+zone	Europe/Amsterdam	1705276800000	3600000	Central European Standard Time
+zone	Europe/Amsterdam	1721001600000	7200000	Central European Summer Time
+zone	Europe/Andorra	1705276800000	3600000	Central European Standard Time
+zone	Europe/Andorra	1721001600000	7200000	Central European Summer Time
+zone	Europe/Astrakhan	1705276800000	14400000	Samara Standard Time
+zone	Europe/Astrakhan	1721001600000	14400000	Samara Standard Time
+zone	Europe/Athens	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Athens	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Belfast	1705276800000	0	Greenwich Mean Time
+zone	Europe/Belfast	1721001600000	3600000	British Summer Time
+zone	Europe/Belgrade	1705276800000	3600000	Central European Standard Time
+zone	Europe/Belgrade	1721001600000	7200000	Central European Summer Time
+zone	Europe/Berlin	1705276800000	3600000	Central European Standard Time
+zone	Europe/Berlin	1721001600000	7200000	Central European Summer Time
+zone	Europe/Bratislava	1705276800000	3600000	Central European Standard Time
+zone	Europe/Bratislava	1721001600000	7200000	Central European Summer Time
+zone	Europe/Brussels	1705276800000	3600000	Central European Standard Time
+zone	Europe/Brussels	1721001600000	7200000	Central European Summer Time
+zone	Europe/Bucharest	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Bucharest	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Budapest	1705276800000	3600000	Central European Standard Time
+zone	Europe/Budapest	1721001600000	7200000	Central European Summer Time
+zone	Europe/Busingen	1705276800000	3600000	Central European Standard Time
+zone	Europe/Busingen	1721001600000	7200000	Central European Summer Time
+zone	Europe/Chisinau	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Chisinau	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Copenhagen	1705276800000	3600000	Central European Standard Time
+zone	Europe/Copenhagen	1721001600000	7200000	Central European Summer Time
+zone	Europe/Dublin	1705276800000	0	Greenwich Mean Time
+zone	Europe/Dublin	1721001600000	3600000	Irish Standard Time
+zone	Europe/Gibraltar	1705276800000	3600000	Central European Standard Time
+zone	Europe/Gibraltar	1721001600000	7200000	Central European Summer Time
+zone	Europe/Guernsey	1705276800000	0	Greenwich Mean Time
+zone	Europe/Guernsey	1721001600000	3600000	GMT+01:00
+zone	Europe/Helsinki	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Helsinki	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Isle_of_Man	1705276800000	0	Greenwich Mean Time
+zone	Europe/Isle_of_Man	1721001600000	3600000	GMT+01:00
+zone	Europe/Istanbul	1705276800000	10800000	Türkiye Standard Time
+zone	Europe/Istanbul	1721001600000	10800000	Türkiye Standard Time
+zone	Europe/Jersey	1705276800000	0	Greenwich Mean Time
+zone	Europe/Jersey	1721001600000	3600000	GMT+01:00
+zone	Europe/Kaliningrad	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Kaliningrad	1721001600000	7200000	Eastern European Standard Time
+zone	Europe/Kiev	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Kiev	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Kirov	1705276800000	10800000	Moscow Standard Time
+zone	Europe/Kirov	1721001600000	10800000	Moscow Standard Time
+zone	Europe/Kyiv	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Kyiv	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Lisbon	1705276800000	0	Western European Standard Time
+zone	Europe/Lisbon	1721001600000	3600000	Western European Summer Time
+zone	Europe/Ljubljana	1705276800000	3600000	Central European Standard Time
+zone	Europe/Ljubljana	1721001600000	7200000	Central European Summer Time
+zone	Europe/London	1705276800000	0	Greenwich Mean Time
+zone	Europe/London	1721001600000	3600000	British Summer Time
+zone	Europe/Luxembourg	1705276800000	3600000	Central European Standard Time
+zone	Europe/Luxembourg	1721001600000	7200000	Central European Summer Time
+zone	Europe/Madrid	1705276800000	3600000	Central European Standard Time
+zone	Europe/Madrid	1721001600000	7200000	Central European Summer Time
+zone	Europe/Malta	1705276800000	3600000	Central European Standard Time
+zone	Europe/Malta	1721001600000	7200000	Central European Summer Time
+zone	Europe/Mariehamn	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Mariehamn	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Minsk	1705276800000	10800000	Moscow Standard Time
+zone	Europe/Minsk	1721001600000	10800000	Moscow Standard Time
+zone	Europe/Monaco	1705276800000	3600000	Central European Standard Time
+zone	Europe/Monaco	1721001600000	7200000	Central European Summer Time
+zone	Europe/Moscow	1705276800000	10800000	Moscow Standard Time
+zone	Europe/Moscow	1721001600000	10800000	Moscow Standard Time
+zone	Europe/Nicosia	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Nicosia	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Oslo	1705276800000	3600000	Central European Standard Time
+zone	Europe/Oslo	1721001600000	7200000	Central European Summer Time
+zone	Europe/Paris	1705276800000	3600000	Central European Standard Time
+zone	Europe/Paris	1721001600000	7200000	Central European Summer Time
+zone	Europe/Podgorica	1705276800000	3600000	Central European Standard Time
+zone	Europe/Podgorica	1721001600000	7200000	Central European Summer Time
+zone	Europe/Prague	1705276800000	3600000	Central European Standard Time
+zone	Europe/Prague	1721001600000	7200000	Central European Summer Time
+zone	Europe/Riga	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Riga	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Rome	1705276800000	3600000	Central European Standard Time
+zone	Europe/Rome	1721001600000	7200000	Central European Summer Time
+zone	Europe/Samara	1705276800000	14400000	Samara Standard Time
+zone	Europe/Samara	1721001600000	14400000	Samara Standard Time
+zone	Europe/San_Marino	1705276800000	3600000	Central European Standard Time
+zone	Europe/San_Marino	1721001600000	7200000	Central European Summer Time
+zone	Europe/Sarajevo	1705276800000	3600000	Central European Standard Time
+zone	Europe/Sarajevo	1721001600000	7200000	Central European Summer Time
+zone	Europe/Saratov	1705276800000	14400000	Samara Standard Time
+zone	Europe/Saratov	1721001600000	14400000	Samara Standard Time
+zone	Europe/Simferopol	1705276800000	10800000	Moscow Standard Time
+zone	Europe/Simferopol	1721001600000	10800000	Moscow Standard Time
+zone	Europe/Skopje	1705276800000	3600000	Central European Standard Time
+zone	Europe/Skopje	1721001600000	7200000	Central European Summer Time
+zone	Europe/Sofia	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Sofia	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Stockholm	1705276800000	3600000	Central European Standard Time
+zone	Europe/Stockholm	1721001600000	7200000	Central European Summer Time
+zone	Europe/Tallinn	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Tallinn	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Tirane	1705276800000	3600000	Central European Standard Time
+zone	Europe/Tirane	1721001600000	7200000	Central European Summer Time
+zone	Europe/Tiraspol	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Tiraspol	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Ulyanovsk	1705276800000	14400000	Samara Standard Time
+zone	Europe/Ulyanovsk	1721001600000	14400000	Samara Standard Time
+zone	Europe/Uzhgorod	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Uzhgorod	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Vaduz	1705276800000	3600000	Central European Standard Time
+zone	Europe/Vaduz	1721001600000	7200000	Central European Summer Time
+zone	Europe/Vatican	1705276800000	3600000	Central European Standard Time
+zone	Europe/Vatican	1721001600000	7200000	Central European Summer Time
+zone	Europe/Vienna	1705276800000	3600000	Central European Standard Time
+zone	Europe/Vienna	1721001600000	7200000	Central European Summer Time
+zone	Europe/Vilnius	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Vilnius	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Volgograd	1705276800000	10800000	Moscow Standard Time
+zone	Europe/Volgograd	1721001600000	10800000	Moscow Standard Time
+zone	Europe/Warsaw	1705276800000	3600000	Central European Standard Time
+zone	Europe/Warsaw	1721001600000	7200000	Central European Summer Time
+zone	Europe/Zagreb	1705276800000	3600000	Central European Standard Time
+zone	Europe/Zagreb	1721001600000	7200000	Central European Summer Time
+zone	Europe/Zaporozhye	1705276800000	7200000	Eastern European Standard Time
+zone	Europe/Zaporozhye	1721001600000	10800000	Eastern European Summer Time
+zone	Europe/Zurich	1705276800000	3600000	Central European Standard Time
+zone	Europe/Zurich	1721001600000	7200000	Central European Summer Time
+zone	Factory	1705276800000	0	GMT+00:00
+zone	Factory	1721001600000	0	GMT+00:00
+zone	GB	1705276800000	0	Greenwich Mean Time
+zone	GB	1721001600000	3600000	British Summer Time
+zone	GB-Eire	1705276800000	0	Greenwich Mean Time
+zone	GB-Eire	1721001600000	3600000	British Summer Time
+zone	GMT	1705276800000	0	Greenwich Mean Time
+zone	GMT	1721001600000	0	Greenwich Mean Time
+zone	GMT+0	1705276800000	0	Greenwich Mean Time
+zone	GMT+0	1721001600000	0	Greenwich Mean Time
+zone	GMT-0	1705276800000	0	Greenwich Mean Time
+zone	GMT-0	1721001600000	0	Greenwich Mean Time
+zone	GMT0	1705276800000	0	Greenwich Mean Time
+zone	GMT0	1721001600000	0	Greenwich Mean Time
+zone	Greenwich	1705276800000	0	Greenwich Mean Time
+zone	Greenwich	1721001600000	0	Greenwich Mean Time
+zone	HST	1705276800000	-36000000	Hawaii-Aleutian Standard Time
+zone	HST	1721001600000	-36000000	Hawaii-Aleutian Standard Time
+zone	Hongkong	1705276800000	28800000	Hong Kong Standard Time
+zone	Hongkong	1721001600000	28800000	Hong Kong Standard Time
+zone	Iceland	1705276800000	0	Greenwich Mean Time
+zone	Iceland	1721001600000	0	Greenwich Mean Time
+zone	Indian/Antananarivo	1705276800000	10800000	East Africa Time
+zone	Indian/Antananarivo	1721001600000	10800000	East Africa Time
+zone	Indian/Chagos	1705276800000	21600000	Indian Ocean Time
+zone	Indian/Chagos	1721001600000	21600000	Indian Ocean Time
+zone	Indian/Christmas	1705276800000	25200000	Christmas Island Time
+zone	Indian/Christmas	1721001600000	25200000	Christmas Island Time
+zone	Indian/Cocos	1705276800000	23400000	Cocos Islands Time
+zone	Indian/Cocos	1721001600000	23400000	Cocos Islands Time
+zone	Indian/Comoro	1705276800000	10800000	East Africa Time
+zone	Indian/Comoro	1721001600000	10800000	East Africa Time
+zone	Indian/Kerguelen	1705276800000	18000000	French Southern & Antarctic Time
+zone	Indian/Kerguelen	1721001600000	18000000	French Southern & Antarctic Time
+zone	Indian/Mahe	1705276800000	14400000	Seychelles Time
+zone	Indian/Mahe	1721001600000	14400000	Seychelles Time
+zone	Indian/Maldives	1705276800000	18000000	Maldives Time
+zone	Indian/Maldives	1721001600000	18000000	Maldives Time
+zone	Indian/Mauritius	1705276800000	14400000	Mauritius Standard Time
+zone	Indian/Mauritius	1721001600000	14400000	Mauritius Standard Time
+zone	Indian/Mayotte	1705276800000	10800000	East Africa Time
+zone	Indian/Mayotte	1721001600000	10800000	East Africa Time
+zone	Indian/Reunion	1705276800000	14400000	Réunion Time
+zone	Indian/Reunion	1721001600000	14400000	Réunion Time
+zone	Iran	1705276800000	12600000	Iran Standard Time
+zone	Iran	1721001600000	12600000	Iran Standard Time
+zone	Israel	1705276800000	7200000	Israel Standard Time
+zone	Israel	1721001600000	10800000	Israel Daylight Time
+zone	Jamaica	1705276800000	-18000000	Eastern Standard Time
+zone	Jamaica	1721001600000	-18000000	Eastern Standard Time
+zone	Japan	1705276800000	32400000	Japan Standard Time
+zone	Japan	1721001600000	32400000	Japan Standard Time
+zone	Kwajalein	1705276800000	43200000	Marshall Islands Time
+zone	Kwajalein	1721001600000	43200000	Marshall Islands Time
+zone	Libya	1705276800000	7200000	Eastern European Standard Time
+zone	Libya	1721001600000	7200000	Eastern European Standard Time
+zone	MET	1705276800000	3600000	Central European Standard Time
+zone	MET	1721001600000	7200000	Central European Summer Time
+zone	MST	1705276800000	-25200000	Mountain Standard Time
+zone	MST	1721001600000	-25200000	Mountain Standard Time
+zone	MST7MDT	1705276800000	-25200000	Mountain Standard Time
+zone	MST7MDT	1721001600000	-21600000	Mountain Daylight Time
+zone	Mexico/BajaNorte	1705276800000	-28800000	Pacific Standard Time
+zone	Mexico/BajaNorte	1721001600000	-25200000	Pacific Daylight Time
+zone	Mexico/BajaSur	1705276800000	-25200000	Mexican Pacific Standard Time
+zone	Mexico/BajaSur	1721001600000	-25200000	Mexican Pacific Standard Time
+zone	Mexico/General	1705276800000	-21600000	Central Standard Time
+zone	Mexico/General	1721001600000	-21600000	Central Standard Time
+zone	NZ	1705276800000	46800000	New Zealand Daylight Time
+zone	NZ	1721001600000	43200000	New Zealand Standard Time
+zone	NZ-CHAT	1705276800000	49500000	Chatham Daylight Time
+zone	NZ-CHAT	1721001600000	45900000	Chatham Standard Time
+zone	Navajo	1705276800000	-25200000	Mountain Standard Time
+zone	Navajo	1721001600000	-21600000	Mountain Daylight Time
+zone	PRC	1705276800000	28800000	China Standard Time
+zone	PRC	1721001600000	28800000	China Standard Time
+zone	PST8PDT	1705276800000	-28800000	Pacific Standard Time
+zone	PST8PDT	1721001600000	-25200000	Pacific Daylight Time
+zone	Pacific/Apia	1705276800000	46800000	Samoa Standard Time
+zone	Pacific/Apia	1721001600000	46800000	Samoa Standard Time
+zone	Pacific/Auckland	1705276800000	46800000	New Zealand Daylight Time
+zone	Pacific/Auckland	1721001600000	43200000	New Zealand Standard Time
+zone	Pacific/Bougainville	1705276800000	39600000	GMT+11:00
+zone	Pacific/Bougainville	1721001600000	39600000	GMT+11:00
+zone	Pacific/Chatham	1705276800000	49500000	Chatham Daylight Time
+zone	Pacific/Chatham	1721001600000	45900000	Chatham Standard Time
+zone	Pacific/Chuuk	1705276800000	36000000	Chuuk Time
+zone	Pacific/Chuuk	1721001600000	36000000	Chuuk Time
+zone	Pacific/Easter	1705276800000	-18000000	Easter Island Summer Time
+zone	Pacific/Easter	1721001600000	-21600000	Easter Island Standard Time
+zone	Pacific/Efate	1705276800000	39600000	Vanuatu Standard Time
+zone	Pacific/Efate	1721001600000	39600000	Vanuatu Standard Time
+zone	Pacific/Enderbury	1705276800000	46800000	Phoenix Islands Time
+zone	Pacific/Enderbury	1721001600000	46800000	Phoenix Islands Time
+zone	Pacific/Fakaofo	1705276800000	46800000	Tokelau Time
+zone	Pacific/Fakaofo	1721001600000	46800000	Tokelau Time
+zone	Pacific/Fiji	1705276800000	43200000	Fiji Standard Time
+zone	Pacific/Fiji	1721001600000	43200000	Fiji Standard Time
+zone	Pacific/Funafuti	1705276800000	43200000	Tuvalu Time
+zone	Pacific/Funafuti	1721001600000	43200000	Tuvalu Time
+zone	Pacific/Galapagos	1705276800000	-21600000	Galapagos Time
+zone	Pacific/Galapagos	1721001600000	-21600000	Galapagos Time
+zone	Pacific/Gambier	1705276800000	-32400000	Gambier Time
+zone	Pacific/Gambier	1721001600000	-32400000	Gambier Time
+zone	Pacific/Guadalcanal	1705276800000	39600000	Solomon Islands Time
+zone	Pacific/Guadalcanal	1721001600000	39600000	Solomon Islands Time
+zone	Pacific/Guam	1705276800000	36000000	Chamorro Standard Time
+zone	Pacific/Guam	1721001600000	36000000	Chamorro Standard Time
+zone	Pacific/Honolulu	1705276800000	-36000000	Hawaii-Aleutian Standard Time
+zone	Pacific/Honolulu	1721001600000	-36000000	Hawaii-Aleutian Standard Time
+zone	Pacific/Johnston	1705276800000	-36000000	Hawaii-Aleutian Standard Time
+zone	Pacific/Johnston	1721001600000	-36000000	Hawaii-Aleutian Standard Time
+zone	Pacific/Kanton	1705276800000	46800000	Phoenix Islands Time
+zone	Pacific/Kanton	1721001600000	46800000	Phoenix Islands Time
+zone	Pacific/Kiritimati	1705276800000	50400000	Line Islands Time
+zone	Pacific/Kiritimati	1721001600000	50400000	Line Islands Time
+zone	Pacific/Kosrae	1705276800000	39600000	Kosrae Time
+zone	Pacific/Kosrae	1721001600000	39600000	Kosrae Time
+zone	Pacific/Kwajalein	1705276800000	43200000	Marshall Islands Time
+zone	Pacific/Kwajalein	1721001600000	43200000	Marshall Islands Time
+zone	Pacific/Majuro	1705276800000	43200000	Marshall Islands Time
+zone	Pacific/Majuro	1721001600000	43200000	Marshall Islands Time
+zone	Pacific/Marquesas	1705276800000	-34200000	Marquesas Time
+zone	Pacific/Marquesas	1721001600000	-34200000	Marquesas Time
+zone	Pacific/Midway	1705276800000	-39600000	American Samoa Standard Time
+zone	Pacific/Midway	1721001600000	-39600000	American Samoa Standard Time
+zone	Pacific/Nauru	1705276800000	43200000	Nauru Time
+zone	Pacific/Nauru	1721001600000	43200000	Nauru Time
+zone	Pacific/Niue	1705276800000	-39600000	Niue Time
+zone	Pacific/Niue	1721001600000	-39600000	Niue Time
+zone	Pacific/Norfolk	1705276800000	43200000	Norfolk Island Daylight Time
+zone	Pacific/Norfolk	1721001600000	39600000	Norfolk Island Standard Time
+zone	Pacific/Noumea	1705276800000	39600000	New Caledonia Standard Time
+zone	Pacific/Noumea	1721001600000	39600000	New Caledonia Standard Time
+zone	Pacific/Pago_Pago	1705276800000	-39600000	American Samoa Standard Time
+zone	Pacific/Pago_Pago	1721001600000	-39600000	American Samoa Standard Time
+zone	Pacific/Palau	1705276800000	32400000	Palau Time
+zone	Pacific/Palau	1721001600000	32400000	Palau Time
+zone	Pacific/Pitcairn	1705276800000	-28800000	Pitcairn Time
+zone	Pacific/Pitcairn	1721001600000	-28800000	Pitcairn Time
+zone	Pacific/Pohnpei	1705276800000	39600000	Pohnpei Time
+zone	Pacific/Pohnpei	1721001600000	39600000	Pohnpei Time
+zone	Pacific/Ponape	1705276800000	39600000	Pohnpei Time
+zone	Pacific/Ponape	1721001600000	39600000	Pohnpei Time
+zone	Pacific/Port_Moresby	1705276800000	36000000	Papua New Guinea Time
+zone	Pacific/Port_Moresby	1721001600000	36000000	Papua New Guinea Time
+zone	Pacific/Rarotonga	1705276800000	-36000000	Cook Islands Standard Time
+zone	Pacific/Rarotonga	1721001600000	-36000000	Cook Islands Standard Time
+zone	Pacific/Saipan	1705276800000	36000000	Chamorro Standard Time
+zone	Pacific/Saipan	1721001600000	36000000	Chamorro Standard Time
+zone	Pacific/Samoa	1705276800000	-39600000	American Samoa Standard Time
+zone	Pacific/Samoa	1721001600000	-39600000	American Samoa Standard Time
+zone	Pacific/Tahiti	1705276800000	-36000000	Tahiti Time
+zone	Pacific/Tahiti	1721001600000	-36000000	Tahiti Time
+zone	Pacific/Tarawa	1705276800000	43200000	Gilbert Islands Time
+zone	Pacific/Tarawa	1721001600000	43200000	Gilbert Islands Time
+zone	Pacific/Tongatapu	1705276800000	46800000	Tonga Standard Time
+zone	Pacific/Tongatapu	1721001600000	46800000	Tonga Standard Time
+zone	Pacific/Truk	1705276800000	36000000	Chuuk Time
+zone	Pacific/Truk	1721001600000	36000000	Chuuk Time
+zone	Pacific/Wake	1705276800000	43200000	Wake Island Time
+zone	Pacific/Wake	1721001600000	43200000	Wake Island Time
+zone	Pacific/Wallis	1705276800000	43200000	Wallis & Futuna Time
+zone	Pacific/Wallis	1721001600000	43200000	Wallis & Futuna Time
+zone	Pacific/Yap	1705276800000	36000000	Chuuk Time
+zone	Pacific/Yap	1721001600000	36000000	Chuuk Time
+zone	Poland	1705276800000	3600000	Central European Standard Time
+zone	Poland	1721001600000	7200000	Central European Summer Time
+zone	Portugal	1705276800000	0	Western European Standard Time
+zone	Portugal	1721001600000	3600000	Western European Summer Time
+zone	ROC	1705276800000	28800000	Taiwan Standard Time
+zone	ROC	1721001600000	28800000	Taiwan Standard Time
+zone	ROK	1705276800000	32400000	Korean Standard Time
+zone	ROK	1721001600000	32400000	Korean Standard Time
+zone	Singapore	1705276800000	28800000	Singapore Standard Time
+zone	Singapore	1721001600000	28800000	Singapore Standard Time
+zone	Turkey	1705276800000	10800000	Türkiye Standard Time
+zone	Turkey	1721001600000	10800000	Türkiye Standard Time
+zone	UCT	1705276800000	0	Coordinated Universal Time
+zone	UCT	1721001600000	0	Coordinated Universal Time
+zone	US/Alaska	1705276800000	-32400000	Alaska Standard Time
+zone	US/Alaska	1721001600000	-28800000	Alaska Daylight Time
+zone	US/Aleutian	1705276800000	-36000000	Hawaii-Aleutian Standard Time
+zone	US/Aleutian	1721001600000	-32400000	Hawaii-Aleutian Daylight Time
+zone	US/Arizona	1705276800000	-25200000	Mountain Standard Time
+zone	US/Arizona	1721001600000	-25200000	Mountain Standard Time
+zone	US/Central	1705276800000	-21600000	Central Standard Time
+zone	US/Central	1721001600000	-18000000	Central Daylight Time
+zone	US/East-Indiana	1705276800000	-18000000	Eastern Standard Time
+zone	US/East-Indiana	1721001600000	-14400000	Eastern Daylight Time
+zone	US/Eastern	1705276800000	-18000000	Eastern Standard Time
+zone	US/Eastern	1721001600000	-14400000	Eastern Daylight Time
+zone	US/Hawaii	1705276800000	-36000000	Hawaii-Aleutian Standard Time
+zone	US/Hawaii	1721001600000	-36000000	Hawaii-Aleutian Standard Time
+zone	US/Indiana-Starke	1705276800000	-21600000	Central Standard Time
+zone	US/Indiana-Starke	1721001600000	-18000000	Central Daylight Time
+zone	US/Michigan	1705276800000	-18000000	Eastern Standard Time
+zone	US/Michigan	1721001600000	-14400000	Eastern Daylight Time
+zone	US/Mountain	1705276800000	-25200000	Mountain Standard Time
+zone	US/Mountain	1721001600000	-21600000	Mountain Daylight Time
+zone	US/Pacific	1705276800000	-28800000	Pacific Standard Time
+zone	US/Pacific	1721001600000	-25200000	Pacific Daylight Time
+zone	US/Samoa	1705276800000	-39600000	American Samoa Standard Time
+zone	US/Samoa	1721001600000	-39600000	American Samoa Standard Time
+zone	UTC	1705276800000	0	Coordinated Universal Time
+zone	UTC	1721001600000	0	Coordinated Universal Time
+zone	Universal	1705276800000	0	Coordinated Universal Time
+zone	Universal	1721001600000	0	Coordinated Universal Time
+zone	W-SU	1705276800000	10800000	Moscow Standard Time
+zone	W-SU	1721001600000	10800000	Moscow Standard Time
+zone	WET	1705276800000	0	Western European Standard Time
+zone	WET	1721001600000	3600000	Western European Summer Time
+zone	Zulu	1705276800000	0	Coordinated Universal Time
+zone	Zulu	1721001600000	0	Coordinated Universal Time
+zone	Europe/Madrid	-1	3600000	Central European Standard Time
+zone	Europe/Madrid	0	3600000	Central European Standard Time
+zone	Europe/Madrid	999	3600000	Central European Standard Time
+zone	Europe/Madrid	-8600000000000000	-884000	Central European Standard Time
+zone	Europe/Madrid	8600000000000000	3600000	Central European Standard Time
+zone	Europe/Madrid	-60000000000000	-884000	Central European Summer Time
+zone	Europe/Madrid	-2300000000000	-884000	Central European Standard Time
+zone	Europe/Madrid	-1000000000000	3600000	Central European Summer Time
+zone	Europe/Madrid	4100000000000	3600000	Central European Standard Time
+zone	Europe/Madrid	100000000000000	3600000	Central European Standard Time
+zone	Europe/Madrid	481078799999	3600000	Central European Standard Time
+zone	Europe/Madrid	481078800000	7200000	Central European Summer Time
+utc	Europe/Madrid	481071600001	481068000001
+utc	Europe/Madrid	481072500001	481068900001
+utc	Europe/Madrid	481073400001	481069800001
+utc	Europe/Madrid	481074300001	481070700001
+utc	Europe/Madrid	481075200001	481071600001
+utc	Europe/Madrid	481076100001	481072500001
+utc	Europe/Madrid	481077000001	481073400001
+utc	Europe/Madrid	481077900001	481074300001
+utc	Europe/Madrid	481078800001	481075200001
+utc	Europe/Madrid	481079700001	481076100001
+utc	Europe/Madrid	481080600001	481077000001
+utc	Europe/Madrid	481081500001	481077900001
+utc	Europe/Madrid	481082400001	481078800001
+utc	Europe/Madrid	481083300001	481079700001
+utc	Europe/Madrid	481084200001	481080600001
+utc	Europe/Madrid	481085100001	481081500001
+utc	Europe/Madrid	481086000001	481078800001
+utc	Europe/Madrid	481086900001	481079700001
+utc	Europe/Madrid	481087800001	481080600001
+utc	Europe/Madrid	481088700001	481081500001
+utc	Europe/Madrid	481089600001	481082400001
+utc	Europe/Madrid	481090500001	481083300001
+utc	Europe/Madrid	481091400001	481084200001
+utc	Europe/Madrid	481092300001	481085100001
+utc	Europe/Madrid	481093200001	481086000001
+zone	Europe/Madrid	496803599999	7200000	Central European Summer Time
+zone	Europe/Madrid	496803600000	3600000	Central European Standard Time
+utc	Europe/Madrid	496800000001	496792800001
+utc	Europe/Madrid	496800900001	496793700001
+utc	Europe/Madrid	496801800001	496794600001
+utc	Europe/Madrid	496802700001	496795500001
+utc	Europe/Madrid	496803600001	496796400001
+utc	Europe/Madrid	496804500001	496797300001
+utc	Europe/Madrid	496805400001	496798200001
+utc	Europe/Madrid	496806300001	496799100001
+utc	Europe/Madrid	496807200001	496800000001
+utc	Europe/Madrid	496808100001	496800900001
+utc	Europe/Madrid	496809000001	496801800001
+utc	Europe/Madrid	496809900001	496802700001
+utc	Europe/Madrid	496810800001	496807200001
+utc	Europe/Madrid	496811700001	496808100001
+utc	Europe/Madrid	496812600001	496809000001
+utc	Europe/Madrid	496813500001	496809900001
+utc	Europe/Madrid	496814400001	496810800001
+utc	Europe/Madrid	496815300001	496811700001
+utc	Europe/Madrid	496816200001	496812600001
+utc	Europe/Madrid	496817100001	496813500001
+utc	Europe/Madrid	496818000001	496814400001
+utc	Europe/Madrid	496818900001	496815300001
+utc	Europe/Madrid	496819800001	496816200001
+utc	Europe/Madrid	496820700001	496817100001
+utc	Europe/Madrid	496821600001	496818000001
+zone	Europe/Madrid	1301187599999	3600000	Central European Standard Time
+zone	Europe/Madrid	1301187600000	7200000	Central European Summer Time
+utc	Europe/Madrid	1301180400001	1301176800001
+utc	Europe/Madrid	1301181300001	1301177700001
+utc	Europe/Madrid	1301182200001	1301178600001
+utc	Europe/Madrid	1301183100001	1301179500001
+utc	Europe/Madrid	1301184000001	1301180400001
+utc	Europe/Madrid	1301184900001	1301181300001
+utc	Europe/Madrid	1301185800001	1301182200001
+utc	Europe/Madrid	1301186700001	1301183100001
+utc	Europe/Madrid	1301187600001	1301184000001
+utc	Europe/Madrid	1301188500001	1301184900001
+utc	Europe/Madrid	1301189400001	1301185800001
+utc	Europe/Madrid	1301190300001	1301186700001
+utc	Europe/Madrid	1301191200001	1301187600001
+utc	Europe/Madrid	1301192100001	1301188500001
+utc	Europe/Madrid	1301193000001	1301189400001
+utc	Europe/Madrid	1301193900001	1301190300001
+utc	Europe/Madrid	1301194800001	1301187600001
+utc	Europe/Madrid	1301195700001	1301188500001
+utc	Europe/Madrid	1301196600001	1301189400001
+utc	Europe/Madrid	1301197500001	1301190300001
+utc	Europe/Madrid	1301198400001	1301191200001
+utc	Europe/Madrid	1301199300001	1301192100001
+utc	Europe/Madrid	1301200200001	1301193000001
+utc	Europe/Madrid	1301201100001	1301193900001
+utc	Europe/Madrid	1301202000001	1301194800001
+zone	Europe/Madrid	1319936399999	7200000	Central European Summer Time
+zone	Europe/Madrid	1319936400000	3600000	Central European Standard Time
+utc	Europe/Madrid	1319932800001	1319925600001
+utc	Europe/Madrid	1319933700001	1319926500001
+utc	Europe/Madrid	1319934600001	1319927400001
+utc	Europe/Madrid	1319935500001	1319928300001
+utc	Europe/Madrid	1319936400001	1319929200001
+utc	Europe/Madrid	1319937300001	1319930100001
+utc	Europe/Madrid	1319938200001	1319931000001
+utc	Europe/Madrid	1319939100001	1319931900001
+utc	Europe/Madrid	1319940000001	1319932800001
+utc	Europe/Madrid	1319940900001	1319933700001
+utc	Europe/Madrid	1319941800001	1319934600001
+utc	Europe/Madrid	1319942700001	1319935500001
+utc	Europe/Madrid	1319943600001	1319940000001
+utc	Europe/Madrid	1319944500001	1319940900001
+utc	Europe/Madrid	1319945400001	1319941800001
+utc	Europe/Madrid	1319946300001	1319942700001
+utc	Europe/Madrid	1319947200001	1319943600001
+utc	Europe/Madrid	1319948100001	1319944500001
+utc	Europe/Madrid	1319949000001	1319945400001
+utc	Europe/Madrid	1319949900001	1319946300001
+utc	Europe/Madrid	1319950800001	1319947200001
+utc	Europe/Madrid	1319951700001	1319948100001
+utc	Europe/Madrid	1319952600001	1319949000001
+utc	Europe/Madrid	1319953500001	1319949900001
+utc	Europe/Madrid	1319954400001	1319950800001
+zone	Europe/Madrid	1711846799999	3600000	Central European Standard Time
+zone	Europe/Madrid	1711846800000	7200000	Central European Summer Time
+utc	Europe/Madrid	1711839600001	1711836000001
+utc	Europe/Madrid	1711840500001	1711836900001
+utc	Europe/Madrid	1711841400001	1711837800001
+utc	Europe/Madrid	1711842300001	1711838700001
+utc	Europe/Madrid	1711843200001	1711839600001
+utc	Europe/Madrid	1711844100001	1711840500001
+utc	Europe/Madrid	1711845000001	1711841400001
+utc	Europe/Madrid	1711845900001	1711842300001
+utc	Europe/Madrid	1711846800001	1711843200001
+utc	Europe/Madrid	1711847700001	1711844100001
+utc	Europe/Madrid	1711848600001	1711845000001
+utc	Europe/Madrid	1711849500001	1711845900001
+utc	Europe/Madrid	1711850400001	1711846800001
+utc	Europe/Madrid	1711851300001	1711847700001
+utc	Europe/Madrid	1711852200001	1711848600001
+utc	Europe/Madrid	1711853100001	1711849500001
+utc	Europe/Madrid	1711854000001	1711846800001
+utc	Europe/Madrid	1711854900001	1711847700001
+utc	Europe/Madrid	1711855800001	1711848600001
+utc	Europe/Madrid	1711856700001	1711849500001
+utc	Europe/Madrid	1711857600001	1711850400001
+utc	Europe/Madrid	1711858500001	1711851300001
+utc	Europe/Madrid	1711859400001	1711852200001
+utc	Europe/Madrid	1711860300001	1711853100001
+utc	Europe/Madrid	1711861200001	1711854000001
+zone	Europe/Madrid	1729990799999	7200000	Central European Summer Time
+zone	Europe/Madrid	1729990800000	3600000	Central European Standard Time
+utc	Europe/Madrid	1729987200001	1729980000001
+utc	Europe/Madrid	1729988100001	1729980900001
+utc	Europe/Madrid	1729989000001	1729981800001
+utc	Europe/Madrid	1729989900001	1729982700001
+utc	Europe/Madrid	1729990800001	1729983600001
+utc	Europe/Madrid	1729991700001	1729984500001
+utc	Europe/Madrid	1729992600001	1729985400001
+utc	Europe/Madrid	1729993500001	1729986300001
+utc	Europe/Madrid	1729994400001	1729987200001
+utc	Europe/Madrid	1729995300001	1729988100001
+utc	Europe/Madrid	1729996200001	1729989000001
+utc	Europe/Madrid	1729997100001	1729989900001
+utc	Europe/Madrid	1729998000001	1729994400001
+utc	Europe/Madrid	1729998900001	1729995300001
+utc	Europe/Madrid	1729999800001	1729996200001
+utc	Europe/Madrid	1730000700001	1729997100001
+utc	Europe/Madrid	1730001600001	1729998000001
+utc	Europe/Madrid	1730002500001	1729998900001
+utc	Europe/Madrid	1730003400001	1729999800001
+utc	Europe/Madrid	1730004300001	1730000700001
+utc	Europe/Madrid	1730005200001	1730001600001
+utc	Europe/Madrid	1730006100001	1730002500001
+utc	Europe/Madrid	1730007000001	1730003400001
+utc	Europe/Madrid	1730007900001	1730004300001
+utc	Europe/Madrid	1730008800001	1730005200001
+zone	Europe/Dublin	-1	3600000	Greenwich Mean Time
+zone	Europe/Dublin	0	3600000	Greenwich Mean Time
+zone	Europe/Dublin	999	3600000	Greenwich Mean Time
+zone	Europe/Dublin	-8600000000000000	-1521000	Greenwich Mean Time
+zone	Europe/Dublin	8600000000000000	0	Greenwich Mean Time
+zone	Europe/Dublin	-60000000000000	-1521000	Irish Standard Time
+zone	Europe/Dublin	-2300000000000	-1521000	Greenwich Mean Time
+zone	Europe/Dublin	-1000000000000	3600000	Irish Standard Time
+zone	Europe/Dublin	4100000000000	0	Greenwich Mean Time
+zone	Europe/Dublin	100000000000000	0	Greenwich Mean Time
+zone	Europe/Dublin	481078799999	0	Greenwich Mean Time
+zone	Europe/Dublin	481078800000	3600000	Irish Standard Time
+utc	Europe/Dublin	481068000001	481068000001
+utc	Europe/Dublin	481068900001	481068900001
+utc	Europe/Dublin	481069800001	481069800001
+utc	Europe/Dublin	481070700001	481070700001
+utc	Europe/Dublin	481071600001	481071600001
+utc	Europe/Dublin	481072500001	481072500001
+utc	Europe/Dublin	481073400001	481073400001
+utc	Europe/Dublin	481074300001	481074300001
+utc	Europe/Dublin	481075200001	481075200001
+utc	Europe/Dublin	481076100001	481076100001
+utc	Europe/Dublin	481077000001	481077000001
+utc	Europe/Dublin	481077900001	481077900001
+utc	Europe/Dublin	481078800001	481078800001
+utc	Europe/Dublin	481079700001	481079700001
+utc	Europe/Dublin	481080600001	481080600001
+utc	Europe/Dublin	481081500001	481081500001
+utc	Europe/Dublin	481082400001	481078800001
+utc	Europe/Dublin	481083300001	481079700001
+utc	Europe/Dublin	481084200001	481080600001
+utc	Europe/Dublin	481085100001	481081500001
+utc	Europe/Dublin	481086000001	481082400001
+utc	Europe/Dublin	481086900001	481083300001
+utc	Europe/Dublin	481087800001	481084200001
+utc	Europe/Dublin	481088700001	481085100001
+utc	Europe/Dublin	481089600001	481086000001
+zone	Europe/Dublin	499222799999	3600000	Irish Standard Time
+zone	Europe/Dublin	499222800000	0	Greenwich Mean Time
+utc	Europe/Dublin	499215600001	499212000001
+utc	Europe/Dublin	499216500001	499212900001
+utc	Europe/Dublin	499217400001	499213800001
+utc	Europe/Dublin	499218300001	499214700001
+utc	Europe/Dublin	499219200001	499215600001
+utc	Europe/Dublin	499220100001	499216500001
+utc	Europe/Dublin	499221000001	499217400001
+utc	Europe/Dublin	499221900001	499218300001
+utc	Europe/Dublin	499222800001	499219200001
+utc	Europe/Dublin	499223700001	499220100001
+utc	Europe/Dublin	499224600001	499221000001
+utc	Europe/Dublin	499225500001	499221900001
+utc	Europe/Dublin	499226400001	499226400001
+utc	Europe/Dublin	499227300001	499227300001
+utc	Europe/Dublin	499228200001	499228200001
+utc	Europe/Dublin	499229100001	499229100001
+utc	Europe/Dublin	499230000001	499230000001
+utc	Europe/Dublin	499230900001	499230900001
+utc	Europe/Dublin	499231800001	499231800001
+utc	Europe/Dublin	499232700001	499232700001
+utc	Europe/Dublin	499233600001	499233600001
+utc	Europe/Dublin	499234500001	499234500001
+utc	Europe/Dublin	499235400001	499235400001
+utc	Europe/Dublin	499236300001	499236300001
+utc	Europe/Dublin	499237200001	499237200001
+zone	Europe/Dublin	1301187599999	0	Greenwich Mean Time
+zone	Europe/Dublin	1301187600000	3600000	Irish Standard Time
+utc	Europe/Dublin	1301176800001	1301176800001
+utc	Europe/Dublin	1301177700001	1301177700001
+utc	Europe/Dublin	1301178600001	1301178600001
+utc	Europe/Dublin	1301179500001	1301179500001
+utc	Europe/Dublin	1301180400001	1301180400001
+utc	Europe/Dublin	1301181300001	1301181300001
+utc	Europe/Dublin	1301182200001	1301182200001
+utc	Europe/Dublin	1301183100001	1301183100001
+utc	Europe/Dublin	1301184000001	1301184000001
+utc	Europe/Dublin	1301184900001	1301184900001
+utc	Europe/Dublin	1301185800001	1301185800001
+utc	Europe/Dublin	1301186700001	1301186700001
+utc	Europe/Dublin	1301187600001	1301187600001
+utc	Europe/Dublin	1301188500001	1301188500001
+utc	Europe/Dublin	1301189400001	1301189400001
+utc	Europe/Dublin	1301190300001	1301190300001
+utc	Europe/Dublin	1301191200001	1301187600001
+utc	Europe/Dublin	1301192100001	1301188500001
+utc	Europe/Dublin	1301193000001	1301189400001
+utc	Europe/Dublin	1301193900001	1301190300001
+utc	Europe/Dublin	1301194800001	1301191200001
+utc	Europe/Dublin	1301195700001	1301192100001
+utc	Europe/Dublin	1301196600001	1301193000001
+utc	Europe/Dublin	1301197500001	1301193900001
+utc	Europe/Dublin	1301198400001	1301194800001
+zone	Europe/Dublin	1319936399999	3600000	Irish Standard Time
+zone	Europe/Dublin	1319936400000	0	Greenwich Mean Time
+utc	Europe/Dublin	1319929200001	1319925600001
+utc	Europe/Dublin	1319930100001	1319926500001
+utc	Europe/Dublin	1319931000001	1319927400001
+utc	Europe/Dublin	1319931900001	1319928300001
+utc	Europe/Dublin	1319932800001	1319929200001
+utc	Europe/Dublin	1319933700001	1319930100001
+utc	Europe/Dublin	1319934600001	1319931000001
+utc	Europe/Dublin	1319935500001	1319931900001
+utc	Europe/Dublin	1319936400001	1319932800001
+utc	Europe/Dublin	1319937300001	1319933700001
+utc	Europe/Dublin	1319938200001	1319934600001
+utc	Europe/Dublin	1319939100001	1319935500001
+utc	Europe/Dublin	1319940000001	1319940000001
+utc	Europe/Dublin	1319940900001	1319940900001
+utc	Europe/Dublin	1319941800001	1319941800001
+utc	Europe/Dublin	1319942700001	1319942700001
+utc	Europe/Dublin	1319943600001	1319943600001
+utc	Europe/Dublin	1319944500001	1319944500001
+utc	Europe/Dublin	1319945400001	1319945400001
+utc	Europe/Dublin	1319946300001	1319946300001
+utc	Europe/Dublin	1319947200001	1319947200001
+utc	Europe/Dublin	1319948100001	1319948100001
+utc	Europe/Dublin	1319949000001	1319949000001
+utc	Europe/Dublin	1319949900001	1319949900001
+utc	Europe/Dublin	1319950800001	1319950800001
+zone	Europe/Dublin	1711846799999	0	Greenwich Mean Time
+zone	Europe/Dublin	1711846800000	3600000	Irish Standard Time
+utc	Europe/Dublin	1711836000001	1711836000001
+utc	Europe/Dublin	1711836900001	1711836900001
+utc	Europe/Dublin	1711837800001	1711837800001
+utc	Europe/Dublin	1711838700001	1711838700001
+utc	Europe/Dublin	1711839600001	1711839600001
+utc	Europe/Dublin	1711840500001	1711840500001
+utc	Europe/Dublin	1711841400001	1711841400001
+utc	Europe/Dublin	1711842300001	1711842300001
+utc	Europe/Dublin	1711843200001	1711843200001
+utc	Europe/Dublin	1711844100001	1711844100001
+utc	Europe/Dublin	1711845000001	1711845000001
+utc	Europe/Dublin	1711845900001	1711845900001
+utc	Europe/Dublin	1711846800001	1711846800001
+utc	Europe/Dublin	1711847700001	1711847700001
+utc	Europe/Dublin	1711848600001	1711848600001
+utc	Europe/Dublin	1711849500001	1711849500001
+utc	Europe/Dublin	1711850400001	1711846800001
+utc	Europe/Dublin	1711851300001	1711847700001
+utc	Europe/Dublin	1711852200001	1711848600001
+utc	Europe/Dublin	1711853100001	1711849500001
+utc	Europe/Dublin	1711854000001	1711850400001
+utc	Europe/Dublin	1711854900001	1711851300001
+utc	Europe/Dublin	1711855800001	1711852200001
+utc	Europe/Dublin	1711856700001	1711853100001
+utc	Europe/Dublin	1711857600001	1711854000001
+zone	Europe/Dublin	1729990799999	3600000	Irish Standard Time
+zone	Europe/Dublin	1729990800000	0	Greenwich Mean Time
+utc	Europe/Dublin	1729983600001	1729980000001
+utc	Europe/Dublin	1729984500001	1729980900001
+utc	Europe/Dublin	1729985400001	1729981800001
+utc	Europe/Dublin	1729986300001	1729982700001
+utc	Europe/Dublin	1729987200001	1729983600001
+utc	Europe/Dublin	1729988100001	1729984500001
+utc	Europe/Dublin	1729989000001	1729985400001
+utc	Europe/Dublin	1729989900001	1729986300001
+utc	Europe/Dublin	1729990800001	1729987200001
+utc	Europe/Dublin	1729991700001	1729988100001
+utc	Europe/Dublin	1729992600001	1729989000001
+utc	Europe/Dublin	1729993500001	1729989900001
+utc	Europe/Dublin	1729994400001	1729994400001
+utc	Europe/Dublin	1729995300001	1729995300001
+utc	Europe/Dublin	1729996200001	1729996200001
+utc	Europe/Dublin	1729997100001	1729997100001
+utc	Europe/Dublin	1729998000001	1729998000001
+utc	Europe/Dublin	1729998900001	1729998900001
+utc	Europe/Dublin	1729999800001	1729999800001
+utc	Europe/Dublin	1730000700001	1730000700001
+utc	Europe/Dublin	1730001600001	1730001600001
+utc	Europe/Dublin	1730002500001	1730002500001
+utc	Europe/Dublin	1730003400001	1730003400001
+utc	Europe/Dublin	1730004300001	1730004300001
+utc	Europe/Dublin	1730005200001	1730005200001
+zone	America/New_York	-1	-18000000	Eastern Standard Time
+zone	America/New_York	0	-18000000	Eastern Standard Time
+zone	America/New_York	999	-18000000	Eastern Standard Time
+zone	America/New_York	-8600000000000000	-17762000	Eastern Standard Time
+zone	America/New_York	8600000000000000	-18000000	Eastern Standard Time
+zone	America/New_York	-60000000000000	-17762000	Eastern Daylight Time
+zone	America/New_York	-2300000000000	-18000000	Eastern Standard Time
+zone	America/New_York	-1000000000000	-14400000	Eastern Daylight Time
+zone	America/New_York	4100000000000	-18000000	Eastern Standard Time
+zone	America/New_York	100000000000000	-18000000	Eastern Standard Time
+zone	America/New_York	483519599999	-18000000	Eastern Standard Time
+zone	America/New_York	483519600000	-14400000	Eastern Daylight Time
+utc	America/New_York	483490800001	483508800001
+utc	America/New_York	483491700001	483509700001
+utc	America/New_York	483492600001	483510600001
+utc	America/New_York	483493500001	483511500001
+utc	America/New_York	483494400001	483512400001
+utc	America/New_York	483495300001	483513300001
+utc	America/New_York	483496200001	483514200001
+utc	America/New_York	483497100001	483515100001
+utc	America/New_York	483498000001	483516000001
+utc	America/New_York	483498900001	483516900001
+utc	America/New_York	483499800001	483517800001
+utc	America/New_York	483500700001	483518700001
+utc	America/New_York	483501600001	483519600001
+utc	America/New_York	483502500001	483520500001
+utc	America/New_York	483503400001	483521400001
+utc	America/New_York	483504300001	483522300001
+utc	America/New_York	483505200001	483519600001
+utc	America/New_York	483506100001	483520500001
+utc	America/New_York	483507000001	483521400001
+utc	America/New_York	483507900001	483522300001
+utc	America/New_York	483508800001	483523200001
+utc	America/New_York	483509700001	483524100001
+utc	America/New_York	483510600001	483525000001
+utc	America/New_York	483511500001	483525900001
+utc	America/New_York	483512400001	483526800001
+zone	America/New_York	499240799999	-14400000	Eastern Daylight Time
+zone	America/New_York	499240800000	-18000000	Eastern Standard Time
+utc	America/New_York	499215600001	499230000001
+utc	America/New_York	499216500001	499230900001
+utc	America/New_York	499217400001	499231800001
+utc	America/New_York	499218300001	499232700001
+utc	America/New_York	499219200001	499233600001
+utc	America/New_York	499220100001	499234500001
+utc	America/New_York	499221000001	499235400001
+utc	America/New_York	499221900001	499236300001
+utc	America/New_York	499222800001	499237200001
+utc	America/New_York	499223700001	499238100001
+utc	America/New_York	499224600001	499239000001
+utc	America/New_York	499225500001	499239900001
+utc	America/New_York	499226400001	499244400001
+utc	America/New_York	499227300001	499245300001
+utc	America/New_York	499228200001	499246200001
+utc	America/New_York	499229100001	499247100001
+utc	America/New_York	499230000001	499248000001
+utc	America/New_York	499230900001	499248900001
+utc	America/New_York	499231800001	499249800001
+utc	America/New_York	499232700001	499250700001
+utc	America/New_York	499233600001	499251600001
+utc	America/New_York	499234500001	499252500001
+utc	America/New_York	499235400001	499253400001
+utc	America/New_York	499236300001	499254300001
+utc	America/New_York	499237200001	499255200001
+zone	America/New_York	1299999599999	-18000000	Eastern Standard Time
+zone	America/New_York	1299999600000	-14400000	Eastern Daylight Time
+utc	America/New_York	1299970800001	1299988800001
+utc	America/New_York	1299971700001	1299989700001
+utc	America/New_York	1299972600001	1299990600001
+utc	America/New_York	1299973500001	1299991500001
+utc	America/New_York	1299974400001	1299992400001
+utc	America/New_York	1299975300001	1299993300001
+utc	America/New_York	1299976200001	1299994200001
+utc	America/New_York	1299977100001	1299995100001
+utc	America/New_York	1299978000001	1299996000001
+utc	America/New_York	1299978900001	1299996900001
+utc	America/New_York	1299979800001	1299997800001
+utc	America/New_York	1299980700001	1299998700001
+utc	America/New_York	1299981600001	1299999600001
+utc	America/New_York	1299982500001	1300000500001
+utc	America/New_York	1299983400001	1300001400001
+utc	America/New_York	1299984300001	1300002300001
+utc	America/New_York	1299985200001	1299999600001
+utc	America/New_York	1299986100001	1300000500001
+utc	America/New_York	1299987000001	1300001400001
+utc	America/New_York	1299987900001	1300002300001
+utc	America/New_York	1299988800001	1300003200001
+utc	America/New_York	1299989700001	1300004100001
+utc	America/New_York	1299990600001	1300005000001
+utc	America/New_York	1299991500001	1300005900001
+utc	America/New_York	1299992400001	1300006800001
+zone	America/New_York	1320559199999	-14400000	Eastern Daylight Time
+zone	America/New_York	1320559200000	-18000000	Eastern Standard Time
+utc	America/New_York	1320534000001	1320548400001
+utc	America/New_York	1320534900001	1320549300001
+utc	America/New_York	1320535800001	1320550200001
+utc	America/New_York	1320536700001	1320551100001
+utc	America/New_York	1320537600001	1320552000001
+utc	America/New_York	1320538500001	1320552900001
+utc	America/New_York	1320539400001	1320553800001
+utc	America/New_York	1320540300001	1320554700001
+utc	America/New_York	1320541200001	1320555600001
+utc	America/New_York	1320542100001	1320556500001
+utc	America/New_York	1320543000001	1320557400001
+utc	America/New_York	1320543900001	1320558300001
+utc	America/New_York	1320544800001	1320562800001
+utc	America/New_York	1320545700001	1320563700001
+utc	America/New_York	1320546600001	1320564600001
+utc	America/New_York	1320547500001	1320565500001
+utc	America/New_York	1320548400001	1320566400001
+utc	America/New_York	1320549300001	1320567300001
+utc	America/New_York	1320550200001	1320568200001
+utc	America/New_York	1320551100001	1320569100001
+utc	America/New_York	1320552000001	1320570000001
+utc	America/New_York	1320552900001	1320570900001
+utc	America/New_York	1320553800001	1320571800001
+utc	America/New_York	1320554700001	1320572700001
+utc	America/New_York	1320555600001	1320573600001
+zone	America/New_York	1710053999999	-18000000	Eastern Standard Time
+zone	America/New_York	1710054000000	-14400000	Eastern Daylight Time
+utc	America/New_York	1710025200001	1710043200001
+utc	America/New_York	1710026100001	1710044100001
+utc	America/New_York	1710027000001	1710045000001
+utc	America/New_York	1710027900001	1710045900001
+utc	America/New_York	1710028800001	1710046800001
+utc	America/New_York	1710029700001	1710047700001
+utc	America/New_York	1710030600001	1710048600001
+utc	America/New_York	1710031500001	1710049500001
+utc	America/New_York	1710032400001	1710050400001
+utc	America/New_York	1710033300001	1710051300001
+utc	America/New_York	1710034200001	1710052200001
+utc	America/New_York	1710035100001	1710053100001
+utc	America/New_York	1710036000001	1710054000001
+utc	America/New_York	1710036900001	1710054900001
+utc	America/New_York	1710037800001	1710055800001
+utc	America/New_York	1710038700001	1710056700001
+utc	America/New_York	1710039600001	1710054000001
+utc	America/New_York	1710040500001	1710054900001
+utc	America/New_York	1710041400001	1710055800001
+utc	America/New_York	1710042300001	1710056700001
+utc	America/New_York	1710043200001	1710057600001
+utc	America/New_York	1710044100001	1710058500001
+utc	America/New_York	1710045000001	1710059400001
+utc	America/New_York	1710045900001	1710060300001
+utc	America/New_York	1710046800001	1710061200001
+zone	America/New_York	1730613599999	-14400000	Eastern Daylight Time
+zone	America/New_York	1730613600000	-18000000	Eastern Standard Time
+utc	America/New_York	1730588400001	1730602800001
+utc	America/New_York	1730589300001	1730603700001
+utc	America/New_York	1730590200001	1730604600001
+utc	America/New_York	1730591100001	1730605500001
+utc	America/New_York	1730592000001	1730606400001
+utc	America/New_York	1730592900001	1730607300001
+utc	America/New_York	1730593800001	1730608200001
+utc	America/New_York	1730594700001	1730609100001
+utc	America/New_York	1730595600001	1730610000001
+utc	America/New_York	1730596500001	1730610900001
+utc	America/New_York	1730597400001	1730611800001
+utc	America/New_York	1730598300001	1730612700001
+utc	America/New_York	1730599200001	1730617200001
+utc	America/New_York	1730600100001	1730618100001
+utc	America/New_York	1730601000001	1730619000001
+utc	America/New_York	1730601900001	1730619900001
+utc	America/New_York	1730602800001	1730620800001
+utc	America/New_York	1730603700001	1730621700001
+utc	America/New_York	1730604600001	1730622600001
+utc	America/New_York	1730605500001	1730623500001
+utc	America/New_York	1730606400001	1730624400001
+utc	America/New_York	1730607300001	1730625300001
+utc	America/New_York	1730608200001	1730626200001
+utc	America/New_York	1730609100001	1730627100001
+utc	America/New_York	1730610000001	1730628000001
+zone	America/St_Johns	-1	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	0	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	999	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	-8600000000000000	-12652000	Newfoundland Standard Time
+zone	America/St_Johns	8600000000000000	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	-60000000000000	-12652000	Newfoundland Daylight Time
+zone	America/St_Johns	-2300000000000	-12652000	Newfoundland Standard Time
+zone	America/St_Johns	-1000000000000	-12600000	Newfoundland Daylight Time
+zone	America/St_Johns	4100000000000	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	100000000000000	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	483515999999	-9000000	Newfoundland Daylight Time
+zone	America/St_Johns	483516000000	-9000000	Newfoundland Daylight Time
+utc	America/St_Johns	483492600001	483505200001
+utc	America/St_Johns	483493500001	483506100001
+utc	America/St_Johns	483494400001	483507000001
+utc	America/St_Johns	483495300001	483507900001
+utc	America/St_Johns	483496200001	483508800001
+utc	America/St_Johns	483497100001	483509700001
+utc	America/St_Johns	483498000001	483510600001
+utc	America/St_Johns	483498900001	483511500001
+utc	America/St_Johns	483499800001	483512400001
+utc	America/St_Johns	483500700001	483513300001
+utc	America/St_Johns	483501600001	483514200001
+utc	America/St_Johns	483502500001	483515100001
+utc	America/St_Johns	483503400001	483516000001
+utc	America/St_Johns	483504300001	483516900001
+utc	America/St_Johns	483505200001	483514200001
+utc	America/St_Johns	483506100001	483515100001
+utc	America/St_Johns	483507000001	483516000001
+utc	America/St_Johns	483507900001	483516900001
+utc	America/St_Johns	483508800001	483517800001
+utc	America/St_Johns	483509700001	483518700001
+utc	America/St_Johns	483510600001	483519600001
+utc	America/St_Johns	483511500001	483520500001
+utc	America/St_Johns	483512400001	483521400001
+utc	America/St_Johns	483513300001	483522300001
+utc	America/St_Johns	483514200001	483523200001
+zone	America/St_Johns	499237199999	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	499237200000	-12600000	Newfoundland Standard Time
+utc	America/St_Johns	499217400001	499226400001
+utc	America/St_Johns	499218300001	499227300001
+utc	America/St_Johns	499219200001	499228200001
+utc	America/St_Johns	499220100001	499229100001
+utc	America/St_Johns	499221000001	499230000001
+utc	America/St_Johns	499221900001	499230900001
+utc	America/St_Johns	499222800001	499231800001
+utc	America/St_Johns	499223700001	499232700001
+utc	America/St_Johns	499224600001	499233600001
+utc	America/St_Johns	499225500001	499234500001
+utc	America/St_Johns	499226400001	499239000001
+utc	America/St_Johns	499227300001	499239900001
+utc	America/St_Johns	499228200001	499240800001
+utc	America/St_Johns	499229100001	499241700001
+utc	America/St_Johns	499230000001	499242600001
+utc	America/St_Johns	499230900001	499243500001
+utc	America/St_Johns	499231800001	499244400001
+utc	America/St_Johns	499232700001	499245300001
+utc	America/St_Johns	499233600001	499246200001
+utc	America/St_Johns	499234500001	499247100001
+utc	America/St_Johns	499235400001	499248000001
+utc	America/St_Johns	499236300001	499248900001
+utc	America/St_Johns	499237200001	499249800001
+utc	America/St_Johns	499238100001	499250700001
+utc	America/St_Johns	499239000001	499251600001
+zone	America/St_Johns	1299988799999	-9000000	Newfoundland Daylight Time
+zone	America/St_Johns	1299988800000	-9000000	Newfoundland Daylight Time
+utc	America/St_Johns	1299965400001	1299978000001
+utc	America/St_Johns	1299966300001	1299978900001
+utc	America/St_Johns	1299967200001	1299979800001
+utc	America/St_Johns	1299968100001	1299980700001
+utc	America/St_Johns	1299969000001	1299981600001
+utc	America/St_Johns	1299969900001	1299982500001
+utc	America/St_Johns	1299970800001	1299983400001
+utc	America/St_Johns	1299971700001	1299984300001
+utc	America/St_Johns	1299972600001	1299985200001
+utc	America/St_Johns	1299973500001	1299986100001
+utc	America/St_Johns	1299974400001	1299987000001
+utc	America/St_Johns	1299975300001	1299987900001
+utc	America/St_Johns	1299976200001	1299988800001
+utc	America/St_Johns	1299977100001	1299989700001
+utc	America/St_Johns	1299978000001	1299990600001
+utc	America/St_Johns	1299978900001	1299987900001
+utc	America/St_Johns	1299979800001	1299988800001
+utc	America/St_Johns	1299980700001	1299989700001
+utc	America/St_Johns	1299981600001	1299990600001
+utc	America/St_Johns	1299982500001	1299991500001
+utc	America/St_Johns	1299983400001	1299992400001
+utc	America/St_Johns	1299984300001	1299993300001
+utc	America/St_Johns	1299985200001	1299994200001
+utc	America/St_Johns	1299986100001	1299995100001
+utc	America/St_Johns	1299987000001	1299996000001
+zone	America/St_Johns	1320555599999	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	1320555600000	-12600000	Newfoundland Standard Time
+utc	America/St_Johns	1320535800001	1320544800001
+utc	America/St_Johns	1320536700001	1320545700001
+utc	America/St_Johns	1320537600001	1320546600001
+utc	America/St_Johns	1320538500001	1320547500001
+utc	America/St_Johns	1320539400001	1320548400001
+utc	America/St_Johns	1320540300001	1320549300001
+utc	America/St_Johns	1320541200001	1320550200001
+utc	America/St_Johns	1320542100001	1320551100001
+utc	America/St_Johns	1320543000001	1320552000001
+utc	America/St_Johns	1320543900001	1320552900001
+utc	America/St_Johns	1320544800001	1320557400001
+utc	America/St_Johns	1320545700001	1320558300001
+utc	America/St_Johns	1320546600001	1320559200001
+utc	America/St_Johns	1320547500001	1320560100001
+utc	America/St_Johns	1320548400001	1320561000001
+utc	America/St_Johns	1320549300001	1320561900001
+utc	America/St_Johns	1320550200001	1320562800001
+utc	America/St_Johns	1320551100001	1320563700001
+utc	America/St_Johns	1320552000001	1320564600001
+utc	America/St_Johns	1320552900001	1320565500001
+utc	America/St_Johns	1320553800001	1320566400001
+utc	America/St_Johns	1320554700001	1320567300001
+utc	America/St_Johns	1320555600001	1320568200001
+utc	America/St_Johns	1320556500001	1320569100001
+utc	America/St_Johns	1320557400001	1320570000001
+zone	America/St_Johns	1710050399999	-9000000	Newfoundland Daylight Time
+zone	America/St_Johns	1710050400000	-9000000	Newfoundland Daylight Time
+utc	America/St_Johns	1710027000001	1710039600001
+utc	America/St_Johns	1710027900001	1710040500001
+utc	America/St_Johns	1710028800001	1710041400001
+utc	America/St_Johns	1710029700001	1710042300001
+utc	America/St_Johns	1710030600001	1710043200001
+utc	America/St_Johns	1710031500001	1710044100001
+utc	America/St_Johns	1710032400001	1710045000001
+utc	America/St_Johns	1710033300001	1710045900001
+utc	America/St_Johns	1710034200001	1710046800001
+utc	America/St_Johns	1710035100001	1710047700001
+utc	America/St_Johns	1710036000001	1710048600001
+utc	America/St_Johns	1710036900001	1710049500001
+utc	America/St_Johns	1710037800001	1710050400001
+utc	America/St_Johns	1710038700001	1710051300001
+utc	America/St_Johns	1710039600001	1710048600001
+utc	America/St_Johns	1710040500001	1710049500001
+utc	America/St_Johns	1710041400001	1710050400001
+utc	America/St_Johns	1710042300001	1710051300001
+utc	America/St_Johns	1710043200001	1710052200001
+utc	America/St_Johns	1710044100001	1710053100001
+utc	America/St_Johns	1710045000001	1710054000001
+utc	America/St_Johns	1710045900001	1710054900001
+utc	America/St_Johns	1710046800001	1710055800001
+utc	America/St_Johns	1710047700001	1710056700001
+utc	America/St_Johns	1710048600001	1710057600001
+zone	America/St_Johns	1730609999999	-12600000	Newfoundland Standard Time
+zone	America/St_Johns	1730610000000	-12600000	Newfoundland Standard Time
+utc	America/St_Johns	1730590200001	1730599200001
+utc	America/St_Johns	1730591100001	1730600100001
+utc	America/St_Johns	1730592000001	1730601000001
+utc	America/St_Johns	1730592900001	1730601900001
+utc	America/St_Johns	1730593800001	1730602800001
+utc	America/St_Johns	1730594700001	1730603700001
+utc	America/St_Johns	1730595600001	1730604600001
+utc	America/St_Johns	1730596500001	1730605500001
+utc	America/St_Johns	1730597400001	1730606400001
+utc	America/St_Johns	1730598300001	1730607300001
+utc	America/St_Johns	1730599200001	1730611800001
+utc	America/St_Johns	1730600100001	1730612700001
+utc	America/St_Johns	1730601000001	1730613600001
+utc	America/St_Johns	1730601900001	1730614500001
+utc	America/St_Johns	1730602800001	1730615400001
+utc	America/St_Johns	1730603700001	1730616300001
+utc	America/St_Johns	1730604600001	1730617200001
+utc	America/St_Johns	1730605500001	1730618100001
+utc	America/St_Johns	1730606400001	1730619000001
+utc	America/St_Johns	1730607300001	1730619900001
+utc	America/St_Johns	1730608200001	1730620800001
+utc	America/St_Johns	1730609100001	1730621700001
+utc	America/St_Johns	1730610000001	1730622600001
+utc	America/St_Johns	1730610900001	1730623500001
+utc	America/St_Johns	1730611800001	1730624400001
+zone	America/Sao_Paulo	-1	-10800000	Brasilia Standard Time
+zone	America/Sao_Paulo	0	-10800000	Brasilia Standard Time
+zone	America/Sao_Paulo	999	-10800000	Brasilia Standard Time
+zone	America/Sao_Paulo	-8600000000000000	-11188000	Brasilia Summer Time
+zone	America/Sao_Paulo	8600000000000000	-10800000	Brasilia Standard Time
+zone	America/Sao_Paulo	-60000000000000	-11188000	Brasilia Standard Time
+zone	America/Sao_Paulo	-2300000000000	-11188000	Brasilia Standard Time
+zone	America/Sao_Paulo	-1000000000000	-10800000	Brasilia Standard Time
+zone	America/Sao_Paulo	4100000000000	-10800000	Brasilia Summer Time
+zone	America/Sao_Paulo	100000000000000	-10800000	Brasilia Summer Time
+zone	America/Sao_Paulo	499748399999	-10800000	Brasilia Standard Time
+zone	America/Sao_Paulo	499748400000	-7200000	Brasilia Summer Time
+utc	America/Sao_Paulo	499726800001	499737600001
+utc	America/Sao_Paulo	499727700001	499738500001
+utc	America/Sao_Paulo	499728600001	499739400001
+utc	America/Sao_Paulo	499729500001	499740300001
+utc	America/Sao_Paulo	499730400001	499741200001
+utc	America/Sao_Paulo	499731300001	499742100001
+utc	America/Sao_Paulo	499732200001	499743000001
+utc	America/Sao_Paulo	499733100001	499743900001
+utc	America/Sao_Paulo	499734000001	499744800001
+utc	America/Sao_Paulo	499734900001	499745700001
+utc	America/Sao_Paulo	499735800001	499746600001
+utc	America/Sao_Paulo	499736700001	499747500001
+utc	America/Sao_Paulo	499737600001	499748400001
+utc	America/Sao_Paulo	499738500001	499749300001
+utc	America/Sao_Paulo	499739400001	499750200001
+utc	America/Sao_Paulo	499740300001	499751100001
+utc	America/Sao_Paulo	499741200001	499748400001
+utc	America/Sao_Paulo	499742100001	499749300001
+utc	America/Sao_Paulo	499743000001	499750200001
+utc	America/Sao_Paulo	499743900001	499751100001
+utc	America/Sao_Paulo	499744800001	499752000001
+utc	America/Sao_Paulo	499745700001	499752900001
+utc	America/Sao_Paulo	499746600001	499753800001
+utc	America/Sao_Paulo	499747500001	499754700001
+utc	America/Sao_Paulo	499748400001	499755600001
+zone	America/Sao_Paulo	1298167199999	-7200000	Brasilia Summer Time
+zone	America/Sao_Paulo	1298167200000	-10800000	Brasilia Standard Time
+utc	America/Sao_Paulo	1298149200001	1298156400001
+utc	America/Sao_Paulo	1298150100001	1298157300001
+utc	America/Sao_Paulo	1298151000001	1298158200001
+utc	America/Sao_Paulo	1298151900001	1298159100001
+utc	America/Sao_Paulo	1298152800001	1298160000001
+utc	America/Sao_Paulo	1298153700001	1298160900001
+utc	America/Sao_Paulo	1298154600001	1298161800001
+utc	America/Sao_Paulo	1298155500001	1298162700001
+utc	America/Sao_Paulo	1298156400001	1298163600001
+utc	America/Sao_Paulo	1298157300001	1298164500001
+utc	America/Sao_Paulo	1298158200001	1298165400001
+utc	America/Sao_Paulo	1298159100001	1298166300001
+utc	America/Sao_Paulo	1298160000001	1298170800001
+utc	America/Sao_Paulo	1298160900001	1298171700001
+utc	America/Sao_Paulo	1298161800001	1298172600001
+utc	America/Sao_Paulo	1298162700001	1298173500001
+utc	America/Sao_Paulo	1298163600001	1298174400001
+utc	America/Sao_Paulo	1298164500001	1298175300001
+utc	America/Sao_Paulo	1298165400001	1298176200001
+utc	America/Sao_Paulo	1298166300001	1298177100001
+utc	America/Sao_Paulo	1298167200001	1298178000001
+utc	America/Sao_Paulo	1298168100001	1298178900001
+utc	America/Sao_Paulo	1298169000001	1298179800001
+utc	America/Sao_Paulo	1298169900001	1298180700001
+utc	America/Sao_Paulo	1298170800001	1298181600001
+zone	America/Sao_Paulo	1318733999999	-10800000	Brasilia Standard Time
+zone	America/Sao_Paulo	1318734000000	-7200000	Brasilia Summer Time
+utc	America/Sao_Paulo	1318712400001	1318723200001
+utc	America/Sao_Paulo	1318713300001	1318724100001
+utc	America/Sao_Paulo	1318714200001	1318725000001
+utc	America/Sao_Paulo	1318715100001	1318725900001
+utc	America/Sao_Paulo	1318716000001	1318726800001
+utc	America/Sao_Paulo	1318716900001	1318727700001
+utc	America/Sao_Paulo	1318717800001	1318728600001
+utc	America/Sao_Paulo	1318718700001	1318729500001
+utc	America/Sao_Paulo	1318719600001	1318730400001
+utc	America/Sao_Paulo	1318720500001	1318731300001
+utc	America/Sao_Paulo	1318721400001	1318732200001
+utc	America/Sao_Paulo	1318722300001	1318733100001
+utc	America/Sao_Paulo	1318723200001	1318734000001
+utc	America/Sao_Paulo	1318724100001	1318734900001
+utc	America/Sao_Paulo	1318725000001	1318735800001
+utc	America/Sao_Paulo	1318725900001	1318736700001
+utc	America/Sao_Paulo	1318726800001	1318734000001
+utc	America/Sao_Paulo	1318727700001	1318734900001
+utc	America/Sao_Paulo	1318728600001	1318735800001
+utc	America/Sao_Paulo	1318729500001	1318736700001
+utc	America/Sao_Paulo	1318730400001	1318737600001
+utc	America/Sao_Paulo	1318731300001	1318738500001
+utc	America/Sao_Paulo	1318732200001	1318739400001
+utc	America/Sao_Paulo	1318733100001	1318740300001
+utc	America/Sao_Paulo	1318734000001	1318741200001
+zone	Australia/Lord_Howe	-1	36000000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	0	36000000	Lord Howe Standard Time
+zone	Australia/Lord_Howe	999	36000000	Lord Howe Standard Time
+zone	Australia/Lord_Howe	-8600000000000000	38180000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	8600000000000000	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	-60000000000000	38180000	Lord Howe Standard Time
+zone	Australia/Lord_Howe	-2300000000000	36000000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	-1000000000000	36000000	Lord Howe Standard Time
+zone	Australia/Lord_Howe	4100000000000	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	100000000000000	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	478623599999	37800000	Lord Howe Standard Time
+zone	Australia/Lord_Howe	478623600000	37800000	Lord Howe Standard Time
+utc	Australia/Lord_Howe	478654200001	478612800001
+utc	Australia/Lord_Howe	478655100001	478613700001
+utc	Australia/Lord_Howe	478656000001	478614600001
+utc	Australia/Lord_Howe	478656900001	478615500001
+utc	Australia/Lord_Howe	478657800001	478616400001
+utc	Australia/Lord_Howe	478658700001	478617300001
+utc	Australia/Lord_Howe	478659600001	478618200001
+utc	Australia/Lord_Howe	478660500001	478619100001
+utc	Australia/Lord_Howe	478661400001	478620000001
+utc	Australia/Lord_Howe	478662300001	478620900001
+utc	Australia/Lord_Howe	478663200001	478625400001
+utc	Australia/Lord_Howe	478664100001	478626300001
+utc	Australia/Lord_Howe	478665000001	478627200001
+utc	Australia/Lord_Howe	478665900001	478628100001
+utc	Australia/Lord_Howe	478666800001	478629000001
+utc	Australia/Lord_Howe	478667700001	478629900001
+utc	Australia/Lord_Howe	478668600001	478630800001
+utc	Australia/Lord_Howe	478669500001	478631700001
+utc	Australia/Lord_Howe	478670400001	478632600001
+utc	Australia/Lord_Howe	478671300001	478633500001
+utc	Australia/Lord_Howe	478672200001	478634400001
+utc	Australia/Lord_Howe	478673100001	478635300001
+utc	Australia/Lord_Howe	478674000001	478636200001
+utc	Australia/Lord_Howe	478674900001	478637100001
+utc	Australia/Lord_Howe	478675800001	478638000001
+zone	Australia/Lord_Howe	499190399999	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	499190400000	39600000	Lord Howe Daylight Time
+utc	Australia/Lord_Howe	499217400001	499179600001
+utc	Australia/Lord_Howe	499218300001	499180500001
+utc	Australia/Lord_Howe	499219200001	499181400001
+utc	Australia/Lord_Howe	499220100001	499182300001
+utc	Australia/Lord_Howe	499221000001	499183200001
+utc	Australia/Lord_Howe	499221900001	499184100001
+utc	Australia/Lord_Howe	499222800001	499185000001
+utc	Australia/Lord_Howe	499223700001	499185900001
+utc	Australia/Lord_Howe	499224600001	499186800001
+utc	Australia/Lord_Howe	499225500001	499187700001
+utc	Australia/Lord_Howe	499226400001	499188600001
+utc	Australia/Lord_Howe	499227300001	499189500001
+utc	Australia/Lord_Howe	499228200001	499188600001
+utc	Australia/Lord_Howe	499229100001	499189500001
+utc	Australia/Lord_Howe	499230000001	499190400001
+utc	Australia/Lord_Howe	499230900001	499191300001
+utc	Australia/Lord_Howe	499231800001	499192200001
+utc	Australia/Lord_Howe	499232700001	499193100001
+utc	Australia/Lord_Howe	499233600001	499194000001
+utc	Australia/Lord_Howe	499234500001	499194900001
+utc	Australia/Lord_Howe	499235400001	499195800001
+utc	Australia/Lord_Howe	499236300001	499196700001
+utc	Australia/Lord_Howe	499237200001	499197600001
+utc	Australia/Lord_Howe	499238100001	499198500001
+utc	Australia/Lord_Howe	499239000001	499199400001
+zone	Australia/Lord_Howe	1301756399999	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	1301756400000	37800000	Lord Howe Standard Time
+utc	Australia/Lord_Howe	1301785200001	1301745600001
+utc	Australia/Lord_Howe	1301786100001	1301746500001
+utc	Australia/Lord_Howe	1301787000001	1301747400001
+utc	Australia/Lord_Howe	1301787900001	1301748300001
+utc	Australia/Lord_Howe	1301788800001	1301749200001
+utc	Australia/Lord_Howe	1301789700001	1301750100001
+utc	Australia/Lord_Howe	1301790600001	1301751000001
+utc	Australia/Lord_Howe	1301791500001	1301751900001
+utc	Australia/Lord_Howe	1301792400001	1301752800001
+utc	Australia/Lord_Howe	1301793300001	1301753700001
+utc	Australia/Lord_Howe	1301794200001	1301754600001
+utc	Australia/Lord_Howe	1301795100001	1301755500001
+utc	Australia/Lord_Howe	1301796000001	1301758200001
+utc	Australia/Lord_Howe	1301796900001	1301759100001
+utc	Australia/Lord_Howe	1301797800001	1301760000001
+utc	Australia/Lord_Howe	1301798700001	1301760900001
+utc	Australia/Lord_Howe	1301799600001	1301761800001
+utc	Australia/Lord_Howe	1301800500001	1301762700001
+utc	Australia/Lord_Howe	1301801400001	1301763600001
+utc	Australia/Lord_Howe	1301802300001	1301764500001
+utc	Australia/Lord_Howe	1301803200001	1301765400001
+utc	Australia/Lord_Howe	1301804100001	1301766300001
+utc	Australia/Lord_Howe	1301805000001	1301767200001
+utc	Australia/Lord_Howe	1301805900001	1301768100001
+utc	Australia/Lord_Howe	1301806800001	1301769000001
+zone	Australia/Lord_Howe	1317484799999	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	1317484800000	39600000	Lord Howe Daylight Time
+utc	Australia/Lord_Howe	1317511800001	1317474000001
+utc	Australia/Lord_Howe	1317512700001	1317474900001
+utc	Australia/Lord_Howe	1317513600001	1317475800001
+utc	Australia/Lord_Howe	1317514500001	1317476700001
+utc	Australia/Lord_Howe	1317515400001	1317477600001
+utc	Australia/Lord_Howe	1317516300001	1317478500001
+utc	Australia/Lord_Howe	1317517200001	1317479400001
+utc	Australia/Lord_Howe	1317518100001	1317480300001
+utc	Australia/Lord_Howe	1317519000001	1317481200001
+utc	Australia/Lord_Howe	1317519900001	1317482100001
+utc	Australia/Lord_Howe	1317520800001	1317483000001
+utc	Australia/Lord_Howe	1317521700001	1317483900001
+utc	Australia/Lord_Howe	1317522600001	1317483000001
+utc	Australia/Lord_Howe	1317523500001	1317483900001
+utc	Australia/Lord_Howe	1317524400001	1317484800001
+utc	Australia/Lord_Howe	1317525300001	1317485700001
+utc	Australia/Lord_Howe	1317526200001	1317486600001
+utc	Australia/Lord_Howe	1317527100001	1317487500001
+utc	Australia/Lord_Howe	1317528000001	1317488400001
+utc	Australia/Lord_Howe	1317528900001	1317489300001
+utc	Australia/Lord_Howe	1317529800001	1317490200001
+utc	Australia/Lord_Howe	1317530700001	1317491100001
+utc	Australia/Lord_Howe	1317531600001	1317492000001
+utc	Australia/Lord_Howe	1317532500001	1317492900001
+utc	Australia/Lord_Howe	1317533400001	1317493800001
+zone	Australia/Lord_Howe	1712415599999	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	1712415600000	37800000	Lord Howe Standard Time
+utc	Australia/Lord_Howe	1712444400001	1712404800001
+utc	Australia/Lord_Howe	1712445300001	1712405700001
+utc	Australia/Lord_Howe	1712446200001	1712406600001
+utc	Australia/Lord_Howe	1712447100001	1712407500001
+utc	Australia/Lord_Howe	1712448000001	1712408400001
+utc	Australia/Lord_Howe	1712448900001	1712409300001
+utc	Australia/Lord_Howe	1712449800001	1712410200001
+utc	Australia/Lord_Howe	1712450700001	1712411100001
+utc	Australia/Lord_Howe	1712451600001	1712412000001
+utc	Australia/Lord_Howe	1712452500001	1712412900001
+utc	Australia/Lord_Howe	1712453400001	1712413800001
+utc	Australia/Lord_Howe	1712454300001	1712414700001
+utc	Australia/Lord_Howe	1712455200001	1712417400001
+utc	Australia/Lord_Howe	1712456100001	1712418300001
+utc	Australia/Lord_Howe	1712457000001	1712419200001
+utc	Australia/Lord_Howe	1712457900001	1712420100001
+utc	Australia/Lord_Howe	1712458800001	1712421000001
+utc	Australia/Lord_Howe	1712459700001	1712421900001
+utc	Australia/Lord_Howe	1712460600001	1712422800001
+utc	Australia/Lord_Howe	1712461500001	1712423700001
+utc	Australia/Lord_Howe	1712462400001	1712424600001
+utc	Australia/Lord_Howe	1712463300001	1712425500001
+utc	Australia/Lord_Howe	1712464200001	1712426400001
+utc	Australia/Lord_Howe	1712465100001	1712427300001
+utc	Australia/Lord_Howe	1712466000001	1712428200001
+zone	Australia/Lord_Howe	1728143999999	39600000	Lord Howe Daylight Time
+zone	Australia/Lord_Howe	1728144000000	39600000	Lord Howe Daylight Time
+utc	Australia/Lord_Howe	1728171000001	1728133200001
+utc	Australia/Lord_Howe	1728171900001	1728134100001
+utc	Australia/Lord_Howe	1728172800001	1728135000001
+utc	Australia/Lord_Howe	1728173700001	1728135900001
+utc	Australia/Lord_Howe	1728174600001	1728136800001
+utc	Australia/Lord_Howe	1728175500001	1728137700001
+utc	Australia/Lord_Howe	1728176400001	1728138600001
+utc	Australia/Lord_Howe	1728177300001	1728139500001
+utc	Australia/Lord_Howe	1728178200001	1728140400001
+utc	Australia/Lord_Howe	1728179100001	1728141300001
+utc	Australia/Lord_Howe	1728180000001	1728142200001
+utc	Australia/Lord_Howe	1728180900001	1728143100001
+utc	Australia/Lord_Howe	1728181800001	1728142200001
+utc	Australia/Lord_Howe	1728182700001	1728143100001
+utc	Australia/Lord_Howe	1728183600001	1728144000001
+utc	Australia/Lord_Howe	1728184500001	1728144900001
+utc	Australia/Lord_Howe	1728185400001	1728145800001
+utc	Australia/Lord_Howe	1728186300001	1728146700001
+utc	Australia/Lord_Howe	1728187200001	1728147600001
+utc	Australia/Lord_Howe	1728188100001	1728148500001
+utc	Australia/Lord_Howe	1728189000001	1728149400001
+utc	Australia/Lord_Howe	1728189900001	1728150300001
+utc	Australia/Lord_Howe	1728190800001	1728151200001
+utc	Australia/Lord_Howe	1728191700001	1728152100001
+utc	Australia/Lord_Howe	1728192600001	1728153000001
+zone	Asia/Kolkata	-1	19800000	India Standard Time
+zone	Asia/Kolkata	0	19800000	India Standard Time
+zone	Asia/Kolkata	999	19800000	India Standard Time
+zone	Asia/Kolkata	-8600000000000000	21208000	India Standard Time
+zone	Asia/Kolkata	8600000000000000	19800000	India Standard Time
+zone	Asia/Kolkata	-60000000000000	21208000	India Standard Time
+zone	Asia/Kolkata	-2300000000000	19270000	India Standard Time
+zone	Asia/Kolkata	-1000000000000	19800000	India Standard Time
+zone	Asia/Kolkata	4100000000000	19800000	India Standard Time
+zone	Asia/Kolkata	100000000000000	19800000	India Standard Time
+zone	Asia/Tehran	-1	12600000	Iran Standard Time
+zone	Asia/Tehran	0	12600000	Iran Standard Time
+zone	Asia/Tehran	999	12600000	Iran Standard Time
+zone	Asia/Tehran	-8600000000000000	12344000	Iran Standard Time
+zone	Asia/Tehran	8600000000000000	12600000	Iran Standard Time
+zone	Asia/Tehran	-60000000000000	12344000	Iran Daylight Time
+zone	Asia/Tehran	-2300000000000	12344000	Iran Standard Time
+zone	Asia/Tehran	-1000000000000	12600000	Iran Daylight Time
+zone	Asia/Tehran	4100000000000	12600000	Iran Standard Time
+zone	Asia/Tehran	100000000000000	12600000	Iran Standard Time
+zone	Asia/Tehran	1300741199999	16200000	Iran Daylight Time
+zone	Asia/Tehran	1300741200000	16200000	Iran Daylight Time
+utc	Asia/Tehran	1300743000001	1300730400001
+utc	Asia/Tehran	1300743900001	1300731300001
+utc	Asia/Tehran	1300744800001	1300732200001
+utc	Asia/Tehran	1300745700001	1300733100001
+utc	Asia/Tehran	1300746600001	1300734000001
+utc	Asia/Tehran	1300747500001	1300734900001
+utc	Asia/Tehran	1300748400001	1300735800001
+utc	Asia/Tehran	1300749300001	1300736700001
+utc	Asia/Tehran	1300750200001	1300737600001
+utc	Asia/Tehran	1300751100001	1300738500001
+utc	Asia/Tehran	1300752000001	1300739400001
+utc	Asia/Tehran	1300752900001	1300740300001
+utc	Asia/Tehran	1300753800001	1300741200001
+utc	Asia/Tehran	1300754700001	1300742100001
+utc	Asia/Tehran	1300755600001	1300739400001
+utc	Asia/Tehran	1300756500001	1300740300001
+utc	Asia/Tehran	1300757400001	1300741200001
+utc	Asia/Tehran	1300758300001	1300742100001
+utc	Asia/Tehran	1300759200001	1300743000001
+utc	Asia/Tehran	1300760100001	1300743900001
+utc	Asia/Tehran	1300761000001	1300744800001
+utc	Asia/Tehran	1300761900001	1300745700001
+utc	Asia/Tehran	1300762800001	1300746600001
+utc	Asia/Tehran	1300763700001	1300747500001
+utc	Asia/Tehran	1300764600001	1300748400001
+zone	Asia/Tehran	1316635199999	12600000	Iran Standard Time
+zone	Asia/Tehran	1316635200000	12600000	Iran Standard Time
+utc	Asia/Tehran	1316640600001	1316624400001
+utc	Asia/Tehran	1316641500001	1316625300001
+utc	Asia/Tehran	1316642400001	1316626200001
+utc	Asia/Tehran	1316643300001	1316627100001
+utc	Asia/Tehran	1316644200001	1316628000001
+utc	Asia/Tehran	1316645100001	1316628900001
+utc	Asia/Tehran	1316646000001	1316629800001
+utc	Asia/Tehran	1316646900001	1316630700001
+utc	Asia/Tehran	1316647800001	1316631600001
+utc	Asia/Tehran	1316648700001	1316632500001
+utc	Asia/Tehran	1316649600001	1316637000001
+utc	Asia/Tehran	1316650500001	1316637900001
+utc	Asia/Tehran	1316651400001	1316638800001
+utc	Asia/Tehran	1316652300001	1316639700001
+utc	Asia/Tehran	1316653200001	1316640600001
+utc	Asia/Tehran	1316654100001	1316641500001
+utc	Asia/Tehran	1316655000001	1316642400001
+utc	Asia/Tehran	1316655900001	1316643300001
+utc	Asia/Tehran	1316656800001	1316644200001
+utc	Asia/Tehran	1316657700001	1316645100001
+utc	Asia/Tehran	1316658600001	1316646000001
+utc	Asia/Tehran	1316659500001	1316646900001
+utc	Asia/Tehran	1316660400001	1316647800001
+utc	Asia/Tehran	1316661300001	1316648700001
+utc	Asia/Tehran	1316662200001	1316649600001
+zone	Pacific/Apia	-1	-39600000	Samoa Standard Time
+zone	Pacific/Apia	0	-39600000	Samoa Standard Time
+zone	Pacific/Apia	999	-39600000	Samoa Standard Time
+zone	Pacific/Apia	-8600000000000000	45184000	Samoa Daylight Time
+zone	Pacific/Apia	8600000000000000	46800000	Samoa Daylight Time
+zone	Pacific/Apia	-60000000000000	45184000	Samoa Standard Time
+zone	Pacific/Apia	-2300000000000	-41216000	Samoa Standard Time
+zone	Pacific/Apia	-1000000000000	-41400000	Samoa Standard Time
+zone	Pacific/Apia	4100000000000	46800000	Samoa Daylight Time
+zone	Pacific/Apia	100000000000000	46800000	Samoa Daylight Time
+zone	Pacific/Apia	1301752799999	-36000000	Samoa Daylight Time
+zone	Pacific/Apia	1301752800000	-39600000	Samoa Standard Time
+utc	Pacific/Apia	1301706000001	1301742000001
+utc	Pacific/Apia	1301706900001	1301742900001
+utc	Pacific/Apia	1301707800001	1301743800001
+utc	Pacific/Apia	1301708700001	1301744700001
+utc	Pacific/Apia	1301709600001	1301745600001
+utc	Pacific/Apia	1301710500001	1301746500001
+utc	Pacific/Apia	1301711400001	1301747400001
+utc	Pacific/Apia	1301712300001	1301748300001
+utc	Pacific/Apia	1301713200001	1301749200001
+utc	Pacific/Apia	1301714100001	1301750100001
+utc	Pacific/Apia	1301715000001	1301751000001
+utc	Pacific/Apia	1301715900001	1301751900001
+utc	Pacific/Apia	1301716800001	1301756400001
+utc	Pacific/Apia	1301717700001	1301757300001
+utc	Pacific/Apia	1301718600001	1301758200001
+utc	Pacific/Apia	1301719500001	1301759100001
+utc	Pacific/Apia	1301720400001	1301760000001
+utc	Pacific/Apia	1301721300001	1301760900001
+utc	Pacific/Apia	1301722200001	1301761800001
+utc	Pacific/Apia	1301723100001	1301762700001
+utc	Pacific/Apia	1301724000001	1301763600001
+utc	Pacific/Apia	1301724900001	1301764500001
+utc	Pacific/Apia	1301725800001	1301765400001
+utc	Pacific/Apia	1301726700001	1301766300001
+utc	Pacific/Apia	1301727600001	1301767200001
+zone	Pacific/Apia	1316872799999	-39600000	Samoa Standard Time
+zone	Pacific/Apia	1316872800000	-36000000	Samoa Daylight Time
+utc	Pacific/Apia	1316822400001	1316862000001
+utc	Pacific/Apia	1316823300001	1316862900001
+utc	Pacific/Apia	1316824200001	1316863800001
+utc	Pacific/Apia	1316825100001	1316864700001
+utc	Pacific/Apia	1316826000001	1316865600001
+utc	Pacific/Apia	1316826900001	1316866500001
+utc	Pacific/Apia	1316827800001	1316867400001
+utc	Pacific/Apia	1316828700001	1316868300001
+utc	Pacific/Apia	1316829600001	1316869200001
+utc	Pacific/Apia	1316830500001	1316870100001
+utc	Pacific/Apia	1316831400001	1316871000001
+utc	Pacific/Apia	1316832300001	1316871900001
+utc	Pacific/Apia	1316833200001	1316872800001
+utc	Pacific/Apia	1316834100001	1316873700001
+utc	Pacific/Apia	1316835000001	1316874600001
+utc	Pacific/Apia	1316835900001	1316875500001
+utc	Pacific/Apia	1316836800001	1316872800001
+utc	Pacific/Apia	1316837700001	1316873700001
+utc	Pacific/Apia	1316838600001	1316874600001
+utc	Pacific/Apia	1316839500001	1316875500001
+utc	Pacific/Apia	1316840400001	1316876400001
+utc	Pacific/Apia	1316841300001	1316877300001
+utc	Pacific/Apia	1316842200001	1316878200001
+utc	Pacific/Apia	1316843100001	1316879100001
+utc	Pacific/Apia	1316844000001	1316880000001
+zone	Pacific/Apia	1325239199999	-36000000	Samoa Daylight Time
+zone	Pacific/Apia	1325239200000	50400000	Samoa Daylight Time
+utc	Pacific/Apia	1325192400001	1325228400001
+utc	Pacific/Apia	1325193300001	1325229300001
+utc	Pacific/Apia	1325194200001	1325230200001
+utc	Pacific/Apia	1325195100001	1325231100001
+utc	Pacific/Apia	1325196000001	1325232000001
+utc	Pacific/Apia	1325196900001	1325232900001
+utc	Pacific/Apia	1325197800001	1325233800001
+utc	Pacific/Apia	1325198700001	1325234700001
+utc	Pacific/Apia	1325199600001	1325235600001
+utc	Pacific/Apia	1325200500001	1325236500001
+utc	Pacific/Apia	1325201400001	1325237400001
+utc	Pacific/Apia	1325202300001	1325238300001
+utc	Pacific/Apia	1325203200001	1325239200001
+utc	Pacific/Apia	1325204100001	1325240100001
+utc	Pacific/Apia	1325205000001	1325241000001
+utc	Pacific/Apia	1325205900001	1325241900001
+utc	Pacific/Apia	1325206800001	1325242800001
+utc	Pacific/Apia	1325207700001	1325243700001
+utc	Pacific/Apia	1325208600001	1325244600001
+utc	Pacific/Apia	1325209500001	1325245500001
+utc	Pacific/Apia	1325210400001	1325246400001
+utc	Pacific/Apia	1325211300001	1325247300001
+utc	Pacific/Apia	1325212200001	1325248200001
+utc	Pacific/Apia	1325213100001	1325249100001
+utc	Pacific/Apia	1325214000001	1325250000001
+zone	Africa/Cairo	-1	7200000	Eastern European Standard Time
+zone	Africa/Cairo	0	7200000	Eastern European Standard Time
+zone	Africa/Cairo	999	7200000	Eastern European Standard Time
+zone	Africa/Cairo	-8600000000000000	7509000	Eastern European Standard Time
+zone	Africa/Cairo	8600000000000000	7200000	Eastern European Standard Time
+zone	Africa/Cairo	-60000000000000	7509000	Eastern European Standard Time
+zone	Africa/Cairo	-2300000000000	7509000	Eastern European Standard Time
+zone	Africa/Cairo	-1000000000000	7200000	Eastern European Standard Time
+zone	Africa/Cairo	4100000000000	7200000	Eastern European Standard Time
+zone	Africa/Cairo	100000000000000	7200000	Eastern European Standard Time
+zone	Africa/Cairo	483749999999	7200000	Eastern European Standard Time
+zone	Africa/Cairo	483750000000	10800000	Eastern European Summer Time
+utc	Africa/Cairo	483746400001	483739200001
+utc	Africa/Cairo	483747300001	483740100001
+utc	Africa/Cairo	483748200001	483741000001
+utc	Africa/Cairo	483749100001	483741900001
+utc	Africa/Cairo	483750000001	483742800001
+utc	Africa/Cairo	483750900001	483743700001
+utc	Africa/Cairo	483751800001	483744600001
+utc	Africa/Cairo	483752700001	483745500001
+utc	Africa/Cairo	483753600001	483746400001
+utc	Africa/Cairo	483754500001	483747300001
+utc	Africa/Cairo	483755400001	483748200001
+utc	Africa/Cairo	483756300001	483749100001
+utc	Africa/Cairo	483757200001	483750000001
+utc	Africa/Cairo	483758100001	483750900001
+utc	Africa/Cairo	483759000001	483751800001
+utc	Africa/Cairo	483759900001	483752700001
+utc	Africa/Cairo	483760800001	483750000001
+utc	Africa/Cairo	483761700001	483750900001
+utc	Africa/Cairo	483762600001	483751800001
+utc	Africa/Cairo	483763500001	483752700001
+utc	Africa/Cairo	483764400001	483753600001
+utc	Africa/Cairo	483765300001	483754500001
+utc	Africa/Cairo	483766200001	483755400001
+utc	Africa/Cairo	483767100001	483756300001
+utc	Africa/Cairo	483768000001	483757200001
+zone	Africa/Cairo	496972799999	10800000	Eastern European Summer Time
+zone	Africa/Cairo	496972800000	7200000	Eastern European Standard Time
+utc	Africa/Cairo	496972800001	496962000001
+utc	Africa/Cairo	496973700001	496962900001
+utc	Africa/Cairo	496974600001	496963800001
+utc	Africa/Cairo	496975500001	496964700001
+utc	Africa/Cairo	496976400001	496965600001
+utc	Africa/Cairo	496977300001	496966500001
+utc	Africa/Cairo	496978200001	496967400001
+utc	Africa/Cairo	496979100001	496968300001
+utc	Africa/Cairo	496980000001	496969200001
+utc	Africa/Cairo	496980900001	496970100001
+utc	Africa/Cairo	496981800001	496971000001
+utc	Africa/Cairo	496982700001	496971900001
+utc	Africa/Cairo	496983600001	496976400001
+utc	Africa/Cairo	496984500001	496977300001
+utc	Africa/Cairo	496985400001	496978200001
+utc	Africa/Cairo	496986300001	496979100001
+utc	Africa/Cairo	496987200001	496980000001
+utc	Africa/Cairo	496988100001	496980900001
+utc	Africa/Cairo	496989000001	496981800001
+utc	Africa/Cairo	496989900001	496982700001
+utc	Africa/Cairo	496990800001	496983600001
+utc	Africa/Cairo	496991700001	496984500001
+utc	Africa/Cairo	496992600001	496985400001
+utc	Africa/Cairo	496993500001	496986300001
+utc	Africa/Cairo	496994400001	496987200001
+zone	Africa/Cairo	1714082399999	7200000	Eastern European Standard Time
+zone	Africa/Cairo	1714082400000	10800000	Eastern European Summer Time
+utc	Africa/Cairo	1714078800001	1714071600001
+utc	Africa/Cairo	1714079700001	1714072500001
+utc	Africa/Cairo	1714080600001	1714073400001
+utc	Africa/Cairo	1714081500001	1714074300001
+utc	Africa/Cairo	1714082400001	1714075200001
+utc	Africa/Cairo	1714083300001	1714076100001
+utc	Africa/Cairo	1714084200001	1714077000001
+utc	Africa/Cairo	1714085100001	1714077900001
+utc	Africa/Cairo	1714086000001	1714078800001
+utc	Africa/Cairo	1714086900001	1714079700001
+utc	Africa/Cairo	1714087800001	1714080600001
+utc	Africa/Cairo	1714088700001	1714081500001
+utc	Africa/Cairo	1714089600001	1714082400001
+utc	Africa/Cairo	1714090500001	1714083300001
+utc	Africa/Cairo	1714091400001	1714084200001
+utc	Africa/Cairo	1714092300001	1714085100001
+utc	Africa/Cairo	1714093200001	1714082400001
+utc	Africa/Cairo	1714094100001	1714083300001
+utc	Africa/Cairo	1714095000001	1714084200001
+utc	Africa/Cairo	1714095900001	1714085100001
+utc	Africa/Cairo	1714096800001	1714086000001
+utc	Africa/Cairo	1714097700001	1714086900001
+utc	Africa/Cairo	1714098600001	1714087800001
+utc	Africa/Cairo	1714099500001	1714088700001
+utc	Africa/Cairo	1714100400001	1714089600001
+zone	Africa/Cairo	1730408399999	10800000	Eastern European Summer Time
+zone	Africa/Cairo	1730408400000	7200000	Eastern European Standard Time
+utc	Africa/Cairo	1730408400001	1730397600001
+utc	Africa/Cairo	1730409300001	1730398500001
+utc	Africa/Cairo	1730410200001	1730399400001
+utc	Africa/Cairo	1730411100001	1730400300001
+utc	Africa/Cairo	1730412000001	1730401200001
+utc	Africa/Cairo	1730412900001	1730402100001
+utc	Africa/Cairo	1730413800001	1730403000001
+utc	Africa/Cairo	1730414700001	1730403900001
+utc	Africa/Cairo	1730415600001	1730404800001
+utc	Africa/Cairo	1730416500001	1730405700001
+utc	Africa/Cairo	1730417400001	1730406600001
+utc	Africa/Cairo	1730418300001	1730407500001
+utc	Africa/Cairo	1730419200001	1730412000001
+utc	Africa/Cairo	1730420100001	1730412900001
+utc	Africa/Cairo	1730421000001	1730413800001
+utc	Africa/Cairo	1730421900001	1730414700001
+utc	Africa/Cairo	1730422800001	1730415600001
+utc	Africa/Cairo	1730423700001	1730416500001
+utc	Africa/Cairo	1730424600001	1730417400001
+utc	Africa/Cairo	1730425500001	1730418300001
+utc	Africa/Cairo	1730426400001	1730419200001
+utc	Africa/Cairo	1730427300001	1730420100001
+utc	Africa/Cairo	1730428200001	1730421000001
+utc	Africa/Cairo	1730429100001	1730421900001
+utc	Africa/Cairo	1730430000001	1730422800001
+zone	UTC	-1	0	Coordinated Universal Time
+zone	UTC	0	0	Coordinated Universal Time
+zone	UTC	999	0	Coordinated Universal Time
+zone	UTC	-8600000000000000	0	Coordinated Universal Time
+zone	UTC	8600000000000000	0	Coordinated Universal Time
+zone	UTC	-60000000000000	0	Coordinated Universal Time
+zone	UTC	-2300000000000	0	Coordinated Universal Time
+zone	UTC	-1000000000000	0	Coordinated Universal Time
+zone	UTC	4100000000000	0	Coordinated Universal Time
+zone	UTC	100000000000000	0	Coordinated Universal Time
+parse	America/New_York	"1970"	0
+parse	America/New_York	"1970-01"	0
+parse	America/New_York	"1970-01-01"	0
+parse	America/New_York	"2026-12-22"	1797897600000
+parse	America/New_York	"2024-02-29"	1709164800000
+parse	America/New_York	"2000-02-29"	951782400000
+parse	America/New_York	"+002026-12-22"	1797897600000
+parse	America/New_York	"-000001-01-01"	-62198755200000
+parse	America/New_York	"+275760-09-13T00:00:00.000Z"	8640000000000000
+parse	America/New_York	"+275760-09-13T00:00:00.001Z"	NaN
+parse	America/New_York	"-271821-04-20T00:00:00.000Z"	-8640000000000000
+parse	America/New_York	"-271821-04-19T23:59:59.999Z"	NaN
+parse	America/New_York	"1970T00:00"	18000000
+parse	America/New_York	"1970-01T00:00Z"	0
+parse	America/New_York	"1970-01-01T00:00"	18000000
+parse	America/New_York	"1970-01-01T00:00:00"	18000000
+parse	America/New_York	"1970-01-01T00:00:00.5"	18000500
+parse	America/New_York	"1970-01-01T00:00:00.123456Z"	123
+parse	America/New_York	"1970-01-01T24:00Z"	86400000
+parse	America/New_York	"1970-01-01T24:00:00.000"	104400000
+parse	America/New_York	"1970-01-01T00:00+05:30"	-19800000
+parse	America/New_York	"1970-01-01T00:00:00-08:00"	28800000
+parse	America/New_York	"2024-03-10T02:30"	1710055800000
+parse	America/New_York	"2024-11-03T01:30"	1730611800000
+parse	America/New_York	"0000-01-01T00:00:00Z"	-62167219200000
+parse	America/New_York	"0099-06-01"	-59029948800000
+parse	America/New_York	"Thu, 01 Jan 1970 00:00:00 GMT"	0
+parse	America/New_York	"Sat, 13 Sep 275760 00:00:00 GMT"	8640000000000000
+parse	America/New_York	"Thu Jan 01 1970 00:00:00 GMT+0000 (Coordinated Universal Time)"	0
+parse	America/New_York	"Tue Dec 22 2026 18:45:06 GMT-0500 (Eastern Standard Time)"	1797983106000
+parse	America/New_York	"Tue Dec 22 2026 18:45:06 GMT+0530"	1797945306000

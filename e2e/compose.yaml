@@ -21,6 +21,25 @@ services:
     command: ["--jetstream"]
     ports:
       - "127.0.0.1:4222:4222"
+  # The databases of 036. Their password is only that of these containers, which listen on this machine alone.
+  postgres:
+    image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    environment:
+      POSTGRES_PASSWORD: test
+    ports:
+      - "127.0.0.1:5432:5432"
+  mysql:
+    image: mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    environment:
+      MYSQL_ROOT_PASSWORD: test
+    ports:
+      - "127.0.0.1:3306:3306"
+  mariadb:
+    image: mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+    environment:
+      MARIADB_ROOT_PASSWORD: test
+    ports:
+      - "127.0.0.1:3307:3306"
   # S3-compatible storage (051, 065).
   minio:
     image: bitnamilegacy/minio:2025.7.23-debian-12-r5@sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20

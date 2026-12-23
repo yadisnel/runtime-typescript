@@ -5,7 +5,7 @@ use rtc_swc::common::Span;
 
 use crate::binder::Checker;
 use crate::codes;
-use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 
 /// What a type argument of a utility type has to fit.
 #[derive(Clone, Copy)]
@@ -104,36 +104,11 @@ impl Checker {
     fn utility_of_member(&mut self, name: &str, ty: TypeId) -> TypeId {
         match name {
             "Awaited" => self.awaited(ty),
-            "Capitalize" | "Lowercase" | "Uncapitalize" | "Uppercase" => match self.types.get(ty).clone() {
-                Type::StringLiteral(text) => self.types.intern(Type::StringLiteral(recased(name, &text))),
-                _ => ty,
-            },
-            "ReturnType" => self.last_call(ty).map_or(well_known::ERROR, |s| s.ret),
-            "Parameters" => self.last_call(ty).map_or(well_known::ERROR, |s| self.parameters_tuple(&s)),
             "InstanceType" => self.last_construct(ty).map_or(well_known::ERROR, |s| s.ret),
-            "ConstructorParameters" => self.last_construct(ty).map_or(well_known::ERROR, |s| self.parameters_tuple(&s)),
-            "ThisParameterType" => self.last_call(ty).and_then(|s| s.this).unwrap_or(well_known::UNKNOWN),
-            "OmitThisParameter" => match self.last_call(ty) {
-                Some(signature) if signature.this.is_some() => {
-                    self.types.object(Vec::new(), vec![Signature { this: None, ..signature }])
-                }
-                _ => ty,
-            },
+            "ConstructorParameters" => {
+                self.last_construct(ty).map_or(well_known::ERROR, |s| self.types.parameters_tuple(&s))
+            }
             _ => ty,
-        }
-    }
-
-    fn parameters_tuple(&mut self, signature: &Signature) -> TypeId {
-        let signature = self.types.spread_params(signature);
-        self.types.tuple_of_params(&signature.params)
-    }
-
-    /// The call signature a conditional type infers from: the last one of an overloaded function.
-    fn last_call(&mut self, function: TypeId) -> Option<Signature> {
-        let function = self.types.expand(function);
-        match self.types.get(function) {
-            Type::Object { calls, .. } => calls.last().cloned(),
-            _ => None,
         }
     }
 
@@ -143,33 +118,6 @@ impl Checker {
             return class.constructs().pop().map(|last| Signature { ret: class.instance, ..last });
         }
         let signatures = self.construct_signatures(constructor)?;
-        self.last_call(signatures)
-    }
-
-    /// `Record` of keys that are not literals: an index signature for `string` and one for `number`.
-    pub(crate) fn record(&mut self, keys: TypeId, value: TypeId) -> TypeId {
-        let mut properties: Vec<Property> =
-            self.literal_keys(keys).into_iter().map(|name| Property::new(name, value)).collect();
-        for key in self.types.members(keys) {
-            match key {
-                well_known::STRING => properties.push(Property::new(crate::intern::STRING_INDEX_KEY, value)),
-                well_known::NUMBER => properties.push(Property::new(crate::intern::NUMBER_INDEX_KEY, value)),
-                _ => {}
-            }
-        }
-        self.types.object(properties, Vec::new())
-    }
-}
-
-/// `text` as the utility type `name` writes it.
-fn recased(name: &str, text: &str) -> String {
-    let mut letters = text.chars();
-    let first = letters.next();
-    match (name, first) {
-        ("Uppercase", _) => text.to_uppercase(),
-        ("Lowercase", _) => text.to_lowercase(),
-        ("Capitalize", Some(first)) => first.to_uppercase().chain(letters).collect(),
-        ("Uncapitalize", Some(first)) => first.to_lowercase().chain(letters).collect(),
-        _ => String::new(),
+        self.types.last_call(signatures)
     }
 }

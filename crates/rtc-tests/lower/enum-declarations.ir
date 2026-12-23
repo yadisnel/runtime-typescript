@@ -5,6 +5,13 @@ fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/math.ts"
+file "rt:lang/math.ts"
+
+fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -115,20 +122,41 @@ block0:
     store_global 0, v0 span(8:8)
     return span(5:1)
 }
+module "rt:lang/date.ts"
+file "rt:lang/date.ts"
+
+fn @"rt:lang/date.ts#@init"() -> void span("rt:lang/date.ts":6:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
+module "rt:lang/iterator.ts"
+file "rt:lang/iterator.ts"
+
+fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
+block0:
+    return
+}
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
 union 0 = str | undefined
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":213:8) {
+fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":249:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(214:27)
+    v2 = iconst.i64 0 span(250:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(215:3)
+    v4 = iconst.i64 0 span(251:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -136,41 +164,41 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(216:16)
+    v9 = iconst.i1 0 span(252:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(215:3)
+    v10 = iconst.i64 1 span(251:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(218:10)
-    v13 = union_tag v1 span(218:28)
+    v12 = cast.ptr v3 span(254:10)
+    v13 = union_tag v1 span(254:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block9, block10
 block5:
-    v16 = strconst "" span(216:56)
-    jump block7(v16) span(216:16)
+    v16 = strconst "" span(252:56)
+    unreachable
 block6:
-    jump block7(v8)
+    jump block7(v8) span(252:16)
 block7(v17: str):
-    array_push.barrier v3, v17 span(216:5)
+    array_push.barrier v3, v17 span(252:5)
     v18 = array_len v3
     v19 = sitof.f64 v18
-    jump block3 span(215:3)
+    jump block3 span(251:3)
 block8:
-    v20 = iconst.i1 0 span(216:39)
-    branch v20, block5, block6 span(216:16)
+    v20 = iconst.i1 0 span(252:39)
+    branch v20, block5, block6 span(252:16)
 block9:
-    v21 = strconst "," span(218:54)
-    jump block11(v21) span(218:28)
+    v21 = strconst "," span(254:54)
+    jump block11(v21) span(254:28)
 block10:
-    v22 = union_payload v1, 0 span(218:60)
-    jump block11(v22) span(218:28)
+    v22 = union_payload v1, 0 span(254:60)
+    jump block11(v22) span(254:28)
 block11(v23: str):
-    v24 = iconst.i8 1 span(218:10)
+    v24 = iconst.i8 1 span(254:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
-    return v25 span(218:3)
+    return v25 span(254:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -186,11 +214,11 @@ runtime rt_property_type_fail(str) -> void safepoint
 fn @"rt:lang/object.ts#keys<{ readonly Again: Step.Again; readonly One: Step.One; readonly Three: Step.Three; readonly Two: Step.Two; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":45:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.TypeId(1974)"(v0) span(46:10)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.TypeId(2040)"(v0) span(46:10)
     return v1 span(46:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.TypeId(1974)"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.TypeId(2040)"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_heap array<str>, v1
@@ -230,11 +258,11 @@ block3:
 fn @"rt:lang/object.ts#values<{ readonly Green: Color.Green; readonly Red: Color.Red; }, Color>"(v0: ptr) -> array<str> span("rt:lang/object.ts":49:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@values.ptr.str.TypeId(1968)"(v0) span(50:10)
+    v1 = call @"rt:lang/object.ts#@values.ptr.str.TypeId(2034)"(v0) span(50:10)
     return v1 span(50:3)
 }
 
-fn @"rt:lang/object.ts#@values.ptr.str.TypeId(1968)"(v0: ptr) -> array<str> span("rt:lang/object.ts":50:10) {
+fn @"rt:lang/object.ts#@values.ptr.str.TypeId(2034)"(v0: ptr) -> array<str> span("rt:lang/object.ts":50:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_heap array<str>, v1

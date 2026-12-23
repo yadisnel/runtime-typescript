@@ -1,0 +1,41 @@
+the executor runs at once
+one 1
+RangeError: out
+TypeError: thrown
+nested 1
+outside
+then 6
+then of a promise p3
+skipped catch 3
+both -1
+caught caught
+ends
+finally 3
+ends too
+Error: no
+Error: from finally
+tried 3
+2 TWO
+1 4 9
+0
+Error: first
+race a
+value 1, reason RangeError: far, value plain
+next 2
+fulfilled rejected
+any good
+AggregateError: All promises were rejected
+RangeError: far; Error: also
+AggregateError: All promises were rejected
+1
+2
+s1
+3
+4
+s2
+5
+6
+s3
+inner
+s4
+s5

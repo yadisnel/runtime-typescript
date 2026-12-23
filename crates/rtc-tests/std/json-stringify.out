@@ -1,0 +1,163 @@
+{"name":"Ana","age":0,"admin":true,"address":{"street":"Main","zip":"0/1","floor":2},"tags":["a","b"],"scores":[1e+21,"",false],"partner":{"name":"Zoë\n\u0001\ud800 😀","age":1.5,"admin":false,"address":{"street":""},"tags":[],"scores":[null,"\\",true],"partner":null},"nick":"an"}
+[{"street":"Main","zip":"0/1","floor":2},{"street":""}]
+{"value":1,"next":{"value":2,"next":{"value":3,"children":[]},"children":[{"value":3,"children":[]},{"value":3,"children":[]}]},"children":[]}
+[{"kind":"circle","radius":1},"none",{"kind":"square","side":2},null]
+[1,[2,[3,[]]],4]
+{"1":"a","2":"b","z":1,"a b":2,"é\"":3}
+"a\tb"
+0.3333333333333333
+null
+true
+null
+undefined
+undefined
+[]
+{}
+[null,null,null]
+{"c":"c"}
+{}
+{"b":4}
+{"x":1,"y":2}
+{"x":3,"y":4,"label":"a \"label\""}
+[{"x":1,"y":2},{"x":3,"y":4,"label":"a \"label\""}]
+{"x":3,"y":4,"label":"a \"label\"","extra":"more"}
+["5 EUR at '0'","-6 EUR at '1'"]
+{"price":"5 EUR at 'price'","none":null}
+"-7 EUR at ''"
+[1,0]
+{"kept":[3,4]}
+[[4,1]]
+{"toJSON":null,"a":1}
+{"held":1}
+["in"]
+undefined
+[null]
+{"first":1,"second":"read 1"}
+{"first":1,"second":"read 2"}
+1
+"two"
+null
+undefined
+false
+[1,2]
+[true,"x"]
+{"a":{"b":[]}}
+{"x":1,"y":2}
+"3 EUR at ''"
+undefined
+[1,"two",null,null,false,[1,2],[true,"x"],{"a":{"b":[]}},{"x":1,"y":2},"3 EUR at '9'",null]
+{"1":{},"b":[1,{"c":null}],"a":"\u0000\"","":[[]],"many":{"k1":1,"k2":2,"k3":3,"k4":4,"k5":5}}
+{"1":{},"b":"1 EUR at 'b'","":[[]],"many":{"k1":1,"k2":2,"k3":3,"k4":4,"k5":5}}
+{"read":{"1":{},"b":"1 EUR at 'b'","":[[]],"many":{"k1":1,"k2":2,"k3":3,"k4":4,"k5":5}}}
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+[{"street":"same"},{"street":"same"},{"shared":{"street":"same"}}]
+{"a":[1,[],{},[2]],"b":{"c:,{":"[,\"\\","d":null},"e":[],"f":{}}
+{
+ "a": [
+  1,
+  [],
+  {},
+  [
+   2
+  ]
+ ],
+ "b": {
+  "c:,{": "[,\"\\",
+  "d": null
+ },
+ "e": [],
+ "f": {}
+}
+{
+  "a": [
+    1,
+    [],
+    {},
+    [
+      2
+    ]
+  ],
+  "b": {
+    "c:,{": "[,\"\\",
+    "d": null
+  },
+  "e": [],
+  "f": {}
+}
+{
+          "a": [
+                    1,
+                    [],
+                    {},
+                    [
+                              2
+                    ]
+          ],
+          "b": {
+                    "c:,{": "[,\"\\",
+                    "d": null
+          },
+          "e": [],
+          "f": {}
+}
+{"a":[1,[],{},[2]],"b":{"c:,{":"[,\"\\","d":null},"e":[],"f":{}}
+{"a":[1,[],{},[2]],"b":{"c:,{":"[,\"\\","d":null},"e":[],"f":{}}
+{"a":[1,[],{},[2]],"b":{"c:,{":"[,\"\\","d":null},"e":[],"f":{}}
+{
+	"a": [
+		1,
+		[],
+		{},
+		[
+			2
+		]
+	],
+	"b": {
+		"c:,{": "[,\"\\",
+		"d": null
+	},
+	"e": [],
+	"f": {}
+}
+{
+--"a": [
+----1,
+----[],
+----{},
+----[
+------2
+----]
+--],
+--"b": {
+----"c:,{": "[,\"\\",
+----"d": null
+--},
+--"e": [],
+--"f": {}
+}
+{
+0123456789"a": [
+012345678901234567891,
+01234567890123456789[],
+01234567890123456789{},
+01234567890123456789[
+0123456789012345678901234567892
+01234567890123456789]
+0123456789],
+0123456789"b": {
+01234567890123456789"c:,{": "[,\"\\",
+01234567890123456789"d": null
+0123456789},
+0123456789"e": [],
+0123456789"f": {}
+}
+[]
+"{"
+undefined
+[[]]
