@@ -7,6 +7,9 @@
 - Every name reference has a `SymbolId` with its declaration, kind (local, parameter, module binding, import, class
   member, enum member) and, for members, the declaring type.
 - Every call has the resolved callee: function symbol, method with its receiver type, closure value, or overload index.
+- The name of a function with overloads has the type of those. `implementation_at(file, span)` gives the type of the
+  function that implements them, `overload_at(file, span)` the overload that a call or a `new` goes through, and
+  `ClassIr::overloads` the construct signatures of a class whose constructor has several.
 - Spans are kept on every node for diagnostics and `.rt_lines`.
 - The IR has the program as it was written, which is what the linter, the language server and every message read. The
   compiler reads `Checked::link`, where a call of a member of the language core is a call of its function in `std/lang/`

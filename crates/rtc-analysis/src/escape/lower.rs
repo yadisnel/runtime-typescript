@@ -385,7 +385,9 @@ impl<'p> Lower<'_, 'p> {
                 let Some(id) = self.model.function_at(self.node(f.function.as_ref())) else { return };
                 if self.facts.has_environment(id) {
                     let closure = self.function(self.model.functions[id].node);
-                    if let (Some(closure), Some(symbol)) = (closure, self.model.declared(self.file, &f.ident)) {
+                    if let (Some(closure), Some(symbol)) =
+                        (closure, self.model.function_symbol(self.file, &f.ident, id))
+                    {
                         let var = self.symbol(symbol);
                         self.push(Op::Flow(closure, var));
                     }

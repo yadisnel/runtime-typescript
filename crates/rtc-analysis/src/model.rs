@@ -235,6 +235,13 @@ impl<'p> Model<'p> {
         self.by_decl.get(&Node::new(file, ident.span)).copied()
     }
 
+    /// The symbol of the declaration `ident` of the function `id`: with overloads, the one of the first of them.
+    #[must_use]
+    pub fn function_symbol(&self, file: usize, ident: &Ident, id: FunctionId) -> Option<SymbolId> {
+        let first = || self.by_symbol.iter().filter(|(_, of)| **of == id).map(|(symbol, _)| *symbol).min();
+        self.declared(file, ident).or_else(first)
+    }
+
     /// The binding `ident` of `file` reads or writes, imports followed to what they import.
     #[must_use]
     pub fn symbol(&self, file: usize, ident: &Ident) -> Option<SymbolId> {

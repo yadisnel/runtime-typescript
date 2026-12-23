@@ -103,10 +103,14 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         let overriding = self.overriding(key, member);
         let slot = if overriding.is_empty() { None } else { self.slot_of(key, member) };
-        if let Some(slot) = slot {
-            let ty = self.cx.class_type(key, span)?;
+        let ty = self.cx.class_type(key, span)?;
+        let slot = slot.map(|slot| (slot, self.slot_signature(&ty, slot)));
+        let leaves_out = match &slot {
+            Some((_, signature)) => self.leaves_out(values, &signature.params[1..], (&overriding, member), span)?,
+            None => false,
+        };
+        if let Some((slot, signature)) = slot.filter(|_| !leaves_out) {
             let object = self.cast(object, &ty);
-            let signature = self.slot_signature(&ty, slot);
             let types = self.cx.member(key, member, span)?.types;
             let args = self.passed_as(values, (&signature.params[1..], &types), span)?;
             let value = self.call_op(Op::CallVirtual { object, slot, args }, signature.ret);
@@ -126,6 +130,29 @@ impl FunctionCx<'_, '_> {
         })
     }
 
+    /// Whether the slot of a method, whose own parameters are `params`, has no room for one of `values` that one of the
+    /// classes `overriding` it takes: a subclass may add parameters to a method, or widen them.
+    fn leaves_out(
+        &mut self,
+        values: &[Value],
+        params: &[Type],
+        (overriding, member): (&[ClassKey], Member<'_>),
+        span: Span,
+    ) -> Lower<bool> {
+        let given: Vec<Vec<Type>> = values.iter().map(|value| self.cx.members(&self.ty(*value))).collect();
+        let takes = |f: &Self, params: &[Type], at: usize| {
+            params.get(at).is_some_and(|ty| given[at].iter().all(|member| f.cx.fits(member, ty)))
+        };
+        let out: Vec<usize> = (0..given.len()).filter(|at| !takes(self, params, *at)).collect();
+        for class in overriding.iter().filter(|_| !out.is_empty()) {
+            let method = self.cx.member(*class, member, span)?;
+            if out.iter().any(|at| takes(self, method.own_params(), *at)) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// The result `value` of a call as a `result`; `undefined` when nothing uses it.
     pub fn given_back(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
         if *result == Type::Undefined {
@@ -135,6 +162,8 @@ impl FunctionCx<'_, '_> {
             // The method never returns: it has no value where one is asked for.
             return Ok(self.never(result.clone()));
         }
+        // A method with overloads gives what any of them does.
+        let value = self.taken(value, result, true);
         self.convert(value, result, span)
     }
 
@@ -241,7 +270,7 @@ impl FunctionCx<'_, '_> {
         };
         let Some(ty) = self.cx.callable(ty) else { return self.fail(callee.span(), "a call of this value") };
         let given = self.cx.given(span);
-        let ty = self.cx.called_with(ty, &given);
+        let ty = self.cx.called_with(ty, &given, span);
         let signature = self.cx.signature_of(ty, span)?;
         let result = if signature.ret == Type::Void { Type::Undefined } else { signature.ret.clone() };
         let closure = Type::Closure(Box::new(signature.clone()));

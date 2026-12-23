@@ -1,5 +1,6 @@
 //! Functions: their parameters, with defaults, and their result.
 
+use rtc_analysis::called::function_arguments;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::mono::extended;
 use rtc_analysis::shapes::rest_type;
@@ -14,6 +15,7 @@ use crate::captures::names;
 use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
 use crate::destructure::Mode;
 use crate::exceptions::Exit;
+use crate::overloads::{Entry, implementation_name};
 use crate::places::Place;
 use crate::ssa::index;
 
@@ -36,6 +38,8 @@ pub(crate) struct Source<'s> {
 /// The environment of a closure: its type, and where each captured variable and `this` are in it.
 pub(crate) struct Environment {
     pub ty: Type,
+    /// The type its code sees it as, when it is another.
+    pub seen: Option<Type>,
     pub places: Vec<(SymbolId, Place)>,
     pub this: Option<u32>,
     /// The class whose code the closure is written in.
@@ -80,6 +84,16 @@ pub(crate) fn lower(
     env: Option<Environment>,
 ) -> Lower<()> {
     let signature = cx.signature_of(ty, source.span)?;
+    if let Some(own) = cx.implemented_at(source.span) {
+        let (call, own_call) = (cx.call_of(ty), cx.call_of(own));
+        let (Some(call), Some(own_call)) = (call, own_call) else { return cx.fail(source.span, "these overloads") };
+        let kept = env.as_ref().map(|env| env.ty.clone());
+        let whole = cx.signature_of(own, source.span)?;
+        let types = cx.parameter_types(own);
+        let code = implementation_name(&name);
+        emit(cx, code, source.span, &whole, env, |function, params| function.code(source, params, &types))?;
+        return cx.entry(Entry { name, signature, before: 0, env: kept, call: &call, own: &own_call }, source.span);
+    }
     let types = cx.parameter_types(ty);
     emit(cx, name, source.span, &signature, env, |function, params| function.code(source, params, &types))
 }
@@ -95,13 +109,18 @@ pub(crate) fn emit(
 ) -> Lower<()> {
     let position = cx.out.functions.len();
     let mut function = FunctionCx::new(cx, name, signature.ret.clone(), span);
+    let seen = env.as_ref().and_then(|env| env.seen.clone());
     if let Some(env) = env {
-        function.env = Some(function.body.param(env.ty));
+        let kept = function.body.param(env.ty);
+        function.env = Some(kept);
         function.places.extend(env.places);
         function.this = env.this.map(Receiver::Captured);
         function.scope = env.scope;
     }
     let params: Vec<Value> = signature.params.iter().map(|ty| function.body.param(ty.clone())).collect();
+    if let (Some(kept), Some(seen)) = (function.env, seen) {
+        function.env = Some(function.cast(kept, &seen));
+    }
     let lowered = match lower(&mut function, &params) {
         Ok(()) => function.finish(span),
         Err(error) => Err(error),
@@ -201,11 +220,12 @@ impl FunctionCx<'_, '_> {
         let info = &self.cx.program().symbols[symbol];
         let function = shared.functions.get(&symbol).copied();
         let names = function.map_or(&[][..], |id| shared.model.functions[id].type_params.as_slice());
-        let env = extended(Env::new(), names, given);
+        let given = function.map(|id| function_arguments(shared.model, &mut shared.types.borrow_mut(), id, given));
+        let env = extended(Env::new(), names, &given.unwrap_or_default());
         let Some(name) = function.and_then(|id| shared.instances.name_of(id, &env)) else {
             return self.fail(span, "a function the analysis did not find");
         };
-        let ty = self.cx.instantiated(info.ty, &env);
+        let ty = self.cx.instantiated(info.ty, &env, names.len());
         if info.file != self.cx.file {
             let signature = self.cx.signature_of(ty, span)?;
             self.cx.declare(name, signature);

@@ -335,16 +335,13 @@ impl Checker {
             // The overloads of a default function and its implementation declare one name.
             DefaultDecl::Fn(function) => {
                 if let Some(ident) = &function.ident
-                    && self.lookup_local(&ident.sym).is_none()
+                    && self.lookup_local(&ident.sym).is_none_or(|i| self.symbols[i].kind == SymbolKind::Function)
                 {
-                    let ty = self.declared_signature(&function.function);
-                    let index = self.declare(&ident.sym, ty, SymbolKind::Function, ident.span);
-                    let named = rtc_swc::ast::FnDecl {
+                    self.hoist_function(&rtc_swc::ast::FnDecl {
                         ident: ident.clone(),
                         declare: false,
                         function: function.function.clone(),
-                    };
-                    self.record_late_function(index, &named);
+                    });
                 }
             }
             DefaultDecl::TsInterfaceDecl(_) => {}
@@ -615,14 +612,7 @@ impl Checker {
         if function.body.is_some() {
             return;
         }
-        let mut calls = match self.types.get(self.symbols[index].ty) {
-            Type::Object { calls, .. } => calls.clone(),
-            _ => Vec::new(),
-        };
-        if let Type::Object { calls: own, .. } = self.types.get(ty) {
-            calls.extend(own.iter().cloned());
-        }
-        self.symbols[index].ty = self.types.intern(Type::Object { properties: Vec::new(), calls });
+        self.symbols[index].ty = self.types.with_calls_of(self.symbols[index].ty, ty);
     }
 
     /// TS2391 for a function declaration without a body that the next statement does not continue with a
@@ -971,9 +961,12 @@ impl Checker {
         let ty = self.check_function_value(f, None, false);
         let ids = self.type_param_list(f.type_params.as_deref());
         let ty = self.generic_signature(ty, ids);
-        if let Some(index) = self.lookup(&function.ident.sym)
-            && !self.overloaded.contains(&index)
-        {
+        let Some(index) = self.lookup(&function.ident.sym) else { return };
+        if self.overloaded.contains(&index) {
+            if f.body.is_some() {
+                self.ir.implementation(self.file, f.span, ty);
+            }
+        } else {
             let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
             self.symbols[index].ty = self.with_expandos(index, ty);
             self.check_function_cycle(index, &function.ident, crate::late_returns::block(f.body.as_ref()));
@@ -1041,7 +1034,19 @@ impl Checker {
                     Some(crate::modules::Export::Local { value: Some(symbol), .. }) => Some(symbol),
                     _ => None,
                 };
-                if let Some(symbol) = named.or(unnamed) {
+                let Some(symbol) = named.or(unnamed) else { return };
+                let is_overload = f.body.is_none();
+                if self.overloaded.contains(&symbol) && !is_overload {
+                    let ids = self.type_param_list(f.type_params.as_deref());
+                    let ty = self.generic_signature(ty, ids);
+                    self.ir.implementation(self.file, f.span, ty);
+                } else if self.overloaded.contains(&symbol) {
+                    self.add_overload(symbol, f);
+                } else if is_overload && !self.ambient {
+                    // The first signature of a function without a name.
+                    self.symbols[symbol].ty = self.declared_signature(f);
+                    self.overloaded.insert(symbol);
+                } else {
                     self.symbols[symbol].ty = self.with_expandos(symbol, ty);
                 }
             }
