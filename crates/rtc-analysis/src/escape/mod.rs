@@ -23,6 +23,7 @@ use crate::escape::graph::{Label, Level, Place, Reason, higher};
 use crate::escape::ops::{AllocationKind, CalleeOp, Flow, Op};
 use crate::escape::summary::Summary;
 use crate::model::{Body, FunctionId, FunctionKind, Model, Node, key_name, peel};
+use crate::mono::THEN;
 use crate::natives::Arguments;
 use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
@@ -193,6 +194,16 @@ impl Down<'_, '_> {
         for id in &roots {
             let levels = self.everywhere(*id, (Level::Request, Reason::Caller));
             self.join(*id, &Context { levels, inside: true, outside: false });
+        }
+        if self.model.program.thenables.is_some() {
+            // The runtime calls the `then` of the objects of the program.
+            let then = |id: &&FunctionId| {
+                let info = &self.model.functions[**id];
+                info.name == THEN && info.class.is_some() && !info.is_static
+            };
+            for id in reach.functions.iter().filter(then).copied().collect::<Vec<_>>() {
+                self.any_caller(id);
+            }
         }
         let called = self.model.uses.iter().flat_map(|u| &u.members).any(|m| m.name == HANDLER);
         for id in &reach.functions {

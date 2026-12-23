@@ -13,6 +13,7 @@ use crate::body::to;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::exceptions::Exit;
 use crate::promise_reads::CONVERTS;
+use crate::thenables::Settling;
 
 /// Where a promise that the analysis puts in `decision` goes: the heap when there is no arena.
 pub(crate) fn place(decision: Decision) -> Region {
@@ -103,11 +104,6 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// Whether `value` is or may be a promise.
-    pub fn has_promise(&self, value: Value) -> bool {
-        self.cx.members(self.body.type_of(value)).iter().any(|ty| matches!(ty, Type::Promise(_)))
-    }
-
     /// The value of `await arg`, which is `expr`.
     pub fn awaited(&mut self, expr: &Expr, arg: &Expr) -> Lower<Value> {
         let value = self.expr(arg)?;
@@ -118,19 +114,19 @@ impl FunctionCx<'_, '_> {
     /// Waits for `value` and gives what it is settled with, as a `target`. A value that is no promise also waits for
     /// the next microtask.
     fn wait_for(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
-        match self.ty(value) {
-            Type::Promise(_) => {
-                let settled = self.suspend(value);
-                self.convert(settled, target, span)
+        let given = self.per_promise(value, (target, span), &mut |f, given| match given {
+            Settling::Promise(promise) => {
+                let settled = f.suspend(promise);
+                let is_told = f.cx.is_unknown(target) || !f.cx.is_unknown(&f.ty(settled));
+                let settled = if is_told { settled } else { f.taken(settled, target, true) };
+                f.convert(settled, target, span).map(Some)
             }
-            Type::Union(_) if self.has_promise(value) => {
-                self.per_member(value, target, |f, inner, _| f.wait_for(inner, target, span).map(Some))
+            Settling::Plain(value) => {
+                f.next_microtask();
+                f.plain_as(value, target, span)
             }
-            _ => {
-                self.next_microtask();
-                self.convert(value, target, span)
-            }
-        }
+        })?;
+        given.map_or_else(|| self.fail(span, "a value that nothing gives"), Ok)
     }
 
     /// Goes on in the next microtask.
@@ -156,11 +152,23 @@ impl FunctionCx<'_, '_> {
     /// Returns `value`, which is or may be a promise: the one of the function follows it, once every `finally` on the
     /// way out has run, and no `catch` of the function gets its error.
     pub fn return_promise(&mut self, value: Value, span: Span) -> Lower<()> {
+        self.per_promise(value, (&Type::Undefined, span), &mut |f, given| {
+            match given {
+                Settling::Promise(promise) => f.follow_later(promise, span)?,
+                Settling::Plain(value) => f.return_plain(value, span)?,
+            }
+            Ok(None)
+        })?;
+        Ok(())
+    }
+
+    /// Returns the value of `promise` once it is settled.
+    fn follow_later(&mut self, promise: Value, span: Span) -> Lower<()> {
+        let own = Type::promise(self.ret.clone());
+        let is_any = matches!(self.ty(promise), Type::Promise(settled) if self.cx.is_unknown(&settled));
+        let value = if is_any { self.promise_as(promise, &own, span)? } else { promise };
         let ty = self.ty(value);
-        let Type::Promise(settled) = &ty else {
-            self.per_member(value, &Type::Undefined, |f, inner, _| f.return_value(inner, span).map(|()| None))?;
-            return Ok(());
-        };
+        let Type::Promise(settled) = &ty else { return self.fail(span, "a value that is no promise") };
         let fits = self.cx.members(settled).iter().all(|value| self.cx.fits(value, &self.ret));
         if !matches!((&**settled, &self.ret), (Type::Void, _) | (_, Type::Void)) && !fits {
             return self.fail(span, format!("a promise of {settled} where the function gives {}", self.ret));
@@ -178,9 +186,21 @@ impl FunctionCx<'_, '_> {
     pub fn follow(&mut self, value: Option<Value>) -> Lower<()> {
         let handler = self.body.handler.take();
         if let Some(promise) = value {
-            self.next_microtask();
-            let settled = self.suspend(promise);
             let ret = self.ret.clone();
+            if self.cx.program().thenables.is_some() {
+                // What an object with a `then` gives settles the promise of the function at once.
+                let own = self.body.emit(Op::PromiseOwn, Type::promise(ret.clone()));
+                let is_settled = self.forward(own, promise, Span::default())?;
+                let (wait, next) = (self.body.block(), self.body.block());
+                self.body.branch(is_settled, next, wait);
+                self.body.go_to(wait);
+                self.next_microtask();
+                self.body.jump(next);
+                self.body.go_to(next);
+            } else {
+                self.next_microtask();
+            }
+            let settled = self.suspend(promise);
             // Only a promise that is never fulfilled has a value that the function does not give.
             let of = self.cx.members(&self.ty(settled));
             let end = if ret == Type::Void {

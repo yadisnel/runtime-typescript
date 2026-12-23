@@ -140,3 +140,26 @@ fn a_program_with_errors_keeps_its_calls() {
     assert_eq!(checked.diagnostics.len(), 1);
     assert_eq!((names(&checked.program), calls(&checked.program)), (vec!["main.ts"], vec![call(".", 1, 0)]));
 }
+
+#[test]
+fn only_a_program_with_a_then_of_its_own_has_the_functions_for_such_objects() {
+    let with = [
+        "export class Later { then(ok: (value: number) => void): void { ok(1); } }\n",
+        "export const later = { then(ok: (value: number) => void): void { ok(1); } };\n",
+        "export const later = { then: (ok: (value: number) => void): void => ok(1) };\n",
+        "export const later = { get then(): (ok: (value: number) => void) => void { return (ok) => ok(1); } };\n",
+        "const then = (ok: (value: number) => void): void => ok(1);\nexport const later = { then };\n",
+        "export function late(on: { then?: () => void }): void { on.then = () => {}; }\n",
+    ];
+    for text in with {
+        assert!(checked(text).thenables.is_some(), "{text}");
+    }
+    let without = [
+        "export const next = Promise.resolve(1).then((n) => n + 1);\n",
+        "export const text = \"then\";\n",
+        "export const thence = { athen: 1, then_: 2 };\n",
+    ];
+    for text in without {
+        assert_eq!(checked(text).thenables, None, "{text}");
+    }
+}

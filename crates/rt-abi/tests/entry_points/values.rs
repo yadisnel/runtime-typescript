@@ -14,9 +14,9 @@ use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary,
     rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_to_number,
     rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_object_freeze,
-    rt_object_is_frozen, rt_preempt_yield, rt_promise_new, rt_promise_reject, rt_promise_resolve, rt_string_compare,
-    rt_string_concat, rt_string_from_utf8, rt_string_to_number, rt_string_utf16_index, rt_value_is_array,
-    rt_write_barrier,
+    rt_object_is_frozen, rt_preempt_yield, rt_promise_adopt, rt_promise_followers, rt_promise_new, rt_promise_reject,
+    rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8, rt_string_to_number,
+    rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Flags, Region};
@@ -26,7 +26,7 @@ use rt_abi::number_entry::{
     rt_number_parse_float, rt_number_parse_int, rt_number_to_exponential, rt_number_to_fixed, rt_number_to_precision,
 };
 use rt_abi::object::{header, kind};
-use rt_abi::promise::{FLAG_HANDLED, Promise, PromiseState, VALUE_OFFSET};
+use rt_abi::promise::{FLAG_ADOPTED, FLAG_HANDLED, Promise, PromiseState, VALUE_OFFSET};
 use rt_abi::string::{FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, JsString};
 use rt_abi::string_object::{Literal, StringObject, bytes};
 use rt_abi::uri_entry::{rt_string_uri_decode, rt_string_uri_encode};
@@ -654,6 +654,31 @@ fn a_rejected_promise_keeps_its_error() {
         let nothing = rt_promise_new(PROMISE_VOID, HEAP);
         rt_promise_resolve(nothing, std::ptr::null());
         assert_eq!(promise(nothing).state, PromiseState::Fulfilled);
+    }
+}
+
+#[test]
+fn a_promise_of_an_object_with_a_then_keeps_what_follows_it() {
+    let _core = start();
+    // SAFETY: promises of `i64` and without value, and two states as their lists.
+    unsafe {
+        let object = rt_promise_new(PROMISE_I64, HEAP);
+        let _kept = Heap::root(live(object));
+        assert!(rt_promise_followers(object).is_null(), "it stands for no object");
+        let list = state(1, HEAP);
+        rt_promise_adopt(object, list);
+        Heap::collect(CollectKind::Major);
+        assert_eq!((promise(object).flags, rt_promise_followers(object)), (FLAG_ADOPTED, list));
+        assert_eq!(promise(object).flags, FLAG_ADOPTED | FLAG_HANDLED);
+        resolve(object, 42_i64);
+        assert!(rt_promise_followers(object).is_null() && promise(object).reason.is_null());
+        let refused = rt_promise_new(PROMISE_VOID, HEAP);
+        let _kept = Heap::root(live(refused));
+        rt_promise_adopt(refused, state(2, HEAP));
+        let _ = rt_promise_followers(refused);
+        let error = rt_abi::error::new_error(rt_abi::error::ErrorClass::Type, "ERR_TEST", "no").expect("memory");
+        rt_promise_reject(refused, error.as_ptr());
+        assert_eq!((promise(refused).reason, rt_promise_followers(refused).is_null()), (error.as_ptr(), true));
     }
 }
 

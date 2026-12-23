@@ -18,6 +18,7 @@ use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
 use crate::lang_classes::Classes;
 use crate::lang_receivers::{elements_of_arrays, receiver};
+use crate::lang_thenables;
 use crate::lib_types::ITERATOR;
 
 /// The folder of the modules, which no file of a project can be in.
@@ -88,7 +89,9 @@ pub fn text_of(name: &str) -> &'static str {
 
 /// The modules that join a program of `files`: none when it writes no name of a member.
 pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
-    let is_used = files.iter().any(|file| member_names().iter().any(|name| file.text.contains(name.as_str())));
+    let is_used = files.iter().any(|file| {
+        member_names().iter().any(|name| file.text.contains(name.as_str())) || lang_thenables::is_written(file.text)
+    });
     let modules = MODULES.iter().filter(|_| is_used);
     modules.map(|(name, text, _)| File { name, text }).collect()
 }
@@ -183,6 +186,7 @@ pub(crate) fn link(program: &mut Program) {
         module.imports.sort_unstable();
         module.imports.dedup();
     }
+    lang_thenables::join(program, &mut modules);
     program.set_modules(modules);
 }
 
@@ -735,7 +739,7 @@ impl Calls<'_> {
         }
         if param.name == SETTLED {
             let list = self.program.type_of(self.file, &args.first()?.expr)?;
-            return self.yielded(list).map(|element| self.settled(element));
+            return self.yielded(list).map(|element| self.program.types.settled(element));
         }
         if param.name == YIELDED {
             let given = self.program.type_of(self.file, &args.first()?.expr)?;
@@ -765,14 +769,6 @@ impl Calls<'_> {
             Type::Tuple { elements, .. } => Some(types.union(&elements)),
             _ => None,
         }
-    }
-
-    /// What awaiting a value of type `ty` gives.
-    fn settled(&mut self, ty: TypeId) -> TypeId {
-        let types = &mut self.program.types;
-        let of: Vec<TypeId> =
-            types.members(ty).into_iter().map(|member| types.promised(member).unwrap_or(member)).collect();
-        types.union(&of)
     }
 
     /// What the arguments that have the type parameter `param` as their type make it.

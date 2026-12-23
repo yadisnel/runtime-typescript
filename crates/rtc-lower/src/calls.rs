@@ -137,9 +137,11 @@ impl FunctionCx<'_, '_> {
                 self.flat_into(target, value, depth, arguments.span)?;
                 self.undefined()
             }
-            ("pendingPromise" | "fulfilPromise" | "rejectPromise" | "isPromise" | "detached" | "listOf", args) => {
-                self.of_promises(name, args, arguments.span)?
-            }
+            (
+                "pendingPromise" | "fulfilPromise" | "rejectPromise" | "promiseOf" | "adoptPromise" | "followersOf"
+                | "forward" | "detached" | "listOf",
+                args,
+            ) => self.of_promises(name, args, arguments.span)?,
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,

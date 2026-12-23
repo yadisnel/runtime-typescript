@@ -402,6 +402,13 @@ impl Reader<'_, '_> {
     }
 
     fn call(&mut self, call: &crate::uses::CallSite<'_>) {
+        if call.is_new()
+            && let Some(Named::Class(class)) = call.callee().and_then(|callee| self.model.named(self.file, callee))
+            && self.model.has_then(class)
+        {
+            // The place that takes the object for a promise calls its `then`.
+            self.at_least(Purity::Impure);
+        }
         let Some(decision) = self.targets.calls.get(&call.node) else { return self.at_least(Purity::Impure) };
         let receiver = call.callee().and_then(callee_member).map(|m| m.obj.as_ref());
         match &decision.target {
@@ -590,6 +597,8 @@ impl<'a> Visit<'a> for Reader<'_, '_> {
             Expr::Array(array) => {
                 array.elems.iter().flatten().filter(|e| e.spread.is_some()).for_each(|e| self.iterates(&e.expr));
             }
+            // The place that takes the object for a promise calls its `then`.
+            Expr::Object(object) if self.model.gives_then(self.file, object) => self.at_least(Purity::Impure),
             Expr::Object(object) if self.protocols.contains(&Protocol::Copy) => {
                 if object.props.iter().any(|p| matches!(p, PropOrSpread::Spread(_))) {
                     self.at_least(Purity::Impure);

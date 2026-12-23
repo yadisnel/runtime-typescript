@@ -306,7 +306,9 @@ impl<'p> Lower<'_, 'p> {
 
     /// `new callee(…)`.
     fn construct(&mut self, callee: &'p Expr, arguments: Vec<Argument>, node: Node) -> Var {
-        let (callee, kind) = match self.model.named(self.file, callee) {
+        let named = self.model.named(self.file, callee);
+        let class = if let Some(Named::Class(class)) = named { Some(class) } else { None };
+        let (callee, kind) = match named {
             Some(Named::Class(class)) => match &self.model.classes[class] {
                 Some(info) => (CalleeOp::Functions(vec![info.constructor]), AllocationKind::Instance),
                 None => (CalleeOp::Native(natives::OPAQUE), AllocationKind::Native),
@@ -325,6 +327,10 @@ impl<'p> Lower<'_, 'p> {
         let (this, thrown) = ((!is_native).then_some(made), self.thrown);
         let join = Join::Floating;
         self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, result, thrown, join }));
+        if class.is_some_and(|class| self.model.has_then(class)) {
+            // A microtask may call its `then`.
+            self.push(Op::Raise(made, Level::Core, Reason::Native, true));
+        }
         made
     }
 

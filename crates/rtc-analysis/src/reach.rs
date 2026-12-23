@@ -128,6 +128,11 @@ impl Walk<'_, '_> {
                 self.symbol(symbol);
             }
         }
+        // The code that turns an object with a `then` into a promise calls them.
+        if let Some(functions) = &self.model.program.thenables {
+            self.symbol(functions.adopted);
+            self.symbol(functions.forwarded);
+        }
         for name in IMPLICIT_MEMBERS {
             self.members.insert((name.to_owned(), None, false));
         }

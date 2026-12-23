@@ -168,8 +168,17 @@ export declare function pendingPromise<T>(): Promise<T>;
 export declare function fulfilPromise<T>(made: Promise<T>, value: T): void;
 /** Rejects a pending promise with an `Error`, which the caller has proved it is. */
 export declare function rejectPromise<T>(made: Promise<T>, error: unknown): void;
-/** Whether a value is a promise. */
-export declare function isPromise<T>(value: T): boolean;
+/**
+ * The promise that a value is, or the one that stands for an object of the program with a `then`; `undefined` for any
+ * other value.
+ */
+export declare function promiseOf<From, T>(value: From): Promise<T> | undefined;
+/** Makes `made` stand for an object with a `then`, with the list of what follows it. */
+export declare function adoptPromise<List>(made: Promise<unknown>, followers: List): void;
+/** The list of what follows a promise that stands for an object with a `then`, until it is settled. */
+export declare function followersOf<List>(value: Promise<unknown>): List | undefined;
+/** Settles `made` at the same time as `value` when this one stands for an object with a `then`; whether it does. */
+export declare function forward<T>(made: Promise<T>, value: Promise<T>): boolean;
 /** Lets `task` run without anyone waiting for it: it settles another promise with its errors and never rejects. */
 export declare function detached(task: Promise<void>): void;
 /** The array or the tuple `Made` with these values, which the caller has proved that they fit. */
