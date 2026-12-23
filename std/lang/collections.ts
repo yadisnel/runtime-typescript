@@ -1,7 +1,7 @@
 // `Map` and `Set` (019 FR-005): the entries in the order they were added, with an index of their places by hash. A
 // removed entry stays marked in its place until the removed ones are more than half of all.
 import { Iterator } from "./iterator.ts";
-import { elementAt, hashOf, keyOf } from "./native.ts";
+import { elementAt, hashOf, keyOf, retyped } from "./native.ts";
 
 /** Up to this many entries, looking at each one is faster than the index. */
 const FEW = 8;
@@ -22,7 +22,7 @@ class Keys<K> {
   private added = 0;
 
   /** The place of `key`, or -1. */
-  placeOf(key: K): number {
+  placeOf<S>(key: S): number {
     return this.search(key, hashOf(key));
   }
 
@@ -120,7 +120,7 @@ class Keys<K> {
     return low;
   }
 
-  private search(key: K, hash: number): number {
+  private search<S>(key: S, hash: number): number {
     if (this.slots.length === 0) {
       for (let place = 0; place < this.hashes.length; place += 1) {
         if (elementAt(this.hashes, place) === hash && isSame(elementAt(this.list, place), key)) {
@@ -130,7 +130,7 @@ class Keys<K> {
       return -1;
     }
     const last = this.slots.length - 1;
-    for (let slot = hash & last; ; slot = (slot + 1) & last) {
+    for (let slot = hash & last;; slot = (slot + 1) & last) {
       const place = elementAt(this.slots, slot) - 1;
       if (place < 0) {
         return -1;
@@ -173,7 +173,7 @@ class Keys<K> {
 }
 
 /** SameValueZero: `===`, and a NaN is the same as another. */
-function isSame<K>(one: K, other: K): boolean {
+function isSame<K, S>(one: K, other: K | S): boolean {
   return one === other || (one !== one && other !== other);
 }
 
@@ -241,12 +241,12 @@ export class Map<K, V> {
     return this.names.size;
   }
 
-  get(key: K): V | undefined {
+  get<S>(key: S): V | undefined {
     const place = this.names.placeOf(key);
     return place < 0 ? undefined : elementAt(this.held, place);
   }
 
-  has(key: K): boolean {
+  has<S>(key: S): boolean {
     return this.names.placeOf(key) >= 0;
   }
 
@@ -260,7 +260,7 @@ export class Map<K, V> {
     return this;
   }
 
-  delete(key: K): boolean {
+  delete<S>(key: S): boolean {
     const place = this.names.placeOf(key);
     if (place < 0) {
       return false;
@@ -312,8 +312,25 @@ export class Map<K, V> {
 /** What a set takes to combine itself with: a set, a map or something with the same members. */
 interface SetLike<T> {
   readonly size: number;
-  has(value: T): boolean;
-  keys(): { next(): IteratorResult<T, unknown> };
+  has<S>(value: S): boolean;
+  keys(): Keyed<T>;
+}
+
+interface Keyed<T> {
+  next(): IteratorResult<T, unknown>;
+  return?(): unknown;
+}
+
+/** The size that `other` says it has, which must be one. */
+function sizeOf(other: { readonly size: number }): number {
+  const size = Math.trunc(other.size);
+  if (Number.isNaN(size)) {
+    throw new TypeError("The 'size' property must be a number, and it is NaN");
+  }
+  if (size < 0) {
+    throw new RangeError(`'${size}' is an invalid size`);
+  }
+  return size;
 }
 
 export class Set<T> {
@@ -335,7 +352,7 @@ export class Set<T> {
     return this.kept.size;
   }
 
-  has(value: T): boolean {
+  has<S>(value: S): boolean {
     return this.kept.placeOf(value) >= 0;
   }
 
@@ -344,7 +361,7 @@ export class Set<T> {
     return this;
   }
 
-  delete(value: T): boolean {
+  delete<S>(value: S): boolean {
     const place = this.kept.placeOf(value);
     if (place < 0) {
       return false;
@@ -376,6 +393,106 @@ export class Set<T> {
 
   keys(): Iterator<T> {
     return this.values();
+  }
+
+  union<U>(other: SetLike<U>): Set<T | U> {
+    sizeOf(other);
+    const keys = other.keys();
+    const made = new Set<T | U>(this);
+    for (let step = keys.next(); step.done !== true; step = keys.next()) {
+      made.add(step.value);
+    }
+    return made;
+  }
+
+  intersection<U>(other: SetLike<U>): Set<T & U> {
+    const made = new Set<T & U>();
+    if (this.size <= sizeOf(other)) {
+      for (const value of this) {
+        if (other.has(value)) {
+          made.add(retyped<T, T & U>(value));
+        }
+      }
+      return made;
+    }
+    const keys = other.keys();
+    for (let step = keys.next(); step.done !== true; step = keys.next()) {
+      if (this.has(step.value)) {
+        made.add(retyped<U, T & U>(step.value));
+      }
+    }
+    return made;
+  }
+
+  difference<U>(other: SetLike<U>): Set<T> {
+    if (this.size <= sizeOf(other)) {
+      const kept = new Set<T>();
+      for (const value of this) {
+        if (!other.has(value)) {
+          kept.add(value);
+        }
+      }
+      return kept;
+    }
+    const keys = other.keys();
+    const made = new Set<T>(this);
+    for (let step = keys.next(); step.done !== true; step = keys.next()) {
+      made.delete(step.value);
+    }
+    return made;
+  }
+
+  symmetricDifference<U>(other: SetLike<U>): Set<T | U> {
+    sizeOf(other);
+    const keys = other.keys();
+    const made = new Set<T | U>(this);
+    for (let step = keys.next(); step.done !== true; step = keys.next()) {
+      if (this.has(step.value)) {
+        made.delete(step.value);
+      } else {
+        made.add(step.value);
+      }
+    }
+    return made;
+  }
+
+  isSubsetOf(other: SetLike<unknown>): boolean {
+    if (this.size > sizeOf(other)) {
+      return false;
+    }
+    for (const value of this) {
+      if (!other.has(value)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  isSupersetOf(other: SetLike<unknown>): boolean {
+    return this.size >= sizeOf(other) && this.agrees(other.keys(), true);
+  }
+
+  isDisjointFrom(other: SetLike<unknown>): boolean {
+    if (this.size > sizeOf(other)) {
+      return this.agrees(other.keys(), false);
+    }
+    for (const value of this) {
+      if (other.has(value)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Whether this set has each of `keys`, or none of them; the first that says no closes them. */
+  private agrees(keys: Keyed<unknown>, has: boolean): boolean {
+    for (let step = keys.next(); step.done !== true; step = keys.next()) {
+      if (this.has(step.value) !== has) {
+        keys.return?.();
+        return false;
+      }
+    }
+    return true;
   }
 
   values(): Iterator<T> {

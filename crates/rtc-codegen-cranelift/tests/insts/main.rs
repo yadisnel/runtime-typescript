@@ -92,8 +92,11 @@ fn main() {
     };
     let all = all.chain(programs.into_iter().flatten()).flat_map(builds);
     let this = std::env::current_exe().expect("this executable");
+    let names: Vec<String> = std::env::args().skip(1).filter(|argument| !argument.starts_with('-')).collect();
+    let is_asked =
+        |path: &Path| names.is_empty() || names.iter().any(|name| path.to_string_lossy().contains(name.as_str()));
     let mut failed = 0;
-    for (path, build) in all.filter(|(path, _)| path.to_string_lossy().contains(&*argument)) {
+    for (path, build) in all.filter(|(path, _)| is_asked(path)) {
         let output = Command::new(&this).arg(&path).arg(build).output().expect("the test runs");
         let name = format!("{}{build}", path.file_name().unwrap_or_default().to_string_lossy());
         let source = std::fs::read_to_string(&path).expect("a test");

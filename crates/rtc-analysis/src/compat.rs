@@ -180,6 +180,7 @@ fn kind(types: &Interner, part: TypeId) -> Kinds {
         // Of the values of the library, only a promise has this member.
         Type::Object { properties, .. } if properties.iter().any(|p| p.name == "then" && !p.optional) => OBJECT,
         Type::Object { .. } if !may_be_library(types, part) => OBJECT,
+        Type::NonPrimitive => OBJECT | FUNCTION,
         // An object type of members that a string or a function has takes them too.
         Type::Array { .. } | Type::Tuple { .. } => OBJECT,
         _ => EVERY_KIND,

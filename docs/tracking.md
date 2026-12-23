@@ -6,6 +6,27 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: `Set`, functions as keys and iterators (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T012. T013 also needs `WeakMap`, and T028 `flatMap` and `Iterator.from` |
+| Tests | `sets`, `set-operations`, `function-keys`, `map-annotations` and `iterators` print what Node prints; `function-identity`, `never-values`, `empty-array-beside`, `optional-methods` and `generic-method-behind-interface` in the corpus of the lowering |
+| Not checked | Linux, x86-64 and coverage |
+
+Two functions are the same one when their code and their environment are. Each module made its own closure of a function
+of another module that it read as a value, so the program now keeps one of each. JD-036 and JD-037 have the differences
+from JavaScript.
+
+### Defects found and fixed in the cycle
+
+- `new Map()` in a declaration with its type gave a `Map<unknown, unknown>`, and the code that read it took another
+  layout for it: a program that went over the map stopped with a segmentation fault. Where nothing tells its types, it is
+  now `strict::any`.
+- A method called on `list ?? []` was not compiled, nor was `list ??= []`.
+- `return fail()`, with a function that never returns, was not compiled.
+- `source.return?.()` called code that did not exist when the class of the object only declared the method.
+
 ## 22-12-2026: promises (019)
 
 | Item | Result |

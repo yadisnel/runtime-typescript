@@ -35,6 +35,7 @@ impl FunctionCx<'_, '_> {
                 let object = self.cast(value, &Type::Ptr);
                 self.call_runtime("rt_object_hash", vec![object])
             }
+            Type::Closure(_) => self.function_hash(value, span)?,
             ty => return self.fail(span, format!("a value of type {ty} as a key")),
         })
     }

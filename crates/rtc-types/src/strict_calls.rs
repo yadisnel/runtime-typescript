@@ -5,7 +5,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::annex_b;
 use crate::binder::offset;
-use crate::intern::Type;
+use crate::intern::{Type, well_known};
 use crate::ir::SymbolKind;
 use crate::strict_rules::{Rules, assigned_member, is_import, is_loose, is_nullish_literal, strip};
 use crate::walk::{Visit, walk_expr};
@@ -14,7 +14,10 @@ use crate::walk::{Visit, walk_expr};
 pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
     match expr {
         Expr::Call(call) => call_rules(rules, call),
-        Expr::New(new) => new_rules(rules, new),
+        Expr::New(new) => {
+            new_rules(rules, new);
+            untold_collection(rules, expr, new);
+        }
         Expr::Array(array) if array.elems.iter().any(Option::is_none) => {
             let message = "an array literal with holes has no value at some indices".to_owned();
             rules.emit_at("strict::array-holes", array.span, message, "array holes".to_owned());
@@ -184,6 +187,22 @@ fn new_rules(rules: &mut Rules<'_>, new: &NewExpr) {
     }
 }
 
+/// `new Map()` where nothing tells the types of its keys and values, which are then `any`.
+fn untold_collection(rules: &mut Rules<'_>, expr: &Expr, new: &NewExpr) {
+    let callee = strip(&new.callee);
+    let collections = [("Map", "K, V"), ("Set", "T"), ("WeakMap", "K, V"), ("WeakSet", "T")];
+    let Some((name, params)) = collections.into_iter().find(|(name, _)| rules.is_global(callee, name)) else { return };
+    if new.type_args.is_some() || new.args.as_ref().is_some_and(|args| !args.is_empty()) {
+        return;
+    }
+    let made = rules.type_of(expr).and_then(|ty| rules.program.types.opened_from(ty));
+    let Some((_, args)) = made else { return };
+    if args.contains(&well_known::ERROR) {
+        let message = format!("nothing tells the types of this '{name}', which are then 'any'");
+        rules.emit_at("strict::any", new.span, message, format!("write 'new {name}<{params}>()' with its types"));
+    }
+}
+
 /// `eval`, `Function`, `Proxy` or `Reflect` read without a call, whose own rule reports the calls.
 fn named_rule(rules: &mut Rules<'_>, name: &str, at: Span) {
     let rule = match name {
@@ -334,7 +353,7 @@ impl<'a> Visit<'a> for ModuleWrites<'_, '_> {
 /// to a member of a union, which rt checks.
 fn cast_rule(rules: &mut Rules<'_>, cast: &Expr, inner: &Expr, span: Span) {
     let (Some(from), Some(to)) = (rules.type_of(inner), rules.type_of(cast)) else { return };
-    let error = crate::intern::well_known::ERROR;
+    let error = well_known::ERROR;
     if from == error || to == error {
         return;
     }
@@ -421,7 +440,7 @@ fn generic_rules(rules: &mut Rules<'_>, span: Span) {
     let Some(instantiation) = rules.program.instantiation_at(rules.file, span).cloned() else { return };
     let generic = rules.program.symbols[instantiation.generic].name.clone();
     if instantiation.explicit
-        && let Some(i) = instantiation.arguments.iter().position(|a| *a == crate::intern::well_known::UNKNOWN)
+        && let Some(i) = instantiation.arguments.iter().position(|a| *a == well_known::UNKNOWN)
     {
         let parameter = instantiation.parameters.get(i).cloned().unwrap_or_default();
         let message = "'unknown' instantiates a generic and reaches a value of it".to_owned();

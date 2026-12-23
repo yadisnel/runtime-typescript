@@ -389,13 +389,16 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 mod tests {
     use super::ENTRIES;
 
+    /// The functions over bytes that are operations of the IR.
+    const IR_BYTES: [&str; 4] = ["bytesNew", "bytesLength", "bytesLoad", "bytesStore"];
+
     #[test]
     fn the_functions_of_the_core_over_strings_and_numbers_are_functions_of_the_runtime() {
         let declared = include_str!("../../../std/lang/native.ts");
         let names =
-            declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split('(').next());
+            declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split(['(', '<']).next());
         let is_runtime = |name: &&str| {
-            let of_ir = crate::math::OPERATIONS.contains(name);
+            let of_ir = crate::math::OPERATIONS.contains(name) || IR_BYTES.contains(name);
             ["bigint", "bytes", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();

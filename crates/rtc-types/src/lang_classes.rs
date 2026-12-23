@@ -4,20 +4,25 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::{Expr, Ident, MemberExpr, MemberProp};
-use rtc_swc::common::Span;
+use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, Ident, IdentName, MemberExpr, MemberProp, NewExpr};
+use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::intern::{Property, Type, TypeId, well_known};
 use crate::ir::{ModuleIr, Program, SymbolId};
+use crate::lib_types::ITERATOR;
 
 /// The module of the twelve classes of typed arrays.
 const TYPED_ARRAYS: &str = "rt:lang/typed_arrays.ts";
 
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 17] = [
+const CLASSES: [(&str, &str, &str); 21] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
     ("IteratorObject", "Iterator", "rt:lang/iterator.ts"),
+    ("ArrayIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("MapIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("SetIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("StringIterator", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayBuffer", "ArrayBuffer", "rt:lang/array_buffer.ts"),
     ("DataView", "DataView", "rt:lang/data_view.ts"),
     ("Int8Array", "Int8Array", TYPED_ARRAYS),
@@ -33,6 +38,20 @@ const CLASSES: [(&str, &str, &str); 17] = [
     ("BigInt64Array", "BigInt64Array", TYPED_ARRAYS),
     ("BigUint64Array", "BigUint64Array", TYPED_ARRAYS),
 ];
+
+/// The static method of a class of typed arrays that makes one, and the one for a source with a length that is not
+/// iterable.
+const FROM: &str = "from";
+const FROM_LIKE: &str = "from$like";
+
+/// Whether what `expr` gives has a length and is not iterable.
+pub(crate) fn has_length_alone(program: &mut Program, file: usize, expr: &Expr) -> bool {
+    let Some(ty) = program.type_of(file, expr) else { return false };
+    let ty = program.types.expand(ty);
+    let Type::Object { properties, .. } = program.types.get(ty) else { return false };
+    let has = |name: &str| properties.iter().any(|property| property.name == name);
+    has("length") && !has(ITERATOR)
+}
 
 /// The names that a program writes when it uses one of the classes.
 pub(crate) fn names() -> impl Iterator<Item = &'static str> {
@@ -82,6 +101,37 @@ impl Classes {
         Some(class_file)
     }
 
+    /// `new Uint8Array(source)`, when `source` has a length and is not iterable, as a call of the static method that
+    /// reads it.
+    pub(crate) fn of_length(&self, program: &mut Program, file: usize, new: &NewExpr) -> Option<CallExpr> {
+        let args = new.args.clone()?;
+        if !self.is_typed_array(program, file, &new.callee) || !takes_length(program, file, &args) {
+            return None;
+        }
+        let prop = MemberProp::Ident(IdentName { sym: FROM_LIKE.into(), span: new.callee.span() });
+        // No other node has this place, which the types go by.
+        let span = Span { lo: new.span.lo, hi: BytePos(new.span.hi.0 - 1) };
+        let member = MemberExpr { span, obj: new.callee.clone(), prop };
+        self.call(program, file, (&member, new.span));
+        let callee = Callee::Expr(Box::new(Expr::Member(member)));
+        Some(CallExpr { span: new.span, ctxt: new.ctxt, callee, args, type_args: None })
+    }
+
+    /// Makes `callee`, the `from` of a class of typed arrays, the one for what `args` gives it.
+    pub(crate) fn choose_from(&self, program: &mut Program, file: usize, (callee, args): (&mut Expr, &[ExprOrSpread])) {
+        let Expr::Member(member) = callee else { return };
+        let MemberProp::Ident(name) = &mut member.prop else { return };
+        if &*name.sym == FROM && self.is_typed_array(program, file, &member.obj) && takes_length(program, file, args) {
+            name.sym = FROM_LIKE.into();
+        }
+    }
+
+    fn is_typed_array(&self, program: &Program, file: usize, class: &Expr) -> bool {
+        let Expr::Ident(name) = class else { return false };
+        let is_it = |(_, class, module): &(&str, &str, &str)| *module == TYPED_ARRAYS && *class == &*name.sym;
+        self.by_name.contains_key(&*name.sym) && CLASSES.iter().any(is_it) && program.symbol_of(file, name).is_none()
+    }
+
     /// Gives the call at `span` of `member`, a member of one of the classes, the type of the method of the class and its
     /// type arguments: those of the interface may have other type parameters, and more than one signature.
     pub(crate) fn call(&self, program: &mut Program, file: usize, (member, span): (&MemberExpr, Span)) {
@@ -122,15 +172,25 @@ impl Classes {
     }
 }
 
+/// Whether the first of `args` has a length and is not iterable.
+fn takes_length(program: &mut Program, file: usize, args: &[ExprOrSpread]) -> bool {
+    args.first().is_some_and(|first| first.spread.is_none() && has_length_alone(program, file, &first.expr))
+}
+
 impl crate::intern::Interner {
-    /// Makes the generic type `interface` another name of the class whose instances are `instance`, which takes the
-    /// first type arguments of the interface.
+    /// Makes the generic type `interface` another name of the class whose instances are `instance`. The class takes the
+    /// first type arguments of the interface, and what an iterator of the library has for those that the interface lacks:
+    /// `undefined` as the type of its last value and `unknown` as that of what it is sent.
     fn rename_as(&mut self, interface: u32, instance: TypeId) {
         let class = self.generic_with_body(instance);
         let body = class.map_or(instance, |class| {
             let count = self.generic_params(class).len();
             let params: Vec<u32> = self.generic_params(interface).into_iter().take(count).collect();
-            let args = params.into_iter().map(|param| self.intern(Type::Param(param))).collect();
+            let mut args: Vec<TypeId> = params.into_iter().map(|param| self.intern(Type::Param(param))).collect();
+            let given = args.len();
+            args.extend(
+                [well_known::UNKNOWN, well_known::UNDEFINED, well_known::UNKNOWN].iter().take(count).skip(given),
+            );
             self.intern(Type::Instance { generic: class, args })
         });
         self.close_body(interface);

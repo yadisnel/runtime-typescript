@@ -61,6 +61,10 @@ macro_rules! linked {
 }
 
 /// The string methods, as compiled code names them.
+fn linked_hashes() -> [EntryPoint; 4] {
+    linked![rt_string_hash, rt_number_hash, rt_bigint_hash, rt_object_hash]
+}
+
 fn linked_string_methods() -> [EntryPoint; 34] {
     linked!(
         rt_string_length,
@@ -215,8 +219,14 @@ fn linked_math() -> [(&'static str, *const ()); 29] {
 
 #[test]
 fn compiled_code_links_with_each_name() {
-    let kinds =
-        [&linked_functions()[..], &linked_failures(), &linked_string_methods(), &linked_math(), &linked_bytes()];
+    let kinds = [
+        &linked_functions()[..],
+        &linked_failures(),
+        &linked_string_methods(),
+        &linked_math(),
+        &linked_bytes(),
+        &linked_hashes(),
+    ];
     let mut linked = kinds.concat();
     let mut defined = entry_points();
     linked.sort_unstable();

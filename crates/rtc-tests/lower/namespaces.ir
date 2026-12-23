@@ -296,7 +296,7 @@ fn @main.ts#run() -> str span(main.ts:27:8) {
     local call v1
 block0:
     v0 = load_global 0 span(28:18)
-    v1 = make_closure @main.ts#lib.ts#next.@value span(29:16)
+    v1 = make_closure @lib.ts#next.@value span(29:16)
     v2 = iconst.i32 10 span(30:10)
     v3 = iconst.i8 1
     v4 = call_runtime rt_number_to_string(v0, v2, v3)
@@ -342,7 +342,7 @@ block0:
     return v43 span(30:3)
 }
 
-fn @main.ts#lib.ts#next.@value(v0: ptr) -> f64 span(main.ts:29:16) {
+fn @lib.ts#next.@value(v0: ptr) -> f64 span(main.ts:29:16) {
 block0:
     v1 = call @lib.ts#next()
     return v1
