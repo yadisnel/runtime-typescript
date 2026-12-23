@@ -266,6 +266,18 @@ pub unsafe extern "C" fn rt_match_record(list: *mut u8) -> *mut u8 {
     }
 }
 
+/// `at`, a place of `list`, as the number of a group: -1 for a list that is not the array of a match, as a copy with
+/// some of its groups, where the places are others.
+///
+/// # Safety
+///
+/// `list` is a live array.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_group_place(list: *mut u8, at: i64) -> i64 {
+    // SAFETY: the contract of this function.
+    if unsafe { header(object(list)).type_id() } == kind::MATCH { at } else { -1 }
+}
+
 throwing! {
     /// An array with the elements of `list` and the object `record` behind. `list` is not used any more.
     fn rt_match_list(list: *mut u8, record: *mut u8, region: u8) -> *mut u8 = match_list;
@@ -330,8 +342,9 @@ pub unsafe extern "C" fn rt_regex_known(source: *mut u8, flags: *mut u8, tables:
     });
 }
 
-pub(crate) fn regex_entry_points() -> [EntryPoint; 10] {
+pub(crate) fn regex_entry_points() -> [EntryPoint; 11] {
     named![
+        rt_group_place,
         rt_match_list,
         rt_match_record,
         rt_regex_escape,

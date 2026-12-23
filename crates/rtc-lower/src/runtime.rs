@@ -299,6 +299,7 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry { name: "rt_group_place", params: &[Type::Ptr, Type::I64], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_match_record", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_regex_escape", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_regex_source", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
@@ -541,6 +542,7 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_object_is_frozen", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
     Entry { name: "rt_property_type_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_cast_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_group_fail", params: &[Type::I64], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_tdz_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry {
         name: "rt_index_gap_fail",

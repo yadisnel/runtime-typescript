@@ -6,7 +6,7 @@ use crate::common::Core;
 use crate::frames::caught;
 use rt_abi::array::Array;
 use rt_abi::entry::{
-    rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
+    rt_group_place, rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
     rt_regex_replace, rt_regex_source, rt_regex_split, rt_regex_test, rt_string_from_utf8, rt_value_is_array,
 };
 use rt_abi::error::ErrorObject;
@@ -206,8 +206,10 @@ fn a_match_is_a_list_with_an_object_behind() {
             let names = rt_regex_names(string("(?<a>x)(?<b>y)"), string(""), to);
             let behind = rt_regex_names(string("(z)"), string(""), to);
             assert!(rt_match_record(names).is_null(), "a list has nothing behind");
+            assert_eq!(rt_group_place(names, 1), -1, "a place of a list is no group");
             let made = rt_match_list(names, behind, to);
             assert_eq!((rt_match_record(made), region_of(made)), (behind, region));
+            assert_eq!(rt_group_place(made, 1), 1);
             assert_eq!((rt_list_length(made), rt_value_is_array(made)), (2, 1));
             assert_eq!(elements(made).into_iter().map(text).collect::<Vec<_>>(), ["a", "b"]);
         }

@@ -31,7 +31,7 @@ use crate::number_entry::number_entry_points;
 use crate::promise;
 use crate::regex_entry::regex_entry_points;
 pub use crate::regex_entry::{
-    rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
+    rt_group_place, rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
     rt_regex_replace, rt_regex_source, rt_regex_split, rt_regex_test,
 };
 use crate::string_entry::string_entry_points;
@@ -288,6 +288,15 @@ unsafe extern "C" fn cast_fail(expected: *mut u8) -> *mut u8 {
     thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &format!("The value is not of the type '{expected}'")))
 }
 
+extern "C" fn group_fail(group: i64) -> *mut u8 {
+    let message = if group < 0 {
+        "A group of the match took no part: `m[i]` and `m.at(i)` give it as `undefined`".to_owned()
+    } else {
+        format!("The group {group} took no part in the match: `m[{group}]` and `m.at({group})` give it as `undefined`")
+    };
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &message))
+}
+
 unsafe extern "C" fn property_type_fail(name: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_property_type_fail`.
     let name = String::from_utf8_lossy(unsafe { bytes(object(name)) });
@@ -334,6 +343,11 @@ throwing! {
 throwing! {
     /// Throws the `TypeError` of a cast to the type that `expected`, a string, writes.
     fn rt_cast_fail(expected: *mut u8) -> ! = cast_fail;
+}
+throwing! {
+    /// Throws the `TypeError` of the group `group` of a match, which took no part in it, where a text is asked for; a
+    /// negative one when the code does not know which it is.
+    fn rt_group_fail(group: i64) -> ! = group_fail;
 }
 throwing! {
     /// Throws the `TypeError` of a property whose value is not of its type, or of an object without a known one when
@@ -515,7 +529,7 @@ macro_rules! named {
 pub(crate) use named;
 
 /// The entry points that throw what a check of compiled code found.
-fn failure_entry_points() -> [EntryPoint; 9] {
+fn failure_entry_points() -> [EntryPoint; 10] {
     named![
         rt_checked_cast_fail,
         rt_null_assertion_fail,
@@ -525,6 +539,7 @@ fn failure_entry_points() -> [EntryPoint; 9] {
         rt_tdz_fail,
         rt_property_type_fail,
         rt_cast_fail,
+        rt_group_fail,
         rt_arena_violation
     ]
 }

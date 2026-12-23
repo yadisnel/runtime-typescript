@@ -137,7 +137,7 @@ fn linked_bytes() -> [EntryPoint; 12] {
 }
 
 /// Those of errors and of what ends a program.
-fn linked_failures() -> [EntryPoint; 17] {
+fn linked_failures() -> [EntryPoint; 18] {
     linked!(
         rt_throw,
         rt_catch,
@@ -154,6 +154,7 @@ fn linked_failures() -> [EntryPoint; 17] {
         rt_index_gap_fail,
         rt_property_type_fail,
         rt_cast_fail,
+        rt_group_fail,
         rt_tdz_fail,
         rt_arena_violation
     )
@@ -264,9 +265,10 @@ fn linked_math() -> [(&'static str, *const ()); 29] {
     )
 }
 
-fn linked_regexes() -> [EntryPoint; 10] {
+fn linked_regexes() -> [EntryPoint; 11] {
     linked!(
         rt_match_list,
+        rt_group_place,
         rt_match_record,
         rt_regex_escape,
         rt_regex_known,
