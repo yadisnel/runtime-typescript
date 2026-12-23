@@ -323,12 +323,12 @@ export interface Sized {
 /** The elements of `items`, `undefined` in the places that have none. */
 export function elementsLike<T>(items: Sized): (T | undefined)[] {
   const keys = keysOf(items);
-  const values = valuesOf<Sized, unknown>(items);
+  const values: unknown[] = valuesOf(items);
   const length = integer(items.length);
   const out: (T | undefined)[] = [];
   for (let index = 0; index < length; index += 1) {
     const at = placeOf(keys, index);
-    out.push(at < 0 ? undefined : retyped<unknown, T>(elementAt(values, at)));
+    out.push(at < 0 ? undefined : retyped(elementAt(values, at)));
   }
   return out;
 }

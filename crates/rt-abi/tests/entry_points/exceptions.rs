@@ -6,8 +6,8 @@ use std::ptr::NonNull;
 use crate::common::Core;
 use crate::frames::{caught, finally};
 use rt_abi::entry::{
-    rt_cast_fail, rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_index_gap_fail, rt_null_assertion_fail,
-    rt_overflow_fail, rt_property_type_fail, rt_tdz_fail, rt_throw,
+    rt_cast_fail, rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_error_suppress, rt_index_gap_fail,
+    rt_null_assertion_fail, rt_overflow_fail, rt_property_type_fail, rt_tdz_fail, rt_throw,
 };
 use rt_abi::error::{ErrorClass, ErrorObject, new_error, out_of_memory};
 use rt_abi::layouts::{Nullable, nullable_pointer};
@@ -156,6 +156,28 @@ fn the_error_of_a_core_without_memory_is_read_only() {
     assert_eq!(message, "The core has no memory");
     // SAFETY: a static error.
     assert_eq!(unsafe { header(error) }.region(), rt_abi::header::Region::ReadOnly);
+}
+
+#[test]
+fn the_error_of_a_disposal_keeps_the_one_it_takes_the_place_of() {
+    let _core = Core::start();
+    let error = Heap::root(an_error());
+    let suppressed = Heap::root(new_error(ErrorClass::Range, "ERR_TEST", "the body").expect("memory"));
+    // SAFETY: two live errors.
+    let both = unsafe { rt_error_suppress(error.object().as_ptr(), suppressed.object().as_ptr()) };
+    let both = Heap::root(NonNull::new(both).expect("memory"));
+    let held = [error.object().as_ptr(), suppressed.object().as_ptr()];
+    drop((error, suppressed));
+    Heap::collect(CollectKind::Major);
+    let made = fields(both.object());
+    assert_eq!((made.header.type_id(), text(made.name).as_str()), (24, "SuppressedError"));
+    assert_eq!(text(made.message), "An error was suppressed during disposal");
+    assert_eq!(nullable_pointer(made.code), Nullable::Undefined);
+    // SAFETY: the fields that a `SuppressedError` has after the common ones.
+    let own: [*mut u8; 2] = unsafe { both.object().byte_add(size_of::<ErrorObject>()).cast().read() };
+    assert_eq!(own, held);
+    expect(NonNull::new(own[0]), ErrorClass::Error, "ERR_TEST", "a message");
+    expect(NonNull::new(own[1]), ErrorClass::Range, "ERR_TEST", "the body");
 }
 
 /// Captures under `depth` more calls.

@@ -809,7 +809,10 @@ impl Checker {
                 self.known_indexed(object, index)
             }
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
-            Type::Utility { name, .. } if name.starts_with(crate::mapped_types::MAPPED) => {
+            Type::Utility { name, .. } if crate::waiting_places::waits_at_place(&name) => {
+                if let Some(ty) = self.mapped_at(object, index) {
+                    return ty;
+                }
                 match self.apparent_utility(object) {
                     known if known != object => self.indexed(known, index, at),
                     _ => well_known::ERROR,
@@ -1195,6 +1198,7 @@ impl Checker {
             return well_known::ERROR;
         }
         let inferring: Vec<bool> = signature.params.iter().map(|p| self.is_bare_parameter(p.ty)).collect();
+        let is_generic = !signature.type_params.is_empty();
         let signature = if signature.type_params.is_empty() {
             signature
         } else {
@@ -1202,6 +1206,10 @@ impl Checker {
             self.generic_call(span, callee, &signature, &given, args)
         };
         self.check_receiver(&signature, callee, span);
+        if is_generic && self.misses_arguments((span, callee), &signature, args) {
+            // Inference has checked them.
+            return signature.ret;
+        }
         self.fit_arguments((span, callee), &signature, args, &inferring)
     }
 
@@ -1217,14 +1225,29 @@ impl Checker {
         if args.iter().any(|a| a.spread.is_some()) {
             return self.spread_call(called_at(callee, span), signature, args);
         }
-        let (min, max) = (self.types.least_arguments(signature), signature.max_args());
-        if args.len() < min || max.is_some_and(|max| args.len() > max) {
-            self.report_arity(called_at(callee, span), args, min, max);
+        if self.misses_arguments((span, callee), signature, args) {
             self.check_args_alone(args);
             return signature.ret;
         }
         self.check_arguments(signature, args, inferring);
         signature.ret
+    }
+
+    /// Whether a call passes fewer arguments than `signature` takes, or more, which it reports.
+    fn misses_arguments(
+        &mut self,
+        (span, callee): (Span, &Expr),
+        signature: &Signature,
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> bool {
+        let signature = self.types.spread_params(signature);
+        let (min, max) = (self.types.least_arguments(&signature), signature.max_args());
+        let fits = args.len() >= min && max.is_none_or(|max| args.len() <= max);
+        if fits || args.iter().any(|a| a.spread.is_some()) {
+            return false;
+        }
+        self.report_arity(called_at(callee, span), args, min, max);
+        true
     }
 
     /// What a call of `callee`, with one signature, calls: a declared function, a method of its receiver, or a value.
@@ -1343,6 +1366,10 @@ impl Checker {
         let context = if matches!(self.types.get(target), Type::Union(_)) { target } else { named };
         if let Expr::Object(object) = expr {
             self.ir.context(self.file, object.span, context);
+            if let Some((name, key)) = self.mapped_excess(object, target) {
+                self.report_excess(&name, key, target);
+                return target;
+            }
         }
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
@@ -1783,8 +1810,7 @@ impl Checker {
                 self.logical(binary.op, left, right)
             }
             BinaryOp::InstanceOf => {
-                self.check_instanceof_operand(left, binary.left.span());
-                self.check_instanceof_class(right, binary.right.span());
+                self.check_instance_test(binary, left, right);
                 well_known::BOOLEAN
             }
             BinaryOp::In => {
@@ -1927,22 +1953,6 @@ impl Checker {
             Type::Intersection(members) => members.iter().any(|part| self.is_object_like(*part)),
             _ => false,
         })
-    }
-
-    /// TS2358 for a left operand of `instanceof` that is a primitive in every member: no object can be one.
-    fn check_instanceof_operand(&mut self, left: TypeId, at: Span) {
-        if self.is_primitive(left) {
-            let message = "The left-hand side of an 'instanceof' expression must be of type 'any', an object type or a type parameter.";
-            self.report_official(2358, at, message.to_owned());
-        }
-    }
-
-    /// TS2359 for a right operand of `instanceof` that is a primitive, which has no instances.
-    fn check_instanceof_class(&mut self, right: TypeId, at: Span) {
-        if self.is_primitive(right) {
-            let message = "The right-hand side of an 'instanceof' expression must be either of type 'any', a class, function, or other type assignable to the 'Function' interface type, or an object type with a 'Symbol.hasInstance' method.";
-            self.report_official(2359, at, message.to_owned());
-        }
     }
 
     /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot
@@ -2267,9 +2277,8 @@ impl Checker {
         self.push_facts(facts);
         let value = self.check_expr(&assign.right, Some(target));
         self.pop_facts();
-        // Nothing beside the `[]` of `list &&= []` gives it an element: what is left of the list is never one.
-        let right = crate::flow::unparenthesized(&assign.right);
-        if assign.op == AssignOp::AndAssign && matches!(right, Expr::Array(array) if array.elems.is_empty()) {
+        if matches!(crate::flow::unparenthesized(&assign.right), Expr::Array(array) if array.elems.is_empty()) {
+            // `list &&= []` gives a list that holds nothing, whatever the target may hold.
             return self.types.intern(Type::Array { element: well_known::NEVER, readonly: false });
         }
         value
@@ -2412,6 +2421,7 @@ impl Checker {
     fn assign_property(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::IdentName) -> TypeId {
         let itself = object;
         let object = self.receiver(object);
+        let object = self.read_as(object);
         // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
         let parts: Vec<TypeId> = self.types.members(object).iter().flat_map(|m| self.types.conjuncts(*m)).collect();
         let readonly = parts.iter().any(|member| match self.types.get(*member) {
@@ -2428,6 +2438,9 @@ impl Checker {
         self.check_write_access(object, name);
         self.check_abstract_read(&member.obj, &name.sym, name.span);
         self.check_field_order(member, name);
+        if name.sym == *"length" && parts.iter().any(|part| matches!(self.types.get(*part), Type::Object { .. })) {
+            self.ir.note_called_lists();
+        }
         if readonly && !self.initializing(member) {
             let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
             self.report(codes::READONLY, name.span, message);

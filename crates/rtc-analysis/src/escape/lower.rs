@@ -15,7 +15,7 @@ use rtc_types::ir::SymbolId;
 use crate::escape::facts::Facts;
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::ops::{AllocationKind, Flow, Join, Op, SiteOp};
-use crate::model::{Body, FunctionId, FunctionKind, Model, Node, Param, peel, super_name};
+use crate::model::{Body, FunctionId, FunctionKind, Model, Node, Param, peel};
 use crate::repr::Repr;
 use crate::shapes::rest_type;
 use crate::uses::CallForm;
@@ -99,6 +99,10 @@ impl<'p> Lower<'_, 'p> {
         // What settles the promise is in its value, so the promise may live longer than the state.
         let given = if info.is_generator { state } else { self.site(info.node, AllocationKind::Promise) };
         self.push(Op::Flow(given, result));
+        if info.is_async && self.model.program.thenables.is_some() {
+            // An object with a `then` that the function returns settles the promise when it is settled.
+            self.push(Op::Raise(given, Level::Core, Reason::Native, true));
+        }
         self.flow.frame = Some(frame);
     }
 
@@ -578,7 +582,7 @@ impl<'p> Lower<'_, 'p> {
             Expr::Yield(e) => Some(self.yielded(e)),
             Expr::Member(member) => self.member(member),
             Expr::SuperProp(property) => {
-                let names: Vec<String> = super_name(&property.prop).into_iter().collect();
+                let names: Vec<String> = self.model.super_name(self.file, &property.prop).into_iter().collect();
                 Some(self.read_member(self.this, None, &names))
             }
             Expr::JSXElement(element) => Some(self.element(element)),
@@ -681,6 +685,10 @@ impl<'p> Lower<'_, 'p> {
                 },
             };
             self.push_store(value, made);
+        }
+        if self.model.gives_then(self.file, object) {
+            // A microtask may call its `then`.
+            self.push(Op::Raise(made, Level::Core, Reason::Native, true));
         }
         made
     }

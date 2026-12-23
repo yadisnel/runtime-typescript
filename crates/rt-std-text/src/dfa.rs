@@ -162,10 +162,10 @@ impl<'t> Dfa<'t> {
         Some(start..end)
     }
 
-    /// The matches of a text, one after another.
-    pub fn matches<'s>(&self, text: &'s [u8]) -> impl Iterator<Item = Range<Place>> + use<'t, 's> {
+    /// The matches of a text from a place on, one after another.
+    pub fn matches<'s>(&self, text: &'s [u8], from: Place) -> impl Iterator<Item = Range<Place>> + use<'t, 's> {
         let dfa = *self;
-        let mut from = Some(Place::START);
+        let mut from = Some(from);
         std::iter::from_fn(move || {
             let found = dfa.find(text, from?)?;
             // After the empty text the search goes on from the next character.

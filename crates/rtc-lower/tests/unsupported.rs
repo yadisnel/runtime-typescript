@@ -38,7 +38,8 @@ fn a_construct_without_a_rule_is_named() {
             "a write of str where a f64 is kept",
         ),
         ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
-        ("a: symbol", "a;", "a value of type `symbol`"),
+        ("a: { n: number }[]", "for (using o of a) { o.n; }", "a `using` of a value without `[Symbol.dispose]`"),
+        ("a: symbol, b: object", "a in b;", "a symbol that only runs tell on the left of `in`"),
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
         ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),
         (
@@ -74,17 +75,12 @@ fn a_list_without_a_rule_is_named() {
     let cases = [
         (
             "a: number[]",
-            "const o: { join(): string } = a; o.join();",
+            "const o: { join: () => string } = a; const j = o.join; j;",
             "the member `join` of an object that may be a list",
         ),
         (
             "a: number[]",
-            "const o: { length: number } = a; o.length = 0;",
-            "a write of the length of an object that may be a list",
-        ),
-        (
-            "a: number[]",
-            "const i: Iterable<number> = a; i[Symbol.iterator]();",
+            "const i: Iterable<number> = a; const own = i[Symbol.iterator]; void own;",
             "a member of an `Iterable` that may be a list",
         ),
         ("a: number[]", "const i: Iterable<number> = a; `${i}`;", "the primitive of an `Iterable` that may be a list"),

@@ -132,7 +132,10 @@ impl Checker {
         let map: Vec<(u32, TypeId)> = type_params
             .iter()
             .filter_map(|p| {
-                let known = self.types.constraint(*p).filter(|c| !self.types.mentions_param(*c));
+                let known = self
+                    .types
+                    .constraint(*p)
+                    .filter(|c| !self.types.mentions_param(*c) || self.types.is_same_for_any_key(*c, type_params));
                 let itself = known.is_some_and(|c| self.keeps_literals(c));
                 (!itself).then_some((*p, known.unwrap_or(well_known::ERROR)))
             })
@@ -182,8 +185,9 @@ impl Checker {
         }
         let callee = self.apparent_callee(ty);
         let Type::Object { calls, .. } = self.types.get(callee) else { return None };
-        let wide: Vec<Signature> =
-            calls.iter().filter(|c| c.max_args().is_none_or(|max| max >= required)).cloned().collect();
+        let calls = calls.clone();
+        let takes = |c: &Signature| self.types.spread_params(c).max_args().is_none_or(|max| max >= required);
+        let wide: Vec<Signature> = calls.into_iter().filter(takes).collect();
         let (first, others) = wide.split_first()?;
         others.iter().try_fold(first.clone(), |all, other| self.either_signature(&all, other))
     }

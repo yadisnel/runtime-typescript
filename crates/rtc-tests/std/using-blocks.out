@@ -1,0 +1,7 @@
+top: top [+top -top]
+early: early abtrue [+a +b -b ! -a]
+late: late [+a +b body -b ! -a]
+two: SuppressedError(An error was suppressed during disposal; dispose first; dispose second) [+first +second -second -first]
+three: SuppressedError(An error was suppressed during disposal; dispose first; SuppressedError(An error was suppressed during disposal; dispose second; body first second)) [+first +second -second -first]
+loops: 4 [+o0 +x0 +y0 o0x0 -x0 o0y0 -y0 -o0 +o1 +x1 +y1 -x1 -o1 +o2 +x2 +y2 -x2 -o2]
+literal: done [+interface object object -interface literal]

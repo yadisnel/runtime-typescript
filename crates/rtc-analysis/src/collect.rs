@@ -15,7 +15,7 @@ use rtc_types::walk::{Visit, walk_decl, walk_expr, walk_item, walk_jsx, walk_pat
 
 use crate::model::{
     Body, ClassId, ClassInfo, FunctionId, FunctionInfo, FunctionKind, MethodInfo, Model, Named, Node, Param, key_name,
-    pattern_names, peel, super_name,
+    pattern_names, peel,
 };
 use crate::uses::{CallForm, CallSite, LoopSite, MemberUse, MemberUseKind, NameUse, Uses};
 
@@ -370,7 +370,7 @@ impl<'p> Collector<'p> {
         let around = std::iter::successors(Some(self.function), |f| functions[*f].parent);
         let class = around.into_iter().find_map(|f| functions[f].class);
         let receiver = class.map(|c| self.model.program.classes[c].instance);
-        if let Some(name) = super_name(&property.prop) {
+        if let Some(name) = self.model.super_name(self.file, &property.prop) {
             self.uses().members.push(MemberUse { node, name, receiver, kind, on_super: true, export: None });
         }
     }
@@ -378,6 +378,9 @@ impl<'p> Collector<'p> {
     fn call(&mut self, span: Span, form: CallForm<'p>) {
         let site = CallSite { node: Node::new(self.file, span), form, loops: self.loops };
         self.uses().calls.push(site);
+        for kind in self.model.program.kinds_at(self.file, span) {
+            self.uses().names.extend(kind.symbol.map(|symbol| (symbol, NameUse::Called)));
+        }
         if let Some(callee) = site.callee() {
             self.callee(callee);
         }

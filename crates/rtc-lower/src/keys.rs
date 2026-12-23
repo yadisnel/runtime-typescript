@@ -37,10 +37,8 @@ pub(crate) enum Named {
 impl ModuleCx<'_> {
     /// The keys that the value of `expr` may be; none when its type is not of literals alone.
     pub fn keys(&self, expr: &Expr) -> Vec<Key> {
-        if let Expr::Member(member) = bare(expr)
-            && matches!(&*member.obj, Expr::Ident(object) if &*object.sym == "Symbol")
-        {
-            return written_name(&member.prop).map(|name| Key::Text(format!("[Symbol.{name}]"))).into_iter().collect();
+        if let Some(name) = self.shared.model.symbol_key(self.file, expr) {
+            return vec![Key::Text(name)];
         }
         match bare(expr) {
             Expr::Lit(Lit::Str(text)) => {
@@ -103,7 +101,8 @@ impl FunctionCx<'_, '_> {
             return Ok(None);
         }
         if keys.len() == 1 {
-            if !matches!(bare(key), Expr::Lit(Lit::Str(_) | Lit::Num(_))) && !is_symbol(&keys[0]) {
+            let is_symbol = self.cx.shared.model.symbol_key(self.cx.file, key).is_some();
+            if !matches!(bare(key), Expr::Lit(Lit::Str(_) | Lit::Num(_))) && !is_symbol {
                 self.expr(key)?;
             }
             return Ok(Some(Named::One(keys.remove(0).name())));
@@ -175,8 +174,4 @@ impl FunctionCx<'_, '_> {
         };
         self.strict_equal(value, key, span)
     }
-}
-
-fn is_symbol(key: &Key) -> bool {
-    matches!(key, Key::Text(text) if text.starts_with("[Symbol."))
 }

@@ -24,8 +24,8 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 - [x] T013 [US2] `crates/rt-gc/src/core_ctx.rs`, re-exported by `rt-abi` (D-061): `RT_CORE` initial-exec thread-local and its fields (FR-010)
 - [x] T014 [US2] `alloc.rs`: `rt_alloc_heap`, `rt_alloc_arena`, `rt_alloc_beside`, `rt_alloc_array`, `rt_array_grow`, `rt_write_barrier` wired to 011 (FR-011)
 - [x] T015 [US2] string and number entry points: `rt_string_from_utf8`, `rt_string_concat`, `rt_string_compare`, `rt_string_utf16_index`, `rt_number_to_string`, `rt_string_to_number`, `rt_number_remainder`, `rt_number_power`, `rt_number_to_int32`; `rt_bigint_binary`, `rt_bigint_unary`, `rt_bigint_compare`, `rt_bigint_to_string` (FR-011, FR-012)
-- [x] T016 [US2] exception and failure entry points: `rt_throw`, `rt_catch`, `rt_personality`, `rt_error_capture`, `rt_error_stack`, `rt_error_stack_limit`, `rt_error_set_stack_limit`, `rt_checked_cast_fail`, `rt_null_assertion_fail`, `rt_overflow_fail`, `rt_stack_check`, `rt_div_zero_fail`, `rt_index_gap_fail`, `rt_tdz_fail`, `rt_arena_violation` (FR-011)
-- [ ] T017 [US2] scheduling entry points: `rt_need_preempt`, `rt_preempt_yield`, `rt_promise_new`, `rt_promise_resolve`, `rt_promise_reject`, `rt_await`, `rt_microtask_enqueue` (FR-011)
+- [x] T016 [US2] exception and failure entry points: `rt_throw`, `rt_catch`, `rt_personality`, `rt_error_capture`, `rt_error_suppress`, `rt_error_stack`, `rt_error_stack_limit`, `rt_error_set_stack_limit`, `rt_checked_cast_fail`, `rt_null_assertion_fail`, `rt_overflow_fail`, `rt_stack_check`, `rt_div_zero_fail`, `rt_index_gap_fail`, `rt_tdz_fail`, `rt_arena_violation` (FR-011)
+- [ ] T017 [US2] scheduling entry points: `rt_need_preempt`, `rt_preempt_yield`, `rt_promise_new`, `rt_promise_resolve`, `rt_promise_reject`, `rt_promise_adopt`, `rt_promise_followers`, `rt_await`, `rt_microtask_enqueue` (FR-011)
 - [ ] T018 [US2] M2, once 018 exists: `crates/rt-abi/src/lib.rs`: ABI version constant and cache invalidation test with 018 (FR-014)
 - [x] T019 [US2] `crates/rtc-codegen-cranelift/tests/calls.rs`: generated-code check that runtime calls are plain C calls on both targets (FR-010, SC-003)
 
@@ -66,6 +66,14 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 
 - [x] T032 [US2] `crates/rt-std-encoding/tests/encoding/into.rs` and `crates/rt-abi/tests/entry_points/bytes.rs` first, then `crates/rt-std-encoding/src/into.rs`, `crates/rt-abi/src/bytes.rs` and `bytes_entry.rs`: `rt_bytes_resize`, `rt_bytes_take`, `rt_bytes_copy`, `rt_bytes_sort`, `rt_bytes_get_number`, `rt_bytes_set_number`, `rt_bytes_get_bigint`, `rt_bytes_set_bigint`, `rt_bytes_to_base64`, `rt_bytes_to_hex`, `rt_bytes_from_base64`, `rt_bytes_from_hex` (FR-005, FR-011)
 
-## Phase 11: the weak references of 019 (story 2)
+## Phase 11: the regular expressions of `rt:text` (story 2)
 
-- [x] T033 [US2] `crates/rt-abi/tests/entry_points/weak.rs` first, then `crates/rt-abi/src/weak_entry.rs` and `crates/rt-runtime/src/memory.rs`: `rt_weak_new`, `rt_weak_value`, `rt_weak_deref` (FR-005, FR-011)
+- [x] T033 [US2] `crates/rt-abi/tests/entry_points/regexes.rs` first, then `crates/rt-abi/src/regex_entry.rs`: `rt_regex_known`, `rt_regex_matches`, `rt_regex_names`, `rt_regex_replace`, `rt_regex_split`, `rt_regex_test` (FR-011)
+
+## Phase 12: symbols as values, of 019 (story 2)
+
+- [x] T034 [US2] `crates/rt-abi/tests/entry_points/symbol_values.rs` first, then `crates/rt-gc/src/type_info.rs` and `crates/rt-abi/src/symbol.rs`: `rt_symbol_new`, `rt_symbol_known`, `rt_symbol_convert_fail` (FR-011)
+
+## Phase 13: the weak references of 019 (story 2)
+
+- [x] T035 [US2] `crates/rt-abi/tests/entry_points/weak.rs` first, then `crates/rt-abi/src/weak_entry.rs` and `crates/rt-runtime/src/memory.rs`: `rt_weak_new`, `rt_weak_value`, `rt_weak_deref` (FR-005, FR-011)

@@ -30,6 +30,8 @@ impl Checker {
         let mut written: Vec<(usize, &Expr)> = Vec::new();
         // Whether how many elements it has is known: a spread tuple gives its own.
         let mut counted = true;
+        // Whether the last element is a list of which that is not known, the only one.
+        let mut ends_open = false;
         for element in array.elems.iter().flatten() {
             if element.spread.is_some() {
                 let iterated = self.check_expr(&element.expr, None);
@@ -38,22 +40,26 @@ impl Checker {
                 }
                 if let Some(own) = self.tuple_elements(iterated) {
                     let in_tuple = context.tuple.is_some();
+                    ends_open = false;
                     elements.extend(own.into_iter().map(|ty| if in_tuple { ty } else { self.types.widen(ty) }));
                 } else {
+                    ends_open = counted;
                     counted = false;
                     let element = self.element_of(iterated);
                     elements.push(self.types.widen(element));
                 }
                 continue;
             }
+            ends_open = false;
             written.push((elements.len(), &element.expr));
             let part = context.at(elements.len());
             let ty = self.check_expr(&element.expr, part);
             let kept = part.is_some_and(|part| self.context_keeps(part, ty));
             elements.push(if kept { ty } else { self.widen_value(&element.expr, ty) });
         }
-        if context.tuple.is_some() && counted {
-            return self.types.tuple(elements, false, TupleShape::default());
+        // A list spread at the end is the rest of the tuple.
+        if context.tuple.is_some() && (counted || ends_open) {
+            return self.types.tuple(elements, false, TupleShape { rest: ends_open, ..TupleShape::default() });
         }
         let values: Vec<(&Expr, TypeId)> = written.iter().map(|(place, expr)| (*expr, elements[*place])).collect();
         for ((place, _), ty) in written.iter().zip(self.join_types(&values, expected)) {
@@ -177,8 +183,19 @@ impl Checker {
     pub(crate) fn contextual_property(&mut self, expected: TypeId, name: &str) -> Option<TypeId> {
         let expected = self.types.expand(expected);
         let found: Vec<TypeId> =
-            self.types.members(expected).into_iter().filter_map(|m| self.property(m, name)).collect();
+            self.types.members(expected).into_iter().filter_map(|m| self.contextual_member(m, name)).collect();
         if found.is_empty() { None } else { Some(self.types.union(&found)) }
+    }
+
+    /// What the member `expected` of a context says of the property `name`; a mapped type that waits says it of any key.
+    fn contextual_member(&mut self, expected: TypeId, name: &str) -> Option<TypeId> {
+        if let Some(template) = self.types.template(expected).filter(|template| template.name.is_none()) {
+            let (key, value) = (template.key, template.value);
+            let name = self.types.intern(Type::StringLiteral(name.to_owned()));
+            let ty = self.types.substitute(value, &[(key, name)]);
+            return Some(self.settle(ty));
+        }
+        self.property(expected, name)
     }
 
     /// The members of the union `expected` that take a text where `object` has a template, and `undefined` where it leaves

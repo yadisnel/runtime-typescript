@@ -8,7 +8,7 @@ use rtc_analysis::mono::{extended, outer};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::Type as Checked;
+use rtc_types::intern::{Signature, Type as Checked};
 use rtc_types::ir::SymbolId;
 
 use crate::captures::declared;
@@ -63,7 +63,6 @@ impl FunctionCx<'_, '_> {
         let (kept, places) = self.environment(&name, &captured, this, source.span)?;
         let shape = kept.map(|kept| self.ty(kept));
         let shared = self.cx.shared;
-        let own = shared.model.functions[id].type_params.len();
         let around = outer(shared.model, shared.model.functions[id].parent, &self.cx.env);
         let instances = shared.instances.functions.get(&id).into_iter().flatten();
         for (env, name) in instances.filter(|(env, _)| env.starts_with(&around)) {
@@ -71,7 +70,7 @@ impl FunctionCx<'_, '_> {
             if !self.cx.made.insert(name.clone()) {
                 continue;
             }
-            let ty = self.cx.instantiated(self.cx.program().symbols[symbol].ty, env, own);
+            let ty = self.cx.instantiated(self.cx.program().symbols[symbol].ty, env, Some(id));
             let this = this.map(|_| index(captured.len()));
             let (places, seen) = (places.clone(), shape.clone());
             let environment = Environment { ty: Type::Ptr, seen, places, this, scope: self.scope };
@@ -85,18 +84,26 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The closure of the generic function `id`, which `symbol` holds, with the type arguments given at `span`.
-    pub fn generic_value(&mut self, symbol: SymbolId, id: FunctionId, span: Span) -> Lower<Value> {
+    /// A call goes through the signature `called`.
+    pub fn generic_value(
+        &mut self,
+        symbol: SymbolId,
+        id: FunctionId,
+        called: Option<&Signature>,
+        span: Span,
+    ) -> Lower<Value> {
         let shared = self.cx.shared;
         let info = &shared.model.functions[id];
         let given = self.cx.given(span);
-        let given = function_arguments(shared.model, &mut shared.types.borrow_mut(), id, &given);
-        let env = extended(outer(shared.model, info.parent, &self.cx.env), &info.type_params, &given);
+        let around = outer(shared.model, info.parent, &self.cx.env);
+        let given = function_arguments(shared.model, &mut shared.types.borrow_mut(), (id, &around), (&given, called));
+        let env = extended(around, &info.type_params, &given);
         let Some(name) = shared.instances.name_of(id, &env) else {
             return self.fail(span, "a function the analysis did not find");
         };
         let kept = self.read(symbol, span)?;
         let held = &self.cx.program().symbols[declared(self.cx.program(), symbol)];
-        let ty = self.cx.instantiated(held.ty, &env, info.type_params.len());
+        let ty = self.cx.instantiated(held.ty, &env, Some(id));
         let signature = self.cx.signature_of(ty, span)?;
         if held.file != self.cx.file {
             let mut whole = signature.clone();

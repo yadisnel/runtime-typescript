@@ -1,6 +1,8 @@
 // The twelve classes of typed arrays (019 `contracts/api-typed-arrays.md`). The first type argument of `TypedArray` is
 // the number that 010 `contracts/layouts.md` gives to the elements of the class.
 
+import { ArrayBuffer } from "./array_buffer.ts";
+import type { Sized } from "./iterator.ts";
 import {
   type Handle,
   bytesCopy,
@@ -12,8 +14,6 @@ import {
   bytesToHex,
   retyped,
 } from "./native.ts";
-import { ArrayBuffer } from "./array_buffer.ts";
-import type { Sized } from "./iterator.ts";
 import { noBigint, noNumber, TypedArray, valuesFrom, valuesLike } from "./typed_array.ts";
 
 /** The letters of a base64 text. */
@@ -76,7 +76,10 @@ export class Int8Array extends TypedArray<0, number> {
     return new Int8Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Int8Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Int8Array {
     return new Int8Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -108,7 +111,10 @@ export class Uint8Array extends TypedArray<1, number> {
     return new Uint8Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Uint8Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Uint8Array {
     return new Uint8Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -186,7 +192,10 @@ export class Uint8ClampedArray extends TypedArray<2, number> {
     return new Uint8ClampedArray(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Uint8ClampedArray {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Uint8ClampedArray {
     return new Uint8ClampedArray(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -218,7 +227,10 @@ export class Int16Array extends TypedArray<3, number> {
     return new Int16Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Int16Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Int16Array {
     return new Int16Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -250,7 +262,10 @@ export class Uint16Array extends TypedArray<4, number> {
     return new Uint16Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Uint16Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Uint16Array {
     return new Uint16Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -282,7 +297,10 @@ export class Int32Array extends TypedArray<5, number> {
     return new Int32Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Int32Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Int32Array {
     return new Int32Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -314,7 +332,10 @@ export class Uint32Array extends TypedArray<6, number> {
     return new Uint32Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Uint32Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Uint32Array {
     return new Uint32Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -346,7 +367,10 @@ export class Float16Array extends TypedArray<7, number> {
     return new Float16Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Float16Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Float16Array {
     return new Float16Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -378,7 +402,10 @@ export class Float32Array extends TypedArray<8, number> {
     return new Float32Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Float32Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Float32Array {
     return new Float32Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -410,7 +437,10 @@ export class Float64Array extends TypedArray<9, number> {
     return new Float64Array(valuesFrom<U, number>(source, map));
   }
 
-  static from$like<U = number>(source: Sized, map?: (value: U, index: number) => number): Float64Array {
+  static from$like<U = number>(
+    source: Sized,
+    map?: (value: U, index: number) => number,
+  ): Float64Array {
     return new Float64Array(valuesLike<U, number>(source, map, noNumber));
   }
 
@@ -442,7 +472,10 @@ export class BigInt64Array extends TypedArray<10, bigint> {
     return new BigInt64Array(valuesFrom<U, bigint>(source, map));
   }
 
-  static from$like<U = bigint>(source: Sized, map?: (value: U, index: number) => bigint): BigInt64Array {
+  static from$like<U = bigint>(
+    source: Sized,
+    map?: (value: U, index: number) => bigint,
+  ): BigInt64Array {
     return new BigInt64Array(valuesLike<U, bigint>(source, map, noBigint));
   }
 
@@ -474,7 +507,10 @@ export class BigUint64Array extends TypedArray<11, bigint> {
     return new BigUint64Array(valuesFrom<U, bigint>(source, map));
   }
 
-  static from$like<U = bigint>(source: Sized, map?: (value: U, index: number) => bigint): BigUint64Array {
+  static from$like<U = bigint>(
+    source: Sized,
+    map?: (value: U, index: number) => bigint,
+  ): BigUint64Array {
     return new BigUint64Array(valuesLike<U, bigint>(source, map, noBigint));
   }
 

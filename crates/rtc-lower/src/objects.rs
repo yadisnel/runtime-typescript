@@ -22,9 +22,9 @@ use crate::ssa::index;
 
 /// The shape of the objects a place of the program makes, with the properties of their type.
 #[derive(Clone, Debug)]
-struct Made {
-    shape: ShapeId,
-    properties: Vec<Property>,
+pub(crate) struct Made {
+    pub shape: ShapeId,
+    pub properties: Vec<Property>,
 }
 
 /// A place of a field: the object seen with a shape that holds it.
@@ -50,9 +50,9 @@ pub(crate) enum At {
 }
 
 /// An object under construction, with the names and the types of its fields.
-struct Building {
-    object: Value,
-    fields: Vec<(String, Type)>,
+pub(crate) struct Building {
+    pub object: Value,
+    pub fields: Vec<(String, Type)>,
     properties: Vec<Property>,
 }
 
@@ -68,7 +68,7 @@ impl<'a> ModuleCx<'a> {
     }
 
     /// The type arguments in force, as the analysis keys what they change.
-    fn arguments(&self) -> Vec<TypeId> {
+    pub fn arguments(&self) -> Vec<TypeId> {
         self.env.iter().map(|(_, ty)| *ty).collect()
     }
 
@@ -492,8 +492,9 @@ impl FunctionCx<'_, '_> {
                 return Ok(());
             }
             At::Length(_) => {
-                self.refuse_for_lists("a write of the length of an object that may be a list".to_owned(), span);
-                self.body.end(Op::Unreachable);
+                let value = self.fitted(value, &Type::F64, span)?;
+                let list = self.listed(slot.object, true);
+                self.write_length(list, value);
                 return Ok(());
             }
         }
@@ -652,12 +653,12 @@ impl FunctionCx<'_, '_> {
         Some(Made { shape, properties: self.cx.shared.types.borrow().declared_properties(ty) })
     }
 
-    /// A new object of the shape `made`, which the literal or the pattern at `span` makes. A field that marks its absence with
+    /// A new object of the shape `made`, which the literal, the pattern or the call at `span` makes. A field that marks its absence with
     /// `undefined` starts with it, since the zeroed memory of the allocation means `null`.
-    fn build(&mut self, made: Option<Made>, span: Span) -> Lower<Building> {
+    pub fn build(&mut self, made: Option<Made>, (kind, span): (AllocationKind, Span)) -> Lower<Building> {
         let Some(made) = made else { return self.fail(span, "an object without a shape") };
         let ty = self.cx.shape_type(made.shape, &made.properties, span)?;
-        let region = self.cx.region_of(AllocationKind::Object, span)?;
+        let region = self.cx.region_of(kind, span)?;
         let object = self.alloc(ty.clone(), region);
         let Type::Struct(shape) = ty else { return self.fail(span, "an object without a shape") };
         let absences = self.cx.absences(made.shape);
@@ -666,7 +667,7 @@ impl FunctionCx<'_, '_> {
         Ok(Building { object, fields, properties: made.properties })
     }
 
-    fn put(&mut self, building: &Building, name: &str, value: Value, span: Span) -> Lower<()> {
+    pub fn put(&mut self, building: &Building, name: &str, value: Value, span: Span) -> Lower<()> {
         let Some(position) = building.fields.iter().position(|(n, ..)| n == name) else {
             return self.fail(span, format!("the field `{name}`"));
         };
@@ -702,13 +703,13 @@ impl FunctionCx<'_, '_> {
 
     /// What the rest of an object pattern gives: a new object with the fields the pattern does not name.
     pub fn object_rest(&mut self, source: Value, receivers: &[TypeId], rest: &RestPat) -> Lower<Value> {
-        let building = self.build(self.made_by_rest(rest), rest.span)?;
+        let building = self.build(self.made_by_rest(rest), (AllocationKind::Object, rest.span))?;
         self.copy(&building, source, receivers, rest.span)?;
         Ok(self.cast(building.object, &Type::Ptr))
     }
 
     pub fn object_literal(&mut self, expr: &Expr, literal: &ObjectLit) -> Lower<Value> {
-        let building = self.build(self.made_by_literal(expr, literal), literal.span)?;
+        let building = self.build(self.made_by_literal(expr, literal), (AllocationKind::Object, literal.span))?;
         for (position, prop) in literal.props.iter().enumerate() {
             match prop {
                 PropOrSpread::Spread(spread) => {

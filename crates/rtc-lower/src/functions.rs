@@ -8,7 +8,7 @@ use rtc_analysis::subst::Env;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{ArrowExpr, ArrowFunctionBody, Expr, Pat, RestPat, Stmt};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Type as Checked, TypeId};
+use rtc_types::intern::{Signature as CheckedSignature, Type as Checked, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::captures::names;
@@ -199,12 +199,22 @@ impl FunctionCx<'_, '_> {
 
     /// Returns `value`.
     pub fn return_value(&mut self, value: Value, span: Span) -> Lower<()> {
-        if self.suspends.is_some() && self.has_promise(value) {
+        if self.suspends.is_some() && self.cx.may_be_promise(self.body.type_of(value)) {
             return self.return_promise(value, span);
         }
+        self.return_plain(value, span)
+    }
+
+    /// Returns `value`, which is no promise when the function is `async`.
+    pub fn return_plain(&mut self, value: Value, span: Span) -> Lower<()> {
         let ret = self.ret.clone();
-        let value = if ret == Type::Void { None } else { Some(self.convert(value, &ret, span)?) };
-        self.leave_by(Exit::Return, value)
+        if ret == Type::Void {
+            return self.leave_by(Exit::Return, None);
+        }
+        match self.plain_as(value, &ret, span)? {
+            Some(value) => self.leave_by(Exit::Return, Some(value)),
+            None => Ok(()),
+        }
     }
 
     /// Gives a parameter its argument.
@@ -214,18 +224,27 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The name and the checker's type of a function declared at the top level of a module, with the type arguments
-    /// `given`.
-    pub fn function_named(&mut self, symbol: SymbolId, given: &[TypeId], span: Span) -> Lower<(String, TypeId)> {
+    /// `given`, through the signature `called` when it is for a call.
+    pub fn function_named(
+        &mut self,
+        symbol: SymbolId,
+        (given, called): (&[TypeId], Option<&CheckedSignature>),
+        span: Span,
+    ) -> Lower<(String, TypeId)> {
         let shared = self.cx.shared;
         let info = &self.cx.program().symbols[symbol];
         let function = shared.functions.get(&symbol).copied();
         let names = function.map_or(&[][..], |id| shared.model.functions[id].type_params.as_slice());
-        let given = function.map(|id| function_arguments(shared.model, &mut shared.types.borrow_mut(), id, given));
+        let arguments = |id| {
+            let types = &mut *shared.types.borrow_mut();
+            function_arguments(shared.model, types, (id, &Env::new()), (given, called))
+        };
+        let given = function.map(arguments);
         let env = extended(Env::new(), names, &given.unwrap_or_default());
         let Some(name) = function.and_then(|id| shared.instances.name_of(id, &env)) else {
             return self.fail(span, "a function the analysis did not find");
         };
-        let ty = self.cx.instantiated(info.ty, &env, names.len());
+        let ty = self.cx.instantiated(info.ty, &env, function);
         if info.file != self.cx.file {
             let signature = self.cx.signature_of(ty, span)?;
             self.cx.declare(name, signature);

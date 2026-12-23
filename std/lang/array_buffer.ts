@@ -30,9 +30,9 @@ export function toIndex(value: number, what: string): number {
   return whole;
 }
 
-/** The position that `index` names among `length` elements, a negative one counted from the end. */
-export function position(index: number, length: number): number {
-  const whole = integer(index);
+/** The position that `place` names among `length` elements, a negative one counted from the end. */
+export function position(place: number, length: number): number {
+  const whole = integer(place);
   if (whole < 0) {
     return length + whole > 0 ? length + whole : 0;
   }

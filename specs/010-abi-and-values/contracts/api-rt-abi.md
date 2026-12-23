@@ -12,6 +12,9 @@ infinity is the greatest or the least `i64`, and so is the end of a call that gi
 from one string give that same string when it is the result and lives long enough for `region`. A function that reads an
 index may build the index of the string in the heap, which can run a collection.
 
+The functions of `rt:text` are in [their own contract](api-rt-abi-text.md), with the rules above, as are
+[those of symbols](api-rt-abi-symbols.md).
+
 Before the first call on a core the runtime makes its heap (`Heap::init_core`) and calls `rt_abi::start_core`.
 
 ### `rt_alloc_heap`
@@ -383,56 +386,6 @@ extern "C" fn rt_object_hash(object: *mut u8) -> i32;
 ```
 
 The same for an object, by its address, which the collector does not change.
-
-### `rt_text_segments`
-
-```rust
-extern "C-unwind" fn rt_text_segments(s: *mut u8, words: u8, region: u8) -> *mut u8;
-```
-
-The extended grapheme clusters of `s` (UAX #29) in an array of strings, or its words and what is between them when
-`words` is not 0. `rt:text` calls it and the five that follow (025).
-
-### `rt_text_fold`
-
-```rust
-extern "C-unwind" fn rt_text_fold(s: *mut u8, region: u8) -> *mut u8;
-```
-
-The full case folding of `s`.
-
-### `rt_text_title`
-
-```rust
-extern "C-unwind" fn rt_text_title(word: *mut u8, tag: *mut u8, region: u8) -> *mut u8;
-```
-
-`word` in title case. `tag` passed `rt_locale_checked`, or is empty for the rules of no language.
-
-### `rt_text_unescape`
-
-```rust
-extern "C-unwind" fn rt_text_unescape(s: *mut u8, region: u8) -> *mut u8;
-```
-
-`s` with the characters of each reference of HTML in its place: the names of the HTML standard and the numbers. What is
-not a reference stays as it is.
-
-### `rt_text_width`
-
-```rust
-extern "C" fn rt_text_width(s: *mut u8) -> i64;
-```
-
-The cells of a terminal that `s` takes (UAX #11).
-
-### `rt_text_class`
-
-```rust
-extern "C" fn rt_text_class(point: i64) -> i64;
-```
-
-What the code point `point` is in a word: 0 nothing, 1 a letter, 2 a capital, 3 a number and 4 a mark.
 
 ### `rt_string_buffer_new`
 
@@ -1147,6 +1100,14 @@ extern "C" fn rt_error_capture(error: *mut u8);
 Records the return addresses of the calls of compiled code under way in a new error, up to `rt_error_stack_limit`, by
 walking the frame pointers (005 FR-007). The errors the runtime makes have theirs already.
 
+### `rt_error_suppress`
+
+```rust
+extern "C-unwind" fn rt_error_suppress(error: *mut u8, suppressed: *mut u8) -> *mut u8;
+```
+
+The `SuppressedError` of `error`, which the end of a `using` threw while `suppressed` left its block.
+
 ### `rt_error_stack`
 
 ```rust
@@ -1213,6 +1174,24 @@ extern "C" fn rt_promise_reject(promise: *mut u8, error: *mut u8);
 
 Rejects the promise and queues its continuations in the same way. When the microtasks of the core are done, a rejection
 without a handler goes once to the function that the runtime gives to `rejection::set_report` (005 FR-015).
+
+### `rt_promise_adopt`
+
+```rust
+extern "C" fn rt_promise_adopt(promise: *mut u8, followers: *mut u8);
+```
+
+Makes a pending promise stand for an object of the program with a `then` (009 FR-019). `followers` lists what follows
+it; `std/lang/promise.ts` settles them at the same time as the promise.
+
+### `rt_promise_followers`
+
+```rust
+extern "C" fn rt_promise_followers(promise: *mut u8) -> *mut u8;
+```
+
+The list given to `rt_promise_adopt`, or null when the promise is settled or stands for no object. Whoever asks for it
+follows the promise, so its rejection has a handler.
 
 ### `rt_await`
 

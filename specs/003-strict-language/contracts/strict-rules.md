@@ -55,7 +55,7 @@ program per accepted row and one rejected program per code.
 | Class decorator | Returns a class of the same shape | `strict::decorator-shape` |
 | Generic instantiation depth | 64 | `strict::generic-depth` |
 | `==` and `!=` | One side is `null` or `undefined` | `strict::loose-equality` |
-| String conversion of objects (`${obj}`, `String(obj)`) | A `toString` method exists, or the object is a plain object (`"[object Object]"`) | `strict::object-coercion` |
+| String conversion of objects (`${obj}`, `String(obj)`) | The object has a `toString`, a `[Symbol.toPrimitive]` or a `[Symbol.toStringTag]`, or it is a plain object (`"[object Object]"`) | `strict::object-coercion` |
 | Arithmetic on objects | Never | `type::other` (TS2362, TS2363, TS2365) |
 
 ## Rejected

@@ -32,7 +32,7 @@ pub(crate) const OF_EVERY_OBJECT: [&str; 12] = [
     "__proto__",
 ];
 /// The members that every array has besides its elements (ECMA-262 §23.1.3).
-pub(crate) const OF_EVERY_ARRAY: [&str; 38] = [
+pub(crate) const OF_EVERY_ARRAY: [&str; 40] = [
     "length",
     "at",
     "concat",
@@ -71,6 +71,8 @@ pub(crate) const OF_EVERY_ARRAY: [&str; 38] = [
     "values",
     "with",
     "toLocaleString",
+    "[Symbol.iterator]",
+    "[Symbol.unscopables]",
 ];
 /// The members that every function has (ECMA-262 §20.2.3 and §20.2.4).
 const OF_EVERY_FUNCTION: [&str; 7] = ["length", "name", "apply", "bind", "call", "arguments", "caller"];
@@ -79,6 +81,8 @@ const OF_EVERY_FUNCTION: [&str; 7] = ["length", "name", "apply", "bind", "call",
 enum Key {
     /// One that the program writes.
     Written(String),
+    /// A symbol, by the name of its members.
+    Symbol(String),
     /// The text of any other.
     Text(Value),
 }
@@ -276,9 +280,13 @@ impl FunctionCx<'_, '_> {
     pub fn has_property(&mut self, bin: &BinExpr) -> Lower<Value> {
         let key = match &*bin.left {
             Expr::Lit(Lit::Str(name)) => Key::Written(name.value.to_string_lossy().into_owned()),
+            left if let Some(name) = self.cx.shared.model.symbol_key(self.cx.file, left) => Key::Symbol(name),
             left => {
                 let types = [self.checked(left)?];
                 let value = self.expr(left)?;
+                if self.cx.members(&self.ty(value)).contains(&Type::Symbol) {
+                    return self.fail(left.span(), "a symbol that only runs tell on the left of `in`");
+                }
                 Key::Text(self.text_of(value, &types, REGION_HEAP, left.span())?)
             }
         };
@@ -318,9 +326,21 @@ impl FunctionCx<'_, '_> {
         out
     }
 
+    /// The text of `key`; none for a symbol.
+    fn text_of_key(&mut self, key: &Key) -> Option<Value> {
+        match key {
+            Key::Written(name) => Some(self.string(name)),
+            Key::Text(text) => Some(*text),
+            Key::Symbol(_) => None,
+        }
+    }
+
     /// Whether `key` is `name`; none when the program writes another one.
     fn is_named_key(&mut self, key: &Key, name: &str) -> Option<Value> {
+        let is_symbol = self.cx.program().is_symbol_key(name);
         match key {
+            Key::Symbol(written) => (is_symbol && written == name).then(|| self.boolean(true)),
+            _ if is_symbol => None,
             Key::Written(written) => (written == name).then(|| self.boolean(true)),
             Key::Text(text) => {
                 let name = self.string(name);
@@ -347,9 +367,11 @@ impl FunctionCx<'_, '_> {
         let (join, out) = self.join(Type::I1);
         self.known_keys(key, &OF_EVERY_ARRAY, join);
         self.known_keys(key, &OF_EVERY_OBJECT, join);
-        let text = match key {
-            Key::Written(name) => self.string(name),
-            Key::Text(text) => *text,
+        let Some(text) = self.text_of_key(key) else {
+            let none = self.boolean(false);
+            self.body.jump_with(join, none);
+            self.body.go_to(join);
+            return Ok(out);
         };
         // An index is the text of a whole number below the length.
         let number = self.number_of(text, &[], span)?;
@@ -367,11 +389,9 @@ impl FunctionCx<'_, '_> {
     fn object_has_key(&mut self, object: Value, key: &Key, of: (&[TypeId], Span)) -> Lower<Value> {
         let (join, out) = self.join(Type::I1);
         self.known_keys(key, &OF_EVERY_OBJECT, join);
-        if self.may_be_dynamic(object, of.0) {
-            let text = match key {
-                Key::Written(name) => self.string(name),
-                Key::Text(text) => *text,
-            };
+        if self.may_be_dynamic(object, of.0)
+            && let Some(text) = self.text_of_key(key)
+        {
             let at = self.dynamic_place(object, text);
             let (made, other) = (self.body.block(), self.body.block());
             let (zero, not_dynamic) = (self.int(Type::I64, 0), self.int(Type::I64, NOT_DYNAMIC));

@@ -22,3 +22,34 @@ export declare function textTitle(word: string, tag: string): string;
 export declare function textUnescape(text: string): string;
 /** The cells of a terminal that a text takes. */
 export declare function textWidth(text: string): number;
+/** The names of the properties of a type, in order. */
+export declare function fieldsOf<Made>(): string[];
+/** An object of a type with these values for its properties, in the same order. */
+export declare function recordOf<Made>(values: readonly (string | undefined)[]): Made;
+/** The name of each group of a pattern, empty for one without a name. */
+export declare function regexNames(source: string, flags: string): string[];
+/** 2 when a pattern matches somewhere in a text, and 1 when it does not. */
+export declare function regexTest(source: string, flags: string, text: string): number;
+/** The ends of the first `most` matches from a UTF-16 unit on and those of their groups; all when it is negative. */
+export declare function regexMatches(
+  source: string,
+  flags: string,
+  text: string,
+  from: i64,
+  most: i64,
+): number[];
+/** The ends of the first `limit` pieces of a text; all when it is negative. */
+export declare function regexSplit(
+  source: string,
+  flags: string,
+  text: string,
+  limit: i64,
+): number[];
+/** A text with `by` in place of its first match, or of all of them. */
+export declare function regexReplace(
+  source: string,
+  flags: string,
+  text: string,
+  by: string,
+  all: boolean,
+): string;

@@ -10,6 +10,7 @@ that no code is listed twice.
 | `ERR_INT_OVERFLOW` | `RangeError` | 004 | Integer overflow in a development build |
 | `ERR_DIV_ZERO` | `RangeError` | 004, 010, 022 | Integer division by zero |
 | `ERR_NOT_FINITE` | `RangeError` | 022 | `NaN` or infinity converted to an integer |
+| `ERR_SYMBOL_CONVERSION` | `TypeError` | 019 | A symbol where a string or a number is needed |
 | `ERR_STRING_TOO_LONG` | `RangeError` | 004 | String over 2^32 − 1 bytes |
 | `ERR_INDEX_GAP` | `RangeError` | 003 | Write beyond the end of an array |
 | `ERR_NULL_ASSERTION` | `TypeError` | 003 | `x!` on `null` or `undefined` |
@@ -70,6 +71,7 @@ that no code is listed twice.
 | `ERR_SQL_DECODE` | `SqlError` | 036 | A column does not decode into the row type |
 | `ERR_SQL_NO_ROWS` | `SqlError` | 036 | `one()` found no row |
 | `ERR_SQL_TOO_MANY_ROWS` | `SqlError` | 036 | `one()` found several rows |
+| `ERR_TEMPLATE` | `SyntaxError` | 025 | Template of `Template.compile` that is malformed |
 | `ERR_TEST_SKIP` | `Error` | 055 | A test tried to skip itself |
 | `ERR_TIMEOUT` | `TimeoutError` | 030 | A timeout elapsed |
 | `ERR_TIME_RANGE` | `RangeError` | 028 | Date beyond the supported range |

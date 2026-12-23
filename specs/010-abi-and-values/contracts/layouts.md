@@ -16,9 +16,10 @@
 | Element buffer | header (8), element type id u32, element size u32, elements from byte 16 | 16 + capacity × element size, 16 |
 | Closure | code pointer, environment pointer | 16, 8 |
 | `bigint` | `v × 4 + 1` for a value `v` of 62 bits, else a pointer to its limbs | 8, 8 |
+| `symbol` | header (8), pointer to the string that describes it, or `undefined` | 16, 8 |
 | Limbs of a `bigint` | header (8), negative u32 (0 or 1), count u32, `count` u64 of the magnitude, least significant first | 16 + 8 × count, 8 |
 | Vtable | class type id u32, 4 bytes of padding, superclass vtable or null, one code pointer per slot in declaration order | 16 + 8 × slots, 8 |
-| `promise <T>` | header (8), state u32 (0 pending, 1 fulfilled, 2 rejected), flags u32 (bit 0: handled), last continuation, reason of the rejection, value from byte 32 | 32 + size of T, 8 or 16 |
+| `promise <T>` | header (8), state u32 (0 pending, 1 fulfilled, 2 rejected), flags u32 (bit 0: handled; bit 1: it stands for an object with a `then`), last continuation, reason of the rejection or, while it is pending with bit 1, the list of what follows it, value from byte 32 | 32 + size of T, 8 or 16 |
 | Error | header (8), vtable pointer (always there; null while the program overrides nothing), `name`, `message`, `cause`, `code`, trace or null; then `errors` in `AggregateError`, `error` and `suppressed` in `SuppressedError` | 56, 64 or 72, 8 |
 | Trace of an error | header (8), count i64, `count` return addresses, the innermost first | 16 + 8 × count, 8 |
 | Continuation | header (8), resume function, state struct or null, continuation registered before it or null, name of the arena of the state (0: none), state struct when it is in an arena and the continuation in the heap | 48, 8 |
@@ -84,6 +85,7 @@ multiple of that width. The buffer starts at a multiple of 16, so each element i
 | 8 | element type: closure |
 | 9, 10 | element types: general union of 16 and of 24 bytes |
 | 11 | dynamic object |
+| 12 | symbol |
 | 13 | weak cell |
 | 16 to 24 | `Error`, `TypeError`, `RangeError`, `SyntaxError`, `ReferenceError`, `URIError`, `EvalError`, `AggregateError`, `SuppressedError` |
 | 256 and up | the types of the program: its shapes, and each type of array and of promise |

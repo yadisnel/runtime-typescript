@@ -175,9 +175,9 @@ fn an_object_that_may_be_of_the_library_has_no_direct_call() {
         "const map = new Map<string, number>();\nconsole.log(f([1]), f(new Own()), g(new Bag()), h(\"a\"), map.get(\"a\"), [1].at(0), new Own().toString());\n",
         "const held = { get: (k: string): string => k };\nconsole.log(held.get(\"a\"));\n",
     );
-    assert_eq!(decision(text, "list.at(0)"), ("mixed Own.at Bag.at".to_owned(), Why::MaybeLibrary));
+    assert_eq!(decision(text, "list.at(0)"), ("mixed at Own.at Bag.at".to_owned(), Why::MaybeLibrary));
     assert_eq!(decision(text, "bag.at(0)"), ("direct Bag.at".to_owned(), Why::OneImplementation));
-    assert_eq!(decision(text, "open.at("), ("mixed Bag.at".to_owned(), Why::MaybeLibrary));
+    assert_eq!(decision(text, "open.at("), ("mixed at Bag.at".to_owned(), Why::MaybeLibrary));
     assert_eq!(decision(text, "map.get("), ("direct Map.get".to_owned(), Why::KnownClass));
     assert_eq!(decision(text, "[1].at(0)"), ("direct at".to_owned(), Why::Named));
     assert_eq!(decision(text, "new Own().toString()"), ("native".to_owned(), Why::Library));

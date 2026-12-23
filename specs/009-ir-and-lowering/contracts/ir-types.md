@@ -27,7 +27,9 @@ The IR says what a union holds and 010 says how it is laid out: `union 0 = struc
 
 A value of an object type is a `ptr`, since object types are structural and one of them admits objects of several
 shapes. A field is reached through a `cast` to a shape that has it, which says that the object keeps the field at the
-place that shape gives it. When the shapes of a type disagree (`ByShape` in 008), the code asks with `instance_of`.
+place that shape gives it. When the shapes of a type disagree (`ByShape` in 008), the code asks with `instance_of`. An
+object type that also takes a primitive is a union of `ptr` with the type of each one it takes: `{ length: number }` is
+`ptr | str`.
 
 A type with an index signature by number, such as `ArrayLike<T>`, is a `ptr` too. A read by index asks `array_of` for an
 array of the elements that the type says, and the runtime for the element of any other list. In an object of a shape, the
@@ -94,7 +96,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 
 | Family | Instructions |
 | --- | --- |
-| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `null`, `undefined` |
+| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `bytesconst`, `null`, `undefined` |
 | Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |

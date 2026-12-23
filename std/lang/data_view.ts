@@ -1,6 +1,7 @@
 // `DataView` (019 `contracts/api-typed-arrays.md`): numbers at any place of an `ArrayBuffer`, in either byte order. The
 // kinds of number are those of 010 `contracts/layouts.md`.
 
+import { ArrayBuffer, detached, MAX_INDEX, outOfRange, toIndex, View } from "./array_buffer.ts";
 import {
   type Handle,
   bytesGetBigint,
@@ -10,7 +11,6 @@ import {
   bytesSetNumber,
   integer,
 } from "./native.ts";
-import { ArrayBuffer, detached, MAX_INDEX, outOfRange, toIndex, View } from "./array_buffer.ts";
 
 const INT8 = 0;
 const UINT8 = 1;

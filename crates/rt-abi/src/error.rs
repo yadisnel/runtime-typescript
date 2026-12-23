@@ -71,6 +71,8 @@ static OUT_OF_MEMORY: OutOfMemoryError = OutOfMemoryError(ErrorObject {
     code: OUT_OF_MEMORY_CODE.object(),
     trace: std::ptr::null_mut(),
 });
+/// The message of the error of a disposal, the one of V8.
+const SUPPRESSED_MESSAGE: &str = "An error was suppressed during disposal";
 static RANGE_ERROR: Literal<10> = Literal::ascii(b"RangeError");
 static NO_MEMORY: Literal<22> = Literal::ascii(b"The core has no memory");
 static OUT_OF_MEMORY_CODE: Literal<17> = Literal::ascii(b"ERR_OUT_OF_MEMORY");
@@ -157,6 +159,31 @@ pub fn new_error(class: ErrorClass, code: &str, message: &str) -> Result<NonNull
     }
     drop(handle);
     Ok(object)
+}
+
+/// The `SuppressedError` of the end of a `using`: `error`, which the disposal threw, and `suppressed`, the one that was
+/// leaving the block. It has its stack.
+///
+/// # Errors
+///
+/// [`OutOfMemory`] when the heap has no room.
+pub fn suppressed_error(error: NonNull<u8>, suppressed: NonNull<u8>) -> Result<NonNull<u8>, OutOfMemory> {
+    let handles = [Heap::root(error), Heap::root(suppressed)];
+    let made = new_error(ErrorClass::Suppressed, "", SUPPRESSED_MESSAGE)?;
+    let fields = made.cast::<*mut u8>();
+    for (at, value) in [(40, undefined()), (SIZE as usize, error.as_ptr()), (SIZE as usize + 8, suppressed.as_ptr())] {
+        // SAFETY: a live error of the class and the offset of one of its fields. All are errors of the heap or
+        // immortal ones, so the barrier cannot fail.
+        unsafe {
+            let field = fields.byte_add(at);
+            let _ = rt_gc::generations::write_barrier(made, field.as_ptr().cast_const().cast(), value);
+            field.write(value);
+        }
+    }
+    drop(handles);
+    // SAFETY: a live error, made here.
+    unsafe { crate::trace::record(made) };
+    Ok(made)
 }
 
 /// The text `toString` gives: the name and the message joined by `": "`, or one of them when the other is empty.
