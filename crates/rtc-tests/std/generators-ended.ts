@@ -1,5 +1,5 @@
 // The last step of a generator that was closed, or that has ended before, has no value (009 FR-006). A type that leaves
-// out `undefined` throws when the program reads it (JD-057).
+// out `undefined` throws when the program reads it (JD-080).
 const lines: string[] = [];
 function* forever(): Generator<number, never, unknown> {
   let n = 0;
