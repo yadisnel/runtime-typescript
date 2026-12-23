@@ -5,6 +5,17 @@ the tests added with their result, the coverage measured per crate and per `std/
 its fix. Sections are ordered from the newest cycle to the oldest. The cycles of earlier days are in
 [docs/tracking/](tracking/), one file per day.
 
+## 23-12-2026: `format` of `rt:text` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T001. `format` and `formatTo` read their template when the call runs, and `rt check` compares one that is a literal or a constant with the arguments (`text::format-args`). T008 stays open: a literal template is not compiled to code of its own yet |
+| Tests | The program `format.ts`, run as native code on arm64; `crates/rt-std-text/tests/format.rs`; the page of the code and `crates/rt-cli/tests/text_templates.rs` |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-003 |
+
+`format` does not take an array in this branch. `{:?}` shows an array inside an object as its text. Both wait for the
+lists in object types of 009.
+
 ## 23-12-2026: Unicode, names, slugs, layout and HTML of `rt:text` (025)
 
 | Item | Result |
