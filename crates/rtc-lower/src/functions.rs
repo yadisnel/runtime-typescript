@@ -8,7 +8,7 @@ use rtc_analysis::subst::Env;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{ArrowExpr, ArrowFunctionBody, Expr, Pat, RestPat, Stmt};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Type as Checked, TypeId};
+use rtc_types::intern::{Signature as CheckedSignature, Type as Checked, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::captures::names;
@@ -214,18 +214,27 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The name and the checker's type of a function declared at the top level of a module, with the type arguments
-    /// `given`.
-    pub fn function_named(&mut self, symbol: SymbolId, given: &[TypeId], span: Span) -> Lower<(String, TypeId)> {
+    /// `given`, through the signature `called` when it is for a call.
+    pub fn function_named(
+        &mut self,
+        symbol: SymbolId,
+        (given, called): (&[TypeId], Option<&CheckedSignature>),
+        span: Span,
+    ) -> Lower<(String, TypeId)> {
         let shared = self.cx.shared;
         let info = &self.cx.program().symbols[symbol];
         let function = shared.functions.get(&symbol).copied();
         let names = function.map_or(&[][..], |id| shared.model.functions[id].type_params.as_slice());
-        let given = function.map(|id| function_arguments(shared.model, &mut shared.types.borrow_mut(), id, given));
+        let arguments = |id| {
+            let types = &mut *shared.types.borrow_mut();
+            function_arguments(shared.model, types, (id, &Env::new()), (given, called))
+        };
+        let given = function.map(arguments);
         let env = extended(Env::new(), names, &given.unwrap_or_default());
         let Some(name) = function.and_then(|id| shared.instances.name_of(id, &env)) else {
             return self.fail(span, "a function the analysis did not find");
         };
-        let ty = self.cx.instantiated(info.ty, &env, names.len());
+        let ty = self.cx.instantiated(info.ty, &env, function);
         if info.file != self.cx.file {
             let signature = self.cx.signature_of(ty, span)?;
             self.cx.declare(name, signature);

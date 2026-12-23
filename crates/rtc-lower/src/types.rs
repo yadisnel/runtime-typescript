@@ -1,5 +1,7 @@
 //! The IR types of the checker's types.
 
+use rtc_analysis::called::{implementing, standing};
+use rtc_analysis::model::FunctionId;
 use rtc_analysis::subst::{Env, apply, open};
 use rtc_ir::Type;
 use rtc_swc::common::Span;
@@ -8,6 +10,11 @@ use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as C
 use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
 use crate::ssa::index;
+
+/// The last `own` type arguments of `env`.
+fn own_arguments(env: &Env, own: usize) -> Vec<TypeId> {
+    env[env.len() - own..].iter().map(|(_, ty)| *ty).collect()
+}
 
 impl ModuleCx<'_> {
     /// The structure of the type `id`.
@@ -41,16 +48,40 @@ impl ModuleCx<'_> {
         }
     }
 
-    /// The type of a function whose checker's type is `id` when its own type parameters are the last `own` of `env`. An
-    /// overload with others has what stands for each one.
-    pub fn instantiated(&self, id: TypeId, env: &Env, own: usize) -> TypeId {
-        let Checked::Object { properties, mut calls } = self.structure(id) else { return self.concrete_in(id, env) };
-        let given: Vec<TypeId> = env[env.len() - own..].iter().map(|(_, ty)| *ty).collect();
-        for call in &mut calls {
-            *call = self.with_arguments(call, &given);
-        }
+    /// The type of the function `function`, whose checker's type is `id`, when its own type parameters are the last ones
+    /// of `env`. An overload with others has the types that its implementation has in the places of each one.
+    pub fn instantiated(&self, id: TypeId, env: &Env, function: Option<FunctionId>) -> TypeId {
+        let own = function.map_or(0, |id| self.shared.model.functions[id].type_params.len());
+        let given = own_arguments(env, own);
+        let written = self.implementation_with(function, env, &given);
+        self.with_each(id, env, |call| match &written {
+            Some(written) if !call.type_params.is_empty() => {
+                let arguments = standing(&mut self.shared.types.borrow_mut(), call, (&given, Some(written)));
+                self.with_arguments(call, &arguments)
+            }
+            _ => self.with_arguments(call, &given),
+        })
+    }
+
+    /// The type `id` of a function by itself when its own type parameters are the last ones of `env`.
+    pub fn instantiated_alone(&self, id: TypeId, env: &Env) -> TypeId {
+        self.with_each(id, env, |call| self.with_arguments(call, &own_arguments(env, call.type_params.len())))
+    }
+
+    /// The type `id` of a function with `change` made to its signatures and the type arguments `env`.
+    fn with_each(&self, id: TypeId, env: &Env, change: impl Fn(&Signature) -> Signature) -> TypeId {
+        let Checked::Object { properties, calls } = self.structure(id) else { return self.concrete_in(id, env) };
+        let calls = calls.iter().map(change).collect();
         let id = self.shared.types.borrow_mut().intern(Checked::Object { properties, calls });
         self.concrete_in(id, env)
+    }
+
+    /// The signature of the generic implementation of the overloads `function` with its type arguments, `given`.
+    fn implementation_with(&self, function: Option<FunctionId>, env: &Env, given: &[TypeId]) -> Option<Signature> {
+        let types = &mut *self.shared.types.borrow_mut();
+        let own = implementing(self.shared.model, types, function?, env).filter(|own| !own.type_params.is_empty())?;
+        let map: Vec<(u32, TypeId)> = own.type_params.iter().copied().zip(given.iter().copied()).collect();
+        Some(types.substitute_signature(&Signature { type_params: Vec::new(), ..own }, &map))
     }
 
     /// The type of the generic function `id` called with the type arguments `given`, at `span` when it has overloads; any

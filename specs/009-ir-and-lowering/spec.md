@@ -109,7 +109,9 @@ Acceptance scenarios:
 - **FR-018**: A function, a method or a constructor with overloads lowers to two functions: the implementation, with its
   own signature, and the one its name stands for, whose signature answers for all of its overloads. The second one
   converts the arguments and the result. What the implementation returns is checked against the overload that the
-  checker chose for the call, and a value of another type throws `ERR_BAD_CAST` (JD-050).
+  checker chose for the call, and a value of another type throws `ERR_BAD_CAST` (JD-050). The type parameters that only
+  the implementation has take the types that make its signature the one of that overload: `wrap(v: string): string[]`
+  implemented by `wrap<T>(v: T): T[]` runs with `T` as `string`. A parameter tells a type before the result does.
 
 ### Success criteria
 
