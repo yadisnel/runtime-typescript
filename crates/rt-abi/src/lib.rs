@@ -10,6 +10,7 @@ pub mod bigint_entry;
 pub mod bytes;
 pub mod bytes_entry;
 pub mod clone_entry;
+pub mod console_entry;
 pub mod date_entry;
 pub mod decimal;
 pub mod decimal_entry;

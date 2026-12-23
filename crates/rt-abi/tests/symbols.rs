@@ -202,9 +202,11 @@ fn linked_functions() -> [EntryPoint; 36] {
     )
 }
 
-fn linked_times() -> [EntryPoint; 9] {
+fn linked_times() -> [EntryPoint; 11] {
     linked!(
         rt_clone_list,
+        rt_console_time,
+        rt_console_write,
         rt_date_now,
         rt_date_offset,
         rt_date_parse,

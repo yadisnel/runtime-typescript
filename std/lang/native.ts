@@ -234,6 +234,12 @@ export declare function dateZoneName(time: number): string;
  */
 export declare function cloneList<T, Part>(made: Part[], list: T[]): T[];
 
+/** Writes `text`, whole lines, to the standard error or to the standard output (`rt_console_write`). */
+export declare function consoleWrite(text: string, toError: boolean): void;
+
+/** The milliseconds of a clock that never goes back. */
+export declare function consoleTime(): number;
+
 // The timers of the core, each one with its number: `timerNew` is `rt_timer_new`.
 
 export declare function timerNew(): number;

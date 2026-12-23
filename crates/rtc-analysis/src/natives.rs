@@ -218,7 +218,9 @@ fn core_function(name: &str) -> Native {
             Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
         }
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        "mathRandom" | "dateNow" | "timerNew" | "timerIsLive" | "timerClear" => REPORTS,
+        "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timerNew" | "timerIsLive" | "timerClear" => {
+            REPORTS
+        }
         "timerWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
