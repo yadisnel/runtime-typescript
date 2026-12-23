@@ -1,0 +1,15 @@
+true false false false
+Symbol(app.shared) app.shared [] symbol
+app.shared app.other []
+undefined undefined Symbol.iterator
+app.shared none app.other
+1 2 3
+undefined false false
+false false
+TypeError: Invalid value used as weak map key
+TypeError: Invalid value used as weak map key
+TypeError: Invalid value used in weak set
+TypeError: WeakRef: invalid target
+TypeError: FinalizationRegistry.prototype.register: invalid target
+TypeError: Invalid unregisterToken ('Symbol(app.shared)')
+TypeError: Invalid unregisterToken ('Symbol(app.shared)')

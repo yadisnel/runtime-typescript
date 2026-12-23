@@ -472,8 +472,10 @@ impl<'a> Visit<'a> for Walker<'a> {
             Stmt::Expr(expr) => self.dropped(&expr.expr),
             Stmt::Block(block) => self.block(&block.stmts),
             Stmt::For(looping) => self.within(false, |w| {
-                if let Some(VarDeclOrExpr::VarDecl(var)) = &looping.init {
-                    w.declare_var(var, false);
+                match &looping.init {
+                    Some(VarDeclOrExpr::VarDecl(var)) => w.declare_var(var, false),
+                    Some(VarDeclOrExpr::UsingDecl(using)) => w.declare_using(using),
+                    _ => {}
                 }
                 if let Some(update) = &looping.update {
                     w.dropped(update);
@@ -665,26 +667,32 @@ impl<'a> Walker<'a> {
     fn head(&mut self, head: &'a ForHead) {
         match head {
             ForHead::VarDecl(var) => self.declare_var(var, false),
-            ForHead::UsingDecl(using) => {
-                let place = Place { kind: Kind::Variable(None), open: true };
-                using.decls.iter().for_each(|declarator| self.declare_pat(&declarator.name, place));
-            }
+            ForHead::UsingDecl(using) => self.declare_using(using),
             ForHead::Pat(_) => {}
         }
+    }
+
+    /// The names of the `using` of a loop, which the end of the loop uses.
+    fn declare_using(&mut self, using: &'a rtc_swc::ast::UsingDecl) {
+        let place = Place { kind: Kind::Variable(None), open: true };
+        using.decls.iter().for_each(|declarator| self.declare_pat(&declarator.name, place));
     }
 }
 
 /// The parts of a `for` but its update.
 fn walk_for<'a>(walker: &mut Walker<'a>, looping: &'a rtc_swc::ast::ForStmt) {
-    match &looping.init {
-        Some(VarDeclOrExpr::VarDecl(var)) => {
-            for declarator in &var.decls {
-                walker.pat(&declarator.name);
-                declarator.init.iter().for_each(|init| walker.expr(init));
-            }
+    let declared = match &looping.init {
+        Some(VarDeclOrExpr::VarDecl(var)) => var.decls.as_slice(),
+        Some(VarDeclOrExpr::UsingDecl(using)) => using.decls.as_slice(),
+        Some(VarDeclOrExpr::Expr(init)) => {
+            walker.dropped(init);
+            &[]
         }
-        Some(VarDeclOrExpr::Expr(init)) => walker.dropped(init),
-        None => {}
+        None => &[],
+    };
+    for declarator in declared {
+        walker.pat(&declarator.name);
+        declarator.init.iter().for_each(|init| walker.expr(init));
     }
     looping.test.iter().for_each(|test| walker.expr(test));
     walker.stmt(&looping.body);

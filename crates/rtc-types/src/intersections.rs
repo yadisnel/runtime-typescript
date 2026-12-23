@@ -41,7 +41,9 @@ impl Interner {
         if flat.len() > 1 {
             let choices: Vec<Vec<TypeId>> = flat.iter().map(|m| self.choices(*m)).collect();
             if choices.iter().zip(&flat).any(|(choices, member)| choices.as_slice() != [*member]) {
-                return self.distribute(choices);
+                let whole = self.distribute(choices);
+                self.record_crossed(whole, members);
+                return whole;
             }
         }
         self.meet_all(&flat)

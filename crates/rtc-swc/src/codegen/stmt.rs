@@ -747,6 +747,7 @@ impl crate::codegen::Node for VarDeclOrExpr {
         match self {
             VarDeclOrExpr::Expr(node) => emit_node_inner!(emitter, true, node),
             VarDeclOrExpr::VarDecl(node) => emit_node_inner!(emitter, true, node),
+            VarDeclOrExpr::UsingDecl(node) => emit_node_inner!(emitter, true, node),
         }
 
         Ok(())

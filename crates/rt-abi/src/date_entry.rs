@@ -33,7 +33,7 @@ pub fn set_clock(clock: fn() -> i64) {
 }
 
 /// The zone of the process, read once.
-fn zone() -> &'static Zone {
+pub(crate) fn zone() -> &'static Zone {
     static ZONE: OnceLock<Zone> = OnceLock::new();
     ZONE.get_or_init(|| date::zone(std::env::var(ZONE_VARIABLE).ok().as_deref()))
 }

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use rtc_swc::ast::{
     AssignOp, BinaryOp, Class, ClassMember, Decl, DefaultDecl, Expr, ForHead, JSXAttrOrSpread, JSXAttrValue,
     JSXElement, JSXElementChild, JSXExpr, Lit, ModuleDecl, ModuleItem, ObjectLit, OptChainBase, Pat, Prop,
-    PropOrSpread, RestPat, Stmt, UnaryOp, VarDecl, VarDeclOrExpr,
+    PropOrSpread, RestPat, Stmt, UnaryOp, UsingDecl, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::Spanned;
 use rtc_types::intern::{Type, TypeId, well_known};
@@ -325,6 +325,7 @@ impl<'p> Lower<'_, 'p> {
         if let Stmt::For(looping) = stmt {
             match &looping.init {
                 Some(VarDeclOrExpr::VarDecl(var)) => self.variables(var),
+                Some(VarDeclOrExpr::UsingDecl(using)) => self.using(using),
                 Some(VarDeclOrExpr::Expr(e)) => self.evaluate(e),
                 None => {}
             }
@@ -374,16 +375,18 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
+    fn using(&mut self, using: &'p UsingDecl) {
+        for declarator in &using.decls {
+            let value = declarator.init.as_deref().and_then(|e| self.expr(e));
+            self.pattern(&declarator.name, value);
+            self.dispose(value);
+        }
+    }
+
     fn decl(&mut self, decl: &'p Decl) {
         match decl {
             Decl::Var(var) => self.variables(var),
-            Decl::Using(using) => {
-                for declarator in &using.decls {
-                    let value = declarator.init.as_deref().and_then(|e| self.expr(e));
-                    self.pattern(&declarator.name, value);
-                    self.dispose(value);
-                }
-            }
+            Decl::Using(using) => self.using(using),
             Decl::Fn(f) if f.function.body.is_some() => {
                 // A function of the module is named, not made; one that captures variables is made here.
                 let Some(id) = self.model.function_at(self.node(f.function.as_ref())) else { return };

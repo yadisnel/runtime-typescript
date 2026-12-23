@@ -9,7 +9,7 @@ use rtc_swc::ast::{
     ArrowFunctionBody, Class, ClassMember, Constructor, Decl, DefaultDecl, Expr, ForHead, Function, Ident, MemberProp,
     Module, ModuleDecl, ModuleItem, ParamOrTsParamProp, Pat, PropName, Stmt, TsConditionalType, TsEntityName,
     TsExprWithTypeArgs, TsFnOrConstructorType, TsFnParam, TsInferType, TsKeywordTypeKind, TsLit, TsNamespaceBody,
-    TsParamPropParam, TsType, TsTypeElement, TsTypeParamDecl, TsTypeQueryExpr, VarDecl, VarDeclOrExpr,
+    TsParamPropParam, TsType, TsTypeElement, TsTypeParamDecl, TsTypeQueryExpr, UsingDecl, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 
@@ -51,6 +51,8 @@ enum Found {
     Barred(Ident),
     /// An `infer` whose constraint another of its name does not share.
     Infer(Ident),
+    /// The first name of a path to a type, that no scope of the walk has.
+    Namespace(Ident),
     /// The word `intrinsic` where a type goes.
     Intrinsic(Span, Intrinsic),
 }
@@ -104,6 +106,7 @@ impl Checker {
                     self.report_official(2467, ident.span, message.to_owned());
                 }
                 Found::Intrinsic(at, how) => self.report_intrinsic(at, how),
+                Found::Namespace(ident) => self.check_namespace(&ident),
                 Found::Infer(ident) => {
                     let message = format!("All declarations of '{}' must have identical constraints.", ident.sym);
                     self.report_official(2838, ident.span, message);
@@ -131,7 +134,7 @@ impl Checker {
     /// otherwise, or TS2552 with the `close` name that may be meant.
     fn report_unknown_type(&mut self, name: &Ident, close: Option<&str>) {
         let shown = &name.sym;
-        if self.lookup_namespace(shown).is_some() {
+        if self.lookup_namespace(shown).is_some() || self.is_library_intl(name) {
             let message = format!("Cannot use namespace '{shown}' as a type.");
             self.report_official(2709, name.span, message);
         } else if self.lookup(shown).is_some() || crate::builtins::lib_value(shown) {
@@ -191,11 +194,11 @@ impl<'a> Visit<'a> for Names<'_> {
         match stmt {
             Stmt::Block(block) => declare_all(&block.stmts, &mut scope),
             Stmt::Switch(switch) => switch.cases.iter().for_each(|case| declare_all(&case.cons, &mut scope)),
-            Stmt::For(looping) => {
-                if let Some(VarDeclOrExpr::VarDecl(var)) = &looping.init {
-                    declare_var(var, &mut scope);
-                }
-            }
+            Stmt::For(looping) => match &looping.init {
+                Some(VarDeclOrExpr::VarDecl(var)) => declare_var(var, &mut scope),
+                Some(VarDeclOrExpr::UsingDecl(using)) => declare_using(using, &mut scope),
+                _ => {}
+            },
             Stmt::ForOf(looping) => declare_head(&looping.left, &mut scope),
             Stmt::ForIn(looping) => declare_head(&looping.left, &mut scope),
             Stmt::Try(attempt) => return self.attempt(attempt),
@@ -323,8 +326,14 @@ impl<'a> Visit<'a> for Names<'_> {
         }
         match ty {
             TsType::TsTypeRef(reference) => {
-                if let TsEntityName::Ident(name) = &reference.type_name {
-                    self.type_name(name);
+                match &reference.type_name {
+                    TsEntityName::Ident(name) => self.type_name(name),
+                    path @ TsEntityName::TsQualifiedName(_) => {
+                        let root = leftmost(path);
+                        if !self.scopes.iter().any(|scope| scope.contains_key(&*root.sym)) {
+                            self.found.push(Found::Namespace(root.clone()));
+                        }
+                    }
                 }
                 walk_type(self, ty);
             }
@@ -494,7 +503,9 @@ impl Names<'_> {
         if local.is_some_and(|m| m.barred) {
             self.found.push(Found::Barred(name.clone()));
         } else if local.is_none() && self.checker.lookup_type_name(text).is_none() {
-            if crate::missing_names::is_missing_type(text) {
+            if self.checker.is_library_intl(name) {
+                self.found.push(Found::Type(name.clone(), None));
+            } else if crate::missing_names::is_missing_type(text) {
                 self.found.push(Found::Missing(name.clone()));
             } else if !crate::builtins::lib_type(text) {
                 self.found.push(Found::Type(name.clone(), self.closest_type(text)));
@@ -623,6 +634,11 @@ fn declare_pattern(pat: &Pat, scope: &mut HashMap<String, Meaning>) {
     }
 }
 
+/// Declares the names of a `using`.
+fn declare_using(using: &UsingDecl, scope: &mut HashMap<String, Meaning>) {
+    using.decls.iter().for_each(|d| declare_pattern(&d.name, scope));
+}
+
 fn declare_var(var: &VarDecl, scope: &mut HashMap<String, Meaning>) {
     var.decls.iter().for_each(|d| declare_pattern(&d.name, scope));
 }
@@ -630,7 +646,7 @@ fn declare_var(var: &VarDecl, scope: &mut HashMap<String, Meaning>) {
 fn declare_head(head: &ForHead, scope: &mut HashMap<String, Meaning>) {
     match head {
         ForHead::VarDecl(var) => declare_var(var, scope),
-        ForHead::UsingDecl(using) => using.decls.iter().for_each(|d| declare_pattern(&d.name, scope)),
+        ForHead::UsingDecl(using) => declare_using(using, scope),
         ForHead::Pat(_) => {}
     }
 }
@@ -656,6 +672,9 @@ fn declare_item(item: &ModuleItem, scope: &mut HashMap<String, Meaning>) {
             DefaultDecl::Fn(f) => scope.extend(f.ident.iter().map(|i| (i.sym.to_string(), VALUE))),
             DefaultDecl::TsInterfaceDecl(i) => scope.extend([(i.id.sym.to_string(), TYPE)]),
         },
+        ModuleItem::ModuleDecl(ModuleDecl::TsImportEquals(import)) => {
+            scope.insert(import.id.sym.to_string(), BOTH);
+        }
         _ => {}
     }
 }
@@ -663,7 +682,7 @@ fn declare_item(item: &ModuleItem, scope: &mut HashMap<String, Meaning>) {
 fn declare(decl: &Decl, scope: &mut HashMap<String, Meaning>) {
     let (name, meaning) = match decl {
         Decl::Var(var) => return declare_var(var, scope),
-        Decl::Using(using) => return using.decls.iter().for_each(|d| declare_pattern(&d.name, scope)),
+        Decl::Using(using) => return declare_using(using, scope),
         Decl::Fn(f) => (&f.ident.sym, VALUE),
         Decl::Class(c) => (&c.ident.sym, BOTH),
         Decl::TsEnum(e) => (&e.id.sym, BOTH),

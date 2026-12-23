@@ -359,6 +359,8 @@ fn the_functions_of_rt_text_use_the_tables_of_unicode() {
             assert_eq!((shown(graphemes), region_of(graphemes)), (vec!["a".to_owned(), "e\u{301}".to_owned()], region));
             assert_eq!(shown(rt_text_segments(string("a b"), 1, to)), ["a", " ", "b"]);
             assert!(shown(rt_text_segments(string(""), 1, to)).is_empty());
+            assert_eq!(shown(rt_text_segments(string("¿Sí? No."), 2, to)), ["¿Sí? ", "No."]);
+            assert_eq!([rt_text_is_word(string("año")), rt_text_is_word(string(", "))], [1, 0]);
             let folded = rt_text_fold(string("Stra\u{DF}e"), to);
             assert_eq!((text(folded).as_str(), region_of(folded)), ("strasse", region));
             let unescaped = rt_text_unescape(string("a &lt; b"), to);

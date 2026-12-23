@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rtc_swc::ast::{
     ArrowExpr, ArrowFunctionBody, AssignPat, AssignTarget, AssignTargetPat, BinaryOp, BindingIdent, Class, ClassMember,
-    Decl, DefaultDecl, Expr, Function, Ident, JSXElement, JSXElementName, JSXObject, MemberExpr, MethodKind,
+    Decl, DefaultDecl, Expr, ForHead, Function, Ident, JSXElement, JSXElementName, JSXObject, MemberExpr, MethodKind,
     ModuleDecl, ModuleItem, ObjectLit, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropName,
-    PropOrSpread, SimpleAssignTarget, Stmt, TsParamPropParam, TsType, VarDecl, VarDeclarator,
+    PropOrSpread, SimpleAssignTarget, Stmt, TsParamPropParam, TsType, VarDecl, VarDeclOrExpr, VarDeclarator,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::ir::{Program, SymbolId};
@@ -105,7 +105,13 @@ fn waits(module: &rtc_swc::ast::Module) -> bool {
         }
 
         fn stmt(&mut self, stmt: &'a Stmt) {
-            self.0 |= matches!(stmt, Stmt::ForOf(each) if each.is_await);
+            self.0 |= match stmt {
+                Stmt::ForOf(each) => each.is_await || matches!(&each.left, ForHead::UsingDecl(using) if using.is_await),
+                Stmt::For(looping) => {
+                    matches!(&looping.init, Some(VarDeclOrExpr::UsingDecl(using)) if using.is_await)
+                }
+                _ => false,
+            };
             walk_stmt(self, stmt);
         }
 

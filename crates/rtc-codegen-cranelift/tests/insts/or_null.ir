@@ -1,0 +1,674 @@
+; @is_add8(3, 5) = 0
+; @add8(3, 5) = 8
+; @is_add8(127, 1) = 1
+; @is_add8(-1, 1) = 0
+; @add8(-1, 1) = 0
+; @is_add8(-128, -1) = 1
+; @is_add8(-128, 1) = 0
+; @add8(-128, 1) = -127
+; @is_add8(5, 3) = 0
+; @add8(5, 3) = 8
+; @is_add8(127, 127) = 1
+; @is_add8(16, 8) = 0
+; @add8(16, 8) = 24
+; @is_add8_unsigned(3, 5) = 0
+; @add8_unsigned(3, 5) = 8
+; @is_add8_unsigned(127, 1) = 0
+; @add8_unsigned(127, 1) = -128
+; @is_add8_unsigned(-1, 1) = 1
+; @is_add8_unsigned(-128, -1) = 1
+; @is_add8_unsigned(-128, 1) = 0
+; @add8_unsigned(-128, 1) = -127
+; @is_add8_unsigned(5, 3) = 0
+; @add8_unsigned(5, 3) = 8
+; @is_add8_unsigned(127, 127) = 0
+; @add8_unsigned(127, 127) = -2
+; @is_add8_unsigned(16, 8) = 0
+; @add8_unsigned(16, 8) = 24
+; @is_sub8(3, 5) = 0
+; @sub8(3, 5) = -2
+; @is_sub8(127, 1) = 0
+; @sub8(127, 1) = 126
+; @is_sub8(-1, 1) = 0
+; @sub8(-1, 1) = -2
+; @is_sub8(-128, -1) = 0
+; @sub8(-128, -1) = -127
+; @is_sub8(-128, 1) = 1
+; @is_sub8(5, 3) = 0
+; @sub8(5, 3) = 2
+; @is_sub8(127, 127) = 0
+; @sub8(127, 127) = 0
+; @is_sub8(16, 8) = 0
+; @sub8(16, 8) = 8
+; @is_sub8_unsigned(3, 5) = 1
+; @is_sub8_unsigned(127, 1) = 0
+; @sub8_unsigned(127, 1) = 126
+; @is_sub8_unsigned(-1, 1) = 0
+; @sub8_unsigned(-1, 1) = -2
+; @is_sub8_unsigned(-128, -1) = 1
+; @is_sub8_unsigned(-128, 1) = 0
+; @sub8_unsigned(-128, 1) = 127
+; @is_sub8_unsigned(5, 3) = 0
+; @sub8_unsigned(5, 3) = 2
+; @is_sub8_unsigned(127, 127) = 0
+; @sub8_unsigned(127, 127) = 0
+; @is_sub8_unsigned(16, 8) = 0
+; @sub8_unsigned(16, 8) = 8
+; @is_mul8(3, 5) = 0
+; @mul8(3, 5) = 15
+; @is_mul8(127, 1) = 0
+; @mul8(127, 1) = 127
+; @is_mul8(-1, 1) = 0
+; @mul8(-1, 1) = -1
+; @is_mul8(-128, -1) = 1
+; @is_mul8(-128, 1) = 0
+; @mul8(-128, 1) = -128
+; @is_mul8(5, 3) = 0
+; @mul8(5, 3) = 15
+; @is_mul8(127, 127) = 1
+; @is_mul8(16, 8) = 1
+; @is_mul8_unsigned(3, 5) = 0
+; @mul8_unsigned(3, 5) = 15
+; @is_mul8_unsigned(127, 1) = 0
+; @mul8_unsigned(127, 1) = 127
+; @is_mul8_unsigned(-1, 1) = 0
+; @mul8_unsigned(-1, 1) = -1
+; @is_mul8_unsigned(-128, -1) = 1
+; @is_mul8_unsigned(-128, 1) = 0
+; @mul8_unsigned(-128, 1) = -128
+; @is_mul8_unsigned(5, 3) = 0
+; @mul8_unsigned(5, 3) = 15
+; @is_mul8_unsigned(127, 127) = 1
+; @is_mul8_unsigned(16, 8) = 0
+; @mul8_unsigned(16, 8) = -128
+; @is_add16(3, 5) = 0
+; @add16(3, 5) = 8
+; @is_add16(32767, 1) = 1
+; @is_add16(-1, 1) = 0
+; @add16(-1, 1) = 0
+; @is_add16(-32768, -1) = 1
+; @is_add16(-32768, 1) = 0
+; @add16(-32768, 1) = -32767
+; @is_add16(5, 3) = 0
+; @add16(5, 3) = 8
+; @is_add16(32767, 32767) = 1
+; @is_add16(256, 128) = 0
+; @add16(256, 128) = 384
+; @is_add16_unsigned(3, 5) = 0
+; @add16_unsigned(3, 5) = 8
+; @is_add16_unsigned(32767, 1) = 0
+; @add16_unsigned(32767, 1) = -32768
+; @is_add16_unsigned(-1, 1) = 1
+; @is_add16_unsigned(-32768, -1) = 1
+; @is_add16_unsigned(-32768, 1) = 0
+; @add16_unsigned(-32768, 1) = -32767
+; @is_add16_unsigned(5, 3) = 0
+; @add16_unsigned(5, 3) = 8
+; @is_add16_unsigned(32767, 32767) = 0
+; @add16_unsigned(32767, 32767) = -2
+; @is_add16_unsigned(256, 128) = 0
+; @add16_unsigned(256, 128) = 384
+; @is_sub16(3, 5) = 0
+; @sub16(3, 5) = -2
+; @is_sub16(32767, 1) = 0
+; @sub16(32767, 1) = 32766
+; @is_sub16(-1, 1) = 0
+; @sub16(-1, 1) = -2
+; @is_sub16(-32768, -1) = 0
+; @sub16(-32768, -1) = -32767
+; @is_sub16(-32768, 1) = 1
+; @is_sub16(5, 3) = 0
+; @sub16(5, 3) = 2
+; @is_sub16(32767, 32767) = 0
+; @sub16(32767, 32767) = 0
+; @is_sub16(256, 128) = 0
+; @sub16(256, 128) = 128
+; @is_sub16_unsigned(3, 5) = 1
+; @is_sub16_unsigned(32767, 1) = 0
+; @sub16_unsigned(32767, 1) = 32766
+; @is_sub16_unsigned(-1, 1) = 0
+; @sub16_unsigned(-1, 1) = -2
+; @is_sub16_unsigned(-32768, -1) = 1
+; @is_sub16_unsigned(-32768, 1) = 0
+; @sub16_unsigned(-32768, 1) = 32767
+; @is_sub16_unsigned(5, 3) = 0
+; @sub16_unsigned(5, 3) = 2
+; @is_sub16_unsigned(32767, 32767) = 0
+; @sub16_unsigned(32767, 32767) = 0
+; @is_sub16_unsigned(256, 128) = 0
+; @sub16_unsigned(256, 128) = 128
+; @is_mul16(3, 5) = 0
+; @mul16(3, 5) = 15
+; @is_mul16(32767, 1) = 0
+; @mul16(32767, 1) = 32767
+; @is_mul16(-1, 1) = 0
+; @mul16(-1, 1) = -1
+; @is_mul16(-32768, -1) = 1
+; @is_mul16(-32768, 1) = 0
+; @mul16(-32768, 1) = -32768
+; @is_mul16(5, 3) = 0
+; @mul16(5, 3) = 15
+; @is_mul16(32767, 32767) = 1
+; @is_mul16(256, 128) = 1
+; @is_mul16_unsigned(3, 5) = 0
+; @mul16_unsigned(3, 5) = 15
+; @is_mul16_unsigned(32767, 1) = 0
+; @mul16_unsigned(32767, 1) = 32767
+; @is_mul16_unsigned(-1, 1) = 0
+; @mul16_unsigned(-1, 1) = -1
+; @is_mul16_unsigned(-32768, -1) = 1
+; @is_mul16_unsigned(-32768, 1) = 0
+; @mul16_unsigned(-32768, 1) = -32768
+; @is_mul16_unsigned(5, 3) = 0
+; @mul16_unsigned(5, 3) = 15
+; @is_mul16_unsigned(32767, 32767) = 1
+; @is_mul16_unsigned(256, 128) = 0
+; @mul16_unsigned(256, 128) = -32768
+; @is_add32(3, 5) = 0
+; @add32(3, 5) = 8
+; @is_add32(2147483647, 1) = 1
+; @is_add32(-1, 1) = 0
+; @add32(-1, 1) = 0
+; @is_add32(-2147483648, -1) = 1
+; @is_add32(-2147483648, 1) = 0
+; @add32(-2147483648, 1) = -2147483647
+; @is_add32(5, 3) = 0
+; @add32(5, 3) = 8
+; @is_add32(2147483647, 2147483647) = 1
+; @is_add32(65536, 32768) = 0
+; @add32(65536, 32768) = 98304
+; @is_add32_unsigned(3, 5) = 0
+; @add32_unsigned(3, 5) = 8
+; @is_add32_unsigned(2147483647, 1) = 0
+; @add32_unsigned(2147483647, 1) = -2147483648
+; @is_add32_unsigned(-1, 1) = 1
+; @is_add32_unsigned(-2147483648, -1) = 1
+; @is_add32_unsigned(-2147483648, 1) = 0
+; @add32_unsigned(-2147483648, 1) = -2147483647
+; @is_add32_unsigned(5, 3) = 0
+; @add32_unsigned(5, 3) = 8
+; @is_add32_unsigned(2147483647, 2147483647) = 0
+; @add32_unsigned(2147483647, 2147483647) = -2
+; @is_add32_unsigned(65536, 32768) = 0
+; @add32_unsigned(65536, 32768) = 98304
+; @is_sub32(3, 5) = 0
+; @sub32(3, 5) = -2
+; @is_sub32(2147483647, 1) = 0
+; @sub32(2147483647, 1) = 2147483646
+; @is_sub32(-1, 1) = 0
+; @sub32(-1, 1) = -2
+; @is_sub32(-2147483648, -1) = 0
+; @sub32(-2147483648, -1) = -2147483647
+; @is_sub32(-2147483648, 1) = 1
+; @is_sub32(5, 3) = 0
+; @sub32(5, 3) = 2
+; @is_sub32(2147483647, 2147483647) = 0
+; @sub32(2147483647, 2147483647) = 0
+; @is_sub32(65536, 32768) = 0
+; @sub32(65536, 32768) = 32768
+; @is_sub32_unsigned(3, 5) = 1
+; @is_sub32_unsigned(2147483647, 1) = 0
+; @sub32_unsigned(2147483647, 1) = 2147483646
+; @is_sub32_unsigned(-1, 1) = 0
+; @sub32_unsigned(-1, 1) = -2
+; @is_sub32_unsigned(-2147483648, -1) = 1
+; @is_sub32_unsigned(-2147483648, 1) = 0
+; @sub32_unsigned(-2147483648, 1) = 2147483647
+; @is_sub32_unsigned(5, 3) = 0
+; @sub32_unsigned(5, 3) = 2
+; @is_sub32_unsigned(2147483647, 2147483647) = 0
+; @sub32_unsigned(2147483647, 2147483647) = 0
+; @is_sub32_unsigned(65536, 32768) = 0
+; @sub32_unsigned(65536, 32768) = 32768
+; @is_mul32(3, 5) = 0
+; @mul32(3, 5) = 15
+; @is_mul32(2147483647, 1) = 0
+; @mul32(2147483647, 1) = 2147483647
+; @is_mul32(-1, 1) = 0
+; @mul32(-1, 1) = -1
+; @is_mul32(-2147483648, -1) = 1
+; @is_mul32(-2147483648, 1) = 0
+; @mul32(-2147483648, 1) = -2147483648
+; @is_mul32(5, 3) = 0
+; @mul32(5, 3) = 15
+; @is_mul32(2147483647, 2147483647) = 1
+; @is_mul32(65536, 32768) = 1
+; @is_mul32_unsigned(3, 5) = 0
+; @mul32_unsigned(3, 5) = 15
+; @is_mul32_unsigned(2147483647, 1) = 0
+; @mul32_unsigned(2147483647, 1) = 2147483647
+; @is_mul32_unsigned(-1, 1) = 0
+; @mul32_unsigned(-1, 1) = -1
+; @is_mul32_unsigned(-2147483648, -1) = 1
+; @is_mul32_unsigned(-2147483648, 1) = 0
+; @mul32_unsigned(-2147483648, 1) = -2147483648
+; @is_mul32_unsigned(5, 3) = 0
+; @mul32_unsigned(5, 3) = 15
+; @is_mul32_unsigned(2147483647, 2147483647) = 1
+; @is_mul32_unsigned(65536, 32768) = 0
+; @mul32_unsigned(65536, 32768) = -2147483648
+; @is_add64(3, 5) = 0
+; @add64(3, 5) = 8
+; @is_add64(9223372036854775807, 1) = 1
+; @is_add64(-1, 1) = 0
+; @add64(-1, 1) = 0
+; @is_add64(-9223372036854775808, -1) = 1
+; @is_add64(-9223372036854775808, 1) = 0
+; @add64(-9223372036854775808, 1) = -9223372036854775807
+; @is_add64(5, 3) = 0
+; @add64(5, 3) = 8
+; @is_add64(9223372036854775807, 9223372036854775807) = 1
+; @is_add64(4294967296, 2147483648) = 0
+; @add64(4294967296, 2147483648) = 6442450944
+; @is_add64_unsigned(3, 5) = 0
+; @add64_unsigned(3, 5) = 8
+; @is_add64_unsigned(9223372036854775807, 1) = 0
+; @add64_unsigned(9223372036854775807, 1) = -9223372036854775808
+; @is_add64_unsigned(-1, 1) = 1
+; @is_add64_unsigned(-9223372036854775808, -1) = 1
+; @is_add64_unsigned(-9223372036854775808, 1) = 0
+; @add64_unsigned(-9223372036854775808, 1) = -9223372036854775807
+; @is_add64_unsigned(5, 3) = 0
+; @add64_unsigned(5, 3) = 8
+; @is_add64_unsigned(9223372036854775807, 9223372036854775807) = 0
+; @add64_unsigned(9223372036854775807, 9223372036854775807) = -2
+; @is_add64_unsigned(4294967296, 2147483648) = 0
+; @add64_unsigned(4294967296, 2147483648) = 6442450944
+; @is_sub64(3, 5) = 0
+; @sub64(3, 5) = -2
+; @is_sub64(9223372036854775807, 1) = 0
+; @sub64(9223372036854775807, 1) = 9223372036854775806
+; @is_sub64(-1, 1) = 0
+; @sub64(-1, 1) = -2
+; @is_sub64(-9223372036854775808, -1) = 0
+; @sub64(-9223372036854775808, -1) = -9223372036854775807
+; @is_sub64(-9223372036854775808, 1) = 1
+; @is_sub64(5, 3) = 0
+; @sub64(5, 3) = 2
+; @is_sub64(9223372036854775807, 9223372036854775807) = 0
+; @sub64(9223372036854775807, 9223372036854775807) = 0
+; @is_sub64(4294967296, 2147483648) = 0
+; @sub64(4294967296, 2147483648) = 2147483648
+; @is_sub64_unsigned(3, 5) = 1
+; @is_sub64_unsigned(9223372036854775807, 1) = 0
+; @sub64_unsigned(9223372036854775807, 1) = 9223372036854775806
+; @is_sub64_unsigned(-1, 1) = 0
+; @sub64_unsigned(-1, 1) = -2
+; @is_sub64_unsigned(-9223372036854775808, -1) = 1
+; @is_sub64_unsigned(-9223372036854775808, 1) = 0
+; @sub64_unsigned(-9223372036854775808, 1) = 9223372036854775807
+; @is_sub64_unsigned(5, 3) = 0
+; @sub64_unsigned(5, 3) = 2
+; @is_sub64_unsigned(9223372036854775807, 9223372036854775807) = 0
+; @sub64_unsigned(9223372036854775807, 9223372036854775807) = 0
+; @is_sub64_unsigned(4294967296, 2147483648) = 0
+; @sub64_unsigned(4294967296, 2147483648) = 2147483648
+; @is_mul64(3, 5) = 0
+; @mul64(3, 5) = 15
+; @is_mul64(9223372036854775807, 1) = 0
+; @mul64(9223372036854775807, 1) = 9223372036854775807
+; @is_mul64(-1, 1) = 0
+; @mul64(-1, 1) = -1
+; @is_mul64(-9223372036854775808, -1) = 1
+; @is_mul64(-9223372036854775808, 1) = 0
+; @mul64(-9223372036854775808, 1) = -9223372036854775808
+; @is_mul64(5, 3) = 0
+; @mul64(5, 3) = 15
+; @is_mul64(9223372036854775807, 9223372036854775807) = 1
+; @is_mul64(4294967296, 2147483648) = 1
+; @is_mul64_unsigned(3, 5) = 0
+; @mul64_unsigned(3, 5) = 15
+; @is_mul64_unsigned(9223372036854775807, 1) = 0
+; @mul64_unsigned(9223372036854775807, 1) = 9223372036854775807
+; @is_mul64_unsigned(-1, 1) = 0
+; @mul64_unsigned(-1, 1) = -1
+; @is_mul64_unsigned(-9223372036854775808, -1) = 1
+; @is_mul64_unsigned(-9223372036854775808, 1) = 0
+; @mul64_unsigned(-9223372036854775808, 1) = -9223372036854775808
+; @is_mul64_unsigned(5, 3) = 0
+; @mul64_unsigned(5, 3) = 15
+; @is_mul64_unsigned(9223372036854775807, 9223372036854775807) = 1
+; @is_mul64_unsigned(4294967296, 2147483648) = 0
+; @mul64_unsigned(4294967296, 2147483648) = -9223372036854775808
+module "or_null.ts"
+file "or_null.ts"
+union 0 = i8 | null
+union 1 = i16 | null
+union 2 = i32 | null
+union 3 = i64 | null
+
+fn @is_add8(v0: i8, v1: i8) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null 0, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @add8(v0: i8, v1: i8) -> i8 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null 0, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_add8_unsigned(v0: i8, v1: i8) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 0, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @add8_unsigned(v0: i8, v1: i8) -> i8 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 0, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_sub8(v0: i8, v1: i8) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null 0, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @sub8(v0: i8, v1: i8) -> i8 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null 0, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_sub8_unsigned(v0: i8, v1: i8) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null.unsigned 0, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @sub8_unsigned(v0: i8, v1: i8) -> i8 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null.unsigned 0, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_mul8(v0: i8, v1: i8) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null 0, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @mul8(v0: i8, v1: i8) -> i8 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null 0, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_mul8_unsigned(v0: i8, v1: i8) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null.unsigned 0, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @mul8_unsigned(v0: i8, v1: i8) -> i8 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null.unsigned 0, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_add16(v0: i16, v1: i16) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null 1, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @add16(v0: i16, v1: i16) -> i16 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null 1, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_add16_unsigned(v0: i16, v1: i16) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 1, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @add16_unsigned(v0: i16, v1: i16) -> i16 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 1, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_sub16(v0: i16, v1: i16) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null 1, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @sub16(v0: i16, v1: i16) -> i16 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null 1, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_sub16_unsigned(v0: i16, v1: i16) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null.unsigned 1, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @sub16_unsigned(v0: i16, v1: i16) -> i16 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null.unsigned 1, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_mul16(v0: i16, v1: i16) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null 1, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @mul16(v0: i16, v1: i16) -> i16 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null 1, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_mul16_unsigned(v0: i16, v1: i16) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null.unsigned 1, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @mul16_unsigned(v0: i16, v1: i16) -> i16 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null.unsigned 1, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_add32(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null 2, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @add32(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null 2, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_add32_unsigned(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 2, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @add32_unsigned(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 2, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_sub32(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null 2, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @sub32(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null 2, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_sub32_unsigned(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null.unsigned 2, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @sub32_unsigned(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null.unsigned 2, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_mul32(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null 2, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @mul32(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null 2, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_mul32_unsigned(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null.unsigned 2, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @mul32_unsigned(v0: i32, v1: i32) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null.unsigned 2, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_add64(v0: i64, v1: i64) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null 3, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @add64(v0: i64, v1: i64) -> i64 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null 3, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_add64_unsigned(v0: i64, v1: i64) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 3, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @add64_unsigned(v0: i64, v1: i64) -> i64 span(or_null.ts:1:1) {
+block0:
+    v2 = iadd.or_null.unsigned 3, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_sub64(v0: i64, v1: i64) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null 3, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @sub64(v0: i64, v1: i64) -> i64 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null 3, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_sub64_unsigned(v0: i64, v1: i64) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null.unsigned 3, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @sub64_unsigned(v0: i64, v1: i64) -> i64 span(or_null.ts:1:1) {
+block0:
+    v2 = isub.or_null.unsigned 3, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_mul64(v0: i64, v1: i64) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null 3, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @mul64(v0: i64, v1: i64) -> i64 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null 3, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}
+
+fn @is_mul64_unsigned(v0: i64, v1: i64) -> i32 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null.unsigned 3, v0, v1
+    v3 = union_tag v2
+    return v3
+}
+
+fn @mul64_unsigned(v0: i64, v1: i64) -> i64 span(or_null.ts:1:1) {
+block0:
+    v2 = imul.or_null.unsigned 3, v0, v1
+    v3 = union_payload v2, 0
+    return v3
+}

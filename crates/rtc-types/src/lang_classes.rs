@@ -9,7 +9,8 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::intern::{Property, Type, TypeId, well_known};
 use crate::ir::{ClassIr, ModuleIr, Program, SymbolId};
-use crate::lib_types::ITERATOR;
+use crate::lang::INTL;
+use crate::lib_types::{ASYNC_ITERATOR, ITERATOR};
 
 /// The module of the twelve classes of typed arrays.
 const TYPED_ARRAYS: &str = "rt:lang/typed_arrays.ts";
@@ -17,8 +18,11 @@ const TYPED_ARRAYS: &str = "rt:lang/typed_arrays.ts";
 /// The module of the classes with weak references.
 const WEAK: &str = "rt:lang/weak.ts";
 
+/// The module of the classes of `Intl`.
+const INTL_CLASSES: &str = "rt:lang/intl.ts";
+
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 26] = [
+const CLASSES: [(&str, &str, &str); 36] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
     ("WeakMap", "WeakMap", WEAK),
@@ -31,6 +35,7 @@ const CLASSES: [(&str, &str, &str); 26] = [
     ("MapIterator", "Iterator", "rt:lang/iterator.ts"),
     ("SetIterator", "Iterator", "rt:lang/iterator.ts"),
     ("StringIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("Intl$SegmentIterator", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayBuffer", "ArrayBuffer", "rt:lang/array_buffer.ts"),
     ("DataView", "DataView", "rt:lang/data_view.ts"),
     ("Int8Array", "Int8Array", TYPED_ARRAYS),
@@ -45,6 +50,15 @@ const CLASSES: [(&str, &str, &str); 26] = [
     ("Float64Array", "Float64Array", TYPED_ARRAYS),
     ("BigInt64Array", "BigInt64Array", TYPED_ARRAYS),
     ("BigUint64Array", "BigUint64Array", TYPED_ARRAYS),
+    ("Intl$NumberFormat", "NumberFormat", INTL_CLASSES),
+    ("Intl$DateTimeFormat", "DateTimeFormat", INTL_CLASSES),
+    ("Intl$PluralRules", "PluralRules", INTL_CLASSES),
+    ("Intl$Collator", "Collator", INTL_CLASSES),
+    ("Intl$RelativeTimeFormat", "RelativeTimeFormat", INTL_CLASSES),
+    ("Intl$ListFormat", "ListFormat", INTL_CLASSES),
+    ("Intl$DisplayNames", "DisplayNames", INTL_CLASSES),
+    ("Intl$Segmenter", "Segmenter", INTL_CLASSES),
+    ("Intl$Segments", "Segments", INTL_CLASSES),
 ];
 
 /// The static method of a class of typed arrays that makes one, and the one for a source with a length that is not
@@ -58,12 +72,23 @@ pub(crate) fn has_length_alone(program: &mut Program, file: usize, expr: &Expr) 
     let ty = program.types.expand(ty);
     let Type::Object { properties, .. } = program.types.get(ty) else { return false };
     let has = |name: &str| properties.iter().any(|property| property.name == name);
-    has("length") && !has(ITERATOR)
+    has("length") && !has(ITERATOR) && !has(ASYNC_ITERATOR)
 }
 
 /// The names that a program writes when it uses one of the classes.
 pub(crate) fn names() -> impl Iterator<Item = &'static str> {
-    CLASSES.iter().map(|(_, class, _)| *class)
+    CLASSES.iter().map(|(_, class, module)| if *module == INTL_CLASSES { INTL } else { *class })
+}
+
+/// The name that linking gives to `member` when it is one of the classes of the namespace `Intl`.
+pub(crate) fn name_in_intl(member: &str) -> Option<&'static str> {
+    let is_it = |(_, class, module): &&(&str, &str, &str)| *module == INTL_CLASSES && *class == member;
+    CLASSES.iter().find(is_it).map(|(interface, ..)| *interface)
+}
+
+/// Whether `name` is one that [`name_in_intl`] gives.
+pub(crate) fn is_of_intl(name: &str) -> bool {
+    CLASSES.iter().any(|(interface, _, module)| *module == INTL_CLASSES && *interface == name)
 }
 
 /// The names of the interfaces.
@@ -91,7 +116,8 @@ impl Classes {
             let declared = |c: &ClassIr| c.library.is_none() && c.file == module.file && c.name == class;
             let Some(id) = program.classes.iter().position(declared) else { continue };
             let info = &program.classes[id];
-            out.by_name.insert(class, (program.target_of(*symbol), info.value, module.file));
+            let global = if module.name == INTL_CLASSES { interface } else { class };
+            out.by_name.insert(global, (program.target_of(*symbol), info.value, module.file));
             bases.insert(class, id);
             let instance = info.instance;
             if let Some(generic) = program.library_generics.get(interface) {

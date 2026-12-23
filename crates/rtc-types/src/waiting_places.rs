@@ -4,7 +4,7 @@
 //! end.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_swc::ast::{TsEntityName, TsType};
 use rtc_swc::common::{BytePos, Spanned};
@@ -36,18 +36,18 @@ struct Place {
 
 /// What tells a place from the others of its module: its text, since the same text that reads the same names is the same
 /// type, or where it starts when it names a generic type of the block around, which another block may declare too.
-#[derive(Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum Written {
     Text(String),
     At(BytePos),
 }
 
 /// The types of a program that wait or waited where they are written.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Places {
     /// Whether the conditional type read next is worked out for the constraint of the type parameter it compares.
     pub of_constraint: bool,
-    written: Vec<Rc<Place>>,
+    written: Vec<Arc<Place>>,
     /// The index of each place, by module, what is written there and the names it reads.
     known: HashMap<(usize, Written, Vec<String>), usize>,
     /// What each gave with the types of its names.
@@ -88,7 +88,9 @@ impl Checker {
     pub(crate) fn with_named_type<R>(&mut self, name: &str, ty: TypeId, read: impl FnOnce(&mut Self) -> R) -> R {
         self.push_scope();
         self.declare_type(name, ty);
+        self.declared.substituted.push(name.to_owned());
         let result = read(self);
+        self.declared.substituted.pop();
         self.pop_scope();
         result
     }
@@ -146,7 +148,7 @@ impl Checker {
         let params = names.iter().filter(|name| self.names_parameter(name)).cloned().collect();
         let place = Place { written: written.clone(), module: self.file, names, params };
         let places = &mut self.declared.places.written;
-        places.push(Rc::new(place));
+        places.push(Arc::new(place));
         let index = places.len() - 1;
         self.declared.places.known.insert(key, index);
         index
@@ -181,6 +183,11 @@ impl Checker {
         ty
     }
 
+    /// Whether the program has types that wait where they are written.
+    pub(crate) fn has_waiting_places(&self) -> bool {
+        !self.declared.places.written.is_empty()
+    }
+
     /// Whether a type that waited is being read again: what is wrong in it was reported where it is declared.
     pub(crate) fn reads_again(&self) -> bool {
         !self.declared.places.reading.is_empty() || self.declared.places.bounding > 0
@@ -194,7 +201,7 @@ impl Checker {
         args: &[TypeId],
         read: impl FnOnce(&mut Self, &TsType) -> R,
     ) -> Option<R> {
-        let place = Rc::clone(self.declared.places.written.get(place_of(name)?)?);
+        let place = Arc::clone(self.declared.places.written.get(place_of(name)?)?);
         let reported = std::mem::take(&mut self.diagnostics);
         let within = |checker: &mut Self| {
             checker.push_scope();
