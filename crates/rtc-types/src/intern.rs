@@ -898,6 +898,23 @@ impl Interner {
         self.record_opened(to, generic, given);
     }
 
+    /// Notes of `to`, what `from` is with the types of `map`, what is known of `from`, while it waits for a type
+    /// parameter still.
+    fn carry_bounds(&mut self, from: TypeId, to: TypeId, map: &[(u32, TypeId)]) {
+        if from == to || self.bounds(to).is_some() || !matches!(self.get(to), Type::Utility { .. }) {
+            return;
+        }
+        // A type parameter with another constraint tells more, or less, than the one it stands for.
+        let is_renamed = |(param, ty): &(u32, TypeId)| match self.get(*ty) {
+            Type::Param(other) => self.constraint(*other) == self.constraint(*param),
+            _ => false,
+        };
+        let renames = map.iter().filter(|entry| self.mentions_any(from, &[entry.0])).all(is_renamed);
+        let (Some(bounds), true) = (self.bounds(from), renames) else { return };
+        let [read, write] = [bounds.read, bounds.write].map(|bound| self.substitute(bound, map));
+        self.set_bounds(to, crate::indexed_types::Bounds { read, write });
+    }
+
     /// What the alias or the generic type `id` instantiates stands for, one step down.
     pub fn expand_once(&mut self, id: TypeId) -> TypeId {
         let Type::Instance { generic, args } = self.get(id).clone() else { return id };
@@ -1040,6 +1057,7 @@ impl Interner {
         self.carry_origin(id, result, map);
         self.carry_opened(id, result, map);
         self.instances.insert(key, result);
+        self.carry_bounds(id, result, map);
         result
     }
 

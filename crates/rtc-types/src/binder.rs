@@ -60,6 +60,8 @@ pub(crate) struct DeclaredState {
     pub composed: Vec<u32>,
     /// The type parameters of the call being read whose type a parameter of a function given to it took already.
     pub fixed: Vec<(u32, TypeId)>,
+    /// The type parameters of the call being read that only a mapped type has told of.
+    pub told_by_mapped: Vec<u32>,
     /// The types the last generic signature gave its type parameters.
     pub last_inferred: Vec<(u32, TypeId)>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).

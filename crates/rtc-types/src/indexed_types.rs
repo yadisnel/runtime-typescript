@@ -41,6 +41,11 @@ impl Checker {
         if let Some(ty) = self.mapped_at(object, index) {
             return ty;
         }
+        if let Type::Intersection(parts) = self.types.get(object).clone()
+            && self.types.waits(object)
+        {
+            return self.indexed_parts(&parts, index);
+        }
         if !self.types.waits(object) && !self.types.waits(index) {
             let found = self.properties_at(object, index);
             return if found.is_empty() { well_known::ERROR } else { self.types.union(&found) };
@@ -53,6 +58,25 @@ impl Checker {
             self.types.set_bounds(ty, bounds);
         }
         ty
+    }
+
+    /// `(A & B)[index]`, one of which waits for a type parameter: `A[index] & B[index]`. Of a part that may lack such a
+    /// key nothing is known, and no value is one of it for sure.
+    fn indexed_parts(&mut self, parts: &[TypeId], index: TypeId) -> TypeId {
+        let mut each = Vec::new();
+        for part in parts {
+            let keys = self.keyof(*part);
+            if keys != well_known::ERROR && self.assignable(index, keys) {
+                each.push(self.indexed_type(*part, index));
+            } else if self.types.waits(*part) || self.types.waits(index) {
+                let ty = self.types.intern(Type::Utility { name: INDEXED.to_owned(), args: vec![*part, index] });
+                if self.types.bounds(ty).is_none() {
+                    self.types.set_bounds(ty, Bounds { read: well_known::UNKNOWN, write: well_known::NEVER });
+                }
+                each.push(ty);
+            }
+        }
+        if each.is_empty() { well_known::ERROR } else { self.types.intersect(&each) }
     }
 
     /// TS2536 for an index that may be no key of its object, when one of the two waits for a type parameter.
