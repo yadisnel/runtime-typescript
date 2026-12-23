@@ -188,3 +188,48 @@ fn a_call_keeps_what_each_kind_of_receiver_runs() {
         assert_eq!(kinds(ty, body), expected, "{ty}");
     }
 }
+
+#[test]
+fn only_a_program_with_a_then_of_its_own_has_the_functions_for_such_objects() {
+    let with = [
+        "export class Later { then(ok: (value: number) => void): void { ok(1); } }\n",
+        "export const later = { then(ok: (value: number) => void): void { ok(1); } };\n",
+        "export const later = { then: (ok: (value: number) => void): void => ok(1) };\n",
+        "export const later = { get then(): (ok: (value: number) => void) => void { return (ok) => ok(1); } };\n",
+        "const then = (ok: (value: number) => void): void => ok(1);\nexport const later = { then };\n",
+        "export function late(on: { then?: () => void }): void { on.then = () => {}; }\n",
+    ];
+    for text in with {
+        assert!(checked(text).thenables.is_some(), "{text}");
+    }
+    let without = [
+        "export const next = Promise.resolve(1).then((n) => n + 1);\n",
+        "export const text = \"then\";\n",
+        "export const thence = { athen: 1, then_: 2 };\n",
+    ];
+    for text in without {
+        assert_eq!(checked(text).thenables, None, "{text}");
+    }
+}
+
+#[test]
+fn the_method_that_gives_an_iterator_is_a_function_for_what_may_be_a_list() {
+    const MANY: &str = "number[] | Set<number> | Set<string>";
+    let of = |ty: &str| {
+        let own = "class Own { [Symbol.iterator](): Iterator<number> { return { next: () => ({ done: true, value: 0 }) }; } }\n";
+        let text = format!(
+            "{own}export function f(v: {ty}): unknown {{ return v[Symbol.iterator](); }}\nexport const own = new Own();\n"
+        );
+        let mut found = calls(&checked(&text)).into_iter().map(|(name, ..)| name);
+        found.next_back().expect("the call")
+    };
+    for ty in ["number[]", "[number, string]", "string", "\"ab\"", "number[] | string"] {
+        assert_eq!(of(ty), "overList", "{ty}");
+    }
+    for ty in ["Iterable<number>", "Iterable<number> | string", "number[] | Set<string>", MANY] {
+        assert_eq!(of(ty), "iteratorOf", "{ty}");
+    }
+    for ty in ["Own", "Set<number>", "Map<string, number>"] {
+        assert_eq!(of(ty), ".", "{ty}");
+    }
+}

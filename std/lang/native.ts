@@ -4,7 +4,7 @@
 export declare function elementAt<T>(values: readonly T[], place: number): T;
 /** `value` without its decimals: 0 for a NaN, and the nearest `i64` for one out of its range. */
 export declare function integer(value: number): number;
-/** The same value, of a type that the caller has proved. */
+/** The same value, of a type that the caller has proved: what it cannot be is code that never runs. */
 export declare function retyped<T, U>(value: T): U;
 /** Appends `value` to `values`, or its elements when it is an array, those of an element too while `depth` allows. */
 export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
@@ -126,6 +126,92 @@ export declare function numberToFixed(value: number, digits: number): string;
 export declare function numberToPrecision(value: number, precision: number): string;
 export declare function numberToString(value: number, radix: number): string;
 
+/** An object that only the library has: the bytes of an `ArrayBuffer`, a weak cell. No property can be read from it. */
+export interface Handle {
+  readonly handle$: never;
+}
+
+// The bytes of an `ArrayBuffer`: an array of `u8`, which `std/lang/typed_arrays.ts` sees as a `Handle`. `Kind` is the
+// number of a class of typed arrays (010 `contracts/layouts.md`). Every place is a whole number inside the bytes, which
+// nothing checks.
+
+/** The number that `Kind` is. */
+export declare function elementNumber<Kind>(): number;
+/** The bytes of an element. */
+export declare function elementWidth<Kind>(): number;
+/** The element at `place`, counted in elements. */
+export declare function bytesLoad<Kind, T>(bytes: Handle, place: number): T;
+export declare function bytesStore<Kind, T>(bytes: Handle, place: number, value: T): void;
+/** Bytes with room for `capacity`, none in use. */
+export declare function bytesNew(capacity: number): Handle;
+export declare function bytesLength(bytes: Handle): number;
+
+// The functions of the runtime over them: `bytesCopy` is `rt_bytes_copy`.
+
+export declare function bytesResize(bytes: Handle, length: number): void;
+export declare function bytesTake(to: Handle, from: Handle): void;
+export declare function bytesCopy(
+  to: Handle,
+  place: number,
+  from: Handle,
+  start: number,
+  length: number,
+): void;
+export declare function bytesSort(bytes: Handle, element: number, start: number, end: number): void;
+export declare function bytesGetNumber(
+  bytes: Handle,
+  element: number,
+  place: number,
+  isLittle: boolean,
+): number;
+export declare function bytesSetNumber(
+  bytes: Handle,
+  element: number,
+  place: number,
+  value: number,
+  isLittle: boolean,
+): void;
+export declare function bytesGetBigint(
+  bytes: Handle,
+  element: number,
+  place: number,
+  isLittle: boolean,
+): bigint;
+export declare function bytesSetBigint(
+  bytes: Handle,
+  place: number,
+  value: bigint,
+  isLittle: boolean,
+): void;
+export declare function bytesToBase64(
+  bytes: Handle,
+  start: number,
+  end: number,
+  isUrl: boolean,
+  isPadded: boolean,
+): string;
+export declare function bytesToHex(bytes: Handle, start: number, end: number): string;
+/** How many characters it read, or -1 less that many when what follows them is malformed. */
+export declare function bytesFromBase64(
+  bytes: Handle,
+  text: string,
+  isUrl: boolean,
+  last: number,
+): number;
+export declare function bytesFromHex(bytes: Handle, text: string): number;
+
+// The weak cells of the collector (010 `contracts/layouts.md`).
+
+/** A cell whose `value` lives while `target`, an object or a function, does; the cell does not keep `target`
+ * alive. `notice` tells of its death. */
+export declare function weakCell<T>(target: T, value: object, notice?: Handle): Handle;
+/** What calls `run` in a microtask, once for all the cells with this notice whose target a collection found dead. */
+export declare function weakNotice(run: () => void): Handle;
+/** The value of a cell, or `undefined` when its target died. */
+export declare function weakValue<T>(cell: Handle): T | undefined;
+/** The same, and the target stays alive until the task and its microtasks end. */
+export declare function weakDeref<T>(cell: Handle): T | undefined;
+
 // The functions of the runtime over instants, in whole milliseconds: `dateNow` is `rt_date_now`.
 
 /** The time that the clock of the core had in this turn of its reactor. */
@@ -185,9 +271,22 @@ export declare function pendingPromise<T>(): Promise<T>;
 export declare function fulfilPromise<T>(made: Promise<T>, value: T): void;
 /** Rejects a pending promise with an `Error`, which the caller has proved it is. */
 export declare function rejectPromise<T>(made: Promise<T>, error: unknown): void;
-/** Whether a value is a promise. */
-export declare function isPromise<T>(value: T): boolean;
+/**
+ * The promise that a value is, or the one that stands for an object of the program with a `then`; `undefined` for any
+ * other value.
+ */
+export declare function promiseOf<From, T>(value: From): Promise<T> | undefined;
+/** Makes `made` stand for an object with a `then`, with the list of what follows it. */
+export declare function adoptPromise<List>(made: Promise<unknown>, followers: List): void;
+/** The list of what follows a promise that stands for an object with a `then`, until it is settled. */
+export declare function followersOf<List>(value: Promise<unknown>): List | undefined;
+/** Settles `made` at the same time as `value` when this one stands for an object with a `then`; whether it does. */
+export declare function forward<T>(made: Promise<T>, value: Promise<T>): boolean;
 /** Lets `task` run without anyone waiting for it: it settles another promise with its errors and never rejects. */
 export declare function detached(task: Promise<void>): void;
+/** The number of elements of the list that `source` is; -1 when it is no list but an object with an iterator. */
+export declare function listedLength(source: Iterable<unknown>): number;
+/** The element of that list at `place`, which has one there. */
+export declare function listedAt<T>(source: Iterable<T>, place: number): T;
 /** The array or the tuple `Made` with these values, which the caller has proved that they fit. */
 export declare function listOf<T, Made>(values: readonly T[]): Made;

@@ -112,10 +112,10 @@ block4:
 block5:
     v9 = load_field v0, 0 span(36:49)
     v10 = strconst ": " span(36:46)
-    v11 = iconst.i8 1
+    v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v9, v10, v11)
     v13 = load_field v0, 1 span(36:63)
-    v14 = iconst.i8 1 span(36:46)
+    v14 = iconst.i8 0 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
 block6(v16: str):
@@ -153,15 +153,15 @@ union 0 = str | undefined
 union 1 = f64 | i1 | str | undefined
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":267:8) {
+fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":268:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(268:27)
+    v2 = iconst.i64 0 span(269:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(269:3)
+    v4 = iconst.i64 0 span(270:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -169,80 +169,88 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(270:16)
+    v9 = iconst.i1 0 span(271:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(269:3)
+    v10 = iconst.i64 1 span(270:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(272:10)
-    v13 = union_tag v1 span(272:28)
+    v12 = cast.ptr v3 span(273:10)
+    v13 = union_tag v1 span(273:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block9, block10
 block5:
-    v16 = strconst "" span(270:56)
+    v16 = strconst "" span(271:56)
     unreachable
 block6:
-    jump block7(v8) span(270:16)
+    jump block7(v8) span(271:16)
 block7(v17: str):
-    array_push.barrier v3, v17 span(270:5)
+    array_push.barrier v3, v17 span(271:5)
     v18 = array_len v3
     v19 = sitof.f64 v18
-    jump block3 span(269:3)
+    jump block3 span(270:3)
 block8:
-    v20 = iconst.i1 0 span(270:39)
-    branch v20, block5, block6 span(270:16)
+    v20 = iconst.i1 0 span(271:39)
+    branch v20, block5, block6 span(271:16)
 block9:
-    v21 = strconst "," span(272:54)
-    jump block11(v21) span(272:28)
+    v21 = strconst "," span(273:54)
+    jump block11(v21) span(273:28)
 block10:
-    v22 = union_payload v1, 0 span(272:60)
-    jump block11(v22) span(272:28)
+    v22 = union_payload v1, 0 span(273:60)
+    jump block11(v22) span(273:28)
 block11(v23: str):
-    v24 = iconst.i8 0 span(272:10)
+    v24 = iconst.i8 0 span(273:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
-    return v25 span(272:3)
+    return v25 span(273:3)
 }
 
-fn @"rt:lang/array.ts#map<Shown, string>"(v0: array<union<1>>, v1: closure<(union<1>, f64, array<union<1>>) -> str>) -> array<str> span("rt:lang/array.ts":294:8) {
+fn @"rt:lang/array.ts#map<Shown, string>"(v0: array<union<1>>, v1: closure<(union<1>, f64, array<union<1>>) -> str>) -> array<str> span("rt:lang/array.ts":295:8) {
     local self v0
     local callback v1
     local made v3
-    local length v5
-    local index v6
-    local index v15
+    local length v4
     local index v7
+    local index v21
+    local index v8
 block0:
-    v2 = iconst.i64 0 span(298:21)
+    v2 = iconst.i64 0 span(299:21)
     v3 = alloc_arena array<str>, v2
-    v4 = array_len v0 span(299:18)
+    v4 = array_len v0 span(300:18)
     v5 = sitof.f64 v4
-    v6 = fconst.f64 0.0 span(300:20)
-    jump block1(v6) span(300:3)
-block1(v7: f64):
-    v8 = fcmp.lt v7, v5 span(300:23)
-    branch v8, block5, block4 span(300:3)
+    v6 = fconst.f64 0.0 span(301:20)
+    v7 = iconst.i64 0 span(301:3)
+    jump block1(v7)
+block1(v8: i64):
+    v9 = sitof.f64 v8 span(301:23)
+    v10 = sitof.f64 v4 span(301:31)
+    v11 = icmp.slt v8, v4 span(301:23)
+    branch v11, block5, block4 span(301:3)
 block2:
-    v9 = ftosi.i64 v7 span(301:24)
-    v10 = load_elem v0, v9
-    v11 = call_indirect v1(v10, v7, v0) span(301:15)
-    array_push.barrier v3, v11 span(301:5)
-    v12 = array_len v3
-    v13 = sitof.f64 v12
-    jump block3 span(300:3)
-block3:
-    v14 = fconst.f64 1.0 span(300:71)
-    v15 = fadd v7, v14 span(300:62)
-    jump block1(v15) span(300:3)
-block4:
-    return v3 span(303:3)
-block5:
-    v16 = array_len v0 span(300:49)
+    v12 = sitof.f64 v8 span(302:40)
+    v13 = load_elem v0, v8 span(302:24)
+    v14 = sitof.f64 v8 span(302:48)
+    v15 = call_indirect v1(v13, v14, v0) span(302:15)
+    array_push.barrier v3, v15 span(302:5)
+    v16 = array_len v3
     v17 = sitof.f64 v16
-    v18 = fcmp.lt v7, v17 span(300:41)
-    branch v18, block2, block4 span(300:3)
+    jump block3 span(301:3)
+block3:
+    v18 = sitof.f64 v8 span(301:62)
+    v19 = fconst.f64 1.0 span(301:71)
+    v20 = iconst.i64 1 span(301:62)
+    v21 = iadd.wrapping v8, v20
+    v22 = sitof.f64 v21
+    jump block1(v21) span(301:3)
+block4:
+    return v3 span(304:3)
+block5:
+    v23 = sitof.f64 v8 span(301:41)
+    v24 = array_len v0 span(301:49)
+    v25 = sitof.f64 v24
+    v26 = icmp.slt v8, v24 span(301:41)
+    branch v26, block2, block4 span(301:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -251,64 +259,78 @@ block0:
 }
 module "rt:lang/promise.ts"
 file "rt:lang/promise.ts"
-shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<6>, code: union<7>, "@trace": ptr }
-union 0 = promise<void> | undefined
-union 1 = closure<(str) -> union<0>> | null
-union 2 = closure<(str) -> union<0>> | null | undefined
-union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
-union 4 = closure<(union<3>) -> promise<void>> | null
-union 5 = closure<(union<3>) -> promise<void>> | null | undefined
-union 6 = ptr | undefined
-union 7 = str | undefined
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<7>, code: union<8>, "@trace": ptr }
+union 0 = promise<f64> | undefined
+union 1 = promise<void> | undefined
+union 2 = closure<(str) -> union<1>> | null
+union 3 = closure<(str) -> union<1>> | null | undefined
+union 4 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 5 = closure<(union<4>) -> promise<void>> | null
+union 6 = closure<(union<4>) -> promise<void>> | null | undefined
+union 7 = ptr | undefined
+union 8 = str | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
 
-fn @"rt:lang/promise.ts#resolve<number, number>"(v0: f64) -> promise<f64> span("rt:lang/promise.ts":100:8) {
+fn @"rt:lang/promise.ts#resolve<number, number>"(v0: f64) -> promise<f64> span("rt:lang/promise.ts":226:8) {
     local value v0
-    local promise v2
+    local followed v2
+    local promise v5
 block0:
-    v1 = iconst.i1 0 span(101:7)
-    branch v1, block1, block2 span(101:3)
+    v1 = undefined span(227:20)
+    v2 = make_union 0, 1, v1
+    v3 = union_tag v2 span(228:3)
+    switch v3, block5 [0: block4]
 block1:
-    unreachable span(102:20)
+    v4 = union_payload v2, 0 span(229:12)
+    return v4 span(229:5)
 block2:
-    jump block3 span(101:3)
+    jump block3 span(228:3)
 block3:
-    v2 = promise_new.arena f64 span(104:19)
-    promise_resolve v2, v0 span(105:3)
-    return v2 span(106:3)
+    v5 = promise_new.arena f64 span(231:19)
+    promise_resolve v5, v0 span(232:3)
+    return v5 span(233:3)
+block4:
+    v6 = union_payload v2, 0 span(228:3)
+    v7 = iconst.i1 1
+    jump block6(v7)
+block5:
+    v8 = iconst.i1 0
+    jump block6(v8)
+block6(v9: i1):
+    branch v9, block1, block2
 }
 
-fn @"rt:lang/promise.ts#then<string, void, never>"(v0: promise<str>, v1: union<2>, v2: union<5>) -> promise<void> async.heap.heap span("rt:lang/promise.ts":121:8) {
+fn @"rt:lang/promise.ts#then<string, void, never>"(v0: promise<str>, v1: union<3>, v2: union<6>) -> promise<void> async.heap.heap span("rt:lang/promise.ts":248:8) {
     local self v0
     local fulfilled v1
     local rejected v2
     local value v7
     local error v5
 block0:
-    suspend v0, block3 unwind block2 span(128:21)
+    suspend v0, block3 unwind block2 span(255:21)
 block1:
-    v3 = union_tag v1 span(135:10)
+    v3 = union_tag v1 span(262:10)
     switch v3, block28 [0: block26, 1: block27]
 block2(v4: ptr):
-    v5 = make_union 3, 4, v4 span(129:12)
-    v6 = union_tag v2 span(130:5)
+    v5 = make_union 4, 4, v4 span(256:12)
+    v6 = union_tag v2 span(257:5)
     switch v6, block9 [0: block7, 1: block8]
 block3(v7: str):
-    jump block1 span(127:3)
+    jump block1 span(254:3)
 block4:
-    v8 = union_payload v2, 0 span(131:14)
+    v8 = union_payload v2, 0 span(258:14)
     v9 = call_indirect v8(v5)
-    v10 = promise_new.heap void span(131:7)
+    v10 = promise_new.heap void span(258:7)
     promise_resolve v10
     suspend v10, block11
 block5:
-    jump block6 span(130:5)
+    jump block6 span(257:5)
 block6:
-    v11 = union_tag v5 span(133:5)
+    v11 = union_tag v5 span(260:5)
     switch v11, block21 [0: block13, 1: block14, 2: block15, 3: block16, 4: block17, 5: block18, 6: block19, 7: block20]
 block7:
-    v12 = union_payload v2, 0 span(130:5)
+    v12 = union_payload v2, 0 span(257:5)
     v13 = iconst.i1 1
     jump block10(v13)
 block8:
@@ -320,11 +342,11 @@ block9:
 block10(v16: i1):
     branch v16, block4, block5
 block11:
-    suspend v9, block12 span(131:7)
+    suspend v9, block12 span(258:7)
 block12:
     return
 block13:
-    v17 = union_payload v5, 0 span(133:5)
+    v17 = union_payload v5, 0 span(260:5)
     v18 = undefined
     v19 = cast.ptr v18
     jump block22(v19)
@@ -368,16 +390,16 @@ block22(v39: ptr):
     v41 = cast.ptr v40
     throw v41
 block23:
-    v42 = union_payload v1, 0 span(135:22)
+    v42 = union_payload v1, 0 span(262:22)
     v43 = call_indirect v42(v7)
-    jump block25(v43) span(135:10)
+    jump block25(v43) span(262:10)
 block24:
-    unreachable span(135:41)
-block25(v44: union<0>):
-    v45 = union_tag v44 span(135:3)
-    switch v45, block31 [0: block30]
+    unreachable span(262:41)
+block25(v44: union<1>):
+    v45 = union_tag v44 span(262:3)
+    switch v45, block30 [0: block31]
 block26:
-    v46 = union_payload v1, 0 span(135:10)
+    v46 = union_payload v1, 0 span(262:10)
     v47 = iconst.i1 1
     jump block29(v47)
 block27:
@@ -389,12 +411,12 @@ block28:
 block29(v50: i1):
     branch v50, block23, block24
 block30:
-    v51 = union_payload v44, 0 span(135:3)
+    return span(262:3)
+block31:
+    v51 = union_payload v44, 0
     v52 = promise_new.heap void
     promise_resolve v52
     suspend v52, block32
-block31:
-    return
 block32:
     suspend v51, block33
 block33:
@@ -468,15 +490,18 @@ block4:
     v9 = strconst "undefined"
     jump block5(v9)
 block5(v10: str):
-    return v10 span(6:25)
-block6(v11: str):
-    jump block5(v11) span(6:36)
+    v11 = strconst ""
+    v12 = iconst.i8 0
+    v13 = call_runtime rt_string_concat(v10, v11, v12)
+    return v13 span(6:25)
+block6(v14: str):
+    jump block5(v14) span(6:36)
 block7:
-    v12 = strconst "true"
-    jump block6(v12)
+    v15 = strconst "true"
+    jump block6(v15)
 block8:
-    v13 = strconst "false"
-    jump block6(v13)
+    v16 = strconst "false"
+    jump block6(v16)
 }
 
 fn @main.ts#@adapter.0(v0: struct<0>, v1: union<0>, v2: f64, v3: array<union<0>>) -> str span(main.ts:6:14) {

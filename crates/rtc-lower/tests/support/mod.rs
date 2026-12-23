@@ -6,9 +6,10 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
 use std::rc::Rc;
 
-use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
+use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Overflow, UnaryOp};
+use rtc_ir::printer::print_inst;
 use rtc_ir::typing::Typing;
-use rtc_ir::{Edge, Function, Initializers, Module, Op, Program, Shape, Type, Value};
+use rtc_ir::{Edge, Function, Initializers, Inst, Module, Op, Program, Shape, Type, Value};
 
 /// A value at run time.
 #[derive(Clone, Debug)]
@@ -32,6 +33,8 @@ pub struct Promise {
     of: String,
     settled: Option<Result<Data, Data>>,
     waiting: Vec<(String, Data)>,
+    /// The list of what follows it while it stands for an object with a `then`.
+    followers: Option<Data>,
 }
 
 /// An object: the names of its shape and of the shapes it extends, and its fields by name, since a cast shows it through
@@ -131,6 +134,7 @@ impl<'p> Machine<'p> {
         let mut promise = promise.borrow_mut();
         if promise.settled.is_none() {
             promise.settled = Some(with);
+            promise.followers = None;
             self.microtasks.borrow_mut().extend(promise.waiting.drain(..));
         }
     }
@@ -285,8 +289,21 @@ impl Frame<'_, '_> {
         Step::To(block)
     }
 
+    /// Checks that a `number` of JavaScript has each integer of an instruction marked `js(number)`.
+    fn check_exact(&self, inst: &Inst, values: &[Value]) {
+        for value in values.iter().filter(|_| inst.js == Some(JsNumber::Number)) {
+            let held = match (self.ty(*value), &self.values[value]) {
+                (Type::U64, Data::Int(held)) => unsigned(*held, 64),
+                (Type::I64, Data::Int(held)) => i128::from(*held),
+                _ => continue,
+            };
+            assert!(held.abs() < 1 << 53, "{value} is {held} in {}", print_inst(inst));
+        }
+    }
+
     fn block(&mut self, function: &Function, block: usize) -> Result<Step, Stop> {
         for inst in &function.blocks[block].insts {
+            self.check_exact(inst, &inst.op.operands());
             let value = match &inst.op {
                 Op::Throw(error) => Err(match self.get(*error) {
                     Data::Failure(thrown) => Stop::Failure(*thrown),
@@ -318,6 +335,7 @@ impl Frame<'_, '_> {
                 let ty = self.scalars.check(inst).expect("an instruction with its types");
                 self.scalars.define(result, ty);
                 self.values.insert(result, value);
+                self.check_exact(inst, &[result]);
             }
         }
         panic!("block{block} has no terminator")
@@ -669,7 +687,9 @@ impl Frame<'_, '_> {
                 return Data::Promise(Rc::new(RefCell::new(promise)));
             }
             Op::PromiseOf { promise, value } => {
-                return Data::Int(i64::from(self.promise(*promise).borrow().of == *value));
+                let Data::Promise(promise) = self.get(*promise) else { return Data::Int(0) };
+                let is_one = value.as_ref().is_none_or(|value| promise.borrow().of == *value);
+                return Data::Int(i64::from(is_one));
             }
             Op::PromiseResolve { promise, value } => {
                 let value = value.map_or(Data::Unit, |value| self.get(value));
@@ -695,12 +715,13 @@ impl Frame<'_, '_> {
 
     fn runtime(&self, function: &str, args: &[Value]) -> Result<Data, Stop> {
         Ok(match function {
-            "rt_string_concat" => Data::Text(self.text(args[0]) + &self.text(args[1])),
+            "rt_string_concat" | "rt_string_build" => Data::Text(self.text(args[0]) + &self.text(args[1])),
             "rt_string_join" => {
                 let Data::Array(parts) = self.get(args[0]) else { panic!("{} is not an array", args[0]) };
                 let parts: Vec<String> = parts.borrow().iter().map(text_in).collect();
                 Data::Text(parts.join(&self.text(args[1])))
             }
+            "rt_string_built" => Data::Text(self.text(args[0])),
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_integer_to_string" => Data::Text(self.int(args[0]).to_string()),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
@@ -758,6 +779,11 @@ impl Frame<'_, '_> {
                 }
                 _ => -1,
             }),
+            "rt_promise_adopt" => {
+                self.promise(args[0]).borrow_mut().followers = Some(self.get(args[1]));
+                Data::Unit
+            }
+            "rt_promise_followers" => self.promise(args[0]).borrow().followers.clone().unwrap_or(Data::Unit),
             "rt_value_is_array" => Data::Int(i64::from(match self.get(args[0]) {
                 Data::Array(_) => true,
                 Data::Object(object) => object.shapes.iter().any(|shape| shape.starts_with("@tuple.")),

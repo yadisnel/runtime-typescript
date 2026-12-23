@@ -11,6 +11,7 @@ use rtc_types::lists::has_member;
 use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
 use crate::operators::type_name;
+use crate::shape_walk::array_index;
 use crate::ssa::index;
 use crate::symbols::DESCRIPTION;
 
@@ -54,7 +55,6 @@ impl FunctionCx<'_, '_> {
     fn place_in(&mut self, object: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Reference> {
         let ty = self.ty(object);
         if ty == Type::Ptr {
-            let Part::Named(name) = part else { return self.fail(span, "a member whose name is not known") };
             let mut objects = Vec::new();
             for receiver in receivers {
                 let ty = self.cx.value_type(*receiver, span)?;
@@ -62,7 +62,13 @@ impl FunctionCx<'_, '_> {
                     objects.push(*receiver);
                 }
             }
-            return Ok(Reference::Property { object, receivers: objects, name: name.clone() });
+            return match part {
+                Part::Named(name) => Ok(Reference::Property { object, receivers: objects, name: name.clone() }),
+                Part::At(at) if self.has_number_index(&objects) => {
+                    Ok(Reference::Indexed { object, receivers: objects, at: *at })
+                }
+                Part::At(_) => self.fail(span, "a member whose name is not known"),
+            };
         }
         let size = self.cx.tuple_size(&ty);
         let at = match (part, &ty, size) {
@@ -106,9 +112,12 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The value of `part` in `object`, one of the ways to hold a value of the types `receivers`. A primitive lacks the
-    /// members that an interface says are optional.
+    /// members that an interface says are optional; a text has its units, whose names are their numbers.
     fn load_in(&mut self, object: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Value> {
-        if let (Part::Named(name), Some(primitive)) = (part, primitive(&self.ty(object)))
+        let ty = self.ty(object);
+        let is_unit = |name: &str| ty == Type::Str && array_index(name).is_some();
+        if let (Part::Named(name), Some(primitive)) = (part, primitive(&ty))
+            && !is_unit(name)
             && !has_member(&mut self.cx.shared.types.borrow_mut(), primitive, name)
         {
             return Ok(self.undefined());

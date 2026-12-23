@@ -5,13 +5,14 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rtc_swc::ast::{
-    AssignPat, BindingIdent, Class, Expr, Ident, Lit, MemberExpr, MemberProp, Module, OptChainBase, Pat, PropName,
-    Stmt, SuperProp,
+    AssignPat, BindingIdent, Class, Expr, Ident, Lit, MemberExpr, MemberProp, Module, ObjectLit, OptChainBase, Pat,
+    Prop, PropName, PropOrSpread, Stmt, SuperProp,
 };
 use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::{Program, SymbolId};
 
+use crate::mono::THEN;
 use crate::uses::Uses;
 
 /// The index of a function in [`Model::functions`].
@@ -191,6 +192,8 @@ pub struct Model<'p> {
     pub(crate) class_symbols: HashMap<SymbolId, ClassId>,
     /// The class of the object a variable nothing assigns again is declared with.
     pub(crate) made: HashMap<SymbolId, ClassId>,
+    /// The variables that nothing assigns again and are declared with an object literal.
+    pub(crate) objects: HashSet<SymbolId>,
     pub(crate) by_decl: HashMap<Node, SymbolId>,
     /// The function each binding is declared in.
     pub(crate) owners: HashMap<SymbolId, FunctionId>,
@@ -227,6 +230,12 @@ impl<'p> Model<'p> {
     #[must_use]
     pub fn made_with(&self, symbol: SymbolId) -> Option<ClassId> {
         self.made.get(&symbol).copied()
+    }
+
+    /// Whether `symbol` always holds the object of the literal it is declared with.
+    #[must_use]
+    pub fn is_literal_object(&self, symbol: SymbolId) -> bool {
+        self.objects.contains(&symbol)
     }
 
     /// The class `symbol` always stands for: a declared one, or the literal of a binding nothing assigns again.
@@ -366,6 +375,34 @@ impl<'p> Model<'p> {
             let info = self.classes[c].as_ref()?;
             info.methods.iter().find(|m| m.name == name && m.kind == kind && m.is_static == is_static)
         })
+    }
+
+    /// Whether the literal `object` of `file` may have a `then` in a program that takes such objects for promises.
+    #[must_use]
+    pub fn gives_then(&self, file: usize, object: &ObjectLit) -> bool {
+        let is_then = |key: &PropName| key_name(self, file, key).is_some_and(|name| name == THEN);
+        let has_then = |prop: &PropOrSpread| match prop {
+            PropOrSpread::Spread(_) => true,
+            PropOrSpread::Prop(prop) => match prop.as_ref() {
+                Prop::Shorthand(name) => &*name.sym == THEN,
+                Prop::KeyValue(prop) => is_then(&prop.key),
+                Prop::Method(method) => is_then(&method.key),
+                Prop::Getter(getter) => is_then(&getter.key),
+                Prop::Setter(_) | Prop::Assign(_) => false,
+            },
+        };
+        self.program.thenables.is_some() && object.props.iter().any(has_then)
+    }
+
+    /// Whether the objects of `class` have a `then` in such a program.
+    #[must_use]
+    pub fn has_then(&self, class: ClassId) -> bool {
+        let has_own = |id: ClassId| {
+            let Some(info) = &self.classes[id] else { return false };
+            info.methods.iter().any(|m| m.name == THEN && !m.is_static)
+                || crate::shapes::field_names(self, info).iter().any(|name| name == THEN)
+        };
+        self.program.thenables.is_some() && self.ancestry(class).into_iter().any(has_own)
     }
 
     /// The names the member access `prop` on a value may read: one, or for a computed key the ones of its literal

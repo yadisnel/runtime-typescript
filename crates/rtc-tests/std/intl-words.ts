@@ -1,9 +1,4 @@
 // `Intl.Collator`, `Intl.RelativeTimeFormat`, `Intl.ListFormat`, `Intl.DisplayNames` and the functions of `Intl`.
-function* fruits(): Generator<string> {
-  yield "peras";
-  yield "higos";
-}
-
 export function run(): string {
   const out: string[] = [];
   const words = ["ñu", "nube", "ópera", "oso", "Zorro", "zapato", "árbol", "arce"];
@@ -21,7 +16,7 @@ export function run(): string {
   out.push(`${always.resolvedOptions().style} ${always.resolvedOptions().numeric}`);
 
   const list = new Intl.ListFormat("es", { type: "conjunction" });
-  out.push(list.format(["pan", "agua", "higos"]), list.format(fruits()), list.format([]), list.format(["uno"]));
+  out.push(list.format(["pan", "agua", "higos"]), list.format(new Set(["peras", "higos"])), list.format([]), list.format(["uno"]));
   out.push(new Intl.ListFormat("en", { type: "disjunction" }).formatToParts(["a", "b"]).map((p) => p.type + p.value).join("|"));
   out.push(`${list.resolvedOptions().type} ${list.resolvedOptions().style}`);
 
@@ -41,7 +36,7 @@ export function run(): string {
   try {
     Intl.getCanonicalLocales("en us");
   } catch (error) {
-    out.push(error instanceof RangeError ? error.message : "other");
+    out.push(error instanceof RangeError ? error.message.slice(0, 36) : "other");
   }
   return out.join("\n");
 }

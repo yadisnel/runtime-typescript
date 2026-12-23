@@ -26,12 +26,33 @@ fn start(core: CoreId) {
 
 /// What follows each task: the microtasks it queued and those they queue, before any other task runs.
 fn task_ended() {
-    rt_abi::microtasks::run();
+    end_task();
     Heap::run_finalizers();
+    tell_the_dead();
+}
+
+/// Runs the microtasks and forgets what the task read of weak references. The synchronous code of a parked turn has not
+/// ended, so that what it read stays alive.
+fn end_task() {
+    crate::turns::run_microtasks();
+    if !rt_abi::turns::is_any_parked() {
+        Heap::end_job();
+    }
 }
 
 fn idle() -> bool {
-    Heap::idle_work(GcParams::default().slice)
+    let has_more = Heap::idle_work(GcParams::default().slice);
+    tell_the_dead() || has_more
+}
+
+/// Calls the functions that wait for the death of an object the collections found dead (019 FR-005), and gives whether
+/// there was any.
+fn tell_the_dead() -> bool {
+    let is_any = rt_abi::weak_entry::notify() > 0;
+    if is_any {
+        end_task();
+    }
+    is_any
 }
 
 /// Writes why the process ends and ends it, without waiting for the other cores.
@@ -55,9 +76,8 @@ fn unhandled(rejection: &Rejection) {
 }
 
 /// Gives every core what compiled code needs, from its start on: the heap and the arenas within the memory per core,
-/// the state of `rt-abi`, the microtasks and the finalizers at the end of each task, and collection work
-/// while the core is idle. Called once,
-/// before [`Runtime::run`](crate::Runtime::run).
+/// the state of `rt-abi`, the turns that yield, the microtasks and the finalizers at the end of each task, and
+/// collection work while the core is idle. Called once, before [`Runtime::run`](crate::Runtime::run).
 ///
 /// # Panics
 ///
@@ -66,6 +86,7 @@ pub fn use_collector() {
     rt_abi::fail::set_end(end);
     rt_abi::date_entry::set_clock(clock);
     rt_abi::rejection::set_report(unhandled);
+    rt_abi::preempt::set_yield(crate::turns::leave);
     on_core_start(start);
     on_task_end(task_ended);
     on_idle(idle);

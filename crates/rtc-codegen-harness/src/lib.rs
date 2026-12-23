@@ -11,10 +11,10 @@ use std::cell::Cell;
 use std::ptr::NonNull;
 
 use rt_abi::promise::{Promise, PromiseState};
-use rt_abi::{LIST, microtasks, start_core, string_object, symbolize};
+use rt_abi::{LIST, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
-use rt_gc::{Arena, GcParams, Heap};
+use rt_gc::{Arena, CollectKind, GcParams, Heap};
 
 use crate::image::Image;
 
@@ -187,13 +187,28 @@ impl Program {
             )
         };
         self.run(|| {
-            let promise = function();
+            let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
-            let result = NonNull::new(settled(promise)).expect("a string");
+            // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
+            while is_pending(promise.object()) {
+                Heap::end_job();
+                Heap::collect(CollectKind::Major);
+                if weak_entry::notify() == 0 {
+                    break;
+                }
+                microtasks::run();
+            }
+            let result = NonNull::new(settled(promise.object().as_ptr())).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
         })
     }
+}
+
+/// Whether nothing has settled `promise`, a live promise of a program.
+fn is_pending(promise: NonNull<u8>) -> bool {
+    // SAFETY: a promise starts with these fields, whatever its value is.
+    unsafe { promise.cast::<Promise>().as_ref() }.state == PromiseState::Pending
 }
 
 /// The words of a table of types.

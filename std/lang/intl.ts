@@ -136,9 +136,10 @@ function clean(text: string): string {
   return stringJoin(parts, INVALID);
 }
 
-/** A tag with the space that ends it. */
+/** A tag with the space that ends it. One in the tag, which no tag has, is written as another character that none has. */
 function tag(text: string): string {
-  return `${stringIndexOf(text, " ", 0) < 0 ? text : INVALID} `;
+  const parts = stringSplit(text, " ", NO_LIMIT);
+  return `${parts.length < 2 ? text : stringJoin(parts, "\u00a0")} `;
 }
 
 function tagsOf(locales: Intl.LocalesArgument): string {
@@ -152,9 +153,8 @@ function tagsOf(locales: Intl.LocalesArgument): string {
     return tag(textOf(locales));
   }
   let tags = "";
-  for (const locale of retyped<Exclude<Intl.LocalesArgument, undefined>, readonly string[]>(
-    locales,
-  )) {
+  const list = retyped<typeof locales, readonly (string | Intl.Locale)[]>(locales);
+  for (const locale of list) {
     tags += tag(textOf(locale));
   }
   return tags;

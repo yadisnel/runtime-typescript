@@ -51,6 +51,8 @@ fn an_instruction_names_what_is_wrong_in_it() {
         ("bigconst 1.5", "`1.5` is not an integer"),
         ("bigconst -", "`-` is not an integer"),
         ("strconst a", "expected a string, found `a`"),
+        ("bytesconst \"0\"", "the digits of the bytes are wrong"),
+        ("bytesconst \"0g\"", "the digits of the bytes are wrong"),
         ("throw x1", "expected a value, found `x1`"),
         ("throw v+1", "expected a value, found `v+1`"),
         ("jump 1", "expected a block, found `1`"),

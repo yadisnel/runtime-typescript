@@ -43,15 +43,6 @@ interface AsyncDisposableStackConstructor {
 
 // Arrays, buffers and iterators.
 
-interface ArrayLike<T> {
-  readonly length: number;
-  readonly [n: number]: T;
-}
-interface ArrayBufferView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
-  readonly buffer: TArrayBuffer;
-  readonly byteLength: number;
-  readonly byteOffset: number;
-}
 interface AsyncIteratorObject<T, TReturn = unknown, TNext = unknown> extends AsyncIterator<T, TReturn, TNext> {
   [Symbol.asyncIterator](): AsyncIteratorObject<T, TReturn, TNext>;
 }

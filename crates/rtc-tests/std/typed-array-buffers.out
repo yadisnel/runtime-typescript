@@ -1,0 +1,43 @@
+8 8 false false
+4 16 true false
+3 3 false false
+0 0 false false
+2 2 false false
+0 0 true false
+RangeError
+RangeError
+RangeError
+RangeError
+RangeError
+TypeError
+RangeError
+RangeError
+true true
+false false false
+false false false
+1,2,3,4,5
+3,4,5
+4,5
+2,3
+2,3,4
+
+1,2,3,4,5
+1,2,3,4,5
+1 9
+4 2 1 2
+7,7,7,7,0,0,0 7,7 1799,0 4
+7,7 0 0 0 undefined 0
+0 0 undefined TypeError
+7,0,0,0,0,0,0,0 0,0 0,0,0 8 8 true false
+0 0 true true | 4 8 true false | 0 undefined 1,2,3,4
+0 0 true true | 4 4 false false | 1,2,3,4
+0 0 false true | 6 6 false false | 1,2,3,4,0,0
+2 2 false false 1,2
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+RangeError
+3 3 false false

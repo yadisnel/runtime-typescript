@@ -170,12 +170,12 @@ impl Builder<'_, '_> {
             match callee {
                 CalleeOp::Functions(ids) => {
                     for id in ids {
-                        self.run(index, call, Target::Function(*id));
+                        self.run(index, call, call.named, Target::Function(*id));
                     }
                 }
                 CalleeOp::Value(var) => {
                     for target in self.built.graph.targets(*var).clone() {
-                        self.run(index, call, target);
+                        self.run(index, call, Some(*var), target);
                     }
                 }
                 CalleeOp::Native(native) => self.native(index, call, *native),
@@ -183,7 +183,8 @@ impl Builder<'_, '_> {
         }
     }
 
-    fn run(&mut self, index: usize, call: &CallOp, target: Target) {
+    /// Runs `target`, a function that the value `callee` may be.
+    fn run(&mut self, index: usize, call: &CallOp, callee: Option<Var>, target: Target) {
         if !self.done.insert((index, target)) {
             return;
         }
@@ -191,7 +192,7 @@ impl Builder<'_, '_> {
         match target {
             Target::Function(id) => match self.running(index, id) {
                 Some(invocation) => self.run_again(invocation, call),
-                None => self.invoke(index, id, call),
+                None => self.invoke(index, id, call, callee),
             },
             Target::Settle(promise) => {
                 for argument in &call.arguments {
@@ -260,7 +261,7 @@ impl Builder<'_, '_> {
     }
 
     /// Runs function `id` with the arguments of `call`: its summary, with its places at the nodes of this graph.
-    fn invoke(&mut self, index: usize, id: FunctionId, call: &CallOp) {
+    fn invoke(&mut self, index: usize, id: FunctionId, call: &CallOp, callee: Option<Var>) {
         let summary = &self.summaries[id];
         let info = &self.model.functions[id];
         let mut nodes: BTreeMap<Label, Var> = BTreeMap::new();
@@ -275,6 +276,13 @@ impl Builder<'_, '_> {
                 Label::Param(_) | Label::CallbackArgument(..) | Label::CallbackReturn(_) => self.graph().node(),
             };
             nodes.insert(label, node);
+        }
+        if let Some(callee) = callee {
+            // The state of a function that suspends holds the environment it goes on with.
+            let state = if info.is_generator { Some(call.result) } else { nodes.get(&Label::Task).copied() };
+            if let Some(state) = state {
+                self.graph().hold(callee, state);
+            }
         }
         self.pass(id, call, &nodes);
         let mut places = BTreeMap::new();
@@ -296,6 +304,7 @@ impl Builder<'_, '_> {
             self.calls.push(CallOp {
                 callees: vec![CalleeOp::Value(callee)],
                 this: None,
+                named: None,
                 arguments: arguments.collect(),
                 rest,
                 result,
@@ -484,6 +493,7 @@ impl Builder<'_, '_> {
             self.calls.push(CallOp {
                 callees: vec![CalleeOp::Value(argument.value)],
                 this: None,
+                named: None,
                 arguments: arguments.into_iter().map(|value| Argument { value, spread: false, ty: None }).collect(),
                 rest: None,
                 result,

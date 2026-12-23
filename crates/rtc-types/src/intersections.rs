@@ -135,7 +135,11 @@ impl Interner {
 
     /// Whether what the type is comes later: a type parameter, or a type worked out from one.
     fn is_open(&self, id: TypeId) -> bool {
-        matches!(self.get(id), Type::Param(_) | Type::Utility { .. })
+        match self.get(id) {
+            Type::Template { parts, .. } => parts.iter().any(|part| self.waits(*part)),
+            Type::Utility { .. } => self.recased_text(id).is_none(),
+            ty => matches!(ty, Type::Param(_)),
+        }
     }
 
     /// Whether what a type is comes later in some member of it: which properties it has is not known.
@@ -149,6 +153,7 @@ impl Interner {
         matches!(
             self.get(id),
             Type::String
+                | Type::Template { .. }
                 | Type::StringLiteral(_)
                 | Type::Number
                 | Type::Native(_)
@@ -164,10 +169,26 @@ impl Interner {
         )
     }
 
+    /// A text and a template literal type: the text when the template has it, both together when that is not known yet.
+    fn meet_template(&mut self, text: TypeId, template: TypeId) -> Option<Meeting> {
+        if !matches!(self.get(template), Type::Template { .. }) {
+            return None;
+        }
+        match self.get(text) {
+            Type::Template { .. } => Some(Meeting::Both),
+            Type::StringLiteral(_) if self.waits(template) => Some(Meeting::Both),
+            Type::StringLiteral(_) => self.text_fits(text, template).then_some(Meeting::One(text)),
+            _ => None,
+        }
+    }
+
     /// Two primitives: a literal and its primitive give the literal, `undefined` and `void` give `undefined`.
-    fn meet_plain(&self, left: TypeId, right: TypeId) -> Meeting {
+    fn meet_plain(&mut self, left: TypeId, right: TypeId) -> Meeting {
+        if let Some(met) = self.meet_template(left, right).or_else(|| self.meet_template(right, left)) {
+            return met;
+        }
         let narrower = |one: TypeId, other: TypeId| match (self.get(one), self.get(other)) {
-            (Type::StringLiteral(_), Type::String)
+            (Type::StringLiteral(_) | Type::Template { .. }, Type::String)
             | (Type::NumberLiteral(_), Type::Number)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::Undefined, Type::Void) => true,

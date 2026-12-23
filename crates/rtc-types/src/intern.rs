@@ -8,6 +8,18 @@ use std::collections::HashMap;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TypeId(u32);
 
+impl TypeId {
+    /// The number of the type in the interner that made it.
+    pub(crate) fn index(self) -> u32 {
+        self.0
+    }
+
+    /// The type of the number that [`TypeId::index`] gave.
+    pub(crate) fn from_index(index: u32) -> Self {
+        Self(index)
+    }
+}
+
 /// A property of an object type.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Property {
@@ -37,6 +49,12 @@ pub struct Setter {
 }
 
 impl Property {
+    /// The property `name` that an object literal lacks and one beside it has. It reads as `undefined`.
+    #[must_use]
+    pub fn absent(name: impl Into<String>) -> Self {
+        Self { optional: true, place: Place::Absent, ..Self::new(name, well_known::UNDEFINED) }
+    }
+
     /// A public property, neither optional nor readonly.
     #[must_use]
     pub fn new(name: impl Into<String>, ty: TypeId) -> Self {
@@ -82,6 +100,8 @@ pub enum Place {
     SetOnly,
     /// On the prototype, as the methods and the accessors of a class: copies leave it out.
     Prototype,
+    /// In no value: an object literal has it in its type because a literal beside it has the property.
+    Absent,
 }
 
 /// Who may read a property.
@@ -141,7 +161,7 @@ pub fn is_signature_key(name: &str) -> bool {
 
 /// Whether a member stands for an index signature.
 pub(crate) fn is_index_key(name: &str) -> bool {
-    name == NUMBER_INDEX_KEY || name == STRING_INDEX_KEY
+    name == NUMBER_INDEX_KEY || name == STRING_INDEX_KEY || name.starts_with(crate::template_indexes::TEMPLATE_INDEX)
 }
 
 /// A call signature.
@@ -239,6 +259,13 @@ pub enum Type {
     NumberLiteral(u64),
     /// A string literal type.
     StringLiteral(String),
+    /// The texts with a value of each part between two of `texts`, one more than the parts: `` `id-${string}` ``.
+    Template {
+        /// What is written.
+        texts: Vec<String>,
+        /// The types of what goes between.
+        parts: Vec<TypeId>,
+    },
     /// An object type: its properties sorted by name, and its call signatures.
     Object {
         /// The properties, sorted by name.
@@ -300,6 +327,14 @@ pub enum Type {
     },
 }
 
+impl Type {
+    /// Whether the type is `string`, a literal of it or a template literal type.
+    #[must_use]
+    pub fn is_text(&self) -> bool {
+        matches!(self, Self::String | Self::Template { .. } | Self::StringLiteral(_))
+    }
+}
+
 /// How deep inside another type a type is written out before it is cut to `...`.
 const DISPLAY_DEPTH: usize = 8;
 
@@ -336,8 +371,12 @@ pub struct Interner {
     names: HashMap<TypeId, String>,
     /// The constraint of each type parameter that has one.
     constraints: HashMap<u32, TypeId>,
+    /// The default of each type parameter that has one.
+    defaults: HashMap<u32, TypeId>,
     /// What is known of each indexed access type that waits for a type parameter.
     bounds: HashMap<TypeId, crate::indexed_types::Bounds>,
+    /// What each mapped type that waits for a type parameter gives for any of its keys.
+    pub(crate) templates: HashMap<TypeId, crate::mapped_relations::Template>,
     /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
     renamed: Vec<u32>,
     /// The new name of each type parameter in the substitution that would have captured it.
@@ -358,6 +397,8 @@ pub struct Interner {
     promises: Vec<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
     class_shapes: HashMap<u32, TypeId>,
+    /// The class that each class extends, by their indexes.
+    class_bases: HashMap<u32, u32>,
     /// The order in which each object type first declared its properties (`order.rs`).
     pub(crate) orders: HashMap<TypeId, Vec<String>>,
 }
@@ -404,6 +445,8 @@ impl Default for Interner {
             names: HashMap::new(),
             constraints: HashMap::new(),
             bounds: HashMap::new(),
+            defaults: HashMap::new(),
+            templates: HashMap::new(),
             renamed: Vec::new(),
             renamings: HashMap::new(),
             instances: HashMap::new(),
@@ -414,6 +457,7 @@ impl Default for Interner {
             values: ValueTypes::default(),
             promises: Vec::new(),
             class_shapes: HashMap::new(),
+            class_bases: HashMap::new(),
             orders: HashMap::new(),
         };
         for ty in [
@@ -454,6 +498,11 @@ impl Interner {
         id
     }
 
+    /// Every type, to change what some of them are once the checker is done.
+    pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Type> {
+        self.types.iter_mut()
+    }
+
     /// The type of `id`.
     #[must_use]
     pub fn get(&self, id: TypeId) -> &Type {
@@ -488,10 +537,11 @@ impl Interner {
             .filter(|id| match self.get(*id) {
                 Type::BooleanLiteral(_) => !has(&flat, well_known::BOOLEAN),
                 Type::NumberLiteral(_) => !has(&flat, well_known::NUMBER),
-                Type::StringLiteral(_) => !has(&flat, well_known::STRING),
+                Type::StringLiteral(_) | Type::Template { .. } => !has(&flat, well_known::STRING),
                 _ => true,
             })
             .collect();
+        self.drop_texts_of_templates(&mut kept);
         // `T & object` says nothing `T` does not.
         let whole = kept.clone();
         kept.retain(
@@ -504,6 +554,25 @@ impl Interner {
             1 => kept[0],
             _ => self.intern(Type::Union(kept)),
         }
+    }
+
+    /// How few arguments a function takes: the last parameters may be left out when they take `void`.
+    pub(crate) fn least_arguments(&self, signature: &Signature) -> usize {
+        let required = &signature.params[..signature.min_args()];
+        let takes_void = |p: &&Parameter| self.members(p.ty).contains(&well_known::VOID);
+        required.len() - required.iter().rev().take_while(takes_void).count()
+    }
+
+    /// Drops from the members of a union the literals that a template literal type of it has.
+    fn drop_texts_of_templates(&mut self, members: &mut Vec<TypeId>) {
+        let is_template = |id: &TypeId| matches!(self.get(*id), Type::Template { .. }) && !self.waits(*id);
+        let templates: Vec<TypeId> = members.iter().copied().filter(is_template).collect();
+        members.retain(|id| !templates.iter().any(|template| id != template && self.is_text_of(*id, *template)));
+    }
+
+    /// Whether `id` is a literal with one of the texts of `template`.
+    fn is_text_of(&mut self, id: TypeId, template: TypeId) -> bool {
+        matches!(self.get(id), Type::StringLiteral(_)) && self.text_fits(id, template)
     }
 
     /// The members of `id`: its members when it is a union, itself otherwise.
@@ -568,7 +637,9 @@ impl Interner {
                 let told = |c: &Signature| c.predicate.as_ref().and_then(|p| p.ty);
                 pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]).chain(told(c))));
             }
-            Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
+            Type::Instance { args, .. } | Type::Utility { args, .. } | Type::Template { parts: args, .. } => {
+                pending.extend(args);
+            }
             _ => {}
         }
     }
@@ -590,7 +661,9 @@ impl Interner {
                     pending.extend(elements);
                 }
                 Type::Object { properties, .. } => pending.extend(properties.iter().flat_map(Property::types)),
-                Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
+                Type::Instance { args, .. } | Type::Utility { args, .. } | Type::Template { parts: args, .. } => {
+                    pending.extend(args);
+                }
                 _ => {}
             }
         }
@@ -631,7 +704,7 @@ impl Interner {
                     pending.extend(elements);
                 }
                 Type::Object { properties, .. } => pending.extend(properties.iter().flat_map(Property::types)),
-                Type::Utility { args, .. } => pending.extend(args),
+                Type::Utility { args, .. } | Type::Template { parts: args, .. } => pending.extend(args),
                 _ => {}
             }
         }
@@ -658,6 +731,7 @@ impl Interner {
             }
             match self.get(current) {
                 Type::Utility { .. } => return true,
+                Type::Template { parts, .. } => pending.extend(parts),
                 Type::Instance { args, .. } if in_arguments => pending.extend(args),
                 Type::Array { element, .. } => pending.push(*element),
                 Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
@@ -864,6 +938,23 @@ impl Interner {
         self.record_opened(to, generic, given);
     }
 
+    /// Notes of `to`, what `from` is with the types of `map`, what is known of `from`, while it waits for a type
+    /// parameter still.
+    fn carry_bounds(&mut self, from: TypeId, to: TypeId, map: &[(u32, TypeId)]) {
+        if from == to || self.bounds(to).is_some() || !matches!(self.get(to), Type::Utility { .. }) {
+            return;
+        }
+        // A type parameter with another constraint tells more, or less, than the one it stands for.
+        let is_renamed = |(param, ty): &(u32, TypeId)| match self.get(*ty) {
+            Type::Param(other) => self.constraint(*other) == self.constraint(*param),
+            _ => false,
+        };
+        let renames = map.iter().filter(|entry| self.mentions_any(from, &[entry.0])).all(is_renamed);
+        let (Some(bounds), true) = (self.bounds(from), renames) else { return };
+        let [read, write] = [bounds.read, bounds.write].map(|bound| self.substitute(bound, map));
+        self.set_bounds(to, crate::indexed_types::Bounds { read, write });
+    }
+
     /// What the alias or the generic type `id` instantiates stands for, one step down.
     pub fn expand_once(&mut self, id: TypeId) -> TypeId {
         let Type::Instance { generic, args } = self.get(id).clone() else { return id };
@@ -893,7 +984,7 @@ impl Interner {
         let (element, readonly) = match self.get(source).clone() {
             Type::Array { element, readonly } => (element, readonly),
             Type::Tuple { elements, readonly, .. } => (self.union(&elements), readonly),
-            Type::String | Type::StringLiteral(_) => {
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => {
                 let string = self.values.string?;
                 return self.member_of(string, name);
             }
@@ -953,6 +1044,32 @@ impl Interner {
         self.bounds.get(&id).copied()
     }
 
+    /// The function type `earlier` with the call signatures of `later` after its own.
+    pub fn with_call(&mut self, earlier: TypeId, later: TypeId) -> TypeId {
+        let (Type::Object { properties, calls }, Type::Object { calls: more, .. }) =
+            (self.get(earlier), self.get(later))
+        else {
+            return earlier;
+        };
+        let calls = calls.iter().chain(more).cloned().collect();
+        let properties = properties.clone();
+        self.intern(Type::Object { properties, calls })
+    }
+
+    /// Records the class that `class` extends.
+    pub fn set_class_base(&mut self, class: u32, base: Option<u32>) {
+        self.class_bases.extend(base.map(|base| (class, base)));
+    }
+
+    /// Whether the class whose number has the bits `class` extends `ancestor`.
+    #[must_use]
+    pub fn derives(&self, class: u64, ancestor: u32) -> bool {
+        let first = self.class_bases.keys().copied().find(|id| f64::from(*id).to_bits() == class);
+        // A class that extends itself, an error of its own, would go round for ever.
+        let chain = std::iter::successors(first, |class| self.class_bases.get(class).copied());
+        chain.take(self.class_bases.len() + 1).any(|class| class == ancestor)
+    }
+
     /// Records what is known of the indexed access type `id`.
     pub fn set_bounds(&mut self, id: TypeId, bounds: crate::indexed_types::Bounds) {
         self.bounds.insert(id, bounds);
@@ -969,6 +1086,22 @@ impl Interner {
         let added: Vec<Signature> = calls_of(self, other).into_iter().filter(|call| !calls.contains(call)).collect();
         calls.extend(added);
         self.intern(Type::Object { properties: Vec::new(), calls })
+    }
+
+    /// The type that type parameter `param` is when nothing gives it one, if its declaration has it.
+    #[must_use]
+    pub fn type_default(&self, param: u32) -> Option<TypeId> {
+        self.defaults.get(&param).copied()
+    }
+
+    /// Records the default of type parameter `param`.
+    pub fn set_type_default(&mut self, param: u32, default: TypeId) {
+        self.defaults.insert(param, default);
+    }
+
+    /// Takes the default of type parameter `param` away.
+    pub(crate) fn forget_type_default(&mut self, param: u32) {
+        self.defaults.remove(&param);
     }
 
     /// The constraint of type parameter `param`, if it has one.
@@ -1022,6 +1155,7 @@ impl Interner {
                 let args = args.into_iter().map(|a| self.substitute(a, map)).collect();
                 self.intern(Type::Instance { generic, args })
             }
+            Type::Template { texts, parts } => self.substitute_template(&texts, &parts, map),
             Type::Utility { name, args } => {
                 let args = args.into_iter().map(|a| self.substitute(a, map)).collect();
                 self.intern(Type::Utility { name, args })
@@ -1032,6 +1166,7 @@ impl Interner {
         self.carry_origin(id, result, map);
         self.carry_opened(id, result, map);
         self.instances.insert(key, result);
+        self.carry_bounds(id, result, map);
         result
     }
 
@@ -1063,10 +1198,13 @@ impl Interner {
     }
 
     /// The new names of the type parameters of `signature` that a type of `map` names, since under its own name such a
-    /// type would be read as the signature's parameter, and of those whose constraint `map` changes.
+    /// type would be read as the signature's parameter, and of those whose constraint or default `map` changes.
     fn renamings(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Substitution {
         let replaced: Vec<u32> = map.iter().map(|(param, _)| *param).collect();
-        let changes = |p: u32| self.constraint(p).is_some_and(|c| self.mentions_any(c, &replaced));
+        let changes = |p: u32| {
+            let declared = self.constraint(p).into_iter().chain(self.type_default(p));
+            declared.into_iter().any(|ty| self.mentions_any(ty, &replaced))
+        };
         let captured: Vec<u32> = signature
             .type_params
             .iter()
@@ -1081,15 +1219,29 @@ impl Interner {
             self.renamings.insert(key, fresh);
             let ty = self.intern(Type::Param(fresh));
             renamings.push((param, ty));
-            if known.is_none()
-                && let Some(constraint) = self.constraint(param)
-            {
-                let whole: Substitution = map.iter().chain(&renamings).copied().collect();
+            if known.is_some() {
+                continue;
+            }
+            let whole: Substitution = map.iter().chain(&renamings).copied().collect();
+            if let Some(constraint) = self.constraint(param) {
                 let constraint = self.substitute(constraint, &whole);
                 self.set_constraint(fresh, constraint);
             }
+            if let Some(default) = self.type_default(param) {
+                let default = self.substitute(default, &whole);
+                self.set_type_default(fresh, default);
+            }
         }
         renamings
+    }
+
+    /// `param` as if it had no constraint: always the same type for the same parameter.
+    pub(crate) fn bare_param(&mut self, param: u32) -> TypeId {
+        let key = (param, Vec::new());
+        let known = self.renamings.get(&key).copied();
+        let bare = known.unwrap_or_else(|| self.renamed_param(param));
+        self.renamings.insert(key, bare);
+        self.intern(Type::Param(bare))
     }
 
     /// Another type parameter with the declaration of `param`.
@@ -1099,6 +1251,9 @@ impl Interner {
         let (named, ty) = (self.intern(Type::Param(param)), self.intern(Type::Param(fresh)));
         if let Some(name) = self.names.get(&named).cloned() {
             self.names.insert(ty, name);
+        }
+        if let Some(default) = self.type_default(param) {
+            self.set_type_default(fresh, default);
         }
         fresh
     }
@@ -1163,9 +1318,6 @@ impl Interner {
             return format!("keyof {}", shown.join(", "));
         }
         let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, depth)).collect();
-        if name.starts_with(crate::mapped_types::MAPPED) {
-            return crate::mapped_types::display(name, &shown);
-        }
         format!("{name}<{}>", shown.join(", "))
     }
 
@@ -1178,6 +1330,10 @@ impl Interner {
             Type::BooleanLiteral(value) => value.to_string(),
             Type::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
             Type::StringLiteral(text) => format!("\"{text}\""),
+            Type::Template { texts, parts } => self.display_template(texts, parts),
+            Type::Utility { name, .. } if crate::waiting_places::waits_at_place(name) => {
+                self.names.get(&id).cloned().unwrap_or_else(|| "...".to_owned())
+            }
             Type::Utility { name, args } => self.display_utility(name, args, next),
             // An interface, an alias or a class is written by its name, as the official compiler writes it.
             Type::Object { properties, calls } => {
@@ -1186,11 +1342,7 @@ impl Interner {
             Type::Class(_) => self.names.get(&id).cloned().unwrap_or_else(|| "typeof class".to_owned()),
             Type::Param(_) => self.names.get(&id).cloned().unwrap_or_else(|| "T".to_owned()),
             Type::EnumMember { name, .. } => self.names.get(&id).cloned().unwrap_or_else(|| name.clone()),
-            Type::Instance { generic, args } if args.is_empty() => self.generics[*generic as usize].name.clone(),
-            Type::Instance { generic, args } => {
-                let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, next)).collect();
-                format!("{}<{}>", self.generics[*generic as usize].name, shown.join(", "))
-            }
+            Type::Instance { generic, args } => self.display_instance(*generic, args, next),
             Type::Array { element, readonly } => {
                 let prefix = if *readonly { "readonly " } else { "" };
                 format!("{prefix}{}[]", self.display_operand(*element, next))
@@ -1223,6 +1375,15 @@ impl Interner {
         }
     }
 
+    fn display_instance(&self, generic: u32, args: &[TypeId], depth: usize) -> String {
+        let name = &self.generics[generic as usize].name;
+        if args.is_empty() {
+            return name.clone();
+        }
+        let shown: Vec<String> = args.iter().map(|arg| self.display_at(*arg, depth)).collect();
+        format!("{name}<{}>", shown.join(", "))
+    }
+
     /// Where a member goes when a union is written out, as the official compiler (7.0) orders it: by kind (`void`,
     /// `string`, `number`, `bigint`, string literals, number literals, booleans, enum members, type parameters,
     /// named object types, anonymous ones), then by value or by name, then in the order the types were made.
@@ -1237,6 +1398,7 @@ impl Interner {
             Type::BigInt => named(4, String::new()),
             Type::Symbol => named(4, "symbol".to_owned()),
             Type::StringLiteral(text) => named(5, text.clone()),
+            Type::Template { .. } => named(5, self.display_at(id, 1)),
             Type::NumberLiteral(bits) => DisplayKey { rank: 6, value: ordered_bits(*bits), name: String::new(), id },
             Type::Boolean | Type::BooleanLiteral(false) => named(7, String::new()),
             Type::BooleanLiteral(true) => DisplayKey { rank: 7, value: 1, name: String::new(), id },
@@ -1296,11 +1458,13 @@ impl Interner {
         }
         let mut parts: Vec<String> = calls.iter().map(|c| self.display_signature(c, ": ", next)).collect();
         parts.extend(constructs.iter().map(|c| format!("new {}", self.display_signature(c, ": ", next))));
-        for (key, shown) in [(STRING_INDEX_KEY, "string"), (NUMBER_INDEX_KEY, "number")] {
-            for p in properties.iter().filter(|p| p.name == key) {
-                parts.push(format!("[key: {shown}]: {}", self.display_at(p.ty, next)));
-            }
-        }
+        let mut indexes: Vec<_> = properties.iter().filter_map(|p| Some((Self::index_type(&p.name)?, p.ty))).collect();
+        indexes.sort_unstable();
+        parts.extend(
+            indexes
+                .into_iter()
+                .map(|(key, ty)| format!("[key: {}]: {}", self.display_at(key, next), self.display_at(ty, next))),
+        );
         for p in properties.iter().filter(|p| !is_signature_key(&p.name)) {
             let readonly = if p.readonly { "readonly " } else { "" };
             let optional = if p.optional { "?" } else { "" };

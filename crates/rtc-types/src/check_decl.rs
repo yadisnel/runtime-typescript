@@ -126,6 +126,7 @@ impl Checker {
         self.check_unfit_arguments(waiting);
         let settled = first..self.diagnostics.len();
         self.building_types = building;
+        self.bound_met();
         self.check_circular_aliases(items);
         for item in items {
             match item {
@@ -236,6 +237,7 @@ impl Checker {
         build(self);
         self.diagnostics.truncate(reported);
         self.building_types = building;
+        self.bound_met();
     }
 
     /// The type parameters and the span of the name of a declaration whose references stay instances until something
@@ -866,7 +868,7 @@ impl Checker {
         match self.types.get(iterated).clone() {
             Type::Array { element, .. } => element,
             Type::Tuple { elements, .. } => self.types.union(&elements),
-            Type::String | Type::StringLiteral(_) => well_known::STRING,
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => well_known::STRING,
             Type::Union(members) => {
                 let elements: Vec<TypeId> = members.iter().map(|m| self.element_of(*m)).collect();
                 self.types.union(&elements)
@@ -894,9 +896,7 @@ impl Checker {
         let rest = &context.params[rest_index];
         let expanded = self.types.expand(rest.ty);
         let ty = match self.types.get(expanded).clone() {
-            Type::Tuple { elements, shape, .. } => shape
-                .position(elements.len(), index - rest_index)
-                .map_or(well_known::UNDEFINED, |position| elements[position]),
+            Type::Tuple { elements, shape, .. } => elements[shape.position(elements.len(), index - rest_index)?],
             _ => self.element_of(rest.ty),
         };
         Some(Parameter { ty, optional: true, rest: false, ..rest.clone() })
@@ -1004,6 +1004,7 @@ impl Checker {
                 self.with_type_params(interface.type_params.as_deref(), |c| {
                     c.check_interface_heritage(interface);
                     c.check_redeclared_properties(interface);
+                    c.check_array_interface(interface);
                 });
             }
             Decl::Class(class) => {
@@ -1064,7 +1065,9 @@ impl Checker {
                     self.symbols[symbol].ty = self.with_expandos(symbol, ty);
                 }
             }
-            DefaultDecl::TsInterfaceDecl(_) => {}
+            DefaultDecl::TsInterfaceDecl(interface) => {
+                self.with_type_params(interface.type_params.as_deref(), |c| c.check_array_interface(interface));
+            }
         }
     }
 
@@ -1694,8 +1697,11 @@ impl Checker {
             return ty;
         }
         if has_context {
-            self.check_against(&assign.right, ty, assign.right.span(), false);
-            return ty;
+            // The default takes the place of `undefined`, unless it may be `undefined` itself.
+            let given = self.check_against(&assign.right, ty, assign.left.span(), false);
+            let is_object = matches!(crate::flow::unparenthesized(&assign.right), rtc_swc::ast::Expr::Object(_));
+            let stays = !is_object && self.types.members(given).contains(&well_known::UNDEFINED);
+            return if stays { ty } else { self.types.without_undefined(ty) };
         }
         self.default_value(&assign.left, &assign.right)
     }

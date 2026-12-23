@@ -62,6 +62,16 @@ impl FunctionCx<'_, '_> {
         Ok(self.call_op(Op::Call { function: name, args }, Type::I32))
     }
 
+    /// The environment of a closure, the same for two that are the same function; null when it has none.
+    pub fn function_environment(&mut self, closure: Value, span: Span) -> Lower<Value> {
+        let name = self.cx.over_functions(("@function_environment", 1, Type::Ptr), span, |f, params| {
+            let (_, environment) = f.identity(params[0]);
+            f.return_value(environment, span)
+        })?;
+        let args = vec![self.cast(closure, &any_closure())];
+        Ok(self.call_op(Op::Call { function: name, args }, Type::Ptr))
+    }
+
     /// The address of the code of the function that `closure` is, and its environment.
     fn identity(&mut self, closure: Value) -> (Value, Value) {
         let adapter = self.cx.adapter_env();

@@ -1,0 +1,237 @@
+module "part.ts"
+file "part.ts"
+shape 0 "@object.0" { #store: ptr, #place: f64 }
+shape 1 "@object.1" { #size: f64 }
+global 0 @part.ts#Part.@ready: i1
+declare @store.ts#Store.slice(struct<1>, f64) -> ptr
+declare @store.ts#Store.@get.size(struct<1>) -> f64
+
+fn @part.ts#Part.@constructor(v0: struct<0>, v1: ptr, v2: f64) -> void span(part.ts:2:8) {
+    local store v1
+    local place v2
+    local this v0
+block0:
+    v3 = fconst.f64 0.0 span(6:31)
+    v4 = cast.struct<1> v1 span(6:19)
+    v5 = call @store.ts#Store.slice(v4, v3)
+    store_field.barrier v0, 0, v5 span(6:5)
+    store_field v0, 1, v2 span(7:5)
+    return span(2:8)
+}
+
+fn @part.ts#Part.@get.store(v0: struct<0>) -> ptr span(part.ts:9:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(9:31)
+    return v1 span(9:24)
+}
+
+fn @part.ts#Part.at(v0: struct<0>) -> f64 span(part.ts:10:3) {
+    local this v0
+block0:
+    v1 = call @part.ts#Part.@get.store(v0) span(10:25)
+    v2 = cast.struct<1> v1
+    v3 = call @store.ts#Store.@get.size(v2)
+    v4 = load_field v0, 1 span(10:43)
+    v5 = fadd v3, v4 span(10:25)
+    return v5 span(10:18)
+}
+
+fn @part.ts#@init() -> void span(part.ts:1:1) {
+block0:
+    v0 = iconst.i1 1 span(2:8)
+    store_global 0, v0
+    return span(1:1)
+}
+module "store.ts"
+file "store.ts"
+shape 0 "@object.0" { #store: ptr, #place: f64 }
+shape 1 "@object.1" { #size: f64 }
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+global 0 extern @part.ts#Part.@ready: i1
+global 1 @store.ts#Store.@ready: i1
+declare @part.ts#Part.@constructor(struct<0>, ptr, f64) -> void
+runtime rt_tdz_fail(str) -> void safepoint
+
+fn @store.ts#Store.@static.isPart(v0: union<0>) -> i1 span(store.ts:6:3) {
+    local value v0
+block0:
+    v1 = load_global 0 span(6:51)
+    branch v1, block2, block1
+block1:
+    v2 = strconst "Part"
+    call_runtime rt_tdz_fail(v2)
+    unreachable
+block2:
+    v3 = union_tag v0
+    switch v3, block11 [0: block3, 1: block4, 2: block5, 3: block6, 4: block7, 5: block8, 6: block9, 7: block10]
+block3:
+    v4 = union_payload v0, 0
+    v5 = iconst.i1 0
+    jump block12(v5)
+block4:
+    v6 = union_payload v0, 1
+    v7 = iconst.i1 0
+    jump block12(v7)
+block5:
+    v8 = union_payload v0, 2
+    v9 = iconst.i1 0
+    jump block12(v9)
+block6:
+    v10 = union_payload v0, 3
+    v11 = iconst.i1 0
+    jump block12(v11)
+block7:
+    v12 = union_payload v0, 4
+    v13 = instance_of v12, struct<0>
+    jump block12(v13)
+block8:
+    v14 = union_payload v0, 5
+    v15 = iconst.i1 0
+    jump block12(v15)
+block9:
+    v16 = union_payload v0, 6
+    v17 = iconst.i1 0
+    jump block12(v17)
+block10:
+    v18 = iconst.i1 0
+    jump block12(v18)
+block11:
+    v19 = iconst.i1 0
+    jump block12(v19)
+block12(v20: i1):
+    return v20 span(6:44)
+}
+
+fn @store.ts#Store.@constructor(v0: struct<1>, v1: f64) -> void span(store.ts:2:8) {
+    local size v1
+    local this v0
+block0:
+    store_field v0, 0, v1 span(4:31)
+    return span(2:8)
+}
+
+fn @store.ts#Store.@get.size(v0: struct<1>) -> f64 span(store.ts:5:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(5:31)
+    return v1 span(5:24)
+}
+
+fn @store.ts#Store.slice(v0: struct<1>, v1: f64) -> ptr span(store.ts:7:3) {
+    local start v1
+    local this v0
+block0:
+    v2 = alloc_arena struct<1> span(7:40)
+    v3 = load_field v0, 0 span(7:50)
+    v4 = fsub v3, v1
+    call @store.ts#Store.@constructor(v2, v4) span(7:40)
+    v5 = cast.ptr v2
+    return v5 span(7:33)
+}
+
+fn @store.ts#Store.first(v0: struct<1>) -> ptr span(store.ts:8:3) {
+    local this v0
+block0:
+    v1 = load_global 0 span(8:26)
+    branch v1, block2, block1
+block1:
+    v2 = strconst "Part"
+    call_runtime rt_tdz_fail(v2)
+    unreachable
+block2:
+    v3 = alloc_arena struct<0>
+    v4 = cast.ptr v0 span(8:35)
+    v5 = fconst.f64 0.0 span(8:41)
+    call @part.ts#Part.@constructor(v3, v4, v5) span(8:26)
+    v6 = cast.ptr v3
+    return v6 span(8:19)
+}
+
+fn @store.ts#@init() -> void span(store.ts:1:1) {
+block0:
+    v0 = iconst.i1 1 span(2:8)
+    store_global 1, v0
+    return span(1:1)
+}
+module "main.ts"
+file "main.ts"
+shape 0 "@object.1" { #size: f64 }
+shape 1 "@object.0" { #store: ptr, #place: f64 }
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+global 0 extern @store.ts#Store.@ready: i1
+declare @store.ts#Store.@constructor(struct<0>, f64) -> void
+declare @store.ts#Store.slice(struct<0>, f64) -> ptr
+declare @store.ts#Store.@get.size(struct<0>) -> f64
+declare @store.ts#Store.first(struct<0>) -> ptr
+declare @part.ts#Part.at(struct<1>) -> f64
+declare @store.ts#Store.@static.isPart(union<0>) -> i1
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#run() -> str span(main.ts:2:8) {
+    local store v4
+block0:
+    v0 = load_global 0 span(3:17)
+    branch v0, block2, block1
+block1:
+    v1 = strconst "Store"
+    call_runtime rt_tdz_fail(v1)
+    unreachable
+block2:
+    v2 = alloc_stack struct<0>
+    v3 = fconst.f64 3.0 span(3:27)
+    call @store.ts#Store.@constructor(v2, v3) span(3:17)
+    v4 = cast.ptr v2
+    v5 = fconst.f64 1.0 span(4:25)
+    v6 = cast.struct<0> v4 span(4:13)
+    v7 = call @store.ts#Store.slice(v6, v5)
+    v8 = cast.struct<0> v7
+    v9 = call @store.ts#Store.@get.size(v8)
+    v10 = iconst.i32 10 span(4:10)
+    v11 = iconst.i8 1
+    v12 = call_runtime rt_number_to_string(v9, v10, v11)
+    v13 = strconst " "
+    v14 = iconst.i8 1
+    v15 = call_runtime rt_string_concat(v12, v13, v14)
+    v16 = cast.struct<0> v4 span(4:36)
+    v17 = call @store.ts#Store.first(v16)
+    v18 = cast.struct<1> v17
+    v19 = call @part.ts#Part.at(v18)
+    v20 = iconst.i32 10 span(4:10)
+    v21 = iconst.i8 1
+    v22 = call_runtime rt_number_to_string(v19, v20, v21)
+    v23 = iconst.i8 1
+    v24 = call_runtime rt_string_concat(v15, v22, v23)
+    v25 = strconst " "
+    v26 = iconst.i8 1
+    v27 = call_runtime rt_string_concat(v24, v25, v26)
+    v28 = load_global 0 span(4:58)
+    branch v28, block4, block3
+block3:
+    v29 = strconst "Store"
+    call_runtime rt_tdz_fail(v29)
+    unreachable
+block4:
+    v30 = cast.struct<0> v4 span(4:71)
+    v31 = call @store.ts#Store.first(v30)
+    v32 = make_union 0, 4, v31 span(4:58)
+    v33 = call @store.ts#Store.@static.isPart(v32)
+    branch v33, block6, block7 span(4:10)
+block5(v34: str):
+    v35 = iconst.i8 1
+    v36 = call_runtime rt_string_concat(v27, v34, v35)
+    return v36 span(4:3)
+block6:
+    v37 = strconst "true" span(4:10)
+    jump block5(v37)
+block7:
+    v38 = strconst "false"
+    jump block5(v38)
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    return
+}

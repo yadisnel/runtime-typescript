@@ -133,6 +133,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         class_shapes: HashMap::new(),
         env: Env::new(),
         made: HashSet::new(),
+        short_names: HashMap::new(),
         adapters: HashMap::new(),
         open_types: Vec::new(),
         holders: HashMap::new(),
@@ -217,10 +218,10 @@ impl ModuleCx<'_> {
         let Some(source) = Source::function(function) else { return Ok(()) };
         let shared = self.shared;
         let instances = shared.functions.get(&symbol).and_then(|id| shared.instances.functions.get(id));
-        let own = shared.functions.get(&symbol).map_or(0, |id| shared.model.functions[*id].type_params.len());
+        let id = shared.functions.get(&symbol).copied();
         for (env, name) in instances.into_iter().flatten() {
             self.runs_through(&source)?;
-            let ty = self.instantiated(self.program().symbols[symbol].ty, env, own);
+            let ty = self.instantiated(self.program().symbols[symbol].ty, env, id);
             self.env.clone_from(env);
             let done = functions::lower(self, name.clone(), &source, ty, None);
             self.env.clear();

@@ -80,7 +80,7 @@ fn a_list_without_a_rule_is_named() {
         ),
         (
             "a: number[]",
-            "const i: Iterable<number> = a; i[Symbol.iterator]();",
+            "const i: Iterable<number> = a; const own = i[Symbol.iterator]; void own;",
             "a member of an `Iterable` that may be a list",
         ),
         ("a: number[]", "const i: Iterable<number> = a; `${i}`;", "the primitive of an `Iterable` that may be a list"),
@@ -105,7 +105,7 @@ fn a_class_without_a_rule_is_named() {
     let cases = [
         ("class A { *m(): Generator<number> { yield 1; } }\nnew A().m();", "a generator"),
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
-        ("new WeakMap<object, number>();", "the global `WeakMap`"),
+        ("new SharedArrayBuffer(8);", "the global `SharedArrayBuffer`"),
         ("class List extends Array<number> {}\nnew List().length;", "a class that extends this value"),
     ];
     let mut wrong = Vec::new();

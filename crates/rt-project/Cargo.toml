@@ -20,6 +20,7 @@ rt-lint = { path = "../rt-lint" }
 rt-names = { path = "../rt-names" }
 rt-std-text = { path = "../rt-std-text" }
 rt-toml = { path = "../rt-toml" }
+rtc-analysis = { path = "../rtc-analysis" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-hints = { path = "../rtc-hints" }
 rtc-resolve = { path = "../rtc-resolve" }

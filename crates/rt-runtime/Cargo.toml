@@ -95,3 +95,8 @@ harness = false
 name = "memory"
 path = "tests/entry/memory.rs"
 harness = false
+
+[[test]]
+name = "turns"
+path = "tests/entry/turns.rs"
+harness = false

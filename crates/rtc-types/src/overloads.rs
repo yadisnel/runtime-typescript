@@ -31,7 +31,7 @@ pub(crate) struct Given<'a> {
 }
 
 /// Whether an argument is an array or an object literal, which each signature may read in its own way.
-fn is_literal(expr: &Expr) -> bool {
+pub(crate) fn is_literal(expr: &Expr) -> bool {
     matches!(crate::flow::unparenthesized(expr), Expr::Array(_) | Expr::Object(_))
 }
 
@@ -87,7 +87,9 @@ impl Checker {
         let candidates: Vec<(usize, &Signature)> = calls
             .iter()
             .enumerate()
-            .filter(|(_, s)| args.len() >= self.least_arguments(s) && s.max_args().is_none_or(|max| args.len() <= max))
+            .filter(|(_, s)| {
+                args.len() >= self.types.least_arguments(s) && s.max_args().is_none_or(|max| args.len() <= max)
+            })
             .filter(|(_, s)| type_args.is_empty() || takes(self, s))
             .collect();
         if let [(index, only)] = candidates.as_slice() {
@@ -278,11 +280,14 @@ impl Checker {
         }
     }
 
-    /// Gives the literal `expr`, which fits `expected`, the types that it asks for.
-    fn settle_literal(&mut self, expr: &Expr, expected: TypeId) {
+    /// Gives the literal `expr`, which fits `expected`, the types that it asks for, and says whether nothing in it is
+    /// wrong.
+    pub(crate) fn settle_literal(&mut self, expr: &Expr, expected: TypeId) -> bool {
         let reported = self.diagnostics.len();
         self.check_literal(expr, expected);
+        let is_right = self.diagnostics.len() == reported;
         self.diagnostics.truncate(reported);
+        is_right
     }
 
     /// Checks a literal against `expected`. The calls inside it leave the type arguments of the one around it as they were.

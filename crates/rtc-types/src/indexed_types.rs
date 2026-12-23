@@ -38,6 +38,14 @@ impl Checker {
         {
             return args[1];
         }
+        if let Some(ty) = self.mapped_at(object, index) {
+            return ty;
+        }
+        if let Type::Intersection(parts) = self.types.get(object).clone()
+            && self.types.waits(object)
+        {
+            return self.indexed_parts(&parts, index);
+        }
         if !self.types.waits(object) && !self.types.waits(index) {
             let found = self.properties_at(object, index);
             return if found.is_empty() { well_known::ERROR } else { self.types.union(&found) };
@@ -50,6 +58,25 @@ impl Checker {
             self.types.set_bounds(ty, bounds);
         }
         ty
+    }
+
+    /// `(A & B)[index]`, one of which waits for a type parameter: `A[index] & B[index]`. Of a part that may lack such a
+    /// key nothing is known, and no value is one of it for sure.
+    fn indexed_parts(&mut self, parts: &[TypeId], index: TypeId) -> TypeId {
+        let mut each = Vec::new();
+        for part in parts {
+            let keys = self.keyof(*part);
+            if keys != well_known::ERROR && self.assignable(index, keys) {
+                each.push(self.indexed_type(*part, index));
+            } else if self.types.waits(*part) || self.types.waits(index) {
+                let ty = self.types.intern(Type::Utility { name: INDEXED.to_owned(), args: vec![*part, index] });
+                if self.types.bounds(ty).is_none() {
+                    self.types.set_bounds(ty, Bounds { read: well_known::UNKNOWN, write: well_known::NEVER });
+                }
+                each.push(ty);
+            }
+        }
+        if each.is_empty() { well_known::ERROR } else { self.types.intersect(&each) }
     }
 
     /// TS2536 for an index that may be no key of its object, when one of the two waits for a type parameter.
@@ -137,7 +164,7 @@ impl Checker {
 
     /// What is known of a type: the constraint of a type parameter, `unknown` without one, and the keys of the
     /// constraint for `keyof T`.
-    fn constraint_of(&mut self, ty: TypeId) -> TypeId {
+    pub(crate) fn constraint_of(&mut self, ty: TypeId) -> TypeId {
         let mut current = ty;
         for _ in 0..MAX_CONSTRAINTS {
             current = match self.types.get(current).clone() {
@@ -155,10 +182,12 @@ impl Checker {
                     let object = self.opened(object);
                     return self.keys_of(object);
                 }
-                Type::Utility { name, .. } if name == INDEXED => match self.types.bounds(current) {
-                    Some(bounds) => bounds.read,
-                    None => return well_known::ERROR,
-                },
+                Type::Utility { name, .. } if name == INDEXED || crate::waiting_places::waits_at_place(&name) => {
+                    match self.types.bounds(current) {
+                        Some(bounds) => bounds.read,
+                        None => return well_known::ERROR,
+                    }
+                }
                 _ => return self.opened(current),
             };
         }
@@ -212,6 +241,10 @@ impl Relations {
             ((INDEXED, &[object, index]), (INDEXED, &[into, at])) => vec![(object, into), (index, at)],
             // An object with more properties has more keys.
             ((KEYOF, &[object]), (KEYOF, &[of])) => vec![(of, object)],
+            // The same conditional or mapped type of types that fit.
+            ((one, given), (other, wanted)) if one == other && crate::waiting_places::waits_at_place(one) => {
+                given.iter().copied().zip(wanted.iter().copied()).collect()
+            }
             _ => Vec::new(),
         };
         if !pairs.is_empty() && pairs.into_iter().all(|(from, to)| self.assignable(types, from, to)) {

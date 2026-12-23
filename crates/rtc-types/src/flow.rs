@@ -521,9 +521,7 @@ impl Checker {
         let holds = |member: &TypeId| {
             let Type::Object { properties, .. } = self.types.get(*member) else { return !present };
             let Some(own) = properties.iter().find(|p| p.name == key) else { return !present };
-            let is_filler =
-                own.optional && own.ty == well_known::UNDEFINED && self.declared.joined_literals.contains(member);
-            if present { !is_filler } else { own.optional }
+            if present { own.place != crate::intern::Place::Absent } else { own.optional }
         };
         self.types.members(ty).into_iter().filter(holds).collect()
     }
@@ -671,7 +669,7 @@ impl Checker {
     }
 
     /// The symbol of the property `member` once it is assigned: the one a condition gave it, or one of its own when
-    /// its type is a union, the only ones an assignment narrows.
+    /// its type is a union, the only ones an assignment narrows. An element of a list may be missing until then.
     pub(crate) fn assigned_path(&mut self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
         if let Some(symbol) = self.narrowed_path(member) {
             return Some(symbol);
@@ -962,7 +960,7 @@ const ALL_TAGS: [&str; 8] = ["string", "number", "boolean", "bigint", "symbol", 
 
 fn typeof_tag(ty: &Type) -> &'static str {
     match ty {
-        Type::String | Type::StringLiteral(_) => "string",
+        Type::String | Type::Template { .. } | Type::StringLiteral(_) => "string",
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => "number",
         Type::Boolean | Type::BooleanLiteral(_) => "boolean",
         Type::BigInt => "bigint",

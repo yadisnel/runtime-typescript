@@ -176,11 +176,17 @@ impl FunctionCx<'_, '_> {
 
     /// The whole part of a `number`: 0 for a NaN, and the nearest `i64` for one out of its range.
     pub fn whole(&mut self, value: Value) -> Value {
+        if let Some(whole) = self.body.whole_of(value) {
+            return whole;
+        }
+        if let Some(whole) = self.whole_constant(value) {
+            return self.int(Type::I64, whole);
+        }
         self.body.emit(Op::Convert { op: ConvertOp::Ftosi, ty: Type::I64, arg: value }, Type::I64)
     }
 
     /// `at`, a `number`, as an integer, and whether it is one.
-    fn exact_index(&mut self, at: Value) -> (Value, Value) {
+    pub fn exact_index(&mut self, at: Value) -> (Value, Value) {
         let int = self.whole(at);
         let back = self.as_number(int);
         (int, self.float(FloatCond::Eq, back, at))
@@ -205,8 +211,14 @@ impl FunctionCx<'_, '_> {
         let ty = self.cx.union(&[element.clone(), Type::Undefined]);
         let (join, out) = self.join(ty.clone());
         let (whole, held, missing) = (self.body.block(), self.body.block(), self.body.block());
-        let (int, exact) = self.exact_index(at);
-        self.body.branch(exact, whole, missing);
+        let int = if let Some(int) = self.body.whole_of(at) {
+            self.body.jump(whole);
+            int
+        } else {
+            let (int, exact) = self.exact_index(at);
+            self.body.branch(exact, whole, missing);
+            int
+        };
         self.body.go_to(whole);
         // Unsigned, a negative index is above any length.
         let below = self.compare(IntCond::Ult, int, length);

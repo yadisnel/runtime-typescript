@@ -16,6 +16,7 @@ pub mod inline;
 pub mod inspect;
 pub mod int_infer;
 pub mod layout;
+pub mod matching;
 pub mod model;
 pub mod mono;
 pub mod natives;
@@ -25,6 +26,7 @@ pub mod reach;
 pub mod repr;
 pub mod shapes;
 pub mod subst;
+pub mod templates;
 pub mod uses;
 
 use std::collections::BTreeSet;
@@ -114,6 +116,9 @@ fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono) -> Shapes {
         }
         for rest in &model.uses[instance.function].rests {
             shapes.of_rest(model, &mut mono.types, *rest, &instance.env);
+        }
+        for call in &model.uses[instance.function].calls {
+            shapes.of_record(model, &mut mono.types, call, &instance.env);
         }
     }
     for (file, literal, object) in model.binding_uses.values().flat_map(|u| &u.objects) {

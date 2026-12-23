@@ -112,6 +112,30 @@ impl Relations {
 }
 
 impl Interner {
+    /// Whether `generic` has a function whose parameters are those that a type parameter lists, `(...args: T) => void`: one
+    /// that takes fewer arguments fits, which the variance of `T` does not tell.
+    pub(crate) fn lists_parameters(&self, generic: u32) -> bool {
+        let mut seen = std::collections::HashSet::new();
+        let mut pending = vec![self.generic_body(generic)];
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            let lists = |call: &crate::intern::Signature| {
+                call.params.last().is_some_and(|p| p.rest && matches!(self.get(p.ty), Type::Param(_)))
+            };
+            match self.get(current) {
+                Type::Object { calls, .. } if calls.iter().any(lists) => return true,
+                Type::Instance { generic, args } if !args.is_empty() => {
+                    pending.extend(args);
+                    pending.push(self.generic_body(*generic));
+                }
+                _ => self.push_parts(current, &mut pending),
+            }
+        }
+        false
+    }
+
     /// Whether a type worked out from its arguments (`Partial<T>`) or not known at all is in the body of `generic` or in
     /// those of the generics it names.
     fn has_worked_out_type(&self, generic: u32) -> bool {

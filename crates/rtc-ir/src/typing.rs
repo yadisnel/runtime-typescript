@@ -77,6 +77,7 @@ impl<'a> Typing<'a> {
             }
             Op::Strconst(_) => Ok(Type::Str),
             Op::Bigconst(_) => Ok(Type::BigInt),
+            Op::Bytesconst(_) => Ok(Type::Ptr),
             Op::Null => Ok(Type::Null),
             Op::Undefined => Ok(Type::Undefined),
             Op::Int { args, .. } => {
@@ -335,6 +336,10 @@ impl<'a> Typing<'a> {
     fn promise(&self, op: &Op) -> Typed<Type> {
         match op {
             Op::PromiseNew { ty, .. } => return Ok(Type::promise(ty.clone())),
+            Op::PromiseOwn => {
+                self.in_async()?;
+                return Ok(self.function.ret.clone());
+            }
             Op::PromiseOf { promise, .. } => return self.promised(*promise).map(|_| Type::I1),
             Op::PromiseResolve { promise, value } => {
                 let expected = self.promised(*promise)?;

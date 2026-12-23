@@ -30,7 +30,7 @@ block2:
     branch v10, block13, block14
 block3:
     v11 = union_payload v1, 0
-    v12 = ftosi.i64 v6
+    v12 = iconst.i64 0
     v13 = sitof.f64 v12
     v14 = fcmp.eq v13, v6
     v15 = array_len v5
@@ -76,7 +76,7 @@ block15:
     unreachable
 block16:
     v27 = union_payload v1, 1
-    v28 = ftosi.i64 v23
+    v28 = iconst.i64 0
     v29 = sitof.f64 v28
     v30 = fcmp.eq v29, v23
     v31 = array_len v22
@@ -112,7 +112,7 @@ block26:
     v40 = union_payload v0, 0
     v41 = fconst.f64 0.0
     v42 = array_len v40
-    v43 = ftosi.i64 v41
+    v43 = iconst.i64 0
     v44 = sitof.f64 v43
     v45 = fcmp.eq v44, v41
     branch v45, block29, block31
@@ -141,7 +141,7 @@ block33:
     v56 = union_payload v0, 1
     v57 = fconst.f64 0.0
     v58 = array_len v56
-    v59 = ftosi.i64 v57
+    v59 = iconst.i64 0
     v60 = sitof.f64 v59
     v61 = fcmp.eq v60, v57
     branch v61, block36, block38
@@ -209,7 +209,10 @@ block52:
     v91 = union_payload v85, 1
     jump block53(v91)
 block53(v92: str):
-    return v92 span(4:3)
+    v93 = strconst ""
+    v94 = iconst.i8 1
+    v95 = call_runtime rt_string_concat(v92, v93, v94)
+    return v95 span(4:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:7:8) {

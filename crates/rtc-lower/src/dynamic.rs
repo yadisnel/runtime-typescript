@@ -74,6 +74,8 @@ pub(crate) const OF_EVERY_ARRAY: [&str; 40] = [
     "[Symbol.iterator]",
     "[Symbol.unscopables]",
 ];
+/// The members that every function has (ECMA-262 §20.2.3 and §20.2.4).
+const OF_EVERY_FUNCTION: [&str; 7] = ["length", "name", "apply", "bind", "call", "arguments", "caller"];
 
 /// The key on the left of `in`.
 enum Key {
@@ -201,6 +203,42 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The property `key` of `object` as a `ty` when `JSON.parse` made it, `undefined` when it has none, and what `known`
+    /// gives for any other object.
+    pub fn dynamic_or(
+        &mut self,
+        object: Value,
+        key: Value,
+        (ty, span): (&Type, Span),
+        known: impl FnOnce(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let (join, out) = self.join(ty.clone());
+        let (made, other) = (self.body.block(), self.body.block());
+        let (held, missing) = (self.body.block(), self.body.block());
+        let at = self.dynamic_place(object, key);
+        let not_dynamic = self.int(Type::I64, NOT_DYNAMIC);
+        let is_other = self.compare(IntCond::Eq, at, not_dynamic);
+        self.body.branch(is_other, other, made);
+        self.body.go_to(made);
+        let zero = self.int(Type::I64, 0);
+        let is_held = self.compare(IntCond::Sge, at, zero);
+        self.body.branch(is_held, held, missing);
+        self.body.go_to(held);
+        let (values, unknown) = (self.dynamic_values(object), self.cx.unknown());
+        let value = self.element(values, at, &unknown);
+        let value = self.fitted_back(value, ty, span)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(missing);
+        let undefined = self.undefined();
+        let undefined = self.convert(undefined, ty, span)?;
+        self.body.jump_with(join, undefined);
+        self.body.go_to(other);
+        let value = known(self)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
     /// Returns the property `key` of `object` when `JSON.parse` made it, as an `unknown`. The code goes on for any other.
     pub fn return_dynamic(&mut self, object: Value, key: Value, span: Span) -> Lower<()> {
         let (made, other) = (self.body.block(), self.body.block());
@@ -260,7 +298,8 @@ impl FunctionCx<'_, '_> {
     fn has_key(&mut self, object: Value, key: &Key, of: (&[TypeId], Span)) -> Lower<Value> {
         match self.ty(object) {
             Type::Union(_) => self.per_member(object, &Type::I1, |f, inner, member| {
-                if member.is_object() { f.has_key(inner, key, of).map(Some) } else { Ok(None) }
+                let has_keys = member.is_object() || matches!(member, Type::Closure(_));
+                if has_keys { f.has_key(inner, key, of).map(Some) } else { Ok(None) }
             }),
             Type::Array(_) => {
                 let length = self.length(object);
@@ -272,6 +311,7 @@ impl FunctionCx<'_, '_> {
                 self.has_index(size, key, of.1)
             }
             Type::Struct(_) | Type::Ptr => self.object_has_key(object, key, of),
+            Type::Closure(_) => Ok(self.function_has_key(key)),
             ty => self.fail(of.1, format!("`in` on a value of type {ty}")),
         }
     }
@@ -283,6 +323,17 @@ impl FunctionCx<'_, '_> {
             Key::Text(text) => Some(*text),
             Key::Symbol(_) => None,
         }
+    }
+
+    /// Whether a function has `key`: the members of every function and those of every object.
+    fn function_has_key(&mut self, key: &Key) -> Value {
+        let (join, out) = self.join(Type::I1);
+        self.known_keys(key, &OF_EVERY_FUNCTION, join);
+        self.known_keys(key, &OF_EVERY_OBJECT, join);
+        let none = self.boolean(false);
+        self.body.jump_with(join, none);
+        self.body.go_to(join);
+        out
     }
 
     /// Whether `key` is `name`; none when the program writes another one.

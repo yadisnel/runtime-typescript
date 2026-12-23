@@ -6,14 +6,18 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_swc::ast::{ClassMember, Expr, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
+use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Interner, Place, Property, Type, TypeId, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
-use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Node, key_name};
+use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Named, Node, key_name};
+use crate::mono::given;
+use crate::natives::RECORD_OF;
 use crate::repr::Repr;
 use crate::subst::{Env, apply, open};
+use crate::uses::CallSite;
 
 /// The index of a shape in [`Shapes::shapes`].
 pub type ShapeId = usize;
@@ -72,6 +76,8 @@ pub struct Shapes {
     pub literals: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
     /// The shape of what each rest of an object pattern makes, by the node of the rest.
     pub rests: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
+    /// The shape of what each call of [`RECORD_OF`] makes.
+    pub records: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
     by_fields: HashMap<ShapeKey, ShapeId>,
 }
 
@@ -158,6 +164,19 @@ impl Shapes {
         let ty = apply(types, ty, env);
         if let Some(id) = self.of_type(types, ty) {
             self.rests.insert((Node::new(file, rest.span), env.iter().map(|(_, ty)| *ty).collect()), id);
+        }
+    }
+
+    /// The shape of the object that `call` makes, when it is one of [`RECORD_OF`]: the one of its type argument.
+    pub fn of_record(&mut self, model: &Model<'_>, types: &mut Interner, call: &CallSite<'_>, env: &Env) {
+        let named = call.callee().and_then(|callee| model.named(call.node.file, callee));
+        if !matches!(named, Some(Named::Native(name)) if name == RECORD_OF) {
+            return;
+        }
+        let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
+        let made = given(model, types, (call.node.file, span), env).first().copied();
+        if let Some(id) = made.and_then(|ty| self.of_type(types, ty)) {
+            self.records.insert((call.node, env.iter().map(|(_, ty)| *ty).collect()), id);
         }
     }
 

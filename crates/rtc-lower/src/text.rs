@@ -108,9 +108,23 @@ impl FunctionCx<'_, '_> {
     }
 
     fn joined(&mut self, parts: Value, region: i64) -> Value {
-        let (comma, region) = (self.string(","), self.int(Type::I8, region));
+        self.joined_with(",", parts, region)
+    }
+
+    /// The texts one after another, in a string of `region`.
+    pub fn joined_texts(&mut self, texts: Vec<Value>, region: i64) -> Value {
+        let size = self.int(Type::I64, i64::from(index(texts.len())));
+        let parts = self.new_array(&Type::Str, size, Region::Both);
+        for text in texts {
+            self.push(parts, text);
+        }
+        self.joined_with("", parts, region)
+    }
+
+    fn joined_with(&mut self, separator: &str, parts: Value, region: i64) -> Value {
+        let (separator, region) = (self.string(separator), self.int(Type::I8, region));
         let parts = self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: parts }, Type::Ptr);
-        self.call_runtime("rt_string_join", vec![parts, comma, region])
+        self.call_runtime("rt_string_join", vec![parts, separator, region])
     }
 
     fn text_of_array(
@@ -136,7 +150,7 @@ impl FunctionCx<'_, '_> {
         let native = types.iter().any(|ty| !self.cx.natives_in(*ty).is_empty());
         if name[0].contains("ptr") || native {
             // The objects of two interfaces have one type here, and so do the integers with a sign and without.
-            name.extend(types.iter().map(|ty| format!("{ty:?}")));
+            name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
         }
         let name = name.join(".");
         if self.cx.made.insert(name.clone()) {
@@ -307,4 +321,9 @@ impl FunctionCx<'_, '_> {
         self.push(target, value);
         Ok(())
     }
+}
+
+/// Whether the text of a value of this type runs no code of the program.
+pub fn is_plain(ty: &Type) -> bool {
+    is_number(ty) || matches!(ty, Type::Str | Type::I1 | Type::BigInt | Type::Null | Type::Undefined)
 }
