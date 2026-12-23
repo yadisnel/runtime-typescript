@@ -1,0 +1,332 @@
+module "rt:errors.ts"
+file "rt:errors.ts"
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 2 "@error.RangeError" extends 0 vtable 2 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 3 "@object.3" extends 0 vtable 3 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, key: str }
+union 0 = str | undefined
+union 1 = ptr | undefined
+vtable 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 2 extends 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 3 extends 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+runtime rt_error_stack_limit() -> i32 nothrow
+runtime rt_error_set_stack_limit(i32) -> void nothrow
+runtime rt_error_capture(ptr) -> void safepoint nothrow
+runtime rt_error_stack(ptr) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() -> f64 span("rt:errors.ts":11:3) {
+block0:
+    v0 = call_runtime rt_error_stack_limit() span(12:12)
+    v1 = sitof.f64 v0
+    return v1 span(12:5)
+}
+
+fn @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v0: f64) -> void span("rt:errors.ts":14:3) {
+    local limit v0
+block0:
+    v1 = ftosi.i32 v0 span(15:5)
+    call_runtime rt_error_set_stack_limit(v1)
+    return span(14:3)
+}
+
+fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":10:8) {
+    local message v1
+    local options v2
+    local cause v13
+    local this v0
+block0:
+    v3 = strconst "Error" span(17:18)
+    store_field.barrier v0, 0, v3 span(10:8)
+    v4 = union_tag v1 span(22:20)
+    v5 = iconst.i32 1
+    v6 = icmp.eq v4, v5
+    branch v6, block1, block2
+block1:
+    v7 = strconst "" span(22:31)
+    jump block3(v7) span(22:20)
+block2:
+    v8 = union_payload v1, 0
+    jump block3(v8)
+block3(v9: str):
+    store_field.barrier v0, 1, v9 span(22:5)
+    v10 = union_tag v2 span(23:19)
+    v11 = iconst.i32 1
+    v12 = icmp.eq v10, v11
+    branch v12, block5, block6
+block4(v13: union<1>):
+    v14 = union_tag v13 span(24:9)
+    v15 = iconst.i32 1
+    v16 = icmp.eq v14, v15
+    v17 = bnot v16
+    branch v17, block7, block8 span(24:5)
+block5:
+    v18 = undefined span(23:19)
+    v19 = make_union 1, 1, v18
+    jump block4(v19)
+block6:
+    v20 = union_payload v2, 0
+    v21 = cast.struct<0> v20
+    v22 = load_field v21, 2
+    jump block4(v22)
+block7:
+    v23 = union_payload v13, 0 span(25:20)
+    v24 = make_union 1, 0, v23 span(25:7)
+    store_field.barrier v0, 2, v24
+    jump block9 span(24:5)
+block8:
+    jump block9
+block9:
+    v25 = cast.ptr v0 span(27:18)
+    call_runtime rt_error_capture(v25) span(27:5)
+    return span(10:8)
+}
+
+fn @"rt:errors.ts#Error.@get.stack"(v0: struct<0>) -> str span("rt:errors.ts":29:3) {
+    local this v0
+block0:
+    v1 = cast.ptr v0 span(30:20)
+    v2 = call_runtime rt_error_stack(v1) span(30:12)
+    return v2 span(30:5)
+}
+
+fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(33:9)
+    v2 = strconst "" span(33:23)
+    v3 = streq v1, v2 span(33:9)
+    branch v3, block1, block2 span(33:5)
+block1:
+    v4 = load_field v0, 1 span(34:14)
+    return v4 span(34:7)
+block2:
+    jump block3 span(33:5)
+block3:
+    v5 = load_field v0, 1 span(36:12)
+    v6 = strconst "" span(36:29)
+    v7 = streq v5, v6 span(36:12)
+    branch v7, block4, block5
+block4:
+    v8 = load_field v0, 0 span(36:34)
+    jump block6(v8) span(36:12)
+block5:
+    v9 = load_field v0, 0 span(36:49)
+    v10 = strconst ": " span(36:46)
+    v11 = iconst.i8 0
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    v13 = load_field v0, 1 span(36:63)
+    v14 = iconst.i8 0 span(36:46)
+    v15 = call_runtime rt_string_concat(v12, v13, v14)
+    jump block6(v15) span(36:12)
+block6(v16: str):
+    return v16 span(36:5)
+}
+
+fn @"rt:errors.ts#TypeError.@constructor"(v0: struct<1>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":39:8) {
+    local this v0
+block0:
+    v3 = cast.struct<0> v0
+    call @"rt:errors.ts#Error.@constructor"(v3, v1, v2)
+    v4 = strconst "TypeError" span(40:27)
+    store_field.barrier v0, 0, v4 span(39:8)
+    return
+}
+
+fn @"rt:errors.ts#RangeError.@constructor"(v0: struct<2>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":42:8) {
+    local this v0
+block0:
+    v3 = cast.struct<0> v0
+    call @"rt:errors.ts#Error.@constructor"(v3, v1, v2)
+    v4 = strconst "RangeError" span(43:27)
+    store_field.barrier v0, 0, v4 span(42:8)
+    return
+}
+
+fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
+block0:
+    return
+}
+module "main.ts"
+file "main.ts"
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
+shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
+shape 2 "@error.RangeError" extends 0 vtable 2 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
+shape 3 "@object.3" extends 0 vtable 3 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, key: str }
+union 0 = ptr | undefined
+union 1 = str | undefined
+vtable 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 2 extends 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 3 extends 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+declare @"rt:errors.ts#Error.@get.stack"(struct<0>) -> str
+declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
+declare @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() -> f64
+declare @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(f64) -> void
+declare @"rt:errors.ts#Error.@constructor"(struct<0>, union<1>, union<0>) -> void
+declare @"rt:errors.ts#TypeError.@constructor"(struct<1>, union<1>, union<0>) -> void
+declare @"rt:errors.ts#RangeError.@constructor"(struct<2>, union<1>, union<0>) -> void
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @main.ts#stackOf(v0: ptr) -> str span(main.ts:9:1) {
+    local error v0
+block0:
+    v1 = cast.struct<0> v0 span(10:10)
+    v2 = call @"rt:errors.ts#Error.@get.stack"(v1)
+    v3 = iconst.i1 0
+    branch v3, block1, block2
+block1:
+    v4 = strconst "none" span(10:25)
+    jump block3(v4) span(10:10)
+block2:
+    jump block3(v2)
+block3(v5: str):
+    return v5 span(10:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:13:8) {
+    local before v0
+    local plain v12
+    local typed v23
+    local empty v34
+    local limit v35
+    local added v39
+    local missing v46
+block0:
+    v0 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(14:18)
+    v1 = fconst.f64 0.0 span(15:27)
+    call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v1) span(15:3)
+    v2 = alloc_heap struct<0> span(16:25)
+    v3 = undefined
+    v4 = make_union 0, 1, v3
+    store_field.barrier v2, 2, v4
+    v5 = undefined
+    v6 = make_union 1, 1, v5
+    store_field.barrier v2, 3, v6
+    v7 = strconst "plain" span(16:35)
+    v8 = undefined span(16:25)
+    v9 = make_union 1, 0, v7
+    v10 = make_union 0, 1, v8
+    call @"rt:errors.ts#Error.@constructor"(v2, v9, v10)
+    v11 = cast.ptr v2
+    v12 = call @main.ts#stackOf(v11) span(16:17)
+    v13 = alloc_heap struct<1> span(17:25)
+    v14 = undefined
+    v15 = make_union 0, 1, v14
+    store_field.barrier v13, 2, v15
+    v16 = undefined
+    v17 = make_union 1, 1, v16
+    store_field.barrier v13, 3, v17
+    v18 = strconst "typed" span(17:39)
+    v19 = undefined span(17:25)
+    v20 = make_union 1, 0, v18
+    v21 = make_union 0, 1, v19
+    call @"rt:errors.ts#TypeError.@constructor"(v13, v20, v21)
+    v22 = cast.ptr v13
+    v23 = call @main.ts#stackOf(v22) span(17:17)
+    v24 = alloc_heap struct<2> span(18:25)
+    v25 = undefined
+    v26 = make_union 0, 1, v25
+    store_field.barrier v24, 2, v26
+    v27 = undefined
+    v28 = make_union 1, 1, v27
+    store_field.barrier v24, 3, v28
+    v29 = undefined
+    v30 = undefined
+    v31 = make_union 1, 1, v29
+    v32 = make_union 0, 1, v30
+    call @"rt:errors.ts#RangeError.@constructor"(v24, v31, v32)
+    v33 = cast.ptr v24
+    v34 = call @main.ts#stackOf(v33) span(18:17)
+    v35 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(19:17)
+    v36 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(20:3)
+    v37 = fconst.f64 5.0 span(20:28)
+    v38 = fadd v36, v37 span(20:3)
+    call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v38)
+    v39 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(21:17)
+    call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v0) span(22:3)
+    v40 = alloc_stack struct<3> span(23:19)
+    v41 = undefined
+    v42 = make_union 0, 1, v41
+    store_field v40, 2, v42
+    v43 = undefined
+    v44 = make_union 1, 1, v43
+    store_field v40, 3, v44
+    v45 = strconst "id" span(23:31)
+    call @main.ts#Missing.@constructor(v40, v45) span(23:19)
+    v46 = cast.ptr v40
+    v47 = strconst "|" span(24:10)
+    v48 = iconst.i8 1
+    v49 = call_runtime rt_string_concat(v12, v47, v48)
+    v50 = iconst.i8 1
+    v51 = call_runtime rt_string_concat(v49, v23, v50)
+    v52 = strconst "|"
+    v53 = iconst.i8 1
+    v54 = call_runtime rt_string_concat(v51, v52, v53)
+    v55 = iconst.i8 1
+    v56 = call_runtime rt_string_concat(v54, v34, v55)
+    v57 = strconst "|"
+    v58 = iconst.i8 1
+    v59 = call_runtime rt_string_concat(v56, v57, v58)
+    v60 = iconst.i32 10
+    v61 = iconst.i8 1
+    v62 = call_runtime rt_number_to_string(v35, v60, v61)
+    v63 = iconst.i8 1
+    v64 = call_runtime rt_string_concat(v59, v62, v63)
+    v65 = strconst "|"
+    v66 = iconst.i8 1
+    v67 = call_runtime rt_string_concat(v64, v65, v66)
+    v68 = iconst.i32 10
+    v69 = iconst.i8 1
+    v70 = call_runtime rt_number_to_string(v39, v68, v69)
+    v71 = iconst.i8 1
+    v72 = call_runtime rt_string_concat(v67, v70, v71)
+    v73 = strconst "|"
+    v74 = iconst.i8 1
+    v75 = call_runtime rt_string_concat(v72, v73, v74)
+    v76 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(24:58)
+    v77 = fcmp.eq v76, v0
+    branch v77, block2, block3 span(24:10)
+block1(v78: str):
+    v79 = iconst.i8 1
+    v80 = call_runtime rt_string_concat(v75, v78, v79)
+    v81 = strconst "|"
+    v82 = iconst.i8 1
+    v83 = call_runtime rt_string_concat(v80, v81, v82)
+    v84 = cast.struct<3> v46 span(24:94)
+    v85 = load_field v84, 0
+    v86 = iconst.i8 1 span(24:10)
+    v87 = call_runtime rt_string_concat(v83, v85, v86)
+    return v87 span(24:3)
+block2:
+    v88 = strconst "true" span(24:10)
+    jump block1(v88)
+block3:
+    v89 = strconst "false"
+    jump block1(v89)
+}
+
+fn @main.ts#Missing.@constructor(v0: struct<3>, v1: str) -> void span(main.ts:2:1) {
+    local key v1
+    local this v0
+block0:
+    v2 = strconst "no " span(4:11)
+    v3 = iconst.i8 1
+    v4 = call_runtime rt_string_concat(v2, v1, v3)
+    v5 = undefined span(4:5)
+    v6 = make_union 1, 0, v4
+    v7 = make_union 0, 1, v5
+    v8 = cast.struct<0> v0
+    call @"rt:errors.ts#Error.@constructor"(v8, v6, v7)
+    store_field.barrier v0, 5, v1
+    v9 = strconst "Missing" span(5:17)
+    store_field.barrier v0, 0, v9 span(5:5)
+    return span(2:1)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}
