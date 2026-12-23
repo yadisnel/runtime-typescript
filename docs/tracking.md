@@ -6,6 +6,33 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: numbers, plurals, lists, names and tags of `Intl` in the runtime (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. T035 to T037 also need dates, collation, segments and the TypeScript side |
+| Tests | `crates/rt-std-lang/tests/intl/` compares numbers, plurals, lists, relative times, names and the canonical form of tags with 27,300 results of Node 24.14; `research.md` of 019 says where rt differs and why |
+| Not checked | Linux, x86-64, coverage and the names that no test asks for |
+
+## 23-12-2026: symbols as values, `using` (019, 005, 010)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T020 and T021; 005 T001, T002 and T003; 010 T034 |
+| Tests | `symbol-values`, `symbol-keys`, `using-blocks` and `using-waits` in `crates/rtc-tests/std/` print what Node prints; `symbol-constants`, `instance-methods` and `using-members` in `crates/rtc-tests/types/m1/` have the errors of TypeScript 7.0.2; `symbol_values` and `the_error_of_a_disposal_keeps_the_one_it_takes_the_place_of` in `crates/rt-abi/tests/entry_points/` |
+| Not checked | Linux, x86-64 and coverage |
+
+A `symbol` is a type of the IR. The well-known symbols are in read-only memory. A symbol that only runs tell has no rule
+on the left of `in`.
+
+### Defects found and fixed in the cycle
+
+- `Object.keys`, `Object.values`, `Object.entries` and `JSON.stringify` gave the properties whose key is a symbol.
+- A constant that holds a symbol had the key of any other of the same name in another module. Imported with another name,
+  it had a key that no type declares.
+- `{ [KEY]: 5 }` did not compile when `KEY` holds a symbol of its own.
+- A method `[Symbol.asyncDispose]` that gives a `Promise<number>` was taken by `await using`, which TypeScript refuses.
+
 ## 23-12-2026: members of a value of several kinds (019)
 
 | Item | Result |
