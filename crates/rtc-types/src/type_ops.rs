@@ -8,10 +8,12 @@ use rtc_swc::ast::{
     TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType,
     TsMappedType, TsTplLitType, TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
 };
+use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, Settling};
 use crate::indexed_types::INDEXED;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::mapped_types::MAPPED;
 
 /// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
 pub(crate) const KEYOF: &str = "keyof";
@@ -67,6 +69,10 @@ impl Checker {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
                 self.types.intersect(&members)
             }
+            Type::Instance { generic, args } => {
+                let args = args.into_iter().map(|a| self.settle_at(a, next)).collect();
+                self.types.intern(Type::Instance { generic, args })
+            }
             Type::Array { element, readonly } => {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
@@ -93,6 +99,11 @@ impl Checker {
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
     /// worked out; the utility itself when that still names type parameters.
     pub(crate) fn apparent_utility(&mut self, ty: TypeId) -> TypeId {
+        if let Type::Utility { name, args } = self.types.get(ty).clone()
+            && name.starts_with(MAPPED)
+        {
+            return self.apparent_mapped(&name, &args);
+        }
         let map: Vec<(u32, TypeId)> = self
             .types
             .params_in(ty)
@@ -110,6 +121,7 @@ impl Checker {
             (INDEXED, [object, index]) => return Some(self.indexed_type(*object, *index)),
             (KEYOF, [object]) => return Some(self.keyof(*object)),
             (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
+            _ if name.starts_with(MAPPED) => return Some(self.mapped_type(name, args)),
             _ => {}
         }
         if args.contains(&well_known::ERROR) {
@@ -222,20 +234,26 @@ impl Checker {
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
         // An index signature, an array an interface extends or members left out give keys rt does not list.
         let written = |p: &Property| !crate::intern::is_signature_key(&p.name);
+        // Outside its class nothing names a private or a protected member.
+        let public = |p: &Property| written(p) && p.access == crate::intern::Access::Public;
         if properties.iter().any(|p| !written(p) && p.name != crate::inferred_members::CLASS) {
             return well_known::ERROR;
         }
         let names: Vec<TypeId> =
-            properties.into_iter().filter(written).map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
+            properties.into_iter().filter(public).map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
         self.types.union(&names)
     }
 
     /// `typeof name` in a type: the type of the value, or of its property for `typeof name.key`; the error type for
     /// a value not declared yet.
     pub(crate) fn type_query(&mut self, query: &TsTypeQuery) -> TypeId {
-        match &query.expr_name {
+        let ty = match &query.expr_name {
             TsTypeQueryExpr::TsEntityName(name) => self.entity_value(name),
             TsTypeQueryExpr::Import(import) => self.import_value(import),
+        };
+        match &query.type_args {
+            Some(written) => self.instantiated_query(ty, written),
+            None => ty,
         }
     }
 
@@ -291,7 +309,7 @@ impl Checker {
             (true, false) => (2531, 18047, "null"),
             (true, true) => (2533, 18049, "null' or 'undefined"),
         };
-        let at = rtc_swc::common::Spanned::span(written);
+        let at = written.span();
         match written {
             TsEntityName::Ident(name) => {
                 self.report_official(named, at, format!("'{}' is possibly '{what}'.", name.sym));
@@ -309,6 +327,9 @@ impl Checker {
         let object = self.resolve(&access.obj_type);
         let object = self.opened(object);
         let index = self.resolve(&access.index_type);
+        if self.check_shared_property(object, index, access.index_type.span()) {
+            return well_known::ERROR;
+        }
         self.check_index_type(object, index, access.span);
         self.indexed_type(object, index)
     }
@@ -327,11 +348,15 @@ impl Checker {
             }
             _ => None,
         };
+        if let Some(ty) = source.and_then(|source| self.mapped_over_keys(mapped, source)) {
+            return ty;
+        }
         let keys = self.resolve(constraint);
         if let Type::Param(_) = self.types.get(keys) {
             return self.mapped_over_parameter(mapped, keys);
         }
         if keys == well_known::ERROR || self.types.mentions_param(keys) {
+            self.check_mapped_template(mapped, keys);
             return well_known::ERROR;
         }
         let mut properties = Vec::new();
@@ -509,7 +534,7 @@ impl Checker {
         let message = format!(
             "Type '{shown}' is not assignable to type 'string | number | bigint | boolean | null | undefined'."
         );
-        let at = rtc_swc::common::Spanned::span(part);
+        let at = part.span();
         self.report_numbered(crate::codes::NOT_ASSIGNABLE, 2322, at, message);
     }
 
@@ -533,7 +558,7 @@ impl Checker {
 const MAX_TEMPLATE_TEXTS: usize = 100_000;
 
 /// A modifier of a mapped type applied to what the property had: `?` and `+?` set it, `-?` clears it.
-fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
+pub(crate) fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
     match modifier {
         Some(TruePlusMinus::True | TruePlusMinus::Plus) => true,
         Some(TruePlusMinus::Minus) => false,

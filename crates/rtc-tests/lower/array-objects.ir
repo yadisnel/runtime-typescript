@@ -5,6 +5,20 @@ fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/math.ts"
+file "rt:lang/math.ts"
+
+fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -112,57 +126,64 @@ fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
 block0:
     return
 }
+module "rt:lang/iterator.ts"
+file "rt:lang/iterator.ts"
+
+fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
+block0:
+    return
+}
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
 union 0 = f64 | undefined
 runtime rt_value_is_array(ptr) -> i8 nothrow
 
-fn @"rt:lang/array.ts#position"(v0: f64, v1: f64) -> f64 span("rt:lang/array.ts":19:1) {
+fn @"rt:lang/array.ts#position"(v0: f64, v1: f64) -> f64 span("rt:lang/array.ts":20:1) {
     local index v0
     local length v1
     local whole v3
 block0:
-    v2 = ftosi.i64 v0 span(20:17)
+    v2 = ftosi.i64 v0 span(21:17)
     v3 = sitof.f64 v2
-    v4 = fconst.f64 0.0 span(21:15)
-    v5 = fcmp.lt v3, v4 span(21:7)
-    branch v5, block1, block2 span(21:3)
+    v4 = fconst.f64 0.0 span(22:15)
+    v5 = fcmp.lt v3, v4 span(22:7)
+    branch v5, block1, block2 span(22:3)
 block1:
-    v6 = fadd v1, v3 span(22:12)
-    v7 = fconst.f64 0.0 span(22:29)
-    v8 = fcmp.gt v6, v7 span(22:12)
+    v6 = fadd v1, v3 span(23:12)
+    v7 = fconst.f64 0.0 span(23:29)
+    v8 = fcmp.gt v6, v7 span(23:12)
     branch v8, block4, block5
 block2:
-    jump block3 span(21:3)
+    jump block3 span(22:3)
 block3:
-    v9 = fcmp.lt v3, v1 span(24:10)
+    v9 = fcmp.lt v3, v1 span(25:10)
     branch v9, block7, block8
 block4:
-    v10 = fadd v1, v3 span(22:33)
-    jump block6(v10) span(22:12)
+    v10 = fadd v1, v3 span(23:33)
+    jump block6(v10) span(23:12)
 block5:
-    v11 = fconst.f64 0.0 span(22:50)
-    jump block6(v11) span(22:12)
+    v11 = fconst.f64 0.0 span(23:50)
+    jump block6(v11) span(23:12)
 block6(v12: f64):
-    return v12 span(22:5)
+    return v12 span(23:5)
 block7:
-    jump block9(v3) span(24:10)
+    jump block9(v3) span(25:10)
 block8:
     jump block9(v1)
 block9(v13: f64):
-    return v13 span(24:3)
+    return v13 span(25:3)
 }
 
-fn @"rt:lang/array.ts#isArray<object>"(v0: ptr) -> i1 span("rt:lang/array.ts":27:8) {
+fn @"rt:lang/array.ts#isArray<object>"(v0: ptr) -> i1 span("rt:lang/array.ts":28:8) {
     local value v0
 block0:
-    v1 = call_runtime rt_value_is_array(v0) span(28:10)
+    v1 = call_runtime rt_value_is_array(v0) span(29:10)
     v2 = iconst.i8 0
     v3 = icmp.ne v1, v2
-    return v3 span(28:3)
+    return v3 span(29:3)
 }
 
-fn @"rt:lang/array.ts#indexOf<object>"(v0: array<ptr>, v1: ptr, v2: union<0>) -> f64 span("rt:lang/array.ts":203:8) {
+fn @"rt:lang/array.ts#indexOf<object>"(v0: array<ptr>, v1: ptr, v2: union<0>) -> f64 span("rt:lang/array.ts":239:8) {
     local self v0
     local value v1
     local from v2
@@ -171,43 +192,43 @@ fn @"rt:lang/array.ts#indexOf<object>"(v0: array<ptr>, v1: ptr, v2: union<0>) ->
     local index v18
     local index v12
 block0:
-    v3 = array_len v0 span(204:18)
+    v3 = array_len v0 span(240:18)
     v4 = sitof.f64 v3
-    v5 = union_tag v2 span(205:20)
+    v5 = union_tag v2 span(241:20)
     v6 = iconst.i32 1
     v7 = icmp.eq v5, v6
     branch v7, block1, block2
 block1:
-    v8 = fconst.f64 0.0 span(205:41)
-    jump block3(v8) span(205:20)
+    v8 = fconst.f64 0.0 span(241:41)
+    jump block3(v8) span(241:20)
 block2:
-    v9 = union_payload v2, 0 span(205:54)
-    v10 = call @"rt:lang/array.ts#position"(v9, v4) span(205:45)
-    jump block3(v10) span(205:20)
+    v9 = union_payload v2, 0 span(241:54)
+    v10 = call @"rt:lang/array.ts#position"(v9, v4) span(241:45)
+    jump block3(v10) span(241:20)
 block3(v11: f64):
-    jump block4(v11) span(205:3)
+    jump block4(v11) span(241:3)
 block4(v12: f64):
-    v13 = fcmp.lt v12, v4 span(205:69)
-    branch v13, block5, block7 span(205:3)
+    v13 = fcmp.lt v12, v4 span(241:69)
+    branch v13, block5, block7 span(241:3)
 block5:
-    v14 = ftosi.i64 v12 span(206:9)
+    v14 = ftosi.i64 v12 span(242:9)
     v15 = load_elem v0, v14
     v16 = icmp.eq v15, v1
-    branch v16, block8, block9 span(206:5)
+    branch v16, block8, block9 span(242:5)
 block6:
-    v17 = fconst.f64 1.0 span(205:94)
-    v18 = fadd v12, v17 span(205:85)
-    jump block4(v18) span(205:3)
+    v17 = fconst.f64 1.0 span(241:94)
+    v18 = fadd v12, v17 span(241:85)
+    jump block4(v18) span(241:3)
 block7:
-    v19 = fconst.f64 1.0 span(210:11)
-    v20 = fneg v19 span(210:10)
-    return v20 span(210:3)
+    v19 = fconst.f64 1.0 span(246:11)
+    v20 = fneg v19 span(246:10)
+    return v20 span(246:3)
 block8:
-    return v12 span(207:7)
+    return v12 span(243:7)
 block9:
-    jump block10 span(206:5)
+    jump block10 span(242:5)
 block10:
-    jump block6 span(205:3)
+    jump block6 span(241:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -555,26 +576,26 @@ fn @main.ts#run() -> str span(main.ts:46:8) {
     local out v277
 block0:
     v0 = iconst.i64 2 span(47:24)
-    v1 = alloc_heap array<f64>, v0
+    v1 = alloc_arena array<f64>, v0
     v2 = fconst.f64 1.0 span(47:25)
     array_push v1, v2 span(47:24)
     v3 = fconst.f64 2.0 span(47:28)
     array_push v1, v3 span(47:24)
     v4 = cast.ptr v1 span(47:3)
-    v5 = alloc_heap struct<3> span(49:34)
+    v5 = alloc_arena struct<3> span(49:34)
     v6 = fconst.f64 1.0 span(49:35)
     store_field v5, 0, v6 span(49:34)
     v7 = strconst "a" span(49:38)
-    store_field.barrier v5, 1, v7 span(49:34)
+    store_field v5, 1, v7 span(49:34)
     v8 = iconst.i64 3 span(50:17)
-    v9 = alloc_heap array<str>, v8
+    v9 = alloc_arena array<str>, v8
     v10 = strconst "a" span(50:18)
-    array_push.barrier v9, v10 span(50:17)
+    array_push v9, v10 span(50:17)
     v11 = strconst "b" span(50:23)
-    array_push.barrier v9, v11 span(50:17)
+    array_push v9, v11 span(50:17)
     v12 = strconst "c" span(50:28)
-    array_push.barrier v9, v12 span(50:17)
-    v13 = alloc_heap struct<0> span(51:15)
+    array_push v9, v12 span(50:17)
+    v13 = alloc_arena struct<0> span(51:15)
     v14 = fconst.f64 7.0 span(51:30)
     v15 = cast.ptr v9 span(51:15)
     call @main.ts#Box.@constructor(v13, v15, v14)
@@ -586,7 +607,7 @@ block0:
     v20 = cast.ptr v5
     array_push v18, v20
     array_push v18, v16
-    v21 = alloc_heap struct<4> span(52:44)
+    v21 = alloc_arena struct<4> span(52:44)
     v22 = fconst.f64 1.0 span(52:49)
     store_field v21, 0, v22 span(52:44)
     v23 = cast.ptr v21

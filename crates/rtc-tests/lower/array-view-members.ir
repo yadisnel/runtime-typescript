@@ -5,6 +5,20 @@ fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
 block0:
     return
 }
+module "rt:lang/math.ts"
+file "rt:lang/math.ts"
+
+fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -112,16 +126,23 @@ fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
 block0:
     return
 }
+module "rt:lang/iterator.ts"
+file "rt:lang/iterator.ts"
+
+fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
+block0:
+    return
+}
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
 union 0 = f64 | str
 union 1 = array<union<0>> | ptr
 runtime rt_value_is_array(ptr) -> i8 nothrow
 
-fn @"rt:lang/array.ts#isArray<Value[] | { name: string; }>"(v0: union<1>) -> i1 span("rt:lang/array.ts":27:8) {
+fn @"rt:lang/array.ts#isArray<Value[] | { name: string; }>"(v0: union<1>) -> i1 span("rt:lang/array.ts":28:8) {
     local value v0
 block0:
-    v1 = union_tag v0 span(28:10)
+    v1 = union_tag v0 span(29:10)
     v2 = iconst.i32 1
     v3 = icmp.eq v1, v2
     branch v3, block1, block3
@@ -132,9 +153,9 @@ block1:
     v7 = icmp.ne v5, v6
     jump block2(v7)
 block2(v8: i1):
-    return v8 span(28:3)
+    return v8 span(29:3)
 block3:
-    v9 = union_tag v0 span(28:10)
+    v9 = union_tag v0 span(29:10)
     v10 = iconst.i32 0
     v11 = icmp.eq v9, v10
     jump block2(v11)
@@ -149,7 +170,7 @@ file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<5>, code: union<6>, "@trace": ptr }
 shape 1 "@object.2" { name: str }
 shape 2 "@tuple.f64.str" { 0: f64, 1: str }
-shape 3 "@adapter.@env" { function: closure<(f64) -> f64> }
+shape 3 "@adapter.@env" { function: closure<(rawptr) -> void> }
 shape 4 "@object.1" { items: array<union<0>> }
 union 0 = f64 | str
 union 1 = array<union<0>> | ptr | str
@@ -1172,15 +1193,15 @@ fn @main.ts#run() -> str span(main.ts:72:8) {
     local counter v324
 block0:
     v0 = iconst.i64 2 span(73:19)
-    v1 = alloc_heap array<f64>, v0
+    v1 = alloc_arena array<f64>, v0
     v2 = fconst.f64 1.0 span(73:20)
     array_push v1, v2 span(73:19)
     v3 = fconst.f64 2.0 span(73:23)
     array_push v1, v3 span(73:19)
     v4 = iconst.i64 1 span(74:17)
-    v5 = alloc_heap array<str>, v4
+    v5 = alloc_arena array<str>, v4
     v6 = strconst "a" span(74:18)
-    array_push.barrier v5, v6 span(74:17)
+    array_push v5, v6 span(74:17)
     v7 = cast.array<union<0>> v1 span(75:16)
     v8 = make_union 2, 0, v7
     v9 = call @main.ts#kind(v8)
@@ -1203,9 +1224,9 @@ block0:
     v26 = strconst " "
     v27 = iconst.i8 1
     v28 = call_runtime rt_string_concat(v25, v26, v27)
-    v29 = alloc_heap struct<1> span(75:66)
+    v29 = alloc_stack struct<1> span(75:66)
     v30 = strconst "c" span(75:74)
-    store_field.barrier v29, 0, v30 span(75:66)
+    store_field v29, 0, v30 span(75:66)
     v31 = cast.ptr v29
     v32 = make_union 2, 1, v31 span(75:61)
     v33 = call @main.ts#kind(v32)
@@ -1946,18 +1967,20 @@ block0:
 fn @main.ts#@shown.read.9(v0: array<closure<(f64) -> f64>>, v1: i64) -> closure<(f64) -> union<0>> span(main.ts:87:14) {
 block0:
     v2 = load_elem v0, v1
-    v3 = alloc_beside struct<3>, v2
-    store_field.barrier v3, 0, v2
-    v4 = make_closure @main.ts#@adapter.10, v3
-    return v4
+    v3 = cast.closure<(rawptr) -> void> v2
+    v4 = alloc_beside struct<3>, v2
+    store_field.barrier v4, 0, v3
+    v5 = make_closure @main.ts#@adapter.10, v4
+    return v5
 }
 
 fn @main.ts#@adapter.10(v0: struct<3>, v1: f64) -> union<0> span(main.ts:87:14) {
 block0:
     v2 = load_field v0, 0
-    v3 = call_indirect v2(v1)
-    v4 = make_union 0, 0, v3
-    return v4
+    v3 = cast.closure<(f64) -> f64> v2
+    v4 = call_indirect v3(v1)
+    v5 = make_union 0, 0, v4
+    return v5
 }
 
 fn @main.ts#@shown.write.9(v0: array<closure<(f64) -> f64>>, v1: i64, v2: closure<(f64) -> union<0>>) -> void span(main.ts:87:14) {

@@ -432,7 +432,7 @@ impl Reader<'_, '_> {
         let reads_clock = matches!(
             (library.as_deref(), member.as_deref()),
             (Some("Math"), Some("random")) | (Some("Date" | "performance"), Some("now"))
-        ) || name == "mathRandom"
+        ) || matches!(&*name, "mathRandom" | "dateNow")
             || (call.is_new() && name == "Date" && call.arguments().is_empty());
         if reads_clock {
             return self.at_least(Purity::ReadsOnly);

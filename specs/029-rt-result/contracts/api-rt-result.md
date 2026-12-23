@@ -80,7 +80,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 unwrap(): T;
 ```
 
-Throws the error (when it is an `Error`) or a `TypeError` `ERR_UNWRAP` with it as cause.
+Throws the error when it is an `Error`. Any other error gives a `TypeError` `ERR_UNWRAP`, whose `cause` is an `Error` with
+the text of that value, since the `cause` of an error of rt is another error.
 
 ### `Result.prototype.unwrapOr`
 
@@ -104,7 +105,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 expect(message: string): T;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Throws a `TypeError` `ERR_UNWRAP` with `message`. Its `cause` is the error, or an `Error` with its text when it is not one.
 
 ### `Result.prototype.match`
 

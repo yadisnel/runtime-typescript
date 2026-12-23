@@ -38,7 +38,7 @@ impl<'a> ModuleCx<'a> {
         self.env.clone_from(&instance.env);
         if self.shapes().shapes[instance.shape].layout.vtable {
             for (first, name, kind) in self.slot_members(key) {
-                let done = self.bridge(key, first, Member { name: &name, kind, args: &[] }, span);
+                let done = self.bridge(key, first, Member { name: &name, kind, args: &[], called: &[] }, span);
                 self.unsupported.extend(done.err());
             }
         }
@@ -71,7 +71,7 @@ impl<'a> ModuleCx<'a> {
         self.runs_through(&source)?;
         let own = self.env.len() - info.type_params.len();
         let args: Vec<TypeId> = self.env[own..].iter().map(|(_, ty)| *ty).collect();
-        let member = Member { name: &info.name, kind: info.kind, args: &args };
+        let member = Member { name: &info.name, kind: info.kind, args: &args, called: &[] };
         if info.is_static {
             for this in [class].into_iter().chain(self.copies(class, member)) {
                 let Some(function) = self.static_function((this, class), member, source.span)? else { continue };
@@ -168,14 +168,13 @@ impl FunctionCx<'_, '_> {
         written: &Constructor,
         (values, types): (&[Value], &[TypeId]),
     ) -> Lower<()> {
-        for ((param, value), ty) in written.params.iter().map(constructor_param).zip(values).zip(types) {
-            let pat = match param {
-                Param::Pattern(pat) => pat.clone(),
-                Param::Field(binding) => Pat::Ident(binding.clone()),
-                Param::FieldDefault(assign) => Pat::Assign(assign.clone()),
-            };
-            self.parameter(&pat, *value, *ty)?;
-        }
+        let pats = written.params.iter().map(constructor_param).map(|param| match param {
+            Param::Pattern(pat) => pat.clone(),
+            Param::Field(binding) => Pat::Ident(binding.clone()),
+            Param::FieldDefault(assign) => Pat::Assign(assign.clone()),
+        });
+        let pats: Vec<Pat> = pats.collect();
+        self.parameters(&pats.iter().collect::<Vec<_>>(), values, types)?;
         if self.cx.instance(key).base.is_none() {
             self.initialize(key)?;
         }

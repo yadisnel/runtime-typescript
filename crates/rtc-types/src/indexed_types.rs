@@ -101,7 +101,16 @@ impl Checker {
         if index == well_known::NUMBER && matches!(self.types.get(object), Type::Array { .. } | Type::Tuple { .. }) {
             return vec![self.element_of(object)];
         }
-        self.literal_keys(index).iter().filter_map(|key| self.property(object, key)).collect()
+        let keys = self.literal_keys(index);
+        if let Type::Tuple { elements, shape, .. } = self.types.get(object).clone() {
+            let found = keys.iter().filter_map(|key| match key.parse() {
+                // The type of an element of the rest does not say that it may not be there, as a read of it does.
+                Ok(index) => shape.position(elements.len(), index).map(|position| elements[position]),
+                Err(_) => self.property(object, key),
+            });
+            return found.collect();
+        }
+        keys.iter().filter_map(|key| self.property(object, key)).collect()
     }
 
     fn bounds_of(&mut self, object: TypeId, index: TypeId) -> Bounds {

@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use rtc_ir::inst::ConvertOp;
 use rtc_ir::{Function, Inst, Local, Module, Op, Type, Value};
 
 use super::insts;
@@ -17,7 +18,8 @@ pub(super) fn forward(module: &Module, function: &mut Function) {
         let used: HashSet<Value> = insts(function).flat_map(Inst::uses).collect();
         let before = insts(function).count();
         remove(function, |inst| {
-            matches!(inst.op, Op::MakeClosure { .. }) && inst.result.is_some_and(|value| !used.contains(&value))
+            let of_closure = matches!(inst.op, Op::MakeClosure { .. }) || cast_of_closure(inst).is_some();
+            of_closure && inst.result.is_some_and(|value| !used.contains(&value))
         });
         let own = environments(module, function);
         let mut reads = HashMap::new();
@@ -38,6 +40,14 @@ pub(super) fn forward(module: &Module, function: &mut Function) {
         if insts(function).count() == before {
             return;
         }
+    }
+}
+
+/// The closure that `inst` gives another signature, as an adapter keeps the one it calls.
+pub(super) fn cast_of_closure(inst: &Inst) -> Option<Value> {
+    match &inst.op {
+        Op::Convert { op: ConvertOp::Cast, ty: Type::Closure(_), arg } => Some(*arg),
+        _ => None,
     }
 }
 

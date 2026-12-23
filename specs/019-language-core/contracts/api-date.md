@@ -29,7 +29,7 @@ static parse(s: string): f64;
 ```
 
 The date-time format of ECMAScript, a subset of ISO 8601, with any number of digits in the fraction of a second, and the
-formats of `toString` and `toUTCString`; other texts return `NaN` (JD-033).
+formats of `toString` and `toUTCString`; other texts return `NaN` (JD-040).
 
 ### `Date.UTC`
 
@@ -181,7 +181,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 getTimezoneOffset(): f64;
 ```
 
-ECMAScript 2025 semantics, checked by the selected test262 tests (JD-035).
+ECMAScript 2025 semantics, checked by the selected test262 tests (JD-042).
 
 ### `Date.prototype.setDate`
 
@@ -318,7 +318,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests. An invalid dat
 toJSON(): string;
 ```
 
-The text of `toISOString`, whose error it throws for an invalid date (JD-034).
+The text of `toISOString`, whose error it throws for an invalid date (JD-041).
 
 ### `Date.prototype.toString`
 

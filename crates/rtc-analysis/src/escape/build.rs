@@ -356,7 +356,12 @@ impl Builder<'_, '_> {
             let known = native.callback.is_some_and(|c| c.takes(position));
             let kept = matches!(native.arguments, Arguments::Receiver | Arguments::Result | Arguments::FirstHolds);
             let given_back = matches!(native.result, Returned::Argument | Returned::ArgumentElement);
-            if !known && !kept && !given_back && !self.built.graph.targets(argument.value).is_empty() {
+            if !native.calls_none
+                && !known
+                && !kept
+                && !given_back
+                && !self.built.graph.targets(argument.value).is_empty()
+            {
                 self.changed |= self.graph().raise_all(argument.value, Level::Core, Reason::Native);
             }
         }

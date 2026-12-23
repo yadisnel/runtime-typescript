@@ -25,7 +25,7 @@ use crate::ssa::index;
 
 /// The method that gives what is written in place of an object.
 const TO_JSON: &str = "toJSON";
-/// The class whose invalid objects are written `null` without a call of their `toJSON`, which throws (JD-034), with the
+/// The class whose invalid objects are written `null` without a call of their `toJSON`, which throws (JD-041), with the
 /// field that is a NaN then.
 const DATE: (&str, &str, &str) = ("rt:lang/date.ts", "Date", "#time");
 

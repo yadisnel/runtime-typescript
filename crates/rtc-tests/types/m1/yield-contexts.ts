@@ -9,3 +9,5 @@ export const others: () => Generator<"a" | "b"> = function* () { yield "c"; };
 export const either: () => Generator<"a"> | string[] = function* () { yield "a"; };
 declare function all<T>(make: () => Generator<T>): T[]; export const made: number[] = all(function* () { yield 1; yield 2; }); export const bad: string[] = all(function* () { yield 1; });
 export const plain: () => Iterable<[number, string]> = function* () { yield [1, "a"]; }; export const swapped: () => Iterable<[number, string]> = function* () { yield ["a", 1]; };
+export const text: () => Generator<"a"> | string = function* () { yield "a"; };
+export const numbers: () => Generator<"a"> | number[] = function* () { yield "a"; };

@@ -53,6 +53,7 @@ interface Date {
 interface DateConstructor {
   new (value: number | string | Date): Date;
   new (): Date;
+  new (value: number | string): Date;
   new (year: number, monthIndex: number, date?: number, hours?: number, minutes?: number, seconds?: number, ms?: number): Date;
   (): string;
   readonly prototype: Date;
@@ -129,7 +130,7 @@ interface Map<K, V> {
   forEach(callbackfn: (value: V, key: K, map: Map<K, V>) => void, thisArg?: any): void;
   get(key: K): V | undefined;
   has(key: K): boolean;
-  set(key: K, value: V): Map<K, V>;
+  set(key: K, value: V): this;
   readonly size: number;
   entries(): MapIterator<[K, V]>;
   keys(): MapIterator<K>;
@@ -163,7 +164,7 @@ interface ReadonlySetLike<T> {
 }
 interface Set<T> {
   readonly [Symbol.toStringTag]: string;
-  add(value: T): Set<T>;
+  add(value: T): this;
   clear(): void;
   delete(value: T): boolean;
   forEach(callbackfn: (value: T, value2: T, set: Set<T>) => void, thisArg?: any): void;
@@ -204,29 +205,34 @@ interface SetConstructor {
   readonly prototype: Set<any>;
 }
 declare var Set: SetConstructor;
-interface WeakMap<K, V> {
+type WeakKey = WeakKeyTypes[keyof WeakKeyTypes];
+interface WeakKeyTypes {
+  object: object;
+  symbol: symbol;
+}
+interface WeakMap<K extends WeakKey, V> {
   readonly [Symbol.toStringTag]: string;
   delete(key: K): boolean;
   get(key: K): V | undefined;
   has(key: K): boolean;
-  set(key: K, value: V): WeakMap<K, V>;
+  set(key: K, value: V): this;
 }
 interface WeakMapConstructor {
-  new <K = any, V = any>(entries?: Iterable<readonly [K, V]> | null): WeakMap<K, V>;
-  new <K = any, V = any>(entries?: readonly (readonly [K, V])[] | null): WeakMap<K, V>;
-  readonly prototype: WeakMap<any, any>;
+  new <K extends WeakKey = WeakKey, V = any>(entries?: Iterable<readonly [K, V]> | null): WeakMap<K, V>;
+  new <K extends WeakKey = WeakKey, V = any>(entries?: readonly (readonly [K, V])[] | null): WeakMap<K, V>;
+  readonly prototype: WeakMap<WeakKey, any>;
 }
 declare var WeakMap: WeakMapConstructor;
-interface WeakSet<T> {
+interface WeakSet<T extends WeakKey> {
   readonly [Symbol.toStringTag]: string;
-  add(value: T): WeakSet<T>;
+  add(value: T): this;
   delete(value: T): boolean;
   has(value: T): boolean;
 }
 interface WeakSetConstructor {
-  new <T = any>(values?: Iterable<T> | null): WeakSet<T>;
-  new <T = any>(values?: readonly T[] | null): WeakSet<T>;
-  readonly prototype: WeakSet<any>;
+  new <T extends WeakKey = WeakKey>(values?: Iterable<T> | null): WeakSet<T>;
+  new <T extends WeakKey = WeakKey>(values?: readonly T[] | null): WeakSet<T>;
+  readonly prototype: WeakSet<WeakKey>;
 }
 declare var WeakSet: WeakSetConstructor;
 
@@ -255,11 +261,10 @@ interface IteratorObject<T, TReturn = unknown, TNext = unknown> {
   find(predicate: (value: T, index: number) => unknown): T | undefined;
 }
 interface IteratorConstructor {
-  new <T, TResult = undefined, TNext = unknown>(): IteratorObject<T, TResult, TNext>;
   readonly prototype: IteratorObject<any, any, any>;
   from<T>(value: Iterator<T, unknown, undefined> | Iterable<T, unknown, undefined>): IteratorObject<T, undefined, unknown>;
 }
-declare var Iterator: IteratorConstructor;
+declare var Iterator: IteratorConstructor & (abstract new <T, TResult = undefined, TNext = unknown>() => IteratorObject<T, TResult, TNext>);
 interface ArrayIterator<T> extends IteratorObject<T, undefined, unknown> {
   next(): IteratorResult<T, any>;
   [Symbol.iterator](): ArrayIterator<T>;
@@ -1090,12 +1095,19 @@ interface PromiseConstructor {
   new <T>(
     executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void,
   ): Promise<T>;
-  all(values: any): Promise<any>;
-  race(values: any): Promise<any>;
-  any(values: any): Promise<any>;
-  allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<T>[]>;
+  all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]> }>;
+  all<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>[]>;
+  race<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>;
+  race<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>>;
+  any<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>;
+  any<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>>;
+  allSettled<T extends readonly unknown[] | []>(
+    values: T,
+  ): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<Awaited<T[P]>> }>;
+  allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<Awaited<T>>[]>;
   resolve(): Promise<void>;
-  resolve<T>(value: T | PromiseLike<T>): Promise<T>;
+  resolve<T>(value: T): Promise<Awaited<T>>;
+  resolve<T>(value: T | PromiseLike<T>): Promise<Awaited<T>>;
   reject<T = never>(reason?: any): Promise<T>;
   try<T, U extends unknown[]>(callbackFn: (...args: U) => T | PromiseLike<T>, ...args: U): Promise<Awaited<T>>;
   withResolvers<T>(): {

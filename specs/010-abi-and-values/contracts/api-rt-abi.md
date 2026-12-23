@@ -351,6 +351,39 @@ extern "C-unwind" fn rt_locale_checked(tag: *mut u8) -> *mut u8;
 
 `tag` itself. One that the grammar of ECMA-402 does not have throws `RangeError` `ERR_LOCALE`.
 
+### `rt_string_hash`
+
+```rust
+extern "C" fn rt_string_hash(s: *mut u8) -> i32;
+```
+
+The hash of `s` as the key of a `Map` or a `Set`, from 0 to 2^31 - 1. It is of its text, with a secret that each process
+picks, so nobody outside can prepare many keys with the same hash. The three functions below use that secret too.
+
+### `rt_number_hash`
+
+```rust
+extern "C" fn rt_number_hash(number: f64) -> i32;
+```
+
+The same for a number: 0 and -0 have one hash, and so does every `NaN`.
+
+### `rt_bigint_hash`
+
+```rust
+extern "C" fn rt_bigint_hash(value: u64) -> i32;
+```
+
+The same for a `bigint`, by its value.
+
+### `rt_object_hash`
+
+```rust
+extern "C" fn rt_object_hash(object: *mut u8) -> i32;
+```
+
+The same for an object, by its address, which the collector does not change.
+
 ### `rt_string_buffer_new`
 
 ```rust

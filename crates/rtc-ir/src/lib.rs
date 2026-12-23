@@ -11,7 +11,7 @@ mod lexer;
 mod op_parser;
 pub mod parser;
 pub mod printer;
-mod regions;
+pub mod regions;
 pub mod text;
 pub mod types;
 pub mod typing;

@@ -71,6 +71,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         out.unsupported.extend(cx.unsupported);
     }
     out.unsupported.extend(shared.views.take().unsupported());
+    crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();
     out.program.initializers = if initializers.iter().any(|(_, waits)| *waits) {

@@ -24,6 +24,7 @@ rtc-ir = { path = "../rtc-ir" }
 rt-abi = { path = "../rt-abi" }
 rtc-codegen-harness = { path = "../rtc-codegen-harness" }
 rtc-lower = { path = "../rtc-lower" }
+rtc-resolve = { path = "../rtc-resolve" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }
 

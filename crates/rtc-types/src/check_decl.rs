@@ -27,16 +27,18 @@ impl Checker {
                 self.modules[file].namespaces.insert(name, index);
             }
         }
-        let items: Vec<Hoisted<'_>> = module
-            .body
-            .iter()
-            .filter_map(|item| match item {
-                ModuleItem::Stmt(Stmt::Decl(decl)) => Some(Hoisted::Decl(decl)),
-                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => Some(Hoisted::Decl(&export.decl)),
-                ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => Some(Hoisted::Default(&export.decl)),
-                _ => None,
-            })
-            .collect();
+        let mut items: Vec<Hoisted<'_>> = Vec::new();
+        for item in &module.body {
+            match item {
+                ModuleItem::Stmt(Stmt::Decl(decl)) => items.push(Hoisted::Decl(decl)),
+                ModuleItem::Stmt(stmt) => items.extend(lone_types(stmt).into_iter().map(Hoisted::Decl)),
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => items.push(Hoisted::Decl(&export.decl)),
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => {
+                    items.push(Hoisted::Default(&export.decl));
+                }
+                ModuleItem::ModuleDecl(_) => {}
+            }
+        }
         for item in &module.body {
             if let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item
                 && let Some((_, _, span)) = crate::merging::declared_type_name(&Hoisted::Decl(&export.decl))
@@ -307,13 +309,13 @@ impl Checker {
 
     /// Declares the statements' declarations, as [`Self::hoist_all`] does.
     pub(crate) fn hoist_stmts<'a>(&mut self, stmts: impl Iterator<Item = &'a Stmt> + Clone) {
-        let items: Vec<Hoisted<'a>> = stmts
-            .clone()
-            .filter_map(|stmt| match stmt {
-                Stmt::Decl(decl) => Some(Hoisted::Decl(decl)),
-                _ => None,
-            })
-            .collect();
+        let mut items: Vec<Hoisted<'a>> = Vec::new();
+        for stmt in stmts.clone() {
+            match stmt {
+                Stmt::Decl(decl) => items.push(Hoisted::Decl(decl)),
+                _ => items.extend(lone_types(stmt).into_iter().map(Hoisted::Decl)),
+            }
+        }
         self.hoist_all(&items);
         self.record_expandos(&items, stmts);
     }
@@ -650,28 +652,10 @@ impl Checker {
                     format!("'{name}', which lacks return-type annotation, implicitly has an 'any' return type.");
                 self.report_numbered(codes::IMPLICIT_ANY, 7010, function.ident.span, message);
             }
-            let implementation = decls[i + 1..]
-                .iter()
-                .map_while(|d| d.filter(|next| *next.ident.sym == *name))
-                .find(|next| next.function.body.is_some());
-            if let Some(implementation) = implementation {
-                self.check_overload_fits(function, implementation);
-            }
         }
-    }
-
-    /// TS2394: an overload's parameters and return must each relate to the implementation's in one direction or the
-    /// other, a `void` return relating to any.
-    fn check_overload_fits(&mut self, overload: &rtc_swc::ast::FnDecl, implementation: &rtc_swc::ast::FnDecl) {
-        let (o, i) = (self.first_call(&overload.function), self.first_call(&implementation.function));
-        let related = |checker: &mut Self, a: TypeId, b: TypeId| checker.assignable(a, b) || checker.assignable(b, a);
-        let returns = o.ret == well_known::VOID || related(self, o.ret, i.ret);
-        // The implementation may ignore parameters the overload has, not ask for more than it passes.
-        let arity = i.min_args() <= o.params.len() || o.params.iter().any(|p| p.rest);
-        let params = arity && o.params.iter().zip(&i.params).all(|(a, b)| related(self, a.ty, b.ty));
-        if !returns || !params {
-            let message = "This overload signature is not compatible with its implementation signature.";
-            self.report_official(2394, overload.ident.span, message.to_owned());
+        for run in decls.chunk_by(|a, b| a.zip(*b).is_some_and(|(a, b)| a.ident.sym == b.ident.sym)) {
+            let declared: Vec<_> = run.iter().flatten().map(|f| (&*f.function, f.ident.span)).collect();
+            self.check_overloads_fit(&declared);
         }
     }
 
@@ -679,7 +663,8 @@ impl Checker {
     pub(crate) fn first_call(&mut self, function: &Function) -> Signature {
         let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
-            let params: Vec<Parameter> = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
+            let params = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
+            let params = crate::patterns::settle_defaults(&mut c.types, params);
             let ret = match &function.return_type {
                 Some(t) => c.resolve(&t.type_ann),
                 // What its body was found to return, once checked.
@@ -763,7 +748,7 @@ impl Checker {
             Stmt::Expr(expr) => {
                 // A `yield` whose value is dropped needs no type for it.
                 if let rtc_swc::ast::Expr::Yield(value) = expr.expr.as_ref() {
-                    self.yield_expr(value, true);
+                    self.yield_expr(value, Some(well_known::ERROR));
                     self.ir.expression(self.file, &expr.expr, well_known::ERROR);
                 } else {
                     self.check_expr(&expr.expr, None);
@@ -1082,7 +1067,8 @@ impl Checker {
     fn function_value_type(&mut self, f: &Function, contextual: Option<&Signature>, is_expression: bool) -> TypeId {
         self.with_type_params(f.type_params.as_deref(), |c| {
             let this = c.declared_this(f);
-            let context = this.map_or(crate::binder::ThisContext::Implicit, crate::binder::ThisContext::Typed);
+            let given = this.or_else(|| c.contextual_this(f, contextual));
+            let context = given.map_or(crate::binder::ThisContext::Implicit, crate::binder::ThisContext::Typed);
             c.push_this(context);
             let body = f.body.as_ref().map(|b| b.stmts.as_slice());
             c.function_kind =
@@ -1096,6 +1082,9 @@ impl Checker {
     /// A declarator that destructures: its value fits its annotation, or gives the names their types.
     fn check_var_pattern(&mut self, kind: VarDeclKind, declarator: &rtc_swc::ast::VarDeclarator) {
         let declared = pattern_annotation(&declarator.name).map(|t| self.resolve(&t.type_ann));
+        if let Some(init) = &declarator.init {
+            self.check_abstract_parts(&declarator.name, init);
+        }
         let ty = match (&declarator.init, declared) {
             (Some(init), Some(target)) => {
                 self.check_against(init, target, declarator.name.span(), false);
@@ -1103,7 +1092,7 @@ impl Checker {
             }
             (Some(init), None) => {
                 let ty = self.destructured_init(&declarator.name, init);
-                self.declared.narrowed_parts = self.narrowed_parts(init);
+                self.know_parts(&declarator.name, init);
                 ty
             }
             (None, Some(target)) => target,
@@ -1117,6 +1106,20 @@ impl Checker {
         self.record_destructured_aliases(kind, declarator);
         if let (VarDeclKind::Const, Pat::Object(pattern)) = (kind, &declarator.name) {
             self.record_destructured_group(pattern, ty);
+        }
+    }
+
+    /// Whether the variable `name` of `var` is read where its assignments are not followed: exported, or ambient.
+    fn is_seen_outside(&self, var: &VarDecl, name: &rtc_swc::ast::Ident) -> bool {
+        let is_exported = self.declared.exported_names.contains(&(self.file, name.span.lo));
+        var.declare || self.ambient || (is_exported && var.kind != VarDeclKind::Const)
+    }
+
+    /// TS7005 at such a variable when it has neither a type nor a value.
+    fn report_untyped(&mut self, declarator: &rtc_swc::ast::VarDeclarator, name: &rtc_swc::ast::Ident) {
+        if declarator.init.is_none() {
+            let message = format!("Variable '{}' implicitly has an 'any' type.", name.sym);
+            self.report_numbered(codes::IMPLICIT_ANY, 7005, name.span, message);
         }
     }
 
@@ -1169,25 +1172,7 @@ impl Checker {
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
-            let mut given = None;
-            let ty = match (declared, &declarator.init) {
-                (Some(target), Some(init)) => {
-                    let symbol = self.lookup(&binding.id.sym);
-                    let at = binding.id.span;
-                    if !symbol.is_some_and(|symbol| self.check_annotated_expando(symbol, init, target, at)) {
-                        given = Some(self.check_against(init, target, at, false));
-                    }
-                    target
-                }
-                (Some(target), None) => target,
-                (None, Some(init)) => {
-                    self.name_class_value(&binding.id.sym, init);
-                    self.name_function(&binding.id.sym, binding.id.span, init);
-                    let ty = self.check_expr(init, None);
-                    if var.kind == VarDeclKind::Const { ty } else { self.widen_value(init, ty) }
-                }
-                (None, None) => well_known::ERROR,
-            };
+            let (ty, given) = self.variable_type(var.kind, declarator, &binding.id, declared);
             self.report_own_reads(names);
             if let Some(index) = self.lookup(&binding.id.sym) {
                 let body = declarator.init.as_deref().map_or(&[][..], crate::late_returns::body_of);
@@ -1195,7 +1180,9 @@ impl Checker {
                 let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
                 let empty = declared.is_none() && self.begins_empty(&binding.id, declarator.init.as_deref());
                 let ty = if empty { self.follow_elements(index) } else { ty };
-                if var.kind == VarDeclKind::Let && declared.is_none() {
+                if declared.is_none() && self.is_seen_outside(var, &binding.id) {
+                    self.report_untyped(declarator, &binding.id);
+                } else if var.kind == VarDeclKind::Let && declared.is_none() {
                     self.record_auto_let(declarator, &binding.id.sym, index);
                 }
                 self.record_reassigned(var.kind, &binding.id.sym, index);
@@ -1205,17 +1192,47 @@ impl Checker {
                 symbol.ty = ty;
                 symbol.reached = true;
                 // A definite assignment assertion (`let x!: T`) counts as an assignment, and so does `declare let`.
-                if declarator.init.is_some() || declared.is_none() || declarator.definite || var.declare {
+                let is_untyped = declared.is_none() && !self.declared.auto_lets.typed.contains_key(&index);
+                if declarator.init.is_some() || is_untyped || declarator.definite || var.declare {
                     self.mark_assigned(index);
+                }
+                if let Some(init) = &declarator.init {
+                    self.note_freshness(index, init);
                 }
                 self.narrow_initialized(given, index);
             }
         }
     }
 
+    /// The type of the variable `name`, `declared` or taken from its value, and what it starts with when that says more.
+    fn variable_type(
+        &mut self,
+        kind: VarDeclKind,
+        declarator: &rtc_swc::ast::VarDeclarator,
+        name: &rtc_swc::ast::Ident,
+        declared: Option<TypeId>,
+    ) -> (TypeId, Option<TypeId>) {
+        let Some(init) = &declarator.init else { return (declared.unwrap_or(well_known::ERROR), None) };
+        if let Some(target) = declared {
+            let symbol = self.lookup(&name.sym);
+            let is_expando = symbol.is_some_and(|symbol| self.check_annotated_expando(symbol, init, target, name.span));
+            let given = if is_expando { None } else { Some(self.check_against(init, target, name.span, false)) };
+            return (target, given);
+        }
+        self.name_class_value(&name.sym, init);
+        self.name_function(&name.sym, name.span, init);
+        let ty = self.check_expr(init, None);
+        if kind == VarDeclKind::Const {
+            return (ty, None);
+        }
+        let widened = self.widen_value(init, ty);
+        // `let done = false` is a `boolean` that starts as `false`.
+        (widened, (widened == well_known::BOOLEAN).then_some(ty))
+    }
+
     /// A variable declared with a union type starts as the members of it that `value`, its initializer's, fits.
     fn narrow_initialized(&mut self, value: Option<TypeId>, index: usize) {
-        let is_union = matches!(self.types.get(self.symbols[index].ty), Type::Union(_));
+        let is_union = matches!(self.types.get(self.symbols[index].ty), Type::Union(_) | Type::Boolean);
         if let Some(value) = value.filter(|v| *v != well_known::ERROR && is_union) {
             self.narrow_assigned(index, value);
         }
@@ -1352,12 +1369,14 @@ impl Checker {
     /// A value a constructor returns must fit the instance type of its class: TS2322 and TS2409 at the `return`
     /// otherwise.
     fn check_constructor_return(&mut self, arg: &rtc_swc::ast::Expr, instance: TypeId, at: Span) {
-        let ty = self.check_expr(arg, Some(instance));
-        if self.assignable(ty, instance) {
+        let reported = self.diagnostics.len();
+        let ty = self.check_against(arg, instance, at, false);
+        // A literal has the type expected of it: its errors say whether it fits.
+        let is_misfit =
+            |error: &crate::Diagnostic| [codes::NOT_ASSIGNABLE, codes::EXCESS_PROPERTY].contains(&error.code);
+        if self.assignable(ty, instance) && !self.diagnostics[reported..].iter().any(is_misfit) {
             return;
         }
-        let message = self.not_assignable(ty, instance, false);
-        self.report(codes::NOT_ASSIGNABLE, at, message);
         let message = "Return type of constructor signature must be assignable to the instance type of the class.";
         self.report_official(2409, at, message.to_owned());
     }
@@ -1504,18 +1523,20 @@ impl Checker {
         self.check_optional_patterns(params, body.is_some());
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
-        let declared = return_type.map(|t| self.resolve(&t.type_ann)).or_else(|| self.declared.getter_return.take());
+        // The end of a getter that its setter gives a type is reported at its name.
+        let paired = self.declared.getter_return.take();
+        let declared = return_type.map(|t| self.resolve(&t.type_ann)).or(paired.map(|(ty, _)| ty));
+        let declared_at = return_type.map(|t| t.type_ann.span()).or(paired.map(|(_, at)| at));
         let predicate = self.predicate(return_type, &signature_params);
         if let (Some(annotation), Some(target)) = (return_type, declared) {
             self.check_result_annotation(kind, annotation, target, body.is_some());
         }
         let expected_yield = contextual.filter(|_| declared.is_none()).and_then(|c| self.expected_yield(kind, c.ret));
+        let expected = contextual.and_then(|c| self.expected_return(kind, c.ret));
         let context = ReturnContext {
             declared,
             expected_yield,
-            expected: contextual
-                .map(|c| self.return_target(kind, c.ret))
-                .filter(|ty| !matches!(*ty, well_known::ERROR | well_known::VOID)),
+            expected,
             scope: self.scopes.len(),
             kind,
             runs,
@@ -1532,10 +1553,10 @@ impl Checker {
             None => {}
         });
         self.pop_scope();
-        if let (Some(Body::Block(stmts)), Some(annotation), Some(target)) = (body, return_type, declared) {
+        if let (Some(Body::Block(stmts)), Some(at), Some(target)) = (body, declared_at, declared) {
             let target = self.return_target(kind, target);
             if !kind.is_generator {
-                self.check_all_paths_return(stmts, annotation, target, ends);
+                self.check_all_paths_return(stmts, at, target, ends);
             }
         }
         let ret = match (declared, expression_type) {
@@ -1565,9 +1586,18 @@ impl Checker {
         self.inferred_return(kind, returned, yielded)
     }
 
+    /// Checks the default of a parameter, which runs when the function is called, as its body does.
+    fn in_parameters<T>(&mut self, check: impl FnOnce(&mut Self) -> T) -> T {
+        self.declared.field_scopes.push(self.scopes.len());
+        let given = check(self);
+        self.declared.field_scopes.pop();
+        given
+    }
+
     /// Declares the parameters of a function in its scope and returns them for its signature.
     pub(crate) fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
         let mut signature_params = Vec::new();
+        self.open_parameters(params);
         for (i, pat) in params.iter().enumerate() {
             let context = contextual.and_then(|c| self.context_param(c, i));
             let context = context.as_ref();
@@ -1591,7 +1621,9 @@ impl Checker {
                         self.report_numbered(codes::IMPLICIT_ANY, 7019, at, message);
                     }
                 }
-                Pat::Assign(assign) => param.ty = self.parameter_default(assign, param.ty, context.is_some()),
+                Pat::Assign(assign) => {
+                    param.ty = self.in_parameters(|c| c.parameter_default(assign, param.ty, context.is_some()));
+                }
                 _ => {}
             }
             // An optional parameter (`b?`) may be absent: in the body it may be `undefined`.
@@ -1602,13 +1634,24 @@ impl Checker {
                 _ => param.ty,
             };
             self.check_pattern_cycle(pat);
-            self.bind_param(pat, bound, context.is_some());
+            self.in_parameters(|c| c.bind_param(pat, bound, context.is_some()));
             if let Pat::Object(pattern) = pat {
                 self.record_destructured_group(pattern, param.ty);
             }
             signature_params.push(param);
+            self.next_parameter();
         }
-        signature_params
+        self.close_parameters();
+        crate::patterns::settle_defaults(&mut self.types, signature_params)
+    }
+
+    /// Declares the names of the parameter `pat` alone, without a type from the context.
+    pub(crate) fn bind_alone(&mut self, pat: &Pat) {
+        let mut ty = self.parameter(pat, None).ty;
+        if let Pat::Assign(assign) = pat {
+            ty = self.in_parameters(|c| c.parameter_default(assign, ty, false));
+        }
+        self.in_parameters(|c| c.bind_param(pat, ty, false));
     }
 
     /// The type of a parameter with a default: the default fits the annotation or the type the context gives, or gives
@@ -1653,9 +1696,14 @@ impl Checker {
     }
 
     /// TS2366: a function whose return type does not take `undefined` must not reach the end of its body.
-    fn check_all_paths_return(&mut self, stmts: &[Stmt], annotation: &TsTypeAnn, target: TypeId, ends: bool) {
+    fn check_all_paths_return(&mut self, stmts: &[Stmt], at: Span, target: TypeId, ends: bool) {
+        if ends && target == well_known::NEVER {
+            let message = "A function returning 'never' cannot have a reachable end point.";
+            self.report_official(2534, at, message.to_owned());
+            return;
+        }
         let takes_undefined =
-            matches!(self.types.get(target), Type::Void | Type::Undefined | Type::Unknown | Type::Error | Type::Never)
+            matches!(self.types.get(target), Type::Void | Type::Undefined | Type::Unknown | Type::Error)
                 || self.types.members(target).contains(&well_known::UNDEFINED);
         if takes_undefined || !ends {
             return;
@@ -1663,11 +1711,11 @@ impl Checker {
         // With no `return` of a value at all, the official compiler says so (TS2355); otherwise a path misses it.
         if stmts.iter().any(crate::class_check::returns_value) {
             let message = "Function lacks ending return statement and return type does not include 'undefined'.";
-            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2366, annotation.type_ann.span(), message.to_owned());
+            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2366, at, message.to_owned());
         } else {
             let message =
                 "A function whose declared type is neither 'undefined', 'void', nor 'any' must return a value.";
-            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2355, annotation.type_ann.span(), message.to_owned());
+            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2355, at, message.to_owned());
         }
     }
 }
@@ -1705,6 +1753,36 @@ pub(crate) fn pattern_annotation(pat: &Pat) -> Option<&TsTypeAnn> {
         Pat::Array(array) => array.type_ann.as_deref(),
         Pat::Object(object) => object.type_ann.as_deref(),
         _ => None,
+    }
+}
+
+/// The types declared as the whole body of a branch, a loop or a label of `stmt`: no block holds them, so they are
+/// declared where the statement is.
+pub(crate) fn lone_types(stmt: &Stmt) -> Vec<&Decl> {
+    let mut found = Vec::new();
+    add_lone_types(stmt, &mut found);
+    found
+}
+
+/// Adds to `out` the [`lone_types`] of `stmt`.
+fn add_lone_types<'a>(stmt: &'a Stmt, out: &mut Vec<&'a Decl>) {
+    let bodies: Vec<&'a Stmt> = match stmt {
+        Stmt::If(branch) => {
+            [Some(&branch.cons), branch.alt.as_ref()].into_iter().flatten().map(AsRef::as_ref).collect()
+        }
+        Stmt::While(looping) => vec![&looping.body],
+        Stmt::DoWhile(looping) => vec![&looping.body],
+        Stmt::For(looping) => vec![&looping.body],
+        Stmt::ForIn(looping) => vec![&looping.body],
+        Stmt::ForOf(looping) => vec![&looping.body],
+        Stmt::Labeled(labeled) => vec![&labeled.body],
+        _ => return,
+    };
+    for body in bodies {
+        match body {
+            Stmt::Decl(decl @ (Decl::TsTypeAlias(_) | Decl::TsInterface(_))) => out.push(decl),
+            _ => add_lone_types(body, out),
+        }
     }
 }
 

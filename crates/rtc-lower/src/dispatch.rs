@@ -2,7 +2,7 @@
 //! vtable where a subclass overrides it. Types are structural, so a receiver may be of several unrelated classes, or an
 //! object with a function in a field; the code asks the object then.
 
-use rtc_analysis::compat::admits;
+use rtc_analysis::compat::{admits, may_be_library};
 use rtc_analysis::escape::Region;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
@@ -29,11 +29,18 @@ pub(crate) struct Holders {
 impl FunctionCx<'_, '_> {
     /// The classes that `object`, of one of the types `receivers`, may be of and that have the member `member`.
     pub fn holders(&self, object: Value, receivers: &[TypeId], member: Member<'_>) -> Holders {
-        if let Some(class) = self.cx.class_of(self.body.type_of(object)) {
-            let has = self.cx.owner(class, member).is_some();
-            return Holders { classes: has.then_some(class).into_iter().collect(), others: !has };
-        }
         let instances = &self.cx.shared.instances;
+        let extends = |key: ClassKey, all: &[ClassKey]| instances.ancestry(key)[1..].iter().any(|k| all.contains(k));
+        if let Some(class) = self.cx.class_of(self.body.type_of(object)) {
+            if self.cx.owner(class, member).is_some() {
+                return Holders { classes: vec![class], others: false };
+            }
+            // A subclass may have the optional method that the class only declares.
+            let holds = |k: &ClassKey| extends(*k, &[class]) && self.cx.owner(*k, member).is_some();
+            let below: Vec<ClassKey> = (0..instances.classes.len()).filter(holds).collect();
+            let classes = below.iter().copied().filter(|key| !extends(*key, &below)).collect();
+            return Holders { classes, others: true };
+        }
         let types = self.cx.shared.types.borrow();
         let admitted: Vec<_> = receivers.iter().map(|r| admits(&types, *r)).collect();
         let (mut classes, mut others) = (Vec::new(), self.may_be_dynamic(object, receivers));
@@ -46,8 +53,7 @@ impl FunctionCx<'_, '_> {
                 None => others = true,
             }
         }
-        let extends = |key: &ClassKey| instances.ancestry(*key)[1..].iter().any(|ancestor| classes.contains(ancestor));
-        Holders { classes: classes.iter().copied().filter(|c| !extends(c)).collect(), others }
+        Holders { classes: classes.iter().copied().filter(|key| !extends(*key, &classes)).collect(), others }
     }
 
     /// Lowers `call` for each class of `holders` that `object` can be of, and `other` for the rest, and joins the
@@ -101,7 +107,8 @@ impl FunctionCx<'_, '_> {
             let ty = self.cx.class_type(key, span)?;
             let object = self.cast(object, &ty);
             let signature = self.slot_signature(&ty, slot);
-            let args = self.passed(values, &signature.params[1..], span)?;
+            let types = self.cx.member(key, member, span)?.types;
+            let args = self.passed_as(values, (&signature.params[1..], &types), span)?;
             let value = self.call_op(Op::CallVirtual { object, slot, args }, signature.ret);
             return self.given_back(value, result, span);
         }
@@ -112,7 +119,7 @@ impl FunctionCx<'_, '_> {
                 return Ok(f.never(result.clone()));
             }
             let object = f.cast(object, &method.signature.params[0]);
-            let args = f.passed(values, method.own_params(), span)?;
+            let args = f.passed_as(values, (method.own_params(), &method.types), span)?;
             let args = [object].into_iter().chain(args).collect();
             let value = f.call_op(Op::Call { function: method.name, args }, method.signature.ret);
             f.given_back(value, result, span)
@@ -120,8 +127,15 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The result `value` of a call as a `result`; `undefined` when nothing uses it.
-    fn given_back(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
-        if *result == Type::Undefined { Ok(self.undefined()) } else { self.convert(value, result, span) }
+    pub fn given_back(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
+        if *result == Type::Undefined {
+            return Ok(self.undefined());
+        }
+        if self.ty(value) == Type::Undefined && !self.cx.fits(&Type::Undefined, result) {
+            // The method never returns: it has no value where one is asked for.
+            return Ok(self.never(result.clone()));
+        }
+        self.convert(value, result, span)
     }
 
     /// Lowers `each` for the class whose member `member` `object` has: one of `overriding`, which goes from the classes
@@ -178,8 +192,14 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `values` as the parameters `params` take them: a function may have fewer than the type it is called through, or
-    /// optional ones that type does not have.
+    /// optional ones that type does not have. TypeScript lets the parameters of a method be narrower than those of the
+    /// type it is called through: an argument that the method does not take throws.
     pub fn passed(&mut self, values: &[Value], params: &[Type], span: Span) -> Lower<Vec<Value>> {
+        self.passed_as(values, (params, &[]), span)
+    }
+
+    /// The same for a function whose parameters have the checker's types `types`, when they are known.
+    fn passed_as(&mut self, values: &[Value], (params, types): (&[Type], &[TypeId]), span: Span) -> Lower<Vec<Value>> {
         let mut out = Vec::new();
         for (position, ty) in params.iter().enumerate() {
             let value = match values.get(position) {
@@ -193,22 +213,32 @@ impl FunctionCx<'_, '_> {
                     let none = self.int(Type::I64, 0);
                     self.new_array(element, none, Region::Both)
                 }
-                ty => self.convert(value, ty, span)?,
+                ty => {
+                    let known = types.get(position);
+                    let takes_lists = known.is_none_or(|ty| may_be_library(&self.cx.shared.types.borrow(), *ty));
+                    let value = self.taken(value, ty, takes_lists);
+                    self.convert(value, ty, span)?
+                }
             });
         }
         Ok(out)
     }
 
-    /// The call of the method `name` of `object`, which some of its classes have.
+    /// The call of the method `name` of `object`, which some of its classes have. `ready` takes the function in the
+    /// field of an object that has none, and goes on when the call has a `?.` and the field is empty.
     pub fn call_method(
         &mut self,
         (object, receivers, name): (Value, &[TypeId], &str),
         holders: &Holders,
         callee: &Expr,
         arguments: &Arguments<'_>,
+        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         let span = arguments.span;
-        let ty = self.checked(callee)?;
+        let ty = match self.cx.program().union_signature(self.cx.file, span) {
+            Some(ty) => ty,
+            None => self.checked(callee)?,
+        };
         let Some(ty) = self.cx.callable(ty) else { return self.fail(callee.span(), "a call of this value") };
         let given = self.cx.given(span);
         let ty = self.cx.called_with(ty, &given);
@@ -225,6 +255,8 @@ impl FunctionCx<'_, '_> {
             Some(self.by_class(object, holders, (&maybe, span), absent, |f| {
                 let property = f.property_type(receivers, name, span)?.unwrap_or_else(|| closure.clone());
                 let value = f.read_field(object, receivers, name, (&property, span))?;
+                let value = ready(f, value)?;
+                let value = f.present(value, span)?;
                 f.convert(value, &maybe, span)
             })?)
         } else {
@@ -232,7 +264,8 @@ impl FunctionCx<'_, '_> {
         };
         let rest = self.cx.has_rest(ty);
         let values = self.args(arguments, rest, &signature.params)?;
-        let member = Member { args: &given, ..Member::method(name) };
+        let from_callee = if given.is_empty() { self.cx.called_params(callee) } else { Vec::new() };
+        let member = Member { args: &given, called: &from_callee, ..Member::method(name) };
         self.by_class(
             object,
             holders,

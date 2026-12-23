@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_ir::cfg::Cfg;
 use rtc_ir::inst::{IntCond, UnaryOp};
+use rtc_ir::regions::Regions;
 use rtc_ir::typing::Typing;
 use rtc_ir::{BlockId, Edge, Field, Function, Inst, Module, Op, Program, Shape, Suspends, Type, Value};
 
@@ -39,6 +40,7 @@ pub fn split(program: &mut Program) {
             let count = parts.functions.len();
             module.functions.splice(position..=position, parts.functions);
             module.shapes.extend(parts.shape);
+            (position..position + count).for_each(|index| add_barriers(module, index));
             position += count;
         }
     }
@@ -284,6 +286,38 @@ struct Copy<'c, 'm> {
     /// The block that rejects the promise with the error it gets.
     failed: BlockId,
     waits: Option<Waits<'c, 'm>>,
+}
+
+/// The stores of `function` that lack a barrier, by the position of their block and their own. Their object was made in
+/// the arena before a wait, and what gives it back does not say so.
+fn without_barrier(module: &Module, function: &Function) -> Vec<(usize, usize)> {
+    let regions = Regions::new(function);
+    let types = types_of(module, function);
+    let insts = function
+        .blocks
+        .iter()
+        .enumerate()
+        .flat_map(|(at, block)| (0..).zip(&block.insts).map(move |(i, inst)| ((at, i), inst)));
+    let lacks = |inst: &Inst| match &inst.op {
+        Op::StoreField { object: target, value, barrier: false, .. }
+        | Op::StoreElem { array: target, value, barrier: false, .. }
+        | Op::ArrayPush { array: target, value, barrier: false } => {
+            regions.may_be_in_heap(*target) && module.is_collected(&types[value.0 as usize])
+        }
+        _ => false,
+    };
+    insts.filter(|(_, inst)| lacks(inst)).map(|(place, _)| place).collect()
+}
+
+/// Gives a barrier to the stores of the function `index` of `module` that lack it.
+fn add_barriers(module: &mut Module, index: usize) {
+    for (block, inst) in without_barrier(module, &module.functions[index]) {
+        if let Op::StoreField { barrier, .. } | Op::StoreElem { barrier, .. } | Op::ArrayPush { barrier, .. } =
+            &mut module.functions[index].blocks[block].insts[inst].op
+        {
+            *barrier = true;
+        }
+    }
 }
 
 impl<'c, 'm> Copy<'c, 'm> {

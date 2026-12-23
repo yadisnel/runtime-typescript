@@ -542,6 +542,10 @@ impl<'p> Collector<'p> {
         let (name, function, kind, is_static) = match member {
             ClassMember::Method(m) => {
                 self.computed_key(&m.key);
+                // `close?(): void;` declares what a subclass may have: this class has no such method.
+                if m.is_optional && m.function.body.is_none() {
+                    return None;
+                }
                 (key_name(&self.model, self.file, &m.key)?, &m.function, m.kind, m.is_static)
             }
             ClassMember::PrivateMethod(m) => (format!("#{}", m.key.name), &m.function, m.kind, m.is_static),

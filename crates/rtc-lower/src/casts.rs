@@ -9,6 +9,30 @@ use rtc_types::relate::Relations;
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::instances::ClassKey;
+use crate::types::any_closure;
+
+/// Whether values of the types `one` and `other` are told apart by nothing but what they hold.
+fn same_kind(one: &Type, other: &Type) -> bool {
+    kind_name(one) == kind_name(other)
+}
+
+fn is_list(ty: &Type) -> bool {
+    matches!(ty, Type::Array(_))
+}
+
+/// What `typeof` says of the values of `ty`, a member of a union, or the literal type they have.
+fn kind_name(ty: &Type) -> &'static str {
+    match ty {
+        Type::I1 => "boolean",
+        Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
+        Type::Str => "string",
+        Type::BigInt => "bigint",
+        Type::Closure(_) => "function",
+        Type::Null => "null",
+        Type::Undefined | Type::Void => "undefined",
+        _ => "object",
+    }
+}
 
 impl ModuleCx<'_> {
     /// The types a value of type `from` is asked for when it is cast to `to`; none when it needs no question.
@@ -58,9 +82,46 @@ impl FunctionCx<'_, '_> {
     /// Throws that a value is no `ty`.
     fn cast_fails(&mut self, ty: TypeId) {
         let shown = self.cx.shared.types.borrow().display(ty);
-        let shown = self.string(&shown);
+        self.is_no(&shown);
+    }
+
+    fn is_no(&mut self, shown: &str) {
+        let shown = self.string(shown);
         self.call_runtime("rt_cast_fail", vec![shown]);
         self.body.end(Op::Unreachable);
+    }
+
+    /// `value`, given for a parameter of type `ty`: it throws when it holds a value of a kind that `ty` does not have.
+    /// A list is one when `takes_lists` says that no object type of the parameter admits it.
+    pub fn taken(&mut self, value: Value, ty: &Type, takes_lists: bool) -> Value {
+        let source = self.ty(value);
+        let members = self.cx.members(&source);
+        let targets = self.cx.members(ty);
+        let is_refused =
+            |member: &Type| !takes_lists && matches!(member, Type::Array(_)) && !targets.iter().any(is_list);
+        // Nothing in a function of type `unknown` says how it is called.
+        let is_untold = |member: &Type| *member == any_closure();
+        let is_wrong = |member: &Type| {
+            let has_kind = targets.iter().any(|to| same_kind(member, to));
+            is_refused(member) || !self.cx.fits(member, ty) && (is_untold(member) || !has_kind)
+        };
+        let wrong: Vec<Type> = members.iter().filter(|member| is_wrong(member)).cloned().collect();
+        if wrong.is_empty() || self.body.is_dead() {
+            return value;
+        }
+        let shown: Vec<&str> = targets.iter().map(kind_name).collect();
+        let shown = shown.join(" | ");
+        if wrong.len() == members.len() {
+            self.is_no(&shown);
+            return self.never(ty.clone());
+        }
+        let (refused, next) = (self.body.block(), self.body.block());
+        let is_refused = self.holds(value, |member| wrong.contains(member));
+        self.body.branch(is_refused, refused, next);
+        self.body.go_to(refused);
+        self.is_no(&shown);
+        self.body.go_to(next);
+        value
     }
 
     /// `value` to be written in the property `name` of a value of one of the types `receivers`. An optional property

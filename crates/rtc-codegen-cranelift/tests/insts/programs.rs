@@ -1,15 +1,20 @@
 //! The programs of `crates/rtc-tests/lower`, `crates/rtc-tests/std` and `crates/rtc-tests/overflow`, lowered and with
-//! their preemption points. Those of `overflow`, and those whose first line starts with `// @environment`, see the native
+//! their preemption points. Those of `overflow`, those whose first line starts with `// @environment` and those that
+//! import a module of the standard library see the native
 //! types of `rt-env.d.ts`.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rtc_analysis::analyze;
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
 use rtc_lower::{Options, async_sm, inline, lower, preempt, stack_check};
+use rtc_resolve::entries::{Entries, Entry, EntryKind};
+use rtc_resolve::graph::{GraphModule, build};
+use rtc_resolve::provider::MemoryProvider;
+use rtc_resolve::rules::{Context, Root};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::{Checked, File, Linked, check, check_linked};
 
@@ -39,20 +44,8 @@ fn message(thrown: &str) -> String {
 fn files(text: &str) -> Vec<(String, String)> {
     let named = |part: &str| part.split_once('\n').map(|(name, text)| (name.trim().to_owned(), text.to_owned()));
     let files: Vec<(String, String)> = text.split("// @filename: ").skip(1).filter_map(named).collect();
-    let files = if files.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { files };
-    let is_imported = CORE.iter().any(|(name, _)| text.contains(name));
-    let core = CORE.iter().filter(|(name, _)| is_imported && (text.contains(name) || *name == NATIVE));
-    files.into_iter().chain(core.map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))).collect()
+    if files.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { files }
 }
-
-/// What the modules of the core import.
-const NATIVE: &str = "rt:lang/native.ts";
-/// `Date` and `JSON`, for the programs that import them.
-const CORE: [(&str, &str); 3] = [
-    ("rt:lang/date.ts", include_str!("../../../../std/lang/date.ts")),
-    ("rt:lang/json.ts", include_str!("../../../../std/lang/json.ts")),
-    (NATIVE, include_str!("../../../../std/lang/native.ts")),
-];
 
 /// What a program that ends the process writes, from its first line. The test gives it a wrong annotation: every object
 /// literal goes to the arena.
@@ -65,13 +58,10 @@ pub fn has_two_builds(path: &Path) -> bool {
     path.parent().is_some_and(|folder| folder.ends_with("overflow"))
 }
 
-/// The program of `files` with the types of the environment. The checker adds the modules of the core after them, and
-/// `rt:lang/native.ts` is one: the file of that name is not another.
+/// The program of `files` with the types of the environment.
 fn check_native(files: &[File<'_>]) -> Checked {
-    let files: Vec<File<'_>> = files.iter().filter(|file| file.name != NATIVE).copied().collect();
-    let added = check(&files).program.modules.iter().find(|module| module.name == NATIVE).map(|module| module.file);
     let names = files.iter().enumerate().map(|(at, file)| (format!("./{}", file.name), at));
-    let imports: HashMap<String, usize> = names.chain(added.map(|at| ("./native.ts".to_owned(), at))).collect();
+    let imports: HashMap<String, usize> = names.collect();
     let linked = files.iter().map(|file| {
         let module = parse_file(file.text.as_bytes(), FileKind::Ts).program;
         Linked { file: *file, module, imports: imports.clone() }
@@ -79,11 +69,75 @@ fn check_native(files: &[File<'_>]) -> Checked {
     check_linked(linked.collect(), ENVIRONMENT)
 }
 
+/// The folder of the repository, where the standard library is.
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Whether `std/` has the module `name`, and not only its declarations in `crates/rtc-tests/std`.
+pub fn has_module(name: &str) -> bool {
+    root().join("std").join(name).join("mod.ts").is_file()
+}
+
+/// Puts the files of a folder at `to`.
+fn insert(files: &mut MemoryProvider, folder: &Path, to: &str) {
+    for entry in std::fs::read_dir(folder).expect("a folder of the library") {
+        let path = entry.expect("an entry").path();
+        let to = format!("{to}/{}", path.file_name().expect("a name").to_string_lossy());
+        if path.is_dir() {
+            insert(files, &path, &to);
+        } else {
+            files.insert_file(&to, std::fs::read(&path).expect("a file of the library"));
+        }
+    }
+}
+
+/// The modules that `main.ts` reaches, those of the standard library included, resolved as `rt build` does.
+fn with_library(parts: &[(String, String)]) -> Vec<GraphModule> {
+    let mut files = MemoryProvider::default();
+    insert(&mut files, &root().join("std"), "/toolchain/std");
+    for (name, text) in parts {
+        files.insert_file(&format!("/project/{name}"), text.as_bytes().to_vec());
+    }
+    let context = Context { project: "/project".to_owned(), toolchain: "/toolchain".to_owned(), ..Default::default() };
+    let main = Entry { path: "main.ts".to_owned(), kind: EntryKind::Main, patterns: Vec::new() };
+    let graph = build(&files, &context, &Entries { entries: vec![main], ..Default::default() });
+    assert_eq!(graph.diagnostics, []);
+    graph.modules
+}
+
+/// The checked program of `modules`, whose files are `inputs`.
+fn check_modules(modules: Vec<GraphModule>, inputs: &[File<'_>]) -> Checked {
+    let linked = modules.into_iter().zip(inputs).map(|(module, file)| {
+        let imports = module.imports.into_iter().filter_map(|edge| Some((edge.specifier, edge.target?)));
+        Linked { file: *file, module: module.program, imports: imports.collect() }
+    });
+    check_linked(linked.collect(), ENVIRONMENT)
+}
+
+/// The files of a program and the modules they are, when it imports the standard library.
+fn parts(text: &str) -> (Vec<(String, String)>, Option<Vec<GraphModule>>) {
+    let own = files(text);
+    if !text.contains("from \"rt:") {
+        return (own, None);
+    }
+    let modules = with_library(&own);
+    let all = modules.iter().map(|module| {
+        let name = if module.root == Root::Std { format!("rt:{}", module.path) } else { module.path.clone() };
+        (name, String::from_utf8(module.source.clone()).expect("a text"))
+    });
+    (all.collect(), Some(modules))
+}
+
 pub fn read(text: &str, path: &Path, release: bool) -> Test {
-    let parts = files(text);
+    let (parts, modules) = parts(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let is_native = has_two_builds(path) || text.starts_with("// @environment");
-    let checked = if is_native { check_native(&inputs) } else { check(&inputs) }.link();
+    let checked = match modules {
+        Some(modules) => check_modules(modules, &inputs),
+        None if has_two_builds(path) || text.starts_with("// @environment") => check_native(&inputs),
+        None => check(&inputs),
+    };
+    let checked = checked.link();
     assert_eq!(checked.diagnostics, []);
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];

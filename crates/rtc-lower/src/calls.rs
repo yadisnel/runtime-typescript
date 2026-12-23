@@ -61,7 +61,10 @@ impl FunctionCx<'_, '_> {
             self.call_value(closure, callee, arguments)?
         };
         if self.checked(expr)? == well_known::NEVER {
-            return Ok(self.never(Type::Undefined));
+            // The value stands for one of any type: the code it goes to does not run.
+            let value = self.never(Type::Undefined);
+            self.body.kill();
+            return Ok(value);
         }
         Ok(value)
     }
@@ -96,7 +99,7 @@ impl FunctionCx<'_, '_> {
         Ok(self.call_runtime(function, args))
     }
 
-    /// The call of a function of `std/lang/native.ts` that is an operation of the IR; none for any other.
+    /// The call of a function of a `native.ts` that is an operation of the IR; none for any other.
     fn call_of_core(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
         if arguments.texts.is_some() {
             return self.fail(arguments.span, "a function of the library as a tag");
@@ -117,21 +120,13 @@ impl FunctionCx<'_, '_> {
                 let at = self.whole(at);
                 self.element(array, at, &element)
             }
-            ("retyped", [value]) => {
-                let value = self.expr(value)?;
-                let target = self.cx.given(arguments.span).get(1).copied();
-                let target = target.map(|ty| self.cx.value_type(ty, arguments.span)).transpose()?;
-                self.convert(value, &target.unwrap_or_else(|| self.ty(value)), arguments.span)?
-            }
+            ("retyped", [value]) => self.retyped(value, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
                 self.about_properties(name, value, arguments.span)?
             }
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
-            ("toNumber", [value]) => {
-                let value = self.expr(value)?;
-                self.number_of(value, arguments.span)?
-            }
+            ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;
@@ -140,10 +135,40 @@ impl FunctionCx<'_, '_> {
                 self.flat_into(target, value, depth, arguments.span)?;
                 self.undefined()
             }
+            ("pendingPromise" | "fulfilPromise" | "rejectPromise" | "isPromise" | "detached" | "listOf", args) => {
+                self.of_promises(name, args, arguments.span)?
+            }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ => return self.native_function(name, &args, arguments.span),
         };
         Ok(Some(value))
+    }
+
+    /// The call at `span` of `hashOf`, `keyOf` or `toNumber`.
+    fn of_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+        let value = self.expr(value)?;
+        match name {
+            "hashOf" => {
+                let hash = self.hash_of(value, span)?;
+                Ok(self.as_number(hash))
+            }
+            "keyOf" => self.map_key(value, span),
+            _ => self.number_of(value, span),
+        }
+    }
+
+    /// The call `retyped(value)` at `span`: the value as the type the call gives.
+    fn retyped(&mut self, value: &Expr, span: Span) -> Lower<Value> {
+        let value = self.expr(value)?;
+        let target = self.cx.given(span).get(1).copied();
+        let target = target.map(|ty| self.cx.value_type(ty, span)).transpose()?;
+        let target = target.unwrap_or_else(|| self.ty(value));
+        // A value of no type that the target takes is on a path that nothing takes.
+        let source = self.cx.members(&self.ty(value));
+        if !source.iter().any(|member| self.cx.fits(member, &target)) {
+            return Ok(self.never(target));
+        }
+        self.convert(value, &target, span)
     }
 
     /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is
@@ -248,7 +273,7 @@ impl FunctionCx<'_, '_> {
         if let Reference::Property { object, receivers, name } = place {
             let holders = self.holders(*object, receivers, Member::method(name));
             if !holders.classes.is_empty() {
-                return self.call_method((*object, receivers, name), &holders, callee, arguments);
+                return self.call_method((*object, receivers, name), &holders, callee, arguments, ready);
             }
         }
         let value = self.load(place, span)?;
