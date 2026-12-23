@@ -220,12 +220,24 @@ impl Checker {
 
     /// The type of the member `name` of an array of `element`, as the library declares it.
     pub(crate) fn array_member(&mut self, element: TypeId, readonly: bool, name: &str) -> Option<TypeId> {
+        let this = self.types.intern(Type::Array { element, readonly });
+        self.list_member((element, readonly), this, name)
+    }
+
+    /// The type of the member `name` of `this`, a list of `element` or of a type parameter over one, as the library
+    /// declares it.
+    pub(crate) fn list_member(
+        &mut self,
+        (element, readonly): (TypeId, bool),
+        this: TypeId,
+        name: &str,
+    ) -> Option<TypeId> {
         if name == "length" {
             return Some(crate::intern::well_known::NUMBER);
         }
         let (_, generic) = self.library_generic_type(if readonly { "ReadonlyArray" } else { "Array" })?;
         let instance = self.types.intern(Type::Instance { generic, args: vec![element] });
-        let object = self.types.expand_once(instance);
+        let object = self.seen_from(instance, this);
         self.own_property(object, name).or_else(|| crate::builtins::object_member(&mut self.types, name))
     }
 
@@ -258,15 +270,21 @@ impl Checker {
         self.own_property(array, crate::intern::NUMBER_INDEX_KEY).unwrap_or_else(|| self.element_of(array))
     }
 
-    /// An array type as the object of its members, for an interface that extends `Array<T>`.
+    /// An array type as the object of its members, for an interface that extends `Array<T>`, whose `this` they name.
     pub(crate) fn array_as_object(&mut self, array: TypeId) -> TypeId {
+        let this = self.declared.this_type.unwrap_or(array);
+        self.array_seen_from(array, this)
+    }
+
+    /// An array type as the object of its members, those of a value of type `this`.
+    pub(crate) fn array_seen_from(&mut self, array: TypeId, this: TypeId) -> TypeId {
         let Type::Array { element, readonly } = *self.types.get(array) else { return array };
         let mutating = if readonly { &[][..] } else { crate::builtins::MUTATING_ARRAY_MEMBERS };
         let names: Vec<&str> = crate::builtins::READONLY_ARRAY_MEMBERS.iter().chain(mutating).copied().collect();
         let mut properties: Vec<Property> = names
             .into_iter()
             .filter_map(|name| {
-                let ty = self.array_member(element, readonly, name)?;
+                let ty = self.list_member((element, readonly), this, name)?;
                 Some(Property::new(name, ty))
             })
             .collect();

@@ -827,13 +827,13 @@ impl Checker {
                 self.known_indexed(object, index)
             }
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
-            Type::Utility { name, .. } if crate::waiting_places::waits_at_place(&name) => {
-                if let Some(ty) = self.mapped_at(object, index) {
-                    return ty;
-                }
-                match self.apparent_utility(object) {
-                    known if known != object => self.indexed(known, index, at),
-                    _ => well_known::ERROR,
+            Type::Utility { .. } => {
+                let known = self.apparent_utility(object);
+                let is_list = matches!(self.types.get(known), Type::Array { .. } | Type::Tuple { .. });
+                match self.mapped_at(object, index).filter(|_| !is_list) {
+                    Some(ty) => ty,
+                    None if known != object => self.indexed(known, index, at),
+                    None => well_known::ERROR,
                 }
             }
             Type::Intersection(members) => match self.types.constrained(&members) {
@@ -931,7 +931,7 @@ impl Checker {
             // A member of an enum has the members of its value.
             Type::EnumMember { value, .. } => self.property(value, name),
             Type::Symbol => builtins::symbol_member(&mut self.types, name),
-            Type::Array { element, readonly } => self.array_member(element, readonly, name),
+            Type::Array { element, readonly } => self.list_member((element, readonly), object, name),
             Type::NonPrimitive => builtins::object_member(&mut self.types, name),
             // A class value is a function: it has its statics, and the members of a function and of any object.
             Type::Class(id) => self
@@ -949,7 +949,7 @@ impl Checker {
             }
             Type::Tuple { elements, readonly, .. } => {
                 let element = self.types.union(&elements);
-                self.array_member(element, readonly, name)
+                self.list_member((element, readonly), object, name)
             }
             _ => None,
         }
@@ -962,9 +962,17 @@ impl Checker {
         while let Type::Param(outer) = *self.types.get(constraint) {
             constraint = self.types.constraint(outer)?;
         }
-        let seen = self.seen_from(constraint, object);
-        let found = self.property(seen, name)?;
-        Some(self.returning_receiver(found, constraint, object))
+        match self.types.get(constraint).clone() {
+            Type::Array { element, readonly } => self.list_member((element, readonly), object, name),
+            Type::Tuple { elements, readonly, .. } if name != "length" => {
+                let element = self.types.union(&elements);
+                self.list_member((element, readonly), object, name)
+            }
+            _ => {
+                let seen = self.seen_from(constraint, object);
+                self.property(seen, name)
+            }
+        }
     }
 
     /// What the index signature of an object that takes `name`, a property it does not declare, gives it, `undefined`

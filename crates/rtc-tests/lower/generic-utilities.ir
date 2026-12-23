@@ -367,7 +367,7 @@ block1(v4: f64, v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = strconst "id" span(30:31)
+    v9 = strconst "name" span(30:31)
     v10 = streq v8, v9
     branch v10, block8, block9
 block3:
@@ -388,85 +388,85 @@ block8:
     v16 = instance_of v1, struct<0> span(30:31)
     branch v16, block11, block12
 block9:
-    v17 = strconst "name"
+    v17 = strconst "id"
     v18 = streq v8, v17
-    branch v18, block23, block24
-block10(v19: f64):
-    jump block22
+    branch v18, block20, block21
+block10(v19: str):
+    jump block19
 block11:
     v20 = cast.struct<0> v1
-    v21 = load_field v20, 0
+    v21 = load_field v20, 1
     jump block10(v21)
 block12:
     v22 = instance_of v1, struct<1>
     branch v22, block13, block14
 block13:
     v23 = cast.struct<1> v1
-    v24 = load_field v23, 0
+    v24 = load_field v23, 1
     jump block10(v24)
 block14:
     v25 = instance_of v1, struct<2>
     branch v25, block15, block16
 block15:
     v26 = cast.struct<2> v1
-    v27 = load_field v26, 0
+    v27 = load_field v26, 1
     jump block10(v27)
 block16:
     v28 = instance_of v1, struct<3>
     branch v28, block17, block18
 block17:
     v29 = cast.struct<3> v1
-    v30 = has_field v29, 0
-    branch v30, block20, block21
+    v30 = load_field v29, 1
+    v31 = union_payload v30, 0
+    jump block10(v31)
 block18:
     unreachable
-block19(v31: f64):
-    jump block10(v31)
+block19:
+    v32 = make_union 1, 1, v19
+    jump block44(v32)
 block20:
-    v32 = load_field v29, 0
-    jump block19(v32)
+    v33 = instance_of v1, struct<0>
+    branch v33, block23, block24
 block21:
-    unreachable
-block22:
-    v33 = make_union 1, 0, v19
-    jump block44(v33)
-block23:
-    v34 = instance_of v1, struct<0>
-    branch v34, block26, block27
-block24:
     jump block35
-block25(v35: str):
+block22(v34: f64):
     jump block34
+block23:
+    v35 = cast.struct<0> v1
+    v36 = load_field v35, 0
+    jump block22(v36)
+block24:
+    v37 = instance_of v1, struct<1>
+    branch v37, block25, block26
+block25:
+    v38 = cast.struct<1> v1
+    v39 = load_field v38, 0
+    jump block22(v39)
 block26:
-    v36 = cast.struct<0> v1
-    v37 = load_field v36, 1
-    jump block25(v37)
+    v40 = instance_of v1, struct<2>
+    branch v40, block27, block28
 block27:
-    v38 = instance_of v1, struct<1>
-    branch v38, block28, block29
+    v41 = cast.struct<2> v1
+    v42 = load_field v41, 0
+    jump block22(v42)
 block28:
-    v39 = cast.struct<1> v1
-    v40 = load_field v39, 1
-    jump block25(v40)
+    v43 = instance_of v1, struct<3>
+    branch v43, block29, block30
 block29:
-    v41 = instance_of v1, struct<2>
-    branch v41, block30, block31
+    v44 = cast.struct<3> v1
+    v45 = has_field v44, 0
+    branch v45, block32, block33
 block30:
-    v42 = cast.struct<2> v1
-    v43 = load_field v42, 1
-    jump block25(v43)
-block31:
-    v44 = instance_of v1, struct<3>
-    branch v44, block32, block33
+    unreachable
+block31(v46: f64):
+    jump block22(v46)
 block32:
-    v45 = cast.struct<3> v1
-    v46 = load_field v45, 1
-    v47 = union_payload v46, 0
-    jump block25(v47)
+    v47 = load_field v44, 0
+    jump block31(v47)
 block33:
     unreachable
 block34:
-    v48 = make_union 1, 1, v35
+    v48 = make_union 1, 0, v34
     jump block44(v48)
 block35:
     v49 = instance_of v1, struct<0>

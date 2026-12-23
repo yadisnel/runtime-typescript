@@ -306,7 +306,8 @@ impl Checker {
                 self.rest_of(ty, i)
             } else {
                 let position = u32::try_from(i).map_or(f64::INFINITY, f64::from);
-                self.check_tuple_index(ty, position, element.span());
+                let list = if self.types.waits(ty) { self.constraint_of(ty) } else { ty };
+                self.check_tuple_index(list, position, element.span());
                 self.element_at(ty, i)
             };
             self.check_part_default(element, binding == Binding::Assigned);
@@ -371,12 +372,19 @@ impl Checker {
     /// copied.
     fn object_rest(&mut self, ty: TypeId, taken: &[String]) -> TypeId {
         let expanded = self.types.expand(ty);
-        // A type parameter is destructured as its constraint.
-        if let Type::Param(param) = self.types.get(expanded) {
-            return match self.types.constraint(*param) {
-                Some(constraint) if constraint != expanded => self.object_rest(constraint, taken),
-                _ => well_known::ERROR,
-            };
+        // What is left of a value of a type parameter may have more than its constraint.
+        if matches!(self.types.get(expanded), Type::Param(_) | Type::Utility { .. }) {
+            let known = self.constraint_of(expanded);
+            let declared = self.types.declared_properties(known);
+            let left = declared.iter().filter(|property| !is_copied(property)).map(|property| &property.name);
+            let left = left.filter(|name| *name != crate::inferred_members::CLASS);
+            let names: Vec<TypeId> =
+                taken.iter().chain(left).map(|name| self.types.intern(Type::StringLiteral(name.clone()))).collect();
+            if names.is_empty() {
+                return expanded;
+            }
+            let names = self.types.union(&names);
+            return self.utility("Omit", &[expanded, names]);
         }
         let properties = match self.types.get(expanded).clone() {
             Type::Object { properties, .. } => properties,
@@ -387,8 +395,7 @@ impl Checker {
         let kept: Vec<Property> = properties
             .into_iter()
             .filter(|p| p.name != crate::inferred_members::CLASS && !taken.contains(&p.name))
-            .filter(|p| p.access == crate::intern::Access::Public)
-            .filter(|p| p.place != crate::intern::Place::Prototype)
+            .filter(is_copied)
             .map(Property::copied)
             .collect();
         self.types.intern(Type::Object { properties: kept, calls: Vec::new() })
@@ -522,6 +529,10 @@ impl Checker {
                 Some(constraint) => constraint != *m && self.iterable(constraint),
                 None => false,
             },
+            Type::Utility { .. } => {
+                let known = self.read_as(*m);
+                known == *m || self.iterable(known)
+            }
             Type::Intersection(members) => {
                 let members = members.clone();
                 members.into_iter().any(|member| self.iterable(member))
@@ -550,6 +561,10 @@ impl Checker {
                 let pieces: Vec<TypeId> = members.iter().map(|member| self.element_at(*member, i)).collect();
                 self.types.union(&pieces)
             }
+            Type::Param(_) | Type::Utility { .. } => match self.constraint_of(ty) {
+                known if self.is_bare(known) => well_known::ERROR,
+                known => self.element_at(known, i),
+            },
             _ => match self.element_of(ty) {
                 well_known::ERROR => well_known::ERROR,
                 element => self.types.union(&[element, well_known::UNDEFINED]),
@@ -565,6 +580,10 @@ impl Checker {
                 let pieces: Vec<TypeId> = members.iter().map(|member| self.rest_of(*member, i)).collect();
                 self.types.union(&pieces)
             }
+            Type::Param(_) | Type::Utility { .. } => match self.constraint_of(ty) {
+                known if self.is_bare(known) => well_known::ERROR,
+                known => self.rest_of(known, i),
+            },
             _ => match self.element_of(ty) {
                 well_known::ERROR => well_known::ERROR,
                 element => self.types.intern(Type::Array { element, readonly: false }),
@@ -621,4 +640,9 @@ fn default_of(pat: &Pat) -> Option<&Expr> {
         Pat::Assign(assign) => Some(&assign.right),
         _ => None,
     }
+}
+
+/// Whether the rest of an object pattern copies `property`: it is public and the value's own.
+fn is_copied(property: &Property) -> bool {
+    property.access == crate::intern::Access::Public && property.place != crate::intern::Place::Prototype
 }

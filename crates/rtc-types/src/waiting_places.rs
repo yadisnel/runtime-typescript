@@ -47,6 +47,8 @@ enum Written {
 pub(crate) struct Places {
     /// Whether the conditional type read next is worked out for the constraint of the type parameter it compares.
     pub of_constraint: bool,
+    /// Whether the alias being read reads itself without end (`deferred_aliases.rs`).
+    pub is_endless: bool,
     written: Vec<Rc<Place>>,
     /// The index of each place, by module, what is written there and the names it reads.
     known: HashMap<(usize, Written, Vec<String>), usize>,
@@ -104,14 +106,22 @@ impl Checker {
         if let (Some(text), None) = (self.text_of(written), self.types.name(ty)) {
             self.types.set_name(ty, &text);
         }
+        self.note_waiting(ty);
+        ty
+    }
+
+    /// Records what is known of `ty`, a type that waits, once the declarations are read.
+    pub(crate) fn note_waiting(&mut self, ty: TypeId) {
+        if !matches!(self.types.get(ty), Type::Utility { name, .. } if name != "NonNullable")
+            || self.types.bounds(ty).is_some()
+        {
+            return;
+        }
         if self.building_types {
-            if self.types.bounds(ty).is_none() {
-                self.declared.places.unbounded.push(ty);
-            }
+            self.declared.places.unbounded.push(ty);
         } else {
             self.bound_waiting(ty);
         }
-        ty
     }
 
     fn text_of(&self, written: &TsType) -> Option<String> {
@@ -248,6 +258,11 @@ impl Checker {
         let Type::Utility { name, args } = self.types.get(ty).clone() else { return };
         self.types.set_bounds(ty, OPEN);
         self.declared.places.bounding += 1;
+        if !waits_at_place(&name) {
+            let bounds = self.utility_bounds(ty, &name, &args);
+            self.declared.places.bounding -= 1;
+            return self.types.set_bounds(ty, bounds);
+        }
         let bounds = self.at_place(&name, &args, |checker, written| match written {
             TsType::TsConditionalType(conditional) => checker.conditional_bounds(conditional),
             TsType::TsMappedType(mapped) => {
