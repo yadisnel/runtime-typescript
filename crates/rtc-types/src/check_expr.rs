@@ -638,10 +638,13 @@ impl Checker {
                 known if known != ty => self.apparent_callee(known),
                 _ => ty,
             },
-            Type::Intersection(members) => match self.types.constrained(&members) {
-                known if known != ty => self.apparent_callee(known),
-                _ => ty,
-            },
+            Type::Intersection(members) => {
+                let known: Vec<TypeId> = members.into_iter().map(|member| self.read_as(member)).collect();
+                match self.types.constrained(&known) {
+                    known if known != ty => self.apparent_callee(known),
+                    _ => ty,
+                }
+            }
             _ => ty,
         }
     }

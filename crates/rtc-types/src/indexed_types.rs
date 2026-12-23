@@ -165,6 +165,22 @@ impl Checker {
         keys.iter().filter_map(|key| self.property(object, key)).collect()
     }
 
+    /// Whether `index` may be any key of a type that is not known, which may have more than its constraint.
+    fn is_open_key(&self, index: TypeId) -> bool {
+        match self.types.get(index) {
+            Type::Param(param) => self.types.constraint(*param).is_some_and(|bound| self.is_open_key(bound)),
+            Type::Utility { name, args } => name == KEYOF && self.types.waits(args[0]),
+            Type::Union(members) => members.iter().any(|member| self.is_open_key(*member)),
+            Type::Intersection(members) => {
+                let is_kind = |ty: &TypeId| matches!(*ty, well_known::STRING | well_known::NUMBER | well_known::SYMBOL);
+                // `keyof T & string` leaves out the keys that are no strings, and `keyof T & "a"` all but one.
+                let mut others = members.iter().filter(|member| !is_kind(member));
+                others.all(|member| self.is_open_key(*member))
+            }
+            _ => false,
+        }
+    }
+
     fn bounds_of(&mut self, object: TypeId, index: TypeId) -> Bounds {
         const OPEN: Bounds = Bounds { read: well_known::ERROR, write: well_known::ERROR };
         let object = self.constraint_of(object);
@@ -175,11 +191,18 @@ impl Checker {
         if self.is_bare(object) {
             return Bounds { read: well_known::UNKNOWN, write: well_known::NEVER };
         }
-        let index = self.constraint_of(index);
         // What a mapped type gives for `K` is its template with `K`, which rt does not keep.
         if self.declared.mapped_objects.contains(&object) {
             return OPEN;
         }
+        if object != well_known::ERROR && self.is_open_key(index) {
+            let value = self.indexed_by_signature(object, well_known::STRING);
+            return value.map_or(Bounds { read: well_known::UNKNOWN, write: well_known::NEVER }, |value| Bounds {
+                read: value,
+                write: value,
+            });
+        }
+        let index = self.constraint_of(index);
         let found = self.properties_at(object, index);
         if found.is_empty() {
             return OPEN;
@@ -225,7 +248,13 @@ impl Checker {
             Some(bounds) => bounds.read,
             None => self.apparent_utility(object),
         };
-        if known == object || known == well_known::ERROR { Some(well_known::ERROR) } else { self.property(known, name) }
+        match known {
+            // Nothing is known of the value, which has no member then.
+            well_known::UNKNOWN => None,
+            well_known::ERROR => Some(well_known::ERROR),
+            _ if known == object => Some(well_known::ERROR),
+            _ => self.property(known, name),
+        }
     }
 
     /// The type an operator or a condition reads a value of type `ty` as: what is known of an indexed access.

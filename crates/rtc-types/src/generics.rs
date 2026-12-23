@@ -1031,7 +1031,10 @@ impl Checker {
             && let Some(element) = args.first()
             && self.iterable(source)
         {
-            let yielded = self.element_of(source);
+            // Of several methods with one name, inference reads the last.
+            let parts = self.types.conjuncts(source);
+            let last = parts.into_iter().rev().find(|part| self.iterable(*part)).unwrap_or(source);
+            let yielded = self.element_of(last);
             return self.infer(*element, yielded, params, map);
         }
         let expanded = self.types.expand(target);
