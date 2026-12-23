@@ -14,8 +14,14 @@ fn read(path: &str) -> String {
 
 /// The headings of the contract that name a function.
 fn contract() -> BTreeSet<String> {
-    let files =
-        ["api-rt-abi.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md", "api-rt-abi-turns.md", "api-weak-cells.md"];
+    let files = [
+        "api-rt-abi.md",
+        "api-rt-abi-hashes.md",
+        "api-rt-abi-symbols.md",
+        "api-rt-abi-text.md",
+        "api-rt-abi-turns.md",
+        "api-weak-cells.md",
+    ];
     let text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }

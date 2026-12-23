@@ -184,6 +184,22 @@ no rule on the left of `in`.
 - Two types with overloads were compared with the type parameters of each signature, which refuses an array of numbers
   where an interface that extends `Array<number | string>` is asked for. TypeScript takes any type for them.
 
+## 23-12-2026: types that wait in generic bodies and `Result.all` (007, 029)
+
+| Item | Result |
+| --- | --- |
+| Tests | `mapped-conditional` and `list-keys` in `crates/rtc-tests/types/m1/`, `waiting-types` and `cast-empty-list` in `crates/rtc-tests/lower/`, `result/all` in `crates/rtc-tests/std/` |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`Result.all` gives the values of a list or a tuple of results, or the first error. Writing it found three defects.
+
+- A generic function with a conditional or a mapped type over its type parameter did not compile. Such a type is read
+  again in the text of the program when its parameters are known, which takes the checker. The types now keep it
+  (`waiting_reader.rs`) for the passes that come after.
+- `T[K]` with `K` any key of a list `T` fitted every type. A list was then accepted for any mapped type over it. `T[K]`
+  is now read as an element, the length or a method of the list.
+- `[] as number[]` threw `ERR_BAD_CAST`. The cast asked the empty list what it was made as, when it had no type yet.
+
 ## 23-12-2026: the coverage of the diagnostics (016)
 
 | Item | Result |

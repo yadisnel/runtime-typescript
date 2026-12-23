@@ -10,7 +10,7 @@ use crate::classes::{accessor_field, prop_name};
 use crate::intern::{Signature, Type, TypeId, well_known};
 
 /// What the constructor or a static block being checked assigns to the fields of `this`.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct FieldWrites {
     /// How many functions are being checked in it: an assignment in a nested one runs later, and does not count.
     functions: usize,

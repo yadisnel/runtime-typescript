@@ -3,7 +3,7 @@
 //! official compiler reads it.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_swc::ast::{
     AssignExpr, AssignOp, AssignTarget, Class, ComputedPropName, Decl, DefaultDecl, Expr, ExprStmt, Function,
@@ -42,7 +42,7 @@ impl<'a> Visit<'a> for Assignments<'a> {
 #[derive(Clone, Debug)]
 pub(crate) struct LateProperty {
     name: String,
-    value: Rc<Expr>,
+    value: Arc<Expr>,
     /// The module that holds it.
     module: usize,
 }
@@ -125,7 +125,7 @@ impl Checker {
             self.check_empty_expando(&name, value, member.span());
             let ty = self.initializer_type(value);
             if !is_simple(ty) {
-                let late = LateProperty { name: name.clone(), value: Rc::new(value.clone()), module: self.file };
+                let late = LateProperty { name: name.clone(), value: Arc::new(value.clone()), module: self.file };
                 self.declared.late_expandos.entry(symbol).or_default().push(late);
             }
             let properties = self.declared.expandos.entry(symbol).or_default();
