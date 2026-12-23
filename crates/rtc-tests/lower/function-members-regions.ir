@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@object.0" { n: f64 }
-shape 1 bound { 0: closure<(array<ptr>) -> void>, 1: array<ptr> }
+shape 1 bound { 0: closure<(rest array<ptr>) -> void>, 1: array<ptr> }
 global 0 @main.ts#kept: array<ptr>
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 

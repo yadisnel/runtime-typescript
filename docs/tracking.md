@@ -8,6 +8,29 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [there too](tracking/2026-12-23.md), with those
 of the [lowering](tracking/2026-12-23-lowering.md).
 
+## 23-12-2026: rest parameters at another place (009, 019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 009 T030 and T031, 019 T010 |
+| Tests | `rest-parameters`, `rest-as-value` and `rest-overrides` in `crates/rtc-tests/std/` print what Node prints; `rest-missing` has the difference of JD-036; `lower/rest-functions`; `types/m1/union-rests` gets the errors of the official compiler |
+| Not checked | Linux, x86-64 and coverage |
+
+The type of a closure says whether its last parameter is a rest one. A function whose rest parameter is not where the type
+it is called through has it gets an adapter that moves the arguments; a method is called with them moved. The function
+of `replace` may now name the groups, which was what 019 T010 waited for.
+
+### Defects found and fixed in the cycle
+
+- A call of `const f: (a: string, n: number) => void = say`, where `say` has only a rest parameter, threw a `TypeError`.
+  A method called through an interface had the same defect.
+- A subclass that adds a parameter to a method lost its argument in a call through that subclass, when another class
+  below it writes the method without the parameter.
+- `(a, b, c, ...rest: string[])` was taken for a function whose rest parameter, of numbers, starts before it.
+- A union of functions could not be called when they had a rest parameter and not the same number of parameters.
+- In a function without types for its parameters, a rest parameter after the start of the one of its context was an empty
+  tuple.
+
 ## 23-12-2026: regular expressions (019, 010)
 
 | Item | Result |

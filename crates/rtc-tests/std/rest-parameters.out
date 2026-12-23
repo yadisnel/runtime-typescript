@@ -1,0 +1,23 @@
+x,x
+x1
+xundefined
+x123undefined
+x1:2,xundefined:0
+x/1/2/3,x
+x6,x0
+y45
+y+9
+a-b a-b-c
+a:1 a:2
+a+b a+b+c
+z56,3,z+7+8
+qp
+pq
+3 10
+first
+first+1+b
+a<1>b<22>
+1a22b
+a11a1b22b22
+atrue
+a.1b

@@ -477,63 +477,60 @@ block2:
 block3(v8: union<3>):
     v9 = iconst.i64 0
     v10 = alloc_arena array<f64>, v9
-    v11 = array_len v0
-    v12 = iconst.i64 0
-    v13 = icmp.sgt v11, v12
-    v14 = iconst.i64 1
-    jump block7(v14)
+    v11 = iconst.i64 1
+    jump block7(v11)
 block4:
-    v15 = union_payload v4, 0
-    v16 = make_union 3, 0, v15
-    jump block6(v16)
+    v12 = union_payload v4, 0
+    v13 = make_union 3, 0, v12
+    jump block6(v13)
 block5:
-    v17 = union_payload v4, 1
-    v18 = make_union 3, 1, v17
-    jump block6(v18)
-block6(v19: union<3>):
-    jump block3(v19)
-block7(v20: i64):
-    v21 = array_len v0
-    v22 = icmp.slt v20, v21
-    branch v22, block8, block10
+    v14 = union_payload v4, 1
+    v15 = make_union 3, 1, v14
+    jump block6(v15)
+block6(v16: union<3>):
+    jump block3(v16)
+block7(v17: i64):
+    v18 = array_len v0
+    v19 = icmp.slt v17, v18
+    branch v19, block8, block10
 block8:
-    v23 = load_elem v0, v20
-    v24 = union_tag v23
-    switch v24, block12 [0: block11]
+    v20 = load_elem v0, v17
+    v21 = union_tag v20
+    switch v21, block12 [0: block11]
 block9:
-    v25 = iconst.i64 1
-    v26 = iadd.wrapping v20, v25
-    jump block7(v26)
+    v22 = iconst.i64 1
+    v23 = iadd.wrapping v17, v22
+    jump block7(v23)
 block10:
-    v27 = call @main.ts#sum(v8, v10)
-    return v27
+    v24 = call @main.ts#sum(v8, v10)
+    return v24
 block11:
-    v28 = union_payload v23, 0
-    v29 = iconst.i1 1
-    branch v29, block15, block16
+    v25 = union_payload v20, 0
+    v26 = iconst.i1 1
+    branch v26, block15, block16
 block12:
-    v30 = union_payload v23, 1
-    v31 = iconst.i1 0
-    jump block17(v31)
-block13(v32: i1):
-    branch v32, block19, block18
-block14(v33: i1):
-    jump block13(v33)
+    v27 = union_payload v20, 1
+    v28 = iconst.i1 0
+    jump block17(v28)
+block13(v29: i1):
+    branch v29, block19, block18
+block14(v30: i1):
+    jump block13(v30)
 block15:
-    v34 = iconst.i1 1
-    jump block14(v34)
+    v31 = iconst.i1 1
+    jump block14(v31)
 block16:
-    v35 = iconst.i1 0
-    jump block14(v35)
-block17(v36: i1):
-    jump block13(v36)
+    v32 = iconst.i1 0
+    jump block14(v32)
+block17(v33: i1):
+    jump block13(v33)
 block18:
-    v37 = strconst "number"
-    call_runtime rt_cast_fail(v37)
+    v34 = strconst "number"
+    call_runtime rt_cast_fail(v34)
     unreachable
 block19:
-    v38 = union_payload v23, 0
-    array_push v10, v38
+    v35 = union_payload v20, 0
+    array_push v10, v35
     jump block9
 }
 

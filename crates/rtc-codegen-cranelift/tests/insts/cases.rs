@@ -53,7 +53,7 @@ fn module_of(module: &Module, calls: &[Call<'_>]) -> Module {
     let mut text = HEAD.to_owned();
     let signature = |name: &str| module.signature_of(name).unwrap_or_else(|| panic!("there is no @{name}"));
     for name in calls.iter().map(|call| call.function).collect::<BTreeSet<_>>() {
-        let Signature { params, ret } = signature(name);
+        let Signature { params, ret, .. } = signature(name);
         let params: Vec<String> = params.iter().map(ToString::to_string).collect();
         let _ = writeln!(text, "declare @{name}({}) -> {ret}", params.join(", "));
     }

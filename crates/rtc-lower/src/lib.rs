@@ -76,6 +76,7 @@ mod promise_reads;
 mod promises;
 mod records;
 mod recursive;
+mod rests;
 mod runtime;
 mod shape_walk;
 mod shared_values;

@@ -86,7 +86,20 @@ impl Type {
     /// A closure called with `params` that gives `ret`.
     #[must_use]
     pub fn closure(params: Vec<Type>, ret: Type) -> Type {
-        Type::Closure(Box::new(Signature { params, ret }))
+        Type::Closure(Box::new(Signature::new(params, ret)))
+    }
+
+    /// Whether it is the type `other`, but for the rest parameters of the functions in them: a function does not know
+    /// that its last parameter is one.
+    #[must_use]
+    pub fn is_held_as(&self, other: &Type) -> bool {
+        match (self, other) {
+            (Type::Array(one), Type::Array(other)) | (Type::Promise(one), Type::Promise(other)) => {
+                one.is_held_as(other)
+            }
+            (Type::Closure(one), Type::Closure(other)) => one.is_held_as(other),
+            (one, other) => one == other,
+        }
     }
 
     /// The width in bits of an integer type.
@@ -132,9 +145,49 @@ pub struct Signature {
     pub params: Vec<Type>,
     /// The type of the result, `void` for none.
     pub ret: Type,
+    /// Whether the last parameter is an array with the arguments from its place on, which the caller of a closure makes.
+    pub rest: bool,
 }
 
+/// What goes before the type of a rest parameter in the text format.
+pub(crate) const REST: &str = "rest";
+
 impl Signature {
+    /// The signature of a function without a rest parameter.
+    #[must_use]
+    pub fn new(params: Vec<Type>, ret: Type) -> Self {
+        Self { params, ret, rest: false }
+    }
+
+    /// The same one, whose last parameter is a rest one when `rest` says so.
+    #[must_use]
+    pub fn with_rest(self, rest: bool) -> Self {
+        Self { rest, ..self }
+    }
+
+    /// How many parameters go before the rest one: all of them without it.
+    #[must_use]
+    pub fn plain(&self) -> usize {
+        self.params.len() - usize::from(self.rest)
+    }
+
+    /// The type of the argument at `position`; none past the last parameter.
+    #[must_use]
+    pub fn argument(&self, position: usize) -> Option<&Type> {
+        match self.params.get(position.min(self.plain())) {
+            Some(Type::Array(element)) if self.rest && position >= self.plain() => Some(element),
+            param => param,
+        }
+    }
+
+    /// Whether a function with this signature is held as one with the signature `other`.
+    #[must_use]
+    pub fn is_held_as(&self, other: &Self) -> bool {
+        let is_same = |(one, other): (&Type, &Type)| one.is_held_as(other);
+        self.params.len() == other.params.len()
+            && self.params.iter().chain([&self.ret]).zip(other.params.iter().chain([&other.ret])).all(is_same)
+    }
+
     /// Calls `f` with every type of the signature and their parts.
     pub fn visit(&self, f: &mut impl FnMut(&Type)) {
         for ty in self.params.iter().chain([&self.ret]) {

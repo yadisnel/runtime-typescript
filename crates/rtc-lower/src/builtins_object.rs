@@ -112,7 +112,7 @@ impl FunctionCx<'_, '_> {
         let name = name.join(".");
         let list = Type::array(element.clone());
         if self.cx.made.insert(name.clone()) {
-            let signature = Signature { params: vec![from], ret: list.clone() };
+            let signature = Signature::new(vec![from], list.clone());
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 let none = f.int(Type::I64, 0);
                 let out = f.new_array(element, none, Region::Heap);

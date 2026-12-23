@@ -580,8 +580,8 @@ union 15 = array<union<14>> | array<union<13>>
 global 0 @main.ts#lines: array<str>
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<1>) -> str
 declare @"rt:lang/array.ts#map<Shown, string>"(array<union<0>>, closure<(union<0>, f64, array<union<0>>) -> str>) -> array<str>
-declare @"rt:lang/array.ts#concat<string>"(array<str>, array<union<4>>) -> array<str>
-declare @"rt:lang/array.ts#concat<number>"(array<f64>, array<union<5>>) -> array<f64>
+declare @"rt:lang/array.ts#concat<string>"(array<str>, rest array<union<4>>) -> array<str>
+declare @"rt:lang/array.ts#concat<number>"(array<f64>, rest array<union<5>>) -> array<f64>
 declare @"rt:lang/array.ts#isArray<string | string[]>"(union<4>) -> i1
 declare @"rt:lang/array.ts#map<{ key: string; value: number; }, string>"(array<ptr>, closure<(ptr, f64, array<ptr>) -> str>) -> array<str>
 declare @"rt:lang/array.ts#map<{ key: number; value: boolean; }, string>"(array<ptr>, closure<(ptr, f64, array<ptr>) -> str>) -> array<str>

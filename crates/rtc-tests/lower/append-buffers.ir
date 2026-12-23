@@ -444,7 +444,7 @@ union 3 = ptr | undefined
 vtable 0 { "@get.stack"(struct<1>) -> str = abstract, toString(struct<1>) -> str = @"rt:errors.ts#Error.toString" }
 global 0 @main.ts#seen: array<str>
 declare @"rt:lang/array.ts#pop<string>"(array<str>) -> union<1>
-declare @"rt:lang/array.ts#concat<string>"(array<str>, array<union<2>>) -> array<str>
+declare @"rt:lang/array.ts#concat<string>"(array<str>, rest array<union<2>>) -> array<str>
 declare @"rt:errors.ts#Error.toString"(struct<1>) -> str
 declare @"rt:errors.ts#Error.@constructor"(struct<1>, union<1>, union<3>) -> void
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<1>) -> str

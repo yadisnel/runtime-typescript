@@ -11,8 +11,8 @@ union 1 = f64 | str
 union 2 = closure<(str) -> union<1>> | undefined
 union 3 = ptr | undefined
 union 4 = f64 | undefined
-vtable 0 { "@get.label"(struct<0>) -> str = @main.ts#Base.@get.label, "@set.label"(struct<0>, str) -> void = @main.ts#Base.@set.label, join(struct<0>, array<str>) -> str = @main.ts#Base.join, find(struct<0>, str) -> union<1> = @main.ts#Base.find, run(struct<0>) -> void = @main.ts#Base.run }
-vtable 1 extends 0 { "@get.label"(struct<3>) -> str = @main.ts#Derived.@get.label, "@set.label"(struct<3>, str) -> void = @main.ts#Derived.@set.label, join(struct<0>, array<str>) -> str = @main.ts#Base.join, find(struct<3>, str) -> union<1> = @main.ts#Derived.find.@as.Base, run(struct<3>) -> void = @main.ts#Derived.run.@as.Base }
+vtable 0 { "@get.label"(struct<0>) -> str = @main.ts#Base.@get.label, "@set.label"(struct<0>, str) -> void = @main.ts#Base.@set.label, join(struct<0>, rest array<str>) -> str = @main.ts#Base.join, find(struct<0>, str) -> union<1> = @main.ts#Base.find, run(struct<0>) -> void = @main.ts#Base.run }
+vtable 1 extends 0 { "@get.label"(struct<3>) -> str = @main.ts#Derived.@get.label, "@set.label"(struct<3>, str) -> void = @main.ts#Derived.@set.label, join(struct<0>, rest array<str>) -> str = @main.ts#Base.join, find(struct<3>, str) -> union<1> = @main.ts#Derived.find.@as.Base, run(struct<3>) -> void = @main.ts#Derived.run.@as.Base }
 global 0 @main.ts#Derived.@static.made: f64
 global 1 @main.ts#Derived.@static.made.@own: i1
 global 2 @main.ts#Base.@static.made: f64

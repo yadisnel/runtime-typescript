@@ -201,7 +201,7 @@ impl FunctionCx<'_, '_> {
         for (at, value) in (0..).zip(values) {
             self.store_field(environment, at, value);
         }
-        let left = Signature { params: signature.params[count..].to_vec(), ret: signature.ret.clone() };
+        let left = Signature::new(signature.params[count..].to_vec(), signature.ret.clone()).with_rest(rest);
         let name = format!("@bound{}", self.cx.made.len());
         self.closure_of(name, (left, Some(environment)), span, |f, params| {
             let Some(environment) = f.env else { return f.fail(span, "`bind` without an environment") };

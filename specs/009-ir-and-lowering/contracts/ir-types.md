@@ -18,7 +18,7 @@ functions. A back end needs nothing else to compile it (012 FR-005).
 | Object | `struct<N>` | An object of shape `N` of the module |
 | Union | `union<N>` | A value of one member of union `N` of the module |
 | Array | `array<T>` | An array of `T` |
-| Closure | `closure<(T, …) -> T>` | A code pointer and an environment |
+| Closure | `closure<(T, …) -> T>`, `closure<(T, rest array<T>) -> T>` | A code pointer and an environment |
 | Promise | `promise<T>` | A promise of a `T` |
 | No value | `void` | The result of a function that returns nothing |
 
@@ -34,6 +34,10 @@ object type that also takes a primitive is a union of `ptr` with the type of eac
 A type with an index signature by number, such as `ArrayLike<T>`, is a `ptr` too. A read by index asks `array_of` for an
 array of the elements that the type says, and the runtime for the element of any other list. In an object of a shape, the
 index is compared with the names of the properties that are numbers. An index without a value gives `undefined`.
+
+The caller of a closure whose last parameter is `rest` makes the array of the arguments from that place on. The value does
+not tell it: the function of `make_closure` has an `array<T>` there, and the verifier takes two closures that differ only in
+`rest` for the same type. A function that goes where the other form is asked for gets an adapter, which moves the arguments.
 
 A value of type `unknown` is a union with a member for each way to hold a value: `bigint | closure<(rawptr) -> void> | f64
 | i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function

@@ -307,7 +307,7 @@ block0:
     return v2 span(3:3)
 }
 
-fn @"main.ts#applied<number[], number>"(v0: closure<(array<f64>) -> f64>, v1: array<f64>) -> f64 span(main.ts:2:1) {
+fn @"main.ts#applied<number[], number>"(v0: closure<(rest array<f64>) -> f64>, v1: array<f64>) -> f64 span(main.ts:2:1) {
     local f v0
     local args v1
 block0:

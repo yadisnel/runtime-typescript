@@ -171,7 +171,7 @@ fn changes(module: &Module, function: &Function, held: &Held, is_held: impl Fn(&
 /// The type of the closures of `function`, which takes its environment first.
 fn closure_type(function: &Function) -> Type {
     let params = function.params.iter().skip(1).map(|p| p.ty.clone()).collect();
-    Type::Closure(Box::new(Signature { params, ret: function.ret.clone() }))
+    Type::Closure(Box::new(Signature::new(params, function.ret.clone())))
 }
 
 /// The objects of the frame of `function` that must leave it, each with its shape and the values that point to it.

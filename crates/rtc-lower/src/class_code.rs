@@ -39,7 +39,8 @@ impl<'a> ModuleCx<'a> {
         self.env.clone_from(&instance.env);
         if self.shapes().shapes[instance.shape].layout.vtable {
             for (first, name, kind) in self.slot_members(key) {
-                let done = self.bridge(key, first, Member { name: &name, kind, args: &[], called: None }, span);
+                let done =
+                    self.bridge(key, first, Member { name: &name, kind, args: &[], called: None, rest: false }, span);
                 self.unsupported.extend(done.err());
             }
         }
@@ -72,7 +73,7 @@ impl<'a> ModuleCx<'a> {
         self.runs_through(&source)?;
         let own = self.env.len() - info.type_params.len();
         let args: Vec<TypeId> = self.env[own..].iter().map(|(_, ty)| *ty).collect();
-        let member = Member { name: &info.name, kind: info.kind, args: &args, called: None };
+        let member = Member { name: &info.name, kind: info.kind, args: &args, called: None, rest: false };
         if info.is_static {
             for this in [class].into_iter().chain(self.copies(class, member)) {
                 let Some(function) = self.static_function((this, class), member, source.span)? else { continue };
@@ -146,7 +147,8 @@ impl<'a> ModuleCx<'a> {
             return Ok(());
         }
         emit(self, name, span, &slot.signature, None, |f, params| {
-            let args = f.passed(params, &own.signature.params, span)?;
+            let args = f.rearranged(params, (&slot.signature, &own.signature), span)?;
+            let args = f.passed(&args, &own.signature.params, span)?;
             let value = f.call_op(Op::Call { function: own.name, args }, own.signature.ret);
             let ret = f.ret.clone();
             let value = if ret == Type::Void { value } else { f.given_back(value, &ret, span)? };

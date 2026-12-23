@@ -104,7 +104,7 @@ block0:
     return v2 span(24:3)
 }
 
-fn @main.ts#each(v0: closure<(array<array<f64>>) -> void>) -> void span(main.ts:27:1) {
+fn @main.ts#each(v0: closure<(rest array<array<f64>>) -> void>) -> void span(main.ts:27:1) {
     local run v0
 block0:
     v1 = iconst.i64 2 span(28:3)

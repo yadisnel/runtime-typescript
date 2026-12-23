@@ -1,0 +1,8 @@
+base a 1 | base 1+2+3 | base  | base t
+gathers 2 a+1 | gathers 1 2 | gathers undefined 0 | gathers t 
+gathers 2 a+1 | names 1 2 3 | names undefined undefined undefined | names t
+gathers t u+v | gathers 2 a+1 | gathers 4 2
+names t | gathers 2 a+1 | names 4 5 6
+base 7+8 | base 9 | base 9+10+11
+gathers 7 1 | gathers 9 0 | gathers 9 2
+names 7 8 undefined | names 9 undefined undefined | names 9 10 11

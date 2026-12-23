@@ -435,7 +435,7 @@ impl Relations {
                     return target.params.get(i).filter(|t| t.rest).is_none_or(|t| self.assignable(types, t.ty, s.ty));
                 };
                 // Its elements take each parameter left of the target.
-                let mut left = i..target.params.len().max(i);
+                let mut left = i..target.params.len().max(i + 1);
                 return left.all(|at| {
                     param_at(types, target, at)
                         .is_none_or(|t| self.parameter(types, element, t, (target.method, position)))

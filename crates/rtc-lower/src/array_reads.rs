@@ -45,9 +45,9 @@ impl Access {
     fn signature(self, element: &Type) -> Signature {
         let (array, element) = (Type::array(element.clone()), element.clone());
         match self {
-            Self::Read => Signature { params: vec![array, Type::I64], ret: element },
-            Self::Write => Signature { params: vec![array, Type::I64, element], ret: Type::Void },
-            Self::Add => Signature { params: vec![array, element], ret: Type::Void },
+            Self::Read => Signature::new(vec![array, Type::I64], element),
+            Self::Write => Signature::new(vec![array, Type::I64, element], Type::Void),
+            Self::Add => Signature::new(vec![array, element], Type::Void),
         }
     }
 
@@ -128,7 +128,7 @@ fn arrays_of(element: &str, steps: &BTreeMap<Text, Vec<Step<'_>>>, made: &BTreeS
 /// The function `name` that does `access` on an array when it is one of `step`, and leaves the others to `next`.
 fn accessor(module: &Module, name: String, access: Access, step: &Step<'_>, next: Option<String>) -> Function {
     let shown = &step.conversion.signature.ret;
-    let Signature { params, ret } = access.signature(shown);
+    let Signature { params, ret, .. } = access.signature(shown);
     let mut body = Body::new(rtc_ir::Span { file: 0, line: 1, column: 1, call: 0 });
     let mut args: Vec<Value> = params.into_iter().map(|ty| body.param(ty)).collect();
     let object = body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: args[0] }, Type::Ptr);

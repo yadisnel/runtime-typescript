@@ -40,7 +40,7 @@ pub(crate) fn share(modules: &mut [Module]) {
                 module.functions.push(function);
             } else {
                 let params = function.params.iter().map(|param| param.ty.clone()).collect();
-                let signature = Signature { params, ret: function.ret };
+                let signature = Signature::new(params, function.ret);
                 module.declarations.push(Declaration { name, signature });
             }
         }

@@ -125,6 +125,10 @@ Acceptance scenarios:
   microtask calls its `then`, only the first call of the two functions it gets counts, and an error it throws rejects
   the promise. What waits for the object goes on in the same microtask as in ECMAScript. Holding the object as a
   `PromiseLike<T>` makes that promise (JD-051).
+- **FR-020**: A function or a method called through a type whose rest parameter is at another place, or that only one of
+  the two has, gets each argument where JavaScript passes it: those that it names come out of the array of the call, and
+  those that its rest parameter takes go into its array. The type of a closure says whether its last parameter is a rest
+  one. An argument that the function does not take throws `ERR_BAD_CAST` (JD-036).
 
 ### Success criteria
 

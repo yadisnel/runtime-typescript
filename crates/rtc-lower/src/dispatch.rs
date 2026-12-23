@@ -111,13 +111,19 @@ impl FunctionCx<'_, '_> {
         let ty = self.cx.class_type(key, span)?;
         let slot = slot.map(|slot| (slot, self.slot_signature(&ty, slot)));
         let leaves_out = match &slot {
-            Some((_, signature)) => self.leaves_out(values, &signature.params[1..], (&overriding, member), span)?,
+            Some((_, signature)) => {
+                let owner = self.cx.owner(key, member).unwrap_or(key);
+                let classes: Vec<ClassKey> = overriding.iter().copied().chain([owner]).collect();
+                self.leaves_out(values, &signature.params[1..], (&classes, member), span)?
+            }
             None => false,
         };
         if let Some((slot, signature)) = slot.filter(|_| !leaves_out) {
             let object = self.cast(object, &ty);
             let types = self.cx.member(key, member, span)?.types;
-            let args = self.passed_as(values, (&signature.params[1..], &types), span)?;
+            let taken = Signature::new(signature.params[1..].to_vec(), Type::Void).with_rest(signature.rest);
+            let args = self.placed((values, member.rest), &taken, span)?;
+            let args = self.passed_as(&args, (&taken.params, &types), span)?;
             let value = self.call_op(Op::CallVirtual { object, slot, args }, signature.ret);
             return self.given_back(value, result, span);
         }
@@ -128,20 +134,22 @@ impl FunctionCx<'_, '_> {
                 return Ok(f.never(result.clone()));
             }
             let object = f.cast(object, &method.signature.params[0]);
-            let args = f.passed_as(values, (method.own_params(), &method.types), span)?;
+            let taken = Signature::new(method.own_params().to_vec(), Type::Void).with_rest(method.rest);
+            let args = f.placed((values, member.rest), &taken, span)?;
+            let args = f.passed_as(&args, (&taken.params, &method.types), span)?;
             let args = [object].into_iter().chain(args).collect();
             let value = f.call_op(Op::Call { function: method.name, args }, method.signature.ret);
             f.given_back(value, result, span)
         })
     }
 
-    /// Whether the slot of a method, whose own parameters are `params`, has no room for one of `values` that one of the
-    /// classes `overriding` it takes: a subclass may add parameters to a method, or widen them.
+    /// Whether the slot of a method, whose own parameters are `params`, has no room for one of `values` that the method of
+    /// one of `classes` takes: a subclass may add parameters to a method, or widen them.
     fn leaves_out(
         &mut self,
         values: &[Value],
         params: &[Type],
-        (overriding, member): (&[ClassKey], Member<'_>),
+        (classes, member): (&[ClassKey], Member<'_>),
         span: Span,
     ) -> Lower<bool> {
         let given: Vec<Vec<Type>> = values.iter().map(|value| self.cx.members(&self.ty(*value))).collect();
@@ -149,7 +157,7 @@ impl FunctionCx<'_, '_> {
             params.get(at).is_some_and(|ty| given[at].iter().all(|member| f.cx.fits(member, ty)))
         };
         let out: Vec<usize> = (0..given.len()).filter(|at| !takes(self, params, *at)).collect();
-        for class in overriding.iter().filter(|_| !out.is_empty()) {
+        for class in classes.iter().filter(|_| !out.is_empty()) {
             let method = self.cx.member(*class, member, span)?;
             if out.iter().any(|at| takes(self, method.own_params(), *at)) {
                 return Ok(true);
@@ -179,7 +187,10 @@ impl FunctionCx<'_, '_> {
             !members.is_empty() && members.iter().all(|member| is_told(member) && !self.cx.fits(member, to))
         };
         let is_other = |from: &Type, to: &Type| is_other(from, to) || is_apart(from, to);
-        let takes = values.iter().zip(method.own_params()).any(|(value, param)| is_other(&self.ty(*value), param));
+        // With a rest parameter at another place, each argument is asked for its type when it is moved.
+        let is_even = member.rest == method.rest && (!method.rest || values.len() == method.own_params().len());
+        let takes =
+            is_even && values.iter().zip(method.own_params()).any(|(value, param)| is_other(&self.ty(*value), param));
         Ok(takes || (*result != Type::Undefined && is_other(&method.signature.ret, result)))
     }
 
@@ -229,7 +240,7 @@ impl FunctionCx<'_, '_> {
     }
 
     fn slot_signature(&self, ty: &Type, slot: u32) -> Signature {
-        let Type::Struct(shape) = ty else { return Signature { params: vec![Type::Ptr], ret: Type::Void } };
+        let Type::Struct(shape) = ty else { return Signature::new(vec![Type::Ptr], Type::Void) };
         let vtable = self.cx.out.shapes[*shape as usize].vtable.unwrap_or_default();
         self.cx.out.vtables[vtable as usize].slots[slot as usize].signature.clone()
     }
@@ -321,7 +332,7 @@ impl FunctionCx<'_, '_> {
         let rest = self.cx.has_rest(ty);
         let values = self.args(arguments, rest, &signature.params)?;
         let through = self.cx.chosen(callee, span);
-        let member = Member { args: &given, called: through.as_ref(), ..Member::method(name) };
+        let member = Member { args: &given, called: through.as_ref(), rest, ..Member::method(name) };
         self.by_class(
             object,
             holders,
@@ -444,7 +455,8 @@ impl FunctionCx<'_, '_> {
         let class = self.cx.instance(key).class;
         let info = self.cx.shared.model.method(class, name, rtc_analysis::model::FunctionKind::Method, false);
         let throws = info.and_then(|m| m.function).is_some_and(|id| uses_this(self.cx.shared.model, id));
-        let signature = Signature { params: method.own_params().to_vec(), ret: method.signature.ret.clone() };
+        let signature =
+            Signature::new(method.own_params().to_vec(), method.signature.ret.clone()).with_rest(method.rest);
         if !method.is_live {
             return Ok(self.never(Type::Closure(Box::new(signature))));
         }

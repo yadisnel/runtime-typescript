@@ -7,7 +7,7 @@ use crate::func::{
 use crate::inst::{BlockId, Edge, Inst, JsNumber, Region, Value};
 pub use crate::lexer::ParseError;
 use crate::lexer::{Token, tokens};
-use crate::types::{SIMPLE_TYPES, Signature, Type};
+use crate::types::{REST, SIMPLE_TYPES, Signature, Type};
 
 pub(crate) type Parsed<T> = Result<T, ParseError>;
 
@@ -204,9 +204,20 @@ impl Parser {
 
     fn signature(&mut self) -> Parsed<Signature> {
         self.punct('(')?;
-        let params = self.list(')', Self::ty)?;
+        let mut rest = false;
+        let params = self.list(')', |parser| {
+            if rest {
+                return parser.error("the rest parameter is the last one");
+            }
+            let word = parser.word()?;
+            rest = word == REST;
+            if rest { parser.ty() } else { parser.ty_named(&word) }
+        })?;
+        if rest && !matches!(params.last(), Some(Type::Array(_))) {
+            return self.error("the rest parameter is not an array");
+        }
         self.expect(&Token::Arrow)?;
-        Ok(Signature { params, ret: self.ty()? })
+        Ok(Signature::new(params, self.ty()?).with_rest(rest))
     }
 
     fn declaration(&mut self) -> Parsed<()> {

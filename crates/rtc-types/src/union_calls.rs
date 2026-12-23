@@ -1,7 +1,7 @@
 //! A call of a union of functions: one signature that any of them answers.
 
 use crate::binder::Checker;
-use crate::intern::{Interner, Parameter, Signature, Type, TypeId};
+use crate::intern::{Interner, Parameter, Signature, Type, TypeId, well_known};
 
 impl Checker {
     /// A union of functions called as one: each member with one signature. It takes what every member takes, the
@@ -57,22 +57,74 @@ impl Checker {
         renamed == of(self, other)
     }
 
-    /// The parameters of `signatures` called as one, as many as the longest has; a position may be left out when none
-    /// of them needs it.
+    /// The parameters of `signatures` called as one, as many as the longest has, and one more for the rest when only a
+    /// shorter one has it; a position may be left out when none of them needs it.
     fn union_parameters(&mut self, signatures: &[Signature]) -> Option<Vec<Parameter>> {
-        let longest = signatures.iter().max_by_key(|s| s.params.len())?;
-        let is_even = signatures.iter().all(|s| s.params.len() == longest.params.len());
-        let has_rest = signatures.iter().any(|s| s.params.iter().any(|p| p.rest));
-        if has_rest && !is_even {
+        let mut answers: Vec<&Signature> = Vec::new();
+        for (at, signature) in signatures.iter().enumerate() {
+            if self.answers_for_all(signatures, at) {
+                answers.push(signature);
+            }
+        }
+        // Those that answer take the same at each place that they share: the longest takes what any other does.
+        if let Some(answer) = answers.into_iter().max_by_key(|s| s.max_args().unwrap_or(usize::MAX)) {
+            return Some(answer.params.clone());
+        }
+        let most = signatures.iter().map(|s| s.params.len()).max()?;
+        let longest = signatures.iter().find(|s| s.params.len() == most)?;
+        let has_rest = |s: &Signature| s.params.last().is_some_and(|param| param.rest);
+        let is_even = signatures.iter().all(|s| s.params.len() == most && has_rest(s) == has_rest(longest));
+        let with_rest = signatures.iter().find(|s| has_rest(s));
+        let mut params = longest.params.clone();
+        if let Some(rest) = with_rest.filter(|_| !has_rest(longest)).and_then(|s| s.params.last()) {
+            params.push(rest.clone());
+        }
+        let is_apart = with_rest.is_some() && !is_even;
+        if is_apart && !signatures.iter().filter(|s| has_rest(s)).all(|s| self.ends_in_array(s)) {
             return None;
         }
-        let mut params = longest.params.clone();
         for (i, param) in params.iter_mut().enumerate() {
-            let types: Vec<TypeId> = signatures.iter().filter_map(|s| s.params.get(i)).map(|p| p.ty).collect();
-            param.ty = self.intersection(&types);
+            let types: Vec<TypeId> = if is_apart {
+                signatures.iter().filter_map(|s| self.taken_at(s, i)).collect()
+            } else {
+                signatures.iter().filter_map(|s| s.params.get(i)).map(|p| p.ty).collect()
+            };
+            let taken = self.intersection(&types);
+            param.ty = if is_apart && param.rest {
+                self.types.intern(Type::Array { element: taken, readonly: false })
+            } else {
+                taken
+            };
             param.optional = !param.rest && signatures.iter().all(|s| i >= s.min_args());
         }
         Some(params)
+    }
+
+    /// Whether the signature at `one` answers for all: each of the others needs no more arguments and takes, at each of
+    /// its places, what this one does there or nothing.
+    fn answers_for_all(&mut self, signatures: &[Signature], one: usize) -> bool {
+        let asked = &signatures[one];
+        signatures.iter().enumerate().all(|(at, signature)| {
+            at == one
+                || (signature.min_args() <= asked.min_args()
+                    && (0..asked.params.len()).all(|place| {
+                        let (own, given) = (self.passed_at(signature, place), self.passed_at(asked, place));
+                        own.zip(given).is_none_or(|(own, given)| self.assignable(given, own))
+                    }))
+        })
+    }
+
+    /// The type of the argument at `place` of a call of `signature`, `undefined` too where it may be left out.
+    fn passed_at(&mut self, signature: &Signature, place: usize) -> Option<TypeId> {
+        let is_optional = signature.params.get(place).is_some_and(|param| param.optional);
+        let taken = self.taken_at(signature, place)?;
+        Some(if is_optional { self.types.union(&[taken, well_known::UNDEFINED]) } else { taken })
+    }
+
+    /// Whether the last parameter of `signature` is an array.
+    fn ends_in_array(&mut self, signature: &Signature) -> bool {
+        let last = signature.params.last().map(|param| self.types.expand(param.ty));
+        last.is_some_and(|ty| matches!(self.types.get(ty), Type::Array { .. }))
     }
 }
 

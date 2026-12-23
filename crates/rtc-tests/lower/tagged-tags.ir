@@ -34,7 +34,7 @@ block0:
     return v2 span(3:3)
 }
 
-fn @main.ts#prefixed(v0: str) -> closure<(array<str>, array<str>) -> str> span(main.ts:6:1) {
+fn @main.ts#prefixed(v0: str) -> closure<(array<str>, rest array<str>) -> str> span(main.ts:6:1) {
     local prefix v0
 block0:
     v1 = alloc_arena struct<0> span(7:10)
