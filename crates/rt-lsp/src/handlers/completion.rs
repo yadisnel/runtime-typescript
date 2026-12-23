@@ -152,7 +152,7 @@ fn word(text: &str, offset: u32) -> (u32, u32) {
 fn of_core(ty: &Type) -> Vec<Item> {
     let module = match ty {
         Type::Array { .. } | Type::Tuple { .. } => "rt:lang/array.ts",
-        Type::String | Type::StringLiteral(_) => "rt:lang/string.ts",
+        Type::String | Type::Template { .. } | Type::StringLiteral(_) => "rt:lang/string.ts",
         _ => return Vec::new(),
     };
     let functions = rtc_types::text_of(module).split("\nexport function ").skip(1);

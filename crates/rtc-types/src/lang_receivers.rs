@@ -10,7 +10,7 @@ pub(crate) fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str
     let ty = types.expand(ty);
     match types.get(ty).clone() {
         Type::Array { element, .. } => Some(("Array", vec![element])),
-        Type::String | Type::StringLiteral(_) => Some(("String", Vec::new())),
+        Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some(("String", Vec::new())),
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some(("Number", Vec::new())),
         Type::Boolean | Type::BooleanLiteral(_) => Some(("Boolean", Vec::new())),
         Type::BigInt => Some(("BigInt", Vec::new())),

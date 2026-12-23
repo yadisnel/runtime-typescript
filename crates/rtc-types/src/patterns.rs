@@ -506,7 +506,12 @@ impl Checker {
     /// `[Symbol.iterator]()` in every member.
     pub fn iterable(&mut self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| match self.types.get(*m) {
-            Type::Error | Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => true,
+            Type::Error
+            | Type::Array { .. }
+            | Type::Tuple { .. }
+            | Type::String
+            | Type::Template { .. }
+            | Type::StringLiteral(_) => true,
             // A type parameter is iterable when its constraint is.
             Type::Param(param) => match self.types.constraint(*param) {
                 Some(constraint) => constraint != *m && self.iterable(constraint),
@@ -533,7 +538,9 @@ impl Checker {
                 self.tuple_element(&elements, shape, i).unwrap_or(well_known::UNDEFINED)
             }
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
-            Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => {
+                self.types.union(&[well_known::STRING, well_known::UNDEFINED])
+            }
             Type::Union(members) => {
                 let pieces: Vec<TypeId> = members.iter().map(|member| self.element_at(*member, i)).collect();
                 self.types.union(&pieces)

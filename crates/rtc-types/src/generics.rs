@@ -726,6 +726,7 @@ impl Checker {
             },
             Type::Union(members) => self.infer_union(&members, source, params, map),
             Type::Utility { name, args } => self.infer_mapped((&name, &args), source, params, map),
+            Type::Template { parts, .. } => self.infer_template((target, &parts), source, params, map),
             Type::Tuple { elements, .. } => self.infer_tuple(&elements, source, params, map),
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } if self.opens(target, source, params) => {
@@ -848,7 +849,7 @@ impl Checker {
         match self.types.get(source).clone() {
             Type::Array { element, .. } => Some(element),
             Type::Tuple { elements, .. } => Some(self.types.union(&elements)),
-            Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => Some(well_known::STRING),
             _ => None,
         }
     }
@@ -1073,7 +1074,7 @@ impl Checker {
             matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt | Type::Symbol)
                 || matches!(
                     self.types.get(*m),
-                    Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
+                    Type::StringLiteral(_) | Type::Template { .. } | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
                 )
         })
     }

@@ -104,6 +104,7 @@ impl Checker {
         let context = self.types.expand(context);
         self.types.members(context).into_iter().any(|member| match self.types.get(member) {
             Type::Param(param) => self.types.constraint(*param).is_some_and(|c| self.keeps_literals(c)),
+            Type::Template { .. } => kinds.contains(&well_known::STRING),
             Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) => {
                 kinds.contains(&self.types.widen(member))
             }

@@ -867,7 +867,7 @@ impl Checker {
         match self.types.get(iterated).clone() {
             Type::Array { element, .. } => element,
             Type::Tuple { elements, .. } => self.types.union(&elements),
-            Type::String | Type::StringLiteral(_) => well_known::STRING,
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => well_known::STRING,
             Type::Union(members) => {
                 let elements: Vec<TypeId> = members.iter().map(|m| self.element_of(*m)).collect();
                 self.types.union(&elements)

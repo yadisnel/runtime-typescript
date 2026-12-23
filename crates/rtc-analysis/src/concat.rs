@@ -89,7 +89,7 @@ impl Scan<'_, '_> {
         let AssignTarget::Simple(SimpleAssignTarget::Ident(target)) = &assign.left else { return None };
         let symbol = self.symbol(&target.id)?;
         let types = &self.model.program.types;
-        let is_text = |ty| matches!(types.get(ty), Type::String | Type::StringLiteral(_));
+        let is_text = |ty| matches!(types.get(ty), Type::String | Type::Template { .. } | Type::StringLiteral(_));
         let ty = self.model.program.symbols[symbol].ty;
         if ty != well_known::STRING && !types.members(ty).into_iter().all(is_text) {
             return None;

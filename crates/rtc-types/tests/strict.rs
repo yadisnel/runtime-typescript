@@ -300,6 +300,11 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const box: Object = 1;\n", "strict::opaque-type", 1, 19),
     ("export const map: { [k: string]: number } = {};\n", "strict::index-signature", 1, 21),
     ("export interface Table {\n  [k: string]: number;\n}\n", "strict::index-signature", 2, 3),
+    ("type K = string;\nexport const map: Record<K, number> = {};\n", "strict::index-signature", 2, 19),
+    ("export const map: Record<`a${string}`, number> = {};\n", "strict::index-signature", 1, 19),
+    ("export const map: { [K in string]: number } = {};\n", "strict::index-signature", 1, 19),
+    ("export const map: { [K in \"a\"]: number } = { a: 1 };\n", "", 0, 0),
+    ("export const map = { a: 1 } satisfies { [K in string]: number };\n", "", 0, 0),
     ("import fs = require(\"fs\");\nexport { fs };\n", "strict::require", 1, 1),
     ("const value = 1;\nexport = value;\n", "strict::require", 2, 1),
     (

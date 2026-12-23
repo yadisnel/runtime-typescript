@@ -9,7 +9,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::indexed_types::{Bounds, INDEXED};
-use crate::intern::{NUMBER_INDEX_KEY, Property, STRING_INDEX_KEY, Type, TypeId, is_index_key, well_known};
+use crate::intern::{Interner, Property, Type, TypeId, is_index_key, well_known};
 use crate::mapped_relations::Template;
 use crate::tuples::TupleShape;
 use crate::type_ops::{KEYOF, modifier};
@@ -47,6 +47,9 @@ impl Checker {
             }
             if self.types.waits(keys) {
                 return self.record_of(mapped, keys).unwrap_or_else(|| self.waiting_mapped(mapped));
+            }
+            if mapped.name_type.is_none() {
+                self.note_open_record(keys, mapped.span);
             }
             let keys = self.types.members(keys).into_iter().map(|key| (key, None)).collect();
             return self.mapped_object(mapped, keys);
@@ -116,8 +119,10 @@ impl Checker {
         let mut keys = Vec::new();
         for property in self.types.declared_properties(source) {
             let key = match property.name.as_str() {
-                STRING_INDEX_KEY => well_known::STRING,
-                NUMBER_INDEX_KEY => well_known::NUMBER,
+                name if is_index_key(name) => match Interner::index_type(name) {
+                    Some(index) => index,
+                    None => continue,
+                },
                 name if crate::intern::is_signature_key(name) => continue,
                 _ if property.access != crate::intern::Access::Public => continue,
                 name => self.types.intern(Type::StringLiteral(name.to_owned())),
@@ -141,14 +146,7 @@ impl Checker {
             let ty = self.template_at(mapped, key);
             let ty = self.with_modifier(ty, mapped.optional.filter(|m| *m == TruePlusMinus::Minus));
             for member in self.types.members(named) {
-                let name = match member {
-                    well_known::STRING => STRING_INDEX_KEY.to_owned(),
-                    well_known::NUMBER => NUMBER_INDEX_KEY.to_owned(),
-                    _ => match self.literal_name(member) {
-                        Some(name) => name,
-                        None => continue,
-                    },
-                };
+                let Some(name) = self.types.index_key(member).or_else(|| self.literal_name(member)) else { continue };
                 let optional =
                     modifier(mapped.optional, original.as_ref().is_some_and(|p| p.optional)) && !is_index_key(&name);
                 let readonly = modifier(mapped.readonly, original.as_ref().is_some_and(|p| p.readonly));

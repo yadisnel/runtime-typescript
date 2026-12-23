@@ -174,7 +174,11 @@ impl Checker {
         for member in members {
             let list = self.types.expand(*member);
             match self.types.get(list) {
-                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => {
+                Type::Array { .. }
+                | Type::Tuple { .. }
+                | Type::String
+                | Type::Template { .. }
+                | Type::StringLiteral(_) => {
                     read.push(self.indexed(list, index, at));
                 }
                 _ => return well_known::ERROR,
@@ -210,12 +214,15 @@ impl Checker {
     }
 
     /// What the index signature of `object` that takes `key` gives, for a key that names none of its own properties.
-    pub(crate) fn indexed_by_signature(&self, object: TypeId, key: TypeId) -> Option<TypeId> {
+    pub(crate) fn indexed_by_signature(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
         if self.literal_name(key).is_some_and(|name| self.own_property(object, &name).is_some()) {
             return None;
         }
+        if let Some(ty) = self.indexed_by_template(object, key) {
+            return Some(ty);
+        }
         let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_) | Type::Native(_));
-        let textual = matches!(self.types.get(key), Type::String | Type::StringLiteral(_));
+        let textual = matches!(self.types.get(key), Type::String | Type::Template { .. } | Type::StringLiteral(_));
         let own = |fits: bool, name: &str| if fits { self.own_property(object, name) } else { None };
         own(numeric, NUMBER_INDEX_KEY).or_else(|| own(numeric || textual, STRING_INDEX_KEY))
     }
