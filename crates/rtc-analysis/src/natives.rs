@@ -210,6 +210,8 @@ pub const RECORD_OF: &str = "recordOf";
 fn core_function(name: &str) -> Native {
     match name {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
+        // The first array gets the copies of what the second one holds.
+        "cloneList" => native(Arguments::FirstHolds, Returned::Made),
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
         // core. The functions of keys call methods of the program, which may keep their object.
         "rejectPromise" | "detached" | "adoptPromise" | "forward" | "keyHash" | "isSameKey" | "naturalOrder" => {
