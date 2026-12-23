@@ -19,7 +19,8 @@ use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
-use crate::{rtx, text_format, tsconfig};
+use crate::text_names::Misfit;
+use crate::{rtx, text_format, text_template, tsconfig};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -198,13 +199,14 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     found.map(|d| place(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
 }
 
-/// The templates of `format` that their calls do not fit.
+/// The templates of `format` and of `Template` that their calls do not fit.
 fn of_templates(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
-    let diagnostic = |misfit: text_format::Misfit| {
+    let diagnostic = |misfit: Misfit| {
         let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
-        text_format::Misfit::CODE.diagnostic(misfit.message).at(at, "")
+        misfit.code.diagnostic(misfit.message).at(at, "")
     };
-    text_format::misfits(checked).into_iter().map(diagnostic).collect()
+    let of_format = text_format::misfits(checked);
+    of_format.into_iter().chain(text_template::misfits(checked)).map(diagnostic).collect()
 }
 
 /// The habits of each source module of the project, with the module they are in.

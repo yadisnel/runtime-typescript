@@ -13,12 +13,12 @@ import {
   templateError,
 } from "./spec.ts";
 
-function isNegative(value: number | i64 | bigint): boolean {
+function isNegative(value: number | i64 | u64 | bigint): boolean {
   return typeof value === "bigint" ? value < 0n : Number(value) < 0;
 }
 
 /** `value` in the radix of `kind`, without its sign. An integer keeps all its digits. */
-function inRadix(value: number | i64 | bigint, kind: string): string {
+function inRadix(value: number | i64 | u64 | bigint, kind: string): string {
   const radix = RADIXES[RADIX_KINDS.indexOf(kind)] ?? 10;
   const text = `${value}`;
   const isInteger = typeof value === "bigint" || digitsOf(text.replace("-", "")) >= 0;
@@ -28,7 +28,7 @@ function inRadix(value: number | i64 | bigint, kind: string): string {
 }
 
 /** The digits of a number, without its sign. */
-function digits(value: number | i64 | bigint, spec: Spec): string {
+function digits(value: number | i64 | u64 | bigint, spec: Spec): string {
   if (spec.kind === EXPONENT) {
     const places = spec.precision < 0 ? undefined : spec.precision;
     return Number(value)
@@ -55,7 +55,7 @@ function padded(text: string, spec: Spec, align: string): string {
   return spec.fill.repeat(before) + text + spec.fill.repeat(missing - before);
 }
 
-function numberText(value: number | i64 | bigint, spec: Spec): string {
+function numberText(value: number | i64 | u64 | bigint, spec: Spec): string {
   const sign = isNegative(value) ? "-" : spec.plus ? "+" : "";
   const isRadix = spec.kind !== "" && RADIX_KINDS.includes(spec.kind);
   const start = sign + (isRadix && spec.prefix ? `0${spec.kind.toLowerCase()}` : "");
