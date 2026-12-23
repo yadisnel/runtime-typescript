@@ -66,9 +66,10 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         ids: HashMap::new(),
         edges: Vec::new(),
         guessed: Vec::new(),
+        callers: Vec::new(),
         generic: generic_methods(model),
         methods: Vec::new(),
-        seen: HashSet::new(),
+        seen: HashMap::new(),
         depths: HashMap::new(),
     };
     for id in &reach.functions {
@@ -172,7 +173,10 @@ struct Maker<'m, 'p> {
     generic: HashSet<String>,
     /// The calls of those names.
     methods: Vec<MethodCall>,
-    seen: HashSet<MethodCall>,
+    /// The position of each one in `methods`.
+    seen: HashMap<MethodCall, usize>,
+    /// The instantiations that make each of `methods`, by its position there.
+    callers: Vec<(InstanceId, usize)>,
     depths: HashMap<TypeId, usize>,
 }
 
@@ -289,6 +293,9 @@ impl Maker<'_, '_> {
             let at = asked[*from].iter().position(|target| target == to);
             at.map(|at| asked[*from].swap_remove(at));
         }
+        for (from, method) in &self.callers {
+            asked[*from].extend(self.statics_called(&self.methods[*method]));
+        }
         while let Some(from) = pending.pop() {
             let mut needed = std::mem::take(&mut asked[from]);
             needed.extend(self.members_with(from));
@@ -298,6 +305,21 @@ impl Maker<'_, '_> {
                 }
             }
         }
+    }
+
+    /// The instantiations of the static methods of one name with the type arguments a call gives; those of an object
+    /// come with its constructor.
+    fn statics_called(&self, MethodCall { name, arguments, .. }: &MethodCall) -> Vec<InstanceId> {
+        let is_called = |instance: &Instance| {
+            let of = &self.model.functions[instance.function];
+            let own = instance.env.iter().rev().zip(arguments.iter().rev());
+            of.is_static
+                && of.name == *name
+                && of.type_params.len() == arguments.len()
+                && own.into_iter().all(|((_, ty), given)| ty == given)
+        };
+        let instances = self.mono.instances.iter().enumerate();
+        instances.filter(|(_, instance)| is_called(instance)).map(|(id, _)| id).collect()
     }
 
     /// The instantiations an object needs when `constructor` is of one: the methods of its class with the same type
@@ -354,7 +376,7 @@ impl Maker<'_, '_> {
             }
             Some(Named::Class(class)) => Vec::from_iter(self.new_class(class, &arguments, env)),
             _ => {
-                self.method_call((file, callee, span), &arguments, env);
+                self.method_call((from, file, callee, span), &arguments, env);
                 Vec::new()
             }
         };
@@ -367,7 +389,7 @@ impl Maker<'_, '_> {
     /// Notes the call at `span` of `callee`, a member of an object, when a class of the program has a generic method it may be.
     fn method_call(
         &mut self,
-        (file, callee, span): (usize, &rtc_swc::ast::Expr, Span),
+        (from, file, callee, span): (InstanceId, usize, &rtc_swc::ast::Expr, Span),
         arguments: &[TypeId],
         env: &Env,
     ) {
@@ -379,9 +401,11 @@ impl Maker<'_, '_> {
         let through = chosen(self.model, &mut self.mono.types, (file, callee, span), env);
         for name in names {
             let call = MethodCall { name, arguments: arguments.to_vec(), called: through.clone() };
-            if self.seen.insert(call.clone()) {
+            let at = *self.seen.entry(call.clone()).or_insert(self.methods.len());
+            if at == self.methods.len() {
                 self.methods.push(call);
             }
+            self.callers.push((from, at));
         }
     }
 

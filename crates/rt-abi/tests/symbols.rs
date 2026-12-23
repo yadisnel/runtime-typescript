@@ -106,6 +106,24 @@ fn linked_string_methods() -> [EntryPoint; 40] {
     )
 }
 
+/// Those over the bytes of an `ArrayBuffer`.
+fn linked_bytes() -> [EntryPoint; 12] {
+    linked!(
+        rt_bytes_resize,
+        rt_bytes_take,
+        rt_bytes_copy,
+        rt_bytes_sort,
+        rt_bytes_get_number,
+        rt_bytes_set_number,
+        rt_bytes_get_bigint,
+        rt_bytes_set_bigint,
+        rt_bytes_to_base64,
+        rt_bytes_to_hex,
+        rt_bytes_from_base64,
+        rt_bytes_from_hex
+    )
+}
+
 /// Those of errors and of what ends a program.
 fn linked_failures() -> [EntryPoint; 16] {
     linked!(
@@ -232,7 +250,8 @@ fn linked_hashes() -> [EntryPoint; 4] {
 
 #[test]
 fn compiled_code_links_with_each_name() {
-    let values = [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math()].concat();
+    let values =
+        [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
     let mut linked = [&linked_functions()[..], &linked_failures(), &linked_hashes(), &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();

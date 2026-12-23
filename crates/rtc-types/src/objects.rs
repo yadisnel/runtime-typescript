@@ -59,8 +59,22 @@ impl Checker {
         for ((place, _), ty) in written.iter().zip(self.join_types(&values, expected)) {
             elements[*place] = ty;
         }
-        let element = if elements.is_empty() { well_known::NEVER } else { self.types.union(&elements) };
+        if elements.is_empty() {
+            let element = expected.and_then(|expected| self.element_beside_others(expected));
+            return self.types.intern(Type::Array { element: element.unwrap_or(well_known::NEVER), readonly: false });
+        }
+        let element = self.types.union(&elements);
         self.types.intern(Type::Array { element, readonly: false })
+    }
+
+    /// The element of the one array type of the union `expected`, whose other members no array fits: that of `[]`, which
+    /// has nothing else to tell it.
+    fn element_beside_others(&mut self, expected: TypeId) -> Option<TypeId> {
+        let expected = self.types.expand(expected);
+        let Type::Union(members) = self.types.get(expected).clone() else { return None };
+        let only = self.only_array(&members)?;
+        let Type::Array { element, .. } = *self.types.get(only) else { return None };
+        (!self.types.mentions_param(element)).then_some(element)
     }
 
     /// An object literal: its properties with widened types, the properties of what it spreads, and methods and

@@ -317,9 +317,7 @@ impl Relations {
             }
             match crate::private_names::same_member(source, wanted) {
                 Some(found) => {
-                    // A private or protected member makes the type nominal: the source must have the same one.
-                    let nominal = found.access != Access::Public || wanted.access != Access::Public;
-                    if (nominal && found.access != wanted.access)
+                    if !overrides(types, source, found, wanted)
                         || (found.optional && !wanted.optional)
                         || !self.assignable(types, found.ty, wanted.ty)
                     {
@@ -529,6 +527,15 @@ fn element_type(types: &mut Interner, source: TypeId) -> Option<TypeId> {
 /// parameters give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its
 /// constraint, or `unknown`, when neither does.
 fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature) -> Signature {
+    let declared = |signature: &Signature| -> Vec<u32> {
+        signature.type_params.iter().map(|param| types.declared_param(*param)).collect()
+    };
+    if declared(source) == declared(target) {
+        // The same method of two instances of its class: only the names of its type parameters may differ.
+        let own: Vec<TypeId> = target.type_params.iter().map(|param| types.intern(Type::Param(*param))).collect();
+        let map: Vec<(u32, TypeId)> = source.type_params.iter().copied().zip(own).collect();
+        return types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map);
+    }
     let mut map: Vec<(u32, TypeId)> = Vec::new();
     for (i, param) in source.params.iter().enumerate() {
         if let Some(given) = param_at(types, target, i) {
@@ -762,4 +769,15 @@ fn has_apparent_members(ty: &Type) -> bool {
             | Type::Array { .. }
             | Type::Tuple { .. }
     )
+}
+
+/// Whether the member `found` of an object with the properties `source` may stand for `wanted`. A private or protected
+/// member makes its type nominal: a private one only stands for itself, and a protected one for itself and for what the
+/// classes that extend its own put in its place.
+fn overrides(types: &Interner, source: &[Property], found: &Property, wanted: &Property) -> bool {
+    let (Access::Protected(owner), Access::Public | Access::Protected(_)) = (wanted.access, found.access) else {
+        return found.access == wanted.access;
+    };
+    let class = source.iter().find(|p| p.name == crate::inferred_members::CLASS).map(|tag| types.get(tag.ty));
+    found.access == wanted.access || matches!(class, Some(Type::NumberLiteral(bits)) if types.derives(*bits, owner))
 }

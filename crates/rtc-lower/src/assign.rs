@@ -12,6 +12,7 @@ use rtc_types::ir::SymbolId;
 use crate::class_env::ClassRef;
 use crate::context::{FunctionCx, Lower};
 use crate::destructure::Mode;
+use crate::dispatch::Holders;
 use crate::exprs::bare;
 use crate::keys::{Key, Named};
 use crate::ssa::index;
@@ -37,6 +38,12 @@ pub(crate) enum Reference {
         array: Value,
         at: Value,
         element: Type,
+    },
+    /// An element of a typed array, with the index as a `number`.
+    View {
+        view: Value,
+        at: Value,
+        holders: Holders,
     },
     /// A position of a tuple.
     Position {
@@ -129,6 +136,9 @@ impl FunctionCx<'_, '_> {
         let ty = self.ty(object);
         if let Some(class) = self.cx.class_of(&ty) {
             let receivers = vec![self.cx.instance_type(class)];
+            if let Some(element) = self.element_reference(member, object, &receivers)? {
+                return Ok(element);
+            }
             return self
                 .keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }));
         }
@@ -144,32 +154,39 @@ impl FunctionCx<'_, '_> {
                 let at = self.position(member, "this member of a string")?;
                 Ok(Reference::Unit { text: object, at })
             }
-            Type::Struct(shape) => {
-                let fields = &self.cx.out.shapes[shape as usize].fields;
-                if written.as_deref() == Some("length") {
-                    return Ok(Reference::Size(fields.len()));
-                }
-                let fields = fields.clone();
-                if written.is_none() && self.cx.is_position(member) {
-                    let at = self.position(member, "this member of a tuple")?;
-                    return Ok(Reference::PositionAt { tuple: object, at });
-                }
-                self.keyed(member, |f, name| {
-                    let found = fields.iter().position(|field| field.name == name);
-                    let Some(field) = found else { return f.fail(span, "this member of a tuple") };
-                    Ok(Reference::Position { tuple: object, field: index(field), ty: fields[field].ty.clone() })
-                })
-            }
+            Type::Struct(shape) => self.member_of_tuple(member, object, shape),
             Type::Ptr => {
                 if let Some(place) = self.enum_name(member, object)? {
                     return Ok(place);
                 }
                 let receivers = vec![self.checked(&member.obj)?];
+                if let Some(element) = self.element_reference(member, object, &receivers)? {
+                    return Ok(element);
+                }
                 self.keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }))
             }
             Type::Union(_) => self.member_of_union(member, object),
             ty => self.fail(span, format!("a member of a value of type {ty}")),
         }
+    }
+
+    /// The place `member` names in the tuple `object`, laid out as `shape`.
+    fn member_of_tuple(&mut self, member: &MemberExpr, object: Value, shape: u32) -> Lower<Reference> {
+        let (span, written) = (member.span, written_name(&member.prop));
+        let fields = &self.cx.out.shapes[shape as usize].fields;
+        if written.as_deref() == Some("length") {
+            return Ok(Reference::Size(fields.len()));
+        }
+        let fields = fields.clone();
+        if written.is_none() && self.cx.is_position(member) {
+            let at = self.position(member, "this member of a tuple")?;
+            return Ok(Reference::PositionAt { tuple: object, at });
+        }
+        self.keyed(member, |f, name| {
+            let found = fields.iter().position(|field| field.name == name);
+            let Some(field) = found else { return f.fail(span, "this member of a tuple") };
+            Ok(Reference::Position { tuple: object, field: index(field), ty: fields[field].ty.clone() })
+        })
     }
 
     /// The index `member` reads, as a `number`; `named` says what a member that is no index is.
@@ -208,6 +225,7 @@ impl FunctionCx<'_, '_> {
             Reference::Property { object, receivers, name } => self.read_property(*object, receivers, name, span),
             Reference::Static { class, name } => self.read_static(*class, name, span),
             Reference::Element { array, at, element } => self.read_element(*array, *at, element, span),
+            Reference::View { view, at, holders } => self.read_view(*view, *at, holders, span),
             Reference::Position { tuple, field, ty } => Ok(self.load_field(*tuple, *field, ty.clone())),
             Reference::Length(array) => {
                 let length = self.length(*array);
@@ -241,6 +259,7 @@ impl FunctionCx<'_, '_> {
                 self.write_element(*array, *at, value);
                 Ok(())
             }
+            Reference::View { view, at, holders } => self.write_view((*view, *at), holders, value, span),
             Reference::Position { tuple, field, ty } => {
                 let value = self.fitted(value, ty, span)?;
                 self.store_field(*tuple, *field, value);

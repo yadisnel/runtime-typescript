@@ -1377,7 +1377,13 @@ impl Checker {
                 }
                 let methods = self.check_methods(object, target, Some(target));
                 self.check_method_returns(&methods, &properties);
-                self.ir.expression(self.file, expr, target);
+                let is_numbered = properties.iter().any(|p| p.name == crate::intern::NUMBER_INDEX_KEY);
+                if is_numbered && self.diagnostics.len() == reported {
+                    // The type names none of the places that the literal gives a value: it has its own fields.
+                    self.check_expr(expr, Some(context));
+                } else {
+                    self.ir.expression(self.file, expr, target);
+                }
                 return target;
             }
             (Expr::Array(array), _) => {
@@ -2217,15 +2223,35 @@ impl Checker {
             return Err(well_known::STRING);
         }
         // Its value may not be null or undefined either, unless `+=` joins strings.
-        let joins = assign.op == AssignOp::AddAssign && (self.is_string_like(read) || self.is_string_like(value));
+        let member = if arithmetic { self.member_read(&assign.left, target) } else { None };
+        let left = member.as_ref().map_or(read, |(_, held)| *held);
+        let joins = assign.op == AssignOp::AddAssign && (self.is_string_like(left) || self.is_string_like(value));
+        let present = member.filter(|_| !joins).map(|(member, held)| self.defined(&member, held));
         let value = if arithmetic && !joins { self.defined(&assign.right, value) } else { value };
         // A logical one reads what the target holds there and takes all its type does.
-        let held = if arithmetic { None } else { self.target_symbol(&assign.left).and_then(|s| self.narrowed(s)) };
+        let held = if arithmetic { present } else { self.target_symbol(&assign.left).and_then(|s| self.narrowed(s)) };
         // An accessor takes what its setter does, whatever its getter gives.
         let taken = if accessor.is_some() || target == well_known::ERROR { target } else { read };
         let written = if arithmetic { self.written_symbol(&assign.left) } else { None };
         let taken = written.and_then(|symbol| self.narrowed(symbol)).map_or(taken, |last| self.types.widen(last));
         Ok(self.compound(assign, (held.unwrap_or(read), taken), value))
+    }
+
+    /// What the property or the element `left` holds when an arithmetic assignment reads it, which its target of type
+    /// `target` does not say: it may be missing.
+    fn member_read(&mut self, left: &AssignTarget, target: TypeId) -> Option<(Expr, TypeId)> {
+        let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = left else { return None };
+        if target == well_known::ERROR || matches!(member.prop, MemberProp::PrivateName(_)) {
+            return None;
+        }
+        let read = Expr::Member(member.clone());
+        let recorded = self.ir.type_of(self.file, &read);
+        // The object and the key were checked as part of the target.
+        let reported = self.diagnostics.len();
+        let held = self.check_expr(&read, None);
+        self.diagnostics.truncate(reported);
+        self.ir.expression(self.file, &read, recorded.unwrap_or(target));
+        Some((read, held))
     }
 
     /// What a `let` without a type or a value holds where a compound assignment reads it.
@@ -2250,6 +2276,10 @@ impl Checker {
         self.push_facts(facts);
         let value = self.check_expr(&assign.right, Some(target));
         self.pop_facts();
+        if matches!(crate::flow::unparenthesized(&assign.right), Expr::Array(array) if array.elems.is_empty()) {
+            // `list &&= []` gives a list that holds nothing, whatever the target may hold.
+            return self.types.intern(Type::Array { element: well_known::NEVER, readonly: false });
+        }
         value
     }
 
@@ -2411,6 +2441,10 @@ impl Checker {
             self.report(codes::READONLY, name.span, message);
             return well_known::ERROR;
         }
+        let key = self.types.intern(Type::StringLiteral(name.sym.to_string()));
+        if self.writes_readonly_signature(object, key, member.span) {
+            return well_known::ERROR;
+        }
         // An optional property is written with its own type: `exactOptionalPropertyTypes` keeps
         // `undefined` out (TS2412).
         let seen = if itself == object { object } else { self.seen_from(object, itself) };
@@ -2503,48 +2537,49 @@ impl Checker {
                 self.check_field_order(member, name);
                 self.assign_property(object, member, name)
             }
-            MemberProp::Computed(computed) => {
-                let index = self.check_expr(&computed.expr, None);
-                let index = self.as_index(index);
-                if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
-                    // A constructor may write the readonly fields of its object.
-                    if !matches!(member.obj.as_ref(), Expr::This(_)) {
-                        self.check_written_keys(object, index, computed.expr.span());
-                    }
-                    return self.written_by_keys(object, index).unwrap_or(ty);
-                }
-                // Which property is written waits for the type parameter: the value must fit any.
-                if self.types.mentions_param(index) {
-                    return self.indexed_type(object, index);
-                }
-                if matches!(
-                    self.types.get(object),
-                    Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }
-                ) {
-                    self.report_readonly_element(object, computed, member.span);
-                    return well_known::ERROR;
-                }
-                let expanded = self.types.expand(object);
-                match self.types.get(expanded).clone() {
-                    Type::Array { element, .. } => element,
-                    Type::Tuple { elements, .. } => {
-                        self.written_position(object, &elements, index, computed.expr.span())
-                    }
-                    Type::Object { .. } => self.indexed_by_signature(expanded, index).unwrap_or(well_known::ERROR),
-                    Type::Union(members) => {
-                        let wanted = self.written_in_union(&members, index, computed.expr.span());
-                        wanted.unwrap_or_else(|| {
-                            self.report_readonly_element(object, computed, member.span);
-                            well_known::ERROR
-                        })
-                    }
-                    _ => well_known::ERROR,
-                }
-            }
+            MemberProp::Computed(computed) => self.assign_element(object, member, computed),
             MemberProp::PrivateName(name) => {
                 self.check_private_field_order(member, name);
                 self.assign_private(object, member, name)
             }
+        }
+    }
+
+    /// The type that `object[computed]`, the target `member` of an assignment, takes.
+    fn assign_element(&mut self, object: TypeId, member: &MemberExpr, computed: &ComputedPropName) -> TypeId {
+        let index = self.check_expr(&computed.expr, None);
+        let index = self.as_index(index);
+        if self.writes_readonly_signature(object, index, member.span) {
+            return well_known::ERROR;
+        }
+        if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
+            // A constructor may write the readonly fields of its object.
+            if !matches!(member.obj.as_ref(), Expr::This(_)) {
+                self.check_written_keys(object, index, computed.expr.span());
+            }
+            return self.written_by_keys(object, index).unwrap_or(ty);
+        }
+        // Which property is written waits for the type parameter: the value must fit any.
+        if self.types.mentions_param(index) {
+            return self.indexed_type(object, index);
+        }
+        if matches!(self.types.get(object), Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }) {
+            self.report_readonly_element(object, computed, member.span);
+            return well_known::ERROR;
+        }
+        let expanded = self.types.expand(object);
+        match self.types.get(expanded).clone() {
+            Type::Array { element, .. } => element,
+            Type::Tuple { elements, .. } => self.written_position(object, &elements, index, computed.expr.span()),
+            Type::Object { .. } => self.indexed_by_signature(expanded, index).unwrap_or(well_known::ERROR),
+            Type::Union(members) => {
+                let wanted = self.written_in_union(&members, index, computed.expr.span());
+                wanted.unwrap_or_else(|| {
+                    self.report_readonly_element(object, computed, member.span);
+                    well_known::ERROR
+                })
+            }
+            _ => well_known::ERROR,
         }
     }
 }
@@ -2642,7 +2677,7 @@ fn is_value(prop: &Prop) -> bool {
 }
 
 /// What `properties` say of the property `name` of a value: the property itself, or the index signature that takes it.
-fn wanted_property<'p>(properties: &'p [Property], name: &str) -> Option<&'p Property> {
+pub(crate) fn wanted_property<'p>(properties: &'p [Property], name: &str) -> Option<&'p Property> {
     let find = |key: &str| properties.iter().find(|p| p.name == key);
     let numeric = || if name.parse::<f64>().is_ok() { find(crate::intern::NUMBER_INDEX_KEY) } else { None };
     find(name).or_else(numeric).or_else(|| find(crate::intern::STRING_INDEX_KEY))
