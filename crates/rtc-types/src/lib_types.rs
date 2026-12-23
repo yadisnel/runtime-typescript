@@ -18,9 +18,9 @@ const LIBRARY: [&str; 16] = [
     "IterableIterator",
     "AsyncIterableIterator",
     "ArrayIterator",
+    "StringIterator",
     "MapIterator",
     "SetIterator",
-    "StringIterator",
     "IteratorObject",
     "IteratorResult",
 ];
@@ -38,9 +38,9 @@ const ITERATED: [&str; 11] = [
     "AsyncIterable",
     "AsyncIterableIterator",
     "ArrayIterator",
+    "StringIterator",
     "MapIterator",
     "SetIterator",
-    "StringIterator",
     "IteratorObject",
 ];
 
@@ -217,21 +217,31 @@ impl Checker {
         if &*symbol.sym != "Symbol" {
             return None;
         }
+        self.member_of_symbol(object, &format!("[Symbol.{}]", name.sym))
+    }
+
+    fn member_of_symbol(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let object = self.types.expand(object);
-        if &*name.sym == "iterator"
-            && matches!(
-                self.types.get(object),
-                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
-            )
-        {
+        let library = match self.types.get(object).clone() {
+            Type::Union(members) => {
+                let all = members.into_iter().map(|member| self.member_of_symbol(member, name));
+                let all = all.collect::<Option<Vec<TypeId>>>()?;
+                return Some(self.types.union(&all));
+            }
+            Type::Param(param) => {
+                let constraint = self.types.constraint(param).filter(|constraint| *constraint != object)?;
+                return self.member_of_symbol(constraint, name);
+            }
+            Type::Array { .. } | Type::Tuple { .. } => Some("ArrayIterator"),
+            Type::String | Type::StringLiteral(_) => Some("StringIterator"),
+            _ => None,
+        };
+        if let Some(library) = library.filter(|_| name == ITERATOR) {
             let element = self.element_of(object);
-            let is_text = matches!(self.types.get(object), Type::String | Type::StringLiteral(_));
-            let iterator =
-                self.library_instance(if is_text { "StringIterator" } else { "ArrayIterator" }, vec![element]);
+            let iterator = self.library_instance(library, vec![element]);
             return Some(crate::builtins::function(&mut self.types, &[], iterator));
         }
-        let name = format!("[Symbol.{}]", name.sym);
-        self.own_property(object, &name).map(|own| self.inferred_member(object, &name).unwrap_or(own))
+        self.own_property(object, name).map(|own| self.inferred_member(object, name).unwrap_or(own))
     }
 
     /// The element an iterable yields, for `for…of`, spreads and patterns: the type argument of one of the library, the

@@ -12,6 +12,7 @@ use rtc_ir::{Op, Type, Value};
 use crate::calls::Runtime;
 use crate::func::{Codegen, FunctionCx, Parts, WORD_PART};
 use crate::insts::UNDEFINED;
+use crate::unions::ANY_PROMISE;
 
 /// The region arguments of the runtime.
 const HEAP: i64 = 0;
@@ -90,7 +91,8 @@ impl FunctionCx<'_, '_> {
             Op::InstanceOf { value, shape } => self.instance_of(*value, *shape),
             Op::PromiseOf { promise, value } => {
                 let id = self.header_type(*promise);
-                Ok(vec![self.is_instance(id, &format!("promise<{value}>"))?])
+                let key = value.as_ref().map_or_else(|| ANY_PROMISE.to_owned(), |value| format!("promise<{value}>"));
+                Ok(vec![self.is_instance(id, &key)?])
             }
             Op::ArrayOf { object, element } => Ok(vec![self.is_array_of(*object, element)?]),
             Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),

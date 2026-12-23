@@ -123,7 +123,10 @@ impl FunctionCx<'_, '_> {
                 let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());
                 let ret = f.ret.clone();
                 if from.ret == Type::Void && ret != Type::Void && !f.cx.fits(&Type::Undefined, &ret) {
-                    // Only a function that never returns goes where a value is asked for.
+                    // A function that never returns goes where a value is asked for, and the ones that settle a promise
+                    // are given to a `then` whose callbacks may have to give one.
+                    let shown = f.string(crate::casts::kind_name(&f.cx.members(&ret)[0]));
+                    f.call_runtime("rt_cast_fail", vec![shown]);
                     f.body.end(Op::Unreachable);
                     return Ok(());
                 }

@@ -23,6 +23,7 @@ use crate::escape::graph::{Label, Level, Place, Reason, higher};
 use crate::escape::ops::{AllocationKind, CalleeOp, Flow, Op};
 use crate::escape::summary::Summary;
 use crate::model::{Body, FunctionId, FunctionKind, Model, Node, key_name, peel};
+use crate::mono::THEN;
 use crate::natives::Arguments;
 use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
@@ -194,6 +195,16 @@ impl Down<'_, '_> {
             let levels = self.everywhere(*id, (Level::Request, Reason::Caller));
             self.join(*id, &Context { levels, inside: true, outside: false });
         }
+        if self.model.program.thenables.is_some() {
+            // The runtime calls the `then` of the objects of the program.
+            let then = |id: &&FunctionId| {
+                let info = &self.model.functions[**id];
+                info.name == THEN && info.class.is_some() && !info.is_static
+            };
+            for id in reach.functions.iter().filter(then).copied().collect::<Vec<_>>() {
+                self.any_caller(id);
+            }
+        }
         let called = self.model.uses.iter().flat_map(|u| &u.members).any(|m| m.name == HANDLER);
         for id in &reach.functions {
             if self.model.functions[*id].kind == FunctionKind::Module {
@@ -260,14 +271,16 @@ impl Down<'_, '_> {
         let mut graph = built.graph.clone();
         raise_demanded(&mut graph, built, &self.demands);
         let cells = flow.captured.iter().map(|symbol| flow.variables[symbol]);
-        for var in flow.sites.iter().map(|site| site.var).chain(cells) {
+        // The state of a function that waits holds every value of the function, its arguments included.
+        for var in flow.sites.iter().map(|site| site.var).chain(cells).chain(flow.frame) {
             let (level, reason) = levels[known.find(var)];
             if level == Level::Core {
                 graph.raise(var, level, reason);
             }
         }
         let mut asked = BTreeMap::new();
-        for (label, var) in &built.labels {
+        // Where that state is depends on each call: what is asked is where the values are.
+        for (label, var) in built.labels.iter().filter(|(_, var)| Some(**var) != flow.frame) {
             for content in [false, true] {
                 let node = if content { graph.content(*var) } else { *var };
                 asked.insert(Place { label: *label, content }, node);

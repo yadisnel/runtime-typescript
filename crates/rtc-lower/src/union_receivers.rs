@@ -65,10 +65,20 @@ impl FunctionCx<'_, '_> {
         (result, span): (&Type, Span),
     ) -> Lower<Value> {
         let ty = self.ty(list);
-        let Some(callee) = callees.iter().find(|callee| callee.params.first() == Some(&ty)) else {
+        let seen = self.cx.iterated_as(&ty);
+        let wanted = [Some(ty.clone()), seen];
+        let of_list = wanted
+            .into_iter()
+            .flatten()
+            .find_map(|first| callees.iter().find(|callee| callee.params.first() == Some(&first)));
+        // The last one is for an object that is no list.
+        let of_object = callees
+            .last()
+            .filter(|callee| ty == Type::Ptr && callee.params.first().is_some_and(|first| self.cx.is_view(first)));
+        let Some(callee) = of_list.or(of_object) else {
             return self.fail(span, "a call of this value");
         };
-        let mut args = vec![list];
+        let mut args = vec![self.convert(list, &callee.params[0], span)?];
         for (position, param) in callee.params.iter().enumerate().skip(1) {
             let value = match others.get(position - 1) {
                 Some(value) => *value,
