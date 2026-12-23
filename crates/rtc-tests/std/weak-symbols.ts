@@ -1,23 +1,32 @@
-// Symbols as keys of the weak collections and as targets of the weak references.
-const first: unique symbol = Symbol("first");
-const second: unique symbol = Symbol("second");
-const third: unique symbol = Symbol("first");
+// Symbols as the keys of weak collections (019 FR-005), and `new WeakSet()` with no types.
+
+const ONE: unique symbol = Symbol("one");
+const OTHER: unique symbol = Symbol("one");
+const THIRD: unique symbol = Symbol("one");
 
 export function run(): string {
   const out: string[] = [];
-  const names = new WeakMap<symbol, string>([[first, "one"]]);
-  names.set(second, "two");
-  out.push(`${names.get(first)} ${names.get(second)} ${names.get(third)} ${names.has(first)}`);
-  out.push(`${names.delete(first)} ${names.has(first)} ${names.delete(first)}`);
-  const mixed = new WeakSet();
-  const key = { a: 1 };
-  mixed.add(key).add(second);
-  out.push(`${mixed.has(key)} ${mixed.has(second)} ${mixed.has(first)} ${mixed.has({ a: 1 })}`);
-  const reference = new WeakRef(second);
-  out.push(`${reference.deref()?.description} ${reference.deref() === second}`);
-  const either: symbol | { a: number } = out.length > 100 ? key : first;
-  const kinds = new WeakMap<symbol | { a: number }, number>();
-  kinds.set(either, 1).set(key, 2);
-  out.push(`${kinds.get(first)} ${kinds.get(key)} ${kinds.get(second)}`);
+  const names = new WeakMap<symbol, string>([[ONE, "first"]]);
+  names.set(OTHER, "second").set(Symbol.iterator, "known");
+  out.push(`${names.get(ONE)} ${names.get(OTHER)} ${names.get(Symbol.iterator)} ${names.has(THIRD)}`);
+  out.push(`${names.delete(ONE)} ${names.delete(ONE)} ${names.has(ONE)} ${names.has(OTHER)}`);
+
+  const seen = new WeakSet();
+  const box = { a: 1 };
+  const work = (): number => 3;
+  seen.add(box).add(ONE).add(work);
+  out.push(`${seen.has(box)} ${seen.has(ONE)} ${seen.has(work)} ${seen.has(OTHER)} ${seen.has({ a: 1 })}`);
+  out.push(`${seen.delete(ONE)} ${seen.has(ONE)}`);
+
+  const ref = new WeakRef(ONE);
+  out.push(`${ref.deref() === ONE} ${ref.deref()?.description}`);
+
+  const registry = new FinalizationRegistry<string>(() => undefined);
+  registry.register(ONE, "held", OTHER);
+  out.push(`${registry.unregister(OTHER)} ${registry.unregister(OTHER)}`);
+
+  const mixed = new WeakMap<WeakKey, number>();
+  mixed.set(box, 1).set(ONE, 2).set(work, 3);
+  out.push(`${mixed.get(box)} ${mixed.get(ONE)} ${mixed.get(work)}`);
   return out.join("\n");
 }

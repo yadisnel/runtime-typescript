@@ -185,6 +185,10 @@ pub(crate) struct DeclaredState {
     pub field_writes: Option<crate::field_types::FieldWrites>,
     /// The properties assigned to each function of a scope (`f.name = value`).
     pub expandos: HashMap<usize, Vec<Property>>,
+    /// Those of each function whose values have not been checked, which tell their types.
+    pub late_expandos: HashMap<usize, Vec<crate::expando::LateProperty>>,
+    /// The first statement of the scope that assigns each of them, by the function and the name.
+    pub expando_assignments: HashMap<(usize, String), Span>,
     /// The whole of each parameter property of the constructors checked, by its file and where its name starts.
     pub parameter_properties: HashMap<(usize, BytePos), Span>,
     /// The values a module's own `export type { name }` lists, by module and exported name.
