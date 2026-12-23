@@ -159,6 +159,11 @@ impl Checker {
             Expr::Paren(paren) => self.const_context(&paren.expr, expected),
             Expr::Array(array) => self.const_array(array, expected),
             Expr::Object(object) => self.const_object(object, expected),
+            // In a const context a template has its template type, as where a literal is expected.
+            Expr::Tpl(_) => {
+                let literal = self.types.intern(Type::StringLiteral(String::new()));
+                self.check_expr(expr, Some(literal))
+            }
             _ => self.check_expr(expr, expected),
         };
         self.ir.expression(self.file, expr, ty);

@@ -1,11 +1,13 @@
 // Symbols as keys of the weak collections and as targets of the weak references.
+const first: unique symbol = Symbol("first");
+const second: unique symbol = Symbol("second");
+const third: unique symbol = Symbol("first");
+
 export function run(): string {
   const out: string[] = [];
-  const first = Symbol("first");
-  const second = Symbol("second");
   const names = new WeakMap<symbol, string>([[first, "one"]]);
   names.set(second, "two");
-  out.push(`${names.get(first)} ${names.get(second)} ${names.get(Symbol("first"))} ${names.has(first)}`);
+  out.push(`${names.get(first)} ${names.get(second)} ${names.get(third)} ${names.has(first)}`);
   out.push(`${names.delete(first)} ${names.has(first)} ${names.delete(first)}`);
   const mixed = new WeakSet();
   const key = { a: 1 };

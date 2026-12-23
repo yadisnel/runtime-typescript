@@ -60,6 +60,8 @@ pub(crate) struct DeclaredState {
     pub composed: Vec<u32>,
     /// The type parameters of the call being read whose type a parameter of a function given to it took already.
     pub fixed: Vec<(u32, TypeId)>,
+    /// The type parameters of the call being read that only a mapped type has told of.
+    pub told_by_mapped: Vec<u32>,
     /// The types the last generic signature gave its type parameters.
     pub last_inferred: Vec<(u32, TypeId)>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
@@ -1337,19 +1339,6 @@ impl Checker {
             }
         }
         (properties, calls)
-    }
-
-    /// An index signature, kept as a member no program can name.
-    pub(crate) fn index_signature(&mut self, index: &rtc_swc::ast::TsIndexSignature) -> Option<Property> {
-        let Some(TsFnParam::Ident(binding)) = index.params.first() else { return None };
-        let key = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
-        let ty = index.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
-        let name = match key {
-            well_known::NUMBER => crate::intern::NUMBER_INDEX_KEY,
-            well_known::STRING => crate::intern::STRING_INDEX_KEY,
-            _ => return None,
-        };
-        Some(Property { readonly: index.readonly, ..Property::new(name, ty) })
     }
 
     /// A call (TS7020) or construct (TS7013) signature without a return type returns `any` implicitly.

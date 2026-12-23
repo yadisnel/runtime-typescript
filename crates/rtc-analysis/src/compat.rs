@@ -278,7 +278,7 @@ fn kind(types: &Interner, part: TypeId) -> Kinds {
     match types.get(part) {
         Type::Undefined | Type::Null | Type::Void => NOTHING,
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => NUMBER,
-        Type::String | Type::StringLiteral(_) => STRING,
+        Type::String | Type::Template { .. } | Type::StringLiteral(_) => STRING,
         Type::Boolean | Type::BooleanLiteral(_) => BOOLEAN,
         Type::BigInt => BIGINT,
         Type::Symbol => SYMBOL,
