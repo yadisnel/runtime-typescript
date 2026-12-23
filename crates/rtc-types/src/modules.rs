@@ -75,7 +75,7 @@ fn as_type_only(found: Resolved) -> Resolved {
 
 /// What an `export default` exports, as far as sharing the module's one default goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DefaultKind {
+pub(crate) enum DefaultKind {
     Interface,
     Class,
     Function,
@@ -87,13 +87,13 @@ enum DefaultKind {
 }
 
 /// An `export default` of a module, with where a conflict is reported.
-struct DefaultExport {
-    span: Span,
+pub(crate) struct DefaultExport {
+    pub span: Span,
     /// The whole declaration.
-    whole: Span,
+    pub whole: Span,
     /// The name it exports, when it exports one declared elsewhere.
     name: Option<String>,
-    kind: DefaultKind,
+    pub kind: DefaultKind,
 }
 
 /// The default a module item exports.
@@ -274,7 +274,7 @@ impl Checker {
     /// function, not with an exported name.
     fn check_default_exports(&mut self, module: &Module) {
         let defaults: Vec<DefaultExport> = module.body.iter().filter_map(default_export_of).collect();
-        if self.check_default_pair(&defaults) {
+        if self.check_default_specifiers(module, &defaults) || self.check_default_pair(&defaults) {
             return;
         }
         let named = defaults.iter().any(|d| d.kind == DefaultKind::Name);

@@ -253,11 +253,8 @@ impl Checker {
             }
             _ => {}
         }
-        if let Some(template) = self.types.template(expanded) {
-            let (keys, key) = (template.keys, template.key);
-            let Some(name) = template.name else { return keys };
-            let names = self.types.substitute(name, &[(key, keys)]);
-            return self.settle(names);
+        if let Some(template) = self.types.template(expanded).cloned() {
+            return self.keys_given(&template);
         }
         if let Type::Intersection(parts) = self.types.get(expanded).clone()
             && self.types.waits(expanded)
@@ -269,6 +266,13 @@ impl Checker {
             return self.deferred_keys(ty);
         }
         self.keys_of(ty)
+    }
+
+    /// The keys of what a mapped type gives: those it goes through, by the names it gives them.
+    pub(crate) fn keys_given(&mut self, template: &crate::mapped_relations::Template) -> TypeId {
+        let Some(name) = template.name else { return template.keys };
+        let names = self.types.substitute(name, &[(template.key, template.keys)]);
+        self.settle(names)
     }
 
     /// The names of the properties of an object type, whose own types may wait for a type parameter.
@@ -305,6 +309,7 @@ impl Checker {
         match name {
             // `typeof a` is the type of `a` where it is written: narrowed by the conditions around it, except inside a
             // type literal.
+            TsEntityName::Ident(ident) if &*ident.sym == "this" => self.queried_this(),
             TsEntityName::Ident(ident) => {
                 let Some(s) = self.lookup(&ident.sym) else {
                     // `type_names.rs` reports a name nothing declares.
@@ -321,8 +326,23 @@ impl Checker {
                     return ty;
                 }
                 let object = self.present_entity(object, &qualified.left);
-                self.property(object, &qualified.right.sym).unwrap_or(well_known::ERROR)
+                if let Some(ty) = self.property(object, &qualified.right.sym) {
+                    return ty;
+                }
+                // While the types of a list of declarations are built, not all that they have is known.
+                if !self.building_types && object != well_known::ERROR {
+                    self.missing_property(object, &qualified.right.sym, qualified.right.span);
+                }
+                well_known::ERROR
             }
+        }
+    }
+
+    /// The type of `this` in `typeof this.name`: that of the value where it is written, or the objects of the class.
+    fn queried_this(&self) -> TypeId {
+        match self.this_types.last() {
+            Some(crate::binder::ThisContext::Typed(ty)) => self.own_this(*ty),
+            _ => self.declared.this_type.unwrap_or(well_known::ERROR),
         }
     }
 
@@ -374,7 +394,13 @@ impl Checker {
         if self.check_shared_property(object, index, access.index_type.span()) {
             return well_known::ERROR;
         }
+        if index == well_known::SYMBOL
+            && let TsType::TsTypeQuery(query) = access.index_type.as_ref()
+        {
+            return self.at_symbol(object, query);
+        }
         self.check_index_type(object, index, access.span);
+        self.check_known_index(object, index, access);
         self.indexed_type(object, index)
     }
 

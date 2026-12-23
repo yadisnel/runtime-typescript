@@ -359,6 +359,8 @@ pub(crate) struct ValueTypes {
 #[derive(Clone, Debug)]
 pub struct Interner {
     types: Vec<Type>,
+    /// The parts of each large union that is their intersection.
+    pub(crate) crossed: HashMap<TypeId, Vec<TypeId>>,
     ids: HashMap<Type, TypeId>,
     names: HashMap<TypeId, String>,
     /// The constraint of each type parameter that has one.
@@ -432,6 +434,7 @@ pub mod well_known {
 impl Default for Interner {
     fn default() -> Self {
         let mut interner = Interner {
+            crossed: HashMap::new(),
             types: Vec::new(),
             ids: HashMap::new(),
             names: HashMap::new(),

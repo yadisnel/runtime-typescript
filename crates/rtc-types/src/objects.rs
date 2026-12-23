@@ -69,7 +69,8 @@ impl Checker {
             let element = expected.and_then(|expected| self.element_beside_others(expected));
             return self.types.intern(Type::Array { element: element.unwrap_or(well_known::NEVER), readonly: false });
         }
-        let element = self.types.union(&elements);
+        let is_excessive = self.check_shapes(&elements, array.span);
+        let element = if is_excessive { well_known::ERROR } else { self.types.union(&elements) };
         self.types.intern(Type::Array { element, readonly: false })
     }
 

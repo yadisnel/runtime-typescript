@@ -127,7 +127,7 @@ impl Checker {
     }
 
     /// Adds to `properties` those a read of a value of type `other` finds, as optional ones of type `undefined`.
-    fn add_absent(&mut self, properties: &mut Vec<Property>, other: TypeId) {
+    pub(crate) fn add_absent(&mut self, properties: &mut Vec<Property>, other: TypeId) {
         let opened = self.types.expand(other);
         for property in self.types.declared_properties(opened) {
             let is_read = property.access == crate::intern::Access::Public

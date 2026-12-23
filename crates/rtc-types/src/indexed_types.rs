@@ -1,6 +1,7 @@
 //! Indexed access types that wait for a type parameter (007 FR-001): `T[K]` is a type of its own until an instantiation
 //! gives its parts. It is read as what its constraints give, and takes what every property it may name takes.
 
+use rtc_swc::ast::TsType;
 use rtc_swc::common::Span;
 
 use crate::binder::Checker;
@@ -84,12 +85,30 @@ impl Checker {
         if [object, index].contains(&well_known::ERROR) || !(self.types.waits(object) || self.types.waits(index)) {
             return;
         }
-        let keys = self.keyof(object);
+        let keys = self.keys_written(object);
         if keys == well_known::ERROR || self.assignable(index, keys) {
             return;
         }
         let (index, object) = (self.types.display(index), self.types.display(object));
         self.report_official(2536, at, format!("Type '{index}' cannot be used to index type '{object}'."));
+    }
+
+    /// `keyof object`, also of a mapped type that waits and of which only what is written is known yet, as while the
+    /// declarations are read.
+    fn keys_written(&mut self, object: TypeId) -> TypeId {
+        let expanded = self.types.expand(object);
+        let Type::Utility { name, args } = self.types.get(expanded).clone() else { return self.keyof(object) };
+        if self.types.template(expanded).is_some() || !crate::waiting_places::waits_at_place(&name) {
+            return self.keyof(object);
+        }
+        let template = self.at_place(&name, &args, |checker, written| match written {
+            TsType::TsMappedType(mapped) => checker.mapped_template(mapped, &name),
+            _ => None,
+        });
+        match template.flatten() {
+            Some(template) => self.keys_given(&template),
+            None => self.keyof(object),
+        }
     }
 
     /// `object[index]` of a value: the error type when nothing can be told of it yet.
@@ -136,6 +155,12 @@ impl Checker {
                 Err(_) => self.property(object, key),
             });
             return found.collect();
+        }
+        if matches!(self.types.get(object), Type::Array { .. }) || self.types.get(object).is_text() {
+            let at = |c: &mut Self, key: &String| {
+                if key.parse::<f64>().is_ok() { Some(c.element_of(object)) } else { c.property(object, key) }
+            };
+            return keys.iter().filter_map(|key| at(self, key)).collect();
         }
         keys.iter().filter_map(|key| self.property(object, key)).collect()
     }
