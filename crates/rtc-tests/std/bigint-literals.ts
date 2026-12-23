@@ -77,7 +77,7 @@ export function run(): string {
     `${invert(5n)} ${invert(5)} ${invert(-1n)} ${typeof invert(1n)} ${typeof invert(1.5)}`,
     `${around(1n)}, ${around(1.5)}, ${around(2n ** 64n)}`,
     countTo(3n),
-    `${LIMITS.join()} ${LIMITS[0] === 16n} ${next} ${text}`,
+    `${LIMITS[0]},${LIMITS[1]},${LIMITS[2]} ${LIMITS[0] === 16n} ${next} ${text}`,
     `${isOne(1n)} ${isOne(1)} ${isOne("1")}`,
   ].join("\n");
 }
