@@ -268,8 +268,9 @@ impl Checker {
                 self.report_official(2422, implemented.span, message.to_owned());
                 continue;
             }
-            let fits = self.relations.assignable(&mut self.types, mine, interface);
             let shown = self.types.display(interface);
+            let interface = self.reached_by(id, interface);
+            let fits = self.relations.assignable(&mut self.types, mine, interface);
             if fits {
                 self.mismatched_members(class, mine, interface, (id, &shown));
                 continue;
@@ -287,6 +288,49 @@ impl Checker {
         let shown = if shown.is_empty() { base_info.name } else { format!("{}<{}>", base_info.name, shown.join(", ")) };
         if !self.mismatched_members(class, mine, theirs, (id, &shown)) {
             self.check_whole_base((id, base), (mine, theirs), name_span);
+        }
+    }
+
+    /// The type `interface`, which class `id` implements, with the protected members of the ancestors of the class as
+    /// public ones: a class may make public what it inherits.
+    fn reached_by(&mut self, id: u32, interface: TypeId) -> TypeId {
+        let opened = self.types.expand(interface);
+        let Type::Object { mut properties, calls } = self.types.get(opened).clone() else { return interface };
+        let mut found = false;
+        for property in &mut properties {
+            if let Access::Protected(owner) = property.access
+                && owner != id
+                && self.derives(id, owner)
+            {
+                property.access = Access::Public;
+                found = true;
+            }
+        }
+        if found { self.types.intern(Type::Object { properties, calls }) } else { interface }
+    }
+
+    /// TS2320 at an interface of class `id`'s name that extends a type with a member the base of the class has with
+    /// another type.
+    pub(crate) fn check_merged_bases(&mut self, id: u32, interfaces: &[TsInterfaceDecl]) {
+        let Some(base) = self.classes[id as usize].base else { return };
+        let inherited = self.members_of(self.classes[base as usize].instance);
+        for interface in interfaces {
+            for clause in &interface.extends {
+                let Some(parent) = self.heritage_type(clause) else { continue };
+                let opened = self.types.expand(parent);
+                let differs = self.members_of(opened).iter().any(|own| {
+                    let theirs =
+                        inherited.iter().find(|p| p.name == own.name && p.name != crate::inferred_members::CLASS);
+                    theirs.is_some_and(|theirs| !self.identical_property(own, theirs))
+                });
+                if differs {
+                    let (name, shown) = (&interface.id.sym, self.clause_name(clause));
+                    let first = &self.classes[base as usize].name;
+                    let message =
+                        format!("Interface '{name}' cannot simultaneously extend types '{first}' and '{shown}'.");
+                    self.report_official(2320, interface.id.span, message);
+                }
+            }
         }
     }
 

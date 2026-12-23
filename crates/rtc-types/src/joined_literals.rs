@@ -57,6 +57,53 @@ impl Checker {
         types.into_iter().map(|ty| self.replaced(ty, &changed)).collect()
     }
 
+    /// The type of `expr`, whose parts are read at once: the object literals it may give have the properties of the
+    /// values beside them as missing ones. A literal that is the type of both, having less than the other, stays.
+    pub(crate) fn read_literals(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
+        let expr = crate::flow::unparenthesized(expr);
+        let mut found = Vec::new();
+        if matches!(expr, Expr::Bin(_) | Expr::Cond(_)) {
+            literals(expr, &mut found);
+        }
+        let mut literals: Vec<Literal<'_>> =
+            found.into_iter().filter_map(|literal| self.literal_of_join(literal)).collect();
+        literals.retain(|literal| !literal.spreads);
+        let others = self.types_beside(&[ty], &literals);
+        let mut changed: Vec<(TypeId, TypeId)> = Vec::new();
+        for literal in &literals {
+            let mut properties = self.types.declared_properties(literal.ty);
+            let written = properties.len();
+            for other in &others {
+                if written == 0 || !self.assignable(*other, literal.ty) {
+                    self.add_absent(&mut properties, *other);
+                }
+            }
+            if properties.len() > written {
+                let padded = self.types.object(properties, Vec::new());
+                self.declared.joined_literals.insert(padded);
+                changed.push((literal.ty, padded));
+            }
+        }
+        if changed.is_empty() {
+            return ty;
+        }
+        self.retype(expr, &changed);
+        self.replaced(ty, &changed)
+    }
+
+    /// Adds to `properties` those a read of a value of type `other` finds, as optional ones of type `undefined`.
+    fn add_absent(&mut self, properties: &mut Vec<Property>, other: TypeId) {
+        let opened = self.types.expand(other);
+        for property in self.types.declared_properties(opened) {
+            let is_read = property.access == crate::intern::Access::Public
+                && property.name != crate::inferred_members::CLASS
+                && !crate::intern::is_index_key(&property.name);
+            if is_read && properties.iter().all(|own| own.name != property.name) {
+                properties.push(Property { optional: true, ..Property::new(property.name, well_known::UNDEFINED) });
+            }
+        }
+    }
+
     fn literal_of_join<'a>(&self, expr: &'a Expr) -> Option<Literal<'a>> {
         let Expr::Object(object) = expr else { return None };
         let ty = self.ir.type_of(self.file, expr)?;

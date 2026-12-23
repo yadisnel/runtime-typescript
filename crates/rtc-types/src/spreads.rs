@@ -32,11 +32,18 @@ impl Checker {
     /// or is never an object; a falsy value beside an object spreads nothing (`...(more && { a })`).
     pub(crate) fn check_spread_type(&mut self, ty: TypeId, spread: &SpreadElement) {
         let mut given = self.types.members(ty);
-        given.retain(|member| *member != well_known::NEVER && !self.is_falsy(*member));
+        given.retain(|member| *member != well_known::NEVER && !self.is_falsy(*member) && !self.extends_falsy(*member));
         if ty != well_known::ERROR && (given.is_empty() || given.iter().any(|member| self.is_primitive(*member))) {
             let at = Span { lo: spread.dot3_token.lo, hi: spread.expr.span().hi };
             self.report_official(2698, at, "Spread types may only be created from object types.".to_owned());
         }
+    }
+
+    /// Whether `ty` is a type parameter that only `undefined` and other falsy values fit.
+    fn extends_falsy(&self, ty: TypeId) -> bool {
+        let Type::Param(param) = self.types.get(ty) else { return false };
+        let constraint = self.types.constraint(*param);
+        constraint.is_some_and(|bound| self.types.members(bound).into_iter().all(|member| self.is_falsy(member)))
     }
 
     /// The properties a spread of a value of type `ty` copies into an object literal: its own public ones, since methods

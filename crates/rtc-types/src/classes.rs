@@ -254,6 +254,7 @@ impl Checker {
         let mut instance = with_own(instance, members.instance);
         let mut statics = with_own(statics, members.statics);
         for added in self.class_interface_members(id) {
+            abstracts.retain(|name| *name != added.name);
             if instance.iter().all(|p| p.name != added.name) {
                 instance.push(added);
             }

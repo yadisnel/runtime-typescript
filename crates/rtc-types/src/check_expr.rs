@@ -125,7 +125,7 @@ impl Checker {
             Expr::TsAs(assertion) => self.assertion(assertion),
             Expr::TsTypeAssertion(assertion) => self.cast(&assertion.expr, &assertion.type_ann, assertion.span),
             Expr::TsConstAssertion(assertion) => {
-                let ty = self.const_context(&assertion.expr);
+                let ty = self.const_context(&assertion.expr, expected);
                 self.check_const_assertion(&assertion.expr, ty);
                 ty
             }
@@ -177,7 +177,16 @@ impl Checker {
         if let Some(index) = unassigned {
             self.symbols[index].assigned = false;
         }
-        self.non_null(ty)
+        let there = self.non_null(ty);
+        // A variable that holds nothing else here is taken for a value of its declared type.
+        if there == well_known::NEVER
+            && ty != well_known::NEVER
+            && let Expr::Ident(name) = crate::flow::unparenthesized(&assertion.expr)
+            && let Some(index) = self.lookup(&name.sym)
+        {
+            return self.non_null(self.symbols[index].ty);
+        }
+        there
     }
 
     /// `a?.b` and `f?.()`: the chain stops at `null` or `undefined`, which joins the result's type.
@@ -626,6 +635,7 @@ impl Checker {
             return ty;
         }
         let object = self.check_expr(&member.obj, None);
+        let object = self.read_literals(&member.obj, object);
         let object = self.defined(&member.obj, object);
         let ty = self.member_of(member, object);
         // A condition may have narrowed this very read (`if (a.b) { a.b }`).

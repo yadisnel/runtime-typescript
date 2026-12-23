@@ -1287,6 +1287,7 @@ impl Checker {
     /// type `number`, not `number | undefined`.
     pub(crate) fn destructured_init(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
         let ty = self.pattern_literal(pattern, init);
+        let ty = if matches!(pattern, Pat::Object(_)) { self.read_literals(init, ty) } else { ty };
         self.opened_by_pattern(pattern, init, ty)
     }
 

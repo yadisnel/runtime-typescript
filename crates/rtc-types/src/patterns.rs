@@ -1,6 +1,6 @@
 //! Destructuring (007 T005): the names a pattern binds and the type each takes from the value destructured.
 
-use rtc_swc::ast::{Expr, ObjectPatProp, Pat, PropName};
+use rtc_swc::ast::{ArrayLit, ArrayPat, Expr, ObjectLit, ObjectPat, ObjectPatProp, Pat, PropName};
 use rtc_swc::common::Span;
 
 use rtc_swc::common::Spanned;
@@ -203,40 +203,12 @@ impl Checker {
     pub(crate) fn opened_by_pattern(&mut self, pattern: &Pat, init: &Expr, ty: TypeId) -> TypeId {
         match (pattern, crate::flow::unparenthesized(init), self.types.get(ty).clone()) {
             (Pat::Object(pattern), Expr::Object(object), Type::Object { mut properties, calls }) => {
-                for prop in &pattern.props {
-                    let (name, value, defaulted) = match prop {
-                        ObjectPatProp::KeyValue(kv) => {
-                            let Some(name) = crate::classes::prop_name(&kv.key) else { continue };
-                            (name, Some(kv.value.as_ref()), matches!(kv.value.as_ref(), Pat::Assign(_)))
-                        }
-                        ObjectPatProp::Assign(assign) => (assign.key.id.sym.to_string(), None, assign.value.is_some()),
-                        ObjectPatProp::Rest(_) => continue,
-                    };
-                    match properties.iter().position(|p| p.name == name) {
-                        Some(at) => {
-                            if let (Some(value), Some(given)) = (value, literal_value(object, &name)) {
-                                properties[at].ty = self.opened_by_pattern(value, given, properties[at].ty);
-                            }
-                        }
-                        None if defaulted => properties.push(Property::new(name, well_known::ERROR)),
-                        None => {}
-                    }
-                }
+                self.open_properties(pattern, object, &mut properties);
                 properties.sort_by(|a, b| a.name.cmp(&b.name));
                 self.types.intern(Type::Object { properties, calls })
             }
-            (Pat::Array(pattern), Expr::Array(array), Type::Tuple { mut elements, readonly, shape }) => {
-                for (i, wanted) in pattern.elems.iter().enumerate() {
-                    match (wanted, elements.get(i).copied()) {
-                        (Some(wanted), Some(element)) => {
-                            if let Some(Some(given)) = array.elems.get(i) {
-                                elements[i] = self.opened_by_pattern(wanted, &given.expr, element);
-                            }
-                        }
-                        (Some(Pat::Assign(_)) | None, None) => elements.push(well_known::ERROR),
-                        _ => break,
-                    }
-                }
+            (Pat::Array(pattern), Expr::Array(array), Type::Tuple { mut elements, readonly, mut shape }) => {
+                shape.optional += self.open_elements(pattern, array, &mut elements);
                 self.types.intern(Type::Tuple { elements, readonly, shape })
             }
             // An array literal inside the literal is a tuple under an array pattern too.
@@ -248,6 +220,60 @@ impl Checker {
             }
             (Pat::Assign(assign), ..) => self.opened_by_pattern(&assign.left, init, ty),
             _ => ty,
+        }
+    }
+
+    /// [`Checker::opened_by_pattern`] for the `properties` of an object literal.
+    fn open_properties(&mut self, pattern: &ObjectPat, object: &ObjectLit, properties: &mut Vec<Property>) {
+        for prop in &pattern.props {
+            let (name, value, default) = match prop {
+                ObjectPatProp::KeyValue(pair) => {
+                    let Some(name) = crate::classes::prop_name(&pair.key) else { continue };
+                    (name, Some(pair.value.as_ref()), default_of(&pair.value))
+                }
+                ObjectPatProp::Assign(assign) => (assign.key.id.sym.to_string(), None, assign.value.as_deref()),
+                ObjectPatProp::Rest(_) => continue,
+            };
+            if let Some(at) = properties.iter().position(|p| p.name == name) {
+                if let (Some(value), Some(given)) = (value, literal_value(object, &name)) {
+                    properties[at].ty = self.opened_by_pattern(value, given, properties[at].ty);
+                }
+            } else if let Some(default) = default {
+                let ty = self.written_type_of(default);
+                properties.push(Property { optional: true, ..Property::new(name, ty) });
+            }
+        }
+    }
+
+    /// [`Checker::opened_by_pattern`] for the `elements` of an array literal; how many the pattern adds.
+    fn open_elements(&mut self, pattern: &ArrayPat, array: &ArrayLit, elements: &mut Vec<TypeId>) -> usize {
+        let mut added = 0;
+        for (at, wanted) in pattern.elems.iter().enumerate() {
+            match (wanted, elements.get(at).copied()) {
+                (Some(wanted), Some(element)) => {
+                    if let Some(Some(given)) = array.elems.get(at) {
+                        elements[at] = self.opened_by_pattern(wanted, &given.expr, element);
+                    }
+                }
+                (Some(Pat::Assign(_)) | None, None) => {
+                    let default = wanted.as_ref().and_then(default_of);
+                    elements.push(default.map_or(well_known::ERROR, |default| self.written_type_of(default)));
+                    added += 1;
+                }
+                _ => break,
+            }
+        }
+        added
+    }
+
+    /// The type a default gives without checking it: that of a literal.
+    fn written_type_of(&mut self, default: &Expr) -> TypeId {
+        match default {
+            Expr::Lit(lit) => {
+                let ty = self.literal_type(lit);
+                self.types.widen(ty)
+            }
+            _ => well_known::ERROR,
         }
     }
 
@@ -570,4 +596,12 @@ pub(crate) fn settle_defaults(types: &mut Interner, mut params: Vec<Parameter>) 
         param.ty = types.union(&[param.ty, well_known::UNDEFINED]);
     }
     params
+}
+
+/// The default a pattern gives what it takes.
+fn default_of(pat: &Pat) -> Option<&Expr> {
+    match pat {
+        Pat::Assign(assign) => Some(&assign.right),
+        _ => None,
+    }
 }
