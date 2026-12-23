@@ -3,7 +3,7 @@
 //! the official TS7053 too.
 
 use rtc_swc::ast::Expr;
-use rtc_swc::common::Span;
+use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::{Checker, offset};
 use crate::codes;
@@ -47,6 +47,9 @@ impl Checker {
         if key == well_known::ERROR {
             return Some(self.report_untyped_key(object, at));
         }
+        if self.asks_number(expanded, key) {
+            return Some(self.report_not_number(written.span()));
+        }
         let names = self.literal_keys(key);
         if names.is_empty() {
             let open = matches!(self.types.get(key), Type::String | Type::Number | Type::Native(_) | Type::Symbol);
@@ -67,6 +70,20 @@ impl Checker {
             found.push(ty);
         }
         Some(self.types.union(&found))
+    }
+
+    /// Whether `key` is a text that names nothing in `object`, which has an index signature of numbers.
+    fn asks_number(&mut self, object: TypeId, key: TypeId) -> bool {
+        matches!(self.types.get(key), Type::String | Type::StringLiteral(_))
+            && self.own_property(object, NUMBER_INDEX_KEY).is_some()
+            && self.literal_name(key).is_none_or(|name| self.property(object, &name).is_none())
+    }
+
+    /// TS7015 for a key that is no number where only numbers name something; the type it gives.
+    pub(crate) fn report_not_number(&mut self, at: Span) -> TypeId {
+        let message = "Element implicitly has an 'any' type because index expression is not of type 'number'.";
+        self.report_numbered(codes::IMPLICIT_ANY, 7015, at, message.to_owned());
+        well_known::ERROR
     }
 
     /// TS7053 for a key of any type, which names no property; the type it gives.
@@ -209,12 +226,21 @@ impl Checker {
         }
     }
 
+    /// Whether an index signature by number takes `key`: a number, or its text.
+    fn is_number_key(&self, key: TypeId) -> bool {
+        match self.types.get(key) {
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) => true,
+            Type::StringLiteral(name) => crate::enum_constants::is_number_name(name),
+            _ => false,
+        }
+    }
+
     /// What the index signature of `object` that takes `key` gives, for a key that names none of its own properties.
     pub(crate) fn indexed_by_signature(&self, object: TypeId, key: TypeId) -> Option<TypeId> {
         if self.literal_name(key).is_some_and(|name| self.own_property(object, &name).is_some()) {
             return None;
         }
-        let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_) | Type::Native(_));
+        let numeric = self.is_number_key(key);
         let textual = matches!(self.types.get(key), Type::String | Type::StringLiteral(_));
         let own = |fits: bool, name: &str| if fits { self.own_property(object, name) } else { None };
         own(numeric, NUMBER_INDEX_KEY).or_else(|| own(numeric || textual, STRING_INDEX_KEY))
@@ -243,7 +269,7 @@ impl Checker {
         if self.indexed_by_signature(object, key).is_none() {
             return false;
         }
-        let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_) | Type::Native(_));
+        let numeric = self.is_number_key(key);
         let find = |name: &str| properties.iter().find(|property| property.name == name);
         let signature = if numeric { find(NUMBER_INDEX_KEY) } else { None };
         signature.or_else(|| find(STRING_INDEX_KEY)).is_some_and(|signature| signature.readonly)

@@ -729,7 +729,7 @@ impl Checker {
                 // An object without an index signature gives it the types of its properties together, and to one of
                 // numbers those of the properties that have a number as their name.
                 let by_number = property.name == crate::intern::NUMBER_INDEX_KEY;
-                let is_read = |name: &str| !by_number || name.parse::<f64>().is_ok();
+                let is_read = |name: &str| !by_number || crate::enum_constants::is_number_name(name);
                 let own = from.iter().filter(|p| !crate::intern::is_signature_key(&p.name) && is_read(&p.name));
                 let own: Vec<TypeId> = own.map(|p| p.ty).collect();
                 if !own.is_empty() || !by_number {

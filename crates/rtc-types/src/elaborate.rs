@@ -70,7 +70,8 @@ impl Checker {
         found
     }
 
-    /// What an array, a tuple, a string or an object with an index signature of numbers has at `index`.
+    /// What an array, a tuple, a string or an object that names its places, or has an index signature of numbers, has at
+    /// `index`.
     pub(crate) fn expected_element(&self, ty: TypeId, index: usize) -> Option<TypeId> {
         match self.types.get(ty) {
             Type::Array { element, .. } => Some(*element),
@@ -79,7 +80,7 @@ impl Checker {
                 elements[..elements.len() - usize::from(shape.rest)].get(index).copied()
             }
             Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
-            _ => self.own_property(ty, NUMBER_INDEX_KEY),
+            _ => self.own_property(ty, &index.to_string()).or_else(|| self.own_property(ty, NUMBER_INDEX_KEY)),
         }
     }
 
