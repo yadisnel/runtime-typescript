@@ -83,6 +83,10 @@ the error table of 010, with the trace in the hidden field `@trace`, which `rt_e
 
 `this` as a type never reaches the IR: 007 puts the class in its place.
 
+A property that a program gives to a function (`f.name = value` in the scope that declares `f`) is a variable called
+`f.name`. The first statement that gives it declares it (JD-056). One that only ever holds a declared function is that
+function, so a call of it is direct. A function seen through a type with properties is a closure without them.
+
 A method read as a value is the closure `Class.method.@value`, which has no object: called, it throws `TypeError`
 `ERR_NULL_ASSERTION` when the method uses `this`. A class used as a value is the closure `Class.@new`.
 

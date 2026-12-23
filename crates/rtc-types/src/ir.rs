@@ -358,6 +358,8 @@ pub struct Program {
     pub template_texts: Option<TypeId>,
     /// The enums.
     pub enums: Vec<crate::enum_objects::EnumIr>,
+    /// The properties that the program gives to its functions.
+    pub(crate) function_properties: Vec<crate::function_properties::FunctionProperty>,
     /// The interfaces of the library that `std/lang/` has a class for, by their name.
     pub(crate) library_generics: HashMap<String, u32>,
     tables: Tables,
@@ -382,6 +384,7 @@ impl Program {
             classes,
             template_texts: None,
             enums: Vec::new(),
+            function_properties: Vec::new(),
             library_generics: HashMap::new(),
             tables,
         };

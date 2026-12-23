@@ -383,3 +383,18 @@ wait had no test at first. The new target `acme_response` ran for 46 seconds and
 
 The contract named `zerossl` without a way to give the account of a customer that it asks for: `tls.ca_account` and
 `tls.ca_account_key` are new.
+
+## 2026-12-23, lane 5: the properties of functions (009)
+
+`f.name = value` in the scope that declares `f` compiles: the property is a variable of its own, and a call of a
+property that holds a declared function is direct. `rt:num` (022) needs it for `i32.parse` and the rest.
+
+| What | Result |
+| --- | --- |
+| Tests | `crates/rtc-tests/std/function-properties.ts`, with the output of Node; the suites of `rtc-types`, `rtc-syntax` and `rtc-lower` |
+| Not checked | Coverage, Miri, Linux and the whole suite of `rtc-codegen-cranelift` |
+
+### Defects found and fixed in the cycle
+
+- The checker gave no type to a property whose value is not a literal, as in `f.half = half` or `f.total = start`, so its
+  uses were not checked. It now takes the type of the value.
