@@ -9,9 +9,15 @@ use rtc_ir::{Declaration, Edge, Function, Inst, Module, Op, Program, Signature, 
 
 use crate::async_sm::types_of;
 use crate::body::Body;
+use crate::dynamic::UNKNOWN_LIST;
 use crate::inline::tidy;
+use crate::runtime;
 use crate::shown::{Conversion, Step, Text, conversions, declare_calls, ended, finish, steps};
+use crate::tuple_lists::LOCK;
 use crate::tuple_reads::{Access as TupleAccess, Tuples};
+
+/// The function of the runtime that throws for an array that `LOCK` marked.
+const CHECK: &str = "rt_array_write_check";
 
 /// What the names of the functions of a pair of arrays have after that of their module. The first gives the element at
 /// an index as one of the other array.
@@ -27,10 +33,14 @@ enum Access {
     Read,
     Write,
     Add,
+    Truncate,
 }
 
 impl Access {
-    const ALL: [Self; 3] = [Self::Read, Self::Write, Self::Add];
+    /// Those that differ between an array and one shown as it.
+    const SHOWN: [Self; 3] = [Self::Read, Self::Write, Self::Add];
+    /// Those that a copy refuses.
+    const WRITES: [Self; 3] = [Self::Write, Self::Add, Self::Truncate];
 
     /// The one of `op`, with its array.
     fn of(op: &Op) -> Option<(Self, Value)> {
@@ -38,6 +48,7 @@ impl Access {
             Op::LoadElem { array, .. } => Some((Self::Read, *array)),
             Op::StoreElem { array, .. } => Some((Self::Write, *array)),
             Op::ArrayPush { array, .. } => Some((Self::Add, *array)),
+            Op::ArrayTruncate { array, .. } => Some((Self::Truncate, *array)),
             _ => None,
         }
     }
@@ -49,13 +60,14 @@ impl Access {
             Self::Read => Signature { params: vec![array, Type::I64], ret: element },
             Self::Write => Signature { params: vec![array, Type::I64, element], ret: Type::Void },
             Self::Add => Signature { params: vec![array, element], ret: Type::Void },
+            Self::Truncate => Signature { params: vec![array, Type::I64], ret: Type::Void },
         }
     }
 
     /// The function of the pair of `conversion` that does it.
     fn function(self, conversion: &Conversion) -> String {
         match self {
-            Self::Read => conversion.function.clone(),
+            Self::Read | Self::Truncate => conversion.function.clone(),
             Self::Write => conversion.function.replace(READS, WRITES),
             Self::Add => conversion.function.replace(READS, ADDS),
         }
@@ -67,6 +79,7 @@ impl Access {
             (Self::Write, [array, index, value]) => {
                 Op::StoreElem { array: *array, index: *index, value: *value, barrier }
             }
+            (Self::Truncate, [array, length]) => Op::ArrayTruncate { array: *array, length: *length },
             (Self::Add, [array, value]) => Op::ArrayPush { array: *array, value: *value, barrier },
             (_, args) => Op::LoadElem { array: args[0], index: args[1] },
         }
@@ -84,11 +97,11 @@ pub(crate) fn change(program: &mut Program) {
     let steps = conversions.keys().map(|shown| (shown.clone(), steps(shown, &conversions, &made)));
     let steps: BTreeMap<Text, Vec<Step<'_>>> = steps.filter(|(_, steps)| !steps.is_empty()).collect();
     let mut added = Vec::new();
-    let mut names = Names::new();
+    let mut names = locks(program, &steps, &mut added);
     for (shown, steps) in &steps {
-        for access in Access::ALL {
+        for access in Access::SHOWN {
             // From the last step, which has an array that is what it is shown as.
-            let mut next = None;
+            let mut next = names.remove(&(shown.clone(), access));
             for step in steps.iter().rev() {
                 let at = step.conversion.module;
                 let name = format!("{}#@element.{}", program.modules[at].name, added.len());
@@ -104,8 +117,81 @@ pub(crate) fn change(program: &mut Program) {
     for (module, function) in added.into_iter().chain(positions) {
         let module = &mut program.modules[module];
         declare_calls(module, &function);
+        if is_checked(&function) {
+            runtime::declare(module, CHECK);
+        }
         module.functions.push(function);
     }
+}
+
+/// Adds the functions that write into the arrays that may be a copy, and gives their names.
+fn locks(program: &Program, steps: &BTreeMap<Text, Vec<Step<'_>>>, added: &mut Vec<(usize, Function)>) -> Names {
+    let mut locked: BTreeMap<Text, (usize, Type)> = BTreeMap::new();
+    for (at, module) in program.modules.iter().enumerate() {
+        let elements = module.functions.iter().flat_map(|function| locked_in(module, function));
+        locked.extend(elements.map(|(_, element)| (module.identity(&element), (at, element))));
+    }
+    let is_locked = |step: &Step<'_>| step.made.iter().any(|made| locked.contains_key(made));
+    let shown = steps.iter().filter(|(_, steps)| steps.iter().any(is_locked));
+    let shown = shown.filter_map(|(shown, steps)| {
+        let Conversion { module, signature, .. } = steps.first()?.conversion;
+        Some((shown.clone(), (*module, signature.ret.clone())))
+    });
+    let all: BTreeMap<Text, (usize, Type)> = shown.collect::<Vec<_>>().into_iter().chain(locked.clone()).collect();
+    let mut names = Names::new();
+    for (text, (at, element)) in all {
+        let accesses = Access::WRITES.into_iter().filter(|a| *a == Access::Truncate || locked.contains_key(&text));
+        for access in accesses {
+            let module = &program.modules[at];
+            let name = format!("{}#@write.{}", module.name, added.len());
+            added.push((at, checked(module, name.clone(), access, &element)));
+            names.insert((text.clone(), access), name);
+        }
+    }
+    names
+}
+
+/// The copies that `function` takes for the originals, each with the type of its elements.
+fn locked_in(module: &Module, function: &Function) -> Vec<(Value, Type)> {
+    let insts = || function.blocks.iter().flat_map(|block| &block.insts);
+    let marked = |inst: &Inst| match &inst.op {
+        Op::CallRuntime { function, args } if function == LOCK => args.first().copied(),
+        Op::CallRuntime { function, .. } if function == UNKNOWN_LIST => inst.result,
+        _ => None,
+    };
+    let marked: BTreeSet<Value> = insts().filter_map(marked).collect();
+    if marked.is_empty() {
+        return Vec::new();
+    }
+    let types = types_of(module, function);
+    // The array is on one side of the cast, and the object that the runtime takes or gives on the other.
+    let arrays = insts().filter_map(|inst| match inst.op {
+        Op::Convert { arg, .. } if marked.contains(&arg) => inst.result,
+        Op::Convert { arg, .. } if inst.result.is_some_and(|value| marked.contains(&value)) => Some(arg),
+        _ => None,
+    });
+    let element = |array: Value| match &types[array.0 as usize] {
+        Type::Array(element) => Some((array, (**element).clone())),
+        _ => None,
+    };
+    arrays.filter_map(element).collect()
+}
+
+/// The function `name` that does `access` on an array of `element`, unless it is a copy.
+fn checked(module: &Module, name: String, access: Access, element: &Type) -> Function {
+    let Signature { params, ret } = access.signature(element);
+    let mut body = Body::new(rtc_ir::Span { file: 0, line: 1, column: 1, call: 0 });
+    let args: Vec<Value> = params.into_iter().map(|ty| body.param(ty)).collect();
+    let object = body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: args[0] }, Type::Ptr);
+    body.emit(Op::CallRuntime { function: CHECK.to_owned(), args: vec![object] }, Type::Ptr);
+    finish(&mut body, access.direct(&args, module.is_collected(element)), &ret);
+    ended(body, name, ret)
+}
+
+/// Whether `function` asks if an array is a copy.
+fn is_checked(function: &Function) -> bool {
+    let mut insts = function.blocks.iter().flat_map(|block| &block.insts);
+    insts.any(|inst| matches!(&inst.op, Op::CallRuntime { function, .. } if function == CHECK))
 }
 
 /// The types of the elements of the arrays that a module makes, or that the runtime makes for it.
@@ -350,7 +436,10 @@ fn change_module(module: &mut Module, (names, tuples): (&Names, &Tuples), arrays
             continue;
         }
         let types = types_of(module, function);
-        let own = made_here(function);
+        let mut own = made_here(function);
+        for (array, _) in locked_in(module, function) {
+            own.remove(&array);
+        }
         let mut has_other_edges = false;
         for inst in function.blocks.iter_mut().flat_map(|block| &mut block.insts) {
             has_other_edges |= changes.inst(inst, &types, &own);

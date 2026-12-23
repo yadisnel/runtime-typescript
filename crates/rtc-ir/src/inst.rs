@@ -652,9 +652,11 @@ impl Op {
             | Op::CheckedCast { .. }
             | Op::Throw(_)
             | Op::PromiseWait { .. }
-            // An array shown as one of a wider element has no room for every value of it.
+            // An array shown as one of a wider element has no room for every value of it, and a copy that the program
+            // takes for the original is not written.
             | Op::StoreElem { .. }
             | Op::ArrayPush { .. }
+            | Op::ArrayTruncate { .. }
             | Op::Suspend { .. } => true,
             _ => false,
         }

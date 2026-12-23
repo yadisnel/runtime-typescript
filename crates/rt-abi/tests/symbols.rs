@@ -161,7 +161,7 @@ fn linked_failures() -> [EntryPoint; 17] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 36] {
+fn linked_functions() -> [EntryPoint; 38] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -185,6 +185,8 @@ fn linked_functions() -> [EntryPoint; 36] {
         rt_bigint_to_number,
         rt_value_is_array,
         rt_object_freeze,
+        rt_array_lock,
+        rt_array_write_check,
         rt_object_is_frozen,
         rt_bigint_to_string,
         rt_preempt_yield,

@@ -959,7 +959,7 @@ block13:
     v34 = load_field v33, 1
     unreachable
 block14(v35: ptr):
-    branch v4, block31, block30
+    branch v4, block36, block35
 block15(v36: ptr):
     jump block18(v11) span(78:27)
 block16:
@@ -973,7 +973,7 @@ block18(v39: i64):
 block19:
     jump block4(v27) span(78:3)
 block20(v40: f64, v41: i64):
-    array_push v2, v40 span(78:52)
+    array_push v2, v40 unwind block28 span(78:52)
     v42 = array_len v2
     v43 = sitof.f64 v42
     jump block18(v41) span(78:27)
@@ -1012,16 +1012,29 @@ block27:
     v64 = load_field v63, 1
     jump block20(v64, v39)
 block28(v65: ptr):
-    throw v35 span(78:3)
-block29:
-    throw v35
+    branch v12, block32, block31
+block29(v66: ptr):
+    throw v65 unwind block14
 block30:
-    v66 = cast.struct<1> v6
-    v67 = call @main.ts#Steps.return(v66) unwind block28
-    v68 = make_union 0, 0, v67
-    jump block31
+    throw v65 unwind block14
 block31:
-    jump block29
+    v67 = cast.struct<1> v36
+    v68 = call @main.ts#Steps.return(v67) unwind block29
+    v69 = make_union 0, 0, v68
+    jump block32
+block32:
+    jump block30
+block33(v70: ptr):
+    throw v35 span(78:3)
+block34:
+    throw v35
+block35:
+    v71 = cast.struct<1> v6
+    v72 = call @main.ts#Steps.return(v71) unwind block33
+    v73 = make_union 0, 0, v72
+    jump block36
+block36:
+    jump block34
 }
 
 fn @main.ts#either(v0: union<5>) -> f64 span(main.ts:82:1) {
@@ -1180,7 +1193,7 @@ block16(v55: ptr):
 block17:
     v56 = fconst.f64 10.0 span(93:44)
     v57 = fmul v22, v56 span(93:36)
-    array_push v1, v57 span(93:26)
+    array_push v1, v57 unwind block16 span(93:26)
     v58 = array_len v1
     v59 = sitof.f64 v58
     jump block19 span(93:5)

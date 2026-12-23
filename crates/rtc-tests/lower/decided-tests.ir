@@ -1149,7 +1149,7 @@ block7(v92: f64):
     v93 = iconst.i32 10 span(48:18)
     v94 = iconst.i8 1
     v95 = call_runtime rt_number_to_string(v92, v93, v94) unwind block6
-    array_push.barrier v51, v95 span(48:7)
+    array_push.barrier v51, v95 unwind block6 span(48:7)
     v96 = array_len v51
     v97 = sitof.f64 v96
     jump block5 span(46:5)

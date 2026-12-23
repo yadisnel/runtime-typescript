@@ -1,7 +1,8 @@
 //! A tuple where a `readonly T[]` is asked for: a new array with its elements (JD-065), since the two are laid out in
 //! different ways. The copy is right only while nobody can tell it from the tuple by what it holds. So the program is
 //! refused when it writes into a tuple that may be one of those copied, and when the array asked for can be written.
-//! No cast takes `readonly` away from an array (`strict::unchecked-cast`).
+//! No cast takes `readonly` away from an array (`strict::unchecked-cast`). `Array.isArray` and a function that gives
+//! `value is T[]` may do it, so the copy has a mark, and a write into it throws (`array_reads`).
 
 use std::collections::BTreeSet;
 
@@ -12,6 +13,9 @@ use rtc_types::intern::{Interner, Type as Checked, TypeId};
 use crate::Unsupported;
 use crate::casts::kind_name;
 use crate::context::{FunctionCx, Lower, ModuleCx};
+
+/// The function of the runtime that marks the copy of a tuple.
+pub(crate) const LOCK: &str = "rt_array_lock";
 
 /// The kinds of the values of a type, as `typeof` tells them apart; a function counts as an object.
 type Kinds = BTreeSet<&'static str>;
@@ -139,6 +143,10 @@ impl FunctionCx<'_, '_> {
             unsupported: Unsupported { file: self.cx.file, span, what: String::new() },
         };
         self.cx.shared.tuple_lists.borrow_mut().copies.push(copied);
-        self.elements_of_tuple(value, element, span)
+        let list = self.elements_of_tuple(value, element, span)?;
+        let object = self.cast(list, &Type::Ptr);
+        self.call_runtime(LOCK, vec![object]);
+        self.body.lock(list);
+        Ok(list)
     }
 }

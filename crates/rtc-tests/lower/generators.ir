@@ -3542,7 +3542,7 @@ block53:
     v116 = iconst.i32 10 span(28:16)
     v117 = iconst.i8 0
     v118 = call_runtime rt_number_to_string(v114, v116, v117) unwind block55
-    array_push.barrier v115, v118 span(28:5)
+    array_push.barrier v115, v118 unwind block55 span(28:5)
     v119 = array_len v115
     v120 = sitof.f64 v119
     jump block54 span(29:5)
@@ -3623,10 +3623,23 @@ block74:
     v160 = cast.struct<9> v152
     v161 = load_field v160, 0
     v162 = load_global 0 span(31:37)
-    array_push.barrier v162, v161
+    array_push.barrier v162, v161 unwind block75
     v163 = array_len v162
     v164 = sitof.f64 v163
     jump block68 span(31:3)
+block75(v165: ptr):
+    v166 = fconst.f64 1.0
+    v167 = undefined
+    v168 = make_union 2, 8, v167
+    v169 = make_union 2, 8, v167
+    v170 = call_indirect v95(v166, v168, v167, v169) unwind block76
+    suspend v170, block78 unwind block76
+block76(v171: ptr):
+    throw v165
+block77:
+    throw v165
+block78(v172: ptr):
+    jump block77
 }
 
 fn @main.ts#@init() -> void span(main.ts:3:1) {

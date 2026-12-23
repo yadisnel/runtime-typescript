@@ -5,7 +5,6 @@ use std::collections::{HashMap, HashSet};
 
 use rtc_ir::{BlockId, Edge, Inst, Op, Param, Span, Type, Value};
 
-use crate::array_views::may_show;
 use crate::locals::Named;
 use crate::runtime;
 use crate::ssa::{self, Finished};
@@ -153,12 +152,11 @@ impl Body {
         self.push(Item::Inst(Inst { result, op, unwind, js: None, span }));
     }
 
-    /// Whether `op` can throw here: a store does when the array may be shown as one of another element.
+    /// Whether `op` can throw here: a write of an array may, when it is shown as one of another element or is a copy. `array_reads` takes the edge away from those that cannot.
     fn can_throw(&self, op: &Op) -> bool {
         match op {
-            Op::StoreElem { array, .. } | Op::ArrayPush { array, .. } => {
+            Op::StoreElem { array, .. } | Op::ArrayPush { array, .. } | Op::ArrayTruncate { array, .. } => {
                 !self.arrays.contains(array)
-                    && matches!(self.type_of(*array), Type::Array(element) if may_show(element))
             }
             op => runtime::can_throw(op),
         }
@@ -175,6 +173,11 @@ impl Body {
         }
         self.inst(Some(value), op);
         value
+    }
+
+    /// Notes that a write into `array`, made here, may throw.
+    pub fn lock(&mut self, array: Value) {
+        self.arrays.remove(&array);
     }
 
     /// The value of `number`, when it is a constant.

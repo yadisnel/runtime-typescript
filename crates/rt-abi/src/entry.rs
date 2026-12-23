@@ -241,6 +241,27 @@ pub unsafe extern "C" fn rt_object_is_frozen(value: *mut u8) -> u8 {
     u8::from(header.has(Flags::FROZEN) || header.region() == Region::ReadOnly)
 }
 
+/// Marks `array`, a copy that the program takes for the original, as one that no write may change. `Object.isFrozen` does not see it.
+///
+/// # Safety
+///
+/// `array` is a live array outside read-only memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_array_lock(array: *mut u8) {
+    let array = object(array);
+    // SAFETY: the contract of this function.
+    unsafe { rt_gc::object::set_header(array, rt_gc::object::header(array).with(Flags::LOCKED)) };
+}
+
+unsafe extern "C" fn array_write(array: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_array_write_check`.
+    if !unsafe { rt_gc::object::header(object(array)) }.has(Flags::LOCKED) {
+        return array;
+    }
+    let message = "The array is a copy, so a write would not reach the original";
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", message))
+}
+
 extern "C" fn throw_error(error: *mut u8) -> *mut u8 {
     throw(error);
     std::ptr::null_mut()
@@ -335,6 +356,11 @@ throwing! {
 throwing! {
     /// Throws the `TypeError` of a cast to the type that `expected`, a string, writes.
     fn rt_cast_fail(expected: *mut u8) -> ! = cast_fail;
+}
+throwing! {
+    /// Throws a `TypeError` with code `ERR_BAD_CAST` when `array` was given to `rt_array_lock` or is a
+    /// copy of `rt_unknown_list`; else gives it.
+    fn rt_array_write_check(array: *mut u8) -> *mut u8 = array_write;
 }
 throwing! {
     /// Throws the `TypeError` of a property whose value is not of its type, or of an object without a known one when
@@ -531,7 +557,7 @@ fn failure_entry_points() -> [EntryPoint; 9] {
 }
 
 /// Those of memory, texts, errors and promises.
-fn core_entry_points() -> [EntryPoint; 32] {
+fn core_entry_points() -> [EntryPoint; 34] {
     named![
         rt_alloc_heap,
         rt_alloc_arena,
@@ -547,6 +573,8 @@ fn core_entry_points() -> [EntryPoint; 32] {
         rt_string_to_number,
         rt_value_is_array,
         rt_object_freeze,
+        rt_array_lock,
+        rt_array_write_check,
         rt_object_is_frozen,
         rt_throw,
         rt_catch,

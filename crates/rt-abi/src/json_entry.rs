@@ -13,7 +13,7 @@ use rt_std_json::{Index, Kind, Reader, SyntaxError};
 use crate::dynamic::{
     Dynamic, Unknown, add_object, list_length, new_list, push_undefined, set_unknown, unknown_element, unknown_elements,
 };
-use crate::entry::{DONE, EntryPoint, named, object, thrown};
+use crate::entry::{DONE, EntryPoint, named, object, rt_array_lock, thrown};
 use crate::error::ErrorClass;
 use crate::fail::{error, memory_error, string_error};
 use crate::header::Region;
@@ -209,7 +209,13 @@ pub unsafe extern "C" fn rt_list_length(value: *mut u8) -> i64 {
 unsafe extern "C" fn unknown_list(value: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_unknown_list`.
     match unsafe { unknown_elements(object(value)) } {
-        Ok(Some(list)) => list.as_ptr(),
+        Ok(Some(list)) => {
+            if list.as_ptr() != value {
+                // SAFETY: the array that was just made.
+                unsafe { rt_array_lock(list.as_ptr()) };
+            }
+            list.as_ptr()
+        }
         Ok(None) => thrown(error(ErrorClass::Type, "ERR_BAD_CAST", "The value is not an array")),
         Err(failure) => thrown(memory_error(failure)),
     }
@@ -217,7 +223,7 @@ unsafe extern "C" fn unknown_list(value: *mut u8) -> *mut u8 {
 
 throwing! {
     /// The elements of `value`, an array or a tuple, as an array of `unknown`: itself when it is one, and else a new
-    /// one. Any other object throws a `TypeError` with code `ERR_BAD_CAST`.
+    /// one that no write may change. Any other object throws a `TypeError` with code `ERR_BAD_CAST`.
     fn rt_unknown_list(value: *mut u8) -> *mut u8 = unknown_list;
 }
 
