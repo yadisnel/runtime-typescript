@@ -192,6 +192,8 @@ pub struct Model<'p> {
     pub(crate) class_symbols: HashMap<SymbolId, ClassId>,
     /// The class of the object a variable nothing assigns again is declared with.
     pub(crate) made: HashMap<SymbolId, ClassId>,
+    /// The variables that nothing assigns again and are declared with an object literal.
+    pub(crate) objects: HashSet<SymbolId>,
     pub(crate) by_decl: HashMap<Node, SymbolId>,
     /// The function each binding is declared in.
     pub(crate) owners: HashMap<SymbolId, FunctionId>,
@@ -228,6 +230,12 @@ impl<'p> Model<'p> {
     #[must_use]
     pub fn made_with(&self, symbol: SymbolId) -> Option<ClassId> {
         self.made.get(&symbol).copied()
+    }
+
+    /// Whether `symbol` always holds the object of the literal it is declared with.
+    #[must_use]
+    pub fn is_literal_object(&self, symbol: SymbolId) -> bool {
+        self.objects.contains(&symbol)
     }
 
     /// The class `symbol` always stands for: a declared one, or the literal of a binding nothing assigns again.

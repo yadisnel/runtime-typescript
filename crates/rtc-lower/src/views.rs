@@ -140,14 +140,24 @@ impl FunctionCx<'_, '_> {
         if self.cx.keys(&computed.expr).iter().any(|key| matches!(key, Key::Text(_))) {
             return Ok(None);
         }
-        let classes = self.holders(object, receivers, Member::method(MAKE)).classes;
-        let classes = self.cx.with_elements(&classes);
-        if classes.is_empty() {
+        let classes = self.views_of(object, receivers);
+        // A typed array of a known class is read and written in place.
+        let is_open = self.has_number_index(receivers) && (classes.is_empty() || self.may_be_list(object, receivers));
+        // A place that the program writes may be a property that the types name.
+        if classes.is_empty() && !(is_open && self.cx.is_position(member)) {
             return Ok(None);
         }
         let at = self.expr(&computed.expr)?;
         let at = self.as_float(at);
+        if is_open {
+            return Ok(Some(Reference::Indexed { object, receivers: receivers.to_vec(), at }));
+        }
         Ok(Some(Reference::View { view: object, at, holders: Holders { classes, others: false } }))
+    }
+
+    /// The classes of typed arrays that `object`, of one of the types `receivers`, may be of.
+    pub fn views_of(&self, object: Value, receivers: &[TypeId]) -> Vec<ClassKey> {
+        self.cx.with_elements(&self.holders(object, receivers, Member::method(MAKE)).classes)
     }
 
     /// The element at `at` of `object`, a typed array of one of the classes `holders`: `undefined` when there is none.
