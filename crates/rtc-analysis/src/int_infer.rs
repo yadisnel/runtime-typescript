@@ -609,7 +609,10 @@ impl Solver<'_, '_> {
         let is_length = member_name(&member.prop).is_some_and(|name| name == "length");
         let object = self.model.program.type_of(file, &member.obj)?;
         let has_length = types.members(object).iter().all(|m| {
-            matches!(types.get(*m), Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_))
+            matches!(
+                types.get(*m),
+                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::Template { .. } | Type::StringLiteral(_)
+            )
         });
         (is_length && has_length).then(|| Value::between(0, MAX_LENGTH))
     }

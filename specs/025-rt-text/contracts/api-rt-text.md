@@ -150,7 +150,7 @@ The first match from the UTF-16 unit `from` on, 0 by default, or `null`. A negat
 ### `Regex.prototype.findAll`
 
 ```ts
-findAll(s: string): Iterator<RegexMatch<Groups>>;
+findAll(s: string): IteratorObject<RegexMatch<Groups>>;
 ```
 
 Every match in order. After an empty match the search goes on at the next unit, or at the next code point with the flag `u` or `v`.
@@ -206,7 +206,7 @@ The flags as they were written.
 ### `graphemes`
 
 ```ts
-function graphemes(s: string): Iterator<string>;
+function graphemes(s: string): IteratorObject<string>;
 ```
 
 UAX #29 extended grapheme clusters.
@@ -222,7 +222,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `codePoints`
 
 ```ts
-function codePoints(s: string): Iterator<i32>;
+function codePoints(s: string): IteratorObject<i32>;
 ```
 
 Behaviour as described; errors carry the stable codes of this specification.
@@ -230,7 +230,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `words`
 
 ```ts
-function words(s: string, locale?: string): Iterator<string>;
+function words(s: string, locale?: string): IteratorObject<string>;
 ```
 
 UAX #29 word boundaries with the data of `rt-cldr`.

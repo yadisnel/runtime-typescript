@@ -570,7 +570,7 @@ impl Checker {
             }
             ClassMember::Constructor(constructor) => self.constructor_member(id, constructor, out),
             ClassMember::TsIndexSignature(signature) => {
-                if let Some(property) = self.index_signature(signature) {
+                for property in self.index_signature(signature) {
                     push_member(out, property, signature.is_static, false);
                 }
             }

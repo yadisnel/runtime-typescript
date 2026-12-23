@@ -12,7 +12,7 @@ of the [lowering](tracking/2026-12-23-lowering.md).
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 011 T022 and T023 |
+| Closed tasks | 011 T023 and T024 |
 | Tests | Three new ones in `crates/rt-gc/tests/arena.rs`, and `arena_memory.rs`: each of 50,000 arenas with 1 KiB of objects costs under 1.5 KiB |
 | Not checked | Linux, x86-64, coverage, Miri and SC-004 |
 
@@ -31,6 +31,88 @@ in two runs before the change and two after it.
 
 Measured with `cargo run --release -p rt-gc --example arenas` on macOS arm64, with other work keeping the load of the
 machine between 14 and 19. Two runs of the same code differ by up to 32 %, so the table only rules out a large loss.
+
+## 23-12-2026: strings that loops build (004 T018)
+
+The first version made an append buffer for every loop that builds a string. With three appends of 10 bytes that cost four
+times what the concatenations did. Now the loop concatenates until the string has 128 bytes and goes on in a buffer.
+
+Nanoseconds per append of 10 bytes, by the length of the string at the end. Each figure is the median of nine runs, and
+the smallest and the largest are in brackets:
+
+| Buffer from | 30 B | 120 B | 250 B | 500 B | 1000 B | 2000 B |
+| --- | --- | --- | --- | --- | --- | --- |
+| the start | 70 [53-107] | 40 [33-50] | 30 [27-43] | 20 [20-30] | 21 [14-21] | 21 [14-29] |
+| 64 B | 17 [13-23] | 23 [17-187] | 23 [20-33] | 17 [17-43] | 14 [7-43] | 14 [14-14] |
+| 128 B | 17 [10-33] | 23 [20-47] | 23 [17-40] | 20 [17-30] | 14 [14-21] | 14 [7-29] |
+| 256 B | 17 [13-30] | 30 [17-70] | 37 [27-257] | 23 [17-80] | 21 [14-214] | 14 [7-43] |
+| 1024 B | 17 [13-23] | 23 [20-123] | 43 [23-60] | 47 [37-140] | 71 [57-479] | 57 [36-71] |
+| never | 17 [13-30] | 23 [20-73] | 30 [23-157] | 40 [37-193] | 79 [57-136] | 179 [114-1129] |
+
+Measured on macOS arm64 with the profile `fast` (a release without LTO), a warm-up run discarded and a process for each
+length. The clock gives whole milliseconds, which is 3 to 7 ns per append, and other work kept the machine at a load of
+about 20, so 64 and 128 cannot be told apart. Linux, x86_64 and an idle machine are not measured.
+
+A loop that concatenates 10 bytes 7,150 times ended in `ERR_OUT_OF_MEMORY` in the test harness. The collector is not
+at fault: those strings are in the arena, which is freed when the request ends, and their copies add up to 255 MiB of the
+256 MiB that the harness gives.
+
+## 23-12-2026: the properties of functions, and symbols as weak keys (009, 019)
+
+`f.name = value` in the scope that declares `f` compiles: the property is a variable of its own, and a call of a
+property that holds a declared function is direct. `rt:num` (022) needs it for `i32.parse` and the rest.
+
+A symbol is a key of `WeakMap` and `WeakSet` and a target of `WeakRef` and `FinalizationRegistry`, and `new WeakSet()`
+compiles with no types. `Symbol.for` does not compile yet, so no program has a registered symbol, which
+those classes refuse.
+
+| What | Result |
+| --- | --- |
+| Tests | `crates/rtc-tests/std/function-properties.ts` and `weak-symbols.ts`, with the output of Node; the suites of `rtc-types`, `rtc-syntax` and `rtc-lower` |
+| Not checked | Coverage, Miri, Linux and the whole suite of `rtc-codegen-cranelift` |
+
+### Defects found and fixed in the cycle
+
+- The checker gave no type to a property whose value is not a literal, as in `f.half = half` or `f.total = start`, so its
+  uses were not checked. It now takes the type of the value.
+
+## 23-12-2026: interfaces over arrays, and functions as an `object` (009, 003, 007)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None |
+| Tests | `array-interfaces` and `functions-as-objects` in `crates/rtc-tests/std/` print what Node prints; `strict::array-property` has its cases in `crates/rtc-types/tests/strict.rs`, `strict/rejected/` and `catalogue/` |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+`interface Row extends Array<string> {}` is the array type itself once the checker ends. One that adds a property is
+`strict::array-property`, because a value of it could only be made with a cast.
+
+### Defects found and fixed in the cycle
+
+- A write at an index of such an interface, its methods and its elements did not compile.
+- A function given where `object` is asked for did not compile. An `object` is now a union of an object and a function
+  in the IR. What the library keeps for itself, the bytes of a buffer and the weak cells, has the type `Handle` and stays
+  one pointer.
+- The lowering read past the fields of a shape when an object of the frame and one of another shape met in a union.
+
+## 23-12-2026: weak references (019, 011, 010)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T013 and T014, 011 T022, 010 T035 |
+| Tests | `crates/rt-gc/tests/weak.rs` and weak cells in the random model of `tests/model.rs`; `entry_points/weak.rs` in `rt-abi`; `weak-collections` and `weak-references` in `crates/rtc-tests/std/` print what Node prints; `27-weak-references` in `escape-soundness` |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+A symbol is a key as an object is. The mark settles the cells in one pass, by a table of the
+cells that wait for each key, which it looks at again each time it reads an object, so a chain of keys and values costs
+the same in any order.
+
+### Defects found and fixed in the cycle
+
+- `const done: () => void = resolve` was an error, although a call may leave out the last parameters that take `void`
+  (007).
+- `new Map<Key, string>([[a, "x"], [b, "y"]])` did not compile when the keys were of several kinds: each pair kept a
+  type of its own instead of the one of the iterable (009).
 
 ## 23-12-2026: modules that import each other and reads by index of an `ArrayLike` (007, 009)
 
@@ -101,6 +183,86 @@ no rule on the left of `in`.
   It gave no error for `const users: { find(id: string): string } = words`.
 - Two types with overloads were compared with the type parameters of each signature, which refuses an array of numbers
   where an interface that extends `Array<number | string>` is asked for. TypeScript takes any type for them.
+
+## 23-12-2026: the coverage of the diagnostics (016)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T011 of 016 |
+| Coverage | `rtc-diag`: 98.9 % of the lines, 97.6 % of the functions and 96.5 % of the branches, on macOS arm64 |
+
+The examples of `mockFetch` and `policy` that `rt explain --from` shows are now shorter, without what the compiler
+infers.
+
+## 23-12-2026: the generator of `Math.random` (019)
+
+| Item | Result |
+| --- | --- |
+| Tests | `crates/rt-abi/tests/random_seed.rs`, with the first numbers of two seeds |
+| Not checked | Linux, x86-64 and coverage |
+
+`Math.random` used xorshift128+, while JD-013 and the contract of 019 say xoshiro256**. It uses now the generator of
+`crates/rt-types/src/rng.rs`. `set_random_seed` of `rt-abi` fixes the numbers of a core, for `rt test --seed` (055).
+
+## 23-12-2026: the count of the type arguments (007)
+
+| Item | Result |
+| --- | --- |
+| Tests | `type-argument-counts` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`new Pair<string>("a", 1)` gives TS2558 when `Pair` has two type parameters. It had no error before. As in the official
+compiler, that is the only error of its call, whose type is the one that the signature returns. A function among the
+arguments of such a call also had `type::implicit-any` in its parameters.
+
+## 23-12-2026: elements held by their type and the seed of the hashes (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T014 of 023 |
+| Tests | `collections/specialization` in `crates/rtc-tests/std/` and `crates/rt-abi/tests/hash_seed.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+A program of the tests can now ask for a text of its code, with a line `// @has: `. The one of T014 found that `Deque`
+kept each element in a union with `undefined`, against FR-004. It has two lists of `T` now, one for each end.
+
+`set_hash_seed` of `rt-abi` fixes the secret of the hashes of a process. With 10^5 keys prepared for a known seed, a
+search looks at more than 10 groups under that seed and at fewer than 2 under another one (SC-003). The table of
+that test is a model in Rust of the one in `std/collections/`. T013 stays open for `--seed`, because
+`rt test` does not exist yet (055 T006).
+
+## 23-12-2026: `HashMap` and `HashSet` of `rt:collections` (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T001 to T008 and T010 to T012 of 023, T036 of 010 |
+| Tests | `collections/hashmap`, `hashset`, `hashable`, `hashable-objects` and `comparable`, and `native-classes`, in `crates/rtc-tests/std/`; `crates/rtc-types/tests/hashable.rs`; `iterator-objects`, `generic-field-initializers` and `parameter-defaults-in-context` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage, SC-002, SC-003 and a round of `tsc-agree` |
+
+The table is in TypeScript, in `std/collections/structures/table.ts`, and `HashMap` agrees with a `Map` over 10^5
+operations. `crates/rtc-lower/src/hashable.rs` makes the hash and the equality of a key from its declared type, and a
+type that has none, such as an array or a class without `hash` and `equals`, is the new error `type::not-hashable`.
+`crates/rtc-lower/src/comparable.rs` makes the natural order in the same way.
+
+The methods that give something to walk now return `IteratorObject<T>`, in 023 and in 025, so their results have `map`,
+`filter` and `toArray`.
+
+These defects appeared while the programs of the tests were written. The programs named above cover them:
+
+- A field without a type and with the value `new C<K>()` had the type of `C` with its own type parameters.
+- The parameter of `(n = 0) => …` kept the `undefined` that its context allows.
+- The analysis took a native number of 64 bits for a pointer, so it could merge the code for `i64` with the code for
+  objects.
+- A method of a generic class did not compile when the program had the class with other type arguments that are held in
+  another way, as `Box<number>` and `Box<i64>`.
+- The type of the groups of `re` was a second type, apart from an equal one that the program writes.
+
+The programs of the catalogue and of the equivalents are now checked with `std/collections/` itself, which has every
+symbol of the contract. The declarations in `crates/rtc-tests/std/collections/` stay to be compared with the contract.
+
+A call of a method of an object looks at each class that the object can be of, and one generic class with many type
+arguments counts once for each. A program with 24 types of key took 25 seconds in the tests, with a compiler built
+without optimizations that compiles it for two processors. The tests have it in two programs, of 5 and 12 seconds.
 
 ## 23-12-2026: `re` and `Regex` of `rt:text` (025)
 

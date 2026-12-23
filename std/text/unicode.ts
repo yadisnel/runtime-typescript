@@ -12,7 +12,7 @@ import {
 type Form = "NFC" | "NFD" | "NFKC" | "NFKD";
 
 /** The extended grapheme clusters of `s` (UAX #29): what a person reads as one character. */
-export function graphemes(s: string): Iterator<string> {
+export function graphemes(s: string): IteratorObject<string> {
   return new Items(textSegments(s, false));
 }
 
@@ -20,7 +20,7 @@ export function graphemeCount(s: string): i64 {
   return wholeOf(textSegments(s, false).length);
 }
 
-export function codePoints(s: string): Iterator<i32> {
+export function codePoints(s: string): IteratorObject<i32> {
   const points: i32[] = [];
   for (const c of s) {
     points.push(pointOf(c.codePointAt(0) ?? 0));
@@ -39,7 +39,7 @@ function isWord(segment: string): boolean {
 }
 
 /** The words of `s` (UAX #29), without the spaces and the punctuation between them. The rules are those of any locale. */
-export function words(s: string, locale?: string): Iterator<string> {
+export function words(s: string, locale?: string): IteratorObject<string> {
   if (locale !== undefined) {
     localeChecked(locale);
   }

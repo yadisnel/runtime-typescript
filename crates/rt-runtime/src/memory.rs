@@ -26,12 +26,33 @@ fn start(core: CoreId) {
 
 /// What follows each task: the microtasks it queued and those they queue, before any other task runs.
 fn task_ended() {
-    crate::turns::run_microtasks();
+    end_task();
     Heap::run_finalizers();
+    tell_the_dead();
+}
+
+/// Runs the microtasks and forgets what the task read of weak references. The synchronous code of a parked turn has not
+/// ended, so that what it read stays alive.
+fn end_task() {
+    crate::turns::run_microtasks();
+    if !rt_abi::turns::is_any_parked() {
+        Heap::end_job();
+    }
 }
 
 fn idle() -> bool {
-    Heap::idle_work(GcParams::default().slice)
+    let has_more = Heap::idle_work(GcParams::default().slice);
+    tell_the_dead() || has_more
+}
+
+/// Calls the functions that wait for the death of an object the collections found dead (019 FR-005), and gives whether
+/// there was any.
+fn tell_the_dead() -> bool {
+    let is_any = rt_abi::weak_entry::notify() > 0;
+    if is_any {
+        end_task();
+    }
+    is_any
 }
 
 /// Writes why the process ends and ends it, without waiting for the other cores.

@@ -115,7 +115,7 @@ impl<'p> Lower<'_, 'p> {
             let (result, thrown) = (self.var(), self.thrown);
             let callees = vec![CalleeOp::Native(push)];
             let (this, arguments, join) = (Some(this), arguments.to_vec(), Join::Floating);
-            self.push(Op::Call(CallOp { callees, this, named: None, arguments, rest: None, result, thrown, join }));
+            self.push(Op::Call(CallOp { callees, this, arguments, rest: None, named: None, result, thrown, join }));
         }
         for function in functions {
             let receiver = Argument { value: this, spread: false, ty: None };
@@ -124,7 +124,7 @@ impl<'p> Lower<'_, 'p> {
             let arguments = self.packed(arguments, rest, node);
             let (callees, result, thrown) = (vec![CalleeOp::Functions(vec![function])], self.var(), self.thrown);
             let join = Join::Floating;
-            self.push(Op::Call(CallOp { callees, this: None, named: None, arguments, rest, result, thrown, join }));
+            self.push(Op::Call(CallOp { callees, this: None, arguments, rest, named: None, result, thrown, join }));
             results.push(result);
         }
         results

@@ -16,6 +16,7 @@ import {
 } from "./array_buffer.ts";
 import { elementsLike, Iterator, type Sized } from "./iterator.ts";
 import {
+  type Handle,
   bytesCopy,
   bytesLength,
   bytesLoad,
@@ -36,7 +37,7 @@ import {
 export abstract class TypedArray<Kind extends number, T extends number | bigint> extends View {
   readonly [index: number]: T;
   readonly #buffer: ArrayBuffer;
-  readonly #bytes: object;
+  readonly #bytes: Handle;
   /** The place of the first element in the bytes, in elements. */
   readonly #first: number;
   /** How many elements it has; `MAX_INDEX` when it has all those that fit up to the end of a resizable buffer. */

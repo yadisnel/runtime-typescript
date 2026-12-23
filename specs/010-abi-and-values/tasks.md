@@ -73,3 +73,11 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 12: symbols as values, of 019 (story 2)
 
 - [x] T034 [US2] `crates/rt-abi/tests/entry_points/symbol_values.rs` first, then `crates/rt-gc/src/type_info.rs` and `crates/rt-abi/src/symbol.rs`: `rt_symbol_new`, `rt_symbol_known`, `rt_symbol_convert_fail` (FR-011)
+
+## Phase 13: the weak references of 019 (story 2)
+
+- [x] T035 [US2] `crates/rt-abi/tests/entry_points/weak.rs` first, then `crates/rt-abi/src/weak_entry.rs` and `crates/rt-runtime/src/memory.rs`: `rt_weak_new`, `rt_weak_value`, `rt_weak_deref` (FR-005, FR-011)
+
+## Phase 14: the keys of 023 (story 2)
+
+- [x] T036 [US2] `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_integer_hash`, `rt_hash_join` (FR-011)

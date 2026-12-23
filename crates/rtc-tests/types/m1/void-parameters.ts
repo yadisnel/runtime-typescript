@@ -1,24 +1,20 @@
-// A last parameter that takes void counts as one that may be left out when functions are compared, as in a call.
-const waiting: (() => void)[] = [];
-const settled = new Promise<void>((resolve) => {
-  waiting.push(resolve);
+// The last parameters of a function may be left out when they take `void`, in a call and in the type it is given to.
+declare function taking(value: void | number): void;
+declare function second(first: number, value: void): void;
+declare function before(first: void, value: number): void;
+declare function maybe(value: number | undefined): void;
+declare function anything(value: unknown): void;
+export const done: () => void = taking;
+export const one: (first: number) => void = second;
+export const none: () => void = second;
+export const later: () => void = before;
+export const undefinedIsAsked: () => void = maybe;
+export const unknownIsAsked: () => void = anything;
+export const waits: Promise<void> = new Promise<void>((resolve) => {
+  const enough: () => void = resolve;
+  enough();
 });
-declare const alone: (value: void) => void;
-declare const joined: (first: number, value: void | string) => void;
-declare const maybe: (value: undefined) => void;
-declare const before: (value: void, last: number) => void;
-declare const loose: (value: unknown) => void;
-const a: () => void = alone;
-const b: (first: number) => void = joined;
-const c: () => void = joined;
-const d: () => void = maybe;
-const e: () => void = before;
-const f: () => void = loose;
-interface Runs {
-  run(): void;
-}
-const h: Runs = { run: alone };
-type Takes<F> = F extends () => void ? "yes" : "no";
-const i: Takes<typeof alone> = "yes";
-const j: Takes<typeof maybe> = "no";
-console.log(settled, a, b, c, d, e, f, h, i, j);
+export const number: Promise<number> = new Promise<number>((resolve) => {
+  const enough: () => void = resolve;
+  enough();
+});

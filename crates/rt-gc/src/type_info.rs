@@ -51,8 +51,9 @@ static UNKNOWN_LISTS: AtomicU32 = AtomicU32::new(kind::FREE);
 static PLACES: RwLock<Vec<(u32, &'static [u32])>> = RwLock::new(Vec::new());
 
 /// The built-in kinds, by id. Strings and arrays: the UTF-16 index and the elements. Continuations: the state struct
-/// and the previous one; the state in an arena, which is not the heap's, does not count.
-const BUILT_IN: [(u32, TypeInfo); 12] = [
+/// and the previous one; the state in an arena, which is not the heap's, does not count. Weak cells: the notice;
+/// `weak.rs` reads the key and the value.
+const BUILT_IN: [(u32, TypeInfo); 13] = [
     (kind::RAW, TypeInfo { size: 0, pointer_offsets: &[] }),
     (kind::STRING, TypeInfo { size: 32, pointer_offsets: &[24] }),
     (kind::ARRAY, TypeInfo { size: 32, pointer_offsets: &[0x18 | AMBIGUOUS] }),
@@ -65,6 +66,7 @@ const BUILT_IN: [(u32, TypeInfo); 12] = [
     (kind::UNION_24, TypeInfo { size: 24, pointer_offsets: &[8 | AMBIGUOUS, 16 | AMBIGUOUS] }),
     (kind::DYNAMIC, TypeInfo { size: 32, pointer_offsets: &[8, 16, 24] }),
     (kind::SYMBOL, TypeInfo { size: 16, pointer_offsets: &[8] }),
+    (kind::WEAK_CELL, TypeInfo { size: 32, pointer_offsets: &[24] }),
 ];
 
 impl TypeInfo {

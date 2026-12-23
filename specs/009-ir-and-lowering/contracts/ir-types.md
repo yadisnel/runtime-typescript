@@ -39,6 +39,9 @@ A value of type `unknown` is a union with a member for each way to hold a value:
 | i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function
 of the source has: `typeof` tells it, and nothing calls it.
 
+A value of type `object` is the union of the last two, `closure<(rawptr) -> void> | ptr`: a function is an `object` too.
+An interface that only gives a name to an array type, `interface Row extends Array<string> {}`, is that `array<T>`.
+
 A type whose only property is a required `[Symbol.iterator]` is a `struct<N>` whose shape is named `@iterable.` and the
 type of its values. A value of the type is an object of that shape or any other object with an iterator, and
 `instance_of` tells which. An object of the shape stands for an array, a tuple or a string, and its fields are the value
@@ -81,6 +84,10 @@ uses one, and are lowered like the classes of the program. Their shapes are call
 the error table of 010, with the trace in the hidden field `@trace`, which `rt_error_capture` fills.
 
 `this` as a type never reaches the IR: 007 puts the class in its place.
+
+A property that a program gives to a function (`f.name = value` in the scope that declares `f`) is a variable called
+`f.name`. The first statement that gives it declares it (JD-056). One that only ever holds a declared function is that
+function, so a call of it is direct. A function seen through a type with properties is a closure without them.
 
 A method read as a value is the closure `Class.method.@value`, which has no object: called, it throws `TypeError`
 `ERR_NULL_ASSERTION` when the method uses `this`. A class used as a value is the closure `Class.@new`.

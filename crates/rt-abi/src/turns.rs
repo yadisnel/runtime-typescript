@@ -49,6 +49,12 @@ impl Owner {
     }
 }
 
+/// Whether a turn of any owner is parked in this core.
+#[must_use]
+pub fn is_any_parked() -> bool {
+    PARKED.with_borrow(|parked| !parked.is_empty())
+}
+
 /// The future of [`Owner::free`].
 #[derive(Debug)]
 pub struct Free(Owner);

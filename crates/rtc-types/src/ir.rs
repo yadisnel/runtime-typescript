@@ -175,6 +175,8 @@ pub(crate) struct Tables {
     array_patterns: HashMap<(usize, Span), TypeId>,
     /// The function expressions whose `this` has the type that the function type expected there declares.
     pub contextual_this: HashSet<(usize, Span)>,
+    /// The `Record` and the mapped types written with keys that name no property: `string`, `number` or a template.
+    pub open_records: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
     /// The calls of a member of a value that may be one of several arrays, with the type of the elements of each.
@@ -385,6 +387,8 @@ pub struct Program {
     pub template_texts: Option<TypeId>,
     /// The enums.
     pub enums: Vec<crate::enum_objects::EnumIr>,
+    /// The properties that the program gives to its functions.
+    pub(crate) function_properties: Vec<crate::function_properties::FunctionProperty>,
     /// The interfaces of the library that `std/lang/` has a class for, by their name.
     pub(crate) library_generics: HashMap<String, u32>,
     /// The functions that make promises of the objects with a `then`, in a program that has one.
@@ -393,6 +397,11 @@ pub struct Program {
 }
 
 impl Program {
+    /// Whether the `Record` or the mapped type at `span` in `file` has keys that name no property.
+    pub(crate) fn is_open_record(&self, file: usize, span: Span) -> bool {
+        self.tables.open_records.contains(&(file, span))
+    }
+
     pub(crate) fn new(
         modules: Vec<ModuleIr>,
         symbols: Vec<SymbolInfo>,
@@ -411,6 +420,7 @@ impl Program {
             classes,
             template_texts: None,
             enums: Vec::new(),
+            function_properties: Vec::new(),
             library_generics: HashMap::new(),
             thenables: None,
             tables,

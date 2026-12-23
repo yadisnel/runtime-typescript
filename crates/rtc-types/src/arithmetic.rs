@@ -158,7 +158,7 @@ impl Checker {
         self.types.members(ty).into_iter().all(|member| match self.types.get(member) {
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) => kind == Kind::Number,
             Type::BigInt => kind == Kind::BigInt,
-            Type::String | Type::StringLiteral(_) => kind == Kind::Text,
+            Type::String | Type::Template { .. } | Type::StringLiteral(_) => kind == Kind::Text,
             Type::Boolean | Type::BooleanLiteral(_) => kind == Kind::Boolean,
             Type::EnumMember { value, .. } => *value != member && self.is_kind(*value, kind),
             Type::Param(param) => self.types.constraint(*param).is_some_and(|c| c != member && self.is_kind(c, kind)),

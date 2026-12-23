@@ -1,0 +1,4 @@
+-2,0,3,Infinity,NaN ,a,ab,b,é false,true,true -12345678901234567890,0,3 true 1,2 2
+0.99a,1.9z,1.10a,1.10b 1/1,1/2,31/1
+300 100 1:7,2:0,2:1
+true These values have no natural order: give the function that compares them

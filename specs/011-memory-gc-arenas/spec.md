@@ -95,8 +95,11 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
 - **FR-011**: Finalization is limited to native resources: a heap object holding a native handle (socket, file, SQLite
   statement) registers a finalizer that runs on its core, once, after a mark finds the object dead; the object and what it
   points to stay readable until then and are freed by the next collection. Finalizers run at the end of a task, on idle
-  and after an explicit collection, never inside an allocation. `FinalizationRegistry` and `WeakRef` of the language core
-  (019) use the same mechanism.
+  and after an explicit collection, never inside an allocation. `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry`
+  of the language core (019) use weak cells: objects with a key that they do not keep alive and a value that lives while
+  the key and the cell do. At the end of a mark, reading a key settles the cells that wait for it, so the work grows with
+  the number of cells whatever the order of their keys is. The cells whose key is dead are emptied before the finalizers
+  bring any object back.
 - **FR-012**: When a core cannot allocate within its memory limit after a full collection, it throws `RangeError`
   `ERR_OUT_OF_MEMORY` in the allocating task if that task is a request (the request fails with 503), and aborts the
   process with exit code 137 and a log line otherwise (054).

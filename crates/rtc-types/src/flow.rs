@@ -960,7 +960,7 @@ const ALL_TAGS: [&str; 8] = ["string", "number", "boolean", "bigint", "symbol", 
 
 fn typeof_tag(ty: &Type) -> &'static str {
     match ty {
-        Type::String | Type::StringLiteral(_) => "string",
+        Type::String | Type::Template { .. } | Type::StringLiteral(_) => "string",
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => "number",
         Type::Boolean | Type::BooleanLiteral(_) => "boolean",
         Type::BigInt => "bigint",
