@@ -1,11 +1,39 @@
 //! The part of the parser that reads instructions (009 FR-002).
 
+use crate::constant::{Constant, ConstantObject, Item};
 use crate::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, OR_NULL, Op, Overflow, Region, UnaryOp, Value};
 use crate::parser::{Parsed, Parser};
 use crate::text::unhex;
 use crate::types::Type;
 
 impl Parser {
+    /// The objects of a constant, the one it is first.
+    pub(crate) fn constant(&mut self) -> Parsed<Constant> {
+        self.punct('{')?;
+        let objects = self.list('}', |p| {
+            let ty = p.ty()?;
+            p.punct('(')?;
+            Ok(ConstantObject { ty, items: p.list(')', Self::item)? })
+        })?;
+        Ok(Constant { objects })
+    }
+
+    fn item(&mut self) -> Parsed<Item> {
+        let word = self.word()?;
+        Ok(match word.as_str() {
+            "absent" => Item::Absent,
+            "null" => Item::Null,
+            "undefined" => Item::Undefined,
+            "f32" => Item::F32(u32::try_from(self.float(&Type::F32)?).unwrap_or_default()),
+            "f64" => Item::F64(self.float(&Type::F64)?),
+            "str" => Item::Str(self.string()?),
+            "bigint" => Item::BigInt(self.digits()?),
+            "object" => Item::Object(self.number()?),
+            "member" => Item::Member(self.number()?, Box::new(self.item()?)),
+            _ => Item::Int(word.parse().or_else(|_| self.error(format!("`{word}` is not a part of a constant")))?),
+        })
+    }
+
     /// An instruction, from its name to its operands.
     pub(crate) fn op(&mut self) -> Parsed<Op> {
         let word = self.word()?;
@@ -135,6 +163,7 @@ impl Parser {
             "strconst" => Op::Strconst(self.string()?),
             "bigconst" => Op::Bigconst(self.digits()?),
             "bytesconst" => Op::Bytesconst(self.bytes()?),
+            "load_constant" => Op::LoadConstant(self.number()?),
             "null" => Op::Null,
             "undefined" => Op::Undefined,
             "load_field" => Op::LoadField { object: self.value()?, field: self.tail_index()? },

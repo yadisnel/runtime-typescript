@@ -287,6 +287,8 @@ pub enum Op {
     Bigconst(String),
     /// The address of constant bytes in read-only memory, in an object that only the runtime reads.
     Bytesconst(Vec<u8>),
+    /// The first object of the constant of this index, in read-only memory.
+    LoadConstant(u32),
     /// `null`.
     Null,
     /// `undefined`.

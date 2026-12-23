@@ -1,5 +1,6 @@
 //! The modules and the functions of the IR (009 FR-001, `contracts/ir-types.md`).
 
+use crate::constant::Constant;
 use crate::inst::{BlockId, Inst, Op, Region, Value};
 use crate::types::{Signature, Type};
 
@@ -53,6 +54,8 @@ pub struct Module {
     pub unions: Vec<Vec<Type>>,
     /// The vtables.
     pub vtables: Vec<Vtable>,
+    /// The objects made before the program runs, by the index `load_constant` names.
+    pub constants: Vec<Constant>,
     /// The module bindings it reads or writes.
     pub globals: Vec<Global>,
     /// The functions of other modules it names.
