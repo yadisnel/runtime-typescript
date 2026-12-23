@@ -49,7 +49,7 @@ export class DataView extends View {
       }
     }
     this.#buffer = buffer;
-    this.#bytes = ArrayBuffer.bytesOf(buffer);
+    this.#bytes = ArrayBuffer.bytesOf$(buffer);
     this.#start = start;
   }
 

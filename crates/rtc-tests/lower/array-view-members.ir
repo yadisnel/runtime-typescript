@@ -1,0 +1,2344 @@
+module "rt:lang/native.ts"
+file "rt:lang/native.ts"
+
+fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/math.ts"
+file "rt:lang/math.ts"
+
+fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
+block0:
+    return
+}
+module "rt:errors.ts"
+file "rt:errors.ts"
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+union 0 = str | undefined
+union 1 = ptr | undefined
+vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+runtime rt_error_capture(ptr) -> void safepoint nothrow
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":10:8) {
+    local message v1
+    local options v2
+    local cause v13
+    local this v0
+block0:
+    v3 = strconst "Error" span(17:18)
+    store_field.barrier v0, 0, v3 span(10:8)
+    v4 = union_tag v1 span(22:20)
+    v5 = iconst.i32 1
+    v6 = icmp.eq v4, v5
+    branch v6, block1, block2
+block1:
+    v7 = strconst "" span(22:31)
+    jump block3(v7) span(22:20)
+block2:
+    v8 = union_payload v1, 0
+    jump block3(v8)
+block3(v9: str):
+    store_field.barrier v0, 1, v9 span(22:5)
+    v10 = union_tag v2 span(23:19)
+    v11 = iconst.i32 1
+    v12 = icmp.eq v10, v11
+    branch v12, block5, block6
+block4(v13: union<1>):
+    v14 = union_tag v13 span(24:9)
+    v15 = iconst.i32 1
+    v16 = icmp.eq v14, v15
+    v17 = bnot v16
+    branch v17, block10, block11 span(24:5)
+block5:
+    v18 = undefined span(23:19)
+    v19 = make_union 1, 1, v18
+    jump block4(v19)
+block6:
+    v20 = union_payload v2, 0
+    v21 = instance_of v20, struct<0>
+    branch v21, block8, block9
+block7(v22: union<1>):
+    jump block4(v22)
+block8:
+    v23 = cast.struct<0> v20
+    v24 = load_field v23, 2
+    jump block7(v24)
+block9:
+    v25 = undefined
+    v26 = make_union 1, 1, v25
+    jump block7(v26)
+block10:
+    v27 = union_payload v13, 0 span(25:20)
+    v28 = make_union 1, 0, v27 span(25:7)
+    store_field.barrier v0, 2, v28
+    jump block12 span(24:5)
+block11:
+    jump block12
+block12:
+    v29 = cast.ptr v0 span(27:18)
+    call_runtime rt_error_capture(v29) span(27:5)
+    return span(10:8)
+}
+
+fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(33:9)
+    v2 = strconst "" span(33:23)
+    v3 = streq v1, v2 span(33:9)
+    branch v3, block1, block2 span(33:5)
+block1:
+    v4 = load_field v0, 1 span(34:14)
+    return v4 span(34:7)
+block2:
+    jump block3 span(33:5)
+block3:
+    v5 = load_field v0, 1 span(36:12)
+    v6 = strconst "" span(36:29)
+    v7 = streq v5, v6 span(36:12)
+    branch v7, block4, block5
+block4:
+    v8 = load_field v0, 0 span(36:34)
+    jump block6(v8) span(36:12)
+block5:
+    v9 = load_field v0, 0 span(36:49)
+    v10 = strconst ": " span(36:46)
+    v11 = iconst.i8 0
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    v13 = load_field v0, 1 span(36:63)
+    v14 = iconst.i8 0 span(36:46)
+    v15 = call_runtime rt_string_concat(v12, v13, v14)
+    jump block6(v15) span(36:12)
+block6(v16: str):
+    return v16 span(36:5)
+}
+
+fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
+block0:
+    return
+}
+module "rt:lang/date.ts"
+file "rt:lang/date.ts"
+
+fn @"rt:lang/date.ts#@init"() -> void span("rt:lang/date.ts":6:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
+module "rt:lang/iterator.ts"
+file "rt:lang/iterator.ts"
+
+fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
+block0:
+    return
+}
+module "rt:lang/array.ts"
+file "rt:lang/array.ts"
+union 0 = f64 | str
+union 1 = array<union<0>> | ptr
+runtime rt_value_is_array(ptr) -> i8 nothrow
+
+fn @"rt:lang/array.ts#isArray<Value[] | { name: string; }>"(v0: union<1>) -> i1 span("rt:lang/array.ts":28:8) {
+    local value v0
+block0:
+    v1 = union_tag v0 span(29:10)
+    v2 = iconst.i32 1
+    v3 = icmp.eq v1, v2
+    branch v3, block1, block3
+block1:
+    v4 = union_payload v0, 1
+    v5 = call_runtime rt_value_is_array(v4)
+    v6 = iconst.i8 0
+    v7 = icmp.ne v5, v6
+    jump block2(v7)
+block2(v8: i1):
+    return v8 span(29:3)
+block3:
+    v9 = union_tag v0 span(29:10)
+    v10 = iconst.i32 0
+    v11 = icmp.eq v9, v10
+    jump block2(v11)
+}
+
+fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
+block0:
+    return
+}
+module "main.ts"
+file "main.ts"
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<5>, code: union<6>, "@trace": ptr }
+shape 1 "@object.2" { name: str }
+shape 2 "@tuple.f64.str" { 0: f64, 1: str }
+shape 3 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 4 "@object.1" { items: array<union<0>> }
+union 0 = f64 | str
+union 1 = array<union<0>> | ptr | str
+union 2 = array<union<0>> | ptr | str | undefined
+union 3 = array<union<0>> | ptr
+union 4 = f64 | str | undefined
+union 5 = ptr | undefined
+union 6 = str | undefined
+union 7 = f64 | i1
+union 8 = array<union<7>> | array<union<0>>
+union 9 = f64 | i1 | undefined
+union 10 = f64 | i1 | str | undefined
+union 11 = array<union<4>> | undefined
+union 12 = closure<(f64) -> union<0>> | undefined
+union 13 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 14 = array<f64> | undefined
+union 15 = array<str> | undefined
+union 16 = struct<2> | undefined
+union 17 = f64 | undefined
+vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+declare @"rt:lang/array.ts#isArray<Value[] | { name: string; }>"(union<3>) -> i1
+declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
+runtime rt_null_assertion_fail() -> void safepoint
+runtime rt_index_gap_fail(i64, i64) -> void safepoint
+
+fn @main.ts#kind(v0: union<2>) -> str span(main.ts:3:1) {
+    local value v0
+block0:
+    v1 = union_tag v0 span(4:7)
+    v2 = iconst.i32 3
+    v3 = icmp.eq v1, v2
+    branch v3, block1, block2 span(4:3)
+block1:
+    v4 = strconst "none" span(4:35)
+    return v4 span(4:28)
+block2:
+    jump block3 span(4:3)
+block3:
+    v5 = union_tag v0 span(5:14)
+    switch v5, block10 [0: block7, 1: block8, 2: block9]
+block4:
+    v6 = union_payload v0, 2 span(5:41)
+    return v6 span(5:34)
+block5:
+    jump block6 span(5:3)
+block6:
+    v7 = union_tag v0 span(6:21)
+    switch v7, block18 [0: block15, 1: block16, 2: block17]
+block7:
+    v8 = union_payload v0, 0 span(5:14)
+    v9 = make_union 1, 0, v8
+    jump block11(v9)
+block8:
+    v10 = union_payload v0, 1
+    v11 = make_union 1, 1, v10
+    jump block11(v11)
+block9:
+    v12 = union_payload v0, 2
+    v13 = make_union 1, 2, v12
+    jump block11(v13)
+block10:
+    unreachable
+block11(v14: union<1>):
+    v15 = union_tag v14 span(5:7)
+    v16 = iconst.i32 2
+    v17 = icmp.eq v15, v16
+    branch v17, block4, block5 span(5:3)
+block12:
+    v18 = strconst "list " span(6:36)
+    v19 = union_payload v0, 0 span(6:44)
+    v20 = array_len v19
+    v21 = sitof.f64 v20
+    v22 = iconst.i32 10 span(6:36)
+    v23 = iconst.i8 1
+    v24 = call_runtime rt_number_to_string(v21, v22, v23)
+    v25 = iconst.i8 1
+    v26 = call_runtime rt_string_concat(v18, v24, v25)
+    v27 = strconst " "
+    v28 = iconst.i8 1
+    v29 = call_runtime rt_string_concat(v26, v27, v28)
+    v30 = union_payload v0, 0 span(6:60)
+    v31 = fconst.f64 0.0 span(6:66)
+    v32 = array_len v30 span(6:60)
+    v33 = ftosi.i64 v31
+    v34 = sitof.f64 v33
+    v35 = fcmp.eq v34, v31
+    branch v35, block21, block23
+block13:
+    jump block14 span(6:3)
+block14:
+    v36 = union_tag v0 span(7:10)
+    switch v36, block34 [0: block31, 1: block32, 2: block33]
+block15:
+    v37 = union_payload v0, 0 span(6:21)
+    v38 = make_union 3, 0, v37
+    jump block19(v38)
+block16:
+    v39 = union_payload v0, 1
+    v40 = make_union 3, 1, v39
+    jump block19(v40)
+block17:
+    v41 = union_payload v0, 2
+    unreachable
+block18:
+    unreachable
+block19(v42: union<3>):
+    v43 = call @"rt:lang/array.ts#isArray<Value[] | { name: string; }>"(v42) span(6:7)
+    branch v43, block12, block13 span(6:3)
+block20(v44: union<4>):
+    v45 = union_tag v44 span(6:36)
+    switch v45, block29 [0: block27, 1: block28]
+block21:
+    v46 = icmp.ult v33, v32 span(6:60)
+    branch v46, block22, block23
+block22:
+    v47 = load_elem v30, v33
+    v48 = union_tag v47
+    switch v48, block25 [0: block24]
+block23:
+    v49 = undefined
+    v50 = make_union 4, 2, v49
+    jump block20(v50)
+block24:
+    v51 = union_payload v47, 0
+    v52 = make_union 4, 0, v51
+    jump block26(v52)
+block25:
+    v53 = union_payload v47, 1
+    v54 = make_union 4, 1, v53
+    jump block26(v54)
+block26(v55: union<4>):
+    jump block20(v55)
+block27:
+    v56 = union_payload v44, 0 span(6:36)
+    v57 = iconst.i32 10
+    v58 = iconst.i8 1
+    v59 = call_runtime rt_number_to_string(v56, v57, v58)
+    jump block30(v59)
+block28:
+    v60 = union_payload v44, 1
+    jump block30(v60)
+block29:
+    v61 = strconst "undefined"
+    jump block30(v61)
+block30(v62: str):
+    v63 = iconst.i8 1
+    v64 = call_runtime rt_string_concat(v29, v62, v63)
+    return v64 span(6:29)
+block31:
+    v65 = union_payload v0, 0 span(7:10)
+    v66 = cast.ptr v65
+    jump block35(v66)
+block32:
+    v67 = union_payload v0, 1
+    jump block35(v67)
+block33:
+    v68 = union_payload v0, 2
+    unreachable
+block34:
+    unreachable
+block35(v69: ptr):
+    v70 = instance_of v69, struct<0>
+    branch v70, block37, block38
+block36(v71: str):
+    return v71 span(7:3)
+block37:
+    v72 = cast.struct<0> v69 span(7:10)
+    v73 = load_field v72, 0
+    jump block36(v73)
+block38:
+    v74 = instance_of v69, struct<1>
+    branch v74, block39, block40
+block39:
+    v75 = cast.struct<1> v69
+    v76 = load_field v75, 0
+    jump block36(v76)
+block40:
+    unreachable
+}
+
+fn @main.ts#either(v0: union<8>) -> str span(main.ts:10:1) {
+    local value v0
+block0:
+    v1 = union_tag v0 span(11:13)
+    v2 = iconst.i32 0
+    v3 = icmp.eq v1, v2
+    branch v3, block1, block2
+block1:
+    v4 = union_payload v0, 0
+    v5 = array_len v4
+    v6 = sitof.f64 v5
+    jump block3
+block2:
+    v7 = union_tag v0
+    v8 = iconst.i32 1
+    v9 = icmp.eq v7, v8
+    branch v9, block4, block5
+block3:
+    jump block7(v6)
+block4:
+    v10 = union_payload v0, 1
+    v11 = array_len v10
+    v12 = sitof.f64 v11
+    jump block6
+block5:
+    unreachable
+block6:
+    jump block7(v12)
+block7(v13: f64):
+    v14 = iconst.i32 10 span(11:10)
+    v15 = iconst.i8 1
+    v16 = call_runtime rt_number_to_string(v13, v14, v15)
+    v17 = strconst " "
+    v18 = iconst.i8 1
+    v19 = call_runtime rt_string_concat(v16, v17, v18)
+    v20 = union_tag v0 span(11:29)
+    v21 = iconst.i32 0
+    v22 = icmp.eq v20, v21
+    branch v22, block8, block9
+block8:
+    v23 = union_payload v0, 0
+    v24 = fconst.f64 0.0
+    v25 = array_len v23
+    v26 = ftosi.i64 v24
+    v27 = sitof.f64 v26
+    v28 = fcmp.eq v27, v24
+    branch v28, block11, block13
+block9:
+    v29 = union_tag v0
+    v30 = iconst.i32 1
+    v31 = icmp.eq v29, v30
+    branch v31, block18, block19
+block10(v32: union<9>):
+    jump block17
+block11:
+    v33 = icmp.ult v26, v25
+    branch v33, block12, block13
+block12:
+    v34 = load_elem v23, v26
+    v35 = union_tag v34
+    switch v35, block15 [0: block14]
+block13:
+    v36 = undefined
+    v37 = make_union 9, 2, v36
+    jump block10(v37)
+block14:
+    v38 = union_payload v34, 0
+    v39 = make_union 9, 0, v38
+    jump block16(v39)
+block15:
+    v40 = union_payload v34, 1
+    v41 = make_union 9, 1, v40
+    jump block16(v41)
+block16(v42: union<9>):
+    jump block10(v42)
+block17:
+    v43 = union_tag v32
+    switch v43, block31 [0: block29, 1: block30]
+block18:
+    v44 = union_payload v0, 1
+    v45 = fconst.f64 0.0
+    v46 = array_len v44
+    v47 = ftosi.i64 v45
+    v48 = sitof.f64 v47
+    v49 = fcmp.eq v48, v45
+    branch v49, block21, block23
+block19:
+    unreachable
+block20(v50: union<4>):
+    jump block27
+block21:
+    v51 = icmp.ult v47, v46
+    branch v51, block22, block23
+block22:
+    v52 = load_elem v44, v47
+    v53 = union_tag v52
+    switch v53, block25 [0: block24]
+block23:
+    v54 = undefined
+    v55 = make_union 4, 2, v54
+    jump block20(v55)
+block24:
+    v56 = union_payload v52, 0
+    v57 = make_union 4, 0, v56
+    jump block26(v57)
+block25:
+    v58 = union_payload v52, 1
+    v59 = make_union 4, 1, v58
+    jump block26(v59)
+block26(v60: union<4>):
+    jump block20(v60)
+block27:
+    v61 = union_tag v50
+    switch v61, block35 [0: block33, 1: block34]
+block28(v62: union<10>):
+    v63 = union_tag v62 span(11:10)
+    switch v63, block40 [0: block37, 1: block38, 2: block39]
+block29:
+    v64 = union_payload v32, 0 span(11:29)
+    v65 = make_union 10, 0, v64
+    jump block32(v65)
+block30:
+    v66 = union_payload v32, 1
+    v67 = make_union 10, 1, v66
+    jump block32(v67)
+block31:
+    v68 = undefined
+    v69 = make_union 10, 3, v68
+    jump block32(v69)
+block32(v70: union<10>):
+    jump block28(v70)
+block33:
+    v71 = union_payload v50, 0
+    v72 = make_union 10, 0, v71
+    jump block36(v72)
+block34:
+    v73 = union_payload v50, 1
+    v74 = make_union 10, 2, v73
+    jump block36(v74)
+block35:
+    v75 = undefined
+    v76 = make_union 10, 3, v75
+    jump block36(v76)
+block36(v77: union<10>):
+    jump block28(v77)
+block37:
+    v78 = union_payload v62, 0 span(11:10)
+    v79 = iconst.i32 10
+    v80 = iconst.i8 1
+    v81 = call_runtime rt_number_to_string(v78, v79, v80)
+    jump block41(v81)
+block38:
+    v82 = union_payload v62, 1
+    branch v82, block43, block44
+block39:
+    v83 = union_payload v62, 2
+    jump block41(v83)
+block40:
+    v84 = strconst "undefined"
+    jump block41(v84)
+block41(v85: str):
+    v86 = iconst.i8 1
+    v87 = call_runtime rt_string_concat(v19, v85, v86)
+    return v87 span(11:3)
+block42(v88: str):
+    jump block41(v88) span(11:10)
+block43:
+    v89 = strconst "true"
+    jump block42(v89)
+block44:
+    v90 = strconst "false"
+    jump block42(v90)
+}
+
+fn @main.ts#wider(v0: array<union<4>>) -> str span(main.ts:14:1) {
+    local items v0
+block0:
+    v1 = fconst.f64 0.0 span(15:20)
+    v2 = array_len v0 span(15:14)
+    v3 = ftosi.i64 v1
+    v4 = sitof.f64 v3
+    v5 = fcmp.eq v4, v1
+    branch v5, block2, block4
+block1(v6: union<4>):
+    array_push.barrier v0, v6 span(15:3)
+    v7 = array_len v0
+    v8 = sitof.f64 v7
+    v9 = array_len v0 span(16:19)
+    v10 = sitof.f64 v9
+    v11 = fconst.f64 1.0 span(16:34)
+    v12 = fsub v10, v11 span(16:19)
+    v13 = array_len v0 span(16:13)
+    v14 = ftosi.i64 v12
+    v15 = sitof.f64 v14
+    v16 = fcmp.eq v15, v12
+    branch v16, block6, block8
+block2:
+    v17 = icmp.ult v3, v2 span(15:14)
+    branch v17, block3, block4
+block3:
+    v18 = load_elem v0, v3
+    jump block1(v18)
+block4:
+    v19 = undefined
+    v20 = make_union 4, 2, v19
+    jump block1(v20)
+block5(v21: union<4>):
+    v22 = union_tag v21 span(16:10)
+    switch v22, block11 [0: block9, 1: block10]
+block6:
+    v23 = icmp.ult v14, v13 span(16:13)
+    branch v23, block7, block8
+block7:
+    v24 = load_elem v0, v14
+    jump block5(v24)
+block8:
+    v25 = undefined
+    v26 = make_union 4, 2, v25
+    jump block5(v26)
+block9:
+    v27 = union_payload v21, 0 span(16:10)
+    v28 = iconst.i32 10
+    v29 = iconst.i8 1
+    v30 = call_runtime rt_number_to_string(v27, v28, v29)
+    jump block12(v30)
+block10:
+    v31 = union_payload v21, 1
+    jump block12(v31)
+block11:
+    v32 = strconst "undefined"
+    jump block12(v32)
+block12(v33: str):
+    return v33 span(16:3)
+}
+
+fn @main.ts#through(v0: array<union<0>>) -> str span(main.ts:19:1) {
+    local items v0
+block0:
+    v1 = cast.array<union<4>> v0 span(20:10)
+    v2 = call @main.ts#wider(v1)
+    return v2 span(20:3)
+}
+
+fn @main.ts#@shown.read.0(v0: array<union<0>>, v1: i64) -> union<4> span(main.ts:20:10) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = union_tag v2
+    switch v3, block2 [0: block1]
+block1:
+    v4 = union_payload v2, 0
+    v5 = make_union 4, 0, v4
+    jump block3(v5)
+block2:
+    v6 = union_payload v2, 1
+    v7 = make_union 4, 1, v6
+    jump block3(v7)
+block3(v8: union<4>):
+    return v8
+}
+
+fn @main.ts#@shown.write.0(v0: array<union<0>>, v1: i64, v2: union<4>) -> void span(main.ts:20:10) {
+block0:
+    v3 = union_tag v2
+    switch v3, block3 [0: block1, 1: block2]
+block1:
+    v4 = union_payload v2, 0
+    v5 = make_union 0, 0, v4
+    jump block4(v5)
+block2:
+    v6 = union_payload v2, 1
+    v7 = make_union 0, 1, v6
+    jump block4(v7)
+block3:
+    v8 = strconst "number | string"
+    call_runtime rt_cast_fail(v8)
+    unreachable
+block4(v9: union<0>):
+    store_elem.barrier v0, v1, v9
+    return
+}
+
+fn @main.ts#@shown.add.0(v0: array<union<0>>, v1: union<4>) -> void span(main.ts:20:10) {
+block0:
+    v2 = union_tag v1
+    switch v2, block3 [0: block1, 1: block2]
+block1:
+    v3 = union_payload v1, 0
+    v4 = make_union 0, 0, v3
+    jump block4(v4)
+block2:
+    v5 = union_payload v1, 1
+    v6 = make_union 0, 1, v5
+    jump block4(v6)
+block3:
+    v7 = strconst "number | string"
+    call_runtime rt_cast_fail(v7)
+    unreachable
+block4(v8: union<0>):
+    array_push.barrier v0, v8
+    return
+}
+
+fn @main.ts#first(v0: array<array<union<4>>>) -> str span(main.ts:23:1) {
+    local rows v0
+    local row v15
+block0:
+    v1 = fconst.f64 0.0 span(24:20)
+    v2 = array_len v0 span(24:15)
+    v3 = ftosi.i64 v1
+    v4 = sitof.f64 v3
+    v5 = fcmp.eq v4, v1
+    branch v5, block2, block4
+block1(v6: union<11>):
+    v7 = union_tag v6
+    v8 = iconst.i32 1
+    v9 = icmp.eq v7, v8
+    branch v9, block5, block6
+block2:
+    v10 = icmp.ult v3, v2
+    branch v10, block3, block4
+block3:
+    v11 = load_elem v0, v3
+    v12 = make_union 11, 0, v11
+    jump block1(v12)
+block4:
+    v13 = undefined
+    v14 = make_union 11, 1, v13
+    jump block1(v14)
+block5:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block6:
+    v15 = union_payload v6, 0
+    v16 = fconst.f64 0.0 span(25:8)
+    v17 = fconst.f64 1.0 span(25:18)
+    v18 = array_len v0 span(25:13)
+    v19 = ftosi.i64 v17
+    v20 = sitof.f64 v19
+    v21 = fcmp.eq v20, v17
+    branch v21, block8, block10
+block7(v22: union<11>):
+    v23 = union_tag v22
+    v24 = iconst.i32 1
+    v25 = icmp.eq v23, v24
+    branch v25, block11, block12
+block8:
+    v26 = icmp.ult v19, v18
+    branch v26, block9, block10
+block9:
+    v27 = load_elem v0, v19
+    v28 = make_union 11, 0, v27
+    jump block7(v28)
+block10:
+    v29 = undefined
+    v30 = make_union 11, 1, v29
+    jump block7(v30)
+block11:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block12:
+    v31 = union_payload v22, 0
+    v32 = ftosi.i64 v16 span(25:3)
+    v33 = sitof.f64 v32
+    v34 = fcmp.eq v33, v16
+    v35 = array_len v0
+    branch v34, block13, block17
+block13:
+    v36 = icmp.ult v32, v35
+    branch v36, block14, block15
+block14:
+    store_elem.barrier v0, v32, v31
+    jump block18
+block15:
+    v37 = icmp.eq v32, v35
+    branch v37, block16, block17
+block16:
+    array_push.barrier v0, v31
+    jump block18
+block17:
+    call_runtime rt_index_gap_fail(v32, v35)
+    unreachable
+block18:
+    v38 = fconst.f64 1.0 span(26:8)
+    v39 = ftosi.i64 v38 span(26:3)
+    v40 = sitof.f64 v39
+    v41 = fcmp.eq v40, v38
+    v42 = array_len v0
+    branch v41, block19, block23
+block19:
+    v43 = icmp.ult v39, v42
+    branch v43, block20, block21
+block20:
+    store_elem.barrier v0, v39, v15
+    jump block24
+block21:
+    v44 = icmp.eq v39, v42
+    branch v44, block22, block23
+block22:
+    array_push.barrier v0, v15
+    jump block24
+block23:
+    call_runtime rt_index_gap_fail(v39, v42)
+    unreachable
+block24:
+    v45 = fconst.f64 0.0 span(27:18)
+    v46 = array_len v0 span(27:13)
+    v47 = ftosi.i64 v45
+    v48 = sitof.f64 v47
+    v49 = fcmp.eq v48, v45
+    branch v49, block26, block28
+block25(v50: union<11>):
+    v51 = union_payload v50, 0
+    v52 = fconst.f64 0.0 span(27:22)
+    v53 = array_len v51 span(27:13)
+    v54 = ftosi.i64 v52
+    v55 = sitof.f64 v54
+    v56 = fcmp.eq v55, v52
+    branch v56, block30, block32
+block26:
+    v57 = icmp.ult v47, v46
+    branch v57, block27, block28
+block27:
+    v58 = load_elem v0, v47
+    v59 = make_union 11, 0, v58
+    jump block25(v59)
+block28:
+    v60 = undefined
+    v61 = make_union 11, 1, v60
+    jump block25(v61)
+block29(v62: union<4>):
+    v63 = union_tag v62 span(27:10)
+    switch v63, block35 [0: block33, 1: block34]
+block30:
+    v64 = icmp.ult v54, v53 span(27:13)
+    branch v64, block31, block32
+block31:
+    v65 = load_elem v51, v54
+    jump block29(v65)
+block32:
+    v66 = undefined
+    v67 = make_union 4, 2, v66
+    jump block29(v67)
+block33:
+    v68 = union_payload v62, 0 span(27:10)
+    v69 = iconst.i32 10
+    v70 = iconst.i8 1
+    v71 = call_runtime rt_number_to_string(v68, v69, v70)
+    jump block36(v71)
+block34:
+    v72 = union_payload v62, 1
+    jump block36(v72)
+block35:
+    v73 = strconst "undefined"
+    jump block36(v73)
+block36(v74: str):
+    return v74 span(27:3)
+}
+
+fn @main.ts#rowsOf(v0: array<array<union<0>>>) -> str span(main.ts:30:1) {
+    local rows v0
+block0:
+    v1 = cast.array<array<union<4>>> v0 span(31:10)
+    v2 = call @main.ts#first(v1)
+    return v2 span(31:3)
+}
+
+fn @main.ts#@shown.read.1(v0: array<array<union<0>>>, v1: i64) -> array<union<4>> span(main.ts:31:10) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = cast.array<union<4>> v2
+    return v3
+}
+
+fn @main.ts#@shown.write.1(v0: array<array<union<0>>>, v1: i64, v2: array<union<4>>) -> void span(main.ts:31:10) {
+block0:
+    v3 = cast.ptr v2
+    v4 = array_of v3, "(f64|str)"
+    branch v4, block2, block3
+block1(v5: array<union<0>>):
+    store_elem.barrier v0, v1, v5
+    return
+block2:
+    v6 = cast.array<union<0>> v3
+    jump block1(v6)
+block3:
+    v7 = strconst "object"
+    call_runtime rt_cast_fail(v7)
+    unreachable
+}
+
+fn @main.ts#@shown.add.1(v0: array<array<union<0>>>, v1: array<union<4>>) -> void span(main.ts:31:10) {
+block0:
+    v2 = cast.ptr v1
+    v3 = array_of v2, "(f64|str)"
+    branch v3, block2, block3
+block1(v4: array<union<0>>):
+    array_push.barrier v0, v4
+    return
+block2:
+    v5 = cast.array<union<0>> v2
+    jump block1(v5)
+block3:
+    v6 = strconst "object"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+}
+
+fn @main.ts#names(v0: array<ptr>) -> str span(main.ts:34:1) {
+    local items v0
+    local out v1
+    local out v13
+    local out v3
+    local item v7
+block0:
+    v1 = strconst "" span(35:13)
+    v2 = iconst.i64 0 span(36:3)
+    jump block1(v1, v2)
+block1(v3: str, v4: i64):
+    v5 = array_len v0
+    v6 = icmp.slt v4, v5
+    branch v6, block2, block4
+block2:
+    v7 = load_elem v0, v4
+    v8 = instance_of v7, struct<0> span(36:36)
+    branch v8, block6, block7
+block3:
+    v9 = iconst.i64 1 span(36:3)
+    v10 = iadd.wrapping v4, v9
+    jump block1(v13, v10)
+block4:
+    return v3 span(37:3)
+block5(v11: str):
+    v12 = iconst.i8 1 span(36:29)
+    v13 = call_runtime rt_string_concat(v3, v11, v12)
+    jump block3 span(36:3)
+block6:
+    v14 = cast.struct<0> v7 span(36:36)
+    v15 = load_field v14, 0
+    jump block5(v15)
+block7:
+    v16 = instance_of v7, struct<1>
+    branch v16, block8, block9
+block8:
+    v17 = cast.struct<1> v7
+    v18 = load_field v17, 0
+    jump block5(v18)
+block9:
+    unreachable
+}
+
+fn @main.ts#lists(v0: array<ptr>) -> ptr span(main.ts:40:1) {
+    local items v0
+    local last v15
+block0:
+    v1 = fconst.f64 1.0 span(41:22)
+    v2 = array_len v0 span(41:16)
+    v3 = ftosi.i64 v1
+    v4 = sitof.f64 v3
+    v5 = fcmp.eq v4, v1
+    branch v5, block2, block4
+block1(v6: union<5>):
+    v7 = union_tag v6
+    v8 = iconst.i32 1
+    v9 = icmp.eq v7, v8
+    branch v9, block5, block6
+block2:
+    v10 = icmp.ult v3, v2
+    branch v10, block3, block4
+block3:
+    v11 = load_elem v0, v3
+    v12 = make_union 5, 0, v11
+    jump block1(v12)
+block4:
+    v13 = undefined
+    v14 = make_union 5, 1, v13
+    jump block1(v14)
+block5:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block6:
+    v15 = union_payload v6, 0
+    v16 = fconst.f64 1.0 span(42:9)
+    v17 = fconst.f64 0.0 span(42:20)
+    v18 = array_len v0 span(42:14)
+    v19 = ftosi.i64 v17
+    v20 = sitof.f64 v19
+    v21 = fcmp.eq v20, v17
+    branch v21, block8, block10
+block7(v22: union<5>):
+    v23 = union_tag v22
+    v24 = iconst.i32 1
+    v25 = icmp.eq v23, v24
+    branch v25, block11, block12
+block8:
+    v26 = icmp.ult v19, v18
+    branch v26, block9, block10
+block9:
+    v27 = load_elem v0, v19
+    v28 = make_union 5, 0, v27
+    jump block7(v28)
+block10:
+    v29 = undefined
+    v30 = make_union 5, 1, v29
+    jump block7(v30)
+block11:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block12:
+    v31 = union_payload v22, 0
+    v32 = ftosi.i64 v16 span(42:3)
+    v33 = sitof.f64 v32
+    v34 = fcmp.eq v33, v16
+    v35 = array_len v0
+    branch v34, block13, block17
+block13:
+    v36 = icmp.ult v32, v35
+    branch v36, block14, block15
+block14:
+    store_elem.barrier v0, v32, v31
+    jump block18
+block15:
+    v37 = icmp.eq v32, v35
+    branch v37, block16, block17
+block16:
+    array_push.barrier v0, v31
+    jump block18
+block17:
+    call_runtime rt_index_gap_fail(v32, v35)
+    unreachable
+block18:
+    v38 = fconst.f64 0.0 span(43:9)
+    v39 = ftosi.i64 v38 span(43:3)
+    v40 = sitof.f64 v39
+    v41 = fcmp.eq v40, v38
+    v42 = array_len v0
+    branch v41, block19, block23
+block19:
+    v43 = icmp.ult v39, v42
+    branch v43, block20, block21
+block20:
+    store_elem.barrier v0, v39, v15
+    jump block24
+block21:
+    v44 = icmp.eq v39, v42
+    branch v44, block22, block23
+block22:
+    array_push.barrier v0, v15
+    jump block24
+block23:
+    call_runtime rt_index_gap_fail(v39, v42)
+    unreachable
+block24:
+    v45 = fconst.f64 0.0 span(44:16)
+    v46 = array_len v0 span(44:10)
+    v47 = ftosi.i64 v45
+    v48 = sitof.f64 v47
+    v49 = fcmp.eq v48, v45
+    branch v49, block26, block28
+block25(v50: union<5>):
+    v51 = union_payload v50, 0
+    return v51 span(44:3)
+block26:
+    v52 = icmp.ult v47, v46 span(44:10)
+    branch v52, block27, block28
+block27:
+    v53 = load_elem v0, v47
+    v54 = make_union 5, 0, v53
+    jump block25(v54)
+block28:
+    v55 = undefined
+    v56 = make_union 5, 1, v55
+    jump block25(v56)
+}
+
+fn @main.ts#apply(v0: array<closure<(f64) -> union<0>>>) -> str span(main.ts:47:1) {
+    local items v0
+block0:
+    v1 = fconst.f64 0.0 span(48:19)
+    v2 = array_len v0 span(48:13)
+    v3 = ftosi.i64 v1
+    v4 = sitof.f64 v3
+    v5 = fcmp.eq v4, v1
+    branch v5, block2, block4
+block1(v6: union<12>):
+    v7 = union_tag v6
+    v8 = iconst.i32 1
+    v9 = icmp.eq v7, v8
+    branch v9, block5, block6
+block2:
+    v10 = icmp.ult v3, v2
+    branch v10, block3, block4
+block3:
+    v11 = load_elem v0, v3
+    v12 = make_union 12, 0, v11
+    jump block1(v12)
+block4:
+    v13 = undefined
+    v14 = make_union 12, 1, v13
+    jump block1(v14)
+block5:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block6:
+    v15 = union_payload v6, 0
+    v16 = fconst.f64 4.0 span(48:23)
+    v17 = call_indirect v15(v16) span(48:13)
+    v18 = union_tag v17 span(48:10)
+    switch v18, block8 [0: block7]
+block7:
+    v19 = union_payload v17, 0
+    v20 = iconst.i32 10
+    v21 = iconst.i8 1
+    v22 = call_runtime rt_number_to_string(v19, v20, v21)
+    jump block9(v22)
+block8:
+    v23 = union_payload v17, 1
+    jump block9(v23)
+block9(v24: str):
+    return v24 span(48:3)
+}
+
+fn @main.ts#any(v0: array<union<13>>) -> str span(main.ts:51:1) {
+    local items v0
+    local out v1
+    local out v42
+    local out v3
+    local i v2
+    local i v13
+    local i v4
+    local item v14
+block0:
+    v1 = strconst "" span(52:13)
+    v2 = fconst.f64 0.0 span(53:16)
+    jump block1(v1, v2) span(53:3)
+block1(v3: str, v4: f64):
+    v5 = array_len v0 span(53:23)
+    v6 = sitof.f64 v5
+    v7 = fcmp.lt v4, v6 span(53:19)
+    branch v7, block2, block4 span(53:3)
+block2:
+    v8 = array_len v0 span(54:18)
+    v9 = ftosi.i64 v4
+    v10 = sitof.f64 v9
+    v11 = fcmp.eq v10, v4
+    branch v11, block6, block8
+block3:
+    v12 = fconst.f64 1.0 span(53:37)
+    v13 = fadd v4, v12
+    jump block1(v42, v13) span(53:3)
+block4:
+    return v3 span(58:3)
+block5(v14: union<13>):
+    v15 = ftosi.i64 v4 span(55:5)
+    v16 = sitof.f64 v15
+    v17 = fcmp.eq v16, v4
+    v18 = array_len v0
+    branch v17, block9, block13
+block6:
+    v19 = icmp.ult v9, v8 span(54:18)
+    branch v19, block7, block8
+block7:
+    v20 = load_elem v0, v9
+    jump block5(v20)
+block8:
+    v21 = undefined
+    v22 = make_union 13, 7, v21
+    jump block5(v22)
+block9:
+    v23 = icmp.ult v15, v18 span(55:5)
+    branch v23, block10, block11
+block10:
+    store_elem.barrier v0, v15, v14
+    jump block14
+block11:
+    v24 = icmp.eq v15, v18
+    branch v24, block12, block13
+block12:
+    array_push.barrier v0, v14
+    jump block14
+block13:
+    call_runtime rt_index_gap_fail(v15, v18)
+    unreachable
+block14:
+    v25 = union_tag v14 span(56:12)
+    switch v25, block22 [0: block15, 1: block16, 2: block17, 3: block18, 4: block19, 5: block20, 6: block21]
+block15:
+    v26 = union_payload v14, 0
+    v27 = strconst "bigint"
+    jump block23(v27)
+block16:
+    v28 = union_payload v14, 1
+    v29 = strconst "function"
+    jump block23(v29)
+block17:
+    v30 = union_payload v14, 2
+    v31 = strconst "number"
+    jump block23(v31)
+block18:
+    v32 = union_payload v14, 3
+    v33 = strconst "boolean"
+    jump block23(v33)
+block19:
+    v34 = union_payload v14, 4
+    v35 = strconst "object"
+    jump block23(v35)
+block20:
+    v36 = union_payload v14, 5
+    v37 = strconst "string"
+    jump block23(v37)
+block21:
+    v38 = strconst "object"
+    jump block23(v38)
+block22:
+    v39 = strconst "undefined"
+    jump block23(v39)
+block23(v40: str):
+    v41 = iconst.i8 1 span(56:5)
+    v42 = call_runtime rt_string_concat(v3, v40, v41)
+    jump block3 span(53:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:72:8) {
+    local numbers v1
+    local words v5
+    local out v64
+    local out v98
+    local out v205
+    local out v219
+    local out v290
+    local out v321
+    local out v362
+    local rows v100
+    local texts v109
+    local wide v117
+    local pairs v221
+    local twice v292
+    local counter v324
+block0:
+    v0 = iconst.i64 2 span(73:19)
+    v1 = alloc_arena array<f64>, v0
+    v2 = fconst.f64 1.0 span(73:20)
+    array_push v1, v2 span(73:19)
+    v3 = fconst.f64 2.0 span(73:23)
+    array_push v1, v3 span(73:19)
+    v4 = iconst.i64 1 span(74:17)
+    v5 = alloc_arena array<str>, v4
+    v6 = strconst "a" span(74:18)
+    array_push v5, v6 span(74:17)
+    v7 = cast.array<union<0>> v1 span(75:16)
+    v8 = make_union 2, 0, v7
+    v9 = call @main.ts#kind(v8)
+    v10 = strconst " " span(75:13)
+    v11 = iconst.i8 1
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    v13 = cast.array<union<0>> v5 span(75:33)
+    v14 = make_union 2, 0, v13
+    v15 = call @main.ts#kind(v14)
+    v16 = iconst.i8 1 span(75:13)
+    v17 = call_runtime rt_string_concat(v12, v15, v16)
+    v18 = strconst " "
+    v19 = iconst.i8 1
+    v20 = call_runtime rt_string_concat(v17, v18, v19)
+    v21 = strconst "b" span(75:53)
+    v22 = make_union 2, 2, v21 span(75:48)
+    v23 = call @main.ts#kind(v22)
+    v24 = iconst.i8 1 span(75:13)
+    v25 = call_runtime rt_string_concat(v20, v23, v24)
+    v26 = strconst " "
+    v27 = iconst.i8 1
+    v28 = call_runtime rt_string_concat(v25, v26, v27)
+    v29 = alloc_stack struct<1> span(75:66)
+    v30 = strconst "c" span(75:74)
+    store_field v29, 0, v30 span(75:66)
+    v31 = cast.ptr v29
+    v32 = make_union 2, 1, v31 span(75:61)
+    v33 = call @main.ts#kind(v32)
+    v34 = iconst.i8 1 span(75:13)
+    v35 = call_runtime rt_string_concat(v28, v33, v34)
+    v36 = strconst " "
+    v37 = iconst.i8 1
+    v38 = call_runtime rt_string_concat(v35, v36, v37)
+    v39 = undefined span(75:84)
+    v40 = make_union 2, 3, v39
+    v41 = call @main.ts#kind(v40)
+    v42 = iconst.i8 1 span(75:13)
+    v43 = call_runtime rt_string_concat(v38, v41, v42)
+    v44 = strconst " "
+    v45 = iconst.i8 1
+    v46 = call_runtime rt_string_concat(v43, v44, v45)
+    v47 = cast.array<union<7>> v1 span(75:94)
+    v48 = make_union 8, 0, v47
+    v49 = call @main.ts#either(v48)
+    v50 = iconst.i8 1 span(75:13)
+    v51 = call_runtime rt_string_concat(v46, v49, v50)
+    v52 = strconst " "
+    v53 = iconst.i8 1
+    v54 = call_runtime rt_string_concat(v51, v52, v53)
+    v55 = iconst.i64 2 span(75:120)
+    v56 = alloc_arena array<union<7>>, v55
+    v57 = iconst.i1 1 span(75:121)
+    v58 = make_union 7, 1, v57 span(75:120)
+    array_push v56, v58
+    v59 = fconst.f64 2.0 span(75:127)
+    v60 = make_union 7, 0, v59 span(75:120)
+    array_push v56, v60
+    v61 = make_union 8, 0, v56 span(75:113)
+    v62 = call @main.ts#either(v61)
+    v63 = iconst.i8 1 span(75:13)
+    v64 = call_runtime rt_string_concat(v54, v62, v63)
+    v65 = strconst " " span(76:10)
+    v66 = cast.array<union<0>> v1 span(76:14)
+    v67 = call @main.ts#through(v66)
+    v68 = iconst.i8 1 span(76:10)
+    v69 = call_runtime rt_string_concat(v65, v67, v68)
+    v70 = strconst " "
+    v71 = iconst.i8 1
+    v72 = call_runtime rt_string_concat(v69, v70, v71)
+    v73 = cast.array<union<0>> v5 span(76:34)
+    v74 = call @main.ts#through(v73)
+    v75 = iconst.i8 1 span(76:10)
+    v76 = call_runtime rt_string_concat(v72, v74, v75)
+    v77 = strconst " "
+    v78 = iconst.i8 1
+    v79 = call_runtime rt_string_concat(v76, v77, v78)
+    v80 = array_len v1 span(76:52)
+    v81 = sitof.f64 v80
+    v82 = iconst.i32 10 span(76:10)
+    v83 = iconst.i8 1
+    v84 = call_runtime rt_number_to_string(v81, v82, v83)
+    v85 = iconst.i8 1
+    v86 = call_runtime rt_string_concat(v79, v84, v85)
+    v87 = strconst " "
+    v88 = iconst.i8 1
+    v89 = call_runtime rt_string_concat(v86, v87, v88)
+    v90 = array_len v5 span(76:70)
+    v91 = sitof.f64 v90
+    v92 = iconst.i32 10 span(76:10)
+    v93 = iconst.i8 1
+    v94 = call_runtime rt_number_to_string(v91, v92, v93)
+    v95 = iconst.i8 1
+    v96 = call_runtime rt_string_concat(v89, v94, v95)
+    v97 = iconst.i8 1 span(76:3)
+    v98 = call_runtime rt_string_concat(v64, v96, v97)
+    v99 = iconst.i64 2 span(77:16)
+    v100 = alloc_arena array<array<f64>>, v99
+    v101 = iconst.i64 1 span(77:17)
+    v102 = alloc_arena array<f64>, v101
+    v103 = fconst.f64 1.0 span(77:18)
+    array_push v102, v103 span(77:17)
+    array_push v100, v102 span(77:16)
+    v104 = iconst.i64 2 span(77:22)
+    v105 = alloc_arena array<f64>, v104
+    v106 = fconst.f64 2.0 span(77:23)
+    array_push v105, v106 span(77:22)
+    v107 = fconst.f64 3.0 span(77:26)
+    array_push v105, v107 span(77:22)
+    array_push v100, v105 span(77:16)
+    v108 = iconst.i64 2 span(78:17)
+    v109 = alloc_arena array<array<str>>, v108
+    v110 = iconst.i64 1 span(78:18)
+    v111 = alloc_arena array<str>, v110
+    v112 = strconst "d" span(78:19)
+    array_push v111, v112 span(78:18)
+    array_push v109, v111 span(78:17)
+    v113 = iconst.i64 1 span(78:25)
+    v114 = alloc_arena array<str>, v113
+    v115 = strconst "e" span(78:26)
+    array_push v114, v115 span(78:25)
+    array_push v109, v114 span(78:17)
+    v116 = iconst.i64 2 span(79:27)
+    v117 = alloc_arena array<array<union<0>>>, v116
+    v118 = iconst.i64 1 span(79:28)
+    v119 = alloc_arena array<union<0>>, v118
+    v120 = fconst.f64 4.0 span(79:29)
+    v121 = make_union 0, 0, v120 span(79:28)
+    array_push v119, v121
+    array_push v117, v119 span(79:27)
+    v122 = iconst.i64 1 span(79:33)
+    v123 = alloc_arena array<union<0>>, v122
+    v124 = strconst "f" span(79:34)
+    v125 = make_union 0, 1, v124 span(79:33)
+    array_push v123, v125
+    array_push v117, v123 span(79:27)
+    v126 = strconst " " span(80:10)
+    v127 = cast.array<array<union<0>>> v100 span(80:14)
+    v128 = call @main.ts#rowsOf(v127)
+    v129 = iconst.i8 1 span(80:10)
+    v130 = call_runtime rt_string_concat(v126, v128, v129)
+    v131 = strconst " "
+    v132 = iconst.i8 1
+    v133 = call_runtime rt_string_concat(v130, v131, v132)
+    v134 = cast.array<array<union<0>>> v109 span(80:30)
+    v135 = call @main.ts#rowsOf(v134)
+    v136 = iconst.i8 1 span(80:10)
+    v137 = call_runtime rt_string_concat(v133, v135, v136)
+    v138 = strconst " "
+    v139 = iconst.i8 1
+    v140 = call_runtime rt_string_concat(v137, v138, v139)
+    v141 = call @main.ts#rowsOf(v117) span(80:47)
+    v142 = iconst.i8 1 span(80:10)
+    v143 = call_runtime rt_string_concat(v140, v141, v142)
+    v144 = strconst " "
+    v145 = iconst.i8 1
+    v146 = call_runtime rt_string_concat(v143, v144, v145)
+    v147 = fconst.f64 0.0 span(80:68)
+    v148 = array_len v100 span(80:63)
+    v149 = ftosi.i64 v147
+    v150 = sitof.f64 v149
+    v151 = fcmp.eq v150, v147
+    branch v151, block2, block4
+block1(v152: union<14>):
+    v153 = union_tag v152
+    v154 = iconst.i32 1
+    v155 = icmp.eq v153, v154
+    branch v155, block5, block6
+block2:
+    v156 = icmp.ult v149, v148
+    branch v156, block3, block4
+block3:
+    v157 = load_elem v100, v149
+    v158 = make_union 14, 0, v157
+    jump block1(v158)
+block4:
+    v159 = undefined
+    v160 = make_union 14, 1, v159
+    jump block1(v160)
+block5:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block6:
+    v161 = union_payload v152, 0
+    v162 = array_len v161
+    v163 = sitof.f64 v162
+    v164 = iconst.i32 10 span(80:10)
+    v165 = iconst.i8 1
+    v166 = call_runtime rt_number_to_string(v163, v164, v165)
+    v167 = iconst.i8 1
+    v168 = call_runtime rt_string_concat(v146, v166, v167)
+    v169 = strconst " "
+    v170 = iconst.i8 1
+    v171 = call_runtime rt_string_concat(v168, v169, v170)
+    v172 = fconst.f64 1.0 span(80:88)
+    v173 = array_len v109 span(80:82)
+    v174 = ftosi.i64 v172
+    v175 = sitof.f64 v174
+    v176 = fcmp.eq v175, v172
+    branch v176, block8, block10
+block7(v177: union<15>):
+    v178 = union_tag v177
+    v179 = iconst.i32 1
+    v180 = icmp.eq v178, v179
+    branch v180, block11, block12
+block8:
+    v181 = icmp.ult v174, v173
+    branch v181, block9, block10
+block9:
+    v182 = load_elem v109, v174
+    v183 = make_union 15, 0, v182
+    jump block7(v183)
+block10:
+    v184 = undefined
+    v185 = make_union 15, 1, v184
+    jump block7(v185)
+block11:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block12:
+    v186 = union_payload v177, 0
+    v187 = fconst.f64 0.0 span(80:92)
+    v188 = array_len v186 span(80:82)
+    v189 = ftosi.i64 v187
+    v190 = sitof.f64 v189
+    v191 = fcmp.eq v190, v187
+    branch v191, block14, block16
+block13(v192: union<6>):
+    v193 = union_tag v192 span(80:10)
+    switch v193, block18 [0: block17]
+block14:
+    v194 = icmp.ult v189, v188 span(80:82)
+    branch v194, block15, block16
+block15:
+    v195 = load_elem v186, v189
+    v196 = make_union 6, 0, v195
+    jump block13(v196)
+block16:
+    v197 = undefined
+    v198 = make_union 6, 1, v197
+    jump block13(v198)
+block17:
+    v199 = union_payload v192, 0 span(80:10)
+    jump block19(v199)
+block18:
+    v200 = strconst "undefined"
+    jump block19(v200)
+block19(v201: str):
+    v202 = iconst.i8 1
+    v203 = call_runtime rt_string_concat(v171, v201, v202)
+    v204 = iconst.i8 1 span(80:3)
+    v205 = call_runtime rt_string_concat(v98, v203, v204)
+    v206 = strconst " " span(81:10)
+    v207 = iconst.i64 2 span(81:20)
+    v208 = alloc_arena array<ptr>, v207
+    v209 = alloc_arena struct<1> span(81:21)
+    v210 = strconst "g" span(81:29)
+    store_field v209, 0, v210 span(81:21)
+    v211 = cast.ptr v209
+    array_push v208, v211 span(81:20)
+    v212 = alloc_arena struct<1> span(81:36)
+    v213 = strconst "h" span(81:44)
+    store_field v212, 0, v213 span(81:36)
+    v214 = cast.ptr v212
+    array_push v208, v214 span(81:20)
+    v215 = call @main.ts#names(v208) span(81:14)
+    v216 = iconst.i8 1 span(81:10)
+    v217 = call_runtime rt_string_concat(v206, v215, v216)
+    v218 = iconst.i8 1 span(81:3)
+    v219 = call_runtime rt_string_concat(v205, v217, v218)
+    v220 = iconst.i64 2 span(82:37)
+    v221 = alloc_arena array<struct<2>>, v220
+    v222 = alloc_arena struct<2> span(82:38)
+    v223 = fconst.f64 5.0 span(82:39)
+    store_field v222, 0, v223 span(82:38)
+    v224 = strconst "i" span(82:42)
+    store_field v222, 1, v224 span(82:38)
+    array_push v221, v222 span(82:37)
+    v225 = alloc_arena struct<2> span(82:48)
+    v226 = fconst.f64 6.0 span(82:49)
+    store_field v225, 0, v226 span(82:48)
+    v227 = strconst "j" span(82:52)
+    store_field v225, 1, v227 span(82:48)
+    array_push v221, v225 span(82:37)
+    v228 = cast.array<ptr> v221 span(83:3)
+    v229 = call @main.ts#lists(v228)
+    v230 = cast.array<ptr> v100 span(84:3)
+    v231 = call @main.ts#lists(v230)
+    v232 = strconst " " span(85:10)
+    v233 = fconst.f64 0.0 span(85:20)
+    v234 = array_len v221 span(85:14)
+    v235 = ftosi.i64 v233
+    v236 = sitof.f64 v235
+    v237 = fcmp.eq v236, v233
+    branch v237, block21, block23
+block20(v238: union<16>):
+    v239 = union_tag v238
+    v240 = iconst.i32 1
+    v241 = icmp.eq v239, v240
+    branch v241, block24, block25
+block21:
+    v242 = icmp.ult v235, v234
+    branch v242, block22, block23
+block22:
+    v243 = load_elem v221, v235
+    v244 = make_union 16, 0, v243
+    jump block20(v244)
+block23:
+    v245 = undefined
+    v246 = make_union 16, 1, v245
+    jump block20(v246)
+block24:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block25:
+    v247 = union_payload v238, 0
+    v248 = load_field v247, 1
+    v249 = iconst.i8 1 span(85:10)
+    v250 = call_runtime rt_string_concat(v232, v248, v249)
+    v251 = strconst " "
+    v252 = iconst.i8 1
+    v253 = call_runtime rt_string_concat(v250, v251, v252)
+    v254 = fconst.f64 0.0 span(85:35)
+    v255 = array_len v100 span(85:30)
+    v256 = ftosi.i64 v254
+    v257 = sitof.f64 v256
+    v258 = fcmp.eq v257, v254
+    branch v258, block27, block29
+block26(v259: union<14>):
+    v260 = union_tag v259
+    v261 = iconst.i32 1
+    v262 = icmp.eq v260, v261
+    branch v262, block30, block31
+block27:
+    v263 = icmp.ult v256, v255
+    branch v263, block28, block29
+block28:
+    v264 = load_elem v100, v256
+    v265 = make_union 14, 0, v264
+    jump block26(v265)
+block29:
+    v266 = undefined
+    v267 = make_union 14, 1, v266
+    jump block26(v267)
+block30:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block31:
+    v268 = union_payload v259, 0
+    v269 = fconst.f64 0.0 span(85:39)
+    v270 = array_len v268 span(85:30)
+    v271 = ftosi.i64 v269
+    v272 = sitof.f64 v271
+    v273 = fcmp.eq v272, v269
+    branch v273, block33, block35
+block32(v274: union<17>):
+    v275 = union_tag v274 span(85:10)
+    switch v275, block37 [0: block36]
+block33:
+    v276 = icmp.ult v271, v270 span(85:30)
+    branch v276, block34, block35
+block34:
+    v277 = load_elem v268, v271
+    v278 = make_union 17, 0, v277
+    jump block32(v278)
+block35:
+    v279 = undefined
+    v280 = make_union 17, 1, v279
+    jump block32(v280)
+block36:
+    v281 = union_payload v274, 0 span(85:10)
+    v282 = iconst.i32 10
+    v283 = iconst.i8 1
+    v284 = call_runtime rt_number_to_string(v281, v282, v283)
+    jump block38(v284)
+block37:
+    v285 = strconst "undefined"
+    jump block38(v285)
+block38(v286: str):
+    v287 = iconst.i8 1
+    v288 = call_runtime rt_string_concat(v253, v286, v287)
+    v289 = iconst.i8 1 span(85:3)
+    v290 = call_runtime rt_string_concat(v219, v288, v289)
+    v291 = iconst.i64 1 span(86:17)
+    v292 = alloc_heap array<closure<(f64) -> f64>>, v291
+    v293 = make_closure @main.ts#run.@arrow span(86:18)
+    array_push.barrier v292, v293 span(86:17)
+    v294 = strconst " " span(87:10)
+    v295 = cast.array<closure<(f64) -> union<0>>> v292 span(87:14)
+    v296 = call @main.ts#apply(v295)
+    v297 = iconst.i8 1 span(87:10)
+    v298 = call_runtime rt_string_concat(v294, v296, v297)
+    v299 = strconst " "
+    v300 = iconst.i8 1
+    v301 = call_runtime rt_string_concat(v298, v299, v300)
+    v302 = cast.array<union<13>> v1 span(87:30)
+    v303 = call @main.ts#any(v302)
+    v304 = iconst.i8 1 span(87:10)
+    v305 = call_runtime rt_string_concat(v301, v303, v304)
+    v306 = strconst " "
+    v307 = iconst.i8 1
+    v308 = call_runtime rt_string_concat(v305, v306, v307)
+    v309 = cast.array<union<13>> v5 span(87:46)
+    v310 = call @main.ts#any(v309)
+    v311 = iconst.i8 1 span(87:10)
+    v312 = call_runtime rt_string_concat(v308, v310, v311)
+    v313 = strconst " "
+    v314 = iconst.i8 1
+    v315 = call_runtime rt_string_concat(v312, v313, v314)
+    v316 = cast.array<union<13>> v221 span(87:60)
+    v317 = call @main.ts#any(v316)
+    v318 = iconst.i8 1 span(87:10)
+    v319 = call_runtime rt_string_concat(v315, v317, v318)
+    v320 = iconst.i8 1 span(87:3)
+    v321 = call_runtime rt_string_concat(v290, v319, v320)
+    v322 = alloc_stack struct<4> span(88:19)
+    v323 = cast.array<union<0>> v1
+    call @main.ts#Counter.@constructor(v322, v323)
+    v324 = cast.ptr v322
+    v325 = strconst " " span(89:10)
+    v326 = fconst.f64 7.0 span(89:26)
+    v327 = make_union 0, 0, v326 span(89:14)
+    v328 = cast.struct<4> v324
+    v329 = call @main.ts#Counter.add(v328, v327)
+    v330 = iconst.i32 10 span(89:10)
+    v331 = iconst.i8 1
+    v332 = call_runtime rt_number_to_string(v329, v330, v331)
+    v333 = iconst.i8 1
+    v334 = call_runtime rt_string_concat(v325, v332, v333)
+    v335 = strconst " "
+    v336 = iconst.i8 1
+    v337 = call_runtime rt_string_concat(v334, v335, v336)
+    v338 = array_len v1 span(89:40)
+    v339 = sitof.f64 v338
+    v340 = fconst.f64 1.0 span(89:57)
+    v341 = fsub v339, v340 span(89:40)
+    v342 = array_len v1 span(89:32)
+    v343 = ftosi.i64 v341
+    v344 = sitof.f64 v343
+    v345 = fcmp.eq v344, v341
+    branch v345, block40, block42
+block39(v346: union<17>):
+    v347 = union_tag v346 span(89:10)
+    switch v347, block44 [0: block43]
+block40:
+    v348 = icmp.ult v343, v342 span(89:32)
+    branch v348, block41, block42
+block41:
+    v349 = load_elem v1, v343
+    v350 = make_union 17, 0, v349
+    jump block39(v350)
+block42:
+    v351 = undefined
+    v352 = make_union 17, 1, v351
+    jump block39(v352)
+block43:
+    v353 = union_payload v346, 0 span(89:10)
+    v354 = iconst.i32 10
+    v355 = iconst.i8 1
+    v356 = call_runtime rt_number_to_string(v353, v354, v355)
+    jump block45(v356)
+block44:
+    v357 = strconst "undefined"
+    jump block45(v357)
+block45(v358: str):
+    v359 = iconst.i8 1
+    v360 = call_runtime rt_string_concat(v337, v358, v359)
+    v361 = iconst.i8 1 span(89:3)
+    v362 = call_runtime rt_string_concat(v321, v360, v361)
+    return v362 span(90:3)
+}
+
+fn @main.ts#@shown.read.2(v0: array<f64>, v1: i64) -> union<0> span(main.ts:75:16) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = make_union 0, 0, v2
+    return v3
+}
+
+fn @main.ts#@shown.write.2(v0: array<f64>, v1: i64, v2: union<0>) -> void span(main.ts:75:16) {
+block0:
+    v3 = union_tag v2
+    switch v3, block2 [0: block1]
+block1:
+    v4 = union_payload v2, 0
+    jump block3(v4)
+block2:
+    v5 = union_payload v2, 1
+    v6 = strconst "number"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+block3(v7: f64):
+    store_elem v0, v1, v7
+    return
+}
+
+fn @main.ts#@shown.add.2(v0: array<f64>, v1: union<0>) -> void span(main.ts:75:16) {
+block0:
+    v2 = union_tag v1
+    switch v2, block2 [0: block1]
+block1:
+    v3 = union_payload v1, 0
+    jump block3(v3)
+block2:
+    v4 = union_payload v1, 1
+    v5 = strconst "number"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+block3(v6: f64):
+    array_push v0, v6
+    return
+}
+
+fn @main.ts#@shown.read.3(v0: array<str>, v1: i64) -> union<0> span(main.ts:75:33) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = make_union 0, 1, v2
+    return v3
+}
+
+fn @main.ts#@shown.write.3(v0: array<str>, v1: i64, v2: union<0>) -> void span(main.ts:75:33) {
+block0:
+    v3 = union_tag v2
+    switch v3, block2 [0: block1]
+block1:
+    v4 = union_payload v2, 0
+    v5 = strconst "string"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+block2:
+    v6 = union_payload v2, 1
+    jump block3(v6)
+block3(v7: str):
+    store_elem.barrier v0, v1, v7
+    return
+}
+
+fn @main.ts#@shown.add.3(v0: array<str>, v1: union<0>) -> void span(main.ts:75:33) {
+block0:
+    v2 = union_tag v1
+    switch v2, block2 [0: block1]
+block1:
+    v3 = union_payload v1, 0
+    v4 = strconst "string"
+    call_runtime rt_cast_fail(v4)
+    unreachable
+block2:
+    v5 = union_payload v1, 1
+    jump block3(v5)
+block3(v6: str):
+    array_push.barrier v0, v6
+    return
+}
+
+fn @main.ts#@shown.read.4(v0: array<f64>, v1: i64) -> union<7> span(main.ts:75:94) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = make_union 7, 0, v2
+    return v3
+}
+
+fn @main.ts#@shown.write.4(v0: array<f64>, v1: i64, v2: union<7>) -> void span(main.ts:75:94) {
+block0:
+    v3 = union_tag v2
+    switch v3, block2 [0: block1]
+block1:
+    v4 = union_payload v2, 0
+    jump block3(v4)
+block2:
+    v5 = union_payload v2, 1
+    v6 = strconst "number"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+block3(v7: f64):
+    store_elem v0, v1, v7
+    return
+}
+
+fn @main.ts#@shown.add.4(v0: array<f64>, v1: union<7>) -> void span(main.ts:75:94) {
+block0:
+    v2 = union_tag v1
+    switch v2, block2 [0: block1]
+block1:
+    v3 = union_payload v1, 0
+    jump block3(v3)
+block2:
+    v4 = union_payload v1, 1
+    v5 = strconst "number"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+block3(v6: f64):
+    array_push v0, v6
+    return
+}
+
+fn @main.ts#@shown.read.5(v0: array<array<f64>>, v1: i64) -> array<union<0>> span(main.ts:80:14) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = cast.array<union<0>> v2
+    return v3
+}
+
+fn @main.ts#@shown.write.5(v0: array<array<f64>>, v1: i64, v2: array<union<0>>) -> void span(main.ts:80:14) {
+block0:
+    v3 = cast.ptr v2
+    v4 = array_of v3, f64
+    branch v4, block2, block3
+block1(v5: array<f64>):
+    store_elem.barrier v0, v1, v5
+    return
+block2:
+    v6 = cast.array<f64> v3
+    jump block1(v6)
+block3:
+    v7 = strconst "object"
+    call_runtime rt_cast_fail(v7)
+    unreachable
+}
+
+fn @main.ts#@shown.add.5(v0: array<array<f64>>, v1: array<union<0>>) -> void span(main.ts:80:14) {
+block0:
+    v2 = cast.ptr v1
+    v3 = array_of v2, f64
+    branch v3, block2, block3
+block1(v4: array<f64>):
+    array_push.barrier v0, v4
+    return
+block2:
+    v5 = cast.array<f64> v2
+    jump block1(v5)
+block3:
+    v6 = strconst "object"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+}
+
+fn @main.ts#@shown.read.6(v0: array<array<str>>, v1: i64) -> array<union<0>> span(main.ts:80:30) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = cast.array<union<0>> v2
+    return v3
+}
+
+fn @main.ts#@shown.write.6(v0: array<array<str>>, v1: i64, v2: array<union<0>>) -> void span(main.ts:80:30) {
+block0:
+    v3 = cast.ptr v2
+    v4 = array_of v3, str
+    branch v4, block2, block3
+block1(v5: array<str>):
+    store_elem.barrier v0, v1, v5
+    return
+block2:
+    v6 = cast.array<str> v3
+    jump block1(v6)
+block3:
+    v7 = strconst "object"
+    call_runtime rt_cast_fail(v7)
+    unreachable
+}
+
+fn @main.ts#@shown.add.6(v0: array<array<str>>, v1: array<union<0>>) -> void span(main.ts:80:30) {
+block0:
+    v2 = cast.ptr v1
+    v3 = array_of v2, str
+    branch v3, block2, block3
+block1(v4: array<str>):
+    array_push.barrier v0, v4
+    return
+block2:
+    v5 = cast.array<str> v2
+    jump block1(v5)
+block3:
+    v6 = strconst "object"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+}
+
+fn @main.ts#@shown.read.7(v0: array<struct<2>>, v1: i64) -> ptr span(main.ts:83:3) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = cast.ptr v2
+    return v3
+}
+
+fn @main.ts#@shown.write.7(v0: array<struct<2>>, v1: i64, v2: ptr) -> void span(main.ts:83:3) {
+block0:
+    v3 = instance_of v2, struct<2>
+    branch v3, block2, block3
+block1(v4: struct<2>):
+    store_elem.barrier v0, v1, v4
+    return
+block2:
+    v5 = cast.struct<2> v2
+    jump block1(v5)
+block3:
+    v6 = strconst "object"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+}
+
+fn @main.ts#@shown.add.7(v0: array<struct<2>>, v1: ptr) -> void span(main.ts:83:3) {
+block0:
+    v2 = instance_of v1, struct<2>
+    branch v2, block2, block3
+block1(v3: struct<2>):
+    array_push.barrier v0, v3
+    return
+block2:
+    v4 = cast.struct<2> v1
+    jump block1(v4)
+block3:
+    v5 = strconst "object"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+}
+
+fn @main.ts#@shown.read.8(v0: array<array<f64>>, v1: i64) -> ptr span(main.ts:84:3) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = cast.ptr v2
+    return v3
+}
+
+fn @main.ts#@shown.write.8(v0: array<array<f64>>, v1: i64, v2: ptr) -> void span(main.ts:84:3) {
+block0:
+    v3 = array_of v2, f64
+    branch v3, block2, block3
+block1(v4: array<f64>):
+    store_elem.barrier v0, v1, v4
+    return
+block2:
+    v5 = cast.array<f64> v2
+    jump block1(v5)
+block3:
+    v6 = strconst "object"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+}
+
+fn @main.ts#@shown.add.8(v0: array<array<f64>>, v1: ptr) -> void span(main.ts:84:3) {
+block0:
+    v2 = array_of v1, f64
+    branch v2, block2, block3
+block1(v3: array<f64>):
+    array_push.barrier v0, v3
+    return
+block2:
+    v4 = cast.array<f64> v1
+    jump block1(v4)
+block3:
+    v5 = strconst "object"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+}
+
+fn @main.ts#run.@arrow(v0: ptr, v1: f64) -> f64 span(main.ts:86:18) {
+    local value v1
+block0:
+    v2 = fconst.f64 2.0 span(86:45)
+    v3 = fmul v1, v2 span(86:37)
+    return v3 span(86:18)
+}
+
+fn @main.ts#@shown.read.9(v0: array<closure<(f64) -> f64>>, v1: i64) -> closure<(f64) -> union<0>> span(main.ts:87:14) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = cast.closure<(rawptr) -> void> v2
+    v4 = alloc_beside struct<3>, v2
+    store_field.barrier v4, 0, v3
+    v5 = make_closure @main.ts#@adapter.10, v4
+    return v5
+}
+
+fn @main.ts#@adapter.10(v0: struct<3>, v1: f64) -> union<0> span(main.ts:87:14) {
+block0:
+    v2 = load_field v0, 0
+    v3 = cast.closure<(f64) -> f64> v2
+    v4 = call_indirect v3(v1)
+    v5 = make_union 0, 0, v4
+    return v5
+}
+
+fn @main.ts#@shown.write.9(v0: array<closure<(f64) -> f64>>, v1: i64, v2: closure<(f64) -> union<0>>) -> void span(main.ts:87:14) {
+block0:
+    v3 = strconst "function"
+    call_runtime rt_cast_fail(v3)
+    unreachable
+}
+
+fn @main.ts#@shown.add.9(v0: array<closure<(f64) -> f64>>, v1: closure<(f64) -> union<0>>) -> void span(main.ts:87:14) {
+block0:
+    v2 = strconst "function"
+    call_runtime rt_cast_fail(v2)
+    unreachable
+}
+
+fn @main.ts#@shown.read.11(v0: array<f64>, v1: i64) -> union<13> span(main.ts:87:30) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = make_union 13, 2, v2
+    return v3
+}
+
+fn @main.ts#@shown.write.11(v0: array<f64>, v1: i64, v2: union<13>) -> void span(main.ts:87:30) {
+block0:
+    v3 = union_tag v2
+    switch v3, block8 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7]
+block1:
+    v4 = union_payload v2, 0
+    v5 = strconst "number"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+block2:
+    v6 = union_payload v2, 1
+    v7 = strconst "number"
+    call_runtime rt_cast_fail(v7)
+    unreachable
+block3:
+    v8 = union_payload v2, 2
+    jump block9(v8)
+block4:
+    v9 = union_payload v2, 3
+    v10 = strconst "number"
+    call_runtime rt_cast_fail(v10)
+    unreachable
+block5:
+    v11 = union_payload v2, 4
+    v12 = strconst "number"
+    call_runtime rt_cast_fail(v12)
+    unreachable
+block6:
+    v13 = union_payload v2, 5
+    v14 = strconst "number"
+    call_runtime rt_cast_fail(v14)
+    unreachable
+block7:
+    v15 = strconst "number"
+    call_runtime rt_cast_fail(v15)
+    unreachable
+block8:
+    v16 = strconst "number"
+    call_runtime rt_cast_fail(v16)
+    unreachable
+block9(v17: f64):
+    store_elem v0, v1, v17
+    return
+}
+
+fn @main.ts#@shown.add.11(v0: array<f64>, v1: union<13>) -> void span(main.ts:87:30) {
+block0:
+    v2 = union_tag v1
+    switch v2, block8 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7]
+block1:
+    v3 = union_payload v1, 0
+    v4 = strconst "number"
+    call_runtime rt_cast_fail(v4)
+    unreachable
+block2:
+    v5 = union_payload v1, 1
+    v6 = strconst "number"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+block3:
+    v7 = union_payload v1, 2
+    jump block9(v7)
+block4:
+    v8 = union_payload v1, 3
+    v9 = strconst "number"
+    call_runtime rt_cast_fail(v9)
+    unreachable
+block5:
+    v10 = union_payload v1, 4
+    v11 = strconst "number"
+    call_runtime rt_cast_fail(v11)
+    unreachable
+block6:
+    v12 = union_payload v1, 5
+    v13 = strconst "number"
+    call_runtime rt_cast_fail(v13)
+    unreachable
+block7:
+    v14 = strconst "number"
+    call_runtime rt_cast_fail(v14)
+    unreachable
+block8:
+    v15 = strconst "number"
+    call_runtime rt_cast_fail(v15)
+    unreachable
+block9(v16: f64):
+    array_push v0, v16
+    return
+}
+
+fn @main.ts#@shown.read.12(v0: array<str>, v1: i64) -> union<13> span(main.ts:87:46) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = make_union 13, 5, v2
+    return v3
+}
+
+fn @main.ts#@shown.write.12(v0: array<str>, v1: i64, v2: union<13>) -> void span(main.ts:87:46) {
+block0:
+    v3 = union_tag v2
+    switch v3, block8 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7]
+block1:
+    v4 = union_payload v2, 0
+    v5 = strconst "string"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+block2:
+    v6 = union_payload v2, 1
+    v7 = strconst "string"
+    call_runtime rt_cast_fail(v7)
+    unreachable
+block3:
+    v8 = union_payload v2, 2
+    v9 = strconst "string"
+    call_runtime rt_cast_fail(v9)
+    unreachable
+block4:
+    v10 = union_payload v2, 3
+    v11 = strconst "string"
+    call_runtime rt_cast_fail(v11)
+    unreachable
+block5:
+    v12 = union_payload v2, 4
+    v13 = strconst "string"
+    call_runtime rt_cast_fail(v13)
+    unreachable
+block6:
+    v14 = union_payload v2, 5
+    jump block9(v14)
+block7:
+    v15 = strconst "string"
+    call_runtime rt_cast_fail(v15)
+    unreachable
+block8:
+    v16 = strconst "string"
+    call_runtime rt_cast_fail(v16)
+    unreachable
+block9(v17: str):
+    store_elem.barrier v0, v1, v17
+    return
+}
+
+fn @main.ts#@shown.add.12(v0: array<str>, v1: union<13>) -> void span(main.ts:87:46) {
+block0:
+    v2 = union_tag v1
+    switch v2, block8 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7]
+block1:
+    v3 = union_payload v1, 0
+    v4 = strconst "string"
+    call_runtime rt_cast_fail(v4)
+    unreachable
+block2:
+    v5 = union_payload v1, 1
+    v6 = strconst "string"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+block3:
+    v7 = union_payload v1, 2
+    v8 = strconst "string"
+    call_runtime rt_cast_fail(v8)
+    unreachable
+block4:
+    v9 = union_payload v1, 3
+    v10 = strconst "string"
+    call_runtime rt_cast_fail(v10)
+    unreachable
+block5:
+    v11 = union_payload v1, 4
+    v12 = strconst "string"
+    call_runtime rt_cast_fail(v12)
+    unreachable
+block6:
+    v13 = union_payload v1, 5
+    jump block9(v13)
+block7:
+    v14 = strconst "string"
+    call_runtime rt_cast_fail(v14)
+    unreachable
+block8:
+    v15 = strconst "string"
+    call_runtime rt_cast_fail(v15)
+    unreachable
+block9(v16: str):
+    array_push.barrier v0, v16
+    return
+}
+
+fn @main.ts#@shown.read.13(v0: array<struct<2>>, v1: i64) -> union<13> span(main.ts:87:60) {
+block0:
+    v2 = load_elem v0, v1
+    v3 = cast.ptr v2
+    v4 = make_union 13, 4, v3
+    return v4
+}
+
+fn @main.ts#@shown.write.13(v0: array<struct<2>>, v1: i64, v2: union<13>) -> void span(main.ts:87:60) {
+block0:
+    v3 = union_tag v2
+    switch v3, block8 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7]
+block1:
+    v4 = union_payload v2, 0
+    v5 = strconst "object"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+block2:
+    v6 = union_payload v2, 1
+    v7 = strconst "object"
+    call_runtime rt_cast_fail(v7)
+    unreachable
+block3:
+    v8 = union_payload v2, 2
+    v9 = strconst "object"
+    call_runtime rt_cast_fail(v9)
+    unreachable
+block4:
+    v10 = union_payload v2, 3
+    v11 = strconst "object"
+    call_runtime rt_cast_fail(v11)
+    unreachable
+block5:
+    v12 = union_payload v2, 4
+    v13 = instance_of v12, struct<2>
+    branch v13, block11, block12
+block6:
+    v14 = union_payload v2, 5
+    v15 = strconst "object"
+    call_runtime rt_cast_fail(v15)
+    unreachable
+block7:
+    v16 = strconst "object"
+    call_runtime rt_cast_fail(v16)
+    unreachable
+block8:
+    v17 = strconst "object"
+    call_runtime rt_cast_fail(v17)
+    unreachable
+block9(v18: struct<2>):
+    store_elem.barrier v0, v1, v18
+    return
+block10(v19: struct<2>):
+    jump block9(v19)
+block11:
+    v20 = cast.struct<2> v12
+    jump block10(v20)
+block12:
+    v21 = strconst "object"
+    call_runtime rt_cast_fail(v21)
+    unreachable
+}
+
+fn @main.ts#@shown.add.13(v0: array<struct<2>>, v1: union<13>) -> void span(main.ts:87:60) {
+block0:
+    v2 = union_tag v1
+    switch v2, block8 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7]
+block1:
+    v3 = union_payload v1, 0
+    v4 = strconst "object"
+    call_runtime rt_cast_fail(v4)
+    unreachable
+block2:
+    v5 = union_payload v1, 1
+    v6 = strconst "object"
+    call_runtime rt_cast_fail(v6)
+    unreachable
+block3:
+    v7 = union_payload v1, 2
+    v8 = strconst "object"
+    call_runtime rt_cast_fail(v8)
+    unreachable
+block4:
+    v9 = union_payload v1, 3
+    v10 = strconst "object"
+    call_runtime rt_cast_fail(v10)
+    unreachable
+block5:
+    v11 = union_payload v1, 4
+    v12 = instance_of v11, struct<2>
+    branch v12, block11, block12
+block6:
+    v13 = union_payload v1, 5
+    v14 = strconst "object"
+    call_runtime rt_cast_fail(v14)
+    unreachable
+block7:
+    v15 = strconst "object"
+    call_runtime rt_cast_fail(v15)
+    unreachable
+block8:
+    v16 = strconst "object"
+    call_runtime rt_cast_fail(v16)
+    unreachable
+block9(v17: struct<2>):
+    array_push.barrier v0, v17
+    return
+block10(v18: struct<2>):
+    jump block9(v18)
+block11:
+    v19 = cast.struct<2> v11
+    jump block10(v19)
+block12:
+    v20 = strconst "object"
+    call_runtime rt_cast_fail(v20)
+    unreachable
+}
+
+fn @main.ts#Counter.@constructor(v0: struct<4>, v1: array<union<0>>) -> void span(main.ts:61:1) {
+    local items v1
+    local this v0
+block0:
+    store_field.barrier v0, 0, v1 span(64:5)
+    return span(61:1)
+}
+
+fn @main.ts#Counter.add(v0: struct<4>, v1: union<0>) -> f64 span(main.ts:66:3) {
+    local value v1
+    local this v0
+block0:
+    v2 = load_field v0, 0 span(67:5)
+    array_push.barrier v2, v1
+    v3 = array_len v2
+    v4 = sitof.f64 v3
+    v5 = load_field v0, 0 span(68:12)
+    v6 = array_len v5
+    v7 = sitof.f64 v6
+    return v7 span(68:5)
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    return
+}

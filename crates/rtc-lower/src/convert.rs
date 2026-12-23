@@ -32,8 +32,7 @@ impl FunctionCx<'_, '_> {
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
         }
-        if let (Type::Promise(_), Some(promise)) = (&source, self.cx.promise_in(target)) {
-            let shown = self.shown_promise(value, &promise, span)?;
+        if let Some(shown) = self.shown(value, target, span)? {
             return self.convert(shown, target, span);
         }
         if let Some(array) = self.fresh_as(value, target, span)? {
@@ -43,12 +42,7 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
-            let held = any_closure();
-            // Code that asks for a function may adapt it.
-            if !source.is_object() {
-                self.cx.hold(&source);
-            }
-            let value = if source.is_object() { self.seen_through(value) } else { self.cast(value, &held) };
+            let value = self.held_by_unknown(value);
             return self.convert(value, target, span);
         }
         if let (Type::Closure(from), Some(to)) = (&source, self.cx.closure_in(target)) {
@@ -58,6 +52,10 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.through_holder(value, target, span)? {
             return Ok(value);
         }
+        if self.cx.is_list(&source) && self.cx.members(target).contains(&Type::Ptr) {
+            let object = self.as_object(value);
+            return self.convert(object, target, span);
+        }
         if let Some(value) = self.as_view(value, target, span)? {
             return Ok(value);
         }
@@ -65,6 +63,29 @@ impl FunctionCx<'_, '_> {
             return self.fail(span, "a tuple as an array");
         }
         self.fail(span, format!("a conversion from {source} to {target}"))
+    }
+
+    /// `value`, a promise or an array, as the wider one that `target` has.
+    fn shown(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
+        let source = self.ty(value);
+        if let (Type::Promise(_), Some(promise)) = (&source, self.cx.promise_in(target)) {
+            return self.shown_promise(value, &promise, span).map(Some);
+        }
+        self.cx.array_in(&source, target).map(|array| self.shown_array(value, &array, span)).transpose()
+    }
+
+    /// `value`, an object or a function, as the member of `unknown` that holds it.
+    fn held_by_unknown(&mut self, value: Value) -> Value {
+        let source = self.ty(value);
+        if self.cx.is_list(&source) {
+            return self.as_object(value);
+        }
+        if source.is_object() {
+            return self.seen_through(value);
+        }
+        // Code that asks for a function may adapt it.
+        self.cx.hold(&source);
+        self.cast(value, &any_closure())
     }
 
     /// The value of a literal `[…]` as an array type of `target`, where the literal had no type but its own. Nothing

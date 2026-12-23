@@ -317,17 +317,17 @@ impl Checker {
         for item in array.elems.iter().flatten() {
             types.push(self.check_against(&item.expr, element, item.expr.span(), false));
         }
+        let given = self.types.union(&types);
         if self.diagnostics.len() == reported {
-            let element = self.types.union(&types);
-            let ty = self.types.intern(Type::Array { element, readonly: false });
+            let ty = self.types.intern(Type::Array { element: given, readonly: false });
             if !self.assignable(ty, target) {
                 let message = self.not_assignable(ty, target, argument);
                 self.report(codes::NOT_ASSIGNABLE, at, message);
             }
         }
-        // The literal makes an array, whatever object type with elements it is given to.
-        let is_array = self.is_array_like(target);
-        let made = if is_array { target } else { self.types.intern(Type::Array { element, readonly: false }) };
+        // The literal is an array all the same, with room for what the object type says that it holds.
+        let element = if element == well_known::ERROR { self.types.widen(given) } else { element };
+        let made = self.types.intern(Type::Array { element, readonly: false });
         self.ir.expression(self.file, expr, made);
         target
     }

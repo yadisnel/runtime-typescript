@@ -74,12 +74,12 @@ export class ArrayBuffer {
   }
 
   /** The bytes of `buffer`, for its views. No program can name this member. */
-  static bytesOf(buffer: ArrayBuffer): object {
+  static bytesOf$(buffer: ArrayBuffer): object {
     return buffer.#bytes;
   }
 
   /** A buffer with `bytes`. No program can name this member. */
-  static withBytes(bytes: object): ArrayBuffer {
+  static withBytes$(bytes: object): ArrayBuffer {
     const buffer = new ArrayBuffer(0);
     buffer.#bytes = bytes;
     buffer.#room = bytesLength(bytes);
@@ -114,7 +114,7 @@ export class ArrayBuffer {
     const count = last > first ? last - first : 0;
     const made = newBytes(count, count);
     bytesCopy(made, 0, this.#bytes, first, count);
-    return ArrayBuffer.withBytes(made);
+    return ArrayBuffer.withBytes$(made);
   }
 
   resize(length: number): void {

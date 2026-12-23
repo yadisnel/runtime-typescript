@@ -15,6 +15,9 @@ use crate::symbolize;
 /// The frames an error keeps while `Error.stackTraceLimit` is not set.
 pub const DEFAULT_LIMIT: usize = 32;
 
+/// The addresses kept over the limit, for the constructors of the error classes: an `AggregateError` has two.
+pub const CONSTRUCTORS: usize = 2;
+
 thread_local! {
     /// `Error.stackTraceLimit` of the core.
     static LIMIT: Cell<usize> = const { Cell::new(DEFAULT_LIMIT) };
@@ -125,7 +128,7 @@ pub fn calls(limit: usize) -> Vec<usize> {
 /// than none.
 fn capture() -> *mut u8 {
     let limit = limit();
-    let addresses = calls(limit);
+    let addresses = calls(if limit == 0 { 0 } else { limit.saturating_add(CONSTRUCTORS) });
     if addresses.is_empty() {
         return std::ptr::null_mut();
     }

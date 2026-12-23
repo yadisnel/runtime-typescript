@@ -79,24 +79,26 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
           throw outOfRange(`Invalid typed array length: ${this.#count}`);
         }
       }
-      this.#bytes = ArrayBuffer.bytesOf(source);
+      this.#bytes = ArrayBuffer.bytesOf$(source);
       return;
     }
     const values = typeof source === "number" || source === undefined ? [] : elementsOf<T>(source);
-    const held = values instanceof TypedArray ? values.checkedLength() : values.length;
+    const held = values instanceof TypedArray ? values.checkedLength$() : values.length;
     const count = typeof source === "number" ? toIndex(source, "typed array length") : held;
     this.#buffer = new ArrayBuffer(count * width);
-    this.#bytes = ArrayBuffer.bytesOf(this.#buffer);
+    this.#bytes = ArrayBuffer.bytesOf$(this.#buffer);
     this.#first = 0;
     this.#count = count;
     this.#end = count * width;
     this.#write(values, 0, held);
   }
 
+  // The names with a `$` are not of JavaScript, so a class that extends this one has the others free.
+
   /** An array of the same class with `length` zeros. */
-  protected abstract make(length: number): this;
+  protected abstract make$(length: number): this;
   /** An array of the same class over `buffer`. */
-  protected abstract view(buffer: ArrayBuffer, byteOffset: number, length?: number): this;
+  protected abstract view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this;
 
   get BYTES_PER_ELEMENT(): number {
     return elementWidth<Kind>();
@@ -130,7 +132,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   /** The length, once the bytes are known to be there. */
-  checkedLength(): number {
+  checkedLength$(): number {
     if (this.#isOutside()) {
       throw detached();
     }
@@ -138,12 +140,12 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   /** The number of its class. */
-  kind(): number {
+  kind$(): number {
     return elementNumber<Kind>();
   }
 
   /** The element at `place`, a whole number below the length. */
-  load(place: number): T {
+  load$(place: number): T {
     return bytesLoad<Kind, T>(this.#bytes, this.#first + place);
   }
 
@@ -155,7 +157,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   #write(source: TypedArray<number, T> | readonly T[], at: number, count: number): void {
     if (source instanceof TypedArray) {
       const width = elementWidth<Kind>();
-      if (source.kind() === elementNumber<Kind>()) {
+      if (source.kind$() === elementNumber<Kind>()) {
         const start = source.byteOffset;
         bytesCopy(this.#bytes, (this.#first + at) * width, source.#bytes, start, count * width);
         return;
@@ -163,13 +165,13 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
       if (source.#bytes === this.#bytes) {
         const read: T[] = [];
         for (let index = 0; index < count; index += 1) {
-          read.push(source.load(index));
+          read.push(source.load$(index));
         }
         this.#write(read, at, count);
         return;
       }
       for (let index = 0; index < count; index += 1) {
-        this.#store(at + index, source.load(index));
+        this.#store(at + index, source.load$(index));
       }
       return;
     }
@@ -181,14 +183,14 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   at(index: number): T | undefined {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const whole = integer(index);
     const place = whole < 0 ? length + whole : whole;
-    return place >= 0 && place < length ? this.load(place) : undefined;
+    return place >= 0 && place < length ? this.load$(place) : undefined;
   }
 
   copyWithin(target: number, start: number, end?: number): this {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const to = position(target, length);
     const from = position(start, length);
     const last = end === undefined ? length : position(end, length);
@@ -212,9 +214,9 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   every(predicate: (value: T, index: number, array: this) => boolean): boolean {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     for (let index = 0; index < length && index < this.length; index += 1) {
-      if (!predicate(this.load(index), index, this)) {
+      if (!predicate(this.load$(index), index, this)) {
         return false;
       }
     }
@@ -222,7 +224,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   fill(value: T, start?: number, end?: number): this {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const last = end === undefined ? length : position(end, length);
     for (let index = start === undefined ? 0 : position(start, length); index < last; index += 1) {
       this.#store(index, value);
@@ -231,23 +233,23 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   filter(predicate: (value: T, index: number, array: this) => boolean): this {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const kept: T[] = [];
     for (let index = 0; index < length && index < this.length; index += 1) {
-      const value = this.load(index);
+      const value = this.load$(index);
       if (predicate(value, index, this)) {
         kept.push(value);
       }
     }
-    const made = this.make(kept.length);
+    const made = this.make$(kept.length);
     made.#write(kept, 0, kept.length);
     return made;
   }
 
   find(predicate: (value: T, index: number, array: this) => boolean): T | undefined {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     for (let index = 0; index < length && index < this.length; index += 1) {
-      const value = this.load(index);
+      const value = this.load$(index);
       if (predicate(value, index, this)) {
         return value;
       }
@@ -256,9 +258,9 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   findIndex(predicate: (value: T, index: number, array: this) => boolean): number {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     for (let index = 0; index < length && index < this.length; index += 1) {
-      if (predicate(this.load(index), index, this)) {
+      if (predicate(this.load$(index), index, this)) {
         return index;
       }
     }
@@ -266,11 +268,11 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   findLast(predicate: (value: T, index: number, array: this) => boolean): T | undefined {
-    for (let index = this.checkedLength() - 1; index >= 0; index -= 1) {
+    for (let index = this.checkedLength$() - 1; index >= 0; index -= 1) {
       if (index >= this.length) {
         continue;
       }
-      const value = this.load(index);
+      const value = this.load$(index);
       if (predicate(value, index, this)) {
         return value;
       }
@@ -279,8 +281,8 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   findLastIndex(predicate: (value: T, index: number, array: this) => boolean): number {
-    for (let index = this.checkedLength() - 1; index >= 0; index -= 1) {
-      if (index < this.length && predicate(this.load(index), index, this)) {
+    for (let index = this.checkedLength$() - 1; index >= 0; index -= 1) {
+      if (index < this.length && predicate(this.load$(index), index, this)) {
         return index;
       }
     }
@@ -288,17 +290,17 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   forEach(action: (value: T, index: number, array: this) => void): void {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     for (let index = 0; index < length && index < this.length; index += 1) {
-      action(this.load(index), index, this);
+      action(this.load$(index), index, this);
     }
   }
 
   includes(search: T, from?: number): boolean {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const isNaN = search !== search;
     for (let index = from === undefined ? 0 : position(from, length); index < length; index += 1) {
-      const value = this.load(index);
+      const value = this.load$(index);
       if (value === search || (isNaN && value !== value)) {
         return true;
       }
@@ -307,9 +309,9 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   indexOf(search: T, from?: number): number {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     for (let index = from === undefined ? 0 : position(from, length); index < length; index += 1) {
-      if (this.load(index) === search) {
+      if (this.load$(index) === search) {
         return index;
       }
     }
@@ -317,10 +319,10 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   join(separator?: string): string {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const texts: string[] = [];
     for (let index = 0; index < length; index += 1) {
-      texts.push(textOf(this.load(index)));
+      texts.push(textOf(this.load$(index)));
     }
     return stringJoin(texts, separator ?? ",");
   }
@@ -331,11 +333,11 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
 
   /** `from` has no element when the call gives none: `undefined` is the place 0. */
   lastIndexOf(search: T, ...from: (number | undefined)[]): number {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const start = from.length === 0 ? length - 1 : integer(from[0] ?? 0);
     const place = start < 0 ? length + start : start;
     for (let index = place < length ? place : length - 1; index >= 0; index -= 1) {
-      if (this.load(index) === search) {
+      if (this.load$(index) === search) {
         return index;
       }
     }
@@ -343,54 +345,54 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   map(change: (value: T, index: number, array: this) => T): this {
-    const length = this.checkedLength();
-    const made = this.make(length);
+    const length = this.checkedLength$();
+    const made = this.make$(length);
     for (let index = 0; index < length && index < this.length; index += 1) {
-      made.#store(index, change(this.load(index), index, this));
+      made.#store(index, change(this.load$(index), index, this));
     }
     return made;
   }
 
   reduce<U = T>(step: (last: U, value: T, index: number, array: this) => U, ...first: U[]): U {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     let index = 0;
     if (first.length === 0) {
       if (length === 0) {
         throw emptyReduce();
       }
-      first.push(retyped<T, U>(this.load(0)));
+      first.push(retyped<T, U>(this.load$(0)));
       index = 1;
     }
     let last = elementAt(first, 0);
     for (; index < length && index < this.length; index += 1) {
-      last = step(last, this.load(index), index, this);
+      last = step(last, this.load$(index), index, this);
     }
     return last;
   }
 
   reduceRight<U = T>(step: (last: U, value: T, index: number, array: this) => U, ...first: U[]): U {
-    let index = this.checkedLength() - 1;
+    let index = this.checkedLength$() - 1;
     if (first.length === 0) {
       if (index < 0) {
         throw emptyReduce();
       }
-      first.push(retyped<T, U>(this.load(index)));
+      first.push(retyped<T, U>(this.load$(index)));
       index -= 1;
     }
     let last = elementAt(first, 0);
     for (; index >= 0; index -= 1) {
       if (index < this.length) {
-        last = step(last, this.load(index), index, this);
+        last = step(last, this.load$(index), index, this);
       }
     }
     return last;
   }
 
   reverse(): this {
-    let high = this.checkedLength() - 1;
+    let high = this.checkedLength$() - 1;
     for (let low = 0; low < high; low += 1) {
-      const value = this.load(low);
-      this.#store(low, this.load(high));
+      const value = this.load$(low);
+      this.#store(low, this.load$(high));
       this.#store(high, value);
       high -= 1;
     }
@@ -402,8 +404,8 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     if (at < 0) {
       throw outOfRange("offset is out of bounds");
     }
-    const length = this.checkedLength();
-    const count = source instanceof TypedArray ? source.checkedLength() : source.length;
+    const length = this.checkedLength$();
+    const count = source instanceof TypedArray ? source.checkedLength$() : source.length;
     if (at + count > length) {
       throw outOfRange("offset is out of bounds");
     }
@@ -411,11 +413,11 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   slice(start?: number, end?: number): this {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const first = start === undefined ? 0 : position(start, length);
     const last = end === undefined ? length : position(end, length);
     const count = last > first ? last - first : 0;
-    const made = this.make(count);
+    const made = this.make$(count);
     const width = elementWidth<Kind>();
     bytesCopy(made.#bytes, 0, this.#bytes, (this.#first + first) * width, count * width);
     return made;
@@ -426,7 +428,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   sort(compare?: (a: T, b: T) => number): this {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     if (compare === undefined) {
       const width = elementWidth<Kind>();
       const start = this.#first * width;
@@ -435,7 +437,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     }
     const values: T[] = [];
     for (let index = 0; index < length; index += 1) {
-      values.push(this.load(index));
+      values.push(this.load$(index));
     }
     const sorted = toSorted(values, compare);
     // The comparator can make the buffer shorter.
@@ -451,10 +453,10 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     const first = start === undefined ? 0 : position(start, length);
     const offset = (this.#first + first) * elementWidth<Kind>();
     if (end === undefined && this.#count === MAX_INDEX) {
-      return this.view(this.#buffer, offset);
+      return this.view$(this.#buffer, offset);
     }
     const last = end === undefined ? length : position(end, length);
-    return this.view(this.#buffer, offset, last > first ? last - first : 0);
+    return this.view$(this.#buffer, offset, last > first ? last - first : 0);
   }
 
   toReversed(): this {
@@ -479,12 +481,12 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
 
   /** An iterator of what `read` gives of each element. */
   #iterator<U>(read: (value: T, place: number) => U): Iterator<U> {
-    this.checkedLength();
+    this.checkedLength$();
     return new ElementIterator<T, U>(this, read);
   }
 
   with(index: number, value: T): this {
-    const length = this.checkedLength();
+    const length = this.checkedLength$();
     const whole = integer(index);
     const place = whole < 0 ? length + whole : whole;
     if (place < 0 || place >= length) {
@@ -505,13 +507,14 @@ function emptyReduce(): TypeError {
 /** What `keys`, `values` and `entries` give: it reads each element when it gets there. */
 class ElementIterator<T extends number | bigint, U> extends Iterator<U> {
   /** The next place; -1 at the end. */
-  private place = 0;
+  #place = 0;
+  readonly #list: TypedArray<number, T>;
+  readonly #read: (value: T, place: number) => U;
 
-  constructor(
-    private readonly list: TypedArray<number, T>,
-    private readonly read: (value: T, place: number) => U,
-  ) {
+  constructor(list: TypedArray<number, T>, read: (value: T, place: number) => U) {
     super();
+    this.#list = list;
+    this.#read = read;
   }
 
   override get [Symbol.toStringTag](): string {
@@ -519,13 +522,13 @@ class ElementIterator<T extends number | bigint, U> extends Iterator<U> {
   }
 
   override next(): IteratorResult<U, undefined> {
-    const place = this.place;
-    if (place < 0 || place >= this.list.checkedLength()) {
-      this.place = -1;
+    const place = this.#place;
+    if (place < 0 || place >= this.#list.checkedLength$()) {
+      this.#place = -1;
       return { done: true, value: undefined };
     }
-    this.place = place + 1;
-    return { done: false, value: this.read(this.list.load(place), place) };
+    this.#place = place + 1;
+    return { done: false, value: this.#read(this.#list.load$(place), place) };
   }
 }
 

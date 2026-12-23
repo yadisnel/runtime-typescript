@@ -22,7 +22,7 @@ use crate::ssa::index;
 /// The module that declares the classes.
 const MODULE: &str = "rt:lang/typed_arrays.ts";
 /// A method that each of the classes has.
-const MAKE: &str = "make";
+const MAKE: &str = "make$";
 
 /// How an element is held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
