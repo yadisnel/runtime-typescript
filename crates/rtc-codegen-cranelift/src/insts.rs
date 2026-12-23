@@ -60,6 +60,7 @@ impl FunctionCx<'_, '_> {
                 BigIntImage::Inline(word) => self.int(types::I64, word.cast_signed()),
                 BigIntImage::Limbs(image) => self.constant(image)?,
             },
+            Op::Bytesconst(bytes) => self.constant(data::bytes(bytes))?,
             Op::Null => self.int(types::I64, NULL),
             Op::Undefined => self.int(types::I64, UNDEFINED),
             Op::Int { op, overflow, unsigned, args } => {

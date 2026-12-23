@@ -27,6 +27,7 @@ block0:
     v6 = bigconst -12
     v7 = null
     v8 = undefined
+    v9 = bytesconst "00ff7a"
     return
 }
 

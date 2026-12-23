@@ -2,6 +2,7 @@
 
 use crate::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Op, Overflow, Region, UnaryOp, Value};
 use crate::parser::{Parsed, Parser};
+use crate::text::unhex;
 use crate::types::Type;
 
 impl Parser {
@@ -128,6 +129,7 @@ impl Parser {
         Ok(Some(match head {
             "strconst" => Op::Strconst(self.string()?),
             "bigconst" => Op::Bigconst(self.digits()?),
+            "bytesconst" => Op::Bytesconst(self.bytes()?),
             "null" => Op::Null,
             "undefined" => Op::Undefined,
             "load_field" => Op::LoadField { object: self.value()?, field: self.tail_index()? },
@@ -150,6 +152,12 @@ impl Parser {
             }
             _ => return Ok(None),
         }))
+    }
+
+    /// The hexadecimal digits of some bytes, between quotes.
+    fn bytes(&mut self) -> Parsed<Vec<u8>> {
+        let digits = self.string()?;
+        unhex(digits.as_bytes()).map_or_else(|| self.error("the digits of the bytes are wrong".to_owned()), Ok)
     }
 
     /// The decimal digits of a `bigint`.
