@@ -43,6 +43,8 @@ pub enum Returned {
     Fresh,
     /// A new object that holds what the receiver holds.
     Copy,
+    /// The same, and it holds others made with it: the strings of `split`, the pairs of `entries`.
+    Made,
     /// Something the receiver holds.
     Element,
     /// The receiver.
@@ -101,8 +103,8 @@ pub fn method(name: &str) -> Option<Native> {
         "set" | "add" | "fill" => native(Receiver, Returned::Receiver),
         "splice" => native(Receiver, Returned::Copy),
         "concat" | "with" | "toSpliced" => native(ResultHolds, Returned::Copy),
-        "slice" | "toReversed" | "flat" | "split" | "match" | "exec" | "formData" | "next" | "values" | "keys"
-        | "entries" => native(Read, Returned::Copy),
+        "slice" | "toReversed" | "flat" | "values" | "next" => native(Read, Returned::Copy),
+        "split" | "match" | "exec" | "formData" | "keys" | "entries" => native(Read, Returned::Made),
         "reverse" | "copyWithin" => native(Read, Returned::Receiver),
         "map" | "flatMap" => with(Callback::ElementToResult, Returned::Fresh),
         "filter" => with(Callback::Element, Returned::Copy),
@@ -127,7 +129,7 @@ fn scalar_method(name: &str) -> Option<Native> {
         | "toLowerCase" | "toLocaleUpperCase" | "toLocaleLowerCase" | "trim" | "trimStart" | "trimEnd" | "padStart"
         | "padEnd" | "repeat" | "replace" | "replaceAll" | "substring" | "charAt" | "normalize" | "toISOString"
         | "toJSON" => native(Arguments::Read, Returned::String),
-        "json" | "text" | "arrayBuffer" => native(Arguments::Read, Returned::Fresh),
+        "json" | "text" | "arrayBuffer" => native(Arguments::Read, Returned::Made),
         _ => return None,
     })
 }
@@ -183,7 +185,7 @@ pub fn function(name: &str) -> Native {
         }
         "String" | "encodeURIComponent" | "decodeURIComponent" | "encodeURI" | "decodeURI" | "btoa" | "atob"
         | "stackOf" => native(Read, Returned::String),
-        "structuredClone" => native(Read, Returned::Fresh),
+        "structuredClone" => native(Read, Returned::Made),
         "clearTimeout" | "clearInterval" => REPORTS,
         _ => core_function(name),
     }
@@ -211,9 +213,11 @@ fn core_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
-        "integer" | "lengthOf" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
-        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" => Returned::Scalar,
+        "integer" | "lengthOf" | "textClass" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isArrayValue"
+        | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith"
+        | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" => {
+            Returned::Scalar
+        }
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -223,6 +227,9 @@ fn core_function(name: &str) -> Native {
         | "stringJoin"
         | "stringSubstring"
         | "textOf"
+        | "textFold"
+        | "textTitle"
+        | "textUnescape"
         | "stringNormalize"
         | "stringToLocaleCase"
         | "stringToLowerCase"
@@ -231,7 +238,8 @@ fn core_function(name: &str) -> Native {
         | "stringTrim"
         | "stringUriDecode"
         | "stringUriEncode" => Returned::String,
-        "stringSplit" | "keysOf" | "listWith" => Returned::Fresh,
+        "stringSplit" | "textSegments" | "keysOf" => Returned::Made,
+        "listWith" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
         "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
@@ -249,9 +257,9 @@ pub fn static_member(object: &str, name: &str) -> Native {
             native(Read, Returned::Scalar)
         }
         ("JSON", "stringify") | ("String", _) => native(Read, Returned::String),
-        ("JSON", "parse") | ("Object", "keys") | ("Response", "json" | "redirect") => native(Read, Returned::Fresh),
+        ("JSON", "parse") | ("Object", "keys") | ("Response", "json" | "redirect") => native(Read, Returned::Made),
         ("Object", "values" | "entries" | "fromEntries") | ("Promise", "all" | "allSettled" | "race" | "any") => {
-            native(ResultHolds, Returned::Fresh)
+            native(ResultHolds, Returned::Made)
         }
         ("Object", "freeze") => native(Read, Returned::Argument),
         ("Array", "from") => {
@@ -274,7 +282,7 @@ pub fn constructor(name: &str) -> Native {
         "Date" | "RegExp" | "URL" | "URLSearchParams" | "Headers" | "TextEncoder" | "TextDecoder" | "ArrayBuffer"
         | "Uint8Array" | "Int8Array" | "Uint16Array" | "Int16Array" | "Uint32Array" | "Int32Array" | "Float32Array"
         | "Float64Array" | "BigInt64Array" | "BigUint64Array" | "Uint8ClampedArray" | "Float16Array" | "FormData" => {
-            native(Read, Returned::Fresh)
+            native(Read, Returned::Made)
         }
         _ => OPAQUE,
     }
