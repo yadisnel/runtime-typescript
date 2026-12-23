@@ -38,6 +38,16 @@ pub(crate) struct Views {
 }
 
 impl Views {
+    /// Notes that some list becomes a value of `name`.
+    pub fn make(&mut self, name: &str) {
+        self.made.insert(name.to_owned());
+    }
+
+    /// Notes that `what` has no rule for a list in `name`.
+    pub fn refuse(&mut self, name: &str, what: Unsupported) {
+        self.uses.push((name.to_owned(), what));
+    }
+
     /// The constructs without a rule.
     pub fn unsupported(self) -> impl Iterator<Item = Unsupported> {
         let Self { made, uses } = self;

@@ -22,13 +22,17 @@ a program that have a `then`, which the lowering does not take as promises yet.
 - `JSON.stringify(undefined)` gave `undefined` where its type says `string`. It throws `ERR_JSON_NO_TEXT` (JD-048).
 - An array or an object written as an argument of a function with overloads kept the type of its own elements instead of
   the one of the parameter.
-- `Date.UTC(2026)` did not compile, and `JSON.stringify` wrote `{}` for a `Date`.
+- `Date.UTC(2026)` did not compile.
+- `JSON.stringify` wrote `{}` for a `Date`.
 - `Object.isFrozen` gave `true` for an object that lives in a frame.
 - With `start` of type `i64`, `start < 0 ? 0 : start` was a `number`, so the operators beside it refused it.
 - `Promise.all`, `Promise.allSettled`, `Promise.any` and `Promise.race` of a `Set` or of an iterator read the private
   fields of the object as if they were the promises.
 - A program with a `Set` of promises of numbers and another of promises of strings did not compile, because any promise
   was taken as any other. Nor did one with `Vec<number>` and `Vec<number | undefined>` that called `extend` (JD-039).
+- The text of an object with a `toString` of its own was `[object Object]` when its type did not tell, as in a parameter
+  of type `object`, and `value.toString()` did not compile there.
+- The literal `[5]` given to `concat` did not compile when an array of numbers was seen as one of a wider type.
 
 ## 23-12-2026: `Set`, functions as keys and iterators (019)
 

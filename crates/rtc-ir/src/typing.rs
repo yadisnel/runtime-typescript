@@ -166,6 +166,10 @@ impl<'a> Typing<'a> {
                 same(self.of(*value)?, self.element(*array)?, "the value")?;
                 Ok(Type::Void)
             }
+            Op::ArrayOf { object, .. } => {
+                same(self.of(*object)?, &Type::Ptr, "the object")?;
+                Ok(Type::I1)
+            }
             Op::ArrayTruncate { array, length } => {
                 same(self.of(*length)?, &Type::I64, "the length")?;
                 self.element(*array)?;

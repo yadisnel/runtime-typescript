@@ -708,6 +708,14 @@ extern "C" fn rt_dynamic_find(value: *mut u8, key: *mut u8) -> i64;
 
 The place of `key` among the keys of a dynamic object: −1 when it does not have it, and −2 for any other object.
 
+### `rt_list_length`
+
+```rust
+extern "C" fn rt_list_length(value: *mut u8) -> i64;
+```
+
+The number of elements of `value`, an array or a tuple; −1 for any other object.
+
 ### `rt_unknown_list`
 
 ```rust

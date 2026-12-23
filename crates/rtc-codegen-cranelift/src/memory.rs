@@ -92,9 +92,19 @@ impl FunctionCx<'_, '_> {
                 let id = self.header_type(*promise);
                 Ok(vec![self.is_instance(id, &format!("promise<{value}>"))?])
             }
+            Op::ArrayOf { object, element } => Ok(vec![self.is_array_of(*object, element)?]),
             Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),
             op => self.calls(op, ty),
         }
+    }
+
+    /// Whether the header of `object` is that of an array of `element`.
+    fn is_array_of(&mut self, object: Value, element: &str) -> Codegen<ir::Value> {
+        let id = self.header_type(object);
+        if element == Type::Str.to_string() {
+            return Ok(self.b.ins().icmp_imm_u(IntCC::Equal, id, i64::from(ARRAY_OF_STRINGS)));
+        }
+        self.is_instance(id, &format!("array<{element}>"))
     }
 
     /// The layout of the field `field` of the object `object`.

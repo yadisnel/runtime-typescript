@@ -192,6 +192,25 @@ pub(crate) unsafe fn unknown_element(list: NonNull<u8>, at: usize) -> Unknown {
     }
 }
 
+/// How many elements `list` has. None when it is no list.
+///
+/// # Safety
+///
+/// `list` is a live object.
+pub(crate) unsafe fn list_length(list: NonNull<u8>) -> Option<i64> {
+    // SAFETY: the caller's contract.
+    let id = unsafe { header(list) }.type_id();
+    if !TypeInfo::is_list(id) {
+        return None;
+    }
+    let count = match TypeInfo::places(id) {
+        [0, places @ ..] => places.len() / 2,
+        // SAFETY: a live array.
+        _ => unsafe { length(list) },
+    };
+    i64::try_from(count).ok()
+}
+
 /// The elements of `list` as an array of `unknown`: `list` itself when it is one, and else a new one. None when
 /// it is no list.
 ///

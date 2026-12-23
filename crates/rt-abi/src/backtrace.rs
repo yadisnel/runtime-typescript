@@ -18,16 +18,19 @@ use crate::trace;
 const MAX_CAUSES: usize = 8;
 const CAUSED_BY: &str = "\nCaused by: ";
 /// The file with the classes of the errors, whose constructors are not part of a stack.
-const ERROR_CLASSES: &str = "rt:lang/errors.ts";
+const ERROR_CLASSES: &str = "rt:errors.ts";
 
 /// The lines of the first `limit` frames of the calls that return to `addresses`, each one after the end of the line
-/// before.
+/// before. The constructors of the error classes, which are not shown, do not count.
 fn frames(addresses: &[usize], limit: usize, full: bool) -> String {
     let mut out = String::new();
     let mut native = false;
     let mut first = true;
     let mut left = limit;
     for address in addresses {
+        if left == 0 {
+            break;
+        }
         // The address is the one after the call.
         let places = locate(address.wrapping_sub(1));
         let is_native = places.is_none();
@@ -35,9 +38,15 @@ fn frames(addresses: &[usize], limit: usize, full: bool) -> String {
             out.push_str("\n    at <native>");
         }
         native = is_native;
-        left -= usize::from(is_native && left > 0);
-        for place in places.into_iter().flatten().take(left) {
-            left -= 1;
+        left -= usize::from(is_native);
+        let counts = |place: &Location<'_>| full || place.file != ERROR_CLASSES;
+        for place in places.into_iter().flatten() {
+            if counts(&place) {
+                if left == 0 {
+                    break;
+                }
+                left -= 1;
+            }
             let Location { function, hidden, file, line, column } = place;
             let shown = !hidden && file != ERROR_CLASSES;
             if full || shown && (first || !place.is_standard()) {

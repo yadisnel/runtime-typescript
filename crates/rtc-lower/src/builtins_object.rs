@@ -125,7 +125,7 @@ impl FunctionCx<'_, '_> {
     }
 
     fn append_properties(&mut self, out: Value, value: Value, part: Part, of: (&[TypeId], Span)) -> Lower<()> {
-        let (types, span) = of;
+        let span = of.1;
         match self.ty(value) {
             Type::Union(_) => {
                 self.per_member(value, &Type::Undefined, |f, inner, _| {
@@ -158,19 +158,7 @@ impl FunctionCx<'_, '_> {
                 }
                 Ok(())
             }
-            Type::Struct(_) | Type::Ptr if self.may_be_dynamic(value, types) => self.with_dynamic(
-                value,
-                |f, keys, values| {
-                    let from = if part == Part::Key { keys } else { values };
-                    let Type::Array(element) = f.ty(from) else { return Ok(()) };
-                    f.each_index(from, 0, |f, at, _, _| {
-                        let held = f.element(from, at, &element);
-                        f.push_held(out, ("", held), part, span)
-                    })
-                },
-                |f| f.append_known(out, value, part, of),
-            ),
-            Type::Struct(_) | Type::Ptr => self.append_known(out, value, part, of),
+            Type::Struct(_) | Type::Ptr => self.append_of_object(out, value, part, of),
             // A function, a number and the rest have no enumerable property.
             _ => Ok(()),
         }
@@ -184,9 +172,29 @@ impl FunctionCx<'_, '_> {
         self.cast(units, &Type::array(Type::Str))
     }
 
+    /// The same for an object that is no list.
+    fn append_of_object(&mut self, out: Value, value: Value, part: Part, of: (&[TypeId], Span)) -> Lower<()> {
+        let (types, span) = of;
+        let value = self.never_a_list(value, "the properties of an `Iterable` that may be a list", span);
+        if !self.may_be_dynamic(value, types) {
+            return self.append_known(out, value, part, of);
+        }
+        self.with_dynamic(
+            value,
+            |f, keys, values| {
+                let from = if part == Part::Key { keys } else { values };
+                let Type::Array(element) = f.ty(from) else { return Ok(()) };
+                f.each_index(from, 0, |f, at, _, _| {
+                    let held = f.element(from, at, &element);
+                    f.push_held(out, ("", held), part, span)
+                })
+            },
+            |f| f.append_known(out, value, part, of),
+        )
+    }
+
     /// The same for the object `value` of a shape of the program.
     fn append_known(&mut self, out: Value, value: Value, part: Part, (types, span): (&[TypeId], Span)) -> Lower<()> {
-        let value = self.never_a_list(value, "the properties of an `Iterable` that may be a list", span);
         self.each_property(value, types, span, |f, name, slot| {
             if part != Part::Key {
                 let held = f.present_in(slot, span)?;
