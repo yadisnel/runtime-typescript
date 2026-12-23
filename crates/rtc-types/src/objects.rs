@@ -240,7 +240,10 @@ impl Checker {
             let parts = checker.types.members(ty);
             let is_literal = |part: &TypeId| {
                 let literal = checker.types.get(*part);
-                matches!(literal, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_))
+                matches!(
+                    literal,
+                    Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BigIntLiteral(_) | Type::BooleanLiteral(_)
+                )
             };
             matches!(ty, well_known::NEVER | well_known::UNDEFINED) || parts.iter().all(is_literal)
         };

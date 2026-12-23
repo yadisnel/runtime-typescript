@@ -426,6 +426,12 @@ impl FunctionCx<'_, '_> {
         };
         let reference = self.reference(arg)?;
         let old = self.operand(&reference, asserted, arg.span())?;
+        let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
+        if self.may_be_big(old) {
+            let new = self.stepped_either(op, old, update.span)?;
+            self.store(&reference, new, arg.span())?;
+            return Ok(if update.prefix { new } else { old });
+        }
         let (old, one) = if self.ty(old) == Type::BigInt {
             (old, self.body.emit(Op::Bigconst("1".to_owned()), Type::BigInt))
         } else if let Some(one) = self.native_one(old) {
@@ -433,13 +439,26 @@ impl FunctionCx<'_, '_> {
         } else {
             (self.convert(old, &Type::F64, arg.span())?, self.number(1.0))
         };
-        let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
         let new = match self.stepped_whole(&reference, op, [old, one]) {
             Some(new) => new,
             None => self.operator(op, [old, one], [well_known::NUMBER; 2], update.span)?,
         };
         self.store(&reference, new, arg.span())?;
         Ok(if update.prefix { new } else { old })
+    }
+
+    /// `old`, which holds a number or a `bigint`, with one of its kind added or taken.
+    fn stepped_either(&mut self, op: BinaryOp, old: Value, span: Span) -> Lower<Value> {
+        let out = self.cx.union(&[Type::F64, Type::BigInt]);
+        self.per_member(old, &out, |f, inner, member| {
+            let one = if *member == Type::BigInt {
+                f.body.emit(Op::Bigconst("1".to_owned()), Type::BigInt)
+            } else {
+                f.number(1.0)
+            };
+            let new = f.operator(op, [inner, one], [well_known::NUMBER; 2], span)?;
+            f.convert(new, &out, span).map(Some)
+        })
     }
 
     /// Goes to `join` with `left` as a `ty`, or nowhere when the checker saw that the left side always goes on to the

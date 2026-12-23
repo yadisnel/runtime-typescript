@@ -32,6 +32,7 @@ impl Relations {
             | Type::Boolean
             | Type::BooleanLiteral(_)
             | Type::BigInt
+            | Type::BigIntLiteral(_)
             | Type::Symbol
             | Type::Array { .. }
             | Type::Tuple { .. } => !wanted.iter().any(|name| apparent_member(types, source, name).is_some()),

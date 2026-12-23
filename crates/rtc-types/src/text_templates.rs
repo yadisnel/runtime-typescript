@@ -263,6 +263,29 @@ impl Relations {
     }
 }
 
+/// The literal types whose values are written as `text`, a number before a `bigint`.
+fn values_written(text: &str) -> Vec<Type> {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let is_whole = digits.bytes().all(|digit| digit.is_ascii_digit());
+    let number = rt_jsnum::number::parse(text);
+    let mut values = Vec::new();
+    match text {
+        "true" => values.push(Type::BooleanLiteral(true)),
+        "false" => values.push(Type::BooleanLiteral(false)),
+        "null" => values.push(Type::Null),
+        "undefined" => values.push(Type::Undefined),
+        _ => {
+            if number.is_finite() && crate::enum_constants::number_text(number) == text {
+                values.push(Type::NumberLiteral(number.to_bits()));
+            }
+            if is_whole && (text == "0" || !digits.is_empty() && !digits.starts_with('0')) {
+                values.push(Type::BigIntLiteral(text.to_owned()));
+            }
+        }
+    }
+    values
+}
+
 impl Checker {
     /// Infers from `source`, a literal or a template literal type, what the parts of `target` are.
     pub(crate) fn infer_template(
@@ -279,7 +302,7 @@ impl Checker {
     }
 
     /// The text `found` as what the constraint of the type parameter `part` asks when it takes no texts: a number, a
-    /// truth value, `null` or `undefined`.
+    /// `bigint`, a truth value, `null` or `undefined`.
     fn read_text_as(&mut self, found: TypeId, part: TypeId) -> TypeId {
         let (Type::StringLiteral(text), Type::Param(param)) = (self.types.get(found).clone(), self.types.get(part))
         else {
@@ -289,18 +312,12 @@ impl Checker {
         if self.assignable(found, constraint) {
             return found;
         }
-        let number = rt_jsnum::number::parse(&text);
-        let read = match text.as_str() {
-            "true" => Type::BooleanLiteral(true),
-            "false" => Type::BooleanLiteral(false),
-            "null" => Type::Null,
-            "undefined" => Type::Undefined,
-            _ if number.is_finite() && crate::enum_constants::number_text(number) == text => {
-                Type::NumberLiteral(number.to_bits())
+        for read in values_written(&text) {
+            let read = self.types.intern(read);
+            if self.assignable(read, constraint) {
+                return read;
             }
-            _ => return found,
-        };
-        let read = self.types.intern(read);
-        if self.assignable(read, constraint) { read } else { found }
+        }
+        found
     }
 }

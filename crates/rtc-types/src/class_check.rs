@@ -111,6 +111,11 @@ impl Checker {
             ClassMember::Method(m) => Some(&m.key),
             _ => None,
         };
+        if let ClassMember::ClassProp(rtc_swc::ast::ClassProp { key: rtc_swc::ast::PropName::BigInt(name), .. }) =
+            member
+        {
+            self.report_big_name(name.span);
+        }
         if let Some(rtc_swc::ast::PropName::Computed(computed)) = key {
             // The official compiler's flow analysis does not see what a computed name assigns.
             // A computed name is evaluated outside the class: its `super` is the enclosing class's, while its
@@ -1406,32 +1411,6 @@ impl Checker {
             self.report_official(17005, at, message.to_owned());
         } else if !class.derived {
             self.report_official(2335, at, "'super' can only be referenced in a derived class.".to_owned());
-        }
-    }
-
-    /// TS2464 for a computed member name whose type is not a string, a number or a symbol.
-    pub(crate) fn check_index_name(&mut self, ty: TypeId, at: Span) {
-        // A type parameter names what its constraint names.
-        let named = self.compared_members(ty);
-        let fits = named.iter().all(|m| {
-            matches!(
-                self.types.get(*m),
-                Type::Error
-                    | Type::Utility { .. }
-                    | Type::Unknown
-                    | Type::String
-                    | Type::Template { .. }
-                    | Type::StringLiteral(_)
-                    | Type::Number
-                    | Type::Native(_)
-                    | Type::NumberLiteral(_)
-                    | Type::Symbol
-                    | Type::EnumMember { .. }
-            )
-        });
-        if !fits {
-            let message = "A computed property name must be of type 'string', 'number', 'symbol', or 'any'.";
-            self.report_official(2464, at, message.to_owned());
         }
     }
 

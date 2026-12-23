@@ -756,7 +756,7 @@ impl Frame<'_, '_> {
             }
             "rt_string_built" => Data::Text(self.text(args[0])),
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
-            "rt_integer_to_string" => Data::Text(self.int(args[0]).to_string()),
+            "rt_integer_to_string" | "rt_bigint_to_string" => Data::Text(self.int(args[0]).to_string()),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
             // The texts of these programs have one unit per code point.
             "rt_string_length" => Data::Int(int_of(self.text(args[0]).chars().count())),
@@ -775,6 +775,18 @@ impl Frame<'_, '_> {
             "rt_bigint_compare_number" => {
                 let (a, b) = (float_of(i128::from(self.int(args[0]))), self.float(args[1]));
                 Data::Float(a.partial_cmp(&b).map_or(f64::NAN, |order| f64::from(order as i8)))
+            }
+            // `-value` or, with a first argument that is not 0, `~value`.
+            "rt_bigint_unary" if self.int(args[0]) == 0 => Data::Int(-self.int(args[2])),
+            "rt_bigint_unary" => Data::Int(!self.int(args[2])),
+            // The programs of the corpus only add (0) and subtract (1).
+            "rt_bigint_binary" => {
+                let (left, right) = (self.int(args[1]), self.int(args[2]));
+                Data::Int(match self.int(args[0]) {
+                    0 => left + right,
+                    1 => left - right,
+                    other => panic!("the operator {other} of rt_bigint_binary"),
+                })
             }
             "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
             "rt_tdz_fail" | "rt_property_type_fail" | "rt_cast_fail" => {

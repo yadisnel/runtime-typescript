@@ -163,6 +163,7 @@ impl Interner {
                 | Type::Boolean
                 | Type::BooleanLiteral(_)
                 | Type::BigInt
+                | Type::BigIntLiteral(_)
                 | Type::Symbol
                 | Type::Null
                 | Type::Undefined
@@ -192,6 +193,7 @@ impl Interner {
         let narrower = |one: TypeId, other: TypeId| match (self.get(one), self.get(other)) {
             (Type::StringLiteral(_) | Type::Template { .. }, Type::String)
             | (Type::NumberLiteral(_), Type::Number)
+            | (Type::BigIntLiteral(_), Type::BigInt)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::Undefined, Type::Void) => true,
             (Type::EnumMember { value, .. }, wide) => *value == other || self.widened(*value) == Some(wide),
@@ -275,6 +277,7 @@ impl Interner {
                 self.get(m),
                 Type::StringLiteral(_)
                     | Type::NumberLiteral(_)
+                    | Type::BigIntLiteral(_)
                     | Type::BooleanLiteral(_)
                     | Type::Boolean
                     | Type::EnumMember { .. }

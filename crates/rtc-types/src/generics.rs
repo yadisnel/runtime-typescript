@@ -1111,6 +1111,7 @@ impl Checker {
         let base = |m: TypeId| match self.types.get(m) {
             Type::StringLiteral(_) => Some((well_known::STRING, None)),
             Type::NumberLiteral(_) => Some((well_known::NUMBER, None)),
+            Type::BigIntLiteral(_) => Some((well_known::BIGINT, None)),
             Type::BooleanLiteral(_) => Some((well_known::BOOLEAN, None)),
             // The members of one enum join in it.
             Type::EnumMember { enum_id, .. } => Some((well_known::NEVER, Some(*enum_id))),
@@ -1137,7 +1138,11 @@ impl Checker {
             matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt | Type::Symbol)
                 || matches!(
                     self.types.get(*m),
-                    Type::StringLiteral(_) | Type::Template { .. } | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
+                    Type::StringLiteral(_)
+                        | Type::Template { .. }
+                        | Type::NumberLiteral(_)
+                        | Type::BigIntLiteral(_)
+                        | Type::BooleanLiteral(_)
                 )
         })
     }

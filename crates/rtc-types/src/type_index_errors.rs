@@ -54,7 +54,7 @@ impl Checker {
             let message = format!("Type '{object}' has no matching index signature for type '{shown}'.");
             return self.report_official(2537, at, message);
         }
-        self.report_official(2538, at, format!("Type '{shown}' cannot be used as an index type."));
+        self.report_no_index(&shown, at);
     }
 
     fn has_type_key(&mut self, object: TypeId, name: &str) -> bool {
@@ -84,8 +84,7 @@ impl Checker {
             let object = self.opened(object);
             return self.property(object, &name).unwrap_or(well_known::ERROR);
         }
-        let message = "Type 'unique symbol' cannot be used as an index type.".to_owned();
-        self.report_official(2538, query.span, message);
+        self.report_no_index("unique symbol", query.span);
         well_known::ERROR
     }
 

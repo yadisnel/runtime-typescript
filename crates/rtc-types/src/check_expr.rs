@@ -93,15 +93,22 @@ impl Checker {
                 if let Some(native) = self.native_unary(Some(unary.op), operand) {
                     return native;
                 }
-                let bigint = operand == well_known::BIGINT && unary.op != UnaryOp::Plus;
-                if bigint { well_known::BIGINT } else { well_known::NUMBER }
+                if unary.op == UnaryOp::Plus {
+                    self.check_plus(operand, unary.arg.span());
+                    return well_known::NUMBER;
+                }
+                self.signed(operand)
             }
         }
     }
 
-    /// `-1` and `+1` have the literal type of the number they write.
+    /// `-1`, `+1` and `-1n` have the literal type of the number they write.
     fn signed_literal(&mut self, unary: &rtc_swc::ast::UnaryExpr) -> Option<TypeId> {
-        let Expr::Lit(Lit::Num(n)) = unary.arg.as_ref() else { return None };
+        let n = match unary.arg.as_ref() {
+            Expr::Lit(Lit::Num(n)) => n,
+            Expr::Lit(Lit::BigInt(n)) if unary.op == UnaryOp::Minus => return Some(self.types.big_literal(n, true)),
+            _ => return None,
+        };
         let value = match unary.op {
             UnaryOp::Minus => -n.value,
             UnaryOp::Plus => n.value,
@@ -714,6 +721,9 @@ impl Checker {
                 {
                     return self.report_not_number(computed.expr.span());
                 }
+                if self.misuses_index(object, index, &computed.expr, member.span) {
+                    return well_known::ERROR;
+                }
                 self.check_tuple_indexes(object, index, computed.expr.span());
                 if matches!(crate::flow::unparenthesized(&member.obj), Expr::Object(literal) if self.has_known_keys(literal))
                     && let Some(ty) = self.literal_element(object, index, member.span)
@@ -929,9 +939,9 @@ impl Checker {
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) if name == LOCALE_TEXT => {
                 self.library_member("Number", name)
             }
-            Type::BigInt if name == LOCALE_TEXT => self.library_member("BigInt", name),
+            Type::BigInt | Type::BigIntLiteral(_) if name == LOCALE_TEXT => self.library_member("BigInt", name),
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) => builtins::number_member(&mut self.types, name),
-            Type::BigInt => builtins::bigint_member(&mut self.types, name),
+            Type::BigInt | Type::BigIntLiteral(_) => builtins::bigint_member(&mut self.types, name),
             Type::Boolean | Type::BooleanLiteral(_) => builtins::boolean_member(&mut self.types, name),
             // A member of an enum has the members of its value.
             Type::EnumMember { value, .. } => self.property(value, name),
@@ -1858,7 +1868,7 @@ impl Checker {
                 well_known::BOOLEAN
             }
             BinaryOp::In => {
-                self.known(&binary.left, left);
+                self.check_in_key(&binary.left, left);
                 let right = self.known(&binary.right, right);
                 self.check_in_operand(right, &binary.right);
                 well_known::BOOLEAN
@@ -1976,6 +1986,7 @@ impl Checker {
                         | Type::Boolean
                         | Type::BooleanLiteral(_)
                         | Type::BigInt
+                        | Type::BigIntLiteral(_)
                         | Type::Symbol
                         | Type::Null
                         | Type::Undefined
@@ -2273,6 +2284,9 @@ impl Checker {
     /// narrowed to, with its literals widened, which is also the type it has afterwards.
     fn compound_target(&mut self, assign: &rtc_swc::ast::AssignExpr, declared: TypeId) -> TypeId {
         let is_logical = matches!(assign.op, AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
+        if assign.op == AssignOp::Assign && reads_as_compound(assign) {
+            return self.types.widen(declared);
+        }
         let is_fixed = assign.op == AssignOp::Assign || is_logical || declared == well_known::ERROR;
         if is_fixed || self.accessor_read(&assign.left).is_some() {
             return declared;
@@ -2641,6 +2655,9 @@ impl Checker {
     fn assign_element(&mut self, object: TypeId, member: &MemberExpr, computed: &ComputedPropName) -> TypeId {
         let index = self.check_key(&computed.expr);
         let index = self.as_index(index);
+        if self.misuses_index(object, index, &computed.expr, member.span) {
+            return well_known::ERROR;
+        }
         if self.writes_readonly_signature(object, index, member.span) {
             return well_known::ERROR;
         }
@@ -2677,6 +2694,32 @@ impl Checker {
             _ => well_known::ERROR,
         }
     }
+}
+
+/// Whether `x = value` writes what `x op= value` would: `value` is a shift, a sum or a product. The official compiler
+/// takes the literal types of the variable as their primitives in both.
+fn reads_as_compound(assign: &rtc_swc::ast::AssignExpr) -> bool {
+    let is_variable = match &assign.left {
+        AssignTarget::Simple(SimpleAssignTarget::Ident(_)) => true,
+        AssignTarget::Simple(SimpleAssignTarget::Paren(paren)) => {
+            matches!(crate::flow::unparenthesized(&paren.expr), Expr::Ident(_))
+        }
+        _ => false,
+    };
+    let Expr::Bin(value) = crate::flow::unparenthesized(&assign.right) else { return false };
+    let is_arithmetic = matches!(
+        value.op,
+        BinaryOp::LShift
+            | BinaryOp::RShift
+            | BinaryOp::ZeroFillRShift
+            | BinaryOp::Add
+            | BinaryOp::Sub
+            | BinaryOp::Mul
+            | BinaryOp::Div
+            | BinaryOp::Mod
+            | BinaryOp::Exp
+    );
+    is_variable && is_arithmetic
 }
 
 /// How many parameters the function `expr` writes asks for.
@@ -2723,6 +2766,7 @@ fn holds_literals(types: &Interner, target: TypeId) -> bool {
         Type::StringLiteral(_)
         | Type::Template { .. }
         | Type::NumberLiteral(_)
+        | Type::BigIntLiteral(_)
         | Type::BooleanLiteral(_)
         | Type::EnumMember { .. }
         | Type::Undefined

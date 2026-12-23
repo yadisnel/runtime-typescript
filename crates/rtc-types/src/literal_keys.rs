@@ -86,6 +86,7 @@ impl WrittenKeys {
 impl Checker {
     /// Reports the key of `prop` when `keys`, those before it in its literal, have it.
     pub(crate) fn duplicate_key(&mut self, prop: &Prop, keys: &mut WrittenKeys) {
+        self.check_literal_name(prop);
         let (key, kind) = match prop {
             Prop::KeyValue(kv) => (&kv.key, Written::Value),
             Prop::Method(m) => (&m.key, Written::Method),

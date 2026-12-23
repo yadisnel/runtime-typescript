@@ -227,6 +227,7 @@ impl Interner {
                 | Type::Symbol
                 | Type::StringLiteral(_)
                 | Type::NumberLiteral(_)
+                | Type::BigIntLiteral(_)
                 | Type::BooleanLiteral(_)
                 | Type::Undefined
                 | Type::Null => object,

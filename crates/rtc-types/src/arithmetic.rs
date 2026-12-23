@@ -7,6 +7,7 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::{Checker, offset};
 use crate::intern::{Type, TypeId, well_known};
+use crate::native_values::BIGINT_MIX;
 
 /// An operand: its type, without `null` and `undefined`, and where it is written.
 #[derive(Clone, Copy)]
@@ -79,7 +80,7 @@ impl Checker {
             }
             fits
         });
-        let bigint = [left.ty, right.ty].map(|ty| self.may_be_bigint(ty));
+        let bigint = [left.ty, right.ty].map(|ty| self.holds(ty, Kind::BigInt, true));
         if unchecked(left.ty) && unchecked(right.ty) {
             return well_known::ERROR;
         }
@@ -89,14 +90,15 @@ impl Checker {
         if unchecked(left.ty) || unchecked(right.ty) {
             return well_known::ERROR;
         }
-        if self.is_kind(left.ty, Kind::BigInt)
-            && self.is_kind(right.ty, Kind::BigInt)
-            && operation.op != BinaryOp::ZeroFillRShift
-        {
+        let both = self.is_kind(left.ty, Kind::BigInt) && self.is_kind(right.ty, Kind::BigInt);
+        if both && operation.op != BinaryOp::ZeroFillRShift {
             return well_known::BIGINT;
         }
-        self.report_operands(operation, left.ty, right.ty);
-        well_known::ERROR
+        // Two values of one kind that the operator does not take are shown as they are.
+        let shown = |c: &mut Self, ty: TypeId| if both { ty } else { c.types.widen(ty) };
+        let (left, right) = (shown(self, left.ty), shown(self, right.ty));
+        self.report_operands(operation, left, right);
+        if both { well_known::BIGINT } else { well_known::ERROR }
     }
 
     /// `left + right`: two numbers, two bigints, or a string with anything.
@@ -130,11 +132,17 @@ impl Checker {
     fn report_operands(&mut self, operation: Operation, left: TypeId, right: TypeId) {
         let (a, b) = (self.types.display(left), self.types.display(right));
         let message = format!("Operator '{}' cannot be applied to types '{a}' and '{b}'.", written(operation));
-        self.report_official(2365, operation.at, message);
+        let mixes = |c: &Self, big: TypeId, number: TypeId| {
+            c.holds(big, Kind::BigInt, true) && c.holds(number, Kind::Number, true)
+        };
+        let is_mix = mixes(self, left, right) || mixes(self, right, left);
+        let code = if is_mix { BIGINT_MIX } else { crate::codes::for_official(2365) };
+        self.report_numbered(code, 2365, operation.at, message);
     }
 
     /// The operand of `++` or `--`, which gives a number or a bigint: TS2356 for any other.
     pub(crate) fn stepped(&mut self, operand: Operand) -> TypeId {
+        let given = operand.ty;
         let operand = Operand { ty: self.read_as(operand.ty), ..operand };
         if let Some(native) = self.native_unary(None, operand.ty) {
             return native;
@@ -144,7 +152,26 @@ impl Checker {
             let message = "An arithmetic operand must be of type 'any', 'number', 'bigint' or an enum type.".to_owned();
             self.report_official(2356, operand.at, message);
         }
-        if !unchecked && self.is_kind(operand.ty, Kind::BigInt) { well_known::BIGINT } else { well_known::NUMBER }
+        self.signed(given)
+    }
+
+    /// What `-`, `~`, `++` and `--` give for a value of type `ty`: a `bigint` for one, and either for one that may be
+    /// either. The official compiler does not look at the constraint of a type parameter, which gives a `number`.
+    pub(crate) fn signed(&mut self, ty: TypeId) -> TypeId {
+        match (self.holds(ty, Kind::BigInt, false), self.holds(ty, Kind::Number, false)) {
+            (false, _) => well_known::NUMBER,
+            (true, false) => well_known::BIGINT,
+            (true, true) => self.types.union(&[well_known::NUMBER, well_known::BIGINT]),
+        }
+    }
+
+    /// TS2736 for `+` before a value that may be a `bigint`, which has no conversion to a number.
+    pub(crate) fn check_plus(&mut self, ty: TypeId, at: Span) {
+        if self.holds(ty, Kind::BigInt, true) {
+            let wide = self.types.widen(ty);
+            let message = format!("Operator '+' cannot be applied to type '{}'.", self.types.display(wide));
+            self.report_official(2736, at, message);
+        }
     }
 
     /// Whether arithmetic takes a value of type `ty`.
@@ -157,7 +184,7 @@ impl Checker {
     fn is_kind(&self, ty: TypeId, kind: Kind) -> bool {
         self.types.members(ty).into_iter().all(|member| match self.types.get(member) {
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) => kind == Kind::Number,
-            Type::BigInt => kind == Kind::BigInt,
+            Type::BigInt | Type::BigIntLiteral(_) => kind == Kind::BigInt,
             Type::String | Type::Template { .. } | Type::StringLiteral(_) => kind == Kind::Text,
             Type::Boolean | Type::BooleanLiteral(_) => kind == Kind::Boolean,
             Type::EnumMember { value, .. } => *value != member && self.is_kind(*value, kind),
@@ -171,9 +198,21 @@ impl Checker {
         })
     }
 
-    /// Whether some value of type `ty` is a bigint.
-    fn may_be_bigint(&self, ty: TypeId) -> bool {
-        self.types.members(ty).into_iter().any(|m| m != well_known::NEVER && self.is_kind(m, Kind::BigInt))
+    /// Whether some value of type `ty` is of kind `kind`; a type parameter counts as its constraint when `open`.
+    fn holds(&self, ty: TypeId, kind: Kind, open: bool) -> bool {
+        self.types.members(ty).into_iter().any(|member| match self.types.get(member) {
+            Type::Never => false,
+            Type::Intersection(parts) => parts.iter().any(|part| self.holds(*part, kind, open)),
+            Type::Param(param) => {
+                let bound = self.types.constraint(*param).filter(|bound| open && *bound != member);
+                bound.is_some_and(|bound| self.holds(bound, kind, open))
+            }
+            Type::Utility { .. } => {
+                let read = self.types.bounds(member).map(|bounds| bounds.read);
+                read.is_some_and(|read| open && read != member && self.holds(read, kind, open))
+            }
+            _ => self.is_kind(member, kind),
+        })
     }
 
     /// Where `operator` is written between two operands.

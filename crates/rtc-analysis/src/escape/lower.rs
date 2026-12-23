@@ -622,7 +622,7 @@ impl<'p> Lower<'_, 'p> {
                 {
                     self.convert(value, self.type_of(&unary.arg));
                 }
-                let big = unary.op == UnaryOp::Minus && self.type_of(expr) == Some(well_known::BIGINT);
+                let big = matches!(unary.op, UnaryOp::Minus | UnaryOp::Tilde) && self.may_be_big(expr);
                 big.then(|| self.site(self.node(expr), AllocationKind::Native))
             }
             Expr::Update(update) => {
@@ -705,6 +705,13 @@ impl<'p> Lower<'_, 'p> {
             texts.push(value.map(|value| self.convert(value, ty)));
         }
         texts
+    }
+
+    /// Whether `expr` may give a `bigint`.
+    fn may_be_big(&self, expr: &Expr) -> bool {
+        let types = &self.model.program.types;
+        let is_big = |member: &TypeId| matches!(types.get(*member), Type::BigInt | Type::BigIntLiteral(_));
+        self.type_of(expr).is_some_and(|ty| types.members(ty).iter().any(is_big))
     }
 
     fn binary(&mut self, expr: &'p Expr, binary: &'p rtc_swc::ast::BinExpr) -> Option<Var> {

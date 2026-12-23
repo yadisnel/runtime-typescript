@@ -131,7 +131,7 @@ impl Repr {
                 Native::U64 => Repr::U64,
                 Native::F32 => Repr::F32,
             },
-            Type::BigInt => Repr::BigInt,
+            Type::BigInt | Type::BigIntLiteral(_) => Repr::BigInt,
             Type::EnumMember { value, .. } => Self::of(types, *value),
             Type::Intersection(parts) => {
                 let known = parts.iter().map(|part| Self::of(types, *part)).filter(|repr| *repr != Repr::Any);

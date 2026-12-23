@@ -300,6 +300,7 @@ impl FunctionCx<'_, '_> {
         match self.cx.structure(ty) {
             Checked::StringLiteral(text) => Some(self.string(&text)),
             Checked::NumberLiteral(bits) => Some(self.number(f64::from_bits(bits))),
+            Checked::BigIntLiteral(digits) => Some(self.body.emit(Op::Bigconst(digits), Type::BigInt)),
             Checked::BooleanLiteral(value) => Some(self.boolean(value)),
             Checked::EnumMember { value, .. } => self.literal_value(value),
             _ => None,

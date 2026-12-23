@@ -975,7 +975,7 @@ impl Checker {
                 TsLit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
                 TsLit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
                 TsLit::Tpl(template) => self.template_type(template),
-                TsLit::BigInt(_) => well_known::BIGINT,
+                TsLit::BigInt(n) => self.types.big_literal(n, false),
             },
             // `unique symbol` is a `symbol` of its own; rt reads it as `symbol`.
             TsType::TsTypeOperator(operator) if operator.op == TsTypeOperatorOp::Unique => well_known::SYMBOL,
@@ -1185,6 +1185,11 @@ impl Checker {
         p: &rtc_swc::ast::TsPropertySignature,
         signatures: &mut Vec<(Property, Span)>,
     ) -> Option<Property> {
+        if let Expr::Lit(Lit::BigInt(name)) = p.key.as_ref()
+            && !p.computed
+        {
+            self.report_big_name(name.span);
+        }
         if p.type_ann.is_none()
             && let Some((name, at)) = self.signature_name(&p.key, p.computed)
         {

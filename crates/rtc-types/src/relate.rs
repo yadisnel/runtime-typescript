@@ -767,8 +767,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         }
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => return crate::builtins::number_member(types, name),
         Type::Boolean | Type::BooleanLiteral(_) => return crate::builtins::boolean_member(types, name),
-        Type::BigInt if name != "[Symbol.toStringTag]" => return crate::builtins::bigint_member(types, name),
-        Type::BigInt => return Some(types.intern(Type::StringLiteral("BigInt".to_owned()))),
+        Type::BigInt | Type::BigIntLiteral(_) => return bigint_member(types, name),
         Type::Symbol => return symbol_member(types, name),
         _ => {}
     }
@@ -788,6 +787,14 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     }
     // Every value has the members of `Object`.
     crate::builtins::object_member(types, name)
+}
+
+/// The type of the member `name` of a `bigint`.
+fn bigint_member(types: &mut Interner, name: &str) -> Option<TypeId> {
+    if name == "[Symbol.toStringTag]" {
+        return Some(types.intern(Type::StringLiteral("BigInt".to_owned())));
+    }
+    crate::builtins::bigint_member(types, name)
 }
 
 /// The type of a function without parameters that returns `result`.
@@ -826,6 +833,7 @@ fn fits_by_kind(from: &Type, to: &Type) -> bool {
             | (Type::Undefined, Type::Void)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::NumberLiteral(_), Type::Number)
+            | (Type::BigIntLiteral(_), Type::BigInt)
             | (Type::StringLiteral(_) | Type::Template { .. }, Type::String)
             | (Type::Object { .. } | Type::Array { .. } | Type::Tuple { .. } | Type::Class(_), Type::NonPrimitive)
     )
@@ -844,6 +852,7 @@ fn has_apparent_members(ty: &Type) -> bool {
             | Type::Boolean
             | Type::BooleanLiteral(_)
             | Type::BigInt
+            | Type::BigIntLiteral(_)
             | Type::Symbol
             | Type::Array { .. }
             | Type::Tuple { .. }

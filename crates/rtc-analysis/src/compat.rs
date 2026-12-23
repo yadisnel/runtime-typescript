@@ -281,7 +281,7 @@ fn kind(types: &Interner, part: TypeId) -> Kinds {
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => NUMBER,
         Type::String | Type::Template { .. } | Type::StringLiteral(_) => STRING,
         Type::Boolean | Type::BooleanLiteral(_) => BOOLEAN,
-        Type::BigInt => BIGINT,
+        Type::BigInt | Type::BigIntLiteral(_) => BIGINT,
         Type::Symbol => SYMBOL,
         Type::EnumMember { value, .. } => kind(types, *value),
         Type::Object { calls, .. } if !calls.is_empty() => FUNCTION,
