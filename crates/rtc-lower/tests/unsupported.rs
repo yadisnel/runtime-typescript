@@ -31,7 +31,6 @@ fn assert_reasons(cases: &[(&str, &str, &str)]) {
 #[test]
 fn a_construct_without_a_rule_is_named() {
     let cases = [
-        ("a: number[]", "a.toLocaleString();", "the method `toLocaleString` of an array"),
         (
             "a: { n: number }",
             "const o = { n: 1 }; const b: { n: number | string } = o; b.n = \"x\";",
@@ -60,7 +59,6 @@ fn a_construct_without_a_rule_is_named() {
             "a class without this static method as its receiver",
         ),
         ("n: number", "enum E { A = 0 / 0 } E[n];", "the names of an enum with a `NaN`"),
-        ("s: string", "s.localeCompare(s);", "this member of a string"),
         ("", "/a/;", "this kind of literal"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function as a value"),

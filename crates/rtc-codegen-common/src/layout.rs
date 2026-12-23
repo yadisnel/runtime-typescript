@@ -91,6 +91,7 @@ pub fn repr(module: &Module, ty: &Type) -> Option<Repr> {
         Type::F32 => Repr::F32,
         Type::F64 => Repr::F64,
         Type::BigInt => Repr::BigInt,
+        Type::Decimal => Repr::Decimal,
         Type::Closure(_) => Repr::Closure,
         Type::Void => return None,
         Type::Union(id) => {

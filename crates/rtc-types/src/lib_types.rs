@@ -376,6 +376,20 @@ impl Checker {
         (!found.is_empty()).then(|| self.types.union(&found))
     }
 
+    /// What the caller of a generator expression sends to it where its context expects it to return `expected`: of a union,
+    /// the one member that is a generator tells.
+    pub(crate) fn expected_sent(&mut self, kind: FunctionKind, expected: TypeId) -> Option<TypeId> {
+        if !kind.is_generator {
+            return None;
+        }
+        let name = if kind.is_async { "AsyncGenerator" } else { "Generator" };
+        let members = self.types.members(expected);
+        let found: Vec<TypeId> =
+            members.into_iter().filter_map(|member| self.library_argument(member, &[name], 2)).collect();
+        let [sent] = found.as_slice() else { return None };
+        (!matches!(*sent, well_known::ERROR | well_known::UNKNOWN)).then_some(*sent)
+    }
+
     /// What a function expression of `kind` returns where its context expects it to return `expected`, in the same way.
     pub(crate) fn expected_return(&mut self, kind: FunctionKind, expected: TypeId) -> Option<TypeId> {
         let is_known = |ty: &TypeId| !matches!(*ty, well_known::ERROR | well_known::VOID);
@@ -387,16 +401,23 @@ impl Checker {
         (!found.is_empty()).then(|| self.types.union(&found))
     }
 
-    /// The type a function of `kind` returns from what its body returns and yields, without an annotation.
-    pub(crate) fn inferred_return(&mut self, kind: FunctionKind, returned: TypeId, yielded: TypeId) -> TypeId {
+    /// The type a function of `kind` returns from what its body returns and yields, and what its context says it is sent,
+    /// without an annotation.
+    pub(crate) fn inferred_return(
+        &mut self,
+        kind: FunctionKind,
+        returned: TypeId,
+        (yielded, sent): (TypeId, Option<TypeId>),
+    ) -> TypeId {
+        let sent = sent.unwrap_or(well_known::UNKNOWN);
         match (kind.is_async, kind.is_generator) {
             (false, false) => returned,
             (true, false) => {
                 let inner = self.awaited(returned);
                 self.library_instance("Promise", vec![inner])
             }
-            (false, true) => self.library_instance("Generator", vec![yielded, returned, well_known::UNKNOWN]),
-            (true, true) => self.library_instance("AsyncGenerator", vec![yielded, returned, well_known::UNKNOWN]),
+            (false, true) => self.library_instance("Generator", vec![yielded, returned, sent]),
+            (true, true) => self.library_instance("AsyncGenerator", vec![yielded, returned, sent]),
         }
     }
 
@@ -412,6 +433,17 @@ impl Checker {
         (!contexts.is_empty()).then(|| self.types.union(&contexts))
     }
 
+    /// A `yield` without a value at `at`, in a generator that yields `target`: it yields `undefined`.
+    fn bare_yield(&mut self, at: rtc_swc::common::Span, target: Option<TypeId>) -> TypeId {
+        if let Some(target) = target
+            && !self.assignable(well_known::UNDEFINED, target)
+        {
+            let message = self.not_assignable(well_known::UNDEFINED, target, false);
+            self.report(crate::codes::NOT_ASSIGNABLE, at, message);
+        }
+        well_known::UNDEFINED
+    }
+
     /// `yield value`: the value against what the generator yields (TS2322 at it), recorded for an inferred
     /// generator type; its own value is what the caller sends back, the declared generator's third argument (the
     /// error type without one). `yield* source`: what the source yields against the same, and its value what a
@@ -420,7 +452,8 @@ impl Checker {
         let (kind, declared) = self.returns.last().map_or((FunctionKind::default(), None), |r| (r.kind, r.declared));
         // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057); the
         // value of `yield*` is what the source returns.
-        if context.is_none() && declared.is_none() && !value.delegate {
+        let expected_sent = self.returns.last().and_then(|r| r.expected_sent);
+        if context.is_none() && declared.is_none() && expected_sent.is_none() && !value.delegate {
             let message = "'yield' expression implicitly results in an 'any' type because its containing generator lacks a return-type annotation.";
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }
@@ -428,7 +461,7 @@ impl Checker {
         let expected = target.or_else(|| self.returns.last().and_then(|r| r.expected_yield));
         // The value of `yield` is what the caller sends back: the declared generator's third argument.
         let sent = declared.and_then(|d| self.library_argument(d, &["Generator", "AsyncGenerator"], 2));
-        let mut result = sent.unwrap_or(well_known::ERROR);
+        let mut result = sent.or(expected_sent).unwrap_or(well_known::ERROR);
         let ty = match (&value.arg, target) {
             (Some(arg), Some(target)) if !value.delegate => {
                 self.check_given(arg, target, arg.span(), kind.is_async.then_some(Awaiting::Yielded))
@@ -457,17 +490,11 @@ impl Checker {
                 if kept { ty } else { self.types.widen(ty) }
             }
             // A bare `yield` yields `undefined`, which the generator's yield type must take.
-            (None, target) => {
-                if let Some(target) = target
-                    && !self.assignable(well_known::UNDEFINED, target)
-                {
-                    let message = self.not_assignable(well_known::UNDEFINED, target, false);
-                    self.report(crate::codes::NOT_ASSIGNABLE, value.span, message);
-                }
-                well_known::UNDEFINED
-            }
+            (None, target) => self.bare_yield(value.span, target),
         };
+        let asked = context.filter(|ty| *ty != well_known::ERROR && !value.delegate);
         if let Some(context) = self.returns.last_mut() {
+            context.asked.extend(asked);
             context.yielded.push(ty);
         }
         result

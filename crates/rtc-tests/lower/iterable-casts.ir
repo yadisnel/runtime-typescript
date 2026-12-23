@@ -16,6 +16,7 @@ union 5 = struct<4> | struct<5>
 union 6 = f64 | str
 union 7 = str | null
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
@@ -209,27 +210,54 @@ block0:
 fn @main.ts#cast(v0: union<4>) -> f64 span(main.ts:26:1) {
     local value v0
 block0:
-    v1 = union_payload v0, 0 span(27:16)
-    v2 = instance_of v1, struct<4> span(27:10)
-    branch v2, block2, block3
-block1(v3: struct<0>):
-    v4 = call @main.ts#count(v3)
-    return v4 span(27:3)
+    v1 = union_tag v0 span(27:16)
+    switch v1, block2 [0: block1]
+block1:
+    v2 = union_payload v0, 0
+    v3 = iconst.i1 1
+    branch v3, block5, block6
 block2:
-    v5 = load_field v1, 0 span(27:10)
-    v6 = make_closure @main.ts#@length.@iterable.f64
-    v7 = make_closure @"main.ts#@element.@iterable.f64.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|symbol|null|undefined)"
-    v8 = make_union 1, 0, v5
-    v9 = cast.ptr v1
-    v10 = alloc_beside struct<0>, v1
-    store_field.barrier v10, 0, v8
-    store_field.barrier v10, 1, v9
-    store_field.barrier v10, 2, v6
-    store_field.barrier v10, 3, v7
-    jump block1(v10)
-block3:
-    v11 = cast.struct<0> v1
-    jump block1(v11)
+    v4 = union_payload v0, 1
+    v5 = iconst.i1 0
+    jump block7(v5)
+block3(v6: i1):
+    branch v6, block9, block8
+block4(v7: i1):
+    jump block3(v7)
+block5:
+    v8 = iconst.i1 1
+    jump block4(v8)
+block6:
+    v9 = iconst.i1 0
+    jump block4(v9)
+block7(v10: i1):
+    jump block3(v10)
+block8:
+    v11 = strconst "Iterable<number, any, any>"
+    call_runtime rt_cast_fail(v11)
+    unreachable
+block9:
+    v12 = union_payload v0, 0
+    v13 = instance_of v12, struct<4> span(27:10)
+    branch v13, block11, block12
+block10(v14: struct<0>):
+    v15 = call @main.ts#count(v14)
+    return v15 span(27:3)
+block11:
+    v16 = load_field v12, 0 span(27:10)
+    v17 = make_closure @main.ts#@length.@iterable.f64
+    v18 = make_closure @"main.ts#@element.@iterable.f64.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|symbol|null|undefined)"
+    v19 = make_union 1, 0, v16
+    v20 = cast.ptr v12
+    v21 = alloc_beside struct<0>, v12
+    store_field.barrier v21, 0, v19
+    store_field.barrier v21, 1, v20
+    store_field.barrier v21, 2, v17
+    store_field.barrier v21, 3, v18
+    jump block10(v21)
+block12:
+    v22 = cast.struct<0> v12
+    jump block10(v22)
 }
 
 fn @main.ts#kind(v0: union<0>) -> str span(main.ts:30:1) {

@@ -167,7 +167,7 @@ struct NodeKey {
 }
 
 /// What the checker records while it checks.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Tables {
     expr_types: HashMap<NodeKey, TypeId>,
     references: HashMap<(usize, Span), SymbolId>,
@@ -201,7 +201,7 @@ pub(crate) struct Tables {
 }
 
 /// An entry of [`Tables`] before a declaration checked out of its turn replaced it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum Replaced {
     Expression(NodeKey, TypeId),
     Reference((usize, Span), SymbolId),

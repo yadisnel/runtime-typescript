@@ -55,5 +55,7 @@ export interface Ok<T> extends ResultMethods<T, never> { readonly ok: true; read
 export interface Err<E> extends ResultMethods<never, E> { readonly ok: false; readonly error: E }
 export interface Some<T> extends OptionMethods<T> { readonly some: true; readonly value: T }
 export interface None extends OptionMethods<never> { readonly some: false }
-type OkTypes<T extends readonly Result<unknown, unknown>[]> = { [K in keyof T]: T[K] extends Ok<infer V> ? V : never };
-type ErrTypes<T extends readonly Result<unknown, unknown>[]> = T[number] extends Result<unknown, infer E> ? E : never;
+type OkType<R> = R extends Ok<infer V> ? V : never;
+type ErrType<R> = R extends Err<infer E> ? E : never;
+type OkTypes<T extends readonly Result<unknown, unknown>[]> = { [K in keyof T]: OkType<T[K]> };
+type ErrTypes<T extends readonly Result<unknown, unknown>[]> = ErrType<T[number]>;

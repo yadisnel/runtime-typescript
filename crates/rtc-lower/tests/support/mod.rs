@@ -205,6 +205,11 @@ fn unsigned(value: i64, bits: u32) -> i128 {
     i128::from(value) & ((1 << bits) - 1)
 }
 
+/// The low `bits` of `value`, the rest 0.
+fn wrapped_bits(value: i64, bits: u32) -> u64 {
+    value.cast_unsigned() & (u64::MAX >> (u64::BITS - bits))
+}
+
 /// The integer of `bits` with a sign that has the low bits of `value`.
 fn wrapped(value: i128, bits: u32) -> i64 {
     let low = value & ((1 << bits) - 1);
@@ -350,6 +355,7 @@ impl Frame<'_, '_> {
             Op::Bigconst(digits) => Data::Int(digits.parse().expect("an integer")),
             Op::Null | Op::Undefined | Op::Breakpoint | Op::PreemptCheck => Data::Unit,
             Op::Int { op, overflow, unsigned, args } => self.arithmetic(*op, *overflow, *unsigned, *args)?,
+            Op::IntOrNull { union, op, unsigned, args } => self.or_null(*union, *op, *unsigned, *args),
             Op::Binary { op, args } => self.binary(*op, *args),
             Op::Unary { op, arg } => self.unary(*op, *arg),
             Op::Convert { op, ty, arg } => self.converted(*op, ty, *arg),
@@ -382,6 +388,21 @@ impl Frame<'_, '_> {
             (UnaryOp::Fwhole, Data::Float(value)) => Data::Float(value.trunc()),
             (UnaryOp::Bnot, Data::Int(value)) if *self.ty(arg) == Type::I1 => Data::Int(1 - value),
             (UnaryOp::Bnot, Data::Int(value)) => Data::Int(!value),
+            (UnaryOp::Popcnt, Data::Int(value)) => {
+                Data::Int(i64::from(wrapped_bits(value, self.bits(arg)).count_ones()))
+            }
+            (UnaryOp::Clz, Data::Int(value)) => {
+                let bits = self.bits(arg);
+                Data::Int(i64::from(wrapped_bits(value, bits).leading_zeros() + bits - u64::BITS))
+            }
+            (UnaryOp::Ctz, Data::Int(value)) => {
+                let bits = self.bits(arg);
+                Data::Int(i64::from(wrapped_bits(value, bits).trailing_zeros().min(bits)))
+            }
+            (UnaryOp::Bswap, Data::Int(value)) => {
+                let bits = self.bits(arg);
+                Data::Int(wrapped(i128::from(value.swap_bytes().cast_unsigned() >> (i64::BITS - bits)), bits))
+            }
             (UnaryOp::ArrayLen, Data::Array(items)) => Data::Int(int_of(items.borrow().len())),
             (UnaryOp::UnionTag, Data::Union(tag, _)) => Data::Int(i64::from(tag)),
             (UnaryOp::PromiseState, Data::Promise(promise)) => Data::Int(match promise.borrow().settled {
@@ -427,6 +448,14 @@ impl Frame<'_, '_> {
             return Err(failure("ERR_INT_OVERFLOW", String::new()));
         }
         Ok(Data::Int(out))
+    }
+
+    fn or_null(&self, union: u32, op: IntOp, is_unsigned: bool, args: [Value; 2]) -> Data {
+        let members = &self.machine.program.modules[self.module].unions[union as usize];
+        let place = |is_null: bool| members.iter().position(|ty| (*ty == Type::Null) == is_null).expect("a member");
+        let result = self.arithmetic(op, Overflow::Checked, is_unsigned, args);
+        let (is_null, data) = result.map_or((true, Data::Unit), |data| (false, data));
+        Data::Union(u32::try_from(place(is_null)).expect("a member"), Box::new(data))
     }
 
     fn converted(&self, op: ConvertOp, ty: &Type, arg: Value) -> Data {
@@ -488,6 +517,10 @@ impl Frame<'_, '_> {
                     BinaryOp::Ishl => wrapped(i128::from(a) << count, bits),
                     BinaryOp::Sshr => a >> count,
                     BinaryOp::Ushr => wrapped(unsigned(a, bits) >> count, bits),
+                    BinaryOp::Rotl => {
+                        let a = unsigned(a, bits);
+                        wrapped((a << count) | (a >> (i128::from(bits) - count)), bits)
+                    }
                     op => panic!("{op:?}"),
                 })
             }

@@ -16,6 +16,20 @@ const VALUE: i64 = 0;
 const IS_NULL: i64 = 1;
 const IS_UNDEFINED: i64 = 2;
 
+/// The scalars of an optional value that is `null` when `is_null`, a flag of 8 bits, is [`IS_NULL`].
+pub fn null_when(is_null: ir::Value, value: ir::Value) -> Parts {
+    vec![is_null, value]
+}
+
+/// The tag of an optional value that is a `member`.
+fn tag_of(member: &Type) -> i64 {
+    match member {
+        Type::Null => IS_NULL,
+        Type::Undefined => IS_UNDEFINED,
+        _ => VALUE,
+    }
+}
+
 /// The name, after `rt.type.`, of the entry with the ids of every promise.
 pub(crate) const ANY_PROMISE: &str = "promise";
 
@@ -51,12 +65,7 @@ impl<'m> FunctionCx<'_, 'm> {
         let parts = self.parts(value);
         match &layout.repr {
             Some(Repr::Optional(_)) => {
-                let tag = match member {
-                    Type::Null => IS_NULL,
-                    Type::Undefined => IS_UNDEFINED,
-                    _ => VALUE,
-                };
-                let tag = self.int(types::I8, tag);
+                let tag = self.int(types::I8, tag_of(member));
                 let value = if is_unit(member) { self.zeros(&layout.parts[1..]) } else { parts };
                 Ok([tag].into_iter().chain(value).collect())
             }
@@ -104,12 +113,28 @@ impl<'m> FunctionCx<'_, 'm> {
                 for (tag, unit) in [(IS_NULL, Type::Null), (IS_UNDEFINED, Type::Undefined)] {
                     index = self.choose_unit(&all, &unit, (parts[0], tag), index);
                 }
+                let tags = members.iter().map(tag_of).collect();
+                self.optional_tags.insert(index, (parts[0], tags));
                 Ok(index)
             }
             Repr::Union(reprs) => self.general_tag(&all, reprs, &parts),
             Repr::Pointer => self.pointer_tag(&all, parts[0]),
             _ => Ok(self.int(types::I32, 0)),
         }
+    }
+
+    /// Whether `index`, from [`Self::union_tag`], is `member`, a constant, when it is that of an optional value: a test
+    /// of its tag, which is the answer itself when the value is `null` or not.
+    pub fn optional_test(&mut self, index: ir::Value, member: ir::Value) -> Option<ir::Value> {
+        let (held, tags) = self.optional_tags.get(&index)?;
+        let inst = self.b.func.dfg.value_def(member).inst()?;
+        let ir::InstructionData::UnaryImm { imm, .. } = self.b.func.dfg.insts[inst] else { return None };
+        let tag = *tags.get(usize::try_from(imm.bits()).ok()?)?;
+        if tag == IS_NULL && !tags.contains(&IS_UNDEFINED) {
+            return Some(*held);
+        }
+        let held = *held;
+        Some(self.b.ins().icmp_imm_u(IntCC::Equal, held, tag))
     }
 
     /// The index of `unit` when `held` is the value that stands for it, and else `index`.

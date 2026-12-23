@@ -127,7 +127,18 @@ pub unsafe extern "C" fn rt_bigint_to_number(a: u64) -> f64 {
     unsafe { bigint::to_number(a) }
 }
 
-pub(crate) fn bigint_entry_points() -> [EntryPoint; 8] {
+/// The low 64 bits of `a` in two's complement.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_bigint_low(a: u64) -> i64 {
+    // SAFETY: the contract of this function.
+    unsafe { bigint::read(a) }.as_i64_wrapping()
+}
+
+pub(crate) fn bigint_entry_points() -> [EntryPoint; 9] {
     named![
         rt_bigint_binary,
         rt_bigint_unary,
@@ -135,6 +146,7 @@ pub(crate) fn bigint_entry_points() -> [EntryPoint; 8] {
         rt_bigint_compare_number,
         rt_bigint_from_number,
         rt_bigint_from_string,
+        rt_bigint_low,
         rt_bigint_to_number,
         rt_bigint_to_string
     ]

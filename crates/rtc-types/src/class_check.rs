@@ -64,6 +64,7 @@ impl Checker {
         self.check_class_heritage(id, class, name_span);
         self.check_null_base(id, class, name_span);
         self.check_decorators(id, class);
+        let around = self.enter_field_class();
         self.class_stack.push(id);
         let computed_name_of = self.computed_name_of.take();
         self.check_duplicate_members(&class.body);
@@ -76,6 +77,7 @@ impl Checker {
         }
         self.computed_name_of = computed_name_of;
         self.class_stack.pop();
+        self.leave_field_class(around);
         // Once more with what the bodies of the members without a return type give; an error found twice counts once.
         self.check_class_heritage(id, class, name_span);
         if !class.is_abstract {
@@ -128,12 +130,16 @@ impl Checker {
             }
             self.restore_assigned_now(&assigned);
             self.check_index_name(ty, computed.span);
+            let is_static = matches!(member, ClassMember::ClassProp(p) if p.is_static)
+                || matches!(member, ClassMember::Method(m) if m.is_static);
+            if ty == well_known::STRING && !is_static && is_entity_name(&computed.expr) {
+                self.declared.text_named.insert(id);
+            }
             // A field's computed name is a name (`k`, `Symbol.iterator`), which the official compiler binds late, or
-            // an expression of a literal type; any other is TS1166.
-            let reads_this = matches!(computed.expr.as_ref(), Expr::Member(m) if matches!(*m.obj, Expr::This(_)));
+            // a literal; any other is TS1166, whatever its type.
             let literal = is_entity_name(&computed.expr)
-                || !reads_this
-                    && matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
+                || matches!(computed.expr.as_ref(), Expr::Lit(_) | Expr::Unary(_))
+                || crate::classes::template_text(&computed.expr).is_some();
             if matches!(member, ClassMember::ClassProp(_)) && !literal {
                 let message = "A computed property name in a class property declaration must have a simple literal type or a 'unique symbol' type.";
                 self.report_official(1166, computed.span, message.to_owned());
@@ -575,7 +581,13 @@ impl Checker {
         {
             self.check_accessor_override(id, &name, prop.key.span());
         }
-        let Some(value) = &prop.value else { return };
+        let Some(value) = &prop.value else {
+            // What its annotation says is read again now that the class has all its members.
+            if let Some(annotation) = &prop.type_ann {
+                self.resolve(&annotation.type_ann);
+            }
+            return;
+        };
         self.uninitialized_fields = if prop.is_static {
             statics_not_yet_initialized(prop.span.lo, body)
         } else {
@@ -595,6 +607,7 @@ impl Checker {
         if !is_static {
             self.declared.field_scopes.push(self.scopes.len() + 1);
         }
+        let around = if is_static { None } else { Some(std::mem::take(&mut self.declared.members.fields_around)) };
         self.declared.members.field_frames.push((self.scopes.len(), self.narrowing.len()));
         if is_static {
             check(self);
@@ -602,9 +615,31 @@ impl Checker {
             self.while_building(check);
         }
         self.declared.members.field_frames.pop();
-        if !is_static {
+        if let Some(around) = around {
             self.declared.field_scopes.pop();
+            self.declared.members.fields_around = around;
         }
+    }
+
+    /// Enters a class written in the value of a field: the fields of the class around it that have no value yet, which it
+    /// gives back for [`Self::leave_field_class`].
+    fn enter_field_class(&mut self) -> Vec<String> {
+        let waiting = std::mem::take(&mut self.uninitialized_fields);
+        let around = self.class_stack.last().map(|id| self.classes[*id as usize].name.clone()).unwrap_or_default();
+        self.declared.members.fields_around.push((around, waiting.clone()));
+        waiting
+    }
+
+    fn leave_field_class(&mut self, waiting: Vec<String>) {
+        self.declared.members.fields_around.pop();
+        self.uninitialized_fields = waiting;
+    }
+
+    /// Whether `object.name` is a static field without a value yet of a class around the one being checked.
+    fn waits_around(&self, object: &Expr, name: &str) -> bool {
+        let Expr::Ident(class) = object else { return false };
+        let waiting = &self.declared.members.fields_around;
+        waiting.iter().any(|(around, fields)| **around == *class.sym && fields.iter().any(|field| field == name))
     }
 
     /// The value of a field against its annotation; the errors name the field at `name`.
@@ -767,10 +802,8 @@ impl Checker {
             Expr::Ident(ident) => class_name.is_some_and(|n| *n == *ident.sym),
             _ => false,
         };
-        if !read {
-            return;
-        }
-        if self.uninitialized_fields.iter().any(|f| *f == *name.sym) {
+        let waits = read && self.uninitialized_fields.iter().any(|f| *f == *name.sym);
+        if waits || self.waits_around(&member.obj, &name.sym) {
             let message = format!("Property '{}' is used before its initialization.", name.sym);
             self.report_official(2729, name.span, message);
         }
@@ -1545,7 +1578,11 @@ impl Checker {
             );
             self.report(codes::PRIVATE, span, message);
         }
-        if itself == object { property.ty } else { self.property(itself, &key).unwrap_or(property.ty) }
+        // A member without a type written has the one its body gives.
+        if itself == object && !self.has_error(property.ty) {
+            return property.ty;
+        }
+        self.property(itself, &key).unwrap_or(property.ty)
     }
 
     /// The private member `key` of an instance of a class that extends one around the point being checked: a private
@@ -2010,7 +2047,7 @@ fn loop_body(stmt: &Stmt) -> Option<&Stmt> {
 }
 
 /// Whether `expr` is a name or a chain of property reads on one (`a`, `a.b.c`).
-fn is_entity_name(expr: &Expr) -> bool {
+pub(crate) fn is_entity_name(expr: &Expr) -> bool {
     match expr {
         Expr::Ident(_) => true,
         Expr::Member(member) => matches!(member.prop, MemberProp::Ident(_)) && is_entity_name(&member.obj),

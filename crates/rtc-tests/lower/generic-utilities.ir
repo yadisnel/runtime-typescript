@@ -385,7 +385,7 @@ block1(v4: f64, v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = strconst "id" span(30:31)
+    v9 = strconst "name" span(30:31)
     v10 = streq v8, v9
     branch v10, block8, block9
 block3:
@@ -406,94 +406,94 @@ block8:
     v16 = instance_of v1, struct<0> span(30:31)
     branch v16, block11, block12
 block9:
-    v17 = strconst "name"
+    v17 = strconst "id"
     v18 = streq v8, v17
-    branch v18, block23, block24
-block10(v19: f64):
-    jump block22
+    branch v18, block22, block23
+block10(v19: str):
+    jump block21
 block11:
     v20 = cast.struct<0> v1
-    v21 = load_field v20, 0
+    v21 = load_field v20, 1
     jump block10(v21)
 block12:
     v22 = instance_of v1, struct<1>
     branch v22, block13, block14
 block13:
     v23 = cast.struct<1> v1
-    v24 = load_field v23, 0
+    v24 = load_field v23, 1
     jump block10(v24)
 block14:
     v25 = instance_of v1, struct<2>
     branch v25, block15, block16
 block15:
     v26 = cast.struct<2> v1
-    v27 = load_field v26, 0
+    v27 = load_field v26, 1
     jump block10(v27)
 block16:
     v28 = instance_of v1, struct<3>
     branch v28, block17, block18
 block17:
     v29 = cast.struct<3> v1
-    v30 = has_field v29, 0
-    branch v30, block20, block21
+    v30 = load_field v29, 1
+    v31 = union_tag v30
+    v32 = iconst.i32 1
+    v33 = icmp.eq v31, v32
+    branch v33, block19, block20
 block18:
     unreachable
-block19(v31: f64):
-    jump block10(v31)
+block19:
+    v34 = strconst "string"
+    call_runtime rt_cast_fail(v34)
+    unreachable
 block20:
-    v32 = load_field v29, 0
-    jump block19(v32)
+    v35 = union_payload v30, 0
+    jump block10(v35)
 block21:
-    unreachable
+    v36 = make_union 1, 1, v19
+    jump block46(v36)
 block22:
-    v33 = make_union 1, 0, v19
-    jump block46(v33)
+    v37 = instance_of v1, struct<0>
+    branch v37, block25, block26
 block23:
-    v34 = instance_of v1, struct<0>
-    branch v34, block26, block27
-block24:
     jump block37
-block25(v35: str):
+block24(v38: f64):
     jump block36
+block25:
+    v39 = cast.struct<0> v1
+    v40 = load_field v39, 0
+    jump block24(v40)
 block26:
-    v36 = cast.struct<0> v1
-    v37 = load_field v36, 1
-    jump block25(v37)
+    v41 = instance_of v1, struct<1>
+    branch v41, block27, block28
 block27:
-    v38 = instance_of v1, struct<1>
-    branch v38, block28, block29
+    v42 = cast.struct<1> v1
+    v43 = load_field v42, 0
+    jump block24(v43)
 block28:
-    v39 = cast.struct<1> v1
-    v40 = load_field v39, 1
-    jump block25(v40)
+    v44 = instance_of v1, struct<2>
+    branch v44, block29, block30
 block29:
-    v41 = instance_of v1, struct<2>
-    branch v41, block30, block31
+    v45 = cast.struct<2> v1
+    v46 = load_field v45, 0
+    jump block24(v46)
 block30:
-    v42 = cast.struct<2> v1
-    v43 = load_field v42, 1
-    jump block25(v43)
+    v47 = instance_of v1, struct<3>
+    branch v47, block31, block32
 block31:
-    v44 = instance_of v1, struct<3>
-    branch v44, block32, block33
-block32:
-    v45 = cast.struct<3> v1
-    v46 = load_field v45, 1
-    v47 = union_tag v46
-    v48 = iconst.i32 1
-    v49 = icmp.eq v47, v48
+    v48 = cast.struct<3> v1
+    v49 = has_field v48, 0
     branch v49, block34, block35
-block33:
+block32:
     unreachable
+block33(v50: f64):
+    jump block24(v50)
 block34:
-    v50 = strconst "string"
-    call_runtime rt_cast_fail(v50)
-    unreachable
+    v51 = load_field v48, 0
+    jump block33(v51)
 block35:
-    v51 = union_payload v46, 0
-    jump block25(v51)
+    unreachable
 block36:
-    v52 = make_union 1, 1, v35
+    v52 = make_union 1, 0, v38
     jump block46(v52)
 block37:
     v53 = instance_of v1, struct<0>
@@ -553,13 +553,12 @@ block0:
     v4 = icmp.eq v2, v3
     branch v4, block1, block2
 block1:
-    v5 = make_union 2, 0, v1
-    jump block3(v5)
+    jump block3(v1)
 block2:
-    jump block3(v0)
-block3(v6: union<2>):
-    v7 = union_payload v6, 0 span(35:3)
-    return v7
+    v5 = union_payload v0, 0
+    jump block3(v5)
+block3(v6: str):
+    return v6 span(35:3)
 }
 
 fn @"main.ts#present<number | undefined>"(v0: union<3>, v1: f64) -> f64 span(main.ts:34:1) {
@@ -571,13 +570,12 @@ block0:
     v4 = icmp.eq v2, v3
     branch v4, block1, block2
 block1:
-    v5 = make_union 3, 0, v1
-    jump block3(v5)
+    jump block3(v1)
 block2:
-    jump block3(v0)
-block3(v6: union<3>):
-    v7 = union_payload v6, 0 span(35:3)
-    return v7
+    v5 = union_payload v0, 0
+    jump block3(v5)
+block3(v6: f64):
+    return v6 span(35:3)
 }
 
 fn @"main.ts#fill<User>"(v0: ptr, v1: str) -> str span(main.ts:38:1) {

@@ -127,6 +127,11 @@ impl FunctionCx<'_, '_> {
                 // Nothing calls it: an object whose method this is does not get here.
                 return Ok(f.never(result.clone()));
             }
+            if !overriding.is_empty() && f.moves_other_list((owner, member), values, (result, span))? {
+                let shown = f.cx.instance(owner).name.clone();
+                f.is_no(&shown);
+                return Ok(f.never(result.clone()));
+            }
             let object = f.cast(object, &method.signature.params[0]);
             let args = f.passed_as(values, (method.own_params(), &method.types), span)?;
             let args = [object].into_iter().chain(args).collect();
@@ -158,11 +163,11 @@ impl FunctionCx<'_, '_> {
         Ok(false)
     }
 
-    /// Whether the method of the class `key` takes one of `values`, or gives a `result`, as an array or an `Iterable`
-    /// whose elements are held in another way: `number[]` where the type of the object says `(number | undefined)[]`.
-    /// Neither can be read as the other, so an object of that class does not go on. The same goes for an object of a
-    /// class with other type arguments, whose method takes other numbers, other objects or functions of them, and for one
-    /// whose method gives an object where a promise is asked for.
+    /// Whether an object of the class `key` cannot be the one this call is of. Its method gives no promise where one is
+    /// asked for, or would call one of `values` with what that function never takes. Or it takes one of `values`, or
+    /// gives a `result`, as an array or an `Iterable` whose elements are held in another way: `number[]` where the type
+    /// of the object says `(number | undefined)[]`. Neither can be read as the other. The same goes for an object of a
+    /// class with other type arguments, whose method takes other numbers, other objects or functions of them.
     pub fn moves_other_list(
         &mut self,
         (key, member): (ClassKey, Member<'_>),
@@ -184,8 +189,42 @@ impl FunctionCx<'_, '_> {
             !members.is_empty() && members.iter().all(|member| is_told(member) && !self.cx.fits(member, to))
         };
         let is_other = |from: &Type, to: &Type| is_other(from, to) || is_apart(from, to);
+        // Nor is what is not a promise ever one.
+        if matches!(result, Type::Promise(_)) && !self.cx.members(&method.signature.ret).iter().any(may_be_promise) {
+            return Ok(true);
+        }
+        let calls = |value: &Value, param: &Type| match (self.ty(*value), self.cx.closure_in(param)) {
+            (Type::Closure(given), Some(called)) => {
+                // A method with a parameter of type `never` calls it with nothing: it has no value for it.
+                let is_taken = |a: &Type, b: &Type| *a == Type::Undefined || self.meets(a, b);
+                called.params.iter().zip(&given.params).all(|(a, b)| is_taken(a, b))
+            }
+            _ => true,
+        };
+        if !values.iter().zip(method.own_params()).all(|(value, param)| calls(value, param)) {
+            return Ok(true);
+        }
         let takes = values.iter().zip(method.own_params()).any(|(value, param)| is_other(&self.ty(*value), param));
         Ok(takes || (*result != Type::Undefined && is_other(&method.signature.ret, result)))
+    }
+
+    /// Whether a value of type `from` may be one of type `to`: false for a number and an object, or for an object and a
+    /// tuple.
+    fn meets(&self, from: &Type, to: &Type) -> bool {
+        let family = |ty: &Type| match ty {
+            Type::Closure(_) => Some(Family::Function),
+            Type::Struct(shape) if self.is_tuple(*shape) => Some(Family::Tuple),
+            ty if ty.is_object() => Some(Family::Object),
+            Type::F64 | Type::F32 | Type::I64 | Type::I32 | Type::I16 | Type::I8 => Some(Family::Number),
+            _ => None,
+        };
+        // No tuple is told from the other objects when the program runs.
+        let may_be = |a: &Type, b: &Type| {
+            let is_same = family(a).is_some_and(|found| family(b) == Some(found));
+            self.cx.fits(a, b) || is_same || (family(b) != Some(Family::Tuple) && self.cx.fits(b, a))
+        };
+        let to = self.cx.members(to);
+        self.cx.members(from).iter().any(|a| to.iter().any(|b| may_be(a, b)))
     }
 
     /// The result `value` of a call as a `result`; `undefined` when nothing uses it.
@@ -501,4 +540,18 @@ impl FunctionCx<'_, '_> {
         self.call_runtime("rt_null_assertion_fail", Vec::new());
         self.body.end(Op::Unreachable);
     }
+}
+
+/// Whether a value of type `ty` may be a promise.
+fn may_be_promise(ty: &Type) -> bool {
+    matches!(ty, Type::Promise(_) | Type::Undefined | Type::Void)
+}
+
+/// What a value is, for the types that one representation or another may have.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Family {
+    Function,
+    Tuple,
+    Object,
+    Number,
 }
