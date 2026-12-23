@@ -105,6 +105,38 @@ function caught(): string {
   return `${text} ${inside}`;
 }
 
+// Each loop reads its string, so what it sees has every append made until then.
+function read(): string {
+  const views: string[] = [];
+  let own = "";
+  for (let i = 0; i < 3; i++) {
+    own += i;
+    views.push(own);
+  }
+  let twice = "a";
+  for (let i = 0; i < 3; i++) {
+    twice += twice.length + twice;
+  }
+  let shared = "";
+  const look = (): number => views.push(shared);
+  for (let i = 0; i < 3; i++) {
+    shared += `${i}${look()}`;
+  }
+  let tested = "";
+  while (tested.length < 4) {
+    tested += "ab";
+  }
+  let inner = "";
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      inner += j;
+    }
+    views.push(inner);
+    inner += "/";
+  }
+  return [views.join(), twice, shared, tested, inner].join(" ");
+}
+
 async function waited(): Promise<string> {
   let text = "";
   for (let i = 0; i < 3; i++) {
@@ -115,6 +147,6 @@ async function waited(): Promise<string> {
 
 export async function run(): Promise<string> {
   const lines = [joined([1, 2.5, 3]), kept(3).map((k) => k.text).join(), fromInit(["p", "q"]), jumps()];
-  lines.push(early([1, 3]), early([1, 2, 3]), seen.join(), caught(), await waited());
+  lines.push(early([1, 3]), early([1, 2, 3]), seen.join(), caught(), read(), await waited());
   return lines.join(" | ");
 }
