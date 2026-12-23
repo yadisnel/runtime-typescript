@@ -163,7 +163,7 @@ impl FunctionCx<'_, '_> {
     /// Neither can be read as the other, so an object of that class does not go on. The same goes for an object of a
     /// class with other type arguments, whose method takes other numbers, other objects or functions of them, and for one
     /// whose method gives an object where a promise is asked for.
-    fn moves_other_list(
+    pub fn moves_other_list(
         &mut self,
         (key, member): (ClassKey, Member<'_>),
         values: &[Value],
@@ -240,7 +240,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The classes that extend `key` and have a `member` of their own, those further from it first.
-    fn overriding(&self, key: ClassKey, member: Member<'_>) -> Vec<ClassKey> {
+    pub fn overriding(&self, key: ClassKey, member: Member<'_>) -> Vec<ClassKey> {
         let instances = &self.cx.shared.instances;
         let extends = |k: &ClassKey| *k != key && instances.ancestry(*k).contains(&key);
         let own = |k: &ClassKey| self.cx.owner(*k, member) == Some(*k);

@@ -125,6 +125,35 @@ impl FunctionCx<'_, '_> {
         value
     }
 
+    /// Throws when `value`, that of the property `name`, holds a tuple that is not of its type: a tuple of a narrower
+    /// type holds its elements in another way.
+    pub fn only_its_tuples(&mut self, value: Value, name: &str) {
+        let ty = self.ty(value);
+        for member in self.cx.members(&ty) {
+            let Type::Struct(shape) = member else { continue };
+            if !self.is_tuple(shape) {
+                continue;
+            }
+            let next = self.body.block();
+            let tuple = if ty == member {
+                value
+            } else {
+                let is_member = self.holds(value, |held| *held == member);
+                let asked = self.body.block();
+                self.body.branch(is_member, asked, next);
+                self.body.go_to(asked);
+                self.payload(value, &member)
+            };
+            let object = self.cast(tuple, &Type::Ptr);
+            let is_same = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
+            let wrong = self.body.block();
+            self.body.branch(is_same, next, wrong);
+            self.body.go_to(wrong);
+            self.wrong_property(name);
+            self.body.go_to(next);
+        }
+    }
+
     /// The types among `members` of the values of a kind that `ty` does not have.
     fn wrong_kinds(&self, members: &[Type], ty: &Type, takes_lists: bool) -> Vec<Type> {
         let targets = self.cx.members(ty);

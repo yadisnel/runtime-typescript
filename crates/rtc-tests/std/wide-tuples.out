@@ -1,0 +1,9 @@
+xb
+The property 'pair' holds a value that its type does not admit
+2c
+The property 'maybe' holds a value that its type does not admit
+none
+xb
+The property 'value' holds a value that its type does not admit
+xb
+The value is not of the type 'ReadonlyMap<string | number, string>'

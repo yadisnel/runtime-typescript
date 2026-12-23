@@ -546,6 +546,13 @@ impl<'p> Lower<'_, 'p> {
         if is_core_value(self.model, ty) {
             return element;
         }
+        // A collection of `std` gives its values without an iterator.
+        for name in ["first$", "after$"] {
+            self.implicit(source, ty, name);
+        }
+        if let Some(value) = self.implicit(source, ty, "value$") {
+            self.push(Op::Flow(value, element));
+        }
         for name in ["[Symbol.iterator]", "[Symbol.asyncIterator]"] {
             if let Some(iterator) = self.implicit(source, ty, name) {
                 self.push(Op::Load { object: iterator, into: element });

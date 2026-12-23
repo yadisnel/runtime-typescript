@@ -68,6 +68,16 @@ impl Checker {
         returned
     }
 
+    /// The type of what the iterator of a `source`, or `source` itself when it is an iterator alone, returns at its end.
+    pub(crate) fn returned_at_end(&mut self, source: TypeId, is_async: bool) -> Option<TypeId> {
+        let expanded = self.types.expand(source);
+        let name = if is_async { ASYNC_ITERATOR } else { ITERATOR };
+        let iterator = self.iterator_by(expanded, name).unwrap_or(expanded);
+        let next = self.property(iterator, "next").and_then(|next| self.first_signature(next))?;
+        let result = if is_async { self.awaited(next.ret) } else { next.ret };
+        self.given_by_steps(result).1
+    }
+
     /// The type of each value that a `yield*` in an `async` generator, or a `for await`, gets of a `source`: without an
     /// async iterator, the promises among its elements are awaited.
     pub(crate) fn awaited_element(&mut self, source: TypeId) -> TypeId {

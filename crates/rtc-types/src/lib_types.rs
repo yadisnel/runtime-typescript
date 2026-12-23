@@ -299,7 +299,9 @@ impl Checker {
             } else {
                 ["Generator", "Iterator", "IterableIterator"]
             };
-            return self.library_argument(declared, &names, 1).unwrap_or(well_known::ERROR);
+            let returned = self.library_argument(declared, &names, 1);
+            let returned = returned.or_else(|| self.returned_at_end(declared, kind.is_async));
+            return returned.unwrap_or(well_known::ERROR);
         }
         if kind.is_async {
             // Another type is TS1064, and what is returned still fits what awaiting it gives.
@@ -327,7 +329,10 @@ impl Checker {
         let name = if kind.is_async { "AsyncGenerator" } else { "Generator" };
         // What an iterator alone returns and takes is compared where the body gives it.
         let arguments = match self.iterated(declared) {
-            Some(yields) => vec![yields, well_known::VOID, well_known::UNKNOWN],
+            Some(yields) => {
+                let returned = self.returned_at_end(declared, kind.is_async).unwrap_or(yields);
+                vec![yields, returned, well_known::UNKNOWN]
+            }
             None => vec![well_known::ERROR; 3],
         };
         let generator = self.library_instance(name, arguments);
@@ -419,7 +424,7 @@ impl Checker {
             let message = "'yield' expression implicitly results in an 'any' type because its containing generator lacks a return-type annotation.";
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }
-        let target = self.yield_target(kind, declared);
+        let target = self.yield_target(kind, declared).or_else(|| self.iterated(declared?));
         let expected = target.or_else(|| self.returns.last().and_then(|r| r.expected_yield));
         // The value of `yield` is what the caller sends back: the declared generator's third argument.
         let sent = declared.and_then(|d| self.library_argument(d, &["Generator", "AsyncGenerator"], 2));
