@@ -74,3 +74,35 @@ opt-level = 3
 
 [profile.dev.package.rt-cron]
 opt-level = 3
+
+# The compiler: its tests check and lower the library once or twice for each program. The corpus of `rtc-lower` takes a
+# fifth of the time.
+[profile.dev.package.rtc-analysis]
+opt-level = 1
+
+[profile.dev.package.rtc-codegen-common]
+opt-level = 1
+
+[profile.dev.package.rtc-codegen-cranelift]
+opt-level = 1
+
+[profile.dev.package.rtc-cranelift]
+opt-level = 1
+
+[profile.dev.package.rtc-ir]
+opt-level = 1
+
+[profile.dev.package.rtc-lower]
+opt-level = 1
+
+[profile.dev.package.rtc-resolve]
+opt-level = 1
+
+[profile.dev.package.rtc-swc]
+opt-level = 1
+
+[profile.dev.package.rtc-syntax]
+opt-level = 1
+
+[profile.dev.package.rtc-types]
+opt-level = 1
