@@ -53,7 +53,8 @@ impl FunctionCx<'_, '_> {
             let (code, environment) = f.identity(params[0]);
             let op = Op::Convert { op: ConvertOp::Sitof, ty: Type::F64, arg: code };
             let code = f.body.emit(op, Type::F64);
-            let code = f.call_runtime("rt_number_hash", vec![code]);
+            let secret = f.int(Type::I32, 0);
+            let code = f.call_runtime("rt_number_hash", vec![code, secret]);
             let environment = f.call_runtime("rt_object_hash", vec![environment]);
             let hash = f.binary(BinaryOp::Bxor, code, environment, Type::I32);
             f.return_value(hash, span)

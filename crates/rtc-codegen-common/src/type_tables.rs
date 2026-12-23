@@ -119,7 +119,8 @@ fn tuple_places(layout: &ShapeLayout) -> Vec<u32> {
 }
 
 /// The types of the objects without a shape that a module makes or tells apart in a union.
-fn objects(module: &Module) -> Vec<Type> {
+#[must_use]
+pub fn objects(module: &Module) -> Vec<Type> {
     let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
     let made = insts.filter_map(|inst| match &inst.op {
         Op::Alloc { ty, .. } => Some(ty.clone()),

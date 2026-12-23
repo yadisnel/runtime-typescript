@@ -32,6 +32,8 @@ pub(crate) type Lower<T> = Result<T, Unsupported>;
 pub(crate) struct Shared<'a> {
     pub program: &'a Program,
     pub options: Options,
+    /// Its calls of `comptime`.
+    pub comptime: &'a [crate::ComptimeCall],
     /// What 008 says of it.
     pub analysis: &'a Analysis<'a>,
     /// Its functions and its classes.
@@ -88,6 +90,8 @@ pub(crate) struct ModuleCx<'a> {
     pub open_types: Vec<TypeId>,
     /// The shape that holds a value of each type that names itself.
     pub holders: HashMap<TypeId, u32>,
+    /// The functions made so far for the calls of `comptime`, each with the type arguments in force.
+    pub evaluated: Vec<(crate::Evaluated, Env)>,
 }
 
 /// What `this` is in a function: a value, or a field of the environment of an arrow.

@@ -1,4 +1,4 @@
-// @has: { items: array<str>, hashes: array<i64>, controls: array<u64>, places: array<i64>, free: i64, held: array<i64> }
+// @has: { items: array<str>, hashes: array<i64>, controls: array<u64>, places: array<i64>, free: i64, secret: f64, held: array<i64> }
 // @has: { items: array<i8>, room: i64 }
 // @has: { front: array<i1>, back: array<i1> }
 // @has: { items: array<f32>, compare: closure<(f32, f32) -> i32> }

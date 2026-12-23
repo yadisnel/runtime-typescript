@@ -167,11 +167,11 @@ fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) 
 block0:
     v0 = iconst.i1 1 span(13:1)
     store_global 0, v0
-    v1 = iconst.i1 1 span(189:1)
+    v1 = iconst.i1 1 span(207:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(216:8)
+    v2 = iconst.i1 1 span(234:8)
     store_global 2, v2
-    v3 = iconst.i1 1 span(357:8)
+    v3 = iconst.i1 1 span(375:8)
     store_global 3, v3
     return span(4:1)
 }

@@ -170,7 +170,7 @@ block0:
 }
 module "rt:lang/collections.ts"
 file "rt:lang/collections.ts"
-shape 0 "@object.7" { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64 }
+shape 0 "@object.7" { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64 }
 shape 1 "@tuple.str.f64" { 0: str, 1: f64 }
 shape 2 "@object.9" vtable 0 {  }
 shape 3 "@object.8" extends 2 vtable 1 { from: f64, keys: ptr, name: str, read: closure<(f64) -> struct<1>> }
@@ -235,33 +235,34 @@ declare @"rt:lang/generator.ts#Generator<number, void, unknown>.return"(struct<1
 declare @"rt:lang/generator.ts#Generator<number, void, unknown>.throw"(struct<16>, union<2>) -> ptr
 declare @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(struct<16>) -> i1
 declare @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(struct<16>, f64, union<2>, undefined, union<2>) -> ptr
-runtime rt_string_hash(str) -> i32 nothrow
+runtime rt_hash_secret() -> i32 nothrow
+runtime rt_string_hash(str, i32) -> i32 nothrow
 runtime rt_tdz_fail(str) -> void safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 runtime rt_property_type_fail(str) -> void safepoint
 
-fn @"rt:lang/collections.ts#isSame<string, string>"(v0: str, v1: str) -> i1 span("rt:lang/collections.ts":184:1) {
+fn @"rt:lang/collections.ts#isSame<string, string>"(v0: str, v1: str) -> i1 span("rt:lang/collections.ts":202:1) {
     local one v0
     local other v1
 block0:
-    v2 = streq v0, v1 span(185:10)
+    v2 = streq v0, v1 span(203:10)
     branch v2, block2, block1
 block1:
-    v3 = streq v0, v0 span(185:28)
+    v3 = streq v0, v0 span(203:28)
     v4 = bnot v3
     branch v4, block4, block5
 block2:
-    jump block3(v2) span(185:10)
+    jump block3(v2) span(203:10)
 block3(v5: i1):
-    return v5 span(185:3)
+    return v5 span(203:3)
 block4:
-    v6 = streq v1, v1 span(185:43)
+    v6 = streq v1, v1 span(203:43)
     v7 = bnot v6
-    jump block6(v7) span(185:28)
+    jump block6(v7) span(203:28)
 block5:
     jump block6(v4)
 block6(v8: i1):
-    jump block3(v8) span(185:10)
+    jump block3(v8) span(203:10)
 }
 
 fn @"rt:lang/collections.ts#Keys<string>.@constructor"(v0: struct<0>) -> void span("rt:lang/collections.ts":13:1) {
@@ -280,183 +281,285 @@ block0:
     store_field.barrier v0, 3, v7 span(13:1)
     v8 = fconst.f64 0.0 span(23:19)
     store_field v0, 5, v8 span(13:1)
+    v9 = call_runtime rt_hash_secret() span(25:20)
+    v10 = sitof.f64 v9
+    store_field v0, 6, v10 span(13:1)
     return
 }
 
-fn @"rt:lang/collections.ts#Keys<string>.add"(v0: struct<0>, v1: str) -> f64 span("rt:lang/collections.ts":31:3) {
+fn @"rt:lang/collections.ts#Keys<string>.add"(v0: struct<0>, v1: str) -> f64 span("rt:lang/collections.ts":33:3) {
     local key v1
-    local hash v3
-    local known v4
-    local place v8
+    local hash v5
+    local known v6
+    local place v10
     local this v0
 block0:
-    v2 = call_runtime rt_string_hash(v1) span(32:18)
-    v3 = sitof.f64 v2
-    v4 = call @"rt:lang/collections.ts#Keys<string>.search<string>"(v0, v1, v3) span(33:19)
-    v5 = fconst.f64 0.0 span(34:18)
-    v6 = fcmp.ge v4, v5 span(34:9)
-    branch v6, block1, block2 span(34:5)
+    call @"rt:lang/collections.ts#Keys<string>.leaveBuild"(v0) span(34:5)
+    v2 = load_field v0, 6 span(35:30)
+    v3 = toint.i32 v2 span(35:18)
+    v4 = call_runtime rt_string_hash(v1, v3)
+    v5 = sitof.f64 v4
+    v6 = call @"rt:lang/collections.ts#Keys<string>.search<string>"(v0, v1, v5) span(36:19)
+    v7 = fconst.f64 0.0 span(37:18)
+    v8 = fcmp.ge v6, v7 span(37:9)
+    branch v8, block1, block2 span(37:5)
 block1:
-    return v4 span(35:7)
+    return v6 span(38:7)
 block2:
-    jump block3 span(34:5)
+    jump block3 span(37:5)
 block3:
-    v7 = load_field v0, 0 span(37:19)
-    v8 = array_len v7
-    v9 = sitof.f64 v8
-    v10 = load_field v0, 0 span(38:5)
-    array_push.barrier v10, v1
-    v11 = array_len v10
-    v12 = sitof.f64 v11
-    v13 = load_field v0, 2 span(39:5)
-    array_push v13, v3
-    v14 = array_len v13
-    v15 = sitof.f64 v14
-    v16 = load_field v0, 4 span(40:5)
-    v17 = union_tag v16
-    v18 = iconst.i32 1
-    v19 = icmp.eq v17, v18
-    branch v19, block5, block6
-block4(v20: union<1>):
-    v21 = load_field v0, 5 span(41:5)
-    v22 = fconst.f64 1.0 span(41:19)
-    v23 = fadd v21, v22 span(41:5)
-    store_field v0, 5, v23
-    v24 = load_field v0, 1 span(42:5)
-    v25 = fconst.f64 1.0 span(42:18)
-    v26 = fadd v24, v25 span(42:5)
-    store_field v0, 1, v26
-    v27 = sitof.f64 v8 span(43:9)
-    v28 = load_global 1 span(43:18)
-    branch v28, block12, block11
+    v9 = load_field v0, 0 span(40:19)
+    v10 = array_len v9
+    v11 = sitof.f64 v10
+    v12 = load_field v0, 0 span(41:5)
+    array_push.barrier v12, v1
+    v13 = array_len v12
+    v14 = sitof.f64 v13
+    v15 = load_field v0, 2 span(42:5)
+    array_push v15, v5
+    v16 = array_len v15
+    v17 = sitof.f64 v16
+    v18 = load_field v0, 4 span(43:5)
+    v19 = union_tag v18
+    v20 = iconst.i32 1
+    v21 = icmp.eq v19, v20
+    branch v21, block5, block6
+block4(v22: union<1>):
+    v23 = load_field v0, 5 span(44:5)
+    v24 = fconst.f64 1.0 span(44:19)
+    v25 = fadd v23, v24 span(44:5)
+    store_field v0, 5, v25
+    v26 = load_field v0, 1 span(45:5)
+    v27 = fconst.f64 1.0 span(45:18)
+    v28 = fadd v26, v27 span(45:5)
+    store_field v0, 1, v28
+    v29 = sitof.f64 v10 span(46:9)
+    v30 = load_global 1 span(46:18)
+    branch v30, block12, block11
 block5:
-    v29 = undefined span(40:5)
-    v30 = make_union 1, 1, v29
-    jump block4(v30)
+    v31 = undefined span(43:5)
+    v32 = make_union 1, 1, v31
+    jump block4(v32)
 block6:
-    v31 = union_payload v16, 0
-    v32 = load_field v0, 5 span(40:24)
-    array_push v31, v32 span(40:5)
-    v33 = array_len v31
-    v34 = sitof.f64 v33
-    v35 = make_union 1, 0, v34
-    jump block4(v35)
+    v33 = union_payload v18, 0
+    v34 = load_field v0, 5 span(43:24)
+    array_push v33, v34 span(43:5)
+    v35 = array_len v33
+    v36 = sitof.f64 v35
+    v37 = make_union 1, 0, v36
+    jump block4(v37)
 block7:
-    call @"rt:lang/collections.ts#Keys<string>.index"(v0) span(44:7)
-    jump block9 span(43:5)
+    call @"rt:lang/collections.ts#Keys<string>.index"(v0) span(47:7)
+    jump block9 span(46:5)
 block8:
-    v36 = load_field v0, 3 span(45:16)
-    v37 = array_len v36
-    v38 = sitof.f64 v37
-    v39 = fconst.f64 0.0 span(45:36)
-    v40 = iconst.i64 0 span(45:16)
-    v41 = icmp.sgt v37, v40
-    branch v41, block13, block14 span(45:12)
+    v38 = load_field v0, 3 span(48:16)
+    v39 = array_len v38
+    v40 = sitof.f64 v39
+    v41 = fconst.f64 0.0 span(48:36)
+    v42 = iconst.i64 0 span(48:16)
+    v43 = icmp.sgt v39, v42
+    branch v43, block13, block14 span(48:12)
 block9:
-    v42 = sitof.f64 v8 span(48:12)
-    return v42 span(48:5)
+    v44 = sitof.f64 v10 span(51:12)
+    return v44 span(51:5)
 block10:
-    v43 = sitof.f64 v8 span(43:26)
-    v44 = fconst.f64 1.0 span(43:34)
-    v45 = fadd v43, v44 span(43:26)
-    v46 = fconst.f64 4.0 span(43:39)
-    v47 = fmul v45, v46 span(43:25)
-    v48 = load_field v0, 3 span(43:43)
-    v49 = array_len v48
-    v50 = sitof.f64 v49
-    v51 = fconst.f64 3.0 span(43:63)
-    v52 = fmul v50, v51 span(43:43)
-    v53 = fcmp.gt v47, v52 span(43:25)
-    branch v53, block7, block8 span(43:5)
+    v45 = sitof.f64 v10 span(46:26)
+    v46 = fconst.f64 1.0 span(46:34)
+    v47 = fadd v45, v46 span(46:26)
+    v48 = fconst.f64 4.0 span(46:39)
+    v49 = fmul v47, v48 span(46:25)
+    v50 = load_field v0, 3 span(46:43)
+    v51 = array_len v50
+    v52 = sitof.f64 v51
+    v53 = fconst.f64 3.0 span(46:63)
+    v54 = fmul v52, v53 span(46:43)
+    v55 = fcmp.gt v49, v54 span(46:25)
+    branch v55, block7, block8 span(46:5)
 block11:
-    v54 = strconst "FEW" span(43:18)
-    call_runtime rt_tdz_fail(v54)
+    v56 = strconst "FEW" span(46:18)
+    call_runtime rt_tdz_fail(v56)
     unreachable
 block12:
-    v55 = load_global 0
-    v56 = fcmp.ge v27, v55 span(43:9)
-    branch v56, block10, block8 span(43:5)
+    v57 = load_global 0
+    v58 = fcmp.ge v29, v57 span(46:9)
+    branch v58, block10, block8 span(46:5)
 block13:
-    v57 = sitof.f64 v8 span(46:24)
-    call @"rt:lang/collections.ts#Keys<string>.enter"(v0, v3, v57) span(46:7)
-    jump block15 span(45:12)
+    v59 = sitof.f64 v10 span(49:24)
+    call @"rt:lang/collections.ts#Keys<string>.enter"(v0, v5, v59) span(49:7)
+    jump block15 span(48:12)
 block14:
     jump block15
 block15:
-    jump block9 span(43:5)
+    jump block9 span(46:5)
 }
 
-fn @"rt:lang/collections.ts#Keys<string>.next"(v0: struct<0>, v1: f64) -> f64 span("rt:lang/collections.ts":93:3) {
+fn @"rt:lang/collections.ts#Keys<string>.leaveBuild"(v0: struct<0>) -> void span("rt:lang/collections.ts":56:3) {
+    local place v6
+    local place v25
+    local place v12
+    local this v0
+block0:
+    v1 = load_field v0, 6 span(57:9)
+    v2 = fconst.f64 0.0 span(57:25)
+    v3 = fcmp.eq v1, v2 span(57:9)
+    branch v3, block1, block4 span(57:5)
+block1:
+    return span(58:7)
+block2:
+    jump block3 span(57:5)
+block3:
+    v4 = fconst.f64 0.0 span(60:19)
+    store_field v0, 6, v4 span(60:5)
+    v5 = fconst.f64 0.0 span(61:22)
+    v6 = iconst.i64 0 span(61:5)
+    jump block5(v6)
+block4:
+    v7 = call_runtime rt_hash_secret() span(57:30)
+    v8 = sitof.f64 v7
+    v9 = fconst.f64 0.0 span(57:47)
+    v10 = fcmp.eq v8, v9 span(57:30)
+    v11 = bnot v10
+    branch v11, block1, block2 span(57:5)
+block5(v12: i64):
+    v13 = sitof.f64 v12 span(61:25)
+    v14 = load_field v0, 2 span(61:33)
+    v15 = array_len v14
+    v16 = sitof.f64 v15
+    v17 = icmp.slt v12, v15 span(61:25)
+    branch v17, block6, block8 span(61:5)
+block6:
+    v18 = load_field v0, 2 span(62:21)
+    v19 = sitof.f64 v12 span(62:34)
+    v20 = load_elem v18, v12 span(62:11)
+    v21 = load_global 3 span(62:45)
+    branch v21, block13, block12
+block7:
+    v22 = sitof.f64 v12 span(61:53)
+    v23 = fconst.f64 1.0 span(61:62)
+    v24 = iconst.i64 1 span(61:53)
+    v25 = iadd.wrapping v12, v24
+    v26 = sitof.f64 v25
+    jump block5(v25) span(61:5)
+block8:
+    call @"rt:lang/collections.ts#Keys<string>.index"(v0) span(66:5)
+    return span(56:3)
+block9:
+    v27 = load_field v0, 2 span(63:9)
+    v28 = sitof.f64 v12 span(63:21)
+    v29 = load_field v0, 0 span(63:47)
+    v30 = sitof.f64 v12 span(63:58)
+    v31 = load_elem v29, v12 span(63:37)
+    v32 = fconst.f64 0.0 span(63:66)
+    v33 = toint.i32 v32 span(63:30)
+    v34 = call_runtime rt_string_hash(v31, v33)
+    v35 = sitof.f64 v34
+    v36 = sitof.f64 v12 span(63:9)
+    v37 = fcmp.eq v36, v28
+    v38 = array_len v27
+    branch v37, block14, block18
+block10:
+    jump block11 span(62:7)
+block11:
+    jump block7 span(61:5)
+block12:
+    v39 = strconst "REMOVED" span(62:45)
+    call_runtime rt_tdz_fail(v39)
+    unreachable
+block13:
+    v40 = load_global 2
+    v41 = fcmp.eq v20, v40 span(62:11)
+    v42 = bnot v41
+    branch v42, block9, block10 span(62:7)
+block14:
+    v43 = icmp.ult v12, v38 span(63:9)
+    branch v43, block15, block16
+block15:
+    store_elem v27, v12, v35
+    jump block19
+block16:
+    v44 = icmp.eq v12, v38
+    branch v44, block17, block18
+block17:
+    array_push v27, v35
+    jump block19
+block18:
+    call_runtime rt_index_gap_fail(v12, v38)
+    unreachable
+block19:
+    jump block11 span(62:7)
+}
+
+fn @"rt:lang/collections.ts#Keys<string>.next"(v0: struct<0>, v1: f64) -> f64 span("rt:lang/collections.ts":111:3) {
     local from v1
     local place v2
     local place v13
     local place v3
     local this v0
 block0:
-    v2 = call @"rt:lang/collections.ts#Keys<string>.firstFrom"(v0, v1) span(94:22)
-    jump block1(v2) span(94:5)
+    v2 = call @"rt:lang/collections.ts#Keys<string>.firstFrom"(v0, v1) span(112:22)
+    jump block1(v2) span(112:5)
 block1(v3: f64):
-    v4 = load_field v0, 0 span(94:52)
+    v4 = load_field v0, 0 span(112:52)
     v5 = array_len v4
     v6 = sitof.f64 v5
-    v7 = fcmp.lt v3, v6 span(94:44)
-    branch v7, block2, block4 span(94:5)
+    v7 = fcmp.lt v3, v6 span(112:44)
+    branch v7, block2, block4 span(112:5)
 block2:
-    v8 = load_field v0, 2 span(95:21)
-    v9 = ftosi.i64 v3 span(95:11)
+    v8 = load_field v0, 2 span(113:21)
+    v9 = ftosi.i64 v3 span(113:11)
     v10 = load_elem v8, v9
-    v11 = load_global 3 span(95:45)
+    v11 = load_global 3 span(113:45)
     branch v11, block9, block8
 block3:
-    v12 = fconst.f64 1.0 span(94:79)
-    v13 = fadd v3, v12 span(94:70)
-    jump block1(v13) span(94:5)
+    v12 = fconst.f64 1.0 span(112:79)
+    v13 = fadd v3, v12 span(112:70)
+    jump block1(v13) span(112:5)
 block4:
-    v14 = fconst.f64 1.0 span(99:13)
-    v15 = fneg v14 span(99:12)
-    return v15 span(99:5)
+    v14 = fconst.f64 1.0 span(117:13)
+    v15 = fneg v14 span(117:12)
+    return v15 span(117:5)
 block5:
-    return v3 span(96:9)
+    return v3 span(114:9)
 block6:
-    jump block7 span(95:7)
+    jump block7 span(113:7)
 block7:
-    jump block3 span(94:5)
+    jump block3 span(112:5)
 block8:
-    v16 = strconst "REMOVED" span(95:45)
+    v16 = strconst "REMOVED" span(113:45)
     call_runtime rt_tdz_fail(v16)
     unreachable
 block9:
     v17 = load_global 2
-    v18 = fcmp.eq v10, v17 span(95:11)
+    v18 = fcmp.eq v10, v17 span(113:11)
     v19 = bnot v18
-    branch v19, block5, block6 span(95:7)
+    branch v19, block5, block6 span(113:7)
 }
 
-fn @"rt:lang/collections.ts#Keys<string>.numberFrom"(v0: struct<0>, v1: f64) -> f64 span("rt:lang/collections.ts":103:3) {
+fn @"rt:lang/collections.ts#Keys<string>.numberFrom"(v0: struct<0>, v1: f64) -> f64 span("rt:lang/collections.ts":121:3) {
     local from v1
     local place v2
     local this v0
 block0:
-    v2 = call @"rt:lang/collections.ts#Keys<string>.next"(v0, v1) span(104:19)
-    v3 = fconst.f64 0.0 span(105:20)
-    v4 = fcmp.lt v2, v3 span(105:12)
+    v2 = call @"rt:lang/collections.ts#Keys<string>.next"(v0, v1) span(122:19)
+    v3 = fconst.f64 0.0 span(123:20)
+    v4 = fcmp.lt v2, v3 span(123:12)
     branch v4, block1, block2
 block1:
-    v5 = fconst.f64 1.0 span(105:25)
-    v6 = fneg v5 span(105:24)
-    jump block3(v6) span(105:12)
+    v5 = fconst.f64 1.0 span(123:25)
+    v6 = fneg v5 span(123:24)
+    jump block3(v6) span(123:12)
 block2:
-    v7 = call @"rt:lang/collections.ts#Keys<string>.numberAt"(v0, v2) span(105:29)
-    jump block3(v7) span(105:12)
+    v7 = call @"rt:lang/collections.ts#Keys<string>.numberAt"(v0, v2) span(123:29)
+    jump block3(v7) span(123:12)
 block3(v8: f64):
-    return v8 span(105:5)
+    return v8 span(123:5)
 }
 
-fn @"rt:lang/collections.ts#Keys<string>.numberAt"(v0: struct<0>, v1: f64) -> f64 span("rt:lang/collections.ts":109:3) {
+fn @"rt:lang/collections.ts#Keys<string>.numberAt"(v0: struct<0>, v1: f64) -> f64 span("rt:lang/collections.ts":127:3) {
     local place v1
     local this v0
 block0:
-    v2 = load_field v0, 4 span(110:12)
+    v2 = load_field v0, 4 span(128:12)
     v3 = union_tag v2
     v4 = iconst.i32 1
     v5 = icmp.eq v3, v4
@@ -464,16 +567,16 @@ block0:
 block1:
     jump block3(v1)
 block2:
-    v6 = load_field v0, 4 span(110:59)
+    v6 = load_field v0, 4 span(128:59)
     v7 = union_payload v6, 0
-    v8 = ftosi.i64 v1 span(110:49)
+    v8 = ftosi.i64 v1 span(128:49)
     v9 = load_elem v7, v8
-    jump block3(v9) span(110:12)
+    jump block3(v9) span(128:12)
 block3(v10: f64):
-    return v10 span(110:5)
+    return v10 span(128:5)
 }
 
-fn @"rt:lang/collections.ts#Keys<string>.firstFrom"(v0: struct<0>, v1: f64) -> f64 span("rt:lang/collections.ts":114:3) {
+fn @"rt:lang/collections.ts#Keys<string>.firstFrom"(v0: struct<0>, v1: f64) -> f64 span("rt:lang/collections.ts":132:3) {
     local from v1
     local low v6
     local low v24
@@ -486,49 +589,49 @@ fn @"rt:lang/collections.ts#Keys<string>.firstFrom"(v0: struct<0>, v1: f64) -> f
     local middle v17
     local this v0
 block0:
-    v2 = load_field v0, 4 span(115:9)
+    v2 = load_field v0, 4 span(133:9)
     v3 = union_tag v2
     v4 = iconst.i32 1
     v5 = icmp.eq v3, v4
-    branch v5, block1, block2 span(115:5)
+    branch v5, block1, block2 span(133:5)
 block1:
-    return v1 span(116:7)
+    return v1 span(134:7)
 block2:
-    jump block3 span(115:5)
+    jump block3 span(133:5)
 block3:
-    v6 = fconst.f64 0.0 span(118:15)
-    v7 = load_field v0, 4 span(119:16)
+    v6 = fconst.f64 0.0 span(136:15)
+    v7 = load_field v0, 4 span(137:16)
     v8 = union_payload v7, 0
     v9 = array_len v8
     v10 = sitof.f64 v9
-    jump block4(v6, v10) span(120:5)
+    jump block4(v6, v10) span(138:5)
 block4(v11: f64, v12: f64):
-    v13 = fcmp.lt v11, v12 span(120:12)
-    branch v13, block5, block6 span(120:5)
+    v13 = fcmp.lt v11, v12 span(138:12)
+    branch v13, block5, block6 span(138:5)
 block5:
-    v14 = fadd v11, v12 span(121:34)
-    v15 = fconst.f64 2.0 span(121:48)
-    v16 = fdiv v14, v15 span(121:33)
-    v17 = call @"rt:lang/math.ts#floor"(v16) span(121:22)
-    v18 = load_field v0, 4 span(122:21)
+    v14 = fadd v11, v12 span(139:34)
+    v15 = fconst.f64 2.0 span(139:48)
+    v16 = fdiv v14, v15 span(139:33)
+    v17 = call @"rt:lang/math.ts#floor"(v16) span(139:22)
+    v18 = load_field v0, 4 span(140:21)
     v19 = union_payload v18, 0
-    v20 = ftosi.i64 v17 span(122:11)
+    v20 = ftosi.i64 v17 span(140:11)
     v21 = load_elem v19, v20
     v22 = fcmp.lt v21, v1
-    branch v22, block7, block8 span(122:7)
+    branch v22, block7, block8 span(140:7)
 block6:
-    return v11 span(128:5)
+    return v11 span(146:5)
 block7:
-    v23 = fconst.f64 1.0 span(123:24)
-    v24 = fadd v17, v23 span(123:15)
-    jump block9(v24, v12) span(122:7)
+    v23 = fconst.f64 1.0 span(141:24)
+    v24 = fadd v17, v23 span(141:15)
+    jump block9(v24, v12) span(140:7)
 block8:
     jump block9(v11, v17)
 block9(v25: f64, v26: f64):
-    jump block4(v25, v26) span(120:5)
+    jump block4(v25, v26) span(138:5)
 }
 
-fn @"rt:lang/collections.ts#Keys<string>.search<string>"(v0: struct<0>, v1: str, v2: f64) -> f64 span("rt:lang/collections.ts":131:3) {
+fn @"rt:lang/collections.ts#Keys<string>.search<string>"(v0: struct<0>, v1: str, v2: f64) -> f64 span("rt:lang/collections.ts":149:3) {
     local key v1
     local hash v2
     local last v16
@@ -541,119 +644,119 @@ fn @"rt:lang/collections.ts#Keys<string>.search<string>"(v0: struct<0>, v1: str,
     local place v50
     local this v0
 block0:
-    v3 = load_field v0, 3 span(132:9)
+    v3 = load_field v0, 3 span(150:9)
     v4 = array_len v3
     v5 = sitof.f64 v4
-    v6 = fconst.f64 0.0 span(132:31)
-    v7 = iconst.i64 0 span(132:9)
+    v6 = fconst.f64 0.0 span(150:31)
+    v7 = iconst.i64 0 span(150:9)
     v8 = icmp.eq v4, v7
-    branch v8, block1, block2 span(132:5)
+    branch v8, block1, block2 span(150:5)
 block1:
-    v9 = fconst.f64 0.0 span(133:24)
-    v10 = iconst.i64 0 span(133:7)
+    v9 = fconst.f64 0.0 span(151:24)
+    v10 = iconst.i64 0 span(151:7)
     jump block4(v10)
 block2:
-    jump block3 span(132:5)
+    jump block3 span(150:5)
 block3:
-    v11 = load_field v0, 3 span(140:18)
+    v11 = load_field v0, 3 span(158:18)
     v12 = array_len v11
     v13 = sitof.f64 v12
-    v14 = fconst.f64 1.0 span(140:38)
-    v15 = fsub v13, v14 span(140:18)
-    v16 = ftosi.i64 v15 span(140:5)
-    v17 = sitof.f64 v16 span(141:28)
-    v18 = toint.i32 v2 span(141:21)
+    v14 = fconst.f64 1.0 span(158:38)
+    v15 = fsub v13, v14 span(158:18)
+    v16 = ftosi.i64 v15 span(158:5)
+    v17 = sitof.f64 v16 span(159:28)
+    v18 = toint.i32 v2 span(159:21)
     v19 = toint.i32 v17
     v20 = band v18, v19
     v21 = sitof.f64 v20
-    v22 = ftosi.i64 v21 span(141:5)
+    v22 = ftosi.i64 v21 span(159:5)
     jump block12(v22)
 block4(v23: i64):
-    v24 = sitof.f64 v23 span(133:27)
-    v25 = load_field v0, 2 span(133:35)
+    v24 = sitof.f64 v23 span(151:27)
+    v25 = load_field v0, 2 span(151:35)
     v26 = array_len v25
     v27 = sitof.f64 v26
-    v28 = icmp.slt v23, v26 span(133:27)
-    branch v28, block5, block7 span(133:7)
+    v28 = icmp.slt v23, v26 span(151:27)
+    branch v28, block5, block7 span(151:7)
 block5:
-    v29 = load_field v0, 2 span(134:23)
-    v30 = sitof.f64 v23 span(134:36)
-    v31 = load_elem v29, v23 span(134:13)
+    v29 = load_field v0, 2 span(152:23)
+    v30 = sitof.f64 v23 span(152:36)
+    v31 = load_elem v29, v23 span(152:13)
     v32 = fcmp.eq v31, v2
-    branch v32, block11, block9 span(134:9)
+    branch v32, block11, block9 span(152:9)
 block6:
-    v33 = sitof.f64 v23 span(133:55)
-    v34 = fconst.f64 1.0 span(133:64)
-    v35 = iconst.i64 1 span(133:55)
+    v33 = sitof.f64 v23 span(151:55)
+    v34 = fconst.f64 1.0 span(151:64)
+    v35 = iconst.i64 1 span(151:55)
     v36 = iadd.wrapping v23, v35
     v37 = sitof.f64 v36
-    jump block4(v36) span(133:7)
+    jump block4(v36) span(151:7)
 block7:
-    v38 = fconst.f64 1.0 span(138:15)
-    v39 = fneg v38 span(138:14)
-    return v39 span(138:7)
+    v38 = fconst.f64 1.0 span(156:15)
+    v39 = fneg v38 span(156:14)
+    return v39 span(156:7)
 block8:
-    v40 = sitof.f64 v23 span(135:18)
-    return v40 span(135:11)
+    v40 = sitof.f64 v23 span(153:18)
+    return v40 span(153:11)
 block9:
-    jump block10 span(134:9)
+    jump block10 span(152:9)
 block10:
-    jump block6 span(133:7)
+    jump block6 span(151:7)
 block11:
-    v41 = load_field v0, 0 span(134:72)
-    v42 = sitof.f64 v23 span(134:83)
-    v43 = load_elem v41, v23 span(134:62)
-    v44 = call @"rt:lang/collections.ts#isSame<string, string>"(v43, v1) span(134:55)
-    branch v44, block8, block9 span(134:9)
+    v41 = load_field v0, 0 span(152:72)
+    v42 = sitof.f64 v23 span(152:83)
+    v43 = load_elem v41, v23 span(152:62)
+    v44 = call @"rt:lang/collections.ts#isSame<string, string>"(v43, v1) span(152:55)
+    branch v44, block8, block9 span(152:9)
 block12(v45: i64):
-    jump block13 span(141:5)
+    jump block13 span(159:5)
 block13:
-    v46 = load_field v0, 3 span(142:31)
-    v47 = sitof.f64 v45 span(142:43)
-    v48 = load_elem v46, v45 span(142:21)
-    v49 = fconst.f64 1.0 span(142:51)
-    v50 = fsub v48, v49 span(142:21)
-    v51 = fconst.f64 0.0 span(143:19)
-    v52 = fcmp.lt v50, v51 span(143:11)
-    branch v52, block15, block16 span(143:7)
+    v46 = load_field v0, 3 span(160:31)
+    v47 = sitof.f64 v45 span(160:43)
+    v48 = load_elem v46, v45 span(160:21)
+    v49 = fconst.f64 1.0 span(160:51)
+    v50 = fsub v48, v49 span(160:21)
+    v51 = fconst.f64 0.0 span(161:19)
+    v52 = fcmp.lt v50, v51 span(161:11)
+    branch v52, block15, block16 span(161:7)
 block14:
-    v53 = sitof.f64 v45 span(141:43)
-    v54 = fconst.f64 1.0 span(141:50)
-    v55 = fadd v53, v54 span(141:43)
-    v56 = sitof.f64 v16 span(141:55)
-    v57 = toint.i32 v55 span(141:42)
+    v53 = sitof.f64 v45 span(159:43)
+    v54 = fconst.f64 1.0 span(159:50)
+    v55 = fadd v53, v54 span(159:43)
+    v56 = sitof.f64 v16 span(159:55)
+    v57 = toint.i32 v55 span(159:42)
     v58 = toint.i32 v56
     v59 = band v57, v58
     v60 = sitof.f64 v59
-    v61 = ftosi.i64 v60 span(141:35)
-    jump block12(v61) span(141:5)
+    v61 = ftosi.i64 v60 span(159:35)
+    jump block12(v61) span(159:5)
 block15:
-    v62 = fconst.f64 1.0 span(144:17)
-    v63 = fneg v62 span(144:16)
-    return v63 span(144:9)
+    v62 = fconst.f64 1.0 span(162:17)
+    v63 = fneg v62 span(162:16)
+    return v63 span(162:9)
 block16:
-    jump block17 span(143:7)
+    jump block17 span(161:7)
 block17:
-    v64 = load_field v0, 2 span(146:21)
-    v65 = ftosi.i64 v50 span(146:11)
+    v64 = load_field v0, 2 span(164:21)
+    v65 = ftosi.i64 v50 span(164:11)
     v66 = load_elem v64, v65
     v67 = fcmp.eq v66, v2
-    branch v67, block21, block19 span(146:7)
+    branch v67, block21, block19 span(164:7)
 block18:
-    return v50 span(147:9)
+    return v50 span(165:9)
 block19:
-    jump block20 span(146:7)
+    jump block20 span(164:7)
 block20:
-    jump block14 span(141:5)
+    jump block14 span(159:5)
 block21:
-    v68 = load_field v0, 0 span(146:70)
-    v69 = ftosi.i64 v50 span(146:60)
+    v68 = load_field v0, 0 span(164:70)
+    v69 = ftosi.i64 v50 span(164:60)
     v70 = load_elem v68, v69
-    v71 = call @"rt:lang/collections.ts#isSame<string, string>"(v70, v1) span(146:53)
-    branch v71, block18, block19 span(146:7)
+    v71 = call @"rt:lang/collections.ts#isSame<string, string>"(v70, v1) span(164:53)
+    branch v71, block18, block19 span(164:7)
 }
 
-fn @"rt:lang/collections.ts#Keys<string>.index"(v0: struct<0>) -> void span("rt:lang/collections.ts":153:3) {
+fn @"rt:lang/collections.ts#Keys<string>.index"(v0: struct<0>) -> void span("rt:lang/collections.ts":171:3) {
     local count v14
     local count v25
     local count v15
@@ -666,115 +769,115 @@ fn @"rt:lang/collections.ts#Keys<string>.index"(v0: struct<0>) -> void span("rt:
     local hash v45
     local this v0
 block0:
-    v1 = iconst.i64 0 span(154:18)
+    v1 = iconst.i64 0 span(172:18)
     v2 = alloc_heap array<f64>, v1
-    store_field.barrier v0, 3, v2 span(154:5)
-    v3 = load_field v0, 0 span(155:9)
+    store_field.barrier v0, 3, v2 span(172:5)
+    v3 = load_field v0, 0 span(173:9)
     v4 = array_len v3
     v5 = sitof.f64 v4
-    v6 = load_global 1 span(155:29)
+    v6 = load_global 1 span(173:29)
     branch v6, block5, block4
 block1:
-    return span(156:7)
+    return span(174:7)
 block2:
-    jump block3 span(155:5)
+    jump block3 span(173:5)
 block3:
-    v7 = fconst.f64 2.0 span(158:17)
-    v8 = load_global 1 span(158:21)
+    v7 = fconst.f64 2.0 span(176:17)
+    v8 = load_global 1 span(176:21)
     branch v8, block7, block6
 block4:
-    v9 = strconst "FEW" span(155:29)
+    v9 = strconst "FEW" span(173:29)
     call_runtime rt_tdz_fail(v9)
     unreachable
 block5:
     v10 = load_global 0
-    v11 = fcmp.le v5, v10 span(155:9)
-    branch v11, block1, block2 span(155:5)
+    v11 = fcmp.le v5, v10 span(173:9)
+    branch v11, block1, block2 span(173:5)
 block6:
-    v12 = strconst "FEW" span(158:21)
+    v12 = strconst "FEW" span(176:21)
     call_runtime rt_tdz_fail(v12)
     unreachable
 block7:
     v13 = load_global 0
-    v14 = fmul v7, v13 span(158:17)
-    jump block8(v14) span(159:5)
+    v14 = fmul v7, v13 span(176:17)
+    jump block8(v14) span(177:5)
 block8(v15: f64):
-    v16 = fconst.f64 3.0 span(159:20)
-    v17 = fmul v15, v16 span(159:12)
-    v18 = load_field v0, 0 span(159:24)
+    v16 = fconst.f64 3.0 span(177:20)
+    v17 = fmul v15, v16 span(177:12)
+    v18 = load_field v0, 0 span(177:24)
     v19 = array_len v18
     v20 = sitof.f64 v19
-    v21 = fconst.f64 8.0 span(159:43)
-    v22 = fmul v20, v21 span(159:24)
-    v23 = fcmp.lt v17, v22 span(159:12)
-    branch v23, block9, block10 span(159:5)
+    v21 = fconst.f64 8.0 span(177:43)
+    v22 = fmul v20, v21 span(177:24)
+    v23 = fcmp.lt v17, v22 span(177:12)
+    branch v23, block9, block10 span(177:5)
 block9:
-    v24 = fconst.f64 2.0 span(160:16)
-    v25 = fmul v15, v24 span(160:7)
-    jump block8(v25) span(159:5)
+    v24 = fconst.f64 2.0 span(178:16)
+    v25 = fmul v15, v24 span(178:7)
+    jump block8(v25) span(177:5)
 block10:
-    v26 = fconst.f64 0.0 span(162:21)
-    jump block11(v26) span(162:5)
+    v26 = fconst.f64 0.0 span(180:21)
+    jump block11(v26) span(180:5)
 block11(v27: f64):
-    v28 = fcmp.lt v27, v15 span(162:24)
-    branch v28, block12, block14 span(162:5)
+    v28 = fcmp.lt v27, v15 span(180:24)
+    branch v28, block12, block14 span(180:5)
 block12:
-    v29 = load_field v0, 3 span(163:7)
-    v30 = fconst.f64 0.0 span(163:23)
-    array_push v29, v30 span(163:7)
+    v29 = load_field v0, 3 span(181:7)
+    v30 = fconst.f64 0.0 span(181:23)
+    array_push v29, v30 span(181:7)
     v31 = array_len v29
     v32 = sitof.f64 v31
-    jump block13 span(162:5)
+    jump block13 span(180:5)
 block13:
-    v33 = fconst.f64 1.0 span(162:46)
-    v34 = fadd v27, v33 span(162:38)
-    jump block11(v34) span(162:5)
+    v33 = fconst.f64 1.0 span(180:46)
+    v34 = fadd v27, v33 span(180:38)
+    jump block11(v34) span(180:5)
 block14:
-    v35 = fconst.f64 0.0 span(165:22)
-    v36 = iconst.i64 0 span(165:5)
+    v35 = fconst.f64 0.0 span(183:22)
+    v36 = iconst.i64 0 span(183:5)
     jump block15(v36)
 block15(v37: i64):
-    v38 = sitof.f64 v37 span(165:25)
-    v39 = load_field v0, 2 span(165:33)
+    v38 = sitof.f64 v37 span(183:25)
+    v39 = load_field v0, 2 span(183:33)
     v40 = array_len v39
     v41 = sitof.f64 v40
-    v42 = icmp.slt v37, v40 span(165:25)
-    branch v42, block16, block18 span(165:5)
+    v42 = icmp.slt v37, v40 span(183:25)
+    branch v42, block16, block18 span(183:5)
 block16:
-    v43 = load_field v0, 2 span(166:30)
-    v44 = sitof.f64 v37 span(166:43)
-    v45 = load_elem v43, v37 span(166:20)
-    v46 = load_global 3 span(167:20)
+    v43 = load_field v0, 2 span(184:30)
+    v44 = sitof.f64 v37 span(184:43)
+    v45 = load_elem v43, v37 span(184:20)
+    v46 = load_global 3 span(185:20)
     branch v46, block23, block22
 block17:
-    v47 = sitof.f64 v37 span(165:53)
-    v48 = fconst.f64 1.0 span(165:62)
-    v49 = iconst.i64 1 span(165:53)
+    v47 = sitof.f64 v37 span(183:53)
+    v48 = fconst.f64 1.0 span(183:62)
+    v49 = iconst.i64 1 span(183:53)
     v50 = iadd.wrapping v37, v49
     v51 = sitof.f64 v50
-    jump block15(v50) span(165:5)
+    jump block15(v50) span(183:5)
 block18:
-    return span(153:3)
+    return span(171:3)
 block19:
-    v52 = sitof.f64 v37 span(168:26)
-    call @"rt:lang/collections.ts#Keys<string>.enter"(v0, v45, v52) span(168:9)
-    jump block21 span(167:7)
+    v52 = sitof.f64 v37 span(186:26)
+    call @"rt:lang/collections.ts#Keys<string>.enter"(v0, v45, v52) span(186:9)
+    jump block21 span(185:7)
 block20:
     jump block21
 block21:
-    jump block17 span(165:5)
+    jump block17 span(183:5)
 block22:
-    v53 = strconst "REMOVED" span(167:20)
+    v53 = strconst "REMOVED" span(185:20)
     call_runtime rt_tdz_fail(v53)
     unreachable
 block23:
     v54 = load_global 2
-    v55 = fcmp.eq v45, v54 span(167:11)
+    v55 = fcmp.eq v45, v54 span(185:11)
     v56 = bnot v55
-    branch v56, block19, block20 span(167:7)
+    branch v56, block19, block20 span(185:7)
 }
 
-fn @"rt:lang/collections.ts#Keys<string>.enter"(v0: struct<0>, v1: f64, v2: f64) -> void span("rt:lang/collections.ts":173:3) {
+fn @"rt:lang/collections.ts#Keys<string>.enter"(v0: struct<0>, v1: f64, v2: f64) -> void span("rt:lang/collections.ts":191:3) {
     local hash v1
     local place v2
     local last v8
@@ -783,44 +886,44 @@ fn @"rt:lang/collections.ts#Keys<string>.enter"(v0: struct<0>, v1: f64, v2: f64)
     local slot v15
     local this v0
 block0:
-    v3 = load_field v0, 3 span(174:18)
+    v3 = load_field v0, 3 span(192:18)
     v4 = array_len v3
     v5 = sitof.f64 v4
-    v6 = fconst.f64 1.0 span(174:38)
-    v7 = fsub v5, v6 span(174:18)
-    v8 = ftosi.i64 v7 span(174:5)
-    v9 = sitof.f64 v8 span(175:23)
-    v10 = toint.i32 v1 span(175:16)
+    v6 = fconst.f64 1.0 span(192:38)
+    v7 = fsub v5, v6 span(192:18)
+    v8 = ftosi.i64 v7 span(192:5)
+    v9 = sitof.f64 v8 span(193:23)
+    v10 = toint.i32 v1 span(193:16)
     v11 = toint.i32 v9
     v12 = band v10, v11
     v13 = sitof.f64 v12
-    v14 = ftosi.i64 v13 span(175:5)
-    jump block1(v14) span(176:5)
+    v14 = ftosi.i64 v13 span(193:5)
+    jump block1(v14) span(194:5)
 block1(v15: i64):
-    v16 = load_field v0, 3 span(176:22)
-    v17 = sitof.f64 v15 span(176:34)
-    v18 = load_elem v16, v15 span(176:12)
-    v19 = fconst.f64 0.0 span(176:44)
-    v20 = fcmp.eq v18, v19 span(176:12)
+    v16 = load_field v0, 3 span(194:22)
+    v17 = sitof.f64 v15 span(194:34)
+    v18 = load_elem v16, v15 span(194:12)
+    v19 = fconst.f64 0.0 span(194:44)
+    v20 = fcmp.eq v18, v19 span(194:12)
     v21 = bnot v20
-    branch v21, block2, block3 span(176:5)
+    branch v21, block2, block3 span(194:5)
 block2:
-    v22 = sitof.f64 v15 span(177:15)
-    v23 = fconst.f64 1.0 span(177:22)
-    v24 = fadd v22, v23 span(177:15)
-    v25 = sitof.f64 v8 span(177:27)
-    v26 = toint.i32 v24 span(177:14)
+    v22 = sitof.f64 v15 span(195:15)
+    v23 = fconst.f64 1.0 span(195:22)
+    v24 = fadd v22, v23 span(195:15)
+    v25 = sitof.f64 v8 span(195:27)
+    v26 = toint.i32 v24 span(195:14)
     v27 = toint.i32 v25
     v28 = band v26, v27
     v29 = sitof.f64 v28
-    v30 = ftosi.i64 v29 span(177:7)
-    jump block1(v30) span(176:5)
+    v30 = ftosi.i64 v29 span(195:7)
+    jump block1(v30) span(194:5)
 block3:
-    v31 = load_field v0, 3 span(179:5)
-    v32 = sitof.f64 v15 span(179:16)
-    v33 = fconst.f64 1.0 span(179:32)
-    v34 = fadd v2, v33 span(179:24)
-    v35 = sitof.f64 v15 span(179:5)
+    v31 = load_field v0, 3 span(197:5)
+    v32 = sitof.f64 v15 span(197:16)
+    v33 = fconst.f64 1.0 span(197:32)
+    v34 = fadd v2, v33 span(197:24)
+    v35 = sitof.f64 v15 span(197:5)
     v36 = fcmp.eq v35, v32
     v37 = array_len v31
     branch v36, block4, block8
@@ -840,178 +943,178 @@ block8:
     call_runtime rt_index_gap_fail(v15, v37)
     unreachable
 block9:
-    return span(173:3)
+    return span(191:3)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, [string, number]>.@constructor"(v0: struct<3>, v1: ptr, v2: str, v3: closure<(f64) -> struct<1>>) -> void span("rt:lang/collections.ts":189:1) {
+fn @"rt:lang/collections.ts#Entries<string, [string, number]>.@constructor"(v0: struct<3>, v1: ptr, v2: str, v3: closure<(f64) -> struct<1>>) -> void span("rt:lang/collections.ts":207:1) {
     local keys v1
     local name v2
     local read v3
     local this v0
 block0:
-    v4 = cast.struct<2> v0 span(198:5)
+    v4 = cast.struct<2> v0 span(216:5)
     call @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@constructor"(v4)
-    v5 = fconst.f64 0.0 span(191:18)
-    store_field v0, 0, v5 span(198:5)
+    v5 = fconst.f64 0.0 span(209:18)
+    store_field v0, 0, v5 span(216:5)
     store_field.barrier v0, 1, v1
     store_field.barrier v0, 2, v2
     store_field.barrier v0, 3, v3
-    return span(189:1)
+    return span(207:1)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, [string, number]>.@get.[Symbol.toStringTag]"(v0: struct<3>) -> str span("rt:lang/collections.ts":201:3) {
+fn @"rt:lang/collections.ts#Entries<string, [string, number]>.@get.[Symbol.toStringTag]"(v0: struct<3>) -> str span("rt:lang/collections.ts":219:3) {
     local this v0
 block0:
-    v1 = load_field v0, 2 span(202:12)
-    return v1 span(202:5)
+    v1 = load_field v0, 2 span(220:12)
+    return v1 span(220:5)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, [string, number]>.next"(v0: struct<3>) -> ptr span("rt:lang/collections.ts":205:3) {
+fn @"rt:lang/collections.ts#Entries<string, [string, number]>.next"(v0: struct<3>) -> ptr span("rt:lang/collections.ts":223:3) {
     local place v10
     local this v0
 block0:
-    v1 = load_field v0, 0 span(206:19)
-    v2 = fconst.f64 0.0 span(206:31)
-    v3 = fcmp.lt v1, v2 span(206:19)
+    v1 = load_field v0, 0 span(224:19)
+    v2 = fconst.f64 0.0 span(224:31)
+    v3 = fcmp.lt v1, v2 span(224:19)
     branch v3, block1, block2
 block1:
-    v4 = fconst.f64 1.0 span(206:36)
-    v5 = fneg v4 span(206:35)
-    jump block3(v5) span(206:19)
+    v4 = fconst.f64 1.0 span(224:36)
+    v5 = fneg v4 span(224:35)
+    jump block3(v5) span(224:19)
 block2:
-    v6 = load_field v0, 1 span(206:40)
-    v7 = load_field v0, 0 span(206:55)
-    v8 = cast.struct<0> v6 span(206:40)
+    v6 = load_field v0, 1 span(224:40)
+    v7 = load_field v0, 0 span(224:55)
+    v8 = cast.struct<0> v6 span(224:40)
     v9 = call @"rt:lang/collections.ts#Keys<string>.next"(v8, v7)
-    jump block3(v9) span(206:19)
+    jump block3(v9) span(224:19)
 block3(v10: f64):
-    v11 = fconst.f64 0.0 span(207:17)
-    v12 = fcmp.lt v10, v11 span(207:9)
-    branch v12, block4, block5 span(207:5)
+    v11 = fconst.f64 0.0 span(225:17)
+    v12 = fcmp.lt v10, v11 span(225:9)
+    branch v12, block4, block5 span(225:5)
 block4:
-    v13 = fconst.f64 1.0 span(208:20)
-    v14 = fneg v13 span(208:19)
-    store_field v0, 0, v14 span(208:7)
-    v15 = alloc_heap struct<4> span(209:14)
-    v16 = undefined span(209:23)
-    store_field v15, 0, v16 span(209:14)
-    v17 = iconst.i1 1 span(209:40)
-    store_field v15, 1, v17 span(209:14)
+    v13 = fconst.f64 1.0 span(226:20)
+    v14 = fneg v13 span(226:19)
+    store_field v0, 0, v14 span(226:7)
+    v15 = alloc_heap struct<4> span(227:14)
+    v16 = undefined span(227:23)
+    store_field v15, 0, v16 span(227:14)
+    v17 = iconst.i1 1 span(227:40)
+    store_field v15, 1, v17 span(227:14)
     v18 = cast.ptr v15
-    return v18 span(209:7)
+    return v18 span(227:7)
 block5:
-    jump block6 span(207:5)
+    jump block6 span(225:5)
 block6:
-    v19 = load_field v0, 1 span(211:17)
+    v19 = load_field v0, 1 span(229:17)
     v20 = cast.struct<0> v19
     v21 = call @"rt:lang/collections.ts#Keys<string>.numberAt"(v20, v10)
-    v22 = fconst.f64 1.0 span(211:45)
-    v23 = fadd v21, v22 span(211:17)
-    store_field v0, 0, v23 span(211:5)
-    v24 = alloc_heap struct<5> span(212:12)
-    v25 = load_field v0, 3 span(212:21)
+    v22 = fconst.f64 1.0 span(229:45)
+    v23 = fadd v21, v22 span(229:17)
+    store_field v0, 0, v23 span(229:5)
+    v24 = alloc_heap struct<5> span(230:12)
+    v25 = load_field v0, 3 span(230:21)
     v26 = call_indirect v25(v10)
-    store_field.barrier v24, 0, v26 span(212:12)
-    v27 = iconst.i1 0 span(212:45)
-    store_field v24, 1, v27 span(212:12)
+    store_field.barrier v24, 0, v26 span(230:12)
+    v27 = iconst.i1 0 span(230:45)
+    store_field v24, 1, v27 span(230:12)
     v28 = cast.ptr v24
-    return v28 span(212:5)
+    return v28 span(230:5)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, [string, number]>.next.@as.Iterator<[string, number], undefined, unknown>"(v0: struct<3>, v1: union<2>) -> ptr span("rt:lang/collections.ts":189:1) {
+fn @"rt:lang/collections.ts#Entries<string, [string, number]>.next.@as.Iterator<[string, number], undefined, unknown>"(v0: struct<3>, v1: union<2>) -> ptr span("rt:lang/collections.ts":207:1) {
 block0:
     v2 = call @"rt:lang/collections.ts#Entries<string, [string, number]>.next"(v0)
     return v2
 }
 
-fn @"rt:lang/collections.ts#Entries<string, string>.@constructor"(v0: struct<7>, v1: ptr, v2: str, v3: closure<(f64) -> str>) -> void span("rt:lang/collections.ts":189:1) {
+fn @"rt:lang/collections.ts#Entries<string, string>.@constructor"(v0: struct<7>, v1: ptr, v2: str, v3: closure<(f64) -> str>) -> void span("rt:lang/collections.ts":207:1) {
     local keys v1
     local name v2
     local read v3
     local this v0
 block0:
-    v4 = cast.struct<6> v0 span(198:5)
+    v4 = cast.struct<6> v0 span(216:5)
     call @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@constructor"(v4)
-    v5 = fconst.f64 0.0 span(191:18)
-    store_field v0, 0, v5 span(198:5)
+    v5 = fconst.f64 0.0 span(209:18)
+    store_field v0, 0, v5 span(216:5)
     store_field.barrier v0, 1, v1
     store_field.barrier v0, 2, v2
     store_field.barrier v0, 3, v3
-    return span(189:1)
+    return span(207:1)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, string>.@get.[Symbol.toStringTag]"(v0: struct<7>) -> str span("rt:lang/collections.ts":201:3) {
+fn @"rt:lang/collections.ts#Entries<string, string>.@get.[Symbol.toStringTag]"(v0: struct<7>) -> str span("rt:lang/collections.ts":219:3) {
     local this v0
 block0:
-    v1 = load_field v0, 2 span(202:12)
-    return v1 span(202:5)
+    v1 = load_field v0, 2 span(220:12)
+    return v1 span(220:5)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, string>.next"(v0: struct<7>) -> ptr span("rt:lang/collections.ts":205:3) {
+fn @"rt:lang/collections.ts#Entries<string, string>.next"(v0: struct<7>) -> ptr span("rt:lang/collections.ts":223:3) {
     local place v10
     local this v0
 block0:
-    v1 = load_field v0, 0 span(206:19)
-    v2 = fconst.f64 0.0 span(206:31)
-    v3 = fcmp.lt v1, v2 span(206:19)
+    v1 = load_field v0, 0 span(224:19)
+    v2 = fconst.f64 0.0 span(224:31)
+    v3 = fcmp.lt v1, v2 span(224:19)
     branch v3, block1, block2
 block1:
-    v4 = fconst.f64 1.0 span(206:36)
-    v5 = fneg v4 span(206:35)
-    jump block3(v5) span(206:19)
+    v4 = fconst.f64 1.0 span(224:36)
+    v5 = fneg v4 span(224:35)
+    jump block3(v5) span(224:19)
 block2:
-    v6 = load_field v0, 1 span(206:40)
-    v7 = load_field v0, 0 span(206:55)
-    v8 = cast.struct<0> v6 span(206:40)
+    v6 = load_field v0, 1 span(224:40)
+    v7 = load_field v0, 0 span(224:55)
+    v8 = cast.struct<0> v6 span(224:40)
     v9 = call @"rt:lang/collections.ts#Keys<string>.next"(v8, v7)
-    jump block3(v9) span(206:19)
+    jump block3(v9) span(224:19)
 block3(v10: f64):
-    v11 = fconst.f64 0.0 span(207:17)
-    v12 = fcmp.lt v10, v11 span(207:9)
-    branch v12, block4, block5 span(207:5)
+    v11 = fconst.f64 0.0 span(225:17)
+    v12 = fcmp.lt v10, v11 span(225:9)
+    branch v12, block4, block5 span(225:5)
 block4:
-    v13 = fconst.f64 1.0 span(208:20)
-    v14 = fneg v13 span(208:19)
-    store_field v0, 0, v14 span(208:7)
-    v15 = alloc_heap struct<4> span(209:14)
-    v16 = undefined span(209:23)
-    store_field v15, 0, v16 span(209:14)
-    v17 = iconst.i1 1 span(209:40)
-    store_field v15, 1, v17 span(209:14)
+    v13 = fconst.f64 1.0 span(226:20)
+    v14 = fneg v13 span(226:19)
+    store_field v0, 0, v14 span(226:7)
+    v15 = alloc_heap struct<4> span(227:14)
+    v16 = undefined span(227:23)
+    store_field v15, 0, v16 span(227:14)
+    v17 = iconst.i1 1 span(227:40)
+    store_field v15, 1, v17 span(227:14)
     v18 = cast.ptr v15
-    return v18 span(209:7)
+    return v18 span(227:7)
 block5:
-    jump block6 span(207:5)
+    jump block6 span(225:5)
 block6:
-    v19 = load_field v0, 1 span(211:17)
+    v19 = load_field v0, 1 span(229:17)
     v20 = cast.struct<0> v19
     v21 = call @"rt:lang/collections.ts#Keys<string>.numberAt"(v20, v10)
-    v22 = fconst.f64 1.0 span(211:45)
-    v23 = fadd v21, v22 span(211:17)
-    store_field v0, 0, v23 span(211:5)
-    v24 = alloc_heap struct<8> span(212:12)
-    v25 = load_field v0, 3 span(212:21)
+    v22 = fconst.f64 1.0 span(229:45)
+    v23 = fadd v21, v22 span(229:17)
+    store_field v0, 0, v23 span(229:5)
+    v24 = alloc_heap struct<8> span(230:12)
+    v25 = load_field v0, 3 span(230:21)
     v26 = call_indirect v25(v10)
-    store_field.barrier v24, 0, v26 span(212:12)
-    v27 = iconst.i1 0 span(212:45)
-    store_field v24, 1, v27 span(212:12)
+    store_field.barrier v24, 0, v26 span(230:12)
+    v27 = iconst.i1 0 span(230:45)
+    store_field v24, 1, v27 span(230:12)
     v28 = cast.ptr v24
-    return v28 span(212:5)
+    return v28 span(230:5)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>"(v0: struct<7>, v1: union<2>) -> ptr span("rt:lang/collections.ts":189:1) {
+fn @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>"(v0: struct<7>, v1: union<2>) -> ptr span("rt:lang/collections.ts":207:1) {
 block0:
     v2 = call @"rt:lang/collections.ts#Entries<string, string>.next"(v0)
     return v2
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.@constructor"(v0: struct<10>, v1: union<4>) -> void span("rt:lang/collections.ts":216:8) {
+fn @"rt:lang/collections.ts#Map<string, number>.@constructor"(v0: struct<10>, v1: union<4>) -> void span("rt:lang/collections.ts":234:8) {
     local entries v1
     local key v51
     local value v52
     local this v0
 block0:
-    v2 = load_global 4 span(217:30)
+    v2 = load_global 4 span(235:30)
     branch v2, block2, block1
 block1:
     v3 = strconst "Keys"
@@ -1024,27 +1127,27 @@ block2:
     store_field.barrier v4, 4, v6
     call @"rt:lang/collections.ts#Keys<string>.@constructor"(v4)
     v7 = cast.ptr v4
-    store_field.barrier v0, 0, v7 span(216:8)
-    v8 = iconst.i64 0 span(218:16)
+    store_field.barrier v0, 0, v7 span(234:8)
+    v8 = iconst.i64 0 span(236:16)
     v9 = alloc_heap array<f64>, v8
-    store_field.barrier v0, 1, v9 span(216:8)
-    v10 = union_tag v1 span(221:9)
+    store_field.barrier v0, 1, v9 span(234:8)
+    v10 = union_tag v1 span(239:9)
     v11 = iconst.i32 2
     v12 = icmp.eq v10, v11
     v13 = bnot v12
-    branch v13, block6, block4 span(221:5)
+    branch v13, block6, block4 span(239:5)
 block3:
-    v14 = union_payload v1, 0 span(222:34)
-    v15 = iconst.i64 0 span(222:7)
+    v14 = union_payload v1, 0 span(240:34)
+    v15 = iconst.i64 0 span(240:7)
     v16 = instance_of v14, struct<9>
     v17 = cast.ptr v14
     branch v16, block13, block12
 block4:
-    jump block5 span(221:5)
+    jump block5 span(239:5)
 block5:
-    return span(216:8)
+    return span(234:8)
 block6:
-    v18 = union_tag v1 span(221:34)
+    v18 = union_tag v1 span(239:34)
     switch v18, block9 [0: block7, 1: block8]
 block7:
     v19 = union_payload v1, 0
@@ -1061,9 +1164,9 @@ block10(v23: union<3>):
     v25 = iconst.i32 1
     v26 = icmp.eq v24, v25
     v27 = bnot v26
-    branch v27, block3, block4 span(221:5)
+    branch v27, block3, block4 span(239:5)
 block11(v28: ptr):
-    jump block27(v15) span(222:7)
+    jump block27(v15) span(240:7)
 block12:
     v29 = instance_of v17, struct<11>
     branch v29, block15, block16
@@ -1115,12 +1218,12 @@ block26:
 block27(v48: i64):
     branch v16, block30, block31
 block28:
-    jump block5 span(221:5)
+    jump block5 span(239:5)
 block29(v49: struct<1>, v50: i64):
-    v51 = load_field v49, 0 span(222:7)
+    v51 = load_field v49, 0 span(240:7)
     v52 = load_field v49, 1
-    v53 = call @"rt:lang/collections.ts#Map<string, number>.set"(v0, v51, v52) unwind block46 span(223:9)
-    jump block27(v50) span(222:7)
+    v53 = call @"rt:lang/collections.ts#Map<string, number>.set"(v0, v51, v52) unwind block46 span(241:9)
+    jump block27(v50) span(240:7)
 block30:
     v54 = cast.struct<9> v28
     v55 = load_field v54, 1
@@ -1215,45 +1318,45 @@ block53:
     jump block51(v101)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.@get.[Symbol.toStringTag]"(v0: struct<10>) -> str span("rt:lang/collections.ts":244:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.@get.[Symbol.toStringTag]"(v0: struct<10>) -> str span("rt:lang/collections.ts":262:3) {
     local this v0
 block0:
-    v1 = strconst "Map" span(245:12)
-    return v1 span(245:5)
+    v1 = strconst "Map" span(263:12)
+    return v1 span(263:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.set"(v0: struct<10>, v1: str, v2: f64) -> ptr span("rt:lang/collections.ts":261:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.set"(v0: struct<10>, v1: str, v2: f64) -> ptr span("rt:lang/collections.ts":279:3) {
     local key v1
     local value v2
     local place v5
     local this v0
 block0:
-    v3 = load_field v0, 0 span(262:19)
+    v3 = load_field v0, 0 span(280:19)
     v4 = cast.struct<0> v3
     v5 = call @"rt:lang/collections.ts#Keys<string>.add"(v4, v1)
-    v6 = load_field v0, 1 span(263:19)
+    v6 = load_field v0, 1 span(281:19)
     v7 = array_len v6
     v8 = sitof.f64 v7
-    v9 = fcmp.eq v5, v8 span(263:9)
-    branch v9, block1, block2 span(263:5)
+    v9 = fcmp.eq v5, v8 span(281:9)
+    branch v9, block1, block2 span(281:5)
 block1:
-    v10 = load_field v0, 1 span(264:7)
+    v10 = load_field v0, 1 span(282:7)
     array_push v10, v2
     v11 = array_len v10
     v12 = sitof.f64 v11
-    jump block3 span(263:5)
+    jump block3 span(281:5)
 block2:
-    v13 = load_field v0, 1 span(266:7)
+    v13 = load_field v0, 1 span(284:7)
     v14 = ftosi.i64 v5
     v15 = sitof.f64 v14
     v16 = fcmp.eq v15, v5
     v17 = array_len v13
     branch v16, block4, block8
 block3:
-    v18 = cast.ptr v0 span(268:12)
-    return v18 span(268:5)
+    v18 = cast.ptr v0 span(286:12)
+    return v18 span(286:5)
 block4:
-    v19 = icmp.ult v14, v17 span(266:7)
+    v19 = icmp.ult v14, v17 span(284:7)
     branch v19, block5, block6
 block5:
     store_elem v13, v14, v2
@@ -1268,17 +1371,17 @@ block8:
     call_runtime rt_index_gap_fail(v14, v17)
     unreachable
 block9:
-    jump block3 span(263:5)
+    jump block3 span(281:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.entries"(v0: struct<10>) -> ptr span("rt:lang/collections.ts":298:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.entries"(v0: struct<10>) -> ptr span("rt:lang/collections.ts":316:3) {
     local read v2
     local this v0
 block0:
-    v1 = alloc_heap struct<17> span(299:18)
+    v1 = alloc_heap struct<17> span(317:18)
     store_field.barrier v1, 0, v0
     v2 = make_closure @"rt:lang/collections.ts#Map<string, number>.entries.@arrow", v1
-    v3 = load_global 5 span(303:12)
+    v3 = load_global 5 span(321:12)
     branch v3, block2, block1
 block1:
     v4 = strconst "Entries"
@@ -1286,91 +1389,91 @@ block1:
     unreachable
 block2:
     v5 = alloc_heap struct<3>
-    v6 = load_field v0, 0 span(303:35)
-    v7 = strconst "Map Iterator" span(303:48)
-    call @"rt:lang/collections.ts#Entries<string, [string, number]>.@constructor"(v5, v6, v7, v2) span(303:12)
+    v6 = load_field v0, 0 span(321:35)
+    v7 = strconst "Map Iterator" span(321:48)
+    call @"rt:lang/collections.ts#Entries<string, [string, number]>.@constructor"(v5, v6, v7, v2) span(321:12)
     v8 = cast.ptr v5
-    return v8 span(303:5)
+    return v8 span(321:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.entries.@arrow"(v0: struct<17>, v1: f64) -> struct<1> span("rt:lang/collections.ts":299:18) {
+fn @"rt:lang/collections.ts#Map<string, number>.entries.@arrow"(v0: struct<17>, v1: f64) -> struct<1> span("rt:lang/collections.ts":317:18) {
     local place v1
     local this v0, 0
 block0:
-    v2 = alloc_heap struct<1> span(299:45)
-    v3 = load_field v0, 0 span(300:17)
+    v2 = alloc_heap struct<1> span(317:45)
+    v3 = load_field v0, 0 span(318:17)
     v4 = load_field v0, 0
     v5 = load_field v4, 0
     v6 = cast.struct<0> v5
     v7 = load_field v6, 0
-    v8 = ftosi.i64 v1 span(300:7)
+    v8 = ftosi.i64 v1 span(318:7)
     v9 = load_elem v7, v8
-    store_field.barrier v2, 0, v9 span(299:45)
-    v10 = load_field v0, 0 span(301:17)
+    store_field.barrier v2, 0, v9 span(317:45)
+    v10 = load_field v0, 0 span(319:17)
     v11 = load_field v10, 1
-    v12 = ftosi.i64 v1 span(301:7)
+    v12 = ftosi.i64 v1 span(319:7)
     v13 = load_elem v11, v12
-    store_field v2, 1, v13 span(299:45)
-    return v2 span(299:18)
+    store_field v2, 1, v13 span(317:45)
+    return v2 span(317:18)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v0: struct<10>) -> ptr span("rt:lang/collections.ts":315:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v0: struct<10>) -> ptr span("rt:lang/collections.ts":333:3) {
     local this v0
 block0:
-    v1 = call @"rt:lang/collections.ts#Map<string, number>.entries"(v0) span(316:12)
-    return v1 span(316:5)
+    v1 = call @"rt:lang/collections.ts#Map<string, number>.entries"(v0) span(334:12)
+    return v1 span(334:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.first$"(v0: struct<10>) -> f64 span("rt:lang/collections.ts":319:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.first$"(v0: struct<10>) -> f64 span("rt:lang/collections.ts":337:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(320:12)
-    v2 = fconst.f64 0.0 span(320:35)
-    v3 = cast.struct<0> v1 span(320:12)
+    v1 = load_field v0, 0 span(338:12)
+    v2 = fconst.f64 0.0 span(338:35)
+    v3 = cast.struct<0> v1 span(338:12)
     v4 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v3, v2)
-    return v4 span(320:5)
+    return v4 span(338:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.after$"(v0: struct<10>, v1: f64) -> f64 span("rt:lang/collections.ts":323:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.after$"(v0: struct<10>, v1: f64) -> f64 span("rt:lang/collections.ts":341:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(324:12)
-    v3 = fconst.f64 1.0 span(324:40)
-    v4 = fadd v1, v3 span(324:35)
-    v5 = cast.struct<0> v2 span(324:12)
+    v2 = load_field v0, 0 span(342:12)
+    v3 = fconst.f64 1.0 span(342:40)
+    v4 = fadd v1, v3 span(342:35)
+    v5 = cast.struct<0> v2 span(342:12)
     v6 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v5, v4)
-    return v6 span(324:5)
+    return v6 span(342:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.value$"(v0: struct<10>, v1: f64) -> struct<1> span("rt:lang/collections.ts":327:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.value$"(v0: struct<10>, v1: f64) -> struct<1> span("rt:lang/collections.ts":345:3) {
     local at v1
     local place v4
     local this v0
 block0:
-    v2 = load_field v0, 0 span(328:19)
+    v2 = load_field v0, 0 span(346:19)
     v3 = cast.struct<0> v2
     v4 = call @"rt:lang/collections.ts#Keys<string>.firstFrom"(v3, v1)
-    v5 = alloc_heap struct<1> span(329:12)
-    v6 = load_field v0, 0 span(329:23)
+    v5 = alloc_heap struct<1> span(347:12)
+    v6 = load_field v0, 0 span(347:23)
     v7 = cast.struct<0> v6
     v8 = load_field v7, 0
-    v9 = ftosi.i64 v4 span(329:13)
+    v9 = ftosi.i64 v4 span(347:13)
     v10 = load_elem v8, v9
-    store_field.barrier v5, 0, v10 span(329:12)
-    v11 = load_field v0, 1 span(329:59)
-    v12 = ftosi.i64 v4 span(329:49)
+    store_field.barrier v5, 0, v10 span(347:12)
+    v11 = load_field v0, 1 span(347:59)
+    v12 = ftosi.i64 v4 span(347:49)
     v13 = load_elem v11, v12
-    store_field v5, 1, v13 span(329:12)
-    return v5 span(329:5)
+    store_field v5, 1, v13 span(347:12)
+    return v5 span(347:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.@constructor"(v0: struct<12>, v1: union<10>) -> void span("rt:lang/collections.ts":357:8) {
+fn @"rt:lang/collections.ts#Set<string>.@constructor"(v0: struct<12>, v1: union<10>) -> void span("rt:lang/collections.ts":375:8) {
     local values v1
     local value v47
     local this v0
 block0:
-    v2 = load_global 4 span(358:29)
+    v2 = load_global 4 span(376:29)
     branch v2, block2, block1
 block1:
     v3 = strconst "Keys"
@@ -1383,24 +1486,24 @@ block2:
     store_field.barrier v4, 4, v6
     call @"rt:lang/collections.ts#Keys<string>.@constructor"(v4)
     v7 = cast.ptr v4
-    store_field.barrier v0, 0, v7 span(357:8)
-    v8 = union_tag v1 span(361:9)
+    store_field.barrier v0, 0, v7 span(375:8)
+    v8 = union_tag v1 span(379:9)
     v9 = iconst.i32 2
     v10 = icmp.eq v8, v9
     v11 = bnot v10
-    branch v11, block6, block4 span(361:5)
+    branch v11, block6, block4 span(379:5)
 block3:
-    v12 = union_payload v1, 0 span(362:27)
-    v13 = iconst.i64 0 span(362:7)
+    v12 = union_payload v1, 0 span(380:27)
+    v13 = iconst.i64 0 span(380:7)
     v14 = instance_of v12, struct<18>
     v15 = cast.ptr v12
     branch v14, block13, block12
 block4:
-    jump block5 span(361:5)
+    jump block5 span(379:5)
 block5:
-    return span(357:8)
+    return span(375:8)
 block6:
-    v16 = union_tag v1 span(361:33)
+    v16 = union_tag v1 span(379:33)
     switch v16, block9 [0: block7, 1: block8]
 block7:
     v17 = union_payload v1, 0
@@ -1417,9 +1520,9 @@ block10(v21: union<9>):
     v23 = iconst.i32 1
     v24 = icmp.eq v22, v23
     v25 = bnot v24
-    branch v25, block3, block4 span(361:5)
+    branch v25, block3, block4 span(379:5)
 block11(v26: ptr):
-    jump block27(v13) span(362:7)
+    jump block27(v13) span(380:7)
 block12:
     v27 = instance_of v15, struct<11>
     branch v27, block15, block16
@@ -1471,10 +1574,10 @@ block26:
 block27(v46: i64):
     branch v14, block30, block31
 block28:
-    jump block5 span(361:5)
+    jump block5 span(379:5)
 block29(v47: str, v48: i64):
-    v49 = call @"rt:lang/collections.ts#Set<string>.add"(v0, v47) unwind block44 span(363:9)
-    jump block27(v48) span(362:7)
+    v49 = call @"rt:lang/collections.ts#Set<string>.add"(v0, v47) unwind block44 span(381:9)
+    jump block27(v48) span(380:7)
 block30:
     v50 = cast.struct<18> v26
     v51 = load_field v50, 1
@@ -1561,28 +1664,28 @@ block51:
     jump block49(v94)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.@get.[Symbol.toStringTag]"(v0: struct<12>) -> str span("rt:lang/collections.ts":368:3) {
+fn @"rt:lang/collections.ts#Set<string>.@get.[Symbol.toStringTag]"(v0: struct<12>) -> str span("rt:lang/collections.ts":386:3) {
     local this v0
 block0:
-    v1 = strconst "Set" span(369:12)
-    return v1 span(369:5)
+    v1 = strconst "Set" span(387:12)
+    return v1 span(387:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.add"(v0: struct<12>, v1: str) -> ptr span("rt:lang/collections.ts":380:3) {
+fn @"rt:lang/collections.ts#Set<string>.add"(v0: struct<12>, v1: str) -> ptr span("rt:lang/collections.ts":398:3) {
     local value v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(381:5)
+    v2 = load_field v0, 0 span(399:5)
     v3 = cast.struct<0> v2
     v4 = call @"rt:lang/collections.ts#Keys<string>.add"(v3, v1)
-    v5 = cast.ptr v0 span(382:12)
-    return v5 span(382:5)
+    v5 = cast.ptr v0 span(400:12)
+    return v5 span(400:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.values"(v0: struct<12>) -> ptr span("rt:lang/collections.ts":519:3) {
+fn @"rt:lang/collections.ts#Set<string>.values"(v0: struct<12>) -> ptr span("rt:lang/collections.ts":537:3) {
     local this v0
 block0:
-    v1 = load_global 5 span(520:12)
+    v1 = load_global 5 span(538:12)
     branch v1, block2, block1
 block1:
     v2 = strconst "Entries"
@@ -1590,72 +1693,72 @@ block1:
     unreachable
 block2:
     v3 = alloc_heap struct<7>
-    v4 = load_field v0, 0 span(520:30)
-    v5 = strconst "Set Iterator" span(520:42)
-    v6 = alloc_heap struct<19> span(520:58)
+    v4 = load_field v0, 0 span(538:30)
+    v5 = strconst "Set Iterator" span(538:42)
+    v6 = alloc_heap struct<19> span(538:58)
     store_field.barrier v6, 0, v0
     v7 = make_closure @"rt:lang/collections.ts#Set<string>.values.@arrow", v6
-    call @"rt:lang/collections.ts#Entries<string, string>.@constructor"(v3, v4, v5, v7) span(520:12)
+    call @"rt:lang/collections.ts#Entries<string, string>.@constructor"(v3, v4, v5, v7) span(538:12)
     v8 = cast.ptr v3
-    return v8 span(520:5)
+    return v8 span(538:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.values.@arrow"(v0: struct<19>, v1: f64) -> str span("rt:lang/collections.ts":520:58) {
+fn @"rt:lang/collections.ts#Set<string>.values.@arrow"(v0: struct<19>, v1: f64) -> str span("rt:lang/collections.ts":538:58) {
     local place v1
     local this v0, 0
 block0:
-    v2 = load_field v0, 0 span(521:17)
+    v2 = load_field v0, 0 span(539:17)
     v3 = load_field v0, 0
     v4 = load_field v3, 0
     v5 = cast.struct<0> v4
     v6 = load_field v5, 0
-    v7 = ftosi.i64 v1 span(521:7)
+    v7 = ftosi.i64 v1 span(539:7)
     v8 = load_elem v6, v7
-    return v8 span(520:58)
+    return v8 span(538:58)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v0: struct<12>) -> ptr span("rt:lang/collections.ts":524:3) {
+fn @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v0: struct<12>) -> ptr span("rt:lang/collections.ts":542:3) {
     local this v0
 block0:
-    v1 = call @"rt:lang/collections.ts#Set<string>.values"(v0) span(525:12)
-    return v1 span(525:5)
+    v1 = call @"rt:lang/collections.ts#Set<string>.values"(v0) span(543:12)
+    return v1 span(543:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.first$"(v0: struct<12>) -> f64 span("rt:lang/collections.ts":528:3) {
+fn @"rt:lang/collections.ts#Set<string>.first$"(v0: struct<12>) -> f64 span("rt:lang/collections.ts":546:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(529:12)
-    v2 = fconst.f64 0.0 span(529:34)
-    v3 = cast.struct<0> v1 span(529:12)
+    v1 = load_field v0, 0 span(547:12)
+    v2 = fconst.f64 0.0 span(547:34)
+    v3 = cast.struct<0> v1 span(547:12)
     v4 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v3, v2)
-    return v4 span(529:5)
+    return v4 span(547:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.after$"(v0: struct<12>, v1: f64) -> f64 span("rt:lang/collections.ts":532:3) {
+fn @"rt:lang/collections.ts#Set<string>.after$"(v0: struct<12>, v1: f64) -> f64 span("rt:lang/collections.ts":550:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(533:12)
-    v3 = fconst.f64 1.0 span(533:39)
-    v4 = fadd v1, v3 span(533:34)
-    v5 = cast.struct<0> v2 span(533:12)
+    v2 = load_field v0, 0 span(551:12)
+    v3 = fconst.f64 1.0 span(551:39)
+    v4 = fadd v1, v3 span(551:34)
+    v5 = cast.struct<0> v2 span(551:12)
     v6 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v5, v4)
-    return v6 span(533:5)
+    return v6 span(551:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.value$"(v0: struct<12>, v1: f64) -> str span("rt:lang/collections.ts":536:3) {
+fn @"rt:lang/collections.ts#Set<string>.value$"(v0: struct<12>, v1: f64) -> str span("rt:lang/collections.ts":554:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(537:22)
+    v2 = load_field v0, 0 span(555:22)
     v3 = cast.struct<0> v2
     v4 = load_field v3, 0
-    v5 = load_field v0, 0 span(537:39)
+    v5 = load_field v0, 0 span(555:39)
     v6 = cast.struct<0> v5
     v7 = call @"rt:lang/collections.ts#Keys<string>.firstFrom"(v6, v1)
-    v8 = ftosi.i64 v7 span(537:12)
+    v8 = ftosi.i64 v7 span(555:12)
     v9 = load_elem v4, v8
-    return v9 span(537:5)
+    return v9 span(555:5)
 }
 
 fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
@@ -1671,11 +1774,11 @@ block0:
     store_global 3, v4
     v5 = iconst.i1 1 span(13:1)
     store_global 4, v5
-    v6 = iconst.i1 1 span(189:1)
+    v6 = iconst.i1 1 span(207:1)
     store_global 5, v6
-    v7 = iconst.i1 1 span(216:8)
+    v7 = iconst.i1 1 span(234:8)
     store_global 6, v7
-    v8 = iconst.i1 1 span(357:8)
+    v8 = iconst.i1 1 span(375:8)
     store_global 7, v8
     return span(4:1)
 }

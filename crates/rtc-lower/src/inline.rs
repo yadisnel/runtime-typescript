@@ -8,13 +8,12 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rtc_analysis::inline::Why;
 use rtc_analysis::model::Node;
-use rtc_ir::{Function, Op, Program, Span, Value};
+use rtc_ir::{Function, Op, Program, Span, Value, import};
 
 use crate::context::FunctionCx;
 
 mod environments;
 mod frame;
-mod import;
 mod splice;
 
 pub(crate) use splice::tidy;
