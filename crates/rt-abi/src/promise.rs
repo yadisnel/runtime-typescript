@@ -12,6 +12,7 @@ use rt_gc::{Arena, ArenaId, Heap, OutOfMemory, TypeInfo};
 use crate::alloc::{allocate, region_beside};
 use crate::microtasks::{self, Microtask};
 use crate::rejection;
+use crate::turns::Owner;
 
 /// The offset of the value in a promise.
 pub const VALUE_OFFSET: usize = size_of::<Promise>();
@@ -68,6 +69,8 @@ pub struct Continuation {
     /// The state struct of a continuation of the heap when it is in an arena, which may end before the promise is
     /// settled. Then nothing goes on.
     pub arena_state: *mut u8,
+    /// The request whose code waits, for the microtask that goes on.
+    pub owner: Owner,
 }
 
 /// A pending promise of `type_id`, a registered type.
@@ -211,9 +214,9 @@ unsafe fn settle(promise: *mut Promise, state: PromiseState) {
         let mut next = std::mem::replace(&mut (*promise).continuations, std::ptr::null_mut());
         let mut waiting = Vec::new();
         while let Some(continuation) = next.as_ref() {
-            let Continuation { resume, state, arena, arena_state, .. } = *continuation;
+            let Continuation { resume, state, arena, arena_state, owner, .. } = *continuation;
             let env = if arena_state.is_null() { state } else { arena_state };
-            waiting.push(Microtask { f: resume, env, arena });
+            waiting.push(Microtask { f: resume, env, arena, owner });
             next = continuation.previous;
         }
         waiting.into_iter().rev().for_each(microtasks::add);
@@ -263,6 +266,7 @@ pub unsafe fn wait(
             (*continuation).state = state;
         }
         (*continuation).arena = arena;
+        (*continuation).owner = Owner::current();
         (*continuation).resume = resume;
         (*continuation).previous = (*object).continuations;
         (*object).continuations = continuation;
