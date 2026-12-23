@@ -217,10 +217,13 @@ impl Checker {
             let ty = self.check_expr(&arg.expr, None);
             params.push(parameter(self.types.widen(ty), false));
         }
-        // A pattern without an argument destructures an object with nothing in it.
+        // A pattern without an argument destructures an object with nothing in it, and a name without one is `undefined`.
         for pat in pats.iter().skip(args.len()) {
-            let pattern = matches!(pat, Pat::Object(_) | Pat::Array(_));
-            let ty = if pattern { self.empty_object() } else { well_known::ERROR };
+            let ty = match pat {
+                Pat::Object(_) | Pat::Array(_) => self.empty_object(),
+                Pat::Ident(_) => well_known::UNDEFINED,
+                _ => well_known::ERROR,
+            };
             params.push(parameter(ty, true));
         }
         Some(Signature::new(params, well_known::ERROR))

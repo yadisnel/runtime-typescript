@@ -89,7 +89,9 @@ the code and the rewrite of 003, so that I know what rt has instead.
   rejected with `strict::annex-b` and the standard alternative as the rewrite.
 - **FR-017**: Every member written in `std/lang/` is itself strict TypeScript compiled with the program, and every
   member written in Rust is reached through `contracts/api-rt-abi.md` of 010 or the native declarations of
-  `std/lang/native.ts`.
+  `std/lang/native.ts`. A class that extends `Map`, `Set`, `Date` or `Iterator` extends the class of `std/lang/`, so
+  `super` reaches its members and the library calls the ones the class overrides, as `new Map(entries)` calls `set`.
+  The private members of that class are `#name`, which a member of the program with the same name does not meet.
 
 ### Success criteria
 

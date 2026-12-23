@@ -83,6 +83,10 @@ Acceptance scenarios:
   slots in declaration order; `super` calls are direct.
 - **FR-010**: Destructuring, spread, rest, default parameters, optional chaining, `??`, logical assignment, template
   literals and tagged templates lower to simple operations; tagged templates pass a frozen strings array created once.
+  An object where a primitive is asked for gives what its `[Symbol.toPrimitive]` returns for `"string"` in a template,
+  `"number"` in an order or an arithmetic operator and `"default"` in a sum; without that member, its `toString` in a
+  template and in the sum of a `Date`, and its `valueOf` in any other place, or its `toString` when `valueOf` returns
+  an object.
 - **FR-011**: `try`, `catch`, `finally` and `using` lower to landing pads and cleanup blocks (005).
 - **FR-012**: Every loop back edge gets a preemption point, and so does the entry of every function that can be called
   again before it returns, where a call of a closure or of a method counts as a call of any function they can name. A

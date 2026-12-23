@@ -13,7 +13,8 @@
 - Spans are kept on every node for diagnostics and `.rt_lines`.
 - The IR has the program as it was written, which is what the linter, the language server and every message read. The
   compiler reads `Checked::link`, where a call of a member of the language core is a call of its function in `std/lang/`
-  and an enum is a constant.
+  and an enum is a constant. A class that extends one of the library has the class of `std/lang/` as its base there,
+  and a private member `#x` that a class declares over the `#x` of a base has a name of its own.
 - The IR is `rtc_types::ir::Program`, in `Checked::program`. It keeps the syntax tree of each module that parsed and
   answers by node: `type_of(file, expr)`, `symbol_of(file, ident)`, `callee_of(file, call)` and `context_of(file, span)`, keyed by the node's
   file, span and kind. Modules come dependencies first; the entry points are the modules no other module imports, or

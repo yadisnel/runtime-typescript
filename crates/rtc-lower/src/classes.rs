@@ -3,7 +3,7 @@
 
 use rtc_analysis::called::{chosen, method_arguments};
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, MethodInfo, key_name};
-use rtc_analysis::mono::{extended, given, outer};
+use rtc_analysis::mono::{extended, given, given_each, outer};
 use rtc_analysis::subst::Env;
 use rtc_ir::{Shape, Signature, Slot, Type, Vtable};
 use rtc_swc::ast::{Class, Expr};
@@ -139,6 +139,11 @@ impl<'a> ModuleCx<'a> {
     /// The type arguments given at `span`, with those in force.
     pub fn given(&self, span: Span) -> Vec<TypeId> {
         given(self.shared.model, &mut self.shared.types.borrow_mut(), (self.file, span), &self.env)
+    }
+
+    /// The type arguments of each function that the call at `span` may call.
+    pub fn given_each(&self, span: Span) -> Vec<Vec<TypeId>> {
+        given_each(self.shared.model, &mut self.shared.types.borrow_mut(), (self.file, span), &self.env)
     }
 
     /// The signature that the call at `span` of `callee` goes through, with its type arguments.

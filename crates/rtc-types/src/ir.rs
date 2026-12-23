@@ -92,6 +92,17 @@ pub struct Instantiation {
     pub parameters: Vec<String>,
 }
 
+/// What a class declares itself, beside what it inherits.
+#[derive(Clone, Debug, Default)]
+pub struct OwnMembers {
+    /// The names of its instance members.
+    pub instance: Vec<String>,
+    /// The names of its static members.
+    pub statics: Vec<String>,
+    /// Whether it has a constructor.
+    pub constructor: bool,
+}
+
 /// A class of the program.
 #[derive(Clone, Debug)]
 pub struct ClassIr {
@@ -103,6 +114,10 @@ pub struct ClassIr {
     pub value: TypeId,
     /// Its base class, by index in [`Program::classes`].
     pub base: Option<usize>,
+    /// What its `extends` clause gives each type parameter of the base class, in order.
+    pub base_arguments: Vec<TypeId>,
+    /// What it declares itself.
+    pub own: OwnMembers,
     /// The signature `new` calls, which gives an instance.
     pub construct: Signature,
     /// Its construct signatures when it has overloads, and `construct` is then the one of its implementation.
@@ -157,6 +172,8 @@ pub(crate) struct Tables {
     pub contextual_this: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
+    /// The calls of a member of a value that may be one of several arrays, with the type of the elements of each.
+    receivers: HashMap<(usize, Span), Vec<TypeId>>,
     contexts: HashMap<(usize, Span), TypeId>,
     /// The types of the functions with a body that have overloads, by the span of the function.
     implementations: HashMap<(usize, Span), TypeId>,
@@ -302,7 +319,8 @@ impl Tables {
         of_expressions.chain(of_functions).for_each(|ty| *ty = f(*ty));
         let instantiated = self.instantiations.iter_mut().flat_map(|i| &mut i.arguments);
         let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
-        instantiated.chain(given).for_each(|ty| *ty = f(*ty));
+        let receivers = self.receivers.values_mut().flatten();
+        instantiated.chain(given).chain(receivers).for_each(|ty| *ty = f(*ty));
     }
 
     /// The instantiations recorded.
@@ -457,6 +475,14 @@ impl Program {
         self.tables.type_arguments(file, name.span, TypeArguments { parameters: Vec::new(), arguments });
     }
 
+    /// Notes that the first argument of the call at `span` in the module of `file` is one of several arrays, whose
+    /// elements have the types `elements`.
+    pub(crate) fn set_receivers(&mut self, file: usize, span: Span, elements: Vec<TypeId>) {
+        if elements.len() > 1 {
+            self.tables.receivers.insert((file, span), elements);
+        }
+    }
+
     /// Gives the call at `span` of a method in the module of `file` its type arguments.
     pub(crate) fn set_method_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
         self.tables.type_arguments(file, span, TypeArguments { parameters: Vec::new(), arguments });
@@ -521,6 +547,13 @@ impl Program {
     #[must_use]
     pub fn type_arguments_at(&self, file: usize, span: Span) -> Option<&TypeArguments> {
         self.tables.type_arguments.get(&(file, span))
+    }
+
+    /// The types of the elements of the arrays that the first argument of the call at `span` in the module of `file` may
+    /// be, when they are several. The call is one of the function with each of them as its first type argument.
+    #[must_use]
+    pub fn receivers_at(&self, file: usize, span: Span) -> &[TypeId] {
+        self.tables.receivers.get(&(file, span)).map_or(&[], Vec::as_slice)
     }
 
     /// The type that the object literal at `span` of the module of `file` is given to, or that the object pattern there

@@ -13,9 +13,11 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk_mut::change_expressions;
 
 use crate::File;
+use crate::array_lengths::{filled, may_be_length};
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
 use crate::lang_classes::Classes;
+use crate::lang_receivers::{elements_of_arrays, receiver};
 use crate::lib_types::ITERATOR;
 
 /// The folder of the modules, which no file of a project can be in.
@@ -67,6 +69,8 @@ const NEW: &str = "new";
 
 /// The member that `Array.from` calls for something with a length that is not iterable.
 const FROM_LENGTH: &str = "fromLength";
+/// The function that `new Array(n).fill(value)` calls.
+const FILLED: &str = "filled";
 
 /// The parameter of a function of `std/lang/` that takes the receiver of its member.
 const RECEIVER: &str = "self";
@@ -167,7 +171,7 @@ pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
     crate::enum_objects::change(program, &mut modules);
     let members = Members::of(program, &modules);
-    let classes = Classes::of(program, &modules);
+    let classes = Classes::of(program, &mut modules);
     for module in &mut modules {
         let mut calls = Calls { program, members: &members, classes: &classes, file: module.file, used: Vec::new() };
         change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
@@ -333,12 +337,41 @@ impl Calls<'_> {
     fn construction(&mut self, new: &NewExpr, given: Option<TypeId>) -> Option<CallExpr> {
         let global = self.global(&new.callee).and_then(known_global)?;
         let args = new.args.clone().unwrap_or_default();
+        if let [only] = args.as_slice()
+            && global == "Array"
+        {
+            // One with a length waits for the `fill` that it is in.
+            let ty = self.program.type_of(self.file, &only.expr)?;
+            if may_be_length(&mut self.program.types, ty, only.spread.is_some()) {
+                return None;
+            }
+        }
         let members = self.members;
         let found = find(&members.of_global, global, NEW, &args, false)?;
         let name = Ident::from((NEW.into(), new.callee.span()));
         let name = self.name_of(found, name, (&args, Vec::new()), (new.span, given));
         let callee = Callee::Expr(Box::new(Expr::Ident(name)));
         Some(CallExpr { span: new.span, ctxt: new.ctxt, callee, args, type_args: None })
+    }
+
+    /// The function that makes the array of `new Array(n).fill(value)`, the call of `callee` with `args`, and its length.
+    fn filled(
+        &mut self,
+        callee: &Expr,
+        args: &[ExprOrSpread],
+        (span, result): (Span, Option<TypeId>),
+    ) -> Option<(Ident, ExprOrSpread)> {
+        let (class, new) = filled(callee, args)?;
+        let length = new.args.as_deref()?.first()?.clone();
+        let ty = self.program.type_of(self.file, &length.expr)?;
+        if self.global(class) != Some("Array") || !may_be_length(&mut self.program.types, ty, false) {
+            return None;
+        }
+        let members = self.members;
+        let found = members.of_global.get(&("Array", FILLED.to_owned()))?;
+        let name = Ident::from((FILLED.into(), span));
+        let given: Vec<ExprOrSpread> = [length.clone()].into_iter().chain(args.iter().cloned()).collect();
+        Some((self.name_of(found, name, (&given, Vec::new()), (span, result)), length))
     }
 
     /// Whether `tag` is the function `raw` of the global `String`.
@@ -399,6 +432,11 @@ impl Calls<'_> {
             self.choose_method(callee, is_plain.then_some(call.args.len()), (call.span, given));
         }
         let Callee::Expr(callee) = &call.callee else { return };
+        if let Some((name, length)) = self.filled(callee, &call.args, (call.span, given)) {
+            call.args.insert(0, length);
+            call.callee = Callee::Expr(Box::new(Expr::Ident(name)));
+            return;
+        }
         let found = match unparenthesized(callee) {
             Expr::Member(member) => self.member(member, &call.args, (call.span, given)),
             Expr::Ident(name) if self.program.symbol_of(self.file, name).is_none() => {
@@ -575,6 +613,8 @@ impl Calls<'_> {
             let object = self.program.type_of(self.file, &member.obj)?;
             let object = self.program.stored_texts(object);
             let (global, elements) = receiver(&mut self.program.types, object)?;
+            let arrays = elements_of_arrays(&mut self.program.types, object);
+            self.program.set_receivers(self.file, span, arrays);
             (&members.of_values, global, Some(elements))
         };
         let written = if self.is_length_alone((global, &name.sym), args) { FROM_LENGTH } else { &name.sym };
@@ -769,34 +809,6 @@ fn find<'m>(
     let of_function = takes_function.then(|| format!("{name}$f"));
     let of_count = exact.into_iter().chain(of_function).find_map(|name| members.get(&(global, name)));
     of_count.or_else(|| members.get(&(global, name.to_owned())))
-}
-
-/// The global whose members a value of type `ty` has, with the type arguments of that value.
-fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str, Vec<TypeId>)> {
-    if let Some(value) = types.promised(ty) {
-        return Some(("Promise", vec![value]));
-    }
-    let ty = types.expand(ty);
-    match types.get(ty).clone() {
-        Type::Array { element, .. } => Some(("Array", vec![element])),
-        Type::String | Type::StringLiteral(_) => Some(("String", Vec::new())),
-        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some(("Number", Vec::new())),
-        Type::Boolean | Type::BooleanLiteral(_) => Some(("Boolean", Vec::new())),
-        Type::BigInt => Some(("BigInt", Vec::new())),
-        Type::EnumMember { value, .. } => receiver(types, value),
-        Type::Param(param) => types.constraint(param).and_then(|constraint| receiver(types, constraint)),
-        // The value before a `?.`.
-        Type::Union(members) => {
-            let mut present = members.into_iter().filter(|ty| !matches!(types.get(*ty), Type::Undefined | Type::Null));
-            let first = present.next()?;
-            let others: Vec<TypeId> = present.collect();
-            let found = receiver(types, first)?;
-            // Two arrays may have elements of different types.
-            let is_same = |ty| found.1.is_empty() && receiver(types, ty).as_ref() == Some(&found);
-            others.into_iter().all(is_same).then_some(found)
-        }
-        _ => None,
-    }
 }
 
 fn unparenthesized(expr: &Expr) -> &Expr {

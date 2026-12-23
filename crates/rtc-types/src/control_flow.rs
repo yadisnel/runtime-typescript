@@ -297,6 +297,8 @@ impl Checker {
         // A `break` in a switch leaves the switch, not a loop around it.
         self.enter_target(None, false, frames);
         self.push_scope();
+        let names = crate::check_decl::assigned_names(switch.cases.iter().flat_map(|case| &case.cons));
+        self.declared.auto_lets.assigned_names.push(names);
         self.hoist_stmts(switch.cases.iter().flat_map(|case| &case.cons));
         let values = self.case_values(switch, discriminant);
         let start = self.state_since(frames);
@@ -338,6 +340,7 @@ impl Checker {
         {
             self.narrow_to(*symbol, *ty);
         }
+        self.declared.auto_lets.assigned_names.pop();
         self.pop_scope();
     }
 
@@ -495,6 +498,7 @@ impl Checker {
         let in_test = before..self.diagnostics.len();
         let tested = self.state_since(frames);
         let facts = self.facts(test, true);
+        self.exits.dead |= is_known(test, false);
         let (mut head, mut ends) = self.loop_body(frames, facts, body);
         self.forget_unknown_reads(in_test, &head);
         head.push(entry);
@@ -554,6 +558,7 @@ impl Checker {
         }
         let in_test = before..self.diagnostics.len();
         let tested = self.state_since(frames);
+        self.exits.dead |= looping.test.as_deref().is_some_and(|test| is_known(test, false));
         let (turns, mut ends) = self.loop_body(frames, facts, &looping.body);
         self.meet(frames, &turns);
         if let Some(update) = &looping.update {

@@ -12,6 +12,7 @@ use crate::model::{
     Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel, super_name,
 };
 use crate::natives::{self, Arguments, Native, Returned};
+use crate::templates;
 use crate::uses::CallForm;
 
 /// The method that gives what `JSON.stringify` writes in place of an object.
@@ -69,6 +70,15 @@ impl<'p> Lower<'_, 'p> {
         Some(result)
     }
 
+    /// Whether the code of the call may make the text, in place of the function.
+    fn makes_text(&self, callees: &[CalleeOp]) -> bool {
+        let [CalleeOp::Functions(ids)] = callees else { return false };
+        ids.iter().any(|id| {
+            let info = &self.model.functions[*id];
+            templates::makes_text(self.model.program, info.node.file, &info.name)
+        })
+    }
+
     /// The position of the rest parameter of what a call calls, whose type is `ty`: the caller goes by the type, which
     /// can ask for other parameters than the function has. Native code takes its arguments one by one.
     fn rest(&self, callees: &[CalleeOp], ty: Option<TypeId>) -> Option<usize> {
@@ -111,7 +121,7 @@ impl<'p> Lower<'_, 'p> {
         arguments
     }
 
-    /// The node of a call's result, an allocation when native code makes it.
+    /// The node of a call's result, an allocation when native code makes it, or the code of the call.
     fn result(&mut self, callees: &[CalleeOp], node: Node) -> Var {
         let kind = callees.iter().find_map(|callee| match callee {
             CalleeOp::Native(native) => match native.result {
@@ -121,10 +131,15 @@ impl<'p> Lower<'_, 'p> {
             },
             _ => None,
         });
-        match kind {
-            Some(kind) => self.site(node, kind),
-            None => self.var(),
+        if let Some(kind) = kind {
+            return self.site(node, kind);
         }
+        let result = self.var();
+        if self.makes_text(callees) {
+            let text = self.site(node, AllocationKind::String);
+            self.push(Op::Flow(text, result));
+        }
+        result
     }
 
     fn argument(&mut self, expr: &'p Expr, spread: bool) -> Option<Argument> {
@@ -411,7 +426,7 @@ impl<'p> Lower<'_, 'p> {
     /// What the function `name` of the library calls of its first argument `value`.
     fn implied_by(&mut self, name: &str, value: Var, ty: Option<TypeId>) {
         match name {
-            "textOf" => self.convert(value, ty),
+            "textOf" | "toNumber" => self.convert(value, ty),
             // Any object inside may have a `toJSON` or a getter, which may keep it.
             "toJsonText" if self.facts.runs_in_json(self.model) => {
                 self.push(Op::Raise(value, Level::Core, Reason::Native, true));
@@ -440,10 +455,10 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
-    /// `value` turned into text.
+    /// `value` turned into a text or a number.
     pub fn convert(&mut self, value: Var, ty: Option<TypeId>) {
         if !is_core_value(self.model, ty) {
-            for name in ["toString", "valueOf"] {
+            for name in ["toString", "valueOf", "[Symbol.toPrimitive]"] {
                 self.implicit(value, ty, name);
             }
         }

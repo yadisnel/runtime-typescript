@@ -181,14 +181,23 @@ impl Checker {
         }
         let given = self.decorated_value(decorated);
         let first = signature.params.first().map_or(well_known::UNKNOWN, |p| p.ty);
-        if !signature.type_params.is_empty() || first == well_known::ERROR {
-            return;
-        }
-        if !self.assignable(given, first) {
+        let is_free = |checker: &Self, ty: TypeId| checker.types.mentions_any(ty, &signature.type_params);
+        if !is_free(self, first) && !self.assignable(given, first) {
             self.report_official(official, decorator.expr.span(), unresolved);
             return;
         }
-        if target == Target::Field {
+        // What a call would infer for its type parameters may be in the second one, unless it is a primitive.
+        let is_generic = !signature.type_params.is_empty();
+        let second = signature.params.get(1).map(|param| param.ty);
+        if let Some(second) = second.filter(|ty| !is_generic || self.is_primitive(*ty)) {
+            let expected = self.expected_decorator(decorated);
+            let context = self.first_signature(expected).and_then(|s| s.params.get(1).map(|param| param.ty));
+            if context.is_some_and(|context| !self.assignable(context, second)) {
+                self.report_official(official, decorator.expr.span(), unresolved);
+                return;
+            }
+        }
+        if target == Target::Field && !is_generic {
             self.check_initializer(decorator, decorated.ty, signature.ret);
         }
     }

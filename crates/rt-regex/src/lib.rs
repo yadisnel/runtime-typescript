@@ -19,7 +19,8 @@
 #![forbid(unsafe_code)]
 
 pub use crate::api::*;
-pub use crate::redos::{backtracks_exponentially, needs_backtracking};
+pub use crate::redos::backtracks_exponentially;
+pub use crate::shape::{Assertion, Shape, shape};
 
 #[macro_use]
 mod util;
@@ -42,6 +43,7 @@ mod position;
 mod redos;
 mod scm;
 mod search;
+mod shape;
 mod startpredicate;
 mod types;
 mod unicode;

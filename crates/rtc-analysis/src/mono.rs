@@ -108,6 +108,27 @@ pub fn given(model: &Model<'_>, types: &mut Interner, (file, span): (usize, Span
     concrete.collect()
 }
 
+/// The type arguments of each function that the call at `span` in `file` may call, in code where those of `env` are in
+/// force: one list for each array that its receiver may be, or the only one.
+#[must_use]
+pub fn given_each(model: &Model<'_>, types: &mut Interner, (file, span): (usize, Span), env: &Env) -> Vec<Vec<TypeId>> {
+    let all = given(model, types, (file, span), env);
+    let receivers = model.program.receivers_at(file, span);
+    if receivers.is_empty() {
+        return vec![all];
+    }
+    let mut lists: Vec<Vec<TypeId>> = Vec::new();
+    for element in receivers {
+        let element = apply(types, *element, env);
+        let element = open(types, element);
+        let list: Vec<TypeId> = [element].into_iter().chain(all.iter().skip(1).copied()).collect();
+        if !lists.contains(&list) {
+            lists.push(list);
+        }
+    }
+    lists
+}
+
 /// The class that `class` with the type arguments `env` extends, with its own type arguments.
 pub fn base(model: &Model<'_>, types: &mut Interner, class: ClassId, env: &Env) -> Option<(ClassId, Env)> {
     let info = model.classes[class].as_ref()?;
@@ -317,23 +338,27 @@ impl Maker<'_, '_> {
         if !self.is_shallow(call.node, &arguments) {
             return;
         }
-        let target = match self.model.named(file, callee) {
+        let targets = match self.model.named(file, callee) {
             Some(Named::Function(function)) if self.is_generic(function) => {
                 let info = &self.model.functions[function];
                 let around = outer(self.model, info.parent, env);
                 let (model, types) = (self.model, &mut self.mono.types);
                 let through = chosen(model, types, (file, callee, span), env);
-                let arguments = function_arguments(model, types, (function, &around), (&arguments, through.as_ref()));
-                let to = extended(around, &info.type_params, &arguments);
-                Some(self.instance(function, to))
+                let mut made = Vec::new();
+                for list in given_each(model, &mut self.mono.types, (file, span), env) {
+                    let types = &mut self.mono.types;
+                    let list = function_arguments(model, types, (function, &around), (&list, through.as_ref()));
+                    made.push(self.instance(function, extended(around.clone(), &info.type_params, &list)));
+                }
+                made
             }
-            Some(Named::Class(class)) => self.new_class(class, &arguments, env),
+            Some(Named::Class(class)) => Vec::from_iter(self.new_class(class, &arguments, env)),
             _ => {
                 self.method_call((file, callee, span), &arguments, env);
-                None
+                Vec::new()
             }
         };
-        if let Some(target) = target {
+        for target in targets {
             self.edges[from].push(target);
             self.mono.calls.insert((from, call.node), target);
         }

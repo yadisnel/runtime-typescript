@@ -21,8 +21,12 @@ impl Checker {
         let target = self.resolve(type_ann);
         let source = self.check_expr(expr, Some(target));
         let (wide_source, wide_target) = (self.types.widen(source), self.types.widen(target));
-        let converts =
-            self.assignable(source, wide_target) || self.overlaps(target, wide_source) || self.overlaps(source, target);
+        let is_known = self.overlaps(target, wide_source);
+        if !is_known && let Some((name, key, wanted)) = self.cast_excess(expr, target, false) {
+            self.report_excess(&name, key, wanted);
+            return target;
+        }
+        let converts = is_known || self.assignable(source, wide_target) || self.overlaps(source, target);
         if !converts {
             let (s, t) = (self.types.display(wide_source), self.types.display(target));
             let message = format!(
@@ -32,6 +36,50 @@ impl Checker {
             self.report_official(2352, span, message);
         }
         target
+    }
+
+    /// The property of an object literal that the type asserted of it does not know, with its key and that type: only the
+    /// literals inside an array literal are compared that way, the last one first.
+    fn cast_excess(&mut self, expr: &Expr, target: TypeId, in_array: bool) -> Option<(String, Span, TypeId)> {
+        let wanted = self.types.expand(target);
+        let members: Vec<TypeId> = self.types.members(wanted).into_iter().map(|m| self.types.expand(m)).collect();
+        match crate::flow::unparenthesized(expr) {
+            Expr::Array(array) => {
+                let elements: Vec<Option<TypeId>> = (0..array.elems.len())
+                    .map(|at| members.iter().find_map(|member| self.expected_element(*member, at)))
+                    .collect();
+                let written = array.elems.iter().zip(elements).rev();
+                let written: Vec<_> = written.filter_map(|(item, ty)| item.as_ref().zip(ty)).collect();
+                written.into_iter().find_map(|(item, element)| self.cast_excess(&item.expr, element, true))
+            }
+            Expr::Object(object) if members.iter().all(|m| self.is_closed_object(*m)) => {
+                let pairs = object.props.iter().filter_map(|prop| match prop {
+                    PropOrSpread::Prop(prop) => match &**prop {
+                        Prop::KeyValue(pair) => crate::classes::prop_name(&pair.key).map(|name| (name, pair)),
+                        _ => None,
+                    },
+                    PropOrSpread::Spread(_) => None,
+                });
+                let pairs: Vec<_> = pairs.collect();
+                for (name, pair) in &pairs {
+                    let is_known = members.iter().any(|member| self.property(*member, name).is_some());
+                    if in_array && !is_known {
+                        return Some((name.clone(), pair.key.span(), target));
+                    }
+                }
+                pairs.into_iter().find_map(|(name, pair)| {
+                    let wanted = members.iter().find_map(|member| self.property(*member, &name))?;
+                    self.cast_excess(&pair.value, wanted, in_array)
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether `ty` is an object type that names all its properties.
+    fn is_closed_object(&self, ty: TypeId) -> bool {
+        matches!(self.types.get(ty), Type::Object { properties, calls }
+            if calls.is_empty() && !properties.is_empty() && !properties.iter().any(|p| crate::intern::is_index_key(&p.name)))
     }
 
     /// `expr satisfies T`: the expression must fit `T`, part by part for a literal, and keeps its own type.
@@ -56,9 +104,29 @@ impl Checker {
             }
         } else if !self.assignable(ty, target) {
             let at = self.satisfies_keyword(satisfies);
-            self.report_unsatisfying(at, ty, target);
+            if !self.explained_by_parts(&satisfies.expr, target, at) {
+                self.report_unsatisfying(at, ty, target);
+            }
         }
         ty
+    }
+
+    /// Whether the parts of the literal under an `as const` say, each at its place, why it does not fit.
+    fn explained_by_parts(&mut self, expr: &Expr, target: TypeId, at: Span) -> bool {
+        let Expr::TsConstAssertion(assertion) = expr else { return false };
+        if !matches!(assertion.expr.as_ref(), Expr::Array(_) | Expr::Object(_)) {
+            return false;
+        }
+        let ty = self.ir.type_of(self.file, &assertion.expr);
+        let reported = self.diagnostics.len();
+        self.check_against(&assertion.expr, target, at, false);
+        if let Some(ty) = ty {
+            self.ir.expression(self.file, &assertion.expr, ty);
+        }
+        let whole = crate::binder::offset(at.lo);
+        let found = self.diagnostics.split_off(reported);
+        self.diagnostics.extend(found.into_iter().filter(|error| error.start != whole));
+        self.diagnostics.len() > reported
     }
 
     fn report_unsatisfying(&mut self, at: Span, ty: TypeId, target: TypeId) {
@@ -77,12 +145,12 @@ impl Checker {
     }
 
     /// The type of `expr as const`: literals keep their literal types, arrays become readonly tuples and objects get
-    /// readonly properties, recursively.
-    pub fn const_context(&mut self, expr: &Expr) -> TypeId {
+    /// readonly properties, recursively. An array where `expected` asks for one that may change is not readonly.
+    pub fn const_context(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         let ty = match expr {
-            Expr::Paren(paren) => self.const_context(&paren.expr),
-            Expr::Array(array) => self.const_array(array),
-            Expr::Object(object) => self.const_object(object),
+            Expr::Paren(paren) => self.const_context(&paren.expr, expected),
+            Expr::Array(array) => self.const_array(array, expected),
+            Expr::Object(object) => self.const_object(object, expected),
             _ => self.check_expr(expr, None),
         };
         self.ir.expression(self.file, expr, ty);
@@ -91,10 +159,14 @@ impl Checker {
 
     /// An array literal in a const context: a readonly tuple, or a readonly array when it spreads a value whose number
     /// of elements is not known.
-    fn const_array(&mut self, array: &ArrayLit) -> TypeId {
+    fn const_array(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
+        let expected = expected.map(|ty| self.types.expand(ty));
+        let readonly = !expected.is_some_and(|ty| self.asks_for_mutable(ty));
         let (mut elements, mut counted) = (Vec::new(), true);
-        for item in array.elems.iter().flatten() {
-            let ty = self.const_context(&item.expr);
+        for (at, item) in array.elems.iter().enumerate() {
+            let Some(item) = item else { continue };
+            let wanted = expected.and_then(|ty| self.expected_element(ty, at));
+            let ty = self.const_context(&item.expr, wanted);
             if item.spread.is_none() {
                 elements.push(ty);
             } else if let Some(own) = self.tuple_elements(ty) {
@@ -106,15 +178,22 @@ impl Checker {
             }
         }
         if counted {
-            return self.types.tuple(elements, true, TupleShape::default());
+            return self.types.tuple(elements, readonly, TupleShape::default());
         }
         let element = self.types.union(&elements);
-        self.types.intern(Type::Array { element, readonly: true })
+        self.types.intern(Type::Array { element, readonly })
+    }
+
+    /// Whether `ty` is, or one of its members is, an array or a tuple that may change.
+    fn asks_for_mutable(&self, ty: TypeId) -> bool {
+        self.types.members(ty).into_iter().any(|member| {
+            matches!(self.types.get(member), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. })
+        })
     }
 
     /// An object literal in a const context: the literal's own type, with each property readonly and each value of
     /// a `key: value` property in a const context too.
-    fn const_object(&mut self, object: &ObjectLit) -> TypeId {
+    fn const_object(&mut self, object: &ObjectLit, expected: Option<TypeId>) -> TypeId {
         let plain = self.object_literal(object, None);
         let mut properties: Vec<Property> = match self.types.get(plain) {
             Type::Object { properties, .. } => properties.clone(),
@@ -125,7 +204,8 @@ impl Checker {
             if let Prop::KeyValue(kv) = prop.as_ref()
                 && let Some(name) = crate::classes::prop_name(&kv.key)
             {
-                let ty = self.const_context(&kv.value);
+                let wanted = expected.and_then(|ty| self.contextual_property(ty, &name));
+                let ty = self.const_context(&kv.value, wanted);
                 if let Some(property) = properties.iter_mut().find(|p| p.name == name) {
                     property.ty = ty;
                 }
@@ -203,7 +283,7 @@ impl Checker {
     }
 
     /// Whether every value of the type is falsy.
-    fn is_falsy(&self, member: TypeId) -> bool {
+    pub(crate) fn is_falsy(&self, member: TypeId) -> bool {
         match self.types.get(member) {
             Type::Undefined | Type::Null | Type::Void => true,
             Type::BooleanLiteral(value) => !value,
@@ -227,7 +307,9 @@ impl Checker {
         let value = self.taken_beside(&assign.right, value, target);
         let result = match op {
             BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
-                let value = self.beside_arrays((&assign.right, value), &[read]);
+                // What `&&=` gives beside the value is no array, but what was there and counts as false.
+                let beside = if op == BinaryOp::LogicalAnd { &[][..] } else { &[read][..] };
+                let value = self.beside_arrays((&assign.right, value), beside);
                 self.logical(op, read, value)
             }
             _ => {

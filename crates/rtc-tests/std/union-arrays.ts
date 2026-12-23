@@ -1,69 +1,50 @@
-// Unions of several types of array: `flat`, `concat`, `flatMap` and `join` tell the arrays by their header, also after
-// a collection.
-interface Point {
-  x: number;
-  y: number;
+// The members of an array whose type is a union of arrays, each held in its own way.
+
+type Mixed = number[] | string[] | boolean[];
+
+function described(list: Mixed): string {
+  const texts = list.map((value, index) => `${index}:${typeof value}:${value}`);
+  const joined = list.join("-");
+  const seen: string[] = [];
+  list.forEach((value) => {
+    seen.push(String(value));
+  });
+  return `${texts.join(",")} ${joined} ${seen.length} ${list.slice(1).length} ${list.at(-1)}`;
 }
 
-interface Holder {
-  items: number[] | string[];
-  other: Point[] | string[] | null;
+function kept(list: number[] | string[]): number[] | string[] {
+  return list.slice(0, 2);
 }
 
-type Either = number[] | string[];
-
-function pick(numbers: boolean): Either {
-  return numbers ? [1, 2, 3] : ["a", "b"];
+function firstLong(list: readonly number[] | readonly string[]): number | string | undefined {
+  return list.find((value) => String(value).length > 1);
 }
 
-function text(values: readonly (number | string)[]): string {
-  let out = "";
-  for (const value of values) {
-    out += typeof value === "number" ? `${value + 1} ` : `${value.toUpperCase()} `;
-  }
-  return out;
+function tested(list: number[] | string[]): string {
+  const some = list.some((value) => value === 2 || value === "b");
+  const every = list.every((value) => typeof value === "string");
+  return `${some} ${every} ${list.findIndex((value) => value === "b")} ${list.length}`;
 }
 
-function points(values: readonly (Point | string | null)[]): string {
-  let out = "";
-  for (const value of values) {
-    if (value === null) {
-      out += "null ";
-    } else {
-      out += typeof value === "string" ? `${value} ` : `${value.x + value.y} `;
-    }
-  }
-  return out;
+function maybe(list?: number[] | string[]): string {
+  return list?.join("+") ?? "none";
 }
 
-function shown(holder: Holder): string {
-  return `${text([holder.items].flat())}| ${points([holder.other].flat())}`;
+function reversed(list: number[] | string[]): string {
+  const same = list.reverse();
+  return `${same === list} ${list.join("")}`;
 }
 
-/** Makes enough strings for several collections. */
-function churn(rounds: number): number {
-  let length = 0;
-  for (let i = 0; i < rounds; i += 1) {
-    const parts = [`${i}`, `${i + 1}`];
-    length += parts.length;
-  }
-  return length;
+function longest<T extends number[] | string[]>(list: T): number {
+  return Math.max(...list.map((value) => String(value).length));
 }
 
 export function run(): string {
-  const noNumbers: number[] = [];
-  const noPoints: Point[] = [];
-  const kept: Either[] = [pick(true), pick(false), noNumbers, "x,y".split(",")];
-  const general: (number | string | Either)[] = [7, "t", [8, 9], ["u"], pick(false)];
-  const groups: (Point[] | string[] | null)[] = [[{ x: 1, y: 2 }], ["p"], null, noPoints];
-  const nested: (number[][] | number[])[] = [[[1, 2], [3]], [4, 5]];
-  const holder: Holder = { items: pick(false), other: [{ x: 3, y: 4 }] };
-  const churned = churn(20000);
-  let out = `${text(kept.flat())}| ${text(general.flat())}| ${points(groups.flat())}| ${nested.flat(2).join("+")} `;
-  out += `| ${shown(holder)}`;
-  holder.items = pick(true);
-  holder.other = ["late"];
-  out += `| ${shown(holder)}| ${churned} `;
-  out += `| ${kept.join(";")} | ${text([true, false].map((numbers) => pick(numbers)).flat())}`;
-  return out;
+  return [
+    described([1, 2.5, 3]), described(["a", "b"]), described([true, false]), described([]),
+    kept([1, 2, 3]).join("|"), kept(["x", "y", "z"]).join("|"),
+    `${firstLong([1, 22, 3])} ${firstLong(["a", "bb"])} ${firstLong([])}`,
+    tested([1, 2]), tested(["a", "b"]), maybe(), maybe([1, 2]), maybe(["p", "q"]),
+    reversed([1, 2, 3]), reversed(["a", "b"]), `${longest([1, 100])} ${longest(["four", "six"])}`,
+  ].join("\n");
 }

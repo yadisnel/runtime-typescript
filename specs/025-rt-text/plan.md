@@ -30,7 +30,7 @@ TypeScript for formatting, builder and utilities; Rust for the DFA compiler and 
 ```text
 std/text/{mod.ts, native.ts, format.ts, builder.ts, regex.ts, unicode.ts, items.ts, case.ts, slug.ts, layout.ts, html.ts,
           distance.ts, template.ts}
-crates/rt-std-text/{src/{dfa.rs, html.rs, unicode.rs}, data/html-references.txt}
+crates/rt-std-text/{src/{dfa.rs, dfa/, format.rs, html.rs, unicode.rs}, data/html-references.txt}
 crates/rtc-tests/std/text/   programs with their output
 ```
 
