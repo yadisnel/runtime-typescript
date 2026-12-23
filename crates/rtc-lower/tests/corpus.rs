@@ -11,7 +11,7 @@ use rtc_analysis::parallel::Here;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::{verify, verify_scheduled};
-use rtc_lower::{Lowered, Options, async_sm, inline, lower, preempt, stack_check};
+use rtc_lower::{Lowered, Options, async_sm, inline, js_lowering, lower, preempt, stack_check};
 use rtc_types::{File, check};
 use support::Machine;
 
@@ -106,6 +106,9 @@ fn programs_lower_to_their_ir_and_run() {
         let ran = Machine::new(&split).run("main.ts#run");
         wrong.extend(inlined(&lowered, &ran).err().map(|error| format!("{name}, with its calls inlined: {error}")));
         wrong.extend(without_integers(&text, &ran).err().map(|error| format!("{name}, without integers: {error}")));
+        let mut marked = split.clone();
+        js_lowering::mark(&mut marked);
+        assert_eq!(Machine::new(&marked).run("main.ts#run"), ran, "{name}, marked for JavaScript");
         let mut scheduled = split.clone();
         preempt::add(&mut scheduled);
         stack_check::add(&mut scheduled);
