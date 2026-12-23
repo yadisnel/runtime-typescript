@@ -1,7 +1,16 @@
 import { numberOf, wholeOf } from "./native.ts";
 
 /** What has a text: a primitive, or an object with its `toString`. */
-export type Formattable = string | number | i64 | u64 | bigint | boolean | null | undefined | object;
+export type Formattable =
+  | string
+  | number
+  | i64
+  | u64
+  | bigint
+  | boolean
+  | null
+  | undefined
+  | object;
 
 /** The first code points that take two, three and four bytes. */
 const TWO_BYTES = 0x80;

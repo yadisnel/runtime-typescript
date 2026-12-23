@@ -65,7 +65,9 @@ export class Regex<Groups> {
     const slash = template.lastIndexOf("/");
     const flags = template.slice(slash + 1);
     const hasFlags = slash >= 0 && flags.split("").every((flag) => FLAGS.includes(flag));
-    return hasFlags ? new Regex<Groups>(template.slice(0, slash), flags) : new Regex<Groups>(template, "");
+    return hasFlags
+      ? new Regex<Groups>(template.slice(0, slash), flags)
+      : new Regex<Groups>(template, "");
   }
 
   test(s: string): boolean {
@@ -90,12 +92,16 @@ export class Regex<Groups> {
 
   /** `s` with `by` in place of its first match. A text may have `$1`, `$<name>` and `$&`, as in JavaScript. */
   replace(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string {
-    return typeof by === "string" ? regexReplace(this.source, this.flags, s, by, false) : this.replaced(s, by, 1);
+    return typeof by === "string"
+      ? regexReplace(this.source, this.flags, s, by, false)
+      : this.replaced(s, by, 1);
   }
 
   /** The same for every match. */
   replaceAll(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string {
-    return typeof by === "string" ? regexReplace(this.source, this.flags, s, by, true) : this.replaced(s, by, ALL);
+    return typeof by === "string"
+      ? regexReplace(this.source, this.flags, s, by, true)
+      : this.replaced(s, by, ALL);
   }
 
   /** The texts between the matches, and after each one the groups of its match: an empty text for one without part. */
@@ -124,7 +130,11 @@ export class Regex<Groups> {
       const place = places.find((place) => (ends[at + place] ?? -1) >= 0);
       return place === undefined ? undefined : cut(s, ends, at + place);
     });
-    return { text: cut(s, ends, at) ?? "", index: wholeOf(ends[at] ?? 0), groups: recordOf<Groups>(groups) };
+    return {
+      text: cut(s, ends, at) ?? "",
+      index: wholeOf(ends[at] ?? 0),
+      groups: recordOf<Groups>(groups),
+    };
   }
 
   private replaced(s: string, by: (m: RegexMatch<Groups>) => string, most: i64): string {

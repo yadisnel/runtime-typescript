@@ -1,7 +1,7 @@
 //! Classes (009 FR-009): the struct and the vtable of their objects, and the signatures of their constructors, methods
 //! and accessors, functions whose first parameter is `this`.
 
-use rtc_analysis::called::{called_params, method_arguments};
+use rtc_analysis::called::{chosen, method_arguments};
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, MethodInfo, key_name};
 use rtc_analysis::mono::{extended, given, given_each, outer};
 use rtc_analysis::subst::Env;
@@ -20,21 +20,21 @@ pub(crate) struct Member<'n> {
     pub name: &'n str,
     pub kind: FunctionKind,
     pub args: &'n [TypeId],
-    /// Without them, the types of the parameters of the member it is called through.
-    pub called: &'n [TypeId],
+    /// The signature it is called through.
+    pub called: Option<&'n Checked>,
 }
 
 impl<'n> Member<'n> {
     pub fn method(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Method, args: &[], called: &[] }
+        Self { name, kind: FunctionKind::Method, args: &[], called: None }
     }
 
     pub fn getter(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Getter, args: &[], called: &[] }
+        Self { name, kind: FunctionKind::Getter, args: &[], called: None }
     }
 
     pub fn setter(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Setter, args: &[], called: &[] }
+        Self { name, kind: FunctionKind::Setter, args: &[], called: None }
     }
 
     fn is(&self, method: &MethodInfo) -> bool {
@@ -146,10 +146,10 @@ impl<'a> ModuleCx<'a> {
         given_each(self.shared.model, &mut self.shared.types.borrow_mut(), (self.file, span), &self.env)
     }
 
-    /// The types of the parameters of the member that `callee` names, when the call gives no type arguments.
-    pub fn called_params(&self, callee: &Expr) -> Vec<TypeId> {
+    /// The signature that the call at `span` of `callee` goes through, with its type arguments.
+    pub fn chosen(&self, callee: &Expr, span: Span) -> Option<Checked> {
         let types = &mut self.shared.types.borrow_mut();
-        called_params(self.shared.model, types, (self.file, callee), &self.env)
+        chosen(self.shared.model, types, (self.file, callee, span), &self.env)
     }
 
     /// The class `class` with the type arguments given at `span`; none when the program makes no object of it.
@@ -178,11 +178,13 @@ impl<'a> ModuleCx<'a> {
         let function = self.own_member(class, member, is_static).and_then(|method| method.function);
         let names = function.map_or(&[][..], |id| self.shared.model.functions[id].type_params.as_slice());
         let shared = self.shared;
-        let arguments =
-            |id| method_arguments(shared.model, &mut shared.types.borrow_mut(), id, member.args, member.called);
+        let arguments = |id| {
+            let types = &mut *shared.types.borrow_mut();
+            method_arguments(shared.model, types, (id, env), (member.args, member.called))
+        };
         let own = function.map(arguments);
         let env = extended(env.clone(), names, &own.unwrap_or_default());
-        let ty = self.instantiated(property.ty, &env, names.len());
+        let ty = self.instantiated(property.ty, &env, function);
         let (signature, types, rest) = match member.kind {
             FunctionKind::Getter => {
                 (Signature { params: Vec::new(), ret: self.value_type(ty, span)? }, Vec::new(), false)
@@ -307,7 +309,7 @@ impl<'a> ModuleCx<'a> {
 
     fn slots(&mut self, key: ClassKey, span: Span) -> Lower<Vec<Slot>> {
         let members = self.slot_members(key);
-        let member = |name, kind| Member { name, kind, args: &[], called: &[] };
+        let member = |name, kind| Member { name, kind, args: &[], called: None };
         members.iter().map(|(first, name, kind)| self.slot(key, *first, member(name, *kind), span)).collect()
     }
 

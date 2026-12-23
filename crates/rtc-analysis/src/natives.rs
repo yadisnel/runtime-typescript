@@ -212,15 +212,18 @@ fn core_function(name: &str) -> Native {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
         // core. The functions of keys call methods of the program, which may keep their object.
-        "rejectPromise" | "detached" | "keyHash" | "isSameKey" | "naturalOrder" => {
+        "rejectPromise" | "detached" | "adoptPromise" | "forward" | "keyHash" | "isSameKey" | "naturalOrder" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
         }
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         "mathRandom" | "dateNow" => REPORTS,
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
-        // The arrays they are given get objects of the heap.
-        "jsonElement" | "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
+        // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
+        "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => native(Arguments::Kept, Returned::Scalar),
+        // The `then` of an object of the program runs later: such an object is in the heap from the start.
+        "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
+        "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),
@@ -236,10 +239,16 @@ fn reading_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
-        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "textClass" | "textWidth" | "wholeOf"
-        | "pointOf" | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber"
-        | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed"
-        | "stringLastIndexOf" | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
+        "bytesNew" | "bytesGetBigint" => Returned::Fresh,
+        "bytesToBase64" | "bytesToHex" => Returned::String,
+        // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
+        _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
+        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass" | "textWidth"
+        | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList"
+        | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
+        | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" | "regexTest" => {
+            Returned::Scalar
+        }
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -265,7 +274,7 @@ fn reading_function(name: &str) -> Native {
         | "stringUriEncode" => Returned::String,
         "stringSplit" | "textSegments" | "keysOf" | "fieldsOf" | "regexNames" => Returned::Made,
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
-        "elementAt" => Returned::ArgumentElement,
+        "elementAt" | "listedAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
     };

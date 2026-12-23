@@ -43,15 +43,6 @@ interface AsyncDisposableStackConstructor {
 
 // Arrays, buffers and iterators.
 
-interface ArrayLike<T> {
-  readonly length: number;
-  readonly [n: number]: T;
-}
-interface ArrayBufferView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
-  readonly buffer: TArrayBuffer;
-  readonly byteLength: number;
-  readonly byteOffset: number;
-}
 interface AsyncIteratorObject<T, TReturn = unknown, TNext = unknown> extends AsyncIterator<T, TReturn, TNext> {
   [Symbol.asyncIterator](): AsyncIteratorObject<T, TReturn, TNext>;
 }
@@ -291,9 +282,6 @@ declare var FinalizationRegistry: FinalizationRegistryConstructor;
 interface FinalizationRegistryConstructor {
   readonly prototype: FinalizationRegistry<any>;
   new <T>(cleanupCallback: (heldValue: T) => void): FinalizationRegistry<T>;
-}
-interface StringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
-  [Symbol.iterator](): StringIterator<T>;
 }
 interface RegExpStringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
   [Symbol.iterator](): RegExpStringIterator<T>;

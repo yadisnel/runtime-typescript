@@ -304,22 +304,22 @@ fn @main.ts#cell(v0: struct<3>, v1: f64) -> union<0> span(main.ts:48:1) {
     local pair v0
     local row v1
 block0:
-    v2 = fconst.f64 0.0 span(49:10)
+    v2 = fconst.f64 1.0 span(49:10)
     v3 = fcmp.eq v1, v2
     branch v3, block1, block2
 block1:
-    v4 = load_field v0, 0
+    v4 = load_field v0, 1
     jump block3
 block2:
     jump block4
 block3:
-    v5 = make_union 0, 1, v4
+    v5 = make_union 0, 0, v4
     jump block6(v5)
 block4:
-    v6 = load_field v0, 1
+    v6 = load_field v0, 0
     jump block5
 block5:
-    v7 = make_union 0, 0, v6
+    v7 = make_union 0, 1, v6
     jump block6(v7)
 block6(v8: union<0>):
     return v8 span(49:3)
@@ -609,12 +609,12 @@ block14:
     jump block15(v221) span(65:20)
 block15(v222: f64):
     v223 = strconst ";" span(66:10)
-    v224 = fconst.f64 0.0 span(66:14)
+    v224 = fconst.f64 1.0 span(66:14)
     v225 = fcmp.eq v222, v224
     branch v225, block16, block17
 block16:
     v226 = cast.struct<6> v215
-    v227 = load_field v226, 0
+    v227 = load_field v226, 1
     jump block18
 block17:
     jump block19
@@ -622,7 +622,7 @@ block18:
     jump block21(v227)
 block19:
     v228 = cast.struct<6> v215
-    v229 = load_field v228, 1
+    v229 = load_field v228, 0
     jump block20
 block20:
     jump block21(v229)

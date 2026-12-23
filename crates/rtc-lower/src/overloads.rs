@@ -111,7 +111,7 @@ impl ModuleCx<'_> {
     /// The signature of the function at `span` by itself, when it implements overloads, with the type arguments in force.
     pub fn implemented_at(&self, span: Span) -> Option<TypeId> {
         let ty = self.program().implementation_at(self.file, span)?;
-        Some(self.instantiated(ty, &self.env, self.call_of(ty).map_or(0, |call| call.type_params.len())))
+        Some(self.instantiated_alone(ty, &self.env))
     }
 
     /// The signature of the calls of a function whose checker's type is `id`: the one that answers for all when it has

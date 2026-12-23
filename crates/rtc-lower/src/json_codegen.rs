@@ -120,11 +120,11 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     }
 
     /// The name of the function that does `what` with a value of type `ty`.
-    fn json_name(&self, what: &str, ty: &Type, types: &[TypeId]) -> String {
+    fn json_name(&mut self, what: &str, ty: &Type, types: &[TypeId]) -> String {
         let mut name = vec![format!("{}#@json.{what}.{}", self.cx.out.name, self.cx.identity(ty))];
         if name[0].contains("ptr") {
             // The objects of two interfaces have one type here.
-            name.extend(types.iter().map(|ty| format!("{ty:?}")));
+            name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
         }
         name.join(".")
     }
@@ -328,7 +328,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             return self.json_value(inner, types, place, out, span);
         }
         match ty {
-            Type::Undefined | Type::Void | Type::Closure(_) => {
+            Type::Undefined | Type::Void | Type::Closure(_) | Type::Symbol => {
                 if matches!(place, Place::Element(_) | Place::Position(_)) {
                     self.json_start(place, out);
                     out.pending.push_str("null");
@@ -626,7 +626,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// Whether the property in `slot`, of one of the types `types`, is always written.
     fn is_surely_written(&self, slot: &Slot, types: &[TypeId]) -> bool {
         let is_left_out = |ty: &Type| match ty {
-            Type::Undefined | Type::Void | Type::Closure(_) => true,
+            Type::Undefined | Type::Void | Type::Closure(_) | Type::Symbol => true,
             Type::Struct(_) | Type::Ptr => self.cx.held(ty).is_some() || !self.json_converters(ty, types).is_empty(),
             _ => false,
         };

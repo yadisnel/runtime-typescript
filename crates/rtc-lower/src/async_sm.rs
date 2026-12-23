@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_ir::cfg::Cfg;
-use rtc_ir::inst::{IntCond, UnaryOp};
+use rtc_ir::inst::{ConvertOp, IntCond, UnaryOp};
 use rtc_ir::regions::Regions;
 use rtc_ir::typing::Typing;
 use rtc_ir::{BlockId, Edge, Field, Function, Inst, Module, Op, Program, Shape, Suspends, Type, Value};
@@ -399,6 +399,18 @@ impl<'c, 'm> Copy<'c, 'm> {
                 let promise = self.own_promise();
                 self.body.effect(Op::PromiseResolve { promise, value });
                 self.leave();
+            }
+            (Op::PromiseOwn, _) => {
+                let ty = self.source.function.ret.clone();
+                let op = match self.promise {
+                    Promise::Value(promise) => Op::Convert { op: ConvertOp::Cast, ty, arg: promise },
+                    Promise::Field(object) => Op::LoadField { object, field: PROMISE },
+                };
+                let result = inst.result.map(|value| self.values[value.0 as usize]);
+                self.body.push_inst(Inst { op, result, ..inst.clone() });
+                if let Some(value) = inst.result {
+                    self.keep(value);
+                }
             }
             (Op::Throw(error), None) => {
                 let error = self.get(*error);

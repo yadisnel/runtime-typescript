@@ -20,7 +20,9 @@ pub mod base64;
 mod error;
 mod groups;
 pub mod hex;
+pub mod into;
 
 pub use base32::Alphabet;
 pub use base64::Options as Base64;
 pub use error::{Format, Malformed};
+pub use into::{LastChunk, Progress};

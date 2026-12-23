@@ -5,15 +5,15 @@
 //! error type, which relates to everything.
 
 use rtc_swc::ast::{
-    TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType,
-    TsMappedType, TsTplLitType, TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
+    TruePlusMinus, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType, TsTplLitType, TsType,
+    TsTypeOperatorOp, TsTypeQuery, TsTypeQueryExpr,
 };
 use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, Settling};
 use crate::indexed_types::INDEXED;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
-use crate::mapped_types::MAPPED;
+use crate::waiting_places::waits_at_place;
 
 /// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
 pub(crate) const KEYOF: &str = "keyof";
@@ -99,10 +99,8 @@ impl Checker {
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
     /// worked out; the utility itself when that still names type parameters.
     pub(crate) fn apparent_utility(&mut self, ty: TypeId) -> TypeId {
-        if let Type::Utility { name, args } = self.types.get(ty).clone()
-            && name.starts_with(MAPPED)
-        {
-            return self.apparent_mapped(&name, &args);
+        if self.types.bounds(ty).is_some() {
+            return self.read_as(ty);
         }
         let map: Vec<(u32, TypeId)> = self
             .types
@@ -121,7 +119,7 @@ impl Checker {
             (INDEXED, [object, index]) => return Some(self.indexed_type(*object, *index)),
             (KEYOF, [object]) => return Some(self.keyof(*object)),
             (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
-            _ if name.starts_with(MAPPED) => return Some(self.mapped_type(name, args)),
+            _ if waits_at_place(name) => return Some(self.read_again(name, args)),
             _ => {}
         }
         if args.contains(&well_known::ERROR) {
@@ -220,6 +218,12 @@ impl Checker {
                 return self.keyof(args[0]);
             }
             _ => {}
+        }
+        if let Some(template) = self.types.template(expanded) {
+            let (keys, key) = (template.keys, template.key);
+            let Some(name) = template.name else { return keys };
+            let names = self.types.substitute(name, &[(key, keys)]);
+            return self.settle(names);
         }
         if self.types.waits(expanded) {
             return self.deferred_keys(ty);
@@ -334,153 +338,6 @@ impl Checker {
         self.indexed_type(object, index)
     }
 
-    /// `{ [K in U]: X }`: an object with a property for each literal of `U`, `X` read with `K` that literal; over
-    /// `keyof T` it keeps the modifiers of `T`'s properties, which `?`, `-?`, `readonly` and `-readonly` change.
-    pub(crate) fn mapped(&mut self, mapped: &TsMappedType) -> TypeId {
-        let Some(constraint) = &mapped.type_param.constraint else { return well_known::ERROR };
-        if mapped.name_type.is_some() {
-            return well_known::ERROR;
-        }
-        let source = match constraint.as_ref() {
-            TsType::TsTypeOperator(op) if op.op == TsTypeOperatorOp::KeyOf => {
-                let source = self.resolve(&op.type_ann);
-                Some(self.types.expand(source))
-            }
-            _ => None,
-        };
-        if let Some(ty) = source.and_then(|source| self.mapped_over_keys(mapped, source)) {
-            return ty;
-        }
-        let keys = self.resolve(constraint);
-        if let Type::Param(_) = self.types.get(keys) {
-            return self.mapped_over_parameter(mapped, keys);
-        }
-        if keys == well_known::ERROR || self.types.mentions_param(keys) {
-            self.check_mapped_template(mapped, keys);
-            return well_known::ERROR;
-        }
-        let mut properties = Vec::new();
-        for key in self.types.members(keys) {
-            let Some(name) = self.literal_name(key) else { continue };
-            let original = source.and_then(|s| match self.types.get(s) {
-                Type::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
-                _ => None,
-            });
-            self.push_scope();
-            self.declare_type(&mapped.type_param.name.sym, key);
-            let ty = mapped.type_ann.as_deref().map_or(well_known::ERROR, |t| self.resolve(t));
-            self.pop_scope();
-            let optional = modifier(mapped.optional, original.as_ref().is_some_and(|p| p.optional));
-            let readonly = modifier(mapped.readonly, original.as_ref().is_some_and(|p| p.readonly));
-            properties.push(Property { optional, readonly, ..Property::new(name, ty) });
-        }
-        let object = self.types.object(properties, Vec::new());
-        self.declared.mapped_objects.insert(object);
-        object
-    }
-
-    /// `{ [P in K]: V }` over a type parameter `K` is `Record<K, V>` when `V` does not name `P`.
-    fn mapped_over_parameter(&mut self, mapped: &TsMappedType, keys: TypeId) -> TypeId {
-        let Some(value) = mapped.type_ann.as_deref().filter(|_| mapped.optional.is_none() && mapped.readonly.is_none())
-        else {
-            return well_known::ERROR;
-        };
-        let key = self.type_param_id(&mapped.type_param);
-        self.types.set_constraint(key, keys);
-        let named = self.types.intern(Type::Param(key));
-        self.push_scope();
-        self.declare_type(&mapped.type_param.name.sym, named);
-        let value = self.resolve(value);
-        self.pop_scope();
-        if self.types.mentions_any(value, &[key]) { well_known::ERROR } else { self.utility("Record", &[keys, value]) }
-    }
-
-    /// `A extends B ? X : Y` over concrete types.
-    pub(crate) fn conditional_type(&mut self, conditional: &TsConditionalType) -> TypeId {
-        // A bare type parameter of the alias distributes the condition over the members of a union.
-        if let TsType::TsTypeRef(reference) = conditional.check_type.as_ref()
-            && let TsEntityName::Ident(name) = &reference.type_name
-            && reference.type_params.is_none()
-            && self.deferred_params.last().is_some_and(|names| names.iter().any(|n| *n == *name.sym))
-        {
-            let bound = self.resolve(&conditional.check_type);
-            if matches!(self.types.get(bound), Type::Union(_)) {
-                let mut results = Vec::new();
-                for member in self.types.members(bound) {
-                    self.push_scope();
-                    self.declare_type(&name.sym, member);
-                    results.push(self.conditional_once(conditional));
-                    self.pop_scope();
-                }
-                return self.types.union(&results);
-            }
-        }
-        self.conditional_once(conditional)
-    }
-
-    fn conditional_once(&mut self, conditional: &TsConditionalType) -> TypeId {
-        let inferred = infer_params(&conditional.extends_type);
-        if !inferred.is_empty() {
-            return self.conditional_with_infer(conditional, &inferred);
-        }
-        let check = self.resolve(&conditional.check_type);
-        let extends = self.resolve(&conditional.extends_type);
-        if self.types.mentions_param(check) || self.types.mentions_param(extends) || check == well_known::ERROR {
-            return well_known::ERROR;
-        }
-        if self.assignable(check, extends) {
-            self.resolve(&conditional.true_type)
-        } else {
-            self.resolve(&conditional.false_type)
-        }
-    }
-
-    /// A conditional type whose `extends` side declares type parameters with `infer`: they are inferred from the
-    /// checked type, keeping its literals; one nothing infers is its constraint, or `unknown`. The true branch sees
-    /// them as what was inferred.
-    fn conditional_with_infer(&mut self, conditional: &TsConditionalType, inferred: &[TsTypeParam]) -> TypeId {
-        let check = self.resolve(&conditional.check_type);
-        if self.types.mentions_param(check) || check == well_known::ERROR {
-            return well_known::ERROR;
-        }
-        self.push_scope();
-        let ids: Vec<u32> = inferred.iter().map(|param| self.type_param_id(param)).collect();
-        for (param, id) in inferred.iter().zip(&ids) {
-            self.type_params[*id as usize].is_const = true;
-            let ty = self.types.intern(Type::Param(*id));
-            self.declare_type(&param.name.sym, ty);
-        }
-        for (param, id) in inferred.iter().zip(&ids) {
-            if let Some(constraint) = &param.constraint {
-                let constraint = self.resolve(constraint);
-                self.types.set_constraint(*id, constraint);
-            }
-        }
-        let extends = self.resolve(&conditional.extends_type);
-        self.pop_scope();
-        let mut map = Vec::new();
-        self.infer(extends, check, &ids, &mut map);
-        for id in &ids {
-            if map.iter().all(|(p, _)| p != id) {
-                map.push((*id, self.types.constraint(*id).unwrap_or(well_known::UNKNOWN)));
-            }
-        }
-        let extends = self.types.substitute(extends, &map);
-        if self.types.mentions_param(extends) {
-            return well_known::ERROR;
-        }
-        if !self.assignable(check, extends) {
-            return self.resolve(&conditional.false_type);
-        }
-        self.push_scope();
-        for (param, (_, ty)) in inferred.iter().zip(&map) {
-            self.declare_type(&param.name.sym, *ty);
-        }
-        let result = self.resolve(&conditional.true_type);
-        self.pop_scope();
-        result
-    }
-
     /// A template literal type: the union of the string literals its holes' literals make; `string` when a hole is
     /// not a literal, the error type when a hole is an error.
     pub(crate) fn template_type(&mut self, template: &TsTplLitType) -> TypeId {
@@ -587,23 +444,6 @@ pub(crate) fn uses_operators(ty: &TsType) -> bool {
         }
     }
     let mut finder = Finder(false);
-    crate::walk::Visit::ts_type(&mut finder, ty);
-    finder.0
-}
-
-/// The type parameters an `extends` side declares with `infer`, outside nested conditional types.
-fn infer_params(ty: &TsType) -> Vec<TsTypeParam> {
-    struct Finder(Vec<TsTypeParam>);
-    impl<'a> crate::walk::Visit<'a> for Finder {
-        fn ts_type(&mut self, ty: &'a TsType) {
-            match ty {
-                TsType::TsInferType(infer) => self.0.push(infer.type_param.clone()),
-                TsType::TsConditionalType(_) => {}
-                _ => crate::walk::walk_type(self, ty),
-            }
-        }
-    }
-    let mut finder = Finder(Vec::new());
     crate::walk::Visit::ts_type(&mut finder, ty);
     finder.0
 }

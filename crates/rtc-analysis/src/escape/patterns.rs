@@ -5,7 +5,7 @@ use rtc_swc::ast::{AssignTarget, AssignTargetPat, Expr, ObjectPatProp, Pat, Simp
 use crate::escape::graph::Var;
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Op};
-use crate::model::{pattern_names, peel, super_name};
+use crate::model::{pattern_names, peel};
 
 impl<'p> Lower<'_, 'p> {
     /// Gives `value` to the variable `ident` declares or names. A name with no variable is one of the library, or an
@@ -103,7 +103,7 @@ impl<'p> Lower<'_, 'p> {
             AssignTarget::Simple(SimpleAssignTarget::Ident(name)) => self.give(&name.id, value),
             AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.write_member(member, value),
             AssignTarget::Simple(SimpleAssignTarget::SuperProp(property)) => {
-                let names: Vec<String> = super_name(&property.prop).into_iter().collect();
+                let names: Vec<String> = self.model.super_name(self.file, &property.prop).into_iter().collect();
                 self.store_member(self.this, None, &names, value);
             }
             AssignTarget::Simple(SimpleAssignTarget::Paren(e)) => self.assign_expr(&e.expr, value),

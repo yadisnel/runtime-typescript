@@ -97,6 +97,7 @@ impl FunctionCx<'_, '_> {
         for stmt in stmts {
             let idents: Vec<&Ident> = match stmt {
                 Stmt::Decl(Decl::Var(vars)) => vars.decls.iter().flat_map(|d| names(&d.name)).collect(),
+                Stmt::Decl(Decl::Using(using)) => using.decls.iter().flat_map(|d| names(&d.name)).collect(),
                 // Only the first declaration of a function with overloads has its symbol.
                 Stmt::Decl(Decl::Fn(function)) if self.cx.declared(&function.ident).is_ok() => vec![&function.ident],
                 Stmt::Decl(Decl::Class(class)) => vec![&class.ident],
