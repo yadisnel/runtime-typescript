@@ -3,6 +3,7 @@
 //!
 //! A process runs one program, because the types of the collector are of the whole process.
 
+pub mod counting;
 pub mod elf;
 mod image;
 mod relocate;
@@ -89,12 +90,23 @@ impl Program {
     /// When the objects do not make a program for this machine, or the process has one.
     #[must_use]
     pub fn load(objects: &[&[u8]]) -> Self {
+        let params = GcParams { verify: true, min_threshold: THRESHOLD, ..GcParams::default() };
+        Self::load_with(objects, HEAP, params)
+    }
+
+    /// The same with a heap of `heap` bytes that collects as `params` says.
+    ///
+    /// # Panics
+    ///
+    /// As [`Program::load`].
+    #[must_use]
+    pub fn load_with(objects: &[&[u8]], heap: usize, params: GcParams) -> Self {
         let image = Image::load(objects, &external);
         for (start, size) in &image.frames {
             register(*start, *size);
         }
         let program = Self { image };
-        Heap::init_core_with(0, HEAP, GcParams { verify: true, min_threshold: THRESHOLD, ..GcParams::default() });
+        Heap::init_core_with(0, heap, params);
         start_core();
         let types = std::ptr::with_exposed_provenance::<u32>(program.address("rt_program_types"));
         // SAFETY: the table of the program object, which says how many words it has, and which stays.
@@ -134,6 +146,29 @@ impl Program {
         // SAFETY: the stack that was in use.
         unsafe { Heap::set_stack(before) };
         result
+    }
+
+    /// Calls `name`, a function that takes and gives nothing, inside [`Program::run`].
+    ///
+    /// # Panics
+    ///
+    /// When there is no such function.
+    pub fn effect(&self, name: &str) {
+        // SAFETY: the caller names a function of this type.
+        let function = unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn()>(self.function(name)) };
+        function();
+    }
+
+    /// Calls `name`, a function that takes nothing and gives a promise, inside [`Program::run`], and does not wait.
+    ///
+    /// # Panics
+    ///
+    /// When there is no such function.
+    pub fn begin(&self, name: &str) {
+        // SAFETY: the caller names a function of this type.
+        let function =
+            unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
+        function();
     }
 
     /// Calls `name`, a function that takes nothing, throws nothing and gives a string.
