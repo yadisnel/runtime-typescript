@@ -60,7 +60,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 
 ## Phase 9: the text of 025 (story 2)
 
-- [x] T031 [US2] `crates/rt-std-text/tests/` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-text/src/` and `crates/rt-abi/src/text_entry.rs`: `rt_text_class`, `rt_text_fold`, `rt_text_segments`, `rt_text_title`, `rt_text_unescape`, `rt_text_width` (FR-011)
+- [x] T031 [US2] `crates/rt-std-text/tests/` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-text/src/` and `crates/rt-abi/src/text_entry.rs`: `rt_text_class`, `rt_text_fold`, `rt_text_is_word`, `rt_text_segments`, `rt_text_title`, `rt_text_unescape`, `rt_text_width` (FR-011)
 
 ## Phase 10: the bytes of `ArrayBuffer` of 019 (story 2)
 

@@ -526,13 +526,12 @@ block0:
     v4 = icmp.eq v2, v3
     branch v4, block1, block2
 block1:
-    v5 = make_union 2, 0, v1
-    jump block3(v5)
+    jump block3(v1)
 block2:
-    jump block3(v0)
-block3(v6: union<2>):
-    v7 = union_payload v6, 0 span(35:3)
-    return v7
+    v5 = union_payload v0, 0
+    jump block3(v5)
+block3(v6: str):
+    return v6 span(35:3)
 }
 
 fn @"main.ts#present<number | undefined>"(v0: union<3>, v1: f64) -> f64 span(main.ts:34:1) {
@@ -544,13 +543,12 @@ block0:
     v4 = icmp.eq v2, v3
     branch v4, block1, block2
 block1:
-    v5 = make_union 3, 0, v1
-    jump block3(v5)
+    jump block3(v1)
 block2:
-    jump block3(v0)
-block3(v6: union<3>):
-    v7 = union_payload v6, 0 span(35:3)
-    return v7
+    v5 = union_payload v0, 0
+    jump block3(v5)
+block3(v6: f64):
+    return v6 span(35:3)
 }
 
 fn @"main.ts#fill<User>"(v0: ptr, v1: str) -> str span(main.ts:38:1) {

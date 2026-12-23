@@ -41,6 +41,15 @@ pub fn set_data(data: Data<'static>) {
     assert!(DATA.set(data).is_ok(), "the data of the locales is set twice");
 }
 
+/// Sets the data of the locales from the section `.rt_locales` of the executable, before the cores start.
+///
+/// # Panics
+///
+/// When it is set already, or the section is that of another version of rt.
+pub fn set_section(section: &'static [u8]) {
+    set_data(Data::from_section(section).expect("the section of the locales is that of rt"));
+}
+
 /// Asks the service of this core, which is made the first time.
 fn ask<R>(question: impl FnOnce(&Service<'static>) -> R) -> R {
     SERVICE.with(|service| {

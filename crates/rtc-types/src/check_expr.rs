@@ -1029,12 +1029,15 @@ impl Checker {
     /// expression's name for a name or a property read, TS2532 otherwise.
     pub(crate) fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         let members = self.types.members(ty);
-        let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
+        // What a type parameter may hold and is `null` or `undefined` too, `T & null`, counts as them.
+        let is = |types: &Interner, member: TypeId, value| types.conjuncts(member).contains(&value);
+        let null = members.iter().any(|m| is(&self.types, *m, well_known::NULL));
+        let undefined = members.iter().any(|m| is(&self.types, *m, well_known::UNDEFINED));
         if !null && !undefined {
             return self.known(expr, ty);
         }
-        let rest: Vec<TypeId> =
-            members.into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED).collect();
+        let nullish = |m: &TypeId| is(&self.types, *m, well_known::NULL) || is(&self.types, *m, well_known::UNDEFINED);
+        let rest: Vec<TypeId> = members.into_iter().filter(|m| !nullish(m)).collect();
         let rest = self.types.union(&rest);
         let rest = if rest == well_known::NEVER { well_known::ERROR } else { rest };
         // The literal itself cannot be used (TS18050); a name or an expression may be null or undefined.

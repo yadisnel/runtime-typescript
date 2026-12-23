@@ -1,0 +1,9 @@
+error[strict::concat-elements]: 'concat' adds the elements of an array, and these are not elements of the other
+ --> src/main.ts:2:23
+  |
+2 |   return lists.concat(list);
+  |                       ^^^^ the elements of 'list', and not the array
+  |
+  = help: Write the array as one element: `[...lists, list]`.
+
+1 error

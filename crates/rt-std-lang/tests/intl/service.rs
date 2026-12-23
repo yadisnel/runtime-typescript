@@ -160,3 +160,18 @@ fn the_kinds_have_their_numbers() {
 fn other_data_is_an_error() {
     assert!(Service::new(Data { bundles: b"", ..DATA }, "UTC").is_err());
 }
+
+#[test]
+fn the_section_of_an_executable_has_the_data() {
+    let data = Data { bundles: b"bundles", collation_root: b"root", collation_locales: b"", usual: "es-MX" };
+    let section = data.to_section();
+    let read = Data::from_section(&section).expect("the data");
+    assert_eq!((read.bundles, read.collation_root, read.collation_locales), (&b"bundles"[..], &b"root"[..], &b""[..]));
+    assert_eq!(read.usual, "es-MX");
+    for wrong in [&section[..section.len() - 1], &section[1..], b"", b"RTLC"] {
+        assert!(Data::from_section(wrong).is_none(), "{wrong:?}");
+    }
+    let mut newer = section;
+    newer[4] = 2;
+    assert!(Data::from_section(&newer).is_none());
+}

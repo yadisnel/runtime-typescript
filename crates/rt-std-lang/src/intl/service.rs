@@ -87,6 +87,49 @@ pub struct Data<'a> {
     pub usual: &'a str,
 }
 
+/// The first bytes of the section of the locales, and the version of its layout.
+const MAGIC: [u8; 4] = *b"RTLC";
+const VERSION: u32 = 1;
+/// The parts of the section.
+const PARTS: usize = 4;
+/// The magic, the version and the length of each part.
+const HEADER: usize = 8 + PARTS * 4;
+
+impl<'a> Data<'a> {
+    /// The section `.rt_locales` of an executable (013 `contracts/sections.md`).
+    ///
+    /// # Panics
+    ///
+    /// When a part has 4 GiB, which the data of every locale is far from.
+    #[must_use]
+    pub fn to_section(&self) -> Vec<u8> {
+        let parts = [self.usual.as_bytes(), self.bundles, self.collation_root, self.collation_locales];
+        let mut out = MAGIC.to_vec();
+        out.extend(VERSION.to_le_bytes());
+        for part in parts {
+            out.extend(u32::try_from(part.len()).expect("a part of less than 4 GiB").to_le_bytes());
+        }
+        out.extend(parts.concat());
+        out
+    }
+
+    /// The data that a section has; none when it is not one of this version.
+    #[must_use]
+    pub fn from_section(section: &'a [u8]) -> Option<Self> {
+        let (header, mut rest) = section.split_at_checked(HEADER)?;
+        let word = |at: usize| Some(u32::from_le_bytes(header.get(at..at + 4)?.try_into().ok()?));
+        if !header.starts_with(&MAGIC) || word(4)? != VERSION {
+            return None;
+        }
+        let mut parts = [&[][..]; PARTS];
+        for (at, part) in parts.iter_mut().enumerate() {
+            (*part, rest) = rest.split_at_checked(word(8 + at * 4)? as usize)?;
+        }
+        let [usual, bundles, collation_root, collation_locales] = parts;
+        Some(Self { bundles, collation_root, collation_locales, usual: std::str::from_utf8(usual).ok()? })
+    }
+}
+
 /// A formatter that a core keeps.
 #[derive(Debug)]
 enum Made<'a> {

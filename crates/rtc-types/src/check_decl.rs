@@ -1248,6 +1248,7 @@ impl Checker {
         }
         self.name_class_value(&name.sym, init);
         self.name_function(&name.sym, name.span, init);
+        self.know_written_type(&name.sym, init);
         let ty = self.check_expr(init, None);
         if kind == VarDeclKind::Const {
             return (ty, None);

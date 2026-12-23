@@ -133,6 +133,7 @@ pub const STRICT: &[&str] = &[
     "strict::array-holes",
     ARRAY_PROPERTY,
     "strict::class-factory",
+    "strict::concat-elements",
     "strict::decorator-shape",
     "strict::delete",
     "strict::dynamic-import",

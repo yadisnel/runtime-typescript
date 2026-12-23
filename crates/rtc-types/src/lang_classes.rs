@@ -10,7 +10,7 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 use crate::intern::{Property, Type, TypeId, well_known};
 use crate::ir::{ClassIr, ModuleIr, Program, SymbolId};
 use crate::lang::INTL;
-use crate::lib_types::ITERATOR;
+use crate::lib_types::{ASYNC_ITERATOR, ITERATOR};
 
 /// The module of the twelve classes of typed arrays.
 const TYPED_ARRAYS: &str = "rt:lang/typed_arrays.ts";
@@ -22,7 +22,7 @@ const WEAK: &str = "rt:lang/weak.ts";
 const INTL_CLASSES: &str = "rt:lang/intl.ts";
 
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 33] = [
+const CLASSES: [(&str, &str, &str); 36] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
     ("WeakMap", "WeakMap", WEAK),
@@ -35,6 +35,7 @@ const CLASSES: [(&str, &str, &str); 33] = [
     ("MapIterator", "Iterator", "rt:lang/iterator.ts"),
     ("SetIterator", "Iterator", "rt:lang/iterator.ts"),
     ("StringIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("Intl$SegmentIterator", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayBuffer", "ArrayBuffer", "rt:lang/array_buffer.ts"),
     ("DataView", "DataView", "rt:lang/data_view.ts"),
     ("Int8Array", "Int8Array", TYPED_ARRAYS),
@@ -56,6 +57,8 @@ const CLASSES: [(&str, &str, &str); 33] = [
     ("Intl$RelativeTimeFormat", "RelativeTimeFormat", INTL_CLASSES),
     ("Intl$ListFormat", "ListFormat", INTL_CLASSES),
     ("Intl$DisplayNames", "DisplayNames", INTL_CLASSES),
+    ("Intl$Segmenter", "Segmenter", INTL_CLASSES),
+    ("Intl$Segments", "Segments", INTL_CLASSES),
 ];
 
 /// The static method of a class of typed arrays that makes one, and the one for a source with a length that is not
@@ -69,7 +72,7 @@ pub(crate) fn has_length_alone(program: &mut Program, file: usize, expr: &Expr) 
     let ty = program.types.expand(ty);
     let Type::Object { properties, .. } = program.types.get(ty) else { return false };
     let has = |name: &str| properties.iter().any(|property| property.name == name);
-    has("length") && !has(ITERATOR)
+    has("length") && !has(ITERATOR) && !has(ASYNC_ITERATOR)
 }
 
 /// The names that a program writes when it uses one of the classes.

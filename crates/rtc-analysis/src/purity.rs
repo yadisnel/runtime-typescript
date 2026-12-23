@@ -76,6 +76,12 @@ struct Given {
 /// The purity of the functions `reach` found.
 #[must_use]
 pub fn purity(model: &Model<'_>, reach: &Reach, targets: &Targets) -> Purities {
+    purity_and_writers(model, reach, targets).0
+}
+
+/// The same, with the functions that write to an object they are given, which a pure one may do.
+#[must_use]
+pub fn purity_and_writers(model: &Model<'_>, reach: &Reach, targets: &Targets) -> (Purities, BTreeSet<FunctionId>) {
     let protocols = protocols(model);
     let own = |id: &FunctionId| (*id, own_effects(model, *id, targets, &protocols));
     let mut effects: BTreeMap<FunctionId, Effects> = reach.functions.iter().map(own).collect();
@@ -100,7 +106,8 @@ pub fn purity(model: &Model<'_>, reach: &Reach, targets: &Targets) -> Purities {
     }
     let is_impure = |e: &Effects| e.calls_arguments || !e.writes.is_empty();
     let decided = |e: &Effects| if is_impure(e) { Purity::Impure } else { e.purity.unwrap_or(Purity::Pure) };
-    effects.iter().map(|(id, e)| (*id, decided(e))).collect()
+    let writers = effects.iter().filter(|(_, e)| e.writes_arguments).map(|(id, _)| *id).collect();
+    (effects.iter().map(|(id, e)| (*id, decided(e))).collect(), writers)
 }
 
 /// The effects of `id` with those of what it calls.
@@ -176,7 +183,7 @@ fn copies(library: Option<&str>, name: &str) -> bool {
 
 fn protocols(model: &Model<'_>) -> BTreeSet<Protocol> {
     let of = |f: &crate::model::FunctionInfo<'_>| match &*f.name {
-        "toString" | "valueOf" | "toJSON" | "[Symbol.toPrimitive]" => Some(Protocol::Convert),
+        "toString" | "toLocaleString" | "valueOf" | "toJSON" | "[Symbol.toPrimitive]" => Some(Protocol::Convert),
         "[Symbol.iterator]" | "[Symbol.asyncIterator]" => Some(Protocol::Iterate),
         "then" => Some(Protocol::Settle),
         // The text of an error or of an object reads them.
