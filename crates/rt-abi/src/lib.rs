@@ -34,6 +34,7 @@ pub mod string;
 mod string_entry;
 mod string_methods;
 pub mod string_object;
+pub mod symbol;
 pub mod symbolize;
 mod text;
 pub mod text_entry;

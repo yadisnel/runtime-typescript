@@ -7,7 +7,7 @@ use rtc_swc::ast::Expr;
 use rtc_types::intern::{Property, Type, TypeId};
 
 use crate::compat::{Admits, admits, may_be_library};
-use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel, super_name};
+use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
 use crate::uses::{CallSite, Uses};
 
@@ -144,7 +144,7 @@ impl Resolver<'_, '_> {
         }
         if let Expr::SuperProp(property) = peel(callee) {
             let base = self.class_around(id).and_then(|c| self.model.classes[c].as_ref()?.base);
-            let name = super_name(&property.prop);
+            let name = self.model.super_name(file, &property.prop);
             let method = base.zip(name).and_then(|(b, n)| self.model.method(b, &n, FunctionKind::Method, false));
             return fixed(method.and_then(|m| m.function));
         }

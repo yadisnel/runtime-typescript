@@ -29,6 +29,8 @@ pub enum Type {
     Str,
     /// A `bigint`.
     BigInt,
+    /// A `symbol`: an object that is equal to itself only.
+    Symbol,
     /// The type of `null`.
     Null,
     /// The type of `undefined`.
@@ -62,6 +64,7 @@ pub const SIMPLE_TYPES: &[(&str, Type)] = &[
     ("rawptr", Type::RawPtr),
     ("str", Type::Str),
     ("bigint", Type::BigInt),
+    ("symbol", Type::Symbol),
     ("null", Type::Null),
     ("undefined", Type::Undefined),
     ("void", Type::Void),

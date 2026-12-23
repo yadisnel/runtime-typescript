@@ -500,7 +500,9 @@ impl Maker<'_, '_> {
     /// The names of the member that a call in `file` may call.
     fn called_members(&self, file: usize, callee: &rtc_swc::ast::Expr) -> Vec<String> {
         match peel(callee) {
-            rtc_swc::ast::Expr::SuperProp(property) => crate::model::super_name(&property.prop).into_iter().collect(),
+            rtc_swc::ast::Expr::SuperProp(property) => {
+                self.model.super_name(file, &property.prop).into_iter().collect()
+            }
             _ => callee_member(callee).map_or_else(Vec::new, |member| self.model.member_names(file, &member.prop)),
         }
     }

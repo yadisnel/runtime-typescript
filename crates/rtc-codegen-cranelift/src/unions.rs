@@ -21,6 +21,8 @@ pub(crate) const ANY_PROMISE: &str = "promise";
 
 /// The type id of a string.
 const STRING: i64 = 2;
+/// The id of a symbol.
+const SYMBOL: i64 = 12;
 
 impl<'m> FunctionCx<'_, 'm> {
     fn members(&self, union: u32) -> &'m [Type] {
@@ -187,6 +189,7 @@ impl<'m> FunctionCx<'_, 'm> {
         for (at, member) in rest {
             let is_member = match member {
                 Type::Str => self.b.ins().icmp_imm_u(IntCC::Equal, id, STRING),
+                Type::Symbol => self.b.ins().icmp_imm_u(IntCC::Equal, id, SYMBOL),
                 Type::Array(element) => {
                     let array = self.array_type(element)?;
                     self.b.ins().icmp(IntCC::Equal, id, array)

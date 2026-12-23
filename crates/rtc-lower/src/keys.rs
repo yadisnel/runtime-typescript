@@ -37,7 +37,7 @@ pub(crate) enum Named {
 impl ModuleCx<'_> {
     /// The keys that the value of `expr` may be; none when its type is not of literals alone.
     fn keys(&self, expr: &Expr) -> Vec<Key> {
-        if let Some(name) = rtc_analysis::model::symbol_key(bare(expr)) {
+        if let Some(name) = self.shared.model.symbol_key(self.file, expr) {
             return vec![Key::Text(name)];
         }
         match bare(expr) {
@@ -101,7 +101,8 @@ impl FunctionCx<'_, '_> {
             return Ok(None);
         }
         if keys.len() == 1 {
-            if !matches!(bare(key), Expr::Lit(Lit::Str(_) | Lit::Num(_))) && !is_symbol(&keys[0]) {
+            let is_symbol = self.cx.shared.model.symbol_key(self.cx.file, key).is_some();
+            if !matches!(bare(key), Expr::Lit(Lit::Str(_) | Lit::Num(_))) && !is_symbol {
                 self.expr(key)?;
             }
             return Ok(Some(Named::One(keys.remove(0).name())));
@@ -173,8 +174,4 @@ impl FunctionCx<'_, '_> {
         };
         self.strict_equal(value, key, span)
     }
-}
-
-fn is_symbol(key: &Key) -> bool {
-    matches!(key, Key::Text(text) if text.starts_with("[Symbol."))
 }

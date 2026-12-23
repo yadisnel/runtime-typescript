@@ -427,8 +427,8 @@ impl Checker {
         let symbol = self.lookup(&ident.sym)?;
         // An imported name reads the `const` its module declares.
         let symbol = self.symbols[symbol].alias.unwrap_or(symbol);
-        if self.declared.unique_symbols.contains(&symbol) {
-            return Some(format!("[{}]", ident.sym));
+        if let Some(name) = self.ir.unique_key(symbol) {
+            return Some(name.to_owned());
         }
         // One with an annotation has its type, which says what key it is.
         if !self.declared.widening_consts.contains(&symbol) {

@@ -6,7 +6,8 @@ use crate::intern::{Interner, NUMBER_INDEX_KEY, Property, Signature, Type, TypeI
 use crate::relate::{Relations, apparent_member};
 
 /// The primitives with members that a value of an object type may be.
-const PRIMITIVES: [TypeId; 4] = [well_known::STRING, well_known::NUMBER, well_known::BOOLEAN, well_known::BIGINT];
+const PRIMITIVES: [TypeId; 5] =
+    [well_known::STRING, well_known::NUMBER, well_known::BOOLEAN, well_known::BIGINT, well_known::SYMBOL];
 
 /// Whether the values of the primitive type `primitive` have the member `name`.
 pub fn has_member(types: &mut Interner, primitive: TypeId, name: &str) -> bool {
