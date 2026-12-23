@@ -409,7 +409,7 @@ impl Relations {
         self.variances.clear();
     }
 
-    /// A function of `source` where one of `target` is expected: no more required parameters than the target passes,
+    /// A function of `source` where one of `target` is expected: no more parameters that a call must pass than the target has,
     /// each target parameter assignable to the source one (`strictFunctionTypes`), and the return assignable unless
     /// the target returns `void`.
     fn signature(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> bool {

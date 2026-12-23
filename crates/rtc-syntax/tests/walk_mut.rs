@@ -37,7 +37,7 @@ a?.[102]; a?.b(103); (a?.b)(104);
 async function* h() { await 105; yield 106; for await (const j of 107) 108; }
 enum E { F = 109 }
 namespace N.M { 110; }
-using u = 111;
+using u = 111; for (using v = 113; 114; 115) 116;
 export default 112;
 ";
 

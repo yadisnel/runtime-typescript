@@ -541,6 +541,10 @@ impl Checker {
                 self.hoist_decl(&rtc_swc::ast::Decl::Var(var.clone()));
                 self.check_var(var);
             }
+            Some(rtc_swc::ast::VarDeclOrExpr::UsingDecl(using)) => {
+                self.hoist_decl(&rtc_swc::ast::Decl::Using(using.clone()));
+                self.check_using(using);
+            }
             Some(rtc_swc::ast::VarDeclOrExpr::Expr(expr)) => {
                 self.check_expr(expr, None);
             }
