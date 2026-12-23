@@ -6,7 +6,7 @@ use rtc_swc::ast::Expr;
 use rtc_swc::common::Spanned;
 use rtc_types::intern::{TypeId, well_known};
 use rtc_types::ir::{Callee, Program};
-use rtc_types::walk::{Visit, walk_expr, walk_module};
+use rtc_types::walk::{Visit, walk_expr, walk_function, walk_module};
 use rtc_types::{File, check};
 
 #[derive(Default)]
@@ -18,6 +18,17 @@ impl<'a> Visit<'a> for Walk<'a> {
     fn expr(&mut self, expr: &'a Expr) {
         self.exprs.push(expr);
         walk_expr(self, expr);
+    }
+}
+
+/// The types of the functions of a program that implement overloads.
+struct Bodies<'a>(&'a Program, Vec<String>);
+
+impl<'a> Visit<'a> for Bodies<'_> {
+    fn function(&mut self, function: &'a rtc_swc::ast::Function) {
+        let ty = self.0.implementation_at(0, function.span);
+        self.1.extend(ty.map(|ty| self.0.types.display(ty)));
+        walk_function(self, function);
     }
 }
 
@@ -121,6 +132,36 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
     }
     found.sort();
     assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=number", "T=string", "U=string"]);
+}
+
+#[test]
+fn the_implementation_of_overloads_keeps_the_type_it_has_by_itself() {
+    let program = one(concat!(
+        "export default function pick(a: string): string;\nexport default function pick(a: number): number;\n",
+        "export default function pick(a: string | number): string | number { return a; }\n",
+        "function only(a: string): void;\nfunction only(a: unknown): void {}\nfunction plain(a: string): void {}\n",
+        "class Box {\n  constructor(a: string);\n  constructor(a: number, b: number);\n",
+        "  constructor(readonly a: string | number, b?: number) {}\n",
+        "  get(): string;\n  get(n: number): number;\n  get(n?: number): string | number { return n ?? \"\"; }\n",
+        "  static of(n: 1): 1;\n  static of(n: 2): 2;\n  static of(n: 1 | 2): 1 | 2 { return n; }\n",
+        "  #own(a: string): string;\n  #own(a: number): number;\n",
+        "  #own(a: string | number): string | number { return a; }\n  use() { return this.#own(1) + this.get(2); }\n}\n",
+        "export const all = [pick(1).toFixed(), pick(\"\").length, new Box(1, 2).get().length, new Box(\"\").get(1).toFixed(),\n",
+        "  Box.of(1), only, plain];\n",
+    ));
+    let mut found = Bodies(&program, Vec::new());
+    walk_module(&mut found, &program.module(0).expect("the module").ast);
+    let expected = [
+        "(a: string | number) => string | number",
+        "(a: unknown) => void",
+        "(n?: number) => string | number",
+        "(n: 1 | 2) => 1 | 2",
+        "(a: string | number) => string | number",
+    ];
+    assert_eq!(found.1, expected);
+    let class = program.classes.iter().find(|class| class.name == "Box").expect("the class");
+    let counts: Vec<usize> = class.overloads.iter().map(|call| call.params.len()).collect();
+    assert_eq!((counts, class.construct.params.len()), (vec![1, 2], 2));
 }
 
 #[test]

@@ -80,7 +80,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The same for a value that is held in one way.
-    fn member_back(&mut self, value: Value, kept: &Type, span: Span) -> Lower<Value> {
+    pub fn member_back(&mut self, value: Value, kept: &Type, span: Span) -> Lower<Value> {
         let from = self.ty(value);
         let members = self.cx.members(kept);
         if members.contains(&from) {

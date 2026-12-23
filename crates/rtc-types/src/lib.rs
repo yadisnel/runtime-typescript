@@ -30,6 +30,7 @@ mod check_decl;
 mod check_expr;
 mod circular;
 mod class_check;
+mod class_overloads;
 mod classes;
 pub mod codes;
 mod comparable;
@@ -350,21 +351,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut known = HashMap::new();
     tables.map_types(&mut |ty| *known.entry(ty).or_insert_with(|| checker.without_this(ty)));
     let symbols = symbol_table(checker);
-    let classes = checker
-        .classes
-        .iter()
-        .map(|c| ir::ClassIr {
-            name: c.name.clone(),
-            instance: c.instance,
-            value: c.value,
-            base: c.base.map(|b| b as usize),
-            construct: c.construct.clone(),
-            statics: c.statics.clone(),
-            file: c.file,
-            decl: c.decl,
-            library: c.library.clone(),
-        })
-        .collect();
+    let classes = class_table(checker);
     let types = std::mem::take(&mut checker.types);
     let instantiations = tables.take_instantiations();
     let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
@@ -377,6 +364,26 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     });
     program.library_generics = generics.collect();
     program
+}
+
+/// The classes of a checked program.
+fn class_table(checker: &binder::Checker) -> Vec<ir::ClassIr> {
+    checker
+        .classes
+        .iter()
+        .map(|c| ir::ClassIr {
+            name: c.name.clone(),
+            instance: c.instance,
+            value: c.value,
+            base: c.base.map(|b| b as usize),
+            construct: c.construct.clone(),
+            overloads: c.overloads.clone(),
+            statics: c.statics.clone(),
+            file: c.file,
+            decl: c.decl,
+            library: c.library.clone(),
+        })
+        .collect()
 }
 
 /// The symbols of a checked program.

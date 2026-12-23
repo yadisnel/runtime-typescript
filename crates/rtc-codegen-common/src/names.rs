@@ -111,6 +111,7 @@ mod tests {
         ("main.ts#Base.@static.make", "main.ts::Base.static make", "Base.make", false),
         ("main.ts#Derived.run.@as.Base", "main.ts::Derived.run.{as}.Base", "Derived.run.Base", true),
         ("main.ts#@adapter.3", "main.ts::{adapter}.3", "3", true),
+        ("main.ts#pick.@overloads", "main.ts::pick.{overloads}", "pick", true),
         ("main.ts#helper@2.@value", "main.ts::helper@2.{value}", "helper", true),
         ("main.ts#Box.@static.of<string>", "main.ts::Box.static of<string>", "Box.of", false),
         (
