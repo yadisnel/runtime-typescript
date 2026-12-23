@@ -64,6 +64,9 @@ named! {
     }
 }
 
+/// The suffix of [`Op::IntOrNull`] in the text format, where the others have an [`Overflow`].
+pub(crate) const OR_NULL: &str = "or_null";
+
 named! {
     /// An operation on two values of the same type whose result depends only on them.
     BinaryOp {
@@ -95,6 +98,8 @@ named! {
         Sshr = "sshr",
         /// Shift right that brings zeros in.
         Ushr = "ushr",
+        /// Rotation to the left.
+        Rotl = "rotl",
         /// The order of two strings by UTF-16 code units: negative, zero or positive.
         Strcmp = "strcmp",
         /// Whether two strings are equal.
@@ -119,6 +124,14 @@ named! {
         Fwhole = "fwhole",
         /// Bitwise not.
         Bnot = "bnot",
+        /// How many bits are 1.
+        Popcnt = "popcnt",
+        /// How many bits are 0 above the highest 1: the width for 0.
+        Clz = "clz",
+        /// How many bits are 0 below the lowest 1: the width for 0.
+        Ctz = "ctz",
+        /// The bytes in the opposite order.
+        Bswap = "bswap",
         /// The length of an array.
         ArrayLen = "array_len",
         /// The index of the member a union value holds.
@@ -284,6 +297,17 @@ pub enum Op {
         op: IntOp,
         /// What it does when the result does not fit.
         overflow: Overflow,
+        /// Whether the operands are unsigned.
+        unsigned: bool,
+        /// The arguments.
+        args: [Value; 2],
+    },
+    /// A sum, a difference or a product of integers as a `T | null`, which is null when the result does not fit.
+    IntOrNull {
+        /// The union of the type of the operands and `null`.
+        union: u32,
+        /// The operation.
+        op: IntOp,
         /// Whether the operands are unsigned.
         unsigned: bool,
         /// The arguments.
@@ -656,9 +680,11 @@ impl Op {
     #[must_use]
     pub fn operands(&self) -> Vec<Value> {
         match self {
-            Op::Int { args, .. } | Op::Binary { args, .. } | Op::Icmp { args, .. } | Op::Fcmp { args, .. } => {
-                args.to_vec()
-            }
+            Op::Int { args, .. }
+            | Op::IntOrNull { args, .. }
+            | Op::Binary { args, .. }
+            | Op::Icmp { args, .. }
+            | Op::Fcmp { args, .. } => args.to_vec(),
             Op::Unary { arg, .. } | Op::Convert { arg, .. } => vec![*arg],
             Op::Alloc { capacity: value, .. } | Op::MakeClosure { env: value, .. } | Op::Return(value) => {
                 value.iter().copied().collect()
@@ -703,9 +729,11 @@ impl Op {
     fn map_operands(&mut self, map: &impl Fn(Value) -> Value) {
         let each = |values: &mut [&mut Value]| values.iter_mut().for_each(|v| **v = map(**v));
         match self {
-            Op::Int { args, .. } | Op::Binary { args, .. } | Op::Icmp { args, .. } | Op::Fcmp { args, .. } => {
-                each(&mut args.each_mut());
-            }
+            Op::Int { args, .. }
+            | Op::IntOrNull { args, .. }
+            | Op::Binary { args, .. }
+            | Op::Icmp { args, .. }
+            | Op::Fcmp { args, .. } => each(&mut args.each_mut()),
             Op::Alloc { capacity: value, .. } | Op::MakeClosure { env: value, .. } | Op::Return(value) => {
                 each(&mut value.iter_mut().collect::<Vec<_>>());
             }

@@ -1,7 +1,7 @@
 //! What the names of a type stand for where it is read (007 T013, FR-001): the types given to the parameters of a
 //! generic alias, with the place each was written in, and the parts of the tree that say what a type names.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_swc::ast::{
     Expr, Lit, TsEntityName, TsLit, TsType, TsTypeAliasDecl, TsTypeElement, TsTypeRef, TsUnionOrIntersectionType,
@@ -19,7 +19,7 @@ pub(crate) enum Bound<'a> {
     Key(String),
 }
 
-pub(crate) type Env<'a> = Rc<Vec<(&'a str, Bound<'a>)>>;
+pub(crate) type Env<'a> = Arc<Vec<(&'a str, Bound<'a>)>>;
 
 fn same_bound(a: &Bound<'_>, b: &Bound<'_>) -> bool {
     match (a, b) {
@@ -64,12 +64,12 @@ pub(crate) fn bind<'a>(alias: &'a TsTypeAliasDecl, reference: &'a TsTypeRef, env
     for (i, param) in alias.type_params.iter().flat_map(|list| &list.params).enumerate() {
         let value = match (given.get(i), &param.default) {
             (Some(arg), _) => closure(arg, env),
-            (None, Some(default)) => Bound::Is(default, Rc::new(bound.clone())),
+            (None, Some(default)) => Bound::Is(default, Arc::new(bound.clone())),
             (None, None) => Bound::Open,
         };
         bound.push((&param.name.sym, value));
     }
-    (!bound.is_empty()).then(|| Rc::new(bound))
+    (!bound.is_empty()).then(|| Arc::new(bound))
 }
 
 /// What a type argument stands for: the type it names, when it is a parameter of the place it is written in.
@@ -80,7 +80,7 @@ fn closure<'a>(arg: &'a TsType, env: &Env<'a>) -> Bound<'a> {
     {
         return bound.clone();
     }
-    Bound::Is(arg, Rc::clone(env))
+    Bound::Is(arg, Arc::clone(env))
 }
 
 /// The key of a property signature with a type, that type and the place of the key.

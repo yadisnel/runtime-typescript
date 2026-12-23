@@ -56,7 +56,8 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 concat(...items: (T | readonly T[])[]): T[];
 ```
 
-ECMAScript 2025 semantics, checked by the selected test262 tests.
+ECMAScript 2025 semantics, checked by the selected test262 tests. An item that is an array adds its elements, so an
+array of other elements is refused even where it is itself a `T` (`strict::concat-elements`, 003).
 
 ### `Array.prototype.copyWithin`
 

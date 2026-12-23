@@ -8,6 +8,7 @@ The sections that rt adds to an executable. All are read-only and stay with `--s
 | `.rt_pages` | Prerendered pages (043) | The object of rt |
 | `.rt_routes` | Route table (033) | The object of rt |
 | `.rt_fn` | Table of server functions (044) | The object of rt |
+| `.rt_locales` | Data of the locales (019), only in a program that uses `Intl` | The object of rt |
 | `.rt_manifest` | Manifest, bill of materials and licenses | The object of rt |
 | `.rt_lines` | Line tables (017) | 017, from the fragments of the modules |
 | `.rt_types` | Types of the collector (011) | The program object (012, 052) |
@@ -24,6 +25,19 @@ of the objects in the order of the link, with zeros between them where a piece a
 `rt-start` takes `rt_program_init`, `rt_program_roots` and the section `.rt_types` from the program object (012
 `contracts/program-object.md`). It registers the types before the cores start; on each core it adds the module bindings
 to the roots of the heap, and then it initializes the modules.
+
+## `.rt_locales`
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | `RTLC` |
+| 4 | 4 | Version of this layout, 1 |
+| 8 | 4 | Length of the tag of the default locale, `i18n.default` |
+| 12 | 4 | Length of the bundles of CLDR with the locales of `i18n.locales` |
+| 16 | 4 | Length of the root collation |
+| 20 | 4 | Length of the collations of those locales |
+
+The four parts follow in that order. The two of the collation are empty in a program that never compares texts.
 
 ## `.rt_manifest`
 

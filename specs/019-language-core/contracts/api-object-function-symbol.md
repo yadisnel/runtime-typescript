@@ -160,6 +160,23 @@ readonly hasInstance: unique symbol;
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
 
+### `Symbol.for`
+
+```ts
+for(key: string): symbol;
+```
+
+The symbol of `key`, the same one in every call. Each core has its own and keeps them as long as it runs, so the weak
+collections refuse them.
+
+### `Symbol.keyFor`
+
+```ts
+keyFor(sym: symbol): string | undefined;
+```
+
+The key of a symbol that `Symbol.for` gave, or `undefined`.
+
 ### `Symbol.prototype.description`
 
 ```ts

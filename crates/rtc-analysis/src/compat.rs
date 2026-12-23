@@ -126,7 +126,8 @@ fn has_all(types: &Interner, has: &[Property], wanted: &[Property]) -> bool {
     }
     wanted.iter().all(|w| match has.iter().find(|p| p.name == w.name) {
         Some(p) => may_be_same(p.access, w.access) && may_fit(types, p, w),
-        None => w.optional,
+        // Every object inherits the common members, as a class that does not declare `toLocaleString`.
+        None => w.optional || COMMON_MEMBERS.split_whitespace().any(|name| name == w.name),
     })
 }
 

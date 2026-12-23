@@ -48,6 +48,7 @@ that no code is listed twice.
 | `ERR_FORMAT` | `SyntaxError` | 025 | Template of `format` that is malformed, or that asks for an argument or a field that is not given |
 | `ERR_HEX` | `SyntaxError` | 019, 027 | Malformed hexadecimal input |
 | `ERR_INDEX_RANGE` | `RangeError` | 019, 023, 024 | Index outside an array, a collection or a buffer |
+| `ERR_INTL_VALUE` | `RangeError`, `TypeError` | 019 | Locale, option or value that a constructor of `Intl` or one of its members does not take |
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |
 | `ERR_INVALID_PATH` | `TypeError` | 031 | Path that is empty or has a NUL byte |
 | `ERR_JSON_BIGINT` | `TypeError` | 019 | `JSON.stringify` of a value with a `bigint` |

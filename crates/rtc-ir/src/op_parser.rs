@@ -1,6 +1,6 @@
 //! The part of the parser that reads instructions (009 FR-002).
 
-use crate::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Op, Overflow, Region, UnaryOp, Value};
+use crate::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, OR_NULL, Op, Overflow, Region, UnaryOp, Value};
 use crate::parser::{Parsed, Parser};
 use crate::text::unhex;
 use crate::types::Type;
@@ -77,6 +77,11 @@ impl Parser {
     fn compared(&mut self, head: &str, suffix: &str) -> Parsed<Option<Op>> {
         if let Some(op) = IntOp::from_name(head) {
             let (mode, unsigned) = suffix.strip_suffix(".unsigned").map_or((suffix, false), |mode| (mode, true));
+            if mode == OR_NULL {
+                let union = self.number()?;
+                self.comma()?;
+                return Ok(Some(Op::IntOrNull { union, op, unsigned, args: self.pair()? }));
+            }
             let Some(overflow) = Overflow::from_name(mode) else { return Ok(None) };
             return Ok(Some(Op::Int { op, overflow, unsigned, args: self.pair()? }));
         }

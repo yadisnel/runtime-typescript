@@ -367,6 +367,8 @@ pub(crate) struct ValueTypes {
 #[derive(Clone, Debug)]
 pub struct Interner {
     types: Vec<Type>,
+    /// The parts of each large union that is their intersection.
+    pub(crate) crossed: HashMap<TypeId, Vec<TypeId>>,
     ids: HashMap<Type, TypeId>,
     names: HashMap<TypeId, String>,
     /// The constraint of each type parameter that has one.
@@ -403,6 +405,8 @@ pub struct Interner {
     class_bases: HashMap<u32, u32>,
     /// The order in which each object type first declared its properties (`order.rs`).
     pub(crate) orders: HashMap<TypeId, Vec<String>>,
+    /// What reads the types that wait where they are written, once the program is checked.
+    pub(crate) reader: Option<crate::waiting_reader::Reader>,
 }
 
 /// The ids of the types every program uses, interned first in this order.
@@ -442,6 +446,7 @@ pub mod well_known {
 impl Default for Interner {
     fn default() -> Self {
         let mut interner = Interner {
+            crossed: HashMap::new(),
             types: Vec::new(),
             ids: HashMap::new(),
             names: HashMap::new(),
@@ -462,6 +467,7 @@ impl Default for Interner {
             class_shapes: HashMap::new(),
             class_bases: HashMap::new(),
             orders: HashMap::new(),
+            reader: None,
         };
         for ty in [
             Type::Error,

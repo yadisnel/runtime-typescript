@@ -68,6 +68,7 @@ program per accepted row and one rejected program per code.
 | `delete obj.x` | `strict::delete` | Declare the field optional and set it to `undefined`, or use a map |
 | Adding a property not in the type | `strict::add-property` | Declare the field, optional if needed |
 | An interface that extends an array type and adds a property to it | `strict::array-property` | An object type with the array in a field |
+| `lists.concat(list)` with an element of `lists` that is an array, or may be one, whose elements `lists` does not take: `[[1]].concat([2])` | `strict::concat-elements` | `[...lists, list]`, or `lists.concat([list])` |
 | `eval`, indirect `eval` | `strict::eval` | None: rt has no code evaluation |
 | `new Function`, `Function` constructor | `strict::function-constructor` | None |
 | `with` | `strict::with` | Name the object explicitly |

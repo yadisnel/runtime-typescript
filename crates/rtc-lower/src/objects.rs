@@ -353,15 +353,6 @@ impl FunctionCx<'_, '_> {
                 None => self.fail(span, format!("the member `{name}`")),
             };
         };
-        if let Some(index) = array_index(name).filter(|_| self.may_be_list(object, receivers)) {
-            let at = self.number(f64::from(index));
-            return self.when_list(
-                object,
-                &ty,
-                |f| f.list_element(object, at, &ty, span),
-                |f| f.read_property(object, receivers, name, span),
-            );
-        }
         self.read_property_as(object, (receivers, name), (&ty, span))
     }
 
@@ -372,6 +363,15 @@ impl FunctionCx<'_, '_> {
         (receivers, name): (&[TypeId], &str),
         (ty, span): (&Type, Span),
     ) -> Lower<Value> {
+        if let Some(index) = array_index(name).filter(|_| self.may_be_list(object, receivers)) {
+            let at = self.number(f64::from(index));
+            return self.when_list(
+                object,
+                ty,
+                |f| f.list_element(object, at, ty, span),
+                |f| f.read_property_as(object, (receivers, name), (ty, span)),
+            );
+        }
         let holders = self.holders(object, receivers, Member::method(name));
         if !holders.classes.is_empty() {
             return self.method_value((object, receivers, name), &holders, (ty, span));

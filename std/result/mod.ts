@@ -1,4 +1,4 @@
-import { textOf } from "./native.ts";
+import { listOf, retyped, textOf } from "./native.ts";
 
 // `rt:result` (029): a value or the error that took its place, and a value that may not be there. Each case is a class,
 // so a call of a method goes to the code of its case.
@@ -35,6 +35,13 @@ interface OptionMethods<T> {
 export type Result<T, E = Error> = Ok<T> | Err<E>;
 
 export type Option<T> = Some<T> | None;
+
+type OkType<R> = R extends Ok<infer T> ? T : never;
+type ErrType<R> = R extends Err<infer E> ? E : never;
+/** The values of a list of results: a tuple for a tuple. */
+type OkTypes<T extends readonly Result<unknown, unknown>[]> = { [K in keyof T]: OkType<T[K]> };
+/** Any of their errors. */
+type ErrTypes<T extends readonly Result<unknown, unknown>[]> = ErrType<T[number]>;
 
 /** The `TypeError` of a value that is not there. */
 function missing(message: string, cause?: Error): TypeError {
@@ -280,6 +287,22 @@ export const Result = class {
     } catch (error) {
       return new Err(causeOf(error));
     }
+  }
+
+  /** The values of all the results, or the first error. */
+  static all<T extends readonly Result<unknown, unknown>[]>(rs: T): Result<
+    OkTypes<T>,
+    ErrTypes<T>,
+  > {
+    const values: OkType<T[number]>[] = [];
+    for (const given of rs) {
+      const result = retyped<T[number], Result<OkType<T[number]>, ErrTypes<T>>>(given);
+      if (!result.ok) {
+        return result;
+      }
+      values.push(result.value);
+    }
+    return new Ok(listOf<OkType<T[number]>, OkTypes<T>>(values));
   }
 };
 

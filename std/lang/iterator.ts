@@ -1,10 +1,30 @@
 // `Iterator` and its helpers (019 FR-012). The iterators of the library extend the class, and `IteratorObject`, the
 // type of what they give, is this class.
-import { elementAt, integer, keysOf, retyped, textOf, valuesOf } from "./native.ts";
+import {
+  type AnyIterator,
+  elementAt,
+  integer,
+  keysOf,
+  listedAt,
+  listedLength,
+  retyped,
+  textOf,
+  valuesOf,
+} from "./native.ts";
 
 export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
   abstract next(value?: TNext): IteratorResult<T, TReturn>;
   return?(value?: TReturn): IteratorResult<T, TReturn>;
+
+  /** `value` itself when it extends this class; otherwise, an iterator that reads from it. */
+  static from<Made>(value: Source<Made> | Iterable<Made>): Iterator<Made> {
+    const given: unknown = value;
+    // A text gives its characters.
+    const source = typeof given === "string"
+      ? iteratorOf(retyped<typeof value, Iterable<Made>>(value))
+      : sourceOf(value);
+    return source instanceof Iterator ? source : new Wrapped<Made>(source);
+  }
 
   get [Symbol.toStringTag](): string {
     return "Iterator";
@@ -33,6 +53,10 @@ export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
 
   drop(limit: number): Iterator<T> {
     return new Dropped<T>(this, countOf(this, limit));
+  }
+
+  flatMap<U>(change: (value: T, index: number) => Source<U> | Iterable<U>): Iterator<U> {
+    return new FlatMapped<T, U>(this, change);
   }
 
   reduce$1(join: (total: T, value: T, index: number) => T): T {
@@ -256,6 +280,66 @@ class Filtered<T, S> extends Helper<T, S> {
   }
 }
 
+class FlatMapped<T, U> extends Helper<T, U> {
+  private index = 0;
+  /** What the last call of `change` gave, while it has values. */
+  private inner: Source<U> | undefined;
+
+  constructor(
+    source: Source<T>,
+    private readonly change: (value: T, index: number) => Source<U> | Iterable<U>,
+  ) {
+    super(source);
+  }
+
+  protected override advance(): IteratorResult<U, undefined> {
+    for (;;) {
+      const inner = this.inner ?? this.open();
+      if (inner === undefined) {
+        return END;
+      }
+      const step = this.stepOf(inner);
+      if (step.done !== true) {
+        this.inner = inner;
+        return { value: step.value, done: false };
+      }
+      this.inner = undefined;
+    }
+  }
+
+  /** The iterator that the next value of the source gives. */
+  private open(): Source<U> | undefined {
+    const step = this.source.next();
+    if (step.done === true) {
+      return undefined;
+    }
+    const given = this.ask(this.change, step.value, this.index);
+    this.index += 1;
+    try {
+      return sourceOf(given);
+    } catch (error) {
+      abandon(this.source, error);
+    }
+  }
+
+  private stepOf(inner: Source<U>): IteratorResult<U, unknown> {
+    try {
+      return inner.next();
+    } catch (error) {
+      abandon(this.source, error);
+    }
+  }
+
+  protected override close(): void {
+    try {
+      this.inner?.return?.();
+    } catch (error) {
+      abandon(this.source, error);
+    }
+    super.close();
+  }
+}
+
 class Taken<T> extends Helper<T, T> {
   constructor(source: Source<T>, private left: number) {
     super(source);
@@ -313,6 +397,66 @@ export class ListIterator<T, U> extends Iterator<U> {
     this.place = place + 1;
     return { value: this.read(elementAt(this.list, place), place), done: false };
   }
+}
+
+/** The iterator of `value`, or `value` itself when it is one with no `[Symbol.iterator]`. A text is refused. */
+function sourceOf<T>(value: Source<T> | Iterable<T>): Source<T> {
+  if (typeof value === "string") {
+    throw new TypeError("Iterator.prototype.flatMap called on non-object");
+  }
+  return Symbol.iterator in value ? iteratorOf(value) : value;
+}
+
+/** An iterator of the program that does not extend `Iterator`, with the methods of one. */
+class Wrapped<T> extends Iterator<T> {
+  constructor(private readonly source: Source<T>) {
+    super();
+  }
+
+  override next(): IteratorResult<T, undefined> {
+    const step = this.source.next();
+    return step.done === true ? END : step;
+  }
+
+  override return(): IteratorResult<T, undefined> {
+    this.source.return?.();
+    return END;
+  }
+}
+
+/** What goes over the list that an `Iterable` stands for: an array, a tuple or the characters of a text. */
+class Listed<T> extends Iterator<T> {
+  /** The next place; -1 at the end. */
+  private place = 0;
+
+  constructor(private readonly source: Iterable<T>) {
+    super();
+  }
+
+  override get [Symbol.toStringTag](): string {
+    const source: unknown = this.source;
+    return typeof source === "string" ? "String Iterator" : "Array Iterator";
+  }
+
+  override next(): IteratorResult<T, undefined> {
+    const place = this.place;
+    if (place < 0 || place >= listedLength(this.source)) {
+      this.place = -1;
+      return { value: undefined, done: true };
+    }
+    this.place = place + 1;
+    return { value: listedAt(this.source, place), done: false };
+  }
+}
+
+/** The iterator of a tuple, of a text or of one of several kinds of list. */
+export function overList<T>(self: Iterable<T>): Iterator<T> {
+  return new Listed<T>(self);
+}
+
+/** The iterator of an `Iterable`. */
+export function iteratorOf<T>(self: Iterable<T>): AnyIterator<T> {
+  return listedLength(self) < 0 ? self[Symbol.iterator]() : new Listed<T>(self);
 }
 
 /** Something with a length and a property for each of its places, which is not iterable. */

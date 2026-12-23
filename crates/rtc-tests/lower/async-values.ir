@@ -19,6 +19,29 @@ fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
 block0:
     return
 }
+module "rt:lang/number.ts"
+file "rt:lang/number.ts"
+global 0 @"rt:lang/number.ts#NEGATIVE_INFINITY": f64
+global 1 @"rt:lang/number.ts#NaN": f64
+global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
+
+fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
+block0:
+    v0 = fconst.f64 1.0 span(22:35)
+    v1 = fneg v0 span(22:34)
+    v2 = fconst.f64 0.0 span(22:39)
+    v3 = fdiv v1, v2 span(22:34)
+    store_global 0, v3 span(22:8)
+    v4 = fconst.f64 0.0 span(23:20)
+    v5 = fconst.f64 0.0 span(23:24)
+    v6 = fdiv v4, v5 span(23:20)
+    store_global 1, v6 span(23:8)
+    v7 = fconst.f64 1.0 span(24:34)
+    v8 = fconst.f64 0.0 span(24:38)
+    v9 = fdiv v7, v8 span(24:34)
+    store_global 2, v9 span(24:8)
+    return span(3:1)
+}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -126,12 +149,78 @@ fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
 block0:
     return
 }
+module "rt:lang/collections.ts"
+file "rt:lang/collections.ts"
+global 0 @"rt:lang/collections.ts#Keys.@ready": i1
+global 1 @"rt:lang/collections.ts#Entries.@ready": i1
+global 2 @"rt:lang/collections.ts#Map.@ready": i1
+global 3 @"rt:lang/collections.ts#Set.@ready": i1
+
+fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
+block0:
+    v0 = iconst.i1 1 span(13:1)
+    store_global 0, v0
+    v1 = iconst.i1 1 span(189:1)
+    store_global 1, v1
+    v2 = iconst.i1 1 span(216:8)
+    store_global 2, v2
+    v3 = iconst.i1 1 span(357:8)
+    store_global 3, v3
+    return span(4:1)
+}
+module "rt:lang/intl.ts"
+file "rt:lang/intl.ts"
+global 0 @"rt:lang/intl.ts#NUMBER_OPTIONS": str
+global 1 @"rt:lang/intl.ts#NUMBER_OPTIONS.@ready": i1
+global 2 @"rt:lang/intl.ts#DATE_OPTIONS": str
+global 3 @"rt:lang/intl.ts#DATE_OPTIONS.@ready": i1
+global 4 @"rt:lang/intl.ts#Resolved.@ready": i1
+global 5 @"rt:lang/intl.ts#Segments.@ready": i1
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @"rt:lang/intl.ts#@init"() -> void span("rt:lang/intl.ts":4:1) {
+block0:
+    v0 = strconst "localeMatcher style currency currencyDisplay currencySign unit unitDisplay notation " span(66:3)
+    v1 = strconst "compactDisplay numberingSystem useGrouping signDisplay minimumIntegerDigits " span(67:3)
+    v2 = iconst.i8 0 span(66:3)
+    v3 = call_runtime rt_string_concat(v0, v1, v2)
+    v4 = strconst "minimumFractionDigits maximumFractionDigits minimumSignificantDigits " span(68:3)
+    v5 = iconst.i8 0 span(66:3)
+    v6 = call_runtime rt_string_concat(v3, v4, v5)
+    v7 = strconst "maximumSignificantDigits roundingIncrement roundingMode roundingPriority " span(69:3)
+    v8 = iconst.i8 0 span(66:3)
+    v9 = call_runtime rt_string_concat(v6, v7, v8)
+    v10 = strconst "trailingZeroDisplay" span(70:3)
+    v11 = iconst.i8 0 span(66:3)
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    store_global 0, v12 span(65:1)
+    v13 = iconst.i1 1
+    store_global 1, v13
+    v14 = strconst "localeMatcher calendar numberingSystem hour12 hourCycle timeZone weekday era year month " span(72:3)
+    v15 = strconst "day dayPeriod hour minute second fractionalSecondDigits timeZoneName formatMatcher " span(73:3)
+    v16 = iconst.i8 0 span(72:3)
+    v17 = call_runtime rt_string_concat(v14, v15, v16)
+    v18 = strconst "dateStyle timeStyle" span(74:3)
+    v19 = iconst.i8 0 span(72:3)
+    v20 = call_runtime rt_string_concat(v17, v18, v19)
+    store_global 2, v20 span(71:1)
+    v21 = iconst.i1 1
+    store_global 3, v21
+    v22 = iconst.i1 1 span(149:1)
+    store_global 4, v22
+    v23 = iconst.i1 1 span(640:8)
+    store_global 5, v23
+    return span(4:1)
+}
 module "rt:lang/date.ts"
 file "rt:lang/date.ts"
+global 0 @"rt:lang/date.ts#Date.@ready": i1
 
 fn @"rt:lang/date.ts#@init"() -> void span("rt:lang/date.ts":6:1) {
 block0:
-    return
+    v0 = iconst.i1 1 span(202:8)
+    store_global 0, v0
+    return span(6:1)
 }
 module "rt:lang/globals.ts"
 file "rt:lang/globals.ts"
@@ -142,25 +231,55 @@ block0:
 }
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
+global 0 @"rt:lang/iterator.ts#Iterator.@ready": i1
+global 1 @"rt:lang/iterator.ts#Helper.@ready": i1
+global 2 @"rt:lang/iterator.ts#Mapped.@ready": i1
+global 3 @"rt:lang/iterator.ts#Filtered.@ready": i1
+global 4 @"rt:lang/iterator.ts#FlatMapped.@ready": i1
+global 5 @"rt:lang/iterator.ts#Taken.@ready": i1
+global 6 @"rt:lang/iterator.ts#Dropped.@ready": i1
+global 7 @"rt:lang/iterator.ts#ListIterator.@ready": i1
+global 8 @"rt:lang/iterator.ts#Wrapped.@ready": i1
+global 9 @"rt:lang/iterator.ts#Listed.@ready": i1
 
 fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
 block0:
-    return
+    v0 = iconst.i1 1 span(15:8)
+    store_global 0, v0
+    v1 = iconst.i1 1 span(180:1)
+    store_global 1, v1
+    v2 = iconst.i1 1 span(246:1)
+    store_global 2, v2
+    v3 = iconst.i1 1 span(264:1)
+    store_global 3, v3
+    v4 = iconst.i1 1 span(283:1)
+    store_global 4, v4
+    v5 = iconst.i1 1 span(343:1)
+    store_global 5, v5
+    v6 = iconst.i1 1 span(359:1)
+    store_global 6, v6
+    v7 = iconst.i1 1 span(376:8)
+    store_global 7, v7
+    v8 = iconst.i1 1 span(411:1)
+    store_global 8, v8
+    v9 = iconst.i1 1 span(428:1)
+    store_global 9, v9
+    return span(3:1)
 }
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
 union 0 = str | undefined
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":268:8) {
+fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":271:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(269:27)
+    v2 = iconst.i64 0 span(272:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(270:3)
+    v4 = iconst.i64 0 span(273:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -168,44 +287,44 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(271:16)
+    v9 = iconst.i1 0 span(274:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(270:3)
+    v10 = iconst.i64 1 span(273:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(273:10)
-    v13 = union_tag v1 span(273:28)
+    v12 = cast.ptr v3 span(276:10)
+    v13 = union_tag v1 span(276:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block9, block10
 block5:
-    v16 = strconst "" span(271:56)
+    v16 = strconst "" span(274:56)
     unreachable
 block6:
-    jump block7(v8) span(271:16)
+    jump block7(v8) span(274:16)
 block7(v17: str):
-    array_push.barrier v3, v17 span(271:5)
+    array_push.barrier v3, v17 span(274:5)
     v18 = array_len v3
     v19 = sitof.f64 v18
-    jump block3 span(270:3)
+    jump block3 span(273:3)
 block8:
-    v20 = iconst.i1 0 span(271:39)
-    branch v20, block5, block6 span(271:16)
+    v20 = iconst.i1 0 span(274:39)
+    branch v20, block5, block6 span(274:16)
 block9:
-    v21 = strconst "," span(273:54)
-    jump block11(v21) span(273:28)
+    v21 = strconst "," span(276:54)
+    jump block11(v21) span(276:28)
 block10:
-    v22 = union_payload v1, 0 span(273:60)
-    jump block11(v22) span(273:28)
+    v22 = union_payload v1, 0 span(276:60)
+    jump block11(v22) span(276:28)
 block11(v23: str):
-    v24 = iconst.i8 1 span(273:10)
+    v24 = iconst.i8 1 span(276:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
-    return v25 span(273:3)
+    return v25 span(276:3)
 }
 
-fn @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> str>) -> array<str> span("rt:lang/array.ts":295:8) {
+fn @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> str>) -> array<str> span("rt:lang/array.ts":298:8) {
     local self v0
     local callback v1
     local made v3
@@ -214,42 +333,42 @@ fn @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v0:
     local index v21
     local index v8
 block0:
-    v2 = iconst.i64 0 span(299:21)
+    v2 = iconst.i64 0 span(302:21)
     v3 = alloc_arena array<str>, v2
-    v4 = array_len v0 span(300:18)
+    v4 = array_len v0 span(303:18)
     v5 = sitof.f64 v4
-    v6 = fconst.f64 0.0 span(301:20)
-    v7 = iconst.i64 0 span(301:3)
+    v6 = fconst.f64 0.0 span(304:20)
+    v7 = iconst.i64 0 span(304:3)
     jump block1(v7)
 block1(v8: i64):
-    v9 = sitof.f64 v8 span(301:23)
-    v10 = sitof.f64 v4 span(301:31)
-    v11 = icmp.slt v8, v4 span(301:23)
-    branch v11, block5, block4 span(301:3)
+    v9 = sitof.f64 v8 span(304:23)
+    v10 = sitof.f64 v4 span(304:31)
+    v11 = icmp.slt v8, v4 span(304:23)
+    branch v11, block5, block4 span(304:3)
 block2:
-    v12 = sitof.f64 v8 span(302:40)
-    v13 = load_elem v0, v8 span(302:24)
-    v14 = sitof.f64 v8 span(302:48)
-    v15 = call_indirect v1(v13, v14, v0) span(302:15)
-    array_push.barrier v3, v15 span(302:5)
+    v12 = sitof.f64 v8 span(305:40)
+    v13 = load_elem v0, v8 span(305:24)
+    v14 = sitof.f64 v8 span(305:48)
+    v15 = call_indirect v1(v13, v14, v0) span(305:15)
+    array_push.barrier v3, v15 span(305:5)
     v16 = array_len v3
     v17 = sitof.f64 v16
-    jump block3 span(301:3)
+    jump block3 span(304:3)
 block3:
-    v18 = sitof.f64 v8 span(301:62)
-    v19 = fconst.f64 1.0 span(301:71)
-    v20 = iconst.i64 1 span(301:62)
+    v18 = sitof.f64 v8 span(304:62)
+    v19 = fconst.f64 1.0 span(304:71)
+    v20 = iconst.i64 1 span(304:62)
     v21 = iadd.wrapping v8, v20
     v22 = sitof.f64 v21
-    jump block1(v21) span(301:3)
+    jump block1(v21) span(304:3)
 block4:
-    return v3 span(304:3)
+    return v3 span(307:3)
 block5:
-    v23 = sitof.f64 v8 span(301:41)
-    v24 = array_len v0 span(301:49)
+    v23 = sitof.f64 v8 span(304:41)
+    v24 = array_len v0 span(304:49)
     v25 = sitof.f64 v24
-    v26 = icmp.slt v8, v24 span(301:41)
-    branch v26, block2, block4 span(301:3)
+    v26 = icmp.slt v8, v24 span(304:41)
+    branch v26, block2, block4 span(304:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {

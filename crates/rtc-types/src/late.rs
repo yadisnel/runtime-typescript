@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 use std::mem::take;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_swc::ast::VarDecl;
 use rtc_swc::common::Span;
@@ -17,15 +17,15 @@ use crate::intern::TypeId;
 #[derive(Clone, Debug)]
 pub(crate) struct LateVariable {
     /// The declaration, with this variable's declarator alone.
-    declaration: Rc<VarDecl>,
+    declaration: Arc<VarDecl>,
     /// The module that holds it.
     module: usize,
 }
 
 impl Checker {
     /// Keeps the declaration of the variable `index`, to know its type if it is read first.
-    pub(crate) fn record_late(&mut self, index: usize, declaration: &Rc<VarDecl>) {
-        let late = LateVariable { declaration: Rc::clone(declaration), module: self.file };
+    pub(crate) fn record_late(&mut self, index: usize, declaration: &Arc<VarDecl>) {
+        let late = LateVariable { declaration: Arc::clone(declaration), module: self.file };
         self.declared.late.insert(index, late);
     }
 

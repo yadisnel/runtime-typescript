@@ -10,6 +10,7 @@ use crate::intern::{
 };
 use crate::relate::Relations;
 use crate::type_ops::KEYOF;
+use crate::waiting_places::waits_at_place;
 
 impl Interner {
     /// `ty` with the utility types and the operators whose parts are known replaced by what they give, inside other
@@ -78,6 +79,9 @@ impl Interner {
     fn operator(&mut self, name: &str, args: &[TypeId]) -> Option<TypeId> {
         if args.iter().any(|arg| self.mentions_param(*arg)) {
             return None;
+        }
+        if waits_at_place(name) {
+            return self.read_place(name, args);
         }
         let args: Vec<TypeId> = args.iter().map(|arg| self.expand(*arg)).collect();
         match (name, args.as_slice()) {
@@ -159,12 +163,12 @@ impl Interner {
                 self.select(*object, |p| keys.contains(&p.name) == keep)
             }
             ("Record", [keys, value]) => self.record(*keys, *value),
+            ("NonNullable", [well_known::UNKNOWN]) | ("ThisType", [_]) => self.object(Vec::new(), Vec::new()),
             ("NonNullable", [ty]) => {
                 let is_nullish = |m: &TypeId| [well_known::NULL, well_known::UNDEFINED].contains(m);
                 let kept: Vec<TypeId> = self.members(*ty).into_iter().filter(|m| !is_nullish(m)).collect();
                 self.union(&kept)
             }
-            ("ThisType", [_]) => self.object(Vec::new(), Vec::new()),
             (_, [ty]) => {
                 let members = self.members(*ty).into_iter();
                 let results = members.map(|member| self.known_of_member(name, member)).collect::<Option<Vec<_>>>()?;
