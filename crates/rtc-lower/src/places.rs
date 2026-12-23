@@ -126,7 +126,10 @@ impl FunctionCx<'_, '_> {
             self.body.set(var, object);
             Place::Cell { cell: var, late: cell.late }
         } else {
-            known.unwrap_or_else(|| Place::Value(self.body.var(ty)))
+            {
+                let ty = self.cx.held_type(symbol, ty);
+                known.unwrap_or_else(|| Place::Value(self.body.var(ty)))
+            }
         };
         self.places.insert(symbol, place);
         Ok(symbol)
@@ -159,6 +162,8 @@ impl FunctionCx<'_, '_> {
         }
         let cell = match self.place(symbol, span)? {
             Place::Value(var) => {
+                let is_whole = ty == Type::F64 && self.body.vars[var.0] == Type::I64;
+                let value = if is_whole { self.whole(value) } else { value };
                 self.body.set(var, value);
                 return Ok(());
             }
@@ -202,7 +207,10 @@ impl FunctionCx<'_, '_> {
             return Ok(self.body.emit(Op::LoadGlobal(globals.value), globals.ty));
         }
         let cell = match self.place(symbol, span)? {
-            Place::Value(var) => return Ok(self.body.get(var)),
+            Place::Value(var) => {
+                let held = self.body.get(var);
+                return Ok(self.taken_out(held, &ty));
+            }
             Place::Captured(field) => return Ok(self.captured(field)),
             Place::Environment => return self.own_environment(span),
             // The checker refuses a read before the declaration in the same function.
@@ -234,7 +242,12 @@ impl FunctionCx<'_, '_> {
     /// What a closure that captures `symbol` keeps in its environment: the value, or the cell.
     pub fn capture(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
         Ok(match self.place(symbol, span)? {
-            Place::Value(var) | Place::Cell { cell: var, .. } => self.body.get(var),
+            Place::Value(var) => {
+                let held = self.body.get(var);
+                let ty = self.cx.symbol_type(symbol, span)?;
+                self.taken_out(held, &ty)
+            }
+            Place::Cell { cell, .. } => self.body.get(cell),
             Place::Captured(field) | Place::CapturedCell { field, .. } => self.captured(field),
             Place::Environment => self.own_environment(span)?,
         })

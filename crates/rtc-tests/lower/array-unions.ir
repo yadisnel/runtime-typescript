@@ -71,7 +71,7 @@ block1:
     v4 = union_payload v0, 0
     v5 = fconst.f64 0.0
     v6 = array_len v4
-    v7 = ftosi.i64 v5
+    v7 = iconst.i64 0
     v8 = sitof.f64 v7
     v9 = fcmp.eq v8, v5
     branch v9, block4, block6
@@ -100,7 +100,7 @@ block8:
     v20 = union_payload v0, 1
     v21 = fconst.f64 0.0
     v22 = array_len v20
-    v23 = ftosi.i64 v21
+    v23 = iconst.i64 0
     v24 = sitof.f64 v23
     v25 = fcmp.eq v24, v21
     branch v25, block11, block13
@@ -351,7 +351,7 @@ block0:
     branch v4, block1, block2
 block1:
     v5 = union_payload v0, 0
-    v6 = ftosi.i64 v1
+    v6 = iconst.i64 0
     v7 = sitof.f64 v6
     v8 = fcmp.eq v7, v1
     v9 = array_len v5
@@ -375,7 +375,7 @@ block6:
     jump block13(v14)
 block7:
     v15 = union_payload v0, 1
-    v16 = ftosi.i64 v1
+    v16 = iconst.i64 0
     v17 = sitof.f64 v16
     v18 = fcmp.eq v17, v1
     v19 = array_len v15
@@ -428,107 +428,107 @@ fn @main.ts#sum(v0: union<8>) -> str span(main.ts:19:1) {
     local items v0
     local out v1
     local out v70
-    local out v3
-    local i v2
-    local i v12
-    local i v4
+    local out v4
+    local i v3
+    local i v17
+    local i v5
 block0:
     v1 = strconst "" span(20:13)
     v2 = fconst.f64 0.0 span(21:16)
-    jump block1(v1, v2) span(21:3)
-block1(v3: str, v4: f64):
-    v5 = union_tag v0 span(21:23)
-    v6 = iconst.i32 0
-    v7 = icmp.eq v5, v6
-    branch v7, block5, block6
+    v3 = iconst.i64 0 span(21:3)
+    jump block1(v1, v3)
+block1(v4: str, v5: i64):
+    v6 = sitof.f64 v5 span(21:19)
+    v7 = union_tag v0 span(21:23)
+    v8 = iconst.i32 0
+    v9 = icmp.eq v7, v8
+    branch v9, block5, block6
 block2:
-    v8 = union_tag v0 span(21:49)
-    v9 = iconst.i32 0
-    v10 = icmp.eq v8, v9
-    branch v10, block12, block13
+    v10 = sitof.f64 v5 span(21:55)
+    v11 = union_tag v0 span(21:49)
+    v12 = iconst.i32 0
+    v13 = icmp.eq v11, v12
+    branch v13, block12, block13
 block3:
-    v11 = fconst.f64 1.0 span(21:37)
-    v12 = fadd v4, v11
-    jump block1(v70, v12) span(21:3)
+    v14 = sitof.f64 v5 span(21:37)
+    v15 = fconst.f64 1.0
+    v16 = iconst.i64 1
+    v17 = iadd.wrapping v5, v16
+    v18 = sitof.f64 v17
+    jump block1(v70, v17) span(21:3)
 block4:
-    return v3 span(22:3)
+    return v4 span(22:3)
 block5:
-    v13 = union_payload v0, 0 span(21:23)
-    v14 = array_len v13
-    v15 = sitof.f64 v14
-    jump block7
-block6:
-    v16 = union_tag v0
-    v17 = iconst.i32 1
-    v18 = icmp.eq v16, v17
-    branch v18, block8, block9
-block7:
-    jump block11(v15)
-block8:
-    v19 = union_payload v0, 1
+    v19 = union_payload v0, 0 span(21:23)
     v20 = array_len v19
     v21 = sitof.f64 v20
+    jump block7
+block6:
+    v22 = union_tag v0
+    v23 = iconst.i32 1
+    v24 = icmp.eq v22, v23
+    branch v24, block8, block9
+block7:
+    jump block11(v21)
+block8:
+    v25 = union_payload v0, 1
+    v26 = array_len v25
+    v27 = sitof.f64 v26
     jump block10
 block9:
     unreachable
 block10:
-    jump block11(v21)
-block11(v22: f64):
-    v23 = fcmp.lt v4, v22 span(21:19)
-    branch v23, block2, block4 span(21:3)
+    jump block11(v27)
+block11(v28: f64):
+    v29 = fcmp.lt v6, v28 span(21:19)
+    branch v29, block2, block4 span(21:3)
 block12:
-    v24 = union_payload v0, 0 span(21:49)
-    v25 = array_len v24
-    v26 = ftosi.i64 v4
-    v27 = sitof.f64 v26
-    v28 = fcmp.eq v27, v4
-    branch v28, block15, block17
+    v30 = union_payload v0, 0 span(21:49)
+    v31 = array_len v30
+    jump block15
 block13:
-    v29 = union_tag v0
-    v30 = iconst.i32 1
-    v31 = icmp.eq v29, v30
-    branch v31, block22, block23
-block14(v32: union<1>):
+    v32 = union_tag v0
+    v33 = iconst.i32 1
+    v34 = icmp.eq v32, v33
+    branch v34, block22, block23
+block14(v35: union<1>):
     jump block21
 block15:
-    v33 = icmp.ult v26, v25
-    branch v33, block16, block17
+    v36 = icmp.ult v5, v31
+    branch v36, block16, block17
 block16:
-    v34 = load_elem v24, v26
-    v35 = union_tag v34
-    switch v35, block19 [0: block18]
+    v37 = load_elem v30, v5
+    v38 = union_tag v37
+    switch v38, block19 [0: block18]
 block17:
-    v36 = undefined
-    v37 = make_union 1, 2, v36
-    jump block14(v37)
+    v39 = undefined
+    v40 = make_union 1, 2, v39
+    jump block14(v40)
 block18:
-    v38 = union_payload v34, 0
-    v39 = make_union 1, 0, v38
-    jump block20(v39)
+    v41 = union_payload v37, 0
+    v42 = make_union 1, 0, v41
+    jump block20(v42)
 block19:
-    v40 = union_payload v34, 1
-    v41 = make_union 1, 1, v40
-    jump block20(v41)
-block20(v42: union<1>):
-    jump block14(v42)
+    v43 = union_payload v37, 1
+    v44 = make_union 1, 1, v43
+    jump block20(v44)
+block20(v45: union<1>):
+    jump block14(v45)
 block21:
-    jump block29(v32)
+    jump block29(v35)
 block22:
-    v43 = union_payload v0, 1
-    v44 = array_len v43
-    v45 = ftosi.i64 v4
-    v46 = sitof.f64 v45
-    v47 = fcmp.eq v46, v4
-    branch v47, block25, block27
+    v46 = union_payload v0, 1
+    v47 = array_len v46
+    jump block25
 block23:
     unreachable
 block24(v48: union<2>):
     jump block28
 block25:
-    v49 = icmp.ult v45, v44
+    v49 = icmp.ult v5, v47
     branch v49, block26, block27
 block26:
-    v50 = load_elem v43, v45
+    v50 = load_elem v46, v5
     v51 = make_union 2, 0, v50
     jump block24(v51)
 block27:
@@ -565,7 +565,7 @@ block35:
     jump block36(v67)
 block36(v68: str):
     v69 = iconst.i8 1
-    v70 = call_runtime rt_string_concat(v3, v68, v69)
+    v70 = call_runtime rt_string_concat(v4, v68, v69)
     jump block3 span(21:3)
 }
 
@@ -714,7 +714,7 @@ block25:
     v53 = union_payload v49, 0
     v54 = fconst.f64 1.0
     v55 = array_len v53
-    v56 = ftosi.i64 v54
+    v56 = iconst.i64 1
     v57 = sitof.f64 v56
     v58 = fcmp.eq v57, v54
     branch v58, block28, block30
@@ -743,7 +743,7 @@ block32:
     v69 = union_payload v49, 1
     v70 = fconst.f64 1.0
     v71 = array_len v69
-    v72 = ftosi.i64 v70
+    v72 = iconst.i64 1
     v73 = sitof.f64 v72
     v74 = fcmp.eq v73, v70
     branch v74, block35, block37
@@ -877,7 +877,7 @@ block4:
     v10 = union_payload v0, 1
     v11 = fconst.f64 0.0
     v12 = make_union 7, 0, v1
-    v13 = ftosi.i64 v11
+    v13 = iconst.i64 0
     v14 = sitof.f64 v13
     v15 = fcmp.eq v14, v11
     v16 = array_len v10
@@ -910,7 +910,7 @@ block12:
 block13:
     v23 = union_payload v0, 2
     v24 = fconst.f64 0.0
-    v25 = ftosi.i64 v24
+    v25 = iconst.i64 0
     v26 = sitof.f64 v25
     v27 = fcmp.eq v26, v24
     v28 = array_len v23
@@ -1006,7 +1006,7 @@ block39:
     v65 = union_payload v0, 1
     v66 = fconst.f64 0.0
     v67 = array_len v65
-    v68 = ftosi.i64 v66
+    v68 = iconst.i64 0
     v69 = sitof.f64 v68
     v70 = fcmp.eq v69, v66
     branch v70, block42, block44
@@ -1044,7 +1044,7 @@ block49:
     v85 = union_payload v0, 2
     v86 = fconst.f64 0.0
     v87 = array_len v85
-    v88 = ftosi.i64 v86
+    v88 = iconst.i64 0
     v89 = sitof.f64 v88
     v90 = fcmp.eq v89, v86
     branch v90, block52, block54
@@ -1113,7 +1113,7 @@ block67:
     v121 = union_payload v0, 1
     v122 = fconst.f64 0.0
     v123 = make_union 7, 0, v112
-    v124 = ftosi.i64 v122
+    v124 = iconst.i64 0
     v125 = sitof.f64 v124
     v126 = fcmp.eq v125, v122
     v127 = array_len v121
@@ -1146,7 +1146,7 @@ block75:
 block76:
     v134 = union_payload v0, 2
     v135 = fconst.f64 0.0
-    v136 = ftosi.i64 v135
+    v136 = iconst.i64 0
     v137 = sitof.f64 v136
     v138 = fcmp.eq v137, v135
     v139 = array_len v134
@@ -1191,7 +1191,7 @@ block89:
     v150 = union_payload v0, 1
     v151 = fconst.f64 0.0
     v152 = array_len v150
-    v153 = ftosi.i64 v151
+    v153 = iconst.i64 0
     v154 = sitof.f64 v153
     v155 = fcmp.eq v154, v151
     branch v155, block92, block94
@@ -1229,7 +1229,7 @@ block99:
     v170 = union_payload v0, 2
     v171 = fconst.f64 0.0
     v172 = array_len v170
-    v173 = ftosi.i64 v171
+    v173 = iconst.i64 0
     v174 = sitof.f64 v173
     v175 = fcmp.eq v174, v171
     branch v175, block102, block104
@@ -1903,7 +1903,7 @@ block8:
     v267 = union_payload v263, 0
     v268 = fconst.f64 0.0
     v269 = array_len v267
-    v270 = ftosi.i64 v268
+    v270 = iconst.i64 0
     v271 = sitof.f64 v270
     v272 = fcmp.eq v271, v268
     branch v272, block11, block13
@@ -1932,7 +1932,7 @@ block15:
     v283 = union_payload v263, 1
     v284 = fconst.f64 0.0
     v285 = array_len v283
-    v286 = ftosi.i64 v284
+    v286 = iconst.i64 0
     v287 = sitof.f64 v286
     v288 = fcmp.eq v287, v284
     branch v288, block18, block20

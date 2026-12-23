@@ -34,6 +34,11 @@ fn files(text: &str) -> Vec<(String, String)> {
 }
 
 fn lowered(text: &str, options: Options) -> Lowered {
+    lowered_with(text, options, true)
+}
+
+/// The same with the variables that 008 holds as integers held as `number`, without `integers`.
+fn lowered_with(text: &str, options: Options, integers: bool) -> Lowered {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
     let checked = check(&inputs).link();
@@ -41,8 +46,19 @@ fn lowered(text: &str, options: Options) -> Lowered {
     assert!(errors.is_empty(), "{errors:?}");
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
-    let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
+    let mut analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
+    if !integers {
+        analysis.integers.clear();
+    }
     lower(analysis, &inputs, options)
+}
+
+/// Whether the program gives `expected` with no variable held as an integer.
+fn without_integers(text: &str, expected: &Result<String, (String, String)>) -> Result<(), String> {
+    let mut program = lowered_with(text, Options::default(), false).program;
+    async_sm::split(&mut program);
+    let ran = Machine::new(&program).run("main.ts#run");
+    if ran == *expected { Ok(()) } else { Err(format!("gives {ran:?}")) }
 }
 
 /// Whether the program is right and gives `expected` with its calls inlined.
@@ -89,6 +105,7 @@ fn programs_lower_to_their_ir_and_run() {
         }
         let ran = Machine::new(&split).run("main.ts#run");
         wrong.extend(inlined(&lowered, &ran).err().map(|error| format!("{name}, with its calls inlined: {error}")));
+        wrong.extend(without_integers(&text, &ran).err().map(|error| format!("{name}, without integers: {error}")));
         let mut scheduled = split.clone();
         preempt::add(&mut scheduled);
         stack_check::add(&mut scheduled);

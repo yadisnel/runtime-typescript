@@ -39,7 +39,7 @@
 
 - [ ] T022 `crates/rtc-tests/lower/js/`: programs with `i32`, `i64` within and beyond ±2^53 and `u64`, with their expected JavaScript lowering; then `crates/rtc-lower/src/js_lowering.rs` (FR-017)
 - [ ] T023 coverage of `rtc-ir` and `rtc-lower` at 95 % (SC-001)
-- [ ] T024 [US1] `crates/rtc-lower/src/inline.rs`: the calls that 008 marks inlined where they are, with the spans of their file, and the `number` variables that 008 holds as `i64`; the programs of the corpus give the same output with and without them (FR-010, SC-001)
+- [x] T024 [US1] `crates/rtc-lower/src/inline.rs`: the calls that 008 marks inlined where they are, with the spans of their file, and the `number` variables that 008 holds as `i64`; the programs of the corpus give the same output with and without them (FR-010, SC-001)
 - [x] T025 [US1] tests that fail first: `crates/rtc-tests/lower/overload-*.ts` with functions, methods, constructors, values, rest parameters, type parameters, promises and results that no overload gives; `crates/rtc-tests/types/m1/class-overloads.ts` (FR-018)
 - [x] T026 [US1] `crates/rtc-lower/src/overloads.rs`: the function that answers for the overloads and the checked result of each call; the checker keeps the type of each implementation and the overload of each call (FR-018)
 - [x] T027 [US2] tests that fail first: `crates/rtc-tests/std/promise-thenables.ts`, `thenable-kinds.ts`, `thenable-edges.ts` and `thenable-order.ts`, whose expected output is the one of Node; `crates/rtc-tests/lower/thenables.ts` and `throws-thenable-unknown.ts` (FR-019)

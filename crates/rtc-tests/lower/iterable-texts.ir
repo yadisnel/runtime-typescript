@@ -630,7 +630,7 @@ block8:
     v62 = strconst "ab" span(41:20)
     v63 = fconst.f64 0.0 span(41:34)
     v64 = array_len v1 span(41:29)
-    v65 = ftosi.i64 v63
+    v65 = iconst.i64 0
     v66 = sitof.f64 v65
     v67 = fcmp.eq v66, v63
     branch v67, block10, block12

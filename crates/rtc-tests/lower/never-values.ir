@@ -277,7 +277,7 @@ fn @main.ts#first(v0: array<str>) -> str span(main.ts:13:1) {
 block0:
     v1 = fconst.f64 0.0 span(14:32)
     v2 = array_len v0 span(14:25)
-    v3 = ftosi.i64 v1
+    v3 = iconst.i64 0
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v1
     branch v5, block2, block4

@@ -164,7 +164,7 @@ block11:
     v15 = union_payload v0, 0
     v16 = fconst.f64 0.0 span(27:30)
     v17 = array_len v15 span(27:10)
-    v18 = ftosi.i64 v16
+    v18 = iconst.i64 0
     v19 = sitof.f64 v18
     v20 = fcmp.eq v19, v16
     branch v20, block13, block15
@@ -315,7 +315,7 @@ fn @main.ts#run() -> str span(main.ts:38:8) {
     local out v13
     local out v52
     local out v95
-    local maybe v107
+    local maybe v108
 block0:
     v0 = alloc_stack struct<0> span(39:22)
     v1 = strconst "Soria" span(39:31)
@@ -439,63 +439,64 @@ block9(v81: str):
     v96 = call_runtime rt_string_length(v95) span(42:37)
     v97 = sitof.f64 v96
     v98 = fconst.f64 0.0 span(42:50)
-    v99 = fcmp.gt v97, v98 span(42:37)
-    branch v99, block13, block14
-block10(v100: str):
-    jump block9(v100) span(41:10)
+    v99 = iconst.i64 0 span(42:37)
+    v100 = icmp.sgt v96, v99
+    branch v100, block13, block14
+block10(v101: str):
+    jump block9(v101) span(41:10)
 block11:
-    v101 = strconst "true"
-    jump block10(v101)
-block12:
-    v102 = strconst "false"
+    v102 = strconst "true"
     jump block10(v102)
+block12:
+    v103 = strconst "false"
+    jump block10(v103)
 block13:
-    v103 = strconst "y" span(42:54)
-    v104 = make_union 3, 0, v103 span(42:37)
-    jump block15(v104)
+    v104 = strconst "y" span(42:54)
+    v105 = make_union 3, 0, v104 span(42:37)
+    jump block15(v105)
 block14:
-    v105 = undefined span(42:60)
-    v106 = make_union 3, 1, v105 span(42:37)
-    jump block15(v106)
-block15(v107: union<3>):
-    v108 = strconst " " span(43:10)
-    v109 = iconst.i8 1
-    v110 = call_runtime rt_string_concat(v95, v108, v109)
-    v111 = union_tag v107 span(43:21)
-    switch v111, block17 [0: block16]
+    v106 = undefined span(42:60)
+    v107 = make_union 3, 1, v106 span(42:37)
+    jump block15(v107)
+block15(v108: union<3>):
+    v109 = strconst " " span(43:10)
+    v110 = iconst.i8 1
+    v111 = call_runtime rt_string_concat(v95, v109, v110)
+    v112 = union_tag v108 span(43:21)
+    switch v112, block17 [0: block16]
 block16:
-    v112 = union_payload v107, 0
-    v113 = iconst.i1 1
-    branch v113, block20, block21
+    v113 = union_payload v108, 0
+    v114 = iconst.i1 1
+    branch v114, block20, block21
 block17:
-    v114 = iconst.i1 0
-    jump block22(v114)
-block18(v115: i1):
-    branch v115, block24, block23
-block19(v116: i1):
-    jump block18(v116)
+    v115 = iconst.i1 0
+    jump block22(v115)
+block18(v116: i1):
+    branch v116, block24, block23
+block19(v117: i1):
+    jump block18(v117)
 block20:
-    v117 = iconst.i1 1
-    jump block19(v117)
-block21:
-    v118 = iconst.i1 0
+    v118 = iconst.i1 1
     jump block19(v118)
-block22(v119: i1):
-    jump block18(v119)
+block21:
+    v119 = iconst.i1 0
+    jump block19(v119)
+block22(v120: i1):
+    jump block18(v120)
 block23:
-    v120 = strconst "string"
-    call_runtime rt_cast_fail(v120)
+    v121 = strconst "string"
+    call_runtime rt_cast_fail(v121)
     unreachable
 block24:
-    v121 = union_payload v107, 0
-    v122 = call_runtime rt_string_length(v121) span(43:20)
-    v123 = sitof.f64 v122
-    v124 = iconst.i32 10 span(43:10)
-    v125 = iconst.i8 1
-    v126 = call_runtime rt_number_to_string(v123, v124, v125)
-    v127 = iconst.i8 1
-    v128 = call_runtime rt_string_concat(v110, v126, v127)
-    return v128 span(43:3)
+    v122 = union_payload v108, 0
+    v123 = call_runtime rt_string_length(v122) span(43:20)
+    v124 = sitof.f64 v123
+    v125 = iconst.i32 10 span(43:10)
+    v126 = iconst.i8 1
+    v127 = call_runtime rt_number_to_string(v124, v125, v126)
+    v128 = iconst.i8 1
+    v129 = call_runtime rt_string_concat(v111, v127, v128)
+    return v129 span(43:3)
 }
 
 fn @main.ts#run.@arrow(v0: ptr) -> f64 span(main.ts:40:71) {

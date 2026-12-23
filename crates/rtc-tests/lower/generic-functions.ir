@@ -47,56 +47,60 @@ fn @"main.ts#mapAll<number, string>"(v0: array<f64>, v1: closure<(f64, f64) -> s
     local values v0
     local change v1
     local out v3
-    local i v4
-    local i v14
     local i v5
+    local i v16
+    local i v6
 block0:
     v2 = iconst.i64 0 span(15:20)
     v3 = alloc_arena array<str>, v2
     v4 = fconst.f64 0.0 span(16:16)
-    jump block1(v4) span(16:3)
-block1(v5: f64):
-    v6 = array_len v0 span(16:23)
-    v7 = sitof.f64 v6
-    v8 = fcmp.lt v5, v7 span(16:19)
-    branch v8, block2, block4 span(16:3)
+    v5 = iconst.i64 0 span(16:3)
+    jump block1(v5)
+block1(v6: i64):
+    v7 = sitof.f64 v6 span(16:19)
+    v8 = array_len v0 span(16:23)
+    v9 = sitof.f64 v8
+    v10 = icmp.slt v6, v8 span(16:19)
+    branch v10, block2, block4 span(16:3)
 block2:
-    v9 = array_len v0 span(16:59)
-    v10 = ftosi.i64 v5
-    v11 = sitof.f64 v10
-    v12 = fcmp.eq v11, v5
-    branch v12, block6, block8
+    v11 = sitof.f64 v6 span(16:66)
+    v12 = array_len v0 span(16:59)
+    jump block6
 block3:
-    v13 = fconst.f64 1.0 span(16:38)
-    v14 = fadd v5, v13
-    jump block1(v14) span(16:3)
+    v13 = sitof.f64 v6 span(16:38)
+    v14 = fconst.f64 1.0
+    v15 = iconst.i64 1
+    v16 = iadd.wrapping v6, v15
+    v17 = sitof.f64 v16
+    jump block1(v16) span(16:3)
 block4:
     return v3 span(17:3)
-block5(v15: union<0>):
-    v16 = union_tag v15 span(16:59)
-    v17 = iconst.i32 1
-    v18 = icmp.eq v16, v17
-    branch v18, block9, block10
+block5(v18: union<0>):
+    v19 = union_tag v18 span(16:59)
+    v20 = iconst.i32 1
+    v21 = icmp.eq v19, v20
+    branch v21, block9, block10
 block6:
-    v19 = icmp.ult v10, v9
-    branch v19, block7, block8
+    v22 = icmp.ult v6, v12
+    branch v22, block7, block8
 block7:
-    v20 = load_elem v0, v10
-    v21 = make_union 0, 0, v20
-    jump block5(v21)
+    v23 = load_elem v0, v6
+    v24 = make_union 0, 0, v23
+    jump block5(v24)
 block8:
-    v22 = undefined
-    v23 = make_union 0, 1, v22
-    jump block5(v23)
+    v25 = undefined
+    v26 = make_union 0, 1, v25
+    jump block5(v26)
 block9:
     call_runtime rt_null_assertion_fail()
     unreachable
 block10:
-    v24 = union_payload v15, 0
-    v25 = call_indirect v1(v24, v5) span(16:52)
-    array_push.barrier v3, v25 span(16:43)
-    v26 = array_len v3
-    v27 = sitof.f64 v26
+    v27 = union_payload v18, 0
+    v28 = sitof.f64 v6 span(16:71)
+    v29 = call_indirect v1(v27, v28) span(16:52)
+    array_push.barrier v3, v29 span(16:43)
+    v30 = array_len v3
+    v31 = sitof.f64 v30
     jump block3 span(16:3)
 }
 

@@ -211,13 +211,13 @@ impl FunctionCx<'_, '_> {
             Reference::Position { tuple, field, ty } => Ok(self.load_field(*tuple, *field, ty.clone())),
             Reference::Length(array) => {
                 let length = self.length(*array);
-                Ok(self.as_number(length))
+                Ok(self.whole_number(length))
             }
             Reference::EnumName { object, holder, at } => self.read_enum_name(*object, *holder, *at, span),
             Reference::Raw(texts) => Ok(self.raw_texts(*texts)),
             Reference::TextLength(text) => {
                 let length = self.text_length(*text);
-                Ok(self.as_number(length))
+                Ok(self.whole_number(length))
             }
             Reference::Unit { text, at } => self.read_unit(*text, *at, span),
             Reference::Keyed { key, keys, places } => {
@@ -344,7 +344,10 @@ impl FunctionCx<'_, '_> {
         // An earlier assignment may tell which of its types the place holds.
         let held = self.cx.value_type(types[0], span)?;
         let left = if types[0] == well_known::ERROR { left } else { self.convert(left, &held, span)? };
-        let value = self.operator(op, [left, right], types, assign.span)?;
+        let value = match self.stepped_whole(&reference, op, [left, right]) {
+            Some(value) => value,
+            None => self.operator(op, [left, right], types, assign.span)?,
+        };
         self.store(&reference, value, span)?;
         Ok(value)
     }
@@ -388,7 +391,10 @@ impl FunctionCx<'_, '_> {
             (self.convert(old, &Type::F64, arg.span())?, self.number(1.0))
         };
         let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
-        let new = self.operator(op, [old, one], [well_known::NUMBER; 2], update.span)?;
+        let new = match self.stepped_whole(&reference, op, [old, one]) {
+            Some(new) => new,
+            None => self.operator(op, [old, one], [well_known::NUMBER; 2], update.span)?,
+        };
         self.store(&reference, new, arg.span())?;
         Ok(if update.prefix { new } else { old })
     }
