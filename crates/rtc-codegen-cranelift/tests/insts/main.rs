@@ -67,6 +67,7 @@ fn run(path: &Path, release: bool) -> usize {
     let (_, own) = objects.into_iter().find(|(target, _)| *target == HOST).expect("this architecture");
     let files: Vec<&[u8]> = own.iter().map(|object| &*object.bytes).collect();
     let program = Program::load(&files);
+    rt_abi::stack::use_thread_stack();
     if matches!(test.program.initializers, Initializers::Waiting(_)) {
         program.start();
     }

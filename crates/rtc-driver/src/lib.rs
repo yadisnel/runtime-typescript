@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod locales;
 pub mod stages;
 pub mod timings;
 mod workers;

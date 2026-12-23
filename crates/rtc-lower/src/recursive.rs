@@ -74,18 +74,25 @@ impl ModuleCx<'_> {
 }
 
 impl FunctionCx<'_, '_> {
-    /// `value` as a `target`, when one of the two holds the other.
-    pub fn through_holder(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
+    /// `value` as a `target`, when that holds it in one of those shapes.
+    pub fn in_holder(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let source = self.ty(value);
-        if let Some(held) = self.cx.held(&source) {
-            let inner = self.load_field(value, 0, held);
-            return self.convert(inner, target, span).map(Some);
-        }
         let Some((holder, held)) = self.cx.holder_in(&source, target) else { return Ok(None) };
         let inner = self.convert(value, &held, span)?;
         let object = self.alloc_beside(holder, inner);
         self.store_field(object, 0, inner);
         self.convert(object, target, span).map(Some)
+    }
+
+    /// `value` with what those shapes hold in their place.
+    pub fn unheld(&mut self, value: Value, span: Span) -> Lower<Value> {
+        let members = self.cx.members(&self.ty(value));
+        if !members.iter().any(|member| self.cx.held(member).is_some()) {
+            return Ok(value);
+        }
+        let members: Vec<Type> = members.iter().map(|m| self.cx.held(m).unwrap_or_else(|| m.clone())).collect();
+        let ty = self.cx.union(&members);
+        self.convert(value, &ty, span)
     }
 
     /// `value`, what `expr` gives, out of the shape that holds it.

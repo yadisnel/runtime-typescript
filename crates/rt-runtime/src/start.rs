@@ -15,6 +15,8 @@ pub struct Image {
     pub manifest: &'static [u8],
     /// `.rt_types`, the table of `TypeInfo::register_table` of `rt-gc`.
     pub types: &'static [u32],
+    /// `.rt_locales`, empty in a program that does not use `Intl`.
+    pub locales: &'static [u8],
 }
 
 /// What the program object defines (`contracts/program-object.md` of 012).
@@ -126,6 +128,9 @@ pub fn run(image: Image, program: Program) -> i32 {
         return print(text, image.manifest);
     }
     rt_gc::TypeInfo::register_table(image.types);
+    if !image.locales.is_empty() {
+        rt_abi::intl_entry::set_section(image.locales);
+    }
     let _ = ROOTS.set(program.roots);
     crate::use_collector();
     crate::on_core_start(|_| {

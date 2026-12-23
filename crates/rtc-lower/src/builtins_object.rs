@@ -35,6 +35,7 @@ impl FunctionCx<'_, '_> {
     pub fn about_properties(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let types = self.cx.given(span);
         let value = self.expr(value)?;
+        let value = self.unheld(value, span)?;
         match (name, types.as_slice()) {
             ("keysOf", [of, ..]) => self.properties_of(value, (Part::Key, &Type::Str), &[*of], span),
             ("valuesOf" | "shownOf", [of, held]) => {

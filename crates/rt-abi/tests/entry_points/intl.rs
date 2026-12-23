@@ -5,7 +5,7 @@ use std::ptr::NonNull;
 use rt_abi::entry::rt_string_from_utf8;
 use rt_abi::error::ErrorObject;
 use rt_abi::intl_entry::{
-    rt_intl_ask, rt_intl_compare, rt_intl_date, rt_intl_number, rt_intl_resolve, rt_intl_values, set_data,
+    rt_intl_ask, rt_intl_compare, rt_intl_date, rt_intl_number, rt_intl_resolve, rt_intl_values, set_data, set_section,
 };
 use rt_abi::string_object::bytes;
 use rt_cldr::{BUNDLES, COLLATION_LOCALES, COLLATION_ROOT};
@@ -42,7 +42,7 @@ fn intl_answers_with_the_data_of_the_program() {
     const DATA: Data<'static> =
         Data { bundles: BUNDLES, collation_root: COLLATION_ROOT, collation_locales: COLLATION_LOCALES, usual: "en-US" };
     let _core = Core::start();
-    set_data(DATA);
+    set_section(DATA.to_section().leak());
     assert!(std::panic::catch_unwind(|| set_data(DATA)).is_err(), "the data is set once");
     let resolve = |kind: Kind, locales: &str| {
         // SAFETY: live strings.

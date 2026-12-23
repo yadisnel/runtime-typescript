@@ -1,0 +1,40 @@
+2,4,6
+a|ñ|𝄞
+a,b
+k=1
+bag next
+bag next
+bag next
+1,0
+plain next
+plain next
+plain return
+true 2,1
+true
+closed next
+2
+closed return
+1,10,2,20,3,30
+1,3,5
+p1 next
+p1 next
+p2 next
+p2 next
+p3 next
+p3 next
+0,0,0
+bag next
+bag next
+bag next
+bag next
+0,0
+1,1,2,1
+TypeError Iterator.prototype.flatMap called on non-object
+outer next
+inner next
+1
+inner return
+outer return
+thrown next
+thrown return
+RangeError no 1

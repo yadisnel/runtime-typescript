@@ -9,3 +9,7 @@ export function toString(self: boolean): string {
 export function valueOf(self: boolean): boolean {
   return self;
 }
+
+export function toLocaleString(self: boolean): string {
+  return textOf(self);
+}

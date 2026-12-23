@@ -7,3 +7,7 @@ export function toString(self: symbol): string {
 export function valueOf(self: symbol): symbol {
   return self;
 }
+
+export function toLocaleString(self: symbol): string {
+  return toString(self);
+}

@@ -11,6 +11,7 @@ import {
   intlNumber,
   intlResolve,
   intlValues,
+  integer,
   isArrayValue,
   mathAbs,
   mathTrunc,
@@ -22,7 +23,9 @@ import {
   stringJoin,
   stringSplit,
   stringTrim,
+  textIsWord,
   textOf,
+  textSegments,
   toNumber,
 } from "./native.ts";
 
@@ -51,80 +54,31 @@ const COLLATOR = 6;
 const RELATIVE = 7;
 const LIST = 8;
 const NAMES = 9;
+const SEGMENTER = 10;
 
 /** What `intlValues` gives. */
 const CANONICAL = 0;
 const SUPPORTED = 1;
 const VALUES = 2;
 
-/** The options that each constructor reads. */
-const NUMBER_OPTIONS = [
-  "localeMatcher",
-  "style",
-  "currency",
-  "currencyDisplay",
-  "currencySign",
-  "unit",
-  "unitDisplay",
-  "notation",
-  "compactDisplay",
-  "numberingSystem",
-  "useGrouping",
-  "signDisplay",
-  "minimumIntegerDigits",
-  "minimumFractionDigits",
-  "maximumFractionDigits",
-  "minimumSignificantDigits",
-  "maximumSignificantDigits",
-  "roundingIncrement",
-  "roundingMode",
-  "roundingPriority",
-  "trailingZeroDisplay",
-];
-const DATE_OPTIONS = [
-  "localeMatcher",
-  "calendar",
-  "numberingSystem",
-  "hour12",
-  "hourCycle",
-  "timeZone",
-  "weekday",
-  "era",
-  "year",
-  "month",
-  "day",
-  "dayPeriod",
-  "hour",
-  "minute",
-  "second",
-  "fractionalSecondDigits",
-  "timeZoneName",
-  "formatMatcher",
-  "dateStyle",
-  "timeStyle",
-];
-const COLLATOR_OPTIONS = [
-  "usage",
-  "localeMatcher",
-  "collation",
-  "numeric",
-  "caseFirst",
-  "sensitivity",
-  "ignorePunctuation",
-];
+/** The names of the options that each constructor reads, as one constant each: no list is made until one is used. */
+const NUMBER_OPTIONS =
+  "localeMatcher style currency currencyDisplay currencySign unit unitDisplay notation " +
+  "compactDisplay numberingSystem useGrouping signDisplay minimumIntegerDigits " +
+  "minimumFractionDigits maximumFractionDigits minimumSignificantDigits " +
+  "maximumSignificantDigits roundingIncrement roundingMode roundingPriority " +
+  "trailingZeroDisplay";
+const DATE_OPTIONS =
+  "localeMatcher calendar numberingSystem hour12 hourCycle timeZone weekday era year month " +
+  "day dayPeriod hour minute second fractionalSecondDigits timeZoneName formatMatcher " +
+  "dateStyle timeStyle";
+const COLLATOR_OPTIONS =
+  "usage localeMatcher collation numeric caseFirst sensitivity ignorePunctuation";
 /** Those of the constructors with few options, and of `supportedLocalesOf`. */
-const WORD_OPTIONS = [
-  "localeMatcher",
-  "type",
-  "style",
-  "numeric",
-  "numberingSystem",
-  "fallback",
-  "languageDisplay",
-  "granularity",
-];
-const PLURAL_OPTIONS = ["type"];
-const MATCHER = ["localeMatcher"];
+const WORD_OPTIONS =
+  "localeMatcher type style numeric numberingSystem fallback languageDisplay granularity";
+const PLURAL_OPTIONS = "type";
+const MATCHER = "localeMatcher";
 
 /** `text` without the characters that end a part. */
 function clean(text: string): string {
@@ -161,12 +115,12 @@ function tagsOf(locales: Intl.LocalesArgument): string {
 }
 
 /** The options of `options` that `names` lists, as the runtime reads them. */
-function given(options: object | undefined, names: readonly string[]): string {
+function given(options: object | undefined, names: string): string {
   let text = "";
   if (options === undefined) {
     return text;
   }
-  for (const name of names) {
+  for (const name of stringSplit(names, " ", NO_LIMIT)) {
     const value = propertyOf(options, name);
     if (value !== undefined) {
       text += `${name}${FIELD}${typeof value === "boolean" ? `!${value}` : clean(textOf(value))}${END}`;
@@ -676,6 +630,130 @@ export class DisplayNames {
     }
     return made;
   }
+}
+
+const WORD = "word";
+/** The numbers of `textSegments`, by granularity. */
+const GRANULARITIES = ["grapheme", WORD, "sentence"];
+
+/** The segments of a text, which are looked for once, when the first one is asked for. */
+export class Segments {
+  readonly #input: string;
+  readonly #granularity: string;
+  #found: string[] | undefined;
+  /** Where each segment starts. */
+  readonly #starts: number[] = [];
+
+  constructor(input: string, granularity: string) {
+    this.#input = input;
+    this.#granularity = granularity;
+  }
+
+  #segments(): string[] {
+    if (this.#found === undefined) {
+      this.#found = textSegments(this.#input, GRANULARITIES.indexOf(this.#granularity));
+      let start = 0;
+      for (const segment of this.#found) {
+        this.#starts.push(start);
+        start += segment.length;
+      }
+    }
+    return this.#found;
+  }
+
+  #data(segment: string, at: number): Intl.SegmentData {
+    const data: Intl.SegmentData = { segment, index: this.#starts[at] ?? 0, input: this.#input };
+    if (this.#granularity === WORD) {
+      data.isWordLike = textIsWord(segment) === 1;
+    }
+    return data;
+  }
+
+  containing(at?: number): Intl.SegmentData | undefined {
+    const wanted = integer(at ?? 0);
+    if (wanted < 0 || wanted >= this.#input.length) {
+      return undefined;
+    }
+    const segments = this.#segments();
+    // The last segment that starts at `wanted` or before it.
+    let low = 0;
+    let high = segments.length;
+    while (high - low > 1) {
+      const middle = mathTrunc((low + high) / 2);
+      if ((this.#starts[middle] ?? 0) <= wanted) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    return this.#data(segments[low] ?? "", low);
+  }
+
+  [Symbol.iterator](): Intl.SegmentIterator<Intl.SegmentData> {
+    return this.#segments().values().map((segment, at) => this.#data(segment, at));
+  }
+}
+
+export class Segmenter {
+  readonly #resolved: string;
+  readonly #granularity: string;
+
+  constructor(locales?: Intl.LocalesArgument, options?: Intl.SegmenterOptions) {
+    this.#resolved = intlResolve(SEGMENTER, tagsOf(locales), given(options, WORD_OPTIONS));
+    this.#granularity = new Resolved(this.#resolved).text("granularity");
+  }
+
+  static supportedLocalesOf(
+    locales: Intl.LocalesArgument,
+    options?: Pick<Intl.SegmenterOptions, "localeMatcher">,
+  ): string[] {
+    return supported(locales, options);
+  }
+
+  segment(input: string): Segments {
+    return new Segments(input, this.#granularity);
+  }
+
+  resolvedOptions(): Intl.ResolvedSegmenterOptions {
+    const options = new Resolved(this.#resolved);
+    return { locale: options.text("locale"), granularity: options.one("granularity") };
+  }
+}
+
+/** `toLocaleString` of a number. */
+export function numberText(
+  value: number | bigint,
+  locales: Intl.LocalesArgument,
+  options: object | undefined,
+): string {
+  const resolved = intlResolve(NUMBER, tagsOf(locales), given(options, NUMBER_OPTIONS));
+  return typeof value === "number"
+    ? intlNumber(resolved, value)
+    : intlAsk(NUMBER, resolved, `f${digitsOf(value)}`);
+}
+
+/** The text of an instant that is not `NaN`. `kind` says the fields that it has when no option asks for one. */
+export function instantText(
+  kind: number,
+  time: number,
+  locales: Intl.LocalesArgument,
+  options: object | undefined,
+): string {
+  return intlDate(kind, intlResolve(kind, tagsOf(locales), given(options, DATE_OPTIONS)), time);
+}
+
+/** `localeCompare`. */
+export function comparedTexts(
+  a: string,
+  b: string,
+  locales: Intl.LocalesArgument,
+  options: object | undefined,
+): number {
+  return intlCompare(
+    intlResolve(COLLATOR, tagsOf(locales), given(options, COLLATOR_OPTIONS)),
+    a,
+    b,
+  );
 }
 
 export function getCanonicalLocales(locales?: string | readonly string[]): string[] {

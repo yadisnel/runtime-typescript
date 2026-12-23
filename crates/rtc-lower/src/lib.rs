@@ -44,6 +44,7 @@ mod exprs;
 mod function_identity;
 mod function_members;
 mod functions;
+mod fused;
 mod generic_closures;
 mod hash;
 mod indexed;

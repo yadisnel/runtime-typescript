@@ -232,6 +232,8 @@ fn core_function(name: &str) -> Native {
         }
         "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
+        // A method of the program may keep the locales and the options.
+        "localTextOf" => Native { pure: false, ..native(Arguments::Kept, Returned::String) },
         _ => reading_function(name),
     }
 }
@@ -243,16 +245,15 @@ fn reading_function(name: &str) -> Native {
         "dateOffset" | "dateParse" | "intlCompare" => Returned::Scalar,
         "dateZoneName" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => Returned::String,
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
-        "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
         "bytesNew" | "bytesGetBigint" => Returned::Fresh,
         "bytesToBase64" | "bytesToHex" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "integer" | "lengthOf" | "listedLength" | "textClass" | "textWidth" | "wholeOf" | "pointOf"
-        | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
-        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
+        "hashOf" | "integer" | "lengthOf" | "listedLength" | "textClass" | "textIsWord" | "textWidth" | "wholeOf"
+        | "pointOf" | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber"
+        | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed"
+        | "stringLastIndexOf" | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
