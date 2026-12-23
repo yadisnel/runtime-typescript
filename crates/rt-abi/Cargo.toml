@@ -57,3 +57,8 @@ harness = false
 name = "program_frames"
 path = "tests/program_frames.rs"
 harness = false
+
+[[test]]
+name = "timers"
+path = "tests/timers.rs"
+harness = false

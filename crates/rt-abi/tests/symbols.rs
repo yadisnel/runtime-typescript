@@ -192,8 +192,17 @@ fn linked_functions() -> [EntryPoint; 35] {
     )
 }
 
-fn linked_dates() -> [EntryPoint; 4] {
-    linked!(rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name)
+fn linked_times() -> [EntryPoint; 8] {
+    linked!(
+        rt_date_now,
+        rt_date_offset,
+        rt_date_parse,
+        rt_date_zone_name,
+        rt_timer_clear,
+        rt_timer_is_live,
+        rt_timer_new,
+        rt_timer_wait
+    )
 }
 
 fn linked_json() -> [EntryPoint; 16] {
@@ -270,7 +279,7 @@ fn linked_cells() -> [EntryPoint; 3] {
 #[test]
 fn compiled_code_links_with_each_name() {
     let values =
-        [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
+        [&linked_string_methods()[..], &linked_times(), &linked_json(), &linked_math(), &linked_bytes()].concat();
     let groups = [
         &linked_functions()[..],
         &linked_failures(),
