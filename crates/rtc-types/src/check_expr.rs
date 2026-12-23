@@ -1828,7 +1828,7 @@ impl Checker {
         let right = match self.operand_paths(binary) {
             Some(paths) => {
                 let given = self.assigned_by_left(binary);
-                self.checked_on_path(paths, |c| {
+                self.checked_on_path(&binary.right, paths, |c| {
                     c.on_operand(&binary.right, &given, |c| c.check_expr(&binary.right, context))
                 })
             }
