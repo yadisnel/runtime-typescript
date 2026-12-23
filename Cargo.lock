@@ -225,6 +225,7 @@ dependencies = [
  "rt-names",
  "rt-std-text",
  "rt-toml",
+ "rtc-analysis",
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
@@ -530,6 +531,7 @@ dependencies = [
 name = "rtc-lower"
 version = "0.1.0"
 dependencies = [
+ "rt-std-text",
  "rtc-analysis",
  "rtc-ir",
  "rtc-swc",

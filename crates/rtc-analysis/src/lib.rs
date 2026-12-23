@@ -24,6 +24,7 @@ pub mod reach;
 pub mod repr;
 pub mod shapes;
 pub mod subst;
+pub mod templates;
 pub mod uses;
 
 use std::collections::BTreeSet;
