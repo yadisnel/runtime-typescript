@@ -1,5 +1,6 @@
 //! The programs of `crates/rtc-tests/lower`, `crates/rtc-tests/std` and `crates/rtc-tests/overflow`, lowered and with
-//! their preemption points. Those of `overflow` and those that import a module of the standard library see the native
+//! their preemption points. Those of `overflow`, those whose first line starts with `// @environment` and those that
+//! import a module of the standard library see the native
 //! types of `rt-env.d.ts`.
 
 use std::collections::HashMap;
@@ -57,10 +58,15 @@ pub fn has_two_builds(path: &Path) -> bool {
     path.parent().is_some_and(|folder| folder.ends_with("overflow"))
 }
 
-/// The program of one file with the types of the environment.
-fn check_native(file: File<'_>) -> Checked {
-    let module = parse_file(file.text.as_bytes(), FileKind::Ts).program;
-    check_linked(vec![Linked { file, module, imports: HashMap::new() }], ENVIRONMENT)
+/// The program of `files` with the types of the environment.
+fn check_native(files: &[File<'_>]) -> Checked {
+    let names = files.iter().enumerate().map(|(at, file)| (format!("./{}", file.name), at));
+    let imports: HashMap<String, usize> = names.collect();
+    let linked = files.iter().map(|file| {
+        let module = parse_file(file.text.as_bytes(), FileKind::Ts).program;
+        Linked { file: *file, module, imports: imports.clone() }
+    });
+    check_linked(linked.collect(), ENVIRONMENT)
 }
 
 /// The folder of the repository, where the standard library is.
@@ -128,7 +134,7 @@ pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
     let checked = match modules {
         Some(modules) => check_modules(modules, &inputs),
-        None if has_two_builds(path) => check_native(inputs[0]),
+        None if has_two_builds(path) || text.starts_with("// @environment") => check_native(&inputs),
         None => check(&inputs),
     };
     let checked = checked.link();

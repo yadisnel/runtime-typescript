@@ -51,6 +51,8 @@ pub(crate) struct Shared<'a> {
     pub late: HashSet<SymbolId>,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
+    /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
+    pub parses: bool,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,
     /// The lists it sees as an `Iterable`.
@@ -138,8 +140,6 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The instance the function runs on.
     pub this: Option<Receiver>,
     pub scope: Option<Scope>,
-    /// The native numeric types a value can hold, for those whose expression has one.
-    pub natives: HashMap<Value, Vec<rtc_types::numeric::Native>>,
     /// The tuples and the empty arrays of literals that nothing else has yet, with where they go.
     pub fresh: HashMap<Value, rtc_analysis::escape::Region>,
     /// The values that surely point to an object made here in the frame or in the arena.
@@ -279,7 +279,6 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             env: None,
             this: None,
             scope: None,
-            natives: HashMap::new(),
             fresh: HashMap::new(),
         }
     }

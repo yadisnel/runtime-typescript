@@ -43,7 +43,7 @@ impl FunctionCx<'_, '_> {
         }
         let types = self.cx.shared.types.borrow();
         let admitted: Vec<_> = receivers.iter().map(|r| admits(&types, *r)).collect();
-        let (mut classes, mut others) = (Vec::new(), false);
+        let (mut classes, mut others) = (Vec::new(), self.may_be_dynamic(object, receivers));
         for (id, shape) in self.cx.shapes().shapes.iter().enumerate() {
             if !admitted.iter().any(|a| a.object(&types, &shape.properties)) {
                 continue;

@@ -12,7 +12,7 @@ use common::{Core, load, put};
 use rt_gc::object::{Elements, kind};
 use rt_gc::params::CHUNK_SIZE;
 use rt_gc::stats::Histogram;
-use rt_gc::type_info::LIST;
+use rt_gc::type_info::{HELD_POINTER, LIST, UNKNOWN_LIST};
 use rt_gc::{Arena, ArenaGuard, CollectKind, GcParams, Heap, OutOfMemory, Roots, TypeInfo};
 
 const NODE: u32 = 330;
@@ -323,15 +323,38 @@ fn types_are_registered_once_with_a_pointer_map_that_fits() {
 #[test]
 fn the_table_of_a_program_registers_its_types() {
     let _core = Core::start(64 << 20, common::verified());
-    TypeInfo::register_table(&[3, 350, 24, 2, 8, 17, 351, 16 | LIST, 0, 352, 16 | LIST, 1, 8]);
+    TypeInfo::register_table(&[
+        3,
+        350,
+        24,
+        2,
+        8,
+        17,
+        351,
+        16 | LIST,
+        0,
+        2,
+        8,
+        256,
+        352,
+        16 | LIST | UNKNOWN_LIST,
+        1,
+        8,
+        0,
+    ]);
     assert_eq!([349, 350, 351, 352, 353].map(TypeInfo::is_list), [false, false, true, true, false]);
     assert_eq!([kind::ARRAY, kind::STRING].map(TypeInfo::is_list), [true, false]);
+    assert_eq!([kind::FREE, 351, 352].map(TypeInfo::is_unknown_list), [false, false, true]);
+    assert_eq!([350, 351, 352].map(TypeInfo::places), [&[][..], &[8, 256], &[]]);
+    assert_eq!((TypeInfo::unknown_list(), TypeInfo::places(kind::ARRAY)), (Some(352), &[8, HELD_POINTER][..]));
     let entries = [(350, 24, &[8, 17][..]), (351, 16, &[]), (352, 16, &[8])];
     for (id, size, pointer_offsets) in entries {
         assert_eq!(TypeInfo::of(id), TypeInfo { size, pointer_offsets });
     }
     TypeInfo::register_table(&[0]);
-    for cut in [&[][..], &[1], &[1, 353, 16], &[1, 353, 16, 1], &[2, 353, 16, 0]] {
+    for cut in
+        [&[][..], &[1], &[1, 353, 16], &[1, 353, 16, 1], &[1, 353, 17, 0], &[1, 353, 17, 0, 2, 8], &[2, 353, 16, 0]]
+    {
         assert!(std::panic::catch_unwind(|| TypeInfo::register_table(cut)).is_err(), "{cut:?}");
     }
 }

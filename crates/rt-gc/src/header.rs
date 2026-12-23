@@ -18,6 +18,8 @@ pub enum Region {
     Arena = 1,
     /// The executable's read-only segments: literals, `comptime` constants and assets.
     ReadOnly = 2,
+    /// The frame of a function.
+    Stack = 3,
 }
 
 /// The collector's flags of a header.
@@ -31,7 +33,7 @@ impl Flags {
     pub const OLD: Self = Self(2);
     /// Must stay at its address. The collector moves nothing, so today it says what is always true.
     pub const PINNED: Self = Self(4);
-    /// Never collected nor written.
+    /// Never collected.
     pub const IMMORTAL: Self = Self(8);
     /// Given to `Object.freeze`. The collector keeps it.
     pub const FROZEN: Self = Self(16);
@@ -70,6 +72,13 @@ impl Header {
         Self::new(type_id, Region::ReadOnly).with(Flags::IMMORTAL)
     }
 
+    /// The header of an object of `type_id` in the frame of a function: no collector manages it, and its fields and its
+    /// flags are written as those of any other.
+    #[must_use]
+    pub const fn in_frame(type_id: u32) -> Self {
+        Self::new(type_id, Region::Stack).with(Flags::IMMORTAL)
+    }
+
     /// The header as its 64 bits.
     #[must_use]
     pub const fn bits(self) -> u64 {
@@ -88,6 +97,7 @@ impl Header {
         match (self.0 >> REGION_SHIFT) & 0xFF {
             0 => Region::Heap,
             1 => Region::Arena,
+            3 => Region::Stack,
             _ => Region::ReadOnly,
         }
     }

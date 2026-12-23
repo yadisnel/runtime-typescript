@@ -231,6 +231,9 @@ impl Function {
 /// list, or any other object that has an iterator.
 pub const ITERABLE: &str = "@iterable.";
 
+/// The [`Module::identity`] of an array of values whose type is not known.
+pub const UNKNOWN_ARRAY: &str = "array<(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined)>";
+
 impl Module {
     /// Whether `ty` is the type of an `Iterable`, whose shape does not tell what object a value is.
     #[must_use]

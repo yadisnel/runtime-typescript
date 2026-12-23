@@ -12,13 +12,6 @@ fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
 block0:
     return
 }
-module "rt:lang/globals.ts"
-file "rt:lang/globals.ts"
-
-fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
-block0:
-    return
-}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -129,6 +122,20 @@ block0:
     store_global 0, v0 span(8:8)
     return span(5:1)
 }
+module "rt:lang/date.ts"
+file "rt:lang/date.ts"
+
+fn @"rt:lang/date.ts#@init"() -> void span("rt:lang/date.ts":6:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
 
@@ -189,7 +196,7 @@ block10:
     v22 = union_payload v1, 0 span(254:60)
     jump block11(v22) span(254:28)
 block11(v23: str):
-    v24 = iconst.i8 0 span(254:10)
+    v24 = iconst.i8 1 span(254:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
     return v25 span(254:3)
 }
@@ -397,7 +404,7 @@ block9:
 block10:
     v24 = union_payload v3, 0 span(37:34)
     v25 = iconst.i32 10
-    v26 = iconst.i8 0
+    v26 = iconst.i8 1
     v27 = call_runtime rt_number_to_string(v24, v25, v26)
     jump block12(v27)
 block11:
@@ -405,23 +412,23 @@ block11:
     jump block12(v28)
 block12(v29: str):
     v30 = strconst " "
-    v31 = iconst.i8 0
+    v31 = iconst.i8 1
     v32 = call_runtime rt_string_concat(v29, v30, v31)
     v33 = cast.struct<0> v1 span(37:57)
     v34 = call @main.ts#Source.finish(v33)
     v35 = iconst.i32 10 span(37:34)
-    v36 = iconst.i8 0
+    v36 = iconst.i8 1
     v37 = call_runtime rt_number_to_string(v34, v35, v36)
-    v38 = iconst.i8 0
+    v38 = iconst.i8 1
     v39 = call_runtime rt_string_concat(v32, v37, v38)
     v40 = strconst " "
-    v41 = iconst.i8 0
+    v41 = iconst.i8 1
     v42 = call_runtime rt_string_concat(v39, v40, v41)
     v43 = call @main.ts#closed(v1) span(37:76)
     v44 = iconst.i32 10 span(37:34)
-    v45 = iconst.i8 0
+    v45 = iconst.i8 1
     v46 = call_runtime rt_number_to_string(v43, v44, v45)
-    v47 = iconst.i8 0
+    v47 = iconst.i8 1
     v48 = call_runtime rt_string_concat(v42, v46, v47)
     return v48 span(37:22)
 }
@@ -480,7 +487,7 @@ block9:
 block10:
     v24 = union_payload v3, 0 span(41:10)
     v25 = iconst.i32 10
-    v26 = iconst.i8 0
+    v26 = iconst.i8 1
     v27 = call_runtime rt_number_to_string(v24, v25, v26)
     jump block12(v27)
 block11:
@@ -488,39 +495,39 @@ block11:
     jump block12(v28)
 block12(v29: str):
     v30 = strconst " "
-    v31 = iconst.i8 0
+    v31 = iconst.i8 1
     v32 = call_runtime rt_string_concat(v29, v30, v31)
     v33 = alloc_heap struct<3> span(41:45)
     call @main.ts#Plain.@constructor(v33)
     v34 = cast.ptr v33
     v35 = call @main.ts#closed(v34) span(41:38)
     v36 = iconst.i32 10 span(41:10)
-    v37 = iconst.i8 0
+    v37 = iconst.i8 1
     v38 = call_runtime rt_number_to_string(v35, v36, v37)
-    v39 = iconst.i8 0
+    v39 = iconst.i8 1
     v40 = call_runtime rt_string_concat(v32, v38, v39)
     v41 = strconst " "
-    v42 = iconst.i8 0
+    v42 = iconst.i8 1
     v43 = call_runtime rt_string_concat(v40, v41, v42)
     v44 = alloc_heap struct<1> span(41:68)
     call @main.ts#Careful.@constructor(v44)
     v45 = cast.ptr v44
     v46 = call @main.ts#closed(v45) span(41:61)
     v47 = iconst.i32 10 span(41:10)
-    v48 = iconst.i8 0
+    v48 = iconst.i8 1
     v49 = call_runtime rt_number_to_string(v46, v47, v48)
-    v50 = iconst.i8 0
+    v50 = iconst.i8 1
     v51 = call_runtime rt_string_concat(v43, v49, v50)
     v52 = strconst " "
-    v53 = iconst.i8 0
+    v53 = iconst.i8 1
     v54 = call_runtime rt_string_concat(v51, v52, v53)
     v55 = alloc_heap struct<2> span(41:93)
     v56 = cast.ptr v55
     v57 = call @main.ts#closed(v56) span(41:86)
     v58 = iconst.i32 10 span(41:10)
-    v59 = iconst.i8 0
+    v59 = iconst.i8 1
     v60 = call_runtime rt_number_to_string(v57, v58, v59)
-    v61 = iconst.i8 0
+    v61 = iconst.i8 1
     v62 = call_runtime rt_string_concat(v54, v60, v61)
     return v62 span(41:3)
 }
@@ -552,7 +559,7 @@ block3:
     jump block1(v12)
 block4(v13: str):
     v14 = strconst " " span(47:10)
-    v15 = iconst.i8 0
+    v15 = iconst.i8 1
     v16 = call_runtime rt_string_concat(v13, v14, v15)
     v17 = instance_of v3, struct<1> span(47:42)
     branch v17, block8, block9
@@ -576,7 +583,7 @@ block9:
     v27 = make_union 1, 1, v26
     jump block7(v27)
 block10(v28: str):
-    v29 = iconst.i8 0 span(47:10)
+    v29 = iconst.i8 1 span(47:10)
     v30 = call_runtime rt_string_concat(v16, v28, v29)
     return v30 span(47:3)
 block11:

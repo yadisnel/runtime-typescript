@@ -123,16 +123,16 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@object.2" { x: f64 }
-shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<3>, "@trace": ptr }
+shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<2>, code: union<3>, "@trace": ptr }
 shape 2 "@object.3" { a: f64 }
 shape 3 "@object.4" { value: union<0> }
 shape 4 "@adapter.@env" { function: closure<(rawptr) -> void> }
 shape 5 main.ts#run.@arrow@3.@env { point: ptr }
-shape 6 "@error.RangeError" extends 1 vtable 1 { name: str, message: str, cause: union<1>, code: union<3>, "@trace": ptr }
+shape 6 "@error.RangeError" extends 1 vtable 1 { name: str, message: str, cause: union<2>, code: union<3>, "@trace": ptr }
 shape 7 main.ts#run.@arrow@5.@env { point: ptr }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
-union 1 = ptr | undefined
-union 2 = f64 | str
+union 1 = f64 | str
+union 2 = ptr | undefined
 union 3 = str | undefined
 union 4 = ptr | str | undefined
 vtable 0 { "@get.stack"(struct<1>) -> str = abstract, toString(struct<1>) -> str = @"rt:errors.ts#Error.toString" }
@@ -140,7 +140,7 @@ vtable 1 extends 0 { "@get.stack"(struct<1>) -> str = abstract, toString(struct<
 global 0 @main.ts#twice: closure<(f64) -> f64>
 global 1 @main.ts#holder: ptr
 declare @"rt:errors.ts#Error.toString"(struct<1>) -> str
-declare @"rt:errors.ts#RangeError.@constructor"(struct<6>, union<3>, union<1>) -> void
+declare @"rt:errors.ts#RangeError.@constructor"(struct<6>, union<3>, union<2>) -> void
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_bigint_compare(bigint, bigint) -> i32 nothrow
@@ -295,45 +295,17 @@ block26:
     jump block27 span(23:3)
 block27:
     v56 = union_tag v0 span(26:10)
-    switch v56, block38 [0: block31, 1: block32, 2: block33, 3: block34, 4: block35, 5: block36, 6: block37]
+    v57 = iconst.i32 7
+    v58 = icmp.eq v56, v57
+    branch v58, block28, block29
 block28:
-    v57 = strconst "undefined" span(26:32)
-    jump block30(v57) span(26:10)
+    v59 = strconst "undefined" span(26:32)
+    jump block30(v59) span(26:10)
 block29:
-    v58 = strconst "object" span(26:46)
-    jump block30(v58) span(26:10)
-block30(v59: str):
-    return v59 span(26:3)
-block31:
-    v60 = union_payload v0, 0 span(26:10)
-    unreachable
-block32:
-    v61 = union_payload v0, 1
-    unreachable
-block33:
-    v62 = union_payload v0, 2
-    unreachable
-block34:
-    v63 = union_payload v0, 3
-    unreachable
-block35:
-    v64 = union_payload v0, 4
-    v65 = make_union 1, 0, v64
-    jump block39(v65)
-block36:
-    v66 = union_payload v0, 5
-    unreachable
-block37:
-    unreachable
-block38:
-    v67 = undefined
-    v68 = make_union 1, 1, v67
-    jump block39(v68)
-block39(v69: union<1>):
-    v70 = union_tag v69
-    v71 = iconst.i32 1
-    v72 = icmp.eq v70, v71
-    branch v72, block28, block29
+    v60 = strconst "object" span(26:46)
+    jump block30(v60) span(26:10)
+block30(v61: str):
+    return v61 span(26:3)
 }
 
 fn @main.ts#truth(v0: union<0>) -> str span(main.ts:29:1) {
@@ -399,7 +371,7 @@ block0:
     return v2 span(38:3)
 }
 
-fn @main.ts#same(v0: union<0>, v1: union<2>) -> i1 span(main.ts:41:1) {
+fn @main.ts#same(v0: union<0>, v1: union<1>) -> i1 span(main.ts:41:1) {
     local value v0
     local other v1
 block0:
@@ -737,13 +709,13 @@ block12:
     v89 = bnot v88
     branch v89, block9, block10 span(67:5)
 block13:
-    v90 = make_union 1, 0, v2 span(71:46)
+    v90 = make_union 2, 0, v2 span(71:46)
     jump block15(v90)
 block14:
     v91 = undefined span(71:74)
-    v92 = make_union 1, 1, v91 span(71:46)
+    v92 = make_union 2, 1, v91 span(71:46)
     jump block15(v92)
-block15(v93: union<1>):
+block15(v93: union<2>):
     v94 = union_tag v93 span(71:3)
     switch v94, block17 [0: block16]
 block16:
@@ -759,16 +731,16 @@ block18(v99: union<4>):
     switch v100, block21 [0: block19, 1: block20]
 block19:
     v101 = union_payload v99, 0
-    v102 = make_union 1, 0, v101
+    v102 = make_union 2, 0, v101
     jump block22(v102)
 block20:
     v103 = union_payload v99, 1
     unreachable
 block21:
     v104 = undefined
-    v105 = make_union 1, 1, v104
+    v105 = make_union 2, 1, v104
     jump block22(v105)
-block22(v106: union<1>):
+block22(v106: union<2>):
     v107 = union_tag v106 span(72:3)
     switch v107, block24 [0: block23]
 block23:
@@ -839,7 +811,7 @@ block25(v112: union<0>):
     v164 = fconst.f64 2.0 span(75:20)
     v165 = fconst.f64 2.0 span(75:23)
     v166 = make_union 0, 2, v164 span(75:15)
-    v167 = make_union 2, 0, v165
+    v167 = make_union 1, 0, v165
     v168 = call @main.ts#same(v166, v167)
     branch v168, block27, block28 span(75:10)
 block26(v169: str):
@@ -851,7 +823,7 @@ block26(v169: str):
     v175 = strconst "2" span(75:34)
     v176 = fconst.f64 2.0 span(75:39)
     v177 = make_union 0, 5, v175 span(75:29)
-    v178 = make_union 2, 0, v176
+    v178 = make_union 1, 0, v176
     v179 = call @main.ts#same(v177, v178)
     branch v179, block30, block31 span(75:10)
 block27:
@@ -869,7 +841,7 @@ block29(v182: str):
     v188 = strconst "b" span(75:50)
     v189 = strconst "b" span(75:55)
     v190 = make_union 0, 5, v188 span(75:45)
-    v191 = make_union 2, 1, v189
+    v191 = make_union 1, 1, v189
     v192 = call @main.ts#same(v190, v191)
     branch v192, block33, block34 span(75:10)
 block30:
@@ -886,7 +858,7 @@ block32(v195: str):
     v200 = call_runtime rt_string_concat(v197, v198, v199)
     v201 = fconst.f64 1.0 span(75:75)
     v202 = make_union 0, 4, v2 span(75:63)
-    v203 = make_union 2, 0, v201
+    v203 = make_union 1, 0, v201
     v204 = call @main.ts#same(v202, v203)
     branch v204, block36, block37 span(75:10)
 block33:
@@ -1039,7 +1011,7 @@ fn @main.ts#run.@arrow@4(v0: ptr) -> void span(main.ts:76:22) {
 block0:
     v1 = alloc_arena struct<6> span(76:34)
     v2 = undefined
-    v3 = make_union 1, 1, v2
+    v3 = make_union 2, 1, v2
     store_field v1, 2, v3
     v4 = undefined
     v5 = make_union 3, 1, v4
@@ -1047,7 +1019,7 @@ block0:
     v6 = strconst "kept" span(76:49)
     v7 = undefined span(76:34)
     v8 = make_union 3, 0, v6
-    v9 = make_union 1, 1, v7
+    v9 = make_union 2, 1, v7
     call @"rt:errors.ts#RangeError.@constructor"(v1, v8, v9)
     v10 = cast.ptr v1
     v11 = make_union 0, 4, v10 span(76:28)

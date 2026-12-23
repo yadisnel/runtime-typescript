@@ -344,7 +344,6 @@ impl FunctionCx<'_, '_> {
         // An earlier assignment may tell which of its types the place holds.
         let held = self.cx.value_type(types[0], span)?;
         let left = if types[0] == well_known::ERROR { left } else { self.convert(left, &held, span)? };
-        self.note(left, types[0]);
         let value = self.operator(op, [left, right], types, assign.span)?;
         self.store(&reference, value, span)?;
         Ok(value)
@@ -381,8 +380,6 @@ impl FunctionCx<'_, '_> {
         };
         let reference = self.reference(arg)?;
         let old = self.operand(&reference, asserted, arg.span())?;
-        let read = self.checked(arg)?;
-        self.note(old, read);
         let (old, one) = if self.ty(old) == Type::BigInt {
             (old, self.body.emit(Op::Bigconst("1".to_owned()), Type::BigInt))
         } else if let Some(one) = self.native_one(old) {
