@@ -8,6 +8,13 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [there too](tracking/2026-12-23.md), with those
 of the [lowering](tracking/2026-12-23-lowering.md).
 
+## 23-12-2026: the symbols of `Symbol.for` (019)
+
+`Symbol.for` and `Symbol.keyFor` compile (T021). The table of a core is in `std/lang/symbol_registry.ts`, which a program
+has when it uses one of the two or a weak collection. `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` throw
+`TypeError` for those symbols, with the messages of Node. `crates/rtc-tests/std/registered-symbols.ts` has the output of
+Node. Linux, x86-64, Miri and the coverage are not checked.
+
 ## 23-12-2026: `rt:num` (022)
 
 | Item | Result |
@@ -85,8 +92,8 @@ at fault: those strings are in the arena, which is freed when the request ends, 
 property that holds a declared function is direct. `rt:num` (022) needs it for `i32.parse` and the rest.
 
 A symbol is a key of `WeakMap` and `WeakSet` and a target of `WeakRef` and `FinalizationRegistry`, and `new WeakSet()`
-compiles with no types. `Symbol.for` does not compile yet, so no program has a registered symbol, which
-those classes refuse.
+compiles with no types. Those of `Symbol.for`, which those
+classes refuse, came later in the day.
 
 | What | Result |
 | --- | --- |
