@@ -68,7 +68,7 @@ fn keep_written(text: &str, to_error: bool) {
     for line in text.lines().filter(|line| !line.trim_start().starts_with("at ")) {
         let words: Vec<&str> = line.split(' ').map(|word| if is_time(word) { "<time>" } else { word }).collect();
         let mark = if to_error { "!" } else { "" };
-        WRITTEN.with_borrow_mut(|written| *written += &format!("{mark}{}\n", words.join(" ")));
+        WRITTEN.with_borrow_mut(|written| written.extend([mark, &words.join(" "), "\n"]));
     }
 }
 
