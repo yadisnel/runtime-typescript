@@ -12,7 +12,7 @@ use rt_abi::entry::{
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::json_entry::{
-    rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_object, rt_json_parse, rt_unknown_list,
+    rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_object, rt_json_parse, rt_list_length, rt_unknown_list,
 };
 use rt_abi::json_write::{
     rt_json_bigint_fail, rt_json_enter, rt_json_indent, rt_json_integer, rt_json_key, rt_json_leave, rt_json_number,
@@ -255,9 +255,11 @@ fn an_array_of_unknown_values_is_its_own_list() {
     // SAFETY: live objects.
     unsafe {
         assert_eq!(rt_unknown_list(array), array);
+        assert_eq!(rt_list_length(array), 2);
         assert!(rt_dynamic_keys(array).is_null() && rt_dynamic_values(array).is_null());
         assert_eq!(rt_dynamic_find(array, string(b"length")), -2);
         let text = string(b"x");
+        assert_eq!(rt_list_length(text), -1);
         assert!(caught(|| _ = rt_unknown_list(text)).is_some());
     }
 }
@@ -273,6 +275,7 @@ fn the_elements_of_any_list_are_read_by_how_it_holds_them() {
         let array = NonNull::new_unchecked(numbers).cast::<Array>().as_mut();
         NonNull::new_unchecked(array.elements).cast::<[f64; 2]>().write([1.5, -2.0]);
         array.length = 2;
+        assert_eq!(rt_list_length(numbers), 2);
         let copy = rt_unknown_list(numbers);
         assert_eq!(shown(Unknown::object(NonNull::new_unchecked(copy))), "[1.5,-2]");
 
@@ -286,6 +289,7 @@ fn the_elements_of_any_list_are_read_by_how_it_holds_them() {
         tuple.add(64).cast::<f64>().write(4.0);
         tuple.add(72).write(1);
         tuple.add(80).cast::<*mut u8>().write(string(b"in a union"));
+        assert_eq!(rt_list_length(tuple.as_ptr()), 9);
         let elements = shown(Unknown::object(NonNull::new_unchecked(rt_unknown_list(tuple.as_ptr()))));
         assert_eq!(elements, "[true,-7,-9223372036854776000,0.25,undefined,4,\"in a union\",null,200]");
     }

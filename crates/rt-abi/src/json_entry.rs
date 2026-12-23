@@ -10,7 +10,9 @@ use rt_gc::OutOfMemory;
 use rt_gc::object::header;
 use rt_std_json::{Index, Kind, Reader, SyntaxError};
 
-use crate::dynamic::{Dynamic, Unknown, add_object, new_list, push_undefined, set_unknown, unknown_elements};
+use crate::dynamic::{
+    Dynamic, Unknown, add_object, list_length, new_list, push_undefined, set_unknown, unknown_elements,
+};
 use crate::entry::{DONE, EntryPoint, named, object, thrown};
 use crate::error::ErrorClass;
 use crate::fail::{error, memory_error, string_error};
@@ -193,6 +195,17 @@ pub unsafe extern "C" fn rt_dynamic_find(value: *mut u8, key: *mut u8) -> i64 {
     place.and_then(|at| i64::try_from(at).ok()).unwrap_or(-1)
 }
 
+/// The number of elements of `value`, an array or a tuple; −1 for any other object.
+///
+/// # Safety
+///
+/// `value` is a live object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_list_length(value: *mut u8) -> i64 {
+    // SAFETY: the contract of this function.
+    unsafe { list_length(object(value)) }.unwrap_or(-1)
+}
+
 unsafe extern "C" fn unknown_list(value: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_unknown_list`.
     match unsafe { unknown_elements(object(value)) } {
@@ -210,7 +223,14 @@ throwing! {
 
 /// The functions of this module and of [`crate::json_write`].
 pub(crate) fn json_entry_points() -> impl Iterator<Item = EntryPoint> {
-    let own =
-        named![rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_object, rt_json_parse, rt_unknown_list];
+    let own = named![
+        rt_dynamic_find,
+        rt_dynamic_keys,
+        rt_dynamic_values,
+        rt_json_object,
+        rt_json_parse,
+        rt_list_length,
+        rt_unknown_list
+    ];
     own.into_iter().chain(json_write_entry_points())
 }

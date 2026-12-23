@@ -267,6 +267,7 @@ impl ModuleCx<'_> {
             || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.is_unknown(target))
             || (*member == Type::Ptr && self.takes_unknown_list(target))
+            || (self.is_list(member) && self.members(target).contains(&Type::Ptr))
     }
 
     /// Whether `target` takes an object of no known type only as an array of `unknown`, which the program narrowed it to.

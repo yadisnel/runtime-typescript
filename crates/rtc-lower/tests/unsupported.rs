@@ -71,6 +71,17 @@ fn a_list_without_a_rule_is_named() {
     let cases = [
         (
             "a: number[]",
+            "const o: { join(): string } = a; o.join();",
+            "the member `join` of an object that may be a list",
+        ),
+        (
+            "a: number[]",
+            "const o: { length: number } = a; o.length = 0;",
+            "a write of the length of an object that may be a list",
+        ),
+        ("a: number[]", "const o: object = a; `${o}`;", "the text of an object that may be a list"),
+        (
+            "a: number[]",
             "const i: Iterable<number> = a; i[Symbol.iterator]();",
             "a member of an `Iterable` that may be a list",
         ),

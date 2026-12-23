@@ -48,6 +48,20 @@ pub fn may_be_library(types: &Interner, ty: TypeId) -> bool {
     })
 }
 
+/// Whether an array or a tuple may be a value of the object type `ty`: `is_member` says that every list has a property.
+#[must_use]
+pub fn may_be_list(types: &Interner, ty: TypeId, is_member: impl Fn(&str) -> bool) -> bool {
+    let is_index = |name: &str| name.parse::<u32>().is_ok();
+    let Some(parts) = parts(types, ty) else { return true };
+    parts.into_iter().any(|part| match types.get(part) {
+        Type::Object { properties, .. } => {
+            properties.iter().filter(|p| !p.optional).all(|p| is_index(&p.name) || is_member(&p.name))
+        }
+        Type::NonPrimitive => true,
+        _ => false,
+    })
+}
+
 /// The types `ty` is made of, with unions, instantiations and constraints followed; none when it may be anything.
 fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
     let mut out = Vec::new();
