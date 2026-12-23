@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use crate::intern::{
-    Access, Interner, NUMBER_INDEX_KEY, Parameter, Predicate, Property, STRING_INDEX_KEY, Signature, Type, TypeId,
-    well_known,
+    Access, Interner, NUMBER_INDEX_KEY, Parameter, Place, Predicate, Property, STRING_INDEX_KEY, Signature, Type,
+    TypeId, well_known,
 };
 use crate::tuples::TupleShape;
 
@@ -316,6 +316,8 @@ impl Relations {
                 continue;
             }
             match crate::private_names::same_member(source, wanted) {
+                // It is in no value, so it is no `undefined` that an optional property would refuse.
+                Some(found) if found.place == Place::Absent && wanted.optional => {}
                 Some(found) => {
                     // A private or protected member makes the type nominal: the source must have the same one.
                     let nominal = found.access != Access::Public || wanted.access != Access::Public;

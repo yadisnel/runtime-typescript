@@ -12,7 +12,7 @@
 ## Phase 2: plain lowering (P1)
 
 - [ ] T005 [US1] `crates/rtc-tests/lower/`: one program and expected IR per lowering rule: expressions, statements, destructuring, spread, optional chaining, templates, classes and vtables, closures by value and by cell, `for…of` loops, exceptions and `using`, allocation regions, module initialization and TDZ flags; fail first (FR-007, FR-008, FR-009, FR-010, FR-011, FR-014, FR-015, SC-001)
-- [ ] T006 [US1] `crates/rtc-lower/src/exprs.rs`, `stmts.rs`, `destructure.rs`, `strings.rs` (FR-010)
+- [x] T006 [US1] `crates/rtc-lower/src/exprs.rs`, `stmts.rs`, `destructure.rs`, `strings.rs` (FR-010)
 - [x] T007 [US1] `classes.rs`: structs, constructors, vtables, `super` (FR-009)
 - [x] T008 [US1] `closures.rs`: capture by value and by cell, capture-free closures as function pointers (FR-008)
 - [ ] T009 [US1] `iter.rs`: index loops for arrays, strings, maps, sets, collections; iterator protocol otherwise (FR-007)

@@ -166,6 +166,7 @@ fn only_a_program_with_a_then_of_its_own_has_the_functions_for_such_objects() {
 
 #[test]
 fn the_method_that_gives_an_iterator_is_a_function_for_what_may_be_a_list() {
+    const MANY: &str = "number[] | Set<number> | Set<string>";
     let of = |ty: &str| {
         let own = "class Own { [Symbol.iterator](): Iterator<number> { return { next: () => ({ done: true, value: 0 }) }; } }\n";
         let text = format!(
@@ -177,10 +178,10 @@ fn the_method_that_gives_an_iterator_is_a_function_for_what_may_be_a_list() {
     for ty in ["number[]", "[number, string]", "string", "\"ab\"", "number[] | string"] {
         assert_eq!(of(ty), "overList", "{ty}");
     }
-    for ty in ["Iterable<number>", "Iterable<number> | string", "number[] | Set<string>"] {
+    for ty in ["Iterable<number>", "Iterable<number> | string", "number[] | Set<string>", MANY] {
         assert_eq!(of(ty), "iteratorOf", "{ty}");
     }
-    for ty in ["Own", "Set<number>", "Map<string, number>", "number[] | Set<number> | Set<string>"] {
+    for ty in ["Own", "Set<number>", "Map<string, number>"] {
         assert_eq!(of(ty), ".", "{ty}");
     }
 }

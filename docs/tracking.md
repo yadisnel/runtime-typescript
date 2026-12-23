@@ -6,6 +6,26 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: the forms of FR-010 and iterators of unions (009, 007)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 009 T006 |
+| Tests | `language-forms`, `tagged-members` and `union-iterables` in `crates/rtc-tests/std/` and `cast-literals` in `crates/rtc-tests/lower/`, whose expected output is the one of Node; `throws-absent-property`; `absent-properties` and `pattern-defaults` in `crates/rtc-tests/types/m1/`, with the errors of `tsc` |
+| Not checked | Linux, x86-64 and coverage |
+
+### Defects found and fixed in the cycle
+
+- `values[Symbol.iterator]()` did not compile when `values` is a `number[] | Set<number> | Set<string>`.
+- The checker refused `{ x, y = x }: { x?: number; y?: number }`, whose default may be `undefined`. TypeScript accepts it
+  and leaves `undefined` in the type of `y`.
+- The texts of a tagged template did not compile as the argument of a generic function, `strings.join` and
+  `Object.isFrozen(strings)` among them.
+- `[{}] as { n?: number }[]` threw `ERR_BAD_CAST`: the literal was made with its own type and then compared with the
+  other one. It is now made with the type that `as` names, when it fits.
+- `[{ n: 1 }, {}]` in a variable was refused where a `{ n?: number }[]` is asked for. The checker did not tell the
+  property that the second literal lacks from one written as `undefined`.
+
 ## 23-12-2026: classes that extend the library, the primitive of an object and `new Array` (019, 009)
 
 | Item | Result |
