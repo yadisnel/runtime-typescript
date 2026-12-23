@@ -14,7 +14,7 @@ Tests of each story come first and are seen to fail.
 - [ ] T005 [US1] `std/text/`: `Regex.prototype.find`, `Regex.prototype.findAll`, `Regex.prototype.captures`, `Regex.prototype.replace`, `Regex.prototype.replaceAll`, `Regex.prototype.split`, `Regex.prototype.source`, `Regex.prototype.flags`, `graphemes`, `graphemeCount`, `codePoints`, `words`, `displayWidth`, `normalize` (FR-001, FR-003, FR-004)
 - [x] T006 [US1] `std/text/`: `isNormalized`, `caseFold`, `equalsIgnoreCase`, `slugify`, `camelCase`, `pascalCase`, `snakeCase`, `kebabCase`, `titleCase`, `shorten`, `wrap`, `dedent`, `indent`, `escapeHtml` (FR-001, FR-004, FR-005)
 - [ ] T007 [US1] `std/text/`: `unescapeHtml`, `levenshtein`, `similarity`, `Template`, `Template.compile`, `Template.prototype.render`, `Template.prototype.renderTo` (FR-001, FR-005, FR-006)
-- [ ] T008 `crates/rt-std-text/src/format.rs` and `crates/rt-project/src/text_format.rs`: the check of literal templates; `crates/rtc-lower/src/text_format.rs`: their code, without the template at run time (FR-002)
+- [x] T008 `crates/rt-std-text/src/format.rs` and `crates/rt-project/src/text_format.rs`: the check of literal templates; `crates/rtc-lower/src/text_format.rs`: their code, without the template at run time (FR-002)
 - [x] T009 `crates/rt-std-text/src/dfa.rs`: build-time DFA compilation (FR-003)
 - [ ] T010 `crates/rtc-lower/src/text_template.rs`: template checks (FR-006)
 

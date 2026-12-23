@@ -5,6 +5,21 @@ the tests added with their result, the coverage measured per crate and per `std/
 its fix. Sections are ordered from the newest cycle to the oldest. The cycles of earlier days are in
 [docs/tracking/](tracking/), one file per day.
 
+## 23-12-2026: the known templates of `format` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T008. The code of `format` and `formatTo` has the parts of a template that is a literal or a constant |
+| Tests | `crates/rtc-lower/tests/templates.rs` says which functions the code calls; the program `format-known.ts`, run as native code on arm64 |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-003 |
+
+### Defects found and fixed in the cycle
+
+- The write barrier stopped a program that kept `` `${text}` `` when `text` came from `split`. The analysis counts a
+  template as a new string, and the code gave the same one, which was in the arena. A template whose only part is a text
+  now goes through `rt_string_concat`, which copies the string when it is in another region. `strings-kept.ts` has the
+  case.
+
 ## 23-12-2026: the automata of `re` (025)
 
 | Item | Result |

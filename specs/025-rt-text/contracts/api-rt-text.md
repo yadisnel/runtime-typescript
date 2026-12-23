@@ -17,7 +17,8 @@ width counts code points. Numbers go to the right and the rest to the left when 
 the decimals of a number, rounded as `toFixed` does, and the most code points of another text. A negative number in
 another radix has its sign before its digits, whatever its type.
 
-A template that is not a literal is read when the call runs. One that is malformed, or that asks for an argument or a
+When the template is a literal or a constant and no argument is spread, the code of the call writes its parts, and the
+program does not read the template. Any other template is read when the call runs. One that is malformed, or that asks for an argument or a
 field that is not given, throws `SyntaxError` `ERR_FORMAT`.
 
 ### `formatTo`

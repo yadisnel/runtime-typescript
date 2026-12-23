@@ -62,6 +62,7 @@ mod stmts;
 mod strings;
 mod tagged;
 mod text;
+mod text_format;
 mod types;
 
 /// What the build asks of the lowering.

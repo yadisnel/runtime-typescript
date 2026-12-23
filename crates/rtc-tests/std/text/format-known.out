@@ -1,0 +1,11 @@
+Ana has 3 items
+a b a b {} {c}
+{1} 002 1!
+true 12 null undefined 0 9007199254740993
+(1, 2)   (3, 4) { at: { x: 5, y: 6 } }
+[] [only text] [ab  | 1.5] [  7  ]
+b a a
+made a, made b, text of b, text of a, text of a
+-ff -ff +1.00 +1.00
+one two-one three four-three
+ERR_FORMAT

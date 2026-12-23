@@ -205,6 +205,7 @@ declare @"rt:lang/array.ts#join<string>"(array<str>, union<2>) -> str
 declare @"rt:lang/globals.ts#String<string | (() => void)>"(union<3>) -> str
 runtime rt_bigint_to_string(bigint, i32, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#named(v0: f64) -> f64 span(main.ts:1:1) {
     local n v0
@@ -251,15 +252,18 @@ block8:
     v18 = strconst "undefined"
     jump block9(v18)
 block9(v19: str):
-    return v19 span(6:3)
-block10(v20: str):
-    jump block9(v20) span(6:10)
+    v20 = strconst ""
+    v21 = iconst.i8 0
+    v22 = call_runtime rt_string_concat(v19, v20, v21)
+    return v22 span(6:3)
+block10(v23: str):
+    jump block9(v23) span(6:10)
 block11:
-    v21 = strconst "true"
-    jump block10(v21)
+    v24 = strconst "true"
+    jump block10(v24)
 block12:
-    v22 = strconst "false"
-    jump block10(v22)
+    v25 = strconst "false"
+    jump block10(v25)
 }
 
 fn @main.ts#run() -> str span(main.ts:9:8) {
@@ -284,26 +288,29 @@ block3(v9: union<3>):
     v11 = alloc_arena array<str>, v10
     v12 = make_closure @main.ts#named.@value span(11:14)
     v13 = strconst "function () { [native code] }" span(11:11)
-    array_push v11, v13 span(11:10)
-    v14 = make_closure @main.ts#named.@value span(11:29)
-    v15 = cast.closure<(rawptr) -> void> v14 span(11:23)
-    v16 = make_union 0, 1, v15
-    v17 = call @main.ts#shown(v16)
-    array_push v11, v17 span(11:10)
-    v18 = call @"rt:lang/globals.ts#String<string | (() => void)>"(v9) span(11:37)
-    array_push v11, v18 span(11:10)
-    v19 = strconst "a" span(11:59)
-    v20 = make_union 0, 5, v19 span(11:53)
-    v21 = call @main.ts#shown(v20)
+    v14 = strconst ""
+    v15 = iconst.i8 0
+    v16 = call_runtime rt_string_concat(v13, v14, v15)
+    array_push v11, v16 span(11:10)
+    v17 = make_closure @main.ts#named.@value span(11:29)
+    v18 = cast.closure<(rawptr) -> void> v17 span(11:23)
+    v19 = make_union 0, 1, v18
+    v20 = call @main.ts#shown(v19)
+    array_push v11, v20 span(11:10)
+    v21 = call @"rt:lang/globals.ts#String<string | (() => void)>"(v9) span(11:37)
     array_push v11, v21 span(11:10)
-    v22 = null span(11:71)
-    v23 = make_union 0, 6, v22 span(11:65)
+    v22 = strconst "a" span(11:59)
+    v23 = make_union 0, 5, v22 span(11:53)
     v24 = call @main.ts#shown(v23)
     array_push v11, v24 span(11:10)
-    v25 = strconst "\n" span(11:83)
-    v26 = make_union 2, 0, v25 span(11:10)
-    v27 = call @"rt:lang/array.ts#join<string>"(v11, v26)
-    return v27 span(11:3)
+    v25 = null span(11:71)
+    v26 = make_union 0, 6, v25 span(11:65)
+    v27 = call @main.ts#shown(v26)
+    array_push v11, v27 span(11:10)
+    v28 = strconst "\n" span(11:83)
+    v29 = make_union 2, 0, v28 span(11:10)
+    v30 = call @"rt:lang/array.ts#join<string>"(v11, v29)
+    return v30 span(11:3)
 }
 
 fn @main.ts#run.@arrow(v0: ptr) -> void span(main.ts:10:60) {

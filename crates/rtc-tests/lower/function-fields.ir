@@ -568,7 +568,10 @@ block2:
     v7 = union_payload v1, 1
     jump block3(v7)
 block3(v8: str):
-    return v8 span(30:13)
+    v9 = strconst ""
+    v10 = iconst.i8 1
+    v11 = call_runtime rt_string_concat(v8, v9, v10)
+    return v11 span(30:13)
 }
 
 fn @main.ts#@adapter.6(v0: struct<12>, v1: str) -> void span(main.ts:30:7) {
