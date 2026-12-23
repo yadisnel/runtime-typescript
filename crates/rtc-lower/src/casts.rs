@@ -49,6 +49,15 @@ impl ModuleCx<'_> {
                 parts.push(target);
             }
         }
+        // Neither type takes the other, as those of `Readonly<Date>` and `Date` when a class of the core has other names
+        // for the members with several signatures: the object says of what class it is.
+        if parts.is_empty() {
+            let is_object = |ty: &TypeId| match types.get(*ty) {
+                Checked::Object { calls, .. } => calls.is_empty(),
+                other => matches!(other, Checked::Instance { .. }),
+            };
+            parts.extend(types.members(to).into_iter().filter(is_object));
+        }
         Some(parts)
     }
 
