@@ -260,14 +260,16 @@ impl Down<'_, '_> {
         let mut graph = built.graph.clone();
         raise_demanded(&mut graph, built, &self.demands);
         let cells = flow.captured.iter().map(|symbol| flow.variables[symbol]);
-        for var in flow.sites.iter().map(|site| site.var).chain(cells) {
+        // The state of a function that waits holds every value of the function, its arguments included.
+        for var in flow.sites.iter().map(|site| site.var).chain(cells).chain(flow.frame) {
             let (level, reason) = levels[known.find(var)];
             if level == Level::Core {
                 graph.raise(var, level, reason);
             }
         }
         let mut asked = BTreeMap::new();
-        for (label, var) in &built.labels {
+        // Where that state is depends on each call: what is asked is where the values are.
+        for (label, var) in built.labels.iter().filter(|(_, var)| Some(**var) != flow.frame) {
             for content in [false, true] {
                 let node = if content { graph.content(*var) } else { *var };
                 asked.insert(Place { label: *label, content }, node);
