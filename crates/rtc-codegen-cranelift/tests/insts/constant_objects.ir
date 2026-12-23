@@ -1,0 +1,312 @@
+; @field() = 2.5
+; @text() = café
+; @present(1) = 1
+; @absent(1) = 0
+; @small(1) = -3
+; @big() = -340282366920938463463374607431768211456
+; @sum() = 6
+; @word(0) = one
+; @word(1) = two
+; @length_of_empty() = 0
+; @shared() = 1
+; @cycle() = 1
+; @same_each_time() = 1
+; @optional(0) = 5
+; @optional(1) = -1
+; @optional(2) = -2
+; @union(0) = 2.5
+; @union(1) = -1
+; @union(2) = -2
+; @union_text() = held
+; @narrow(0) = -7
+; @narrow(1) = 0.5
+; @narrow(2) = 9
+; @large() = 36893488147419103232
+; @is_derived(0) = 1
+; @is_derived(1) = 0
+; @virtual() = 42
+; @first_of_array() = 7
+; @churn(20000) = kept
+module "constant_objects.ts"
+file "constant_objects.ts"
+shape 0 Point { x: f64, name: str, note?: str, count?: i32, small: i8, big: bigint, next: union<0> }
+shape 1 Base vtable 0 { n: i64 }
+shape 2 Derived extends 1 vtable 1 { n: i64, more: f32 }
+shape 3 Pair { left: struct<4>, right: struct<4> }
+shape 4 Leaf { value: ptr }
+union 0 = struct<0> | null
+union 1 = i64 | null | undefined
+union 2 = f64 | str | null | undefined
+union 3 = struct<1> | array<f64>
+union 4 = i8 | f32 | bigint | null
+vtable 0 { m(struct<1>) -> i64 = @base }
+vtable 1 extends 0 { m(struct<2>) -> i64 = @derived }
+constant 0 { struct<0>(f64 2.5, str "caf\u{e9}", absent, 4, -3, bigint -340282366920938463463374607431768211456, member 0 object 0) }
+constant 1 { array<i32>(1, 2, 3) }
+constant 2 { array<str>(str "one", str "two") }
+constant 3 { array<f64>() }
+constant 4 { struct<3>(object 1, object 1), struct<4>(object 1) }
+constant 5 { array<union<1>>(member 0 5, member 1 null, member 2 undefined) }
+constant 6 { array<union<2>>(member 0 f64 2.5, member 2 null, member 3 undefined, member 1 str "held") }
+constant 7 { array<struct<1>>(object 1, object 2), struct<2>(40, f32 0.5), struct<1>(1) }
+constant 8 { array<union<4>>(member 0 -7, member 1 f32 0.5, member 3 null, member 2 bigint 36893488147419103232) }
+constant 9 { array<union<3>>(member 1 object 1), array<f64>(f64 7.0) }
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_bigint_to_string(bigint, i32, i8) -> str safepoint
+
+fn @base(v0: struct<1>) -> i64 span(constant_objects.ts:1:1) {
+block0:
+    v1 = load_field v0, 0
+    return v1
+}
+
+fn @derived(v0: struct<2>) -> i64 span(constant_objects.ts:1:1) {
+block0:
+    v1 = load_field v0, 0
+    v2 = iconst.i64 2
+    v3 = iadd.wrapping v1, v2
+    return v3
+}
+
+fn @field() -> f64 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    v1 = load_field v0, 0
+    return v1
+}
+
+fn @text() -> str span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    v1 = load_field v0, 1
+    return v1
+}
+
+fn @present(v9: i32) -> i1 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    v1 = has_field v0, 3
+    return v1
+}
+
+fn @absent(v9: i32) -> i1 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    v1 = has_field v0, 2
+    return v1
+}
+
+fn @small(v9: i32) -> i8 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    v1 = load_field v0, 4
+    return v1
+}
+
+fn @big() -> str span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    v1 = load_field v0, 5
+    v2 = iconst.i32 10
+    v3 = iconst.i8 0
+    v4 = call_runtime rt_bigint_to_string(v1, v2, v3)
+    return v4
+}
+
+fn @sum() -> i32 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 1
+    v1 = array_len v0
+    v2 = iconst.i64 0
+    v3 = iconst.i32 0
+    jump block1(v2, v3)
+block1(v4: i64, v5: i32):
+    v6 = icmp.slt v4, v1
+    branch v6, block2, block3
+block2:
+    v7 = load_elem v0, v4
+    v8 = iadd.wrapping v5, v7
+    v9 = iconst.i64 1
+    v10 = iadd.wrapping v4, v9
+    jump block1(v10, v8)
+block3:
+    return v5
+}
+
+fn @word(v0: i64) -> str span(constant_objects.ts:1:1) {
+block0:
+    v1 = load_constant 2
+    v2 = load_elem v1, v0
+    return v2
+}
+
+fn @length_of_empty() -> i64 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 3
+    v1 = array_len v0
+    return v1
+}
+
+fn @shared() -> i1 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 4
+    v1 = load_field v0, 0
+    v2 = load_field v0, 1
+    v3 = icmp.eq v1, v2
+    return v3
+}
+
+fn @cycle() -> i1 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    v1 = load_field v0, 6
+    v2 = union_payload v1, 0
+    v3 = icmp.eq v0, v2
+    return v3
+}
+
+fn @same_each_time() -> i1 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 1
+    v1 = load_constant 1
+    v2 = icmp.eq v0, v1
+    return v2
+}
+
+fn @optional(v0: i64) -> i64 span(constant_objects.ts:1:1) {
+block0:
+    v1 = load_constant 5
+    v2 = load_elem v1, v0
+    v3 = union_tag v2
+    v4 = sext.i64 v3
+    switch v4, block1 [0: block2, 1: block3]
+block1:
+    v5 = iconst.i64 -2
+    return v5
+block2:
+    v6 = union_payload v2, 0
+    return v6
+block3:
+    v7 = iconst.i64 -1
+    return v7
+}
+
+fn @union(v0: i64) -> f64 span(constant_objects.ts:1:1) {
+block0:
+    v1 = load_constant 6
+    v2 = load_elem v1, v0
+    v3 = union_tag v2
+    v4 = sext.i64 v3
+    switch v4, block1 [0: block2, 2: block3]
+block1:
+    v5 = fconst.f64 -2.0
+    return v5
+block2:
+    v6 = union_payload v2, 0
+    return v6
+block3:
+    v7 = fconst.f64 -1.0
+    return v7
+}
+
+fn @union_text() -> str span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 6
+    v1 = iconst.i64 3
+    v2 = load_elem v0, v1
+    v3 = union_payload v2, 1
+    return v3
+}
+
+fn @narrow(v0: i64) -> f64 span(constant_objects.ts:1:1) {
+block0:
+    v1 = load_constant 8
+    v2 = load_elem v1, v0
+    v3 = union_tag v2
+    v4 = sext.i64 v3
+    switch v4, block1 [0: block2, 1: block3]
+block1:
+    v5 = fconst.f64 9.0
+    return v5
+block2:
+    v6 = union_payload v2, 0
+    v7 = sitof.f64 v6
+    return v7
+block3:
+    v8 = union_payload v2, 1
+    v9 = fext.f64 v8
+    return v9
+}
+
+fn @large() -> str span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 8
+    v1 = iconst.i64 3
+    v2 = load_elem v0, v1
+    v3 = union_payload v2, 2
+    v4 = iconst.i32 10
+    v5 = iconst.i8 0
+    v6 = call_runtime rt_bigint_to_string(v3, v4, v5)
+    return v6
+}
+
+fn @is_derived(v0: i64) -> i1 span(constant_objects.ts:1:1) {
+block0:
+    v1 = load_constant 7
+    v2 = load_elem v1, v0
+    v3 = instance_of v2, struct<2>
+    return v3
+}
+
+fn @virtual() -> i64 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 7
+    v1 = iconst.i64 0
+    v2 = load_elem v0, v1
+    v3 = call_virtual v2, 0()
+    return v3
+}
+
+fn @first_of_array() -> f64 span(constant_objects.ts:1:1) {
+block0:
+    v0 = load_constant 9
+    v1 = iconst.i64 0
+    v2 = load_elem v0, v1
+    v3 = union_tag v2
+    v4 = sext.i64 v3
+    switch v4, block1 [1: block2]
+block1:
+    v5 = fconst.f64 0.0
+    return v5
+block2:
+    v6 = union_payload v2, 1
+    v7 = load_elem v6, v1
+    return v7
+}
+
+fn @churn(v0: i64) -> str span(constant_objects.ts:1:1) {
+block0:
+    v1 = strconst "kept"
+    v2 = strconst ""
+    v3 = iconst.i8 0
+    v4 = alloc_heap struct<4>
+    v5 = load_constant 2
+    v6 = cast.ptr v5
+    store_field.barrier v4, 0, v6
+    v7 = iconst.i64 0
+    jump block1(v7, v1)
+block1(v8: i64, v9: str):
+    v10 = icmp.slt v8, v0
+    branch v10, block2, block3
+block2:
+    v11 = call_runtime rt_string_concat(v9, v2, v3)
+    v14 = alloc_heap struct<4>
+    v15 = load_field v4, 0
+    store_field.barrier v14, 0, v15
+    v12 = iconst.i64 1
+    v13 = iadd.wrapping v8, v12
+    preempt_check
+    jump block1(v13, v11)
+block3:
+    return v9
+}

@@ -179,6 +179,7 @@ impl<'m> ModuleCx<'m> {
             self.object.define_data(symbol, &description).at(&global.name)?;
             globals.push((id, symbol));
         }
+        let types = TypeFragment::of(self.ir).map_err(|message| CodegenError::new(&*self.ir.name, message))?;
         let mut product = self.object.finish();
         let globals: Vec<_> = globals.into_iter().map(|(id, symbol)| (id, product.data_symbol(symbol))).collect();
         let described = functions.iter().map(|done| FunctionDebug {
@@ -196,7 +197,7 @@ impl<'m> ModuleCx<'m> {
             name: self.ir.name.clone(),
             bytes: bytes.map_err(|error| CodegenError::new(&*self.ir.name, error.to_string()))?,
             lines: LineFragment { files: self.ir.files.clone(), functions },
-            types: TypeFragment::of(self.ir),
+            types,
         })
     }
 }

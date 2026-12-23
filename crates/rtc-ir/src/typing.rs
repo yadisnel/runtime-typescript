@@ -78,6 +78,10 @@ impl<'a> Typing<'a> {
             Op::Strconst(_) => Ok(Type::Str),
             Op::Bigconst(_) => Ok(Type::BigInt),
             Op::Bytesconst(_) => Ok(Type::Ptr),
+            Op::LoadConstant(id) => {
+                let first = self.module.constants.get(*id as usize).and_then(|constant| constant.objects.first());
+                first.map(|object| object.ty.clone()).ok_or_else(|| format!("there is no constant {id}"))
+            }
             Op::Null => Ok(Type::Null),
             Op::Undefined => Ok(Type::Undefined),
             Op::Int { args, .. } => {
@@ -460,7 +464,8 @@ impl<'a> Typing<'a> {
 }
 
 /// The type of an integer constant, whose value must fit in it as a signed number; a boolean is 0 or 1.
-fn constant(ty: &Type, value: i64) -> Typed<Type> {
+/// `ty`, the type of the integer `value`.
+pub(crate) fn constant(ty: &Type, value: i64) -> Typed<Type> {
     let bits = ty.int_bits().ok_or_else(|| format!("{ty} is not an integer type"))?;
     let fits = if bits == 1 { matches!(value, 0 | 1) } else { value >> (bits - 1) == value >> 63 };
     ensure(fits, || format!("{value} does not fit in {ty}"))?;

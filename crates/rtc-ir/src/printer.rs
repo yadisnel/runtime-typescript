@@ -2,6 +2,7 @@
 
 use std::fmt::{Display, Write as _};
 
+use crate::constant::Item;
 use crate::func::{Function, InlinedCall, Local, Module, Param, Shape, Span, Suspends, Vtable};
 use crate::inst::{Edge, Inst, OR_NULL, Op, Value};
 use crate::text::{hex, name, quote};
@@ -87,6 +88,10 @@ pub fn print(module: &Module) -> String {
     }
     for (id, vtable) in module.vtables.iter().enumerate() {
         line(&mut out, format_args!("vtable {id}{}", print_vtable(vtable)));
+    }
+    for (id, constant) in module.constants.iter().enumerate() {
+        let objects = list(&constant.objects, |object| format!("{}({})", object.ty, list(&object.items, print_item)));
+        line(&mut out, format_args!("constant {id} {{ {objects} }}"));
     }
     for (id, global) in module.globals.iter().enumerate() {
         let external = if global.external { "extern " } else { "" };
@@ -184,6 +189,22 @@ fn inside(call: u32) -> String {
     if call == 0 { String::new() } else { format!(" in {call}") }
 }
 
+/// A part of an object of a constant.
+pub(crate) fn print_item(item: &Item) -> String {
+    match item {
+        Item::Absent => "absent".to_owned(),
+        Item::Null => "null".to_owned(),
+        Item::Undefined => "undefined".to_owned(),
+        Item::Int(value) => value.to_string(),
+        Item::F32(bits) => format!("f32 {}", print_float(&Type::F32, u64::from(*bits))),
+        Item::F64(bits) => format!("f64 {}", print_float(&Type::F64, *bits)),
+        Item::Str(text) => format!("str {}", quote(text.code_points())),
+        Item::BigInt(digits) => format!("bigint {digits}"),
+        Item::Object(id) => format!("object {id}"),
+        Item::Member(member, value) => format!("member {member} {}", print_item(value)),
+    }
+}
+
 /// The value of a variable and the fields that lead to it.
 pub(crate) fn print_place(local: &Local) -> String {
     let path = local.path.iter().map(ToString::to_string);
@@ -206,6 +227,7 @@ fn print_op(op: &Op) -> String {
         Op::Strconst(text) => format!("strconst {}", quote(text.code_points())),
         Op::Bigconst(digits) => format!("bigconst {digits}"),
         Op::Bytesconst(bytes) => format!("bytesconst {}", quote(hex(bytes).chars().map(u32::from))),
+        Op::LoadConstant(id) => format!("load_constant {id}"),
         Op::Null => "null".to_owned(),
         Op::Undefined => "undefined".to_owned(),
         Op::Int { op, overflow, unsigned, args } => {

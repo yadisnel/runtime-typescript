@@ -2,7 +2,7 @@
 //! with its tag, or a tag with the words of a payload.
 
 use rtc_analysis::repr::Repr;
-use rtc_codegen_common::layout::{self, BuiltInLayout, PAYLOAD_OFFSET, Part, Scalar, WORD, is_unit};
+use rtc_codegen_common::layout::{self, BuiltInLayout, PAYLOAD_OFFSET, Part, Scalar, WORD, is_unit, optional_tag};
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
 use rtc_ir::{Type, Value};
@@ -12,9 +12,8 @@ use crate::insts::UNDEFINED;
 use crate::object::clif;
 
 /// The tags of an optional value.
-const VALUE: i64 = 0;
-const IS_NULL: i64 = 1;
-const IS_UNDEFINED: i64 = 2;
+const IS_NULL: i64 = optional_tag(&Type::Null) as i64;
+const IS_UNDEFINED: i64 = optional_tag(&Type::Undefined) as i64;
 
 /// The scalars of an optional value that is `null` when `is_null`, a flag of 8 bits, is [`IS_NULL`].
 pub fn null_when(is_null: ir::Value, value: ir::Value) -> Parts {
@@ -23,11 +22,7 @@ pub fn null_when(is_null: ir::Value, value: ir::Value) -> Parts {
 
 /// The tag of an optional value that is a `member`.
 fn tag_of(member: &Type) -> i64 {
-    match member {
-        Type::Null => IS_NULL,
-        Type::Undefined => IS_UNDEFINED,
-        _ => VALUE,
-    }
+    i64::from(optional_tag(member))
 }
 
 /// The name, after `rt.type.`, of the entry with the ids of every promise.

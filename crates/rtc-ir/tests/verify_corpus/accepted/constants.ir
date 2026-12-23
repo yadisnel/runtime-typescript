@@ -1,0 +1,15 @@
+module "m.ts"
+file "m.ts"
+shape 0 Base { x: f64, note?: str }
+shape 1 Derived extends 0 { x: f64, note?: str, all: ptr, next: union<0>, many: struct<2> }
+shape 2 "@iterable.f64" { }
+union 0 = struct<0> | null | undefined
+constant 0 { struct<1>(f64 nan, absent, object 0, member 0 object 0, object 1), array<f64>(f64 -0.0, f64 inf) }
+constant 1 { array<u32>(-1, 0) }
+constant 2 { array<f32>(f32 0.1) }
+
+fn @f() -> struct<1> span(m.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    return v0
+}

@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cfg;
+pub mod constant;
 pub mod func;
 pub mod inst;
 mod lexer;
@@ -17,6 +18,7 @@ pub mod types;
 pub mod typing;
 pub mod verify;
 
+pub use constant::{Constant, ConstantObject, Item};
 pub use func::{
     Block, Declaration, Field, Function, Global, Initializers, InlinedCall, Local, Module, Param, Program,
     RuntimeFunction, Shape, Slot, Span, Suspends, UNKNOWN_ARRAY, Vtable,

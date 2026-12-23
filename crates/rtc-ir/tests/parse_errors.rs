@@ -25,6 +25,8 @@ fn a_module_names_what_is_wrong_in_its_declarations() {
         ("module m\nshape 0 P { x: f64 y: f64 }", "line 2: expected `,`, found `y`"),
         ("module m\nunion 0 = str | text", "line 2: `text` is not a type"),
         ("module m\nglobal 0 @x: struct<1", "line 2: expected `>`, found the end"),
+        ("module m\nconstant 1 { }", "line 2: expected the index 0, found 1"),
+        ("module m\nconstant 0 { array<f64>(1.5) }", "line 2: `1.5` is not a part of a constant"),
         ("module m\ndeclare f() -> i1", "line 2: expected `@`, found `f`"),
         ("module m\ndeclare @f() i1", "line 2: expected `->`, found `i1`"),
         ("module m\nfn @f() -> void span(m.ts:1:1) { }", "line 2: the file `m.ts` is not declared"),

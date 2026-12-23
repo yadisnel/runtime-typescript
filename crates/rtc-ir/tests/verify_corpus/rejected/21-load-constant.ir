@@ -1,0 +1,7 @@
+module "m.ts"
+file "m.ts"
+fn @f() -> void span(m.ts:1:1) {
+block0:
+    v0 = load_constant 0
+    return
+}

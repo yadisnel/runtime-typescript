@@ -1,0 +1,13 @@
+constant 0: it has no objects
+constant 1: struct<7> is not declared
+constant 2: the object 0 is of type str, not a shape or an array
+constant 3: the object 0 has 1 values for 2 fields
+constant 4: the object 0 has a field `x` that is `absent`, not a f64
+constant 5: the object 0 has a field `n` that is `300`, not a i8
+constant 6: the object 0 has an element that is `f64 1.0`, not a union<0>
+constant 6: the object 0 has an element that is `null`, not a f64
+constant 6: the object 0 has an element that is `member 2 null`, not a union<0>
+constant 7: the object 0 has an element that is `object 1`, not a struct<0>
+constant 7: the object 0 has an element that is the object 2, which does not exist
+constant 8: the object 0 has an element that is `5`, not a str
+constant 8: the object 0 has an element that is `bigint 1`, not a str

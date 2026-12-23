@@ -4,6 +4,7 @@
 use rtc_ir::{InlinedCall, Span};
 
 use crate::backend::ObjectFile;
+use crate::constants::ConstantEntry;
 use crate::rt_lines::{FunctionLines, LineFragment, Row};
 use crate::type_tables::{GlobalEntry, TypeEntry, TypeFragment};
 
@@ -124,6 +125,17 @@ impl Writer {
             out.text(&global.name);
             out.list(&global.pointers, |out, at| out.number(*at));
         });
+        self.list(&types.constants, |out, constant| {
+            out.text(&constant.name);
+            out.bytes(&constant.bytes);
+            for places in [&constant.types, &constant.vtables] {
+                out.list(places, |out, (at, key)| {
+                    out.number(*at);
+                    out.text(key);
+                });
+            }
+            out.list(&constant.addresses, |out, (at, target)| out.numbers([*at, *target]));
+        });
     }
 }
 
@@ -198,7 +210,17 @@ impl<'a> Reader<'a> {
             })
         })?;
         let globals = self.list(|from| Some(GlobalEntry { name: from.text()?, pointers: from.list(Self::number)? }))?;
-        Some(TypeFragment { types, globals })
+        let place = |from: &mut Self| Some((from.number()?, from.text()?));
+        let constants = self.list(|from| {
+            Some(ConstantEntry {
+                name: from.text()?,
+                bytes: from.bytes()?.to_vec(),
+                types: from.list(place)?,
+                vtables: from.list(place)?,
+                addresses: from.list(|from| from.numbers().map(|[at, target]| (at, target)))?,
+            })
+        })?;
+        Some(TypeFragment { types, globals, constants })
     }
 }
 
@@ -206,7 +228,7 @@ impl<'a> Reader<'a> {
 mod tests {
     use rtc_ir::{InlinedCall, Span};
 
-    use super::{FunctionLines, GlobalEntry, LineFragment, ObjectFile, Row, TypeEntry, TypeFragment};
+    use super::{ConstantEntry, FunctionLines, GlobalEntry, LineFragment, ObjectFile, Row, TypeEntry, TypeFragment};
 
     fn object() -> ObjectFile {
         let entry = |key: &str, extends: Option<&str>, vtable| TypeEntry {
@@ -230,6 +252,13 @@ mod tests {
             types: TypeFragment {
                 types: vec![entry("A", None, None), entry("B", Some("A"), Some(vec![None, Some("m".to_owned())]))],
                 globals: vec![GlobalEntry { name: "g".to_owned(), pointers: Vec::new() }],
+                constants: vec![ConstantEntry {
+                    name: "c".to_owned(),
+                    bytes: vec![1, 2],
+                    types: vec![(0, "A".to_owned())],
+                    vtables: vec![(8, "A".to_owned())],
+                    addresses: vec![(16, 0)],
+                }],
             },
         }
     }

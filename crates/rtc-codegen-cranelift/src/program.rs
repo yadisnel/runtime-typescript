@@ -2,6 +2,8 @@
 //! initializers and the roots of the module bindings.
 
 use rtc_codegen_common::backend::{CodegenError, CodegenOptions, ObjectFile};
+use rtc_codegen_common::constants::ConstantEntry;
+use rtc_codegen_common::data;
 use rtc_codegen_common::dwarf;
 use rtc_codegen_common::names::symbol;
 use rtc_codegen_common::rt_lines::LineFragment;
@@ -40,6 +42,9 @@ pub(crate) fn compile(
     let mut program = Program { object: object_module(NAME, options)? };
     let globals: Vec<&GlobalEntry> = fragments.iter().flat_map(|fragment| &fragment.globals).collect();
     program.define(&table, initializers, &globals)?;
+    for constant in fragments.iter().flat_map(|fragment| &fragment.constants) {
+        program.constant(&table, constant)?;
+    }
     let mut product = program.object.finish();
     dwarf::add_scripts(&mut product.object);
     let bytes = product.emit().map_err(|error| CodegenError::new(NAME, error.to_string()))?;
@@ -71,6 +76,34 @@ impl Program {
         let id = self.object.declare_data(name, Linkage::Hidden, false, false).at(name)?;
         self.object.define_data(id, description).at(name)?;
         Ok(id)
+    }
+
+    /// The objects of a constant of a module, with their type ids and their addresses.
+    fn constant(&mut self, table: &TypeTable, constant: &ConstantEntry) -> Result<(), CodegenError> {
+        let mut bytes = constant.bytes.clone();
+        for (at, key) in &constant.types {
+            let id = table.id(key).ok_or_else(|| CodegenError::new(NAME, format!("no module has the type {key}")))?;
+            // The type id is the low half of a header.
+            let at = *at as usize;
+            bytes[at..at + size_of::<u32>()].copy_from_slice(&id.to_le_bytes());
+        }
+        let own = self.object.declare_data(&constant.name, Linkage::Hidden, false, false).at(&constant.name)?;
+        let mut description = DataDescription::new();
+        description.define(bytes.into_boxed_slice());
+        description.set_align(data::ALIGN);
+        if !constant.addresses.is_empty() {
+            let start = self.object.declare_data_in_data(own, &mut description);
+            for (at, target) in &constant.addresses {
+                description.write_data_addr(*at, start, i64::from(*target));
+            }
+        }
+        for (at, class) in &constant.vtables {
+            let name = format!("rt.vtable.{class}");
+            let id = self.object.declare_data(&name, Linkage::Hidden, false, false).at(&name)?;
+            let vtable = self.object.declare_data_in_data(id, &mut description);
+            description.write_data_addr(*at, vtable, 0);
+        }
+        self.object.define_data(own, &description).at(&constant.name)
     }
 
     /// The vtable of a class: its id, the vtable of the superclass and its functions.

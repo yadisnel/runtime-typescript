@@ -116,6 +116,16 @@ pub fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::Null | Type::Undefined)
 }
 
+/// The tag of an optional value that is a `member`: 0 when it holds a value.
+#[must_use]
+pub const fn optional_tag(member: &Type) -> u8 {
+    match member {
+        Type::Null => 1,
+        Type::Undefined => 2,
+        _ => 0,
+    }
+}
+
 /// The scalars of a value held as `repr`.
 #[must_use]
 pub fn parts(repr: &Repr) -> Vec<Part> {

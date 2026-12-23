@@ -9,6 +9,7 @@ file "src/sum.ts"
 shape 0 Point { x: f64, "a b"?: str }
 union 0 = str | undefined
 vtable 0 { area(struct<0>) -> f64 = @Point.area, name(struct<0>) -> str = abstract }
+constant 0 { struct<0>(f64 0.5, absent), array<struct<0>>(object 0) }
 global 0 @count: f64
 global 1 extern @other.limit: f64
 declare @other.scale(f64) -> f64
@@ -53,6 +54,10 @@ block4(v12: ptr):
 - An instruction is written `[value =] name operands [unwind block] [js(number)] [span(line:column)]`. Its span is
   written when it differs from the one of the instruction before it, starting from the span of the function. It names
   the file, `span(src/other.ts:4:9)`, when the file is not the one of the function.
+- `constant N` has some objects that refer to one another, the one that `load_constant` gives first. Each one is its
+  type, a shape or an array, and between brackets the value of each field or element: `null`, `undefined`, an integer,
+  `f32 0.5`, `f64 0.5`, `str "a"`, `bigint 12`, `absent` for an optional field that is not present, `object 1` for
+  the object of that place in the constant, and `member 0 …` for the value of a union.
 - A name with characters other than letters, digits and `_ $ . / - + @ #` is written between double quotes. Inside
   quotes, `\"`, `\\`, `\n`, `\r`, `\t` and `\u{…}` are escapes; a lone surrogate is written `\u{d800}`.
 - `fconst` writes the shortest decimal that reads back the same value, `inf`, `-inf` or `nan`; a NaN with other bits is
@@ -62,6 +67,7 @@ block4(v12: ptr):
 | Instruction | Operands |
 | --- | --- |
 | `iconst.i64 5`, `fconst.f64 0.5`, `strconst "a"`, `bigconst 12`, `bytesconst "00ff"` | The value; for `bytesconst`, two hexadecimal digits for each byte |
+| `load_constant 0` | The index of the constant |
 | `iadd.checked.unsigned v1, v2` | Two values |
 | `icmp.slt v1, v2`, `fcmp.lt v1, v2` | Two values; `eq`, `ne`, `slt`, `sle`, `sgt`, `sge`, `ult`, `ule`, `ugt` or `uge`, and `eq`, `ne`, `lt`, `le`, `gt` or `ge` |
 | `sext.i64 v1`, `cast.struct<2> v1` | The type of the result, then the value |

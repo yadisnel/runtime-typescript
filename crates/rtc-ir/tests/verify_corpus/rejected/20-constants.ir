@@ -1,0 +1,14 @@
+module "m.ts"
+file "m.ts"
+shape 0 Point { x: f64, note?: str }
+shape 1 Other { n: i8 }
+union 0 = f64 | null
+constant 0 { }
+constant 1 { struct<7>() }
+constant 2 { str(null) }
+constant 3 { struct<0>(f64 1.0) }
+constant 4 { struct<0>(absent, absent) }
+constant 5 { struct<1>(300) }
+constant 6 { array<union<0>>(f64 1.0, member 0 null, member 2 null, member 1 null) }
+constant 7 { array<struct<0>>(object 1, object 2), struct<1>(1) }
+constant 8 { array<str>(5, str "a", bigint 1) }

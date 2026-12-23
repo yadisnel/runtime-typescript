@@ -123,6 +123,11 @@ fn declarations(module: &Module) -> Vec<VerifyError> {
         let types = item.slots.iter().flat_map(|s| parts(&s.signature)).collect();
         check(format!("vtable {id}"), types, &mut |errors| vtable(module, id, item, errors));
     }
+    for (id, constant) in module.constants.iter().enumerate() {
+        check(format!("constant {id}"), constant.objects.iter().map(|object| &object.ty).collect(), &mut |errors| {
+            constant.check(module).into_iter().for_each(|error| errors.add(error));
+        });
+    }
     for (id, global) in module.globals.iter().enumerate() {
         check(format!("global {id}"), vec![&global.ty], &mut |_| {});
     }

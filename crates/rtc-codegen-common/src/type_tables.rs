@@ -9,6 +9,7 @@ use rt_abi::object::kind::FIRST_PROGRAM;
 use rt_abi::{LIST, UNKNOWN_LIST};
 use rtc_ir::{Module, Op, Type, UNKNOWN_ARRAY};
 
+use crate::constants::ConstantEntry;
 use crate::layout::{BuiltInLayout, ShapeLayout, ValueLayout};
 
 /// Whether `key` is that of a tuple or of an array. The key of a class ends in its fields, also when the class is a
@@ -35,6 +36,8 @@ pub struct TypeFragment {
     pub types: Vec<TypeEntry>,
     /// The module bindings it declares.
     pub globals: Vec<GlobalEntry>,
+    /// The objects that it has made already.
+    pub constants: Vec<ConstantEntry>,
 }
 
 /// A type.
@@ -65,8 +68,11 @@ pub struct GlobalEntry {
 
 impl TypeFragment {
     /// The fragment of `module`.
-    #[must_use]
-    pub fn of(module: &Module) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// A constant of the module that has no bytes.
+    pub fn of(module: &Module) -> Result<Self, String> {
         let shapes = (0..).zip(&module.shapes).map(|(id, shape)| {
             let layout = ShapeLayout::of(module, id);
             let slots = shape.vtable.map(|v| &module.vtables[v as usize].slots);
@@ -99,7 +105,8 @@ impl TypeFragment {
             name: g.name.clone(),
             pointers: ValueLayout::of(module, &g.ty).pointers(0).collect(),
         });
-        Self { types, globals: own.collect() }
+        let constants = (0..).zip(&module.constants).map(|(id, constant)| ConstantEntry::new(module, id, constant));
+        Ok(Self { types, globals: own.collect(), constants: constants.collect::<Result<_, _>>()? })
     }
 }
 
@@ -120,7 +127,8 @@ fn objects(module: &Module) -> Vec<Type> {
         Op::Convert { ty, .. } if module.is_made_by_runtime(ty) => Some(ty.clone()),
         _ => None,
     });
-    made.chain(module.unions.iter().flatten().cloned()).collect()
+    let constant = module.constants.iter().flat_map(|constant| &constant.objects).map(|object| object.ty.clone());
+    made.chain(constant).chain(module.unions.iter().flatten().cloned()).collect()
 }
 
 /// A type with its ids.
@@ -192,6 +200,12 @@ impl TypeTable {
         ids.clone().min().map_or((0, 0), |first| (first, u32::try_from(ids.count()).unwrap_or(u32::MAX)))
     }
 
+    /// The id of the type `key`.
+    #[must_use]
+    pub fn id(&self, key: &str) -> Option<u32> {
+        self.types.get(key).map(|ty| ty.id)
+    }
+
     /// The types, in the order of their keys.
     pub fn types(&self) -> impl Iterator<Item = &NumberedType> {
         self.types.values()
@@ -234,6 +248,7 @@ mod tests {
 
     fn fragment(text: &str) -> TypeFragment {
         TypeFragment::of(&parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module"))
+            .expect("a fragment")
     }
 
     const TREE: &str = "shape 0 A { x: f64 }\nshape 1 C extends 0 { x: f64 }\nshape 2 B extends 0 { x: f64, y: str }\n\

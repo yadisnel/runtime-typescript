@@ -56,6 +56,7 @@ another object type. In a union, an object of no other member belongs to the `It
 | `shape N name` | The fields in the order of 008, inherited fields first, each with its type; `?` marks a field with a presence bit. `extends` names the shape of the superclass and `vtable` the vtable of the class |
 | `union N` | The types of the members, in the order of their text with each shape by its name, `null` and `undefined` last: every module that has the union gives its members the same indices |
 | `vtable N` | The slots in declaration order, each with its signature and the function that fills it, or `abstract`. `extends` names the superclass's vtable, whose slots come first |
+| `constant N` | Objects made before the program runs, in read-only memory and shared by every core (015 FR-006) |
 | `global N` | A module binding and its type, one copy per core; `extern` when another module defines it |
 | `declare` | The signature of a function of another module |
 | `runtime` | The signature of a runtime function (010); `safepoint` when it may allocate and `nothrow` when it never throws |
@@ -96,7 +97,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 
 | Family | Instructions |
 | --- | --- |
-| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `bytesconst`, `null`, `undefined` |
+| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `bytesconst`, `load_constant`, `null`, `undefined` |
 | Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are; `iadd.or_null`, `isub.or_null` and `imul.or_null` give a union of the type and `null`, which is `null` when the result does not fit |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`, `rotl`, `popcnt`, `clz`, `ctz`, `bswap`; the count of a shift or of a rotation is taken modulo the width |
@@ -170,7 +171,8 @@ path without errors runs no test of how it got to the `finally` (005 FR-006).
 
 ## What the verifier checks
 
-- Every shape, union, vtable, global and function named exists, and the vtable of a subclass starts with the slots of
+- The objects of a constant have a value of its type for each field that is not optional and for each element.
+- Every shape, union, vtable, constant, global and function named exists, and the vtable of a subclass starts with the slots of
   its superclass.
 - Every block is reachable, ends in its only terminator, and no edge goes to the entry block.
 - Every value is defined once, and its definition dominates its uses.
