@@ -4,7 +4,7 @@
 use rtc_analysis::compat::may_be_list;
 use rtc_analysis::layout::Absence;
 use rtc_ir::inst::IntCond;
-use rtc_ir::{Type, Value};
+use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 
@@ -24,17 +24,49 @@ fn is_member(name: &str) -> bool {
 
 impl FunctionCx<'_, '_> {
     /// `list`, an array or a tuple, as an object of no known type.
-    pub fn as_object(&mut self, list: Value) -> Value {
+    pub fn as_object(&mut self, list: Value, span: Span) -> Lower<Value> {
         self.cx.shared.views.borrow_mut().make(LISTS);
-        self.cast(list, &Type::Ptr)
+        if self.cx.program().has_called_lists() && matches!(self.body.type_of(list), Type::Array(_)) {
+            // The call of its member takes it for an array of `unknown`.
+            let unknowns = Type::array(self.cx.unknown());
+            if self.ty(list) != unknowns {
+                self.shown_array(list, &unknowns, span)?;
+            }
+        }
+        Ok(self.cast(list, &Type::Ptr))
+    }
+
+    /// `object`, a list, as the array of `unknown` that it is shown as, for the call of a member or a write of
+    /// its length. A tuple is no array: a member that only reads gets its elements, and one that changes them throws `ERR_BAD_CAST` (JD-054).
+    pub fn listed(&mut self, object: Value, is_change: bool) -> Value {
+        let unknown = self.cx.unknown();
+        let element = self.cx.identity(&unknown);
+        let (array, tuple) = (self.body.block(), self.body.block());
+        let is_array = self.body.emit(Op::ArrayOf { object, element }, Type::I1);
+        self.body.branch(is_array, array, tuple);
+        self.body.go_to(tuple);
+        if is_change {
+            self.is_no("array");
+            self.body.go_to(array);
+            return self.cast(object, &Type::array(unknown));
+        }
+        let (join, out) = self.join(Type::array(unknown.clone()));
+        let copy = self.unknown_list(object);
+        self.body.jump_with(join, copy);
+        self.body.go_to(array);
+        let shown = self.cast(object, &Type::array(unknown));
+        self.body.jump_with(join, shown);
+        self.body.go_to(join);
+        out
     }
 
     /// Whether `object`, of one of the types `receivers`, may be an array or a tuple.
     pub fn may_be_list(&self, object: Value, receivers: &[TypeId]) -> bool {
-        let types = self.cx.shared.types.borrow();
-        *self.body.type_of(object) == Type::Ptr
-            && !self.no_lists.contains(&object)
-            && receivers.iter().any(|ty| may_be_list(&types, *ty, is_member))
+        if *self.body.type_of(object) != Type::Ptr || self.no_lists.contains(&object) {
+            return false;
+        }
+        let (mut types, mut lists) = (self.cx.shared.types.borrow_mut(), self.cx.shared.lists.borrow_mut());
+        receivers.iter().any(|ty| may_be_list(&types, *ty, is_member) && lists.admitted(&mut types, *ty))
     }
 
     /// Whether `object` may be a list whose length the property `name` is. Any other member of a list has no rule.
@@ -59,14 +91,43 @@ impl FunctionCx<'_, '_> {
         list: impl FnOnce(&mut Self, Value) -> Lower<Value>,
         known: impl FnOnce(&mut Self) -> Lower<Value>,
     ) -> Lower<Value> {
+        let with_copy = |f: &mut Self, object| {
+            let elements = f.unknown_list(object);
+            list(f, elements)
+        };
+        self.if_list_or(object, (result, span), with_copy, known)
+    }
+
+    /// The same with `list` given the object itself.
+    pub fn if_list_or(
+        &mut self,
+        object: Value,
+        (result, span): (&Type, Span),
+        list: impl FnOnce(&mut Self, Value) -> Lower<Value>,
+        known: impl FnOnce(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let converted = |f: &mut Self| {
+            let value = list(f, object)?;
+            f.convert(value, result, span)
+        };
+        self.when_list(object, result, converted, known)
+    }
+
+    /// The value, of type `result`, that `list` makes when `object` is a list, and that `known` makes for any other
+    /// object.
+    pub fn when_list(
+        &mut self,
+        object: Value,
+        result: &Type,
+        list: impl FnOnce(&mut Self) -> Lower<Value>,
+        known: impl FnOnce(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
         let (join, out) = self.join(result.clone());
         let (inside, other) = (self.body.block(), self.body.block());
         let is_list = self.is_list_object(object);
         self.body.branch(is_list, inside, other);
         self.body.go_to(inside);
-        let elements = self.unknown_list(object);
-        let value = list(self, elements)?;
-        let value = self.convert(value, result, span)?;
+        let value = list(self)?;
         self.body.jump_with(join, value);
         self.body.go_to(other);
         let is_first = self.no_lists.insert(object);

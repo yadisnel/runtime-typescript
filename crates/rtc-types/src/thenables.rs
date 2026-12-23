@@ -88,6 +88,11 @@ impl Checker {
         awaited
     }
 
+    /// Whether `ty` has a `then` method that gives a value to its first callback.
+    pub(crate) fn is_thenable(&mut self, ty: TypeId) -> bool {
+        matches!(self.then_of(ty), Then::Gives(_))
+    }
+
     fn then_of(&mut self, ty: TypeId) -> Then {
         let expanded = self.types.expand(ty);
         if !matches!(self.types.get(expanded), Type::Object { .. }) {

@@ -71,7 +71,10 @@ class Text implements Part {
 }
 
 class Value implements Part {
-  constructor(private readonly path: readonly string[], private readonly filters: readonly Filter[]) {}
+  constructor(
+    private readonly path: readonly string[],
+    private readonly filters: readonly Filter[],
+  ) {}
 
   writeTo(out: StringBuilder, scope: Scope): void {
     const value = scope.find(this.path);

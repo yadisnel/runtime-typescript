@@ -1,6 +1,7 @@
 //! The entry points as compiled code calls them (010 T014 to T017): `values.rs` has those that make and read values, and
 //! `exceptions.rs` those that throw, through frames that Miri, which runs no assembly, does not have.
 
+mod bytes;
 #[path = "../common/mod.rs"]
 mod common;
 #[cfg(not(miri))]
@@ -14,4 +15,5 @@ mod numbers;
 mod regexes;
 mod settled;
 mod strings;
+mod symbol_values;
 mod values;

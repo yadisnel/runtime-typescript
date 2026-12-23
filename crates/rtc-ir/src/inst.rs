@@ -526,12 +526,16 @@ pub enum Op {
         /// The type of its value.
         ty: Type,
     },
-    /// Whether a promise was made as a `promise <value>`: a place may show it as one of a wider value.
+    /// The promise of the `async` function, which its return settles. [`Op::Suspend`] and this one are only in a
+    /// function that waits.
+    PromiseOwn,
+    /// Whether a promise was made as a `promise <value>`: a place may show it as one of a wider value. Without `value`,
+    /// whether an object that a place shows as a promise is one.
     PromiseOf {
         /// The promise.
         promise: Value,
         /// The text of the type of its value, the one of [`Module::identity`](crate::Module::identity).
-        value: String,
+        value: Option<String>,
     },
     /// Whether an object is an array of `element`: a place may show it as an array of a wider element, or as an object.
     ArrayOf {

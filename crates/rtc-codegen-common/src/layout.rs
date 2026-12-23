@@ -98,9 +98,14 @@ pub fn repr(module: &Module, ty: &Type) -> Option<Repr> {
             let (units, values): (Vec<&Type>, Vec<&Type>) = members.iter().partition(|m| is_unit(m));
             Repr::of_members(values.iter().filter_map(|m| repr(module, m)).collect(), !units.is_empty())
         }
-        Type::Null | Type::Undefined | Type::Ptr | Type::Str | Type::Struct(_) | Type::Array(_) | Type::Promise(_) => {
-            Repr::Pointer
-        }
+        Type::Null
+        | Type::Undefined
+        | Type::Ptr
+        | Type::Str
+        | Type::Symbol
+        | Type::Struct(_)
+        | Type::Array(_)
+        | Type::Promise(_) => Repr::Pointer,
     })
 }
 

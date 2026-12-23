@@ -73,7 +73,7 @@ impl Checker {
             _ => None,
         });
         let declarators: Vec<&rtc_swc::ast::VarDeclarator> = keys.flatten().collect();
-        let pending = declarators.iter().copied().filter_map(crate::enum_constants::key_of_const).collect();
+        let pending = declarators.iter().filter_map(|declarator| self.key_of_const(declarator)).collect();
         let consts = declarators.into_iter().filter_map(crate::enum_constants::constant_of).collect();
         let outer = std::mem::replace(&mut self.declared.pending_keys, pending);
         let outer_consts = std::mem::replace(&mut self.declared.pending_consts, consts);
@@ -126,6 +126,7 @@ impl Checker {
         self.check_unfit_arguments(waiting);
         let settled = first..self.diagnostics.len();
         self.building_types = building;
+        self.bound_met();
         self.check_circular_aliases(items);
         for item in items {
             match item {
@@ -236,6 +237,7 @@ impl Checker {
         build(self);
         self.diagnostics.truncate(reported);
         self.building_types = building;
+        self.bound_met();
     }
 
     /// The type parameters and the span of the name of a declaration whose references stay instances until something
@@ -893,9 +895,7 @@ impl Checker {
         let rest = &context.params[rest_index];
         let expanded = self.types.expand(rest.ty);
         let ty = match self.types.get(expanded).clone() {
-            Type::Tuple { elements, shape, .. } => shape
-                .position(elements.len(), index - rest_index)
-                .map_or(well_known::UNDEFINED, |position| elements[position]),
+            Type::Tuple { elements, shape, .. } => elements[shape.position(elements.len(), index - rest_index)?],
             _ => self.element_of(rest.ty),
         };
         Some(Parameter { ty, optional: true, rest: false, ..rest.clone() })

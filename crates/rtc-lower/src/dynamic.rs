@@ -32,7 +32,7 @@ pub(crate) const OF_EVERY_OBJECT: [&str; 12] = [
     "__proto__",
 ];
 /// The members that every array has besides its elements (ECMA-262 §23.1.3).
-pub(crate) const OF_EVERY_ARRAY: [&str; 38] = [
+pub(crate) const OF_EVERY_ARRAY: [&str; 40] = [
     "length",
     "at",
     "concat",
@@ -71,12 +71,16 @@ pub(crate) const OF_EVERY_ARRAY: [&str; 38] = [
     "values",
     "with",
     "toLocaleString",
+    "[Symbol.iterator]",
+    "[Symbol.unscopables]",
 ];
 
 /// The key on the left of `in`.
 enum Key {
     /// One that the program writes.
     Written(String),
+    /// A symbol, by the name of its members.
+    Symbol(String),
     /// The text of any other.
     Text(Value),
 }
@@ -197,6 +201,42 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The property `key` of `object` as a `ty` when `JSON.parse` made it, `undefined` when it has none, and what `known`
+    /// gives for any other object.
+    pub fn dynamic_or(
+        &mut self,
+        object: Value,
+        key: Value,
+        (ty, span): (&Type, Span),
+        known: impl FnOnce(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let (join, out) = self.join(ty.clone());
+        let (made, other) = (self.body.block(), self.body.block());
+        let (held, missing) = (self.body.block(), self.body.block());
+        let at = self.dynamic_place(object, key);
+        let not_dynamic = self.int(Type::I64, NOT_DYNAMIC);
+        let is_other = self.compare(IntCond::Eq, at, not_dynamic);
+        self.body.branch(is_other, other, made);
+        self.body.go_to(made);
+        let zero = self.int(Type::I64, 0);
+        let is_held = self.compare(IntCond::Sge, at, zero);
+        self.body.branch(is_held, held, missing);
+        self.body.go_to(held);
+        let (values, unknown) = (self.dynamic_values(object), self.cx.unknown());
+        let value = self.element(values, at, &unknown);
+        let value = self.fitted_back(value, ty, span)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(missing);
+        let undefined = self.undefined();
+        let undefined = self.convert(undefined, ty, span)?;
+        self.body.jump_with(join, undefined);
+        self.body.go_to(other);
+        let value = known(self)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
     /// Returns the property `key` of `object` when `JSON.parse` made it, as an `unknown`. The code goes on for any other.
     pub fn return_dynamic(&mut self, object: Value, key: Value, span: Span) -> Lower<()> {
         let (made, other) = (self.body.block(), self.body.block());
@@ -238,9 +278,13 @@ impl FunctionCx<'_, '_> {
     pub fn has_property(&mut self, bin: &BinExpr) -> Lower<Value> {
         let key = match &*bin.left {
             Expr::Lit(Lit::Str(name)) => Key::Written(name.value.to_string_lossy().into_owned()),
+            left if let Some(name) = self.cx.shared.model.symbol_key(self.cx.file, left) => Key::Symbol(name),
             left => {
                 let types = [self.checked(left)?];
                 let value = self.expr(left)?;
+                if self.cx.members(&self.ty(value)).contains(&Type::Symbol) {
+                    return self.fail(left.span(), "a symbol that only runs tell on the left of `in`");
+                }
                 Key::Text(self.text_of(value, &types, REGION_HEAP, left.span())?)
             }
         };
@@ -268,9 +312,21 @@ impl FunctionCx<'_, '_> {
         }
     }
 
+    /// The text of `key`; none for a symbol.
+    fn text_of_key(&mut self, key: &Key) -> Option<Value> {
+        match key {
+            Key::Written(name) => Some(self.string(name)),
+            Key::Text(text) => Some(*text),
+            Key::Symbol(_) => None,
+        }
+    }
+
     /// Whether `key` is `name`; none when the program writes another one.
     fn is_named_key(&mut self, key: &Key, name: &str) -> Option<Value> {
+        let is_symbol = self.cx.program().is_symbol_key(name);
         match key {
+            Key::Symbol(written) => (is_symbol && written == name).then(|| self.boolean(true)),
+            _ if is_symbol => None,
             Key::Written(written) => (written == name).then(|| self.boolean(true)),
             Key::Text(text) => {
                 let name = self.string(name);
@@ -297,9 +353,11 @@ impl FunctionCx<'_, '_> {
         let (join, out) = self.join(Type::I1);
         self.known_keys(key, &OF_EVERY_ARRAY, join);
         self.known_keys(key, &OF_EVERY_OBJECT, join);
-        let text = match key {
-            Key::Written(name) => self.string(name),
-            Key::Text(text) => *text,
+        let Some(text) = self.text_of_key(key) else {
+            let none = self.boolean(false);
+            self.body.jump_with(join, none);
+            self.body.go_to(join);
+            return Ok(out);
         };
         // An index is the text of a whole number below the length.
         let number = self.number_of(text, &[], span)?;
@@ -317,11 +375,9 @@ impl FunctionCx<'_, '_> {
     fn object_has_key(&mut self, object: Value, key: &Key, of: (&[TypeId], Span)) -> Lower<Value> {
         let (join, out) = self.join(Type::I1);
         self.known_keys(key, &OF_EVERY_OBJECT, join);
-        if self.may_be_dynamic(object, of.0) {
-            let text = match key {
-                Key::Written(name) => self.string(name),
-                Key::Text(text) => *text,
-            };
+        if self.may_be_dynamic(object, of.0)
+            && let Some(text) = self.text_of_key(key)
+        {
             let at = self.dynamic_place(object, text);
             let (made, other) = (self.body.block(), self.body.block());
             let (zero, not_dynamic) = (self.int(Type::I64, 0), self.int(Type::I64, NOT_DYNAMIC));

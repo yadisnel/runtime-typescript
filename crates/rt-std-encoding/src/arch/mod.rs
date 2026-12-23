@@ -21,7 +21,7 @@ pub(crate) struct Platform(Kind);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
-    #[cfg(any(test, not(target_arch = "aarch64")))]
+    #[cfg(any(test, miri, not(target_arch = "aarch64")))]
     Portable,
     #[cfg(target_arch = "x86_64")]
     Sse41,
@@ -35,7 +35,7 @@ enum Kind {
 macro_rules! dispatch {
     ($self:ident, $avx2:ident, $name:ident($($argument:ident),*)) => {
         match $self.0 {
-            #[cfg(any(test, not(target_arch = "aarch64")))]
+            #[cfg(any(test, miri, not(target_arch = "aarch64")))]
             Kind::Portable => 0,
             // SAFETY: only `detect` makes this value, after checking that the processor has SSE4.1.
             #[cfg(target_arch = "x86_64")]
@@ -53,6 +53,15 @@ macro_rules! dispatch {
 impl Platform {
     /// The fastest code for this processor.
     pub fn detect() -> Self {
+        // Miri does not have every vector instruction.
+        #[cfg(miri)]
+        return Self(Kind::Portable);
+        #[cfg(not(miri))]
+        Self::of_processor()
+    }
+
+    #[cfg(not(miri))]
+    fn of_processor() -> Self {
         #[cfg(target_arch = "x86_64")]
         if std::arch::is_x86_feature_detected!("sse4.1") {
             return Self(if std::arch::is_x86_feature_detected!("avx2") { Kind::Avx2 } else { Kind::Sse41 });

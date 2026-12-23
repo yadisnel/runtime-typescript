@@ -8,7 +8,7 @@ use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{Expr, SuperPropExpr};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Signature as CheckedSignature, TypeId};
 
 use crate::calls::Arguments;
 use crate::class_env::ClassRef;
@@ -16,6 +16,7 @@ use crate::classes::{Callable, Member};
 use crate::context::{FunctionCx, Lower};
 use crate::instances::ClassKey;
 use crate::integers::is_number;
+use crate::iterators::ITERATOR;
 use crate::ssa::index;
 use crate::statics::uses_this;
 
@@ -24,7 +25,7 @@ use crate::statics::uses_this;
 #[derive(Clone, Debug)]
 pub(crate) struct Holders {
     pub classes: Vec<ClassKey>,
-    others: bool,
+    pub others: bool,
 }
 
 impl FunctionCx<'_, '_> {
@@ -42,9 +43,12 @@ impl FunctionCx<'_, '_> {
             let classes = below.iter().copied().filter(|key| !extends(*key, &below)).collect();
             return Holders { classes, others: true };
         }
+        // A list has no class, and an `Iterable` never gets one without its view.
+        let is_list = member.name != ITERATOR && self.may_be_list(object, receivers);
+        let is_classless = is_list || self.may_be_dynamic(object, receivers);
         let types = self.cx.shared.types.borrow();
         let admitted: Vec<_> = receivers.iter().map(|r| admits(&types, *r)).collect();
-        let (mut classes, mut others) = (Vec::new(), self.may_be_dynamic(object, receivers));
+        let (mut classes, mut others) = (Vec::new(), is_classless);
         for (id, shape) in self.cx.shapes().shapes.iter().enumerate() {
             if !admitted.iter().any(|a| a.object(&types, &shape.properties)) {
                 continue;
@@ -290,10 +294,7 @@ impl FunctionCx<'_, '_> {
         ready: impl Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         let span = arguments.span;
-        let ty = match self.cx.program().union_signature(self.cx.file, span) {
-            Some(ty) => ty,
-            None => self.checked(callee)?,
-        };
+        let ty = self.type_of_method((receivers, name), callee, span)?;
         let Some(ty) = self.cx.callable(ty) else { return self.fail(callee.span(), "a call of this value") };
         let given = self.cx.given(span);
         let ty = self.cx.called_with(ty, &given, span);
@@ -319,8 +320,8 @@ impl FunctionCx<'_, '_> {
         };
         let rest = self.cx.has_rest(ty);
         let values = self.args(arguments, rest, &signature.params)?;
-        let from_callee = if given.is_empty() { self.cx.called_params(callee) } else { Vec::new() };
-        let member = Member { args: &given, called: &from_callee, ..Member::method(name) };
+        let through = self.cx.chosen(callee, span);
+        let member = Member { args: &given, called: through.as_ref(), ..Member::method(name) };
         self.by_class(
             object,
             holders,
@@ -339,23 +340,38 @@ impl FunctionCx<'_, '_> {
         )
     }
 
-    /// The name `super.name` writes.
-    fn super_name(&self, prop: &SuperPropExpr) -> Lower<String> {
-        rtc_analysis::model::super_name(&prop.prop).map_or_else(|| self.fail(prop.span, "a computed member"), Ok)
+    /// The type of the member `name` of the types `receivers` in the call of `callee` at `span`: its own when it is one,
+    /// although the call may also be of a value of the library, and else the signature that answers for all of them.
+    fn type_of_method(&self, (receivers, name): (&[TypeId], &str), callee: &Expr, span: Span) -> Lower<TypeId> {
+        let Some(joined) = self.cx.program().union_signature(self.cx.file, span) else { return self.checked(callee) };
+        let mut own = self.cx.properties(receivers, name).into_iter().map(|property| property.ty);
+        let first = own.next().filter(|first| own.all(|ty| ty == *first));
+        Ok(first.unwrap_or(joined))
     }
 
-    /// `super.name(…)`: the method of the superclass, whatever the class of the object is.
-    pub fn call_super(&mut self, (prop, callee): (&SuperPropExpr, &Expr), arguments: &Arguments<'_>) -> Lower<Value> {
+    /// The name `super.name` writes.
+    fn super_name(&self, prop: &SuperPropExpr) -> Lower<String> {
+        let name = self.cx.shared.model.super_name(self.cx.file, &prop.prop);
+        name.map_or_else(|| self.fail(prop.span, "a computed member"), Ok)
+    }
+
+    /// `super.name(…)` through the signature `called`: the method of the superclass, whatever the class of the object is.
+    pub fn call_super(
+        &mut self,
+        prop: &SuperPropExpr,
+        called: Option<&CheckedSignature>,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
         let name = self.super_name(prop)?;
         let (base, is_static) = self.super_class(prop.span)?;
         if is_static {
             let this = self.static_this(base);
-            let value = self.call_static(this, base.class, &name, arguments)?;
+            let member = Member { called, ..Member::method(&name) };
+            let value = self.call_static(this, base.class, member, arguments)?;
             return value.map_or_else(|| self.fail(prop.span, "a call of this value"), Ok);
         }
         let types = self.cx.given(arguments.span);
-        let from_callee = if types.is_empty() { self.cx.called_params(callee) } else { Vec::new() };
-        let member = Member { args: &types, called: &from_callee, ..Member::method(&name) };
+        let member = Member { args: &types, called, ..Member::method(&name) };
         let method = self.super_function(member, prop.span)?;
         let Some((method, this)) = method else { return self.fail(prop.span, "a call of this value") };
         let args = self.args(arguments, method.rest, method.own_params())?;

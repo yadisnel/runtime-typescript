@@ -73,8 +73,9 @@ impl Checker {
             if indexed.iter().all(|property| property.name != index) {
                 continue;
             }
-            let covers =
-                |property: &&Property| !numeric || property.name == index || property.name.parse::<f64>().is_ok();
+            let covers = |property: &&Property| {
+                !numeric || property.name == index || crate::enum_constants::is_number_name(&property.name)
+            };
             let named = properties.iter().filter(|property| !is_index_key(&property.name));
             let values: Vec<TypeId> = named.chain(indexed).filter(covers).map(|property| property.ty).collect();
             let ty = self.types.union(&values);

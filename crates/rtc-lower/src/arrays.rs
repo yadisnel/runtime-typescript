@@ -180,7 +180,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `at`, a `number`, as an integer, and whether it is one.
-    fn exact_index(&mut self, at: Value) -> (Value, Value) {
+    pub fn exact_index(&mut self, at: Value) -> (Value, Value) {
         let int = self.whole(at);
         let back = self.as_number(int);
         (int, self.float(FloatCond::Eq, back, at))

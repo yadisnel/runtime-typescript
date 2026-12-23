@@ -70,7 +70,8 @@ impl Checker {
         found
     }
 
-    /// What an array, a tuple, a string or an object with an index signature of numbers has at `index`.
+    /// What an array, a tuple, a string or an object that names its places, or has an index signature of numbers, has at
+    /// `index`.
     pub(crate) fn expected_element(&self, ty: TypeId, index: usize) -> Option<TypeId> {
         match self.types.get(ty) {
             Type::Array { element, .. } => Some(*element),
@@ -79,7 +80,7 @@ impl Checker {
                 elements[..elements.len() - usize::from(shape.rest)].get(index).copied()
             }
             Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
-            _ => self.own_property(ty, NUMBER_INDEX_KEY),
+            _ => self.own_property(ty, &index.to_string()).or_else(|| self.own_property(ty, NUMBER_INDEX_KEY)),
         }
     }
 
@@ -115,8 +116,15 @@ impl Checker {
         let given: Option<Vec<TypeId>> = members.iter().map(|m| self.property(*m, name)).collect();
         match given {
             Some(types) => Some(self.types.union(&types)),
-            None => self.property(closest, name),
+            None => self.property(closest, name).or_else(|| self.asked_of(closest, name)),
         }
+    }
+
+    /// What the object type `ty` asks of property `name`, through an index signature when it does not name it.
+    fn asked_of(&mut self, ty: TypeId, name: &str) -> Option<TypeId> {
+        let ty = self.types.expand(ty);
+        let Type::Object { properties, .. } = self.types.get(ty) else { return None };
+        crate::check_expr::wanted_property(properties, name).map(|property| property.ty)
     }
 
     /// The member of a union a value is most like, whose parts explain the error: for an object literal the first that
@@ -153,7 +161,7 @@ impl Checker {
     }
 
     /// The one array type of a union whose other members no array fits.
-    fn only_array(&mut self, members: &[TypeId]) -> Option<TypeId> {
+    pub(crate) fn only_array(&mut self, members: &[TypeId]) -> Option<TypeId> {
         let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
         let (arrays, others): (Vec<TypeId>, Vec<TypeId>) = expanded.into_iter().partition(|m| self.is_array_like(*m));
         let never_array = |m: &TypeId| match self.types.get(*m) {
@@ -388,7 +396,7 @@ impl Checker {
             let everywhere: Option<Vec<TypeId>> = members.iter().map(|m| self.own_property(*m, &name)).collect();
             let wanted = match everywhere {
                 Some(types) => Some(self.types.union(&types)),
-                None => self.own_property(closest, &name),
+                None => self.asked_of(closest, &name),
             };
             let (Some(wanted), Some(own)) = (wanted, self.own_property(ty, &name)) else { continue };
             if self.assignable(own, wanted) {
