@@ -59,7 +59,9 @@ parts of a form are read in `rt-std-web`, and wait for `FormData` (021) to reach
 of the other errors, as a page or as a problem document (005 FR-016).
 
 `parseCookie` and `serializeCookie` read and write cookies, and the class `Cookies` has those of a request with those that
-its answer sets (033 FR-010). A program that gave a `Headers` to `HttpError` did not compile: the class of the module and
+its answer sets (033 FR-010). The `fetch` of a program gets a `Ctx` after the request, with its URL, its cookies and
+the functions that make an answer. What `ctx.header` and the cookies add goes to the client without changing the
+`Response`, which the program may give to other requests. `Ctx.of` makes one for a test without a server. A program that gave a `Headers` to `HttpError` did not compile: the class of the module and
 the one of the web standards were two types.
 
 `rt build --timings` also prints the time of the link. The programs of the micro-benchmarks (`bench/micro/`), the scenario

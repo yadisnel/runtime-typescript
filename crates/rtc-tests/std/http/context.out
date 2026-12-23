@@ -1,0 +1,19 @@
+POST /shop/item 7,8 true
+one 2 1 true
+200 [content-type=application/json] {"id":7,"tags":["a"]}
+201 [content-type=application/problem+json] [1]
+200 [content-type=text/plain; charset=utf-8] ñ
+202 [content-type=text/html; charset=utf-8|x-a=1] <p>
+302 [location=https://a.example/other%20page?q=%C3%B1] 
+308 [location=https://b.example/] 
+404 [content-type=text/plain; charset=utf-8] Not Found
+204 [] 
+418 [content-type=text/plain; charset=utf-8] tea
+TypeError
+TypeError
+RangeError
+TypeError
+content-type: text/markdown
+set-cookie: id=2; Path=/; HttpOnly; Secure; SameSite=Lax
+vary: Cookie, Accept, Origin
+content-type,vary

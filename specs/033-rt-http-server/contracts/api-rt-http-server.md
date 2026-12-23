@@ -66,6 +66,15 @@ private constructor();
 
 Behaviour as described; errors carry the stable codes of this specification.
 
+### `Ctx.of`
+
+```ts
+static of<P extends object>(req: Request, params: P): Ctx<P>;
+```
+
+The context of a request that no server has received, with which a test calls a handler. The server makes the one of each
+request that it gives to the program.
+
 ### `Ctx.prototype.req`
 
 ```ts
@@ -248,7 +257,17 @@ Sent with `sendfile` (002), with `ETag`, `Last-Modified` and range support.
 header(name: string, value: string): void;
 ```
 
-Adds a header to the eventual response.
+Adds a header to the answer of the request, whatever `Response` the handler gives. A `Content-Type` takes the place of the
+one of the response.
+
+### `Ctx.prototype.answered`
+
+```ts
+answered(response: Response): Headers;
+```
+
+The headers that the client gets with `response`: its own, those of `header` and the cookies. `response` does not change,
+so a handler may answer many requests with the same one.
 
 ### `Ctx.prototype.waitUntil`
 
