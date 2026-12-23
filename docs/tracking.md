@@ -32,6 +32,44 @@ A loop that concatenates 10 bytes 7,150 times ended in `ERR_OUT_OF_MEMORY` in th
 at fault: those strings are in the arena, which is freed when the request ends, and their copies add up to 255 MiB of the
 256 MiB that the harness gives.
 
+## 23-12-2026: interfaces over arrays, and functions as an `object` (009, 003, 007)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None |
+| Tests | `array-interfaces` and `functions-as-objects` in `crates/rtc-tests/std/` print what Node prints; `strict::array-property` has its cases in `crates/rtc-types/tests/strict.rs`, `strict/rejected/` and `catalogue/` |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+`interface Row extends Array<string> {}` is the array type itself once the checker ends. One that adds a property is
+`strict::array-property`, because a value of it could only be made with a cast.
+
+### Defects found and fixed in the cycle
+
+- A write at an index of such an interface, its methods and its elements did not compile.
+- A function given where `object` is asked for did not compile. An `object` is now a union of an object and a function
+  in the IR. What the library keeps for itself, the bytes of a buffer and the weak cells, has the type `Handle` and stays
+  one pointer.
+- The lowering read past the fields of a shape when an object of the frame and one of another shape met in a union.
+
+## 23-12-2026: weak references (019, 011, 010)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T013 and T014, 011 T022, 010 T035 |
+| Tests | `crates/rt-gc/tests/weak.rs` and weak cells in the random model of `tests/model.rs`; `entry_points/weak.rs` in `rt-abi`; `weak-collections` and `weak-references` in `crates/rtc-tests/std/` print what Node prints; `27-weak-references` in `escape-soundness` |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+A symbol is a key as an object is. The mark settles the cells in one pass, by a table of the
+cells that wait for each key, which it looks at again each time it reads an object, so a chain of keys and values costs
+the same in any order.
+
+### Defects found and fixed in the cycle
+
+- `const done: () => void = resolve` was an error, although a call may leave out the last parameters that take `void`
+  (007).
+- `new Map<Key, string>([[a, "x"], [b, "y"]])` did not compile when the keys were of several kinds: each pair kept a
+  type of its own instead of the one of the iterable (009).
+
 ## 23-12-2026: modules that import each other and reads by index of an `ArrayLike` (007, 009)
 
 | Item | Result |

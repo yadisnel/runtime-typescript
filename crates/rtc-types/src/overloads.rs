@@ -78,7 +78,9 @@ impl Checker {
         let candidates: Vec<(usize, &Signature)> = calls
             .iter()
             .enumerate()
-            .filter(|(_, s)| args.len() >= self.least_arguments(s) && s.max_args().is_none_or(|max| args.len() <= max))
+            .filter(|(_, s)| {
+                args.len() >= self.types.least_arguments(s) && s.max_args().is_none_or(|max| args.len() <= max)
+            })
             .filter(|(_, s)| type_args.is_empty() || takes(self, s))
             .collect();
         if let [(index, only)] = candidates.as_slice() {

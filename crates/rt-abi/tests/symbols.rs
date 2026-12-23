@@ -14,7 +14,7 @@ fn read(path: &str) -> String {
 
 /// The headings of the contract that name a function.
 fn contract() -> BTreeSet<String> {
-    let files = ["api-rt-abi.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md"];
+    let files = ["api-rt-abi.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md", "api-weak-cells.md"];
     let text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
@@ -266,11 +266,16 @@ fn linked_keys() -> [EntryPoint; 7] {
     )
 }
 
+fn linked_cells() -> [EntryPoint; 3] {
+    linked!(rt_weak_deref, rt_weak_new, rt_weak_value)
+}
+
 #[test]
 fn compiled_code_links_with_each_name() {
     let values =
         [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
-    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_keys(), &linked_regexes(), &values].concat();
+    let groups = [&linked_functions()[..], &linked_failures(), &linked_keys(), &linked_regexes(), &linked_cells()];
+    let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

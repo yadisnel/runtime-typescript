@@ -26,6 +26,7 @@
 | Dynamic object, of any keys | header (8), array of strings with the keys, array of `unknown` with their values, table of places or null while it has 8 keys or fewer | 32, 8 |
 | Table of places | header (8), number of slots u32, a power of two, 4 bytes of padding, then a u32 per slot: 0, or the place of a key plus one | 16 + 4 × slots, 8 |
 | String | the fields of `contracts/string-representation.md` of 004, bytes from byte 32 | 32 + byte length, 8 |
+| Weak cell | header (8), target, value, notice; the target and the value are null once the target died, and the notice is an object whose first field is a closure, or null | 32, 8 |
 | `decimal` | from the least significant bit: coefficient 96 bits, sign 1 bit, scale 5 bits, 26 bits zero; zero has no sign | 16, 16 |
 
 The tag of a general union numbers the ways its members are held, without repeats, in this order: `boolean`, `u8`, 16-bit
@@ -85,6 +86,7 @@ multiple of that width. The buffer starts at a multiple of 16, so each element i
 | 9, 10 | element types: general union of 16 and of 24 bytes |
 | 11 | dynamic object |
 | 12 | symbol |
+| 13 | weak cell |
 | 16 to 24 | `Error`, `TypeError`, `RangeError`, `SyntaxError`, `ReferenceError`, `URIError`, `EvalError`, `AggregateError`, `SuppressedError` |
 | 256 and up | the types of the program: its shapes, and each type of array and of promise |
 

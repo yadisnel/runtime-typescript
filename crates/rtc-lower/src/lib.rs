@@ -92,6 +92,7 @@ mod types;
 mod union_places;
 mod union_receivers;
 mod views;
+mod weak;
 mod wholes;
 
 /// What the build asks of the lowering.

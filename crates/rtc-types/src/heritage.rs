@@ -51,7 +51,7 @@ impl Checker {
 
     /// The type a heritage clause names, instantiated by its type arguments; an unknown name is reported where the
     /// type is resolved.
-    fn heritage_type(&mut self, clause: &TsExprWithTypeArgs) -> Option<TypeId> {
+    pub(crate) fn heritage_type(&mut self, clause: &TsExprWithTypeArgs) -> Option<TypeId> {
         // A qualified name (`Shapes.Shape`) names a type of a namespace or of a module imported as one.
         if let Expr::Member(member) = clause.expr.as_ref()
             && let (Expr::Ident(namespace), rtc_swc::ast::MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop)

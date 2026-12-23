@@ -23,6 +23,7 @@ mod aliases;
 mod ambient;
 mod annex_b;
 mod arithmetic;
+mod array_interfaces;
 mod array_lengths;
 mod assign_patterns;
 mod binder;
@@ -371,7 +372,8 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     tables.map_types(&mut |ty| *known.entry(ty).or_insert_with(|| checker.without_this(ty)));
     let symbols = symbol_table(checker);
     let classes = checker.classes.iter().map(classes::ClassInfo::described).collect();
-    let types = std::mem::take(&mut checker.types);
+    let mut types = std::mem::take(&mut checker.types);
+    types.open_array_interfaces();
     let instantiations = tables.take_instantiations();
     let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);

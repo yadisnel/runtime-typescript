@@ -1241,20 +1241,13 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
     ) -> bool {
         let signature = self.types.spread_params(signature);
-        let (min, max) = (self.least_arguments(&signature), signature.max_args());
+        let (min, max) = (self.types.least_arguments(&signature), signature.max_args());
         let fits = args.len() >= min && max.is_none_or(|max| args.len() <= max);
         if fits || args.iter().any(|a| a.spread.is_some()) {
             return false;
         }
         self.report_arity(called_at(callee, span), args, min, max);
         true
-    }
-
-    /// How few arguments a call may pass: the last parameters may be left out when they take `void`.
-    pub(crate) fn least_arguments(&self, signature: &Signature) -> usize {
-        let required = &signature.params[..signature.min_args()];
-        let takes_void = |p: &&crate::intern::Parameter| self.types.members(p.ty).contains(&well_known::VOID);
-        required.len() - required.iter().rev().take_while(takes_void).count()
     }
 
     /// What a call of `callee`, with one signature, calls: a declared function, a method of its receiver, or a value.
@@ -1430,6 +1423,7 @@ impl Checker {
         }
         if self.assignable(ty, target) {
             self.record_function_value(expr, ty, target);
+            self.record_iterated_tuples(expr, target);
             return ty;
         }
         // The part that gives an assignment or a sequence its value explains the error.

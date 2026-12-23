@@ -82,7 +82,10 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         match (name, values.as_slice()) {
             ("toJsonText", [value]) => self.json_text(*value, &types, span),
             ("toJsonValue", [value, key]) => self.json_prepared(*value, &types, *key, span),
-            ("propertyOf", [object, key]) => self.property_of(*object, *key, span),
+            ("propertyOf", [object, key]) => {
+                let object = self.convert(*object, &Type::Ptr, span)?;
+                self.property_of(object, *key, span)
+            }
             _ => self.fail(span, "the JSON of no value"),
         }
     }

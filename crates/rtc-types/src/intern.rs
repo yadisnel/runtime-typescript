@@ -471,6 +471,11 @@ impl Interner {
         id
     }
 
+    /// Every type, to change what some of them are once the checker is done.
+    pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Type> {
+        self.types.iter_mut()
+    }
+
     /// The type of `id`.
     #[must_use]
     pub fn get(&self, id: TypeId) -> &Type {
@@ -521,6 +526,13 @@ impl Interner {
             1 => kept[0],
             _ => self.intern(Type::Union(kept)),
         }
+    }
+
+    /// How few arguments a function takes: the last parameters may be left out when they take `void`.
+    pub(crate) fn least_arguments(&self, signature: &Signature) -> usize {
+        let required = &signature.params[..signature.min_args()];
+        let takes_void = |p: &&Parameter| self.members(p.ty).contains(&well_known::VOID);
+        required.len() - required.iter().rev().take_while(takes_void).count()
     }
 
     /// The members of `id`: its members when it is a union, itself otherwise.

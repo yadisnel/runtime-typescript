@@ -3,30 +3,31 @@ file "main.ts"
 shape 0 cell { value: f64 }
 shape 1 main.ts#maker.Item.@class { made: struct<0>, prefix: str }
 shape 2 main.ts#maker.@arrow.@env { Item: ptr }
-shape 3 "@object.1" { "@class.40": ptr, n: f64 }
+shape 3 "@object.1" { "@class.49": ptr, n: f64 }
 shape 4 main.ts#counters.Counter.@class { start: f64, "@static.total": f64 }
-shape 5 "@object.2" { "@class.41": ptr, id: f64 }
+shape 5 "@object.2" { "@class.50": ptr, id: f64 }
 shape 6 main.ts#inherited.Base.@class { step: f64, "@static.tag": str }
 shape 7 main.ts#inherited.Derived.@class { Base: ptr, extra: f64 }
-shape 8 "@object.3" vtable 0 { "@class.42": ptr, size: f64 }
-shape 9 "@object.4" extends 8 vtable 1 { "@class.42": ptr, size: f64, "@class.43": ptr }
+shape 8 "@object.3" vtable 0 { "@class.51": ptr, size: f64 }
+shape 9 "@object.4" extends 8 vtable 1 { "@class.51": ptr, size: f64, "@class.52": ptr }
 shape 10 cell { value: ptr, ready: i1 }
 shape 11 main.ts#hoisted.other.@env { Late: struct<10> }
-shape 12 "@object.5" { "@class.44": ptr, value: str }
+shape 12 "@object.5" { "@class.53": ptr, value: str }
 shape 13 main.ts#hoisted.@arrow.@env { Late: struct<10> }
 shape 14 main.ts#hoisted.Late.@class { other: closure<() -> str> }
 shape 15 main.ts#eachStep.Step.@class { i: f64 }
-shape 16 "@object.6" { "@class.45": ptr }
+shape 16 "@object.6" { "@class.54": ptr }
 shape 17 main.ts#sameClass.Own.@class { i: f64 }
 shape 18 main.ts#sameClass.@arrow.@env { Own: ptr }
-shape 19 "@object.7" { "@class.46": ptr, x: f64 }
+shape 19 "@object.7" { "@class.55": ptr, x: f64 }
 shape 20 main.ts#nested.Outer.@class {  }
-shape 21 "@object.8" { "@class.47": ptr, level: f64 }
+shape 21 "@object.8" { "@class.56": ptr, level: f64 }
 shape 22 main.ts#nested.Outer.down.Inner.@class { Outer: ptr, outer: f64 }
-shape 23 "@object.9" { "@class.48": ptr }
-shape 24 "@object.0" { "@class.49": ptr }
+shape 23 "@object.9" { "@class.57": ptr }
+shape 24 "@object.0" { "@class.58": ptr }
 shape 25 main.ts#InBlock.@class { hidden: str, "@static.made": f64 }
 shape 26 main.ts#@init.@arrow.@env { InBlock: ptr }
+union 0 = closure<(rawptr) -> void> | ptr
 vtable 0 { area(struct<8>) -> f64 = @main.ts#inherited.Base.area }
 vtable 1 extends 0 { area(struct<9>) -> f64 = @main.ts#inherited.Derived.area }
 global 0 @main.ts#blocks: str
@@ -378,20 +379,20 @@ block15:
 fn @main.ts#sameClass() -> str span(main.ts:101:1) {
     local tests v1
     local objects v3
-    local text v27
-    local text v31
+    local text v28
+    local text v32
     local i v5
-    local i v25
+    local i v26
     local i v6
     local Own v13
-    local test v37
-    local object v45
+    local test v38
+    local object v46
     local Own v13
 block0:
     v0 = iconst.i64 0 span(102:49)
-    v1 = alloc_arena array<closure<(ptr) -> i1>>, v0
+    v1 = alloc_arena array<closure<(union<0>) -> i1>>, v0
     v2 = iconst.i64 0 span(103:29)
-    v3 = alloc_arena array<ptr>, v2
+    v3 = alloc_arena array<union<0>>, v2
     v4 = fconst.f64 0.0 span(104:16)
     v5 = iconst.i64 0 span(104:3)
     jump block1(v5)
@@ -415,85 +416,96 @@ block2:
     v18 = alloc_arena struct<19> span(109:18)
     call @main.ts#sameClass.Own.@constructor(v18, v13)
     v19 = cast.ptr v18
-    array_push.barrier v3, v19 span(109:5)
-    v20 = array_len v3
-    v21 = sitof.f64 v20
+    v20 = make_union 0, 1, v19 span(109:5)
+    array_push.barrier v3, v20
+    v21 = array_len v3
+    v22 = sitof.f64 v21
     jump block3 span(104:3)
 block3:
-    v22 = sitof.f64 v6 span(104:26)
-    v23 = fconst.f64 1.0
-    v24 = iconst.i64 1
-    v25 = iadd.wrapping v6, v24
-    v26 = sitof.f64 v25
-    jump block1(v25) span(104:3)
+    v23 = sitof.f64 v6 span(104:26)
+    v24 = fconst.f64 1.0
+    v25 = iconst.i64 1
+    v26 = iadd.wrapping v6, v25
+    v27 = sitof.f64 v26
+    jump block1(v26) span(104:3)
 block4:
-    v27 = strconst "" span(111:14)
-    v28 = cast.ptr v27 span(112:3)
-    v29 = iconst.i64 0
-    jump block7(v28, v29)
+    v28 = strconst "" span(111:14)
+    v29 = cast.ptr v28 span(112:3)
+    v30 = iconst.i64 0
+    jump block7(v29, v30)
 block5:
-    v30 = iconst.i8 0
-    v31 = call_runtime rt_string_built(v33, v30)
-    return v31 span(117:3)
-block6(v32: ptr):
-    throw v32 span(112:3)
-block7(v33: ptr, v34: i64):
-    v35 = array_len v1
-    v36 = icmp.slt v34, v35
-    branch v36, block8, block10
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_string_built(v34, v31)
+    return v32 span(117:3)
+block6(v33: ptr):
+    throw v33 span(112:3)
+block7(v34: ptr, v35: i64):
+    v36 = array_len v1
+    v37 = icmp.slt v35, v36
+    branch v37, block8, block10
 block8:
-    v37 = load_elem v1, v34
-    v38 = iconst.i64 0 span(113:5)
-    jump block11(v33, v38)
+    v38 = load_elem v1, v35
+    v39 = iconst.i64 0 span(113:5)
+    jump block11(v34, v39)
 block9:
-    v39 = iconst.i64 1 span(112:3)
-    v40 = iadd.wrapping v34, v39
-    jump block7(v41, v40)
+    v40 = iconst.i64 1 span(112:3)
+    v41 = iadd.wrapping v35, v40
+    jump block7(v42, v41)
 block10:
     jump block5
-block11(v41: ptr, v42: i64):
-    v43 = array_len v3 span(113:5)
-    v44 = icmp.slt v42, v43
-    branch v44, block12, block14
+block11(v42: ptr, v43: i64):
+    v44 = array_len v3 span(113:5)
+    v45 = icmp.slt v43, v44
+    branch v45, block12, block14
 block12:
-    v45 = load_elem v3, v42
-    v46 = call_indirect v37(v45) unwind block6 span(114:15)
-    branch v46, block15, block16
+    v46 = load_elem v3, v43
+    v47 = call_indirect v38(v46) unwind block6 span(114:15)
+    branch v47, block15, block16
 block13:
-    v47 = iconst.i64 1 span(113:5)
-    v48 = iadd.wrapping v42, v47
-    jump block11(v53, v48)
+    v48 = iconst.i64 1 span(113:5)
+    v49 = iadd.wrapping v43, v48
+    jump block11(v54, v49)
 block14:
     jump block9 span(112:3)
 block15:
-    v49 = strconst "y" span(114:30)
-    jump block17(v49) span(114:15)
-block16:
-    v50 = strconst "n" span(114:36)
+    v50 = strconst "y" span(114:30)
     jump block17(v50) span(114:15)
-block17(v51: str):
-    v52 = iconst.i8 0 span(114:7)
-    v53 = call_runtime rt_string_build(v41, v51, v52) unwind block6
+block16:
+    v51 = strconst "n" span(114:36)
+    jump block17(v51) span(114:15)
+block17(v52: str):
+    v53 = iconst.i8 0 span(114:7)
+    v54 = call_runtime rt_string_build(v42, v52, v53) unwind block6
     jump block13 span(113:5)
 }
 
-fn @main.ts#sameClass.@arrow(v0: struct<18>, v1: ptr) -> i1 span(main.ts:108:16) {
+fn @main.ts#sameClass.@arrow(v0: struct<18>, v1: union<0>) -> i1 span(main.ts:108:16) {
     local Own v0, 0
     local value v1
 block0:
     v2 = load_field v0, 0 span(108:27)
-    v3 = instance_of v1, struct<19>
-    branch v3, block2, block3
-block1(v4: i1):
-    return v4 span(108:16)
+    v3 = union_tag v1
+    switch v3, block2 [0: block1]
+block1:
+    v4 = union_payload v1, 0
+    v5 = iconst.i1 0
+    jump block3(v5)
 block2:
-    v5 = cast.struct<19> v1 span(108:27)
-    v6 = load_field v5, 0
-    v7 = icmp.eq v6, v2
-    jump block1(v7)
-block3:
-    v8 = iconst.i1 0
-    jump block1(v8)
+    v6 = union_payload v1, 1
+    v7 = instance_of v6, struct<19>
+    branch v7, block5, block6
+block3(v8: i1):
+    return v8 span(108:16)
+block4(v9: i1):
+    jump block3(v9) span(108:27)
+block5:
+    v10 = cast.struct<19> v6
+    v11 = load_field v10, 0
+    v12 = icmp.eq v11, v2
+    jump block4(v12)
+block6:
+    v13 = iconst.i1 0
+    jump block4(v13)
 }
 
 fn @main.ts#nested() -> str span(main.ts:120:1) {
