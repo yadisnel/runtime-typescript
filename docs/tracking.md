@@ -6,6 +6,17 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: the count of the type arguments (007)
+
+| Item | Result |
+| --- | --- |
+| Tests | `type-argument-counts` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`new Pair<string>("a", 1)` gives TS2558 when `Pair` has two type parameters. It had no error before. As in the official
+compiler, that is the only error of its call, whose type is the one that the signature returns. A function among the
+arguments of such a call also had `type::implicit-any` in its parameters.
+
 ## 23-12-2026: elements held by their type and the seed of the hashes (023)
 
 | Item | Result |

@@ -594,10 +594,7 @@ impl Checker {
         written: Option<&rtc_swc::ast::TsTypeParamInstantiation>,
     ) {
         self.call_type_args = given;
-        self.call_type_args_span = written.and_then(|a| {
-            let (first, last) = (a.params.first()?, a.params.last()?);
-            Some(Span { lo: first.span().lo, hi: last.span().hi })
-        });
+        self.call_type_args_span = crate::type_argument_counts::written_at(written);
         self.call_type_arg_spans = written.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
     }
 
@@ -1194,8 +1191,7 @@ impl Checker {
         if let Some(at) = self.call_type_args_span.take()
             && !self.type_argument_count_fits(&signature.type_params, given.len(), at)
         {
-            self.check_args_alone(args);
-            return well_known::ERROR;
+            return self.miscounted_call(&signature, &given, args);
         }
         let inferring: Vec<bool> = signature.params.iter().map(|p| self.is_bare_parameter(p.ty)).collect();
         let signature = if signature.type_params.is_empty() {
