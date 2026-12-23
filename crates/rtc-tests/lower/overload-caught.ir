@@ -246,21 +246,21 @@ module "rt:lang/promise.ts"
 file "rt:lang/promise.ts"
 union 0 = f64 | str
 
-fn @"rt:lang/promise.ts#resolve<number, string | number>"(v0: f64) -> promise<union<0>> span("rt:lang/promise.ts":99:8) {
+fn @"rt:lang/promise.ts#resolve<number, string | number>"(v0: f64) -> promise<union<0>> span("rt:lang/promise.ts":100:8) {
     local value v0
     local promise v2
 block0:
-    v1 = iconst.i1 0 span(100:7)
-    branch v1, block1, block2 span(100:3)
+    v1 = iconst.i1 0 span(101:7)
+    branch v1, block1, block2 span(101:3)
 block1:
-    unreachable span(101:20)
+    unreachable span(102:20)
 block2:
-    jump block3 span(100:3)
+    jump block3 span(101:3)
 block3:
-    v2 = promise_new.arena union<0> span(103:19)
-    v3 = make_union 0, 0, v0 span(104:26)
-    promise_resolve v2, v3 span(104:3)
-    return v2 span(105:3)
+    v2 = promise_new.arena union<0> span(104:19)
+    v3 = make_union 0, 0, v0 span(105:26)
+    promise_resolve v2, v3 span(105:3)
+    return v2 span(106:3)
 }
 
 fn @"rt:lang/promise.ts#@init"() -> void span("rt:lang/promise.ts":6:1) {

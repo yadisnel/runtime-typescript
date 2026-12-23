@@ -56,6 +56,9 @@ const GIVEN: &str = "Self";
 /// are no promises.
 const SETTLED: &str = "Settled";
 
+/// The one that takes the type of the elements that the iterable given as the first argument gives.
+const YIELDED: &str = "Yielded";
+
 /// The one that takes what the function given as the last argument returns, whatever the declaration of the member says.
 const RETURNED: &str = "Returned";
 
@@ -575,10 +578,71 @@ impl Calls<'_> {
             (&members.of_values, global, Some(elements))
         };
         let written = if self.is_length_alone((global, &name.sym), args) { FROM_LENGTH } else { &name.sym };
-        let found = find(group, global, written, args, takes_function)?;
+        let of_iterable = if global == "Promise" { self.for_iterable((group, global, written), args) } else { None };
+        let found = of_iterable.or_else(|| find(group, global, written, args, takes_function))?;
         let object = elements.is_some().then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
         let elements = elements.unwrap_or_default();
         Some((self.name_of(found, Ident::from(name.clone()), (args, elements), (span, result)), object))
+    }
+
+    /// The member `name$i`, for a first argument that is iterable and is no list: an array, a tuple or a string.
+    fn for_iterable<'m>(
+        &mut self,
+        (group, global, name): (&'m HashMap<(&'static str, String), Member>, &str, &str),
+        args: &[ExprOrSpread],
+    ) -> Option<&'m Member> {
+        let found = group.get(&(known_global(global)?, format!("{name}$i")))?;
+        let given = self.program.type_of(self.file, &args.first()?.expr)?;
+        let given = self.program.types.widen(given);
+        (!self.is_list(given)).then_some(found)
+    }
+
+    /// Whether every value of type `ty` is an array, a tuple or a string.
+    fn is_list(&mut self, ty: TypeId) -> bool {
+        let ty = self.program.types.expand(ty);
+        match self.program.types.get(ty).clone() {
+            Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => true,
+            Type::Union(members) => members.into_iter().all(|member| self.is_list(member)),
+            Type::Param(param) => {
+                self.program.types.constraint(param).is_some_and(|constraint| self.is_list(constraint))
+            }
+            _ => false,
+        }
+    }
+
+    /// The type of the elements that an iterable of type `ty` gives.
+    fn yielded(&mut self, ty: TypeId) -> Option<TypeId> {
+        let ty = self.program.types.expand(ty);
+        match self.program.types.get(ty).clone() {
+            Type::Array { .. } | Type::Tuple { .. } => return self.elements(ty),
+            Type::String | Type::StringLiteral(_) => return Some(well_known::STRING),
+            Type::Union(members) => {
+                let given = members.into_iter().map(|member| self.yielded(member)).collect::<Option<Vec<TypeId>>>()?;
+                return Some(self.program.types.union(&given));
+            }
+            Type::Param(param) => return self.program.types.constraint(param).and_then(|bound| self.yielded(bound)),
+            _ => {}
+        }
+        let method = self.property_of(ty, ITERATOR)?;
+        let iterator = self.signature(method)?.ret;
+        let next = self.property_of(iterator, "next")?;
+        let step = self.signature(next)?.ret;
+        let step = self.program.types.expand(step);
+        // The object of the last step, the one with `done: true`, has no element.
+        let steps: Vec<TypeId> = self.program.types.members(step);
+        let mut given = Vec::new();
+        for step in steps {
+            if self.property_of(step, "done") != Some(well_known::TRUE) {
+                given.extend(self.property_of(step, "value"));
+            }
+        }
+        (!given.is_empty()).then(|| self.program.types.union(&given))
+    }
+
+    /// The type of the property `name` of an object of type `ty`.
+    fn property_of(&mut self, ty: TypeId, name: &str) -> Option<TypeId> {
+        let properties = self.program.types.object_properties(ty)?;
+        properties.into_iter().find(|property| property.name == name).map(|property| property.ty)
     }
 
     /// Whether the member is `Array.from` and what `args` gives it has a length and is not iterable.
@@ -631,7 +695,11 @@ impl Calls<'_> {
         }
         if param.name == SETTLED {
             let list = self.program.type_of(self.file, &args.first()?.expr)?;
-            return self.elements(list).map(|element| self.settled(element));
+            return self.yielded(list).map(|element| self.settled(element));
+        }
+        if param.name == YIELDED {
+            let given = self.program.type_of(self.file, &args.first()?.expr)?;
+            return self.yielded(given);
         }
         if param.name != MADE && param.name != HELD {
             return None;

@@ -61,7 +61,7 @@ macro_rules! linked {
 }
 
 /// The string methods, as compiled code names them.
-fn linked_string_methods() -> [EntryPoint; 34] {
+fn linked_string_methods() -> [EntryPoint; 40] {
     linked!(
         rt_string_length,
         rt_string_equals,
@@ -92,6 +92,12 @@ fn linked_string_methods() -> [EntryPoint; 34] {
         rt_string_normalize,
         rt_string_to_locale_case,
         rt_locale_checked,
+        rt_text_class,
+        rt_text_fold,
+        rt_text_segments,
+        rt_text_title,
+        rt_text_unescape,
+        rt_text_width,
         rt_string_buffer_new,
         rt_string_buffer_append,
         rt_string_buffer_finish,

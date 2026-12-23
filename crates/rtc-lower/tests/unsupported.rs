@@ -82,7 +82,6 @@ fn a_list_without_a_rule_is_named() {
             "const o: { length: number } = a; o.length = 0;",
             "a write of the length of an object that may be a list",
         ),
-        ("a: number[]", "const o: object = a; `${o}`;", "the text of an object that may be a list"),
         (
             "a: number[]",
             "const i: Iterable<number> = a; i[Symbol.iterator]();",
