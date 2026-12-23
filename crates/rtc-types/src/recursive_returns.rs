@@ -16,7 +16,7 @@ use crate::late_returns::Inferred;
 const ROUNDS: usize = 4;
 
 /// The types of the bodies that name themselves.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct RecursiveReturns {
     /// By body, the generic type that stands for what it gives, and the instance inside it.
     named: HashMap<Inferred, (u32, TypeId)>,

@@ -4,7 +4,7 @@
 mod affix;
 mod compact;
 mod range;
-mod symbols;
+pub(in crate::intl) mod symbols;
 mod unit;
 
 use rt_cldr::{Bundle, Bundles};
@@ -448,6 +448,12 @@ fn digits_of(shown: &Shown) -> i32 {
     } else {
         length(integer)
     }
+}
+
+/// The symbols of a locale in a numbering system.
+pub(in crate::intl) fn symbols_of<'a>(bundles: &Bundles<'a>, locale: &str, numbering: &str) -> Symbols<'a> {
+    let locale = bundles.open("locales", locale);
+    Symbols::new(bundles, &Numbers { locale: &locale, numbering })
 }
 
 /// The data that a locale has for a numbering system; what is missing is that of the Latin digits.

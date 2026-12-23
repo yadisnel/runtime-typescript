@@ -9,6 +9,7 @@ import {
   weakNotice,
   weakValue,
 } from "./native.ts";
+import { checkToken, checkWeak } from "./symbol_registry.ts";
 
 /** The hash of a slot that never had an entry, and that of a slot whose entry is gone; that of a key is not negative. */
 const FREE = -1;
@@ -155,6 +156,7 @@ export class WeakMap<K extends WeakKey, V> {
   }
 
   set(key: K, value: V): WeakMap<K, V> {
+    checkWeak(key, "Invalid value used as weak map key");
     this.#table.set(key, value);
     return this;
   }
@@ -180,6 +182,7 @@ export class WeakSet<T extends WeakKey> {
   }
 
   add(value: T): WeakSet<T> {
+    checkWeak(value, "Invalid value used in weak set");
     this.#table.set(value, true);
     return this;
   }
@@ -202,6 +205,7 @@ export class WeakRef<T extends WeakKey> {
   readonly #cell: Handle;
 
   constructor(target: T) {
+    checkWeak(target, "WeakRef: invalid target");
     this.#cell = weakCell(target, new Target<T>(target));
     // The target stays until the task ends, as when it is read.
     this.deref();
@@ -261,6 +265,8 @@ export class FinalizationRegistry<T> {
   }
 
   register<S, U>(target: S, held: T, token?: U): void {
+    checkWeak(target, "FinalizationRegistry.prototype.register: invalid target");
+    checkToken(token);
     const given: unknown = target;
     if (given === held) {
       throw new TypeError("The held value of a 'FinalizationRegistry' must not be its target");
@@ -271,6 +277,7 @@ export class FinalizationRegistry<T> {
   }
 
   unregister<S>(token: S): boolean {
+    checkToken(token);
     const count = this.#waiting.length + this.#over.length;
     this.#waiting = this.#waiting.filter((one) => !one.hasToken(token));
     this.#over = this.#over.filter((one) => !one.hasToken(token));

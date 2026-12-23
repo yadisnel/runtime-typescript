@@ -226,6 +226,13 @@ fn a_variable_says_where_its_value_lives_and_how_a_number_is_held() {
             "```ts\nconst kept: { n: number; }\n```\n\nIts object is on the heap: a module binding holds it.",
         ]
     );
+    let using = concat!(
+        "class Held {\n  left = 1;\n  [Symbol.dispose](): void {}\n}\n",
+        "for (using one = new Held(); one.left > 0; one.left--) {}\nfor (using two of [new Held()]) {\n  two.left = 2;\n}\n",
+    );
+    let shown: Vec<String> =
+        said(using, &["one = ", "two of"]).iter().map(|s| s.lines().nth(1).unwrap_or("").to_owned()).collect();
+    assert_eq!(shown, ["const one: Held", "const two: Held"]);
     let wrong = format!("{text}export const bad: string = 1;\n");
     assert_eq!(said(&wrong, &["box = "]), ["```ts\nconst box: { total: number; }\n```"], "nothing is decided yet");
 }

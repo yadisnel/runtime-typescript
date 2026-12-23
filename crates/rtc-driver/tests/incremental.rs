@@ -90,6 +90,13 @@ fn a_change_in_a_body_compiles_its_module() {
 }
 
 #[test]
+fn the_table_of_lines_is_the_last_object() {
+    let built = Project::new().try_build(None).expect("objects");
+    let names: Vec<&str> = built.objects.iter().map(|object| object.name.as_str()).collect();
+    assert_eq!(names, ["total.ts", "names.ts", "main.ts", "@program", "@lines"]);
+}
+
+#[test]
 fn a_change_in_an_inlined_body_compiles_the_modules_with_its_code() {
     let mut project = Project::new();
     project.change("total.ts", TOTAL, "export function total(n: number): number {\n  return n * 2;\n}\n");
@@ -185,7 +192,7 @@ fn a_cache_that_cannot_be_written_only_warns() {
     std::fs::write(&project.folder, "a file").expect("written");
     let built = project.try_build(Some(&project.store())).expect("objects");
     assert!(built.unwritten.is_some());
-    assert_eq!(built.objects.len(), 4);
+    assert_eq!(built.objects.len(), 5);
     std::fs::remove_file(&project.folder).expect("removed");
 }
 

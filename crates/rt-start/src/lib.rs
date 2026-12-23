@@ -30,6 +30,12 @@ unsafe extern "C" {
     static TYPES_START: u32;
     #[link_name = "__stop_.rt_types"]
     static TYPES_STOP: u32;
+    #[link_name = "__start_.rt_locales"]
+    static LOCALES_START: u8;
+    #[link_name = "__stop_.rt_locales"]
+    static LOCALES_STOP: u8;
+    /// The table of lines (017), which every program has.
+    static rt_program_lines: u8;
 
     fn signal(number: c_int, handler: usize) -> usize;
 }
@@ -104,12 +110,15 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     // The `main` that Rust writes does this for its programs: a write to a closed peer fails with `EPIPE`.
     // SAFETY: no other thread exists yet, and ignoring a signal runs no code.
     unsafe { signal(SIGPIPE, SIG_IGN) };
+    // SAFETY: the object `@lines` defines the table, whose bytes stay.
+    unsafe { rt_abi::symbolize::set_table(&raw const rt_program_lines) };
     // SAFETY: `rt-link` defines each pair as the limits of a read-only section, or both as the same address when no
     // object has it. `.rt_types` has words of 32 bits aligned to 4 (012 `contracts/program-object.md`).
     let image = unsafe {
         Image {
             manifest: between(&raw const MANIFEST_START, &raw const MANIFEST_STOP),
             types: between(&raw const TYPES_START, &raw const TYPES_STOP),
+            locales: between(&raw const LOCALES_START, &raw const LOCALES_STOP),
         }
     };
     start::run(image, Program { initialize, roots: bindings })

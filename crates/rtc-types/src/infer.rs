@@ -234,7 +234,8 @@ impl Checker {
         self.types.intern(Type::Object { properties, calls })
     }
 
-    /// `expr!`: the type without `null` and `undefined`, which leave the empty object type of `unknown`.
+    /// `expr!`: the type without `null` and `undefined`, which leave the empty object type of `unknown`
+    /// and `T & {}` of a type parameter that may be one of them.
     pub fn non_null(&mut self, ty: TypeId) -> TypeId {
         if ty == well_known::UNKNOWN {
             return self.empty_object();
@@ -246,11 +247,12 @@ impl Checker {
             let known = self.types.members(self.read_as(member));
             if known.iter().any(|m| nullish.contains(m)) {
                 kept.extend(known.into_iter().filter(|m| !nullish.contains(m)));
-            } else if !nullish.contains(&member) {
+            } else if !self.types.conjuncts(member).iter().any(|part| nullish.contains(part)) {
                 kept.push(member);
             }
         }
-        self.types.union(&kept)
+        let kept = self.types.union(&kept);
+        self.present(kept)
     }
 
     /// The type of `left op right` for `&&`, `||` and `??`: what the left side gives when it decides, and the right one.
@@ -259,18 +261,17 @@ impl Checker {
         if op == BinaryOp::LogicalOr && self.types.members(left).iter().all(|m| self.is_always_truthy(*m)) {
             return left;
         }
-        let mut kept = vec![right];
-        for member in self.types.members(left) {
-            kept.extend(match op {
-                BinaryOp::NullishCoalescing if member == well_known::UNKNOWN => Some(self.empty_object()),
-                BinaryOp::NullishCoalescing => {
-                    Some(member).filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
-                }
-                BinaryOp::LogicalOr => self.truthy_part(member),
-                _ => self.falsy_part(member),
-            });
-        }
-        self.types.union(&kept)
+        let is_or = op == BinaryOp::LogicalOr;
+        let kept = if op == BinaryOp::NullishCoalescing {
+            self.non_null(left)
+        } else {
+            let members = self.types.members(left).into_iter();
+            let parts = members.filter_map(|m| if is_or { self.truthy_part(m) } else { self.falsy_part(m) });
+            let parts: Vec<TypeId> = parts.collect();
+            let kept = self.types.union(&parts);
+            if is_or { self.present(kept) } else { kept }
+        };
+        self.types.union(&[right, kept])
     }
 
     /// Whether a type that is not a union has no falsy value for certain.

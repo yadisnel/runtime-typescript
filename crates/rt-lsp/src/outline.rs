@@ -5,7 +5,7 @@ use rt_lint::names::str_text;
 use rtc_swc::ast::{
     Class, ClassMember, Constructor, Decl, DefaultDecl, Expr, ForHead, Function, Ident, Lit, MethodKind, Module,
     ModuleDecl, ModuleItem, ObjectPatProp, ParamOrTsParamProp, Pat, PropName, Stmt, TsEnumMemberId, TsInterfaceDecl,
-    TsParamPropParam, TsTypeElement, VarDecl, VarDeclKind, VarDeclOrExpr,
+    TsParamPropParam, TsTypeElement, UsingDecl, VarDecl, VarDeclKind, VarDeclOrExpr,
 };
 use rtc_syntax::walk::{self, Visit};
 
@@ -216,6 +216,10 @@ impl Gather {
         }
     }
 
+    fn using(&mut self, using: &UsingDecl, whole: Place) {
+        using.decls.iter().for_each(|declarator| self.names(What::Const, &declarator.name, whole));
+    }
+
     /// The names that a statement declares for its own block: the variables of a loop, what a `catch` takes.
     fn of_block(&mut self, stmt: &Stmt) {
         let head = match stmt {
@@ -231,6 +235,14 @@ impl Gather {
             },
             _ => None,
         };
+        let using = match (head, stmt) {
+            (Some(ForHead::UsingDecl(using)), _) => Some(using),
+            (_, Stmt::For(looping)) => match &looping.init {
+                Some(VarDeclOrExpr::UsingDecl(using)) => Some(using),
+                _ => None,
+            },
+            _ => None,
+        };
         let caught = match stmt {
             Stmt::Try(attempt) => attempt.handler.as_ref().and_then(|handler| handler.param.as_ref()),
             _ => None,
@@ -239,6 +251,9 @@ impl Gather {
         self.depth += 1;
         if let Some(var) = var {
             self.variables(var, Place::of(self.source, var.as_ref()));
+        }
+        if let Some(using) = using {
+            self.using(using, Place::of(self.source, using.as_ref()));
         }
         if let Some(pat) = caught {
             self.names(What::Const, pat, Place::of(self.source, pat));
@@ -294,9 +309,7 @@ impl<'a> Visit<'a> for Gather {
                 }
             }
             Decl::Var(var) => self.variables(var, whole),
-            Decl::Using(using) => {
-                using.decls.iter().for_each(|declarator| self.names(What::Const, &declarator.name, whole));
-            }
+            Decl::Using(using) => self.using(using, whole),
             Decl::TsModule(_) => {}
         }
         walk::walk_decl(self, decl);

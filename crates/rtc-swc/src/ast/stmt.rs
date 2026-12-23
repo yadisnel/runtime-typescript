@@ -629,6 +629,9 @@ impl Default for ForHead {
 pub enum VarDeclOrExpr {
     VarDecl(Box<VarDecl>),
 
+    /// `for (using name = value; …; …)`, which SWC refuses.
+    UsingDecl(Box<UsingDecl>),
+
     Expr(Box<Expr>),
 }
 
@@ -636,6 +639,7 @@ impl crate::common::Spanned for VarDeclOrExpr {
     fn span(&self) -> crate::common::Span {
         match self {
             VarDeclOrExpr::VarDecl(f0) => crate::common::Spanned::span(f0),
+            VarDeclOrExpr::UsingDecl(f0) => crate::common::Spanned::span(f0),
             VarDeclOrExpr::Expr(f0) => crate::common::Spanned::span(f0),
         }
     }

@@ -1,0 +1,30 @@
+0.3
+2.68 2.67
+1999.00 -7 1500 -9223372036854775808
+0 1 0.00 0.0
+59.97 16.99 -19.99 19.99 1.99
+0.3333333333333333333333333333 6.66 6.67 2
+half-even: 2 -2 4 2 -3
+half-up: 3 -3 4 2 -3
+half-down: 2 -2 3 2 -3
+up: 3 -3 4 3 -3
+down: 2 -2 3 2 -2
+ceil: 3 -2 4 3 -2
+floor: 2 -3 3 2 -3
+0 true -1 1
+true true false true false
+3 1 -1 0 true false
+1.500 3.00 3 20.0 19.9
+19.99 20 19 -2
+{"price":"19.99","prices":["1.5","1.500"]}
+SyntaxError ERR_NUM_PARSE
+RangeError ERR_DECIMAL_RANGE
+RangeError ERR_DECIMAL_RANGE
+RangeError ERR_NOT_FINITE
+RangeError ERR_DIV_ZERO
+RangeError ERR_DECIMAL_RANGE
+RangeError ERR_DIV_ZERO
+RangeError ERR_DECIMAL_RANGE
+RangeError ERR_INT_RANGE
+12.50
+SyntaxError

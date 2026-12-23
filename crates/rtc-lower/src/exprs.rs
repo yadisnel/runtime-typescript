@@ -154,9 +154,11 @@ impl FunctionCx<'_, '_> {
         if self.cx.program().type_of(self.cx.file, expr).is_none_or(|ty| ty == well_known::ERROR) {
             return Ok(value);
         }
-        // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`.
+        // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`. The
+        // types may be wrong there: a text is an `Iterable<T>`, and `typeof` leaves nothing of one.
         if self.checked(expr)? == well_known::NEVER {
             let ty = self.ty(value);
+            self.is_no("never");
             let value = self.never(ty);
             self.body.kill();
             return Ok(value);

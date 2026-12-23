@@ -205,6 +205,7 @@ impl<'a> Printer<'a> {
             let lead = self.lead(start(init));
             let init = match init {
                 VarDeclOrExpr::VarDecl(var) => self.variables(var.declare, var.kind, &var.decls, from),
+                VarDeclOrExpr::UsingDecl(using) => self.using(using),
                 VarDeclOrExpr::Expr(expr) => self.expr(expr),
             };
             cat(vec![lead, init])

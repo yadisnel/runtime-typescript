@@ -155,10 +155,50 @@ pub(crate) unsafe fn personality(version: i32, actions: i32, class: u64, excepti
     INSTALL_CONTEXT
 }
 
+/// A result of two registers.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// The one of the first register.
+    pub first: u64,
+    /// The one of the second.
+    pub second: u64,
+}
+
+/// What a function gives when it has left an exception to be thrown: a second word that no result has.
+pub(crate) const FAILED: Words = Words { first: 0, second: u64::MAX };
+
+/// Whether a result of 64 bits is 0.
+#[cfg(miri)]
+pub(crate) fn is_zero<T>(result: &T) -> bool {
+    // SAFETY: the functions of `throwing!` that are not a `pair fn` give 64 bits.
+    unsafe { std::mem::transmute_copy::<T, u64>(result) == 0 }
+}
+
+/// Whether two words say that there is an exception.
+#[cfg(miri)]
+pub(crate) fn is_failed(result: &Words) -> bool {
+    result.second == FAILED.second
+}
+
 /// An entry point that may throw: `name`, with the signature of the contract, calls the Rust function `inner` with its
-/// arguments and returns its result, unless it is 0: then it throws the exception that `inner` left with [`throw`].
+/// arguments and returns its result, unless it is 0: then it throws the exception that `inner` left with [`throw`]. The
+/// `inner` of a `pair fn` gives [`Words`], and says that it throws with [`FAILED`].
 macro_rules! throwing {
     ($(#[$doc:meta])* fn $name:ident($($arg:ident: $ty:ty),*) -> $ret:ty = $inner:path;) => {
+        $crate::unwind::throwing! {
+            @write "cbz x0, 2f", "test rax, rax\njz 2f", $crate::unwind::is_zero;
+            $(#[$doc])* fn $name($($arg: $ty),*) -> $ret = $inner;
+        }
+    };
+    ($(#[$doc:meta])* pair fn $name:ident($($arg:ident: $ty:ty),*) -> $ret:ty = $inner:path;) => {
+        $crate::unwind::throwing! {
+            @write "cmn x1, #1\nb.eq 2f", "cmp rdx, -1\nje 2f", $crate::unwind::is_failed;
+            $(#[$doc])* fn $name($($arg: $ty),*) -> $ret = $inner;
+        }
+    };
+    (@write $arm:literal, $x86:literal, $fails:path;
+     $(#[$doc:meta])* fn $name:ident($($arg:ident: $ty:ty),*) -> $ret:ty = $inner:path;) => {
         $(#[$doc])*
         ///
         /// # Safety
@@ -176,7 +216,7 @@ macro_rules! throwing {
                 "mov x29, sp",
                 ".cfi_def_cfa w29, 16",
                 "bl {inner}",
-                "cbz x0, 2f",
+                $arm,
                 "ldp x29, x30, [sp], #16",
                 "ret",
                 "2:",
@@ -197,8 +237,7 @@ macro_rules! throwing {
                 "mov rbp, rsp",
                 ".cfi_def_cfa_register rbp",
                 "call {inner}",
-                "test rax, rax",
-                "jz 2f",
+                $x86,
                 "pop rbp",
                 ".cfi_remember_state\n.cfi_def_cfa rsp, 8",
                 "ret",
@@ -225,10 +264,10 @@ macro_rules! throwing {
         #[cfg(miri)]
         #[unsafe(no_mangle)]
         pub unsafe extern "C-unwind" fn $name($($arg: $ty),*) -> $ret {
-            // SAFETY: the caller's contract. The result has 64 bits, and `$ret` is its type or has no value.
+            // SAFETY: the caller's contract. `$ret` is the type of the result, that of its first word or one with no value.
             unsafe {
                 let result = $inner($($arg),*);
-                if std::mem::transmute_copy::<_, u64>(&result) == 0 {
+                if $fails(&result) {
                     std::panic::resume_unwind(Box::new($crate::unwind::take_pending().expose_provenance()));
                 }
                 std::mem::transmute_copy(&result)

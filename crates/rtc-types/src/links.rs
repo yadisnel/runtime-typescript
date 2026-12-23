@@ -7,7 +7,7 @@ const EXTENSIONS: [&str; 4] = ["", ".ts", ".tsx", "/index.ts"];
 
 /// The modules the imports of a program lead to: found by the names of the files, or already resolved by the module
 /// graph (006), which has reported the imports that lead nowhere.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum Links {
     /// The paths of the files, and the index of each one without the `/` it may start with.
     Names(Vec<String>, HashMap<String, usize>),

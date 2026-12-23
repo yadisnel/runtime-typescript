@@ -3,6 +3,7 @@
 //
 // A member that takes fields gets them as a list, since an `undefined` in it is a NaN and a field that is missing is not.
 
+import { DATE, DATE_AND_TIME, instantText, TIME } from "./intl.ts";
 import {
   dateNow,
   dateOffset,
@@ -402,6 +403,21 @@ export class Date {
   toString(): string {
     const time = this.#time;
     return time === time ? `${dateText(toLocal(time))} ${timeText(time)}` : INVALID;
+  }
+
+  toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string {
+    const time = this.#time;
+    return time === time ? instantText(DATE_AND_TIME, time, locales, options) : INVALID;
+  }
+
+  toLocaleDateString(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string {
+    const time = this.#time;
+    return time === time ? instantText(DATE, time, locales, options) : INVALID;
+  }
+
+  toLocaleTimeString(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string {
+    const time = this.#time;
+    return time === time ? instantText(TIME, time, locales, options) : INVALID;
   }
 
   toDateString(): string {

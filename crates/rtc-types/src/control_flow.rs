@@ -29,7 +29,7 @@ pub(crate) struct FlowState {
 }
 
 /// The statements being checked that a jump may leave, and whether the point being checked is past one.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Exits {
     /// The statements a `break` or a `continue` may leave, innermost last.
     targets: Vec<Target>,
@@ -38,7 +38,7 @@ pub(crate) struct Exits {
 }
 
 /// A statement being checked that a `break` or a `continue` may leave.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Target {
     /// Its label; a loop or a `switch` has none of its own.
     label: Option<String>,
@@ -560,6 +560,10 @@ impl Checker {
             Some(rtc_swc::ast::VarDeclOrExpr::VarDecl(var)) => {
                 self.hoist_decl(&rtc_swc::ast::Decl::Var(var.clone()));
                 self.check_var(var);
+            }
+            Some(rtc_swc::ast::VarDeclOrExpr::UsingDecl(using)) => {
+                self.hoist_decl(&rtc_swc::ast::Decl::Using(using.clone()));
+                self.check_using(using);
             }
             Some(rtc_swc::ast::VarDeclOrExpr::Expr(expr)) => {
                 self.check_expr(expr, None);

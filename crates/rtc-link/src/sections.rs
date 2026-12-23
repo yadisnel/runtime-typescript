@@ -28,6 +28,8 @@ pub struct Sections<'a> {
     pub routes: &'a [u8],
     /// `.rt_fn` (044).
     pub functions: &'a [u8],
+    /// `.rt_locales`, the data of the locales (019).
+    pub locales: &'a [u8],
     /// The bill of materials ([`crate::sbom`]).
     pub sbom: &'a str,
     /// The licenses ([`crate::licenses`]).
@@ -36,8 +38,9 @@ pub struct Sections<'a> {
 
 impl Sections<'_> {
     /// What changes the build id, in a fixed order.
-    pub(crate) fn parts(&self) -> [&[u8]; 6] {
-        [self.assets, self.pages, self.routes, self.functions, self.sbom.as_bytes(), self.licenses.as_bytes()]
+    pub(crate) fn parts(&self) -> [&[u8]; 7] {
+        let texts = [self.sbom.as_bytes(), self.licenses.as_bytes()];
+        [self.assets, self.pages, self.routes, self.functions, self.locales, texts[0], texts[1]]
     }
 
     /// The object of the link with the sections.
@@ -50,6 +53,7 @@ impl Sections<'_> {
             (".rt_pages", self.pages),
             (".rt_routes", self.routes),
             (".rt_fn", self.functions),
+            (".rt_locales", self.locales),
             (".rt_manifest", &manifest),
         ] {
             if contents.is_empty() {

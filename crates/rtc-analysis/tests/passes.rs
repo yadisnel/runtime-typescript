@@ -111,6 +111,7 @@ fn functions_that_change_the_outside_are_impure() {
         "class L { then(ok: (n: number) => void): void { ok(1); } }\nexport function f(): L { return new L(); }\n",
         "export function f(): unknown { return { then(ok: (n: number) => void): void { ok(1); } }; }\n",
         "class D { [Symbol.dispose](): void { console.log(1); } }\nexport function f(): void { using d = new D(); void d; }\n",
+        "class D { [Symbol.dispose](): void { console.log(1); } }\nexport function f(): void { for (using d = new D(); ; ) { void d; break; } }\n",
         "function Row(p: { n: number }): unknown { console.log(p.n); return <b>{p.n}</b>; }\nexport function f(): unknown { return <Row n={1} />; }\n",
         "function Row(p: { n: number }): unknown { return <b>{p.n}</b>; }\nconst all = { Row };\nexport function f(): unknown { return <all.Row n={1} />; }\n",
         "export function f(Row: (p: { n: number }) => unknown): unknown { return <Row n={1} />; }\n",

@@ -1,5 +1,6 @@
 // The members of `BigInt` (019 `contracts/api-number-math.md`). The rules for the names are those of `array.ts`.
 
+import { numberText } from "./intl.ts";
 import { bigintToString, bigintUnary, integer, textOf } from "./native.ts";
 
 const AS_INT = 2;
@@ -23,4 +24,12 @@ export function toString(self: bigint, radix?: number): string {
 
 export function valueOf(self: bigint): bigint {
   return self;
+}
+
+export function toLocaleString(
+  self: bigint,
+  locales?: Intl.LocalesArgument,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return numberText(self, locales, options);
 }
