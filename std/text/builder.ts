@@ -1,12 +1,17 @@
 import { numberOf, wholeOf } from "./native.ts";
 
-/** What has a text: `${value}` gives it. */
-export type Formattable = string | number | i64 | bigint | boolean | { toString(): string };
+/** What has a text: a primitive, or an object with its `toString`. */
+export type Formattable = string | number | i64 | bigint | boolean | null | undefined | object;
 
 /** The first code points that take two, three and four bytes. */
 const TWO_BYTES = 0x80;
 const THREE_BYTES = 0x800;
 const FOUR_BYTES = 0x10000;
+
+/** The text of a value. */
+export function textOf(value: Formattable): string {
+  return typeof value === "object" && value !== null ? value.toString() : `${value}`;
+}
 
 function bytesOf(point: number): i64 {
   return point < TWO_BYTES ? 1 : point < THREE_BYTES ? 2 : point < FOUR_BYTES ? 3 : 4;
@@ -35,7 +40,7 @@ export class StringBuilder {
   }
 
   append(s: Formattable): this {
-    const text = typeof s === "string" ? s : `${s}`;
+    const text = typeof s === "string" ? s : textOf(s);
     this.parts.push(text);
     this.units += wholeOf(text.length);
     return this;

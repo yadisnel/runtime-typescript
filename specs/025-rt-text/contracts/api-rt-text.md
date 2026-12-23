@@ -1,6 +1,7 @@
 # Contract: `rt:text`
 
-Exports of `rt:text`. `Formattable` is any primitive, numeric type, `decimal`, `Date` or a value with `toString`.
+Exports of `rt:text`. `Formattable` is any primitive, numeric type or object; the text of an object is what its
+`toString` gives.
 
 ### `format`
 
@@ -9,6 +10,15 @@ function format(template: string, ...args: Formattable[]): string;
 ```
 
 Placeholders `{}` (next argument), `{0}` (by index), `{name}` (field of the last argument when it is an object), with specifiers after `:` as in Rust's `format!`: fill and alignment `<^>`, sign `+`, width, precision `.N`, kinds `x`, `X`, `o`, `b`, `e`, `?` (debug). A literal template is parsed at compile time: a placeholder without an argument is `text::format-args`.
+
+The specifiers go in this order: `[[fill]align][+][#][0][width][.precision][kind]`. `#` puts `0x`, `0o` or `0b` before a
+number in another radix, and `0` fills the width of a number with zeros after its sign. `{{` and `}}` are a brace. The
+width counts code points. Numbers go to the right and the rest to the left when there is no alignment. The precision is
+the decimals of a number, rounded as `toFixed` does, and the most code points of another text. A negative number in
+another radix has its sign before its digits, whatever its type.
+
+A template that is not a literal is read when the call runs. One that is malformed, or that asks for an argument or a
+field that is not given, throws `SyntaxError` `ERR_FORMAT`.
 
 ### `formatTo`
 

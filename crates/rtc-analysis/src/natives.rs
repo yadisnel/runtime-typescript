@@ -143,6 +143,12 @@ origin password pathname port protocol read readable reason redirect releaseLock
 setTime signal source stack status statusText sticky stream subarray tee throw throwIfAborted toSpliced type \
 union url username writable write";
 
+/// Whether the function `name` of the runtime lists the values of the properties of its argument.
+#[must_use]
+pub fn lists_values(name: &str) -> bool {
+    matches!(name, "valuesOf" | "shownOf")
+}
+
 /// Whether an object of the library may have the member `name`.
 #[must_use]
 pub fn is_library_member(name: &str) -> bool {
@@ -205,7 +211,7 @@ fn core_function(name: &str) -> Native {
     if name == "mathRandom" {
         return REPORTS;
     }
-    if name == "valuesOf" {
+    if lists_values(name) {
         return native(Arguments::ResultHolds, Returned::Fresh);
     }
     let result = match name {
