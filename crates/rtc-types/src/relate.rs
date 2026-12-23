@@ -54,6 +54,9 @@ impl Relations {
         if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to, target) {
             return true;
         }
+        if self.fits_mapped(types, source, target) {
+            return true;
+        }
         match (&from, &to) {
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
             (_, Type::Intersection(members)) => members.iter().all(|m| self.fits_part(types, source, *m)),
@@ -254,10 +257,11 @@ impl Relations {
             if a == b {
                 return Some(true);
             }
-            if let Some(related) = self.by_variance(types, g, &a, &b) {
-                return Some(related);
+            let by_arguments = self.by_variance(types, g, &a, &b);
+            if by_arguments == Some(true) || by_arguments.is_some() && !types.lists_parameters(g) {
+                return by_arguments;
             }
-            if a.iter().zip(&b).all(|(x, y)| self.assignable(types, *x, *y)) {
+            if by_arguments.is_none() && a.iter().zip(&b).all(|(x, y)| self.assignable(types, *x, *y)) {
                 return Some(true);
             }
         }
