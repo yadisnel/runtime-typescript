@@ -1179,6 +1179,12 @@ impl Checker {
         if info.construct.type_params.is_empty() && !info.overloads.is_empty() {
             return self.overloaded_new(new, info.overloads, given, expected);
         }
+        if let Some(at) = crate::type_argument_counts::written_at(new.type_args.as_deref())
+            && info.overloads.is_empty()
+            && !self.type_argument_count_fits(&info.construct.type_params, given.len(), at)
+        {
+            return self.miscounted_call(&info.construct, given, args);
+        }
         if info.construct.type_params.is_empty() {
             let signature =
                 self.types.intern(Type::Object { properties: Vec::new(), calls: vec![info.construct.clone()] });

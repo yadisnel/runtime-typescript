@@ -246,7 +246,7 @@ impl Checker {
     }
 
     /// What `signature` takes as its argument `index`.
-    fn overload_parameter(&mut self, signature: &Signature, index: usize) -> Option<TypeId> {
+    pub(crate) fn overload_parameter(&mut self, signature: &Signature, index: usize) -> Option<TypeId> {
         let param = signature.params.get(index).or_else(|| signature.params.last().filter(|p| p.rest))?;
         let (rest, ty) = (param.rest, param.ty);
         Some(if rest { self.element_of(ty) } else { ty })
