@@ -36,14 +36,23 @@ impl Checker {
     /// The elements of an array literal that do not fit those of `target`.
     fn element_misfits(&mut self, array: &ArrayLit, target: TypeId) -> Vec<Misfit> {
         let target = self.non_null(target);
-        let members: Vec<TypeId> = self.types.members(target).into_iter().map(|m| self.types.expand(m)).collect();
+        let mut members = self.types.members(target);
         let mut found = Vec::new();
-        if members.iter().all(|m| self.is_primitive(*m)) {
+        members.retain(|member| !self.is_primitive(*member));
+        if members.is_empty() {
             return found;
         }
+        // What any iterable gives is what the literal is compared with.
+        let iterated: Vec<Option<TypeId>> =
+            members.iter().map(|member| self.library_argument(*member, &["Iterable"], 0)).collect();
+        let members: Vec<TypeId> = members.into_iter().map(|m| self.types.expand(m)).collect();
         for (i, item) in array.elems.iter().enumerate() {
             let Some(item) = item.as_ref().filter(|item| item.spread.is_none()) else { return found };
-            let wanted: Vec<TypeId> = members.iter().filter_map(|m| self.expected_element(*m, i)).collect();
+            let wanted: Vec<TypeId> = members
+                .iter()
+                .zip(&iterated)
+                .filter_map(|(member, element)| element.or_else(|| self.expected_element(*member, i)))
+                .collect();
             // Where some members of the union have no elements, the literal is compared with the one that has.
             if wanted.len() != members.len() && wanted.len() != 1 {
                 return found;

@@ -164,7 +164,7 @@ pub const MUTATING_ARRAY_MEMBERS: &[&str] =
 pub const GLOBALS: &[&str] = &["BigInt", "Infinity", "NaN", "Symbol", "console", "undefined"];
 
 /// The well-known symbols, members of `Symbol`.
-const WELL_KNOWN_SYMBOLS: [&str; 16] = [
+const WELL_KNOWN_SYMBOLS: [&str; 15] = [
     "asyncDispose",
     "asyncIterator",
     "dispose",
@@ -173,7 +173,6 @@ const WELL_KNOWN_SYMBOLS: [&str; 16] = [
     "iterator",
     "match",
     "matchAll",
-    "metadata",
     "replace",
     "search",
     "species",
