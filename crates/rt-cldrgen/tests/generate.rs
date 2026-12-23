@@ -7,20 +7,22 @@ use std::collections::BTreeMap;
 use std::process::Command;
 
 use rt_cldrgen::source::Source as _;
-use rt_cldrgen::{OUTPUT, collation, generate, pinned, run, write};
+use rt_cldrgen::{OUTPUT, collation, generate, pinned, pinned_file, run, write};
 use support::repo;
 
 #[test]
 fn the_pinned_files_give_the_committed_ones() {
     let [ucd, icu, cldr] =
         ["ucd", "cldr", "cldr-common"].map(|name| pinned(&repo(), name).unwrap());
-    let files = generate(&ucd, &icu, &cldr).unwrap();
+    let idna = pinned_file(&repo(), "idna-mapping").unwrap();
+    let files = generate((&ucd, &idna), &icu, &cldr).unwrap();
     let said = write(&repo().join(OUTPUT), &files, true).unwrap();
     let names = [
         "data/collation-root.bin",
         "data/collation-locales.bin",
         "data/bundles.bin",
         "src/tables.rs",
+        "src/idna_tables.rs",
     ];
     assert_eq!(said, names.map(|name| format!("{name} is up to date")));
 }
@@ -49,7 +51,10 @@ fn files_are_written_and_compared() {
 fn data_that_does_not_read_is_an_error() {
     let mut ucd: BTreeMap<String, String> = BTreeMap::new();
     let mut icu: BTreeMap<String, String> = BTreeMap::new();
-    assert_eq!(generate(&ucd, &icu, &BTreeMap::new()).unwrap_err(), "no file UnicodeData.txt");
+    assert_eq!(
+        generate((&ucd, &BTreeMap::new()), &icu, &BTreeMap::new()).unwrap_err(),
+        "no file UnicodeData.txt"
+    );
     ucd.insert("UnicodeData.txt".into(), String::new());
     icu.insert("data/unidata/FractionalUCA.txt".into(), "0041; [29, 05, 05\n".into());
     assert!(collation::root(&ucd, &icu).unwrap_err().contains("FractionalUCA.txt:1"));
@@ -67,7 +72,7 @@ fn a_tailoring_that_does_not_build_is_an_error() {
         icu.insert(uca.into(), all.read(uca).unwrap());
         let bundle = format!("aa{{ collations{{ standard{{ Sequence{{\"{rules}\"}} }} }} }}");
         icu.insert("data/coll/aa.txt".into(), bundle);
-        let e = generate(&ucd, &icu, &BTreeMap::new()).unwrap_err();
+        let e = generate((&ucd, &BTreeMap::new()), &icu, &BTreeMap::new()).unwrap_err();
         assert!(e.starts_with(error), "{e}");
     }
 }

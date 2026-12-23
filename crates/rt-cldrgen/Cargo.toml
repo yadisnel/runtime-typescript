@@ -27,3 +27,6 @@ rt-cldr = { path = "../rt-cldr" }
 rt-collation = { path = "../rt-collation" }
 rt-deflate = { path = "../rt-deflate" }
 xtask = { path = "../xtask" }
+
+[dev-dependencies]
+rt-std-web = { path = "../rt-std-web" }

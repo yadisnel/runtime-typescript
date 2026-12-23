@@ -18,6 +18,8 @@
 mod bundles;
 pub mod case;
 mod graphemes;
+pub mod idna;
+mod idna_tables;
 mod normalize;
 mod properties;
 mod segment;

@@ -46,6 +46,7 @@ dependencies = [
  "rt-cldr",
  "rt-collation",
  "rt-deflate",
+ "rt-std-web",
  "xtask",
 ]
 
@@ -408,6 +409,14 @@ version = "0.1.0"
 dependencies = [
  "rt-cldr",
  "rt-std-lang",
+]
+
+[[package]]
+name = "rt-std-web"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-json-core",
 ]
 
 [[package]]

@@ -13,6 +13,7 @@ pub mod rules;
 pub mod source;
 pub mod ucd;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::locales::IcuCollations;
@@ -31,14 +32,27 @@ pub fn pinned(repo: &Path, name: &str) -> Result<Archive, String> {
     Archive::open(Path::new(&xtask::strict_suite::fetch_pinned(repo, name, &dir)?))
 }
 
-/// Every generated file, name and bytes, from the Unicode Character Database, the data of ICU and the archive of
-/// CLDR.
+/// The pinned file `name`, which is not in an archive, downloaded the first time.
+///
+/// # Errors
+///
+/// When the download fails, its SHA-256 differs or it is not UTF-8.
+pub fn pinned_file(repo: &Path, name: &str) -> Result<BTreeMap<String, String>, String> {
+    let dir = repo.join("target/tools").join(name);
+    let path = xtask::strict_suite::fetch_pinned(repo, name, &dir)?;
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+    let file = Path::new(&path).file_name().unwrap_or_default().to_string_lossy().into_owned();
+    Ok(BTreeMap::from([(file, text)]))
+}
+
+/// Every generated file, name and bytes, from the Unicode Character Database with the mapping table of UTS #46, the
+/// data of ICU and the archive of CLDR.
 ///
 /// # Errors
 ///
 /// When a file is missing or does not read.
 pub fn generate(
-    ucd: &dyn Source,
+    (ucd, idna): (&dyn Source, &dyn Source),
     icu: &dyn Source,
     cldr: &dyn Source,
 ) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
@@ -51,6 +65,7 @@ pub fn generate(
         ("data/collation-locales.bin", locales.to_bytes()),
         ("data/bundles.bin", cldr::bundles(icu, cldr)?),
         ("src/tables.rs", ucd::tables(ucd)?.into_bytes()),
+        ("src/idna_tables.rs", ucd::idna_tables(ucd, idna)?.into_bytes()),
     ])
 }
 
@@ -89,7 +104,8 @@ pub fn run(args: &[String], repo: &Path) -> Result<String, String> {
         [a] if a == "--check" => true,
         _ => return Err("usage: rt-cldrgen [--check]".to_owned()),
     };
+    let unicode = (pinned(repo, "ucd")?, pinned_file(repo, "idna-mapping")?);
     let files =
-        generate(&pinned(repo, "ucd")?, &pinned(repo, "cldr")?, &pinned(repo, "cldr-common")?)?;
+        generate((&unicode.0, &unicode.1), &pinned(repo, "cldr")?, &pinned(repo, "cldr-common")?)?;
     write(&repo.join(OUTPUT), &files, check).map(|said| said.join("\n"))
 }
