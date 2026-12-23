@@ -77,6 +77,7 @@ impl<'a> Typing<'a> {
             }
             Op::Strconst(_) => Ok(Type::Str),
             Op::Bigconst(_) => Ok(Type::BigInt),
+            Op::Bytesconst(_) => Ok(Type::Ptr),
             Op::Null => Ok(Type::Null),
             Op::Undefined => Ok(Type::Undefined),
             Op::Int { args, .. } => {

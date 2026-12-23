@@ -109,7 +109,19 @@ The compiler gives `Groups` from the pattern, as an object with a property for e
 private constructor();
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+A pattern with the flags of ECMAScript. It is made with `re` or with `Regex.compile`. The flag `g` changes nothing, because each method says how many matches it takes, and the object keeps no place between two calls.
+
+```ts
+interface RegexMatch<Groups> {
+  readonly text: string;
+  readonly index: i64;
+  readonly groups: Groups;
+}
+```
+
+`text` is what the pattern matched, `index` is the UTF-16 unit where it starts and `groups` has a property for each name, in the order of the pattern. A property is `undefined` when its group took no part.
+
+A search that takes more steps than the limit of 056 throws `RangeError` `ERR_REGEX_STEPS` in any of the methods.
 
 ### `Regex.compile`
 
@@ -117,7 +129,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 static compile(pattern: string, flags?: string): Regex<Record<never, never>>;
 ```
 
-Run-time compilation for patterns not known at build time; `SyntaxError` `ERR_REGEX_SYNTAX`.
+The pattern of a text that is known when the program runs. A pattern or a flag that is not valid throws `SyntaxError` `ERR_REGEX_SYNTAX`. The matches have no groups in `groups`, and `replace` and `split` do take them.
 
 ### `Regex.prototype.test`
 
@@ -125,7 +137,7 @@ Run-time compilation for patterns not known at build time; `SyntaxError` `ERR_RE
 test(s: string): boolean;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Whether the pattern matches somewhere in `s`.
 
 ### `Regex.prototype.find`
 
@@ -133,7 +145,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 find(s: string, from?: i64): RegexMatch<Groups> | null;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The first match from the UTF-16 unit `from` on, 0 by default, or `null`. A negative `from` is 0.
 
 ### `Regex.prototype.findAll`
 
@@ -141,7 +153,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 findAll(s: string): Iterator<RegexMatch<Groups>>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+Every match in order. After an empty match the search goes on at the next unit, or at the next code point with the flag `u` or `v`.
 
 ### `Regex.prototype.captures`
 
@@ -149,7 +161,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 captures(s: string): Groups | null;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The groups of the first match, or `null` when there is none.
 
 ### `Regex.prototype.replace`
 
@@ -157,7 +169,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 replace(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string;
 ```
 
-First match.
+`s` with `by` in place of its first match. A text may have `$1`, `$<name>`, `$&`, `` $` ``, `$'` and `$$`, as in `String.prototype.replace`. A function receives the match.
 
 ### `Regex.prototype.replaceAll`
 
@@ -165,7 +177,7 @@ First match.
 replaceAll(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The same for every match.
 
 ### `Regex.prototype.split`
 
@@ -173,7 +185,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 split(s: string, limit?: i64): string[];
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The texts between the matches, and after each one the groups of its match, as `String.prototype.split` gives them. A group that took no part gives an empty text. With `limit` the list has at most that many texts; a negative one is no limit.
 
 ### `Regex.prototype.source`
 
@@ -181,7 +193,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 readonly source: string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The pattern, without the flags that follow the last `/` of a template.
 
 ### `Regex.prototype.flags`
 
@@ -189,7 +201,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 readonly flags: string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The flags as they were written.
 
 ### `graphemes`
 

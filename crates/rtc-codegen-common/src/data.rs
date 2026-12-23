@@ -25,6 +25,12 @@ pub fn bigint(digits: &str) -> Result<BigIntImage, String> {
     rt_abi::image::bigint(digits).ok_or_else(|| format!("`{digits}` is not a bigint"))
 }
 
+/// The object of the bytes that only the runtime reads.
+#[must_use]
+pub fn bytes(bytes: &[u8]) -> Vec<u8> {
+    rt_abi::image::bytes(bytes)
+}
+
 /// The bits of the header of an object in the frame of a function, without its type id.
 #[must_use]
 pub fn frame_header() -> u64 {

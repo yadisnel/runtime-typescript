@@ -272,6 +272,8 @@ pub enum Op {
     Strconst(Wtf8),
     /// A `bigint` constant: its decimal digits, with a `-` when it is negative.
     Bigconst(String),
+    /// The address of constant bytes in read-only memory, in an object that only the runtime reads.
+    Bytesconst(Vec<u8>),
     /// `null`.
     Null,
     /// `undefined`.

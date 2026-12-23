@@ -1,0 +1,10 @@
+"" "" "a" "abc"
+"" "ab\ncd" "ab\ncd" "a\n"
+"a\nb" "日\n本" "long a\nlong b"
+"" "a" "\n" "\na\n" "" "> a\n"
+"" "" "ab" ""
+"a" "a-b" "a"
+"" "" "&#39;&quot;" "" "&" "&#;"
+"" true true false
+1 2 0 1
+0 2 0 1

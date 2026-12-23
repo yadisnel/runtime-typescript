@@ -65,3 +65,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 10: the bytes of `ArrayBuffer` of 019 (story 2)
 
 - [x] T032 [US2] `crates/rt-std-encoding/tests/encoding/into.rs` and `crates/rt-abi/tests/entry_points/bytes.rs` first, then `crates/rt-std-encoding/src/into.rs`, `crates/rt-abi/src/bytes.rs` and `bytes_entry.rs`: `rt_bytes_resize`, `rt_bytes_take`, `rt_bytes_copy`, `rt_bytes_sort`, `rt_bytes_get_number`, `rt_bytes_set_number`, `rt_bytes_get_bigint`, `rt_bytes_set_bigint`, `rt_bytes_to_base64`, `rt_bytes_to_hex`, `rt_bytes_from_base64`, `rt_bytes_from_hex` (FR-005, FR-011)
+
+## Phase 11: the regular expressions of `rt:text` (story 2)
+
+- [x] T033 [US2] `crates/rt-abi/tests/entry_points/regexes.rs` first, then `crates/rt-abi/src/regex_entry.rs`: `rt_regex_known`, `rt_regex_matches`, `rt_regex_names`, `rt_regex_replace`, `rt_regex_split`, `rt_regex_test` (FR-011)

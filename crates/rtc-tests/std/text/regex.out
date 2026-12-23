@@ -1,0 +1,27 @@
+(?<year>\d{4})-(?<month>\d\d)(?:-(?<day>\d\d))? ""
+5 "2026-12-23" {"year":"2026","month":"12","day":"23"}
+19 "2027-01" {"year":"2027","month":"01"}
+5 "2026-12-23" {"year":"2026","month":"12","day":"23"}
+none
+2 2026+2027
+12 null
+12.2026 2027-01
+12.2026 01.2027
+12/2026 2027-01
+on 12/2026 and 01/2027!
+E[0] Ñ[3] 😀 C[9]
+|a| |b|
+<0>a<1> <2>b<3>
+a|b|c
+a|,||b|,|;|c
+a|b
+a|b|c
+1 0
+12+3
+true true false
+6 ""it's"" {"q":"\""}
+42
+i 1 "AAb" {}
+ERR_REGEX_SYNTAX: Invalid regular expression: /(a/: Unbalanced parenthesis
+ERR_REGEX_SYNTAX: Invalid flags supplied to RegExp constructor 'gg'
+ERR_REGEX_STEPS: The regular expression exceeded its step limit

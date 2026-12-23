@@ -14,7 +14,9 @@ use rtc_ir::{
 const NAMES: &[&str] = &["f", "src/a-b.ts#g", "a b", "\"q\\", "[Symbol.iterator]", "ñ", "line\nend", "-x", "7", ""];
 
 /// The number of variants of [`Op`] that [`Gen::op`] draws from.
-pub const OPS: usize = 43;
+pub const OPS: usize = 44;
+/// The number of the instruction of constant bytes.
+const BYTES: usize = 43;
 
 /// The generator.
 pub struct Gen {
@@ -133,6 +135,7 @@ impl Gen {
             11 => Op::Icmp { cond: self.pick(IntCond::ALL), args: self.pair() },
             12 => Op::Fcmp { cond: self.pick(FloatCond::ALL), args: self.pair() },
             13 => Op::Alloc { region: self.pick(Region::ALL), ty: self.ty(), capacity: self.maybe(Self::value) },
+            BYTES => Op::Bytesconst(self.many(|g| g.rng.next_u32().to_le_bytes()[0])),
             _ => self.memory_op(which),
         }
     }

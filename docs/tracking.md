@@ -31,6 +31,26 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 - Two types with overloads were compared with the type parameters of each signature, which refuses an array of numbers
   where an interface that extends `Array<number | string>` is asked for. TypeScript takes any type for them.
 
+## 23-12-2026: `re` and `Regex` of `rt:text` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | T002 to T005 of 025, T032 of 010 |
+| Tests | `text/regex` and `text/limits` in `crates/rtc-tests/std/`, `crates/rt-std-text/tests/regex.rs`, `crates/rt-abi/tests/entry_points/regexes.rs`; `iterator-results` and `static-keys` in `crates/rtc-tests/types/m1/`, whose errors are those of the official compiler |
+| Not checked | Linux, x86-64, coverage, the throughput of SC-002 and a round of `tsc-agree` |
+
+`std/text/regex.ts` is in TypeScript and the runtime finds its matches. The compiler puts the tables of each template
+of `re` in the program with the new instruction `bytesconst`.
+
+The runtime functions of `rt:text` have their own contract, `api-rt-abi-text.md` of 010. These defects appeared while
+the program of the tests was written, and each one has its case:
+
+- `!step.done` left `step.value` as `any`, because the truth of a property did not look inside a type with type
+  arguments. The comparison with `true` did.
+- A static member read with its name between brackets, as in `Box["made"]`, was `any`. It accepted any use, and the
+  call of a generic one had no code.
+- The groups of a pattern were in alphabetical order. They are now in the order of the pattern, as in JavaScript.
+
 ## 23-12-2026: the types of the groups of `re` (025)
 
 | Item | Result |
