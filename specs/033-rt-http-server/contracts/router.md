@@ -45,7 +45,7 @@ A path parameter, a value of a query and a field of a form are texts, which beco
 | `boolean` | `true` and `false` |
 | a literal, an enum | the text of the literal, or of the value of the member |
 | a union | the first member that has the text, the texts themselves last |
-| `T[]` | in a query or a form, every value of the name, in order; in a path, the segments of a catch-all |
+| `T[]` | in a query or a form, every value of the name, in order; in a path, the segments of a catch-all, whose parameter is always a list |
 | `T \| undefined`, an optional property | absent when the name is |
 
 `007`, `+7`, `7.0` and ` 7` are no `i64`: two texts of the same number would be two addresses of the same page. A name of a

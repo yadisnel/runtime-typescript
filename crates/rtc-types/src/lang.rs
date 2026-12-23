@@ -63,7 +63,7 @@ const MODULES: [(&str, &str, Option<&str>); 23] = [
 ];
 
 /// The modules of the web standards (021), which join only a program that writes the name of one of their classes.
-const WEB_MODULES: [(&str, &str); 10] = [
+const WEB_MODULES: [(&str, &str); 11] = [
     ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
     ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
     ("rt:web/body.ts", include_str!("../../../std/web/body.ts")),
@@ -72,6 +72,7 @@ const WEB_MODULES: [(&str, &str); 10] = [
     ("rt:web/http_error.ts", include_str!("../../../std/web/http_error.ts")),
     ("rt:web/cookies.ts", include_str!("../../../std/web/cookies.ts")),
     ("rt:web/context.ts", include_str!("../../../std/web/context.ts")),
+    ("rt:web/router.ts", include_str!("../../../std/web/router.ts")),
     ("rt:web/serve.ts", include_str!("../../../std/web/serve.ts")),
     ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
 ];

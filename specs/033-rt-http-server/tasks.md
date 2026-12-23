@@ -21,7 +21,7 @@ Tests of each story come first and are seen to fail.
 - [ ] T009 [US1] `std/http/server/` and `crates/rt-std-http`: `rateLimit`, `bodyLimit`, `requestTimeout`, `serveDir`, `requestLog`, `HttpError` (FR-001, FR-009, FR-010, FR-011)
 - [ ] T010 `crates/rt-std-http/src/h1.rs` on the HTTP/1.1 parser and writer of `rt-http-proto` over the engine's sockets, zero-copy headers; 014's example moved onto it with its tests green (FR-003)
 - [ ] T011 `crates/rt-http-proto/src/http2*.rs`, served by `crates/rt-std-http/src/fetch_bridge.rs`: frames, HPACK, flow control, priorities, `GOAWAY` (FR-004)
-- [ ] T012 `crates/rtc-resolve/src/route_tree.rs` with `tests/route_tree.rs`, then the router that `crates/rtc-types/src/application.rs` writes: decision-tree router generation from route files and literal arrays (FR-005)
+- [ ] T012 `crates/rtc-resolve/src/route_tree.rs` with `tests/route_tree.rs`, `std/web/router.ts` with `crates/rtc-tests/std/http/router.ts`, then the router that `crates/rtc-types/src/application.rs` writes: decision-tree router generation from route files and literal arrays, as `contracts/router.md` says (FR-005, FR-006)
 - [ ] T013 per-folder middleware chains and typed `ctx.set` (FR-007)
 - [ ] T014 `std/http/server/ctx.ts`: decoding of params, query and bodies with 048 validators and RFC 9457 problems (FR-008)
 - [ ] T015 streaming, `sendfile`, conditional and range requests (FR-009)
