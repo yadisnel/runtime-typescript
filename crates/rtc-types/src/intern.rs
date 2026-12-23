@@ -897,6 +897,22 @@ impl Interner {
         }
     }
 
+    /// The name of the interface of `generics` that `ty` is of, with its type arguments.
+    pub(crate) fn interface_among<'g>(
+        &self,
+        generics: &'g HashMap<String, u32>,
+        ty: TypeId,
+    ) -> Option<(&'g str, Vec<TypeId>)> {
+        let reference = self.reference_of(ty);
+        let is_it = |generic: u32| match &reference {
+            Some((of, _)) => *of == generic,
+            // An object of an interface without type parameters keeps no reference to it.
+            None => self.generic_body(generic) == ty,
+        };
+        let (name, _) = generics.iter().find(|(_, generic)| is_it(**generic))?;
+        Some((name, reference.map(|(_, arguments)| arguments).unwrap_or_default()))
+    }
+
     /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
     fn record_origin(&mut self, ty: TypeId, arguments: Option<Vec<(u32, TypeId)>>) {
         self.origins
@@ -1444,7 +1460,7 @@ impl Interner {
         let shown = self.display_member(id, depth);
         let open = match self.get(id) {
             Type::Union(_) | Type::Intersection(_) => !self.names.contains_key(&id),
-            Type::Class(_) => true,
+            Type::Class(_) | Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => true,
             _ => false,
         };
         if open { format!("({shown})") } else { shown }

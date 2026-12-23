@@ -177,6 +177,8 @@ pub(crate) struct Tables {
     array_patterns: HashMap<(usize, Span), TypeId>,
     /// The function expressions whose `this` has the type that the function type expected there declares.
     pub contextual_this: HashSet<(usize, Span)>,
+    /// The calls of `comptime` whose result is a copy of the constant.
+    pub copied_results: HashSet<(usize, Span)>,
     /// The `Record` and the mapped types written with keys that name no property: `string`, `number` or a template.
     pub open_records: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
@@ -592,6 +594,13 @@ impl Program {
         self.tables.contextual_this.contains(&(file, span))
     }
 
+    /// Whether the result of the call of `comptime` at `span` in the module of `file` is a copy of the constant, which
+    /// the program may write; one that is not is the constant itself.
+    #[must_use]
+    pub fn is_copied_result(&self, file: usize, span: Span) -> bool {
+        self.tables.copied_results.contains(&(file, span))
+    }
+
     /// The type of what the array pattern at `span` in the module of `file` takes apart.
     #[must_use]
     pub fn array_pattern_at(&self, file: usize, span: Span) -> Option<TypeId> {
@@ -684,14 +693,7 @@ impl Program {
     /// arguments. Linking makes it that class, so this is for the program as it was written.
     #[must_use]
     pub fn library_interface(&self, ty: TypeId) -> Option<(&str, Vec<TypeId>)> {
-        let reference = self.types.reference_of(ty);
-        let is_it = |generic: u32| match &reference {
-            Some((of, _)) => *of == generic,
-            // An object of an interface without type parameters keeps no reference to it.
-            None => self.types.generic_body(generic) == ty,
-        };
-        let (name, _) = self.library_generics.iter().find(|(_, generic)| is_it(**generic))?;
-        Some((name, reference.map(|(_, arguments)| arguments).unwrap_or_default()))
+        self.types.interface_among(&self.library_generics, ty)
     }
 
     /// Whether the instances of class `class` are instances of class `ancestor`: the same class or a subclass.

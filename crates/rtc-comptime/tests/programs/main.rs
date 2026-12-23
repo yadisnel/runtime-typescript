@@ -14,7 +14,7 @@ use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::Program as Loaded;
 use rtc_comptime::embed::embed;
-use rtc_comptime::worker::{Failure, HOST, run, with_results};
+use rtc_comptime::worker::{Evaluation, Failure, HOST, run, with_results};
 use rtc_ir::Module;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
@@ -28,11 +28,11 @@ const NEXT: char = '\u{1}';
 /// Writes the modules of the results of the program at `path`, or what it threw.
 fn evaluate(path: &Path) -> String {
     let compiled = compile(path);
-    let program = with_results(compiled.trimmed.program, &compiled.functions);
+    let program = with_results(compiled.trimmed.program, &compiled.evaluations);
     for module in &program.modules {
         assert_eq!(verify(module), Ok(()), "{}", print(module));
     }
-    match run(&program, &compiled.functions, &Cranelift) {
+    match run(&program, &compiled.evaluations, &Cranelift) {
         Ok(results) => results.iter().map(print).collect::<Vec<_>>().join(&NEXT.to_string()),
         Err(Failure::Threw { stack, .. }) => stack,
         Err(failure) => panic!("{failure:?}"),
@@ -41,13 +41,13 @@ fn evaluate(path: &Path) -> String {
 
 /// Runs the program at `path` with `results`.
 fn with(path: &Path, results: &str) -> String {
-    let Compiled { mut whole, trimmed, functions } = compile(path);
+    let Compiled { mut whole, trimmed, evaluations } = compile(path);
     let results: Vec<Module> =
         results.split(NEXT).map(|text| parse(text).unwrap_or_else(|error| panic!("{error:?}\n{text}"))).collect();
     embed(&mut whole, &results, &trimmed.removable, &std::iter::once("main.ts#run".to_owned()).collect());
     let left: Vec<&str> = whole.modules.iter().flat_map(|m| &m.functions).map(|f| &*f.name).collect();
-    for name in &functions {
-        assert!(!left.contains(&&**name), "{name} stays");
+    for Evaluation { function, .. } in &evaluations {
+        assert!(!left.contains(&&**function), "{function} stays");
     }
     let absent = std::fs::read_to_string(path).expect("a program");
     for name in absent.lines().filter_map(|line| line.strip_prefix("// @absent: ")) {

@@ -64,7 +64,10 @@ Acceptance scenarios:
   clock throw `comptime::denied-*` errors.
 - **FR-006**: The result is written by the type of each of its objects as a constant of the IR, and embedded as read-only
   data with immortal headers (011 FR-010), with strings precomputed (004 FR-015). The tables of its collections use the
-  secret of hashes that every process knows (010 `contracts/api-rt-abi-hashes.md`).
+  secret of hashes that every process knows (010 `contracts/api-rt-abi-hashes.md`). The type of the result is read-only
+  in every part: `readonly` properties, arrays and tuples, `ReadonlyMap` and `ReadonlySet`. A result with an object that its
+  methods may write (one of a class, a `Date`, a `Uint8Array` or a collection of `rt:collections`) keeps its type, and each
+  evaluation of the call gives a copy of the constant in the heap (JD-082).
 - **FR-007**: The functions reachable only from `comptime` closures are removed from the executable (008 FR-010).
 - **FR-008**: Errors thrown in `comptime` become build errors with the `comptime::threw` code, the error message and
   the TypeScript stack.

@@ -28,6 +28,7 @@ mod array_joins;
 mod array_lengths;
 mod assign_patterns;
 mod binder;
+mod build_results;
 mod builtins;
 mod check_decl;
 mod check_expr;

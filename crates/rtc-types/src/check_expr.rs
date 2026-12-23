@@ -589,7 +589,7 @@ impl Checker {
         self.call_type_args.clear();
         self.call_type_args_span = None;
         self.call_type_arg_spans.clear();
-        ty
+        self.build_result(callee, call.span, ty)
     }
 
     /// The type arguments the next call checked is written with, and where.

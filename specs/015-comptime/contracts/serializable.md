@@ -9,3 +9,10 @@ address, which is another one in each process. `HashMap` and `HashSet` take them
 
 Not serializable: closures, promises, symbols, `unknown`, `object`, `Request`, `Response`, streams, sockets, `WeakRef`,
 anything holding a native handle.
+
+## The type of the result
+
+| Result | What the program gets |
+| --- | --- |
+| Primitives, arrays, tuples, object types, `Map` and `Set`, and unions of them | The constant, with the read-only form of the type in every part: `number[][]` becomes `readonly (readonly number[])[]` and `Map<string, Set<number>>` becomes `ReadonlyMap<string, ReadonlySet<number>>` |
+| One with an object of a class, a `Date`, a `Uint8Array` or another object of the library in any part | A copy in the heap, with the type of the closure. Each evaluation of the call gives another one |

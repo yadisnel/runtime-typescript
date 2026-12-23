@@ -1,0 +1,1894 @@
+module "rt:lang/native.ts"
+file "rt:lang/native.ts"
+
+fn @"rt:lang/native.ts#@init"() -> void span("rt:lang/native.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/math.ts"
+file "rt:lang/math.ts"
+
+fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
+block0:
+    return
+}
+module "rt:lang/symbol.ts"
+file "rt:lang/symbol.ts"
+
+fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
+module "rt:errors.ts"
+file "rt:errors.ts"
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 1 "@error.RangeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+union 0 = str | undefined
+union 1 = ptr | undefined
+vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+runtime rt_error_capture(ptr) -> void safepoint nothrow
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":10:8) {
+    local message v1
+    local options v2
+    local cause v13
+    local this v0
+block0:
+    v3 = strconst "Error" span(17:18)
+    store_field.barrier v0, 0, v3 span(10:8)
+    v4 = union_tag v1 span(22:20)
+    v5 = iconst.i32 1
+    v6 = icmp.eq v4, v5
+    branch v6, block1, block2
+block1:
+    v7 = strconst "" span(22:31)
+    jump block3(v7) span(22:20)
+block2:
+    v8 = union_payload v1, 0
+    jump block3(v8)
+block3(v9: str):
+    store_field.barrier v0, 1, v9 span(22:5)
+    v10 = union_tag v2 span(23:19)
+    v11 = iconst.i32 1
+    v12 = icmp.eq v10, v11
+    branch v12, block5, block6
+block4(v13: union<1>):
+    v14 = union_tag v13 span(24:9)
+    v15 = iconst.i32 1
+    v16 = icmp.eq v14, v15
+    v17 = bnot v16
+    branch v17, block10, block11 span(24:5)
+block5:
+    v18 = undefined span(23:19)
+    v19 = make_union 1, 1, v18
+    jump block4(v19)
+block6:
+    v20 = union_payload v2, 0
+    v21 = instance_of v20, struct<0>
+    branch v21, block8, block9
+block7(v22: union<1>):
+    jump block4(v22)
+block8:
+    v23 = cast.struct<0> v20
+    v24 = load_field v23, 2
+    jump block7(v24)
+block9:
+    v25 = undefined
+    v26 = make_union 1, 1, v25
+    jump block7(v26)
+block10:
+    v27 = union_payload v13, 0 span(25:20)
+    v28 = make_union 1, 0, v27 span(25:7)
+    store_field.barrier v0, 2, v28
+    jump block12 span(24:5)
+block11:
+    jump block12
+block12:
+    v29 = cast.ptr v0 span(27:18)
+    call_runtime rt_error_capture(v29) span(27:5)
+    return span(10:8)
+}
+
+fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(33:9)
+    v2 = strconst "" span(33:23)
+    v3 = streq v1, v2 span(33:9)
+    branch v3, block1, block2 span(33:5)
+block1:
+    v4 = load_field v0, 1 span(34:14)
+    return v4 span(34:7)
+block2:
+    jump block3 span(33:5)
+block3:
+    v5 = load_field v0, 1 span(36:12)
+    v6 = strconst "" span(36:29)
+    v7 = streq v5, v6 span(36:12)
+    branch v7, block4, block5
+block4:
+    v8 = load_field v0, 0 span(36:34)
+    jump block6(v8) span(36:12)
+block5:
+    v9 = load_field v0, 0 span(36:49)
+    v10 = strconst ": " span(36:46)
+    v11 = iconst.i8 0
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    v13 = load_field v0, 1 span(36:63)
+    v14 = iconst.i8 0 span(36:46)
+    v15 = call_runtime rt_string_concat(v12, v13, v14)
+    jump block6(v15) span(36:12)
+block6(v16: str):
+    return v16 span(36:5)
+}
+
+fn @"rt:errors.ts#RangeError.@constructor"(v0: struct<1>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":42:8) {
+    local this v0
+block0:
+    v3 = cast.struct<0> v0
+    call @"rt:errors.ts#Error.@constructor"(v3, v1, v2)
+    v4 = strconst "RangeError" span(43:27)
+    store_field.barrier v0, 0, v4 span(42:8)
+    return
+}
+
+fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
+block0:
+    return
+}
+module "rt:lang/iterator.ts"
+file "rt:lang/iterator.ts"
+global 0 @"rt:lang/iterator.ts#Iterator.@ready": i1
+global 1 @"rt:lang/iterator.ts#Helper.@ready": i1
+global 2 @"rt:lang/iterator.ts#Mapped.@ready": i1
+global 3 @"rt:lang/iterator.ts#Filtered.@ready": i1
+global 4 @"rt:lang/iterator.ts#FlatMapped.@ready": i1
+global 5 @"rt:lang/iterator.ts#Taken.@ready": i1
+global 6 @"rt:lang/iterator.ts#Dropped.@ready": i1
+global 7 @"rt:lang/iterator.ts#ListIterator.@ready": i1
+global 8 @"rt:lang/iterator.ts#Wrapped.@ready": i1
+global 9 @"rt:lang/iterator.ts#Listed.@ready": i1
+
+fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
+block0:
+    v0 = iconst.i1 1 span(15:8)
+    store_global 0, v0
+    v1 = iconst.i1 1 span(180:1)
+    store_global 1, v1
+    v2 = iconst.i1 1 span(246:1)
+    store_global 2, v2
+    v3 = iconst.i1 1 span(264:1)
+    store_global 3, v3
+    v4 = iconst.i1 1 span(283:1)
+    store_global 4, v4
+    v5 = iconst.i1 1 span(343:1)
+    store_global 5, v5
+    v6 = iconst.i1 1 span(359:1)
+    store_global 6, v6
+    v7 = iconst.i1 1 span(376:8)
+    store_global 7, v7
+    v8 = iconst.i1 1 span(411:1)
+    store_global 8, v8
+    v9 = iconst.i1 1 span(428:1)
+    store_global 9, v9
+    return span(3:1)
+}
+module "rt:lang/array.ts"
+file "rt:lang/array.ts"
+
+fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
+block0:
+    return
+}
+module "rt:lang/number.ts"
+file "rt:lang/number.ts"
+global 0 @"rt:lang/number.ts#NEGATIVE_INFINITY": f64
+global 1 @"rt:lang/number.ts#NaN": f64
+global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
+
+fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
+block0:
+    v0 = fconst.f64 1.0 span(22:35)
+    v1 = fneg v0 span(22:34)
+    v2 = fconst.f64 0.0 span(22:39)
+    v3 = fdiv v1, v2 span(22:34)
+    store_global 0, v3 span(22:8)
+    v4 = fconst.f64 0.0 span(23:20)
+    v5 = fconst.f64 0.0 span(23:24)
+    v6 = fdiv v4, v5 span(23:20)
+    store_global 1, v6 span(23:8)
+    v7 = fconst.f64 1.0 span(24:34)
+    v8 = fconst.f64 0.0 span(24:38)
+    v9 = fdiv v7, v8 span(24:34)
+    store_global 2, v9 span(24:8)
+    return span(3:1)
+}
+module "rt:lang/collections.ts"
+file "rt:lang/collections.ts"
+global 0 @"rt:lang/collections.ts#Keys.@ready": i1
+global 1 @"rt:lang/collections.ts#Entries.@ready": i1
+global 2 @"rt:lang/collections.ts#Map.@ready": i1
+global 3 @"rt:lang/collections.ts#Set.@ready": i1
+
+fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
+block0:
+    v0 = iconst.i1 1 span(13:1)
+    store_global 0, v0
+    v1 = iconst.i1 1 span(207:1)
+    store_global 1, v1
+    v2 = iconst.i1 1 span(234:8)
+    store_global 2, v2
+    v3 = iconst.i1 1 span(375:8)
+    store_global 3, v3
+    return span(4:1)
+}
+module "rt:lang/intl.ts"
+file "rt:lang/intl.ts"
+global 0 @"rt:lang/intl.ts#NUMBER_OPTIONS": str
+global 1 @"rt:lang/intl.ts#NUMBER_OPTIONS.@ready": i1
+global 2 @"rt:lang/intl.ts#DATE_OPTIONS": str
+global 3 @"rt:lang/intl.ts#DATE_OPTIONS.@ready": i1
+global 4 @"rt:lang/intl.ts#Resolved.@ready": i1
+global 5 @"rt:lang/intl.ts#Segments.@ready": i1
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @"rt:lang/intl.ts#@init"() -> void span("rt:lang/intl.ts":4:1) {
+block0:
+    v0 = strconst "localeMatcher style currency currencyDisplay currencySign unit unitDisplay notation " span(66:3)
+    v1 = strconst "compactDisplay numberingSystem useGrouping signDisplay minimumIntegerDigits " span(67:3)
+    v2 = iconst.i8 0 span(66:3)
+    v3 = call_runtime rt_string_concat(v0, v1, v2)
+    v4 = strconst "minimumFractionDigits maximumFractionDigits minimumSignificantDigits " span(68:3)
+    v5 = iconst.i8 0 span(66:3)
+    v6 = call_runtime rt_string_concat(v3, v4, v5)
+    v7 = strconst "maximumSignificantDigits roundingIncrement roundingMode roundingPriority " span(69:3)
+    v8 = iconst.i8 0 span(66:3)
+    v9 = call_runtime rt_string_concat(v6, v7, v8)
+    v10 = strconst "trailingZeroDisplay" span(70:3)
+    v11 = iconst.i8 0 span(66:3)
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    store_global 0, v12 span(65:1)
+    v13 = iconst.i1 1
+    store_global 1, v13
+    v14 = strconst "localeMatcher calendar numberingSystem hour12 hourCycle timeZone weekday era year month " span(72:3)
+    v15 = strconst "day dayPeriod hour minute second fractionalSecondDigits timeZoneName formatMatcher " span(73:3)
+    v16 = iconst.i8 0 span(72:3)
+    v17 = call_runtime rt_string_concat(v14, v15, v16)
+    v18 = strconst "dateStyle timeStyle" span(74:3)
+    v19 = iconst.i8 0 span(72:3)
+    v20 = call_runtime rt_string_concat(v17, v18, v19)
+    store_global 2, v20 span(71:1)
+    v21 = iconst.i1 1
+    store_global 3, v21
+    v22 = iconst.i1 1 span(149:1)
+    store_global 4, v22
+    v23 = iconst.i1 1 span(640:8)
+    store_global 5, v23
+    return span(4:1)
+}
+module "rt:lang/date.ts"
+file "rt:lang/date.ts"
+shape 0 "@object.2" { #time: f64 }
+shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<4>, code: union<5>, "@trace": ptr }
+shape 2 "@error.RangeError" extends 1 vtable 1 { name: str, message: str, cause: union<4>, code: union<5>, "@trace": ptr }
+union 0 = f64 | undefined
+union 1 = f64 | ptr | str
+union 2 = f64 | ptr | str | undefined
+union 3 = ptr | str
+union 4 = ptr | undefined
+union 5 = str | undefined
+vtable 0 { "@get.stack"(struct<1>) -> str = abstract, toString(struct<1>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 1 extends 0 { "@get.stack"(struct<1>) -> str = abstract, toString(struct<1>) -> str = @"rt:errors.ts#Error.toString" }
+global 0 @"rt:lang/date.ts#LIMIT": f64
+global 1 @"rt:lang/date.ts#LIMIT.@ready": i1
+global 2 @"rt:lang/date.ts#MS_PER_DAY": f64
+global 3 @"rt:lang/date.ts#MS_PER_DAY.@ready": i1
+global 4 @"rt:lang/date.ts#DAYS_TO_EPOCH": f64
+global 5 @"rt:lang/date.ts#DAYS_TO_EPOCH.@ready": i1
+global 6 @"rt:lang/date.ts#DAYS_PER_CENTURIES": f64
+global 7 @"rt:lang/date.ts#DAYS_PER_CENTURIES.@ready": i1
+global 8 @"rt:lang/date.ts#MS_PER_HOUR": f64
+global 9 @"rt:lang/date.ts#MS_PER_HOUR.@ready": i1
+global 10 @"rt:lang/date.ts#MS_PER_MINUTE": f64
+global 11 @"rt:lang/date.ts#MS_PER_MINUTE.@ready": i1
+global 12 @"rt:lang/date.ts#MS_PER_SECOND": f64
+global 13 @"rt:lang/date.ts#MS_PER_SECOND.@ready": i1
+global 14 @"rt:lang/date.ts#HOURS": f64
+global 15 @"rt:lang/date.ts#HOURS.@ready": i1
+global 16 @"rt:lang/date.ts#MINUTES": f64
+global 17 @"rt:lang/date.ts#MINUTES.@ready": i1
+global 18 @"rt:lang/date.ts#SECONDS": f64
+global 19 @"rt:lang/date.ts#SECONDS.@ready": i1
+global 20 @"rt:lang/date.ts#MILLISECONDS": f64
+global 21 @"rt:lang/date.ts#MILLISECONDS.@ready": i1
+global 22 @"rt:lang/date.ts#YEAR": f64
+global 23 @"rt:lang/date.ts#YEAR.@ready": i1
+global 24 @"rt:lang/date.ts#MONTH": f64
+global 25 @"rt:lang/date.ts#MONTH.@ready": i1
+global 26 @"rt:lang/date.ts#DAY": f64
+global 27 @"rt:lang/date.ts#DAY.@ready": i1
+global 28 @"rt:lang/date.ts#MONTHS": array<str>
+global 29 @"rt:lang/date.ts#MONTHS.@ready": i1
+global 30 @"rt:lang/date.ts#WEEKDAYS": array<str>
+global 31 @"rt:lang/date.ts#WEEKDAYS.@ready": i1
+global 32 @"rt:lang/date.ts#INVALID": str
+global 33 @"rt:lang/date.ts#INVALID.@ready": i1
+global 34 @"rt:lang/date.ts#Date.@ready": i1
+declare @"rt:errors.ts#Error.toString"(struct<1>) -> str
+declare @"rt:errors.ts#RangeError.@constructor"(struct<2>, union<5>, union<4>) -> void
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_date_offset(i64, i8) -> i64 nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_pad(str, i64, str, i8, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_date_zone_name(i64, i8) -> str safepoint
+runtime rt_date_now() -> i64 nothrow
+runtime rt_date_parse(str) -> f64 nothrow
+
+fn @"rt:lang/date.ts#clipped"(v0: f64) -> f64 span("rt:lang/date.ts":45:1) {
+    local time v0
+block0:
+    v1 = fabs v0 span(47:10)
+    v2 = load_global 1 span(47:27)
+    branch v2, block5, block4
+block1:
+    v3 = fwhole v0 span(47:35)
+    v4 = fconst.f64 0.0 span(47:53)
+    v5 = fadd v3, v4 span(47:35)
+    jump block3(v5) span(47:10)
+block2:
+    v6 = fconst.f64 nan span(47:57)
+    jump block3(v6) span(47:10)
+block3(v7: f64):
+    return v7 span(47:3)
+block4:
+    v8 = strconst "LIMIT" span(47:27)
+    call_runtime rt_tdz_fail(v8)
+    unreachable
+block5:
+    v9 = load_global 0
+    v10 = fcmp.le v1, v9 span(47:10)
+    branch v10, block1, block2
+}
+
+fn @"rt:lang/date.ts#toLocal"(v0: f64) -> f64 span("rt:lang/date.ts":50:1) {
+    local time v0
+block0:
+    v1 = ftosi.i64 v0 span(51:17)
+    v2 = iconst.i1 0 span(51:34)
+    v3 = uext.i8 v2 span(51:17)
+    v4 = call_runtime rt_date_offset(v1, v3)
+    v5 = sitof.f64 v4
+    v6 = fadd v0, v5 span(51:10)
+    return v6 span(51:3)
+}
+
+fn @"rt:lang/date.ts#toUtc"(v0: f64) -> f64 span("rt:lang/date.ts":54:1) {
+    local local v0
+block0:
+    v1 = ftosi.i64 v0 span(55:18)
+    v2 = iconst.i1 1 span(55:36)
+    v3 = uext.i8 v2 span(55:18)
+    v4 = call_runtime rt_date_offset(v1, v3)
+    v5 = sitof.f64 v4
+    v6 = fsub v0, v5 span(55:10)
+    return v6 span(55:3)
+}
+
+fn @"rt:lang/date.ts#dayOf"(v0: f64) -> f64 span("rt:lang/date.ts":58:1) {
+    local time v0
+block0:
+    v1 = load_global 3 span(59:27)
+    branch v1, block2, block1
+block1:
+    v2 = strconst "MS_PER_DAY"
+    call_runtime rt_tdz_fail(v2)
+    unreachable
+block2:
+    v3 = load_global 2
+    v4 = fdiv v0, v3 span(59:20)
+    v5 = ffloor v4 span(59:10)
+    return v5 span(59:3)
+}
+
+fn @"rt:lang/date.ts#dayFrom"(v0: f64, v1: f64, v2: f64) -> f64 span("rt:lang/date.ts":63:1) {
+    local year v0
+    local month v1
+    local date v2
+    local years v5
+    local inYear v8
+    local start v15
+    local months v22
+    local leapDays v33
+    local days v48
+block0:
+    v3 = fconst.f64 12.0 span(64:35)
+    v4 = fdiv v1, v3 span(64:27)
+    v5 = ffloor v4 span(64:17)
+    v6 = fconst.f64 12.0 span(65:34)
+    v7 = fmul v5, v6 span(65:26)
+    v8 = fsub v1, v7 span(65:18)
+    v9 = fconst.f64 2.0 span(67:26)
+    v10 = fcmp.lt v8, v9 span(67:17)
+    branch v10, block1, block2
+block1:
+    v11 = fadd v0, v5 span(67:30)
+    v12 = fconst.f64 1.0 span(67:45)
+    v13 = fsub v11, v12 span(67:30)
+    jump block3(v13) span(67:17)
+block2:
+    v14 = fadd v0, v5 span(67:49)
+    jump block3(v14) span(67:17)
+block3(v15: f64):
+    v16 = fconst.f64 2.0 span(68:27)
+    v17 = fcmp.lt v8, v16 span(68:18)
+    branch v17, block4, block5
+block4:
+    v18 = fconst.f64 10.0 span(68:40)
+    v19 = fadd v8, v18 span(68:31)
+    jump block6(v19) span(68:18)
+block5:
+    v20 = fconst.f64 2.0 span(68:54)
+    v21 = fsub v8, v20 span(68:45)
+    jump block6(v21) span(68:18)
+block6(v22: f64):
+    v23 = fconst.f64 4.0 span(69:38)
+    v24 = fdiv v15, v23 span(69:30)
+    v25 = ffloor v24 span(69:20)
+    v26 = fconst.f64 100.0 span(69:61)
+    v27 = fdiv v15, v26 span(69:53)
+    v28 = ffloor v27 span(69:43)
+    v29 = fsub v25, v28 span(69:20)
+    v30 = fconst.f64 400.0 span(69:86)
+    v31 = fdiv v15, v30 span(69:78)
+    v32 = ffloor v31 span(69:68)
+    v33 = fadd v29, v32 span(69:20)
+    v34 = fconst.f64 365.0 span(70:24)
+    v35 = fmul v15, v34 span(70:16)
+    v36 = fadd v35, v33
+    v37 = fconst.f64 153.0 span(70:61)
+    v38 = fmul v22, v37 span(70:52)
+    v39 = fconst.f64 2.0 span(70:67)
+    v40 = fadd v38, v39 span(70:52)
+    v41 = fconst.f64 5.0 span(70:72)
+    v42 = fdiv v40, v41 span(70:51)
+    v43 = ffloor v42 span(70:41)
+    v44 = fadd v36, v43 span(70:16)
+    v45 = load_global 5 span(70:77)
+    branch v45, block8, block7
+block7:
+    v46 = strconst "DAYS_TO_EPOCH"
+    call_runtime rt_tdz_fail(v46)
+    unreachable
+block8:
+    v47 = load_global 4
+    v48 = fsub v44, v47 span(70:16)
+    v49 = fadd v48, v2 span(71:10)
+    v50 = fconst.f64 1.0 span(71:24)
+    v51 = fsub v49, v50 span(71:10)
+    return v51 span(71:3)
+}
+
+fn @"rt:lang/date.ts#dateFields"(v0: f64) -> array<f64> span("rt:lang/date.ts":75:1) {
+    local time v0
+    local days v5
+    local centuries v10
+    local day v15
+    local leapDays v26
+    local year v30
+    local inYear v41
+    local months v48
+    local date v58
+    local isNext v60
+block0:
+    v1 = call @"rt:lang/date.ts#dayOf"(v0) span(76:16)
+    v2 = load_global 5 span(76:30)
+    branch v2, block2, block1
+block1:
+    v3 = strconst "DAYS_TO_EPOCH"
+    call_runtime rt_tdz_fail(v3)
+    unreachable
+block2:
+    v4 = load_global 4
+    v5 = fadd v1, v4 span(76:16)
+    v6 = load_global 7 span(77:38)
+    branch v6, block4, block3
+block3:
+    v7 = strconst "DAYS_PER_CENTURIES"
+    call_runtime rt_tdz_fail(v7)
+    unreachable
+block4:
+    v8 = load_global 6
+    v9 = fdiv v5, v8 span(77:31)
+    v10 = ffloor v9 span(77:21)
+    v11 = load_global 7 span(78:34)
+    branch v11, block6, block5
+block5:
+    v12 = strconst "DAYS_PER_CENTURIES"
+    call_runtime rt_tdz_fail(v12)
+    unreachable
+block6:
+    v13 = load_global 6
+    v14 = fmul v10, v13 span(78:22)
+    v15 = fsub v5, v14 span(78:15)
+    v16 = fconst.f64 1460.0 span(79:36)
+    v17 = fdiv v15, v16 span(79:30)
+    v18 = ffloor v17 span(79:20)
+    v19 = fconst.f64 36524.0 span(79:60)
+    v20 = fdiv v15, v19 span(79:54)
+    v21 = ffloor v20 span(79:44)
+    v22 = fsub v18, v21 span(79:20)
+    v23 = fconst.f64 146096.0 span(79:86)
+    v24 = fdiv v15, v23 span(79:80)
+    v25 = ffloor v24 span(79:70)
+    v26 = fadd v22, v25 span(79:20)
+    v27 = fsub v15, v26 span(80:27)
+    v28 = fconst.f64 365.0 span(80:45)
+    v29 = fdiv v27, v28 span(80:26)
+    v30 = ffloor v29 span(80:16)
+    v31 = fconst.f64 365.0 span(81:32)
+    v32 = fmul v30, v31 span(81:25)
+    v33 = fconst.f64 4.0 span(81:55)
+    v34 = fdiv v30, v33 span(81:48)
+    v35 = ffloor v34 span(81:38)
+    v36 = fadd v32, v35 span(81:25)
+    v37 = fconst.f64 100.0 span(81:77)
+    v38 = fdiv v30, v37 span(81:70)
+    v39 = ffloor v38 span(81:60)
+    v40 = fsub v36, v39 span(81:25)
+    v41 = fsub v15, v40 span(81:18)
+    v42 = fconst.f64 5.0 span(82:38)
+    v43 = fmul v41, v42 span(82:29)
+    v44 = fconst.f64 2.0 span(82:42)
+    v45 = fadd v43, v44 span(82:29)
+    v46 = fconst.f64 153.0 span(82:47)
+    v47 = fdiv v45, v46 span(82:28)
+    v48 = ffloor v47 span(82:18)
+    v49 = fconst.f64 153.0 span(83:45)
+    v50 = fmul v48, v49 span(83:36)
+    v51 = fconst.f64 2.0 span(83:51)
+    v52 = fadd v50, v51 span(83:36)
+    v53 = fconst.f64 5.0 span(83:56)
+    v54 = fdiv v52, v53 span(83:35)
+    v55 = ffloor v54 span(83:25)
+    v56 = fsub v41, v55 span(83:16)
+    v57 = fconst.f64 1.0 span(83:61)
+    v58 = fadd v56, v57 span(83:16)
+    v59 = fconst.f64 10.0 span(84:28)
+    v60 = fcmp.ge v48, v59 span(84:18)
+    v61 = iconst.i64 3 span(85:10)
+    v62 = alloc_arena array<f64>, v61
+    v63 = fconst.f64 400.0 span(85:30)
+    v64 = fmul v10, v63 span(85:18)
+    v65 = fadd v30, v64 span(85:11)
+    branch v60, block7, block8 span(85:37)
+block7:
+    v66 = fconst.f64 1.0 span(85:46)
+    jump block9(v66) span(85:37)
+block8:
+    v67 = fconst.f64 0.0 span(85:50)
+    jump block9(v67) span(85:37)
+block9(v68: f64):
+    v69 = fadd v65, v68 span(85:11)
+    array_push v62, v69 span(85:10)
+    branch v60, block10, block11 span(85:54)
+block10:
+    v70 = fconst.f64 10.0 span(85:72)
+    v71 = fsub v48, v70 span(85:63)
+    jump block12(v71) span(85:54)
+block11:
+    v72 = fconst.f64 2.0 span(85:86)
+    v73 = fadd v48, v72 span(85:77)
+    jump block12(v73) span(85:54)
+block12(v74: f64):
+    array_push v62, v74 span(85:10)
+    array_push v62, v58
+    return v62 span(85:3)
+}
+
+fn @"rt:lang/date.ts#hoursOf"(v0: f64) -> f64 span("rt:lang/date.ts":93:1) {
+    local time v0
+block0:
+    v1 = call @"rt:lang/date.ts#dayOf"(v0) span(94:28)
+    v2 = load_global 3 span(94:42)
+    branch v2, block2, block1
+block1:
+    v3 = strconst "MS_PER_DAY"
+    call_runtime rt_tdz_fail(v3)
+    unreachable
+block2:
+    v4 = load_global 2
+    v5 = fmul v1, v4 span(94:28)
+    v6 = fsub v0, v5 span(94:21)
+    v7 = load_global 9 span(94:56)
+    branch v7, block4, block3
+block3:
+    v8 = strconst "MS_PER_HOUR"
+    call_runtime rt_tdz_fail(v8)
+    unreachable
+block4:
+    v9 = load_global 8
+    v10 = fdiv v6, v9 span(94:20)
+    v11 = ffloor v10 span(94:10)
+    return v11 span(94:3)
+}
+
+fn @"rt:lang/date.ts#minutesOf"(v0: f64) -> f64 span("rt:lang/date.ts":97:1) {
+    local time v0
+block0:
+    v1 = load_global 11 span(98:27)
+    branch v1, block2, block1
+block1:
+    v2 = strconst "MS_PER_MINUTE"
+    call_runtime rt_tdz_fail(v2)
+    unreachable
+block2:
+    v3 = load_global 10
+    v4 = fdiv v0, v3 span(98:20)
+    v5 = ffloor v4 span(98:10)
+    v6 = load_global 9 span(98:61)
+    branch v6, block4, block3
+block3:
+    v7 = strconst "MS_PER_HOUR"
+    call_runtime rt_tdz_fail(v7)
+    unreachable
+block4:
+    v8 = load_global 8
+    v9 = fdiv v0, v8 span(98:54)
+    v10 = ffloor v9 span(98:44)
+    v11 = fconst.f64 60.0 span(98:76)
+    v12 = fmul v10, v11 span(98:44)
+    v13 = fsub v5, v12 span(98:10)
+    return v13 span(98:3)
+}
+
+fn @"rt:lang/date.ts#secondsOf"(v0: f64) -> f64 span("rt:lang/date.ts":101:1) {
+    local time v0
+block0:
+    v1 = load_global 13 span(102:27)
+    branch v1, block2, block1
+block1:
+    v2 = strconst "MS_PER_SECOND"
+    call_runtime rt_tdz_fail(v2)
+    unreachable
+block2:
+    v3 = load_global 12
+    v4 = fdiv v0, v3 span(102:20)
+    v5 = ffloor v4 span(102:10)
+    v6 = load_global 11 span(102:61)
+    branch v6, block4, block3
+block3:
+    v7 = strconst "MS_PER_MINUTE"
+    call_runtime rt_tdz_fail(v7)
+    unreachable
+block4:
+    v8 = load_global 10
+    v9 = fdiv v0, v8 span(102:54)
+    v10 = ffloor v9 span(102:44)
+    v11 = fconst.f64 60.0 span(102:78)
+    v12 = fmul v10, v11 span(102:44)
+    v13 = fsub v5, v12 span(102:10)
+    return v13 span(102:3)
+}
+
+fn @"rt:lang/date.ts#millisecondsOf"(v0: f64) -> f64 span("rt:lang/date.ts":105:1) {
+    local time v0
+block0:
+    v1 = load_global 13 span(106:34)
+    branch v1, block2, block1
+block1:
+    v2 = strconst "MS_PER_SECOND"
+    call_runtime rt_tdz_fail(v2)
+    unreachable
+block2:
+    v3 = load_global 12
+    v4 = fdiv v0, v3 span(106:27)
+    v5 = ffloor v4 span(106:17)
+    v6 = load_global 13 span(106:51)
+    branch v6, block4, block3
+block3:
+    v7 = strconst "MS_PER_SECOND"
+    call_runtime rt_tdz_fail(v7)
+    unreachable
+block4:
+    v8 = load_global 12
+    v9 = fmul v5, v8 span(106:17)
+    v10 = fsub v0, v9 span(106:10)
+    return v10 span(106:3)
+}
+
+fn @"rt:lang/date.ts#weekdayOf"(v0: f64) -> f64 span("rt:lang/date.ts":109:1) {
+    local time v0
+    local days v3
+block0:
+    v1 = call @"rt:lang/date.ts#dayOf"(v0) span(111:16)
+    v2 = fconst.f64 4.0 span(111:30)
+    v3 = fadd v1, v2 span(111:16)
+    v4 = fconst.f64 7.0 span(112:34)
+    v5 = fdiv v3, v4 span(112:27)
+    v6 = ffloor v5 span(112:17)
+    v7 = fconst.f64 7.0 span(112:39)
+    v8 = fmul v6, v7 span(112:17)
+    v9 = fsub v3, v8 span(112:10)
+    return v9 span(112:3)
+}
+
+fn @"rt:lang/date.ts#field"(v0: array<union<0>>, v1: f64, v2: f64) -> f64 span("rt:lang/date.ts":116:1) {
+    local fields v0
+    local place v1
+    local missing v2
+block0:
+    v3 = array_len v0 span(117:18)
+    v4 = sitof.f64 v3
+    v5 = fcmp.lt v1, v4 span(117:10)
+    branch v5, block1, block2
+block1:
+    v6 = ftosi.i64 v1 span(117:44)
+    v7 = load_elem v0, v6
+    v8 = union_tag v7
+    v9 = iconst.i32 1
+    v10 = icmp.eq v8, v9
+    branch v10, block4, block5
+block2:
+    jump block3(v2) span(117:10)
+block3(v11: f64):
+    return v11 span(117:3)
+block4:
+    v12 = fconst.f64 nan span(117:72)
+    jump block6(v12) span(117:44)
+block5:
+    v13 = union_payload v7, 0
+    jump block6(v13)
+block6(v14: f64):
+    v15 = fwhole v14 span(117:34)
+    jump block3(v15) span(117:10)
+}
+
+fn @"rt:lang/date.ts#timeFrom"(v0: f64, v1: array<f64>) -> f64 span("rt:lang/date.ts":122:1) {
+    local day v0
+    local fields v1
+    local hours v10
+    local minutes v19
+    local seconds v28
+block0:
+    v2 = load_global 15 span(123:35)
+    branch v2, block2, block1
+block1:
+    v3 = strconst "HOURS"
+    call_runtime rt_tdz_fail(v3)
+    unreachable
+block2:
+    v4 = load_global 14
+    v5 = ftosi.i64 v4 span(123:17)
+    v6 = load_elem v1, v5
+    v7 = load_global 9 span(123:44)
+    branch v7, block4, block3
+block3:
+    v8 = strconst "MS_PER_HOUR"
+    call_runtime rt_tdz_fail(v8)
+    unreachable
+block4:
+    v9 = load_global 8
+    v10 = fmul v6, v9 span(123:17)
+    v11 = load_global 17 span(124:37)
+    branch v11, block6, block5
+block5:
+    v12 = strconst "MINUTES"
+    call_runtime rt_tdz_fail(v12)
+    unreachable
+block6:
+    v13 = load_global 16
+    v14 = ftosi.i64 v13 span(124:19)
+    v15 = load_elem v1, v14
+    v16 = load_global 11 span(124:48)
+    branch v16, block8, block7
+block7:
+    v17 = strconst "MS_PER_MINUTE"
+    call_runtime rt_tdz_fail(v17)
+    unreachable
+block8:
+    v18 = load_global 10
+    v19 = fmul v15, v18 span(124:19)
+    v20 = load_global 19 span(125:37)
+    branch v20, block10, block9
+block9:
+    v21 = strconst "SECONDS"
+    call_runtime rt_tdz_fail(v21)
+    unreachable
+block10:
+    v22 = load_global 18
+    v23 = ftosi.i64 v22 span(125:19)
+    v24 = load_elem v1, v23
+    v25 = load_global 13 span(125:48)
+    branch v25, block12, block11
+block11:
+    v26 = strconst "MS_PER_SECOND"
+    call_runtime rt_tdz_fail(v26)
+    unreachable
+block12:
+    v27 = load_global 12
+    v28 = fmul v24, v27 span(125:19)
+    v29 = load_global 3 span(126:16)
+    branch v29, block14, block13
+block13:
+    v30 = strconst "MS_PER_DAY"
+    call_runtime rt_tdz_fail(v30)
+    unreachable
+block14:
+    v31 = load_global 2
+    v32 = fmul v0, v31 span(126:10)
+    v33 = fadd v10, v19 span(126:30)
+    v34 = fadd v33, v28
+    v35 = load_global 21 span(126:76)
+    branch v35, block16, block15
+block15:
+    v36 = strconst "MILLISECONDS"
+    call_runtime rt_tdz_fail(v36)
+    unreachable
+block16:
+    v37 = load_global 20
+    v38 = ftosi.i64 v37 span(126:58)
+    v39 = load_elem v1, v38
+    v40 = fadd v34, v39 span(126:30)
+    v41 = fadd v32, v40 span(126:10)
+    return v41 span(126:3)
+}
+
+fn @"rt:lang/date.ts#timeOf"(v0: f64, v1: f64, v2: array<union<0>>) -> f64 span("rt:lang/date.ts":130:1) {
+    local year v0
+    local month v1
+    local rest v2
+    local whole v3
+    local full v8
+    local time v10
+block0:
+    v3 = fwhole v0 span(131:17)
+    v4 = fconst.f64 0.0 span(132:25)
+    v5 = fcmp.ge v3, v4 span(132:16)
+    branch v5, block4, block2
+block1:
+    v6 = fconst.f64 1900.0 span(132:52)
+    v7 = fadd v3, v6 span(132:44)
+    jump block3(v7) span(132:16)
+block2:
+    jump block3(v3)
+block3(v8: f64):
+    v9 = iconst.i64 4 span(133:16)
+    v10 = alloc_arena array<f64>, v9
+    v11 = fconst.f64 1.0 span(133:29)
+    v12 = fconst.f64 0.0 span(133:32)
+    v13 = call @"rt:lang/date.ts#field"(v2, v11, v12) span(133:17)
+    array_push v10, v13 span(133:16)
+    v14 = fconst.f64 2.0 span(133:48)
+    v15 = fconst.f64 0.0 span(133:51)
+    v16 = call @"rt:lang/date.ts#field"(v2, v14, v15) span(133:36)
+    array_push v10, v16 span(133:16)
+    v17 = fconst.f64 3.0 span(133:67)
+    v18 = fconst.f64 0.0 span(133:70)
+    v19 = call @"rt:lang/date.ts#field"(v2, v17, v18) span(133:55)
+    array_push v10, v19 span(133:16)
+    v20 = fconst.f64 4.0 span(133:86)
+    v21 = fconst.f64 0.0 span(133:89)
+    v22 = call @"rt:lang/date.ts#field"(v2, v20, v21) span(133:74)
+    array_push v10, v22 span(133:16)
+    v23 = fwhole v1 span(134:33)
+    v24 = fconst.f64 0.0 span(134:63)
+    v25 = fconst.f64 1.0 span(134:66)
+    v26 = call @"rt:lang/date.ts#field"(v2, v24, v25) span(134:51)
+    v27 = call @"rt:lang/date.ts#dayFrom"(v8, v23, v26) span(134:19)
+    v28 = call @"rt:lang/date.ts#timeFrom"(v27, v10) span(134:10)
+    return v28 span(134:3)
+block4:
+    v29 = fconst.f64 99.0 span(132:39)
+    v30 = fcmp.le v3, v29 span(132:30)
+    branch v30, block1, block2 span(132:16)
+}
+
+fn @"rt:lang/date.ts#replaced"(v0: array<f64>, v1: f64, v2: array<union<0>>) -> array<f64> span("rt:lang/date.ts":138:1) {
+    local fields v0
+    local first v1
+    local given v2
+    local made v4
+    local place v6
+    local place v19
+    local place v7
+    local own v13
+block0:
+    v3 = iconst.i64 0 span(139:26)
+    v4 = alloc_arena array<f64>, v3
+    v5 = fconst.f64 0.0 span(140:20)
+    v6 = iconst.i64 0 span(140:3)
+    jump block1(v6)
+block1(v7: i64):
+    v8 = sitof.f64 v7 span(140:23)
+    v9 = array_len v0 span(140:31)
+    v10 = sitof.f64 v9
+    v11 = icmp.slt v7, v9 span(140:23)
+    branch v11, block2, block4 span(140:3)
+block2:
+    v12 = sitof.f64 v7 span(141:35)
+    v13 = load_elem v0, v7 span(141:17)
+    v14 = sitof.f64 v7 span(142:15)
+    v15 = fcmp.lt v14, v1
+    branch v15, block5, block6
+block3:
+    v16 = sitof.f64 v7 span(140:46)
+    v17 = fconst.f64 1.0 span(140:55)
+    v18 = iconst.i64 1 span(140:46)
+    v19 = iadd.wrapping v7, v18
+    v20 = sitof.f64 v19
+    jump block1(v19) span(140:3)
+block4:
+    return v4 span(144:3)
+block5:
+    jump block7(v13) span(142:15)
+block6:
+    v21 = sitof.f64 v7 span(142:50)
+    v22 = fsub v21, v1
+    v23 = call @"rt:lang/date.ts#field"(v2, v22, v13) span(142:37)
+    jump block7(v23) span(142:15)
+block7(v24: f64):
+    array_push v4, v24 span(142:5)
+    v25 = array_len v4
+    v26 = sitof.f64 v25
+    jump block3 span(140:3)
+}
+
+fn @"rt:lang/date.ts#withDate"(v0: f64, v1: i1, v2: f64, v3: array<union<0>>) -> f64 span("rt:lang/date.ts":155:1) {
+    local time v0
+    local isLocal v1
+    local first v2
+    local given v3
+    local isNew v10
+    local old v12
+    local date v14
+    local day v32
+    local made v43
+block0:
+    v4 = load_global 23 span(157:27)
+    branch v4, block2, block1
+block1:
+    v5 = strconst "YEAR"
+    call_runtime rt_tdz_fail(v5)
+    unreachable
+block2:
+    v6 = load_global 22
+    v7 = fcmp.eq v2, v6 span(157:17)
+    branch v7, block3, block4
+block3:
+    v8 = fcmp.eq v0, v0 span(157:35)
+    v9 = bnot v8
+    jump block5(v9) span(157:17)
+block4:
+    jump block5(v7)
+block5(v10: i1):
+    branch v10, block6, block7 span(158:15)
+block6:
+    v11 = fconst.f64 0.0 span(158:23)
+    jump block8(v11) span(158:15)
+block7:
+    branch v1, block9, block10 span(158:27)
+block8(v12: f64):
+    v13 = call @"rt:lang/date.ts#dateFields"(v12) span(159:25)
+    v14 = call @"rt:lang/date.ts#replaced"(v13, v2, v3) span(159:16)
+    v15 = load_global 23 span(160:39)
+    branch v15, block13, block12
+block9:
+    v16 = call @"rt:lang/date.ts#toLocal"(v0) span(158:37)
+    jump block11(v16) span(158:27)
+block10:
+    jump block11(v0)
+block11(v17: f64):
+    jump block8(v17) span(158:15)
+block12:
+    v18 = strconst "YEAR" span(160:39)
+    call_runtime rt_tdz_fail(v18)
+    unreachable
+block13:
+    v19 = load_global 22
+    v20 = ftosi.i64 v19 span(160:23)
+    v21 = load_elem v14, v20
+    v22 = load_global 25 span(160:62)
+    branch v22, block15, block14
+block14:
+    v23 = strconst "MONTH"
+    call_runtime rt_tdz_fail(v23)
+    unreachable
+block15:
+    v24 = load_global 24
+    v25 = ftosi.i64 v24 span(160:46)
+    v26 = load_elem v14, v25
+    v27 = load_global 27 span(160:86)
+    branch v27, block17, block16
+block16:
+    v28 = strconst "DAY"
+    call_runtime rt_tdz_fail(v28)
+    unreachable
+block17:
+    v29 = load_global 26
+    v30 = ftosi.i64 v29 span(160:70)
+    v31 = load_elem v14, v30
+    v32 = call @"rt:lang/date.ts#dayFrom"(v21, v26, v31) span(160:15)
+    v33 = load_global 3 span(161:22)
+    branch v33, block19, block18
+block18:
+    v34 = strconst "MS_PER_DAY"
+    call_runtime rt_tdz_fail(v34)
+    unreachable
+block19:
+    v35 = load_global 2
+    v36 = fmul v32, v35 span(161:16)
+    v37 = call @"rt:lang/date.ts#dayOf"(v12) span(161:42)
+    v38 = load_global 3 span(161:55)
+    branch v38, block21, block20
+block20:
+    v39 = strconst "MS_PER_DAY"
+    call_runtime rt_tdz_fail(v39)
+    unreachable
+block21:
+    v40 = load_global 2
+    v41 = fmul v37, v40 span(161:42)
+    v42 = fsub v12, v41 span(161:36)
+    v43 = fadd v36, v42 span(161:16)
+    branch v1, block22, block23 span(162:18)
+block22:
+    v44 = call @"rt:lang/date.ts#toUtc"(v43) span(162:28)
+    jump block24(v44) span(162:18)
+block23:
+    jump block24(v43)
+block24(v45: f64):
+    v46 = call @"rt:lang/date.ts#clipped"(v45) span(162:10)
+    return v46 span(162:3)
+}
+
+fn @"rt:lang/date.ts#digits"(v0: f64, v1: f64) -> str span("rt:lang/date.ts":165:1) {
+    local value v0
+    local length v1
+block0:
+    v2 = fabs v0 span(166:27)
+    v3 = iconst.i32 10 span(166:20)
+    v4 = iconst.i8 1
+    v5 = call_runtime rt_number_to_string(v2, v3, v4)
+    v6 = ftosi.i64 v1 span(166:10)
+    v7 = strconst "0" span(166:52)
+    v8 = iconst.i1 0 span(166:57)
+    v9 = uext.i8 v8 span(166:10)
+    v10 = iconst.i8 0
+    v11 = call_runtime rt_string_pad(v5, v6, v7, v9, v10)
+    return v11 span(166:3)
+}
+
+fn @"rt:lang/date.ts#nameIn"(v0: array<str>, v1: f64) -> str span("rt:lang/date.ts":170:1) {
+    local names v0
+    local place v1
+block0:
+    v2 = ftosi.i64 v1 span(171:10)
+    v3 = load_elem v0, v2
+    return v3 span(171:3)
+}
+
+fn @"rt:lang/date.ts#yearText"(v0: f64) -> str span("rt:lang/date.ts":175:1) {
+    local year v0
+block0:
+    v1 = fconst.f64 0.0 span(176:17)
+    v2 = fcmp.lt v0, v1 span(176:10)
+    branch v2, block1, block2
+block1:
+    v3 = strconst "-" span(176:21)
+    v4 = fconst.f64 4.0 span(176:40)
+    v5 = call @"rt:lang/date.ts#digits"(v0, v4) span(176:27)
+    v6 = iconst.i8 1 span(176:21)
+    v7 = call_runtime rt_string_concat(v3, v5, v6)
+    jump block3(v7) span(176:10)
+block2:
+    v8 = fconst.f64 4.0 span(176:58)
+    v9 = call @"rt:lang/date.ts#digits"(v0, v8) span(176:45)
+    jump block3(v9) span(176:10)
+block3(v10: str):
+    return v10 span(176:3)
+}
+
+fn @"rt:lang/date.ts#clockText"(v0: f64) -> str span("rt:lang/date.ts":180:1) {
+    local time v0
+block0:
+    v1 = call @"rt:lang/date.ts#hoursOf"(v0) span(181:20)
+    v2 = fconst.f64 2.0 span(181:35)
+    v3 = call @"rt:lang/date.ts#digits"(v1, v2) span(181:13)
+    v4 = strconst ":" span(181:10)
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_string_concat(v3, v4, v5)
+    v7 = call @"rt:lang/date.ts#minutesOf"(v0) span(181:48)
+    v8 = fconst.f64 2.0 span(181:65)
+    v9 = call @"rt:lang/date.ts#digits"(v7, v8) span(181:41)
+    v10 = iconst.i8 1 span(181:10)
+    v11 = call_runtime rt_string_concat(v6, v9, v10)
+    v12 = strconst ":"
+    v13 = iconst.i8 1
+    v14 = call_runtime rt_string_concat(v11, v12, v13)
+    v15 = call @"rt:lang/date.ts#secondsOf"(v0) span(181:78)
+    v16 = fconst.f64 2.0 span(181:95)
+    v17 = call @"rt:lang/date.ts#digits"(v15, v16) span(181:71)
+    v18 = iconst.i8 1 span(181:10)
+    v19 = call_runtime rt_string_concat(v14, v17, v18)
+    return v19 span(181:3)
+}
+
+fn @"rt:lang/date.ts#dateText"(v0: f64) -> str span("rt:lang/date.ts":185:1) {
+    local local v0
+    local date v1
+    local month v10
+    local day v17
+block0:
+    v1 = call @"rt:lang/date.ts#dateFields"(v0) span(186:16)
+    v2 = load_global 29 span(187:24)
+    branch v2, block2, block1
+block1:
+    v3 = strconst "MONTHS"
+    call_runtime rt_tdz_fail(v3)
+    unreachable
+block2:
+    v4 = load_global 28
+    v5 = load_global 25 span(187:48)
+    branch v5, block4, block3
+block3:
+    v6 = strconst "MONTH"
+    call_runtime rt_tdz_fail(v6)
+    unreachable
+block4:
+    v7 = load_global 24
+    v8 = ftosi.i64 v7 span(187:32)
+    v9 = load_elem v1, v8
+    v10 = call @"rt:lang/date.ts#nameIn"(v4, v9) span(187:17)
+    v11 = load_global 27 span(188:38)
+    branch v11, block6, block5
+block5:
+    v12 = strconst "DAY"
+    call_runtime rt_tdz_fail(v12)
+    unreachable
+block6:
+    v13 = load_global 26
+    v14 = ftosi.i64 v13 span(188:22)
+    v15 = load_elem v1, v14
+    v16 = fconst.f64 2.0 span(188:44)
+    v17 = call @"rt:lang/date.ts#digits"(v15, v16) span(188:15)
+    v18 = load_global 31 span(189:20)
+    branch v18, block8, block7
+block7:
+    v19 = strconst "WEEKDAYS"
+    call_runtime rt_tdz_fail(v19)
+    unreachable
+block8:
+    v20 = load_global 30
+    v21 = call @"rt:lang/date.ts#weekdayOf"(v0) span(189:30)
+    v22 = call @"rt:lang/date.ts#nameIn"(v20, v21) span(189:13)
+    v23 = strconst " " span(189:10)
+    v24 = iconst.i8 1
+    v25 = call_runtime rt_string_concat(v22, v23, v24)
+    v26 = iconst.i8 1
+    v27 = call_runtime rt_string_concat(v25, v10, v26)
+    v28 = strconst " "
+    v29 = iconst.i8 1
+    v30 = call_runtime rt_string_concat(v27, v28, v29)
+    v31 = iconst.i8 1
+    v32 = call_runtime rt_string_concat(v30, v17, v31)
+    v33 = strconst " "
+    v34 = iconst.i8 1
+    v35 = call_runtime rt_string_concat(v32, v33, v34)
+    v36 = load_global 23 span(189:92)
+    branch v36, block10, block9
+block9:
+    v37 = strconst "YEAR"
+    call_runtime rt_tdz_fail(v37)
+    unreachable
+block10:
+    v38 = load_global 22
+    v39 = ftosi.i64 v38 span(189:76)
+    v40 = load_elem v1, v39
+    v41 = call @"rt:lang/date.ts#yearText"(v40) span(189:67)
+    v42 = iconst.i8 1 span(189:10)
+    v43 = call_runtime rt_string_concat(v35, v41, v42)
+    return v43 span(189:3)
+}
+
+fn @"rt:lang/date.ts#timeText"(v0: f64) -> str span("rt:lang/date.ts":193:1) {
+    local time v0
+    local offset v5
+    local minutes v11
+    local hours v14
+    local sign v19
+    local zone v33
+block0:
+    v1 = ftosi.i64 v0 span(194:18)
+    v2 = iconst.i1 0 span(194:35)
+    v3 = uext.i8 v2 span(194:18)
+    v4 = call_runtime rt_date_offset(v1, v3)
+    v5 = sitof.f64 v4
+    v6 = fabs v5 span(195:29)
+    v7 = load_global 11 span(195:47)
+    branch v7, block2, block1
+block1:
+    v8 = strconst "MS_PER_MINUTE"
+    call_runtime rt_tdz_fail(v8)
+    unreachable
+block2:
+    v9 = load_global 10
+    v10 = fdiv v6, v9 span(195:29)
+    v11 = ffloor v10 span(195:19)
+    v12 = fconst.f64 60.0 span(196:37)
+    v13 = fdiv v11, v12 span(196:27)
+    v14 = ffloor v13 span(196:17)
+    v15 = fconst.f64 0.0 span(197:25)
+    v16 = fcmp.lt v5, v15 span(197:16)
+    branch v16, block3, block4
+block3:
+    v17 = strconst "-" span(197:29)
+    jump block5(v17) span(197:16)
+block4:
+    v18 = strconst "+" span(197:35)
+    jump block5(v18) span(197:16)
+block5(v19: str):
+    v20 = strconst "GMT" span(198:16)
+    v21 = iconst.i8 1
+    v22 = call_runtime rt_string_concat(v20, v19, v21)
+    v23 = fconst.f64 2.0 span(198:43)
+    v24 = call @"rt:lang/date.ts#digits"(v14, v23) span(198:29)
+    v25 = iconst.i8 1 span(198:16)
+    v26 = call_runtime rt_string_concat(v22, v24, v25)
+    v27 = fconst.f64 60.0 span(198:73)
+    v28 = fmul v14, v27 span(198:65)
+    v29 = fsub v11, v28 span(198:55)
+    v30 = fconst.f64 2.0 span(198:77)
+    v31 = call @"rt:lang/date.ts#digits"(v29, v30) span(198:48)
+    v32 = iconst.i8 1 span(198:16)
+    v33 = call_runtime rt_string_concat(v26, v31, v32)
+    v34 = fadd v0, v5 span(199:23)
+    v35 = call @"rt:lang/date.ts#clockText"(v34) span(199:13)
+    v36 = strconst " " span(199:10)
+    v37 = iconst.i8 1
+    v38 = call_runtime rt_string_concat(v35, v36, v37)
+    v39 = iconst.i8 1
+    v40 = call_runtime rt_string_concat(v38, v33, v39)
+    v41 = strconst " ("
+    v42 = iconst.i8 1
+    v43 = call_runtime rt_string_concat(v40, v41, v42)
+    v44 = ftosi.i64 v0 span(199:50)
+    v45 = iconst.i8 1
+    v46 = call_runtime rt_date_zone_name(v44, v45)
+    v47 = iconst.i8 1 span(199:10)
+    v48 = call_runtime rt_string_concat(v43, v46, v47)
+    v49 = strconst ")"
+    v50 = iconst.i8 1
+    v51 = call_runtime rt_string_concat(v48, v49, v50)
+    return v51 span(199:3)
+}
+
+fn @"rt:lang/date.ts#Date.@constructor"(v0: struct<0>, v1: union<2>, v2: union<0>, v3: array<union<0>>) -> void span("rt:lang/date.ts":202:8) {
+    local value v1
+    local month v2
+    local rest v3
+    local this v0
+block0:
+    v4 = union_tag v2 span(206:9)
+    v5 = iconst.i32 1
+    v6 = icmp.eq v4, v5
+    v7 = bnot v6
+    branch v7, block1, block2 span(206:5)
+block1:
+    v8 = union_tag v1 span(207:20)
+    v9 = iconst.i32 0
+    v10 = icmp.eq v8, v9
+    branch v10, block4, block5
+block2:
+    v11 = union_tag v1 span(208:16)
+    v12 = iconst.i32 3
+    v13 = icmp.eq v11, v12
+    branch v13, block7, block8 span(208:12)
+block3:
+    return span(202:8)
+block4:
+    v14 = union_payload v1, 0 span(207:69)
+    v15 = union_payload v2, 0 span(207:76)
+    v16 = call @"rt:lang/date.ts#timeOf"(v14, v15, v3) span(207:62)
+    v17 = call @"rt:lang/date.ts#toUtc"(v16) span(207:56)
+    v18 = call @"rt:lang/date.ts#clipped"(v17) span(207:48)
+    jump block6(v18) span(207:20)
+block5:
+    v19 = fconst.f64 nan span(207:93)
+    jump block6(v19) span(207:20)
+block6(v20: f64):
+    store_field v0, 0, v20 span(207:7)
+    jump block3 span(206:5)
+block7:
+    v21 = call_runtime rt_date_now() span(209:20)
+    v22 = sitof.f64 v21
+    store_field v0, 0, v22 span(209:7)
+    jump block9 span(208:12)
+block8:
+    v23 = union_tag v1 span(210:23)
+    switch v23, block16 [0: block13, 1: block14, 2: block15]
+block9:
+    jump block3 span(206:5)
+block10:
+    v24 = union_payload v1, 0 span(211:28)
+    v25 = call @"rt:lang/date.ts#clipped"(v24) span(211:20)
+    store_field v0, 0, v25 span(211:7)
+    jump block12 span(210:12)
+block11:
+    v26 = union_tag v1 span(212:23)
+    switch v26, block24 [0: block21, 1: block22, 2: block23]
+block12:
+    jump block9 span(208:12)
+block13:
+    v27 = union_payload v1, 0 span(210:23)
+    v28 = make_union 1, 0, v27
+    jump block17(v28)
+block14:
+    v29 = union_payload v1, 1
+    v30 = make_union 1, 1, v29
+    jump block17(v30)
+block15:
+    v31 = union_payload v1, 2
+    v32 = make_union 1, 2, v31
+    jump block17(v32)
+block16:
+    unreachable
+block17(v33: union<1>):
+    v34 = union_tag v33 span(210:16)
+    v35 = iconst.i32 0
+    v36 = icmp.eq v34, v35
+    branch v36, block10, block11 span(210:12)
+block18:
+    v37 = union_payload v1, 2 span(213:30)
+    v38 = call_runtime rt_date_parse(v37) span(213:20)
+    store_field v0, 0, v38 span(213:7)
+    jump block20 span(212:12)
+block19:
+    v39 = union_payload v1, 1 span(215:20)
+    v40 = cast.struct<0> v39
+    v41 = load_field v40, 0
+    store_field v0, 0, v41 span(215:7)
+    jump block20 span(212:12)
+block20:
+    jump block12 span(210:12)
+block21:
+    v42 = union_payload v1, 0 span(212:23)
+    unreachable
+block22:
+    v43 = union_payload v1, 1
+    v44 = make_union 3, 0, v43
+    jump block25(v44)
+block23:
+    v45 = union_payload v1, 2
+    v46 = make_union 3, 1, v45
+    jump block25(v46)
+block24:
+    unreachable
+block25(v47: union<3>):
+    v48 = union_tag v47 span(212:16)
+    v49 = iconst.i32 1
+    v50 = icmp.eq v48, v49
+    branch v50, block18, block19 span(212:12)
+}
+
+fn @"rt:lang/date.ts#Date.getTime"(v0: struct<0>) -> f64 span("rt:lang/date.ts":300:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(301:12)
+    return v1 span(301:5)
+}
+
+fn @"rt:lang/date.ts#Date.setUTCFullYear"(v0: struct<0>, v1: array<union<0>>) -> f64 span("rt:lang/date.ts":323:3) {
+    local values v1
+    local this v0
+block0:
+    v2 = load_field v0, 0 span(324:27)
+    v3 = iconst.i1 0 span(324:39)
+    v4 = load_global 23 span(324:46)
+    branch v4, block2, block1
+block1:
+    v5 = strconst "YEAR"
+    call_runtime rt_tdz_fail(v5)
+    unreachable
+block2:
+    v6 = load_global 22
+    v7 = call @"rt:lang/date.ts#withDate"(v2, v3, v6, v1) span(324:18)
+    store_field v0, 0, v7 span(324:5)
+    v8 = load_field v0, 0 span(325:12)
+    return v8 span(325:5)
+}
+
+fn @"rt:lang/date.ts#Date.toISOString"(v0: struct<0>) -> str span("rt:lang/date.ts":383:3) {
+    local time v1
+    local date v19
+    local year v24
+    local isShort v29
+    local yearPart v34
+    local month v50
+    local day v57
+    local error v13
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(384:18)
+    v2 = fcmp.eq v1, v1 span(385:9)
+    v3 = bnot v2
+    branch v3, block1, block2 span(385:5)
+block1:
+    v4 = alloc_heap struct<2> span(386:21)
+    v5 = undefined
+    v6 = make_union 4, 1, v5
+    store_field.barrier v4, 2, v6
+    v7 = undefined
+    v8 = make_union 5, 1, v7
+    store_field.barrier v4, 3, v8
+    v9 = strconst "The date is invalid" span(386:36)
+    v10 = undefined span(386:21)
+    v11 = make_union 5, 0, v9
+    v12 = make_union 4, 1, v10
+    call @"rt:errors.ts#RangeError.@constructor"(v4, v11, v12)
+    v13 = cast.ptr v4
+    v14 = strconst "ERR_DATE_INVALID" span(387:20)
+    v15 = cast.struct<1> v13 span(387:7)
+    v16 = make_union 5, 0, v14
+    store_field.barrier v15, 3, v16
+    v17 = checked_cast v13, struct<1> span(388:7)
+    v18 = cast.ptr v17
+    throw v18
+block2:
+    jump block3 span(385:5)
+block3:
+    v19 = call @"rt:lang/date.ts#dateFields"(v1) span(390:18)
+    v20 = load_global 23 span(391:34)
+    branch v20, block5, block4
+block4:
+    v21 = strconst "YEAR"
+    call_runtime rt_tdz_fail(v21)
+    unreachable
+block5:
+    v22 = load_global 22
+    v23 = ftosi.i64 v22 span(391:18)
+    v24 = load_elem v19, v23
+    v25 = fconst.f64 0.0 span(392:29)
+    v26 = fcmp.ge v24, v25 span(392:21)
+    branch v26, block6, block7
+block6:
+    v27 = fconst.f64 9999.0 span(392:42)
+    v28 = fcmp.le v24, v27 span(392:34)
+    jump block8(v28) span(392:21)
+block7:
+    jump block8(v26)
+block8(v29: i1):
+    branch v29, block9, block10 span(393:22)
+block9:
+    v30 = fconst.f64 4.0 span(393:45)
+    v31 = call @"rt:lang/date.ts#digits"(v24, v30) span(393:32)
+    jump block11(v31) span(393:22)
+block10:
+    v32 = fconst.f64 0.0 span(393:58)
+    v33 = fcmp.lt v24, v32 span(393:51)
+    branch v33, block12, block13
+block11(v34: str):
+    v35 = load_global 25 span(394:42)
+    branch v35, block16, block15
+block12:
+    v36 = strconst "-" span(393:62)
+    jump block14(v36) span(393:51)
+block13:
+    v37 = strconst "+" span(393:68)
+    jump block14(v37) span(393:51)
+block14(v38: str):
+    v39 = fconst.f64 6.0 span(393:88)
+    v40 = call @"rt:lang/date.ts#digits"(v24, v39) span(393:75)
+    v41 = iconst.i8 1 span(393:50)
+    v42 = call_runtime rt_string_concat(v38, v40, v41)
+    jump block11(v42) span(393:22)
+block15:
+    v43 = strconst "MONTH" span(394:42)
+    call_runtime rt_tdz_fail(v43)
+    unreachable
+block16:
+    v44 = load_global 24
+    v45 = ftosi.i64 v44 span(394:26)
+    v46 = load_elem v19, v45
+    v47 = fconst.f64 1.0 span(394:51)
+    v48 = fadd v46, v47 span(394:26)
+    v49 = fconst.f64 2.0 span(394:54)
+    v50 = call @"rt:lang/date.ts#digits"(v48, v49) span(394:19)
+    v51 = load_global 27 span(395:40)
+    branch v51, block18, block17
+block17:
+    v52 = strconst "DAY"
+    call_runtime rt_tdz_fail(v52)
+    unreachable
+block18:
+    v53 = load_global 26
+    v54 = ftosi.i64 v53 span(395:24)
+    v55 = load_elem v19, v54
+    v56 = fconst.f64 2.0 span(395:46)
+    v57 = call @"rt:lang/date.ts#digits"(v55, v56) span(395:17)
+    v58 = strconst "-" span(396:12)
+    v59 = iconst.i8 0
+    v60 = call_runtime rt_string_concat(v34, v58, v59)
+    v61 = iconst.i8 0
+    v62 = call_runtime rt_string_concat(v60, v50, v61)
+    v63 = strconst "-"
+    v64 = iconst.i8 0
+    v65 = call_runtime rt_string_concat(v62, v63, v64)
+    v66 = iconst.i8 0
+    v67 = call_runtime rt_string_concat(v65, v57, v66)
+    v68 = strconst "T"
+    v69 = iconst.i8 0
+    v70 = call_runtime rt_string_concat(v67, v68, v69)
+    v71 = call @"rt:lang/date.ts#clockText"(v1) span(396:43)
+    v72 = iconst.i8 0 span(396:12)
+    v73 = call_runtime rt_string_concat(v70, v71, v72)
+    v74 = strconst "."
+    v75 = iconst.i8 0
+    v76 = call_runtime rt_string_concat(v73, v74, v75)
+    v77 = call @"rt:lang/date.ts#millisecondsOf"(v1) span(396:69)
+    v78 = fconst.f64 3.0 span(396:91)
+    v79 = call @"rt:lang/date.ts#digits"(v77, v78) span(396:62)
+    v80 = iconst.i8 0 span(396:12)
+    v81 = call_runtime rt_string_concat(v76, v79, v80)
+    v82 = strconst "Z"
+    v83 = iconst.i8 0
+    v84 = call_runtime rt_string_concat(v81, v82, v83)
+    return v84 span(396:5)
+}
+
+fn @"rt:lang/date.ts#Date.toJSON"(v0: struct<0>) -> str span("rt:lang/date.ts":399:3) {
+    local this v0
+block0:
+    v1 = call @"rt:lang/date.ts#Date.toISOString"(v0) span(400:12)
+    return v1 span(400:5)
+}
+
+fn @"rt:lang/date.ts#Date.toString"(v0: struct<0>) -> str span("rt:lang/date.ts":403:3) {
+    local time v1
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(404:18)
+    v2 = fcmp.eq v1, v1 span(405:12)
+    branch v2, block1, block2
+block1:
+    v3 = call @"rt:lang/date.ts#toLocal"(v1) span(405:40)
+    v4 = call @"rt:lang/date.ts#dateText"(v3) span(405:31)
+    v5 = strconst " " span(405:28)
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_string_concat(v4, v5, v6)
+    v8 = call @"rt:lang/date.ts#timeText"(v1) span(405:58)
+    v9 = iconst.i8 1 span(405:28)
+    v10 = call_runtime rt_string_concat(v7, v8, v9)
+    jump block3(v10) span(405:12)
+block2:
+    v11 = load_global 33 span(405:77)
+    branch v11, block5, block4
+block3(v12: str):
+    return v12 span(405:5)
+block4:
+    v13 = strconst "INVALID" span(405:77)
+    call_runtime rt_tdz_fail(v13)
+    unreachable
+block5:
+    v14 = load_global 32
+    jump block3(v14) span(405:12)
+}
+
+fn @"rt:lang/date.ts#Date.valueOf"(v0: struct<0>) -> f64 span("rt:lang/date.ts":444:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(445:12)
+    return v1 span(445:5)
+}
+
+fn @"rt:lang/date.ts#@init"() -> void span("rt:lang/date.ts":6:1) {
+block0:
+    v0 = fconst.f64 1000.0 span(20:23)
+    store_global 12, v0 span(20:1)
+    v1 = iconst.i1 1
+    store_global 13, v1
+    v2 = fconst.f64 60000.0 span(21:23)
+    store_global 10, v2 span(21:1)
+    v3 = iconst.i1 1
+    store_global 11, v3
+    v4 = fconst.f64 3600000.0 span(22:21)
+    store_global 8, v4 span(22:1)
+    v5 = iconst.i1 1
+    store_global 9, v5
+    v6 = fconst.f64 86400000.0 span(23:20)
+    store_global 2, v6 span(23:1)
+    v7 = iconst.i1 1
+    store_global 3, v7
+    v8 = fconst.f64 8640000000000000.0 span(25:15)
+    store_global 0, v8 span(25:1)
+    v9 = iconst.i1 1
+    store_global 1, v9
+    v10 = fconst.f64 719468.0 span(27:23)
+    store_global 4, v10 span(27:1)
+    v11 = iconst.i1 1
+    store_global 5, v11
+    v12 = fconst.f64 146097.0 span(28:28)
+    store_global 6, v12 span(28:1)
+    v13 = iconst.i1 1
+    store_global 7, v13
+    v14 = iconst.i64 7 span(29:18)
+    v15 = alloc_heap array<str>, v14
+    v16 = strconst "Sun" span(29:19)
+    array_push.barrier v15, v16 span(29:18)
+    v17 = strconst "Mon" span(29:26)
+    array_push.barrier v15, v17 span(29:18)
+    v18 = strconst "Tue" span(29:33)
+    array_push.barrier v15, v18 span(29:18)
+    v19 = strconst "Wed" span(29:40)
+    array_push.barrier v15, v19 span(29:18)
+    v20 = strconst "Thu" span(29:47)
+    array_push.barrier v15, v20 span(29:18)
+    v21 = strconst "Fri" span(29:54)
+    array_push.barrier v15, v21 span(29:18)
+    v22 = strconst "Sat" span(29:61)
+    array_push.barrier v15, v22 span(29:18)
+    store_global 30, v15 span(29:1)
+    v23 = iconst.i1 1
+    store_global 31, v23
+    v24 = iconst.i64 12 span(30:16)
+    v25 = alloc_heap array<str>, v24
+    v26 = strconst "Jan" span(30:17)
+    array_push.barrier v25, v26 span(30:16)
+    v27 = strconst "Feb" span(30:24)
+    array_push.barrier v25, v27 span(30:16)
+    v28 = strconst "Mar" span(30:31)
+    array_push.barrier v25, v28 span(30:16)
+    v29 = strconst "Apr" span(30:38)
+    array_push.barrier v25, v29 span(30:16)
+    v30 = strconst "May" span(30:45)
+    array_push.barrier v25, v30 span(30:16)
+    v31 = strconst "Jun" span(30:52)
+    array_push.barrier v25, v31 span(30:16)
+    v32 = strconst "Jul" span(30:59)
+    array_push.barrier v25, v32 span(30:16)
+    v33 = strconst "Aug" span(30:66)
+    array_push.barrier v25, v33 span(30:16)
+    v34 = strconst "Sep" span(30:73)
+    array_push.barrier v25, v34 span(30:16)
+    v35 = strconst "Oct" span(30:80)
+    array_push.barrier v25, v35 span(30:16)
+    v36 = strconst "Nov" span(30:87)
+    array_push.barrier v25, v36 span(30:16)
+    v37 = strconst "Dec" span(30:94)
+    array_push.barrier v25, v37 span(30:16)
+    store_global 28, v25 span(30:1)
+    v38 = iconst.i1 1
+    store_global 29, v38
+    v39 = strconst "Invalid Date" span(31:17)
+    store_global 32, v39 span(31:1)
+    v40 = iconst.i1 1
+    store_global 33, v40
+    v41 = fconst.f64 0.0 span(34:14)
+    store_global 22, v41 span(34:1)
+    v42 = iconst.i1 1
+    store_global 23, v42
+    v43 = fconst.f64 1.0 span(35:15)
+    store_global 24, v43 span(35:1)
+    v44 = iconst.i1 1
+    store_global 25, v44
+    v45 = fconst.f64 2.0 span(36:13)
+    store_global 26, v45 span(36:1)
+    v46 = iconst.i1 1
+    store_global 27, v46
+    v47 = fconst.f64 0.0 span(37:15)
+    store_global 14, v47 span(37:1)
+    v48 = iconst.i1 1
+    store_global 15, v48
+    v49 = fconst.f64 1.0 span(38:17)
+    store_global 16, v49 span(38:1)
+    v50 = iconst.i1 1
+    store_global 17, v50
+    v51 = fconst.f64 2.0 span(39:17)
+    store_global 18, v51 span(39:1)
+    v52 = iconst.i1 1
+    store_global 19, v52
+    v53 = fconst.f64 3.0 span(40:22)
+    store_global 20, v53 span(40:1)
+    v54 = iconst.i1 1
+    store_global 21, v54
+    v55 = iconst.i1 1 span(202:8)
+    store_global 34, v55
+    return span(6:1)
+}
+module "main.ts"
+file "main.ts"
+shape 0 "@object.2" { #time: f64 }
+union 0 = f64 | undefined
+union 1 = f64 | ptr | str
+union 2 = f64 | ptr | str | undefined
+union 3 = ptr | undefined
+global 0 extern @"rt:lang/date.ts#Date.@ready": i1
+declare @"rt:lang/date.ts#Date.@constructor"(struct<0>, union<2>, union<0>, array<union<0>>) -> void
+declare @"rt:lang/date.ts#Date.setUTCFullYear"(struct<0>, array<union<0>>) -> f64
+declare @"rt:lang/date.ts#Date.getTime"(struct<0>) -> f64
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#run() -> str span(main.ts:3:8) {
+    local days v1
+    local none v42
+block0:
+    v0 = iconst.i64 1 span(4:16)
+    v1 = alloc_arena array<ptr>, v0
+    v2 = load_global 0 span(4:17)
+    branch v2, block2, block1
+block1:
+    v3 = strconst "Date"
+    call_runtime rt_tdz_fail(v3)
+    unreachable
+block2:
+    v4 = alloc_arena struct<0>
+    v5 = fconst.f64 0.0 span(4:26)
+    v6 = undefined span(4:17)
+    v7 = make_union 2, 0, v5
+    v8 = make_union 0, 1, v6
+    v9 = iconst.i64 0
+    v10 = alloc_arena array<union<0>>, v9
+    call @"rt:lang/date.ts#Date.@constructor"(v4, v7, v8, v10)
+    v11 = cast.ptr v4
+    array_push v1, v11 span(4:16)
+    v12 = fconst.f64 0.0 span(5:8)
+    v13 = array_len v1 span(5:3)
+    v14 = iconst.i64 0
+    v15 = sitof.f64 v14
+    v16 = fcmp.eq v15, v12
+    branch v16, block6, block8
+block3(v17: union<0>):
+    v18 = fconst.f64 1.0 span(6:21)
+    v19 = array_len v1 span(6:16)
+    v20 = iconst.i64 1
+    v21 = sitof.f64 v20
+    v22 = fcmp.eq v21, v18
+    branch v22, block13, block15
+block4:
+    v23 = undefined span(5:3)
+    v24 = make_union 0, 1, v23
+    jump block3(v24)
+block5(v25: union<3>):
+    v26 = union_tag v25
+    v27 = iconst.i32 1
+    v28 = icmp.eq v26, v27
+    branch v28, block4, block9
+block6:
+    v29 = icmp.ult v14, v13
+    branch v29, block7, block8
+block7:
+    v30 = load_elem v1, v14
+    v31 = make_union 3, 0, v30
+    jump block5(v31)
+block8:
+    v32 = undefined
+    v33 = make_union 3, 1, v32
+    jump block5(v33)
+block9:
+    v34 = union_payload v25, 0
+    v35 = iconst.i64 1
+    v36 = alloc_arena array<union<0>>, v35
+    v37 = fconst.f64 2000.0 span(5:27)
+    v38 = make_union 0, 0, v37 span(5:3)
+    array_push v36, v38
+    v39 = cast.struct<0> v34
+    v40 = call @"rt:lang/date.ts#Date.setUTCFullYear"(v39, v36)
+    v41 = make_union 0, 0, v40
+    jump block3(v41)
+block10(v42: union<0>):
+    v43 = fconst.f64 0.0 span(7:18)
+    v44 = array_len v1 span(7:13)
+    v45 = iconst.i64 0
+    v46 = sitof.f64 v45
+    v47 = fcmp.eq v46, v43
+    branch v47, block20, block22
+block11:
+    v48 = undefined span(6:16)
+    v49 = make_union 0, 1, v48
+    jump block10(v49)
+block12(v50: union<3>):
+    v51 = union_tag v50
+    v52 = iconst.i32 1
+    v53 = icmp.eq v51, v52
+    branch v53, block11, block16
+block13:
+    v54 = icmp.ult v20, v19
+    branch v54, block14, block15
+block14:
+    v55 = load_elem v1, v20
+    v56 = make_union 3, 0, v55
+    jump block12(v56)
+block15:
+    v57 = undefined
+    v58 = make_union 3, 1, v57
+    jump block12(v58)
+block16:
+    v59 = union_payload v50, 0
+    v60 = iconst.i64 3
+    v61 = alloc_arena array<union<0>>, v60
+    v62 = fconst.f64 2000.0 span(6:40)
+    v63 = make_union 0, 0, v62 span(6:16)
+    array_push v61, v63
+    v64 = fconst.f64 1.0 span(6:46)
+    v65 = make_union 0, 0, v64 span(6:16)
+    array_push v61, v65
+    v66 = fconst.f64 1.0 span(6:49)
+    v67 = make_union 0, 0, v66 span(6:16)
+    array_push v61, v67
+    v68 = cast.struct<0> v59
+    v69 = call @"rt:lang/date.ts#Date.setUTCFullYear"(v68, v61)
+    v70 = make_union 0, 0, v69
+    jump block10(v70)
+block17(v71: union<0>):
+    v72 = union_tag v71 span(7:10)
+    switch v72, block25 [0: block24]
+block18:
+    v73 = undefined span(7:13)
+    v74 = make_union 0, 1, v73
+    jump block17(v74)
+block19(v75: union<3>):
+    v76 = union_tag v75
+    v77 = iconst.i32 1
+    v78 = icmp.eq v76, v77
+    branch v78, block18, block23
+block20:
+    v79 = icmp.ult v45, v44
+    branch v79, block21, block22
+block21:
+    v80 = load_elem v1, v45
+    v81 = make_union 3, 0, v80
+    jump block19(v81)
+block22:
+    v82 = undefined
+    v83 = make_union 3, 1, v82
+    jump block19(v83)
+block23:
+    v84 = union_payload v75, 0
+    v85 = cast.struct<0> v84
+    v86 = call @"rt:lang/date.ts#Date.getTime"(v85)
+    v87 = make_union 0, 0, v86
+    jump block17(v87)
+block24:
+    v88 = union_payload v71, 0 span(7:10)
+    v89 = iconst.i32 10
+    v90 = iconst.i8 1
+    v91 = call_runtime rt_number_to_string(v88, v89, v90)
+    jump block26(v91)
+block25:
+    v92 = strconst "undefined"
+    jump block26(v92)
+block26(v93: str):
+    v94 = strconst " "
+    v95 = iconst.i8 1
+    v96 = call_runtime rt_string_concat(v93, v94, v95)
+    v97 = union_tag v42
+    switch v97, block28 [0: block27]
+block27:
+    v98 = union_payload v42, 0
+    v99 = iconst.i32 10
+    v100 = iconst.i8 1
+    v101 = call_runtime rt_number_to_string(v98, v99, v100)
+    jump block29(v101)
+block28:
+    v102 = strconst "undefined"
+    jump block29(v102)
+block29(v103: str):
+    v104 = iconst.i8 1
+    v105 = call_runtime rt_string_concat(v96, v103, v104)
+    return v105 span(7:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:3:1) {
+block0:
+    return
+}

@@ -93,3 +93,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 17: the tables that a build writes, of 015 (story 2)
 
 - [x] T039 [US2] `crates/rt-abi/tests/hash_secret.rs` and `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_hash_secret`, and the secret that the other hashes take (FR-011)
+
+## Phase 18: the results of `comptime` that a program writes, of 015 (story 2)
+
+- [x] T040 [US2] `crates/rt-abi/tests/entry_points/constants.rs` first, then `crates/rt-abi/src/constant_entry.rs`: `rt_constant_copy` (FR-011)

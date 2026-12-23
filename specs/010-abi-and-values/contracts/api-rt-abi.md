@@ -62,6 +62,17 @@ extern "C-unwind" fn rt_array_grow(array: *mut u8, elem_type: u32, elem_size: u3
 Gives an array a buffer for `min_capacity` elements or more, at least double the one it has, and copies the elements in
 use. An array that has the room stays as it is.
 
+### `rt_constant_copy`
+
+```rust
+extern "C-unwind" fn rt_constant_copy(constant: *mut u8, map: *mut u8) -> *mut u8;
+```
+
+Makes the objects of a constant again in the heap and gives the first one (015 FR-006). `map` is an array of 32-bit words:
+the number of objects; for each object, where it starts in the constant and its bytes; and for each pointer from one of them
+to another, the number of the object that holds it, its place there, the number of the object it points to and the
+distance from the start of that object. The strings and the large `bigint`s stay in the constant, because nothing writes them.
+
 ### `rt_write_barrier`
 
 ```rust

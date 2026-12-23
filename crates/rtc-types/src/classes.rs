@@ -677,10 +677,13 @@ impl Checker {
                     };
                     let parameter = self.constructor_parameter(&pat);
                     let access = access(prop.accessibility, id);
+                    let optional = matches!(&pat, Pat::Ident(binding) if binding.id.optional);
+                    // The constructor writes `undefined` in the property when the call leaves the argument out.
+                    let written = [parameter.ty, well_known::UNDEFINED];
                     out.instance.push(Property {
                         name: parameter.name.clone(),
-                        ty: parameter.ty,
-                        optional: matches!(&pat, Pat::Ident(binding) if binding.id.optional),
+                        ty: if optional { self.types.union(&written) } else { parameter.ty },
+                        optional,
                         readonly: prop.readonly,
                         access,
                         place: Place::Own,

@@ -503,7 +503,15 @@ impl Calls<'_> {
     /// the one that the class of `std/lang/` has for `count` arguments, in the call at `span` that gives a `result`.
     fn choose_method(&mut self, callee: &mut Expr, count: Option<usize>, (span, result): (Span, Option<TypeId>)) {
         let Some(ty) = self.program.type_of(self.file, callee) else { return };
-        let Expr::Member(member) = callee else { return };
+        let ty = self.program.types.without_undefined(ty);
+        let member = match callee {
+            Expr::Member(member) => member,
+            Expr::OptChain(OptChainExpr { base, .. }) => match &mut **base {
+                OptChainBase::Member(member) => member,
+                OptChainBase::Call(_) => return,
+            },
+            _ => return,
+        };
         let MemberProp::Ident(name) = &mut member.prop else { return };
         let Type::Object { calls, .. } = self.program.types.get(ty) else { return };
         let is_many = calls.len() > 1;
@@ -512,6 +520,9 @@ impl Calls<'_> {
             of_class
         } else {
             let object = self.program.type_of(self.file, &member.obj);
+            // What is missing goes to the end of a `?.`.
+            let present = object.map(|object| crate::lang_receivers::present(&self.program.types, object));
+            let object = present.map(|members| self.program.types.union(&members));
             object.and_then(|object| self.program.types.object_properties(object))
         };
         let Some(properties) = properties else { return };
@@ -619,6 +630,9 @@ impl Calls<'_> {
     /// `a?.m(b)` keeps its `?.` in a call of the function whose first argument is what may be missing.
     fn chain(&mut self, chain: &mut OptChainExpr, given: Option<TypeId>) {
         let OptChainBase::Call(call) = &mut *chain.base else { return };
+        let is_plain = call.args.iter().all(|arg| arg.spread.is_none());
+        let result = given.map(|given| self.program.types.without_undefined(given));
+        self.choose_method(&mut call.callee, is_plain.then_some(call.args.len()), (call.span, result));
         // `a.m?.(b)` on a member that is always there is `a.m(b)`.
         let (member, optional) = match unparenthesized(&call.callee) {
             Expr::Member(member) => (member, false),
