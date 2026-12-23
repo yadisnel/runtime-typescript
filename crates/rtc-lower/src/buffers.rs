@@ -1,6 +1,7 @@
-//! The strings that loops build (004 FR-016). While a loop that only appends to a variable runs, its text is in an append
-//! buffer, and the variable takes the whole string on each way out of the loop, an error and a jump of an outer one
-//! included. Nothing in the loop reads the variable, as 008 proved, so no string between two appends is seen.
+//! The strings that loops build (004 FR-016). While a loop that only appends to a variable runs, what it has built is in
+//! a variable of its own: a string while it is short, and then an append buffer (`rt_string_build`). The variable of the
+//! program takes the whole string on each way out of the loop, an error and a jump of an outer one included. Nothing in
+//! the loop reads the variable, as 008 proved, so no string between two appends is seen.
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
@@ -11,21 +12,21 @@ use rtc_swc::common::Span;
 use rtc_types::ir::SymbolId;
 
 use crate::alloc::{REGION_ARENA, REGION_HEAP};
+use crate::body::Var;
 use crate::context::{FunctionCx, Lower};
-
 use crate::places::Place;
 use crate::primitives::Hint;
 
-/// A string being built: the variable, its buffer and the region of both.
+/// A string being built: the variable, what holds the text and its region.
 #[derive(Clone, Copy)]
 struct Building {
     symbol: SymbolId,
-    buffer: Value,
+    held: Var,
     region: i64,
 }
 
 impl FunctionCx<'_, '_> {
-    /// Lowers `run`, the part of the loop at `span` that repeats, with the strings it only appends to in buffers.
+    /// Lowers `run`, the part of the loop at `span` that repeats, which builds the strings it only appends to.
     pub fn building(&mut self, span: Span, run: impl FnOnce(&mut Self) -> Lower<()>) -> Lower<()> {
         let strings = self.begin(span);
         if strings.is_empty() {
@@ -53,7 +54,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// Makes the buffers of the loop at `span`, each with the text its variable has.
+    /// Starts the strings of the loop at `span`, each with the text its variable has.
     fn begin(&mut self, span: Span) -> Vec<Building> {
         let node = Node::new(self.cx.file, span);
         let found = self.cx.shared.analysis.buffers.get(&node).cloned().unwrap_or_default();
@@ -64,38 +65,41 @@ impl FunctionCx<'_, '_> {
             let decisions = string.appends.iter().map(|text| allocations.get(&(*text, AllocationKind::String)));
             let is_heap = decisions.into_iter().any(|found| found.is_none_or(|found| found.region == Region::Heap));
             let region = if is_heap { REGION_HEAP } else { REGION_ARENA };
-            let to = self.int(Type::I8, region);
-            let buffer = self.call_runtime("rt_string_buffer_new", vec![to]);
             let text = self.body.get(var);
-            self.call_runtime("rt_string_buffer_append", vec![buffer, text]);
-            self.buffers.insert(string.variable, (buffer, region));
-            strings.push(Building { symbol: string.variable, buffer, region });
+            let text = self.cast(text, &Type::Ptr);
+            let held = self.body.var(Type::Ptr);
+            self.body.set(held, text);
+            self.buffers.insert(string.variable, (held, region));
+            strings.push(Building { symbol: string.variable, held, region });
         }
         strings
     }
 
-    /// Gives each variable the string of its buffer.
+    /// Gives each variable the string built.
     fn write_built(&mut self, strings: &[Building]) {
         for string in strings {
             let Some(Place::Value(var)) = self.places.get(&string.symbol).copied() else { continue };
             let region = self.int(Type::I8, string.region);
-            let text = self.call_runtime("rt_string_buffer_finish", vec![string.buffer, region]);
+            let held = self.body.get(string.held);
+            let text = self.call_runtime("rt_string_built", vec![held, region]);
             self.body.set(var, text);
         }
     }
 
-    /// Lowers `expr`, a statement, when it appends to a string in a buffer, and says whether it does.
+    /// Lowers `expr`, a statement, when it appends to a string being built, and says whether it does.
     pub fn append_to_string(&mut self, expr: &Expr) -> Lower<bool> {
         let Expr::Assign(assign) = peel(expr) else { return Ok(false) };
         let AssignTarget::Simple(SimpleAssignTarget::Ident(target)) = &assign.left else { return Ok(false) };
-        let buffer = self.cx.referred(&target.id).and_then(|symbol| self.buffers.get(&symbol).copied());
-        let Some((buffer, region)) = buffer else { return Ok(false) };
+        let building = self.cx.referred(&target.id).and_then(|symbol| self.buffers.get(&symbol).copied());
+        let Some((held, region)) = building else { return Ok(false) };
         self.at(assign.span, |f| {
             // An error in any of them leaves the variable as it was.
             let texts = appended(assign).into_iter().map(|part| f.appended_text(part, region, assign.span));
             let texts = texts.collect::<Lower<Vec<Value>>>()?;
             for text in texts {
-                f.call_runtime("rt_string_buffer_append", vec![buffer, text]);
+                let (before, to) = (f.body.get(held), f.int(Type::I8, region));
+                let after = f.call_runtime("rt_string_build", vec![before, text, to]);
+                f.body.set(held, after);
             }
             Ok(true)
         })

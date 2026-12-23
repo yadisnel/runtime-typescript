@@ -342,6 +342,14 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_string_build",
+        params: &[Type::Ptr, Type::Str, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_string_built", params: &[Type::Ptr, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_json_string", params: &[Type::Ptr, Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_json_number", params: &[Type::Ptr, Type::F64], ret: Type::Void, safepoint: true, nothrow: false },
     Entry {

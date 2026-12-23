@@ -229,9 +229,8 @@ union 2 = str | undefined
 declare @"rt:lang/array.ts#join<string | number>"(array<union<0>>, union<2>) -> str
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_string_buffer_new(i8) -> ptr safepoint
-runtime rt_string_buffer_append(ptr, str) -> void safepoint
-runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 
 fn @main.ts#run() -> str span(main.ts:2:8) {
     local pair v0
@@ -241,16 +240,16 @@ fn @main.ts#run() -> str span(main.ts:2:8) {
     local list v12
     local out v70
     local out v101
-    local out v112
-    local out v196
-    local out v167
-    local out v135
+    local out v111
+    local out v198
+    local out v169
+    local out v137
     local wide v71
-    local head v146
-    local tail v150
-    local mixed v169
+    local head v148
+    local tail v152
+    local mixed v171
     local n v126
-    local part v139
+    local part v141
 block0:
     v0 = alloc_stack struct<0> span(3:34)
     v1 = fconst.f64 1.0 span(3:35)
@@ -387,257 +386,256 @@ block12(v87: str):
     v99 = call_runtime rt_string_concat(v92, v97, v98)
     v100 = iconst.i8 1 span(13:3)
     v101 = call_runtime rt_string_concat(v70, v99, v100)
-    v102 = iconst.i8 1 span(14:3)
-    v103 = call_runtime rt_string_buffer_new(v102)
-    call_runtime rt_string_buffer_append(v103, v101)
-    v104 = iconst.i64 2
-    v105 = alloc_arena array<f64>, v104
-    v106 = load_field v0, 0
-    array_push v105, v106
-    v107 = load_field v0, 1
-    array_push v105, v107
-    v108 = iconst.i64 0
-    jump block17(v108)
+    v102 = cast.ptr v101 span(14:3)
+    v103 = iconst.i64 2
+    v104 = alloc_arena array<f64>, v103
+    v105 = load_field v0, 0
+    array_push v104, v105
+    v106 = load_field v0, 1
+    array_push v104, v106
+    v107 = iconst.i64 0
+    jump block17(v102, v107)
 block13:
-    v109 = strconst "true" span(13:10)
-    jump block12(v109)
+    v108 = strconst "true" span(13:10)
+    jump block12(v108)
 block14:
-    v110 = strconst "false"
-    jump block12(v110)
+    v109 = strconst "false"
+    jump block12(v109)
 block15:
-    v111 = iconst.i8 1 span(14:3)
-    v112 = call_runtime rt_string_buffer_finish(v103, v111)
-    v113 = iconst.i64 3 span(15:3)
-    v114 = alloc_arena array<union<0>>, v113
-    v115 = load_field v7, 0
-    v116 = make_union 0, 1, v115
-    array_push.barrier v114, v116
-    v117 = load_field v7, 1
-    v118 = make_union 0, 0, v117
-    array_push.barrier v114, v118
-    v119 = load_field v7, 2
-    v120 = make_union 0, 0, v119
-    array_push.barrier v114, v120
-    v121 = iconst.i64 0
-    jump block21(v112, v121)
-block16(v122: ptr):
-    throw v122 span(14:3)
-block17(v123: i64):
-    v124 = array_len v105
+    v110 = iconst.i8 1 span(14:3)
+    v111 = call_runtime rt_string_built(v122, v110)
+    v112 = iconst.i64 3 span(15:3)
+    v113 = alloc_arena array<union<0>>, v112
+    v114 = load_field v7, 0
+    v115 = make_union 0, 1, v114
+    array_push.barrier v113, v115
+    v116 = load_field v7, 1
+    v117 = make_union 0, 0, v116
+    array_push.barrier v113, v117
+    v118 = load_field v7, 2
+    v119 = make_union 0, 0, v118
+    array_push.barrier v113, v119
+    v120 = iconst.i64 0
+    jump block21(v111, v120)
+block16(v121: ptr):
+    throw v121 span(14:3)
+block17(v122: ptr, v123: i64):
+    v124 = array_len v104
     v125 = icmp.slt v123, v124
     branch v125, block18, block20
 block18:
-    v126 = load_elem v105, v123
+    v126 = load_elem v104, v123
     v127 = strconst " " span(14:32)
     v128 = iconst.i32 10
     v129 = iconst.i8 1
     v130 = call_runtime rt_number_to_string(v126, v128, v129) unwind block16
     v131 = iconst.i8 1
     v132 = call_runtime rt_string_concat(v127, v130, v131) unwind block16
-    call_runtime rt_string_buffer_append(v103, v132) unwind block16 span(14:25)
+    v133 = iconst.i8 1 span(14:25)
+    v134 = call_runtime rt_string_build(v122, v132, v133) unwind block16
     jump block19 span(14:3)
 block19:
-    v133 = iconst.i64 1
-    v134 = iadd.wrapping v123, v133
-    jump block17(v134)
+    v135 = iconst.i64 1
+    v136 = iadd.wrapping v123, v135
+    jump block17(v134, v136)
 block20:
     jump block15
-block21(v135: str, v136: i64):
-    v137 = array_len v114 span(15:3)
-    v138 = icmp.slt v136, v137
-    branch v138, block22, block24
+block21(v137: str, v138: i64):
+    v139 = array_len v113 span(15:3)
+    v140 = icmp.slt v138, v139
+    branch v140, block22, block24
 block22:
-    v139 = load_elem v114, v136
-    v140 = strconst " " span(15:37)
-    v141 = union_tag v139 span(15:41)
-    v142 = iconst.i32 1
-    v143 = icmp.eq v141, v142
-    branch v143, block25, block26
+    v141 = load_elem v113, v138
+    v142 = strconst " " span(15:37)
+    v143 = union_tag v141 span(15:41)
+    v144 = iconst.i32 1
+    v145 = icmp.eq v143, v144
+    branch v145, block25, block26
 block23:
-    v144 = iconst.i64 1 span(15:3)
-    v145 = iadd.wrapping v136, v144
-    jump block21(v196, v145)
+    v146 = iconst.i64 1 span(15:3)
+    v147 = iadd.wrapping v138, v146
+    jump block21(v198, v147)
 block24:
-    v146 = load_field v7, 0 span(16:3)
-    v147 = load_field v7, 0
-    v148 = load_field v7, 1
-    v149 = load_field v7, 2
-    v150 = alloc_arena struct<0>
-    store_field v150, 0, v148
-    store_field v150, 1, v149
-    v151 = strconst ";" span(17:10)
-    v152 = iconst.i8 1
-    v153 = call_runtime rt_string_concat(v151, v146, v152)
-    v154 = fconst.f64 2.0 span(17:21)
-    v155 = iconst.i32 10 span(17:10)
-    v156 = iconst.i8 1
-    v157 = call_runtime rt_number_to_string(v154, v155, v156)
+    v148 = load_field v7, 0 span(16:3)
+    v149 = load_field v7, 0
+    v150 = load_field v7, 1
+    v151 = load_field v7, 2
+    v152 = alloc_arena struct<0>
+    store_field v152, 0, v150
+    store_field v152, 1, v151
+    v153 = strconst ";" span(17:10)
+    v154 = iconst.i8 1
+    v155 = call_runtime rt_string_concat(v153, v148, v154)
+    v156 = fconst.f64 2.0 span(17:21)
+    v157 = iconst.i32 10 span(17:10)
     v158 = iconst.i8 1
-    v159 = call_runtime rt_string_concat(v153, v157, v158)
-    v160 = load_field v150, 1 span(17:35)
-    v161 = iconst.i32 10 span(17:10)
-    v162 = iconst.i8 1
-    v163 = call_runtime rt_number_to_string(v160, v161, v162)
+    v159 = call_runtime rt_number_to_string(v156, v157, v158)
+    v160 = iconst.i8 1
+    v161 = call_runtime rt_string_concat(v155, v159, v160)
+    v162 = load_field v152, 1 span(17:35)
+    v163 = iconst.i32 10 span(17:10)
     v164 = iconst.i8 1
-    v165 = call_runtime rt_string_concat(v159, v163, v164)
-    v166 = iconst.i8 1 span(17:3)
-    v167 = call_runtime rt_string_concat(v135, v165, v166)
-    v168 = iconst.i64 3 span(18:38)
-    v169 = alloc_arena array<union<0>>, v168
-    v170 = iconst.i64 3
+    v165 = call_runtime rt_number_to_string(v162, v163, v164)
+    v166 = iconst.i8 1
+    v167 = call_runtime rt_string_concat(v161, v165, v166)
+    v168 = iconst.i8 1 span(17:3)
+    v169 = call_runtime rt_string_concat(v137, v167, v168)
+    v170 = iconst.i64 3 span(18:38)
     v171 = alloc_arena array<union<0>>, v170
-    v172 = load_field v7, 0
-    v173 = make_union 0, 1, v172
-    array_push.barrier v171, v173
-    v174 = load_field v7, 1
-    v175 = make_union 0, 0, v174
-    array_push.barrier v171, v175
-    v176 = load_field v7, 2
+    v172 = iconst.i64 3
+    v173 = alloc_arena array<union<0>>, v172
+    v174 = load_field v7, 0
+    v175 = make_union 0, 1, v174
+    array_push.barrier v173, v175
+    v176 = load_field v7, 1
     v177 = make_union 0, 0, v176
-    array_push.barrier v171, v177
-    v178 = iconst.i64 0
-    jump block31(v178)
+    array_push.barrier v173, v177
+    v178 = load_field v7, 2
+    v179 = make_union 0, 0, v178
+    array_push.barrier v173, v179
+    v180 = iconst.i64 0
+    jump block31(v180)
 block25:
-    v179 = union_payload v139, 1 span(15:68)
-    v180 = make_union 0, 1, v179 span(15:41)
-    jump block27(v180)
+    v181 = union_payload v141, 1 span(15:68)
+    v182 = make_union 0, 1, v181 span(15:41)
+    jump block27(v182)
 block26:
-    v181 = union_payload v139, 0 span(15:75)
-    v182 = fconst.f64 1.0 span(15:82)
-    v183 = fadd v181, v182 span(15:75)
-    v184 = make_union 0, 0, v183 span(15:41)
-    jump block27(v184)
-block27(v185: union<0>):
-    v186 = union_tag v185 span(15:37)
-    switch v186, block29 [0: block28]
+    v183 = union_payload v141, 0 span(15:75)
+    v184 = fconst.f64 1.0 span(15:82)
+    v185 = fadd v183, v184 span(15:75)
+    v186 = make_union 0, 0, v185 span(15:41)
+    jump block27(v186)
+block27(v187: union<0>):
+    v188 = union_tag v187 span(15:37)
+    switch v188, block29 [0: block28]
 block28:
-    v187 = union_payload v185, 0
-    v188 = iconst.i32 10
-    v189 = iconst.i8 1
-    v190 = call_runtime rt_number_to_string(v187, v188, v189)
-    jump block30(v190)
+    v189 = union_payload v187, 0
+    v190 = iconst.i32 10
+    v191 = iconst.i8 1
+    v192 = call_runtime rt_number_to_string(v189, v190, v191)
+    jump block30(v192)
 block29:
-    v191 = union_payload v185, 1
-    jump block30(v191)
-block30(v192: str):
-    v193 = iconst.i8 1
-    v194 = call_runtime rt_string_concat(v140, v192, v193)
-    v195 = iconst.i8 1 span(15:30)
-    v196 = call_runtime rt_string_concat(v135, v194, v195)
+    v193 = union_payload v187, 1
+    jump block30(v193)
+block30(v194: str):
+    v195 = iconst.i8 1
+    v196 = call_runtime rt_string_concat(v142, v194, v195)
+    v197 = iconst.i8 1 span(15:30)
+    v198 = call_runtime rt_string_concat(v137, v196, v197)
     jump block23 span(15:3)
-block31(v197: i64):
-    v198 = array_len v171 span(18:38)
-    v199 = icmp.slt v197, v198
-    branch v199, block32, block34
+block31(v199: i64):
+    v200 = array_len v173 span(18:38)
+    v201 = icmp.slt v199, v200
+    branch v201, block32, block34
 block32:
-    v200 = load_elem v171, v197
-    array_push v169, v200
+    v202 = load_elem v173, v199
+    array_push v171, v202
     jump block33
 block33:
-    v201 = iconst.i64 1
-    v202 = iadd.wrapping v197, v201
-    jump block31(v202)
+    v203 = iconst.i64 1
+    v204 = iadd.wrapping v199, v203
+    jump block31(v204)
 block34:
-    v203 = iconst.i64 0
-    jump block35(v203)
-block35(v204: i64):
-    v205 = array_len v12
-    v206 = icmp.slt v204, v205
-    branch v206, block36, block38
+    v205 = iconst.i64 0
+    jump block35(v205)
+block35(v206: i64):
+    v207 = array_len v12
+    v208 = icmp.slt v206, v207
+    branch v208, block36, block38
 block36:
-    v207 = load_elem v12, v204
-    v208 = make_union 0, 0, v207
-    array_push v169, v208
+    v209 = load_elem v12, v206
+    v210 = make_union 0, 0, v209
+    array_push v171, v210
     jump block37
 block37:
-    v209 = iconst.i64 1
-    v210 = iadd.wrapping v204, v209
-    jump block35(v210)
+    v211 = iconst.i64 1
+    v212 = iadd.wrapping v206, v211
+    jump block35(v212)
 block38:
-    v211 = call_indirect v6() span(18:62)
-    v212 = iconst.i64 2 span(18:38)
-    v213 = alloc_arena array<union<0>>, v212
-    v214 = load_field v211, 0
-    v215 = make_union 0, 0, v214
-    array_push.barrier v213, v215
-    v216 = load_field v211, 1
-    v217 = make_union 0, 1, v216
-    array_push.barrier v213, v217
-    v218 = iconst.i64 0
-    jump block39(v218)
-block39(v219: i64):
-    v220 = array_len v213
-    v221 = icmp.slt v219, v220
-    branch v221, block40, block42
+    v213 = call_indirect v6() span(18:62)
+    v214 = iconst.i64 2 span(18:38)
+    v215 = alloc_arena array<union<0>>, v214
+    v216 = load_field v213, 0
+    v217 = make_union 0, 0, v216
+    array_push.barrier v215, v217
+    v218 = load_field v213, 1
+    v219 = make_union 0, 1, v218
+    array_push.barrier v215, v219
+    v220 = iconst.i64 0
+    jump block39(v220)
+block39(v221: i64):
+    v222 = array_len v215
+    v223 = icmp.slt v221, v222
+    branch v223, block40, block42
 block40:
-    v222 = load_elem v213, v219
-    array_push v169, v222
+    v224 = load_elem v215, v221
+    array_push v171, v224
     jump block41
 block41:
-    v223 = iconst.i64 1
-    v224 = iadd.wrapping v219, v223
-    jump block39(v224)
+    v225 = iconst.i64 1
+    v226 = iadd.wrapping v221, v225
+    jump block39(v226)
 block42:
-    v225 = iconst.i64 0 span(19:3)
-    v226 = alloc_arena array<union<0>>, v225
-    v227 = iconst.i64 2
-    v228 = alloc_arena array<f64>, v227
-    v229 = load_field v0, 0
-    array_push v228, v229
-    v230 = load_field v0, 1
-    array_push v228, v230
-    v231 = iconst.i64 0
-    jump block43(v231)
-block43(v232: i64):
-    v233 = array_len v228
-    v234 = icmp.slt v232, v233
-    branch v234, block44, block46
+    v227 = iconst.i64 0 span(19:3)
+    v228 = alloc_arena array<union<0>>, v227
+    v229 = iconst.i64 2
+    v230 = alloc_arena array<f64>, v229
+    v231 = load_field v0, 0
+    array_push v230, v231
+    v232 = load_field v0, 1
+    array_push v230, v232
+    v233 = iconst.i64 0
+    jump block43(v233)
+block43(v234: i64):
+    v235 = array_len v230
+    v236 = icmp.slt v234, v235
+    branch v236, block44, block46
 block44:
-    v235 = load_elem v228, v232
-    v236 = make_union 0, 0, v235
-    array_push.barrier v226, v236
+    v237 = load_elem v230, v234
+    v238 = make_union 0, 0, v237
+    array_push.barrier v228, v238
     jump block45
 block45:
-    v237 = iconst.i64 1
-    v238 = iadd.wrapping v232, v237
-    jump block43(v238)
+    v239 = iconst.i64 1
+    v240 = iadd.wrapping v234, v239
+    jump block43(v240)
 block46:
-    v239 = iconst.i64 0
-    jump block47(v239)
-block47(v240: i64):
-    v241 = array_len v226
-    v242 = icmp.slt v240, v241
-    branch v242, block48, block50
+    v241 = iconst.i64 0
+    jump block47(v241)
+block47(v242: i64):
+    v243 = array_len v228
+    v244 = icmp.slt v242, v243
+    branch v244, block48, block50
 block48:
-    v243 = load_elem v226, v240
-    array_push.barrier v169, v243
+    v245 = load_elem v228, v242
+    array_push.barrier v171, v245
     jump block49
 block49:
-    v244 = iconst.i64 1
-    v245 = iadd.wrapping v240, v244
-    jump block47(v245)
+    v246 = iconst.i64 1
+    v247 = iadd.wrapping v242, v246
+    jump block47(v247)
 block50:
-    v246 = array_len v169
-    v247 = sitof.f64 v246
-    v248 = strconst " " span(20:10)
-    v249 = iconst.i8 1
-    v250 = call_runtime rt_string_concat(v167, v248, v249)
-    v251 = array_len v169 span(20:20)
-    v252 = sitof.f64 v251
-    v253 = iconst.i32 10 span(20:10)
-    v254 = iconst.i8 1
-    v255 = call_runtime rt_number_to_string(v252, v253, v254)
+    v248 = array_len v171
+    v249 = sitof.f64 v248
+    v250 = strconst " " span(20:10)
+    v251 = iconst.i8 1
+    v252 = call_runtime rt_string_concat(v169, v250, v251)
+    v253 = array_len v171 span(20:20)
+    v254 = sitof.f64 v253
+    v255 = iconst.i32 10 span(20:10)
     v256 = iconst.i8 1
-    v257 = call_runtime rt_string_concat(v250, v255, v256)
-    v258 = strconst " "
-    v259 = iconst.i8 1
-    v260 = call_runtime rt_string_concat(v257, v258, v259)
-    v261 = undefined span(20:36)
-    v262 = make_union 2, 1, v261
-    v263 = call @"rt:lang/array.ts#join<string | number>"(v169, v262)
-    v264 = iconst.i8 1 span(20:10)
-    v265 = call_runtime rt_string_concat(v260, v263, v264)
-    return v265 span(20:3)
+    v257 = call_runtime rt_number_to_string(v254, v255, v256)
+    v258 = iconst.i8 1
+    v259 = call_runtime rt_string_concat(v252, v257, v258)
+    v260 = strconst " "
+    v261 = iconst.i8 1
+    v262 = call_runtime rt_string_concat(v259, v260, v261)
+    v263 = undefined span(20:36)
+    v264 = make_union 2, 1, v263
+    v265 = call @"rt:lang/array.ts#join<string | number>"(v171, v264)
+    v266 = iconst.i8 1 span(20:10)
+    v267 = call_runtime rt_string_concat(v262, v265, v266)
+    return v267 span(20:3)
 }
 
 fn @main.ts#run.@arrow(v0: struct<4>) -> struct<1> span(main.ts:5:17) {

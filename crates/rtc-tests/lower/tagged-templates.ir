@@ -21,50 +21,47 @@ global 13 @main.ts#@texts.1110.ready: i1
 global 14 @main.ts#@texts.1110: array<str>
 global 15 @main.ts#@texts.1125.ready: i1
 global 16 @main.ts#@texts.1125: array<str>
-runtime rt_string_buffer_new(i8) -> ptr safepoint
-runtime rt_string_buffer_append(ptr, str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
-runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 runtime rt_object_freeze(ptr) -> void nothrow
 
 fn @main.ts#tag(v0: array<str>, v1: array<f64>) -> str span(main.ts:4:1) {
     local texts v0
     local values v1
     local out v2
-    local out v7
+    local out v6
     local i v3
     local i v19
-    local i v9
+    local i v8
 block0:
     v2 = strconst "" span(5:13)
     v3 = fconst.f64 0.0 span(6:16)
-    v4 = iconst.i8 1 span(6:3)
-    v5 = call_runtime rt_string_buffer_new(v4)
-    call_runtime rt_string_buffer_append(v5, v2)
-    jump block3(v3)
+    v4 = cast.ptr v2 span(6:3)
+    jump block3(v3, v4)
 block1:
-    v6 = iconst.i8 1
-    v7 = call_runtime rt_string_buffer_finish(v5, v6)
-    return v7 span(10:3)
-block2(v8: ptr):
-    throw v8 span(6:3)
-block3(v9: f64):
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_string_built(v9, v5)
+    return v6 span(10:3)
+block2(v7: ptr):
+    throw v7 span(6:3)
+block3(v8: f64, v9: ptr):
     v10 = array_len v0 span(6:23)
     v11 = sitof.f64 v10
-    v12 = fcmp.lt v9, v11 span(6:19)
+    v12 = fcmp.lt v8, v11 span(6:19)
     branch v12, block4, block6 span(6:3)
 block4:
     v13 = strconst "[" span(7:12)
     v14 = array_len v0 span(7:16)
-    v15 = ftosi.i64 v9
+    v15 = ftosi.i64 v8
     v16 = sitof.f64 v15
-    v17 = fcmp.eq v16, v9
+    v17 = fcmp.eq v16, v8
     branch v17, block8, block10
 block5:
     v18 = fconst.f64 1.0 span(6:37)
-    v19 = fadd v9, v18
-    jump block3(v19) span(6:3)
+    v19 = fadd v8, v18
+    jump block3(v19, v67) span(6:3)
 block6:
     jump block1
 block7(v20: union<0>):
@@ -98,9 +95,9 @@ block13(v29: str):
     v37 = load_elem v36, v35
     v38 = cast.array<str> v37
     v39 = array_len v38
-    v40 = ftosi.i64 v9
+    v40 = ftosi.i64 v8
     v41 = sitof.f64 v40
-    v42 = fcmp.eq v41, v9
+    v42 = fcmp.eq v41, v8
     branch v42, block15, block17
 block14(v43: union<0>):
     v44 = union_tag v43 span(7:12)
@@ -128,47 +125,49 @@ block20(v52: str):
     v55 = strconst "]"
     v56 = iconst.i8 1
     v57 = call_runtime rt_string_concat(v54, v55, v56) unwind block2
-    call_runtime rt_string_buffer_append(v5, v57) unwind block2 span(7:5)
-    v58 = array_len v1 span(8:13)
-    v59 = sitof.f64 v58
-    v60 = fcmp.lt v9, v59 span(8:9)
-    branch v60, block21, block22 span(8:5)
+    v58 = iconst.i8 1 span(7:5)
+    v59 = call_runtime rt_string_build(v9, v57, v58) unwind block2
+    v60 = array_len v1 span(8:13)
+    v61 = sitof.f64 v60
+    v62 = fcmp.lt v8, v61 span(8:9)
+    branch v62, block21, block22 span(8:5)
 block21:
-    v61 = array_len v1 span(8:35)
-    v62 = ftosi.i64 v9
-    v63 = sitof.f64 v62
-    v64 = fcmp.eq v63, v9
-    branch v64, block25, block27
+    v63 = array_len v1 span(8:35)
+    v64 = ftosi.i64 v8
+    v65 = sitof.f64 v64
+    v66 = fcmp.eq v65, v8
+    branch v66, block25, block27
 block22:
-    jump block23 span(8:5)
-block23:
+    jump block23(v59) span(8:5)
+block23(v67: ptr):
     jump block5 span(6:3)
-block24(v65: union<1>):
-    v66 = union_tag v65 span(8:28)
-    switch v66, block29 [0: block28]
+block24(v68: union<1>):
+    v69 = union_tag v68 span(8:28)
+    switch v69, block29 [0: block28]
 block25:
-    v67 = icmp.ult v62, v61 span(8:35)
-    branch v67, block26, block27
+    v70 = icmp.ult v64, v63 span(8:35)
+    branch v70, block26, block27
 block26:
-    v68 = load_elem v1, v62
-    v69 = make_union 1, 0, v68
-    jump block24(v69)
+    v71 = load_elem v1, v64
+    v72 = make_union 1, 0, v71
+    jump block24(v72)
 block27:
-    v70 = undefined
-    v71 = make_union 1, 1, v70
-    jump block24(v71)
+    v73 = undefined
+    v74 = make_union 1, 1, v73
+    jump block24(v74)
 block28:
-    v72 = union_payload v65, 0 span(8:28)
-    v73 = iconst.i32 10
-    v74 = iconst.i8 1
-    v75 = call_runtime rt_number_to_string(v72, v73, v74) unwind block2
-    jump block30(v75)
+    v75 = union_payload v68, 0 span(8:28)
+    v76 = iconst.i32 10
+    v77 = iconst.i8 1
+    v78 = call_runtime rt_number_to_string(v75, v76, v77) unwind block2
+    jump block30(v78)
 block29:
-    v76 = strconst "undefined"
-    jump block30(v76)
-block30(v77: str):
-    call_runtime rt_string_buffer_append(v5, v77) unwind block2
-    jump block23 span(8:5)
+    v79 = strconst "undefined"
+    jump block30(v79)
+block30(v80: str):
+    v81 = iconst.i8 1
+    v82 = call_runtime rt_string_build(v59, v80, v81) unwind block2
+    jump block23(v82) span(8:5)
 }
 
 fn @main.ts#keep(v0: array<str>) -> i1 span(main.ts:13:1) {
@@ -228,13 +227,13 @@ block0:
 
 fn @main.ts#run() -> str span(main.ts:29:8) {
     local out v33
-    local out v52
-    local out v107
-    local tagger v110
-    local arrow v111
+    local out v51
+    local out v109
+    local tagger v112
+    local arrow v113
     local i v35
     local i v66
-    local i v56
+    local i v55
 block0:
     v0 = load_global 1 span(30:16)
     branch v0, block3, block2
@@ -292,60 +291,58 @@ block4(v28: array<str>):
     v33 = call_runtime rt_string_concat(v9, v31, v32)
     v34 = fconst.f64 0.0 span(31:16)
     v35 = iconst.i64 0 span(31:3)
-    v36 = iconst.i8 1
-    v37 = call_runtime rt_string_buffer_new(v36)
-    call_runtime rt_string_buffer_append(v37, v33)
-    jump block9(v35)
+    v36 = cast.ptr v33
+    jump block9(v35, v36)
 block5:
-    v38 = strconst "" span(30:38)
-    v39 = strconst ""
-    v40 = iconst.i64 2
-    v41 = alloc_heap array<str>, v40
-    array_push.barrier v41, v39
-    v42 = cast.ptr v41
-    call_runtime rt_object_freeze(v42)
-    v43 = iconst.i64 2
-    v44 = alloc_heap array<str>, v43
-    array_push.barrier v44, v38
-    v45 = cast.ptr v41
-    v46 = cast.array<ptr> v44
-    array_push.barrier v46, v45
-    v47 = iconst.i64 1
-    array_truncate v44, v47
-    v48 = cast.ptr v44
-    call_runtime rt_object_freeze(v48)
-    store_global 4, v44
-    v49 = iconst.i1 1
-    store_global 3, v49
-    jump block4(v44)
+    v37 = strconst "" span(30:38)
+    v38 = strconst ""
+    v39 = iconst.i64 2
+    v40 = alloc_heap array<str>, v39
+    array_push.barrier v40, v38
+    v41 = cast.ptr v40
+    call_runtime rt_object_freeze(v41)
+    v42 = iconst.i64 2
+    v43 = alloc_heap array<str>, v42
+    array_push.barrier v43, v37
+    v44 = cast.ptr v40
+    v45 = cast.array<ptr> v43
+    array_push.barrier v45, v44
+    v46 = iconst.i64 1
+    array_truncate v43, v46
+    v47 = cast.ptr v43
+    call_runtime rt_object_freeze(v47)
+    store_global 4, v43
+    v48 = iconst.i1 1
+    store_global 3, v48
+    jump block4(v43)
 block6:
-    v50 = load_global 4
-    jump block4(v50)
+    v49 = load_global 4
+    jump block4(v49)
 block7:
-    v51 = iconst.i8 1 span(31:3)
-    v52 = call_runtime rt_string_buffer_finish(v37, v51)
-    v53 = strconst " " span(32:10)
-    v54 = load_global 7 span(32:14)
-    branch v54, block21, block20
-block8(v55: ptr):
-    throw v55 span(31:3)
-block9(v56: i64):
-    v57 = sitof.f64 v56 span(31:19)
+    v50 = iconst.i8 1 span(31:3)
+    v51 = call_runtime rt_string_built(v56, v50)
+    v52 = strconst " " span(32:10)
+    v53 = load_global 7 span(32:14)
+    branch v53, block21, block20
+block8(v54: ptr):
+    throw v54 span(31:3)
+block9(v55: i64, v56: ptr):
+    v57 = sitof.f64 v55 span(31:19)
     v58 = fconst.f64 2.0 span(31:23)
     v59 = iconst.i64 2 span(31:19)
-    v60 = icmp.slt v56, v59
+    v60 = icmp.slt v55, v59
     branch v60, block10, block12 span(31:3)
 block10:
     v61 = strconst " " span(31:38)
     v62 = load_global 5 span(31:42)
     branch v62, block15, block14
 block11:
-    v63 = sitof.f64 v56 span(31:26)
+    v63 = sitof.f64 v55 span(31:26)
     v64 = fconst.f64 1.0
     v65 = iconst.i64 1
-    v66 = iadd.wrapping v56, v65
+    v66 = iadd.wrapping v55, v65
     v67 = sitof.f64 v66
-    jump block9(v66) span(31:3)
+    jump block9(v66, v87) span(31:3)
 block12:
     jump block7
 block13(v68: array<str>):
@@ -379,219 +376,220 @@ block15:
 block16(v83: str):
     v84 = iconst.i8 1 span(31:38)
     v85 = call_runtime rt_string_concat(v61, v83, v84) unwind block8
-    call_runtime rt_string_buffer_append(v37, v85) unwind block8 span(31:31)
+    v86 = iconst.i8 1 span(31:31)
+    v87 = call_runtime rt_string_build(v56, v85, v86) unwind block8
     jump block11 span(31:3)
 block17:
-    v86 = strconst "true" span(31:38)
-    jump block16(v86)
+    v88 = strconst "true" span(31:38)
+    jump block16(v88)
 block18:
-    v87 = strconst "false"
-    jump block16(v87)
-block19(v88: array<str>):
-    v89 = call @main.ts#keep(v88) span(32:14)
-    branch v89, block23, block24 span(32:10)
+    v89 = strconst "false"
+    jump block16(v89)
+block19(v90: array<str>):
+    v91 = call @main.ts#keep(v90) span(32:14)
+    branch v91, block23, block24 span(32:10)
 block20:
-    v90 = strconst "same" span(32:14)
-    v91 = strconst "same"
-    v92 = iconst.i64 2
-    v93 = alloc_heap array<str>, v92
-    array_push.barrier v93, v91
-    v94 = cast.ptr v93
-    call_runtime rt_object_freeze(v94)
-    v95 = iconst.i64 2
-    v96 = alloc_heap array<str>, v95
-    array_push.barrier v96, v90
-    v97 = cast.ptr v93
-    v98 = cast.array<ptr> v96
-    array_push.barrier v98, v97
-    v99 = iconst.i64 1
-    array_truncate v96, v99
-    v100 = cast.ptr v96
-    call_runtime rt_object_freeze(v100)
-    store_global 8, v96
-    v101 = iconst.i1 1
-    store_global 7, v101
-    jump block19(v96)
+    v92 = strconst "same" span(32:14)
+    v93 = strconst "same"
+    v94 = iconst.i64 2
+    v95 = alloc_heap array<str>, v94
+    array_push.barrier v95, v93
+    v96 = cast.ptr v95
+    call_runtime rt_object_freeze(v96)
+    v97 = iconst.i64 2
+    v98 = alloc_heap array<str>, v97
+    array_push.barrier v98, v92
+    v99 = cast.ptr v95
+    v100 = cast.array<ptr> v98
+    array_push.barrier v100, v99
+    v101 = iconst.i64 1
+    array_truncate v98, v101
+    v102 = cast.ptr v98
+    call_runtime rt_object_freeze(v102)
+    store_global 8, v98
+    v103 = iconst.i1 1
+    store_global 7, v103
+    jump block19(v98)
 block21:
-    v102 = load_global 8
-    jump block19(v102)
-block22(v103: str):
-    v104 = iconst.i8 1 span(32:10)
-    v105 = call_runtime rt_string_concat(v53, v103, v104)
-    v106 = iconst.i8 1 span(32:3)
+    v104 = load_global 8
+    jump block19(v104)
+block22(v105: str):
+    v106 = iconst.i8 1 span(32:10)
     v107 = call_runtime rt_string_concat(v52, v105, v106)
-    v108 = alloc_stack struct<0> span(33:18)
-    v109 = strconst "p" span(33:29)
-    call @main.ts#Tagger.@constructor(v108, v109) span(33:18)
-    v110 = cast.ptr v108
-    v111 = make_closure @main.ts#run.@arrow span(34:17)
-    v112 = strconst ";" span(35:10)
-    v113 = iconst.i8 1
-    v114 = call_runtime rt_string_concat(v107, v112, v113)
-    v115 = load_global 9 span(35:20)
-    branch v115, block27, block26
+    v108 = iconst.i8 1 span(32:3)
+    v109 = call_runtime rt_string_concat(v51, v107, v108)
+    v110 = alloc_stack struct<0> span(33:18)
+    v111 = strconst "p" span(33:29)
+    call @main.ts#Tagger.@constructor(v110, v111) span(33:18)
+    v112 = cast.ptr v110
+    v113 = make_closure @main.ts#run.@arrow span(34:17)
+    v114 = strconst ";" span(35:10)
+    v115 = iconst.i8 1
+    v116 = call_runtime rt_string_concat(v109, v114, v115)
+    v117 = load_global 9 span(35:20)
+    branch v117, block27, block26
 block23:
-    v116 = strconst "true" span(32:10)
-    jump block22(v116)
+    v118 = strconst "true" span(32:10)
+    jump block22(v118)
 block24:
-    v117 = strconst "false"
-    jump block22(v117)
-block25(v118: array<str>):
-    v119 = fconst.f64 4.0 span(35:34)
-    v120 = cast.struct<0> v110 span(35:20)
-    v121 = call @main.ts#Tagger.tag(v120, v118, v119)
-    v122 = iconst.i8 1 span(35:10)
-    v123 = call_runtime rt_string_concat(v114, v121, v122)
-    v124 = strconst " "
-    v125 = iconst.i8 1
-    v126 = call_runtime rt_string_concat(v123, v124, v125)
-    v127 = load_global 11 span(35:42)
-    branch v127, block30, block29
+    v119 = strconst "false"
+    jump block22(v119)
+block25(v120: array<str>):
+    v121 = fconst.f64 4.0 span(35:34)
+    v122 = cast.struct<0> v112 span(35:20)
+    v123 = call @main.ts#Tagger.tag(v122, v120, v121)
+    v124 = iconst.i8 1 span(35:10)
+    v125 = call_runtime rt_string_concat(v116, v123, v124)
+    v126 = strconst " "
+    v127 = iconst.i8 1
+    v128 = call_runtime rt_string_concat(v125, v126, v127)
+    v129 = load_global 11 span(35:42)
+    branch v129, block30, block29
 block26:
-    v128 = strconst "x" span(35:20)
-    v129 = strconst "y"
-    v130 = strconst "x"
+    v130 = strconst "x" span(35:20)
     v131 = strconst "y"
-    v132 = iconst.i64 3
-    v133 = alloc_heap array<str>, v132
-    array_push.barrier v133, v130
-    array_push.barrier v133, v131
-    v134 = cast.ptr v133
-    call_runtime rt_object_freeze(v134)
-    v135 = iconst.i64 3
-    v136 = alloc_heap array<str>, v135
-    array_push.barrier v136, v128
-    array_push.barrier v136, v129
-    v137 = cast.ptr v133
-    v138 = cast.array<ptr> v136
-    array_push.barrier v138, v137
-    v139 = iconst.i64 2
-    array_truncate v136, v139
-    v140 = cast.ptr v136
-    call_runtime rt_object_freeze(v140)
-    store_global 10, v136
-    v141 = iconst.i1 1
-    store_global 9, v141
-    jump block25(v136)
+    v132 = strconst "x"
+    v133 = strconst "y"
+    v134 = iconst.i64 3
+    v135 = alloc_heap array<str>, v134
+    array_push.barrier v135, v132
+    array_push.barrier v135, v133
+    v136 = cast.ptr v135
+    call_runtime rt_object_freeze(v136)
+    v137 = iconst.i64 3
+    v138 = alloc_heap array<str>, v137
+    array_push.barrier v138, v130
+    array_push.barrier v138, v131
+    v139 = cast.ptr v135
+    v140 = cast.array<ptr> v138
+    array_push.barrier v140, v139
+    v141 = iconst.i64 2
+    array_truncate v138, v141
+    v142 = cast.ptr v138
+    call_runtime rt_object_freeze(v142)
+    store_global 10, v138
+    v143 = iconst.i1 1
+    store_global 9, v143
+    jump block25(v138)
 block27:
-    v142 = load_global 10
-    jump block25(v142)
-block28(v143: array<str>):
-    v144 = strconst "s" span(35:50)
-    v145 = call @"main.ts#first<string>"(v143, v144) span(35:42)
-    v146 = iconst.i8 1 span(35:10)
-    v147 = call_runtime rt_string_concat(v126, v145, v146)
-    v148 = strconst " "
-    v149 = iconst.i8 1
-    v150 = call_runtime rt_string_concat(v147, v148, v149)
-    v151 = load_global 13 span(35:59)
-    branch v151, block33, block32
+    v144 = load_global 10
+    jump block25(v144)
+block28(v145: array<str>):
+    v146 = strconst "s" span(35:50)
+    v147 = call @"main.ts#first<string>"(v145, v146) span(35:42)
+    v148 = iconst.i8 1 span(35:10)
+    v149 = call_runtime rt_string_concat(v128, v147, v148)
+    v150 = strconst " "
+    v151 = iconst.i8 1
+    v152 = call_runtime rt_string_concat(v149, v150, v151)
+    v153 = load_global 13 span(35:59)
+    branch v153, block33, block32
 block29:
-    v152 = strconst "" span(35:42)
-    v153 = strconst ""
-    v154 = strconst ""
+    v154 = strconst "" span(35:42)
     v155 = strconst ""
-    v156 = iconst.i64 3
-    v157 = alloc_heap array<str>, v156
-    array_push.barrier v157, v154
-    array_push.barrier v157, v155
-    v158 = cast.ptr v157
-    call_runtime rt_object_freeze(v158)
-    v159 = iconst.i64 3
-    v160 = alloc_heap array<str>, v159
-    array_push.barrier v160, v152
-    array_push.barrier v160, v153
-    v161 = cast.ptr v157
-    v162 = cast.array<ptr> v160
-    array_push.barrier v162, v161
-    v163 = iconst.i64 2
-    array_truncate v160, v163
-    v164 = cast.ptr v160
-    call_runtime rt_object_freeze(v164)
-    store_global 12, v160
-    v165 = iconst.i1 1
-    store_global 11, v165
-    jump block28(v160)
+    v156 = strconst ""
+    v157 = strconst ""
+    v158 = iconst.i64 3
+    v159 = alloc_heap array<str>, v158
+    array_push.barrier v159, v156
+    array_push.barrier v159, v157
+    v160 = cast.ptr v159
+    call_runtime rt_object_freeze(v160)
+    v161 = iconst.i64 3
+    v162 = alloc_heap array<str>, v161
+    array_push.barrier v162, v154
+    array_push.barrier v162, v155
+    v163 = cast.ptr v159
+    v164 = cast.array<ptr> v162
+    array_push.barrier v164, v163
+    v165 = iconst.i64 2
+    array_truncate v162, v165
+    v166 = cast.ptr v162
+    call_runtime rt_object_freeze(v166)
+    store_global 12, v162
+    v167 = iconst.i1 1
+    store_global 11, v167
+    jump block28(v162)
 block30:
-    v166 = load_global 12
-    jump block28(v166)
-block31(v167: array<str>):
-    v168 = fconst.f64 3.0 span(35:67)
-    v169 = call @"main.ts#first<number>"(v167, v168) span(35:59)
-    v170 = iconst.i32 10 span(35:10)
-    v171 = iconst.i8 1
-    v172 = call_runtime rt_number_to_string(v169, v170, v171)
+    v168 = load_global 12
+    jump block28(v168)
+block31(v169: array<str>):
+    v170 = fconst.f64 3.0 span(35:67)
+    v171 = call @"main.ts#first<number>"(v169, v170) span(35:59)
+    v172 = iconst.i32 10 span(35:10)
     v173 = iconst.i8 1
-    v174 = call_runtime rt_string_concat(v150, v172, v173)
-    v175 = strconst " "
-    v176 = iconst.i8 1
-    v177 = call_runtime rt_string_concat(v174, v175, v176)
-    v178 = load_global 15 span(35:74)
-    branch v178, block36, block35
+    v174 = call_runtime rt_number_to_string(v171, v172, v173)
+    v175 = iconst.i8 1
+    v176 = call_runtime rt_string_concat(v152, v174, v175)
+    v177 = strconst " "
+    v178 = iconst.i8 1
+    v179 = call_runtime rt_string_concat(v176, v177, v178)
+    v180 = load_global 15 span(35:74)
+    branch v180, block36, block35
 block32:
-    v179 = strconst "" span(35:59)
-    v180 = strconst ""
-    v181 = strconst ""
+    v181 = strconst "" span(35:59)
     v182 = strconst ""
-    v183 = iconst.i64 3
-    v184 = alloc_heap array<str>, v183
-    array_push.barrier v184, v181
-    array_push.barrier v184, v182
-    v185 = cast.ptr v184
-    call_runtime rt_object_freeze(v185)
-    v186 = iconst.i64 3
-    v187 = alloc_heap array<str>, v186
-    array_push.barrier v187, v179
-    array_push.barrier v187, v180
-    v188 = cast.ptr v184
-    v189 = cast.array<ptr> v187
-    array_push.barrier v189, v188
-    v190 = iconst.i64 2
-    array_truncate v187, v190
-    v191 = cast.ptr v187
-    call_runtime rt_object_freeze(v191)
-    store_global 14, v187
-    v192 = iconst.i1 1
-    store_global 13, v192
-    jump block31(v187)
+    v183 = strconst ""
+    v184 = strconst ""
+    v185 = iconst.i64 3
+    v186 = alloc_heap array<str>, v185
+    array_push.barrier v186, v183
+    array_push.barrier v186, v184
+    v187 = cast.ptr v186
+    call_runtime rt_object_freeze(v187)
+    v188 = iconst.i64 3
+    v189 = alloc_heap array<str>, v188
+    array_push.barrier v189, v181
+    array_push.barrier v189, v182
+    v190 = cast.ptr v186
+    v191 = cast.array<ptr> v189
+    array_push.barrier v191, v190
+    v192 = iconst.i64 2
+    array_truncate v189, v192
+    v193 = cast.ptr v189
+    call_runtime rt_object_freeze(v193)
+    store_global 14, v189
+    v194 = iconst.i1 1
+    store_global 13, v194
+    jump block31(v189)
 block33:
-    v193 = load_global 14
-    jump block31(v193)
-block34(v194: array<str>):
-    v195 = strconst "v" span(35:82)
-    v196 = call_indirect v111(v194, v195) span(35:74)
-    v197 = iconst.i8 1 span(35:10)
-    v198 = call_runtime rt_string_concat(v177, v196, v197)
-    return v198 span(35:3)
+    v195 = load_global 14
+    jump block31(v195)
+block34(v196: array<str>):
+    v197 = strconst "v" span(35:82)
+    v198 = call_indirect v113(v196, v197) span(35:74)
+    v199 = iconst.i8 1 span(35:10)
+    v200 = call_runtime rt_string_concat(v179, v198, v199)
+    return v200 span(35:3)
 block35:
-    v199 = strconst "" span(35:74)
-    v200 = strconst ""
-    v201 = strconst ""
+    v201 = strconst "" span(35:74)
     v202 = strconst ""
-    v203 = iconst.i64 3
-    v204 = alloc_heap array<str>, v203
-    array_push.barrier v204, v201
-    array_push.barrier v204, v202
-    v205 = cast.ptr v204
-    call_runtime rt_object_freeze(v205)
-    v206 = iconst.i64 3
-    v207 = alloc_heap array<str>, v206
-    array_push.barrier v207, v199
-    array_push.barrier v207, v200
-    v208 = cast.ptr v204
-    v209 = cast.array<ptr> v207
-    array_push.barrier v209, v208
-    v210 = iconst.i64 2
-    array_truncate v207, v210
-    v211 = cast.ptr v207
-    call_runtime rt_object_freeze(v211)
-    store_global 16, v207
-    v212 = iconst.i1 1
-    store_global 15, v212
-    jump block34(v207)
+    v203 = strconst ""
+    v204 = strconst ""
+    v205 = iconst.i64 3
+    v206 = alloc_heap array<str>, v205
+    array_push.barrier v206, v203
+    array_push.barrier v206, v204
+    v207 = cast.ptr v206
+    call_runtime rt_object_freeze(v207)
+    v208 = iconst.i64 3
+    v209 = alloc_heap array<str>, v208
+    array_push.barrier v209, v201
+    array_push.barrier v209, v202
+    v210 = cast.ptr v206
+    v211 = cast.array<ptr> v209
+    array_push.barrier v211, v210
+    v212 = iconst.i64 2
+    array_truncate v209, v212
+    v213 = cast.ptr v209
+    call_runtime rt_object_freeze(v213)
+    store_global 16, v209
+    v214 = iconst.i1 1
+    store_global 15, v214
+    jump block34(v209)
 block36:
-    v213 = load_global 16
-    jump block34(v213)
+    v215 = load_global 16
+    jump block34(v215)
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: array<str>, v2: str) -> str span(main.ts:34:17) {

@@ -137,6 +137,23 @@ function read(): string {
   return [views.join(), twice, shared, tested, inner].join(" ");
 }
 
+// Strings that end just before, at and after the 128 bytes where a buffer takes over, and that a loop starts from.
+function lengths(): string {
+  const ends: string[] = [];
+  for (const count of [126, 127, 128, 129, 300]) {
+    let text = "";
+    for (let i = 0; i < count; i++) {
+      text += i % 10;
+    }
+    const before = text;
+    for (let i = 0; i < 2; i++) {
+      text += "é";
+    }
+    ends.push(`${before.length}:${before[before.length - 1]}:${text.length}:${text[text.length - 3]}${text[text.length - 1]}`);
+  }
+  return ends.join();
+}
+
 async function waited(): Promise<string> {
   let text = "";
   for (let i = 0; i < 3; i++) {
@@ -147,6 +164,6 @@ async function waited(): Promise<string> {
 
 export async function run(): Promise<string> {
   const lines = [joined([1, 2.5, 3]), kept(3).map((k) => k.text).join(), fromInit(["p", "q"]), jumps()];
-  lines.push(early([1, 3]), early([1, 2, 3]), seen.join(), caught(), read(), await waited());
+  lines.push(early([1, 3]), early([1, 2, 3]), seen.join(), caught(), read(), lengths(), await waited());
   return lines.join(" | ");
 }

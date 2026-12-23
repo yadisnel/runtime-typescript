@@ -7,62 +7,59 @@ union 1 = f64 | null
 union 2 = array<union<1>> | undefined
 union 3 = f64 | null | undefined
 union 4 = ptr | undefined
-runtime rt_string_buffer_new(i8) -> ptr safepoint
-runtime rt_string_buffer_append(ptr, str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 runtime rt_null_assertion_fail() -> void safepoint
 
 fn @main.ts#join(v0: array<f64>) -> str span(main.ts:2:1) {
     local items v0
     local out v1
-    local out v7
+    local out v6
     local i v3
     local i v19
-    local i v9
+    local i v8
 block0:
     v1 = strconst "" span(3:13)
     v2 = fconst.f64 0.0 span(4:16)
     v3 = iconst.i64 0 span(4:3)
-    v4 = iconst.i8 1
-    v5 = call_runtime rt_string_buffer_new(v4)
-    call_runtime rt_string_buffer_append(v5, v1)
-    jump block3(v3)
+    v4 = cast.ptr v1
+    jump block3(v3, v4)
 block1:
-    v6 = iconst.i8 1
-    v7 = call_runtime rt_string_buffer_finish(v5, v6)
-    return v7 span(7:3)
-block2(v8: ptr):
-    throw v8 span(4:3)
-block3(v9: i64):
-    v10 = sitof.f64 v9 span(4:19)
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_string_built(v9, v5)
+    return v6 span(7:3)
+block2(v7: ptr):
+    throw v7 span(4:3)
+block3(v8: i64, v9: ptr):
+    v10 = sitof.f64 v8 span(4:19)
     v11 = array_len v0 span(4:23)
     v12 = sitof.f64 v11
-    v13 = icmp.slt v9, v11 span(4:19)
+    v13 = icmp.slt v8, v11 span(4:19)
     branch v13, block4, block6 span(4:3)
 block4:
-    v14 = sitof.f64 v9 span(5:21)
+    v14 = sitof.f64 v8 span(5:21)
     v15 = array_len v0 span(5:15)
     jump block8
 block5:
-    v16 = sitof.f64 v9 span(4:37)
+    v16 = sitof.f64 v8 span(4:37)
     v17 = fconst.f64 1.0
     v18 = iconst.i64 1
-    v19 = iadd.wrapping v9, v18
+    v19 = iadd.wrapping v8, v18
     v20 = sitof.f64 v19
-    jump block3(v19) span(4:3)
+    jump block3(v19, v38) span(4:3)
 block6:
     jump block1
 block7(v21: union<0>):
     v22 = union_tag v21 span(5:12)
     switch v22, block12 [0: block11]
 block8:
-    v23 = icmp.ult v9, v15 span(5:15)
+    v23 = icmp.ult v8, v15 span(5:15)
     branch v23, block9, block10
 block9:
-    v24 = load_elem v0, v9
+    v24 = load_elem v0, v8
     v25 = make_union 0, 0, v24
     jump block7(v25)
 block10:
@@ -82,7 +79,8 @@ block13(v33: str):
     v34 = strconst ","
     v35 = iconst.i8 1
     v36 = call_runtime rt_string_concat(v33, v34, v35) unwind block2
-    call_runtime rt_string_buffer_append(v5, v36) unwind block2 span(5:5)
+    v37 = iconst.i8 1 span(5:5)
+    v38 = call_runtime rt_string_build(v9, v36, v37) unwind block2
     jump block5 span(4:3)
 }
 
