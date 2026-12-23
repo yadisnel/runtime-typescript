@@ -1,6 +1,6 @@
 // `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` (019 FR-005) over the weak cells of the collector (011
 // FR-011). The value of a cell can hold the target of the cell and does not keep it alive.
-import { elementAt, hashOf, weakCell, weakDeref, weakNotice, weakValue } from "./native.ts";
+import { elementAt, type Handle, hashOf, weakCell, weakDeref, weakNotice, weakValue } from "./native.ts";
 
 /** The hash of a slot that never had an entry, and that of a slot whose entry is gone; that of a key is not negative. */
 const FREE = -1;
@@ -19,7 +19,7 @@ class Held<K, V> {
 class WeakTable<K extends WeakKey, V> {
   /** The hash of the key of each slot, `FREE` or `GONE`. There are as many as a power of two. */
   private hashes: number[] = [];
-  private cells: (object | undefined)[] = [];
+  private cells: (Handle | undefined)[] = [];
   /** How many slots are not free. */
   private used = 0;
 
@@ -109,7 +109,7 @@ class WeakTable<K extends WeakKey, V> {
     }
   }
 
-  private enter(hash: number, cell: object | undefined): void {
+  private enter(hash: number, cell: Handle | undefined): void {
     const last = this.hashes.length - 1;
     let slot = hash & last;
     while (elementAt(this.hashes, slot) !== FREE) {
@@ -194,7 +194,7 @@ class Target<T> {
 }
 
 export class WeakRef<T extends WeakKey> {
-  readonly #cell: object;
+  readonly #cell: Handle;
 
   constructor(target: T) {
     this.#cell = weakCell(target, new Target<T>(target));
@@ -219,14 +219,14 @@ class Token {
 /** An object that a registry waits for. */
 class Registration<T> {
   constructor(
-    readonly cell: object,
+    readonly cell: Handle,
     readonly held: T,
     /** The cell of the object to unregister it with. */
-    readonly token: object | undefined,
+    readonly token: Handle | undefined,
   ) {}
 
   get isOver(): boolean {
-    return weakValue<object>(this.cell) === undefined;
+    return weakValue<Handle>(this.cell) === undefined;
   }
 
   hasToken<S>(token: S): boolean {
@@ -237,7 +237,7 @@ class Registration<T> {
 
 export class FinalizationRegistry<T> {
   readonly #tell: (held: T) => void;
-  readonly #notice: object;
+  readonly #notice: Handle;
   #waiting: Registration<T>[] = [];
   /** Those whose target died and that the callback was not called with. */
   #over: Registration<T>[] = [];

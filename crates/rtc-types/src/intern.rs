@@ -446,6 +446,11 @@ impl Interner {
         id
     }
 
+    /// Every type, to change what some of them are once the checker is done.
+    pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Type> {
+        self.types.iter_mut()
+    }
+
     /// The type of `id`.
     #[must_use]
     pub fn get(&self, id: TypeId) -> &Type {

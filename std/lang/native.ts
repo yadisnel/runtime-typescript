@@ -126,7 +126,12 @@ export declare function numberToFixed(value: number, digits: number): string;
 export declare function numberToPrecision(value: number, precision: number): string;
 export declare function numberToString(value: number, radix: number): string;
 
-// The bytes of an `ArrayBuffer`: an array of `u8`, which `std/lang/typed_arrays.ts` sees as an `object`. `Kind` is the
+/** An object that only the library has: the bytes of an `ArrayBuffer`, a weak cell. No property can be read from it. */
+export interface Handle {
+  readonly handle$: never;
+}
+
+// The bytes of an `ArrayBuffer`: an array of `u8`, which `std/lang/typed_arrays.ts` sees as a `Handle`. `Kind` is the
 // number of a class of typed arrays (010 `contracts/layouts.md`). Every place is a whole number inside the bytes, which
 // nothing checks.
 
@@ -135,77 +140,77 @@ export declare function elementNumber<Kind>(): number;
 /** The bytes of an element. */
 export declare function elementWidth<Kind>(): number;
 /** The element at `place`, counted in elements. */
-export declare function bytesLoad<Kind, T>(bytes: object, place: number): T;
-export declare function bytesStore<Kind, T>(bytes: object, place: number, value: T): void;
+export declare function bytesLoad<Kind, T>(bytes: Handle, place: number): T;
+export declare function bytesStore<Kind, T>(bytes: Handle, place: number, value: T): void;
 /** Bytes with room for `capacity`, none in use. */
-export declare function bytesNew(capacity: number): object;
-export declare function bytesLength(bytes: object): number;
+export declare function bytesNew(capacity: number): Handle;
+export declare function bytesLength(bytes: Handle): number;
 
 // The functions of the runtime over them: `bytesCopy` is `rt_bytes_copy`.
 
-export declare function bytesResize(bytes: object, length: number): void;
-export declare function bytesTake(to: object, from: object): void;
+export declare function bytesResize(bytes: Handle, length: number): void;
+export declare function bytesTake(to: Handle, from: Handle): void;
 export declare function bytesCopy(
-  to: object,
+  to: Handle,
   place: number,
-  from: object,
+  from: Handle,
   start: number,
   length: number,
 ): void;
-export declare function bytesSort(bytes: object, element: number, start: number, end: number): void;
+export declare function bytesSort(bytes: Handle, element: number, start: number, end: number): void;
 export declare function bytesGetNumber(
-  bytes: object,
+  bytes: Handle,
   element: number,
   place: number,
   isLittle: boolean,
 ): number;
 export declare function bytesSetNumber(
-  bytes: object,
+  bytes: Handle,
   element: number,
   place: number,
   value: number,
   isLittle: boolean,
 ): void;
 export declare function bytesGetBigint(
-  bytes: object,
+  bytes: Handle,
   element: number,
   place: number,
   isLittle: boolean,
 ): bigint;
 export declare function bytesSetBigint(
-  bytes: object,
+  bytes: Handle,
   place: number,
   value: bigint,
   isLittle: boolean,
 ): void;
 export declare function bytesToBase64(
-  bytes: object,
+  bytes: Handle,
   start: number,
   end: number,
   isUrl: boolean,
   isPadded: boolean,
 ): string;
-export declare function bytesToHex(bytes: object, start: number, end: number): string;
+export declare function bytesToHex(bytes: Handle, start: number, end: number): string;
 /** How many characters it read, or -1 less that many when what follows them is malformed. */
 export declare function bytesFromBase64(
-  bytes: object,
+  bytes: Handle,
   text: string,
   isUrl: boolean,
   last: number,
 ): number;
-export declare function bytesFromHex(bytes: object, text: string): number;
+export declare function bytesFromHex(bytes: Handle, text: string): number;
 
-// The weak cells of the collector (010 `contracts/layouts.md`), as an `object`.
+// The weak cells of the collector (010 `contracts/layouts.md`).
 
 /** A cell whose `value` lives while `target`, an object or a function, does; the cell does not keep `target`
  * alive. `notice` tells of its death. */
-export declare function weakCell<T>(target: T, value: object, notice?: object): object;
+export declare function weakCell<T>(target: T, value: object, notice?: Handle): Handle;
 /** What calls `run` in a microtask, once for all the cells with this notice whose target a collection found dead. */
-export declare function weakNotice(run: () => void): object;
+export declare function weakNotice(run: () => void): Handle;
 /** The value of a cell, or `undefined` when its target died. */
-export declare function weakValue<T>(cell: object): T | undefined;
+export declare function weakValue<T>(cell: Handle): T | undefined;
 /** The same, and the target stays alive until the task and its microtasks end. */
-export declare function weakDeref<T>(cell: object): T | undefined;
+export declare function weakDeref<T>(cell: Handle): T | undefined;
 
 // The functions of the runtime over instants, in whole milliseconds: `dateNow` is `rt_date_now`.
 
