@@ -748,6 +748,24 @@ impl Interner {
         }
     }
 
+    /// Makes the body of `generic`, which has no type parameters, the name of the type: that object is what the types
+    /// that name it have.
+    pub(crate) fn close_body(&mut self, generic: u32) {
+        let body = self.generic_body(generic);
+        if matches!(self.get(body), Type::Object { .. }) {
+            let named = Type::Instance { generic, args: Vec::new() };
+            let object = std::mem::replace(&mut self.types[body.0 as usize], named);
+            self.ids.remove(&object);
+        }
+    }
+
+    /// The properties of `ty` when it is an object.
+    pub(crate) fn object_properties(&mut self, ty: TypeId) -> Option<Vec<Property>> {
+        let object = self.expand(ty);
+        let Type::Object { properties, .. } = self.get(object) else { return None };
+        Some(properties.clone())
+    }
+
     /// Forgets the instances the objects `types` come from.
     pub(crate) fn forget_opened(&mut self, types: &[TypeId]) {
         for ty in types {

@@ -89,6 +89,14 @@ impl ModuleCx<'_> {
         Ok(stored)
     }
 
+    /// The type of the class value `id`: the function that makes its instances.
+    fn constructor_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
+        let class = self.program().classes.iter().find(|c| c.value == id);
+        let Some(class) = class else { return self.fail(span, "a class of the library as a value") };
+        let construct = class.construct.clone();
+        Ok(Type::Closure(Box::new(self.signature(&construct, span)?)))
+    }
+
     /// The type of a value of the checker's type `id`. The result of a `void` function is `undefined` as a value, and
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
@@ -122,17 +130,14 @@ impl ModuleCx<'_> {
             Checked::Object { properties, calls } if calls.is_empty() => {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {
+                    // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
+                    [] => self.unknown(),
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
                     _ => self
                         .naming_itself(id, span, |cx| Ok(cx.view_type(id, &properties, span)?.unwrap_or(Type::Ptr)))?,
                 }
             }
-            Checked::Class(_) => {
-                let class = self.program().classes.iter().find(|c| c.value == id);
-                let Some(class) = class else { return self.fail(span, "a class of the library as a value") };
-                let construct = class.construct.clone();
-                Type::Closure(Box::new(self.signature(&construct, span)?))
-            }
+            Checked::Class(_) => self.constructor_type(id, span)?,
             Checked::Array { element, .. } => {
                 self.naming_itself(id, span, |cx| Ok(Type::array(cx.value_type(element, span)?)))?
             }
@@ -338,6 +343,14 @@ impl ModuleCx<'_> {
             || self.fits_view(member, target)
             || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.is_unknown(target))
+            || (*member == Type::Ptr && self.takes_unknown_list(target))
+    }
+
+    /// Whether `target` takes an object of no known type only as an array of `unknown`, which the program narrowed it to.
+    pub fn takes_unknown_list(&self, target: &Type) -> bool {
+        let members = self.members(target);
+        let is_list = |ty: &Type| matches!(ty, Type::Array(element) if self.is_unknown(element));
+        !members.contains(&Type::Ptr) && members.iter().any(is_list)
     }
 
     /// Whether `member` is a function that can be called as the one `target` holds: each of its parameters takes some

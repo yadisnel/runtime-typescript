@@ -41,7 +41,7 @@ Independent test: the list of `contracts/api-rt-abi.md` equals the exported symb
 ### Functional requirements
 
 - **FR-001**: Every collected object starts with an 8-byte header: 32-bit type id (shape, class or built-in kind), 8
-  bits of collector flags (mark, generation, pinned, immortal), 8 bits of region (heap, arena, read-only) and 16 bits
+  bits of collector flags (mark, generation, pinned, immortal), 8 bits of region (heap, arena, read-only, stack) and 16 bits
   reserved for the collector.
 - **FR-002**: Struct fields follow the shapes of 008 with natural alignment; booleans take 1 byte; fields are reordered
   only when the type is not observable by declaration order (never for classes, whose `Object.keys` order is

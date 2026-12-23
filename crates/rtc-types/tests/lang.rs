@@ -80,8 +80,8 @@ fn the_modules_have_no_errors() {
 #[test]
 fn a_program_has_the_modules_of_the_members_it_calls() {
     let program = checked("export const last = [1, 2].at(-1);\n");
-    let math = ["rt:lang/native.ts", "rt:lang/math.ts", "rt:lang/globals.ts"];
-    let expected = [&math[..], &["rt:errors.ts", "rt:lang/iterator.ts", ARRAY, "main.ts"]].concat();
+    let first = ["rt:lang/native.ts", "rt:lang/math.ts", "rt:errors.ts", "rt:lang/date.ts", "rt:lang/globals.ts"];
+    let expected = [&first[..], &["rt:lang/iterator.ts", ARRAY, "main.ts"]].concat();
     assert_eq!(names(&program), expected);
     assert_eq!(program.entries, [0]);
     assert_eq!(names(&checked("export const n = [1, 2].length;\n")), ["main.ts"]);

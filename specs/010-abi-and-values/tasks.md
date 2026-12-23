@@ -51,3 +51,9 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 7: the keys of `Map` and `Set` of 019 (story 2)
 
 - [x] T027 [US2] `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_string_hash`, `rt_number_hash`, `rt_bigint_hash`, `rt_object_hash` (FR-011)
+
+## Phase 8: `Date` and `JSON` of 019 (story 2)
+
+- [x] T028 [US2] `crates/rt-std-lang/tests/date.rs` and `crates/rt-abi/tests/entry_points/values.rs` first, then `crates/rt-std-lang/src/date.rs` and `crates/rt-abi/src/date_entry.rs`: `rt_date_now`, `rt_date_offset`, `rt_date_parse`, `rt_date_zone_name` (FR-011)
+- [x] T029 [US2] `crates/rt-gc/tests/collect.rs` and `crates/rt-abi/tests/entry_points/json.rs` first, then `crates/rt-gc/src/type_info.rs`, `crates/rt-abi/src/dynamic.rs` and `json_entry.rs`: `rt_json_parse`, `rt_json_object`, `rt_json_element`, `rt_dynamic_keys`, `rt_dynamic_values`, `rt_dynamic_find`, `rt_unknown_list` (FR-011)
+- [x] T030 [US2] `crates/rt-abi/tests/entry_points/json.rs` first, then `crates/rt-abi/src/json_write.rs`: `rt_json_string`, `rt_json_number`, `rt_json_integer`, `rt_json_key`, `rt_json_enter`, `rt_json_leave`, `rt_json_bigint_fail`, `rt_json_indent` (FR-011)

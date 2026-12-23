@@ -1,0 +1,43 @@
+{"a":[1,"x"],"b":{"c":true,"d":null},"m":{"money":5,"key":"m"}}
+:object a:array 0:number 1:string b:object c:boolean d:object m:object money:number key:string n:undefined
+{"a":[2,"x"],"b":{"c":true,"d":null},"m":{"money":10,"key":"m"}}
+{"a":[null,"x"],"m":{"money":5,"key":"m"}}
+undefined
+"always"
+[{"deep":["one",2]}]
+[[],[]]
+{
+  "a": "A",
+  "b": {
+    "c": true,
+    "d": null
+  },
+  "m": {
+    "money": 5,
+    "key": "m"
+  }
+}
+{"first":1,"second":"new"}
+{"a":{"a":2,"c":4},"c":[{"a":5}]}
+{"c":[{"a":5}],"a":{"c":4,"a":2}}
+{}
+{"1":"one","d":"\""}
+[
+-{
+--"b": 1
+-},
+-1
+]
+"text"
+{"0":0,"-4":2,"0.3":3,"NaN":5}
+{"area":12,"radius":2}
+[{"key":"0","money":5}]
+{"1":"one"}
+{"x":{"x":[2],"y":1}}
+TypeError
+TypeError
+TypeError
+TypeError
+{"other":1}
+{"a":"1n"}
+mine
