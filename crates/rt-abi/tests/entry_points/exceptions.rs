@@ -6,8 +6,8 @@ use std::ptr::NonNull;
 use crate::common::Core;
 use crate::frames::{caught, finally};
 use rt_abi::entry::{
-    rt_cast_fail, rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_error_suppress, rt_index_gap_fail,
-    rt_null_assertion_fail, rt_overflow_fail, rt_property_type_fail, rt_tdz_fail, rt_throw,
+    rt_cast_fail, rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_error_suppress, rt_group_fail,
+    rt_index_gap_fail, rt_null_assertion_fail, rt_overflow_fail, rt_property_type_fail, rt_tdz_fail, rt_throw,
 };
 use rt_abi::error::{ErrorClass, ErrorObject, new_error, out_of_memory};
 use rt_abi::layouts::{Nullable, nullable_pointer};
@@ -130,6 +130,12 @@ fn each_failure_throws_its_error() {
         expect(tdz, ErrorClass::Reference, "ERR_TDZ", "Cannot access 'total' before initialization");
         let cast = caught(|| rt_cast_fail(NAME.object()));
         expect(cast, ErrorClass::Type, "ERR_BAD_CAST", "The value is not of the type 'total'");
+        let group = caught(|| rt_group_fail(2));
+        let message = "The group 2 took no part in the match: `m[2]` and `m.at(2)` give it as `undefined`";
+        expect(group, ErrorClass::Type, "ERR_BAD_CAST", message);
+        let some = caught(|| rt_group_fail(-1));
+        let message = "A group of the match took no part: `m[i]` and `m.at(i)` give it as `undefined`";
+        expect(some, ErrorClass::Type, "ERR_BAD_CAST", message);
         let property = caught(|| rt_property_type_fail(NAME.object()));
         let message = "The property 'total' holds a value that its type does not admit";
         expect(property, ErrorClass::Type, "ERR_BAD_CAST", message);
