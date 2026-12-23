@@ -5,7 +5,7 @@ use rt_cldr::case::{self, Language};
 use rt_cldr::{breaks, combining_class};
 use rt_std_lang::wtf8::{code_points, from_points, places};
 
-/// The graphemes or the words of `text`, with what is between them.
+/// The graphemes, the words with what is between them, or the sentences of `text`.
 ///
 /// ```
 /// use rt_std_text::unicode::{Granularity, segments};
@@ -17,6 +17,12 @@ pub fn segments(text: &[u8], granularity: Granularity) -> Vec<&[u8]> {
     let mut start = 0;
     let ends = breaks(granularity, places(text), text.len());
     ends.map(|end| &text[std::mem::replace(&mut start, end)..end]).collect()
+}
+
+/// Whether `segment`, one of those of [`Granularity::Word`], is a word and not what is between two.
+#[must_use]
+pub fn is_word(segment: &[u8]) -> bool {
+    rt_cldr::is_word(code_points(segment))
 }
 
 /// How many cells of a terminal `text` takes.

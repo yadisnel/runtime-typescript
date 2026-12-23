@@ -39,7 +39,7 @@ impl Marks {
     /// Whether nothing is inlined.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.calls.is_empty()
+        self.calls.is_empty() && self.closures.is_empty()
     }
 
     /// Whether the code of `function`, that of a closure, runs where the closure is called.
@@ -62,7 +62,12 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// The same for the closure written at `span`, whose code is `function`.
+    /// Notes that `function` goes when no call is left of it.
+    pub fn may_go(&self, function: &str) {
+        self.cx.shared.marks.borrow_mut().once.insert(function.to_owned());
+    }
+
+    /// Notes that the code of the closure written at `span`, `function`, runs where it is called, when 008 says so.
     pub fn mark_closure(&self, span: rtc_swc::common::Span, function: &str) {
         let node = Node::new(self.cx.file, span);
         if self.cx.shared.analysis.inlining.get(&node).is_some_and(|decision| decision.inline) {

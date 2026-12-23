@@ -725,6 +725,13 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
     if param.optional { types.union(&[param.ty, well_known::UNDEFINED]) } else { param.ty }
 }
 
+/// The type of the place `name` of a tuple: only those that every value has are its properties.
+fn sure_place(elements: &[TypeId], shape: TupleShape, name: &str) -> Option<TypeId> {
+    let (present, _) = shape.lengths(elements.len());
+    let position = name.parse::<usize>().ok().filter(|position| *position < present);
+    position.map(|position| elements[position])
+}
+
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
 /// number, that of a tuple the number of its elements, and the others are those the library declares.
 pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
@@ -739,10 +746,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     if let Type::Tuple { elements, shape, .. } = types.get(source)
         && crate::enum_constants::is_number_name(name)
     {
-        // Only the places that every value has are its properties.
-        let (present, _) = shape.lengths(elements.len());
-        let position = name.parse::<usize>().ok().filter(|position| *position < present);
-        return position.map(|position| elements[position]);
+        return sure_place(elements, *shape, name);
     }
     if name == "length"
         && let Type::Tuple { elements, shape, .. } = types.get(source)
@@ -754,8 +758,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         return Some(well_known::NUMBER);
     }
     // The declarations of a string have its members of Annex B, which only their use reports.
-    let of_annex_b = types.get(source).is_text() && crate::annex_b::is_of_string(name);
-    if (name == "[Symbol.iterator]" && is_list) || of_annex_b {
+    if types.get(source).is_text() && crate::annex_b::is_of_string(name) {
         return Some(well_known::ERROR);
     }
     match types.get(source) {
@@ -771,6 +774,10 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     }
     if let Some(declared) = types.declared_member(source, name) {
         return Some(declared);
+    }
+    // The library may not be open.
+    if name == "[Symbol.iterator]" && is_list {
+        return Some(well_known::ERROR);
     }
     // A readonly array or tuple has none of the members that change it.
     let mutable =

@@ -48,6 +48,21 @@ fn is_newline(class: u32) -> bool {
     matches!(class, CR | LF | NEWLINE)
 }
 
+/// Whether a segment between two boundaries of words is a word, and not what is between them: it has a letter, a digit or
+/// a sign of a script without spaces, or several underscores, as in ICU.
+pub fn is_word(segment: impl IntoIterator<Item = u32>) -> bool {
+    let mut underscores = 0;
+    segment.into_iter().any(|cp| match Properties::of(cp).word() {
+        LETTER | HEBREW | NUMERIC | KATAKANA => true,
+        EXTEND_NUM_LET => {
+            underscores += 1;
+            underscores > 1
+        }
+        0 => char::from_u32(cp).is_some_and(char::is_alphabetic),
+        _ => false,
+    })
+}
+
 impl Words {
     /// Whether a boundary comes before `cp`, the next code point; never at the start of the text. `after` gives the code
     /// points after `cp`.

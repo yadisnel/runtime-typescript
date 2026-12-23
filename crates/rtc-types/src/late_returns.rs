@@ -114,7 +114,27 @@ impl Checker {
         }
     }
 
-    /// The same for a constant that holds a function.
+    /// Gives the variable `name` what the functions in its value `init` write of their types: their bodies may use it.
+    pub(crate) fn know_written_type(&mut self, name: &str, init: &Expr) {
+        let is_written = match crate::flow::unparenthesized(init) {
+            Expr::Arrow(arrow) => arrow.return_type.is_some(),
+            Expr::Fn(function) => function.function.return_type.is_some(),
+            Expr::Object(_) | Expr::Array(_) => true,
+            _ => false,
+        };
+        let Some(index) = self.lookup(name).filter(|index| self.symbols[*index].ty == well_known::ERROR) else {
+            return;
+        };
+        if is_written {
+            // What is wrong in those types is reported with the value.
+            let reported = self.diagnostics.len();
+            let ty = self.initializer_type(init);
+            self.symbols[index].ty = self.with_expandos(index, ty);
+            self.diagnostics.truncate(reported);
+        }
+    }
+
+    /// Keeps the declaration of the constant `index` when it holds a function, for the same reason.
     pub(crate) fn record_late_value(&mut self, index: usize, declaration: &Arc<VarDecl>) {
         if function_value(&declaration.decls[0]).is_some() {
             let late = LateFunction { written: Written::Value(Arc::clone(declaration)), module: self.file };
