@@ -84,3 +84,31 @@ fn a_constant_is_made_again_instead_of_kept() {
     );
     assert_eq!(kept(&module), [Type::F64, Type::promise(Type::F64)], "the parameter alone");
 }
+
+#[test]
+fn a_loop_keeps_what_its_next_turns_need() {
+    let module = split(
+        "fn @f(v0: i64, v1: f64) -> promise<f64> async.heap.heap span(m.ts:1:1) {\nblock0:\n    v2 = iconst.i64 0\n    \
+         v3 = fconst.f64 0.0\n    jump block1(v2, v3)\nblock1(v4: i64, v5: f64):\n    v6 = icmp.slt v4, v0\n    \
+         branch v6, block2, block4\nblock2:\n    v7 = call @work(v1)\n    suspend v7, block3\nblock3(v8: f64):\n    \
+         v9 = fadd v5, v8\n    v10 = iconst.i64 1\n    v11 = iadd.wrapping v4, v10\n    jump block1(v11, v9)\nblock4:\n    \
+         return v5\n}\n",
+    );
+    let mut kept = kept(&module);
+    let promise = kept.iter().position(|ty| *ty == Type::promise(Type::F64)).expect("what it waits for");
+    kept.remove(promise);
+    // The limit, the argument, the count and the total: all of them are read after the wait.
+    assert_eq!(kept.iter().filter(|ty| **ty == Type::I64).count(), 2);
+    assert_eq!(kept.iter().filter(|ty| **ty == Type::F64).count(), 2);
+    assert_eq!(kept.len(), 4);
+}
+
+#[test]
+fn a_wait_keeps_what_only_its_error_needs() {
+    let module = split(
+        "fn @f(v0: f64, v1: i32) -> promise<f64> async.heap.heap span(m.ts:1:1) {\nblock0:\n    v2 = call @work(v0)\n    \
+         suspend v2, block1 unwind block2\nblock1(v3: f64):\n    return v3\nblock2(v4: ptr):\n    \
+         v5 = sitof.f64 v1\n    return v5\n}\n",
+    );
+    assert!(kept(&module).contains(&Type::I32), "{}", print(&module));
+}

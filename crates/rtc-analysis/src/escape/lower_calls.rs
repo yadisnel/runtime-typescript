@@ -66,8 +66,17 @@ impl<'p> Lower<'_, 'p> {
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
         let thrown = self.thrown;
-        self.push(Op::Call(CallOp { callees, this, arguments, rest, result, thrown, join }));
+        let named = self.named_environment(callee);
+        self.push(Op::Call(CallOp { callees, this, named, arguments, rest, result, thrown, join }));
         Some(result)
+    }
+
+    /// The value of the function that `callee` names, when it captures something.
+    fn named_environment(&mut self, callee: &'p Expr) -> Option<Var> {
+        match self.model.named(self.file, callee) {
+            Some(Named::Function(id)) if self.facts.has_environment(id) => self.expr(callee),
+            _ => None,
+        }
     }
 
     /// Whether the code of the call may make the text, in place of the function.
@@ -286,7 +295,7 @@ impl<'p> Lower<'_, 'p> {
         };
         let (this, result, thrown) = (Some(self.this), self.var(), self.thrown);
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, result, thrown, join }));
+        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, named: None, result, thrown, join }));
     }
 
     /// A derived class without a constructor passes its arguments to its base's, the array of a rest one included.
@@ -326,7 +335,7 @@ impl<'p> Lower<'_, 'p> {
         let result = if is_native { made } else { self.var() };
         let (this, thrown) = ((!is_native).then_some(made), self.thrown);
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, result, thrown, join }));
+        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, named: None, result, thrown, join }));
         if class.is_some_and(|class| self.model.has_then(class)) {
             // A microtask may call its `then`.
             self.push(Op::Raise(made, Level::Core, Reason::Native, true));
@@ -360,6 +369,7 @@ impl<'p> Lower<'_, 'p> {
                 this,
                 arguments: Vec::new(),
                 rest: None,
+                named: None,
                 result: into,
                 thrown,
                 join,
@@ -403,7 +413,7 @@ impl<'p> Lower<'_, 'p> {
         }
         let (this, thrown) = (Some(object), self.thrown);
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees, this, arguments, rest: None, result, thrown, join }));
+        self.push(Op::Call(CallOp { callees, this, arguments, rest: None, named: None, result, thrown, join }));
     }
 
     /// Calls the methods of the program that `name`, a member the language calls by itself, is on `this`.
@@ -422,6 +432,7 @@ impl<'p> Lower<'_, 'p> {
             this: Some(this),
             arguments: Vec::new(),
             rest: None,
+            named: None,
             result,
             thrown,
             join: Join::Awaited,
@@ -451,6 +462,7 @@ impl<'p> Lower<'_, 'p> {
                     this: Some(value),
                     arguments: Vec::new(),
                     rest: None,
+                    named: None,
                     result,
                     thrown,
                     join: Join::Awaited,
@@ -513,7 +525,16 @@ impl<'p> Lower<'_, 'p> {
         let (thrown, result) = (self.thrown, self.var());
         let arguments = vec![Argument { value: made, spread: false, ty: None }];
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees: vec![callee], this: None, arguments, rest: None, result, thrown, join }));
+        self.push(Op::Call(CallOp {
+            callees: vec![callee],
+            this: None,
+            arguments,
+            rest: None,
+            named: None,
+            result,
+            thrown,
+            join,
+        }));
         self.push(Op::Store { value: result, object: made });
     }
 }
