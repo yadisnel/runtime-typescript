@@ -290,7 +290,7 @@ impl Checker {
         }
         for default in &defaults {
             let conflicts = match default.kind {
-                DefaultKind::Interface => named,
+                DefaultKind::Interface => named || (values == 0 && functions > 1),
                 DefaultKind::Overload => values > 0,
                 _ => true,
             };
@@ -300,7 +300,9 @@ impl Checker {
             if values == 0 && functions > 1 {
                 let message = "Cannot redeclare exported variable 'default'.".to_owned();
                 self.report(codes::DUPLICATE, default.span, message);
-                self.report(codes::DUPLICATE, default.span, "Duplicate function implementation.".to_owned());
+                if default.kind == DefaultKind::Function {
+                    self.report(codes::DUPLICATE, default.span, "Duplicate function implementation.".to_owned());
+                }
             } else {
                 let message = "A module cannot have multiple default exports.".to_owned();
                 self.report(codes::DUPLICATE, default.span, message);
@@ -600,7 +602,7 @@ impl Checker {
     /// in the program, TS2305 for a name it does not export.
     pub fn bind_import(&mut self, import: &ImportDecl) {
         let module_name = import.src.value.to_string_lossy().into_owned();
-        self.check_type_only_attributes(import.type_only, import.with.as_deref(), import.src.span);
+        self.check_import_attributes(import.type_only, import.with.as_deref(), import.src.span);
         let target = self.resolve_module(&import.src, import.specifiers.is_empty());
         if let Some(module) = target {
             let file = self.file;

@@ -6,12 +6,12 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
-## 23-12-2026: classes that extend the library, and the primitive of an object (019, 009)
+## 23-12-2026: classes that extend the library, the primitive of an object and `new Array` (019, 009)
 
 | Item | Result |
 | --- | --- |
 | Closed tasks | None |
-| Tests | `library-bases`, `private-names` and `primitives` in `crates/rtc-tests/std/`, whose expected output is the one of Node; `each_private_name_is_met_inside_its_class` in `crates/rtc-syntax/tests/walk_mut.rs` |
+| Tests | `library-bases`, `private-names`, `primitives`, `union-arrays` and `array-new` in `crates/rtc-tests/std/`, whose expected output is the one of Node; `each_private_name_is_met_inside_its_class` in `crates/rtc-syntax/tests/walk_mut.rs` |
 | Not checked | Linux, x86-64 and coverage |
 
 ### Defects found and fixed in the cycle
@@ -24,6 +24,14 @@ files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](track
   order, under a unary operator or in `Number(object)`. A `Date` in a template was one of them.
 - `super.get(key)` in a class that extends `Map` called no function, because the call left out the type of `key`.
 - `new Set(values)` in a class that overrides `add` did not call it.
+- A member called on a value of the type `number[] | string[]` did not compile, although TypeScript takes it.
+- The contract of 003 gives `new Array<T>(n).fill(v)` as the way to write an array of `n` values, and the rule
+  `strict::array-holes` refused it. `new Array(a, b)` did not compile either.
+- `strict::array-holes` missed a length that is a value of an enum, of a union with a number, of a type parameter or
+  the only one of a spread array. A test expected `new Array(...sizes)` to pass, but it makes holes
+  when `sizes` has only one number.
+- After the merge of the overloads, `new Day(5)` threw `ERR_BAD_CAST` when `Day` extends `Date` without a constructor:
+  the class kept the overloads of the declaration of the library.
 
 ## 23-12-2026: `Date`, `JSON` and the iterables of `Promise` (019)
 

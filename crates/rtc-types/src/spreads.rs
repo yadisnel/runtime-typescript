@@ -1,7 +1,7 @@
 //! Spread arguments and elements: a tuple gives its elements one by one, and any other iterable an unknown number of
 //! values, which only a rest parameter takes. A spread in an object literal copies the properties of its value.
 
-use rtc_swc::ast::{Expr, ExprOrSpread, ObjectLit, PropOrSpread};
+use rtc_swc::ast::{Expr, ExprOrSpread, ObjectLit, PropOrSpread, SpreadElement};
 use rtc_swc::common::{BytePos, Span, Spanned};
 use rtc_syntax::parse::FIRST;
 
@@ -31,6 +31,24 @@ impl Passed<'_> {
 }
 
 impl Checker {
+    /// TS2698 for `...value` in an object literal when `value`, whose type is `ty`, may be a primitive that is not falsy
+    /// or is never an object; a falsy value beside an object spreads nothing (`...(more && { a })`).
+    pub(crate) fn check_spread_type(&mut self, ty: TypeId, spread: &SpreadElement) {
+        let mut given = self.types.members(ty);
+        given.retain(|member| *member != well_known::NEVER && !self.is_falsy(*member) && !self.extends_falsy(*member));
+        if ty != well_known::ERROR && (given.is_empty() || given.iter().any(|member| self.is_primitive(*member))) {
+            let at = Span { lo: spread.dot3_token.lo, hi: spread.expr.span().hi };
+            self.report_official(2698, at, "Spread types may only be created from object types.".to_owned());
+        }
+    }
+
+    /// Whether `ty` is a type parameter that only `undefined` and other falsy values fit.
+    fn extends_falsy(&self, ty: TypeId) -> bool {
+        let Type::Param(param) = self.types.get(ty) else { return false };
+        let constraint = self.types.constraint(*param);
+        constraint.is_some_and(|bound| self.types.members(bound).into_iter().all(|member| self.is_falsy(member)))
+    }
+
     /// The properties a spread of a value of type `ty` copies into an object literal: its own public ones, since methods
     /// and accessors stay on the prototype of a class, or `whole` all it has. Those some member of a union does not have
     /// are optional, and `null`, `undefined` and the primitives give none. Nothing for a type rt knows no shape of.
@@ -254,6 +272,7 @@ impl Checker {
                     self.report(codes::NOT_ASSIGNABLE, *at, message);
                 }
             }
+            Passed::Many(ty, own, _) if *ty == well_known::NEVER => self.report_not_iterable(*ty, *own),
             Passed::Many(ty, own, at) => {
                 let Some(rest) = param.filter(|p| p.rest) else {
                     self.report_official(2556, *at, SPREAD_OUT_OF_PLACE.to_owned());

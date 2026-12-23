@@ -1,6 +1,6 @@
 //! Destructuring (007 T005): the names a pattern binds and the type each takes from the value destructured.
 
-use rtc_swc::ast::{Expr, ObjectPatProp, Pat, PropName};
+use rtc_swc::ast::{ArrayLit, ArrayPat, Expr, ObjectLit, ObjectPat, ObjectPatProp, Pat, PropName};
 use rtc_swc::common::Span;
 
 use rtc_swc::common::Spanned;
@@ -31,7 +31,7 @@ pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
 }
 
 /// The value an object literal gives property `name`.
-fn literal_value<'a>(object: &'a rtc_swc::ast::ObjectLit, name: &str) -> Option<&'a Expr> {
+fn literal_value<'a>(object: &'a ObjectLit, name: &str) -> Option<&'a Expr> {
     object.props.iter().find_map(|prop| match prop {
         rtc_swc::ast::PropOrSpread::Prop(prop) => match prop.as_ref() {
             rtc_swc::ast::Prop::KeyValue(kv) if crate::classes::prop_name(&kv.key).as_deref() == Some(name) => {
@@ -89,13 +89,18 @@ impl Checker {
         self.bind_pattern_in(pat, well_known::ERROR, Binding::New(SymbolKind::Parameter), Origin::Untyped);
     }
 
+    /// TS7031 at `at`, where a pattern binds `name`.
+    pub(crate) fn report_untyped_element(&mut self, name: &str, at: Span) {
+        let message = format!("Binding element '{name}' implicitly has an 'any' type.");
+        self.report_numbered(codes::IMPLICIT_ANY, 7031, at, message);
+    }
+
     fn bind_pattern_in(&mut self, pat: &Pat, ty: TypeId, binding: Binding, origin: Origin) {
         match pat {
             Pat::Ident(name) if binding == Binding::Assigned => self.assign_piece(&Expr::Ident(name.id.clone()), ty),
             Pat::Ident(name) => {
                 if origin == Origin::Untyped && ty == well_known::ERROR {
-                    let message = format!("Binding element '{}' implicitly has an 'any' type.", name.id.sym);
-                    self.report_numbered(codes::IMPLICIT_ANY, 7031, name.id.span, message);
+                    self.report_untyped_element(&name.id.sym, name.id.span);
                 }
                 let index = match binding {
                     Binding::New(kind) => Some(self.declare(&name.id.sym, ty, kind, name.id.span)),
@@ -198,40 +203,12 @@ impl Checker {
     pub(crate) fn opened_by_pattern(&mut self, pattern: &Pat, init: &Expr, ty: TypeId) -> TypeId {
         match (pattern, crate::flow::unparenthesized(init), self.types.get(ty).clone()) {
             (Pat::Object(pattern), Expr::Object(object), Type::Object { mut properties, calls }) => {
-                for prop in &pattern.props {
-                    let (name, value, defaulted) = match prop {
-                        ObjectPatProp::KeyValue(kv) => {
-                            let Some(name) = crate::classes::prop_name(&kv.key) else { continue };
-                            (name, Some(kv.value.as_ref()), matches!(kv.value.as_ref(), Pat::Assign(_)))
-                        }
-                        ObjectPatProp::Assign(assign) => (assign.key.id.sym.to_string(), None, assign.value.is_some()),
-                        ObjectPatProp::Rest(_) => continue,
-                    };
-                    match properties.iter().position(|p| p.name == name) {
-                        Some(at) => {
-                            if let (Some(value), Some(given)) = (value, literal_value(object, &name)) {
-                                properties[at].ty = self.opened_by_pattern(value, given, properties[at].ty);
-                            }
-                        }
-                        None if defaulted => properties.push(Property::new(name, well_known::ERROR)),
-                        None => {}
-                    }
-                }
+                self.open_properties(pattern, object, &mut properties);
                 properties.sort_by(|a, b| a.name.cmp(&b.name));
                 self.types.intern(Type::Object { properties, calls })
             }
-            (Pat::Array(pattern), Expr::Array(array), Type::Tuple { mut elements, readonly, shape }) => {
-                for (i, wanted) in pattern.elems.iter().enumerate() {
-                    match (wanted, elements.get(i).copied()) {
-                        (Some(wanted), Some(element)) => {
-                            if let Some(Some(given)) = array.elems.get(i) {
-                                elements[i] = self.opened_by_pattern(wanted, &given.expr, element);
-                            }
-                        }
-                        (Some(Pat::Assign(_)) | None, None) => elements.push(well_known::ERROR),
-                        _ => break,
-                    }
-                }
+            (Pat::Array(pattern), Expr::Array(array), Type::Tuple { mut elements, readonly, mut shape }) => {
+                shape.optional += self.open_elements(pattern, array, &mut elements);
                 self.types.intern(Type::Tuple { elements, readonly, shape })
             }
             // An array literal inside the literal is a tuple under an array pattern too.
@@ -246,8 +223,62 @@ impl Checker {
         }
     }
 
+    /// [`Checker::opened_by_pattern`] for the `properties` of an object literal.
+    fn open_properties(&mut self, pattern: &ObjectPat, object: &ObjectLit, properties: &mut Vec<Property>) {
+        for prop in &pattern.props {
+            let (name, value, default) = match prop {
+                ObjectPatProp::KeyValue(pair) => {
+                    let Some(name) = crate::classes::prop_name(&pair.key) else { continue };
+                    (name, Some(pair.value.as_ref()), default_of(&pair.value))
+                }
+                ObjectPatProp::Assign(assign) => (assign.key.id.sym.to_string(), None, assign.value.as_deref()),
+                ObjectPatProp::Rest(_) => continue,
+            };
+            if let Some(at) = properties.iter().position(|p| p.name == name) {
+                if let (Some(value), Some(given)) = (value, literal_value(object, &name)) {
+                    properties[at].ty = self.opened_by_pattern(value, given, properties[at].ty);
+                }
+            } else if let Some(default) = default {
+                let ty = self.written_type_of(default);
+                properties.push(Property { optional: true, ..Property::new(name, ty) });
+            }
+        }
+    }
+
+    /// [`Checker::opened_by_pattern`] for the `elements` of an array literal; how many the pattern adds.
+    fn open_elements(&mut self, pattern: &ArrayPat, array: &ArrayLit, elements: &mut Vec<TypeId>) -> usize {
+        let mut added = 0;
+        for (at, wanted) in pattern.elems.iter().enumerate() {
+            match (wanted, elements.get(at).copied()) {
+                (Some(wanted), Some(element)) => {
+                    if let Some(Some(given)) = array.elems.get(at) {
+                        elements[at] = self.opened_by_pattern(wanted, &given.expr, element);
+                    }
+                }
+                (Some(Pat::Assign(_)) | None, None) => {
+                    let default = wanted.as_ref().and_then(default_of);
+                    elements.push(default.map_or(well_known::ERROR, |default| self.written_type_of(default)));
+                    added += 1;
+                }
+                _ => break,
+            }
+        }
+        added
+    }
+
+    /// The type a default gives without checking it: that of a literal.
+    fn written_type_of(&mut self, default: &Expr) -> TypeId {
+        match default {
+            Expr::Lit(lit) => {
+                let ty = self.literal_type(lit);
+                self.types.widen(ty)
+            }
+            _ => well_known::ERROR,
+        }
+    }
+
     /// The tuple of the widened types of the elements an array literal writes, already checked.
-    fn written_tuple(&mut self, array: &rtc_swc::ast::ArrayLit) -> TypeId {
+    fn written_tuple(&mut self, array: &ArrayLit) -> TypeId {
         let mut elements = Vec::new();
         for element in array.elems.iter().flatten() {
             let ty = self.ir.type_of(self.file, &element.expr).unwrap_or(well_known::ERROR);
@@ -256,7 +287,7 @@ impl Checker {
         self.types.tuple(elements, false, crate::tuples::TupleShape::default())
     }
 
-    fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, binding: Binding, origin: Origin) {
+    fn bind_array(&mut self, array: &ArrayPat, ty: TypeId, binding: Binding, origin: Origin) {
         self.ir.array_pattern(self.file, array.span, ty);
         if !self.iterable(ty) {
             self.report_not_iterable(ty, array.span);
@@ -277,7 +308,7 @@ impl Checker {
         }
     }
 
-    fn bind_object(&mut self, object: &rtc_swc::ast::ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
+    fn bind_object(&mut self, object: &ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
         self.ir.context(self.file, object.span, ty);
         let place = self.declared.pattern_place.take();
         let mut taken: Vec<String> = Vec::new();
@@ -409,6 +440,13 @@ impl Checker {
         let elements = matches!(self.types.get(expanded), Type::Array { .. } | Type::Tuple { .. } | Type::String);
         if index == well_known::ERROR || (elements && index == well_known::NUMBER) {
             return self.element_of(expanded);
+        }
+        let given: Option<Vec<TypeId>> =
+            members.iter().map(|member| self.indexed_by_signature(expanded, *member)).collect();
+        if let Some(mut given) = given {
+            // Nothing says that the key is there.
+            given.push(well_known::UNDEFINED);
+            return self.types.union(&given);
         }
         let shown = (self.types.display(object), self.types.display(index));
         let message = format!("Type '{}' has no matching index signature for type '{}'.", shown.0, shown.1);
@@ -561,4 +599,12 @@ pub(crate) fn settle_defaults(types: &mut Interner, mut params: Vec<Parameter>) 
         param.ty = types.union(&[param.ty, well_known::UNDEFINED]);
     }
     params
+}
+
+/// The default a pattern gives what it takes.
+fn default_of(pat: &Pat) -> Option<&Expr> {
+    match pat {
+        Pat::Assign(assign) => Some(&assign.right),
+        _ => None,
+    }
 }

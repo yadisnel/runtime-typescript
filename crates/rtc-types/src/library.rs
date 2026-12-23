@@ -46,7 +46,8 @@ pub(crate) fn is_library_file(file: usize) -> bool {
 }
 
 /// The members of the library's objects that a later version of the language adds, with that version (TS2550).
-const LATER: &[(&str, &str, &str)] = &[("MapConstructor", "getOrInsert", "esnext")];
+const LATER: &[(&str, &str, &str)] =
+    &[("MapConstructor", "getOrInsert", "esnext"), ("SymbolConstructor", "metadata", "esnext")];
 
 thread_local! {
     /// The parsed declarations, shared by the checkers of a thread.

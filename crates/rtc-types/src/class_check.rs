@@ -62,11 +62,11 @@ impl Checker {
         let info = self.classes[id as usize].clone();
         // The official compiler checks the heritage before the members.
         self.check_class_heritage(id, class, name_span);
+        self.check_null_base(id, class, name_span);
         self.check_decorators(id, class);
         self.class_stack.push(id);
         let computed_name_of = self.computed_name_of.take();
         self.check_duplicate_members(&class.body);
-        self.check_constructor_overloads_fit(id, &class.body);
         let checked = self.check_initializers_first(id, class);
         for (i, member) in class.body.iter().enumerate() {
             if !checked.contains(&i) {
@@ -89,6 +89,17 @@ impl Checker {
             }
         }
         self.check_initialized(class);
+    }
+
+    /// TS2417 for a class that extends `null` when an interface of its name gives it a base type.
+    fn check_null_base(&mut self, id: u32, class: &Class, name_span: Span) {
+        let is_null = matches!(class.super_class.as_deref(), Some(Expr::Lit(rtc_swc::ast::Lit::Null(_))));
+        if is_null && self.merged_interface_extends(id) {
+            let name = &self.classes[id as usize].name;
+            let message =
+                format!("Class static side 'typeof {name}' incorrectly extends base class static side 'null'.");
+            self.report_official(2417, name_span, message);
+        }
     }
 
     pub(crate) fn check_class_member(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
@@ -160,7 +171,7 @@ impl Checker {
             self.declared.getter_return = setter.map(|ty| (ty, method.key.span()));
         }
         self.check_accessor_shape(method);
-        let ty = self.check_method(&method.function, this, contextual.as_ref());
+        let ty = self.check_method(&method.function, this, contextual.as_ref(), method.kind);
         self.declared.getter_return = None;
         self.record_implementation(&method.function, WrittenMethod::of_method(method).has_overloads(body), ty);
         self.record_inferred_member(id, method, ty);
@@ -350,7 +361,7 @@ impl Checker {
             && let Some(param) = method.function.params.first()
         {
             self.check_setter_parameter(&param.pat);
-            self.check_setter_returns(&method.function);
+            self.check_setter_returns(&method.function, method.key.span());
         }
         if method.kind == MethodKind::Setter
             && let Some(param) = method.function.params.first()
@@ -439,7 +450,7 @@ impl Checker {
             self.declared.getter_return =
                 annotation.map(|annotation| (self.resolve(&annotation.type_ann), method.key.span));
         }
-        let ty = self.check_method(&method.function, this, contextual.as_ref());
+        let ty = self.check_method(&method.function, this, contextual.as_ref(), method.kind);
         self.declared.getter_return = None;
         let has_overloads = WrittenMethod::of_private(method).has_overloads(body);
         self.record_implementation(&method.function, has_overloads, ty);
@@ -453,7 +464,7 @@ impl Checker {
     fn check_private_setter(&mut self, method: &rtc_swc::ast::PrivateMethod, body: &[ClassMember]) {
         let getter = |m: &ClassMember| matches!(m, ClassMember::PrivateMethod(o) if o.kind == MethodKind::Getter && o.key.name == method.key.name);
         if method.kind == MethodKind::Setter {
-            self.check_setter_returns(&method.function);
+            self.check_setter_returns(&method.function, method.key.span());
         }
         if method.kind == MethodKind::Setter && !body.iter().any(getter) {
             let name = format!("#{}", method.key.name);
@@ -786,7 +797,10 @@ impl Checker {
         function: &rtc_swc::ast::Function,
         this: TypeId,
         contextual: Option<&crate::intern::Signature>,
+        kind: MethodKind,
     ) -> TypeId {
+        // The type written after a setter (TS1095) asks nothing of its body.
+        let returned = function.return_type.as_deref().filter(|_| kind != MethodKind::Setter);
         self.push_this(ThisContext::Typed(this));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
         let ty = self.with_type_params(function.type_params.as_deref(), |c| {
@@ -801,7 +815,7 @@ impl Checker {
             if let Some(own) = own {
                 c.push_this(ThisContext::Typed(own));
             }
-            let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual);
+            let ty = c.check_function(&function.params, body, returned, contextual);
             if own.is_some() {
                 c.pop_this();
             }

@@ -111,6 +111,7 @@ impl Checker {
             Expr::Tpl(template) => self.template(template),
             Expr::TaggedTpl(tagged) => self.tagged_template(tagged),
             Expr::Await(wait) => {
+                self.check_enum_await(wait.span);
                 // What is awaited gives the value itself or a promise of it.
                 let context = expected.filter(|e| *e != well_known::ERROR).map(|value| {
                     let promise = self.library_instance("PromiseLike", vec![value]);
@@ -126,7 +127,7 @@ impl Checker {
             Expr::TsAs(assertion) => self.assertion(assertion),
             Expr::TsTypeAssertion(assertion) => self.cast(&assertion.expr, &assertion.type_ann, assertion.span),
             Expr::TsConstAssertion(assertion) => {
-                let ty = self.const_context(&assertion.expr);
+                let ty = self.const_context(&assertion.expr, expected);
                 self.check_const_assertion(&assertion.expr, ty);
                 ty
             }
@@ -141,7 +142,10 @@ impl Checker {
                 ty
             }
             Expr::This(this) => self.this_value(this.span),
-            Expr::SuperProp(prop) => self.super_member(prop),
+            Expr::SuperProp(prop) => {
+                let declared = self.super_member(prop);
+                self.narrowed_super(prop).unwrap_or(declared)
+            }
             Expr::Class(class) => self.class_expr(class, expected),
             Expr::OptChain(chain) => self.optional_chain(chain),
             Expr::Seq(seq) => self.sequence(seq, expected),
@@ -178,7 +182,16 @@ impl Checker {
         if let Some(index) = unassigned {
             self.symbols[index].assigned = false;
         }
-        self.non_null(ty)
+        let there = self.non_null(ty);
+        // A variable that holds nothing else here is taken for a value of its declared type.
+        if there == well_known::NEVER
+            && ty != well_known::NEVER
+            && let Expr::Ident(name) = crate::flow::unparenthesized(&assertion.expr)
+            && let Some(index) = self.lookup(&name.sym)
+        {
+            return self.non_null(self.symbols[index].ty);
+        }
+        there
     }
 
     /// `a?.b` and `f?.()`: the chain stops at `null` or `undefined`, which joins the result's type.
@@ -410,8 +423,7 @@ impl Checker {
         } else if kind == SymbolKind::Enum {
             self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
         } else {
-            let message = format!("Block-scoped variable '{name}' used before its declaration.");
-            self.report_official(2448, ident.span, message);
+            self.report_before_declaration(ident);
             // What a function called there does with it, other than returning it, says nothing of its type.
             let depth = self.symbols[index].depth;
             let own = self.returns.iter().filter(|function| depth < function.scope).all(|f| f.returning);
@@ -425,6 +437,12 @@ impl Checker {
                 self.report(codes::UNASSIGNED, ident.span, message);
             }
         }
+    }
+
+    /// TS2448 at a use of a `let` or a `const` that runs before its declaration.
+    fn report_before_declaration(&mut self, ident: &Ident) {
+        let message = format!("Block-scoped variable '{}' used before its declaration.", ident.sym);
+        self.report_official(2448, ident.span, message);
     }
 
     /// The type of the value that the shorthand property `ident` takes, a read of that name.
@@ -630,6 +648,7 @@ impl Checker {
             return ty;
         }
         let object = self.check_expr(&member.obj, None);
+        let object = self.read_literals(&member.obj, object);
         let object = self.defined(&member.obj, object);
         let ty = self.member_of(member, object);
         // A condition may have narrowed this very read (`if (a.b) { a.b }`).
@@ -715,6 +734,10 @@ impl Checker {
     /// TS2493 for an element read past the end of a tuple, at a whole index.
     pub(crate) fn check_tuple_index(&mut self, object: TypeId, position: f64, at: Span) {
         let expanded = self.types.expand(object);
+        if let Type::Union(members) = self.types.get(expanded).clone() {
+            self.check_union_index(object, &members, position, at);
+            return;
+        }
         let Type::Tuple { elements, shape, .. } = self.types.get(expanded).clone() else { return };
         let length = elements.len();
         if shape.rest {
@@ -725,6 +748,21 @@ impl Checker {
             let shown = self.types.display(object);
             let message = format!("Tuple type '{shown}' of length '{length}' has no element at index '{position}'.");
             self.report_official(2493, at, message);
+        }
+    }
+
+    /// TS2339 for an element past the end of every tuple of a union.
+    fn check_union_index(&mut self, object: TypeId, members: &[TypeId], position: f64, at: Span) {
+        let members: Vec<TypeId> = members.iter().map(|member| self.types.expand(*member)).collect();
+        let is_past = |member: &TypeId| match self.types.get(*member) {
+            Type::Tuple { elements, shape, .. } => {
+                !shape.rest && u32::try_from(elements.len()).is_ok_and(|n| position >= f64::from(n))
+            }
+            _ => false,
+        };
+        if position.fract() == 0.0 && members.iter().all(is_past) {
+            let shown = self.types.display(object);
+            self.report(codes::NO_PROPERTY, at, format!("Property '{position}' does not exist on type '{shown}'."));
         }
     }
 
@@ -1101,7 +1139,7 @@ impl Checker {
         let (missing, present): (Vec<TypeId>, Vec<TypeId>) =
             members.into_iter().partition(|m| [well_known::NULL, well_known::UNDEFINED].contains(m));
         let present = self.types.union(&present);
-        if missing.is_empty() || self.first_signature(present).is_none() {
+        if missing.is_empty() || present != well_known::NEVER && self.first_signature(present).is_none() {
             return false;
         }
         let (code, official, shown) = match missing.as_slice() {
@@ -1364,6 +1402,10 @@ impl Checker {
             self.record_function_value(expr, ty, target);
             return ty;
         }
+        // The part that gives an assignment or a sequence its value explains the error.
+        if let Some(given) = given_part(expr) {
+            return self.check_against(given, target, at, argument);
+        }
         let in_union = matches!(expr, Expr::Object(object) if self.elaborate_in_union(object, ty, target));
         if !in_union {
             self.report_misfit(expr, ty, target, at, argument);
@@ -1549,7 +1591,7 @@ impl Checker {
             };
             let Some((Some(name), key_span, value)) = self.supplied(prop) else {
                 // A key whose value is not known may name any property.
-                open = true;
+                open |= self.elaborate_index(prop, properties, target, at);
                 continue;
             };
             self.duplicate_key(prop, &mut keys);
@@ -2268,6 +2310,10 @@ impl Checker {
         if !assigned {
             return well_known::UNDEFINED;
         }
+        // Code that never runs reads nothing.
+        if self.exits.dead && !deferred {
+            return well_known::ERROR;
+        }
         let here = self.narrowed(index);
         if !deferred {
             return here.unwrap_or(well_known::UNDEFINED);
@@ -2300,6 +2346,12 @@ impl Checker {
         if self.begin_again(index, value) {
             return;
         }
+        let narrowed = self.held_after(index, value);
+        self.narrow_to(index, narrowed);
+    }
+
+    /// What the variable `index`, which has a declared type, holds after it is given a value of type `value`.
+    pub(crate) fn held_after(&mut self, index: usize, value: TypeId) -> TypeId {
         let declared = self.symbols[index].ty;
         let values = self.types.members(value);
         let mut fitting = self.types.members(declared);
@@ -2311,8 +2363,7 @@ impl Checker {
         }
         fitting.retain(|m| values.iter().any(|value| self.relations.assignable(&mut self.types, *value, *m)));
         // What fits no member alone leaves the variable with its declared type, not with what it held before.
-        let narrowed = if fitting.is_empty() { declared } else { self.types.union(&fitting) };
-        self.narrow_to(index, narrowed);
+        if fitting.is_empty() { declared } else { self.types.union(&fitting) }
     }
 
     pub(crate) fn assign_name(&mut self, ident: &Ident) -> TypeId {
@@ -2320,6 +2371,10 @@ impl Checker {
             return self.read_name(ident);
         };
         self.ir.reference(self.file, ident, index);
+        let symbol = &self.symbols[index];
+        if symbol.kind == SymbolKind::Let && !symbol.reached && !self.runs_later(index) {
+            self.report_before_declaration(ident);
+        }
         let symbol = &self.symbols[index];
         if symbol.kind == SymbolKind::Const {
             let message = format!("Cannot assign to '{}' because it is a constant.", ident.sym);
@@ -2398,7 +2453,7 @@ impl Checker {
         if self.is_private_method(expanded, &key) {
             let message = format!("Cannot assign to private method '{key}'. Private methods are not writable.");
             self.report_official(2803, name.span, message);
-            return well_known::ERROR;
+            return self.private_member(object, &name.name, name.span);
         }
         // An accessor lives on the prototype: a constructor does not initialize it.
         let accessor = self.classes.iter().any(|c| c.instance == expanded && c.prototype_members.contains(&key));
@@ -2610,5 +2665,14 @@ fn asserted(expr: &Expr) -> &Expr {
         Expr::TsNonNull(assertion) => asserted(&assertion.expr),
         Expr::TsTypeAssertion(assertion) => asserted(&assertion.expr),
         other => other,
+    }
+}
+
+/// The part of `target = value` or of `first, value` that gives the whole its value.
+fn given_part(expr: &Expr) -> Option<&Expr> {
+    match expr {
+        Expr::Assign(assign) if assign.op == AssignOp::Assign => Some(&assign.right),
+        Expr::Seq(seq) => seq.exprs.last().map(AsRef::as_ref),
+        _ => None,
     }
 }

@@ -37,7 +37,8 @@ pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic
                     && type_errors.iter().any(|e| e.file == d.file && e.start >= start && e.end <= end)
             })
         };
-        out.extend(rules.out.into_iter().filter(|d| !broken(d)));
+        // What the official compiler reports too is an error beside any other.
+        out.extend(rules.out.into_iter().filter(|d| d.official != 0 || !broken(d)));
     }
     out.sort_by_key(|d| (d.file, d.start, d.end));
     out

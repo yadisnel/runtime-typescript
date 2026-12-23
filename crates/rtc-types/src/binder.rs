@@ -717,7 +717,7 @@ impl Checker {
     }
 
     /// Whether a symbol is an enum, `const` or not.
-    fn is_enum(&self, index: usize) -> bool {
+    pub(crate) fn is_enum(&self, index: usize) -> bool {
         let symbol = &self.symbols[index];
         symbol.kind == SymbolKind::Enum || self.const_enum_names.contains(&(symbol.file, symbol.decl))
     }
@@ -999,6 +999,7 @@ impl Checker {
         {
             let message = "Static members cannot reference class type parameters.".to_owned();
             self.report_official(2302, name.span, message);
+            return well_known::ERROR;
         }
         let own = self.lookup_generic(&name.sym);
         let library = own.is_none();
@@ -1206,10 +1207,10 @@ impl Checker {
         signatures: &mut Vec<(Property, Span)>,
     ) -> Option<Property> {
         if p.type_ann.is_none()
-            && let Some((name, _)) = self.signature_name(&p.key, p.computed)
+            && let Some((name, at)) = self.signature_name(&p.key, p.computed)
         {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
-            self.report_numbered(codes::IMPLICIT_ANY, 7008, p.key.span(), message);
+            self.report_numbered(codes::IMPLICIT_ANY, 7008, at, message);
         }
         let ty = p.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
         if let Some(name) = self.member_key_name(&p.key, p.computed) {
