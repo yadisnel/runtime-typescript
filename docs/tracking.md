@@ -5,6 +5,19 @@ the tests added with their result, the coverage measured per crate and per `std/
 its fix. Sections are ordered from the newest cycle to the oldest. The cycles of earlier days are in
 [docs/tracking/](tracking/), one file per day.
 
+## 23-12-2026: the automata of `re` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T009. `rt_std_text::dfa` makes the tables of a pattern and searches with them. Nothing calls it yet, because `re` and `Regex` belong to T004 and T005 |
+| Tests | `crates/rt-std-text/tests/dfa.rs` compares 6000 generated patterns with the engine of `RegExp`, from each place of each text. A longer run of 394,000 patterns, outside the repository, gives the same matches |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-002 |
+
+### Defects found and fixed in the cycle
+
+- `lint::regex-redos` accepted every pattern of `re` without lookaround or backreferences. One whose automaton is too
+  large runs on the engine that goes back. The rule gives its warning for those patterns too.
+
 ## 23-12-2026: `format` of `rt:text` (025)
 
 | Item | Result |

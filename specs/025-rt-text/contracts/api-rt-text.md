@@ -98,7 +98,7 @@ O(n) once; the builder is reusable.
 function re(strings: TemplateStringsArray, ...subs: never[]): Regex<Groups>;
 ```
 
-Tagged template for a regular expression compiled at build time to a DFA when the pattern allows it (no backreferences or lookaround) and to `regress` otherwise; named groups become the typed `Groups`. Flags go after a final `/` inside the template, for example ``re`\d+/gi` ``.
+Tagged template for a regular expression compiled at build time to a DFA when the pattern allows it (no backreferences or lookaround, and tables of 256 KiB or less) and to `regress` otherwise; named groups become the typed `Groups`. Flags go after a final `/` inside the template, for example ``re`\d+/gi` ``.
 
 ### `Regex`
 

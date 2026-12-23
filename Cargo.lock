@@ -183,6 +183,7 @@ name = "rt-lint"
 version = "0.1.0"
 dependencies = [
  "rt-regex",
+ "rt-std-text",
  "rtc-diag",
  "rtc-swc",
  "rtc-syntax",

@@ -68,27 +68,6 @@ where
     Ok(false)
 }
 
-/// Whether a pattern has a lookaround or a reference to a group, which an automaton without memory cannot match.
-pub fn needs_backtracking<I, F>(pattern: I, flags: F) -> Result<bool, Error>
-where
-    I: Iterator<Item = u32> + Clone,
-    F: Into<Flags>,
-{
-    let regex = parse::try_parse(pattern, flags.into())?;
-    let mut left = vec![&regex.node];
-    while let Some(node) = left.pop() {
-        match node {
-            Node::BackRef { .. } | Node::LookaroundAssertion { .. } => return Ok(true),
-            Node::Cat(nodes) => left.extend(nodes),
-            Node::Alt(one, other) => left.extend([&**one, &**other]),
-            Node::CaptureGroup { contents, .. } => left.push(contents),
-            Node::Loop { loopee, .. } | Node::Loop1CharBody { loopee, .. } => left.push(loopee),
-            _ => {}
-        }
-    }
-    Ok(false)
-}
-
 /// The pattern, or the inside of a lookaround, which the engine matches on its own.
 struct Body<'n> {
     node: &'n Node,
