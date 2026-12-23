@@ -1,0 +1,152 @@
+//! What a call of `comptime` may take and give (015 FR-001, FR-002, `contracts/serializable.md`): its closure uses only
+//! what the build has too, and its result can be written in the executable.
+
+use std::collections::{BTreeSet, HashSet};
+
+use rtc_analysis::model::{FunctionId, FunctionKind, Model, Node};
+use rtc_analysis::uses::Uses;
+use rtc_swc::common::Span;
+use rtc_types::intern::{Place, Type, TypeId};
+use rtc_types::ir::{Program, SymbolId};
+
+use crate::find::Site;
+
+/// Something that a call of `comptime` may not have.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// The closure uses a variable that has no value during the build, or none that is known (`comptime::capture`).
+    Capture {
+        /// The name of the variable; none when the function itself is not known.
+        name: Option<String>,
+    },
+    /// The result cannot be written in the executable (`comptime::not-serializable`).
+    NotSerializable {
+        /// The path of the part of the result, empty for the whole.
+        path: String,
+        /// Its type, as messages show it.
+        ty: String,
+    },
+}
+
+/// What is refused, and where.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    /// The place to show.
+    pub node: Node,
+    /// What is wrong.
+    pub refused: Refused,
+}
+
+/// The collections of the language, whose objects are written when what they hold is.
+const COLLECTIONS: [&str; 2] = ["Map", "Set"];
+/// The other objects of the language that are written. The rest hold what only a running program has.
+const VALUES: [&str; 2] = ["Date", "Uint8Array"];
+
+/// The variables that the closure of `site` may not use.
+#[must_use]
+pub fn captures(model: &Model<'_>, site: &Site<'_>, sites: &[Site<'_>]) -> Vec<Problem> {
+    let Some(function) = site.function else {
+        return vec![Problem { node: site.node, refused: Refused::Capture { name: None } }];
+    };
+    let inside = inside(model, function);
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for (symbol, span) in inside.iter().flat_map(|id| names(&model.uses[*id])) {
+        if seen.insert(symbol) && !is_known(model, symbol, &inside, sites) {
+            let name = Some(model.program.symbols[symbol].name.clone());
+            let node = span.map_or(site.node, |span| Node::new(site.node.file, span));
+            out.push(Problem { node, refused: Refused::Capture { name } });
+        }
+    }
+    out
+}
+
+/// `function` and the functions written in it.
+fn inside(model: &Model<'_>, function: FunctionId) -> BTreeSet<FunctionId> {
+    let is_inside = |id: FunctionId| {
+        let parents = std::iter::successors(Some(id), |id| model.functions[*id].parent);
+        parents.into_iter().any(|parent| parent == function)
+    };
+    (0..model.functions.len()).filter(|id| is_inside(*id)).collect()
+}
+
+/// The names a function uses, each with where when it is read as a value.
+fn names(uses: &Uses<'_>) -> Vec<(SymbolId, Option<Span>)> {
+    let place = |symbol: SymbolId| uses.values.iter().find(|(of, _)| *of == symbol).map(|(_, span)| *span);
+    uses.names.iter().map(|(symbol, _)| (*symbol, place(*symbol))).collect()
+}
+
+/// Whether the build has the value of `symbol` for a closure whose functions are `inside`.
+fn is_known(model: &Model<'_>, symbol: SymbolId, inside: &BTreeSet<FunctionId>, sites: &[Site<'_>]) -> bool {
+    match model.owner(symbol) {
+        Some(owner) if inside.contains(&owner) => true,
+        Some(owner) if model.functions[owner].kind != FunctionKind::Module => {
+            sites.iter().any(|site| site.constant == Some(symbol))
+        }
+        _ => !model.is_assigned(symbol),
+    }
+}
+
+/// The part of a result of type `ty`, that of the call at `node`, that is not serializable.
+#[must_use]
+pub fn result(program: &mut Program, node: Node, ty: TypeId) -> Option<Problem> {
+    let (path, ty) = Walk { program, seen: HashSet::new() }.refused(ty, "")?;
+    let ty = program.types.display(ty);
+    Some(Problem { node, refused: Refused::NotSerializable { path, ty } })
+}
+
+struct Walk<'p> {
+    program: &'p mut Program,
+    /// The types met, which a type that names itself meets again.
+    seen: HashSet<TypeId>,
+}
+
+impl Walk<'_> {
+    /// The first part of `ty`, at `path`, that is not serializable.
+    fn refused(&mut self, ty: TypeId, path: &str) -> Option<(String, TypeId)> {
+        if !self.seen.insert(ty) {
+            return None;
+        }
+        if self.program.types.promised(ty).is_some() {
+            return Some((path.to_owned(), ty));
+        }
+        if let Some((name, arguments)) = self.program.library_interface(ty) {
+            return if COLLECTIONS.contains(&name) {
+                self.all(&arguments, |_| path.to_owned())
+            } else {
+                (!VALUES.contains(&name)).then(|| (path.to_owned(), ty))
+            };
+        }
+        let opened = self.program.types.expand(ty);
+        match self.program.types.get(opened).clone() {
+            Type::Unknown
+            | Type::NonPrimitive
+            | Type::Symbol
+            | Type::Param(_)
+            | Type::Class(_)
+            | Type::Utility { .. } => Some((path.to_owned(), ty)),
+            Type::Array { element, .. } => self.refused(element, &format!("{path}[]")),
+            Type::Tuple { elements, .. } => self.all(&elements, |at| format!("{path}[{at}]")),
+            Type::Union(members) | Type::Intersection(members) => self.all(&members, |_| path.to_owned()),
+            Type::Object { calls, .. } if !calls.is_empty() => Some((path.to_owned(), ty)),
+            Type::Object { .. } => self.properties(opened, path),
+            _ => None,
+        }
+    }
+
+    fn all(&mut self, types: &[TypeId], path: impl Fn(usize) -> String) -> Option<(String, TypeId)> {
+        types.iter().enumerate().find_map(|(at, ty)| self.refused(*ty, &path(at)))
+    }
+
+    /// The same for the properties an object of type `ty` holds itself. Methods are code of its class.
+    fn properties(&mut self, ty: TypeId, path: &str) -> Option<(String, TypeId)> {
+        let own = self.program.types.declared_properties(ty).into_iter().filter(|p| p.place == Place::Own);
+        for property in own {
+            let path = format!("{path}.{}", property.name);
+            if let Some(found) = self.refused(property.ty, path.trim_start_matches('.')) {
+                return Some(found);
+            }
+        }
+        None
+    }
+}

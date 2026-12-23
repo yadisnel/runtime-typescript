@@ -21,6 +21,7 @@ rt-names = { path = "../rt-names" }
 rt-std-text = { path = "../rt-std-text" }
 rt-toml = { path = "../rt-toml" }
 rtc-analysis = { path = "../rtc-analysis" }
+rtc-comptime = { path = "../rtc-comptime" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-hints = { path = "../rtc-hints" }
 rtc-resolve = { path = "../rtc-resolve" }

@@ -680,6 +680,20 @@ impl Program {
         self.classes.iter().position(|c| c.instance == instance)
     }
 
+    /// The interface of the library that `std/lang/` has a class for and that `ty` is, by its name, with its type
+    /// arguments. Linking makes it that class, so this is for the program as it was written.
+    #[must_use]
+    pub fn library_interface(&self, ty: TypeId) -> Option<(&str, Vec<TypeId>)> {
+        let reference = self.types.reference_of(ty);
+        let is_it = |generic: u32| match &reference {
+            Some((of, _)) => *of == generic,
+            // An object of an interface without type parameters keeps no reference to it.
+            None => self.types.generic_body(generic) == ty,
+        };
+        let (name, _) = self.library_generics.iter().find(|(_, generic)| is_it(**generic))?;
+        Some((name, reference.map(|(_, arguments)| arguments).unwrap_or_default()))
+    }
+
     /// Whether the instances of class `class` are instances of class `ancestor`: the same class or a subclass.
     #[must_use]
     pub fn derives(&self, class: usize, ancestor: usize) -> bool {

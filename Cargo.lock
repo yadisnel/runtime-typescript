@@ -248,6 +248,7 @@ dependencies = [
  "rt-std-text",
  "rt-toml",
  "rtc-analysis",
+ "rtc-comptime",
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
@@ -501,6 +502,16 @@ dependencies = [
  "rtc-codegen-cranelift",
  "rtc-ir",
  "rtc-lower",
+ "rtc-types",
+]
+
+[[package]]
+name = "rtc-comptime"
+version = "0.1.0"
+dependencies = [
+ "rtc-analysis",
+ "rtc-swc",
+ "rtc-syntax",
  "rtc-types",
 ]
 
