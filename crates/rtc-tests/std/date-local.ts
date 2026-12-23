@@ -1,5 +1,4 @@
 // @tz: Europe/Madrid
-import { Date } from "./rt:lang/date.ts";
 
 export function run(): string {
   const lines: string[] = [];

@@ -1,5 +1,4 @@
 // A `toJSON` that changes the list it is in: `JSON.stringify` reads the length once, before the first element.
-import { stringify, stringify$2 } from "./rt:lang/json.ts";
 
 type Change = (list: Changing[]) => void;
 
@@ -45,10 +44,10 @@ const changes: Change[] = [
 export function run(): string {
   const lines: string[] = [];
   for (const change of changes) {
-    lines.push(stringify(listOf(change)) ?? "nothing");
+    lines.push(JSON.stringify(listOf(change)) ?? "nothing");
     const hidden: unknown = { list: listOf(change) };
-    lines.push(stringify(hidden) ?? "nothing");
-    lines.push(stringify$2(listOf(change), (_key, value) => value) ?? "nothing");
+    lines.push(JSON.stringify(hidden) ?? "nothing");
+    lines.push(JSON.stringify(listOf(change), (_key, value) => value) ?? "nothing");
   }
   return lines.join("\n");
 }
