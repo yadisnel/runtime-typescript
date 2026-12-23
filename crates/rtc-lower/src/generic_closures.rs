@@ -53,7 +53,6 @@ impl FunctionCx<'_, '_> {
     /// Lowers the generic function `source`, which `symbol` holds, with each list of type arguments the program gives
     /// it here. The value is what they capture.
     pub fn generic_closures(&mut self, symbol: SymbolId, source: &Source<'_>) -> Lower<Value> {
-        self.cx.runs_through(source)?;
         let Some(id) = self.cx.generic_function(symbol) else {
             return self.fail(source.span, "a generic function as a value");
         };

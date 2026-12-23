@@ -306,7 +306,7 @@ fn reading_function(name: &str) -> Native {
 pub fn static_member(object: &str, name: &str) -> Native {
     use Arguments::{Read, Result, ResultHolds};
     match (object, name) {
-        ("console", _) | ("Math", "random") | ("Date" | "performance", "now") => REPORTS,
+        ("Math", "random") | ("Date" | "performance", "now") => REPORTS,
         ("Math" | "Number" | "Atomics", _) | ("Array", "isArray") | ("Object", "is" | "isFrozen") => {
             native(Read, Returned::Scalar)
         }

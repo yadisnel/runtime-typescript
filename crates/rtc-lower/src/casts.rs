@@ -104,25 +104,9 @@ impl FunctionCx<'_, '_> {
     /// `value`, given for a parameter of type `ty`: it throws when it holds a value of a kind that `ty` does not have.
     /// A list is one when `takes_lists` says that no object type of the parameter admits it.
     pub fn taken(&mut self, value: Value, ty: &Type, takes_lists: bool) -> Value {
-        let source = self.ty(value);
-        let members = self.cx.members(&source);
+        let members = self.cx.members(&self.ty(value));
         let targets = self.cx.members(ty);
-        let is_refused = |member: &Type| {
-            !takes_lists
-                && self.cx.is_list(member)
-                && !self.cx.is_unknown(ty)
-                && !targets.iter().any(|ty| self.cx.is_list(ty))
-        };
-        // Nothing in a function of type `unknown` says how it is called.
-        let is_untold = |member: &Type| *member == any_closure();
-        let is_wrong = |member: &Type| {
-            let has_kind = targets.iter().any(|to| same_kind(member, to));
-            // A promise that does not fit holds nothing that the one asked for may hold.
-            let is_other = matches!(member, Type::Promise(_));
-            // An object type takes a list, unless the checker says that this one does not.
-            is_refused(member) || (!self.cx.fits(member, ty) && (is_untold(member) || is_other || !has_kind))
-        };
-        let wrong: Vec<Type> = members.iter().filter(|member| is_wrong(member)).cloned().collect();
+        let wrong = self.wrong_kinds(&members, ty, takes_lists);
         if wrong.is_empty() || self.body.is_dead() {
             return value;
         }
@@ -139,6 +123,33 @@ impl FunctionCx<'_, '_> {
         self.is_no(&shown);
         self.body.go_to(next);
         value
+    }
+
+    /// The types among `members` of the values of a kind that `ty` does not have.
+    fn wrong_kinds(&self, members: &[Type], ty: &Type, takes_lists: bool) -> Vec<Type> {
+        let targets = self.cx.members(ty);
+        let is_refused = |member: &Type| {
+            !takes_lists
+                && self.cx.is_list(member)
+                && !self.cx.is_unknown(ty)
+                && !targets.iter().any(|ty| self.cx.is_list(ty))
+        };
+        // Nothing in a function of type `unknown` says how it is called.
+        let is_untold = |member: &Type| *member == any_closure();
+        let is_wrong = |member: &Type| {
+            let has_kind = targets.iter().any(|to| same_kind(member, to));
+            // A promise that does not fit holds nothing that the one asked for may hold.
+            let is_other = matches!(member, Type::Promise(_));
+            // An object type takes a list, unless the checker says that this one does not.
+            is_refused(member) || (!self.cx.fits(member, ty) && (is_untold(member) || is_other || !has_kind))
+        };
+        members.iter().filter(|member| is_wrong(member)).cloned().collect()
+    }
+
+    /// Whether `value` is of a kind that `ty` does not have; nothing when it never is.
+    pub fn is_unfit(&mut self, value: Value, ty: &Type) -> Option<Value> {
+        let wrong = self.wrong_kinds(&self.cx.members(&self.ty(value)), ty, true);
+        (!wrong.is_empty()).then(|| self.holds(value, |member| wrong.contains(member)))
     }
 
     /// `value` to be written in the property `name` of a value of one of the types `receivers`. An optional property

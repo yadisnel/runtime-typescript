@@ -8,6 +8,7 @@ use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
+use rtc_analysis::shapes::is_read_as_made;
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{Expr, Function, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
@@ -105,14 +106,17 @@ impl<'a> ModuleCx<'a> {
                 continue;
             }
             let named = |p: &&Property| p.name == placed.name;
-            let fits = |p: &&Property| named(p) && Repr::of(&self.shared.types.borrow(), p.ty) == placed.repr;
+            let fits = |p: &&Property| named(p) && Repr::held(&mut self.shared.types.borrow_mut(), p.ty) == placed.repr;
             let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
-            if placed.repr.has_closure() {
-                // The function has the signature it was made with, and the type that reads it may ask for another.
+            let made = found.properties.iter().find(named).map(|p| p.ty);
+            // A function has the signature it was made with, and a list, a promise or an `Iterable` the type of its
+            // values: the type that reads it may ask for another.
+            let is_as_made = made.is_some_and(|ty| is_read_as_made(&mut self.shared.types.borrow_mut(), ty));
+            if is_as_made || placed.repr.has_closure() {
                 of.clear();
             }
             if of.is_empty() {
-                of.extend(found.properties.iter().find(named).map(|p| p.ty));
+                of.extend(made);
             }
             let ty = self.field_type(placed, &of, span)?;
             fields.push(Field { name: placed.name.clone(), ty, optional: placed.presence.is_some() });
@@ -200,7 +204,13 @@ impl FunctionCx<'_, '_> {
         }
         let names = [name, &format!("{accessor}{name}")];
         let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, &names);
-        let properties = self.cx.properties(receivers, name);
+        let mut properties = self.cx.properties(receivers, name);
+        if name == "value" && self.cx.may_be_last_step(receivers) {
+            let types = &mut *self.cx.shared.types.borrow_mut();
+            for property in &mut properties {
+                property.ty = types.union(&[property.ty, well_known::UNDEFINED]);
+            }
+        }
         let mut views = Vec::new();
         for (shape, placed) in places {
             views.push((self.cx.shape_type(shape, &properties, span)?, placed));
@@ -391,6 +401,7 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         self.with_field(object, (receivers, name, span), ty, |f, value| {
             let Some(value) = value else { return f.absent(ty, span) };
+            let value = f.given_as(value, ty);
             let held = f.ty(value);
             if f.cx.members(&held).iter().any(|member| f.cx.fits(member, ty)) {
                 f.convert(value, ty, span).map(Some)
@@ -399,6 +410,15 @@ impl FunctionCx<'_, '_> {
                 Ok(None)
             }
         })
+    }
+
+    /// `value`, read from a field as a `ty`. TypeScript gives the last step of a generator the type of what it returns, and
+    /// the generator that a caller closed, or asks once more, returns `undefined`: a type without it throws.
+    fn given_as(&mut self, value: Value, ty: &Type) -> Value {
+        let has_nothing = |f: &Self, ty: &Type| f.cx.members(ty).contains(&Type::Undefined);
+        let held = self.ty(value);
+        let is_open = held != Type::Undefined && has_nothing(self, &held) && !has_nothing(self, ty);
+        if is_open { self.taken(value, ty, true) } else { value }
     }
 
     /// What `each` makes, of type `result`, of the value in the field `name` of `object`, which it gets with the type the
@@ -479,13 +499,21 @@ impl FunctionCx<'_, '_> {
         if !matches!(slot.at, At::Field) || slot.is_accessor || fitting == members.len() {
             return Ok(value);
         }
-        if fitting == 0 {
+        // A list or a promise seen through the wider type may be the one the object takes.
+        let is_told = |f: &Self, member: &Type| f.cx.is_list(member) || matches!(member, Type::Promise(_));
+        if fitting == 0 && !members.iter().any(|member| is_told(self, member)) {
             self.wrong_property(name);
             return Ok(self.never(slot.ty.clone()));
+        }
+        if !matches!(from, Type::Union(_)) {
+            return self.member_back(value, &slot.ty, span);
         }
         self.per_member(value, &slot.ty, |f, inner, member| {
             if f.cx.fits(member, &slot.ty) {
                 return f.convert(inner, &slot.ty, span).map(Some);
+            }
+            if is_told(f, member) {
+                return f.member_back(inner, &slot.ty, span).map(Some);
             }
             f.wrong_property(name);
             Ok(None)
@@ -554,7 +582,12 @@ impl FunctionCx<'_, '_> {
                     let Some(slot) = slot else { return Ok(None) };
                     // A literal has no room for a property that only the one beside it has, and an object may be here
                     // because it lacks an optional property that its shape has with another type.
-                    let is_checked = is_open || slot.ty == Type::Undefined || slot.absence != Absence::Never;
+                    // A list or a promise is held as the object was made with it.
+                    let holds_told = |ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_));
+                    let is_checked = is_open
+                        || slot.ty == Type::Undefined
+                        || slot.absence != Absence::Never
+                        || f.cx.members(&slot.ty).iter().any(holds_told);
                     let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
                     f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))

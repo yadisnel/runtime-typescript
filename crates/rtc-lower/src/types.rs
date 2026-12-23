@@ -114,6 +114,12 @@ impl ModuleCx<'_> {
         found.into_iter().map(|p| Property { ty: self.concrete(p.ty), ..p }).collect()
     }
 
+    /// Whether a value of one of the types `receivers` may be the last step of an iterator, whose `value` may be missing.
+    pub fn may_be_last_step(&self, receivers: &[TypeId]) -> bool {
+        let types = self.shared.types.borrow();
+        receivers.iter().flat_map(|ty| types.members(*ty)).any(|ty| types.is_last_step(ty))
+    }
+
     /// What a value of all the types `members` is stored as.
     fn stored_part(&mut self, members: &[TypeId], span: Span) -> Lower<Type> {
         let mut stored = Type::Ptr;
@@ -370,6 +376,7 @@ impl ModuleCx<'_> {
             || (matches!(member, Type::Closure(_)) && self.takes_any_object(target))
             || self.shows(member, target)
             || self.array_in(member, target).is_some()
+            || self.tuple_in(member, target).is_some()
             || self.fits_held(member, target)
             || self.adopts(member, target)
             || self.fits_view(member, target)

@@ -94,6 +94,11 @@ impl Body {
         value
     }
 
+    /// The types of the parameters of the function.
+    pub fn param_types(&self) -> Vec<Type> {
+        self.params.iter().map(|param| param.ty.clone()).collect()
+    }
+
     /// The type of `value`.
     pub fn type_of(&self, value: Value) -> &Type {
         &self.types[value.0 as usize]
@@ -200,6 +205,12 @@ impl Body {
     /// Adds an instruction that gives no value.
     pub fn effect(&mut self, op: Op) {
         self.inst(None, op);
+    }
+
+    /// The same for a store in a tuple that may be shown as one of wider elements, which has no room for every value.
+    pub fn checked_store(&mut self, op: Op) {
+        let (span, unwind) = (self.span, self.handler.map(to));
+        self.push(Item::Inst(Inst { result: None, op, unwind, js: None, span }));
     }
 
     /// Ends the current block. What is lowered after it goes to a block no path reaches, which the SSA form drops.

@@ -91,7 +91,7 @@ abstract class Shape { abstract area(): number }
 class Circle extends Shape { constructor(readonly r: number) { super(); } area(): number { return this.r; } }
 class Square extends Shape { area(): number { return 2; } }
 const shapes: Shape[] = [new Circle(1), new Square()];
-async function log(text: string): Promise<void> { console.log(text); }
+async function log(text: string): Promise<void> { void text; }
 export default {
   fetch(): number {
     const own = new Circle(2);
@@ -143,7 +143,7 @@ fn the_tables_agree_on_the_same_program() {
         "interface Item { id: number; weight?: number }\nfunction make(id: number): Item { return { id }; }\n",
         "const small = { id: 1 };\nconst item: Item = small;\nitem.weight = 2;\n",
         "let text = \"\";\nfunction join(xs: string[]): string { let out = \"\"; for (let i = 0; i < xs.length; i++) { out += xs[i]; } return out; }\n",
-        "text = join([\"a\"]);\nconsole.log(make(1).id, text);\n",
+        "text = join([\"a\"]);\nexport const shown = make(1).id + text.length;\n",
     );
     let program = program(&[("main.ts", text)]);
     let analysis = analyze(&program, &Options::default(), &Here);

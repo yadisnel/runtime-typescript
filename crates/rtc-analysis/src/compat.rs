@@ -26,11 +26,20 @@ const MAX_STEPS: usize = 64;
 pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     let Some(parts) = parts(types, ty) else { return Admits::Anything };
     let objects = parts.into_iter().filter_map(|part| match types.get(part) {
+        Type::Object { properties, .. } if types.is_last_step(part) => {
+            Some(properties.iter().map(may_be_none).collect())
+        }
         Type::Object { properties, .. } => Some(properties.clone()),
         Type::NonPrimitive => Some(Vec::new()),
         _ => None,
     });
     Admits::Objects(objects.collect())
+}
+
+/// The property `property` of the last step of an iterator: a generator that never returns has one when it is closed.
+fn may_be_none(property: &Property) -> Property {
+    let ty = if property.ty == well_known::NEVER { well_known::UNDEFINED } else { property.ty };
+    Property { ty, ..property.clone() }
 }
 
 /// Whether a value of type `ty` may be one of the library or of the language core: an array, a string, a number, or
@@ -155,6 +164,13 @@ fn may_fit(types: &Interner, has: &Property, wanted: &Property) -> bool {
 }
 
 fn overlap(types: &Interner, one: TypeId, other: TypeId, depth: usize) -> bool {
+    if depth > 0
+        && let (Some(one), Some(other)) = (types.promised(one), types.promised(other))
+    {
+        // A promise without a value goes where one of any value is asked for, and the other way round.
+        let is_empty = |ty| types.members(ty).iter().any(|ty| kind(types, *ty) == NOTHING || is_never(types, *ty));
+        return is_empty(one) || is_empty(other) || overlap(types, one, other, depth - 1);
+    }
     let (Some(ones), Some(others)) = (parts(types, one), parts(types, other)) else { return true };
     ones.iter().any(|a| others.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
 }
@@ -166,6 +182,11 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
     match (types.get(one), types.get(other)) {
         _ if depth == 0 => true,
         (Type::Array { element: a, .. }, Type::Array { element: b, .. }) => overlap(types, *a, *b, depth - 1),
+        (Type::Tuple { elements: a, shape: one, .. }, Type::Tuple { elements: b, shape: other, .. })
+            if one.is_fixed() && other.is_fixed() =>
+        {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| overlap(types, *a, *b, depth - 1))
+        }
         (Type::Object { calls: a, .. }, Type::Object { calls: b, .. }) if !a.is_empty() && !b.is_empty() => {
             // A function whose result nobody reads may give anything.
             a.iter().any(|a| b.iter().any(|b| calls_overlap(types, (a, b), depth - 1)))

@@ -69,7 +69,6 @@ impl<'a> ModuleCx<'a> {
     fn method(&mut self, class: ClassId, id: FunctionId) -> Lower<()> {
         let info = &self.shared.model.functions[id];
         let Some(source) = self.method_source(class, id) else { return Ok(()) };
-        self.runs_through(&source)?;
         let own = self.env.len() - info.type_params.len();
         let args: Vec<TypeId> = self.env[own..].iter().map(|(_, ty)| *ty).collect();
         let member = Member { name: &info.name, kind: info.kind, args: &args, called: None };

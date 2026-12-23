@@ -12,7 +12,7 @@ function emit(name: string): void {
 }
 export default {
   fetch(): number {
-    listen((event) => console.log(event.name));
+    listen((event) => show(event.name));
     emit("ready");
     return listeners.length;
   },

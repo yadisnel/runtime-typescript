@@ -219,19 +219,41 @@ fn a_tree_with_an_overridden_method_has_vtable_pointers_in_every_class() {
 #[test]
 fn structurally_identical_types_share_a_shape() {
     let text = concat!(
-        "interface A { x: number; s: string }\ninterface B { x: number; s: number[] }\ninterface C { s: string; x: number }\n",
+        "interface A { x: number; s: string }\ninterface B { x: number; s: { n: number } }\ninterface C { s: string; x: number }\n",
         "class K { x = 1; s = \"\" }\n",
-        "const a: A = { s: \"\", x: 1 };\nconst b: B = { x: 1, s: [] };\nconst c: { s: string; y: number } = { s: \"\", y: 1 };\n",
+        "const a: A = { s: \"\", x: 1 };\nconst b: B = { x: 1, s: { n: 1 } };\nconst c: { s: string; y: number } = { s: \"\", y: 1 };\n",
         "export { a, b, c, K };\n",
     );
     let program = program(&[("main.ts", text)]);
     let (_, _, shapes) = shapes(&program);
     let ids: Vec<ShapeId> = shapes.literals.values().copied().collect();
     assert_eq!(ids[0], ids[1], "pointers are held the same way");
-    assert_ne!(ids[0], ids[2]);
+    assert_ne!(ids[0], ids[3]);
     let class = *shapes.classes.values().next().expect("the class");
     assert!(!ids.contains(&class), "a class has a shape of its own");
     assert_eq!(fields(&shapes, ids[0]), "x@8 s@16 size 24");
+}
+
+#[test]
+fn a_field_that_may_hold_a_primitive_or_a_function_keeps_its_shape_apart() {
+    let text = concat!(
+        "class K { x = 1; }\ninterface Point { x: number }\nconst text: { v: string; n: number } = { v: \"\", n: 1 };\n",
+        "const point: { v: Point; n: number } = { v: { x: 1 }, n: 1 };\nconst sized: { v: { length: number }; n: number } = { v: \"\", n: 1 };\n",
+        "const both: { v: object & { x: number }; n: number } = { v: { x: 1 }, n: 1 };\n",
+        "const wide: { v: object; n: number } = { v: [], n: 1 };\nconst shown: { v: { toString(): string }; n: number } = { v: 5, n: 1 };\n",
+        "const made: { v: typeof K; n: number } = { v: K, n: 1 };\nconst maker: { v: new () => Point; n: number } = { v: K, n: 1 };\n",
+        "export { text, point, sized, both, wide, shown, made, maker };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, _, shapes) = shapes(&program);
+    let with_both = |id: &&ShapeId| shapes.shapes[**id].properties.iter().any(|p| p.name == "v");
+    let ids: Vec<ShapeId> = shapes.literals.values().filter(with_both).copied().collect();
+    let [text, point, sized, both, apart @ ..] = ids.as_slice() else { panic!("{ids:?}") };
+    assert!([point, sized, both].into_iter().all(|id| id == text), "{ids:?}");
+    let places = |id: &ShapeId| fields(&shapes, *id);
+    assert_eq!(places(text), "v@8 n@16 size 24");
+    let wide: Vec<String> = apart.iter().map(places).collect();
+    assert_eq!(wide, ["v@8 n@32 size 40", "v@8 n@24 size 32", "v@8 n@24 size 32", "v@8 n@24 size 32"]);
 }
 
 #[test]
@@ -269,10 +291,30 @@ fn a_function_that_does_not_take_every_argument_is_of_another_type() {
 }
 
 #[test]
+fn objects_that_hold_lists_tuples_or_promises_of_two_types_have_two_shapes() {
+    for (one, other) in [
+        ("number[] = []", "string[] = []"),
+        ("[number, string] = [1, \"a\"]", "[string, number] = [\"a\", 1]"),
+        ("Promise<number> = Promise.resolve(1)", "Promise<string> = Promise.resolve(\"a\")"),
+        ("Iterable<number> = [1]", "Iterable<string> = [\"a\"]"),
+    ] {
+        let text = format!(
+            "const a: {one};\nconst b: {other};\nconst c: {one};\nexport const all = [{{ v: a }}, {{ v: b }}, {{ v: c }}];\n"
+        );
+        let program = program(&[("main.ts", &text)]);
+        let (_, _, shapes) = shapes(&program);
+        let of_program = shapes.literals.iter().filter(|((node, _), _)| node.file == 0);
+        let ids: Vec<ShapeId> = of_program.map(|(_, id)| *id).collect();
+        assert_ne!(ids[0], ids[1], "{one} and {other}");
+        assert_eq!(ids[0], ids[2], "{one}");
+    }
+}
+
+#[test]
 fn a_shared_shape_has_the_types_of_all_its_objects() {
     let text = concat!(
         "const end: { done: boolean; value: undefined } = { done: true, value: undefined };\n",
-        "const step: { done: boolean; value: number[] } = { done: false, value: [1] };\nexport { end, step };\n",
+        "class Kept { n = 1 }\nconst step: { done: boolean; value: Kept } = { done: false, value: new Kept() };\nexport { end, step };\n",
     );
     let program = program(&[("main.ts", text)]);
     let (_, types, shapes) = shapes(&program);

@@ -108,7 +108,7 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     body.end(Op::Return(None));
     let (params, locals, blocks) = body.finish(&[]).expect("a function without variables");
     // The modules are initialized outside requests, where there is no arena.
-    let suspends = Some(Suspends { promise: Region::Heap, state: Region::Heap });
+    let suspends = Some(Suspends { promise: Some(Region::Heap), state: Region::Heap });
     let ret = Type::promise(Type::Void);
     let function =
         rtc_ir::Function { name: START.to_owned(), params, ret, suspends, span, inlined: Vec::new(), locals, blocks };
@@ -221,7 +221,6 @@ impl ModuleCx<'_> {
         let instances = shared.functions.get(&symbol).and_then(|id| shared.instances.functions.get(id));
         let id = shared.functions.get(&symbol).copied();
         for (env, name) in instances.into_iter().flatten() {
-            self.runs_through(&source)?;
             let ty = self.instantiated(self.program().symbols[symbol].ty, env, id);
             self.env.clone_from(env);
             let done = functions::lower(self, name.clone(), &source, ty, None);

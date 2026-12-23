@@ -21,6 +21,8 @@ pub(crate) enum Exit {
     Jump { block: BlockId, target: usize },
     /// Out of the function.
     Return,
+    /// Out of a generator that its caller ends.
+    Ended,
     /// Out of an `async` function, whose promise follows another one, of this type of [`FunctionCx::followed`].
     Follow(usize),
 }
@@ -39,25 +41,35 @@ pub(crate) struct Cleanup {
 impl FunctionCx<'_, '_> {
     pub fn throw(&mut self, error: &Expr) -> Lower<()> {
         let value = self.expr(error)?;
-        let ty = self.ty(value);
-        if ty == Type::Undefined && self.checked(error)? == well_known::NEVER {
+        if self.ty(value) == Type::Undefined && self.checked(error)? == well_known::NEVER {
             self.body.end(Op::Unreachable);
             return Ok(());
         }
-        let object = match ty {
-            Type::Union(_) => self.per_member(value, &Type::Ptr, |f, inner, _| Ok(Some(f.pointer(inner))))?,
-            _ => self.pointer(value),
-        };
-        let shape = self.error_shape(error.span())?;
-        // The type of a caught value says nothing, and an object type does not say the class of its objects.
-        let checked = if matches!(bare(error), Expr::New(_)) {
-            object
-        } else {
-            let checked = self.body.emit(Op::CheckedCast { value: object, shape }, Type::Struct(shape));
-            self.cast(checked, &Type::Ptr)
-        };
+        if matches!(bare(error), Expr::New(_)) {
+            let object = self.pointer_in(value)?;
+            self.body.end(Op::Throw(object));
+            return Ok(());
+        }
+        self.raise(value, error.span())
+    }
+
+    /// Throws `value`, which may be of any type: that of a caught value says nothing, and an object type does not say the
+    /// class of its objects.
+    pub fn raise(&mut self, value: Value, span: Span) -> Lower<()> {
+        let object = self.pointer_in(value)?;
+        let shape = self.error_shape(span)?;
+        let checked = self.body.emit(Op::CheckedCast { value: object, shape }, Type::Struct(shape));
+        let checked = self.cast(checked, &Type::Ptr);
         self.body.end(Op::Throw(checked));
         Ok(())
+    }
+
+    /// The pointer that `value` is or holds.
+    fn pointer_in(&mut self, value: Value) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Union(_) => self.per_member(value, &Type::Ptr, |f, inner, _| Ok(Some(f.pointer(inner)))),
+            _ => Ok(self.pointer(value)),
+        }
     }
 
     /// `value` as a pointer; a value that is held in another way is of no class, like `undefined`.
@@ -163,12 +175,12 @@ impl FunctionCx<'_, '_> {
     pub fn leave_by(&mut self, exit: Exit, value: Option<Value>) -> Lower<()> {
         let crosses = |cleanup: &Cleanup| match exit {
             Exit::Jump { target, .. } => target < cleanup.depth,
-            Exit::Return | Exit::Follow(_) => true,
+            Exit::Return | Exit::Ended | Exit::Follow(_) => true,
         };
         let Some(mut cleanup) = self.cleanups.pop_if(|cleanup| crosses(cleanup)) else {
             match exit {
                 Exit::Jump { block, .. } => self.body.jump(block),
-                Exit::Return => self.body.end(Op::Return(value)),
+                Exit::Return | Exit::Ended => self.end_code(value)?,
                 Exit::Follow(_) => self.follow(value)?,
             }
             return Ok(());

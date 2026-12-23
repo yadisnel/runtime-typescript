@@ -81,6 +81,7 @@ impl FunctionCx<'_, '_> {
             Expr::Fn(function) => self.function_expr(expr, function),
             Expr::TsSatisfies(inner) => self.expr(&inner.expr),
             Expr::TsConstAssertion(inner) => self.expr(&inner.expr),
+            Expr::Yield(yielded) => self.yield_expr(expr, yielded),
             Expr::Await(wait) => self.awaited(expr, &wait.arg),
             Expr::TsAs(cast) => self.cast_expr(expr, &cast.expr),
             Expr::TsTypeAssertion(cast) => self.cast_expr(expr, &cast.expr),

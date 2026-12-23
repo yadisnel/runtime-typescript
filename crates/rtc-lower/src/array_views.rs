@@ -94,7 +94,19 @@ impl FunctionCx<'_, '_> {
             return self.convert(value, kept, span);
         }
         let (join, out) = self.join(kept.clone());
-        if matches!(from, Type::Ptr | Type::Array(_)) {
+        if let (Type::Promise(_), Some(Type::Promise(made))) = (&from, self.cx.promise_in(kept)) {
+            let (same, next) = (self.body.block(), self.body.block());
+            let made = Op::PromiseOf { promise: value, value: Some(self.cx.identity(&made)) };
+            let is_same = self.body.emit(made, Type::I1);
+            self.body.branch(is_same, same, next);
+            self.body.go_to(same);
+            let promise = self.cx.promise_in(kept).unwrap_or_else(|| kept.clone());
+            let held = self.cast(value, &promise);
+            let held = self.convert(held, kept, span)?;
+            self.body.jump_with(join, held);
+            self.body.go_to(next);
+        }
+        if matches!(from, Type::Ptr) || self.cx.is_list(&from) {
             let object = self.cast(value, &Type::Ptr);
             for list in &members {
                 let (same, next) = (self.body.block(), self.body.block());

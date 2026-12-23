@@ -282,7 +282,7 @@ impl FunctionCx<'_, '_> {
             Reference::View { view, at, holders } => self.write_view((*view, *at), holders, value, span),
             Reference::Position { tuple, field, ty } => {
                 let value = self.fitted(value, ty, span)?;
-                self.store_field(*tuple, *field, value);
+                self.store_position(*tuple, *field, value);
                 Ok(())
             }
             Reference::Length(array) => {

@@ -100,6 +100,9 @@ pub(crate) fn added_later(owner: &str, name: &str) -> Option<&'static str> {
     LATER.iter().find(|(o, n, _)| *o == owner && *n == name).map(|(_, _, version)| *version)
 }
 
+/// The members of an array that TypeScript declares to return `this`, and the declarations of rt `T[]`.
+const GIVE_THE_ARRAY: [&str; 3] = ["copyWithin", "fill", "sort"];
+
 impl Checker {
     /// The class of the error module `ident` reads: the module that reads it imports that one.
     pub(crate) fn error_class(&mut self, ident: &Ident) -> Option<TypeId> {
@@ -257,6 +260,24 @@ impl Checker {
         let instance = self.types.intern(Type::Instance { generic, args: vec![element] });
         let object = self.types.expand_once(instance);
         self.own_property(object, name).or_else(|| crate::builtins::object_member(&mut self.types, name))
+    }
+
+    /// The same for `tuple`, whose elements are of the type `element`: a member that gives the array itself gives the
+    /// tuple.
+    pub(crate) fn tuple_member(
+        &mut self,
+        tuple: TypeId,
+        (element, readonly): (TypeId, bool),
+        name: &str,
+    ) -> Option<TypeId> {
+        let member = self.array_member(element, readonly, name)?;
+        let expanded = self.types.expand(member);
+        let Type::Object { properties, calls } = self.types.get(expanded).clone() else { return Some(member) };
+        if !GIVE_THE_ARRAY.contains(&name) {
+            return Some(member);
+        }
+        let calls = calls.into_iter().map(|call| crate::intern::Signature { ret: tuple, ..call }).collect();
+        Some(self.types.intern(Type::Object { properties, calls }))
     }
 
     /// The type of `callee`, a member of a union of arrays, of type `ty`: where the members of the union have no signature

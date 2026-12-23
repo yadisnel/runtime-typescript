@@ -954,7 +954,7 @@ impl Checker {
             }
             Type::Tuple { elements, readonly, .. } => {
                 let element = self.types.union(&elements);
-                self.array_member(element, readonly, name)
+                self.tuple_member(object, (element, readonly), name)
             }
             _ => None,
         }

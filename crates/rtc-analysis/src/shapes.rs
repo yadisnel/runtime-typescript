@@ -29,6 +29,8 @@ pub const CLASS_FIELD: &str = "@class.";
 pub const TRACE_FIELD: &str = "@trace";
 /// The prefix of the field that holds the getter of an accessor of an object literal.
 pub const GETTER: &str = "get ";
+/// The method that gives the iterator of an object, the only property of an `Iterable`.
+const ITERATOR: &str = "[Symbol.iterator]";
 /// The prefix of the field that holds its setter.
 pub const SETTER: &str = "set ";
 
@@ -51,7 +53,7 @@ type Owner = (ClassId, Vec<TypeId>);
 
 /// What two objects share when they have one shape: their class with its type arguments, since its methods may differ
 /// from one instantiation to another, whether they have a vtable pointer, their fields level by level, and the types of
-/// the fields with functions, since a function is called with the signature it was made with.
+/// the fields that are read by the type they were made with ([`is_read_as_made`]).
 type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>, Vec<TypeId>);
 
 /// How a member of a value is reached.
@@ -79,6 +81,8 @@ pub struct Shapes {
     /// The shape of what each call of [`RECORD_OF`] makes.
     pub records: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
     by_fields: HashMap<ShapeKey, ShapeId>,
+    /// The optional fields that no object was made with, and the program assigns.
+    added: BTreeSet<(ShapeId, String)>,
 }
 
 impl Shapes {
@@ -92,9 +96,15 @@ impl Shapes {
     ) -> ShapeId {
         let layout = Layout::new(&levels, vtable);
         let next = self.shapes.len();
-        let holds_function = |p: &&Property| member(&layout, &p.name).any(|f| f.repr.has_closure());
-        let functions = properties.iter().filter(holds_function).map(|p| p.ty).collect();
-        let id = *self.by_fields.entry((owner.clone(), vtable, levels, functions)).or_insert(next);
+        let mut as_made = Vec::new();
+        for property in &properties {
+            let mut fields = member(&layout, &property.name).peekable();
+            if fields.peek().is_some() && (fields.any(|f| f.repr.has_closure()) || is_read_as_made(types, property.ty))
+            {
+                as_made.push(property.ty);
+            }
+        }
+        let id = *self.by_fields.entry((owner.clone(), vtable, levels, as_made)).or_insert(next);
         if id == next {
             let (class, args) = owner.map_or((None, Vec::new()), |(class, args)| (Some(class), args));
             self.shapes.push(Shape { class, args, layout, properties });
@@ -220,12 +230,25 @@ impl Shapes {
     /// be and that was made without it: the program assigns it through that type.
     pub fn add_optional(&mut self, types: &mut Interner, receiver: TypeId, name: &str, ty: TypeId) {
         let admitted = admits(types, receiver);
-        for shape in &mut self.shapes {
-            if member(&shape.layout, name).next().is_some() || !admitted.object(types, &shape.properties) {
+        let spec = field(types, name, ty, true);
+        for (id, shape) in self.shapes.iter_mut().enumerate() {
+            if !admitted.object(types, &shape.properties) {
                 continue;
             }
-            let spec = field(types, name, ty, true);
-            shape.layout.extend(&[spec]);
+            if let Some(known) = shape.layout.field(name).filter(|_| self.added.contains(&(id, name.to_owned()))) {
+                // Another type assigns it too: the field holds what either of them gives.
+                let property = shape.properties.iter_mut().find(|p| p.name == name);
+                if let Some(property) = property.filter(|_| (&known.repr, known.absence) == (&spec.repr, spec.absence))
+                {
+                    property.ty = types.union(&[property.ty, ty]);
+                }
+                continue;
+            }
+            if member(&shape.layout, name).next().is_some() {
+                continue;
+            }
+            self.added.insert((id, name.to_owned()));
+            shape.layout.extend(std::slice::from_ref(&spec));
             shape.properties.push(Property { optional: true, ..Property::new(name, ty) });
         }
     }
@@ -282,6 +305,26 @@ impl Shapes {
     }
 }
 
+/// Whether what a value of type `ty` holds is read by the type it was made with: a list, a promise or an `Iterable`
+/// holds its values as its own type says, so the objects of one shape have it with one type.
+pub fn is_read_as_made(types: &mut Interner, ty: TypeId) -> bool {
+    let ty = types.expand(ty);
+    types.members(ty).into_iter().any(|member| {
+        if types.promised(member).is_some() {
+            return true;
+        }
+        let member = types.expand(member);
+        match types.get(member).clone() {
+            Type::Array { .. } | Type::Tuple { .. } => true,
+            Type::Object { properties, calls } => {
+                calls.is_empty() && matches!(properties.as_slice(), [only] if only.name == ITERATOR)
+            }
+            Type::Intersection(parts) => parts.into_iter().any(|part| is_read_as_made(types, part)),
+            _ => false,
+        }
+    })
+}
+
 /// The fields of `layout` that hold the property `name`: its value, or the functions of an accessor.
 fn member<'l>(layout: &'l Layout, name: &str) -> impl Iterator<Item = &'l Field> {
     let names = [name.to_owned(), format!("{GETTER}{name}"), format!("{SETTER}{name}")];
@@ -289,8 +332,8 @@ fn member<'l>(layout: &'l Layout, name: &str) -> impl Iterator<Item = &'l Field>
 }
 
 /// A field of type `ty`; an optional one also holds `undefined` when its type says so.
-fn field(types: &Interner, name: &str, ty: TypeId, optional: bool) -> FieldSpec {
-    let repr = Repr::of(types, ty);
+fn field(types: &mut Interner, name: &str, ty: TypeId, optional: bool) -> FieldSpec {
+    let repr = Repr::held(types, ty);
     let absence = match (optional, &repr) {
         (false, _) => Absence::Never,
         (true, Repr::Pointer) if !types.members(ty).contains(&well_known::UNDEFINED) => Absence::Undefined,

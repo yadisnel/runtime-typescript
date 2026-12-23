@@ -89,17 +89,20 @@ impl<'p> Lower<'_, 'p> {
     /// generator, and it holds every value of the function.
     fn frame(&mut self) {
         let info = &self.model.functions[self.id];
-        if !info.is_async && !info.is_generator {
+        if info.is_generator {
+            return self.generator_frame();
+        }
+        if !info.is_async {
             return;
         }
         let result = self.label(Label::Return);
-        let frame = if info.is_generator { result } else { self.label(Label::Task) };
+        let frame = self.label(Label::Task);
         let state = self.site(info.node, AllocationKind::State);
         self.push(Op::Hold(state, frame));
         // What settles the promise is in its value, so the promise may live longer than the state.
-        let given = if info.is_generator { state } else { self.site(info.node, AllocationKind::Promise) };
+        let given = self.site(info.node, AllocationKind::Promise);
         self.push(Op::Flow(given, result));
-        if info.is_async && self.model.program.thenables.is_some() {
+        if self.model.program.thenables.is_some() {
             // An object with a `then` that the function returns settles the promise when it is settled.
             self.push(Op::Raise(given, Level::Core, Reason::Native, true));
         }
@@ -351,7 +354,11 @@ impl<'p> Lower<'_, 'p> {
                 self.stmt(&looping.body);
             }
             Stmt::ForOf(looping) => {
-                let element = source.map(|source| self.iterated(source, self.type_of(&looping.right)));
+                let element = if looping.is_await {
+                    self.awaited_element(source)
+                } else {
+                    source.map(|source| self.iterated(source, self.type_of(&looping.right)))
+                };
                 self.head(&looping.left, element);
                 self.stmt(&looping.body);
             }
@@ -478,6 +485,9 @@ impl<'p> Lower<'_, 'p> {
 
     fn returned(&mut self, expr: &'p Expr) {
         let info = &self.model.functions[self.id];
+        if info.is_generator {
+            return self.returned_by_generator(expr);
+        }
         let around = self.thrown;
         if info.is_async {
             // The promise of the function follows the one it returns, so no `catch` around gets the error of that one.
@@ -490,7 +500,7 @@ impl<'p> Lower<'_, 'p> {
         self.thrown = around;
         let Some(value) = value else { return };
         let result = self.label(Label::Return);
-        if info.is_async || info.is_generator {
+        if info.is_async {
             self.push(Op::Store { value, object: result });
         } else {
             self.push(Op::Flow(value, result));
@@ -760,18 +770,6 @@ impl<'p> Lower<'_, 'p> {
             self.push(Op::Flow(self.global, self.thrown));
         }
         into
-    }
-
-    fn yielded(&mut self, e: &'p rtc_swc::ast::YieldExpr) -> Var {
-        let generator = self.label(Label::Return);
-        if let Some(arg) = &e.arg {
-            let ty = self.type_of(arg);
-            let value = self.expr(arg);
-            let value = value.map(|v| if e.delegate { self.iterated(v, ty) } else { v });
-            self.push_store(value, generator);
-        }
-        // What the caller sends with `next` is held by the generator object too.
-        self.load(generator)
     }
 
     fn member(&mut self, member: &'p rtc_swc::ast::MemberExpr) -> Option<Var> {

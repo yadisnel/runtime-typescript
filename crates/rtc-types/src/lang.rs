@@ -18,6 +18,7 @@ use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
 use crate::lang_classes::{Classes, is_of_intl, name_in_intl};
 use crate::lang_constants::constants;
+use crate::lang_generators::{self, GENERATOR};
 use crate::lang_iterables::{self, ITERABLE};
 use crate::lang_receivers::{elements_of_arrays, receiver};
 use crate::lang_thenables;
@@ -33,7 +34,7 @@ const GLOBAL: &str = "globalThis";
 pub(crate) const INTL: &str = "Intl";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 26] = [
+const MODULES: [(&str, &str, Option<&str>); 27] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/array_async.ts", include_str!("../../../std/lang/array_async.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
@@ -46,6 +47,7 @@ const MODULES: [(&str, &str, Option<&str>); 26] = [
     ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
     ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
     ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), Some(ITERABLE)),
+    ("rt:lang/generator.ts", include_str!("../../../std/lang/generator.ts"), Some(GENERATOR)),
     ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
     ("rt:lang/weak.ts", include_str!("../../../std/lang/weak.ts"), None),
     ("rt:lang/array_buffer.ts", include_str!("../../../std/lang/array_buffer.ts"), None),
@@ -116,6 +118,7 @@ pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
         member_names().iter().any(|name| file.text.contains(name.as_str()))
             || lang_thenables::is_written(file.text)
             || lang_iterables::is_written(file.text)
+            || lang_generators::is_written(file.text)
     });
     let modules = MODULES.iter().filter(|_| is_used);
     modules.map(|(name, text, _)| File { name, text }).collect()
@@ -163,7 +166,7 @@ pub(crate) fn imports(first: usize) -> HashMap<String, usize> {
 /// A member: its function, and what each type parameter takes when a call does not say it.
 pub(crate) struct Member {
     symbol: SymbolId,
-    ty: TypeId,
+    pub(crate) ty: TypeId,
     pub(crate) file: usize,
     parameters: Vec<Parameter>,
     /// The native function it only calls, with its own parameters.
@@ -189,7 +192,7 @@ pub(crate) struct Parameter {
 #[derive(Default)]
 pub(crate) struct Members {
     pub(crate) of_values: HashMap<(&'static str, String), Member>,
-    of_global: HashMap<(&'static str, String), Member>,
+    pub(crate) of_global: HashMap<(&'static str, String), Member>,
     constants: HashMap<(&'static str, String), f64>,
 }
 
@@ -204,7 +207,10 @@ pub(crate) fn link(program: &mut Program) {
     for module in &mut modules {
         let (file, lists) = (module.file, Lists::default());
         let mut calls = Calls { program, members: &members, classes: &classes, file, used: Vec::new(), lists };
-        change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
+        change_expressions(&mut module.ast, &mut |expr| {
+            calls.change(expr);
+            calls.delegate(expr);
+        });
         // What is still a member of a global is a value, not what a call calls.
         change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
         let used = calls.used.into_iter().filter(|file| *file != module.file);
@@ -214,6 +220,7 @@ pub(crate) fn link(program: &mut Program) {
         module.imports.dedup();
     }
     lang_thenables::join(program, &mut modules);
+    lang_generators::join(program, &mut modules);
     program.set_modules(modules);
 }
 
@@ -319,7 +326,7 @@ pub(crate) struct Calls<'p> {
 }
 
 impl Calls<'_> {
-    fn change(&mut self, expr: &mut Expr) {
+    pub(crate) fn change(&mut self, expr: &mut Expr) {
         let given = self.program.type_of(self.file, expr);
         if let Some(change) = self.of_intl(expr, given) {
             *expr = change;
