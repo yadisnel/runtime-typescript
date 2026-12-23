@@ -2,8 +2,9 @@
 //! some calls give, and the programs of `crates/rtc-tests/lower` and `crates/rtc-tests/std`, which give what they give
 //! in Node, and those of `crates/rtc-tests/overflow`, lowered for each build. Each file runs in a process of its own,
 //! this same executable with its path, on the architecture of the machine; both architectures compile it. The programs of
-//! `aborts` end the process, with the message their first line says. `// @tz: <zone>` in the first line is the time zone
-//! of the process, which is UTC in the others.
+//! `aborts` end the process, with the message their first line says, and those of `stacks` give stacks in the form of
+//! 005 `contracts/stack-format.md`. `// @tz: <zone>` in the first line is the time zone of the process, which is UTC in
+//! the others.
 
 mod cases;
 mod programs;
@@ -92,7 +93,8 @@ fn main() {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let all = files(&root.join("tests/insts"), "ir").into_iter();
-    let folders = ["../rtc-tests/lower", "../rtc-tests/std", "../rtc-tests/overflow", "tests/insts/aborts"];
+    let folders =
+        ["../rtc-tests/lower", "../rtc-tests/std", "../rtc-tests/overflow", "tests/insts/aborts", "tests/insts/stacks"];
     let programs = folders.map(|folder| files(&root.join(folder), "ts"));
     let builds = |path: PathBuf| {
         let release = programs::has_two_builds(&path).then(|| (path.clone(), RELEASE));

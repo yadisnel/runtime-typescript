@@ -1,7 +1,7 @@
 //! An interpreter of the IR for the tests: it runs what the lowering gives, so a program is checked by its result and
 //! not only by its text.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
@@ -61,6 +61,7 @@ pub struct Machine<'p> {
     program: &'p Program,
     globals: RefCell<HashMap<String, Data>>,
     microtasks: RefCell<VecDeque<(String, Data)>>,
+    stack_limit: Cell<i64>,
     /// The elements that each array lost when its length was cut, which stay in its buffer.
     cut: RefCell<HashMap<*const RefCell<Vec<Data>>, Vec<Data>>>,
 }
@@ -74,6 +75,7 @@ impl<'p> Machine<'p> {
             program,
             globals: RefCell::default(),
             microtasks: RefCell::default(),
+            stack_limit: Cell::new(32),
             cut: RefCell::default(),
         }
     }
@@ -706,6 +708,18 @@ impl Frame<'_, '_> {
                 _ => false,
             })),
             // Nothing of these programs writes into a frozen object.
+            "rt_error_stack_limit" => Data::Int(self.machine.stack_limit.get()),
+            "rt_error_set_stack_limit" => {
+                self.machine.stack_limit.set(self.int(args[0]));
+                Data::Unit
+            }
+            // The first line: there are no frames here.
+            "rt_error_stack" => {
+                let Data::Object(error) = self.get(args[0]) else { panic!("{} is not an error", args[0]) };
+                let fields = error.fields.borrow();
+                let [name, message] = ["name", "message"].map(|field| text_in(&fields[field]));
+                Data::Text(if message.is_empty() { name } else { format!("{name}: {message}") })
+            }
             "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
             "rt_null_assertion_fail" => return Err(failure(function, String::new())),
             other => panic!("{other}"),
