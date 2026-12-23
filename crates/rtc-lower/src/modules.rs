@@ -237,9 +237,7 @@ impl ModuleCx<'_> {
         if function.cx.shared.model.waits_at_top(module.file) {
             function.wait_in(module.ast.span)?;
         }
-        for item in &module.ast.body {
-            function.item(item, module)?;
-        }
+        function.items(&module.ast.body, module)?;
         function.body.end(Op::Return(None));
         let done = function.finish(module.ast.span)?;
         self.out.functions.insert(position, done);
@@ -248,6 +246,17 @@ impl ModuleCx<'_> {
 }
 
 impl FunctionCx<'_, '_> {
+    /// The statements `items` of the module; what follows a `using` runs before it disposes of its value.
+    fn items(&mut self, items: &[ModuleItem], module: &ModuleIr) -> Lower<()> {
+        for (at, item) in items.iter().enumerate() {
+            if let ModuleItem::Stmt(Stmt::Decl(Decl::Using(using))) = item {
+                return self.using(using, &|f| f.items(&items[at + 1..], module));
+            }
+            self.item(item, module)?;
+        }
+        Ok(())
+    }
+
     fn item(&mut self, item: &ModuleItem, module: &ModuleIr) -> Lower<()> {
         match item {
             ModuleItem::Stmt(stmt) => self.stmt(stmt),

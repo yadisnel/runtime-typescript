@@ -107,12 +107,13 @@ fn linked_string_methods() -> [EntryPoint; 40] {
 }
 
 /// Those of errors and of what ends a program.
-fn linked_failures() -> [EntryPoint; 16] {
+fn linked_failures() -> [EntryPoint; 17] {
     linked!(
         rt_throw,
         rt_catch,
         rt_personality,
         rt_error_capture,
+        rt_error_suppress,
         rt_error_stack,
         rt_error_stack_limit,
         rt_error_set_stack_limit,
