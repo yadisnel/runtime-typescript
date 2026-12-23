@@ -152,8 +152,16 @@ impl Resolver<'_, '_> {
             Some(member) => {
                 let decision = self.member(id, file, member);
                 let methods = decision.target.functions();
-                targets.members.insert(Node::new(file, member.span), methods);
-                decision
+                targets.members.insert(Node::new(file, member.span), methods.clone());
+                let kinds = self.model.program.kinds_at(file, call.span());
+                if kinds.is_empty() {
+                    return decision;
+                }
+                let of_kinds =
+                    kinds.iter().filter_map(|kind| kind.symbol.and_then(|symbol| self.model.function_of(symbol)));
+                let why = if methods.is_empty() { Why::Library } else { Why::MaybeLibrary };
+                let functions: BTreeSet<FunctionId> = methods.into_iter().chain(of_kinds).collect();
+                Decision { target: Target::Mixed(functions.into_iter().collect()), why }
             }
             None => Decision { target: Target::Value, why: Why::Held },
         }

@@ -77,6 +77,7 @@ mod known_utilities;
 mod lang;
 mod lang_bases;
 mod lang_classes;
+pub mod lang_kinds;
 mod lang_receivers;
 mod late;
 mod late_returns;
@@ -85,6 +86,7 @@ mod lib_types;
 mod library;
 mod library_classes;
 mod links;
+pub mod lists;
 mod literal_accessors;
 mod literal_freshness;
 mod literal_indexes;
@@ -307,6 +309,7 @@ fn check_with_links(
     if let Some(text) = environment {
         checker.declare_environment(text);
     }
+    checker.record_value_types();
     check_modules(&mut checker, &modules);
     checker.report_deferred_reads();
     let errors = checker.declared.errors;

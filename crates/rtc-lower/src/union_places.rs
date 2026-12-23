@@ -5,7 +5,8 @@ use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::MemberExpr;
 use rtc_swc::common::Span;
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{TypeId, well_known};
+use rtc_types::lists::has_member;
 
 use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
@@ -21,6 +22,17 @@ pub(crate) enum Part {
     Named(String),
     /// The element at an index, a `number`.
     At(Value),
+}
+
+/// The type of the checker for a primitive with members that is held as `ty`.
+fn primitive(ty: &Type) -> Option<TypeId> {
+    match ty {
+        Type::Str => Some(well_known::STRING),
+        Type::F64 => Some(well_known::NUMBER),
+        Type::I1 => Some(well_known::BOOLEAN),
+        Type::BigInt => Some(well_known::BIGINT),
+        _ => None,
+    }
 }
 
 impl FunctionCx<'_, '_> {
@@ -43,7 +55,8 @@ impl FunctionCx<'_, '_> {
             let Part::Named(name) = part else { return self.fail(span, "a member whose name is not known") };
             let mut objects = Vec::new();
             for receiver in receivers {
-                if self.cx.value_type(*receiver, span)? == Type::Ptr {
+                let ty = self.cx.value_type(*receiver, span)?;
+                if self.cx.members(&ty).contains(&Type::Ptr) {
                     objects.push(*receiver);
                 }
             }
@@ -77,13 +90,31 @@ impl FunctionCx<'_, '_> {
 
     /// The value of `part` in `value`, as a value of any of the types it has there.
     pub fn load_of_union(&mut self, value: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Value> {
-        self.each_way(value, span, |f, object| {
-            let place = f.place_in(object, receivers, part, span)?;
-            f.load(&place, span)
-        })
+        self.each_way(value, span, |f, object| f.load_in(object, receivers, part, span))
     }
 
-    /// Writes `value` at the place of the member.
+    /// The value of the member `name` of `value`, of one of the types `receivers`, however it is held.
+    pub fn read_member(&mut self, value: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Ptr => self.read_property(value, receivers, name, span),
+            Type::Union(_) => self.load_of_union(value, receivers, &Part::Named(name.to_owned()), span),
+            _ => self.load_in(value, receivers, &Part::Named(name.to_owned()), span),
+        }
+    }
+
+    /// The value of `part` in `object`, one of the ways to hold a value of the types `receivers`. A primitive lacks the
+    /// members that an interface says are optional.
+    fn load_in(&mut self, object: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Value> {
+        if let (Part::Named(name), Some(primitive)) = (part, primitive(&self.ty(object)))
+            && !has_member(&mut self.cx.shared.types.borrow_mut(), primitive, name)
+        {
+            return Ok(self.undefined());
+        }
+        let place = self.place_in(object, receivers, part, span)?;
+        self.load(&place, span)
+    }
+
+    /// Writes `value` at the place of the member. A primitive has no place to write, and throws.
     pub fn store_of_union(
         &mut self,
         (object, receivers, part): (Value, &[TypeId], &Part),
@@ -91,6 +122,10 @@ impl FunctionCx<'_, '_> {
         span: Span,
     ) -> Lower<()> {
         self.each_way(object, span, |f, object| {
+            if matches!(part, Part::Named(_)) && primitive(&f.ty(object)).is_some() {
+                f.never_fits(&Type::Ptr);
+                return Ok(f.undefined());
+            }
             let place = f.place_in(object, receivers, part, span)?;
             f.store_if_fits(&place, value, span)
         })?;

@@ -8,7 +8,7 @@ use rtc_swc::ast::{
     AssignPat, BindingIdent, Class, Expr, Ident, Lit, MemberExpr, MemberProp, Module, OptChainBase, Pat, PropName,
     Stmt, SuperProp,
 };
-use rtc_swc::common::Span;
+use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::{Program, SymbolId};
 
@@ -37,6 +37,12 @@ impl Node {
     #[must_use]
     pub fn new(file: usize, span: Span) -> Self {
         Self { file, lo: span.lo.0, hi: span.hi.0 }
+    }
+
+    /// Where the node is in its file.
+    #[must_use]
+    pub fn span(self) -> Span {
+        Span { lo: BytePos(self.lo), hi: BytePos(self.hi) }
     }
 }
 

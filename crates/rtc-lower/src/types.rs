@@ -127,8 +127,9 @@ impl ModuleCx<'_> {
                     // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
                     [] => self.unknown(),
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
-                    _ => self
-                        .naming_itself(id, span, |cx| Ok(cx.view_type(id, &properties, span)?.unwrap_or(Type::Ptr)))?,
+                    _ => self.naming_itself(id, span, |cx| {
+                        Ok(cx.view_type(id, &properties, span)?.unwrap_or_else(|| cx.object_type(id)))
+                    })?,
                 }
             }
             Checked::Class(_) => self.constructor_type(id, span)?,
@@ -144,6 +145,19 @@ impl ModuleCx<'_> {
                 return self.fail(span, format!("a value of type `{shown}`"));
             }
         })
+    }
+
+    /// The type of the values of the object type `id`: an object, or one of the primitives that have its members.
+    fn object_type(&mut self, id: TypeId) -> Type {
+        let taken = self.shared.lists.borrow_mut().primitives(&mut self.shared.types.borrow_mut(), id);
+        let held = taken.into_iter().map(|primitive| match primitive {
+            well_known::STRING => Type::Str,
+            well_known::BOOLEAN => Type::I1,
+            well_known::BIGINT => Type::BigInt,
+            _ => Type::F64,
+        });
+        let members: Vec<Type> = [Type::Ptr].into_iter().chain(held).collect();
+        self.union(&members)
     }
 
     /// The type of the class whose checker's type is `id`, as the function that makes its objects.

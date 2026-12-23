@@ -19,6 +19,7 @@ use crate::ir::{Program, SymbolId};
 use crate::lang_classes::Classes;
 use crate::lang_receivers::{elements_of_arrays, receiver};
 use crate::lib_types::ITERATOR;
+use crate::lists::Lists;
 
 /// The folder of the modules, which no file of a project can be in.
 const FOLDER: &str = "rt:lang/";
@@ -173,7 +174,8 @@ pub(crate) fn link(program: &mut Program) {
     let members = Members::of(program, &modules);
     let classes = Classes::of(program, &mut modules);
     for module in &mut modules {
-        let mut calls = Calls { program, members: &members, classes: &classes, file: module.file, used: Vec::new() };
+        let (file, lists) = (module.file, Lists::default());
+        let mut calls = Calls { program, members: &members, classes: &classes, file, used: Vec::new(), lists };
         change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
         // What is still a member of a global is a value, not what a call calls.
         change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
@@ -301,13 +303,15 @@ fn as_written(tagged: &TaggedTpl) -> Tpl {
     Tpl { span: tagged.span, exprs: tagged.tpl.exprs.clone(), quasis: tagged.tpl.quasis.iter().map(text).collect() }
 }
 
-struct Calls<'p> {
-    program: &'p mut Program,
+pub(crate) struct Calls<'p> {
+    pub(crate) program: &'p mut Program,
     members: &'p Members,
     classes: &'p Classes,
-    file: usize,
+    pub(crate) file: usize,
     /// The files of the functions called.
     used: Vec<usize>,
+    /// Which types take which, as far as a call asked for it.
+    pub(crate) lists: Lists,
 }
 
 impl Calls<'_> {
@@ -603,16 +607,16 @@ impl Calls<'_> {
     ) -> Option<(Ident, Option<ExprOrSpread>)> {
         let MemberProp::Ident(name) = &member.prop else { return None };
         let members = self.members;
-        let last = args.last().and_then(|arg| self.program.type_of(self.file, &arg.expr));
-        let last = last.map(|ty| self.program.types.expand(ty));
-        let takes_function = last
-            .is_some_and(|ty| matches!(self.program.types.get(ty), Type::Object { calls, .. } if !calls.is_empty()));
+        let takes_function = self.ends_in_function(args);
         let (group, global, elements) = if let Some(global) = self.global(&member.obj) {
             (&members.of_global, global, None)
         } else {
             let object = self.program.type_of(self.file, &member.obj)?;
             let object = self.program.stored_texts(object);
-            let (global, elements) = receiver(&mut self.program.types, object)?;
+            let Some((global, elements)) = receiver(&mut self.program.types, object) else {
+                self.note_kinds((&member.obj, &name.sym), args, (span, result));
+                return None;
+            };
             let arrays = elements_of_arrays(&mut self.program.types, object);
             self.program.set_receivers(self.file, span, arrays);
             (&members.of_values, global, Some(elements))
@@ -623,6 +627,28 @@ impl Calls<'_> {
         let object = elements.is_some().then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
         let elements = elements.unwrap_or_default();
         Some((self.name_of(found, Ident::from(name.clone()), (args, elements), (span, result)), object))
+    }
+
+    /// Whether the last of `args` is a function.
+    fn ends_in_function(&mut self, args: &[ExprOrSpread]) -> bool {
+        let last = args.last().and_then(|arg| self.program.type_of(self.file, &arg.expr));
+        let last = last.map(|ty| self.program.types.expand(ty));
+        last.is_some_and(|ty| matches!(self.program.types.get(ty), Type::Object { calls, .. } if !calls.is_empty()))
+    }
+
+    /// The function that the call at `span` with `args`, which gives a `result`, of the member `name` of a value of
+    /// `global` runs, with its type arguments; `elements` are those of the receiver.
+    pub(crate) fn of_kind(
+        &mut self,
+        (global, name): (&'static str, &str),
+        args: &[ExprOrSpread],
+        elements: Vec<TypeId>,
+        (span, result): (Span, Option<TypeId>),
+    ) -> Option<(SymbolId, Vec<TypeId>)> {
+        let members = self.members;
+        let found = find(&members.of_values, global, name, args, self.ends_in_function(args))?;
+        self.used.push(found.file);
+        Some((found.symbol, self.arguments_of(found, (args, elements), (span, result))))
     }
 
     /// The member `name$i`, for a first argument that is iterable and is no list: an array, a tuple or a string.
@@ -703,14 +729,7 @@ impl Calls<'_> {
         (args, elements): (&[ExprOrSpread], Vec<TypeId>),
         (span, result): (Span, Option<TypeId>),
     ) -> Ident {
-        let given = self.program.type_arguments_at(self.file, span).map(|given| given.arguments.clone());
-        let given: Vec<TypeId> = elements.into_iter().chain(given.into_iter().flatten()).collect();
-        let arguments = found.parameters.iter().enumerate().fold(Vec::new(), |mut all: Vec<TypeId>, (i, param)| {
-            let default = param.default.and_then(|default| all.get(default).copied());
-            let told = self.told(param, args, result).or(given.get(i).copied()).or(default);
-            all.push(told.or_else(|| self.type_of_arguments(args, param)).unwrap_or(well_known::UNKNOWN));
-            all
-        });
+        let arguments = self.arguments_of(found, (args, elements), (span, result));
         let names = found.parameters.iter().map(|param| param.name.clone()).collect();
         let is_plain = args.iter().all(|arg| arg.spread.is_none());
         let native = found.forwards.as_ref().filter(|native| is_plain && native.parameters == args.len());
@@ -722,6 +741,24 @@ impl Calls<'_> {
         self.program.set_call((self.file, span), &name, (symbol, ty), (names, arguments));
         self.used.push(file);
         name
+    }
+
+    /// The type arguments of `found` in the call at `span` with `args`, which gives a `result`; `elements` are those of
+    /// its receiver.
+    fn arguments_of(
+        &mut self,
+        found: &Member,
+        (args, elements): (&[ExprOrSpread], Vec<TypeId>),
+        (span, result): (Span, Option<TypeId>),
+    ) -> Vec<TypeId> {
+        let given = self.program.type_arguments_at(self.file, span).map(|given| given.arguments.clone());
+        let given: Vec<TypeId> = elements.into_iter().chain(given.into_iter().flatten()).collect();
+        found.parameters.iter().enumerate().fold(Vec::new(), |mut all: Vec<TypeId>, (i, param)| {
+            let default = param.default.and_then(|default| all.get(default).copied());
+            let told = self.told(param, args, result).or(given.get(i).copied()).or(default);
+            all.push(told.or_else(|| self.type_of_arguments(args, param)).unwrap_or(well_known::UNKNOWN));
+            all
+        })
     }
 
     /// What the type parameter `param` takes because of its name, in a call with `args` that gives a `result`.
