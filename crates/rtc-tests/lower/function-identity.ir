@@ -82,13 +82,6 @@ fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
 block0:
     return
 }
-module "rt:lang/globals.ts"
-file "rt:lang/globals.ts"
-
-fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
-block0:
-    return
-}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -198,6 +191,20 @@ block0:
     v0 = fconst.f64 32.0 span(9:36)
     store_global 0, v0 span(8:8)
     return span(5:1)
+}
+module "rt:lang/date.ts"
+file "rt:lang/date.ts"
+
+fn @"rt:lang/date.ts#@init"() -> void span("rt:lang/date.ts":6:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
 }
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"

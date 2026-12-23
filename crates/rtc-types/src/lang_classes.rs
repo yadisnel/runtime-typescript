@@ -4,15 +4,16 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::Ident;
+use rtc_swc::ast::{Expr, Ident};
 
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Property, Type, TypeId, well_known};
 use crate::ir::{ModuleIr, Program, SymbolId};
 
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 7] = [
+const CLASSES: [(&str, &str, &str); 8] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
+    ("Date", "Date", "rt:lang/date.ts"),
     ("IteratorObject", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayIterator", "Iterator", "rt:lang/iterator.ts"),
     ("MapIterator", "Iterator", "rt:lang/iterator.ts"),
@@ -53,6 +54,13 @@ impl Classes {
         Self(out)
     }
 
+    /// The static members of the class that `expr`, a global that nothing in the module of `file` declares, names.
+    pub(crate) fn statics_of(&self, program: &Program, file: usize, expr: &Expr) -> Option<Vec<Property>> {
+        let Expr::Ident(name) = expr else { return None };
+        let (_, value, _) = self.0.get(&*name.sym).filter(|_| program.symbol_of(file, name).is_none())?;
+        program.classes.iter().find(|class| class.value == *value).map(|class| class.statics.clone())
+    }
+
     /// Makes `name`, a global that nothing in the module of `file` declares, the class with that name, and gives the
     /// file of the class.
     pub(crate) fn read(&self, program: &mut Program, file: usize, name: &Ident) -> Option<usize> {
@@ -67,7 +75,10 @@ impl crate::intern::Interner {
     /// first type arguments of the interface, and what an iterator of the library has for those that the interface lacks:
     /// `undefined` as the type of its last value and `unknown` as that of what it is sent.
     fn rename_as(&mut self, interface: u32, instance: TypeId) {
-        let class = self.generic_with_body(instance);
+        let class = self.generic_with_body(instance).filter(|class| !self.generic_params(*class).is_empty());
+        if self.generic_params(interface).is_empty() {
+            self.close_body(interface);
+        }
         let body = class.map_or(instance, |class| {
             let count = self.generic_params(class).len();
             let params: Vec<u32> = self.generic_params(interface).into_iter().take(count).collect();

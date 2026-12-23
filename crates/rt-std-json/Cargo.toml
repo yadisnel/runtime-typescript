@@ -12,7 +12,7 @@ publish.workspace = true
 io = false
 
 [dependencies]
-rt-abi = { path = "../rt-abi" }
+rt-jsnum = { path = "../rt-jsnum" }
 
 [dev-dependencies]
 rt-json-core = { path = "../rt-json-core" }

@@ -175,7 +175,8 @@ pub fn register_table(table: &'static [u32]);
 ```
 
 Registers the types of `.rt_types` (012 `contracts/program-object.md`): the number of types and, for each one, its id, its
-size, the number of its pointers and their offsets.
+size, the number of its pointers and their offsets, and the places of the elements of a list. `TypeInfo::places` gives those
+of a type.
 
 ### `Roots::program`
 

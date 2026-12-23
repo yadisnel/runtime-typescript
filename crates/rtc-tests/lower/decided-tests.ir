@@ -12,13 +12,6 @@ fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
 block0:
     return
 }
-module "rt:lang/globals.ts"
-file "rt:lang/globals.ts"
-
-fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
-block0:
-    return
-}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -151,6 +144,20 @@ block0:
     v0 = fconst.f64 32.0 span(9:36)
     store_global 0, v0 span(8:8)
     return span(5:1)
+}
+module "rt:lang/date.ts"
+file "rt:lang/date.ts"
+
+fn @"rt:lang/date.ts#@init"() -> void span("rt:lang/date.ts":6:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
 }
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
@@ -400,7 +407,7 @@ block10:
     v25 = union_payload v1, 0 span(254:60)
     jump block11(v25) span(254:28)
 block11(v26: str):
-    v27 = iconst.i8 0 span(254:10)
+    v27 = iconst.i8 1 span(254:10)
     v28 = call_runtime rt_string_join(v12, v26, v27)
     return v28 span(254:3)
 }
@@ -453,7 +460,7 @@ block10:
     v22 = union_payload v1, 0 span(254:60)
     jump block11(v22) span(254:28)
 block11(v23: str):
-    v24 = iconst.i8 0 span(254:10)
+    v24 = iconst.i8 1 span(254:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
     return v25 span(254:3)
 }
@@ -656,13 +663,13 @@ block0:
 block1:
     unreachable span(14:35)
 block2:
-    v2 = alloc_heap struct<0> span(14:43)
+    v2 = alloc_arena struct<0> span(14:43)
     v3 = undefined
     v4 = make_union 0, 1, v3
-    store_field.barrier v2, 2, v4
+    store_field v2, 2, v4
     v5 = undefined
     v6 = make_union 1, 1, v5
-    store_field.barrier v2, 3, v6
+    store_field v2, 3, v6
     v7 = strconst "made" span(14:53)
     v8 = undefined span(14:43)
     v9 = make_union 1, 0, v7
@@ -682,13 +689,13 @@ block0:
 block1:
     unreachable span(14:35)
 block2:
-    v2 = alloc_heap struct<0> span(14:43)
+    v2 = alloc_arena struct<0> span(14:43)
     v3 = undefined
     v4 = make_union 0, 1, v3
-    store_field.barrier v2, 2, v4
+    store_field v2, 2, v4
     v5 = undefined
     v6 = make_union 1, 1, v5
-    store_field.barrier v2, 3, v6
+    store_field v2, 3, v6
     v7 = strconst "made" span(14:53)
     v8 = undefined span(14:43)
     v9 = make_union 1, 0, v7
@@ -708,13 +715,13 @@ block0:
 block1:
     jump block3(v0)
 block2:
-    v2 = alloc_heap struct<0> span(14:43)
+    v2 = alloc_arena struct<0> span(14:43)
     v3 = undefined
     v4 = make_union 0, 1, v3
-    store_field.barrier v2, 2, v4
+    store_field v2, 2, v4
     v5 = undefined
     v6 = make_union 1, 1, v5
-    store_field.barrier v2, 3, v6
+    store_field v2, 3, v6
     v7 = strconst "made" span(14:53)
     v8 = undefined span(14:43)
     v9 = make_union 1, 0, v7
@@ -748,7 +755,7 @@ block3(v7: ptr):
 
 fn @main.ts#wrapped(v0: union<0>) -> str span(main.ts:36:1) {
     local cause v0
-    local error v18
+    local error v30
 block0:
     v1 = alloc_stack struct<5> span(37:17)
     v2 = undefined
@@ -765,36 +772,65 @@ block0:
 block1:
     v10 = alloc_stack struct<6> span(37:62)
     v11 = cast.ptr v10
-    jump block3(v11) span(37:40)
+    v12 = make_union 2, 4, v11 span(37:40)
+    jump block3(v12)
 block2:
-    v12 = alloc_stack struct<7> span(37:67)
-    v13 = union_payload v0, 0 span(37:69)
-    store_field v12, 0, v13 span(37:67)
-    v14 = cast.ptr v12
-    jump block3(v14) span(37:40)
-block3(v15: ptr):
-    v16 = make_union 1, 0, v6 span(37:17)
-    v17 = make_union 0, 0, v15
-    call @"rt:errors.ts#TypeError.@constructor"(v1, v16, v17)
-    v18 = cast.ptr v1
-    v19 = cast.struct<0> v18 span(38:10)
-    v20 = load_field v19, 2
-    v21 = union_tag v20
-    v22 = iconst.i32 1
-    v23 = icmp.eq v21, v22
-    branch v23, block4, block5
+    v13 = alloc_stack struct<7> span(37:67)
+    v14 = union_payload v0, 0 span(37:69)
+    store_field v13, 0, v14 span(37:67)
+    v15 = cast.ptr v13
+    v16 = make_union 2, 4, v15 span(37:40)
+    jump block3(v16)
+block3(v17: union<2>):
+    v18 = make_union 1, 0, v6 span(37:17)
+    v19 = union_tag v17
+    switch v19, block11 [0: block4, 1: block5, 2: block6, 3: block7, 4: block8, 5: block9, 6: block10]
 block4:
-    v24 = strconst "no cause" span(38:38)
-    jump block6(v24) span(38:10)
+    v20 = union_payload v17, 0
+    unreachable
 block5:
-    v25 = cast.struct<0> v18 span(38:51)
-    v26 = load_field v25, 2
-    v27 = union_payload v26, 0
-    v28 = cast.struct<0> v27
-    v29 = load_field v28, 1
-    jump block6(v29) span(38:10)
-block6(v30: str):
-    return v30 span(38:3)
+    v21 = union_payload v17, 1
+    unreachable
+block6:
+    v22 = union_payload v17, 2
+    unreachable
+block7:
+    v23 = union_payload v17, 3
+    unreachable
+block8:
+    v24 = union_payload v17, 4
+    v25 = make_union 0, 0, v24
+    jump block12(v25)
+block9:
+    v26 = union_payload v17, 5
+    unreachable
+block10:
+    unreachable
+block11:
+    v27 = undefined
+    v28 = make_union 0, 1, v27
+    jump block12(v28)
+block12(v29: union<0>):
+    call @"rt:errors.ts#TypeError.@constructor"(v1, v18, v29)
+    v30 = cast.ptr v1
+    v31 = cast.struct<0> v30 span(38:10)
+    v32 = load_field v31, 2
+    v33 = union_tag v32
+    v34 = iconst.i32 1
+    v35 = icmp.eq v33, v34
+    branch v35, block13, block14
+block13:
+    v36 = strconst "no cause" span(38:38)
+    jump block15(v36) span(38:10)
+block14:
+    v37 = cast.struct<0> v30 span(38:51)
+    v38 = load_field v37, 2
+    v39 = union_payload v38, 0
+    v40 = cast.struct<0> v39
+    v41 = load_field v40, 1
+    jump block15(v41) span(38:10)
+block15(v42: str):
+    return v42 span(38:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:41:8) {
@@ -851,13 +887,13 @@ block0:
     v32 = bigconst 2 span(43:44)
     v33 = call @"main.ts#causeOf<bigint>"(v32) span(43:36)
     array_push v29, v33 span(43:18)
-    v34 = alloc_heap struct<1> span(43:57)
+    v34 = alloc_arena struct<1> span(43:57)
     v35 = undefined
     v36 = make_union 0, 1, v35
-    store_field.barrier v34, 2, v36
+    store_field v34, 2, v36
     v37 = undefined
     v38 = make_union 1, 1, v37
-    store_field.barrier v34, 3, v38
+    store_field v34, 3, v38
     v39 = strconst "own" span(43:69)
     v40 = undefined span(43:57)
     v41 = make_union 1, 0, v39
@@ -886,13 +922,13 @@ block0:
     v59 = make_union 0, 1, v58
     v60 = call @main.ts#wrapped(v59)
     array_push v51, v60 span(44:17)
-    v61 = alloc_heap struct<0> span(44:67)
+    v61 = alloc_arena struct<0> span(44:67)
     v62 = undefined
     v63 = make_union 0, 1, v62
-    store_field.barrier v61, 2, v63
+    store_field v61, 2, v63
     v64 = undefined
     v65 = make_union 1, 1, v64
-    store_field.barrier v61, 3, v65
+    store_field v61, 3, v65
     v66 = strconst "inner" span(44:77)
     v67 = undefined span(44:67)
     v68 = make_union 1, 0, v66
@@ -936,7 +972,7 @@ block6(v89: ptr):
     switch v91, block22 [0: block15, 1: block16, 2: block17, 3: block18, 4: block19, 5: block20, 6: block21]
 block7(v92: f64):
     v93 = iconst.i32 10 span(48:18)
-    v94 = iconst.i8 0
+    v94 = iconst.i8 1
     v95 = call_runtime rt_number_to_string(v92, v93, v94) unwind block6
     array_push.barrier v51, v95 span(48:7)
     v96 = array_len v51
@@ -960,15 +996,15 @@ block12:
     v103 = cast.struct<1> v102
     v104 = load_field v103, 1
     v105 = strconst " " span(50:45)
-    v106 = iconst.i8 0
+    v106 = iconst.i8 1
     v107 = call_runtime rt_string_concat(v104, v105, v106)
     v108 = union_payload v90, 4 span(50:65)
     v109 = cast.struct<1> v108
     v110 = load_field v109, 5
     v111 = iconst.i32 10 span(50:45)
-    v112 = iconst.i8 0
+    v112 = iconst.i8 1
     v113 = call_runtime rt_number_to_string(v110, v111, v112)
-    v114 = iconst.i8 0
+    v114 = iconst.i8 1
     v115 = call_runtime rt_string_concat(v107, v113, v114)
     jump block14(v115) span(50:18)
 block13:

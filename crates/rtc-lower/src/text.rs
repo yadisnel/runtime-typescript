@@ -5,12 +5,14 @@
 use rtc_analysis::escape::Region;
 use rtc_ir::inst::{ConvertOp, IntCond, IntOp, Overflow};
 use rtc_ir::{Op, Signature, Type, Value};
+use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
+use crate::integers::is_number;
 use crate::ssa::index;
 
 /// The radix numbers are written in.
@@ -21,11 +23,18 @@ const FUNCTION_TEXT: &str = "function () { [native code] }";
 pub(crate) const TUPLE: &str = "@tuple.";
 
 impl FunctionCx<'_, '_> {
+    /// The text of `expr`, the argument of the call of `textOf` at `span`.
+    pub fn text_of_expr(&mut self, expr: &Expr, span: Span) -> Lower<Value> {
+        let types = self.cx.given(span);
+        let value = self.expr(expr)?;
+        let region = self.string_region(span)?;
+        self.text_of(value, &types, region, span)
+    }
+
     /// The text of `value`, of one of the types `types` when it is an object. A string made for it goes in `region`.
     pub fn text_of(&mut self, value: Value, types: &[TypeId], region: i64, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::Str => Ok(value),
-            Type::I8 | Type::I32 | Type::I64 => Ok(self.text_of_native(value, types, region)),
             Type::F32 => {
                 let number = self.as_float(value);
                 self.text_of(number, types, region, span)
@@ -34,6 +43,7 @@ impl FunctionCx<'_, '_> {
                 let (radix, region) = (self.int(Type::I32, DECIMAL), self.int(Type::I8, region));
                 Ok(self.call_runtime("rt_number_to_string", vec![value, radix, region]))
             }
+            ty if is_number(&ty) => Ok(self.text_of_native(value, region)),
             Type::I1 => {
                 let (join, out) = self.join(Type::Str);
                 let (yes, no) = (self.body.block(), self.body.block());

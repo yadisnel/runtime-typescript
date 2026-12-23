@@ -1,7 +1,7 @@
 //! The instructions on objects, arrays and module bindings (012 FR-001), with the layouts of 010.
 
 use rtc_analysis::repr::Repr;
-use rtc_codegen_common::data::immortal_header;
+use rtc_codegen_common::data::frame_header;
 use rtc_codegen_common::layout::{ARRAY_OF_STRINGS, BuiltInLayout, Part, Pointer, ValueLayout, WORD, holds_pointer};
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
@@ -221,7 +221,7 @@ impl FunctionCx<'_, '_> {
     fn stack_object(&mut self, id: ir::Value, size: u32) -> ir::Value {
         let object = self.slot(size);
         let id = self.b.ins().uextend(types::I64, id);
-        let header = self.b.ins().bor_imm_s(id, immortal_header().cast_signed());
+        let header = self.b.ins().bor_imm_s(id, frame_header().cast_signed());
         self.b.ins().store(MemFlagsData::trusted(), header, object, 0);
         let zero = self.int(types::I64, 0);
         for at in (WORD..size).step_by(WORD as usize) {
