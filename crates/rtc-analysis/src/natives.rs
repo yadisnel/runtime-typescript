@@ -211,8 +211,8 @@ fn core_function(name: &str) -> Native {
     match name {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
-        // core.
-        "rejectPromise" | "detached" | "adoptPromise" | "forward" => {
+        // core. The functions of keys call methods of the program, which may keep their object.
+        "rejectPromise" | "detached" | "adoptPromise" | "forward" | "keyHash" | "isSameKey" | "naturalOrder" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
         }
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
@@ -238,22 +238,32 @@ fn core_function(name: &str) -> Native {
     }
 }
 
+/// The functions of `std/num/native.ts` that are no function of the runtime.
+const NUMBER_OPERATIONS: &str = "\
+addOrNull addWrapping bigintLow bytesReversed fitting greatestOf leastOf mulOrNull mulWrapping nearest onesOf quotientOf \
+remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
+
 /// The same for a function that only reads its arguments.
 fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
         "dateOffset" | "dateParse" | "intlCompare" => Returned::Scalar,
-        "dateZoneName" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => Returned::String,
+        _ if NUMBER_OPERATIONS.split_whitespace().any(|operation| operation == name) => Returned::Scalar,
+        "dateZoneName" | "decimalToString" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => {
+            Returned::String
+        }
+        _ if name.starts_with("decimal") => Returned::Scalar,
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         _ if name.starts_with("bigint") => Returned::Fresh,
         "bytesNew" | "bytesGetBigint" => Returned::Fresh,
         "bytesToBase64" | "bytesToHex" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "integer" | "lengthOf" | "listedLength" | "textClass" | "textIsWord" | "textWidth" | "wholeOf"
-        | "pointOf" | "numberOf" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber"
-        | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed"
-        | "stringLastIndexOf" | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
+        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass"
+        | "textIsWord" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue"
+        | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith"
+        | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith"
+        | "regexTest" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"

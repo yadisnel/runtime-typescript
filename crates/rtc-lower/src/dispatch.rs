@@ -15,6 +15,7 @@ use crate::class_env::ClassRef;
 use crate::classes::{Callable, Member};
 use crate::context::{FunctionCx, Lower};
 use crate::instances::ClassKey;
+use crate::integers::is_number;
 use crate::iterators::ITERATOR;
 use crate::ssa::index;
 use crate::statics::uses_this;
@@ -165,7 +166,8 @@ impl FunctionCx<'_, '_> {
     /// Whether an object of the class `key` cannot be the one this call is of. Its method gives no promise where one is
     /// asked for, or would call one of `values` with what that function never takes. Or it takes one of `values`, or
     /// gives a `result`, as an array or an `Iterable` whose elements are held in another way: `number[]` where the type
-    /// of the object says `(number | undefined)[]`. Neither can be read as the other.
+    /// of the object says `(number | undefined)[]`. Neither can be read as the other. The same goes for an object of a
+    /// class with other type arguments, whose method takes other numbers, other objects or functions of them.
     fn moves_other_list(
         &mut self,
         (key, member): (ClassKey, Member<'_>),
@@ -177,6 +179,12 @@ impl FunctionCx<'_, '_> {
         let is_other = |from: &Type, to: &Type| {
             (matches!(from, Type::Array(_)) || self.cx.out.is_iterable(from)) && !self.cx.fits(from, to)
         };
+        let is_apart = |from: &Type, to: &Type| {
+            let is_told = |member: &Type| matches!(member, Type::Struct(_) | Type::Closure(_)) || is_number(member);
+            let members = self.cx.members(from);
+            !members.is_empty() && members.iter().all(|member| is_told(member) && !self.cx.fits(member, to))
+        };
+        let is_other = |from: &Type, to: &Type| is_other(from, to) || is_apart(from, to);
         // Nor is what is not a promise ever one.
         if matches!(result, Type::Promise(_)) && !self.cx.members(&method.signature.ret).iter().any(may_be_promise) {
             return Ok(true);

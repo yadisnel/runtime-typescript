@@ -14,7 +14,7 @@ use crate::check_decl::Hoisted;
 type DeclKey = (usize, BytePos);
 
 /// The enums declared more than once in a list.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct EnumMerges {
     /// The declarations of each such enum, in order, by its first one.
     groups: HashMap<DeclKey, Vec<TsEnumDecl>>,

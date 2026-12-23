@@ -14,8 +14,15 @@ fn read(path: &str) -> String {
 
 /// The headings of the contract that name a function.
 fn contract() -> BTreeSet<String> {
-    let files =
-        ["api-rt-abi.md", "api-rt-abi-symbols.md", "api-rt-abi-text.md", "api-rt-abi-turns.md", "api-weak-cells.md"];
+    let files = [
+        "api-rt-abi.md",
+        "api-rt-abi-hashes.md",
+        "api-rt-abi-decimal.md",
+        "api-rt-abi-symbols.md",
+        "api-rt-abi-text.md",
+        "api-rt-abi-turns.md",
+        "api-weak-cells.md",
+    ];
     let text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
@@ -153,7 +160,7 @@ fn linked_failures() -> [EntryPoint; 17] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 35] {
+fn linked_functions() -> [EntryPoint; 36] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -173,6 +180,7 @@ fn linked_functions() -> [EntryPoint; 35] {
         rt_bigint_compare_number,
         rt_bigint_from_number,
         rt_bigint_from_string,
+        rt_bigint_low,
         rt_bigint_to_number,
         rt_value_is_array,
         rt_object_freeze,
@@ -260,15 +268,31 @@ fn linked_regexes() -> [EntryPoint; 6] {
     linked!(rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test)
 }
 
-fn linked_keys() -> [EntryPoint; 7] {
+fn linked_hashes() -> [EntryPoint; 6] {
+    linked!(rt_bigint_hash, rt_hash_join, rt_integer_hash, rt_number_hash, rt_object_hash, rt_string_hash)
+}
+
+fn linked_symbols() -> [EntryPoint; 3] {
+    linked!(rt_symbol_convert_fail, rt_symbol_known, rt_symbol_new)
+}
+
+fn linked_decimals() -> [EntryPoint; 15] {
     linked!(
-        rt_bigint_hash,
-        rt_number_hash,
-        rt_object_hash,
-        rt_string_hash,
-        rt_symbol_convert_fail,
-        rt_symbol_known,
-        rt_symbol_new
+        rt_decimal_add,
+        rt_decimal_compare,
+        rt_decimal_divide,
+        rt_decimal_from_long,
+        rt_decimal_from_number,
+        rt_decimal_multiply,
+        rt_decimal_negate,
+        rt_decimal_parse,
+        rt_decimal_remainder,
+        rt_decimal_round,
+        rt_decimal_scale,
+        rt_decimal_to_long,
+        rt_decimal_to_number,
+        rt_decimal_to_string,
+        rt_decimal_with_scale
     )
 }
 
@@ -287,7 +311,15 @@ fn compiled_code_links_with_each_name() {
         &linked_bytes(),
     ]
     .concat();
-    let groups = [&linked_functions()[..], &linked_failures(), &linked_keys(), &linked_regexes(), &linked_cells()];
+    let groups = [
+        &linked_functions()[..],
+        &linked_failures(),
+        &linked_hashes(),
+        &linked_symbols(),
+        &linked_regexes(),
+        &linked_cells(),
+        &linked_decimals(),
+    ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();

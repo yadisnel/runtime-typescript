@@ -33,7 +33,7 @@ const GLOBAL: &str = "globalThis";
 pub(crate) const INTL: &str = "Intl";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 22] = [
+const MODULES: [(&str, &str, Option<&str>); 23] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/array_async.ts", include_str!("../../../std/lang/array_async.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
@@ -41,6 +41,7 @@ const MODULES: [(&str, &str, Option<&str>); 22] = [
     ("rt:lang/number.ts", include_str!("../../../std/lang/number.ts"), Some("Number")),
     ("rt:lang/bigint.ts", include_str!("../../../std/lang/bigint.ts"), Some("BigInt")),
     ("rt:lang/symbol.ts", include_str!("../../../std/lang/symbol.ts"), Some("Symbol")),
+    ("rt:lang/symbol_registry.ts", include_str!("../../../std/lang/symbol_registry.ts"), Some("Symbol")),
     ("rt:lang/boolean.ts", include_str!("../../../std/lang/boolean.ts"), Some("Boolean")),
     ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
     ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
@@ -194,6 +195,7 @@ pub(crate) struct Members {
 pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
     crate::enum_objects::change(program, &mut modules);
+    crate::function_properties::change(program, &mut modules);
     let members = Members::of(program, &modules);
     let classes = Classes::of(program, &mut modules);
     for module in &mut modules {

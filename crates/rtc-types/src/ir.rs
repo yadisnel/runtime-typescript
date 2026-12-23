@@ -165,7 +165,7 @@ struct NodeKey {
 }
 
 /// What the checker records while it checks.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Tables {
     expr_types: HashMap<NodeKey, TypeId>,
     references: HashMap<(usize, Span), SymbolId>,
@@ -195,7 +195,7 @@ pub(crate) struct Tables {
 }
 
 /// An entry of [`Tables`] before a declaration checked out of its turn replaced it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum Replaced {
     Expression(NodeKey, TypeId),
     Reference((usize, Span), SymbolId),
@@ -387,6 +387,8 @@ pub struct Program {
     pub template_texts: Option<TypeId>,
     /// The enums.
     pub enums: Vec<crate::enum_objects::EnumIr>,
+    /// The properties that the program gives to its functions.
+    pub(crate) function_properties: Vec<crate::function_properties::FunctionProperty>,
     /// The interfaces of the library that `std/lang/` has a class for, by their name.
     pub(crate) library_generics: HashMap<String, u32>,
     /// The functions that make promises of the objects with a `then`, in a program that has one.
@@ -418,6 +420,7 @@ impl Program {
             classes,
             template_texts: None,
             enums: Vec::new(),
+            function_properties: Vec::new(),
             library_generics: HashMap::new(),
             thenables: None,
             tables,

@@ -3,8 +3,8 @@
 //! puts an error on the part that does not fit, as the official compiler does.
 
 use rtc_swc::ast::{
-    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, MemberExpr, MemberProp,
-    ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
+    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, Lit, MemberExpr,
+    MemberProp, ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
 };
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
@@ -34,16 +34,21 @@ impl Checker {
             Expr::Lit(lit) => self.native_literal(expr, expected).unwrap_or_else(|| self.literal_type(lit)),
             Expr::Ident(ident) => self.enum_member_read(ident).unwrap_or_else(|| self.read_name(ident)),
             Expr::Paren(paren) => self.check_expr(&paren.expr, expected),
-            Expr::Array(array) => self.array_literal(array, expected),
-            Expr::Object(object) => self.object_literal(object, expected),
+            Expr::Array(array) => {
+                let ty = self.array_literal(array, expected);
+                self.literal_given(ty)
+            }
+            Expr::Object(object) => {
+                let ty = self.object_literal(object, expected);
+                self.literal_given(ty)
+            }
             Expr::Member(member) => self.member(member),
             Expr::Call(call) => match &call.callee {
                 Callee::Expr(callee) => self.call_expr(call, callee, expected),
                 Callee::Super(_) => self.super_call(call),
                 Callee::Import(_) => {
                     // `import("./m")` names a module of the program (TS2307).
-                    if let Some(Expr::Lit(rtc_swc::ast::Lit::Str(source))) = call.args.first().map(|a| a.expr.as_ref())
-                    {
+                    if let Some(Expr::Lit(Lit::Str(source))) = call.args.first().map(|a| a.expr.as_ref()) {
                         self.resolve_source(source);
                     }
                     for arg in &call.args {
@@ -96,7 +101,7 @@ impl Checker {
 
     /// `-1` and `+1` have the literal type of the number they write.
     fn signed_literal(&mut self, unary: &rtc_swc::ast::UnaryExpr) -> Option<TypeId> {
-        let Expr::Lit(rtc_swc::ast::Lit::Num(n)) = unary.arg.as_ref() else { return None };
+        let Expr::Lit(Lit::Num(n)) = unary.arg.as_ref() else { return None };
         let value = match unary.op {
             UnaryOp::Minus => -n.value,
             UnaryOp::Plus => n.value,
@@ -147,7 +152,7 @@ impl Checker {
                 self.narrowed_super(prop).unwrap_or(declared)
             }
             Expr::Class(class) => self.class_expr(class, expected),
-            Expr::OptChain(chain) => self.optional_chain(chain),
+            Expr::OptChain(chain) => self.on_chain(expr, chain, |c| c.optional_chain(chain)),
             Expr::Seq(seq) => self.sequence(seq, expected),
             Expr::New(new) => self.new_instance(new, expected),
             _ => well_known::ERROR,
@@ -241,18 +246,14 @@ impl Checker {
             | Expr::Arrow(_)
             | Expr::Fn(_)
             | Expr::Class(_)
-            | Expr::Lit(rtc_swc::ast::Lit::Regex(_)) => Some(true),
-            Expr::Lit(rtc_swc::ast::Lit::Str(s)) => Some(!s.value.to_string_lossy().is_empty()),
+            | Expr::Lit(Lit::Regex(_)) => Some(true),
+            Expr::Lit(Lit::Str(s)) => Some(!s.value.to_string_lossy().is_empty()),
             Expr::Tpl(template) if template.exprs.is_empty() => {
                 Some(template.quasis.iter().any(|q| q.cooked.as_ref().is_some_and(|c| !c.to_string_lossy().is_empty())))
             }
-            Expr::Lit(rtc_swc::ast::Lit::Null(_)) => Some(false),
+            Expr::Lit(Lit::Null(_)) => Some(false),
             // `0` and `1` are written on purpose (`while (1)`); another number literal is always truthy.
-            Expr::Lit(rtc_swc::ast::Lit::Num(n))
-                if ![0.0_f64, 1.0].iter().any(|v| v.to_bits() == n.value.to_bits()) =>
-            {
-                Some(true)
-            }
+            Expr::Lit(Lit::Num(n)) if ![0.0_f64, 1.0].iter().any(|v| v.to_bits() == n.value.to_bits()) => Some(true),
             Expr::Ident(ident) if &*ident.sym == "undefined" => Some(false),
             Expr::Unary(unary) if unary.op == UnaryOp::Void => Some(false),
             _ => None,
@@ -307,8 +308,12 @@ impl Checker {
         self.check_condition(&cond.test);
         self.check_known_truthy(&cond.test, &[Guarded::Expr(&cond.cons)]);
         let (yes, no) = (self.facts(&cond.test, true), self.facts(&cond.test, false));
-        let (a, b) =
-            self.checked_on_both((yes, no), |c, is_first| check(c, if is_first { &cond.cons } else { &cond.alt }));
+        let (a, b) = self.checked_on_both((yes, no), |c, is_first| {
+            let branch = if is_first { &cond.cons } else { &cond.alt };
+            let given = c.assigned_when(&cond.test, is_first);
+            c.on_operand(branch, &given, |c| check(c, branch))
+        });
+        self.assign_from_branches(cond);
         self.types.union(&[a, b])
     }
 
@@ -594,10 +599,7 @@ impl Checker {
         written: Option<&rtc_swc::ast::TsTypeParamInstantiation>,
     ) {
         self.call_type_args = given;
-        self.call_type_args_span = written.and_then(|a| {
-            let (first, last) = (a.params.first()?, a.params.last()?);
-            Some(Span { lo: first.span().lo, hi: last.span().hi })
-        });
+        self.call_type_args_span = crate::type_argument_counts::written_at(written);
         self.call_type_arg_spans = written.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
     }
 
@@ -631,10 +633,13 @@ impl Checker {
                 known if known != ty => self.apparent_callee(known),
                 _ => ty,
             },
-            Type::Intersection(members) => match self.types.constrained(&members) {
-                known if known != ty => self.apparent_callee(known),
-                _ => ty,
-            },
+            Type::Intersection(members) => {
+                let known: Vec<TypeId> = members.into_iter().map(|member| self.read_as(member)).collect();
+                match self.types.constrained(&known) {
+                    known if known != ty => self.apparent_callee(known),
+                    _ => ty,
+                }
+            }
             _ => ty,
         }
     }
@@ -691,7 +696,7 @@ impl Checker {
                     self.check_field_order(member, name);
                     self.record_method_receiver(member, object, &name.sym);
                 }
-                found.unwrap_or_else(|| {
+                found.or_else(|| self.member_of_any_name(object)).unwrap_or_else(|| {
                     self.missing_property(object, &name.sym, name.span);
                     well_known::ERROR
                 })
@@ -794,6 +799,12 @@ impl Checker {
             )
         {
             return self.indexed_by_name(object, &name, at);
+        }
+        let is_list = matches!(self.types.get(object), Type::Array { .. } | Type::Tuple { .. });
+        if matches!(self.types.get(index), Type::String | Type::Template { .. })
+            && (is_list || self.types.get(object).is_text())
+        {
+            return self.report_not_number(at);
         }
         match self.types.get(object).clone() {
             Type::Tuple { elements, shape, .. } => self.indexed_tuple(&elements, shape, index),
@@ -1042,7 +1053,7 @@ impl Checker {
         let rest = if rest == well_known::NEVER { well_known::ERROR } else { rest };
         // The literal itself cannot be used (TS18050); a name or an expression may be null or undefined.
         let literal = match strip_parens(expr) {
-            Expr::Lit(rtc_swc::ast::Lit::Null(_)) => Some("null"),
+            Expr::Lit(Lit::Null(_)) => Some("null"),
             // By its name, as the official compiler checks it, even where a parameter takes that name.
             Expr::Ident(ident) if &*ident.sym == "undefined" => Some("undefined"),
             _ => None,
@@ -1209,8 +1220,7 @@ impl Checker {
         if let Some(at) = self.call_type_args_span.take()
             && !self.type_argument_count_fits(&signature.type_params, given.len(), at)
         {
-            self.check_args_alone(args);
-            return well_known::ERROR;
+            return self.miscounted_call(&signature, &given, args);
         }
         let inferring: Vec<bool> = signature.params.iter().map(|p| self.is_bare_parameter(p.ty)).collect();
         let is_generic = !signature.type_params.is_empty();
@@ -1315,7 +1325,9 @@ impl Checker {
             let before = self.diagnostics.len();
             if inferring.get(i).copied().unwrap_or(false) {
                 let ty = self.check_expr(&arg.expr, Some(target));
-                if !self.assignable(ty, target) {
+                if self.told_by_others(&arg.expr, ty, target) {
+                    self.check_against(&arg.expr, target, arg.expr.span(), true);
+                } else if !self.assignable(ty, target) {
                     self.report_misfit(&arg.expr, ty, target, arg.expr.span(), true);
                 }
             } else {
@@ -1547,6 +1559,9 @@ impl Checker {
     /// a literal source shows as its primitive when the target cannot hold a literal: `Type 'number' is not
     /// assignable to type 'string'`, but `Type '3' is not assignable to type '1 | 2'`.
     pub fn not_assignable(&mut self, source: TypeId, target: TypeId, argument: bool) -> String {
+        if let Some(message) = self.excessive_comparison(source, target) {
+            return message;
+        }
         let target = self.shown_target(source, target);
         let shown_source = if holds_literals(&self.types, target) { source } else { self.types.widen(source) };
         let (source, wanted) = (self.types.display(shown_source), self.types.display(target));
@@ -1811,7 +1826,12 @@ impl Checker {
             op => self.operand_context(op, expected),
         };
         let right = match self.operand_paths(binary) {
-            Some(paths) => self.checked_on_path(paths, |c| c.check_expr(&binary.right, context)),
+            Some(paths) => {
+                let given = self.assigned_by_left(binary);
+                self.checked_on_path(paths, |c| {
+                    c.on_operand(&binary.right, &given, |c| c.check_expr(&binary.right, context))
+                })
+            }
             None => self.check_expr(&binary.right, context),
         };
         let (left, right) = self.beside_native(binary, left, right);
@@ -1873,8 +1893,11 @@ impl Checker {
         }
         let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
         // An `i64` or a `u64` is no `number`, and is ordered like one.
-        let both_numeric =
-            [wide_left, wide_right].into_iter().all(|ty| self.is_native_number(ty) || self.assignable(ty, numeric));
+        let both_numeric = [wide_left, wide_right].into_iter().all(|ty| {
+            let ty = self.constraint_of(ty);
+            let members = self.types.members(ty);
+            members.into_iter().all(|member| self.is_native_number(member) || self.assignable(member, numeric))
+        });
         if both_numeric || self.comparable(wide_left, wide_right) {
             return;
         }
@@ -2001,11 +2024,14 @@ impl Checker {
         })
     }
 
-    /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot
-    /// overlap are `type::comparison` (TS2367).
+    /// An equality: a fresh object, array, function or regular expression never equals another value (TS2839), and
+    /// operands that cannot overlap are `type::comparison` (TS2367).
     fn equality_type(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
-        // A new object or array is never the same object as another value.
-        let fresh = |e: &Expr| matches!(strip_parens(e), Expr::Object(_) | Expr::Array(_));
+        // What the expression makes is never the same object as another value.
+        let fresh = |e: &Expr| {
+            let made = strip_parens(e);
+            matches!(made, Expr::Object(_) | Expr::Array(_) | Expr::Fn(_) | Expr::Class(_) | Expr::Lit(Lit::Regex(_)))
+        };
         if fresh(&binary.left) || fresh(&binary.right) {
             let equal = matches!(binary.op, BinaryOp::EqEq | BinaryOp::EqEqEq);
             let message = format!(
@@ -2324,7 +2350,7 @@ impl Checker {
             _ => Vec::new(),
         };
         self.push_facts(facts);
-        let value = self.check_expr(&assign.right, Some(target));
+        let value = self.on_operand(&assign.right, &[], |c| c.check_expr(&assign.right, Some(target)));
         self.pop_facts();
         if matches!(crate::flow::unparenthesized(&assign.right), Expr::Array(array) if array.elems.is_empty()) {
             // `list &&= []` gives a list that holds nothing, whatever the target may hold.
@@ -2441,7 +2467,11 @@ impl Checker {
         {
             fitting.splice(place..=place, [well_known::TRUE, well_known::FALSE]);
         }
-        fitting.retain(|m| values.iter().any(|value| self.relations.assignable(&mut self.types, *value, *m)));
+        // What a value is written as, or a part of it, fits without a comparison: two unions may have thousands of members.
+        let own: std::collections::HashSet<TypeId> =
+            values.iter().flat_map(|value| self.types.conjuncts(*value)).chain(values.clone()).collect();
+        let fits = |c: &mut Self, m: TypeId| values.iter().any(|v| c.relations.assignable(&mut c.types, *v, m));
+        fitting.retain(|m| own.contains(m) || fits(self, *m));
         // What fits no member alone leaves the variable with its declared type, not with what it held before.
         if fitting.is_empty() { declared } else { self.types.union(&fitting) }
     }
@@ -2566,7 +2596,7 @@ impl Checker {
         // A literal index of a readonly tuple names one of its elements (TS2540, at the index); any
         // other index goes through the index signature (TS2542, at the access).
         let element = match (self.types.get(object), computed.expr.as_ref()) {
-            (Type::Tuple { elements, .. }, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => (0..elements.len())
+            (Type::Tuple { elements, .. }, Expr::Lit(Lit::Num(n))) => (0..elements.len())
                 .filter_map(|i| u32::try_from(i).ok())
                 .find(|i| f64::from(*i).total_cmp(&n.value).is_eq()),
             _ => None,
@@ -2616,6 +2646,9 @@ impl Checker {
         // Which property is written waits for the type parameter: the value must fit any.
         if self.types.mentions_param(index) {
             return self.indexed_type(object, index);
+        }
+        if let Some(ty) = self.written_by_text(object, index, (member.span, computed.expr.span())) {
+            return ty;
         }
         if matches!(self.types.get(object), Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }) {
             self.report_readonly_element(object, computed, member.span);

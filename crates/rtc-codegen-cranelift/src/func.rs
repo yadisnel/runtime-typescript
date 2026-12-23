@@ -43,6 +43,8 @@ pub(crate) struct FunctionCx<'f, 'm> {
     callees: HashMap<FuncId, ir::FuncRef>,
     addresses: HashMap<DataId, ir::GlobalValue>,
     buffers: HashMap<u32, StackSlot>,
+    /// The tag of the optional value that each index of a member came from, and the tag of each member.
+    pub optional_tags: HashMap<ir::Value, (ir::Value, Vec<i64>)>,
     /// The values that hold variables, with the label of their first scalar.
     named: Vec<(Value, Type, u32)>,
     labels: u32,
@@ -345,6 +347,7 @@ pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: F
         callees: HashMap::new(),
         addresses: HashMap::new(),
         buffers: HashMap::new(),
+        optional_tags: HashMap::new(),
         named: Vec::new(),
         labels: 0,
     };

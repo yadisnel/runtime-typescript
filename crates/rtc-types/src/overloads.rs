@@ -203,8 +203,10 @@ impl Checker {
         };
         let reported = self.diagnostics.len();
         let mut types = given.types.clone();
+        // The type arguments that the call writes say what each literal is.
+        let asked = if given.type_args.is_empty() { signature.clone() } else { instantiate(self, &types) };
         for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| is_plain_literal(&a.expr)) {
-            let context = self.overload_parameter(signature, i);
+            let context = self.overload_parameter(&asked, i);
             let context = context.and_then(|ty| self.open_context(ty, &signature.type_params));
             types[i] = self.check_expr(&arg.expr, context);
         }
@@ -298,7 +300,7 @@ impl Checker {
     }
 
     /// What `signature` takes as its argument `index`.
-    fn overload_parameter(&mut self, signature: &Signature, index: usize) -> Option<TypeId> {
+    pub(crate) fn overload_parameter(&mut self, signature: &Signature, index: usize) -> Option<TypeId> {
         let param = signature.params.get(index).or_else(|| signature.params.last().filter(|p| p.rest))?;
         let (rest, ty) = (param.rest, param.ty);
         Some(if rest { self.element_of(ty) } else { ty })

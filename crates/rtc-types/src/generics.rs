@@ -39,6 +39,7 @@ impl Checker {
             is_infer: false,
         });
         self.type_param_ids.insert((self.file, param.name.span), id);
+        self.note_key_parameter(&param.name.sym, id);
         id
     }
 
@@ -470,7 +471,7 @@ impl Checker {
     /// The signature a generic call uses: the arguments that are not functions are checked first and give their
     /// types; functions are checked against the parameter types those give, and their own types add to the
     /// inference.
-    pub(crate) fn instantiate_at_call(
+    pub(crate) fn instantiate_with_literals(
         &mut self,
         signature: &Signature,
         given: &[TypeId],
@@ -680,6 +681,13 @@ impl Checker {
 
     /// Records the type arguments the last generic signature took as those of the call or the `new` at `span`.
     pub(crate) fn record_type_arguments(&mut self, span: Span) {
+        let written = self.call_type_arg_spans.clone();
+        self.record_type_arguments_at(span, &written);
+    }
+
+    /// The same with the places of the type arguments, for a call that has them `written`.
+    pub(crate) fn record_type_arguments_at(&mut self, span: Span, written: &[Span]) {
+        self.check_key_type(span, written);
         let parameters = self.last_type_parameters.clone();
         let arguments = self.last_type_arguments.clone();
         self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
@@ -1023,7 +1031,10 @@ impl Checker {
             && let Some(element) = args.first()
             && self.iterable(source)
         {
-            let yielded = self.element_of(source);
+            // Of several methods with one name, inference reads the last.
+            let parts = self.types.conjuncts(source);
+            let last = parts.into_iter().rev().find(|part| self.iterable(*part)).unwrap_or(source);
+            let yielded = self.element_of(last);
             return self.infer(*element, yielded, params, map);
         }
         let expanded = self.types.expand(target);
@@ -1056,10 +1067,8 @@ impl Checker {
                 // Literals of one primitive join in a union, as the official compiler's common supertype does.
                 let chosen = if self.literals_of_one_primitive(&[first_core, candidate_core]) {
                     self.types.union(&[first_core, candidate_core])
-                } else if !self.assignable(candidate_core, first_core) && self.assignable(first_core, candidate_core) {
-                    candidate_core
                 } else {
-                    first_core
+                    self.common_candidate(first_core, candidate_core)
                 };
                 let mut members = vec![chosen];
                 for both in [first, candidate] {

@@ -48,7 +48,7 @@ pub(crate) enum Settling {
 }
 
 /// What declarations being checked give the names they declare.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct DeclaredState {
     /// The scope of the declarations of each file of the library, once a program names one of them (`library.rs`).
     pub library: [Option<Scope>; crate::library::FILES],
@@ -64,6 +64,8 @@ pub(crate) struct DeclaredState {
     pub told_by_mapped: Vec<u32>,
     /// The types the last generic signature gave its type parameters.
     pub last_inferred: Vec<(u32, TypeId)>,
+    /// The type parameters that are the type of a key (`hashable.rs`).
+    pub key_params: HashSet<u32>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -82,11 +84,17 @@ pub(crate) struct DeclaredState {
     pub alias_depth: usize,
     /// The `const`s whose value may be a constant enum expression, with that value.
     pub const_values: HashMap<usize, Expr>,
+    /// What each operand that may not run assigns, by where it is.
+    pub operand_assignments: HashMap<crate::operand_assignments::OperandPlace, Vec<usize>>,
+    /// The official number the next error has in place of its own: that of two types too large to compare.
+    pub next_official: Option<u32>,
+    /// The objects that `const`s hold as constants.
+    pub const_objects: HashMap<usize, Expr>,
     /// The names as keys of the `const`s that hold a `Symbol()` of their own, by the file and the place where each is
     /// declared.
     pub unique_keys: HashMap<(usize, BytePos), String>,
     /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
-    /// are built first.
+    /// are built first. A name in a constant object is there by its path, `a.b`.
     pub pending_keys: HashMap<String, String>,
     /// The initializers of the `const`s of the list being hoisted that may be constant enum expressions, by name.
     pub pending_consts: HashMap<String, Expr>,
@@ -149,6 +157,8 @@ pub(crate) struct DeclaredState {
     pub places: crate::waiting_places::Places,
     /// The classes with a member whose computed name is not one known name: what its instances have is not all known.
     pub open_classes: HashSet<u32>,
+    /// Those of them whose instances have a member named by a constant or a property that holds some text.
+    pub text_named: HashSet<u32>,
     /// The classes the globals of the library make as bases, by name.
     pub library_bases: HashMap<String, u32>,
     /// The classes whose `extends` clause gives their base other type arguments than it takes.
@@ -183,6 +193,10 @@ pub(crate) struct DeclaredState {
     pub field_writes: Option<crate::field_types::FieldWrites>,
     /// The properties assigned to each function of a scope (`f.name = value`).
     pub expandos: HashMap<usize, Vec<Property>>,
+    /// Those of each function whose values have not been checked, which tell their types.
+    pub late_expandos: HashMap<usize, Vec<crate::expando::LateProperty>>,
+    /// The first statement of the scope that assigns each of them, by the function and the name.
+    pub expando_assignments: HashMap<(usize, String), Span>,
     /// The whole of each parameter property of the constructors checked, by its file and where its name starts.
     pub parameter_properties: HashMap<(usize, BytePos), Span>,
     /// The values a module's own `export type { name }` lists, by module and exported name.
@@ -229,6 +243,10 @@ pub(crate) struct DeclaredState {
     pub late_symbols: Vec<std::ops::Range<usize>>,
     /// The types of the bodies that give functions which call them again.
     pub recursive_returns: crate::recursive_returns::RecursiveReturns,
+    /// The type parameters that another type stands for in what is being read, a mapped type's key among them.
+    pub substituted: Vec<String>,
+    /// The types of the object and array literals among the arguments of the call being read.
+    pub literals_given: HashSet<TypeId>,
     /// The aliases without type parameters that name themselves inside another type, by file and place.
     pub recursive_aliases: HashSet<(usize, BytePos)>,
     /// The scopes open where that declaration is written: what is declared inside it is read in its order.
@@ -239,7 +257,7 @@ pub(crate) struct DeclaredState {
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
 /// assignments before a read left (TS7005 and TS7034 where that cannot be followed).
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct AutoLets {
     /// The names each body being checked assigns anywhere, innermost last.
     pub assigned_names: Vec<Vec<String>>,
@@ -283,7 +301,7 @@ pub(crate) struct Symbol {
 }
 
 /// One scope: its value names and its type names.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Scope {
     values: HashMap<String, usize>,
     types: HashMap<String, TypeId>,
@@ -363,8 +381,11 @@ pub(crate) enum ResultLiterals {
 }
 
 /// The fields and the classes around what is being checked.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct MembersAround {
+    /// For each class around the point being checked that is written in the value of a field, the class around it and the
+    /// fields of that one without a value yet.
+    pub fields_around: Vec<(String, Vec<String>)>,
     /// The values of fields being checked, static ones too: the depth of the scopes around each, and how many frames of
     /// narrowed types were open there.
     pub field_frames: Vec<(usize, usize)>,
@@ -393,7 +414,7 @@ pub(crate) enum BodyRuns {
 }
 
 /// What the function being checked returns.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct ReturnContext {
     /// The annotation, if the function has one.
     pub declared: Option<TypeId>,
@@ -401,6 +422,8 @@ pub(crate) struct ReturnContext {
     pub expected: Option<TypeId>,
     /// What the context expects each value a generator yields to be, without an annotation.
     pub expected_yield: Option<TypeId>,
+    /// What the context says a caller sends to a generator, without an annotation: the value of its `yield`.
+    pub expected_sent: Option<TypeId>,
     /// The types of its `return` expressions, for an inferred return type.
     pub returned: Vec<TypeId>,
     /// The depth of the function's own scope: a name declared at a lower depth is read later, when it is called.
@@ -409,6 +432,8 @@ pub(crate) struct ReturnContext {
     pub kind: crate::lib_types::FunctionKind,
     /// The types of its `yield` expressions, for an inferred generator type.
     pub yielded: Vec<TypeId>,
+    /// What the place of each of its `yield` expressions expects the value sent there to be.
+    pub asked: Vec<TypeId>,
     /// When its body runs.
     pub runs: BodyRuns,
     /// What becomes of the literals it returns.
@@ -431,6 +456,7 @@ pub(crate) struct ReturnContext {
 }
 
 /// The checker of one program.
+#[derive(Clone)]
 pub(crate) struct Checker {
     /// The interned types.
     pub types: Interner,
@@ -608,6 +634,8 @@ impl Checker {
         span: Span,
         (message, label): (String, String),
     ) {
+        let next = self.declared.next_official.take().map(|official| (codes::for_official(official), official));
+        let (code, official) = next.unwrap_or((code, official));
         self.diagnostics.push(Diagnostic {
             code,
             file: self.file,

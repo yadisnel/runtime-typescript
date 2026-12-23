@@ -362,9 +362,12 @@ impl Checker {
         if base.is_some_and(|base| !self.fits_base(class, base)) {
             self.declared.unfit_bases.insert(id);
         }
-        let is_open = class.body.iter().filter_map(member_name).any(|key| self.class_key_name(key).is_none());
+        let is_open = class.body.iter().filter_map(member_name).any(|key| self.names_unknown_member(key));
         if is_open || base.is_some_and(|base| self.declared.open_classes.contains(&base)) {
             self.declared.open_classes.insert(id);
+        } else {
+            // The constant that names a member may not have been read the first time.
+            self.declared.open_classes.remove(&id);
         }
         let mut prototype = self.prototype_members(class, base);
         prototype.extend(self.class_interface_methods(id));
@@ -415,6 +418,15 @@ impl Checker {
         self.constant_key_name(&computed.expr)
     }
 
+    /// Whether `key` names a member that is not known: one that computes its name (`["a" + b]`, `[a.#b]`) gives the class
+    /// no member at all.
+    fn names_unknown_member(&self, key: &PropName) -> bool {
+        let names_none = |key: &Expr| {
+            !matches!(key, Expr::Lit(_) | Expr::Unary(_) | Expr::Tpl(_)) && !crate::class_check::is_entity_name(key)
+        };
+        self.class_key_name(key).is_none() && !matches!(key, PropName::Computed(computed) if names_none(&computed.expr))
+    }
+
     /// The name of the member a symbol keys: a well-known one or a constant that holds a symbol of its own.
     pub(crate) fn symbol_key_name(&self, key: &Expr) -> Option<String> {
         well_known_key(key).or_else(|| self.constant_key_name(key))
@@ -422,7 +434,11 @@ impl Checker {
 
     /// The name a constant that holds a string, a number or a symbol of its own gives as a key.
     pub(crate) fn constant_key_name(&self, key: &Expr) -> Option<String> {
-        let Expr::Ident(ident) = key else { return None };
+        let ident = match key {
+            Expr::Ident(ident) => ident,
+            Expr::Member(member) => return self.constant_part_name(member),
+            _ => return None,
+        };
         if let Some(name) = self.declared.pending_keys.get(&*ident.sym) {
             return Some(name.clone());
         }
@@ -826,6 +842,13 @@ fn access(modifier: Option<Accessibility>, id: u32) -> Access {
     }
 }
 
+/// The text of a template without substitutions.
+pub(crate) fn template_text(expr: &Expr) -> Option<String> {
+    let Expr::Tpl(template) = expr else { return None };
+    let [only] = template.quasis.as_slice() else { return None };
+    only.cooked.as_ref().map(|text| text.to_string_lossy().into_owned())
+}
+
 /// The name of a member with a fixed key.
 pub(crate) fn prop_name(key: &PropName) -> Option<String> {
     match key {
@@ -837,6 +860,7 @@ pub(crate) fn prop_name(key: &PropName) -> Option<String> {
         PropName::Computed(computed) => match computed.expr.as_ref() {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
             Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+            Expr::Tpl(_) => template_text(&computed.expr),
             key => well_known_key(key),
         },
         PropName::BigInt(_) => None,
