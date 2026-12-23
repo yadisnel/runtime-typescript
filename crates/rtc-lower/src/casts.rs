@@ -48,14 +48,19 @@ impl FunctionCx<'_, '_> {
             let (wrong, next) = (self.body.block(), self.body.block());
             self.body.branch(is_one, next, wrong);
             self.body.go_to(wrong);
-            let shown = self.cx.shared.types.borrow().display(to);
-            let shown = self.string(&shown);
-            self.call_runtime("rt_cast_fail", vec![shown]);
-            self.body.end(Op::Unreachable);
+            self.fail_cast(to, &Type::Undefined);
             self.body.go_to(next);
         }
         let target = self.type_at(expr)?;
         self.convert(value, &target, expr.span())
+    }
+
+    /// Throws the `ERR_BAD_CAST` of a value that is no `ty`, where a `result` is asked for.
+    pub fn fail_cast(&mut self, ty: TypeId, result: &Type) -> Value {
+        let shown = self.cx.shared.types.borrow().display(ty);
+        let shown = self.string(&shown);
+        self.call_runtime("rt_cast_fail", vec![shown]);
+        self.never(result.clone())
     }
 
     /// Whether `value` is of one of the types `parts`.

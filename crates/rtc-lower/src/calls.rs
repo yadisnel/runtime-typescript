@@ -101,15 +101,6 @@ impl FunctionCx<'_, '_> {
                 let whole = self.whole(value);
                 self.as_number(whole)
             }
-            ("elementAt", [array, at]) => {
-                let array = self.expr(array)?;
-                let at = self.expr(at)?;
-                let Type::Array(element) = self.ty(array) else {
-                    return self.fail(arguments.span, "an element of a value that is not an array");
-                };
-                let at = if self.ty(at) == Type::I64 { at } else { self.whole(at) };
-                self.element(array, at, &element)
-            }
             ("retyped", [value]) => {
                 let value = self.expr(value)?;
                 let target = self.cx.given(arguments.span).get(1).copied();

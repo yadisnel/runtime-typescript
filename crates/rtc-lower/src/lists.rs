@@ -1,5 +1,5 @@
-//! The operations over the elements of an array that a `native.ts` of `std/` asks for (023): their places are `i64`, and
-//! none is checked. What calls them keeps each place inside the array.
+//! The operations over the elements of an array that a `native.ts` of `std/` asks for (023): none of
+//! their places is checked. What calls them keeps each place inside the array.
 
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_ir::{Op, Type, Value};
@@ -9,7 +9,7 @@ use rtc_swc::common::Span;
 use crate::context::{FunctionCx, Lower};
 
 /// The names of the functions.
-pub(crate) const OPERATIONS: [&str; 4] = ["firstPlaces", "lengthOf", "listWith", "putAt"];
+pub(crate) const OPERATIONS: [&str; 5] = ["elementAt", "firstPlaces", "lengthOf", "listWith", "putAt"];
 
 impl FunctionCx<'_, '_> {
     /// The call of the function `name` with `args`.
@@ -17,6 +17,14 @@ impl FunctionCx<'_, '_> {
         let args = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
         match (name, args.as_slice()) {
             ("lengthOf", [array]) => Ok(self.length(*array)),
+            ("elementAt", [array, at]) => {
+                let Type::Array(element) = self.ty(*array) else {
+                    return self.fail(span, "an element of a value that is not an array");
+                };
+                // `std/lang` gives the place as a `number`.
+                let at = if self.ty(*at) == Type::I64 { *at } else { self.whole(*at) };
+                Ok(self.element(*array, at, &element))
+            }
             ("firstPlaces", [array, length]) => {
                 self.body.effect(Op::ArrayTruncate { array: *array, length: *length });
                 Ok(self.undefined())

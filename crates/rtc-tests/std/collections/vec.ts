@@ -9,6 +9,14 @@ function thrown(run: () => void): string {
   }
 }
 
+function listOf<T>(items: readonly T[]): Vec<T> {
+  const out = new Vec<T>();
+  for (const item of items) {
+    out.push(item);
+  }
+  return out;
+}
+
 function shown<T>(items: Vec<T>): string {
   const out: string[] = [];
   for (const item of items) {
@@ -18,7 +26,7 @@ function shown<T>(items: Vec<T>): string {
 }
 
 function changes(lines: string[]): void {
-  const words = Vec.from(["b", "c", "d"]);
+  const words = listOf(["b", "c", "d"]);
   words.insert(0, "a");
   words.insert(4, "e");
   words.insert(2, "x");
@@ -30,7 +38,7 @@ function changes(lines: string[]): void {
   words.reverse();
   lines.push(`${shown(words)} ${words.contains("c")} ${words.indexOf("b")} ${words.indexOf("z")}`);
   words.reserve(7);
-  words.extend(["m", "n"]);
+  words.extend(listOf(["m", "n"]));
   lines.push(shown(words));
   words.shrinkToFit();
   lines.push(shown(words));
@@ -46,7 +54,7 @@ export function run(): string {
   const lines: string[] = [];
   changes(lines);
   const numbers = Vec.withCapacity<number>(6);
-  numbers.extend([1, 1, 2, NaN, NaN, 3, 1]);
+  numbers.extend(listOf([1, 1, 2, NaN, NaN, 3, 1]));
   lines.push(`${numbers.contains(NaN)} ${numbers.indexOf(NaN)}`);
   numbers.dedup();
   lines.push(shown(numbers));
@@ -60,7 +68,7 @@ export function run(): string {
   });
   lines.push(`${total} ${numbers.toArray().join("-")} ${shown(numbers.slice(1))} ${shown(numbers.slice(-3, 2))}`);
   lines.push(shown(numbers.slice(5, 1)));
-  const holes = Vec.from<number | undefined>([undefined, 1, undefined]);
+  const holes = Vec.from(listOf<number | undefined>([undefined, 1, undefined]));
   lines.push(`${shown(holes)} ${holes.indexOf(undefined)} ${holes.pop()} ${holes.length}`);
   lines.push(thrown(() => numbers.set(3, 1)));
   lines.push(thrown(() => numbers.insert(4, 1)));
