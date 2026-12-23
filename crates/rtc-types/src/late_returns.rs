@@ -158,6 +158,13 @@ impl Checker {
             Some(c.symbols[index].ty)
         });
         self.declared.late_returns.bare_calls.pop();
+        // A generator that yields what it yields itself has no type either.
+        let found = found.filter(|_| !yields_call_of(late.written.body(), &self.symbols[index].name));
+        // A `return` that calls itself needs its own type, whatever else is wrong in what it calls.
+        let (body, name) = (late.written.body(), &self.symbols[index].name);
+        if found.is_none() && (returns_call_of(body, name) || yields_call_of(body, name)) {
+            self.needs_running(&what);
+        }
         if let Some(ty) = found {
             self.symbols[index].ty = ty;
         } else if self.declared.late_returns.running.last().is_some_and(|body| body.needs.is_some()) {
@@ -500,7 +507,7 @@ impl Checker {
         while let Some(name) = returned.pop() {
             let Some(at) = found.variables.iter().position(|(own, ..)| *own == name) else { continue };
             let (name, span, value) = found.variables.swap_remove(at);
-            if self.ir.type_of(self.file, value).is_some_and(|ty| self.has_error(ty)) {
+            if calls_something(value) && self.ir.type_of(self.file, value).is_some_and(|ty| self.has_error(ty)) {
                 self.report_needs_itself(&name, span, is_function(value));
                 Names(&mut returned).expr(value);
             }
@@ -583,6 +590,99 @@ impl<'a> Visit<'a> for Carriers<'a> {
     fn expr(&mut self, _: &'a Expr) {}
 
     fn function(&mut self, _: &'a Function) {}
+}
+
+/// Whether what a `return` of `body` calls reads `name`, itself or through a variable without a type.
+fn returns_call_of(body: &[Stmt], name: &str) -> bool {
+    let mut found = Carriers::default();
+    let mut called = CalledNames::default();
+    for stmt in body {
+        found.stmt(stmt);
+        called.stmt(stmt);
+    }
+    while let Some(read) = called.0.pop() {
+        if read == name {
+            return true;
+        }
+        if let Some(at) = found.variables.iter().position(|(own, ..)| *own == read) {
+            let (.., value) = found.variables.swap_remove(at);
+            Names(&mut called.0).expr(value);
+        }
+    }
+    false
+}
+
+/// The names that what the `return`s of a body call read.
+#[derive(Default)]
+struct CalledNames(Vec<String>);
+
+impl<'a> Visit<'a> for CalledNames {
+    fn stmt(&mut self, stmt: &'a Stmt) {
+        if let Stmt::Return(returned) = stmt
+            && let Some(Expr::Call(call)) = returned.arg.as_deref().map(crate::flow::unparenthesized)
+            && let rtc_swc::ast::Callee::Expr(callee) = &call.callee
+        {
+            Names(&mut self.0).expr(callee);
+        }
+        walk_stmt(self, stmt);
+    }
+
+    fn expr(&mut self, _: &'a Expr) {}
+
+    fn function(&mut self, _: &'a Function) {}
+}
+
+/// Whether a `yield` of `body` gives what a call of the function `name` gives, or `yield*` goes through it.
+fn yields_call_of(body: &[Stmt], name: &str) -> bool {
+    struct Yields<'n>(&'n str, bool);
+    impl<'a> Visit<'a> for Yields<'_> {
+        fn expr(&mut self, expr: &'a Expr) {
+            if let Expr::Yield(yielded) = expr
+                && let Some(value) = yielded.arg.as_deref()
+            {
+                let mut calls = Calls { name: Some(self.0), found: false };
+                calls.expr(value);
+                self.1 |= calls.found;
+            }
+            if !is_function(expr) {
+                walk_expr(self, expr);
+            }
+        }
+
+        fn function(&mut self, _: &'a Function) {}
+    }
+    let mut yields = Yields(name, false);
+    for stmt in body {
+        yields.stmt(stmt);
+    }
+    yields.1
+}
+
+/// Whether `value` calls something, in a function it makes too.
+fn calls_something(value: &Expr) -> bool {
+    let mut calls = Calls { name: None, found: false };
+    calls.expr(value);
+    calls.found
+}
+
+/// Finds a call: of the function `name` outside the functions an expression makes, or of anything anywhere.
+struct Calls<'n> {
+    name: Option<&'n str>,
+    found: bool,
+}
+
+impl<'a> Visit<'a> for Calls<'_> {
+    fn expr(&mut self, expr: &'a Expr) {
+        if let Expr::Call(call) = expr
+            && let rtc_swc::ast::Callee::Expr(callee) = &call.callee
+        {
+            let is_named = |name: &str| matches!(callee.as_ref(), Expr::Ident(called) if *called.sym == *name);
+            self.found |= self.name.is_none_or(is_named);
+        }
+        if self.name.is_none() || !is_function(expr) {
+            walk_expr(self, expr);
+        }
+    }
 }
 
 /// Where a body calls the function `name` as all that a `return` gives.
