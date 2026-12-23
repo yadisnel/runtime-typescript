@@ -133,6 +133,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub targets: Vec<Target>,
     /// The `finally` blocks around the code being lowered, outermost first.
     pub cleanups: Vec<Cleanup>,
+    /// The strings that the loops around are building: the buffer of each variable, and its region.
+    pub buffers: HashMap<SymbolId, (Value, i64)>,
     /// The labels of the statement being lowered.
     pub labels: Vec<String>,
     /// The environment of a closure.
@@ -276,6 +278,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             followed: Vec::new(),
             targets: Vec::new(),
             cleanups: Vec::new(),
+            buffers: HashMap::new(),
             local: HashSet::new(),
             labels: Vec::new(),
             env: None,

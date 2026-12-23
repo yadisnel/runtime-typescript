@@ -9,8 +9,11 @@ union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | und
 union 4 = ptr | undefined
 union 5 = f64 | undefined
 union 6 = array<f64> | undefined
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 runtime rt_null_assertion_fail() -> void safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 runtime rt_cast_fail(str) -> void safepoint
@@ -26,65 +29,72 @@ block0:
 fn @main.ts#text(v0: array<union<1>>) -> str span(main.ts:7:1) {
     local items v0
     local out v1
-    local out v34
-    local out v3
-    local item v7
+    local out v6
+    local item v11
 block0:
     v1 = strconst "" span(8:13)
-    v2 = iconst.i64 0 span(9:3)
-    jump block1(v1, v2)
-block1(v3: str, v4: i64):
-    v5 = array_len v0
-    v6 = icmp.slt v4, v5
-    branch v6, block2, block4
-block2:
-    v7 = load_elem v0, v4
-    v8 = union_tag v7 span(9:39)
-    switch v8, block7 [0: block5, 1: block6]
-block3:
-    v9 = iconst.i64 1 span(9:3)
-    v10 = iadd.wrapping v4, v9
-    jump block1(v34, v10)
+    v2 = iconst.i8 1 span(9:3)
+    v3 = call_runtime rt_string_buffer_new(v2)
+    call_runtime rt_string_buffer_append(v3, v1)
+    v4 = iconst.i64 0
+    jump block3(v4)
+block1:
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_string_buffer_finish(v3, v5)
+    return v6 span(10:3)
+block2(v7: ptr):
+    throw v7 span(9:3)
+block3(v8: i64):
+    v9 = array_len v0
+    v10 = icmp.slt v8, v9
+    branch v10, block4, block6
 block4:
-    return v3 span(10:3)
+    v11 = load_elem v0, v8
+    v12 = union_tag v11 span(9:39)
+    switch v12, block9 [0: block7, 1: block8]
 block5:
-    v11 = union_payload v7, 0 span(9:39)
-    v12 = strconst "number"
-    jump block8(v12)
+    v13 = iconst.i64 1 span(9:3)
+    v14 = iadd.wrapping v8, v13
+    jump block3(v14)
 block6:
-    v13 = union_payload v7, 1
-    v14 = strconst "string"
-    jump block8(v14)
+    jump block1
 block7:
-    v15 = strconst "undefined"
-    jump block8(v15)
-block8(v16: str):
-    v17 = strconst " " span(9:36)
-    v18 = iconst.i8 1
-    v19 = call_runtime rt_string_concat(v16, v17, v18)
-    v20 = union_tag v7
-    switch v20, block11 [0: block9, 1: block10]
+    v15 = union_payload v11, 0 span(9:39)
+    v16 = strconst "number"
+    jump block10(v16)
+block8:
+    v17 = union_payload v11, 1
+    v18 = strconst "string"
+    jump block10(v18)
 block9:
-    v21 = union_payload v7, 0
-    v22 = iconst.i32 10
-    v23 = iconst.i8 1
-    v24 = call_runtime rt_number_to_string(v21, v22, v23)
-    jump block12(v24)
-block10:
-    v25 = union_payload v7, 1
-    jump block12(v25)
+    v19 = strconst "undefined"
+    jump block10(v19)
+block10(v20: str):
+    v21 = strconst " " span(9:36)
+    v22 = iconst.i8 1
+    v23 = call_runtime rt_string_concat(v20, v21, v22) unwind block2
+    v24 = union_tag v11
+    switch v24, block13 [0: block11, 1: block12]
 block11:
-    v26 = strconst "undefined"
-    jump block12(v26)
-block12(v27: str):
-    v28 = iconst.i8 1
-    v29 = call_runtime rt_string_concat(v19, v27, v28)
-    v30 = strconst ";"
-    v31 = iconst.i8 1
-    v32 = call_runtime rt_string_concat(v29, v30, v31)
-    v33 = iconst.i8 1 span(9:29)
-    v34 = call_runtime rt_string_concat(v3, v32, v33)
-    jump block3 span(9:3)
+    v25 = union_payload v11, 0
+    v26 = iconst.i32 10
+    v27 = iconst.i8 1
+    v28 = call_runtime rt_number_to_string(v25, v26, v27) unwind block2
+    jump block14(v28)
+block12:
+    v29 = union_payload v11, 1
+    jump block14(v29)
+block13:
+    v30 = strconst "undefined"
+    jump block14(v30)
+block14(v31: str):
+    v32 = iconst.i8 1
+    v33 = call_runtime rt_string_concat(v23, v31, v32) unwind block2
+    v34 = strconst ";"
+    v35 = iconst.i8 1
+    v36 = call_runtime rt_string_concat(v33, v34, v35) unwind block2
+    call_runtime rt_string_buffer_append(v3, v36) unwind block2 span(9:29)
+    jump block5 span(9:3)
 }
 
 fn @main.ts#add(v0: array<union<0>>, v1: union<0>) -> f64 span(main.ts:13:1) {
@@ -251,56 +261,62 @@ block38:
 fn @main.ts#table(v0: array<array<union<0>>>) -> str span(main.ts:24:1) {
     local rows v0
     local out v1
-    local out v26
-    local out v3
-    local out v11
-    local row v7
-    local cell v15
+    local out v6
+    local row v11
+    local cell v18
 block0:
     v1 = strconst "" span(25:13)
-    v2 = iconst.i64 0 span(26:3)
-    jump block1(v1, v2)
-block1(v3: str, v4: i64):
-    v5 = array_len v0
-    v6 = icmp.slt v4, v5
-    branch v6, block2, block4
-block2:
-    v7 = load_elem v0, v4
-    v8 = iconst.i64 0 span(26:27)
-    jump block5(v3, v8)
-block3:
-    v9 = iconst.i64 1 span(26:3)
-    v10 = iadd.wrapping v4, v9
-    jump block1(v11, v10)
+    v2 = iconst.i8 1 span(26:3)
+    v3 = call_runtime rt_string_buffer_new(v2)
+    call_runtime rt_string_buffer_append(v3, v1)
+    v4 = iconst.i64 0
+    jump block3(v4)
+block1:
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_string_buffer_finish(v3, v5)
+    return v6 span(27:3)
+block2(v7: ptr):
+    throw v7 span(26:3)
+block3(v8: i64):
+    v9 = array_len v0
+    v10 = icmp.slt v8, v9
+    branch v10, block4, block6
 block4:
-    return v3 span(27:3)
-block5(v11: str, v12: i64):
-    v13 = array_len v7 span(26:27)
-    v14 = icmp.slt v12, v13
-    branch v14, block6, block8
+    v11 = load_elem v0, v8
+    v12 = iconst.i64 0 span(26:27)
+    jump block7(v12)
+block5:
+    v13 = iconst.i64 1 span(26:3)
+    v14 = iadd.wrapping v8, v13
+    jump block3(v14)
 block6:
-    v15 = load_elem v7, v12
-    v16 = union_tag v15 span(26:51)
-    switch v16, block10 [0: block9]
-block7:
-    v17 = iconst.i64 1 span(26:27)
-    v18 = iadd.wrapping v12, v17
-    jump block5(v26, v18)
+    jump block1
+block7(v15: i64):
+    v16 = array_len v11 span(26:27)
+    v17 = icmp.slt v15, v16
+    branch v17, block8, block10
 block8:
-    jump block3 span(26:3)
+    v18 = load_elem v11, v15
+    v19 = union_tag v18 span(26:51)
+    switch v19, block12 [0: block11]
 block9:
-    v19 = union_payload v15, 0 span(26:51)
-    v20 = iconst.i32 10
-    v21 = iconst.i8 1
-    v22 = call_runtime rt_number_to_string(v19, v20, v21)
-    jump block11(v22)
+    v20 = iconst.i64 1 span(26:27)
+    v21 = iadd.wrapping v15, v20
+    jump block7(v21)
 block10:
-    v23 = union_payload v15, 1
-    jump block11(v23)
-block11(v24: str):
-    v25 = iconst.i8 1
-    v26 = call_runtime rt_string_concat(v11, v24, v25)
-    jump block7 span(26:27)
+    jump block5 span(26:3)
+block11:
+    v22 = union_payload v18, 0 span(26:51)
+    v23 = iconst.i32 10
+    v24 = iconst.i8 1
+    v25 = call_runtime rt_number_to_string(v22, v23, v24) unwind block2
+    jump block13(v25)
+block12:
+    v26 = union_payload v18, 1
+    jump block13(v26)
+block13(v27: str):
+    call_runtime rt_string_buffer_append(v3, v27) unwind block2
+    jump block9 span(26:27)
 }
 
 fn @main.ts#turn(v0: array<array<union<0>>>) -> void span(main.ts:30:1) {

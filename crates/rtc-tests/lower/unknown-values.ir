@@ -141,6 +141,9 @@ declare @"rt:errors.ts#RangeError.@constructor"(struct<6>, union<3>, union<2>) -
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_bigint_compare(bigint, bigint) -> i32 nothrow
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 
 fn @main.ts#kind(v0: union<0>) -> str span(main.ts:6:1) {
     local value v0
@@ -563,19 +566,18 @@ fn @main.ts#run() -> str span(main.ts:58:8) {
     local point v2
     local values v4
     local out v39
-    local out v57
-    local out v62
-    local out v85
-    local out v163
-    local out v249
-    local out v264
-    local out v41
-    local out v64
-    local out v86
-    local either v100
-    local copy v113
-    local value v45
-    local value v68
+    local out v44
+    local out v47
+    local out v87
+    local out v165
+    local out v251
+    local out v266
+    local out v66
+    local out v88
+    local either v102
+    local copy v115
+    local value v53
+    local value v70
 block0:
     v0 = alloc_arena struct<0> span(59:17)
     v1 = fconst.f64 4.0 span(59:27)
@@ -635,328 +637,336 @@ block0:
     v38 = make_union 0, 0, v37 span(60:29)
     array_push v4, v38
     v39 = strconst "" span(61:13)
-    v40 = iconst.i64 0 span(62:3)
-    jump block1(v39, v40)
-block1(v41: str, v42: i64):
-    v43 = array_len v4
-    v44 = icmp.slt v42, v43
-    branch v44, block2, block4
-block2:
-    v45 = load_elem v4, v42
-    v46 = call @main.ts#kind(v45) span(63:15)
-    v47 = strconst " " span(63:12)
-    v48 = iconst.i8 1
-    v49 = call_runtime rt_string_concat(v46, v47, v48)
-    v50 = call @main.ts#truth(v45) span(63:30)
-    v51 = iconst.i8 1 span(63:12)
-    v52 = call_runtime rt_string_concat(v49, v50, v51)
-    v53 = strconst ", "
-    v54 = iconst.i8 1
-    v55 = call_runtime rt_string_concat(v52, v53, v54)
-    v56 = iconst.i8 1 span(63:5)
-    v57 = call_runtime rt_string_concat(v41, v55, v56)
-    jump block3 span(62:3)
-block3:
-    v58 = iconst.i64 1
-    v59 = iadd.wrapping v42, v58
-    jump block1(v57, v59)
+    v40 = iconst.i8 1 span(62:3)
+    v41 = call_runtime rt_string_buffer_new(v40)
+    call_runtime rt_string_buffer_append(v41, v39)
+    v42 = iconst.i64 0
+    jump block3(v42)
+block1:
+    v43 = iconst.i8 1
+    v44 = call_runtime rt_string_buffer_finish(v41, v43)
+    v45 = strconst "\n" span(65:10)
+    v46 = iconst.i8 1 span(65:3)
+    v47 = call_runtime rt_string_concat(v44, v45, v46)
+    v48 = iconst.i64 0 span(66:3)
+    jump block7(v47, v48)
+block2(v49: ptr):
+    throw v49 span(62:3)
+block3(v50: i64):
+    v51 = array_len v4
+    v52 = icmp.slt v50, v51
+    branch v52, block4, block6
 block4:
-    v60 = strconst "\n" span(65:10)
-    v61 = iconst.i8 1 span(65:3)
-    v62 = call_runtime rt_string_concat(v41, v60, v61)
-    v63 = iconst.i64 0 span(66:3)
-    jump block5(v62, v63)
-block5(v64: str, v65: i64):
-    v66 = array_len v4
-    v67 = icmp.slt v65, v66
-    branch v67, block6, block8
+    v53 = load_elem v4, v50
+    v54 = call @main.ts#kind(v53) unwind block2 span(63:15)
+    v55 = strconst " " span(63:12)
+    v56 = iconst.i8 1
+    v57 = call_runtime rt_string_concat(v54, v55, v56) unwind block2
+    v58 = call @main.ts#truth(v53) unwind block2 span(63:30)
+    v59 = iconst.i8 1 span(63:12)
+    v60 = call_runtime rt_string_concat(v57, v58, v59) unwind block2
+    v61 = strconst ", "
+    v62 = iconst.i8 1
+    v63 = call_runtime rt_string_concat(v60, v61, v62) unwind block2
+    call_runtime rt_string_buffer_append(v41, v63) unwind block2 span(63:5)
+    jump block5 span(62:3)
+block5:
+    v64 = iconst.i64 1
+    v65 = iadd.wrapping v50, v64
+    jump block3(v65)
 block6:
-    v68 = load_elem v4, v65
-    v69 = union_tag v68 span(67:9)
-    v70 = iconst.i32 0
-    v71 = icmp.eq v69, v70
-    v72 = bnot v71
-    branch v72, block12, block10 span(67:5)
-block7:
-    v73 = iconst.i64 1 span(66:3)
-    v74 = iadd.wrapping v65, v73
-    jump block5(v86, v74)
+    jump block1
+block7(v66: str, v67: i64):
+    v68 = array_len v4 span(66:3)
+    v69 = icmp.slt v67, v68
+    branch v69, block8, block10
 block8:
-    v75 = array_len v4 span(71:46)
-    v76 = sitof.f64 v75
-    v77 = fconst.f64 3.0 span(71:62)
-    v78 = iconst.i64 3 span(71:46)
-    v79 = icmp.sgt v75, v78
-    branch v79, block13, block14
+    v70 = load_elem v4, v67
+    v71 = union_tag v70 span(67:9)
+    v72 = iconst.i32 0
+    v73 = icmp.eq v71, v72
+    v74 = bnot v73
+    branch v74, block14, block12 span(67:5)
 block9:
-    v80 = call @main.ts#shown(v68) span(68:17)
-    v81 = strconst ", " span(68:14)
-    v82 = iconst.i8 1
-    v83 = call_runtime rt_string_concat(v80, v81, v82)
-    v84 = iconst.i8 1 span(68:7)
-    v85 = call_runtime rt_string_concat(v64, v83, v84)
-    jump block11(v85) span(67:5)
+    v75 = iconst.i64 1 span(66:3)
+    v76 = iadd.wrapping v67, v75
+    jump block7(v88, v76)
 block10:
-    jump block11(v64)
-block11(v86: str):
-    jump block7 span(66:3)
+    v77 = array_len v4 span(71:46)
+    v78 = sitof.f64 v77
+    v79 = fconst.f64 3.0 span(71:62)
+    v80 = iconst.i64 3 span(71:46)
+    v81 = icmp.sgt v77, v80
+    branch v81, block15, block16
+block11:
+    v82 = call @main.ts#shown(v70) span(68:17)
+    v83 = strconst ", " span(68:14)
+    v84 = iconst.i8 1
+    v85 = call_runtime rt_string_concat(v82, v83, v84)
+    v86 = iconst.i8 1 span(68:7)
+    v87 = call_runtime rt_string_concat(v66, v85, v86)
+    jump block13(v87) span(67:5)
 block12:
-    v87 = union_tag v68 span(67:38)
-    v88 = iconst.i32 1
-    v89 = icmp.eq v87, v88
-    v90 = bnot v89
-    branch v90, block9, block10 span(67:5)
-block13:
-    v91 = make_union 2, 0, v2 span(71:46)
-    jump block15(v91)
+    jump block13(v66)
+block13(v88: str):
+    jump block9 span(66:3)
 block14:
-    v92 = undefined span(71:74)
-    v93 = make_union 2, 1, v92 span(71:46)
-    jump block15(v93)
-block15(v94: union<2>):
-    v95 = union_tag v94 span(71:3)
-    switch v95, block17 [0: block16]
+    v89 = union_tag v70 span(67:38)
+    v90 = iconst.i32 1
+    v91 = icmp.eq v89, v90
+    v92 = bnot v91
+    branch v92, block11, block12 span(67:5)
+block15:
+    v93 = make_union 2, 0, v2 span(71:46)
+    jump block17(v93)
 block16:
-    v96 = union_payload v94, 0
-    v97 = make_union 4, 0, v96
-    jump block18(v97)
-block17:
-    v98 = undefined
-    v99 = make_union 4, 2, v98
-    jump block18(v99)
-block18(v100: union<4>):
-    v101 = union_tag v100 span(72:25)
-    switch v101, block21 [0: block19, 1: block20]
+    v94 = undefined span(71:74)
+    v95 = make_union 2, 1, v94 span(71:46)
+    jump block17(v95)
+block17(v96: union<2>):
+    v97 = union_tag v96 span(71:3)
+    switch v97, block19 [0: block18]
+block18:
+    v98 = union_payload v96, 0
+    v99 = make_union 4, 0, v98
+    jump block20(v99)
 block19:
-    v102 = union_payload v100, 0
-    v103 = make_union 2, 0, v102
-    jump block22(v103)
-block20:
-    v104 = union_payload v100, 1
-    unreachable
+    v100 = undefined
+    v101 = make_union 4, 2, v100
+    jump block20(v101)
+block20(v102: union<4>):
+    v103 = union_tag v102 span(72:25)
+    switch v103, block23 [0: block21, 1: block22]
 block21:
-    v105 = undefined
-    v106 = make_union 2, 1, v105
-    jump block22(v106)
-block22(v107: union<2>):
-    v108 = union_tag v107 span(72:3)
-    switch v108, block24 [0: block23]
+    v104 = union_payload v102, 0
+    v105 = make_union 2, 0, v104
+    jump block24(v105)
+block22:
+    v106 = union_payload v102, 1
+    unreachable
 block23:
-    v109 = union_payload v107, 0
-    v110 = make_union 0, 4, v109
-    jump block25(v110)
-block24:
-    v111 = undefined
-    v112 = make_union 0, 7, v111
-    jump block25(v112)
-block25(v113: union<0>):
-    v114 = load_global 1 span(73:3)
-    v115 = strconst "kept" span(73:18)
-    v116 = cast.struct<3> v114 span(73:3)
-    v117 = make_union 0, 5, v115
-    store_field.barrier v116, 0, v117
-    v118 = strconst "\n" span(74:10)
-    v119 = call @main.ts#shown(v113) span(74:15)
-    v120 = iconst.i8 1 span(74:10)
-    v121 = call_runtime rt_string_concat(v118, v119, v120)
-    v122 = strconst " "
-    v123 = iconst.i8 1
-    v124 = call_runtime rt_string_concat(v121, v122, v123)
-    v125 = load_global 1 span(74:36)
-    v126 = cast.struct<3> v125
-    v127 = load_field v126, 0
-    v128 = call @main.ts#shown(v127) span(74:30)
-    v129 = iconst.i8 1 span(74:10)
-    v130 = call_runtime rt_string_concat(v124, v128, v129)
-    v131 = strconst " "
-    v132 = iconst.i8 1
-    v133 = call_runtime rt_string_concat(v130, v131, v132)
-    v134 = make_closure @main.ts#run.@arrow span(74:59)
-    v135 = cast.closure<(rawptr) -> void> v134 span(74:53)
-    v136 = alloc_beside struct<4>, v134
-    store_field.barrier v136, 0, v135
-    v137 = make_closure @main.ts#@adapter.0, v136
-    v138 = call @main.ts#given(v137)
-    v139 = iconst.i8 1 span(74:10)
-    v140 = call_runtime rt_string_concat(v133, v138, v139)
-    v141 = strconst " "
-    v142 = iconst.i8 1
-    v143 = call_runtime rt_string_concat(v140, v141, v142)
-    v144 = make_closure @main.ts#run.@arrow@2 span(74:77)
-    v145 = cast.closure<(rawptr) -> void> v144 span(74:71)
-    v146 = alloc_beside struct<4>, v144
-    store_field.barrier v146, 0, v145
-    v147 = make_closure @main.ts#@adapter.1, v146
-    v148 = call @main.ts#given(v147)
-    v149 = iconst.i8 1 span(74:10)
-    v150 = call_runtime rt_string_concat(v143, v148, v149)
-    v151 = strconst " "
-    v152 = iconst.i8 1
-    v153 = call_runtime rt_string_concat(v150, v151, v152)
-    v154 = alloc_arena struct<5> span(74:96)
-    store_field.barrier v154, 0, v2
-    v155 = make_closure @main.ts#run.@arrow@3, v154
-    v156 = cast.closure<(rawptr) -> void> v155 span(74:90)
-    v157 = alloc_beside struct<4>, v155
-    store_field.barrier v157, 0, v156
-    v158 = make_closure @main.ts#@adapter.2, v157
-    v159 = call @main.ts#given(v158)
-    v160 = iconst.i8 1 span(74:10)
-    v161 = call_runtime rt_string_concat(v153, v159, v160)
-    v162 = iconst.i8 1 span(74:3)
-    v163 = call_runtime rt_string_concat(v64, v161, v162)
-    v164 = strconst "\n" span(75:10)
-    v165 = fconst.f64 2.0 span(75:20)
-    v166 = fconst.f64 2.0 span(75:23)
-    v167 = make_union 0, 2, v165 span(75:15)
-    v168 = make_union 1, 0, v166
-    v169 = call @main.ts#same(v167, v168)
-    branch v169, block27, block28 span(75:10)
-block26(v170: str):
-    v171 = iconst.i8 1
-    v172 = call_runtime rt_string_concat(v164, v170, v171)
-    v173 = strconst " "
-    v174 = iconst.i8 1
-    v175 = call_runtime rt_string_concat(v172, v173, v174)
-    v176 = strconst "2" span(75:34)
-    v177 = fconst.f64 2.0 span(75:39)
-    v178 = make_union 0, 5, v176 span(75:29)
-    v179 = make_union 1, 0, v177
-    v180 = call @main.ts#same(v178, v179)
-    branch v180, block30, block31 span(75:10)
-block27:
-    v181 = strconst "true"
-    jump block26(v181)
-block28:
-    v182 = strconst "false"
-    jump block26(v182)
-block29(v183: str):
-    v184 = iconst.i8 1
-    v185 = call_runtime rt_string_concat(v175, v183, v184)
-    v186 = strconst " "
-    v187 = iconst.i8 1
-    v188 = call_runtime rt_string_concat(v185, v186, v187)
-    v189 = strconst "b" span(75:50)
-    v190 = strconst "b" span(75:55)
-    v191 = make_union 0, 5, v189 span(75:45)
-    v192 = make_union 1, 1, v190
-    v193 = call @main.ts#same(v191, v192)
-    branch v193, block33, block34 span(75:10)
+    v107 = undefined
+    v108 = make_union 2, 1, v107
+    jump block24(v108)
+block24(v109: union<2>):
+    v110 = union_tag v109 span(72:3)
+    switch v110, block26 [0: block25]
+block25:
+    v111 = union_payload v109, 0
+    v112 = make_union 0, 4, v111
+    jump block27(v112)
+block26:
+    v113 = undefined
+    v114 = make_union 0, 7, v113
+    jump block27(v114)
+block27(v115: union<0>):
+    v116 = load_global 1 span(73:3)
+    v117 = strconst "kept" span(73:18)
+    v118 = cast.struct<3> v116 span(73:3)
+    v119 = make_union 0, 5, v117
+    store_field.barrier v118, 0, v119
+    v120 = strconst "\n" span(74:10)
+    v121 = call @main.ts#shown(v115) span(74:15)
+    v122 = iconst.i8 1 span(74:10)
+    v123 = call_runtime rt_string_concat(v120, v121, v122)
+    v124 = strconst " "
+    v125 = iconst.i8 1
+    v126 = call_runtime rt_string_concat(v123, v124, v125)
+    v127 = load_global 1 span(74:36)
+    v128 = cast.struct<3> v127
+    v129 = load_field v128, 0
+    v130 = call @main.ts#shown(v129) span(74:30)
+    v131 = iconst.i8 1 span(74:10)
+    v132 = call_runtime rt_string_concat(v126, v130, v131)
+    v133 = strconst " "
+    v134 = iconst.i8 1
+    v135 = call_runtime rt_string_concat(v132, v133, v134)
+    v136 = make_closure @main.ts#run.@arrow span(74:59)
+    v137 = cast.closure<(rawptr) -> void> v136 span(74:53)
+    v138 = alloc_beside struct<4>, v136
+    store_field.barrier v138, 0, v137
+    v139 = make_closure @main.ts#@adapter.0, v138
+    v140 = call @main.ts#given(v139)
+    v141 = iconst.i8 1 span(74:10)
+    v142 = call_runtime rt_string_concat(v135, v140, v141)
+    v143 = strconst " "
+    v144 = iconst.i8 1
+    v145 = call_runtime rt_string_concat(v142, v143, v144)
+    v146 = make_closure @main.ts#run.@arrow@2 span(74:77)
+    v147 = cast.closure<(rawptr) -> void> v146 span(74:71)
+    v148 = alloc_beside struct<4>, v146
+    store_field.barrier v148, 0, v147
+    v149 = make_closure @main.ts#@adapter.1, v148
+    v150 = call @main.ts#given(v149)
+    v151 = iconst.i8 1 span(74:10)
+    v152 = call_runtime rt_string_concat(v145, v150, v151)
+    v153 = strconst " "
+    v154 = iconst.i8 1
+    v155 = call_runtime rt_string_concat(v152, v153, v154)
+    v156 = alloc_arena struct<5> span(74:96)
+    store_field.barrier v156, 0, v2
+    v157 = make_closure @main.ts#run.@arrow@3, v156
+    v158 = cast.closure<(rawptr) -> void> v157 span(74:90)
+    v159 = alloc_beside struct<4>, v157
+    store_field.barrier v159, 0, v158
+    v160 = make_closure @main.ts#@adapter.2, v159
+    v161 = call @main.ts#given(v160)
+    v162 = iconst.i8 1 span(74:10)
+    v163 = call_runtime rt_string_concat(v155, v161, v162)
+    v164 = iconst.i8 1 span(74:3)
+    v165 = call_runtime rt_string_concat(v66, v163, v164)
+    v166 = strconst "\n" span(75:10)
+    v167 = fconst.f64 2.0 span(75:20)
+    v168 = fconst.f64 2.0 span(75:23)
+    v169 = make_union 0, 2, v167 span(75:15)
+    v170 = make_union 1, 0, v168
+    v171 = call @main.ts#same(v169, v170)
+    branch v171, block29, block30 span(75:10)
+block28(v172: str):
+    v173 = iconst.i8 1
+    v174 = call_runtime rt_string_concat(v166, v172, v173)
+    v175 = strconst " "
+    v176 = iconst.i8 1
+    v177 = call_runtime rt_string_concat(v174, v175, v176)
+    v178 = strconst "2" span(75:34)
+    v179 = fconst.f64 2.0 span(75:39)
+    v180 = make_union 0, 5, v178 span(75:29)
+    v181 = make_union 1, 0, v179
+    v182 = call @main.ts#same(v180, v181)
+    branch v182, block32, block33 span(75:10)
+block29:
+    v183 = strconst "true"
+    jump block28(v183)
 block30:
-    v194 = strconst "true"
-    jump block29(v194)
-block31:
-    v195 = strconst "false"
-    jump block29(v195)
-block32(v196: str):
-    v197 = iconst.i8 1
-    v198 = call_runtime rt_string_concat(v188, v196, v197)
-    v199 = strconst " "
-    v200 = iconst.i8 1
-    v201 = call_runtime rt_string_concat(v198, v199, v200)
-    v202 = fconst.f64 1.0 span(75:75)
-    v203 = make_union 0, 4, v2 span(75:63)
-    v204 = make_union 1, 0, v202
-    v205 = call @main.ts#same(v203, v204)
-    branch v205, block36, block37 span(75:10)
+    v184 = strconst "false"
+    jump block28(v184)
+block31(v185: str):
+    v186 = iconst.i8 1
+    v187 = call_runtime rt_string_concat(v177, v185, v186)
+    v188 = strconst " "
+    v189 = iconst.i8 1
+    v190 = call_runtime rt_string_concat(v187, v188, v189)
+    v191 = strconst "b" span(75:50)
+    v192 = strconst "b" span(75:55)
+    v193 = make_union 0, 5, v191 span(75:45)
+    v194 = make_union 1, 1, v192
+    v195 = call @main.ts#same(v193, v194)
+    branch v195, block35, block36 span(75:10)
+block32:
+    v196 = strconst "true"
+    jump block31(v196)
 block33:
-    v206 = strconst "true"
-    jump block32(v206)
-block34:
-    v207 = strconst "false"
-    jump block32(v207)
-block35(v208: str):
-    v209 = iconst.i8 1
-    v210 = call_runtime rt_string_concat(v201, v208, v209)
-    v211 = strconst " "
-    v212 = iconst.i8 1
-    v213 = call_runtime rt_string_concat(v210, v211, v212)
-    v214 = union_tag v113 span(75:81)
-    switch v214, block45 [0: block38, 1: block39, 2: block40, 3: block41, 4: block42, 5: block43, 6: block44]
+    v197 = strconst "false"
+    jump block31(v197)
+block34(v198: str):
+    v199 = iconst.i8 1
+    v200 = call_runtime rt_string_concat(v190, v198, v199)
+    v201 = strconst " "
+    v202 = iconst.i8 1
+    v203 = call_runtime rt_string_concat(v200, v201, v202)
+    v204 = fconst.f64 1.0 span(75:75)
+    v205 = make_union 0, 4, v2 span(75:63)
+    v206 = make_union 1, 0, v204
+    v207 = call @main.ts#same(v205, v206)
+    branch v207, block38, block39 span(75:10)
+block35:
+    v208 = strconst "true"
+    jump block34(v208)
 block36:
-    v215 = strconst "true" span(75:10)
-    jump block35(v215)
-block37:
-    v216 = strconst "false"
-    jump block35(v216)
+    v209 = strconst "false"
+    jump block34(v209)
+block37(v210: str):
+    v211 = iconst.i8 1
+    v212 = call_runtime rt_string_concat(v203, v210, v211)
+    v213 = strconst " "
+    v214 = iconst.i8 1
+    v215 = call_runtime rt_string_concat(v212, v213, v214)
+    v216 = union_tag v115 span(75:81)
+    switch v216, block47 [0: block40, 1: block41, 2: block42, 3: block43, 4: block44, 5: block45, 6: block46]
 block38:
-    v217 = union_payload v113, 0 span(75:81)
-    v218 = iconst.i1 0
-    jump block46(v218)
+    v217 = strconst "true" span(75:10)
+    jump block37(v217)
 block39:
-    v219 = union_payload v113, 1
-    v220 = iconst.i1 0
-    jump block46(v220)
+    v218 = strconst "false"
+    jump block37(v218)
 block40:
-    v221 = union_payload v113, 2
-    v222 = iconst.i1 0
-    jump block46(v222)
+    v219 = union_payload v115, 0 span(75:81)
+    v220 = iconst.i1 0
+    jump block48(v220)
 block41:
-    v223 = union_payload v113, 3
-    v224 = iconst.i1 0
-    jump block46(v224)
+    v221 = union_payload v115, 1
+    v222 = iconst.i1 0
+    jump block48(v222)
 block42:
-    v225 = union_payload v113, 4
-    v226 = icmp.eq v225, v2
-    jump block46(v226)
+    v223 = union_payload v115, 2
+    v224 = iconst.i1 0
+    jump block48(v224)
 block43:
-    v227 = union_payload v113, 5
-    v228 = iconst.i1 0
-    jump block46(v228)
+    v225 = union_payload v115, 3
+    v226 = iconst.i1 0
+    jump block48(v226)
 block44:
-    v229 = iconst.i1 0
-    jump block46(v229)
+    v227 = union_payload v115, 4
+    v228 = icmp.eq v227, v2
+    jump block48(v228)
 block45:
+    v229 = union_payload v115, 5
     v230 = iconst.i1 0
-    jump block46(v230)
-block46(v231: i1):
-    branch v231, block48, block49 span(75:10)
-block47(v232: str):
-    v233 = iconst.i8 1
-    v234 = call_runtime rt_string_concat(v213, v232, v233)
-    v235 = strconst " "
-    v236 = iconst.i8 1
-    v237 = call_runtime rt_string_concat(v234, v235, v236)
-    v238 = bigconst 5 span(75:99)
-    v239 = bigconst 5 span(75:106)
-    v240 = call_runtime rt_bigint_compare(v238, v239) span(75:99)
-    v241 = iconst.i32 0
-    v242 = icmp.eq v240, v241
-    branch v242, block51, block52 span(75:10)
-block48:
-    v243 = strconst "true"
-    jump block47(v243)
-block49:
-    v244 = strconst "false"
-    jump block47(v244)
-block50(v245: str):
-    v246 = iconst.i8 1
-    v247 = call_runtime rt_string_concat(v237, v245, v246)
-    v248 = iconst.i8 1 span(75:3)
-    v249 = call_runtime rt_string_concat(v163, v247, v248)
-    v250 = strconst "\n" span(76:10)
-    v251 = make_closure @main.ts#run.@arrow@4 span(76:22)
-    v252 = call @main.ts#thrown(v251) span(76:15)
-    v253 = iconst.i8 1 span(76:10)
-    v254 = call_runtime rt_string_concat(v250, v252, v253)
-    v255 = strconst " "
-    v256 = iconst.i8 1
-    v257 = call_runtime rt_string_concat(v254, v255, v256)
-    v258 = alloc_arena struct<7> span(76:69)
-    store_field.barrier v258, 0, v2
-    v259 = make_closure @main.ts#run.@arrow@5, v258
-    v260 = call @main.ts#thrown(v259) span(76:62)
-    v261 = iconst.i8 1 span(76:10)
-    v262 = call_runtime rt_string_concat(v257, v260, v261)
-    v263 = iconst.i8 1 span(76:3)
-    v264 = call_runtime rt_string_concat(v249, v262, v263)
-    return v264 span(77:3)
+    jump block48(v230)
+block46:
+    v231 = iconst.i1 0
+    jump block48(v231)
+block47:
+    v232 = iconst.i1 0
+    jump block48(v232)
+block48(v233: i1):
+    branch v233, block50, block51 span(75:10)
+block49(v234: str):
+    v235 = iconst.i8 1
+    v236 = call_runtime rt_string_concat(v215, v234, v235)
+    v237 = strconst " "
+    v238 = iconst.i8 1
+    v239 = call_runtime rt_string_concat(v236, v237, v238)
+    v240 = bigconst 5 span(75:99)
+    v241 = bigconst 5 span(75:106)
+    v242 = call_runtime rt_bigint_compare(v240, v241) span(75:99)
+    v243 = iconst.i32 0
+    v244 = icmp.eq v242, v243
+    branch v244, block53, block54 span(75:10)
+block50:
+    v245 = strconst "true"
+    jump block49(v245)
 block51:
-    v265 = strconst "true" span(75:10)
-    jump block50(v265)
-block52:
-    v266 = strconst "false"
-    jump block50(v266)
+    v246 = strconst "false"
+    jump block49(v246)
+block52(v247: str):
+    v248 = iconst.i8 1
+    v249 = call_runtime rt_string_concat(v239, v247, v248)
+    v250 = iconst.i8 1 span(75:3)
+    v251 = call_runtime rt_string_concat(v165, v249, v250)
+    v252 = strconst "\n" span(76:10)
+    v253 = make_closure @main.ts#run.@arrow@4 span(76:22)
+    v254 = call @main.ts#thrown(v253) span(76:15)
+    v255 = iconst.i8 1 span(76:10)
+    v256 = call_runtime rt_string_concat(v252, v254, v255)
+    v257 = strconst " "
+    v258 = iconst.i8 1
+    v259 = call_runtime rt_string_concat(v256, v257, v258)
+    v260 = alloc_arena struct<7> span(76:69)
+    store_field.barrier v260, 0, v2
+    v261 = make_closure @main.ts#run.@arrow@5, v260
+    v262 = call @main.ts#thrown(v261) span(76:62)
+    v263 = iconst.i8 1 span(76:10)
+    v264 = call_runtime rt_string_concat(v259, v262, v263)
+    v265 = iconst.i8 1 span(76:3)
+    v266 = call_runtime rt_string_concat(v251, v264, v265)
+    return v266 span(77:3)
+block53:
+    v267 = strconst "true" span(75:10)
+    jump block52(v267)
+block54:
+    v268 = strconst "false"
+    jump block52(v268)
 }
 
 fn @main.ts#run.@arrow(v0: ptr) -> f64 span(main.ts:74:59) {

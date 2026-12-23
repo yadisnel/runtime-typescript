@@ -22,6 +22,9 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_object_freeze(ptr) -> void nothrow
 runtime rt_string_length(str) -> i64 nothrow
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 runtime rt_null_assertion_fail() -> void safepoint
 
 fn @main.ts#count(v0: array<union<0>>) -> f64 span(main.ts:2:1) {
@@ -79,9 +82,8 @@ fn @main.ts#run() -> str span(main.ts:20:8) {
     local raw v120
     local texts v140
     local each v141
-    local each v178
-    local each v172
-    local text v176
+    local each v175
+    local text v193
 block0:
     v0 = load_global 0 span(21:18)
     branch v0, block3, block2
@@ -326,136 +328,144 @@ block15:
     jump block13(v155)
 block16(v156: array<str>):
     v157 = call @main.ts#identity(v156) span(25:22)
-    v158 = iconst.i64 0 span(25:3)
-    jump block19(v141, v158)
+    v158 = iconst.i8 1 span(25:3)
+    v159 = call_runtime rt_string_buffer_new(v158)
+    call_runtime rt_string_buffer_append(v159, v141)
+    v160 = iconst.i64 0
+    jump block21(v160)
 block17:
-    v159 = strconst "only" span(25:22)
-    v160 = strconst "only"
-    v161 = iconst.i64 2
-    v162 = alloc_heap array<str>, v161
-    array_push.barrier v162, v160
-    v163 = cast.ptr v162
-    call_runtime rt_object_freeze(v163)
-    v164 = iconst.i64 2
-    v165 = alloc_heap array<str>, v164
-    array_push.barrier v165, v159
-    v166 = cast.ptr v162
-    v167 = cast.array<ptr> v165
-    array_push.barrier v167, v166
-    v168 = iconst.i64 1
-    array_truncate v165, v168
-    v169 = cast.ptr v165
-    call_runtime rt_object_freeze(v169)
-    store_global 12, v165
-    v170 = iconst.i1 1
-    store_global 11, v170
-    jump block16(v165)
+    v161 = strconst "only" span(25:22)
+    v162 = strconst "only"
+    v163 = iconst.i64 2
+    v164 = alloc_heap array<str>, v163
+    array_push.barrier v164, v162
+    v165 = cast.ptr v164
+    call_runtime rt_object_freeze(v165)
+    v166 = iconst.i64 2
+    v167 = alloc_heap array<str>, v166
+    array_push.barrier v167, v161
+    v168 = cast.ptr v164
+    v169 = cast.array<ptr> v167
+    array_push.barrier v169, v168
+    v170 = iconst.i64 1
+    array_truncate v167, v170
+    v171 = cast.ptr v167
+    call_runtime rt_object_freeze(v171)
+    store_global 12, v167
+    v172 = iconst.i1 1
+    store_global 11, v172
+    jump block16(v167)
 block18:
-    v171 = load_global 12
-    jump block16(v171)
-block19(v172: str, v173: i64):
-    v174 = array_len v157 span(25:3)
-    v175 = icmp.slt v173, v174
-    branch v175, block20, block22
-block20:
-    v176 = load_elem v157, v173
-    v177 = iconst.i8 1 span(25:38)
-    v178 = call_runtime rt_string_concat(v172, v176, v177)
-    jump block21 span(25:3)
-block21:
-    v179 = iconst.i64 1
-    v180 = iadd.wrapping v173, v179
-    jump block19(v178, v180)
-block22:
-    v181 = strconst " " span(26:10)
+    v173 = load_global 12
+    jump block16(v173)
+block19:
+    v174 = iconst.i8 1 span(25:3)
+    v175 = call_runtime rt_string_buffer_finish(v159, v174)
+    v176 = strconst " " span(26:10)
+    v177 = iconst.i8 1
+    v178 = call_runtime rt_string_concat(v109, v176, v177)
+    v179 = iconst.i8 1
+    v180 = call_runtime rt_string_concat(v178, v120, v179)
+    v181 = strconst " "
     v182 = iconst.i8 1
-    v183 = call_runtime rt_string_concat(v109, v181, v182)
-    v184 = iconst.i8 1
-    v185 = call_runtime rt_string_concat(v183, v120, v184)
-    v186 = strconst " "
-    v187 = iconst.i8 1
-    v188 = call_runtime rt_string_concat(v185, v186, v187)
-    v189 = fconst.f64 0.0 span(26:33)
-    v190 = array_len v140 span(26:27)
-    v191 = iconst.i64 0
-    v192 = sitof.f64 v191
-    v193 = fcmp.eq v192, v189
-    branch v193, block24, block26
-block23(v194: union<2>):
-    v195 = union_tag v194
-    v196 = iconst.i32 1
-    v197 = icmp.eq v195, v196
-    branch v197, block27, block28
+    v183 = call_runtime rt_string_concat(v180, v181, v182)
+    v184 = fconst.f64 0.0 span(26:33)
+    v185 = array_len v140 span(26:27)
+    v186 = iconst.i64 0
+    v187 = sitof.f64 v186
+    v188 = fcmp.eq v187, v184
+    branch v188, block26, block28
+block20(v189: ptr):
+    throw v189 span(25:3)
+block21(v190: i64):
+    v191 = array_len v157
+    v192 = icmp.slt v190, v191
+    branch v192, block22, block24
+block22:
+    v193 = load_elem v157, v190
+    call_runtime rt_string_buffer_append(v159, v193) unwind block20 span(25:38)
+    jump block23 span(25:3)
+block23:
+    v194 = iconst.i64 1
+    v195 = iadd.wrapping v190, v194
+    jump block21(v195)
 block24:
-    v198 = icmp.ult v191, v190
-    branch v198, block25, block26
-block25:
-    v199 = load_elem v140, v191
-    v200 = make_union 2, 0, v199
-    jump block23(v200)
+    jump block19
+block25(v196: union<2>):
+    v197 = union_tag v196 span(26:27)
+    v198 = iconst.i32 1
+    v199 = icmp.eq v197, v198
+    branch v199, block29, block30
 block26:
-    v201 = undefined
-    v202 = make_union 2, 1, v201
-    jump block23(v202)
+    v200 = icmp.ult v186, v185
+    branch v200, block27, block28
 block27:
-    call_runtime rt_null_assertion_fail()
-    unreachable
+    v201 = load_elem v140, v186
+    v202 = make_union 2, 0, v201
+    jump block25(v202)
 block28:
-    v203 = union_payload v194, 0
-    v204 = call_runtime rt_string_length(v203)
-    v205 = sitof.f64 v204
-    v206 = iconst.i32 10 span(26:10)
-    v207 = iconst.i8 1
-    v208 = call_runtime rt_number_to_string(v205, v206, v207)
-    v209 = iconst.i8 1
-    v210 = call_runtime rt_string_concat(v188, v208, v209)
-    v211 = strconst " "
-    v212 = iconst.i8 1
-    v213 = call_runtime rt_string_concat(v210, v211, v212)
-    v214 = array_len v140 span(26:47)
-    v215 = cast.array<ptr> v140
-    v216 = load_elem v215, v214
-    v217 = cast.array<str> v216
-    v218 = fconst.f64 0.0 span(26:57)
-    v219 = array_len v217 span(26:47)
-    v220 = iconst.i64 0
-    v221 = sitof.f64 v220
-    v222 = fcmp.eq v221, v218
-    branch v222, block30, block32
-block29(v223: union<2>):
-    v224 = union_tag v223
-    v225 = iconst.i32 1
-    v226 = icmp.eq v224, v225
-    branch v226, block33, block34
-block30:
-    v227 = icmp.ult v220, v219
-    branch v227, block31, block32
-block31:
-    v228 = load_elem v217, v220
-    v229 = make_union 2, 0, v228
-    jump block29(v229)
-block32:
-    v230 = undefined
-    v231 = make_union 2, 1, v230
-    jump block29(v231)
-block33:
+    v203 = undefined
+    v204 = make_union 2, 1, v203
+    jump block25(v204)
+block29:
     call_runtime rt_null_assertion_fail()
     unreachable
+block30:
+    v205 = union_payload v196, 0
+    v206 = call_runtime rt_string_length(v205)
+    v207 = sitof.f64 v206
+    v208 = iconst.i32 10 span(26:10)
+    v209 = iconst.i8 1
+    v210 = call_runtime rt_number_to_string(v207, v208, v209)
+    v211 = iconst.i8 1
+    v212 = call_runtime rt_string_concat(v183, v210, v211)
+    v213 = strconst " "
+    v214 = iconst.i8 1
+    v215 = call_runtime rt_string_concat(v212, v213, v214)
+    v216 = array_len v140 span(26:47)
+    v217 = cast.array<ptr> v140
+    v218 = load_elem v217, v216
+    v219 = cast.array<str> v218
+    v220 = fconst.f64 0.0 span(26:57)
+    v221 = array_len v219 span(26:47)
+    v222 = iconst.i64 0
+    v223 = sitof.f64 v222
+    v224 = fcmp.eq v223, v220
+    branch v224, block32, block34
+block31(v225: union<2>):
+    v226 = union_tag v225
+    v227 = iconst.i32 1
+    v228 = icmp.eq v226, v227
+    branch v228, block35, block36
+block32:
+    v229 = icmp.ult v222, v221
+    branch v229, block33, block34
+block33:
+    v230 = load_elem v219, v222
+    v231 = make_union 2, 0, v230
+    jump block31(v231)
 block34:
-    v232 = union_payload v223, 0
-    v233 = call_runtime rt_string_length(v232)
-    v234 = sitof.f64 v233
-    v235 = iconst.i32 10 span(26:10)
-    v236 = iconst.i8 1
-    v237 = call_runtime rt_number_to_string(v234, v235, v236)
+    v232 = undefined
+    v233 = make_union 2, 1, v232
+    jump block31(v233)
+block35:
+    call_runtime rt_null_assertion_fail()
+    unreachable
+block36:
+    v234 = union_payload v225, 0
+    v235 = call_runtime rt_string_length(v234)
+    v236 = sitof.f64 v235
+    v237 = iconst.i32 10 span(26:10)
     v238 = iconst.i8 1
-    v239 = call_runtime rt_string_concat(v213, v237, v238)
-    v240 = strconst " "
-    v241 = iconst.i8 1
-    v242 = call_runtime rt_string_concat(v239, v240, v241)
+    v239 = call_runtime rt_number_to_string(v236, v237, v238)
+    v240 = iconst.i8 1
+    v241 = call_runtime rt_string_concat(v215, v239, v240)
+    v242 = strconst " "
     v243 = iconst.i8 1
-    v244 = call_runtime rt_string_concat(v242, v172, v243)
-    return v244 span(26:3)
+    v244 = call_runtime rt_string_concat(v241, v242, v243)
+    v245 = iconst.i8 1
+    v246 = call_runtime rt_string_concat(v244, v175, v245)
+    return v246 span(26:3)
 }
 
 fn @main.ts#@init() -> void span(main.ts:2:1) {

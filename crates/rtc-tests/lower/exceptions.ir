@@ -146,6 +146,9 @@ declare @"rt:errors.ts#Error.@constructor"(struct<0>, union<1>, union<0>) -> voi
 declare @"rt:errors.ts#TypeError.@constructor"(struct<3>, union<1>, union<0>) -> void
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_string_buffer_new(i8) -> ptr safepoint
+runtime rt_string_buffer_append(ptr, str) -> void safepoint
+runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
 runtime rt_cast_fail(str) -> void safepoint
 
 fn @main.ts#risky(v0: f64) -> f64 span(main.ts:16:1) {
@@ -641,171 +644,153 @@ block49(v142: i1):
 
 fn @main.ts#jumps() -> str span(main.ts:88:1) {
     local out v0
-    local out v76
-    local out v46
-    local out v57
-    local out v62
-    local out v79
-    local out v42
-    local out v39
-    local out v82
-    local out v85
-    local out v88
-    local out v34
-    local out v3
-    local out v15
-    local out v21
-    local out v22
-    local out v29
-    local out v36
+    local out v6
     local i v2
-    local i v19
-    local i v4
-    local step v26
+    local i v22
+    local i v8
+    local step v27
 block0:
     v0 = strconst "" span(89:13)
     v1 = fconst.f64 0.0 span(90:23)
     v2 = iconst.i64 0 span(90:10)
-    jump block1(v0, v2)
-block1(v3: str, v4: i64):
-    v5 = sitof.f64 v4 span(90:26)
-    v6 = fconst.f64 5.0 span(90:30)
-    v7 = iconst.i64 5 span(90:26)
-    v8 = icmp.slt v4, v7
-    branch v8, block2, block4(v3) span(90:10)
-block2:
-    v9 = iconst.i64 3 span(91:24)
-    v10 = alloc_arena array<f64>, v9
-    v11 = fconst.f64 0.0 span(91:25)
-    array_push v10, v11 span(91:24)
-    v12 = fconst.f64 1.0 span(91:28)
-    array_push v10, v12 span(91:24)
-    v13 = fconst.f64 2.0 span(91:31)
-    array_push v10, v13 span(91:24)
-    v14 = iconst.i64 0 span(91:5)
-    jump block5(v3, v14)
-block3(v15: str):
-    v16 = sitof.f64 v4 span(90:33)
-    v17 = fconst.f64 1.0
-    v18 = iconst.i64 1
-    v19 = iadd.wrapping v4, v18
-    v20 = sitof.f64 v19
-    jump block1(v15, v19) span(90:10)
-block4(v21: str):
-    return v21 span(112:3)
-block5(v22: str, v23: i64):
-    v24 = array_len v10 span(91:5)
-    v25 = icmp.slt v23, v24
-    branch v25, block6, block8
-block6:
-    v26 = load_elem v10, v23
-    v27 = fconst.f64 1.0 span(94:24)
-    v28 = fcmp.eq v26, v27 span(94:15)
-    branch v28, block18, block16 span(94:11)
-block7(v29: str):
-    v30 = iconst.i64 1 span(91:5)
-    v31 = iadd.wrapping v23, v30
-    jump block5(v29, v31)
-block8:
+    v3 = iconst.i8 0
+    v4 = call_runtime rt_string_buffer_new(v3)
+    call_runtime rt_string_buffer_append(v4, v0)
+    jump block3(v2)
+block1:
+    v5 = iconst.i8 0
+    v6 = call_runtime rt_string_buffer_finish(v4, v5)
+    return v6 span(112:3)
+block2(v7: ptr):
+    throw v7 span(90:10)
+block3(v8: i64):
+    v9 = sitof.f64 v8 span(90:26)
+    v10 = fconst.f64 5.0 span(90:30)
+    v11 = iconst.i64 5 span(90:26)
+    v12 = icmp.slt v8, v11
+    branch v12, block4, block6 span(90:10)
+block4:
+    v13 = iconst.i64 3 span(91:24)
+    v14 = alloc_arena array<f64>, v13
+    v15 = fconst.f64 0.0 span(91:25)
+    array_push v14, v15 span(91:24)
+    v16 = fconst.f64 1.0 span(91:28)
+    array_push v14, v16 span(91:24)
+    v17 = fconst.f64 2.0 span(91:31)
+    array_push v14, v17 span(91:24)
+    v18 = iconst.i64 0 span(91:5)
+    jump block7(v18)
+block5:
+    v19 = sitof.f64 v8 span(90:33)
+    v20 = fconst.f64 1.0
+    v21 = iconst.i64 1
+    v22 = iadd.wrapping v8, v21
+    v23 = sitof.f64 v22
     jump block3(v22) span(90:10)
+block6:
+    jump block1
+block7(v24: i64):
+    v25 = array_len v14 span(91:5)
+    v26 = icmp.slt v24, v25
+    branch v26, block8, block10
+block8:
+    v27 = load_elem v14, v24
+    v28 = fconst.f64 1.0 span(94:24)
+    v29 = fcmp.eq v27, v28 span(94:15)
+    branch v29, block20, block18 span(94:11)
 block9:
-    jump block7(v34) span(91:5)
+    v30 = iconst.i64 1 span(91:5)
+    v31 = iadd.wrapping v24, v30
+    jump block7(v31)
 block10:
-    v32 = strconst "y " span(108:16)
-    v33 = iconst.i8 0 span(108:9)
-    v34 = call_runtime rt_string_concat(v42, v32, v33)
-    jump block9 span(92:7)
-block11(v35: ptr, v36: str):
-    v37 = strconst "y " span(108:16)
-    v38 = iconst.i8 0 span(108:9)
-    v39 = call_runtime rt_string_concat(v36, v37, v38)
-    throw v35 span(92:7)
+    jump block5 span(90:10)
+block11:
+    jump block9 span(91:5)
 block12:
-    jump block10
-block13:
-    v40 = strconst "x" span(105:18)
-    v41 = iconst.i8 0 span(105:11)
-    v42 = call_runtime rt_string_concat(v76, v40, v41) unwind block11(v76)
-    jump block12 span(93:9)
-block14(v43: ptr):
-    v44 = strconst "x" span(105:18)
-    v45 = iconst.i8 0 span(105:11)
-    v46 = call_runtime rt_string_concat(v22, v44, v45) unwind block11(v22)
-    throw v43 unwind block11(v46) span(93:9)
+    v32 = strconst "y " span(108:16)
+    call_runtime rt_string_buffer_append(v4, v32) unwind block2 span(108:9)
+    jump block11 span(92:7)
+block13(v33: ptr):
+    v34 = strconst "y " span(108:16)
+    call_runtime rt_string_buffer_append(v4, v34) unwind block2 span(108:9)
+    throw v33 unwind block2 span(92:7)
+block14:
+    jump block12
 block15:
-    jump block19 span(95:13)
-block16:
-    jump block17 span(94:11)
+    v35 = strconst "x" span(105:18)
+    call_runtime rt_string_buffer_append(v4, v35) unwind block13 span(105:11)
+    jump block14 span(93:9)
+block16(v36: ptr):
+    v37 = strconst "x" span(105:18)
+    call_runtime rt_string_buffer_append(v4, v37) unwind block13 span(105:11)
+    throw v36 unwind block13 span(93:9)
 block17:
-    v47 = sitof.f64 v4 span(97:15)
-    v48 = fconst.f64 3.0 span(97:21)
-    v49 = iconst.i64 3 span(97:15)
-    v50 = icmp.eq v4, v49
-    branch v50, block20, block21 span(97:11)
+    jump block21 span(95:13)
 block18:
-    v51 = sitof.f64 v4 span(94:29)
-    v52 = fconst.f64 1.0 span(94:35)
-    v53 = iconst.i64 1 span(94:29)
-    v54 = icmp.eq v4, v53
-    branch v54, block15, block16 span(94:11)
+    jump block19 span(94:11)
 block19:
-    v55 = strconst "x" span(105:18)
-    v56 = iconst.i8 0 span(105:11)
-    v57 = call_runtime rt_string_concat(v22, v55, v56) unwind block11(v22)
-    jump block28 span(93:9)
+    v38 = sitof.f64 v8 span(97:15)
+    v39 = fconst.f64 3.0 span(97:21)
+    v40 = iconst.i64 3 span(97:15)
+    v41 = icmp.eq v8, v40
+    branch v41, block22, block23 span(97:11)
 block20:
-    jump block23 span(98:13)
+    v42 = sitof.f64 v8 span(94:29)
+    v43 = fconst.f64 1.0 span(94:35)
+    v44 = iconst.i64 1 span(94:29)
+    v45 = icmp.eq v8, v44
+    branch v45, block17, block18 span(94:11)
 block21:
-    jump block22 span(97:11)
-block22:
-    v58 = fconst.f64 2.0 span(100:24)
-    v59 = fcmp.eq v26, v58 span(100:15)
-    branch v59, block24, block25 span(100:11)
-block23:
-    v60 = strconst "x" span(105:18)
-    v61 = iconst.i8 0 span(105:11)
-    v62 = call_runtime rt_string_concat(v22, v60, v61) unwind block11(v22)
-    jump block29 span(93:9)
-block24:
-    jump block27 span(101:13)
-block25:
-    jump block26 span(100:11)
-block26:
-    v63 = sitof.f64 v4 span(103:21)
-    v64 = iconst.i32 10 span(103:18)
-    v65 = iconst.i8 1
-    v66 = call_runtime rt_number_to_string(v63, v64, v65) unwind block14
-    v67 = iconst.i32 10
-    v68 = iconst.i8 1
-    v69 = call_runtime rt_number_to_string(v26, v67, v68) unwind block14
-    v70 = iconst.i8 1
-    v71 = call_runtime rt_string_concat(v66, v69, v70) unwind block14
-    v72 = strconst " "
-    v73 = iconst.i8 1
-    v74 = call_runtime rt_string_concat(v71, v72, v73) unwind block14
-    v75 = iconst.i8 0 span(103:11)
-    v76 = call_runtime rt_string_concat(v22, v74, v75) unwind block14
-    jump block13 span(93:9)
-block27:
-    v77 = strconst "x" span(105:18)
-    v78 = iconst.i8 0 span(105:11)
-    v79 = call_runtime rt_string_concat(v22, v77, v78) unwind block11(v22)
+    v46 = strconst "x" span(105:18)
+    call_runtime rt_string_buffer_append(v4, v46) unwind block13 span(105:11)
     jump block30 span(93:9)
+block22:
+    jump block25 span(98:13)
+block23:
+    jump block24 span(97:11)
+block24:
+    v47 = fconst.f64 2.0 span(100:24)
+    v48 = fcmp.eq v27, v47 span(100:15)
+    branch v48, block26, block27 span(100:11)
+block25:
+    v49 = strconst "x" span(105:18)
+    call_runtime rt_string_buffer_append(v4, v49) unwind block13 span(105:11)
+    jump block31 span(93:9)
+block26:
+    jump block29 span(101:13)
+block27:
+    jump block28 span(100:11)
 block28:
-    v80 = strconst "y " span(108:16)
-    v81 = iconst.i8 0 span(108:9)
-    v82 = call_runtime rt_string_concat(v57, v80, v81)
-    jump block3(v82) span(92:7)
+    v50 = sitof.f64 v8 span(103:21)
+    v51 = iconst.i32 10 span(103:18)
+    v52 = iconst.i8 1
+    v53 = call_runtime rt_number_to_string(v50, v51, v52) unwind block16
+    v54 = iconst.i32 10
+    v55 = iconst.i8 1
+    v56 = call_runtime rt_number_to_string(v27, v54, v55) unwind block16
+    v57 = iconst.i8 1
+    v58 = call_runtime rt_string_concat(v53, v56, v57) unwind block16
+    v59 = strconst " "
+    v60 = iconst.i8 1
+    v61 = call_runtime rt_string_concat(v58, v59, v60) unwind block16
+    call_runtime rt_string_buffer_append(v4, v61) unwind block16 span(103:11)
+    jump block15 span(93:9)
 block29:
-    v83 = strconst "y " span(108:16)
-    v84 = iconst.i8 0 span(108:9)
-    v85 = call_runtime rt_string_concat(v62, v83, v84)
-    jump block4(v85) span(92:7)
+    v62 = strconst "x" span(105:18)
+    call_runtime rt_string_buffer_append(v4, v62) unwind block13 span(105:11)
+    jump block32 span(93:9)
 block30:
-    v86 = strconst "y " span(108:16)
-    v87 = iconst.i8 0 span(108:9)
-    v88 = call_runtime rt_string_concat(v79, v86, v87)
-    jump block7(v88) span(92:7)
+    v63 = strconst "y " span(108:16)
+    call_runtime rt_string_buffer_append(v4, v63) unwind block2 span(108:9)
+    jump block5 span(92:7)
+block31:
+    v64 = strconst "y " span(108:16)
+    call_runtime rt_string_buffer_append(v4, v64) unwind block2 span(108:9)
+    jump block6 span(92:7)
+block32:
+    v65 = strconst "y " span(108:16)
+    call_runtime rt_string_buffer_append(v4, v65) unwind block2 span(108:9)
+    jump block9 span(92:7)
 }
 
 fn @main.ts#labelled(v0: f64) -> str span(main.ts:115:1) {
@@ -1206,9 +1191,8 @@ block7:
 
 fn @main.ts#run() -> str span(main.ts:192:8) {
     local out v123
-    local out v135
-    local out v126
-    local line v130
+    local out v129
+    local line v134
 block0:
     v0 = load_global 0 span(193:3)
     v1 = fconst.f64 2.0 span(193:15)
@@ -1352,26 +1336,34 @@ block0:
     call_indirect v117(v122) span(205:3)
     v123 = strconst "" span(206:13)
     v124 = load_global 1 span(207:22)
-    v125 = iconst.i64 0 span(207:3)
-    jump block1(v123, v125)
-block1(v126: str, v127: i64):
-    v128 = array_len v124
-    v129 = icmp.slt v127, v128
-    branch v129, block2, block4
-block2:
-    v130 = load_elem v124, v127
-    v131 = strconst "\n" span(208:12)
-    v132 = iconst.i8 1
-    v133 = call_runtime rt_string_concat(v130, v131, v132)
-    v134 = iconst.i8 1 span(208:5)
-    v135 = call_runtime rt_string_concat(v126, v133, v134)
-    jump block3 span(207:3)
-block3:
-    v136 = iconst.i64 1
-    v137 = iadd.wrapping v127, v136
-    jump block1(v135, v137)
+    v125 = iconst.i8 1 span(207:3)
+    v126 = call_runtime rt_string_buffer_new(v125)
+    call_runtime rt_string_buffer_append(v126, v123)
+    v127 = iconst.i64 0
+    jump block3(v127)
+block1:
+    v128 = iconst.i8 1
+    v129 = call_runtime rt_string_buffer_finish(v126, v128)
+    return v129 span(210:3)
+block2(v130: ptr):
+    throw v130 span(207:3)
+block3(v131: i64):
+    v132 = array_len v124
+    v133 = icmp.slt v131, v132
+    branch v133, block4, block6
 block4:
-    return v126 span(210:3)
+    v134 = load_elem v124, v131
+    v135 = strconst "\n" span(208:12)
+    v136 = iconst.i8 1
+    v137 = call_runtime rt_string_concat(v134, v135, v136) unwind block2
+    call_runtime rt_string_buffer_append(v126, v137) unwind block2 span(208:5)
+    jump block5 span(207:3)
+block5:
+    v138 = iconst.i64 1
+    v139 = iadd.wrapping v131, v138
+    jump block3(v139)
+block6:
+    jump block1
 }
 
 fn @main.ts#run.@arrow(v0: ptr) -> f64 span(main.ts:197:48) {
