@@ -102,7 +102,7 @@ impl FunctionCx<'_, '_> {
         })
     }
 
-    fn convert_op(&mut self, op: ConvertOp, arg: Value, ty: Type) -> Value {
+    pub fn convert_op(&mut self, op: ConvertOp, arg: Value, ty: Type) -> Value {
         self.body.emit(Op::Convert { op, ty: ty.clone(), arg }, ty)
     }
 

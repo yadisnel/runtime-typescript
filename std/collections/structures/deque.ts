@@ -1,58 +1,44 @@
-import { elementAt, lengthOf, putAt, retyped } from "../native.ts";
+import { elementAt, firstPlaces, lengthOf, listWith, putAt } from "../native.ts";
 import { checkCount } from "./bounds.ts";
 import { Walk } from "./walk.ts";
 
-/** The places of the first ring; every ring has a power of two. */
-const FIRST_RING: i64 = 8;
-
-/** A queue with two ends over a ring of places. */
+/**
+ * A queue with two ends. Each end is that of a list, so every place of a list has an element, held as its type says, and
+ * an element that was taken is not kept alive.
+ */
 export class Deque<T> {
-  private ring: (T | undefined)[];
-  private first: i64 = 0;
-  private count: i64 = 0;
+  /** The elements of the front, from the middle of the queue to its first one. */
+  private front: T[] = [];
+  /** The other ones, from the middle to the last one. */
+  private back: T[];
 
   constructor(capacity: i64 = 0) {
     checkCount(capacity);
-    this.ring = empty(capacity);
+    this.back = listWith(capacity);
   }
 
   get length(): i64 {
-    return this.count;
+    return lengthOf(this.front) + lengthOf(this.back);
   }
 
   pushBack(v: T): void {
-    this.grow();
-    putAt(this.ring, v, this.place(this.count));
-    this.count += 1;
+    this.back.push(v);
   }
 
   pushFront(v: T): void {
-    this.grow();
-    this.first = this.place(-1);
-    putAt(this.ring, v, this.first);
-    this.count += 1;
+    this.front.push(v);
   }
 
   popBack(): T | undefined {
-    if (this.count === 0) {
-      return undefined;
-    }
-    this.count -= 1;
-    return this.take(this.place(this.count));
+    return takeLast(this.back, this.front);
   }
 
   popFront(): T | undefined {
-    if (this.count === 0) {
-      return undefined;
-    }
-    const at = this.first;
-    this.first = this.place(1);
-    this.count -= 1;
-    return this.take(at);
+    return takeLast(this.front, this.back);
   }
 
   peekBack(): T | undefined {
-    return this.get(this.count - 1);
+    return this.get(this.length - 1);
   }
 
   peekFront(): T | undefined {
@@ -60,58 +46,48 @@ export class Deque<T> {
   }
 
   get(i: i64): T | undefined {
-    return i < 0 || i >= this.count ? undefined : elementAt(this.ring, this.place(i));
+    return i < 0 || i >= this.length ? undefined : this.present(i);
   }
 
   clear(): void {
-    this.ring = empty(0);
-    this.first = 0;
-    this.count = 0;
+    this.front = [];
+    this.back = [];
   }
 
   [Symbol.iterator](): Iterator<T> {
-    return new Walk((at) => at < this.count, (at) => this.present(at));
+    return new Walk((at) => at < this.length, (at) => this.present(at));
   }
 
   /** The element `i`, which is one of them. */
   private present(i: i64): T {
-    return retyped<T | undefined, T>(elementAt(this.ring, this.place(i)));
-  }
-
-  /** The place in the ring of the element `i`. */
-  private place(i: i64): i64 {
-    return (this.first + i) & (lengthOf(this.ring) - 1);
-  }
-
-  /** The value at `at`, which the ring no longer keeps alive. */
-  private take(at: i64): T | undefined {
-    const value = elementAt(this.ring, at);
-    putAt(this.ring, undefined, at);
-    return value;
-  }
-
-  private grow(): void {
-    if (this.count < lengthOf(this.ring)) {
-      return;
-    }
-    const larger = empty<T>(this.count + 1);
-    for (let i: i64 = 0; i < this.count; i += 1) {
-      putAt(larger, this.get(i), i);
-    }
-    this.ring = larger;
-    this.first = 0;
+    const inFront = lengthOf(this.front);
+    return i < inFront ? elementAt(this.front, inFront - 1 - i) : elementAt(this.back, i - inFront);
   }
 }
 
-/** A ring with room for `capacity` elements. */
-function empty<T>(capacity: i64): (T | undefined)[] {
-  let places = FIRST_RING;
-  while (places < capacity) {
-    places *= 2;
+/** Takes the last element of `list`, the one at its end of the queue. */
+function takeLast<T>(list: T[], other: T[]): T | undefined {
+  if (lengthOf(list) === 0) {
+    share(other, list);
   }
-  const ring: (T | undefined)[] = [];
-  for (let i: i64 = 0; i < places; i += 1) {
-    ring.push(undefined);
+  const last = lengthOf(list) - 1;
+  if (last < 0) {
+    return undefined;
   }
-  return ring;
+  const value = elementAt(list, last);
+  firstPlaces(list, last);
+  return value;
+}
+
+/** Moves to `empty` the half of `full` that is next to it. Half, so that many elements are taken before the next time. */
+function share<T>(full: T[], empty: T[]): void {
+  const length = lengthOf(full);
+  const moved = (length + 1) >> 1;
+  for (let i = moved - 1; i >= 0; i -= 1) {
+    empty.push(elementAt(full, i));
+  }
+  for (let i = moved; i < length; i += 1) {
+    putAt(full, elementAt(full, i), i - moved);
+  }
+  firstPlaces(full, length - moved);
 }

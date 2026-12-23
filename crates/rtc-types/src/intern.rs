@@ -49,6 +49,12 @@ pub struct Setter {
 }
 
 impl Property {
+    /// The property `name` that an object literal lacks and one beside it has. It reads as `undefined`.
+    #[must_use]
+    pub fn absent(name: impl Into<String>) -> Self {
+        Self { optional: true, place: Place::Absent, ..Self::new(name, well_known::UNDEFINED) }
+    }
+
     /// A public property, neither optional nor readonly.
     #[must_use]
     pub fn new(name: impl Into<String>, ty: TypeId) -> Self {
@@ -94,6 +100,8 @@ pub enum Place {
     SetOnly,
     /// On the prototype, as the methods and the accessors of a class: copies leave it out.
     Prototype,
+    /// In no value: an object literal has it in its type because a literal beside it has the property.
+    Absent,
 }
 
 /// Who may read a property.
@@ -493,6 +501,11 @@ impl Interner {
         id
     }
 
+    /// Every type, to change what some of them are once the checker is done.
+    pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Type> {
+        self.types.iter_mut()
+    }
+
     /// The type of `id`.
     #[must_use]
     pub fn get(&self, id: TypeId) -> &Type {
@@ -544,6 +557,13 @@ impl Interner {
             1 => kept[0],
             _ => self.intern(Type::Union(kept)),
         }
+    }
+
+    /// How few arguments a function takes: the last parameters may be left out when they take `void`.
+    pub(crate) fn least_arguments(&self, signature: &Signature) -> usize {
+        let required = &signature.params[..signature.min_args()];
+        let takes_void = |p: &&Parameter| self.members(p.ty).contains(&well_known::VOID);
+        required.len() - required.iter().rev().take_while(takes_void).count()
     }
 
     /// Drops from the members of a union the literals that a template literal type of it has.

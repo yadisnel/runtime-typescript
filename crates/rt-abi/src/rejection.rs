@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use rt_gc::{Heap, RootHandle, Roots};
 
 use crate::promise::{FLAG_HANDLED, Promise};
+use crate::turns::Owner;
 
 /// A rejection, whose error is alive while this is.
 #[derive(Debug)]
@@ -33,8 +34,9 @@ type Report = fn(&Rejection);
 static REPORT: OnceLock<Report> = OnceLock::new();
 
 thread_local! {
-    /// The promises of this core rejected without a handler since the last check, in the order of their rejections.
-    static REJECTED: RefCell<Vec<NonNull<u8>>> = const { RefCell::new(Vec::new()) };
+    /// The promises of this core rejected without a handler since the last check, in the order of their rejections, with
+    /// the owner of the code that rejected each one.
+    static REJECTED: RefCell<Vec<(NonNull<u8>, Owner)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Sets what is done with each unhandled rejection, before the cores start: the runtime logs it and ends the request it
@@ -49,12 +51,12 @@ pub fn set_report(report: Report) {
 
 /// Keeps a promise that has just been rejected without a handler.
 pub(crate) fn add(promise: NonNull<u8>) {
-    REJECTED.with_borrow_mut(|rejected| rejected.push(promise));
+    REJECTED.with_borrow_mut(|rejected| rejected.push((promise, Owner::current())));
 }
 
 pub(crate) fn roots(roots: &mut Roots<'_>) {
     REJECTED.with_borrow(|rejected| {
-        for promise in rejected {
+        for (promise, _) in rejected {
             // SAFETY: a live promise when it was added, and kept alive since then.
             unsafe { roots.value(promise.as_ptr()) };
         }
@@ -69,10 +71,12 @@ pub(crate) fn stop() {
 /// were. [`microtasks::run`](crate::microtasks::run) calls it at its end; the end of an arena must come after it, since
 /// a promise may be there.
 pub fn check() -> usize {
-    let rejected = REJECTED.with_borrow_mut(std::mem::take);
+    // The synchronous code of a parked turn has not ended, so it may still handle its own.
+    let rejected: Vec<_> =
+        REJECTED.with_borrow_mut(|rejected| rejected.extract_if(.., |(_, owner)| !owner.is_parked()).collect());
     let reasons: Vec<NonNull<u8>> = rejected
         .into_iter()
-        .filter_map(|promise| {
+        .filter_map(|(promise, _)| {
             // SAFETY: the list has kept the promise alive, and nothing has allocated since it was emptied.
             let promise = unsafe { promise.cast::<Promise>().as_ref() };
             if promise.flags & FLAG_HANDLED == 0 { NonNull::new(promise.reason) } else { None }

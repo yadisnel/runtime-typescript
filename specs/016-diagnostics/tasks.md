@@ -20,7 +20,7 @@
 - [x] T008 [US2] `rt explain` and `rt explain --list` with tests that the examples compile as stated (FR-006)
 - [x] T009 [US2] `crates/rtc-hints/src/rewrites.rs`, `crates/rtc-diag/src/fix.rs` and `crates/rt-cli/src/cmd/fix.rs`: the rewrites of `contracts/rewrites.md` and `rt fix`, with a test per rewrite (FR-009, SC-002)
 - [x] T010 [US2] prose check of the explanation pages wired into `scripts/check-prose.sh` (FR-010, SC-003)
-- [ ] T011 coverage of `rtc-diag` at 95 % (SC-001)
+- [x] T011 coverage of `rtc-diag` at 95 % (SC-001)
 
 ## Development with AI agents (D-055)
 

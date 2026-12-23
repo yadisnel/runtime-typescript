@@ -14,10 +14,17 @@ use crate::lib_types::ITERATOR;
 /// The module of the twelve classes of typed arrays.
 const TYPED_ARRAYS: &str = "rt:lang/typed_arrays.ts";
 
+/// The module of the classes with weak references.
+const WEAK: &str = "rt:lang/weak.ts";
+
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 22] = [
+const CLASSES: [(&str, &str, &str); 26] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
+    ("WeakMap", "WeakMap", WEAK),
+    ("WeakSet", "WeakSet", WEAK),
+    ("WeakRef", "WeakRef", WEAK),
+    ("FinalizationRegistry", "FinalizationRegistry", WEAK),
     ("Date", "Date", "rt:lang/date.ts"),
     ("IteratorObject", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayIterator", "Iterator", "rt:lang/iterator.ts"),

@@ -134,7 +134,7 @@ export const wrong = re`(?<year>\d{4}`;
     let (codes, shown) = checked(&[("src/main.ts".to_owned(), source.to_owned())]);
     assert_eq!(codes.len(), 2, "{shown}");
     assert!(
-        shown.contains("'hour' does not exist on type '{ year: string; month: string; day: string | undefined; }'"),
+        shown.contains("'hour' does not exist on type '{ day: string | undefined; month: string; year: string; }'"),
         "{shown}"
     );
     assert!(shown.contains("')' expected"), "{shown}");

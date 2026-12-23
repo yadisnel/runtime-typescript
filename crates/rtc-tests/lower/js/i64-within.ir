@@ -1,0 +1,92 @@
+module "main.ts"
+file "main.ts"
+runtime rt_integer_to_string(i64, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#steps(v0: i32) -> i32 span(main.ts:2:1) {
+    local count v0
+    local taken v1
+    local taken v8
+    local taken v3
+    local i v2
+    local i v10
+    local i v4
+block0:
+    v1 = iconst.i32 0 span(3:20)
+    v2 = iconst.i64 0 js(number) span(4:21)
+    jump block1(v1, v2) span(4:3)
+block1(v3: i32, v4: i64):
+    v5 = sext.i64 v0 js(number) span(4:24)
+    v6 = icmp.slt v4, v5 js(number)
+    branch v6, block2, block4 span(4:3)
+block2:
+    v7 = iconst.i32 1 span(4:43)
+    v8 = iadd.checked v3, v7
+    jump block3 span(4:3)
+block3:
+    v9 = iconst.i64 2 js(number) span(4:40)
+    v10 = iadd.checked v4, v9 js(number) span(4:35)
+    jump block1(v8, v10) span(4:3)
+block4:
+    return v3 span(5:3)
+}
+
+fn @main.ts#isOver(v0: i32, v1: i32) -> i1 span(main.ts:7:1) {
+    local part v0
+    local limit v1
+    local scaled v2
+block0:
+    v2 = sext.i64 v0 js(number) span(8:3)
+    v3 = iconst.i64 100 js(number) span(9:19)
+    v4 = imul.checked v2, v3 js(number) span(9:10)
+    v5 = sext.i64 v1 js(number)
+    v6 = icmp.sgt v4, v5 js(number)
+    return v6 span(9:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:11:8) {
+block0:
+    v0 = iconst.i32 7 span(12:19)
+    v1 = call @main.ts#steps(v0) span(12:13)
+    v2 = sext.i64 v1 js(number) span(12:10)
+    v3 = iconst.i8 1
+    v4 = call_runtime rt_integer_to_string(v2, v3) js(number)
+    v5 = strconst " "
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_string_concat(v4, v5, v6)
+    v8 = iconst.i32 2000000000 span(12:32)
+    v9 = iconst.i32 5 span(12:44)
+    v10 = call @main.ts#isOver(v8, v9) span(12:25)
+    branch v10, block2, block3 span(12:10)
+block1(v11: str):
+    v12 = iconst.i8 1
+    v13 = call_runtime rt_string_concat(v7, v11, v12)
+    v14 = strconst " "
+    v15 = iconst.i8 1
+    v16 = call_runtime rt_string_concat(v13, v14, v15)
+    v17 = iconst.i32 -1 span(12:57)
+    v18 = iconst.i32 0 span(12:61)
+    v19 = call @main.ts#isOver(v17, v18) span(12:50)
+    branch v19, block5, block6 span(12:10)
+block2:
+    v20 = strconst "true"
+    jump block1(v20)
+block3:
+    v21 = strconst "false"
+    jump block1(v21)
+block4(v22: str):
+    v23 = iconst.i8 1
+    v24 = call_runtime rt_string_concat(v16, v22, v23)
+    return v24 span(12:3)
+block5:
+    v25 = strconst "true" span(12:10)
+    jump block4(v25)
+block6:
+    v26 = strconst "false"
+    jump block4(v26)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

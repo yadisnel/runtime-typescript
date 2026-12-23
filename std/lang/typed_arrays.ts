@@ -4,6 +4,7 @@
 import { ArrayBuffer } from "./array_buffer.ts";
 import type { Sized } from "./iterator.ts";
 import {
+  type Handle,
   bytesCopy,
   bytesFromBase64,
   bytesFromHex,
@@ -32,7 +33,7 @@ interface Progress {
 }
 
 /** Decodes `text` into `bytes`; what `bytesFromBase64` gives. */
-function decode(bytes: object, text: string, options?: DecodeOptions): number {
+function decode(bytes: Handle, text: string, options?: DecodeOptions): number {
   const isUrl = options?.alphabet === "base64url";
   const last = options?.lastChunkHandling ?? "loose";
   return bytesFromBase64(bytes, text, isUrl, last === "loose" ? 0 : last === "strict" ? 1 : 2);
@@ -157,7 +158,7 @@ export class Uint8Array extends TypedArray<1, number> {
   }
 
   /** Copies `bytes` to the start of the array, and gives how many there are. */
-  #start(bytes: object): number {
+  #start(bytes: Handle): number {
     const written = bytesLength(bytes);
     bytesCopy(ArrayBuffer.bytesOf$(this.buffer), this.byteOffset, bytes, 0, written);
     return written;

@@ -136,7 +136,7 @@ block15:
     v50 = call_runtime rt_string_concat(v47, v48, v49)
     v51 = fconst.f64 0.0 span(13:26)
     v52 = array_len v5 span(13:20)
-    v53 = ftosi.i64 v51
+    v53 = iconst.i64 0
     v54 = sitof.f64 v53
     v55 = fcmp.eq v54, v51
     branch v55, block17, block19
@@ -173,7 +173,7 @@ block22(v68: str):
     v75 = load_field v74, 0
     v76 = fconst.f64 0.0 span(13:41)
     v77 = array_len v75 span(13:32)
-    v78 = ftosi.i64 v76
+    v78 = iconst.i64 0
     v79 = sitof.f64 v78
     v80 = fcmp.eq v79, v76
     branch v80, block24, block26

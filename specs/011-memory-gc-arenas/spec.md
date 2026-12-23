@@ -80,8 +80,11 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
   only, takes old objects as alive and sweeps only the pages allocated in since the last one; the write barrier
   `rt_write_barrier` (010) marks a 512-byte card dirty when an old object gets a pointer to a young one; a major
   collection does not look at that bit.
-- **FR-008**: Each request and each server task gets an arena: a chain of 64 KiB blocks from a per-core free list,
-  bump allocation, objects over 16 KiB in dedicated blocks. The arena belongs to the future of its task (`Arena::run`),
+- **FR-008**: Each request and each server task gets an arena: a chain of blocks from per-core free lists, bump
+  allocation, objects over 16 KiB in dedicated blocks. The first block has 1 KiB, and the next ones 4 KiB, 16 KiB and from
+  then on 64 KiB (D-081). An object that does not fit in the block whose turn it is takes the first size where it fits.
+  When the core has no memory for more blocks of a size, the arena takes a free one of another size where the object fits.
+  An arena without objects has no block. The arena belongs to the future of its task (`Arena::run`),
   which makes it the current one each time the task runs, because the tasks of a core run by turns, and releases it when
   the task ends, also when it ends by cancellation or by an exception, after the values of the task are dropped.
 - **FR-009**: Arena objects are never marked, moved nor freed one by one, and a pointer to one marks nothing. The arenas in
@@ -92,8 +95,11 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
 - **FR-011**: Finalization is limited to native resources: a heap object holding a native handle (socket, file, SQLite
   statement) registers a finalizer that runs on its core, once, after a mark finds the object dead; the object and what it
   points to stay readable until then and are freed by the next collection. Finalizers run at the end of a task, on idle
-  and after an explicit collection, never inside an allocation. `FinalizationRegistry` and `WeakRef` of the language core
-  (019) use the same mechanism.
+  and after an explicit collection, never inside an allocation. `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry`
+  of the language core (019) use weak cells: objects with a key that they do not keep alive and a value that lives while
+  the key and the cell do. At the end of a mark, reading a key settles the cells that wait for it, so the work grows with
+  the number of cells whatever the order of their keys is. The cells whose key is dead are emptied before the finalizers
+  bring any object back.
 - **FR-012**: When a core cannot allocate within its memory limit after a full collection, it throws `RangeError`
   `ERR_OUT_OF_MEMORY` in the allocating task if that task is a request (the request fails with 503), and aborts the
   process with exit code 137 and a log line otherwise (054).
@@ -116,6 +122,7 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
 - **SC-003**: The whole test suite passes with `RT_GC_STRESS=1` and `RT_GC_VERIFY=1`.
 - **SC-004**: Arena release costs under 100 ns per arena block.
 - **SC-005**: The release-build check costs under 2 % on the `rest-api` and `fullstack` scenarios, and the deliberate wrong-annotation test aborts in release builds too.
+- **SC-006**: An arena whose objects take up to 1 KiB costs the core under 1.5 KiB, its own record included.
 
 ## Edge cases
 

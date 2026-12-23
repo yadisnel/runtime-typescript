@@ -356,18 +356,28 @@ impl FunctionCx<'_, '_> {
                 |f| f.read_property(object, receivers, name, span),
             );
         }
+        self.read_property_as(object, (receivers, name), (&ty, span))
+    }
+
+    /// The value of the property `name` of `object` as a `ty`, which has every type it may be of.
+    pub fn read_property_as(
+        &mut self,
+        object: Value,
+        (receivers, name): (&[TypeId], &str),
+        (ty, span): (&Type, Span),
+    ) -> Lower<Value> {
         let holders = self.holders(object, receivers, Member::method(name));
         if !holders.classes.is_empty() {
-            return self.method_value((object, receivers, name), &holders, (&ty, span));
+            return self.method_value((object, receivers, name), &holders, (ty, span));
         }
         let member = Member::getter(name);
         let holders = self.holders(object, receivers, member);
         self.by_class(
             object,
             &holders,
-            (&ty, span),
-            |f, class| f.invoke(object, (class, member), &[], (&ty, span)),
-            |f| f.read_field(object, receivers, name, (&ty, span)),
+            (ty, span),
+            |f, class| f.invoke(object, (class, member), &[], (ty, span)),
+            |f| f.read_field(object, receivers, name, (ty, span)),
         )
     }
 
@@ -448,7 +458,7 @@ impl FunctionCx<'_, '_> {
         match slot.at {
             At::Field => {}
             At::Dynamic(at) => return self.dynamic_value(slot, at),
-            At::Length(length) => return self.as_number(length),
+            At::Length(length) => return self.whole_number(length),
         }
         let held = self.load_field(slot.object, slot.field, slot.ty.clone());
         match &slot.ty {
@@ -460,8 +470,8 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// `value`, written to the property `name` of type `unknown`, as what the object in `slot` holds there: an object of
-    /// a narrower type throws for any other.
+    /// `value`, written to the property `name` through a wider type, as what the object in `slot` holds there: an object
+    /// of a narrower type throws for any other.
     fn checked_for(&mut self, slot: &Slot, value: Value, name: &str, span: Span) -> Lower<Value> {
         let from = self.ty(value);
         let members = self.cx.members(&from);
@@ -542,7 +552,9 @@ impl FunctionCx<'_, '_> {
                 let is_open = f.property_type(receivers, name, span)?.is_some_and(|ty| f.cx.is_unknown(&ty));
                 f.per_slot(object, (receivers, name, span), (SETTER, &Type::Undefined), |f, slot| {
                     let Some(slot) = slot else { return Ok(None) };
-                    let value = if is_open { f.checked_for(slot, value, name, span)? } else { value };
+                    // A literal has no room for a property that only the one beside it has.
+                    let is_checked = is_open || slot.ty == Type::Undefined;
+                    let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
                     f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))
                 })
