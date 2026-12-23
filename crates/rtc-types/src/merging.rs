@@ -144,6 +144,11 @@ impl Checker {
         self.declared.class_interfaces.get(&id).into_iter().flatten().flat_map(method_names).collect()
     }
 
+    /// Whether an interface of class `id`'s name extends another type.
+    pub(crate) fn merged_interface_extends(&self, id: u32) -> bool {
+        self.declared.class_interfaces.get(&id).into_iter().flatten().any(|interface| !interface.extends.is_empty())
+    }
+
     /// Whether an interface adds its members to a class of its list.
     pub(crate) fn joins_class(&self, interface: &TsInterfaceDecl) -> bool {
         let lo = interface.id.span.lo;
@@ -386,6 +391,7 @@ impl Checker {
         let Type::Object { properties, .. } = self.types.get(self.classes[id as usize].instance).clone() else {
             return;
         };
+        self.check_merged_bases(id, &interfaces);
         let declared: Vec<Property> = properties.into_iter().filter(|p| own.contains(&p.name)).collect();
         for interface in &interfaces {
             self.check_same_types(&declared, &[], interface);

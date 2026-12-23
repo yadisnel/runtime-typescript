@@ -996,6 +996,7 @@ impl Checker {
         {
             let message = "Static members cannot reference class type parameters.".to_owned();
             self.report_official(2302, name.span, message);
+            return well_known::ERROR;
         }
         let own = self.lookup_generic(&name.sym);
         let library = own.is_none();

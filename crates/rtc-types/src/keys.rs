@@ -41,6 +41,14 @@ impl Checker {
         if self.indexed_by_signature(expanded, key).is_some() {
             return None;
         }
+        if key == well_known::ERROR {
+            let shown = self.types.display(object);
+            let message = format!(
+                "Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{shown}'."
+            );
+            self.report_numbered(codes::IMPLICIT_ANY, NO_INDEX, at, message);
+            return Some(well_known::ERROR);
+        }
         let names = self.literal_keys(key);
         if names.is_empty() {
             let open = matches!(self.types.get(key), Type::String | Type::Number | Type::Native(_) | Type::Symbol);

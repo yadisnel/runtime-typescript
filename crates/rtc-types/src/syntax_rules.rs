@@ -149,6 +149,14 @@ impl<'a> Visit<'a> for Rules<'_> {
         {
             self.report(1035, name.span, "Only ambient modules can use quoted names.");
         }
+        if let Decl::TsModule(module) = decl
+            && module.global
+            && !module.declare
+            && !self.ambient
+        {
+            let message = "Augmentations for the global scope should have 'declare' modifier unless they appear in already ambient context.";
+            self.report(2670, module.id.span(), message);
+        }
         walk_decl(self, decl);
     }
 

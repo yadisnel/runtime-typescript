@@ -61,6 +61,7 @@ impl Checker {
         let info = self.classes[id as usize].clone();
         // The official compiler checks the heritage before the members.
         self.check_class_heritage(id, class, name_span);
+        self.check_null_base(id, class, name_span);
         self.check_decorators(id, class);
         self.class_stack.push(id);
         let computed_name_of = self.computed_name_of.take();
@@ -87,6 +88,17 @@ impl Checker {
             }
         }
         self.check_initialized(class);
+    }
+
+    /// TS2417 for a class that extends `null` when an interface of its name gives it a base type.
+    fn check_null_base(&mut self, id: u32, class: &Class, name_span: Span) {
+        let is_null = matches!(class.super_class.as_deref(), Some(Expr::Lit(rtc_swc::ast::Lit::Null(_))));
+        if is_null && self.merged_interface_extends(id) {
+            let name = &self.classes[id as usize].name;
+            let message =
+                format!("Class static side 'typeof {name}' incorrectly extends base class static side 'null'.");
+            self.report_official(2417, name_span, message);
+        }
     }
 
     pub(crate) fn check_class_member(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {

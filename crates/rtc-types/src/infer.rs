@@ -104,9 +104,29 @@ impl Checker {
             }
         } else if !self.assignable(ty, target) {
             let at = self.satisfies_keyword(satisfies);
-            self.report_unsatisfying(at, ty, target);
+            if !self.explained_by_parts(&satisfies.expr, target, at) {
+                self.report_unsatisfying(at, ty, target);
+            }
         }
         ty
+    }
+
+    /// Whether the parts of the literal under an `as const` say, each at its place, why it does not fit.
+    fn explained_by_parts(&mut self, expr: &Expr, target: TypeId, at: Span) -> bool {
+        let Expr::TsConstAssertion(assertion) = expr else { return false };
+        if !matches!(assertion.expr.as_ref(), Expr::Array(_) | Expr::Object(_)) {
+            return false;
+        }
+        let ty = self.ir.type_of(self.file, &assertion.expr);
+        let reported = self.diagnostics.len();
+        self.check_against(&assertion.expr, target, at, false);
+        if let Some(ty) = ty {
+            self.ir.expression(self.file, &assertion.expr, ty);
+        }
+        let whole = crate::binder::offset(at.lo);
+        let found = self.diagnostics.split_off(reported);
+        self.diagnostics.extend(found.into_iter().filter(|error| error.start != whole));
+        self.diagnostics.len() > reported
     }
 
     fn report_unsatisfying(&mut self, at: Span, ty: TypeId, target: TypeId) {
@@ -125,12 +145,12 @@ impl Checker {
     }
 
     /// The type of `expr as const`: literals keep their literal types, arrays become readonly tuples and objects get
-    /// readonly properties, recursively.
-    pub fn const_context(&mut self, expr: &Expr) -> TypeId {
+    /// readonly properties, recursively. An array where `expected` asks for one that may change is not readonly.
+    pub fn const_context(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         let ty = match expr {
-            Expr::Paren(paren) => self.const_context(&paren.expr),
-            Expr::Array(array) => self.const_array(array),
-            Expr::Object(object) => self.const_object(object),
+            Expr::Paren(paren) => self.const_context(&paren.expr, expected),
+            Expr::Array(array) => self.const_array(array, expected),
+            Expr::Object(object) => self.const_object(object, expected),
             _ => self.check_expr(expr, None),
         };
         self.ir.expression(self.file, expr, ty);
@@ -139,10 +159,14 @@ impl Checker {
 
     /// An array literal in a const context: a readonly tuple, or a readonly array when it spreads a value whose number
     /// of elements is not known.
-    fn const_array(&mut self, array: &ArrayLit) -> TypeId {
+    fn const_array(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
+        let expected = expected.map(|ty| self.types.expand(ty));
+        let readonly = !expected.is_some_and(|ty| self.asks_for_mutable(ty));
         let (mut elements, mut counted) = (Vec::new(), true);
-        for item in array.elems.iter().flatten() {
-            let ty = self.const_context(&item.expr);
+        for (at, item) in array.elems.iter().enumerate() {
+            let Some(item) = item else { continue };
+            let wanted = expected.and_then(|ty| self.expected_element(ty, at));
+            let ty = self.const_context(&item.expr, wanted);
             if item.spread.is_none() {
                 elements.push(ty);
             } else if let Some(own) = self.tuple_elements(ty) {
@@ -154,15 +178,22 @@ impl Checker {
             }
         }
         if counted {
-            return self.types.tuple(elements, true, TupleShape::default());
+            return self.types.tuple(elements, readonly, TupleShape::default());
         }
         let element = self.types.union(&elements);
-        self.types.intern(Type::Array { element, readonly: true })
+        self.types.intern(Type::Array { element, readonly })
+    }
+
+    /// Whether `ty` is, or one of its members is, an array or a tuple that may change.
+    fn asks_for_mutable(&self, ty: TypeId) -> bool {
+        self.types.members(ty).into_iter().any(|member| {
+            matches!(self.types.get(member), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. })
+        })
     }
 
     /// An object literal in a const context: the literal's own type, with each property readonly and each value of
     /// a `key: value` property in a const context too.
-    fn const_object(&mut self, object: &ObjectLit) -> TypeId {
+    fn const_object(&mut self, object: &ObjectLit, expected: Option<TypeId>) -> TypeId {
         let plain = self.object_literal(object, None);
         let mut properties: Vec<Property> = match self.types.get(plain) {
             Type::Object { properties, .. } => properties.clone(),
@@ -173,7 +204,8 @@ impl Checker {
             if let Prop::KeyValue(kv) = prop.as_ref()
                 && let Some(name) = crate::classes::prop_name(&kv.key)
             {
-                let ty = self.const_context(&kv.value);
+                let wanted = expected.and_then(|ty| self.contextual_property(ty, &name));
+                let ty = self.const_context(&kv.value, wanted);
                 if let Some(property) = properties.iter_mut().find(|p| p.name == name) {
                     property.ty = ty;
                 }

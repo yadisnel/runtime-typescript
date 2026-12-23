@@ -474,8 +474,8 @@ impl Checker {
         }
         let has = |types: &crate::intern::Interner, member: TypeId| matches!(types.get(member), Type::Object { properties, .. } if properties.iter().any(|p| p.name == key));
         if matches!(self.types.get(ty), Type::Union(_)) {
-            let kept = self.filter(ty, |types, member| has(types, member) == truthy);
-            return Some((symbol, kept));
+            let kept = self.members_with(ty, &key, truthy);
+            return Some((symbol, self.types.union(&kept)));
         }
         if !truthy || has(&self.types, ty) {
             return None;
@@ -504,6 +504,19 @@ impl Checker {
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         Some((symbol, self.types.intern(Type::Object { properties, calls })))
+    }
+
+    /// The members of the union `ty` that may have the property `key`, or that may lack it: an optional one may be there
+    /// or not, unless it only says what the literals beside this one have.
+    fn members_with(&self, ty: TypeId, key: &str, present: bool) -> Vec<TypeId> {
+        let holds = |member: &TypeId| {
+            let Type::Object { properties, .. } = self.types.get(*member) else { return !present };
+            let Some(own) = properties.iter().find(|p| p.name == key) else { return !present };
+            let is_filler =
+                own.optional && own.ty == well_known::UNDEFINED && self.declared.joined_literals.contains(member);
+            if present { !is_filler } else { own.optional }
+        };
+        self.types.members(ty).into_iter().filter(holds).collect()
     }
 
     /// `Array.isArray(name)` when it is true: the array members of a union, the readonly ones included. `None` for a

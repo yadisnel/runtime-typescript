@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use rtc_swc::ast::{
     ArrowFunctionBody, Class, ClassMember, Constructor, Decl, DefaultDecl, Expr, ForHead, Function, Ident, MemberProp,
     Module, ModuleDecl, ModuleItem, ParamOrTsParamProp, Pat, PropName, Stmt, TsConditionalType, TsEntityName,
-    TsExprWithTypeArgs, TsFnOrConstructorType, TsFnParam, TsInferType, TsLit, TsNamespaceBody, TsParamPropParam,
-    TsType, TsTypeElement, TsTypeParamDecl, TsTypeQueryExpr, VarDecl, VarDeclOrExpr,
+    TsExprWithTypeArgs, TsFnOrConstructorType, TsFnParam, TsInferType, TsKeywordTypeKind, TsLit, TsNamespaceBody,
+    TsParamPropParam, TsType, TsTypeElement, TsTypeParamDecl, TsTypeQueryExpr, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 
@@ -51,7 +51,22 @@ enum Found {
     Barred(Ident),
     /// An `infer` whose constraint another of its name does not share.
     Infer(Ident),
+    /// The word `intrinsic` where a type goes.
+    Intrinsic(Span, Intrinsic),
 }
+
+/// How the type `intrinsic` is written.
+#[derive(Clone, Copy)]
+enum Intrinsic {
+    /// As all an alias names, which only the library may do.
+    Alias,
+    /// As the constraint of a type parameter of that name.
+    Itself,
+    /// Where it is the name of a type that nothing declares.
+    Unknown,
+}
+
+const INTRINSIC: &str = "intrinsic";
 
 /// The walk of a module's types.
 struct Names<'c> {
@@ -88,10 +103,26 @@ impl Checker {
                         "A computed property name cannot reference a type parameter from its containing type.";
                     self.report_official(2467, ident.span, message.to_owned());
                 }
+                Found::Intrinsic(at, how) => self.report_intrinsic(at, how),
                 Found::Infer(ident) => {
                     let message = format!("All declarations of '{}' must have identical constraints.", ident.sym);
                     self.report_official(2838, ident.span, message);
                 }
+            }
+        }
+    }
+
+    fn report_intrinsic(&mut self, at: Span, how: Intrinsic) {
+        match how {
+            Intrinsic::Alias => {
+                let message = "The 'intrinsic' keyword can only be used to declare compiler provided intrinsic types.";
+                self.report_official(2795, at, message.to_owned());
+            }
+            Intrinsic::Itself => {
+                self.report_official(2313, at, format!("Type parameter '{INTRINSIC}' has a circular constraint."));
+            }
+            Intrinsic::Unknown => {
+                self.report(codes::UNKNOWN_NAME, at, format!("Cannot find name '{INTRINSIC}'."));
             }
         }
     }
@@ -176,7 +207,11 @@ impl<'a> Visit<'a> for Names<'_> {
     fn decl(&mut self, decl: &'a Decl) {
         match decl {
             Decl::TsTypeAlias(alias) => {
-                self.generic(alias.type_params.as_deref(), HashMap::new(), |names| walk_decl(names, decl));
+                self.generic(alias.type_params.as_deref(), HashMap::new(), |names| {
+                    let Some(at) = intrinsic(&alias.type_ann) else { return walk_decl(names, decl) };
+                    names.found.push(Found::Intrinsic(at, Intrinsic::Alias));
+                    type_params(names, alias.type_params.as_deref());
+                });
             }
             Decl::TsInterface(interface) => {
                 self.generic(interface.type_params.as_deref(), HashMap::new(), |names| {
@@ -230,6 +265,11 @@ impl<'a> Visit<'a> for Names<'_> {
     /// The parameters of a function are not in the reach of its type parameters.
     fn type_params(&mut self, params: &'a TsTypeParamDecl) {
         let outer = std::mem::replace(&mut self.unreached, self.scopes.len().checked_sub(1));
+        for param in params.params.iter().filter(|param| &*param.name.sym == INTRINSIC) {
+            if let Some(at) = param.constraint.as_deref().and_then(intrinsic) {
+                self.found.push(Found::Intrinsic(at, Intrinsic::Itself));
+            }
+        }
         walk_type_params(self, params);
         self.unreached = outer;
     }
@@ -276,6 +316,11 @@ impl<'a> Visit<'a> for Names<'_> {
     }
 
     fn ts_type(&mut self, ty: &'a TsType) {
+        if let Some(at) = intrinsic(ty)
+            && !self.scopes.iter().any(|scope| scope.get(INTRINSIC).is_some_and(|own| own.ty))
+        {
+            self.found.push(Found::Intrinsic(at, Intrinsic::Unknown));
+        }
         match ty {
             TsType::TsTypeRef(reference) => {
                 if let TsEntityName::Ident(name) = &reference.type_name {
@@ -317,6 +362,14 @@ impl<'a> Visit<'a> for Names<'_> {
 
     fn type_element(&mut self, member: &'a TsTypeElement) {
         self.element(member, false);
+    }
+}
+
+/// Where `ty` is the word `intrinsic`, which reads as a keyword and not as a name.
+fn intrinsic(ty: &TsType) -> Option<Span> {
+    match ty {
+        TsType::TsKeywordType(keyword) if keyword.kind == TsKeywordTypeKind::TsIntrinsicKeyword => Some(keyword.span),
+        _ => None,
     }
 }
 

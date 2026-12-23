@@ -88,6 +88,7 @@ impl Checker {
         if let Some(expected) = expected {
             self.ir.context(self.file, object.span, expected);
         }
+        let expected = expected.map(|expected| self.context_by_members(object, expected));
         let mut properties: Vec<Property> = Vec::new();
         let mut indexed: Vec<Property> = Vec::new();
         let mut keys = WrittenKeys::default();
@@ -183,6 +184,61 @@ impl Checker {
         let found: Vec<TypeId> =
             self.types.members(expected).into_iter().filter_map(|m| self.property(m, name)).collect();
         if found.is_empty() { None } else { Some(self.types.union(&found)) }
+    }
+
+    /// The members of the union `expected` that take a text where `object` has a template, and `undefined` where it leaves
+    /// out an optional property that tells them apart: the others give the literal no context. All of them when none does.
+    fn context_by_members(&mut self, object: &ObjectLit, expected: TypeId) -> TypeId {
+        let mut members = self.types.members(expected);
+        if members.len() < 2 {
+            return expected;
+        }
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let Prop::KeyValue(pair) = prop.as_ref() else { continue };
+            let (Expr::Tpl(_), Some(name)) = (pair.value.as_ref(), prop_name(&pair.key)) else { continue };
+            members.retain(|member| {
+                self.contextual_property(*member, &name).is_none_or(|ty| self.assignable(well_known::STRING, ty))
+            });
+        }
+        for name in self.telling_properties(&members) {
+            let is_written = |prop: &PropOrSpread| match prop {
+                PropOrSpread::Prop(prop) => written_name(prop).is_none_or(|own| own == name),
+                PropOrSpread::Spread(_) => true,
+            };
+            if !object.props.iter().any(is_written) {
+                members.retain(|member| self.may_lack(*member, &name));
+            }
+        }
+        if members.is_empty() { expected } else { self.types.union(&members) }
+    }
+
+    /// The optional properties that tell apart the object types `members`: one of them only takes `undefined`, or a
+    /// literal, for it.
+    fn telling_properties(&mut self, members: &[TypeId]) -> Vec<String> {
+        let mut found: Vec<Property> = Vec::new();
+        for member in members {
+            let member = self.types.expand(*member);
+            let own = self.types.declared_properties(member);
+            found.extend(own.into_iter().filter(|p| p.optional && !is_index_key(&p.name)));
+        }
+        let is_unit = |checker: &Self, ty: TypeId| {
+            let parts = checker.types.members(ty);
+            let is_literal = |part: &TypeId| {
+                let literal = checker.types.get(*part);
+                matches!(literal, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_))
+            };
+            matches!(ty, well_known::NEVER | well_known::UNDEFINED) || parts.iter().all(is_literal)
+        };
+        found.retain(|p| is_unit(self, p.ty));
+        found.into_iter().map(|p| p.name).collect()
+    }
+
+    /// Whether a value of the object type `ty` may do without the property `name`.
+    fn may_lack(&mut self, ty: TypeId, name: &str) -> bool {
+        let opened = self.types.expand(ty);
+        let own = self.types.declared_properties(opened).into_iter().find(|p| p.name == name);
+        own.is_none_or(|p| p.optional || self.assignable(well_known::UNDEFINED, p.ty))
     }
 
     /// Whether a member of the expected type gives the property `name` literal types. Each is asked apart: `true` in one
@@ -399,5 +455,17 @@ fn put(properties: &mut Vec<Property>, property: Property) {
     match properties.iter_mut().find(|p| p.name == property.name) {
         Some(before) => *before = property,
         None => properties.push(property),
+    }
+}
+
+/// The name a property of an object literal is written with; none for a computed one.
+fn written_name(prop: &Prop) -> Option<String> {
+    match prop {
+        Prop::Shorthand(ident) => Some(ident.sym.to_string()),
+        Prop::KeyValue(pair) => prop_name(&pair.key),
+        Prop::Assign(assign) => Some(assign.key.sym.to_string()),
+        Prop::Getter(getter) => prop_name(&getter.key),
+        Prop::Setter(setter) => prop_name(&setter.key),
+        Prop::Method(method) => prop_name(&method.key),
     }
 }
