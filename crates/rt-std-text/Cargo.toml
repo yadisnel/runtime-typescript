@@ -1,0 +1,19 @@
+[package]
+name = "rt-std-text"
+description = "The native part of rt:text, which std/text calls (025)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dependencies]
+rt-cldr = { path = "../rt-cldr" }
+rt-std-lang = { path = "../rt-std-lang" }
+
+[lints]
+workspace = true

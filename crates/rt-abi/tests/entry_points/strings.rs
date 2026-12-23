@@ -315,3 +315,28 @@ fn the_members_with_tables_give_their_text_or_throw() {
         }
     }
 }
+
+#[test]
+fn the_functions_of_rt_text_use_the_tables_of_unicode() {
+    let _core = Core::start();
+    let _arena = Arena::enter();
+    // SAFETY: live strings of this core.
+    unsafe {
+        for (to, region) in [(HEAP, Region::Heap), (ARENA, Region::Arena)] {
+            let shown = |list: *mut u8| elements(list).into_iter().map(text).collect::<Vec<_>>();
+            let graphemes = rt_text_segments(string("ae\u{301}"), 0, to);
+            assert_eq!((shown(graphemes), region_of(graphemes)), (vec!["a".to_owned(), "e\u{301}".to_owned()], region));
+            assert_eq!(shown(rt_text_segments(string("a b"), 1, to)), ["a", " ", "b"]);
+            assert!(shown(rt_text_segments(string(""), 1, to)).is_empty());
+            let folded = rt_text_fold(string("Stra\u{DF}e"), to);
+            assert_eq!((text(folded).as_str(), region_of(folded)), ("strasse", region));
+            let unescaped = rt_text_unescape(string("a &lt; b"), to);
+            assert_eq!((text(unescaped).as_str(), region_of(unescaped)), ("a < b", region));
+            let titled = rt_text_title(string("istanbul"), string("tr"), to);
+            assert_eq!((text(titled).as_str(), region_of(titled)), ("\u{130}stanbul", region));
+        }
+        assert_eq!(rt_text_width(string("a\u{65E5}")), 3);
+    }
+    assert_eq!(['_', 'a', 'A', '7', '\u{301}'].map(|c| rt_text_class(i64::from(u32::from(c)))), [0, 1, 2, 3, 4]);
+    assert_eq!([-1, i64::MAX].map(|point| rt_text_class(point)), [0, 0]);
+}
