@@ -144,6 +144,11 @@ pub(super) fn items(pattern: &str) -> Vec<Item> {
     items
 }
 
+/// The fields of a pattern as a request of them.
+pub(super) fn skeleton_of(items: &[Item]) -> String {
+    Skeleton::of_items(items).text()
+}
+
 /// The row of a letter that is `count` times.
 fn row(letter: char, count: usize) -> Option<&'static Row> {
     ROWS.iter().rev().find(|row| row.0 == letter && row.3 <= count)
@@ -163,14 +168,20 @@ pub(super) struct Skeleton {
     written: [Option<(char, usize)>; FIELDS],
     /// The same with the shortest of its kind.
     base: [Option<(char, usize)>; FIELDS],
+    /// Whether nobody asked for the part of the day.
+    has_added_period: bool,
 }
 
 impl Skeleton {
-    pub(super) fn of(pattern: &str) -> Skeleton {
+    fn of(pattern: &str) -> Skeleton {
+        Skeleton::of_items(&items(pattern))
+    }
+
+    fn of_items(items: &[Item]) -> Skeleton {
         let mut skeleton = Skeleton::default();
-        for item in items(pattern) {
+        for item in items {
             if let Item::Field(letter, count) = item {
-                skeleton.add(letter, count);
+                skeleton.add(*letter, *count);
             }
         }
         let has = |skeleton: &Skeleton, field: Field| skeleton.written[field as usize].is_some();
@@ -179,7 +190,10 @@ impl Skeleton {
         }
         // An hour of 12 needs a part of the day, and one of 24 has none.
         match skeleton.written[Field::Hour as usize] {
-            Some(('h' | 'K', _)) if !has(&skeleton, Field::DayPeriod) => skeleton.add('a', 1),
+            Some(('h' | 'K', _)) if !has(&skeleton, Field::DayPeriod) => {
+                skeleton.add('a', 1);
+                skeleton.has_added_period = true;
+            }
             Some(('H' | 'k', _)) => skeleton.remove(Field::DayPeriod),
             _ => {}
         }
@@ -206,6 +220,13 @@ impl Skeleton {
     /// How many times the letter of a field is, 0 without it.
     pub(super) fn count(&self, field: Field) -> usize {
         self.written[field as usize].map_or(0, |(_, count)| count)
+    }
+
+    /// The letters that were asked for, in the order of the fields.
+    pub(super) fn text(&self) -> String {
+        let asked = |at: usize| !self.has_added_period || at != Field::DayPeriod as usize;
+        let letters = self.written.iter().enumerate().filter(|(at, _)| asked(*at)).filter_map(|(_, written)| *written);
+        letters.flat_map(|(letter, count)| std::iter::repeat_n(letter, count)).collect()
     }
 
     /// How far `other` is when only the fields of `mask` count, and which fields it misses and has in excess.
@@ -258,6 +279,13 @@ pub(super) struct Patterns {
     /// How a date and a time go together, from the longest to the shortest.
     pub(super) joined: [String; 4],
     decimal: String,
+}
+
+/// Which length the hours of a pattern get.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Hours {
+    AsAsked,
+    AsInPattern,
 }
 
 /// The pattern at `at` of the list of those of a calendar, with the numbering system of its fields if it has its own.
@@ -360,14 +388,14 @@ impl Patterns {
     }
 
     /// The pattern of the fields of `skeleton`.
-    pub(super) fn best(&self, skeleton: &str) -> String {
+    pub(super) fn best(&self, skeleton: &str, hours: Hours) -> String {
         let asked = Skeleton::of(skeleton);
         let Some((entry, distance)) = self.nearest(&asked, u32::MAX) else { return String::new() };
         if distance.missing == 0 && !distance.is_extra {
-            return self.adjusted(&entry.pattern, entry, &asked, false);
+            return self.adjusted(&entry.pattern, entry, &asked, (hours, false));
         }
-        let date = self.appending(&asked, asked.mask() & DATE);
-        let time = self.appending(&asked, asked.mask() & !DATE);
+        let date = self.appending(&asked, asked.mask() & DATE, hours);
+        let time = self.appending(&asked, asked.mask() & !DATE, hours);
         match (date, time) {
             (Some(date), Some(time)) => {
                 let length = match asked.base[Field::Month as usize].map_or(0, |(_, count)| count) {
@@ -383,15 +411,15 @@ impl Patterns {
     }
 
     /// The pattern of the fields of `mask`, with one of those that the nearest one misses added.
-    fn appending(&self, asked: &Skeleton, mask: u32) -> Option<String> {
+    fn appending(&self, asked: &Skeleton, mask: u32, hours: Hours) -> Option<String> {
         if mask == 0 {
             return None;
         }
         let (entry, distance) = self.nearest(asked, mask)?;
-        let mut pattern = self.adjusted(&entry.pattern, entry, asked, false);
+        let mut pattern = self.adjusted(&entry.pattern, entry, asked, (hours, false));
         let mut missing = distance.missing;
         if missing & SECONDS == FRACTION && mask & SECONDS == SECONDS {
-            pattern = self.adjusted(&pattern, entry, asked, true);
+            pattern = self.adjusted(&pattern, entry, asked, (hours, true));
             missing &= !FRACTION;
         }
         if missing == 0 {
@@ -399,7 +427,7 @@ impl Patterns {
         }
         // As in ICU, what is still missing after this is left out.
         let (entry, distance) = self.nearest(asked, missing)?;
-        let added = self.adjusted(&entry.pattern, entry, asked, false);
+        let added = self.adjusted(&entry.pattern, entry, asked, (hours, false));
         if let Some(top) = (missing & !distance.missing).checked_ilog2() {
             let at = usize::try_from(top).unwrap_or_default();
             let whole = self.appended[at].replace("{1}", &added).replace("{2}", &quoted(&self.names[at]));
@@ -410,7 +438,13 @@ impl Patterns {
 
     /// `pattern`, found by `entry`, with the length of the fields that `asked` has. With `with_fraction` the seconds
     /// get the fraction.
-    fn adjusted(&self, pattern: &str, entry: &Entry, asked: &Skeleton, with_fraction: bool) -> String {
+    fn adjusted(
+        &self,
+        pattern: &str,
+        entry: &Entry,
+        asked: &Skeleton,
+        (hours, with_fraction): (Hours, bool),
+    ) -> String {
         let mut adjusted = String::new();
         for item in items(pattern) {
             let (letter, count) = match item {
@@ -428,6 +462,7 @@ impl Patterns {
                 continue;
             }
             let (letter, count) = match asked.written[field as usize] {
+                Some((wanted, _)) if field == Field::Hour && hours == Hours::AsInPattern => (wanted, count),
                 Some(wanted) => adjusted_field((letter, count), (field, kind), wanted, entry, asked),
                 None => (letter, count),
             };
