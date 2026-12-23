@@ -2,8 +2,16 @@
 
 mod support;
 
-use rt_std_web::url::{Host, Part, Url, form_pairs, form_text};
+use rt_std_web::url::{Host, Part, Url, form_pairs, form_text, places};
 use support::{cases, field, json};
+
+/// Checks that the place of each part in what `url` writes has the text of the part.
+fn check_places(url: &Url) {
+    let href = url.to_string();
+    for (part, place) in Part::ALL.into_iter().zip(places(&href)) {
+        assert_eq!(href[place], url.part(part), "{part:?} of {href}");
+    }
+}
 
 /// The name of a part in the tests.
 const fn name(part: Part) -> &'static str {
@@ -59,6 +67,7 @@ fn the_platform_tests_of_parsing() {
         for part in Part::ALL {
             check(name(part), &given.part(part));
         }
+        check_places(&given);
         // What is written is read as the same URL.
         assert_eq!(url(&given.to_string()).to_string(), given.to_string());
     }
@@ -77,6 +86,7 @@ fn the_platform_tests_of_changes() {
             changed.set(part, value);
             let expected = case.get("expected").unwrap();
             read += 1;
+            check_places(&changed);
             let mut check = |what: &str, given: &str| {
                 if let Some(expected) = field(expected, what)
                     && expected != given

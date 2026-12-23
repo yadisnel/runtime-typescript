@@ -4,5 +4,6 @@ error[strict::global-write]: writing to 'globalThis' shares state through a glob
 2 | (globalThis as { counter?: number }).counter = 1;
   |                                     ^^^^^^^^^^^^ write to 'globalThis'
   |
-  = help: use a module-level binding
-  |   let counter = 1;
+  = help: Declare a variable at the top of a module and export it.
+
+1 error

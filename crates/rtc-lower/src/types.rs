@@ -343,6 +343,11 @@ impl ModuleCx<'_> {
         }
     }
 
+    /// Whether a value of type `ty`, a member of a union, may be an array that the type does not tell.
+    pub fn is_open_object(&self, ty: &Type) -> bool {
+        *ty == Type::Ptr || self.is_view(ty)
+    }
+
     /// The members of `ty`: those of a union, or itself.
     pub fn members(&self, ty: &Type) -> Vec<Type> {
         match ty {

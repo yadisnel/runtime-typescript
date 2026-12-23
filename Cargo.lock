@@ -16,6 +16,7 @@ dependencies = [
  "rt-std-json",
  "rt-std-lang",
  "rt-std-text",
+ "rt-std-web",
  "rt-types",
  "rt-tz",
  "xtask",
@@ -121,6 +122,13 @@ dependencies = [
 [[package]]
 name = "rt-dwarf"
 version = "0.1.0"
+
+[[package]]
+name = "rt-e2e"
+version = "0.1.0"
+dependencies = [
+ "rt-names",
+]
 
 [[package]]
 name = "rt-encoding-core"
@@ -296,6 +304,7 @@ dependencies = [
  "rt-abi",
  "rt-gc",
  "rt-runtime",
+ "rt-std-http",
 ]
 
 [[package]]
@@ -325,6 +334,19 @@ dependencies = [
  "rt-engine",
  "rt-random",
  "rt-runtime",
+]
+
+[[package]]
+name = "rt-std-http"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-engine",
+ "rt-gc",
+ "rt-http-proto",
+ "rt-json-core",
+ "rt-runtime",
+ "rt-std-web",
 ]
 
 [[package]]

@@ -393,6 +393,9 @@ pub struct Program {
     pub(crate) library_generics: HashMap<String, u32>,
     /// The functions that make promises of the objects with a `then`, in a program that has one.
     pub thenables: Option<Thenables>,
+    /// The file of `src/main.ts`, in a program whose default export the server calls. Its module may have another name
+    /// by then: the one that people read.
+    pub application: Option<usize>,
     tables: Tables,
 }
 
@@ -423,6 +426,7 @@ impl Program {
             function_properties: Vec::new(),
             library_generics: HashMap::new(),
             thenables: None,
+            application: None,
             tables,
         };
         out.put_in_order(modules);

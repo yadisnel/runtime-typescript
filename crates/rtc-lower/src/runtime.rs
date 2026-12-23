@@ -292,6 +292,30 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    throwing("rt_url_parse", &[Type::Str, Type::Str, Type::I8, Type::I8], Type::Str),
+    throwing("rt_url_places", &[Type::Str, Type::I8], Type::Ptr),
+    throwing("rt_url_set", &[Type::Str, Type::I64, Type::Str, Type::I8], Type::Str),
+    throwing("rt_url_origin", &[Type::Str, Type::I8], Type::Str),
+    Entry { name: "rt_request_taken", params: &[], ret: Type::I64, safepoint: false, nothrow: true },
+    Entry { name: "rt_request_has_body", params: &[Type::I64], ret: Type::I8, safepoint: false, nothrow: true },
+    throwing("rt_request_part", &[Type::I64, Type::I64, Type::I8], Type::Str),
+    throwing("rt_request_headers", &[Type::I64, Type::I8], Type::Ptr),
+    Entry {
+        name: "rt_request_fail",
+        params: &[Type::I64, Type::I64, Type::Str, Type::Ptr, Type::Str],
+        ret: Type::Void,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry {
+        name: "rt_request_answer",
+        params: &[Type::I64, Type::I64, Type::Str, Type::Ptr, Type::Str],
+        ret: Type::Void,
+        safepoint: false,
+        nothrow: true,
+    },
+    throwing("rt_form_pairs", &[Type::Str, Type::I8], Type::Ptr),
+    throwing("rt_form_text", &[Type::Ptr, Type::I8], Type::Str),
     Entry { name: "rt_text_is_word", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_text_class", params: &[Type::I64], ret: Type::I64, safepoint: false, nothrow: true },
@@ -362,6 +386,13 @@ const ENTRIES: &[Entry] = &[
     Entry {
         name: "rt_bigint_compare_number",
         params: &[Type::BigInt, Type::F64],
+        ret: Type::F64,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry {
+        name: "rt_bigint_compare_string",
+        params: &[Type::BigInt, Type::Str],
         ret: Type::F64,
         safepoint: false,
         nothrow: true,
@@ -590,7 +621,7 @@ pub(crate) fn gives_integers(name: &str) -> bool {
 
 /// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
 pub(crate) fn gives_numbers(name: &str) -> bool {
-    matches!(name, "rt_regex_matches" | "rt_regex_split")
+    matches!(name, "rt_regex_matches" | "rt_regex_split" | "rt_url_places")
 }
 
 #[cfg(test)]

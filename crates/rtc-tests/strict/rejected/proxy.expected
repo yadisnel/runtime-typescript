@@ -4,5 +4,6 @@ error[strict::proxy]: 'Proxy' intercepts property access at run time
 3 | const watched = new Proxy(target, {});
   |                 ^^^^^^^^^^^^^^^^^^^^^ an object with no fixed shape
   |
-  = help: use a class, composition or a map
-  |   const watched = { value: target.value };
+  = help: Use a class with accessors, composition, or a map.
+
+1 error

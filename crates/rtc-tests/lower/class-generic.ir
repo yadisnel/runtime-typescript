@@ -107,7 +107,7 @@ fn @main.ts#run() -> str span(main.ts:101:8) {
     local some v184
     local one v198
 block0:
-    v0 = alloc_heap struct<2> span(102:15)
+    v0 = alloc_arena struct<2> span(102:15)
     v1 = fconst.f64 2.0 span(102:23)
     call @"main.ts#Box<number>.@constructor"(v0, v1) span(102:15)
     v2 = cast.ptr v0
@@ -149,7 +149,7 @@ block0:
     v31 = cast.ptr v28
     v32 = cast.struct<5> v31
     v33 = call @"main.ts#Pair<string, number>.swap"(v32)
-    v34 = alloc_heap struct<7> span(108:16)
+    v34 = alloc_arena struct<7> span(108:16)
     v35 = iconst.i1 1 span(108:25)
     v36 = iconst.i1 0 span(108:31)
     call @"main.ts#Same<boolean>.@constructor"(v34, v35, v36) span(108:16)
@@ -476,9 +476,9 @@ fn @main.ts#run.@arrow(v0: ptr, v1: f64) -> str span(main.ts:104:24) {
 block0:
     v2 = strconst "n" span(104:31)
     v3 = iconst.i32 10
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_number_to_string(v1, v3, v4)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v2, v5, v6)
     return v7 span(104:24)
 }
@@ -486,8 +486,8 @@ block0:
 fn @main.ts#run.@arrow@2(v0: ptr, v1: str) -> ptr span(main.ts:104:44) {
     local s v1
 block0:
-    v2 = alloc_heap struct<3> span(104:52)
-    store_field.barrier v2, 0, v1
+    v2 = alloc_arena struct<3> span(104:52)
+    store_field v2, 0, v1
     v3 = fconst.f64 1.0 span(104:63)
     store_field v2, 1, v3 span(104:52)
     v4 = cast.ptr v2
@@ -530,7 +530,7 @@ fn @"main.ts#Box<number>.map<{ s: string; size: number; }>"(v0: struct<2>, v1: c
     local change v1
     local this v0
 block0:
-    v2 = alloc_heap struct<8> span(12:12)
+    v2 = alloc_arena struct<8> span(12:12)
     v3 = load_field v0, 0 span(12:27)
     v4 = call_indirect v1(v3) span(12:20)
     call @"main.ts#Box<{ s: string; size: number; }>.@constructor"(v2, v4) span(12:12)
@@ -542,7 +542,7 @@ fn @"main.ts#Box<number>.map<string>"(v0: struct<2>, v1: closure<(f64) -> str>) 
     local change v1
     local this v0
 block0:
-    v2 = alloc_heap struct<4> span(12:12)
+    v2 = alloc_arena struct<4> span(12:12)
     v3 = load_field v0, 0 span(12:27)
     v4 = call_indirect v1(v3) span(12:20)
     call @"main.ts#Box<string>.@constructor"(v2, v4) span(12:12)
@@ -577,7 +577,7 @@ fn @"main.ts#Box<{ s: string; size: number; }>.map<{ s: string; size: number; }>
     local change v1
     local this v0
 block0:
-    v2 = alloc_heap struct<8> span(12:12)
+    v2 = alloc_arena struct<8> span(12:12)
     v3 = load_field v0, 0 span(12:27)
     v4 = call_indirect v1(v3) span(12:20)
     call @"main.ts#Box<{ s: string; size: number; }>.@constructor"(v2, v4) span(12:12)
@@ -589,7 +589,7 @@ fn @"main.ts#Box<{ s: string; size: number; }>.map<string>"(v0: struct<8>, v1: c
     local change v1
     local this v0
 block0:
-    v2 = alloc_heap struct<4> span(12:12)
+    v2 = alloc_arena struct<4> span(12:12)
     v3 = load_field v0, 0 span(12:27)
     v4 = call_indirect v1(v3) span(12:20)
     call @"main.ts#Box<string>.@constructor"(v2, v4) span(12:12)
@@ -624,7 +624,7 @@ fn @"main.ts#Box<string>.map<{ s: string; size: number; }>"(v0: struct<4>, v1: c
     local change v1
     local this v0
 block0:
-    v2 = alloc_heap struct<8> span(12:12)
+    v2 = alloc_arena struct<8> span(12:12)
     v3 = load_field v0, 0 span(12:27)
     v4 = call_indirect v1(v3) span(12:20)
     call @"main.ts#Box<{ s: string; size: number; }>.@constructor"(v2, v4) span(12:12)
@@ -636,7 +636,7 @@ fn @"main.ts#Box<string>.map<string>"(v0: struct<4>, v1: closure<(str) -> str>) 
     local change v1
     local this v0
 block0:
-    v2 = alloc_heap struct<4> span(12:12)
+    v2 = alloc_arena struct<4> span(12:12)
     v3 = load_field v0, 0 span(12:27)
     v4 = call_indirect v1(v3) span(12:20)
     call @"main.ts#Box<string>.@constructor"(v2, v4) span(12:12)
@@ -657,7 +657,7 @@ block0:
 fn @"main.ts#Pair<string, number>.swap"(v0: struct<5>) -> ptr span(main.ts:24:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<9> span(25:12)
+    v1 = alloc_arena struct<9> span(25:12)
     v2 = load_field v0, 1 span(25:21)
     v3 = load_field v0, 0 span(25:34)
     call @"main.ts#Pair<number, string>.@constructor"(v1, v2, v3) span(25:12)
@@ -678,7 +678,7 @@ block0:
 fn @"main.ts#Pair<boolean, boolean>.swap"(v0: struct<6>) -> ptr span(main.ts:24:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<6> span(25:12)
+    v1 = alloc_arena struct<6> span(25:12)
     v2 = load_field v0, 1 span(25:21)
     v3 = load_field v0, 0 span(25:34)
     call @"main.ts#Pair<boolean, boolean>.@constructor"(v1, v2, v3) span(25:12)
@@ -699,7 +699,7 @@ block0:
 fn @"main.ts#Pair<number, string>.swap"(v0: struct<9>) -> ptr span(main.ts:24:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<5> span(25:12)
+    v1 = alloc_arena struct<5> span(25:12)
     v2 = load_field v0, 1 span(25:21)
     v3 = load_field v0, 0 span(25:34)
     call @"main.ts#Pair<string, number>.@constructor"(v1, v2, v3) span(25:12)
@@ -731,7 +731,7 @@ fn @"main.ts#List<number>.@constructor"(v0: struct<0>) -> void span(main.ts:39:1
     local this v0
 block0:
     v1 = iconst.i64 0 span(40:17)
-    v2 = alloc_heap array<f64>, v1
+    v2 = alloc_arena array<f64>, v1
     store_field.barrier v0, 0, v2 span(39:1)
     v3 = fconst.f64 0.0 span(41:9)
     store_field v0, 1, v3 span(39:1)

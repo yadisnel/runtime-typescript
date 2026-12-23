@@ -12,7 +12,7 @@ use rtc_cranelift::ir::{self, GlobalValueData, InstBuilder, Signature, UserFuncN
 use rtc_cranelift::isa::CallConv;
 use rtc_cranelift::module::{DataDescription, DataId, FuncId, Linkage, Module as _};
 use rtc_cranelift::object::ObjectModule;
-use rtc_ir::Initializers;
+use rtc_ir::{Initializers, Program as Compiled};
 
 use crate::object::{At as _, object_module, param, type_entry};
 use crate::unions::ANY_PROMISE;
@@ -30,16 +30,16 @@ struct Program {
     object: ObjectModule,
 }
 
-/// The program object of the modules with these fragments, which `initializers` initializes.
+/// The program object of the modules with these fragments, which are those of `compiled`.
 pub(crate) fn compile(
     fragments: &[&TypeFragment],
-    initializers: &Initializers,
+    compiled: &Compiled,
     options: &CodegenOptions,
 ) -> Result<ObjectFile, CodegenError> {
     let table = TypeTable::join(fragments.iter().copied()).map_err(|message| CodegenError::new(NAME, message))?;
     let mut program = Program { object: object_module(NAME, options)? };
     let globals: Vec<&GlobalEntry> = fragments.iter().flat_map(|fragment| &fragment.globals).collect();
-    program.define(&table, initializers, &globals)?;
+    program.define(&table, compiled, &globals)?;
     let mut product = program.object.finish();
     dwarf::add_scripts(&mut product.object);
     let bytes = product.emit().map_err(|error| CodegenError::new(NAME, error.to_string()))?;
@@ -47,12 +47,7 @@ pub(crate) fn compile(
 }
 
 impl Program {
-    fn define(
-        &mut self,
-        table: &TypeTable,
-        initializers: &Initializers,
-        globals: &[&GlobalEntry],
-    ) -> Result<(), CodegenError> {
+    fn define(&mut self, table: &TypeTable, compiled: &Compiled, globals: &[&GlobalEntry]) -> Result<(), CodegenError> {
         for ty in table.types() {
             self.data(&format!("rt.type.{}", ty.entry.key), &constant(&type_entry(ty.id, ty.span)))?;
             self.vtable(ty)?;
@@ -63,7 +58,12 @@ impl Program {
         types.set_custom_section(".rt_types");
         // Nothing in the program object names the table: the runtime does.
         self.data("rt_program_types", &types)?;
-        self.initializers(initializers)?;
+        self.initializers(&compiled.initializers)?;
+        self.handler(compiled.handler.as_deref())?;
+        // The runtime reads it as a C string, empty when the project says nothing.
+        let mut settings = compiled.settings.clone().into_bytes();
+        settings.push(0);
+        self.data("rt_program_settings", &constant(&settings))?;
         self.roots(globals)
     }
 
@@ -121,6 +121,17 @@ impl Program {
         builder.seal_all_blocks();
         builder.finalize(self.object.target_config());
         self.object.define_function(id, &mut context).at(name)
+    }
+
+    /// `rt_program_handler`: the address of the function that answers a request, or zero.
+    fn handler(&mut self, handler: Option<&str>) -> Result<(), CodegenError> {
+        let mut description = constant(&[0; SLOT_SIZE as usize]);
+        if let Some(handler) = handler {
+            let id = self.import(handler)?;
+            let function = self.object.declare_func_in_data(id, &mut description);
+            description.write_function_addr(0, function);
+        }
+        self.data("rt_program_handler", &description).map(drop)
     }
 
     /// `rt_program_init()`: runs the initializers and gives the promise of the one that waits, or null.

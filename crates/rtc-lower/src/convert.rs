@@ -6,6 +6,7 @@ use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::common::Span;
 
 use crate::body::to;
+use crate::casts::kind_name;
 use crate::context::{FunctionCx, Lower};
 use crate::integers::native_of;
 use crate::ssa::index;
@@ -149,6 +150,9 @@ impl FunctionCx<'_, '_> {
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);
         }
+        if takes_array && others.iter().any(|m| self.cx.is_open_object(m)) {
+            self.refuse_other_list(value, target);
+        }
         match shared.as_slice() {
             [] => self.fail(span, format!("a conversion from {source} to {target}")),
             [only] => {
@@ -159,6 +163,24 @@ impl FunctionCx<'_, '_> {
                 if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
             }),
         }
+    }
+
+    /// Throws when `value`, which `Array.isArray` says is an array, is held as an object: its elements are not of the type
+    /// of the arrays of its union, and an object type as `Iterable<number>` took it.
+    fn refuse_other_list(&mut self, value: Value, target: &Type) {
+        let (wrong, next) = (self.body.block(), self.body.block());
+        let ty = self.ty(value);
+        let open: Vec<Type> = self.cx.members(&ty).into_iter().filter(|m| self.cx.is_open_object(m)).collect();
+        let is_object = self.holds(value, |ty| open.contains(ty));
+        self.body.branch(is_object, wrong, next);
+        self.body.go_to(wrong);
+        let arrays = self.cx.members(target).into_iter().filter_map(|member| match member {
+            Type::Array(element) => Some(format!("{}[]", kind_name(&element))),
+            _ => None,
+        });
+        let shown: Vec<String> = arrays.collect();
+        self.is_no(&shown.join(" | "));
+        self.body.go_to(next);
     }
 
     /// The index of `member` in the union `union`.

@@ -10,15 +10,14 @@ async function waited(lines: string[]): Promise<void> {
   lines.push("waited");
 }
 
-export default {
-  async fetch(): Promise<number> {
-    const lines: string[] = [];
-    const task = log(lines, "floating");
-    const others: string[] = [];
-    await log(others, "awaited");
-    const own: string[] = [];
-    await waited(own);
-    await task;
-    return lines.length + others.length + own.length;
-  },
-};
+// The server calls it for each request.
+export async function fetch(): Promise<number> {
+  const lines: string[] = [];
+  const task = log(lines, "floating");
+  const others: string[] = [];
+  await log(others, "awaited");
+  const own: string[] = [];
+  await waited(own);
+  await task;
+  return lines.length + others.length + own.length;
+}

@@ -23,6 +23,11 @@ pub struct Program {
     pub modules: Vec<Module>,
     /// What initializes the modules, once on each core (FR-015).
     pub initializers: Initializers,
+    /// The function that answers a request, which the server calls, in a program that serves (014 FR-001): it takes
+    /// nothing and gives a promise.
+    pub handler: Option<String>,
+    /// What the project sets for the program when it runs, as `012/contracts/program-object.md` writes it.
+    pub settings: String,
 }
 
 /// The functions that run the top level of the modules.

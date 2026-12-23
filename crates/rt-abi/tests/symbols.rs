@@ -160,7 +160,7 @@ fn linked_failures() -> [EntryPoint; 17] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 36] {
+fn linked_functions() -> [EntryPoint; 37] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -178,6 +178,7 @@ fn linked_functions() -> [EntryPoint; 36] {
         rt_bigint_unary,
         rt_bigint_compare,
         rt_bigint_compare_number,
+        rt_bigint_compare_string,
         rt_bigint_from_number,
         rt_bigint_from_string,
         rt_bigint_low,
@@ -276,6 +277,21 @@ fn linked_symbols() -> [EntryPoint; 3] {
     linked!(rt_symbol_convert_fail, rt_symbol_known, rt_symbol_new)
 }
 
+fn linked_requests() -> [EntryPoint; 6] {
+    linked!(
+        rt_request_answer,
+        rt_request_fail,
+        rt_request_has_body,
+        rt_request_headers,
+        rt_request_part,
+        rt_request_taken
+    )
+}
+
+fn linked_urls() -> [EntryPoint; 6] {
+    linked!(rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set)
+}
+
 fn linked_decimals() -> [EntryPoint; 15] {
     linked!(
         rt_decimal_add,
@@ -319,6 +335,8 @@ fn compiled_code_links_with_each_name() {
         &linked_regexes(),
         &linked_cells(),
         &linked_decimals(),
+        &linked_urls(),
+        &linked_requests(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();

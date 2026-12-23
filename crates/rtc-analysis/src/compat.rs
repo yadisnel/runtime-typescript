@@ -5,7 +5,9 @@
 
 use std::collections::BTreeSet;
 
-use rtc_types::intern::{Access, Interner, NUMBER_INDEX_KEY, Parameter, Property, Signature, Type, TypeId, well_known};
+use rtc_types::intern::{
+    Access, Interner, NUMBER_INDEX_KEY, Parameter, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
+};
 
 use crate::natives;
 
@@ -45,6 +47,19 @@ pub fn may_be_library(types: &Interner, ty: TypeId) -> bool {
         }
         Type::Undefined | Type::Null | Type::Void | Type::Never | Type::Class(_) => false,
         _ => true,
+    })
+}
+
+/// Whether every object of type `ty` is an instance of the class that declares it, or of a subclass: it has a member that
+/// only they have.
+#[must_use]
+pub fn is_nominal(types: &Interner, ty: TypeId) -> bool {
+    parts(types, ty).is_some_and(|parts| {
+        parts.into_iter().all(|part| match types.get(part) {
+            Type::Object { properties, .. } => properties.iter().any(|p| p.access != Access::Public),
+            Type::Undefined | Type::Null => true,
+            _ => false,
+        })
     })
 }
 
@@ -108,11 +123,12 @@ impl Admits {
 }
 
 /// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes. An
-/// index signature by number asks for no property: it says what each one with a number for a name is.
+/// index signature asks for no property: it says what each one is, or each one with a number for a name.
 fn has_all(types: &Interner, has: &[Property], wanted: &[Property]) -> bool {
-    let (indexed, wanted): (Vec<&Property>, Vec<&Property>) = wanted.iter().partition(|w| w.name == NUMBER_INDEX_KEY);
-    let is_numbered = |p: &&Property| p.name.parse::<f64>().is_ok();
-    if indexed.iter().any(|w| has.iter().filter(is_numbered).any(|p| !may_fit(types, p, w))) {
+    let is_index = |w: &&Property| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&w.name.as_str());
+    let (indexed, wanted): (Vec<&Property>, Vec<&Property>) = wanted.iter().partition(is_index);
+    let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
+    if indexed.iter().any(|w| has.iter().any(|p| is_indexed(p, w) && !may_fit(types, p, w))) {
         return false;
     }
     wanted.iter().all(|w| match has.iter().find(|p| p.name == w.name) {

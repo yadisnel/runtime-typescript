@@ -25,6 +25,7 @@ pub mod parallel;
 pub mod purity;
 pub mod reach;
 pub mod repr;
+pub mod served;
 pub mod shapes;
 pub mod subst;
 pub mod templates;
@@ -33,6 +34,7 @@ pub mod uses;
 use std::collections::BTreeSet;
 
 use rtc_types::ir::Program;
+use rtc_types::{APPLICATION, HANDLE};
 
 use crate::model::{FunctionId, Model};
 use crate::parallel::Workers;
@@ -83,7 +85,10 @@ pub struct Analysis<'p> {
 #[must_use]
 pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Workers) -> Analysis<'p> {
     let model = Model::new(program);
-    let handlers = &options.handlers;
+    // The module of the application exports what the server calls.
+    let served = program.modules.iter().filter(|module| module.name == APPLICATION);
+    let served = served.map(|module| (module.file, HANDLE.to_owned()));
+    let handlers: &Vec<_> = &options.handlers.iter().cloned().chain(served).collect();
     let reach = reach::reach(&model, handlers, Receivers::Types);
     let targets = devirt::devirtualize(&model, &reach);
     let live = dce::live(&model, handlers, &targets);

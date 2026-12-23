@@ -8,8 +8,7 @@ function outside(): number {
   return parts.length;
 }
 const extra = outside();
-export default {
-  fetch(): number {
-    return parse("c,d").parts.length + settings + extra;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  return parse("c,d").parts.length + settings + extra;
+}

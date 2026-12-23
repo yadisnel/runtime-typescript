@@ -4,9 +4,13 @@
 
 use std::ffi::OsString;
 use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::OnceLock;
 
 use rt_abi::settled::Settled;
+
+use crate::settings::Settings;
 
 /// What the linker puts in every executable (`contracts/sections.md` of 013).
 #[derive(Clone, Copy, Debug)]
@@ -26,7 +30,15 @@ pub struct Program {
     pub initialize: fn() -> Option<Settled>,
     /// Reports the module bindings of the core to the collector.
     pub roots: rt_gc::roots::RootSource,
+    /// Serves the requests of each core once its modules are initialized, in a program that serves (014). The process
+    /// ends with the code that it gives.
+    pub serve: Option<fn() -> Serving>,
+    /// What the project sets.
+    pub settings: Settings,
 }
+
+/// A server that runs, with the exit code that it ends with.
+pub type Serving = Pin<Box<dyn Future<Output = i32>>>;
 
 /// The arguments of the process, the program first.
 static ARGUMENTS: OnceLock<Vec<OsString>> = OnceLock::new();
@@ -115,6 +127,24 @@ const OUTPUT_EXIT_CODE: i32 = 74;
 #[cfg(target_os = "linux")]
 const CONFIGURATION_EXIT_CODE: i32 = 78;
 
+/// The variable that asks for the figures of the heap of each core when it ends (011 FR-017).
+#[cfg(target_os = "linux")]
+const STATS_VARIABLE: &str = "RT_GC_STATS";
+
+#[cfg(target_os = "linux")]
+fn write_stats(core: crate::CoreId) {
+    let stats = rt_gc::Heap::stats();
+    eprintln!(
+        "rt-gc: core={} allocated_bytes={} heap_bytes={} live_bytes={} minor={} major={}",
+        core.0,
+        stats.allocated_bytes,
+        stats.heap_bytes,
+        stats.live_bytes,
+        stats.minor_collections,
+        stats.major_collections,
+    );
+}
+
 /// The module bindings of the program, for the start hook of each core.
 #[cfg(target_os = "linux")]
 static ROOTS: OnceLock<rt_gc::roots::RootSource> = OnceLock::new();
@@ -132,14 +162,21 @@ pub fn run(image: Image, program: Program) -> i32 {
         rt_abi::intl_entry::set_section(image.locales);
     }
     let _ = ROOTS.set(program.roots);
+    match program.settings.heap() {
+        Ok(params) => crate::memory::set_params(params),
+        Err(error) => {
+            eprintln!("error: {error}");
+            return CONFIGURATION_EXIT_CODE;
+        }
+    }
     crate::use_collector();
     crate::on_core_start(|_| {
         if let Some(&roots) = ROOTS.get() {
             rt_gc::Heap::add_root_source(roots);
         }
     });
-    match crate::Runtime::builder().build() {
-        Ok(runtime) => runtime.run(move |_| async move {
+    match program.settings.runtime(crate::Runtime::builder()).build() {
+        Ok(runtime) => runtime.run(move |core| async move {
             match crate::turn(crate::Owner::CORE, program.initialize).await {
                 Ok(Some(started)) => {
                     if let Err(rejection) = started.await {
@@ -149,7 +186,14 @@ pub fn run(image: Image, program: Program) -> i32 {
                 Ok(None) => {}
                 Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
             }
-            0
+            let code = match program.serve {
+                Some(serve) => serve().await,
+                None => 0,
+            };
+            if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
+                write_stats(core);
+            }
+            code
         }),
         Err(error) => {
             eprintln!("error: {error}");

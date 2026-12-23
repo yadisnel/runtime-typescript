@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+pub mod declarations;
 pub mod disk;
 pub mod fix;
 pub mod jsonc;
@@ -11,11 +12,14 @@ pub mod linted;
 pub mod manifest;
 pub mod pool;
 pub mod project;
+mod routing;
 pub mod rtx;
 pub mod schema;
+pub mod settings;
 pub mod templates;
 mod text_format;
 mod text_names;
 mod text_template;
 pub mod trace;
 pub mod tsconfig;
+pub mod types;

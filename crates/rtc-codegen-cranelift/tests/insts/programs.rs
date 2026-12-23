@@ -55,10 +55,41 @@ pub fn abort(text: &str) -> Option<&str> {
     text.lines().next().and_then(|line| line.strip_prefix("// @aborts: "))
 }
 
-/// Whether the program at `path` runs in both builds: one of `overflow`, or one with an output of its own in a release
-/// build.
-pub fn has_two_builds(path: &Path) -> bool {
-    path.parent().is_some_and(|folder| folder.ends_with("overflow")) || path.with_extension("release.out").is_file()
+/// How a program is lowered.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Build {
+    /// For a development build.
+    Development,
+    /// For a release build.
+    Release,
+    /// For a development build, with every variable of type `number` in a double.
+    Doubles,
+}
+
+impl Build {
+    pub const ALL: [Self; 3] = [Self::Development, Self::Release, Self::Doubles];
+
+    /// The second argument of the process that runs a program so, and the end of the name of its test.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Development => "",
+            Self::Release => "--release",
+            Self::Doubles => "--doubles",
+        }
+    }
+}
+
+/// The builds of the program at `path`: both for one of `overflow` and for one with an output of its own in a release
+/// build, and every one for a program of numbers.
+pub fn builds(path: &Path) -> Vec<Build> {
+    let is_in = |name: &str| path.parent().is_some_and(|folder| folder.ends_with(name));
+    if is_in("numbers") {
+        Build::ALL.to_vec()
+    } else if is_in("overflow") || path.with_extension("release.out").is_file() {
+        vec![Build::Development, Build::Release]
+    } else {
+        vec![Build::Development]
+    }
 }
 
 /// The program of `files` with the types of the environment.
@@ -144,12 +175,17 @@ fn has_what_it_says(text: &str, program: &Program) {
     }
 }
 
-pub fn read(text: &str, path: &Path, release: bool) -> Test {
+pub fn read(text: &str, path: &Path, build: Build) -> Test {
+    let release = build == Build::Release;
     let (parts, modules) = parts(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
     let checked = match modules {
         Some(modules) => check_modules(modules, &inputs),
-        None if has_two_builds(path) || text.starts_with("// @environment") => check_native(&inputs),
+        None if path.parent().is_some_and(|folder| folder.ends_with("overflow"))
+            || text.starts_with("// @environment") =>
+        {
+            check_native(&inputs)
+        }
         None => check(&inputs),
     };
     let checked = checked.link();
@@ -157,6 +193,9 @@ pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
     let mut analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
+    if build == Build::Doubles {
+        analysis.integers.clear();
+    }
     if abort(text).is_some() {
         for ((_, kind), allocation) in &mut analysis.escape.allocations {
             if *kind == AllocationKind::Object {

@@ -1,6 +1,5 @@
 7 object heap
 7 closure heap
 11 object heap
-13 object heap
 14 promise arena
 14 state arena

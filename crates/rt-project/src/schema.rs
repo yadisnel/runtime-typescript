@@ -1,6 +1,10 @@
 //! The keys of `rt.toml` and what each one takes (040 `contracts/manifest-schema.md`).
 
+use core::net::{IpAddr, Ipv4Addr};
+
 use rt_toml::tree::Value;
+
+use crate::routing;
 
 /// What a key takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,8 +17,12 @@ pub enum Kind {
     Version,
     /// `true` or `false`.
     Switch,
+    /// A number above 0, with decimals or without.
+    Factor,
     /// A whole number between two limits.
     Number(i64, i64),
+    /// An address of the machine: `"0.0.0.0"`, `"::"` or `"localhost"`.
+    Host,
     /// A size: `"100KiB"`, or a number of bytes.
     Size,
     /// A duration: `"30s"`.
@@ -27,14 +35,18 @@ pub enum Kind {
     Texts,
     /// A list of address blocks: `"10.0.0.0/8"`.
     Blocks,
-    /// A list of tables.
-    Tables,
+    /// The rules of `[[redirects]]` or, with `true`, of `[[rewrites]]`.
+    Rules(bool),
+    /// A path that starts with `/` and does not end with it, or nothing.
+    BasePath,
     /// A text or a table, as a dependency is written.
     Source,
     /// Anything: the specification that owns the key checks it when it reads it.
     Any,
 }
 
+/// What ends the path of a URL, and what separates the settings.
+const BESIDES_A_PATH: [char; 3] = ['?', '#', '\n'];
 const EMBED: &[&str] = &["auto", "all", "none"];
 const TLS_MODES: &[&str] = &["auto", "files", "off"];
 const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "off"];
@@ -53,8 +65,8 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("package.authors", Kind::Texts),
     ("package.exports.*", Kind::Text),
     ("server.port", PORTS),
-    ("server.hostname", Kind::Text),
-    ("server.cores", Kind::Any),
+    ("server.hostname", Kind::Host),
+    ("server.cores", COUNT),
     ("server.pin", Kind::Switch),
     ("server.steer", Kind::Word(&["hash", "cpu"])),
     ("server.memory_per_core", Kind::Size),
@@ -67,7 +79,12 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("limits.header_timeout", Kind::Duration),
     ("limits.idle_timeout", Kind::Duration),
     ("limits.h2_streams", COUNT),
-    ("limits.h2.*", Kind::Any),
+    ("limits.h2.resets_per_second", COUNT),
+    ("limits.h2.pings_per_second", COUNT),
+    ("limits.h2.settings_per_second", COUNT),
+    ("limits.h2.window_updates_per_second", COUNT),
+    ("limits.h2.other_frames_per_second", COUNT),
+    ("limits.h2.hpack_table", Kind::Size),
     ("limits.multipart_parts", COUNT),
     ("limits.multipart_files", COUNT),
     ("limits.multipart_part", Kind::Size),
@@ -98,7 +115,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("observability.errors", Kind::Any),
     ("observability.profiling", Kind::Any),
     ("telemetry.*", Kind::Any),
-    ("gc.heap_growth", Kind::Any),
+    ("gc.heap_growth", Kind::Factor),
     ("gc.min_threshold", Kind::Size),
     ("gc.slice", Kind::Duration),
     ("gc.arena_block", Kind::Size),
@@ -119,10 +136,10 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("tls.ca_account", Kind::Text),
     ("tls.ca_account_key", Kind::Text),
     ("routing.trailing_slash", Kind::Word(&["never", "always"])),
-    ("routing.base_path", Kind::Text),
-    ("routing.hosts", Kind::Any),
-    ("redirects", Kind::Tables),
-    ("rewrites", Kind::Tables),
+    ("routing.base_path", Kind::BasePath),
+    ("routing.hosts", Kind::Texts),
+    ("redirects", Kind::Rules(false)),
+    ("rewrites", Kind::Rules(true)),
     ("http.client.allow", Kind::Blocks),
     ("http.client.deny", Kind::Blocks),
     ("cache.backend", Kind::Text),
@@ -210,14 +227,17 @@ impl Kind {
         match self {
             Self::Text | Self::Name | Self::Version => "a text".to_owned(),
             Self::Switch => "true or false".to_owned(),
+            Self::Factor => "a number above 0".to_owned(),
             Self::Number(from, to) => format!("a number from {from} to {to}"),
+            Self::Host => "an IP address, or \"localhost\"".to_owned(),
             Self::Size => "a size such as \"64KiB\", or a number of bytes".to_owned(),
             Self::Duration => "a duration such as \"30s\"".to_owned(),
             Self::Word(words) => format!("one of {}", quoted(words)),
             Self::PathOrOff => "a path, or false to turn it off".to_owned(),
             Self::Texts => "a list of texts".to_owned(),
             Self::Blocks => "a list of address blocks such as \"10.0.0.0/8\"".to_owned(),
-            Self::Tables => "a list of tables".to_owned(),
+            Self::Rules(_) => "a list of tables".to_owned(),
+            Self::BasePath => "a path".to_owned(),
             Self::Source => "a version or a table".to_owned(),
             Self::Any => "any value".to_owned(),
         }
@@ -235,12 +255,17 @@ impl Kind {
             | (Self::Text, Value::String(_))
             | (Self::Switch, Value::Boolean(_))
             | (Self::PathOrOff, Value::Boolean(false)) => Ok(()),
+            (Self::Factor, Value::Integer(n)) => reason(*n > 0, || format!("is {n}; it is above 0")),
+            (Self::Factor, Value::Float(n)) => reason(*n > 0.0 && n.is_finite(), || format!("is {n}; it is above 0")),
             (Self::Name, Value::String(text)) => reason(is_name(text), || format!("is \"{text}\"; {NAME_RULE}")),
             (Self::Version, Value::String(text)) => {
                 reason(is_version(text), || format!("is \"{text}\"; a version has three numbers, as in \"1.0.0\""))
             }
             (Self::Number(from, to), Value::Integer(n)) => {
                 reason((from..=to).contains(n), || format!("is {n}; it goes from {from} to {to}"))
+            }
+            (Self::Host, Value::String(text)) => {
+                reason(host(text).is_some(), || format!("is \"{text}\"; it is an IP address or \"localhost\""))
             }
             (Self::Size, Value::Integer(n)) => reason(*n >= 0, || format!("is {n}; a size is not negative")),
             (Self::Size, Value::String(text)) => {
@@ -263,7 +288,14 @@ impl Kind {
                 });
                 wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; a block is an address and its prefix"))))
             }
-            (Self::Tables, Value::Array(items)) => ok(items.iter().all(|i| matches!(i.value, Value::Table(_)))),
+            (Self::Rules(is_rewrite), Value::Array(items)) => {
+                ok(items.iter().all(|item| matches!(item.value, Value::Table(_))))?;
+                routing::problem(value, is_rewrite).map_or(Ok(()), |problem| Err(Some(problem)))
+            }
+            (Self::BasePath, Value::String(text)) => {
+                let is_path = text.starts_with('/') && !text.ends_with('/') && !text.contains(BESIDES_A_PATH);
+                reason(text.is_empty() || is_path, || format!("is \"{text}\"; it is a path such as \"/app\""))
+            }
             (Self::Source, value) => ok(matches!(value, Value::String(_) | Value::Table(_))),
             _ => Err(None),
         }
@@ -307,6 +339,12 @@ fn with_unit<'u>(text: &str, units: &'u [(&str, u64)]) -> Option<(u64, &'u (&'u 
     Some((text[..end].parse().ok()?, unit))
 }
 
+/// The address that `server.hostname` says.
+#[must_use]
+pub fn host(text: &str) -> Option<IpAddr> {
+    if text == "localhost" { Some(IpAddr::V4(Ipv4Addr::LOCALHOST)) } else { text.parse().ok() }
+}
+
 /// The bytes of a size (`"64KiB"`).
 #[must_use]
 pub fn size(text: &str) -> Option<u64> {
@@ -326,9 +364,9 @@ pub fn duration(text: &str) -> Option<u64> {
 
 fn is_block(text: &str) -> bool {
     let Some((address, prefix)) = text.split_once('/') else { return false };
-    let longest = match address.parse::<core::net::IpAddr>() {
-        Ok(core::net::IpAddr::V4(_)) => 32,
-        Ok(core::net::IpAddr::V6(_)) => 128,
+    let longest = match address.parse::<IpAddr>() {
+        Ok(IpAddr::V4(_)) => 32,
+        Ok(IpAddr::V6(_)) => 128,
         Err(_) => return false,
     };
     prefix.parse::<u8>().is_ok_and(|bits| bits <= longest)

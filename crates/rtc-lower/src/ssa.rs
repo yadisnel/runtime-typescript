@@ -252,20 +252,21 @@ impl Construction {
             let params = phis.iter().map(|p| Param { value: p.value, ty: self.body.vars[p.var].clone() });
             block.params.extend(params);
         }
-        remove_unused_units(&mut blocks);
+        remove_unused_constants(&mut blocks);
         let mut params = std::mem::take(&mut self.body.params);
         renumber(&mut params, &mut locals, &mut blocks, self.body.types.len());
         (params, locals, blocks)
     }
 }
 
-/// Drops the `null` and `undefined` constants nothing reads: the value of an expression whose value does not matter.
-pub(crate) fn remove_unused_units(blocks: &mut [Block]) {
+/// Drops the constants nothing reads: `null` and `undefined`, the value of an expression whose value does not matter, and
+/// the texts that are part of a longer one.
+pub(crate) fn remove_unused_constants(blocks: &mut [Block]) {
     let used: BTreeSet<Value> = blocks.iter().flat_map(|b| &b.insts).flat_map(Inst::uses).collect();
     for block in blocks {
         block.insts.retain(|inst| {
-            let unit = matches!(inst.op, Op::Null | Op::Undefined);
-            !unit || inst.result.is_some_and(|value| used.contains(&value))
+            let is_constant = matches!(inst.op, Op::Null | Op::Undefined | Op::Strconst(_));
+            !is_constant || inst.result.is_some_and(|value| used.contains(&value))
         });
     }
 }

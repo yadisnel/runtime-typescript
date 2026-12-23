@@ -1,0 +1,275 @@
+//! The requests that the server gives to the `fetch` of a program (014 FR-001). The server begins an [`Exchange`] and
+//! calls the program, whose `std/web/serve.ts` reads the request by its number and leaves the reply here.
+//!
+//! # Safety
+//!
+//! As in [`crate::entry`].
+
+use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::future::poll_fn;
+use std::task::{Poll, Waker};
+
+use crate::alloc::region;
+use crate::entry::{EntryPoint, named, object, or_throw};
+use crate::fail::string_error;
+use crate::string_methods::{list_of, new_string, strings_of};
+use crate::turns::Owner;
+use crate::unwind::throwing;
+use crate::url_entry::text;
+
+/// The parts of a request that are texts, by their number in `std/web/serve.ts`.
+const METHOD: i64 = 0;
+const URL: i64 = 1;
+const INTERNAL_ERROR: u16 = 500;
+
+/// A request as the server read it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Received {
+    /// The method, as it came.
+    pub method: String,
+    /// The whole URL, as a `URL` writes it.
+    pub url: String,
+    /// The names and the values of the headers, with a character for each byte.
+    pub headers: Vec<(String, String)>,
+    /// The bytes of the body.
+    pub body: Vec<u8>,
+}
+
+/// What the program answers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Reply {
+    /// The status, from 200 to 599.
+    pub status: u16,
+    /// The text of the status; empty for the usual one.
+    pub reason: String,
+    /// The names and the values of the headers.
+    pub headers: Vec<(String, String)>,
+    /// The bytes of the body.
+    pub body: Vec<u8>,
+}
+
+/// The error that a request ended with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    /// The status of the answer, from 400 to 599.
+    pub status: u16,
+    /// What the client reads about it; empty when it is told nothing.
+    pub detail: String,
+    /// The names and the values of the headers of the answer.
+    pub headers: Vec<(String, String)>,
+    /// What the log says; empty when it says nothing.
+    pub stack: String,
+}
+
+impl Failure {
+    /// An error of the program, whose stack is `stack`: a 500 that says nothing of it.
+    #[must_use]
+    pub fn of_program(stack: String) -> Self {
+        Self { status: INTERNAL_ERROR, detail: String::new(), headers: Vec::new(), stack }
+    }
+}
+
+/// A request that the program has not answered yet, and then its reply.
+#[derive(Debug, Default)]
+struct Open {
+    received: Received,
+    /// Whose turns run its code.
+    owner: Owner,
+    reply: Option<Result<Reply, Failure>>,
+    /// Whether it has had its reply, which the server may have taken already.
+    is_ended: bool,
+    /// Who waits for the reply.
+    waits: Option<Waker>,
+}
+
+impl Open {
+    /// Keeps the first reply, and wakes who waits for it; whether this is the first one.
+    fn end(&mut self, reply: Result<Reply, Failure>) -> bool {
+        let is_first = !std::mem::replace(&mut self.is_ended, true);
+        if is_first {
+            self.reply = Some(reply);
+        }
+        if let Some(waker) = self.waits.take() {
+            waker.wake();
+        }
+        is_first
+    }
+}
+
+thread_local! {
+    /// The requests of the core, by their number.
+    static OPEN: RefCell<HashMap<i64, Open>> = RefCell::default();
+    /// The number of the last request. None is used twice: a program that answers late, when its client has left, would
+    /// answer the request of another one.
+    static LAST: Cell<i64> = const { Cell::new(0) };
+    /// The request that the program takes next.
+    static NEXT: Cell<i64> = const { Cell::new(0) };
+}
+
+/// A request from the time it is read until its reply is written; it is forgotten when this drops.
+#[derive(Debug)]
+pub struct Exchange(i64);
+
+impl Exchange {
+    /// Keeps `received` for the program, whose code for it runs in the turns of `owner`.
+    #[must_use]
+    pub fn new(received: Received, owner: Owner) -> Self {
+        let id = LAST.get() + 1;
+        LAST.set(id);
+        OPEN.with_borrow_mut(|all| all.insert(id, Open { received, owner, ..Open::default() }));
+        Self(id)
+    }
+
+    /// Makes this request the one that the program takes. The call of the program comes right after.
+    pub fn offer(&self) {
+        NEXT.set(self.0);
+    }
+
+    /// The reply, when the program gives it, or the error that ended its `fetch`. It is given once.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] with the stack of the error.
+    pub async fn reply(&self) -> Result<Reply, Failure> {
+        poll_fn(|context| {
+            let given = with_request(self.0, |open| {
+                if open.reply.is_none() {
+                    open.waits = Some(context.waker().clone());
+                }
+                open.reply.take()
+            });
+            given.map_or(Poll::Pending, Poll::Ready)
+        })
+        .await
+    }
+}
+
+impl Drop for Exchange {
+    fn drop(&mut self) {
+        OPEN.with_borrow_mut(|all| all.remove(&self.0));
+    }
+}
+
+/// Calls `read` with the request `id`; the default value when the server has forgotten it, as after its client left.
+fn with_request<R: Default>(id: i64, read: impl FnOnce(&mut Open) -> R) -> R {
+    OPEN.with_borrow_mut(|all| all.get_mut(&id).map(read).unwrap_or_default())
+}
+
+/// Calls `read` with the request `id`; the default value when it has ended.
+pub fn read<R: Default>(id: i64, read: impl FnOnce(&Received) -> R) -> R {
+    with_request(id, |open| read(&open.received))
+}
+
+/// Ends the request `id` with the reply of the program or with its error. Only the first one counts.
+pub fn end(id: i64, reply: Result<Reply, Failure>) {
+    with_request(id, |open| open.end(reply));
+}
+
+/// Ends the request of `owner` with an error that its code threw where nothing waits for it (005 FR-015). `false` when
+/// there is none, as for the code of the core, or when it had its reply.
+pub fn end_of(owner: Owner, failure: Failure) -> bool {
+    OPEN.with_borrow_mut(|all| {
+        let open = all.values_mut().find(|open| owner != Owner::CORE && open.owner == owner);
+        open.is_some_and(|open| open.end(Err(failure)))
+    })
+}
+
+/// The number of the request that the server has just given.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_request_taken() -> i64 {
+    NEXT.get()
+}
+
+unsafe extern "C" fn text_part(id: i64, part: i64, to: u8) -> *mut u8 {
+    let shown = with_request(id, |open| match part {
+        METHOD => open.received.method.clone(),
+        URL => open.received.url.clone(),
+        // The body goes to the program once.
+        _ => match String::from_utf8(std::mem::take(&mut open.received.body)) {
+            Ok(body) => body,
+            Err(error) => String::from_utf8_lossy(error.as_bytes()).into_owned(),
+        },
+    });
+    or_throw(new_string(shown.as_bytes(), region(to)), string_error)
+}
+
+unsafe extern "C" fn headers(id: i64, to: u8) -> *mut u8 {
+    let texts: Vec<String> = with_request(id, |open| {
+        open.received.headers.iter().flat_map(|(name, value)| [name.clone(), value.clone()]).collect()
+    });
+    or_throw(list_of(&texts, region(to)), string_error)
+}
+
+/// Whether the request `id` has a body.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_request_has_body(id: i64) -> u8 {
+    u8::from(read(id, |received| !received.body.is_empty()))
+}
+
+/// The names and the values of `headers`, which has them one after the other.
+///
+/// # Safety
+///
+/// `headers` is a live array of strings.
+unsafe fn pairs_of(headers: *mut u8) -> Vec<(String, String)> {
+    // SAFETY: the caller's contract.
+    let texts: Vec<Cow<'_, str>> =
+        unsafe { strings_of(object(headers)).iter().map(|string| text(string.as_ptr())).collect() };
+    let (pairs, _) = texts.as_chunks::<2>();
+    pairs.iter().map(|[name, value]| (name.to_string(), value.to_string())).collect()
+}
+
+/// Answers the request `id`.
+///
+/// # Safety
+///
+/// `reason` and `body` are live strings, and `headers` a live array of strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_request_answer(id: i64, status: i64, reason: *mut u8, headers: *mut u8, body: *mut u8) {
+    // SAFETY: the caller's contract.
+    let (reason, body) = unsafe { (text(reason), text(body)) };
+    let reply = Reply {
+        status: u16::try_from(status).unwrap_or_default(),
+        reason: reason.into_owned(),
+        // SAFETY: as above.
+        headers: unsafe { pairs_of(headers) },
+        body: body.into_owned().into_bytes(),
+    };
+    end(id, Ok(reply));
+}
+
+/// Ends the request `id` with an error: its status, what the client reads about it, the headers of the answer and what
+/// the log says.
+///
+/// # Safety
+///
+/// `detail` and `stack` are live strings, and `headers` a live array of strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_request_fail(id: i64, status: i64, detail: *mut u8, headers: *mut u8, stack: *mut u8) {
+    // SAFETY: the caller's contract.
+    let (detail, headers, stack) = unsafe { (text(detail), pairs_of(headers), text(stack)) };
+    let status = u16::try_from(status).unwrap_or(INTERNAL_ERROR);
+    end(id, Err(Failure { status, detail: detail.into_owned(), headers, stack: stack.into_owned() }));
+}
+
+throwing! {
+    /// The part `part` of the request `id`: its method, its URL or its body.
+    fn rt_request_part(id: i64, part: i64, region: u8) -> *mut u8 = text_part;
+}
+throwing! {
+    /// The names and the values of the headers of the request `id`, one after the other.
+    fn rt_request_headers(id: i64, region: u8) -> *mut u8 = headers;
+}
+
+pub(crate) fn request_entry_points() -> [EntryPoint; 6] {
+    named![
+        rt_request_answer,
+        rt_request_fail,
+        rt_request_has_body,
+        rt_request_headers,
+        rt_request_part,
+        rt_request_taken
+    ]
+}

@@ -39,6 +39,11 @@ pub extern "C-unwind" fn rt_program_init() -> *mut u8 {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_program_roots(_visit: usize, _context: usize) {}
+/// It answers no request.
+#[unsafe(no_mangle)]
+static rt_program_handler: usize = 0;
+#[unsafe(no_mangle)]
+static rt_program_settings: [u8; 1] = [0];
 "#;
 
 const SBOM: &str = r#"{"bomFormat":"CycloneDX"}"#;
@@ -118,7 +123,7 @@ fn check(name: &str, libc: Libc) {
     assert_eq!(run(&dist, Some("--rt-sbom")).trim_end(), SBOM);
     assert_eq!(run(&dist, Some("--rt-licenses")), "The licenses\n");
     let executable = std::fs::read(dist.executable()).expect("the executable");
-    assert_eq!(section(&executable, ".rt_locales"), Some(&locales()[..]));
+    assert_eq!(section(&executable, ".rt_locales"), Some(locales()));
     assert_eq!(section(&executable, ".interp").is_some(), libc == Libc::Gnu);
 }
 
