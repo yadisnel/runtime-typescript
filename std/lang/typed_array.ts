@@ -14,12 +14,14 @@ import {
   elementNumber,
   elementWidth,
   integer,
+  isArrayValue,
   mathFloor,
   retyped,
   stringJoin,
   textOf,
 } from "./native.ts";
 import { toSorted } from "./array.ts";
+import { elementsLike, Iterator, type Sized } from "./iterator.ts";
 import {
   ArrayBuffer,
   detached,
@@ -43,7 +45,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   readonly #end: number;
 
   constructor(
-    source?: number | ArrayBuffer | TypedArray<number, T> | readonly T[],
+    source?: number | ArrayBuffer | TypedArray<number, T> | readonly T[] | Iterable<T>,
     byteOffset?: number,
     length?: number,
   ) {
@@ -80,20 +82,15 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
       this.#bytes = ArrayBuffer.bytesOf(source);
       return;
     }
-    let count = 0;
-    if (typeof source === "number") {
-      count = toIndex(source, "typed array length");
-    } else if (source !== undefined) {
-      count = source instanceof TypedArray ? source.checkedLength() : source.length;
-    }
+    const values = typeof source === "number" || source === undefined ? [] : elementsOf<T>(source);
+    const held = values instanceof TypedArray ? values.checkedLength() : values.length;
+    const count = typeof source === "number" ? toIndex(source, "typed array length") : held;
     this.#buffer = new ArrayBuffer(count * width);
     this.#bytes = ArrayBuffer.bytesOf(this.#buffer);
     this.#first = 0;
     this.#count = count;
     this.#end = count * width;
-    if (typeof source !== "number" && source !== undefined) {
-      this.#write(source, 0, count);
-    }
+    this.#write(values, 0, held);
   }
 
   /** An array of the same class with `length` zeros. */
@@ -210,6 +207,10 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return this;
   }
 
+  entries(): Iterator<[number, T]> {
+    return this.#iterator<[number, T]>((value, place) => [place, value]);
+  }
+
   every(predicate: (value: T, index: number, array: this) => boolean): boolean {
     const length = this.checkedLength();
     for (let index = 0; index < length && index < this.length; index += 1) {
@@ -244,8 +245,14 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   find(predicate: (value: T, index: number, array: this) => boolean): T | undefined {
-    const place = this.findIndex(predicate);
-    return place < 0 ? undefined : this.load(place);
+    const length = this.checkedLength();
+    for (let index = 0; index < length && index < this.length; index += 1) {
+      const value = this.load(index);
+      if (predicate(value, index, this)) {
+        return value;
+      }
+    }
+    return undefined;
   }
 
   findIndex(predicate: (value: T, index: number, array: this) => boolean): number {
@@ -259,8 +266,16 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   findLast(predicate: (value: T, index: number, array: this) => boolean): T | undefined {
-    const place = this.findLastIndex(predicate);
-    return place < 0 ? undefined : this.load(place);
+    for (let index = this.checkedLength() - 1; index >= 0; index -= 1) {
+      if (index >= this.length) {
+        continue;
+      }
+      const value = this.load(index);
+      if (predicate(value, index, this)) {
+        return value;
+      }
+    }
+    return undefined;
   }
 
   findLastIndex(predicate: (value: T, index: number, array: this) => boolean): number {
@@ -308,6 +323,10 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
       texts.push(textOf(this.load(index)));
     }
     return stringJoin(texts, separator ?? ",");
+  }
+
+  keys(): Iterator<number> {
+    return this.#iterator<number>((_, place) => place);
   }
 
   /** `from` has no element when the call gives none: `undefined` is the place 0. */
@@ -450,6 +469,20 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return this.join();
   }
 
+  values(): Iterator<T> {
+    return this.#iterator<T>((value) => value);
+  }
+
+  [Symbol.iterator](): Iterator<T> {
+    return this.values();
+  }
+
+  /** An iterator of what `read` gives of each element. */
+  #iterator<U>(read: (value: T, place: number) => U): Iterator<U> {
+    this.checkedLength();
+    return new ElementIterator<T, U>(this, read);
+  }
+
   with(index: number, value: T): this {
     const length = this.checkedLength();
     const whole = integer(index);
@@ -469,24 +502,90 @@ function emptyReduce(): TypeError {
   return error;
 }
 
+/** What `keys`, `values` and `entries` give: it reads each element when it gets there. */
+class ElementIterator<T extends number | bigint, U> extends Iterator<U> {
+  /** The next place; -1 at the end. */
+  private place = 0;
+
+  constructor(
+    private readonly list: TypedArray<number, T>,
+    private readonly read: (value: T, place: number) => U,
+  ) {
+    super();
+  }
+
+  override get [Symbol.toStringTag](): string {
+    return "Array Iterator";
+  }
+
+  override next(): IteratorResult<U, undefined> {
+    const place = this.place;
+    if (place < 0 || place >= this.list.checkedLength()) {
+      this.place = -1;
+      return { done: true, value: undefined };
+    }
+    this.place = place + 1;
+    return { done: false, value: this.read(this.list.load(place), place) };
+  }
+}
+
+function isList<T>(source: readonly T[] | Iterable<T>): source is readonly T[] {
+  return isArrayValue(source);
+}
+
+/** The elements of `source`, read now when an iterator gives them. */
+function elementsOf<T extends number | bigint>(
+  source: TypedArray<number, T> | readonly T[] | Iterable<T>,
+): TypedArray<number, T> | readonly T[] {
+  if (source instanceof TypedArray || isList<T>(source)) {
+    return source;
+  }
+  return [...source];
+}
+
 /** What `from` of a class of typed arrays reads from `source`, each value changed by `map`. */
 export function valuesFrom<U, T extends number | bigint>(
-  source: TypedArray<number, T> | readonly U[],
+  source: Iterable<U>,
   map?: (value: U, index: number) => T,
 ): T[] {
   const values: T[] = [];
-  if (source instanceof TypedArray) {
-    const length = source.checkedLength();
-    for (let index = 0; index < length && index < source.length; index += 1) {
-      const value = source.load(index);
-      values.push(map === undefined ? value : map(retyped<T, U>(value), index));
-    }
-    return values;
-  }
   let index = 0;
-  for (const value of source) {
+  // `map` can change what `source` holds: every value is read first.
+  for (const value of [...source]) {
     values.push(map === undefined ? retyped<U, T>(value) : map(value, index));
     index += 1;
   }
   return values;
+}
+
+/** The same for a `source` that has a length and is not iterable; `none` is the element of a place without one. */
+export function valuesLike<U, T extends number | bigint>(
+  source: Sized,
+  map: ((value: U, index: number) => T) | undefined,
+  none: () => T,
+): T[] {
+  if (source instanceof TypedArray) {
+    return valuesFrom<U, T>(retyped<Sized, Iterable<U>>(source), map);
+  }
+  const values: T[] = [];
+  let index = 0;
+  for (const value of elementsLike<U>(source)) {
+    if (map !== undefined) {
+      values.push(map(retyped<U | undefined, U>(value), index));
+    } else {
+      values.push(value === undefined ? none() : retyped<U, T>(value));
+    }
+    index += 1;
+  }
+  return values;
+}
+
+/** What `undefined` is as a number. */
+export function noNumber(): number {
+  return NaN;
+}
+
+/** `undefined` is no `bigint`. */
+export function noBigint(): bigint {
+  throw new TypeError("Cannot convert undefined to a BigInt");
 }
