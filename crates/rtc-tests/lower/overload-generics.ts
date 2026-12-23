@@ -12,10 +12,9 @@ function first<T>(list: T[], fallback?: T): T | undefined {
   return list.length > 0 ? list[0] : fallback;
 }
 
-function wrap(value: string): string;
+function wrap(value: string): string[];
 function wrap<T>(value: T, times: number): T[];
-function wrap<T>(value: T, times?: number): T | T[] {
-  if (times === undefined) return value;
+function wrap<T>(value: T, times = 1): T[] {
   const out: T[] = [];
   for (let i = 0; i < times; i++) out.push(value);
   return out;
@@ -52,7 +51,7 @@ export function run(): string {
   const bag = new Bag([1, 2, 3]);
   show(bag.take(), bag.take((value) => `n${value}`)?.length, bag.take(), bag.take());
   const kept = wrap(1, 2);
-  show(kept.length, kept[1]! + 1, wrap("w").length);
+  show(kept.length, kept[1]! + 1, wrap("word")[0]!.length);
   show(told("a"), told(1, "b"), told<boolean, string>(true, "c"));
   return lines.join(" | ");
 }

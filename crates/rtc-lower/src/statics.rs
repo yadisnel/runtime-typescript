@@ -379,17 +379,17 @@ impl FunctionCx<'_, '_> {
         Ok(self.call_op(Op::Call { function: name, args }, function.callable.signature.ret.clone()))
     }
 
-    /// The call of the static method `name` of `of`, looked for from its ancestor `from` on; none when it is not a
+    /// The call of the static method `method` of `of`, looked for from its ancestor `from` on; none when it is not a
     /// method.
     pub fn call_static(
         &mut self,
         of: ClassRef,
         from: ClassId,
-        name: &str,
+        method: Member<'_>,
         arguments: &Arguments<'_>,
     ) -> Lower<Option<Value>> {
         let types = self.cx.given(arguments.span);
-        let member = Member { args: &types, ..Member::method(name) };
+        let member = Member { args: &types, ..method };
         let Some(method) = self.cx.static_function((of.class, from), member, arguments.span)? else {
             return Ok(None);
         };
