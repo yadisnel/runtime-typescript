@@ -79,14 +79,18 @@ impl Gen {
             4 => Type::promise(self.ty_at(depth + 1)),
             5 => {
                 let params = self.many(|g| g.ty_at(depth + 1));
-                Type::closure(params, self.ty_at(depth + 1))
+                let has_list = matches!(params.last(), Some(Type::Array(_)));
+                let signature = Signature::new(params, self.ty_at(depth + 1));
+                Type::Closure(Box::new(signature.with_rest(has_list && self.rng.below(2) == 0)))
             }
             _ => self.pick(SIMPLE_TYPES).1,
         }
     }
 
     fn signature(&mut self) -> Signature {
-        Signature { params: self.many(Self::ty), ret: self.ty() }
+        let signature = Signature::new(self.many(Self::ty), self.ty());
+        let has_list = matches!(signature.params.last(), Some(Type::Array(_)));
+        signature.with_rest(has_list && self.rng.below(2) == 0)
     }
 
     fn edge(&mut self) -> Edge {

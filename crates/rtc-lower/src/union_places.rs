@@ -10,6 +10,7 @@ use rtc_types::lists::has_member;
 
 use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
+use crate::matches::is_of_match;
 use crate::operators::type_name;
 use crate::shape_walk::array_index;
 use crate::ssa::index;
@@ -24,6 +25,8 @@ pub(crate) enum Part {
     Named(String),
     /// The element at an index, a `number`.
     At(Value),
+    /// The property that a string names.
+    Any(Value),
 }
 
 /// The type of the checker for a primitive with members that is held as `ty`.
@@ -48,6 +51,9 @@ impl FunctionCx<'_, '_> {
             let at = self.position(member, "this member of a union")?;
             return Ok(place(Part::At(at)));
         }
+        if let Some(name) = self.name_of_any(member, &receivers)? {
+            return Ok(place(Part::Any(name)));
+        }
         self.keyed(member, |_, name| Ok(place(Part::Named(name))))
     }
 
@@ -64,6 +70,7 @@ impl FunctionCx<'_, '_> {
             }
             return match part {
                 Part::Named(name) => Ok(Reference::Property { object, receivers: objects, name: name.clone() }),
+                Part::Any(name) => Ok(Reference::Named { object, receivers: objects, name: *name }),
                 Part::At(at) if self.has_number_index(&objects) => {
                     Ok(Reference::Indexed { object, receivers: objects, at: *at })
                 }
@@ -73,6 +80,9 @@ impl FunctionCx<'_, '_> {
         let size = self.cx.tuple_size(&ty);
         let at = match (part, &ty, size) {
             (Part::Named(name), Type::Array(_), _) if name == LENGTH => return Ok(Reference::Length(object)),
+            (Part::Named(name), Type::Array(element), _) if is_of_match(name) => {
+                return Ok(Reference::OfMatch { list: object, element: (**element).clone(), name: name.clone() });
+            }
             (Part::Named(name), Type::Str, _) if name == LENGTH => return Ok(Reference::TextLength(object)),
             (Part::Named(name), Type::Symbol, _) if name == DESCRIPTION => return Ok(self.description(object)),
             (Part::Named(name), _, Some(size)) if name == LENGTH => return Ok(Reference::Size(size)),
@@ -88,6 +98,7 @@ impl FunctionCx<'_, '_> {
                 Err(_) => return self.fail(span, format!("the member `{name}` of a value of type {ty}")),
             },
             (Part::At(at), ..) => *at,
+            (Part::Any(_), ..) => return self.fail(span, "a member whose name is not known"),
         };
         match (ty, size) {
             (Type::Array(element), _) => Ok(Reference::Element { array: object, at, element: *element }),

@@ -10,6 +10,7 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 use crate::intern::{Property, Type, TypeId, well_known};
 use crate::ir::{ClassIr, ModuleIr, Program, SymbolId};
 use crate::lang::INTL;
+use crate::lang_regexps::REGEXP;
 use crate::lib_types::{ASYNC_ITERATOR, ITERATOR};
 
 /// The module of the twelve classes of typed arrays.
@@ -22,7 +23,7 @@ const WEAK: &str = "rt:lang/weak.ts";
 const INTL_CLASSES: &str = "rt:lang/intl.ts";
 
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 36] = [
+const CLASSES: [(&str, &str, &str); 38] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
     ("WeakMap", "WeakMap", WEAK),
@@ -30,11 +31,13 @@ const CLASSES: [(&str, &str, &str); 36] = [
     ("WeakRef", "WeakRef", WEAK),
     ("FinalizationRegistry", "FinalizationRegistry", WEAK),
     ("Date", "Date", "rt:lang/date.ts"),
+    (REGEXP, REGEXP, "rt:lang/regexp.ts"),
     ("IteratorObject", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayIterator", "Iterator", "rt:lang/iterator.ts"),
     ("MapIterator", "Iterator", "rt:lang/iterator.ts"),
     ("SetIterator", "Iterator", "rt:lang/iterator.ts"),
     ("StringIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("RegExpStringIterator", "Iterator", "rt:lang/iterator.ts"),
     ("Intl$SegmentIterator", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayBuffer", "ArrayBuffer", "rt:lang/array_buffer.ts"),
     ("DataView", "DataView", "rt:lang/data_view.ts"),

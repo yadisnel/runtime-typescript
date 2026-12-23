@@ -23,6 +23,7 @@ use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
+use crate::matches::REGEXPS;
 use crate::{Lowered, Options, functions};
 
 /// The module of `JSON`.
@@ -52,7 +53,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         written_statics: written_members(model),
         late,
         instances,
-        parses: program.modules.iter().any(|module| module.name == JSON),
+        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
@@ -91,10 +92,8 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     let mut declarations = Vec::new();
     for (function, waits) in initializers {
         let ret = if *waits { Type::promise(Type::Void) } else { Type::Void };
-        declarations.push(Declaration {
-            name: function.clone(),
-            signature: rtc_ir::Signature { params: Vec::new(), ret: ret.clone() },
-        });
+        declarations
+            .push(Declaration { name: function.clone(), signature: rtc_ir::Signature::new(Vec::new(), ret.clone()) });
         let call = Op::Call { function: function.clone(), args: Vec::new() };
         if *waits {
             let promise = body.emit(call, ret);

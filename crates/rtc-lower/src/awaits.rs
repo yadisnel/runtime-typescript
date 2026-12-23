@@ -75,7 +75,7 @@ impl FunctionCx<'_, '_> {
             if !self.cx.adapters.contains_key(&key) {
                 let name = format!("{}{CONVERTS}{}", self.cx.out.name, self.cx.adapters.len());
                 self.cx.adapters.insert(key, name.clone());
-                let signature = Signature { params: vec![made.clone()], ret: (**shown).clone() };
+                let signature = Signature::new(vec![made.clone()], (**shown).clone());
                 crate::functions::emit(self.cx, name, span, &signature, None, |f, params| {
                     f.converted(params[0], span)
                 })?;

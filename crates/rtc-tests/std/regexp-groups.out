@@ -1,0 +1,13 @@
+ab+a+b
+TypeError The value is not of the type 'string'
+ABAB
+TypeError The value is not of the type 'string'
+ab-a-b
+TypeError The value is not of the type 'string'
+TypeError The value is not of the type 'string'
+one two three
+undefined b
+b//b
+3 0,1,2
+ab 0 ab
+2026 12

@@ -155,6 +155,7 @@ impl FunctionCx<'_, '_> {
     /// Gives a binding a value of any type it admits.
     pub fn write(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
         let ty = self.cx.symbol_type(symbol, span)?;
+        let value = self.group_as(value, &ty);
         let value = self.convert(value, &ty, span)?;
         if !self.is_local(symbol) {
             let global = self.cx.globals_of(symbol, span)?.value;

@@ -165,7 +165,7 @@ fn vtable(module: &Module, id: usize, vtable: &Vtable, errors: &mut Errors) {
         errors.require(!slot.signature.params.is_empty(), || format!("the slot {} has no receiver", slot.name));
         let Some(function) = &slot.function else { continue };
         let found = module.signature_of(function);
-        errors.require(found.as_ref() == Some(&slot.signature), || {
+        errors.require(found.as_ref().is_some_and(|found| found.is_held_as(&slot.signature)), || {
             let found = found.map_or_else(|| "not declared".to_owned(), |s| s.to_string());
             format!("the slot {} takes {}, but @{function} is {found}", slot.name, slot.signature)
         });

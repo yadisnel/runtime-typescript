@@ -102,7 +102,7 @@ impl Checker {
     }
 
     /// The type of the argument `at` of a call of `signature`, if it takes one there.
-    fn taken_at(&mut self, signature: &Signature, at: usize) -> Option<TypeId> {
+    pub(crate) fn taken_at(&mut self, signature: &Signature, at: usize) -> Option<TypeId> {
         let param = signature.params.get(at).or_else(|| signature.params.last().filter(|p| p.rest))?;
         Some(if param.rest { self.element_of(param.ty) } else { param.ty })
     }
