@@ -9,7 +9,7 @@ use crate::intern::{Type, TypeId, ValueTypes, well_known};
 use crate::thenables::Awaiting;
 
 /// The generics of the library whose type arguments the checker reads.
-const LIBRARY: [&str; 17] = [
+const LIBRARY: [&str; 18] = [
     "Promise",
     "PromiseLike",
     "Generator",

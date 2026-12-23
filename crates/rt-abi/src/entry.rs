@@ -100,6 +100,11 @@ unsafe extern "C" fn array_grow(array: *mut u8, elem_type: u32, elem_size: u32, 
     }
 }
 
+unsafe extern "C" fn array_kept(array: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_array_kept`.
+    or_throw(unsafe { alloc::kept(object(array)) }, memory_error)
+}
+
 throwing! {
     /// Allocates in the core's heap.
     fn rt_alloc_heap(type_id: u32, size: u32) -> *mut u8 = alloc_heap;
@@ -119,6 +124,10 @@ throwing! {
 throwing! {
     /// Makes room in an array for `min_capacity` elements.
     fn rt_array_grow(array: *mut u8, elem_type: u32, elem_size: u32, min_capacity: i64) -> () = array_grow;
+}
+throwing! {
+    /// Gives an array that is in no arena: the same one, or a copy in the heap.
+    fn rt_array_kept(array: *mut u8) -> *mut u8 = array_kept;
 }
 
 /// Runs before a pointer is stored in a heap object; it does not store it.
@@ -530,13 +539,14 @@ fn failure_entry_points() -> [EntryPoint; 9] {
 }
 
 /// Those of memory, texts, errors and promises.
-fn core_entry_points() -> [EntryPoint; 32] {
+fn core_entry_points() -> [EntryPoint; 33] {
     named![
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_beside,
         rt_alloc_array,
         rt_array_grow,
+        rt_array_kept,
         rt_write_barrier,
         rt_string_from_utf8,
         rt_string_concat,

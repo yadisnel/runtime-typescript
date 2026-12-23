@@ -160,13 +160,14 @@ fn linked_failures() -> [EntryPoint; 17] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 36] {
+fn linked_functions() -> [EntryPoint; 37] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_beside,
         rt_alloc_array,
         rt_array_grow,
+        rt_array_kept,
         rt_write_barrier,
         rt_string_from_utf8,
         rt_string_concat,

@@ -418,7 +418,7 @@ impl<'a> Typing<'a> {
     /// `value`, which a call that goes on with the generator gives, or which it calls `tell` with.
     fn yielded(&self, value: Value, tell: Option<Value>, signature: &Signature) -> Typed<()> {
         let Some(tell) = tell else { return self.optional(Some(value), &signature.ret) };
-        let told = Signature { params: vec![self.of(value)?.clone()], ret: Type::Void };
+        let told = Signature::new(vec![self.of(value)?.clone()], Type::Void);
         same(self.of(tell)?, &Type::Closure(Box::new(told)), "the function that gets the value")?;
         same(&signature.ret, &Type::Void, "what the generator gives")
     }

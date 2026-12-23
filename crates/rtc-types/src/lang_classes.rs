@@ -23,7 +23,7 @@ const WEAK: &str = "rt:lang/weak.ts";
 const INTL_CLASSES: &str = "rt:lang/intl.ts";
 
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 39] = [
+const CLASSES: [(&str, &str, &str); 40] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
     ("WeakMap", "WeakMap", WEAK),

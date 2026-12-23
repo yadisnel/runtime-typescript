@@ -199,7 +199,11 @@ impl FunctionCx<'_, '_> {
             Param::FieldDefault(assign) => Pat::Assign(assign.clone()),
         });
         let pats: Vec<Pat> = pats.collect();
-        self.parameters(&pats.iter().collect::<Vec<_>>(), values, types)?;
+        let model = self.cx.shared.model;
+        let constructor = model.classes[self.cx.instance(key).class].as_ref().map(|class| class.constructor);
+        let keeps_rest =
+            constructor.is_some_and(|id| self.cx.shared.analysis.escape.kept_rests.contains(&model.functions[id].node));
+        self.parameters((&pats.iter().collect::<Vec<_>>(), keeps_rest), values, types)?;
         if self.cx.instance(key).base.is_none() {
             self.initialize(key)?;
         }

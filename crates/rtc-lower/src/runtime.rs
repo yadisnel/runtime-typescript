@@ -51,6 +51,7 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    throwing("rt_array_kept", &[Type::Ptr], Type::Ptr),
     text_of_number("rt_number_to_exponential"),
     text_of_number("rt_number_to_fixed"),
     text_of_number("rt_number_to_precision"),

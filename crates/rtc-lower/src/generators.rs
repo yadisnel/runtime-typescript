@@ -68,7 +68,7 @@ impl FunctionCx<'_, '_> {
         self.called(&resume, (maker, signature), span)?;
         let state = place(self.cx.region_of(AllocationKind::State, span)?);
         self.suspends = Some(Suspends { promise: None, state });
-        self.parameters(&source.params, params, types)?;
+        self.parameters((&source.params, self.cx.keeps_rest(span)), params, types)?;
         self.ret = self.cx.settled_type(arguments[1], span)?;
         // The first call is always one of `next`, whose value is lost.
         let (_, rest) = self.stop(&resume, |then| Op::Begin { then })?;
@@ -84,7 +84,7 @@ impl FunctionCx<'_, '_> {
         let name = std::mem::replace(&mut self.name, body.clone());
         let resume = Type::Closure(Box::new(resume.clone()));
         let ret = std::mem::replace(&mut self.ret, resume.clone());
-        let signature = Signature { params: self.body.param_types(), ret: ret.clone() };
+        let signature = Signature::new(self.body.param_types(), ret.clone());
         emit(self.cx, name, span, &signature, None, |f, params| {
             let resumed = f.call_op(Op::Call { function: body, args: params.to_vec() }, resume);
             let object = f.call_op(Op::Call { function: maker, args: vec![resumed] }, made.ret);
