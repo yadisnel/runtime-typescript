@@ -444,7 +444,7 @@ impl Checker {
     }
 
     /// A type argument that breaks its constraint: the properties it lacks (TS2741), or TS2344 when it lacks none.
-    fn report_unsatisfied(&mut self, given: TypeId, constraint: TypeId, at: Span) {
+    pub(crate) fn report_unsatisfied(&mut self, given: TypeId, constraint: TypeId, at: Span) {
         if self.lacks_property(given, constraint) {
             return self.report_not_fitting(given, constraint, at, false);
         }

@@ -119,3 +119,23 @@ fn a_template_is_checked_against_the_type_of_its_variables() {
     ];
     are_reported("text::template-var", TEMPLATES, &expected);
 }
+
+#[test]
+fn the_groups_of_a_pattern_have_their_types() {
+    let source = r#"import { re } from "rt:text";
+const DATE = re`(?<year>\d{4})-(?<month>\d{2})(?:-(?<day>\d{2}))?`;
+export function parts(text: string): string[] {
+  const found = DATE.captures(text);
+  const match = DATE.find(text);
+  return found === null || match === null ? [] : [found.year, match.groups.month, found.day ?? "", found.hour];
+}
+export const wrong = re`(?<year>\d{4}`;
+"#;
+    let (codes, shown) = checked(&[("src/main.ts".to_owned(), source.to_owned())]);
+    assert_eq!(codes.len(), 2, "{shown}");
+    assert!(
+        shown.contains("'hour' does not exist on type '{ day: string | undefined; month: string; year: string; }'"),
+        "{shown}"
+    );
+    assert!(shown.contains("')' expected"), "{shown}");
+}
