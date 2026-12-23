@@ -37,6 +37,12 @@ pub struct Setter {
 }
 
 impl Property {
+    /// The property `name` that an object literal lacks and one beside it has. It reads as `undefined`.
+    #[must_use]
+    pub fn absent(name: impl Into<String>) -> Self {
+        Self { optional: true, place: Place::Absent, ..Self::new(name, well_known::UNDEFINED) }
+    }
+
     /// A public property, neither optional nor readonly.
     #[must_use]
     pub fn new(name: impl Into<String>, ty: TypeId) -> Self {
@@ -82,6 +88,8 @@ pub enum Place {
     SetOnly,
     /// On the prototype, as the methods and the accessors of a class: copies leave it out.
     Prototype,
+    /// In no value: an object literal has it in its type because a literal beside it has the property.
+    Absent,
 }
 
 /// Who may read a property.

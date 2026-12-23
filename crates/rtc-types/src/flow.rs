@@ -518,9 +518,7 @@ impl Checker {
         let holds = |member: &TypeId| {
             let Type::Object { properties, .. } = self.types.get(*member) else { return !present };
             let Some(own) = properties.iter().find(|p| p.name == key) else { return !present };
-            let is_filler =
-                own.optional && own.ty == well_known::UNDEFINED && self.declared.joined_literals.contains(member);
-            if present { !is_filler } else { own.optional }
+            if present { own.place != crate::intern::Place::Absent } else { own.optional }
         };
         self.types.members(ty).into_iter().filter(holds).collect()
     }

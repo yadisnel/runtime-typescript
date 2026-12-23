@@ -7,6 +7,7 @@ use rtc_swc::common::{Span, Spanned};
 use crate::binder::Checker;
 use crate::codes;
 use crate::intern::{Property, Type, TypeId, well_known};
+use crate::overloads::is_literal;
 use crate::tuples::TupleShape;
 
 impl Checker {
@@ -34,6 +35,13 @@ impl Checker {
                  the other. If this was intentional, convert the expression to 'unknown' first."
             );
             self.report_official(2352, span, message);
+        }
+        // `[{}] as { n?: number }[]` makes the `{ n?: number }` that an annotation would. A literal with a property that
+        // `target` does not have keeps its own type.
+        if converts && is_literal(expr) && self.assignable(source, target) && !self.settle_literal(expr, target) {
+            let reported = self.diagnostics.len();
+            self.check_expr(expr, Some(target));
+            self.diagnostics.truncate(reported);
         }
         target
     }
