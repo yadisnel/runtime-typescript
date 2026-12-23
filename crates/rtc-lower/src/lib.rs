@@ -79,6 +79,7 @@ mod strings;
 mod tagged;
 mod text;
 mod text_format;
+mod thenables;
 mod types;
 mod union_places;
 mod union_receivers;

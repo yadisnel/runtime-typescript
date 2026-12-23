@@ -1113,6 +1113,24 @@ extern "C" fn rt_promise_reject(promise: *mut u8, error: *mut u8);
 Rejects the promise and queues its continuations in the same way. When the microtasks of the core are done, a rejection
 without a handler goes once to the function that the runtime gives to `rejection::set_report` (005 FR-015).
 
+### `rt_promise_adopt`
+
+```rust
+extern "C" fn rt_promise_adopt(promise: *mut u8, followers: *mut u8);
+```
+
+Makes a pending promise stand for an object of the program with a `then` (009 FR-019). `followers` lists what follows
+it; `std/lang/promise.ts` settles them at the same time as the promise.
+
+### `rt_promise_followers`
+
+```rust
+extern "C" fn rt_promise_followers(promise: *mut u8) -> *mut u8;
+```
+
+The list given to `rt_promise_adopt`, or null when the promise is settled or stands for no object. Whoever asks for it
+follows the promise, so its rejection has a handler.
+
 ### `rt_await`
 
 ```rust

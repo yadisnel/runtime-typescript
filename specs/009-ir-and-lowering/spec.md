@@ -112,6 +112,12 @@ Acceptance scenarios:
   checker chose for the call, and a value of another type throws `ERR_BAD_CAST` (JD-050). The type parameters that only
   the implementation has take the types that make its signature the one of that overload: `wrap(v: string): string[]`
   implemented by `wrap<T>(v: T): T[]` runs with `T` as `string`. A parameter tells a type before the result does.
+- **FR-019**: An object of the program with a `then` that can be called is taken for a promise where ECMAScript does it:
+  in `await`, in the `return` of an `async` function, in what settles a promise and in what the members of `Promise`
+  take, also when the object is held as an `unknown`. A promise of `std/lang/promise.ts` stands for the object: a
+  microtask calls its `then`, only the first call of the two functions it gets counts, and an error it throws rejects
+  the promise. What waits for the object goes on in the same microtask as in ECMAScript. Holding the object as a
+  `PromiseLike<T>` makes that promise (JD-051).
 
 ### Success criteria
 

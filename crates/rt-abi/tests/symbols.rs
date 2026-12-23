@@ -129,7 +129,7 @@ fn linked_failures() -> [EntryPoint; 16] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 33] {
+fn linked_functions() -> [EntryPoint; 35] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -158,6 +158,8 @@ fn linked_functions() -> [EntryPoint; 33] {
         rt_promise_new,
         rt_promise_resolve,
         rt_promise_reject,
+        rt_promise_adopt,
+        rt_promise_followers,
         rt_await,
         rt_microtask_enqueue,
         rt_stack_check,

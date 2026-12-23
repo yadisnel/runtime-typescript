@@ -451,6 +451,30 @@ pub unsafe extern "C" fn rt_promise_reject(promise: *mut u8, error: *mut u8) {
     }
 }
 
+/// Makes a pending promise stand for an object with a `then`, with the list of what follows it.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_promise_adopt(promise: *mut u8, followers: *mut u8) {
+    // SAFETY: the contract of this function.
+    if let Err(store) = unsafe { promise::adopt(object(promise), followers) } {
+        arena_store(store);
+    }
+}
+
+/// The list of what follows a pending promise that stands for an object with a `then`; null for any other promise.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_promise_followers(promise: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of this function.
+    unsafe { promise::followers(object(promise)) }
+}
+
 /// Queues a microtask.
 ///
 /// # Safety
@@ -516,6 +540,8 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_promise_new,
         rt_promise_resolve,
         rt_promise_reject,
+        rt_promise_adopt,
+        rt_promise_followers,
         rt_await,
         rt_microtask_enqueue,
         rt_stack_check
