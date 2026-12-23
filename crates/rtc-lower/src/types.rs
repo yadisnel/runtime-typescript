@@ -339,11 +339,13 @@ impl ModuleCx<'_> {
             || self.adapts(member, target)
             || (matches!(member, Type::Closure(_)) && self.is_unknown(target))
             || self.shows(member, target)
+            || self.array_in(member, target).is_some()
             || self.fits_held(member, target)
             || self.fits_view(member, target)
             || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.is_unknown(target))
             || (*member == Type::Ptr && self.takes_unknown_list(target))
+            || (self.is_list(member) && self.members(target).contains(&Type::Ptr))
     }
 
     /// Whether `member` is a promise that can be seen as the one `target` holds: some value of it is one that the other

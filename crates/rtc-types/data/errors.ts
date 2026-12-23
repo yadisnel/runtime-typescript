@@ -4,9 +4,16 @@
 
 declare function captureStack(error: Error): void;
 declare function stackOf(error: Error): string;
+declare function errorStackLimit(): number;
+declare function errorSetStackLimit(limit: number): void;
 
 export class Error {
-  static stackTraceLimit: number = 32;
+  static get stackTraceLimit(): number {
+    return errorStackLimit();
+  }
+  static set stackTraceLimit(limit: number) {
+    errorSetStackLimit(limit);
+  }
   name: string = "Error";
   message: string;
   cause?: Error;

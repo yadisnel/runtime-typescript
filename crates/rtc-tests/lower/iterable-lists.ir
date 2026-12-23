@@ -13,45 +13,44 @@ union 2 = i1 | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 2 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
-global 0 @"rt:errors.ts#Error.@static.stackTraceLimit": f64
 declare @"main.ts#Steps.[Symbol.iterator]"(struct<4>) -> ptr
 declare @main.ts#Steps.next(struct<4>) -> ptr
 declare @main.ts#Steps.return(struct<4>) -> ptr
 runtime rt_error_capture(ptr) -> void safepoint nothrow
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
-fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":8:8) {
+fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":10:8) {
     local message v1
     local options v2
     local cause v13
     local this v0
 block0:
-    v3 = strconst "Error" span(10:18)
-    store_field.barrier v0, 0, v3 span(8:8)
-    v4 = union_tag v1 span(15:20)
+    v3 = strconst "Error" span(17:18)
+    store_field.barrier v0, 0, v3 span(10:8)
+    v4 = union_tag v1 span(22:20)
     v5 = iconst.i32 1
     v6 = icmp.eq v4, v5
     branch v6, block1, block2
 block1:
-    v7 = strconst "" span(15:31)
-    jump block3(v7) span(15:20)
+    v7 = strconst "" span(22:31)
+    jump block3(v7) span(22:20)
 block2:
     v8 = union_payload v1, 0
     jump block3(v8)
 block3(v9: str):
-    store_field.barrier v0, 1, v9 span(15:5)
-    v10 = union_tag v2 span(16:19)
+    store_field.barrier v0, 1, v9 span(22:5)
+    v10 = union_tag v2 span(23:19)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
 block4(v13: union<1>):
-    v14 = union_tag v13 span(17:9)
+    v14 = union_tag v13 span(24:9)
     v15 = iconst.i32 1
     v16 = icmp.eq v14, v15
     v17 = bnot v16
-    branch v17, block10, block11 span(17:5)
+    branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(16:19)
+    v18 = undefined span(23:19)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -69,72 +68,72 @@ block9:
     v26 = make_union 1, 1, v25
     jump block7(v26)
 block10:
-    v27 = union_payload v13, 0 span(18:20)
-    v28 = make_union 1, 0, v27 span(18:7)
+    v27 = union_payload v13, 0 span(25:20)
+    v28 = make_union 1, 0, v27 span(25:7)
     store_field.barrier v0, 2, v28
-    jump block12 span(17:5)
+    jump block12 span(24:5)
 block11:
     jump block12
 block12:
-    v29 = cast.ptr v0 span(20:18)
-    call_runtime rt_error_capture(v29) span(20:5)
-    return span(8:8)
+    v29 = cast.ptr v0 span(27:18)
+    call_runtime rt_error_capture(v29) span(27:5)
+    return span(10:8)
 }
 
-fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":25:3) {
+fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(26:9)
-    v2 = strconst "" span(26:23)
-    v3 = streq v1, v2 span(26:9)
-    branch v3, block1, block2 span(26:5)
+    v1 = load_field v0, 0 span(33:9)
+    v2 = strconst "" span(33:23)
+    v3 = streq v1, v2 span(33:9)
+    branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(27:14)
-    return v4 span(27:7)
+    v4 = load_field v0, 1 span(34:14)
+    return v4 span(34:7)
 block2:
-    jump block3 span(26:5)
+    jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(29:12)
-    v6 = strconst "" span(29:29)
-    v7 = streq v5, v6 span(29:12)
+    v5 = load_field v0, 1 span(36:12)
+    v6 = strconst "" span(36:29)
+    v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(29:34)
-    jump block6(v8) span(29:12)
+    v8 = load_field v0, 0 span(36:34)
+    jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(29:49)
-    v10 = strconst ": " span(29:46)
+    v9 = load_field v0, 0 span(36:49)
+    v10 = strconst ": " span(36:46)
     v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(29:63)
-    v14 = iconst.i8 0 span(29:46)
+    v13 = load_field v0, 1 span(36:63)
+    v14 = iconst.i8 0 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
-    jump block6(v15) span(29:12)
+    jump block6(v15) span(36:12)
 block6(v16: str):
-    return v16 span(29:5)
+    return v16 span(36:5)
 }
 
-fn @"rt:errors.ts#TypeError.@constructor"(v0: struct<1>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":32:8) {
+fn @"rt:errors.ts#TypeError.@constructor"(v0: struct<1>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":39:8) {
     local this v0
 block0:
     v3 = cast.struct<0> v0
     call @"rt:errors.ts#Error.@constructor"(v3, v1, v2)
-    v4 = strconst "TypeError" span(33:27)
-    store_field.barrier v0, 0, v4 span(32:8)
+    v4 = strconst "TypeError" span(40:27)
+    store_field.barrier v0, 0, v4 span(39:8)
     return
 }
 
-fn @"rt:errors.ts#AggregateError.@constructor"(v0: struct<2>, v1: struct<3>, v2: union<0>, v3: union<1>) -> void span("rt:errors.ts":50:8) {
+fn @"rt:errors.ts#AggregateError.@constructor"(v0: struct<2>, v1: struct<3>, v2: union<0>, v3: union<1>) -> void span("rt:errors.ts":57:8) {
     local errors v1
     local message v2
     local options v3
     local this v0
 block0:
-    v4 = cast.struct<0> v0 span(54:5)
+    v4 = cast.struct<0> v0 span(61:5)
     call @"rt:errors.ts#Error.@constructor"(v4, v2, v3)
-    v5 = strconst "AggregateError" span(51:27)
-    store_field.barrier v0, 0, v5 span(54:5)
-    v6 = iconst.i64 1 span(55:19)
+    v5 = strconst "AggregateError" span(58:27)
+    store_field.barrier v0, 0, v5 span(61:5)
+    v6 = iconst.i64 1 span(62:19)
     v7 = alloc_arena array<ptr>, v6
     v8 = iconst.i64 0
     v9 = instance_of v1, struct<3>
@@ -151,10 +150,10 @@ block3:
 block4(v14: i64):
     branch v9, block7, block8
 block5:
-    store_field.barrier v0, 5, v7 span(55:5)
-    return span(50:8)
+    store_field.barrier v0, 5, v7 span(62:5)
+    return span(57:8)
 block6(v15: ptr):
-    array_push v7, v15 span(55:19)
+    array_push v7, v15 span(62:19)
     jump block4(v29)
 block7:
     v16 = cast.struct<3> v11
@@ -192,9 +191,7 @@ block13:
 
 fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
 block0:
-    v0 = fconst.f64 32.0 span(9:36)
-    store_global 0, v0 span(8:8)
-    return span(5:1)
+    return
 }
 module "main.ts"
 file "main.ts"

@@ -18,42 +18,41 @@ shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code
 union 0 = str | undefined
 union 1 = ptr | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
-global 0 @"rt:errors.ts#Error.@static.stackTraceLimit": f64
 runtime rt_error_capture(ptr) -> void safepoint nothrow
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
-fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":8:8) {
+fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":10:8) {
     local message v1
     local options v2
     local cause v13
     local this v0
 block0:
-    v3 = strconst "Error" span(10:18)
-    store_field.barrier v0, 0, v3 span(8:8)
-    v4 = union_tag v1 span(15:20)
+    v3 = strconst "Error" span(17:18)
+    store_field.barrier v0, 0, v3 span(10:8)
+    v4 = union_tag v1 span(22:20)
     v5 = iconst.i32 1
     v6 = icmp.eq v4, v5
     branch v6, block1, block2
 block1:
-    v7 = strconst "" span(15:31)
-    jump block3(v7) span(15:20)
+    v7 = strconst "" span(22:31)
+    jump block3(v7) span(22:20)
 block2:
     v8 = union_payload v1, 0
     jump block3(v8)
 block3(v9: str):
-    store_field.barrier v0, 1, v9 span(15:5)
-    v10 = union_tag v2 span(16:19)
+    store_field.barrier v0, 1, v9 span(22:5)
+    v10 = union_tag v2 span(23:19)
     v11 = iconst.i32 1
     v12 = icmp.eq v10, v11
     branch v12, block5, block6
 block4(v13: union<1>):
-    v14 = union_tag v13 span(17:9)
+    v14 = union_tag v13 span(24:9)
     v15 = iconst.i32 1
     v16 = icmp.eq v14, v15
     v17 = bnot v16
-    branch v17, block10, block11 span(17:5)
+    branch v17, block10, block11 span(24:5)
 block5:
-    v18 = undefined span(16:19)
+    v18 = undefined span(23:19)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
@@ -71,56 +70,54 @@ block9:
     v26 = make_union 1, 1, v25
     jump block7(v26)
 block10:
-    v27 = union_payload v13, 0 span(18:20)
-    v28 = make_union 1, 0, v27 span(18:7)
+    v27 = union_payload v13, 0 span(25:20)
+    v28 = make_union 1, 0, v27 span(25:7)
     store_field.barrier v0, 2, v28
-    jump block12 span(17:5)
+    jump block12 span(24:5)
 block11:
     jump block12
 block12:
-    v29 = cast.ptr v0 span(20:18)
-    call_runtime rt_error_capture(v29) span(20:5)
-    return span(8:8)
+    v29 = cast.ptr v0 span(27:18)
+    call_runtime rt_error_capture(v29) span(27:5)
+    return span(10:8)
 }
 
-fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":25:3) {
+fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(26:9)
-    v2 = strconst "" span(26:23)
-    v3 = streq v1, v2 span(26:9)
-    branch v3, block1, block2 span(26:5)
+    v1 = load_field v0, 0 span(33:9)
+    v2 = strconst "" span(33:23)
+    v3 = streq v1, v2 span(33:9)
+    branch v3, block1, block2 span(33:5)
 block1:
-    v4 = load_field v0, 1 span(27:14)
-    return v4 span(27:7)
+    v4 = load_field v0, 1 span(34:14)
+    return v4 span(34:7)
 block2:
-    jump block3 span(26:5)
+    jump block3 span(33:5)
 block3:
-    v5 = load_field v0, 1 span(29:12)
-    v6 = strconst "" span(29:29)
-    v7 = streq v5, v6 span(29:12)
+    v5 = load_field v0, 1 span(36:12)
+    v6 = strconst "" span(36:29)
+    v7 = streq v5, v6 span(36:12)
     branch v7, block4, block5
 block4:
-    v8 = load_field v0, 0 span(29:34)
-    jump block6(v8) span(29:12)
+    v8 = load_field v0, 0 span(36:34)
+    jump block6(v8) span(36:12)
 block5:
-    v9 = load_field v0, 0 span(29:49)
-    v10 = strconst ": " span(29:46)
+    v9 = load_field v0, 0 span(36:49)
+    v10 = strconst ": " span(36:46)
     v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
-    v13 = load_field v0, 1 span(29:63)
-    v14 = iconst.i8 1 span(29:46)
+    v13 = load_field v0, 1 span(36:63)
+    v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
-    jump block6(v15) span(29:12)
+    jump block6(v15) span(36:12)
 block6(v16: str):
-    return v16 span(29:5)
+    return v16 span(36:5)
 }
 
 fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
 block0:
-    v0 = fconst.f64 32.0 span(9:36)
-    store_global 0, v0 span(8:8)
-    return span(5:1)
+    return
 }
 module "rt:lang/date.ts"
 file "rt:lang/date.ts"
@@ -235,6 +232,9 @@ declare @"rt:lang/array.ts#join<string>"(array<str>, union<2>) -> str
 declare @"rt:lang/globals.ts#String<string | VoidFunction>"(union<3>) -> str
 runtime rt_bigint_to_string(bigint, i32, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_value_is_array(ptr) -> i8 nothrow
+runtime rt_unknown_list(ptr) -> ptr safepoint
+runtime rt_string_join(ptr, str, i8) -> str safepoint
 
 fn @main.ts#named(v0: f64) -> f64 span(main.ts:1:1) {
     local n v0
@@ -268,36 +268,138 @@ block4:
     branch v12, block11, block12
 block5:
     v13 = union_payload v0, 4
-    v14 = instance_of v13, struct<0>
-    branch v14, block14, block15
+    v14 = call_runtime rt_value_is_array(v13)
+    v15 = iconst.i8 0
+    v16 = icmp.ne v14, v15
+    branch v16, block14, block15
 block6:
-    v15 = union_payload v0, 5
-    jump block9(v15)
-block7:
-    v16 = strconst "null"
-    jump block9(v16)
-block8:
-    v17 = strconst "undefined"
+    v17 = union_payload v0, 5
     jump block9(v17)
-block9(v18: str):
-    return v18 span(6:3)
-block10(v19: str):
-    jump block9(v19) span(6:10)
+block7:
+    v18 = strconst "null"
+    jump block9(v18)
+block8:
+    v19 = strconst "undefined"
+    jump block9(v19)
+block9(v20: str):
+    return v20 span(6:3)
+block10(v21: str):
+    jump block9(v21) span(6:10)
 block11:
-    v20 = strconst "true"
-    jump block10(v20)
+    v22 = strconst "true"
+    jump block10(v22)
 block12:
-    v21 = strconst "false"
-    jump block10(v21)
-block13(v22: str):
-    jump block9(v22)
+    v23 = strconst "false"
+    jump block10(v23)
+block13(v24: str):
+    jump block9(v24)
 block14:
-    v23 = cast.struct<0> v13
-    v24 = call @"rt:errors.ts#Error.toString"(v23)
-    jump block13(v24)
+    v25 = call_runtime rt_unknown_list(v13)
+    v26 = cast.array<union<0>> v25
+    v27 = call @"main.ts#@text.1.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v26)
+    jump block13(v27)
 block15:
-    v25 = strconst "[object Object]"
-    jump block13(v25)
+    v28 = instance_of v13, struct<0>
+    branch v28, block17, block18
+block16(v29: str):
+    jump block13(v29)
+block17:
+    v30 = cast.struct<0> v13
+    v31 = call @"rt:errors.ts#Error.toString"(v30)
+    jump block16(v31)
+block18:
+    v32 = strconst "[object Object]"
+    jump block16(v32)
+}
+
+fn @"main.ts#@text.1.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v0: array<union<0>>) -> str span(main.ts:6:13) {
+block0:
+    v1 = array_len v0
+    v2 = alloc_arena array<str>, v1
+    v3 = iconst.i64 0
+    jump block1(v3)
+block1(v4: i64):
+    v5 = array_len v0
+    v6 = icmp.slt v4, v5
+    branch v6, block2, block4
+block2:
+    v7 = load_elem v0, v4
+    v8 = union_tag v7
+    switch v8, block12 [0: block5, 1: block6, 2: block7, 3: block8, 4: block9, 5: block10, 6: block11]
+block3:
+    v9 = iconst.i64 1
+    v10 = iadd.wrapping v4, v9
+    jump block1(v10)
+block4:
+    v11 = strconst ","
+    v12 = iconst.i8 1
+    v13 = cast.ptr v2
+    v14 = call_runtime rt_string_join(v13, v11, v12)
+    return v14
+block5:
+    v15 = union_payload v7, 0
+    v16 = iconst.i32 10
+    v17 = iconst.i8 1
+    v18 = call_runtime rt_bigint_to_string(v15, v16, v17)
+    jump block13(v18)
+block6:
+    v19 = union_payload v7, 1
+    v20 = strconst "function () { [native code] }"
+    jump block13(v20)
+block7:
+    v21 = union_payload v7, 2
+    v22 = iconst.i32 10
+    v23 = iconst.i8 1
+    v24 = call_runtime rt_number_to_string(v21, v22, v23)
+    jump block13(v24)
+block8:
+    v25 = union_payload v7, 3
+    branch v25, block15, block16
+block9:
+    v26 = union_payload v7, 4
+    v27 = call_runtime rt_value_is_array(v26)
+    v28 = iconst.i8 0
+    v29 = icmp.ne v27, v28
+    branch v29, block18, block19
+block10:
+    v30 = union_payload v7, 5
+    jump block13(v30)
+block11:
+    v31 = strconst ""
+    jump block13(v31)
+block12:
+    v32 = strconst ""
+    jump block13(v32)
+block13(v33: str):
+    array_push.barrier v2, v33
+    jump block3
+block14(v34: str):
+    jump block13(v34)
+block15:
+    v35 = strconst "true"
+    jump block14(v35)
+block16:
+    v36 = strconst "false"
+    jump block14(v36)
+block17(v37: str):
+    jump block13(v37)
+block18:
+    v38 = call_runtime rt_unknown_list(v26)
+    v39 = cast.array<union<0>> v38
+    v40 = call @"main.ts#@text.1.(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined).TypeId(1)"(v39)
+    jump block17(v40)
+block19:
+    v41 = instance_of v26, struct<0>
+    branch v41, block21, block22
+block20(v42: str):
+    jump block17(v42)
+block21:
+    v43 = cast.struct<0> v26
+    v44 = call @"rt:errors.ts#Error.toString"(v43)
+    jump block20(v44)
+block22:
+    v45 = strconst "[object Object]"
+    jump block20(v45)
 }
 
 fn @main.ts#run() -> str span(main.ts:9:8) {

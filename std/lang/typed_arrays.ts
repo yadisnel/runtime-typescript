@@ -83,11 +83,11 @@ export class Int8Array extends TypedArray<0, number> {
     return "Int8Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Int8Array, this>(new Int8Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Int8Array, this>(new Int8Array(buffer, byteOffset, length));
   }
 }
@@ -115,36 +115,36 @@ export class Uint8Array extends TypedArray<1, number> {
     // Four characters make three bytes, and the text has no more bytes than characters.
     const bytes = bytesNew(text.length);
     readBase64(decode(bytes, text, options));
-    return new Uint8Array(ArrayBuffer.withBytes(bytes));
+    return new Uint8Array(ArrayBuffer.withBytes$(bytes));
   }
 
   static fromHex(text: string): Uint8Array {
     const bytes = bytesNew(text.length / 2);
     readHex(bytesFromHex(bytes, text));
-    return new Uint8Array(ArrayBuffer.withBytes(bytes));
+    return new Uint8Array(ArrayBuffer.withBytes$(bytes));
   }
 
   toBase64(options?: { alphabet?: Alphabet; omitPadding?: boolean }): string {
-    const end = this.byteOffset + this.checkedLength();
+    const end = this.byteOffset + this.checkedLength$();
     const isUrl = options?.alphabet === "base64url";
     const isPadded = options?.omitPadding !== true;
-    return bytesToBase64(ArrayBuffer.bytesOf(this.buffer), this.byteOffset, end, isUrl, isPadded);
+    return bytesToBase64(ArrayBuffer.bytesOf$(this.buffer), this.byteOffset, end, isUrl, isPadded);
   }
 
   toHex(): string {
-    const end = this.byteOffset + this.checkedLength();
-    return bytesToHex(ArrayBuffer.bytesOf(this.buffer), this.byteOffset, end);
+    const end = this.byteOffset + this.checkedLength$();
+    return bytesToHex(ArrayBuffer.bytesOf$(this.buffer), this.byteOffset, end);
   }
 
   setFromBase64(text: string, options?: DecodeOptions): Progress {
-    const bytes = bytesNew(this.checkedLength());
+    const bytes = bytesNew(this.checkedLength$());
     const read = decode(bytes, text, options);
     const written = this.#start(bytes);
     return { read: readBase64(read), written };
   }
 
   setFromHex(text: string): Progress {
-    const bytes = bytesNew(this.checkedLength());
+    const bytes = bytesNew(this.checkedLength$());
     const read = bytesFromHex(bytes, text);
     const written = this.#start(bytes);
     return { read: readHex(read), written };
@@ -153,7 +153,7 @@ export class Uint8Array extends TypedArray<1, number> {
   /** Copies `bytes` to the start of the array, and gives how many there are. */
   #start(bytes: object): number {
     const written = bytesLength(bytes);
-    bytesCopy(ArrayBuffer.bytesOf(this.buffer), this.byteOffset, bytes, 0, written);
+    bytesCopy(ArrayBuffer.bytesOf$(this.buffer), this.byteOffset, bytes, 0, written);
     return written;
   }
 
@@ -161,11 +161,11 @@ export class Uint8Array extends TypedArray<1, number> {
     return "Uint8Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Uint8Array, this>(new Uint8Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Uint8Array, this>(new Uint8Array(buffer, byteOffset, length));
   }
 }
@@ -193,11 +193,11 @@ export class Uint8ClampedArray extends TypedArray<2, number> {
     return "Uint8ClampedArray";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Uint8ClampedArray, this>(new Uint8ClampedArray(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Uint8ClampedArray, this>(new Uint8ClampedArray(buffer, byteOffset, length));
   }
 }
@@ -225,11 +225,11 @@ export class Int16Array extends TypedArray<3, number> {
     return "Int16Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Int16Array, this>(new Int16Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Int16Array, this>(new Int16Array(buffer, byteOffset, length));
   }
 }
@@ -257,11 +257,11 @@ export class Uint16Array extends TypedArray<4, number> {
     return "Uint16Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Uint16Array, this>(new Uint16Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Uint16Array, this>(new Uint16Array(buffer, byteOffset, length));
   }
 }
@@ -289,11 +289,11 @@ export class Int32Array extends TypedArray<5, number> {
     return "Int32Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Int32Array, this>(new Int32Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Int32Array, this>(new Int32Array(buffer, byteOffset, length));
   }
 }
@@ -321,11 +321,11 @@ export class Uint32Array extends TypedArray<6, number> {
     return "Uint32Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Uint32Array, this>(new Uint32Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Uint32Array, this>(new Uint32Array(buffer, byteOffset, length));
   }
 }
@@ -353,11 +353,11 @@ export class Float16Array extends TypedArray<7, number> {
     return "Float16Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Float16Array, this>(new Float16Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Float16Array, this>(new Float16Array(buffer, byteOffset, length));
   }
 }
@@ -385,11 +385,11 @@ export class Float32Array extends TypedArray<8, number> {
     return "Float32Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Float32Array, this>(new Float32Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Float32Array, this>(new Float32Array(buffer, byteOffset, length));
   }
 }
@@ -417,11 +417,11 @@ export class Float64Array extends TypedArray<9, number> {
     return "Float64Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<Float64Array, this>(new Float64Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<Float64Array, this>(new Float64Array(buffer, byteOffset, length));
   }
 }
@@ -449,11 +449,11 @@ export class BigInt64Array extends TypedArray<10, bigint> {
     return "BigInt64Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<BigInt64Array, this>(new BigInt64Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<BigInt64Array, this>(new BigInt64Array(buffer, byteOffset, length));
   }
 }
@@ -481,11 +481,11 @@ export class BigUint64Array extends TypedArray<11, bigint> {
     return "BigUint64Array";
   }
 
-  protected make(length: number): this {
+  protected make$(length: number): this {
     return retyped<BigUint64Array, this>(new BigUint64Array(length));
   }
 
-  protected view(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
+  protected view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this {
     return retyped<BigUint64Array, this>(new BigUint64Array(buffer, byteOffset, length));
   }
 }

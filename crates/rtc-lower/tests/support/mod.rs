@@ -1,7 +1,7 @@
 //! An interpreter of the IR for the tests: it runs what the lowering gives, so a program is checked by its result and
 //! not only by its text.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
 use std::rc::Rc;
@@ -47,6 +47,9 @@ pub struct Object {
 /// Why a program stopped: the name of the runtime function that threw, and its text.
 pub type Thrown = (String, String);
 
+/// The elements of an array.
+type Items = Rc<RefCell<Vec<Data>>>;
+
 /// What leaves a function that does not return.
 #[derive(Debug)]
 enum Stop {
@@ -62,8 +65,11 @@ pub struct Machine<'p> {
     program: &'p Program,
     globals: RefCell<HashMap<String, Data>>,
     microtasks: RefCell<VecDeque<(String, Data)>>,
+    stack_limit: Cell<i64>,
     /// The elements that each array lost when its length was cut, which stay in its buffer.
     cut: RefCell<HashMap<*const RefCell<Vec<Data>>, Vec<Data>>>,
+    /// The arrays the program made, with the type of their elements, by their address.
+    arrays: RefCell<HashMap<usize, (Items, String)>>,
 }
 
 impl<'p> Machine<'p> {
@@ -75,7 +81,9 @@ impl<'p> Machine<'p> {
             program,
             globals: RefCell::default(),
             microtasks: RefCell::default(),
+            stack_limit: Cell::new(32),
             cut: RefCell::default(),
+            arrays: RefCell::default(),
         }
     }
 
@@ -532,7 +540,18 @@ impl Frame<'_, '_> {
         };
         let at = |index: Value| usize::try_from(self.int(index)).expect("an index");
         match op {
-            Op::Alloc { capacity: Some(_), .. } => Data::Array(Rc::default()),
+            Op::Alloc { capacity: Some(_), ty: Type::Array(element), .. } => {
+                let array = Items::default();
+                let element = self.machine.program.modules[self.module].identity(element);
+                self.machine.arrays.borrow_mut().insert(Rc::as_ptr(&array).addr(), (Rc::clone(&array), element));
+                Data::Array(array)
+            }
+            Op::ArrayOf { object, element } => {
+                let arrays = self.machine.arrays.borrow();
+                let is_of =
+                    |array: &Items| arrays.get(&Rc::as_ptr(array).addr()).is_some_and(|(_, made)| made == element);
+                Data::Int(i64::from(matches!(self.get(*object), Data::Array(array) if is_of(&array))))
+            }
             Op::LoadElem { array, index } => {
                 let (array, index) = (items(*array), at(*index));
                 let held = array.borrow().get(index).cloned();
@@ -710,16 +729,42 @@ impl Frame<'_, '_> {
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }
+            // Nothing of these programs writes into a frozen object.
+            "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
+            "rt_null_assertion_fail" => return Err(failure(function, String::new())),
+            other => self.about_object(other, args),
+        })
+    }
+
+    /// The functions that ask an object what it is.
+    fn about_object(&self, function: &str, args: &[Value]) -> Data {
+        match function {
+            "rt_error_stack_limit" => Data::Int(self.machine.stack_limit.get()),
+            "rt_error_set_stack_limit" => {
+                self.machine.stack_limit.set(self.int(args[0]));
+                Data::Unit
+            }
+            // The first line: there are no frames here.
+            "rt_error_stack" => {
+                let Data::Object(error) = self.get(args[0]) else { panic!("{} is not an error", args[0]) };
+                let fields = error.fields.borrow();
+                let [name, message] = ["name", "message"].map(|field| text_in(&fields[field]));
+                Data::Text(if message.is_empty() { name } else { format!("{name}: {message}") })
+            }
+            "rt_list_length" => Data::Int(match self.get(args[0]) {
+                Data::Array(items) => int_of(items.borrow().len()),
+                Data::Object(object) if object.shapes.iter().any(|shape| shape.starts_with("@tuple.")) => {
+                    int_of(object.fields.borrow().len())
+                }
+                _ => -1,
+            }),
             "rt_value_is_array" => Data::Int(i64::from(match self.get(args[0]) {
                 Data::Array(_) => true,
                 Data::Object(object) => object.shapes.iter().any(|shape| shape.starts_with("@tuple.")),
                 _ => false,
             })),
-            // Nothing of these programs writes into a frozen object.
-            "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
-            "rt_null_assertion_fail" => return Err(failure(function, String::new())),
             other => panic!("{other}"),
-        })
+        }
     }
 }
 

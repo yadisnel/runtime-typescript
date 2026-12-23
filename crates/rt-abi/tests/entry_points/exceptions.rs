@@ -13,7 +13,7 @@ use rt_abi::error::{ErrorClass, ErrorObject, new_error, out_of_memory};
 use rt_abi::layouts::{Nullable, nullable_pointer};
 use rt_abi::object::header;
 use rt_abi::string_object::{Literal, bytes};
-use rt_abi::trace::{DEFAULT_LIMIT, Trace};
+use rt_abi::trace::{CONSTRUCTORS, DEFAULT_LIMIT, Trace};
 use rt_gc::{CollectKind, Heap};
 
 fn fields(error: NonNull<u8>) -> &'static ErrorObject {
@@ -193,7 +193,7 @@ fn an_error_keeps_the_return_addresses_of_its_calls() {
     let full = trace_of(error.object());
     // SAFETY: no stack.
     unsafe { Heap::set_stack(std::ptr::null()) };
-    assert_eq!((longer.len(), full.len()), (short.len() + 2, DEFAULT_LIMIT));
+    assert_eq!((longer.len(), full.len()), (short.len() + 2, DEFAULT_LIMIT + CONSTRUCTORS));
     assert_eq!(short[short.len() - 2], longer[longer.len() - 2], "the outermost call of the recursion");
     // The first ones are the calls of the runtime to the capture.
     assert!(full[8..].windows(2).all(|w| w[0] == w[1]), "the same call of the recursion");
