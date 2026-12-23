@@ -86,6 +86,7 @@ export function run(): string {
   other.set(5);
   lines.push(shown(set.and(other)));
   lines.push(shown(set.or(other)));
+  lines.push(set.ones().take(2).map((at) => `${at}`).toArray().join(" "));
   lines.push(shown(other.xor(set)));
   set.clear();
   lines.push(shown(set));

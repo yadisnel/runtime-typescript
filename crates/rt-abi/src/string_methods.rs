@@ -9,12 +9,11 @@ use rt_gc::generations::write_barrier;
 use rt_gc::header::Region;
 use rt_gc::object::{header, kind};
 use rt_gc::{Heap, OutOfMemory};
+use rt_std_lang::wtf8::{decode, encode, utf16_of};
 
 use crate::alloc::{grow, new_array};
 use crate::array::Array;
-use crate::string::{
-    FLAG_ASCII, FLAG_LONE_SURROGATES, check_byte_length, decode, encode, joined_pair, joins, utf16_of,
-};
+use crate::string::{FLAG_ASCII, FLAG_LONE_SURROGATES, check_byte_length, joined_pair, joins};
 use crate::string_object::{Literal, MakeError, bytes, concat, fields, fits, from_pieces, from_wtf8, locate, make};
 use crate::text::{Part, fill, parts, trim, unit_matches, units};
 

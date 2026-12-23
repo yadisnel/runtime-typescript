@@ -140,7 +140,7 @@ impl ModuleCx<'_> {
             Checked::Boolean | Checked::BooleanLiteral(_) => Type::I1,
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
             Checked::Native(native) => ir_type(native),
-            Checked::String | Checked::StringLiteral(_) => Type::Str,
+            Checked::String | Checked::Template { .. } | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
             Checked::Symbol => Type::Symbol,
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.

@@ -255,16 +255,12 @@ fn linked_regexes() -> [EntryPoint; 6] {
     linked!(rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test)
 }
 
-fn linked_keys() -> [EntryPoint; 7] {
-    linked!(
-        rt_bigint_hash,
-        rt_number_hash,
-        rt_object_hash,
-        rt_string_hash,
-        rt_symbol_convert_fail,
-        rt_symbol_known,
-        rt_symbol_new
-    )
+fn linked_hashes() -> [EntryPoint; 6] {
+    linked!(rt_bigint_hash, rt_hash_join, rt_integer_hash, rt_number_hash, rt_object_hash, rt_string_hash)
+}
+
+fn linked_symbols() -> [EntryPoint; 3] {
+    linked!(rt_symbol_convert_fail, rt_symbol_known, rt_symbol_new)
 }
 
 fn linked_cells() -> [EntryPoint; 3] {
@@ -275,7 +271,14 @@ fn linked_cells() -> [EntryPoint; 3] {
 fn compiled_code_links_with_each_name() {
     let values =
         [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
-    let groups = [&linked_functions()[..], &linked_failures(), &linked_keys(), &linked_regexes(), &linked_cells()];
+    let groups = [
+        &linked_functions()[..],
+        &linked_failures(),
+        &linked_hashes(),
+        &linked_symbols(),
+        &linked_regexes(),
+        &linked_cells(),
+    ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();

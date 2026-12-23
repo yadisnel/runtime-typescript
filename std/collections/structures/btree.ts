@@ -126,7 +126,7 @@ interface Source<K, V> {
 }
 
 /** The entries of a map in order. When the map changes on the way, it goes on after the last key it gave. */
-class Entries<K, V, R> implements Iterator<R> {
+class Entries<K, V, R> extends Iterator<R> {
   /** The nodes from the root to the next entry, and the place of the next key in each. */
   private path: Node<K, V>[] = [];
   private places: i64[] = [];
@@ -139,7 +139,9 @@ class Entries<K, V, R> implements Iterator<R> {
     private readonly from: K[],
     private readonly isWithin: (k: K) => boolean,
     private readonly shown: (k: K, v: V) => R,
-  ) {}
+  ) {
+    super();
+  }
 
   next(): IteratorResult<R> {
     if (this.seen !== this.source.version()) {
@@ -297,7 +299,7 @@ export class BTreeMap<K, V> {
   }
 
   /** The entries from `from` up to `to`, which is left out unless `inclusiveEnd`. */
-  range(from?: K, to?: K, options?: { inclusiveEnd?: boolean }): Iterator<[K, V]> {
+  range(from?: K, to?: K, options?: { inclusiveEnd?: boolean }): IteratorObject<[K, V]> {
     const start: K[] = [];
     if (from !== undefined) {
       start.push(from);
@@ -341,15 +343,15 @@ export class BTreeMap<K, V> {
     }
   }
 
-  keys(): Iterator<K> {
+  keys(): IteratorObject<K> {
     return this.walk([], () => true, (k) => k);
   }
 
-  values(): Iterator<V> {
+  values(): IteratorObject<V> {
     return this.walk([], () => true, (_, v) => v);
   }
 
-  entries(): Iterator<[K, V]> {
+  entries(): IteratorObject<[K, V]> {
     return this.range();
   }
 
@@ -363,7 +365,7 @@ export class BTreeMap<K, V> {
     return this.range();
   }
 
-  private walk<R>(from: K[], isWithin: (k: K) => boolean, shown: (k: K, v: V) => R): Iterator<R> {
+  private walk<R>(from: K[], isWithin: (k: K) => boolean, shown: (k: K, v: V) => R): IteratorObject<R> {
     const source: Source<K, V> = {
       root: () => this.root,
       version: () => this.changes,

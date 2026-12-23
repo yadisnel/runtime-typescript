@@ -1,8 +1,10 @@
 /** The elements of an array. */
-export class Items<T> implements Iterator<T> {
+export class Items<T> extends Iterator<T> {
   private at = 0;
 
-  constructor(private readonly items: readonly T[]) {}
+  constructor(private readonly items: readonly T[]) {
+    super();
+  }
 
   next(): IteratorResult<T> {
     const value = this.items[this.at];

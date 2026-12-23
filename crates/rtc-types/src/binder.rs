@@ -64,6 +64,8 @@ pub(crate) struct DeclaredState {
     pub told_by_mapped: Vec<u32>,
     /// The types the last generic signature gave its type parameters.
     pub last_inferred: Vec<(u32, TypeId)>,
+    /// The type parameters that are the type of a key (`hashable.rs`).
+    pub key_params: HashSet<u32>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.

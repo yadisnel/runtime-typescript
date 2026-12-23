@@ -6,13 +6,13 @@ export declare function formatTo(out: StringBuilder, template: string, ...args: 
 
 export declare function re<Groups>(strings: TemplateStringsArray, ...subs: never[]): Regex<Groups>;
 
-export declare function graphemes(s: string): Iterator<string>;
+export declare function graphemes(s: string): IteratorObject<string>;
 
 export declare function graphemeCount(s: string): i64;
 
-export declare function codePoints(s: string): Iterator<i32>;
+export declare function codePoints(s: string): IteratorObject<i32>;
 
-export declare function words(s: string, locale?: string): Iterator<string>;
+export declare function words(s: string, locale?: string): IteratorObject<string>;
 
 export declare function displayWidth(s: string): i64;
 
@@ -68,7 +68,7 @@ export declare class Regex<Groups> {
   static compile(pattern: string, flags?: string): Regex<Record<never, never>>;
   test(s: string): boolean;
   find(s: string, from?: i64): RegexMatch<Groups> | null;
-  findAll(s: string): Iterator<RegexMatch<Groups>>;
+  findAll(s: string): IteratorObject<RegexMatch<Groups>>;
   captures(s: string): Groups | null;
   replace(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string;
   replaceAll(s: string, by: string | ((m: RegexMatch<Groups>) => string)): string;
