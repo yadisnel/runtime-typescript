@@ -1,0 +1,46 @@
+module "main.ts"
+file "main.ts"
+runtime rt_integer_to_string(i64, i8) -> str safepoint
+
+fn @main.ts#power(v0: i32, v1: i32) -> i32 span(main.ts:2:1) {
+    local base v0
+    local times v1
+    local result v2
+    local result v7
+    local result v4
+    local i v3
+    local i v9
+    local i v5
+block0:
+    v2 = iconst.i32 1 span(3:21)
+    v3 = iconst.i32 0 span(4:21)
+    jump block1(v2, v3) span(4:3)
+block1(v4: i32, v5: i32):
+    v6 = icmp.slt v5, v1 span(4:24)
+    branch v6, block2, block4 span(4:3)
+block2:
+    v7 = imul.checked v4, v0 span(4:40)
+    jump block3 span(4:3)
+block3:
+    v8 = iconst.i32 1 span(4:35)
+    v9 = iadd.checked v5, v8
+    jump block1(v7, v9) span(4:3)
+block4:
+    return v4 span(5:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:7:8) {
+block0:
+    v0 = iconst.i32 -3 span(8:19)
+    v1 = iconst.i32 5 span(8:23)
+    v2 = call @main.ts#power(v0, v1) span(8:13)
+    v3 = sext.i64 v2 js(number) span(8:10)
+    v4 = iconst.i8 1
+    v5 = call_runtime rt_integer_to_string(v3, v4) js(number)
+    return v5 span(8:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

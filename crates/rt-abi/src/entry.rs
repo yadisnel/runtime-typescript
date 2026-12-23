@@ -33,12 +33,12 @@ pub use crate::regex_entry::{
 };
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
-    rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_char_at,
-    rt_string_char_code_at, rt_string_code_point_at, rt_string_ends_with, rt_string_equals, rt_string_from_code_point,
-    rt_string_index_of, rt_string_is_well_formed, rt_string_join, rt_string_last_index_of, rt_string_length,
-    rt_string_next, rt_string_pad, rt_string_repeat, rt_string_replace, rt_string_slice, rt_string_split,
-    rt_string_starts_with, rt_string_substring, rt_string_symbol, rt_string_to_lower_case, rt_string_to_upper_case,
-    rt_string_to_well_formed, rt_string_trim, rt_unsigned_to_string,
+    rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_build,
+    rt_string_built, rt_string_char_at, rt_string_char_code_at, rt_string_code_point_at, rt_string_ends_with,
+    rt_string_equals, rt_string_from_code_point, rt_string_index_of, rt_string_is_well_formed, rt_string_join,
+    rt_string_last_index_of, rt_string_length, rt_string_next, rt_string_pad, rt_string_repeat, rt_string_replace,
+    rt_string_slice, rt_string_split, rt_string_starts_with, rt_string_substring, rt_string_symbol,
+    rt_string_to_lower_case, rt_string_to_upper_case, rt_string_to_well_formed, rt_string_trim, rt_unsigned_to_string,
 };
 use crate::string_object::{self, bytes};
 use crate::symbol::symbol_entry_points;

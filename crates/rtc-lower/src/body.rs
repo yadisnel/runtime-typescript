@@ -1,7 +1,7 @@
 //! The body of a function while it is lowered: blocks whose instructions read and write variables, turned into SSA form
 //! when the function is complete (009 FR-001, research R3).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use rtc_ir::{BlockId, Edge, Inst, Op, Param, Span, Type, Value};
 
@@ -48,6 +48,10 @@ pub(crate) struct Body {
     current: usize,
     /// The arrays that this code makes, which are what they say.
     arrays: HashSet<Value>,
+    /// The integers, of 64 bits and in the range where a `number` is exact, that some numbers are.
+    wholes: HashMap<Value, Value>,
+    /// The constants of type `number`.
+    constants: HashMap<Value, f64>,
     /// The place in the source of the next instructions.
     pub span: Span,
     /// The block that receives the errors of the next instructions; none when they leave the function.
@@ -70,6 +74,8 @@ impl Body {
             types: Vec::new(),
             current: 0,
             arrays: HashSet::new(),
+            wholes: HashMap::new(),
+            constants: HashMap::new(),
             span,
             handler: None,
         }
@@ -159,8 +165,26 @@ impl Body {
         if matches!(op, Op::Alloc { capacity: Some(_), .. }) {
             self.arrays.insert(value);
         }
+        if let Op::Fconst { ty: Type::F64, bits } = op {
+            self.constants.insert(value, f64::from_bits(bits));
+        }
         self.inst(Some(value), op);
         value
+    }
+
+    /// The value of `number`, when it is a constant.
+    pub fn number_at(&self, number: Value) -> Option<f64> {
+        self.constants.get(&number).copied()
+    }
+
+    /// Notes that `number` is the integer `whole`.
+    pub fn is_whole(&mut self, number: Value, whole: Value) {
+        self.wholes.insert(number, whole);
+    }
+
+    /// The integer that `number` is known to be.
+    pub fn whole_of(&self, number: Value) -> Option<Value> {
+        self.wholes.get(&number).copied()
     }
 
     /// Adds an instruction that gives `value`, made before.

@@ -21,6 +21,7 @@ mod assign;
 pub mod async_sm;
 mod awaits;
 mod body;
+mod buffers;
 mod builtins_object;
 mod calls;
 mod captures;
@@ -52,6 +53,7 @@ mod integers;
 mod iter;
 mod iterable_views;
 mod iterators;
+pub mod js_lowering;
 mod json_codegen;
 mod keys;
 mod kinds;
@@ -90,6 +92,7 @@ mod types;
 mod union_places;
 mod union_receivers;
 mod views;
+mod wholes;
 
 /// What the build asks of the lowering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

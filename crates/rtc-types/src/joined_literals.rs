@@ -115,7 +115,6 @@ impl Checker {
             }
             if properties.len() > written {
                 let padded = self.types.object(properties, Vec::new());
-                self.declared.joined_literals.insert(padded);
                 changed.push((literal.ty, padded));
             }
         }
@@ -134,7 +133,7 @@ impl Checker {
                 && property.name != crate::inferred_members::CLASS
                 && !crate::intern::is_index_key(&property.name);
             if is_read && properties.iter().all(|own| own.name != property.name) {
-                properties.push(Property { optional: true, ..Property::new(property.name, well_known::UNDEFINED) });
+                properties.push(Property::absent(property.name));
             }
         }
     }
@@ -167,17 +166,14 @@ impl Checker {
         for other in all.iter().filter(|other| !other.spreads && !std::ptr::eq(other.expr, literal.expr)) {
             for property in self.types.declared_properties(other.ty) {
                 if properties.iter().all(|own| own.name != property.name) {
-                    let absent = Property { optional: true, ..Property::new(property.name, well_known::UNDEFINED) };
-                    properties.push(absent);
+                    properties.push(Property::absent(property.name));
                 }
             }
         }
         if properties.len() == written {
             return literal.ty;
         }
-        let joined = self.types.object(properties, Vec::new());
-        self.declared.joined_literals.insert(joined);
-        joined
+        self.types.object(properties, Vec::new())
     }
 
     /// `ty` with the members `changed` lists replaced.

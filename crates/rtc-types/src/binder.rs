@@ -227,8 +227,6 @@ pub(crate) struct DeclaredState {
     pub late_symbols: Vec<std::ops::Range<usize>>,
     /// The types of the bodies that give functions which call them again.
     pub recursive_returns: crate::recursive_returns::RecursiveReturns,
-    /// The types of the object literals that took from those beside them the properties they do not have.
-    pub joined_literals: HashSet<TypeId>,
     /// The aliases without type parameters that name themselves inside another type, by file and place.
     pub recursive_aliases: HashSet<(usize, BytePos)>,
     /// The scopes open where that declaration is written: what is declared inside it is read in its order.

@@ -63,18 +63,18 @@ impl Calls<'_> {
         Some((name, Some(ExprOrSpread { spread: None, expr: member.obj.clone() })))
     }
 
-    /// The types of the elements that values of the types `present` give, each once. Those of the objects that are no
-    /// lists are the last: the code that runs tells one kind of list from another, and an object from a list. None when
-    /// the objects are of several kinds.
+    /// The types of the elements that values of the types `present` give, each once. That of the objects that are no
+    /// lists is the last: the code that runs tells one kind of list from another, and an object from a list, but not one
+    /// kind of object from another, so there is one type for all of them.
     fn kinds_of(&mut self, present: Vec<TypeId>) -> Option<Vec<TypeId>> {
         let (lists, objects): (Vec<TypeId>, Vec<TypeId>) = present.into_iter().partition(|ty| self.is_list(*ty));
         let mut kinds = self.elements_of(lists)?;
         let objects = self.elements_of(objects)?;
-        if objects.len() > 1 {
-            return None;
+        if !objects.is_empty() {
+            let of_objects = self.program.types.union(&objects);
+            kinds.retain(|kind| *kind != of_objects);
+            kinds.push(of_objects);
         }
-        kinds.retain(|kind| !objects.contains(kind));
-        kinds.extend(objects);
         Some(kinds)
     }
 

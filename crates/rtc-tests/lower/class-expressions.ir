@@ -10,6 +10,8 @@ vtable 0 { speak(struct<3>) -> str = @main.ts#Animal.speak }
 vtable 1 extends 0 { speak(struct<4>) -> str = @main.ts#Dog.speak }
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 
 fn @main.ts#make(v0: closure<(str) -> ptr>, v1: str) -> ptr span(main.ts:43:1) {
     local kind v0
@@ -63,10 +65,9 @@ fn @main.ts#run() -> str span(main.ts:58:8) {
     local root v2
     local kinds v13
     local out v48
-    local out v72
-    local out v50
-    local kind v54
-    local made v56
+    local out v52
+    local kind v58
+    local made v60
 block0:
     v0 = alloc_heap struct<2> span(59:16)
     v1 = strconst "root" span(59:25)
@@ -121,44 +122,51 @@ block0:
     v46 = strconst "\n"
     v47 = iconst.i8 1
     v48 = call_runtime rt_string_concat(v45, v46, v47)
-    v49 = iconst.i64 0 span(64:3)
-    jump block1(v48, v49)
-block1(v50: str, v51: i64):
-    v52 = array_len v13
-    v53 = icmp.slt v51, v52
-    branch v53, block2, block4
-block2:
-    v54 = load_elem v13, v51
-    v55 = strconst "rex" span(65:29)
-    v56 = call @main.ts#make(v54, v55) span(65:18)
-    v57 = cast.struct<3> v56 span(66:15)
-    v58 = call_virtual v57, 0()
-    v59 = strconst " " span(66:12)
-    v60 = iconst.i8 1
-    v61 = call_runtime rt_string_concat(v58, v59, v60)
-    v62 = instance_of v56, struct<4> span(66:31)
-    branch v62, block6, block7 span(66:12)
-block3:
-    v63 = iconst.i64 1 span(64:3)
-    v64 = iadd.wrapping v51, v63
-    jump block1(v72, v64)
+    v49 = cast.ptr v48 span(64:3)
+    v50 = iconst.i64 0
+    jump block3(v49, v50)
+block1:
+    v51 = iconst.i8 1
+    v52 = call_runtime rt_string_built(v54, v51)
+    return v52 span(68:3)
+block2(v53: ptr):
+    throw v53 span(64:3)
+block3(v54: ptr, v55: i64):
+    v56 = array_len v13
+    v57 = icmp.slt v55, v56
+    branch v57, block4, block6
 block4:
-    return v50 span(68:3)
-block5(v65: str):
-    v66 = iconst.i8 1 span(66:12)
-    v67 = call_runtime rt_string_concat(v61, v65, v66)
-    v68 = strconst "\n"
-    v69 = iconst.i8 1
-    v70 = call_runtime rt_string_concat(v67, v68, v69)
-    v71 = iconst.i8 1 span(66:5)
-    v72 = call_runtime rt_string_concat(v50, v70, v71)
-    jump block3 span(64:3)
+    v58 = load_elem v13, v55
+    v59 = strconst "rex" span(65:29)
+    v60 = call @main.ts#make(v58, v59) unwind block2 span(65:18)
+    v61 = cast.struct<3> v60 span(66:15)
+    v62 = call_virtual v61, 0() unwind block2
+    v63 = strconst " " span(66:12)
+    v64 = iconst.i8 1
+    v65 = call_runtime rt_string_concat(v62, v63, v64) unwind block2
+    v66 = instance_of v60, struct<4> span(66:31)
+    branch v66, block8, block9 span(66:12)
+block5:
+    v67 = iconst.i64 1 span(64:3)
+    v68 = iadd.wrapping v55, v67
+    jump block3(v76, v68)
 block6:
-    v73 = strconst "true" span(66:12)
-    jump block5(v73)
-block7:
-    v74 = strconst "false"
-    jump block5(v74)
+    jump block1
+block7(v69: str):
+    v70 = iconst.i8 1 span(66:12)
+    v71 = call_runtime rt_string_concat(v65, v69, v70) unwind block2
+    v72 = strconst "\n"
+    v73 = iconst.i8 1
+    v74 = call_runtime rt_string_concat(v71, v72, v73) unwind block2
+    v75 = iconst.i8 1 span(66:5)
+    v76 = call_runtime rt_string_build(v54, v74, v75) unwind block2
+    jump block5 span(64:3)
+block8:
+    v77 = strconst "true" span(66:12)
+    jump block7(v77)
+block9:
+    v78 = strconst "false"
+    jump block7(v78)
 }
 
 fn @main.ts#Animal.@new(v0: ptr, v1: str) -> ptr span(main.ts:62:52) {
@@ -261,38 +269,44 @@ block0:
 
 fn @main.ts#Node.text(v0: struct<2>) -> str span(main.ts:21:3) {
     local out v1
-    local out v18
-    local out v4
-    local child v8
+    local out v6
+    local child v12
     local this v0
 block0:
     v1 = load_field v0, 1 span(22:15)
     v2 = load_field v0, 0 span(23:25)
-    v3 = iconst.i64 0 span(23:5)
-    jump block1(v1, v3)
-block1(v4: str, v5: i64):
-    v6 = array_len v2
-    v7 = icmp.slt v5, v6
-    branch v7, block2, block4
-block2:
-    v8 = load_elem v2, v5
-    v9 = strconst "(" span(24:14)
-    v10 = cast.struct<2> v8 span(24:18)
-    v11 = call @main.ts#Node.text(v10)
-    v12 = iconst.i8 1 span(24:14)
-    v13 = call_runtime rt_string_concat(v9, v11, v12)
-    v14 = strconst ")"
-    v15 = iconst.i8 1
-    v16 = call_runtime rt_string_concat(v13, v14, v15)
-    v17 = iconst.i8 1 span(24:7)
-    v18 = call_runtime rt_string_concat(v4, v16, v17)
-    jump block3 span(23:5)
-block3:
-    v19 = iconst.i64 1
-    v20 = iadd.wrapping v5, v19
-    jump block1(v18, v20)
+    v3 = cast.ptr v1 span(23:5)
+    v4 = iconst.i64 0
+    jump block3(v3, v4)
+block1:
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_string_built(v8, v5)
+    return v6 span(26:5)
+block2(v7: ptr):
+    throw v7 span(23:5)
+block3(v8: ptr, v9: i64):
+    v10 = array_len v2
+    v11 = icmp.slt v9, v10
+    branch v11, block4, block6
 block4:
-    return v4 span(26:5)
+    v12 = load_elem v2, v9
+    v13 = strconst "(" span(24:14)
+    v14 = cast.struct<2> v12 span(24:18)
+    v15 = call @main.ts#Node.text(v14) unwind block2
+    v16 = iconst.i8 1 span(24:14)
+    v17 = call_runtime rt_string_concat(v13, v15, v16) unwind block2
+    v18 = strconst ")"
+    v19 = iconst.i8 1
+    v20 = call_runtime rt_string_concat(v17, v18, v19) unwind block2
+    v21 = iconst.i8 1 span(24:7)
+    v22 = call_runtime rt_string_build(v8, v20, v21) unwind block2
+    jump block5 span(23:5)
+block5:
+    v23 = iconst.i64 1
+    v24 = iadd.wrapping v9, v23
+    jump block3(v22, v24)
+block6:
+    jump block1
 }
 
 fn @main.ts#local.Tag.@constructor(v0: struct<1>, v1: ptr, v2: str) -> void span(main.ts:48:15) {

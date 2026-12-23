@@ -67,7 +67,7 @@ block4(v14: f64):
     v20 = load_field v19, 1
     v21 = fconst.f64 0.0
     v22 = array_len v1
-    v23 = ftosi.i64 v21
+    v23 = iconst.i64 0
     v24 = sitof.f64 v23
     v25 = fcmp.eq v24, v21
     branch v25, block8, block10
@@ -80,7 +80,7 @@ block6:
 block7(v28: union<3>):
     v29 = fconst.f64 1.0
     v30 = array_len v1
-    v31 = ftosi.i64 v29
+    v31 = iconst.i64 1
     v32 = sitof.f64 v31
     v33 = fcmp.eq v32, v29
     branch v33, block12, block14
@@ -370,7 +370,7 @@ block2:
     v48 = load_field v47, 2
     v49 = fconst.f64 0.0 span(28:3)
     v50 = array_len v48
-    v51 = ftosi.i64 v49
+    v51 = iconst.i64 0
     v52 = sitof.f64 v51
     v53 = fcmp.eq v52, v49
     branch v53, block4, block6
@@ -430,7 +430,7 @@ block13(v73: str):
     v88 = call_runtime rt_string_concat(v85, v86, v87)
     v89 = fconst.f64 0.0 span(29:42)
     v90 = array_len v56 span(29:37)
-    v91 = ftosi.i64 v89
+    v91 = iconst.i64 0
     v92 = sitof.f64 v91
     v93 = fcmp.eq v92, v89
     branch v93, block15, block17
@@ -580,7 +580,7 @@ block26:
 block27:
     unreachable
 block28(v202: f64):
-    v203 = ftosi.i64 v191 span(38:4)
+    v203 = iconst.i64 1 span(38:4)
     v204 = sitof.f64 v203
     v205 = fcmp.eq v204, v191
     v206 = array_len v190
@@ -622,7 +622,7 @@ block36:
     v223 = load_field v222, 1
     v224 = fconst.f64 1.0 span(39:38)
     v225 = array_len v223 span(39:26)
-    v226 = ftosi.i64 v224
+    v226 = iconst.i64 1
     v227 = sitof.f64 v226
     v228 = fcmp.eq v227, v224
     branch v228, block38, block40
