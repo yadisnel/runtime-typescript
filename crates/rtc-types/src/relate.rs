@@ -51,7 +51,7 @@ impl Relations {
             return related;
         }
         let open = waits_unknown(types, source) || waits_unknown(types, target);
-        if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to, target) {
+        if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to) {
             return true;
         }
         if self.fits_mapped(types, source, target) {
@@ -133,17 +133,18 @@ impl Relations {
 
     /// A type parameter, or an intersection with one, where a union is expected: each member of what is known of it may
     /// fit a different member of the union, as a `T extends 1 | 2` does in `(1 & T) | (2 & T)`.
-    fn fits_by_constraint(&mut self, types: &mut Interner, source: TypeId, to: &Type, target: TypeId) -> bool {
+    fn fits_by_constraint(&mut self, types: &mut Interner, source: TypeId, to: &Type) -> bool {
         let parts = types.conjuncts(source);
         let is_open = parts.iter().any(|part| matches!(types.get(*part), Type::Param(_)));
-        let marks = matches!(to, Type::Union(members) if members.iter().any(|m| matches!(types.get(*m), Type::Intersection(_))));
-        if !is_open || !marks {
+        let Type::Union(choices) = to else { return false };
+        if !is_open || !choices.iter().any(|choice| matches!(types.get(*choice), Type::Intersection(_))) {
             return false;
         }
         let known = types.constrained(&parts);
         types.members(known).into_iter().all(|member| {
             let one = types.intersect(&[source, member]);
-            one != source && self.assignable(types, one, target)
+            // Held against each member: against the union, the type parameter alone would be asked about again.
+            one != source && choices.iter().any(|choice| self.assignable(types, one, *choice))
         })
     }
 
@@ -599,6 +600,14 @@ fn infer_from(types: &mut Interner, written: TypeId, given: TypeId, params: &[u3
                     infer_from(types, wp.ty, gp.ty, params, map);
                 }
                 infer_from(types, w.ret, g.ret, params, map);
+            }
+        }
+        // Two conditional types tell each other what the names they read stand for.
+        (Type::Utility { name: w, args: wa }, Type::Utility { name: g, args: ga })
+            if wa.len() == ga.len() && [&w, &g].iter().all(|name| crate::waiting_places::waits_at_place(name)) =>
+        {
+            for (w, g) in wa.into_iter().zip(ga) {
+                infer_from(types, w, g, params, map);
             }
         }
         _ => {}

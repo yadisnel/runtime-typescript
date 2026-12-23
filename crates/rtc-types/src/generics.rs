@@ -213,6 +213,7 @@ impl Checker {
         args: &[TypeId],
         return_context: Option<TypeId>,
     ) -> Vec<(u32, TypeId)> {
+        let outer = std::mem::take(&mut self.declared.told_by_mapped);
         // A type parameter that types a parameter of a function keeps what it was then.
         let mut map = self.declared.fixed.clone();
         let open: Vec<u32> =
@@ -249,6 +250,7 @@ impl Checker {
             }
         }
         self.declared.fixed.clear();
+        self.declared.told_by_mapped = outer;
         map
     }
 
@@ -1020,6 +1022,11 @@ impl Checker {
     fn add_candidate(&mut self, param: u32, source: TypeId, map: &mut Vec<(u32, TypeId)>) {
         if self.type_param(param).is_infer {
             return self.add_found(param, source, map);
+        }
+        // What a mapped type told gives way to an argument that tells of the parameter itself.
+        if let Some(place) = self.declared.told_by_mapped.iter().position(|told| *told == param) {
+            self.declared.told_by_mapped.swap_remove(place);
+            map.retain(|(known, _)| *known != param);
         }
         let candidate = source;
         match map.iter().position(|(p, _)| *p == param) {

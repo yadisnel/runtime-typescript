@@ -129,9 +129,39 @@ impl Checker {
         if args.contains(&well_known::ERROR) {
             return Some(well_known::ERROR);
         }
+        if let ("Pick", [object, keys]) = (name, args)
+            && self.types.mentions_param(*object)
+            && let Some(picked) = self.picked(*object, *keys)
+        {
+            return Some(picked);
+        }
         args.iter()
             .any(|a| self.types.mentions_param(*a))
             .then(|| self.types.intern(Type::Utility { name: name.to_owned(), args: args.to_vec() }))
+    }
+
+    /// `Pick<object, keys>` over keys that are all known: each with `object[key]`, which may wait for a type parameter.
+    /// None for other keys, and when nothing is known of one of the properties.
+    fn picked(&mut self, object: TypeId, keys: TypeId) -> Option<TypeId> {
+        let names = self.types.literal_names(keys);
+        if names.len() < self.types.members(keys).len() {
+            return None;
+        }
+        let known = self.constraint_of(object);
+        let declared = self.types.declared_properties(known);
+        let mut properties = Vec::new();
+        for name in names {
+            let key = self.types.intern(Type::StringLiteral(name.clone()));
+            let ty = self.indexed_type(object, key);
+            if ty == well_known::ERROR {
+                return None;
+            }
+            let own = declared.iter().find(|property| property.name == name);
+            let mut picked = Property::new(&name, ty);
+            (picked.optional, picked.readonly) = own.map_or((false, false), |own| (own.optional, own.readonly));
+            properties.push(picked);
+        }
+        Some(self.types.object(properties, Vec::new()))
     }
 
     /// A utility type of the library with its arguments.
@@ -228,6 +258,12 @@ impl Checker {
             let Some(name) = template.name else { return keys };
             let names = self.types.substitute(name, &[(key, keys)]);
             return self.settle(names);
+        }
+        if let Type::Intersection(parts) = self.types.get(expanded).clone()
+            && self.types.waits(expanded)
+        {
+            let keys: Vec<TypeId> = parts.into_iter().map(|part| self.keyof(part)).collect();
+            return self.types.union(&keys);
         }
         if self.types.waits(expanded) {
             return self.deferred_keys(ty);

@@ -336,7 +336,7 @@ impl Checker {
         {
             let names: Vec<TypeId> = properties.iter().map(|(key, _)| *key).collect();
             let names = self.types.union(&names);
-            Self::add_told(vec![(keys, names)], map);
+            self.add_told(vec![(keys, names)], map);
             let types: Vec<TypeId> = properties.into_iter().filter_map(|(_, p)| Some(p?.ty)).collect();
             let types = self.types.union(&types);
             self.infer(template.value, types, params, map);
@@ -371,14 +371,15 @@ impl Checker {
             }
             _ => source,
         };
-        Self::add_told(vec![(of, whole)], map);
+        self.add_told(vec![(of, whole)], map);
     }
 
     /// Adds what a mapped type told of type parameters that nothing else has told of.
-    fn add_told(told: Vec<(u32, TypeId)>, map: &mut Vec<(u32, TypeId)>) {
+    pub(crate) fn add_told(&mut self, told: Vec<(u32, TypeId)>, map: &mut Vec<(u32, TypeId)>) {
         for (param, ty) in told {
             if map.iter().all(|(known, _)| *known != param) {
                 map.push((param, ty));
+                self.declared.told_by_mapped.push(param);
             }
         }
     }
