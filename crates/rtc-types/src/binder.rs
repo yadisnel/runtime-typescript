@@ -48,7 +48,7 @@ pub(crate) enum Settling {
 }
 
 /// What declarations being checked give the names they declare.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct DeclaredState {
     /// The scope of the declarations of each file of the library, once a program names one of them (`library.rs`).
     pub library: [Option<Scope>; crate::library::FILES],
@@ -241,7 +241,7 @@ pub(crate) struct DeclaredState {
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
 /// assignments before a read left (TS7005 and TS7034 where that cannot be followed).
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct AutoLets {
     /// The names each body being checked assigns anywhere, innermost last.
     pub assigned_names: Vec<Vec<String>>,
@@ -285,7 +285,7 @@ pub(crate) struct Symbol {
 }
 
 /// One scope: its value names and its type names.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Scope {
     values: HashMap<String, usize>,
     types: HashMap<String, TypeId>,
@@ -365,7 +365,7 @@ pub(crate) enum ResultLiterals {
 }
 
 /// The fields and the classes around what is being checked.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct MembersAround {
     /// The values of fields being checked, static ones too: the depth of the scopes around each, and how many frames of
     /// narrowed types were open there.
@@ -395,7 +395,7 @@ pub(crate) enum BodyRuns {
 }
 
 /// What the function being checked returns.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct ReturnContext {
     /// The annotation, if the function has one.
     pub declared: Option<TypeId>,
@@ -433,6 +433,7 @@ pub(crate) struct ReturnContext {
 }
 
 /// The checker of one program.
+#[derive(Clone)]
 pub(crate) struct Checker {
     /// The interned types.
     pub types: Interner,

@@ -559,7 +559,7 @@ impl Checker {
                 for declarator in &var.decls {
                     let mut names = Vec::new();
                     crate::patterns::pattern_names(&declarator.name, &mut names);
-                    let alone = std::rc::Rc::new(VarDecl { decls: vec![declarator.clone()], ..VarDecl::clone(var) });
+                    let alone = std::sync::Arc::new(VarDecl { decls: vec![declarator.clone()], ..VarDecl::clone(var) });
                     for (name, span) in names {
                         let index = self.declare(&name, well_known::ERROR, kind, span);
                         self.record_late(index, &alone);

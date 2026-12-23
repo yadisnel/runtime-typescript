@@ -366,6 +366,8 @@ pub struct Interner {
     class_bases: HashMap<u32, u32>,
     /// The order in which each object type first declared its properties (`order.rs`).
     pub(crate) orders: HashMap<TypeId, Vec<String>>,
+    /// What reads the types that wait where they are written, once the program is checked.
+    pub(crate) reader: Option<crate::waiting_reader::Reader>,
 }
 
 /// The ids of the types every program uses, interned first in this order.
@@ -424,6 +426,7 @@ impl Default for Interner {
             class_shapes: HashMap::new(),
             class_bases: HashMap::new(),
             orders: HashMap::new(),
+            reader: None,
         };
         for ty in [
             Type::Error,

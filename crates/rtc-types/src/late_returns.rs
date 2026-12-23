@@ -3,7 +3,7 @@
 //! type alone, among the names where it is written. One that needs itself on the way has no type: TS7023, or TS7022
 //! for a field, where it is declared.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_swc::ast::{
     Class, ClassMember, Decl, Expr, FnDecl, Function, FunctionBody, Key, MethodKind, ObjectLit, Pat, Prop,
@@ -31,9 +31,9 @@ pub(crate) enum Inferred {
 /// Where a function without a return type is written.
 #[derive(Clone, Debug)]
 enum Written {
-    Declaration(Rc<FnDecl>),
+    Declaration(Arc<FnDecl>),
     /// `const f = () => …`.
-    Value(Rc<VarDecl>),
+    Value(Arc<VarDecl>),
 }
 
 /// A function without a return type that the checker has not reached.
@@ -46,7 +46,7 @@ pub(crate) struct LateFunction {
 /// A class with members that take their type from their bodies.
 #[derive(Clone, Debug)]
 pub(crate) struct LateClass {
-    class: Rc<Class>,
+    class: Arc<Class>,
     module: usize,
     /// The scopes open where it is declared.
     depth: usize,
@@ -56,7 +56,7 @@ pub(crate) struct LateClass {
 #[derive(Clone, Debug)]
 pub(crate) struct LateLiteral {
     pub this: TypeId,
-    pub object: Rc<ObjectLit>,
+    pub object: Arc<ObjectLit>,
     pub context: Option<TypeId>,
     pub module: usize,
     pub depth: usize,
@@ -83,7 +83,7 @@ struct Running {
 }
 
 /// The bodies checked before their turn, and those that need themselves.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct LateReturns {
     functions: std::collections::HashMap<usize, LateFunction>,
     classes: std::collections::HashMap<u32, LateClass>,
@@ -109,15 +109,15 @@ impl Checker {
     pub(crate) fn record_late_function(&mut self, index: usize, declaration: &FnDecl) {
         let function = &declaration.function;
         if function.return_type.is_none() && function.body.is_some() {
-            let late = LateFunction { written: Written::Declaration(Rc::new(declaration.clone())), module: self.file };
+            let late = LateFunction { written: Written::Declaration(Arc::new(declaration.clone())), module: self.file };
             self.declared.late_returns.functions.insert(index, late);
         }
     }
 
     /// The same for a constant that holds a function.
-    pub(crate) fn record_late_value(&mut self, index: usize, declaration: &Rc<VarDecl>) {
+    pub(crate) fn record_late_value(&mut self, index: usize, declaration: &Arc<VarDecl>) {
         if function_value(&declaration.decls[0]).is_some() {
-            let late = LateFunction { written: Written::Value(Rc::clone(declaration)), module: self.file };
+            let late = LateFunction { written: Written::Value(Arc::clone(declaration)), module: self.file };
             self.declared.late_returns.functions.insert(index, late);
         }
     }
@@ -125,7 +125,7 @@ impl Checker {
     /// Keeps the declaration of class `id`, to know the types its bodies give if its members are read first.
     pub(crate) fn record_late_class(&mut self, id: u32, class: &Class) {
         if class.body.iter().any(takes_its_type) {
-            let late = LateClass { class: Rc::new(class.clone()), module: self.file, depth: self.scopes.len() };
+            let late = LateClass { class: Arc::new(class.clone()), module: self.file, depth: self.scopes.len() };
             self.declared.late_returns.classes.insert(id, late);
         }
     }

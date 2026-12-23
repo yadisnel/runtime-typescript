@@ -8,7 +8,7 @@ use crate::binder::{BodyRuns, Checker, Symbol, SymbolKind};
 use crate::intern::{TypeId, well_known};
 
 /// The parameters of a function whose defaults are being checked.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct LaterParameters {
     /// Their names, in order, with the place of each and the parameter it is part of.
     names: Vec<(String, Span, usize)>,
