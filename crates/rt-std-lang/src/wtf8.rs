@@ -4,7 +4,12 @@
 const SURROGATE_BYTES: usize = 3;
 
 /// The code points of `text`, the lone surrogates included.
-pub(crate) fn code_points(text: &[u8]) -> impl Iterator<Item = u32> + Clone + '_ {
+pub fn code_points(text: &[u8]) -> impl Iterator<Item = u32> + Clone + '_ {
+    places(text).map(|(_, point)| point)
+}
+
+/// The code points of `text`, each with the place of its first byte.
+pub fn places(text: &[u8]) -> impl Iterator<Item = (usize, u32)> + Clone + '_ {
     let mut left = text;
     std::iter::from_fn(move || {
         let (&first, _) = left.split_first()?;
@@ -14,9 +19,10 @@ pub(crate) fn code_points(text: &[u8]) -> impl Iterator<Item = u32> + Clone + '_
             0xE0..0xF0 => (SURROGATE_BYTES, first & 0xF),
             _ => (4, first & 7),
         };
+        let at = text.len() - left.len();
         let (point, rest) = left.split_at(length);
         left = rest;
-        Some(point[1..].iter().fold(u32::from(lead), |point, byte| point << 6 | u32::from(byte & 0x3F)))
+        Some((at, point[1..].iter().fold(u32::from(lead), |point, byte| point << 6 | u32::from(byte & 0x3F))))
     })
 }
 
@@ -33,7 +39,7 @@ pub(crate) fn units(text: &[u8]) -> impl Iterator<Item = u16> + Clone + '_ {
 }
 
 /// The bytes of a text of these code points, in which a lone surrogate is one.
-pub(crate) fn from_points(points: impl IntoIterator<Item = u32>, capacity: usize) -> Vec<u8> {
+pub fn from_points(points: impl IntoIterator<Item = u32>, capacity: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(capacity);
     for point in points {
         if let Some(c) = char::from_u32(point) {

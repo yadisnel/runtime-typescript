@@ -351,6 +351,56 @@ extern "C-unwind" fn rt_locale_checked(tag: *mut u8) -> *mut u8;
 
 `tag` itself. One that the grammar of ECMA-402 does not have throws `RangeError` `ERR_LOCALE`.
 
+### `rt_text_segments`
+
+```rust
+extern "C-unwind" fn rt_text_segments(s: *mut u8, words: u8, region: u8) -> *mut u8;
+```
+
+The extended grapheme clusters of `s` (UAX #29) in an array of strings, or its words and what is between them when
+`words` is not 0. `rt:text` calls it and the five that follow (025).
+
+### `rt_text_fold`
+
+```rust
+extern "C-unwind" fn rt_text_fold(s: *mut u8, region: u8) -> *mut u8;
+```
+
+The full case folding of `s`.
+
+### `rt_text_title`
+
+```rust
+extern "C-unwind" fn rt_text_title(word: *mut u8, tag: *mut u8, region: u8) -> *mut u8;
+```
+
+`word` in title case. `tag` passed `rt_locale_checked`, or is empty for the rules of no language.
+
+### `rt_text_unescape`
+
+```rust
+extern "C-unwind" fn rt_text_unescape(s: *mut u8, region: u8) -> *mut u8;
+```
+
+`s` with the characters of each reference of HTML in its place: the names of the HTML standard and the numbers. What is
+not a reference stays as it is.
+
+### `rt_text_width`
+
+```rust
+extern "C" fn rt_text_width(s: *mut u8) -> i64;
+```
+
+The cells of a terminal that `s` takes (UAX #11).
+
+### `rt_text_class`
+
+```rust
+extern "C" fn rt_text_class(point: i64) -> i64;
+```
+
+What the code point `point` is in a word: 0 nothing, 1 a letter, 2 a capital, 3 a number and 4 a mark.
+
 ### `rt_string_buffer_new`
 
 ```rust

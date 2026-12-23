@@ -5,6 +5,20 @@ the tests added with their result, the coverage measured per crate and per `std/
 its fix. Sections are ordered from the newest cycle to the oldest. The cycles of earlier days are in
 [docs/tracking/](tracking/), one file per day.
 
+## 23-12-2026: Unicode, names, slugs, layout and HTML of `rt:text` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T006 and 010 T027. `StringBuilder`, `graphemes`, `graphemeCount`, `codePoints`, `words`, `displayWidth`, `normalize`, `unescapeHtml`, `levenshtein` and `similarity` are written; the tasks that name them have other symbols too and stay open |
+| Tests | Five programs of `crates/rtc-tests/std/text/`, run as native code on arm64, and the tests of `rt-std-text`, which read the 2231 names of the HTML standard |
+| Not checked | Linux, x86-64, coverage and the benchmarks |
+
+### Defects found and fixed in the cycle
+
+- A string of `split`, or a name of `Object.keys`, that was kept after its list died was in the arena of the request, and
+  the write barrier stopped the program. The escape analysis did not know that a native function makes those strings in
+  the same region as the list.
+
 ## 23-12-2026: the ordered structures of `rt:collections` (023)
 
 | Item | Result |
