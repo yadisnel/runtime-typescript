@@ -59,7 +59,7 @@ block4(v12: ptr):
 
 | Instruction | Operands |
 | --- | --- |
-| `iconst.i64 5`, `fconst.f64 0.5`, `strconst "a"`, `bigconst 12` | The value |
+| `iconst.i64 5`, `fconst.f64 0.5`, `strconst "a"`, `bigconst 12`, `bytesconst "00ff"` | The value; for `bytesconst`, two hexadecimal digits for each byte |
 | `iadd.checked.unsigned v1, v2` | Two values |
 | `icmp.slt v1, v2`, `fcmp.lt v1, v2` | Two values; `eq`, `ne`, `slt`, `sle`, `sgt`, `sge`, `ult`, `ule`, `ugt` or `uge`, and `eq`, `ne`, `lt`, `le`, `gt` or `ge` |
 | `sext.i64 v1`, `cast.struct<2> v1` | The type of the result, then the value |
@@ -78,7 +78,8 @@ block4(v12: ptr):
 | `return v1`, `throw v1`, `unreachable` | The value, if any |
 | `suspend v1, block2(v3)` | The promise and the block to continue at |
 | `promise_wait v1, v2, @f` | The promise, the state and the function that takes it |
-| `promise_of v1, "(f64\|undefined)"` | The promise and the type of the value it was made with, as text |
+| `promise_of v1, "(f64\|undefined)"` | The promise and the type of the value it was made with, as text; without it, whether an object shown as a promise is one |
+| `promise_own` | None: the promise of the `async` function |
 | `array_of v1, "f64"` | The object, a `ptr`, and the type of the elements an array was made with, as text |
 | `promise_new.heap i64`, `promise_resolve v1, v2`, `promise_reject v1, v2` | The region and the type of the value; the promise and the value, absent for `void` |
 | `promise_state v1`, `promise_value v1`, `promise_reason v1` | The promise |

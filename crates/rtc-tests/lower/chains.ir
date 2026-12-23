@@ -442,7 +442,7 @@ block43:
     v229 = union_payload v221, 0
     v230 = fconst.f64 1.0 span(43:29)
     v231 = array_len v229 span(43:14)
-    v232 = ftosi.i64 v230
+    v232 = iconst.i64 1
     v233 = sitof.f64 v232
     v234 = fcmp.eq v233, v230
     branch v234, block45, block47
@@ -491,7 +491,7 @@ block53:
     v261 = union_payload v253, 0
     v262 = fconst.f64 9.0 span(43:50)
     v263 = array_len v261 span(43:35)
-    v264 = ftosi.i64 v262
+    v264 = iconst.i64 9
     v265 = sitof.f64 v264
     v266 = fcmp.eq v265, v262
     branch v266, block55, block57
@@ -540,7 +540,7 @@ block63:
     v293 = union_payload v285, 0
     v294 = fconst.f64 1.0 span(43:72)
     v295 = array_len v293 span(43:56)
-    v296 = ftosi.i64 v294
+    v296 = iconst.i64 1
     v297 = sitof.f64 v296
     v298 = fcmp.eq v297, v294
     branch v298, block65, block67

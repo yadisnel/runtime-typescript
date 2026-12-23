@@ -63,11 +63,13 @@ impl Checker {
             let ty = self.check_expr(part, None);
             types.push(self.inferred_argument(signature, i + 1, (part, ty), &[]));
         }
-        let signature = self.instantiate_call(signature, given, &types, None);
+        let is_written = !given.is_empty();
+        let given = self.pattern_type_arguments(tagged, signature, given);
+        let signature = self.instantiate_call(signature, &given, &types, None);
         self.call_type_arg_spans.clear();
         self.record_type_arguments(tagged.span);
         let arguments = std::mem::take(&mut self.last_type_arguments);
-        self.record_instantiation(&tagged.tag, tagged.span, arguments, !given.is_empty());
+        self.record_instantiation(&tagged.tag, tagged.span, arguments, is_written);
         self.check_tag_call(tagged, &signature, texts)
     }
 

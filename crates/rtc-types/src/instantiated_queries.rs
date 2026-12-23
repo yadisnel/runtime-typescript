@@ -35,7 +35,7 @@ impl Checker {
 
     /// Whether `call` is generic and takes `count` type arguments: those without a default are needed.
     fn takes_arguments(&self, call: &Signature, count: usize) -> bool {
-        let is_needed = |param: &&u32| self.type_param(**param).default.is_none();
+        let is_needed = |param: &&u32| self.types.type_default(**param).is_none();
         let needed = call.type_params.iter().take_while(is_needed).count();
         !call.type_params.is_empty() && (needed..=call.type_params.len()).contains(&count)
     }

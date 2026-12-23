@@ -1,6 +1,7 @@
 # Contract: `Map`, `Set` and weak references
 
-Per-core objects; they cross cores only as copies (030).
+Per-core objects; they cross cores only as copies (030). `Map` and `Set` are in `std/lang/collections.ts`; `WeakMap`,
+`WeakSet`, `WeakRef` and `FinalizationRegistry`, in `std/lang/weak.ts`.
 
 ### `Map`
 
@@ -240,7 +241,8 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 get(key: K): V | undefined;
 ```
 
-Keys are objects; entries die with their key (011 FR-011).
+Keys are objects and functions; an entry dies with its key (011 FR-011). An entry whose key is a function dies
+with the variables that the function captured, and it stays when there are none.
 
 ### `WeakMap.prototype.set`
 
@@ -296,7 +298,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 deref(): T | undefined;
 ```
 
-Per-core; a `WeakRef` cannot cross cores.
+Per-core; a `WeakRef` cannot cross cores. The target stays alive until the task that made the `WeakRef` or read it ends.
 
 ### `FinalizationRegistry.prototype.register`
 
@@ -304,7 +306,9 @@ Per-core; a `WeakRef` cannot cross cores.
 register(target: object, held: T, token?: object): void;
 ```
 
-Callbacks run on the core after the sweep (011).
+Callbacks run in microtasks of the core after the mark, never inside an allocation (011 FR-011). What a callback throws
+is an unhandled rejection. A registry that nothing reaches calls nothing. `target` and `token` may be
+functions; a `held` that is the target throws `TypeError`.
 
 ### `FinalizationRegistry.prototype.unregister`
 

@@ -7,7 +7,7 @@ use std::ptr::NonNull;
 
 use rt_gc::generations::write_barrier;
 use rt_gc::header::Region;
-use rt_gc::object::kind;
+use rt_gc::object::{header, kind};
 use rt_gc::{Heap, OutOfMemory};
 
 use crate::alloc::{grow, new_array};
@@ -15,13 +15,17 @@ use crate::array::Array;
 use crate::string::{
     FLAG_ASCII, FLAG_LONE_SURROGATES, check_byte_length, decode, encode, joined_pair, joins, utf16_of,
 };
-use crate::string_object::{Literal, MakeError, bytes, fields, fits, from_pieces, from_wtf8, locate, make};
+use crate::string_object::{Literal, MakeError, bytes, concat, fields, fits, from_pieces, from_wtf8, locate, make};
 use crate::text::{Part, fill, parts, trim, unit_matches, units};
 
 /// An element that is a pointer.
 const POINTERS: (u32, u32) = (kind::POINTER, 8);
 /// An element that is a byte.
 const BYTES: (u32, u32) = (kind::RAW, 1);
+/// The bytes from which the string that a loop builds is in an append buffer. Measured on arm64 with appends of 10 bytes
+/// (`docs/tracking.md`): up to 120 bytes a concatenation costs 13 to 23 ns, and a buffer from the start 40 to 70; from
+/// 500 bytes on the buffer costs about 20 ns, and a concatenation 40 or more.
+const BUILD_FROM: usize = 128;
 /// U+FFFD, which takes the bytes of a lone surrogate.
 const REPLACEMENT: [u8; 3] = [0xEF, 0xBF, 0xBD];
 
@@ -471,6 +475,46 @@ pub(crate) unsafe fn join(array: NonNull<u8>, separator: NonNull<u8>, region: Re
         [if at == 0 { &[][..] } else { separator }, unsafe { bytes(*string) }]
     });
     from_pieces(pieces, region)
+}
+
+/// `held` and `string`, one after the other. `held` is what a loop has built: a string while it is short, and then an
+/// append buffer, which is the result too.
+///
+/// # Errors
+///
+/// As [`append`]; `held` is as before.
+///
+/// # Safety
+///
+/// `held` is a live string, or a live buffer that this function made, and `string` a live string.
+pub(crate) unsafe fn build(held: NonNull<u8>, string: NonNull<u8>, region: Region) -> Made {
+    // SAFETY: the caller's contract. The handle keeps the new buffer, which nothing else has yet.
+    unsafe {
+        if header(held).type_id() != kind::STRING {
+            append(held, string)?;
+            return Ok(held);
+        }
+        let length = bytes(held).len() + bytes(string).len();
+        if length < BUILD_FROM {
+            return concat(held, string, region);
+        }
+        // Room to grow for a while. Only the length has the limit of a string.
+        let capacity = 2 * i64::from(check_byte_length(length as u64)?);
+        let buffer = Heap::root(new_array(kind::ARRAY, BYTES, capacity, region)?);
+        append(buffer.object(), held)?;
+        append(buffer.object(), string)?;
+        Ok(buffer.object())
+    }
+}
+
+/// The string of what a loop has built, `held`, as [`build`] gave it.
+///
+/// # Safety
+///
+/// As in [`build`].
+pub(crate) unsafe fn built(held: NonNull<u8>, region: Region) -> Made {
+    // SAFETY: the caller's contract.
+    unsafe { if header(held).type_id() == kind::STRING { Ok(held) } else { finish(held, region) } }
 }
 
 /// An empty append buffer.

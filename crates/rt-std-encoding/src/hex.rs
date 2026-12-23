@@ -43,20 +43,29 @@ pub fn decode(text: &[u8]) -> Result<Vec<u8>, Malformed> {
 
 fn decode_with(text: &[u8], platform: Platform) -> Result<Vec<u8>, Malformed> {
     let mut out = vec![0; text.len() / 2];
-    let done = platform.decode16(text, &mut out, &VALUES);
     let malformed = |at| Malformed { format: Format::Hex, at };
-    let digit = |at: usize| match text.get(at).map(|&c| VALUES[usize::from(c)]) {
-        Some(groups::BAD) | None => Err(malformed(at)),
-        Some(value) => Ok(value),
-    };
-    for (i, byte) in out.iter_mut().enumerate().skip(done) {
-        *byte = digit(2 * i)? << 4 | digit(2 * i + 1)?;
-    }
+    decode_to(text, &mut out, platform).map_err(malformed)?;
     if text.len() % 2 == 1 {
-        digit(text.len() - 1)?;
+        digit(text, text.len() - 1).map_err(malformed)?;
         return Err(malformed(text.len()));
     }
     Ok(out)
+}
+
+/// Fills `out` with the bytes of the first digits of `text`, or gives the place of a character that is not one. The bytes
+/// before it are written.
+pub(crate) fn decode_to(text: &[u8], out: &mut [u8], platform: Platform) -> Result<(), usize> {
+    let done = platform.decode16(text, out, &VALUES);
+    for (i, byte) in out.iter_mut().enumerate().skip(done) {
+        *byte = digit(text, 2 * i)? << 4 | digit(text, 2 * i + 1)?;
+    }
+    Ok(())
+}
+
+/// The value of the digit at `at`, or that place when there is none.
+fn digit(text: &[u8], at: usize) -> Result<u8, usize> {
+    let value = text.get(at).map_or(groups::BAD, |&c| VALUES[usize::from(c)]);
+    if value == groups::BAD { Err(at) } else { Ok(value) }
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{Expr, SuperPropExpr};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Signature as CheckedSignature, TypeId};
 
 use crate::calls::Arguments;
 use crate::class_env::ClassRef;
@@ -24,7 +24,7 @@ use crate::statics::uses_this;
 #[derive(Clone, Debug)]
 pub(crate) struct Holders {
     pub classes: Vec<ClassKey>,
-    others: bool,
+    pub others: bool,
 }
 
 impl FunctionCx<'_, '_> {
@@ -312,8 +312,8 @@ impl FunctionCx<'_, '_> {
         };
         let rest = self.cx.has_rest(ty);
         let values = self.args(arguments, rest, &signature.params)?;
-        let from_callee = if given.is_empty() { self.cx.called_params(callee) } else { Vec::new() };
-        let member = Member { args: &given, called: &from_callee, ..Member::method(name) };
+        let through = self.cx.chosen(callee, span);
+        let member = Member { args: &given, called: through.as_ref(), ..Member::method(name) };
         self.by_class(
             object,
             holders,
@@ -347,18 +347,23 @@ impl FunctionCx<'_, '_> {
         name.map_or_else(|| self.fail(prop.span, "a computed member"), Ok)
     }
 
-    /// `super.name(…)`: the method of the superclass, whatever the class of the object is.
-    pub fn call_super(&mut self, (prop, callee): (&SuperPropExpr, &Expr), arguments: &Arguments<'_>) -> Lower<Value> {
+    /// `super.name(…)` through the signature `called`: the method of the superclass, whatever the class of the object is.
+    pub fn call_super(
+        &mut self,
+        prop: &SuperPropExpr,
+        called: Option<&CheckedSignature>,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
         let name = self.super_name(prop)?;
         let (base, is_static) = self.super_class(prop.span)?;
         if is_static {
             let this = self.static_this(base);
-            let value = self.call_static(this, base.class, &name, arguments)?;
+            let member = Member { called, ..Member::method(&name) };
+            let value = self.call_static(this, base.class, member, arguments)?;
             return value.map_or_else(|| self.fail(prop.span, "a call of this value"), Ok);
         }
         let types = self.cx.given(arguments.span);
-        let from_callee = if types.is_empty() { self.cx.called_params(callee) } else { Vec::new() };
-        let member = Member { args: &types, called: &from_callee, ..Member::method(&name) };
+        let member = Member { args: &types, called, ..Member::method(&name) };
         let method = self.super_function(member, prop.span)?;
         let Some((method, this)) = method else { return self.fail(prop.span, "a call of this value") };
         let args = self.args(arguments, method.rest, method.own_params())?;

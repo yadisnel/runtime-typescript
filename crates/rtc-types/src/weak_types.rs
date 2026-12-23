@@ -24,6 +24,7 @@ impl Relations {
                 (is_function || named(&properties).next().is_some()) && !wanted.iter().any(&mut has)
             }
             Type::String
+            | Type::Template { .. }
             | Type::StringLiteral(_)
             | Type::Number
             | Type::Native(_)

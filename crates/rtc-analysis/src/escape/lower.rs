@@ -99,6 +99,10 @@ impl<'p> Lower<'_, 'p> {
         // What settles the promise is in its value, so the promise may live longer than the state.
         let given = if info.is_generator { state } else { self.site(info.node, AllocationKind::Promise) };
         self.push(Op::Flow(given, result));
+        if info.is_async && self.model.program.thenables.is_some() {
+            // An object with a `then` that the function returns settles the promise when it is settled.
+            self.push(Op::Raise(given, Level::Core, Reason::Native, true));
+        }
         self.flow.frame = Some(frame);
     }
 
@@ -573,10 +577,7 @@ impl<'p> Lower<'_, 'p> {
                 self.class(&c.class);
                 None
             }
-            Expr::Tpl(template) => {
-                self.converted(&template.exprs);
-                (!template.exprs.is_empty()).then(|| self.site(self.node(expr), AllocationKind::String))
-            }
+            Expr::Tpl(template) => self.template(expr, template),
             Expr::Await(e) => Some(self.awaited(&e.arg)),
             Expr::Yield(e) => Some(self.yielded(e)),
             Expr::Member(member) => self.member(member),
@@ -593,6 +594,18 @@ impl<'p> Lower<'_, 'p> {
             Expr::MetaProp(_) => Some(self.global),
             _ => self.computed(expr, join),
         }
+    }
+
+    /// The string that `template`, which is `expr`, makes; none when it has no values.
+    fn template(&mut self, expr: &'p Expr, template: &'p rtc_swc::ast::Tpl) -> Option<Var> {
+        let texts = self.converted(&template.exprs);
+        let made = (!texts.is_empty()).then(|| self.site(self.node(expr), AllocationKind::String));
+        // A template with nothing else gives the text of its only value, which may be a string made before.
+        let is_alone = template.quasis.iter().all(|part| part.raw.is_empty());
+        if let (Some(made), [Some(text)], true) = (made, texts.as_slice(), is_alone) {
+            self.push(Op::Flow(*text, made));
+        }
+        made
     }
 
     /// The value of an operator, an assignment or a call.
@@ -673,17 +686,22 @@ impl<'p> Lower<'_, 'p> {
             };
             self.push_store(value, made);
         }
+        if self.model.gives_then(self.file, object) {
+            // A microtask may call its `then`.
+            self.push(Op::Raise(made, Level::Core, Reason::Native, true));
+        }
         made
     }
 
-    /// Values turned into text, whose `toString` may be a method of the program.
-    fn converted(&mut self, exprs: &'p [Box<Expr>]) {
+    /// The texts of values, whose `toString` may be a method of the program; none for one that holds no memory.
+    fn converted(&mut self, exprs: &'p [Box<Expr>]) -> Vec<Option<Var>> {
+        let mut texts = Vec::new();
         for expr in exprs {
             let ty = self.type_of(expr);
-            if let Some(value) = self.expr(expr) {
-                self.convert(value, ty);
-            }
+            let value = self.expr(expr);
+            texts.push(value.map(|value| self.convert(value, ty)));
         }
+        texts
     }
 
     fn binary(&mut self, expr: &'p Expr, binary: &'p rtc_swc::ast::BinExpr) -> Option<Var> {

@@ -15,7 +15,7 @@
 use std::fmt::{self, Write as _};
 use std::ops::{BitOr, Range};
 
-pub use rt_regex::Match;
+pub use rt_regex::{Assertion, Match, Shape};
 use rt_regex::{BudgetedMatch, Regex};
 
 use crate::wtf8::{code_points, from_units, units};
@@ -78,7 +78,8 @@ impl Flags {
     }
 
     /// Whether the text is read by code points.
-    const fn by_code_points(self) -> bool {
+    #[must_use]
+    pub const fn by_code_points(self) -> bool {
         self.has(Self::UNICODE) || self.has(Self::UNICODE_SETS)
     }
 
@@ -182,6 +183,38 @@ impl<'t> Text<'t> {
     }
 }
 
+/// The characters of a source: units, or code points with the flags `u` and `v`.
+type Characters = std::vec::IntoIter<u32>;
+
+/// What `parse` reads in `source` with these flags.
+fn read<T>(
+    source: &[u8],
+    flags: &[u8],
+    parse: impl FnOnce(Characters, rt_regex::Flags) -> Result<T, rt_regex::Error>,
+) -> Result<(Flags, T), Invalid> {
+    let Some(parsed) = Flags::parse(flags) else {
+        let flags = String::from_utf8_lossy(flags);
+        return Err(Invalid(format!("Invalid flags supplied to RegExp constructor '{flags}'")));
+    };
+    let characters: Vec<u32> =
+        if parsed.by_code_points() { code_points(source).collect() } else { units(source).map(u32::from).collect() };
+    let read = parse(characters.into_iter(), parsed.of_engine()).map_err(|error| {
+        let source = String::from_utf8_lossy(source);
+        Invalid(format!("Invalid regular expression: /{source}/{parsed}: {error}"))
+    })?;
+    Ok((parsed, read))
+}
+
+/// The flags and the tree of `new RegExp(source, flags)`, for an automaton; no tree when the pattern has a lookaround
+/// or a reference to a group.
+///
+/// # Errors
+///
+/// [`Invalid`] when `flags` or `source` is not valid.
+pub fn shape(source: &[u8], flags: &[u8]) -> Result<(Flags, Option<Shape>), Invalid> {
+    read(source, flags, rt_regex::shape)
+}
+
 /// A regular expression.
 #[derive(Debug)]
 pub struct Pattern {
@@ -197,19 +230,7 @@ impl Pattern {
     ///
     /// [`Invalid`] when `flags` or `source` is not valid.
     pub fn new(source: &[u8], flags: &[u8]) -> Result<Self, Invalid> {
-        let Some(parsed) = Flags::parse(flags) else {
-            let flags = String::from_utf8_lossy(flags);
-            return Err(Invalid(format!("Invalid flags supplied to RegExp constructor '{flags}'")));
-        };
-        let regex = if parsed.by_code_points() {
-            Regex::from_unicode(code_points(source), parsed.of_engine())
-        } else {
-            Regex::from_unicode(units(source).map(u32::from), parsed.of_engine())
-        };
-        let regex = regex.map_err(|error| {
-            let source = String::from_utf8_lossy(source);
-            Invalid(format!("Invalid regular expression: /{source}/{parsed}: {error}"))
-        })?;
+        let (parsed, regex) = read(source, flags, Regex::from_unicode)?;
         Ok(Self { names: names_of(&regex), regex, flags: parsed })
     }
 
@@ -240,6 +261,15 @@ impl Pattern {
     /// [`Failure::Steps`].
     pub fn exec(&self, text: &Text<'_>, at: usize) -> Result<Option<Match>, Failure> {
         self.search(text, at, self.flags.has(Flags::STICKY))
+    }
+
+    /// The match that begins at `at`.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Steps`].
+    pub fn match_at(&self, text: &Text<'_>, at: usize) -> Result<Option<Match>, Failure> {
+        self.search(text, at, true)
     }
 
     fn search(&self, text: &Text<'_>, at: usize, only_there: bool) -> Result<Option<Match>, Failure> {
@@ -280,7 +310,8 @@ impl Pattern {
     }
 
     /// The place after the character at `at`.
-    fn after(&self, text: &Text<'_>, at: usize) -> usize {
+    #[must_use]
+    pub fn after(&self, text: &Text<'_>, at: usize) -> usize {
         if self.flags.by_code_points() && text.has_pair_at(at) { at + 2 } else { at + 1 }
     }
 
@@ -290,16 +321,35 @@ impl Pattern {
     ///
     /// [`Failure::TooLong`].
     pub fn replace(&self, text: &Text<'_>, matches: &[Match], replacement: &[u8]) -> Result<Vec<u8>, Failure> {
+        let places = |found: &Match| (0..=found.captures.len()).map(|group| found.group(group)).collect();
+        self.replace_found(text, &matches.iter().map(places).collect::<Vec<_>>(), replacement)
+    }
+
+    /// The same for matches of another engine: the place of each whole match, and after it those of its groups when
+    /// `replacement` has a `$`.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::TooLong`].
+    pub fn replace_found(
+        &self,
+        text: &Text<'_>,
+        matches: &[Vec<Option<Range<usize>>>],
+        replacement: &[u8],
+    ) -> Result<Vec<u8>, Failure> {
         let parts = self.parts(replacement);
         let mut pieces = Vec::new();
         let mut done = 0;
         for found in matches {
-            pieces.push(Piece::Cut(done..found.range.start));
-            done = found.range.end;
+            let Some(whole) = found.first().cloned().flatten() else { continue };
+            pieces.push(Piece::Cut(done..whole.start));
+            done = whole.end;
             pieces.extend(parts.iter().filter_map(|part| match part {
                 Part::Text(text) => Some(Piece::Text(text)),
-                Part::Groups(groups) => groups.iter().find_map(|group| found.group(*group)).map(Piece::Cut),
-                Part::Before => Some(Piece::Cut(0..found.range.start)),
+                Part::Groups(groups) => {
+                    groups.iter().find_map(|group| found.get(*group).cloned().flatten()).map(Piece::Cut)
+                }
+                Part::Before => Some(Piece::Cut(0..whole.start)),
                 Part::After => Some(Piece::Cut(done..text.len())),
             }));
         }

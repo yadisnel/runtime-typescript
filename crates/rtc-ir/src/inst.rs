@@ -221,7 +221,7 @@ named! {
 named! {
     /// How the island emitter computes an instruction with 64-bit integers (FR-017).
     JsNumber {
-        /// As a `number`, checked to stay within ±2^53.
+        /// As a `number`: its values are shown to stay within ±(2^53 − 1).
         Number = "number",
         /// As a `bigint`.
         BigInt = "bigint",
@@ -272,6 +272,8 @@ pub enum Op {
     Strconst(Wtf8),
     /// A `bigint` constant: its decimal digits, with a `-` when it is negative.
     Bigconst(String),
+    /// The address of constant bytes in read-only memory, in an object that only the runtime reads.
+    Bytesconst(Vec<u8>),
     /// `null`.
     Null,
     /// `undefined`.
@@ -524,12 +526,16 @@ pub enum Op {
         /// The type of its value.
         ty: Type,
     },
-    /// Whether a promise was made as a `promise <value>`: a place may show it as one of a wider value.
+    /// The promise of the `async` function, which its return settles. [`Op::Suspend`] and this one are only in a
+    /// function that waits.
+    PromiseOwn,
+    /// Whether a promise was made as a `promise <value>`: a place may show it as one of a wider value. Without `value`,
+    /// whether an object that a place shows as a promise is one.
     PromiseOf {
         /// The promise.
         promise: Value,
         /// The text of the type of its value, the one of [`Module::identity`](crate::Module::identity).
-        value: String,
+        value: Option<String>,
     },
     /// Whether an object is an array of `element`: a place may show it as an array of a wider element, or as an object.
     ArrayOf {

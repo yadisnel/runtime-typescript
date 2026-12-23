@@ -256,9 +256,11 @@ mod tests {
     #[test]
     fn the_signatures_are_those_of_the_contract() {
         let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
+        let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
         for function in Runtime::ALL {
             let start = format!("fn {}(", function.name());
-            let line = contract.lines().find_map(|line| line.split_once(&start)).expect("a function of the contract").1;
+            let mut lines = contract.lines().chain(of_turns.lines());
+            let line = lines.find_map(|line| line.split_once(&start)).expect("a function of the contract").1;
             let (params, result) = line.rsplit_once(')').expect("its parameters");
             let params: Vec<Scalar> =
                 params.split(", ").filter_map(|p| p.split_once(": ")).map(|(_, ty)| scalar(ty)).collect();

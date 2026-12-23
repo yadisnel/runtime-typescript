@@ -189,7 +189,7 @@ impl FunctionCx<'_, '_> {
             (&Type::I1, span),
             |f, key| {
                 let value = f.invoke(object, (key, member), &[], (&result, span))?;
-                f.settle(value, waits)
+                f.settle(value, waits, span)
             },
             |f| {
                 f.with_field(object, (types, name, span), &Type::I1, |f, held| {
@@ -197,16 +197,16 @@ impl FunctionCx<'_, '_> {
                     let Type::Closure(signature) = f.ty(held) else { return Ok(Some(f.boolean(false))) };
                     let args = f.passed(&[], &signature.params, span)?;
                     let value = f.call_op(Op::CallIndirect { closure: held, args }, signature.ret.clone());
-                    f.settle(value, waits).map(Some)
+                    f.settle(value, waits, span).map(Some)
                 })
             },
         )
     }
 
     /// Waits for `value` when `waits` says so; `true`.
-    fn settle(&mut self, value: Value, waits: bool) -> Lower<Value> {
+    fn settle(&mut self, value: Value, waits: bool, span: Span) -> Lower<Value> {
         if waits {
-            self.wait_until_settled(value)?;
+            self.wait_until_settled(value, span)?;
         }
         Ok(self.boolean(true))
     }

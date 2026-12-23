@@ -2,6 +2,7 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::natives;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -9,6 +10,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::well_known;
 use rtc_types::ir::SymbolId;
 
+use crate::alloc::REGION_HEAP;
 use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
@@ -44,16 +46,21 @@ impl FunctionCx<'_, '_> {
     /// The call `expr` of what `callee` gives.
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
-            self.call_declared(symbol, None, callee, arguments)?
+            match self.call_of_format(symbol, arguments)? {
+                Some(value) => value,
+                None => self.call_declared(symbol, None, callee, arguments)?,
+            }
         } else if let Some((symbol, function)) =
             self.cx.named(callee).and_then(|symbol| Some((symbol, self.cx.generic_function(symbol)?)))
         {
-            let closure = self.generic_value(symbol, function, arguments.span)?;
+            let through = self.cx.chosen(callee, arguments.span);
+            let closure = self.generic_value(symbol, function, through.as_ref(), arguments.span)?;
             self.call_value(closure, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
             self.call_of_runtime(&name, arguments)?
         } else if let Expr::SuperProp(prop) = callee {
-            self.call_super((prop, callee), arguments)?
+            let through = self.cx.chosen(callee, arguments.span);
+            self.call_super(prop, through.as_ref(), arguments)?
         } else if let (Expr::Member(member), None) = (callee, self.cx.named(callee)) {
             self.call_of_member(member, callee, arguments)?
         } else {
@@ -83,7 +90,8 @@ impl FunctionCx<'_, '_> {
             [given] => given.clone(),
             lists => return self.call_for_each_array((symbol, lists), first, arguments),
         };
-        let (function, ty) = self.function_named(symbol, &given, callee.span())?;
+        let through = self.cx.chosen(callee, arguments.span);
+        let (function, ty) = self.function_named(symbol, (&given, through.as_ref()), callee.span())?;
         let signature = self.cx.signature_of(ty, callee.span())?;
         let args = self.args_after(first, arguments, self.cx.has_rest(ty), &signature.params)?;
         Ok(self.call_op(Op::Call { function, args }, signature.ret))
@@ -123,7 +131,11 @@ impl FunctionCx<'_, '_> {
                 [value],
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
-            ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
+            ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
+            ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
+            ("listedLength" | "listedAt", [source, ..]) => {
+                self.listed_part(source, args.get(1).copied(), arguments.span)?
+            }
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;
@@ -132,19 +144,25 @@ impl FunctionCx<'_, '_> {
                 self.flat_into(target, value, depth, arguments.span)?;
                 self.undefined()
             }
-            ("pendingPromise" | "fulfilPromise" | "rejectPromise" | "isPromise" | "detached" | "listOf", args) => {
-                self.of_promises(name, args, arguments.span)?
-            }
+            (
+                "pendingPromise" | "fulfilPromise" | "rejectPromise" | "promiseOf" | "adoptPromise" | "followersOf"
+                | "forward" | "detached" | "listOf",
+                args,
+            ) => self.of_promises(name, args, arguments.span)?,
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
+            _ if crate::weak::OPERATIONS.contains(&name) => self.weak_operation(name, &args, arguments.span)?,
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
-            _ => return self.native_function(name, &args, arguments.span),
+            _ => match self.over_bytes(name, &args, arguments.span)? {
+                Some(value) => value,
+                None => return self.native_function(name, &args, arguments.span),
+            },
         };
         Ok(Some(value))
     }
 
-    /// The call at `span` of `hashOf`, `keyOf` or `toNumber`.
-    fn of_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+    /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
+    fn converted_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let types = self.cx.given(span);
         let value = self.expr(value)?;
         match name {
@@ -189,6 +207,7 @@ impl FunctionCx<'_, '_> {
                     self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: value }, Type::Ptr)
                 }
                 (ty, param) if ty == *param => value,
+                (Type::Union(_), Type::Ptr) => self.convert(value, param, arg.span())?,
                 (ty, _) => return self.fail(arg.span(), format!("a value of type {ty} for the runtime")),
             });
         }
@@ -205,7 +224,8 @@ impl FunctionCx<'_, '_> {
             }
             // An array, whose type only the program knows.
             Type::Ptr => {
-                let ty = Type::array(Type::Str);
+                let element = if runtime::gives_numbers(function) { Type::F64 } else { Type::Str };
+                let ty = Type::array(element);
                 self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: given }, ty)
             }
             _ => given,
@@ -219,8 +239,10 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         if let Some(class) = self.class_value(&member.obj)? {
+            let through = self.cx.chosen(callee, arguments.span);
             return self.per_name(member, |f, name| {
-                if let Some(value) = f.call_static(class, class.class, name, arguments)? {
+                let method = Member { called: through.as_ref(), ..Member::method(name) };
+                if let Some(value) = f.call_static(class, class.class, method, arguments)? {
                     return Ok(value);
                 }
                 let closure = f.read_static(class, name, member.span)?;
@@ -253,6 +275,12 @@ impl FunctionCx<'_, '_> {
         {
             return self.array_method(object, &element, name, arguments);
         }
+        if name.as_deref() == Some("toString")
+            && arguments.args.is_empty()
+            && let Some(text) = self.text_of_function(member, object, callee, arguments)?
+        {
+            return Ok(text);
+        }
         if let Type::Closure(_) = self.ty(object)
             && let Some(value) = self.function_method(member, object, arguments)?
         {
@@ -264,6 +292,31 @@ impl FunctionCx<'_, '_> {
             }),
             place => self.call_place(&place, member.span, callee, arguments, &ready),
         }
+    }
+
+    /// `object.toString()` of a function, or of a value that may be one; none for any other.
+    fn text_of_function(
+        &mut self,
+        member: &MemberExpr,
+        object: Value,
+        callee: &Expr,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Option<Value>> {
+        let ty = self.ty(object);
+        if matches!(ty, Type::Closure(_)) {
+            return self.text_of(object, &[], REGION_HEAP, member.span).map(Some);
+        }
+        if !matches!(ty, Type::Union(_)) || !self.cx.members(&ty).iter().any(|m| matches!(m, Type::Closure(_))) {
+            return Ok(None);
+        }
+        let types = self.cx.type_members(self.checked(&member.obj)?);
+        let text = self.per_member(object, &Type::Str, |f, inner, member_type| {
+            if f.cx.is_list(member_type) {
+                return f.text_of(inner, &types, REGION_HEAP, member.span).map(Some);
+            }
+            f.call_member(member, inner, callee, arguments, |_, callee| Ok(callee)).map(Some)
+        })?;
+        Ok(Some(text))
     }
 
     /// The call of the function in `place`, a member.

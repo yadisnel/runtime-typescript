@@ -40,3 +40,12 @@ block0:
     v4 = promise_value v1
     return
 }
+
+fn @its_own(v0: promise<i32>) -> promise<i32> async.heap.heap span(m.ts:1:1) {
+block0:
+    v1 = promise_own
+    v2 = promise_of v1
+    v3 = promise_of v0, i32
+    v4 = iconst.i32 1
+    return v4
+}

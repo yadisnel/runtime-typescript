@@ -12,6 +12,7 @@ use rt_gc::{Arena, ArenaId, Heap, OutOfMemory, TypeInfo};
 use crate::alloc::{allocate, region_beside};
 use crate::microtasks::{self, Microtask};
 use crate::rejection;
+use crate::turns::Owner;
 
 /// The offset of the value in a promise.
 pub const VALUE_OFFSET: usize = size_of::<Promise>();
@@ -31,6 +32,10 @@ pub enum PromiseState {
 /// Flag: something awaited the promise, so a rejection has a handler.
 pub const FLAG_HANDLED: u32 = 1;
 
+/// Flag: the promise stands for an object of the program with a `then`. While it is pending, its `reason` is the list of
+/// what follows it.
+pub const FLAG_ADOPTED: u32 = 2;
+
 /// The start of a promise; the value of type `T` follows it.
 #[derive(Debug)]
 #[repr(C)]
@@ -39,11 +44,11 @@ pub struct Promise {
     pub header: Header,
     /// The state.
     pub state: PromiseState,
-    /// [`FLAG_HANDLED`].
+    /// [`FLAG_HANDLED`] and [`FLAG_ADOPTED`].
     pub flags: u32,
     /// The last continuation registered, which links to the one before; null when there is none.
     pub continuations: *mut Continuation,
-    /// The error of a rejection; null otherwise.
+    /// The error of a rejection, or the list of a pending promise with [`FLAG_ADOPTED`]; null otherwise.
     pub reason: *mut u8,
 }
 
@@ -64,6 +69,8 @@ pub struct Continuation {
     /// The state struct of a continuation of the heap when it is in an arena, which may end before the promise is
     /// settled. Then nothing goes on.
     pub arena_state: *mut u8,
+    /// The request whose code waits, for the microtask that goes on.
+    pub owner: Owner,
 }
 
 /// A pending promise of `type_id`, a registered type.
@@ -122,6 +129,7 @@ pub unsafe fn resolve(promise: NonNull<u8>, value: *const u8) -> Result<(), Aren
             check_value(promise, info.pointer_offsets, value)?;
             promise.add(VALUE_OFFSET).copy_from_nonoverlapping(NonNull::new_unchecked(value.cast_mut()), size);
         }
+        (*object).reason = std::ptr::null_mut();
         settle(object, PromiseState::Fulfilled);
     }
     Ok(())
@@ -153,6 +161,45 @@ pub unsafe fn reject(promise: NonNull<u8>, reason: *mut u8) -> Result<(), ArenaS
     Ok(())
 }
 
+/// Makes a pending promise stand for an object with a `then`: `followers` is the list of what follows it.
+///
+/// # Errors
+///
+/// [`ArenaStore`] when the promise is in the heap and the list in an arena.
+///
+/// # Safety
+///
+/// `promise` is a live promise that is pending, and `followers` a live object.
+pub unsafe fn adopt(promise: NonNull<u8>, followers: *mut u8) -> Result<(), ArenaStore> {
+    let object = promise.cast::<Promise>().as_ptr();
+    // SAFETY: the caller's contract.
+    unsafe {
+        write_barrier(promise, (&raw const (*object).reason).cast(), followers)?;
+        (*object).reason = followers;
+        (*object).flags |= FLAG_ADOPTED;
+    }
+    Ok(())
+}
+
+/// The list given to [`adopt`], for something that will follow the promise and so handles its rejection; null when the
+/// promise is settled or stands for no object.
+///
+/// # Safety
+///
+/// `promise` is a live promise.
+#[must_use]
+pub unsafe fn followers(promise: NonNull<u8>) -> *mut u8 {
+    let object = promise.cast::<Promise>().as_ptr();
+    // SAFETY: the caller's contract.
+    unsafe {
+        if (*object).flags & FLAG_ADOPTED == 0 {
+            return std::ptr::null_mut();
+        }
+        (*object).flags |= FLAG_HANDLED;
+        (*object).reason
+    }
+}
+
 /// Ends a pending promise: a microtask for each continuation, the first registered first.
 ///
 /// # Safety
@@ -163,12 +210,13 @@ unsafe fn settle(promise: *mut Promise, state: PromiseState) {
     // the one before; nothing here allocates in the heap. A state in an arena is only passed on.
     unsafe {
         (*promise).state = state;
+        (*promise).flags &= !FLAG_ADOPTED;
         let mut next = std::mem::replace(&mut (*promise).continuations, std::ptr::null_mut());
         let mut waiting = Vec::new();
         while let Some(continuation) = next.as_ref() {
-            let Continuation { resume, state, arena, arena_state, .. } = *continuation;
+            let Continuation { resume, state, arena, arena_state, owner, .. } = *continuation;
             let env = if arena_state.is_null() { state } else { arena_state };
-            waiting.push(Microtask { f: resume, env, arena });
+            waiting.push(Microtask { f: resume, env, arena, owner });
             next = continuation.previous;
         }
         waiting.into_iter().rev().for_each(microtasks::add);
@@ -218,6 +266,7 @@ pub unsafe fn wait(
             (*continuation).state = state;
         }
         (*continuation).arena = arena;
+        (*continuation).owner = Owner::current();
         (*continuation).resume = resume;
         (*continuation).previous = (*object).continuations;
         (*object).continuations = continuation;

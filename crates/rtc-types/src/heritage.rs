@@ -30,7 +30,7 @@ impl Checker {
                     }
                     Type::Error => {}
                     // The keys of a type that is still being built are not known.
-                    Type::Utility { name, .. } if name.starts_with(crate::mapped_types::MAPPED) => {}
+                    Type::Utility { name, .. } if crate::waiting_places::waits_at_place(&name) => {}
                     // An interface extends object types only (TS2312).
                     _ => {
                         let message = "An interface can only extend an object type or intersection of object types with statically known members.";
@@ -51,7 +51,7 @@ impl Checker {
 
     /// The type a heritage clause names, instantiated by its type arguments; an unknown name is reported where the
     /// type is resolved.
-    fn heritage_type(&mut self, clause: &TsExprWithTypeArgs) -> Option<TypeId> {
+    pub(crate) fn heritage_type(&mut self, clause: &TsExprWithTypeArgs) -> Option<TypeId> {
         // A qualified name (`Shapes.Shape`) names a type of a namespace or of a module imported as one.
         if let Expr::Member(member) = clause.expr.as_ref()
             && let (Expr::Ident(namespace), rtc_swc::ast::MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop)
@@ -242,7 +242,7 @@ impl Checker {
         }
         let params = self.classes[id as usize].construct.type_params.clone();
         let most = params.len();
-        let least = params.iter().filter(|param| self.type_param(**param).default.is_none()).count();
+        let least = params.iter().filter(|param| self.types.type_default(**param).is_none()).count();
         let name = self.classes[id as usize].name.clone();
         let end = class.super_type_params.as_ref().map_or(base.span().hi, |args| args.span.hi);
         let at = Span { lo: base.span().lo, hi: end };

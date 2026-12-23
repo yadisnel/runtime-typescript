@@ -12,6 +12,9 @@ infinity is the greatest or the least `i64`, and so is the end of a call that gi
 from one string give that same string when it is the result and lives long enough for `region`. A function that reads an
 index may build the index of the string in the heap, which can run a collection.
 
+The functions of `rt:text` are in [their own contract](api-rt-abi-text.md), with the rules above, as are
+[those of symbols](api-rt-abi-symbols.md) and [those of promises and turns](api-rt-abi-turns.md).
+
 Before the first call on a core the runtime makes its heap (`Heap::init_core`) and calls `rt_abi::start_core`.
 
 ### `rt_alloc_heap`
@@ -384,82 +387,6 @@ extern "C" fn rt_object_hash(object: *mut u8) -> i32;
 
 The same for an object, by its address, which the collector does not change.
 
-### `rt_symbol_new`
-
-```rust
-extern "C-unwind" fn rt_symbol_new(description: *mut u8) -> *mut u8;
-```
-
-A new symbol of the heap. `description` is a string of the heap or of the program, or `undefined`.
-
-### `rt_symbol_known`
-
-```rust
-extern "C" fn rt_symbol_known(which: u32) -> *mut u8;
-```
-
-The well-known symbol of that number: 0 is `Symbol.asyncDispose`, and the rest follow in alphabetical order. They are in
-read-only memory.
-
-### `rt_symbol_convert_fail`
-
-```rust
-extern "C-unwind" fn rt_symbol_convert_fail(is_number: u32);
-```
-
-Throws the `TypeError` with the code `ERR_SYMBOL_CONVERSION` of a symbol where a string is needed, or a number when
-`is_number` is not 0.
-
-### `rt_text_segments`
-
-```rust
-extern "C-unwind" fn rt_text_segments(s: *mut u8, words: u8, region: u8) -> *mut u8;
-```
-
-The extended grapheme clusters of `s` (UAX #29) in an array of strings, or its words and what is between them when
-`words` is not 0. `rt:text` calls it and the five that follow (025).
-
-### `rt_text_fold`
-
-```rust
-extern "C-unwind" fn rt_text_fold(s: *mut u8, region: u8) -> *mut u8;
-```
-
-The full case folding of `s`.
-
-### `rt_text_title`
-
-```rust
-extern "C-unwind" fn rt_text_title(word: *mut u8, tag: *mut u8, region: u8) -> *mut u8;
-```
-
-`word` in title case. `tag` passed `rt_locale_checked`, or is empty for the rules of no language.
-
-### `rt_text_unescape`
-
-```rust
-extern "C-unwind" fn rt_text_unescape(s: *mut u8, region: u8) -> *mut u8;
-```
-
-`s` with the characters of each reference of HTML in its place: the names of the HTML standard and the numbers. What is
-not a reference stays as it is.
-
-### `rt_text_width`
-
-```rust
-extern "C" fn rt_text_width(s: *mut u8) -> i64;
-```
-
-The cells of a terminal that `s` takes (UAX #11).
-
-### `rt_text_class`
-
-```rust
-extern "C" fn rt_text_class(point: i64) -> i64;
-```
-
-What the code point `point` is in a word: 0 nothing, 1 a letter, 2 a capital, 3 a number and 4 a mark.
-
 ### `rt_string_buffer_new`
 
 ```rust
@@ -484,6 +411,24 @@ extern "C-unwind" fn rt_string_buffer_finish(buffer: *mut u8, region: u8) -> *mu
 ```
 
 The string with what the buffer holds. The buffer stays as it is.
+
+### `rt_string_build`
+
+```rust
+extern "C-unwind" fn rt_string_build(held: *mut u8, s: *mut u8, region: u8) -> *mut u8;
+```
+
+Adds `s` to `held`, what a loop has built (004 FR-016), and gives what holds both: a new string while it has less than
+128 bytes, and from there on an append buffer, which later calls write and give back. Only this function and
+`rt_string_built` read the result. Past the longest string it throws `RangeError` `ERR_STRING_TOO_LONG`.
+
+### `rt_string_built`
+
+```rust
+extern "C-unwind" fn rt_string_built(held: *mut u8, region: u8) -> *mut u8;
+```
+
+The string of what a loop has built.
 
 ### `rt_number_to_string`
 
@@ -993,6 +938,107 @@ extern "C" fn rt_math_tanh(x: f64) -> f64;
 
 The hyperbolic tangent.
 
+### `rt_bytes_resize`
+
+```rust
+extern "C" fn rt_bytes_resize(bytes: *mut u8, length: i64);
+```
+
+Changes the length of an array of `u8` up to its capacity; the bytes it adds are zero. Here and in the functions that
+follow, `bytes` is the array of an `ArrayBuffer`, a place is in bytes and inside its length, and `element` is the number of
+a typed array class (`contracts/layouts.md`).
+
+### `rt_bytes_take`
+
+```rust
+extern "C-unwind" fn rt_bytes_take(to: *mut u8, from: *mut u8);
+```
+
+Gives the bytes of `from` to `to`, an array with a capacity of 0, and leaves `from` with none. It copies them only when
+`from` is in an arena and `to` is not.
+
+### `rt_bytes_copy`
+
+```rust
+extern "C" fn rt_bytes_copy(to: *mut u8, at: i64, from: *mut u8, start: i64, length: i64);
+```
+
+Copies `length` bytes of `from` from `start` on to the place `at` of `to`. The ranges can overlap.
+
+### `rt_bytes_sort`
+
+```rust
+extern "C" fn rt_bytes_sort(bytes: *mut u8, element: u32, start: i64, end: i64);
+```
+
+Orders the elements from `start` to `end`: the lowest first, −0 before 0, and every `NaN` at the end.
+
+### `rt_bytes_get_number`
+
+```rust
+extern "C" fn rt_bytes_get_number(bytes: *mut u8, element: u32, at: i64, little: u8) -> f64;
+```
+
+The number at `at`, which needs no alignment. The most significant byte is the first when `little` is 0.
+
+### `rt_bytes_set_number`
+
+```rust
+extern "C" fn rt_bytes_set_number(bytes: *mut u8, element: u32, at: i64, value: f64, little: u8);
+```
+
+Writes `value` at `at` as ECMAScript turns it into the type of `element`.
+
+### `rt_bytes_get_bigint`
+
+```rust
+extern "C-unwind" fn rt_bytes_get_bigint(bytes: *mut u8, element: u32, at: i64, little: u8, region: u8) -> u64;
+```
+
+The `bigint` of the 64 bits at `at`, with a sign when `element` is `BigInt64Array`.
+
+### `rt_bytes_set_bigint`
+
+```rust
+extern "C" fn rt_bytes_set_bigint(bytes: *mut u8, at: i64, value: u64, little: u8);
+```
+
+Writes the low 64 bits of the `bigint` `value` at `at`.
+
+### `rt_bytes_to_base64`
+
+```rust
+extern "C-unwind" fn rt_bytes_to_base64(bytes: *mut u8, start: i64, end: i64, url: u8, pad: u8, region: u8) -> *mut u8;
+```
+
+The base64 of the bytes from `start` to `end`, with `-` and `_` when `url` is 1 and with its padding when `pad` is 1.
+
+### `rt_bytes_to_hex`
+
+```rust
+extern "C-unwind" fn rt_bytes_to_hex(bytes: *mut u8, start: i64, end: i64, region: u8) -> *mut u8;
+```
+
+The hexadecimal of the bytes from `start` to `end`, in lower case.
+
+### `rt_bytes_from_base64`
+
+```rust
+extern "C" fn rt_bytes_from_base64(bytes: *mut u8, text: *mut u8, url: u8, last: u32) -> i64;
+```
+
+`FromBase64` of ECMAScript: fills `bytes`, whose length is 0, up to its capacity. `last` says what to do with a last group
+that is not whole: 0 `"loose"`, 1 `"strict"`, 2 `"stop-before-partial"`. The result is how many characters it read, or
+`!read` when what follows them is not base64. The bytes before the error are written in both cases.
+
+### `rt_bytes_from_hex`
+
+```rust
+extern "C" fn rt_bytes_from_hex(bytes: *mut u8, text: *mut u8) -> i64;
+```
+
+`FromHex` of ECMAScript, with the result of `rt_bytes_from_base64`.
+
 ### `rt_bigint_binary`
 
 ```rust
@@ -1153,68 +1199,6 @@ extern "C" fn rt_error_set_stack_limit(limit: i32);
 ```
 
 Sets `Error.stackTraceLimit` for the errors made from then on in the core. A negative limit is 0.
-
-### `rt_need_preempt`
-
-```rust
-extern "C" fn rt_need_preempt() -> bool;
-```
-
-The engine's preemption flag (002 FR-019). `rt-engine` defines the symbol and every rt program links it; `rt-abi` lists
-it in the ABI without defining it again (D-057).
-
-### `rt_preempt_yield`
-
-```rust
-extern "C-unwind" fn rt_preempt_yield();
-```
-
-Yields a synchronous task to the reactor (009).
-
-### `rt_promise_new`
-
-```rust
-extern "C-unwind" fn rt_promise_new(type_id: u32, region: u8) -> *mut u8;
-```
-
-Creates a pending promise of a registered type, in the region the escape analysis chose (008).
-
-### `rt_promise_resolve`
-
-```rust
-extern "C" fn rt_promise_resolve(promise: *mut u8, value: *const u8);
-```
-
-Fulfills the promise with the value at `value` and queues its continuations as microtasks, in the order they were
-registered. A promise that is settled stays as it is.
-
-### `rt_promise_reject`
-
-```rust
-extern "C" fn rt_promise_reject(promise: *mut u8, error: *mut u8);
-```
-
-Rejects the promise and queues its continuations in the same way. When the microtasks of the core are done, a rejection
-without a handler goes once to the function that the runtime gives to `rejection::set_report` (005 FR-015).
-
-### `rt_await`
-
-```rust
-extern "C-unwind" fn rt_await(state: *mut u8, promise: *mut u8, resume: extern "C-unwind" fn(*mut u8));
-```
-
-Runs `resume(state)` in a microtask once the promise is settled, also when it is already. It runs in
-the arena of the state, or without one when the state is in the heap. When the arena of the
-state ends before, for example because the request was cancelled, nothing runs.
-
-### `rt_microtask_enqueue`
-
-```rust
-extern "C" fn rt_microtask_enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8);
-```
-
-Queues `f(env)` on the current core. It runs in the arena of `env`, or without one when `env` is null or in
-the heap, and it does not run when the arena of `env` ends before.
 
 ### `rt_checked_cast_fail`
 

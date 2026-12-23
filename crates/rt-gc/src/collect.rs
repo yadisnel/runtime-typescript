@@ -13,6 +13,7 @@ use crate::run::CollectKind;
 use crate::space::Space;
 use crate::stats::HeapStats;
 use crate::type_info::Types;
+use crate::weak::WeakRoots;
 use crate::{conservative, verify};
 
 /// The collector of a heap.
@@ -25,6 +26,7 @@ pub(crate) struct Collector {
     pub(crate) sources: Vec<RootSource>,
     pub(crate) finalizers: Finalizers,
     pub(crate) cards: DirtyCards,
+    pub(crate) weak: WeakRoots,
     pub(crate) stats: HeapStats,
     /// Whether a mark is under way.
     marking: bool,
@@ -42,6 +44,7 @@ impl Collector {
             sources: Vec::new(),
             finalizers: Finalizers::default(),
             cards: DirtyCards::default(),
+            weak: WeakRoots::default(),
             stats: HeapStats::default(),
             marking: false,
             major_at: 0,
@@ -83,8 +86,8 @@ impl Collector {
     }
 
     fn mark_roots(&mut self, cell: &HeapCell) {
-        let Self { space, marker, handles, sources, finalizers, .. } = self;
-        for object in handles.objects().chain(finalizers.ready()) {
+        let Self { space, marker, handles, sources, finalizers, weak, .. } = self;
+        for object in handles.objects().chain(finalizers.ready()).chain(weak.objects()) {
             marker.mark(space, object);
         }
         for source in sources {
@@ -93,6 +96,10 @@ impl Collector {
         // An arena object may hold the only pointer to a heap object, so the arenas in use are read like stacks.
         for (start, end) in cell.pool.borrow().arenas().flat_map(crate::arena::Arena::filled) {
             // SAFETY: arena memory with objects, which is initialized when it is allocated.
+            unsafe { conservative::mark_words(marker, space, start, end) };
+        }
+        for (start, end) in cell.stacks.borrow().iter().map(|stack| stack.words()) {
+            // SAFETY: a stack that waits, from the stack pointer of its code up.
             unsafe { conservative::mark_words(marker, space, start, end) };
         }
         conservative::mark_stack(marker, space, core_ctx::with(|core| core.stack_base.get()));
@@ -113,8 +120,15 @@ impl Collector {
             }
         }
         self.marker.drain(&self.space, &self.types, None);
+        self.marker.settle_cells(&self.space);
+        self.marker.drain(&self.space, &self.types, None);
+        // Before the finalizers bring their objects back: nothing gets one of them through a cell.
+        self.marker.empty_cells(&mut self.weak);
         self.finalizers.find_dead(&mut self.marker, &self.space);
         self.marker.drain(&self.space, &self.types, None);
+        // Those that came back with an object of a finalizer.
+        self.marker.empty_cells(&mut self.weak);
+        self.marker.end_cells();
         self.set_marking(false);
         if cell.params.verify {
             let in_arena = |address| cell.pool.borrow().contains(address);

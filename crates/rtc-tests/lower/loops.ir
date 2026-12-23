@@ -1,189 +1,222 @@
 module "main.ts"
 file "main.ts"
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#loops(v0: f64) -> str span(main.ts:1:1) {
     local limit v0
     local out v1
-    local out v18
-    local out v30
-    local out v50
-    local out v83
-    local out v87
-    local out v4
-    local out v9
-    local out v19
-    local out v33
-    local out v39
-    local out v51
-    local out v58
-    local out v84
-    local n v11
-    local n v32
-    local n v36
-    local n v20
-    local n v34
+    local out v7
+    local out v40
+    local out v71
+    local out v113
+    local out v117
+    local out v26
+    local out v46
+    local out v57
+    local out v72
+    local out v80
+    local out v114
+    local n v9
+    local n v44
+    local n v51
+    local n v27
+    local n v47
     local i v2
-    local i v10
-    local i v5
-    local step v3
-    local a v42
-    local a v55
-    local a v52
-    local b v53
-    local b v65
-    local b v59
+    local i v18
+    local i v11
+    local step v4
+    local a v62
+    local a v77
+    local a v73
+    local b v75
+    local b v93
+    local b v81
 block0:
     v1 = strconst "" span(2:13)
     v2 = fconst.f64 0.0 span(3:16)
     v3 = fconst.f64 1.0 span(3:26)
-    jump block1(v1, v2) span(3:3)
-block1(v4: str, v5: f64):
-    v6 = fcmp.lt v5, v0 span(3:29)
-    branch v6, block2, block4 span(3:3)
-block2:
-    v7 = fconst.f64 1.0 span(4:15)
-    v8 = fcmp.eq v5, v7 span(4:9)
-    branch v8, block5, block6 span(4:5)
-block3(v9: str):
-    v10 = fadd v5, v3 span(3:40)
-    jump block1(v9, v10) span(3:3)
+    v4 = iconst.i64 1 span(3:3)
+    v5 = cast.ptr v1
+    jump block3(v2, v5)
+block1:
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_string_built(v12, v6)
+    v8 = fconst.f64 3.0 span(12:11)
+    v9 = iconst.i64 3 span(12:3)
+    jump block13(v7, v9) span(13:3)
+block2(v10: ptr):
+    throw v10 span(3:3)
+block3(v11: f64, v12: ptr):
+    v13 = fcmp.lt v11, v0 span(3:29)
+    branch v13, block4, block6 span(3:3)
 block4:
-    v11 = fconst.f64 3.0 span(12:11)
-    jump block11(v4, v11) span(13:3)
-block5:
-    jump block3(v4) span(5:7)
+    v14 = fconst.f64 1.0 span(4:15)
+    v15 = fcmp.eq v11, v14 span(4:9)
+    branch v15, block7, block8 span(4:5)
+block5(v16: ptr):
+    v17 = sitof.f64 v4 span(3:45)
+    v18 = fadd v11, v17 span(3:40)
+    jump block3(v18, v16) span(3:3)
 block6:
-    jump block7 span(4:5)
+    jump block1
 block7:
-    v12 = fconst.f64 4.0 span(7:13)
-    v13 = fcmp.gt v5, v12 span(7:9)
-    branch v13, block8, block9 span(7:5)
+    jump block5(v12) span(5:7)
 block8:
-    jump block4 span(8:7)
+    jump block9 span(4:5)
 block9:
-    jump block10 span(7:5)
+    v19 = fconst.f64 4.0 span(7:13)
+    v20 = fcmp.gt v11, v19 span(7:9)
+    branch v20, block10, block11 span(7:5)
 block10:
-    v14 = iconst.i32 10 span(10:5)
-    v15 = iconst.i8 1
-    v16 = call_runtime rt_number_to_string(v5, v14, v15)
-    v17 = iconst.i8 1
-    v18 = call_runtime rt_string_concat(v4, v16, v17)
-    jump block3(v18) span(3:3)
-block11(v19: str, v20: f64):
-    v21 = fconst.f64 0.0 span(13:14)
-    v22 = fcmp.gt v20, v21 span(13:10)
-    branch v22, block12, block13 span(13:3)
+    jump block6 span(8:7)
+block11:
+    jump block12 span(7:5)
 block12:
-    v23 = strconst "w" span(14:12)
-    v24 = iconst.i32 10
-    v25 = iconst.i8 1
-    v26 = call_runtime rt_number_to_string(v20, v24, v25)
-    v27 = iconst.i8 1
-    v28 = call_runtime rt_string_concat(v23, v26, v27)
-    v29 = iconst.i8 1 span(14:5)
-    v30 = call_runtime rt_string_concat(v19, v28, v29)
-    v31 = fconst.f64 1.0 span(15:5)
-    v32 = fsub v20, v31
-    jump block11(v30, v32) span(13:3)
-block13:
-    jump block14(v19, v20) span(17:3)
-block14(v33: str, v34: f64):
-    v35 = fconst.f64 1.0 span(18:5)
-    v36 = fadd v34, v35
-    v37 = fconst.f64 2.0 span(19:15)
-    v38 = fcmp.eq v36, v37 span(19:9)
-    branch v38, block17, block18 span(19:5)
-block15(v39: str):
-    v40 = fconst.f64 4.0 span(21:16)
-    v41 = fcmp.lt v36, v40 span(21:12)
-    branch v41, block14(v39, v36), block16 span(17:3)
-block16:
-    v42 = fconst.f64 0.0 span(22:23)
-    jump block20(v39, v42) span(22:10)
-block17:
-    jump block15(v33) span(19:18)
+    v21 = iconst.i32 10 span(10:5)
+    v22 = iconst.i8 1
+    v23 = call_runtime rt_number_to_string(v11, v21, v22) unwind block2
+    v24 = iconst.i8 1
+    v25 = call_runtime rt_string_build(v12, v23, v24) unwind block2
+    jump block5(v25) span(3:3)
+block13(v26: str, v27: i64):
+    v28 = sitof.f64 v27 span(13:10)
+    v29 = fconst.f64 0.0 span(13:14)
+    v30 = iconst.i64 0 span(13:10)
+    v31 = icmp.sgt v27, v30
+    branch v31, block14, block15 span(13:3)
+block14:
+    v32 = strconst "w" span(14:12)
+    v33 = sitof.f64 v27 span(14:18)
+    v34 = iconst.i32 10 span(14:12)
+    v35 = iconst.i8 1
+    v36 = call_runtime rt_number_to_string(v33, v34, v35)
+    v37 = iconst.i8 1
+    v38 = call_runtime rt_string_concat(v32, v36, v37)
+    v39 = iconst.i8 1 span(14:5)
+    v40 = call_runtime rt_string_concat(v26, v38, v39)
+    v41 = sitof.f64 v27 span(15:5)
+    v42 = fconst.f64 1.0
+    v43 = iconst.i64 1
+    v44 = isub.wrapping v27, v43
+    v45 = sitof.f64 v44
+    jump block13(v40, v44) span(13:3)
+block15:
+    jump block16(v26, v27) span(17:3)
+block16(v46: str, v47: i64):
+    v48 = sitof.f64 v47 span(18:5)
+    v49 = fconst.f64 1.0
+    v50 = iconst.i64 1
+    v51 = iadd.wrapping v47, v50
+    v52 = sitof.f64 v51
+    v53 = sitof.f64 v51 span(19:9)
+    v54 = fconst.f64 2.0 span(19:15)
+    v55 = iconst.i64 2 span(19:9)
+    v56 = icmp.eq v51, v55
+    branch v56, block19, block20 span(19:5)
+block17(v57: str):
+    v58 = sitof.f64 v51 span(21:12)
+    v59 = fconst.f64 4.0 span(21:16)
+    v60 = iconst.i64 4 span(21:12)
+    v61 = icmp.slt v51, v60
+    branch v61, block16(v57, v51), block18 span(17:3)
 block18:
-    jump block19 span(19:5)
+    v62 = fconst.f64 0.0 span(22:23)
+    jump block22(v57, v62) span(22:10)
 block19:
-    v43 = strconst "d" span(20:12)
-    v44 = iconst.i32 10
-    v45 = iconst.i8 1
-    v46 = call_runtime rt_number_to_string(v36, v44, v45)
-    v47 = iconst.i8 1
-    v48 = call_runtime rt_string_concat(v43, v46, v47)
-    v49 = iconst.i8 1 span(20:5)
-    v50 = call_runtime rt_string_concat(v33, v48, v49)
-    jump block15(v50) span(17:3)
-block20(v51: str, v52: f64):
-    jump block21 span(22:10)
+    jump block17(v46) span(19:18)
+block20:
+    jump block21 span(19:5)
 block21:
-    v53 = fconst.f64 0.0 span(23:18)
-    jump block24(v51, v53) span(23:5)
-block22:
-    v54 = fconst.f64 1.0 span(22:28)
-    v55 = fadd v52, v54
-    jump block20(v58, v55) span(22:10)
+    v63 = strconst "d" span(20:12)
+    v64 = sitof.f64 v51 span(20:18)
+    v65 = iconst.i32 10 span(20:12)
+    v66 = iconst.i8 1
+    v67 = call_runtime rt_number_to_string(v64, v65, v66)
+    v68 = iconst.i8 1
+    v69 = call_runtime rt_string_concat(v63, v67, v68)
+    v70 = iconst.i8 1 span(20:5)
+    v71 = call_runtime rt_string_concat(v46, v69, v70)
+    jump block17(v71) span(17:3)
+block22(v72: str, v73: f64):
+    jump block23 span(22:10)
 block23:
-    v56 = fconst.f64 0.0 span(30:17)
-    v57 = fcmp.gt v0, v56 span(30:9)
-    branch v57, block35, block36 span(30:5)
-block24(v58: str, v59: f64):
-    v60 = fconst.f64 3.0 span(23:25)
-    v61 = fcmp.lt v59, v60 span(23:21)
-    branch v61, block25, block27 span(23:5)
+    v74 = fconst.f64 0.0 span(23:18)
+    v75 = iconst.i64 0 span(23:5)
+    jump block26(v72, v75)
+block24:
+    v76 = fconst.f64 1.0 span(22:28)
+    v77 = fadd v73, v76
+    jump block22(v80, v77) span(22:10)
 block25:
-    v62 = fconst.f64 1.0 span(24:17)
-    v63 = fcmp.eq v59, v62 span(24:11)
-    branch v63, block28, block29 span(24:7)
-block26:
-    v64 = fconst.f64 1.0 span(23:28)
-    v65 = fadd v59, v64
-    jump block24(v83, v65) span(23:5)
+    v78 = fconst.f64 0.0 span(30:17)
+    v79 = fcmp.gt v0, v78 span(30:9)
+    branch v79, block37, block38 span(30:5)
+block26(v80: str, v81: i64):
+    v82 = sitof.f64 v81 span(23:21)
+    v83 = fconst.f64 3.0 span(23:25)
+    v84 = iconst.i64 3 span(23:21)
+    v85 = icmp.slt v81, v84
+    branch v85, block27, block29 span(23:5)
 block27:
-    jump block22 span(22:10)
+    v86 = sitof.f64 v81 span(24:11)
+    v87 = fconst.f64 1.0 span(24:17)
+    v88 = iconst.i64 1 span(24:11)
+    v89 = icmp.eq v81, v88
+    branch v89, block30, block31 span(24:7)
 block28:
-    jump block22 span(24:20)
+    v90 = sitof.f64 v81 span(23:28)
+    v91 = fconst.f64 1.0
+    v92 = iconst.i64 1
+    v93 = iadd.wrapping v81, v92
+    v94 = sitof.f64 v93
+    jump block26(v113, v93) span(23:5)
 block29:
-    jump block30 span(24:7)
+    jump block24 span(22:10)
 block30:
-    v66 = fconst.f64 3.0 span(25:17)
-    v67 = fcmp.eq v52, v66 span(25:11)
-    branch v67, block31, block32 span(25:7)
+    jump block24 span(24:20)
 block31:
-    jump block23 span(25:20)
+    jump block32 span(24:7)
 block32:
-    jump block33 span(25:7)
+    v95 = fconst.f64 3.0 span(25:17)
+    v96 = fcmp.eq v73, v95 span(25:11)
+    branch v96, block33, block34 span(25:7)
 block33:
-    v68 = strconst "(" span(26:14)
-    v69 = iconst.i32 10
-    v70 = iconst.i8 1
-    v71 = call_runtime rt_number_to_string(v52, v69, v70)
-    v72 = iconst.i8 1
-    v73 = call_runtime rt_string_concat(v68, v71, v72)
-    v74 = iconst.i32 10
-    v75 = iconst.i8 1
-    v76 = call_runtime rt_number_to_string(v59, v74, v75)
-    v77 = iconst.i8 1
-    v78 = call_runtime rt_string_concat(v73, v76, v77)
-    v79 = strconst ")" span(26:28)
-    v80 = iconst.i8 1 span(26:14)
-    v81 = call_runtime rt_string_concat(v78, v79, v80)
-    v82 = iconst.i8 1 span(26:7)
-    v83 = call_runtime rt_string_concat(v58, v81, v82)
-    jump block26 span(23:5)
-block34(v84: str):
-    return v84 span(33:3)
+    jump block25 span(25:20)
+block34:
+    jump block35 span(25:7)
 block35:
-    jump block34(v58) span(30:20)
-block36:
-    jump block37 span(30:5)
+    v97 = strconst "(" span(26:14)
+    v98 = iconst.i32 10
+    v99 = iconst.i8 1
+    v100 = call_runtime rt_number_to_string(v73, v98, v99)
+    v101 = iconst.i8 1
+    v102 = call_runtime rt_string_concat(v97, v100, v101)
+    v103 = sitof.f64 v81 span(26:24)
+    v104 = iconst.i32 10 span(26:14)
+    v105 = iconst.i8 1
+    v106 = call_runtime rt_number_to_string(v103, v104, v105)
+    v107 = iconst.i8 1
+    v108 = call_runtime rt_string_concat(v102, v106, v107)
+    v109 = strconst ")" span(26:28)
+    v110 = iconst.i8 1 span(26:14)
+    v111 = call_runtime rt_string_concat(v108, v109, v110)
+    v112 = iconst.i8 1 span(26:7)
+    v113 = call_runtime rt_string_concat(v80, v111, v112)
+    jump block28 span(23:5)
+block36(v114: str):
+    return v114 span(33:3)
 block37:
-    v85 = strconst "unreached" span(31:12)
-    v86 = iconst.i8 1 span(31:5)
-    v87 = call_runtime rt_string_concat(v58, v85, v86)
-    jump block34(v87) span(29:10)
+    jump block36(v80) span(30:20)
+block38:
+    jump block39 span(30:5)
+block39:
+    v115 = strconst "unreached" span(31:12)
+    v116 = iconst.i8 1 span(31:5)
+    v117 = call_runtime rt_string_concat(v80, v115, v116)
+    jump block36(v117) span(29:10)
 }
 
 fn @main.ts#run() -> str span(main.ts:36:8) {

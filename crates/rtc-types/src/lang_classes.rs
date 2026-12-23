@@ -4,26 +4,88 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::{Expr, Ident};
+use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, Ident, IdentName, MemberExpr, MemberProp, NewExpr};
+use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::intern::{Property, Type, TypeId, well_known};
 use crate::ir::{ClassIr, ModuleIr, Program, SymbolId};
+use crate::lang::INTL;
+use crate::lib_types::ITERATOR;
+
+/// The module of the twelve classes of typed arrays.
+const TYPED_ARRAYS: &str = "rt:lang/typed_arrays.ts";
+
+/// The module of the classes with weak references.
+const WEAK: &str = "rt:lang/weak.ts";
+
+/// The module of the classes of `Intl`.
+const INTL_CLASSES: &str = "rt:lang/intl.ts";
 
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 8] = [
+const CLASSES: [(&str, &str, &str); 33] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
+    ("WeakMap", "WeakMap", WEAK),
+    ("WeakSet", "WeakSet", WEAK),
+    ("WeakRef", "WeakRef", WEAK),
+    ("FinalizationRegistry", "FinalizationRegistry", WEAK),
     ("Date", "Date", "rt:lang/date.ts"),
     ("IteratorObject", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayIterator", "Iterator", "rt:lang/iterator.ts"),
     ("MapIterator", "Iterator", "rt:lang/iterator.ts"),
     ("SetIterator", "Iterator", "rt:lang/iterator.ts"),
     ("StringIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("ArrayBuffer", "ArrayBuffer", "rt:lang/array_buffer.ts"),
+    ("DataView", "DataView", "rt:lang/data_view.ts"),
+    ("Int8Array", "Int8Array", TYPED_ARRAYS),
+    ("Uint8Array", "Uint8Array", TYPED_ARRAYS),
+    ("Uint8ClampedArray", "Uint8ClampedArray", TYPED_ARRAYS),
+    ("Int16Array", "Int16Array", TYPED_ARRAYS),
+    ("Uint16Array", "Uint16Array", TYPED_ARRAYS),
+    ("Int32Array", "Int32Array", TYPED_ARRAYS),
+    ("Uint32Array", "Uint32Array", TYPED_ARRAYS),
+    ("Float16Array", "Float16Array", TYPED_ARRAYS),
+    ("Float32Array", "Float32Array", TYPED_ARRAYS),
+    ("Float64Array", "Float64Array", TYPED_ARRAYS),
+    ("BigInt64Array", "BigInt64Array", TYPED_ARRAYS),
+    ("BigUint64Array", "BigUint64Array", TYPED_ARRAYS),
+    ("Intl$NumberFormat", "NumberFormat", INTL_CLASSES),
+    ("Intl$DateTimeFormat", "DateTimeFormat", INTL_CLASSES),
+    ("Intl$PluralRules", "PluralRules", INTL_CLASSES),
+    ("Intl$Collator", "Collator", INTL_CLASSES),
+    ("Intl$RelativeTimeFormat", "RelativeTimeFormat", INTL_CLASSES),
+    ("Intl$ListFormat", "ListFormat", INTL_CLASSES),
+    ("Intl$DisplayNames", "DisplayNames", INTL_CLASSES),
 ];
+
+/// The static method of a class of typed arrays that makes one, and the one for a source with a length that is not
+/// iterable.
+const FROM: &str = "from";
+const FROM_LIKE: &str = "from$like";
+
+/// Whether what `expr` gives has a length and is not iterable.
+pub(crate) fn has_length_alone(program: &mut Program, file: usize, expr: &Expr) -> bool {
+    let Some(ty) = program.type_of(file, expr) else { return false };
+    let ty = program.types.expand(ty);
+    let Type::Object { properties, .. } = program.types.get(ty) else { return false };
+    let has = |name: &str| properties.iter().any(|property| property.name == name);
+    has("length") && !has(ITERATOR)
+}
 
 /// The names that a program writes when it uses one of the classes.
 pub(crate) fn names() -> impl Iterator<Item = &'static str> {
-    CLASSES.iter().map(|(_, class, _)| *class)
+    CLASSES.iter().map(|(_, class, module)| if *module == INTL_CLASSES { INTL } else { *class })
+}
+
+/// The name that linking gives to `member` when it is one of the classes of the namespace `Intl`.
+pub(crate) fn name_in_intl(member: &str) -> Option<&'static str> {
+    let is_it = |(_, class, module): &&(&str, &str, &str)| *module == INTL_CLASSES && *class == member;
+    CLASSES.iter().find(is_it).map(|(interface, ..)| *interface)
+}
+
+/// Whether `name` is one that [`name_in_intl`] gives.
+pub(crate) fn is_of_intl(name: &str) -> bool {
+    CLASSES.iter().any(|(interface, _, module)| *module == INTL_CLASSES && *interface == name)
 }
 
 /// The names of the interfaces.
@@ -31,13 +93,19 @@ pub(crate) fn interfaces() -> impl Iterator<Item = &'static str> {
     CLASSES.iter().map(|(interface, ..)| *interface)
 }
 
-/// The classes of a program by the name of their global: the symbol, the type of its value and the file.
-pub(crate) struct Classes(HashMap<&'static str, (SymbolId, TypeId, usize)>);
+/// The classes that a program may use.
+#[derive(Default)]
+pub(crate) struct Classes {
+    /// By the name of their global: the symbol, the type of its value and the file.
+    by_name: HashMap<&'static str, (SymbolId, TypeId, usize)>,
+    /// The generic types of the interfaces, each of them another name of its class.
+    interfaces: Vec<u32>,
+}
 
 impl Classes {
     /// Finds the classes in `modules` and makes each interface another name of its class.
     pub(crate) fn of(program: &mut Program, modules: &mut [ModuleIr]) -> Self {
-        let (mut out, mut bases) = (HashMap::new(), HashMap::new());
+        let (mut out, mut bases) = (Self::default(), HashMap::new());
         for (interface, class, module) in CLASSES {
             let Some(module) = modules.iter().find(|m| m.name == module) else { continue };
             let exported = module.export_symbols.iter().find(|(name, _)| name == class);
@@ -45,31 +113,108 @@ impl Classes {
             let declared = |c: &ClassIr| c.library.is_none() && c.file == module.file && c.name == class;
             let Some(id) = program.classes.iter().position(declared) else { continue };
             let info = &program.classes[id];
-            out.insert(class, (program.target_of(*symbol), info.value, module.file));
+            let global = if module.name == INTL_CLASSES { interface } else { class };
+            out.by_name.insert(global, (program.target_of(*symbol), info.value, module.file));
             bases.insert(class, id);
             let instance = info.instance;
             if let Some(generic) = program.library_generics.get(interface) {
                 program.types.rename_as(*generic, instance);
+                out.interfaces.push(*generic);
             }
         }
         crate::lang_bases::extend(program, modules, &bases);
-        Self(out)
+        out
     }
 
     /// The static members of the class that `expr`, a global that nothing in the module of `file` declares, names.
     pub(crate) fn statics_of(&self, program: &Program, file: usize, expr: &Expr) -> Option<Vec<Property>> {
         let Expr::Ident(name) = expr else { return None };
-        let (_, value, _) = self.0.get(&*name.sym).filter(|_| program.symbol_of(file, name).is_none())?;
+        let (_, value, _) = self.by_name.get(&*name.sym).filter(|_| program.symbol_of(file, name).is_none())?;
         program.classes.iter().find(|class| class.value == *value).map(|class| class.statics.clone())
     }
 
     /// Makes `name`, a global that nothing in the module of `file` declares, the class with that name, and gives the
     /// file of the class.
     pub(crate) fn read(&self, program: &mut Program, file: usize, name: &Ident) -> Option<usize> {
-        let (symbol, ty, class_file) = *self.0.get(&*name.sym)?;
+        let (symbol, ty, class_file) = *self.by_name.get(&*name.sym)?;
         program.set_reference(file, name, (symbol, ty));
         Some(class_file)
     }
+
+    /// `new Uint8Array(source)`, when `source` has a length and is not iterable, as a call of the static method that
+    /// reads it.
+    pub(crate) fn of_length(&self, program: &mut Program, file: usize, new: &NewExpr) -> Option<CallExpr> {
+        let args = new.args.clone()?;
+        if !self.is_typed_array(program, file, &new.callee) || !takes_length(program, file, &args) {
+            return None;
+        }
+        let prop = MemberProp::Ident(IdentName { sym: FROM_LIKE.into(), span: new.callee.span() });
+        // No other node has this place, which the types go by.
+        let span = Span { lo: new.span.lo, hi: BytePos(new.span.hi.0 - 1) };
+        let member = MemberExpr { span, obj: new.callee.clone(), prop };
+        self.call(program, file, (&member, new.span));
+        let callee = Callee::Expr(Box::new(Expr::Member(member)));
+        Some(CallExpr { span: new.span, ctxt: new.ctxt, callee, args, type_args: None })
+    }
+
+    /// Makes `callee`, the `from` of a class of typed arrays, the one for what `args` gives it.
+    pub(crate) fn choose_from(&self, program: &mut Program, file: usize, (callee, args): (&mut Expr, &[ExprOrSpread])) {
+        let Expr::Member(member) = callee else { return };
+        let MemberProp::Ident(name) = &mut member.prop else { return };
+        if &*name.sym == FROM && self.is_typed_array(program, file, &member.obj) && takes_length(program, file, args) {
+            name.sym = FROM_LIKE.into();
+        }
+    }
+
+    fn is_typed_array(&self, program: &Program, file: usize, class: &Expr) -> bool {
+        let Expr::Ident(name) = class else { return false };
+        let is_it = |(_, class, module): &(&str, &str, &str)| *module == TYPED_ARRAYS && *class == &*name.sym;
+        self.by_name.contains_key(&*name.sym) && CLASSES.iter().any(is_it) && program.symbol_of(file, name).is_none()
+    }
+
+    /// Gives the call at `span` of `member`, a member of one of the classes, the type of the method of the class and its
+    /// type arguments: those of the interface may have other type parameters, and more than one signature.
+    pub(crate) fn call(&self, program: &mut Program, file: usize, (member, span): (&MemberExpr, Span)) {
+        let Some(method) = self.method(program, file, member) else { return };
+        let Type::Object { calls, .. } = program.types.get(method) else { return };
+        let [signature] = calls.as_slice() else { return };
+        let params = signature.type_params.clone();
+        let given = program.type_arguments_at(file, span).map(|given| given.arguments.clone());
+        let given = given.filter(|given| given.len() == params.len());
+        let arguments = given.unwrap_or_else(|| {
+            let default = |param: &u32| program.types.type_default(*param).unwrap_or(well_known::UNKNOWN);
+            params.iter().map(default).collect()
+        });
+        program.set_type(file, &Expr::Member(member.clone()), method);
+        program.set_arguments(file, span, arguments);
+    }
+
+    /// The type of the method that `member` names, when what it is read of is one of the classes or an object of one.
+    fn method(&self, program: &mut Program, file: usize, member: &MemberExpr) -> Option<TypeId> {
+        let MemberProp::Ident(name) = &member.prop else { return None };
+        let is_it = |property: &&Property| property.name == *name.sym;
+        if let Expr::Ident(object) = &*member.obj
+            && let Some((_, value, class_file)) = self.by_name.get(&*object.sym)
+            && program.symbol_of(file, object).is_none()
+        {
+            let class = program.classes.iter().find(|class| class.file == *class_file && class.value == *value)?;
+            return class.statics.iter().find(is_it).map(|property| property.ty);
+        }
+        let object = program.type_of(file, &member.obj)?;
+        let object = program.types.without_undefined(object);
+        let Type::Instance { generic, .. } = program.types.get(object) else { return None };
+        if !self.interfaces.contains(generic) {
+            return None;
+        }
+        let object = program.types.expand(object);
+        let Type::Object { properties, .. } = program.types.get(object) else { return None };
+        properties.iter().find(is_it).map(|property| property.ty)
+    }
+}
+
+/// Whether the first of `args` has a length and is not iterable.
+fn takes_length(program: &mut Program, file: usize, args: &[ExprOrSpread]) -> bool {
+    args.first().is_some_and(|first| first.spread.is_none() && has_length_alone(program, file, &first.expr))
 }
 
 impl crate::intern::Interner {
@@ -91,6 +236,7 @@ impl crate::intern::Interner {
             );
             self.intern(Type::Instance { generic: class, args })
         });
+        self.close_body(interface);
         self.set_generic_body(interface, body);
         self.close_opened(interface);
     }

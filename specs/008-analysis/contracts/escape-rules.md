@@ -19,7 +19,8 @@ is made once, and only variables and arguments hold it: a value that an object, 
 that is thrown, is in the arena, because the IR has no store of a pointer to a frame (009). An `async` function and a
 generator keep no value in the frame, since theirs live in their state. The state of an `async` function lives as long as
 its task and its promise as long as what holds the result of the call, so a promise that escapes does not take the state
-with it. The rest of the values that do not outlive the
+with it. The state holds the arguments. When nothing waits for the task of one call, the
+arguments of every call of the function are in the heap. The rest of the values that do not outlive the
 request are in the arena.
 
 A request starts at the `fetch` of the default export of an entry module and at the exports the router names (040).

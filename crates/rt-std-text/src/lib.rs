@@ -3,6 +3,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod dfa;
 pub mod format;
 pub mod html;
+pub mod regex;
+pub mod template;
 pub mod unicode;

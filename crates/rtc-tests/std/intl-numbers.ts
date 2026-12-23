@@ -28,7 +28,7 @@ export function run(): string {
   try {
     new Intl.NumberFormat("es_ES");
   } catch (error) {
-    out.push(error instanceof RangeError ? error.message : "other");
+    out.push(error instanceof RangeError ? error.message.slice(0, 36) : "other");
   }
   try {
     new Intl.NumberFormat("es", { maximumFractionDigits: 101 });

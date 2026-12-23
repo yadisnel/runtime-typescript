@@ -5,15 +5,15 @@
 //! error type, which relates to everything.
 
 use rtc_swc::ast::{
-    TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType,
-    TsMappedType, TsTplLitType, TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
+    TruePlusMinus, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType, TsTplLitType, TsType,
+    TsTypeOperatorOp, TsTypeQuery, TsTypeQueryExpr,
 };
 use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, Settling};
 use crate::indexed_types::INDEXED;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
-use crate::mapped_types::MAPPED;
+use crate::waiting_places::waits_at_place;
 
 /// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
 pub(crate) const KEYOF: &str = "keyof";
@@ -73,6 +73,10 @@ impl Checker {
                 let args = args.into_iter().map(|a| self.settle_at(a, next)).collect();
                 self.types.intern(Type::Instance { generic, args })
             }
+            Type::Template { texts, parts } => {
+                let parts: Vec<TypeId> = parts.into_iter().map(|part| self.settle_at(part, next)).collect();
+                self.types.text_template(&texts, &parts).unwrap_or(well_known::STRING)
+            }
             Type::Array { element, readonly } => {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
@@ -99,10 +103,8 @@ impl Checker {
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
     /// worked out; the utility itself when that still names type parameters.
     pub(crate) fn apparent_utility(&mut self, ty: TypeId) -> TypeId {
-        if let Type::Utility { name, args } = self.types.get(ty).clone()
-            && name.starts_with(MAPPED)
-        {
-            return self.apparent_mapped(&name, &args);
+        if self.types.bounds(ty).is_some() {
+            return self.read_as(ty);
         }
         let map: Vec<(u32, TypeId)> = self
             .types
@@ -121,15 +123,45 @@ impl Checker {
             (INDEXED, [object, index]) => return Some(self.indexed_type(*object, *index)),
             (KEYOF, [object]) => return Some(self.keyof(*object)),
             (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
-            _ if name.starts_with(MAPPED) => return Some(self.mapped_type(name, args)),
+            _ if waits_at_place(name) => return Some(self.read_again(name, args)),
             _ => {}
         }
         if args.contains(&well_known::ERROR) {
             return Some(well_known::ERROR);
         }
+        if let ("Pick", [object, keys]) = (name, args)
+            && self.types.mentions_param(*object)
+            && let Some(picked) = self.picked(*object, *keys)
+        {
+            return Some(picked);
+        }
         args.iter()
             .any(|a| self.types.mentions_param(*a))
             .then(|| self.types.intern(Type::Utility { name: name.to_owned(), args: args.to_vec() }))
+    }
+
+    /// `Pick<object, keys>` over keys that are all known: each with `object[key]`, which may wait for a type parameter.
+    /// None for other keys, and when nothing is known of one of the properties.
+    fn picked(&mut self, object: TypeId, keys: TypeId) -> Option<TypeId> {
+        let names = self.types.literal_names(keys);
+        if names.len() < self.types.members(keys).len() {
+            return None;
+        }
+        let known = self.constraint_of(object);
+        let declared = self.types.declared_properties(known);
+        let mut properties = Vec::new();
+        for name in names {
+            let key = self.types.intern(Type::StringLiteral(name.clone()));
+            let ty = self.indexed_type(object, key);
+            if ty == well_known::ERROR {
+                return None;
+            }
+            let own = declared.iter().find(|property| property.name == name);
+            let mut picked = Property::new(&name, ty);
+            (picked.optional, picked.readonly) = own.map_or((false, false), |own| (own.optional, own.readonly));
+            properties.push(picked);
+        }
+        Some(self.types.object(properties, Vec::new()))
     }
 
     /// A utility type of the library with its arguments.
@@ -220,6 +252,18 @@ impl Checker {
                 return self.keyof(args[0]);
             }
             _ => {}
+        }
+        if let Some(template) = self.types.template(expanded) {
+            let (keys, key) = (template.keys, template.key);
+            let Some(name) = template.name else { return keys };
+            let names = self.types.substitute(name, &[(key, keys)]);
+            return self.settle(names);
+        }
+        if let Type::Intersection(parts) = self.types.get(expanded).clone()
+            && self.types.waits(expanded)
+        {
+            let keys: Vec<TypeId> = parts.into_iter().map(|part| self.keyof(part)).collect();
+            return self.types.union(&keys);
         }
         if self.types.waits(expanded) {
             return self.deferred_keys(ty);
@@ -334,155 +378,7 @@ impl Checker {
         self.indexed_type(object, index)
     }
 
-    /// `{ [K in U]: X }`: an object with a property for each literal of `U`, `X` read with `K` that literal; over
-    /// `keyof T` it keeps the modifiers of `T`'s properties, which `?`, `-?`, `readonly` and `-readonly` change.
-    pub(crate) fn mapped(&mut self, mapped: &TsMappedType) -> TypeId {
-        let Some(constraint) = &mapped.type_param.constraint else { return well_known::ERROR };
-        if mapped.name_type.is_some() {
-            return well_known::ERROR;
-        }
-        let source = match constraint.as_ref() {
-            TsType::TsTypeOperator(op) if op.op == TsTypeOperatorOp::KeyOf => {
-                let source = self.resolve(&op.type_ann);
-                Some(self.types.expand(source))
-            }
-            _ => None,
-        };
-        if let Some(ty) = source.and_then(|source| self.mapped_over_keys(mapped, source)) {
-            return ty;
-        }
-        let keys = self.resolve(constraint);
-        if let Type::Param(_) = self.types.get(keys) {
-            return self.mapped_over_parameter(mapped, keys);
-        }
-        if keys == well_known::ERROR || self.types.mentions_param(keys) {
-            self.check_mapped_template(mapped, keys);
-            return well_known::ERROR;
-        }
-        let mut properties = Vec::new();
-        for key in self.types.members(keys) {
-            let Some(name) = self.literal_name(key) else { continue };
-            let original = source.and_then(|s| match self.types.get(s) {
-                Type::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
-                _ => None,
-            });
-            self.push_scope();
-            self.declare_type(&mapped.type_param.name.sym, key);
-            let ty = mapped.type_ann.as_deref().map_or(well_known::ERROR, |t| self.resolve(t));
-            self.pop_scope();
-            let optional = modifier(mapped.optional, original.as_ref().is_some_and(|p| p.optional));
-            let readonly = modifier(mapped.readonly, original.as_ref().is_some_and(|p| p.readonly));
-            properties.push(Property { optional, readonly, ..Property::new(name, ty) });
-        }
-        let object = self.types.object(properties, Vec::new());
-        self.declared.mapped_objects.insert(object);
-        object
-    }
-
-    /// `{ [P in K]: V }` over a type parameter `K` is `Record<K, V>` when `V` does not name `P`.
-    fn mapped_over_parameter(&mut self, mapped: &TsMappedType, keys: TypeId) -> TypeId {
-        let Some(value) = mapped.type_ann.as_deref().filter(|_| mapped.optional.is_none() && mapped.readonly.is_none())
-        else {
-            return well_known::ERROR;
-        };
-        let key = self.type_param_id(&mapped.type_param);
-        self.types.set_constraint(key, keys);
-        let named = self.types.intern(Type::Param(key));
-        self.push_scope();
-        self.declare_type(&mapped.type_param.name.sym, named);
-        let value = self.resolve(value);
-        self.pop_scope();
-        if self.types.mentions_any(value, &[key]) { well_known::ERROR } else { self.utility("Record", &[keys, value]) }
-    }
-
-    /// `A extends B ? X : Y` over concrete types.
-    pub(crate) fn conditional_type(&mut self, conditional: &TsConditionalType) -> TypeId {
-        // A bare type parameter of the alias distributes the condition over the members of a union.
-        if let TsType::TsTypeRef(reference) = conditional.check_type.as_ref()
-            && let TsEntityName::Ident(name) = &reference.type_name
-            && reference.type_params.is_none()
-            && self.deferred_params.last().is_some_and(|names| names.iter().any(|n| *n == *name.sym))
-        {
-            let bound = self.resolve(&conditional.check_type);
-            if matches!(self.types.get(bound), Type::Union(_)) {
-                let mut results = Vec::new();
-                for member in self.types.members(bound) {
-                    self.push_scope();
-                    self.declare_type(&name.sym, member);
-                    results.push(self.conditional_once(conditional));
-                    self.pop_scope();
-                }
-                return self.types.union(&results);
-            }
-        }
-        self.conditional_once(conditional)
-    }
-
-    fn conditional_once(&mut self, conditional: &TsConditionalType) -> TypeId {
-        let inferred = infer_params(&conditional.extends_type);
-        if !inferred.is_empty() {
-            return self.conditional_with_infer(conditional, &inferred);
-        }
-        let check = self.resolve(&conditional.check_type);
-        let extends = self.resolve(&conditional.extends_type);
-        if self.types.mentions_param(check) || self.types.mentions_param(extends) || check == well_known::ERROR {
-            return well_known::ERROR;
-        }
-        if self.assignable(check, extends) {
-            self.resolve(&conditional.true_type)
-        } else {
-            self.resolve(&conditional.false_type)
-        }
-    }
-
-    /// A conditional type whose `extends` side declares type parameters with `infer`: they are inferred from the
-    /// checked type, keeping its literals; one nothing infers is its constraint, or `unknown`. The true branch sees
-    /// them as what was inferred.
-    fn conditional_with_infer(&mut self, conditional: &TsConditionalType, inferred: &[TsTypeParam]) -> TypeId {
-        let check = self.resolve(&conditional.check_type);
-        if self.types.mentions_param(check) || check == well_known::ERROR {
-            return well_known::ERROR;
-        }
-        self.push_scope();
-        let ids: Vec<u32> = inferred.iter().map(|param| self.type_param_id(param)).collect();
-        for (param, id) in inferred.iter().zip(&ids) {
-            self.type_params[*id as usize].is_const = true;
-            let ty = self.types.intern(Type::Param(*id));
-            self.declare_type(&param.name.sym, ty);
-        }
-        for (param, id) in inferred.iter().zip(&ids) {
-            if let Some(constraint) = &param.constraint {
-                let constraint = self.resolve(constraint);
-                self.types.set_constraint(*id, constraint);
-            }
-        }
-        let extends = self.resolve(&conditional.extends_type);
-        self.pop_scope();
-        let mut map = Vec::new();
-        self.infer(extends, check, &ids, &mut map);
-        for id in &ids {
-            if map.iter().all(|(p, _)| p != id) {
-                map.push((*id, self.types.constraint(*id).unwrap_or(well_known::UNKNOWN)));
-            }
-        }
-        let extends = self.types.substitute(extends, &map);
-        if self.types.mentions_param(extends) {
-            return well_known::ERROR;
-        }
-        if !self.assignable(check, extends) {
-            return self.resolve(&conditional.false_type);
-        }
-        self.push_scope();
-        for (param, (_, ty)) in inferred.iter().zip(&map) {
-            self.declare_type(&param.name.sym, *ty);
-        }
-        let result = self.resolve(&conditional.true_type);
-        self.pop_scope();
-        result
-    }
-
-    /// A template literal type: the union of the string literals its holes' literals make; `string` when a hole is
-    /// not a literal, the error type when a hole is an error.
+    /// A template literal type: the texts its holes make, the error type when a hole is an error.
     pub(crate) fn template_type(&mut self, template: &TsTplLitType) -> TypeId {
         let holes: Vec<TypeId> = template.types.iter().map(|ty| self.resolve(ty)).collect();
         let quasis: Vec<String> = template
@@ -493,25 +389,14 @@ impl Checker {
         for (part, hole) in template.types.iter().zip(&holes) {
             self.check_text(part, *hole);
         }
-        // Every text the holes' literals can make, one string literal each; a hole that is not a literal makes a
-        // string rt does not describe further.
-        let mut texts = vec![quasis.first().cloned().unwrap_or_default()];
-        for (hole, quasi) in holes.iter().zip(quasis.iter().skip(1)) {
-            if *hole == well_known::ERROR {
-                return well_known::ERROR;
-            }
-            let Some(parts) = self.literal_texts(*hole) else { return well_known::STRING };
-            if texts.len() * parts.len() > MAX_TEMPLATE_TEXTS {
-                let message = "Expression produces a union type that is too complex to represent.".to_owned();
-                self.report_official(2590, template.span, message);
-                return well_known::ERROR;
-            }
-            texts =
-                texts.iter().flat_map(|text| parts.iter().map(move |part| format!("{text}{part}{quasi}"))).collect();
+        if holes.contains(&well_known::ERROR) {
+            return well_known::ERROR;
         }
-        let literals: Vec<TypeId> =
-            texts.into_iter().map(|text| self.types.intern(Type::StringLiteral(text))).collect();
-        self.types.union(&literals)
+        self.types.text_template(&quasis, &holes).unwrap_or_else(|| {
+            let message = "Expression produces a union type that is too complex to represent.".to_owned();
+            self.report_official(2590, template.span, message);
+            well_known::ERROR
+        })
     }
 
     /// TS2322 at a part of a template type that has no text: an object, a symbol, `unknown`.
@@ -537,25 +422,7 @@ impl Checker {
         let at = part.span();
         self.report_numbered(crate::codes::NOT_ASSIGNABLE, 2322, at, message);
     }
-
-    /// The texts of a literal type or a union of them, as a template literal type writes them; `None` when a member
-    /// is not a literal.
-    fn literal_texts(&self, ty: TypeId) -> Option<Vec<String>> {
-        let mut texts = Vec::new();
-        for member in self.types.members(ty) {
-            match self.types.get(member) {
-                Type::Boolean => texts.extend(["false".to_owned(), "true".to_owned()]),
-                Type::Undefined => texts.push("undefined".to_owned()),
-                Type::Null => texts.push("null".to_owned()),
-                _ => texts.push(self.types.literal_text(member)?),
-            }
-        }
-        Some(texts)
-    }
 }
-
-/// The most string literals a template literal type is expanded to; past it, the type is too complex (TS2590).
-const MAX_TEMPLATE_TEXTS: usize = 100_000;
 
 /// A modifier of a mapped type applied to what the property had: `?` and `+?` set it, `-?` clears it.
 pub(crate) fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
@@ -587,23 +454,6 @@ pub(crate) fn uses_operators(ty: &TsType) -> bool {
         }
     }
     let mut finder = Finder(false);
-    crate::walk::Visit::ts_type(&mut finder, ty);
-    finder.0
-}
-
-/// The type parameters an `extends` side declares with `infer`, outside nested conditional types.
-fn infer_params(ty: &TsType) -> Vec<TsTypeParam> {
-    struct Finder(Vec<TsTypeParam>);
-    impl<'a> crate::walk::Visit<'a> for Finder {
-        fn ts_type(&mut self, ty: &'a TsType) {
-            match ty {
-                TsType::TsInferType(infer) => self.0.push(infer.type_param.clone()),
-                TsType::TsConditionalType(_) => {}
-                _ => crate::walk::walk_type(self, ty),
-            }
-        }
-    }
-    let mut finder = Finder(Vec::new());
     crate::walk::Visit::ts_type(&mut finder, ty);
     finder.0
 }

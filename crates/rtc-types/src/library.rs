@@ -182,6 +182,16 @@ impl Checker {
         library.pop().unwrap_or_default()
     }
 
+    /// Runs `work` among the names of a file of the library, `file`, alone.
+    pub(crate) fn in_library<T>(&mut self, file: usize, work: impl FnOnce(&mut Self) -> T) -> T {
+        let scopes = std::mem::replace(&mut self.scopes, vec![Scope::default()]);
+        let outer = std::mem::replace(&mut self.file, file);
+        let done = work(self);
+        self.file = outer;
+        self.scopes = scopes;
+        done
+    }
+
     /// The type the library declares under `name`: an error class, or an instance of its own for a type without
     /// parameters, whose members are read when they are needed.
     pub(crate) fn library_type(&mut self, name: &str) -> Option<TypeId> {

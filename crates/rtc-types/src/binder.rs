@@ -60,6 +60,8 @@ pub(crate) struct DeclaredState {
     pub composed: Vec<u32>,
     /// The type parameters of the call being read whose type a parameter of a function given to it took already.
     pub fixed: Vec<(u32, TypeId)>,
+    /// The type parameters of the call being read that only a mapped type has told of.
+    pub told_by_mapped: Vec<u32>,
     /// The types the last generic signature gave its type parameters.
     pub last_inferred: Vec<(u32, TypeId)>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
@@ -143,6 +145,8 @@ pub(crate) struct DeclaredState {
     pub type_only_exports: HashSet<usize>,
     /// The object types mapped types gave.
     pub mapped_objects: HashSet<TypeId>,
+    /// The conditional and the mapped types that wait for a type parameter.
+    pub places: crate::waiting_places::Places,
     /// The classes with a member whose computed name is not one known name: what its instances have is not all known.
     pub open_classes: HashSet<u32>,
     /// The classes the globals of the library make as bases, by name.
@@ -155,6 +159,8 @@ pub(crate) struct DeclaredState {
     pub inferred_pairs: HashSet<(TypeId, TypeId)>,
     /// How many object types inference is inside of.
     pub inference_depth: usize,
+    /// What inference into the `infer` of a conditional type has found so far.
+    pub found: crate::conditional_types::Found,
     /// The union an object literal is checked against by its one object type: the context of its functions.
     pub union_context: Option<TypeId>,
     /// The type parameter that stands for `this` in each class and interface, by its generic.
@@ -223,12 +229,12 @@ pub(crate) struct DeclaredState {
     pub late_symbols: Vec<std::ops::Range<usize>>,
     /// The types of the bodies that give functions which call them again.
     pub recursive_returns: crate::recursive_returns::RecursiveReturns,
-    /// The types of the object literals that took from those beside them the properties they do not have.
-    pub joined_literals: HashSet<TypeId>,
     /// The aliases without type parameters that name themselves inside another type, by file and place.
     pub recursive_aliases: HashSet<(usize, BytePos)>,
     /// The scopes open where that declaration is written: what is declared inside it is read in its order.
     pub late_depth: usize,
+    /// The symbols that the modules of the cycle being hoisted declare, which every round declares again.
+    pub cycle_symbols: Option<crate::module_cycles::CycleSymbols>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -299,6 +305,10 @@ impl Scope {
     pub fn type_names(&self) -> Vec<&str> {
         self.types.keys().map(String::as_str).collect()
     }
+    /// Whether it declares the type `name`, and none of the outer scopes' counts.
+    pub(crate) fn declares_type(&self, name: &str) -> bool {
+        self.types.contains_key(name)
+    }
 
     /// The type parameters of the type `name` the scope declares, when it has them or is read again at each use.
     pub fn generic(&self, name: &str) -> Option<Generic> {
@@ -313,6 +323,7 @@ pub(crate) struct DeferredAlias {
     pub params: Option<rtc_swc::ast::TsTypeParamDecl>,
     pub body: TsType,
     pub module: usize,
+    pub name: String,
 }
 
 /// How a generic type takes its type arguments.
@@ -666,7 +677,6 @@ impl Checker {
     /// Declares a value in the innermost scope; a second declaration of a name in the same scope is
     /// `type::duplicate`, reported at both names (TS2451).
     pub fn declare(&mut self, name: &str, ty: TypeId, kind: SymbolKind, decl: Span) -> usize {
-        let index = self.symbols.len();
         let reached = matches!(kind, SymbolKind::Function | SymbolKind::Parameter);
         let assigned = reached;
         let (file, depth) = (self.file, self.scopes.len());
@@ -675,7 +685,7 @@ impl Checker {
             self.scopes.last_mut().expect("a scope").values.insert(name.to_owned(), reserved);
             return reserved;
         }
-        self.symbols.push(Symbol {
+        let index = self.place_symbol(Symbol {
             ty,
             kind,
             decl,
@@ -819,7 +829,7 @@ impl Checker {
 
     /// Records an alias to read again at each use.
     pub fn declare_deferred(&mut self, name: &str, params: Option<rtc_swc::ast::TsTypeParamDecl>, body: TsType) {
-        let alias = DeferredAlias { params, body, module: self.file };
+        let alias = DeferredAlias { params, body, module: self.file, name: name.to_owned() };
         self.scopes.last_mut().expect("a scope").deferred.insert(name.to_owned(), alias);
     }
 
@@ -1039,15 +1049,47 @@ impl Checker {
         if let Some(done) = self.deferred_reads_done.get(&key) {
             return *done;
         }
-        // A read of the same alias with the same arguments inside itself is a cycle: the error type stops it.
-        self.deferred_reads_done.insert(key.clone(), well_known::ERROR);
+        // A read of the same alias with the same arguments inside itself is a reference to what this one gives.
+        let (reference, generic) = self.reference_to_alias(alias, args);
+        self.deferred_reads_done.insert(key.clone(), reference);
         let ty = if alias.module == self.file {
             self.read_deferred(alias.params.as_ref(), &alias.body, args, at)
         } else {
             self.read_abroad(alias, args, at)
         };
+        let ty = self.without_reference(alias, ty, reference, at);
+        self.types.set_generic_body(generic, ty);
         self.deferred_reads_done.insert(key, ty);
         ty
+    }
+
+    /// The type that stands for `alias` with the arguments `args` while it is read, and the generic that opens it.
+    fn reference_to_alias(&mut self, alias: &DeferredAlias, args: &[TypeId]) -> (TypeId, u32) {
+        let mut params: Vec<u32> = args.iter().flat_map(|ty| self.types.every_param(*ty)).collect();
+        params.sort_unstable();
+        params.dedup();
+        let own = params.iter().map(|param| self.types.intern(Type::Param(*param))).collect();
+        let shown: Vec<String> = args.iter().map(|ty| self.types.display(*ty)).collect();
+        let shown = if shown.is_empty() { String::new() } else { format!("<{}>", shown.join(", ")) };
+        let whole = format!("{}{shown}", alias.name);
+        let generic = self.types.new_generic(if params.is_empty() { &whole } else { &alias.name }, params);
+        let reference = self.types.intern(Type::Instance { generic, args: own });
+        self.types.set_name(reference, &whole);
+        (reference, generic)
+    }
+
+    /// `ty`, what an alias read at `at` gives, without `reference`, itself. One that is nothing else has no end (TS2589).
+    fn without_reference(&mut self, alias: &DeferredAlias, ty: TypeId, reference: TypeId, at: Span) -> TypeId {
+        if ty == reference {
+            // One without type parameters is TS2456, which `alias_cycles.rs` reports.
+            if alias.params.is_none() {
+                return well_known::ERROR;
+            }
+            let message = "Type instantiation is excessively deep and possibly infinite.".to_owned();
+            self.report_official(2589, at, message);
+            return well_known::ERROR;
+        }
+        self.without(ty, &[reference])
     }
 
     /// An alias of another module, read among that module's names; its own errors are reported there.
@@ -1299,19 +1341,6 @@ impl Checker {
         (properties, calls)
     }
 
-    /// An index signature, kept as a member no program can name.
-    fn index_signature(&mut self, index: &rtc_swc::ast::TsIndexSignature) -> Option<Property> {
-        let Some(TsFnParam::Ident(binding)) = index.params.first() else { return None };
-        let key = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
-        let ty = index.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
-        let name = match key {
-            well_known::NUMBER => crate::intern::NUMBER_INDEX_KEY,
-            well_known::STRING => crate::intern::STRING_INDEX_KEY,
-            _ => return None,
-        };
-        Some(Property { readonly: index.readonly, ..Property::new(name, ty) })
-    }
-
     /// A call (TS7020) or construct (TS7013) signature without a return type returns `any` implicitly.
     fn check_signature_return(&mut self, missing: bool, kind: &str, at: Span) {
         if missing {
@@ -1337,12 +1366,7 @@ impl Checker {
             properties.push(Property { optional, ..Property::new(name, ty) });
             return;
         };
-        if let (Type::Object { properties: own, calls: first }, Type::Object { calls: more, .. }) =
-            (self.types.get(properties[at].ty).clone(), self.types.get(ty).clone())
-        {
-            let calls = first.into_iter().chain(more).collect();
-            properties[at].ty = self.types.intern(Type::Object { properties: own, calls });
-        }
+        properties[at].ty = self.types.with_call(properties[at].ty, ty);
     }
 
     /// The name of a signature's key as messages write it, with where it starts: a name, a string, a number, or a

@@ -2,6 +2,7 @@
 
 use crate::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Op, Overflow, Region, UnaryOp, Value};
 use crate::parser::{Parsed, Parser};
+use crate::text::unhex;
 use crate::types::Type;
 
 impl Parser {
@@ -128,6 +129,7 @@ impl Parser {
         Ok(Some(match head {
             "strconst" => Op::Strconst(self.string()?),
             "bigconst" => Op::Bigconst(self.digits()?),
+            "bytesconst" => Op::Bytesconst(self.bytes()?),
             "null" => Op::Null,
             "undefined" => Op::Undefined,
             "load_field" => Op::LoadField { object: self.value()?, field: self.tail_index()? },
@@ -152,6 +154,12 @@ impl Parser {
         }))
     }
 
+    /// The hexadecimal digits of some bytes, between quotes.
+    fn bytes(&mut self) -> Parsed<Vec<u8>> {
+        let digits = self.string()?;
+        unhex(digits.as_bytes()).map_or_else(|| self.error("the digits of the bytes are wrong".to_owned()), Ok)
+    }
+
     /// The decimal digits of a `bigint`.
     fn digits(&mut self) -> Parsed<String> {
         let word = self.word()?;
@@ -173,10 +181,11 @@ impl Parser {
                 self.comma()?;
                 Op::PromiseWait { promise, state, resume: self.symbol()? }
             }
+            "promise_own" => Op::PromiseOwn,
             "promise_of" => {
                 let promise = self.value()?;
-                self.comma()?;
-                Op::PromiseOf { promise, value: self.name()? }
+                let value = if self.eat_punct(',') { Some(self.name()?) } else { None };
+                Op::PromiseOf { promise, value }
             }
             "array_of" => {
                 let object = self.value()?;

@@ -298,8 +298,29 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("function fail(): never {\n  throw 404;\n}\nexport { fail };\n", "strict::throw-non-error", 2, 3),
     ("export const anything: {} = 1;\n", "strict::opaque-type", 1, 24),
     ("export const box: Object = 1;\n", "strict::opaque-type", 1, 19),
+    ("interface Row extends Array<string> {\n  a?: 1;\n}\nexport type { Row };\n", "strict::array-property", 1, 11),
+    (
+        "interface Row extends ReadonlyArray<string> {}\ninterface A extends Row {\n  a(): void;\n}\nexport type { A };\n",
+        "strict::array-property",
+        2,
+        11,
+    ),
+    (
+        "interface A {\n  a: 1;\n}\ninterface Row<T> extends A, Array<T> {}\nexport type { Row };\n",
+        "strict::array-property",
+        4,
+        11,
+    ),
+    ("export default interface Row extends Array<string> {\n  a: 1;\n}\n", "strict::array-property", 1, 26),
+    ("interface Row<T> extends Array<T> {}\nexport type { Row };\n", "", 0, 0),
     ("export const map: { [k: string]: number } = {};\n", "strict::index-signature", 1, 21),
     ("export interface Table {\n  [k: string]: number;\n}\n", "strict::index-signature", 2, 3),
+    ("type K = string;\nexport const map: Record<K, number> = {};\n", "strict::index-signature", 2, 19),
+    ("export const map: Record<`a${string}`, number> = {};\n", "strict::index-signature", 1, 19),
+    ("export const map: { [K in string]: number } = {};\n", "strict::index-signature", 1, 19),
+    ("export const map: { [K in \"a\"]: number } = { a: 1 };\n", "", 0, 0),
+    ("export const map = { a: 1 } satisfies { [K in string]: number };\n", "", 0, 0),
+    ("export class Table {\n  readonly [k: string]: number;\n}\n", "strict::index-signature", 2, 3),
     ("import fs = require(\"fs\");\nexport { fs };\n", "strict::require", 1, 1),
     ("const value = 1;\nexport = value;\n", "strict::require", 2, 1),
     (
@@ -435,4 +456,15 @@ fn each_form_of_a_rule_reports_where_its_construct_is() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn the_typed_arrays_of_std_may_have_elements() {
+    let text = rtc_types::text_of("rt:lang/typed_array.ts");
+    let signatures = |text: &str| {
+        let found = diagnostics(&[("../lang/typed_array.ts".to_owned(), text.to_owned())]);
+        found.iter().filter(|d| d.0 == "strict::index-signature").count()
+    };
+    assert_eq!(signatures(text), 0);
+    assert_eq!(signatures(&text.replacen("Kind extends", "Kind  extends", 1)), 1);
 }

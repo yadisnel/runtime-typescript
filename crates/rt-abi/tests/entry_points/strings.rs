@@ -286,6 +286,37 @@ fn texts_that_cannot_be_made_are_errors() {
     assert!(request.as_mut().poll(&mut context).is_ready());
 }
 
+/// 004 FR-016: what a loop builds is a string up to 127 bytes and an append buffer from 128 on.
+#[test]
+fn what_a_loop_builds_goes_to_a_buffer_when_it_is_long() {
+    let _core = Core::start();
+    let _arena = Arena::enter();
+    // SAFETY: live strings of this core, and what the function gave of them.
+    unsafe {
+        for (to, region) in [(HEAP, Region::Heap), (ARENA, Region::Arena)] {
+            for (length, expected) in [(126, kind::STRING), (127, kind::ARRAY), (128, kind::ARRAY)] {
+                let start = "a".repeat(length);
+                let held = rt_string_build(string(&start), string("b"), to);
+                assert_eq!((header(live(held)).type_id(), region_of(held)), (expected, region), "{length}");
+                assert_eq!(text(rt_string_built(held, to)), format!("{start}b"));
+                let more = rt_string_build(held, string("\u{E9}"), to);
+                assert_eq!(more == held, expected == kind::ARRAY, "a buffer stays the same one");
+                let whole = rt_string_built(more, to);
+                assert_eq!((text(whole), region_of(whole)), (format!("{start}b\u{E9}"), region));
+                assert_eq!(rt_string_length(whole), i64::try_from(length + 2).expect("a length"));
+            }
+        }
+        // Nothing appended, and the two halves of a pair on both sides of the change.
+        let short = string("kept");
+        assert_eq!(rt_string_built(short, HEAP), short);
+        let lead = rt_string_slice(string("\u{1F600}"), 0, 1, HEAP);
+        let trail = rt_string_slice(string("\u{1F600}"), 1, 2, HEAP);
+        let start = "a".repeat(124);
+        let held = rt_string_build(rt_string_build(string(&start), lead, HEAP), trail, HEAP);
+        assert_eq!(text(rt_string_built(held, HEAP)), format!("{start}\u{1F600}"));
+    }
+}
+
 /// 019 FR-004: the tables of Unicode are behind the entry points, which throw what the members throw.
 #[test]
 fn the_members_with_tables_give_their_text_or_throw() {

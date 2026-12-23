@@ -71,7 +71,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `value` as the `kept` it was before it was shown as another type; throws when it is none.
-    fn fitted_back(&mut self, value: Value, kept: &Type, span: Span) -> Lower<Value> {
+    pub fn fitted_back(&mut self, value: Value, kept: &Type, span: Span) -> Lower<Value> {
         let from = self.ty(value);
         if let Type::Union(_) = from {
             return self.per_member(value, kept, |f, inner, _| f.member_back(inner, kept, span).map(Some));
@@ -90,12 +90,15 @@ impl FunctionCx<'_, '_> {
             let whole = self.seen_through(value);
             return self.fitted_back(whole, kept, span);
         }
+        if matches!(from, Type::Closure(_)) && self.cx.fits(&from, kept) {
+            return self.convert(value, kept, span);
+        }
         let (join, out) = self.join(kept.clone());
         if matches!(from, Type::Ptr | Type::Array(_)) {
             let object = self.cast(value, &Type::Ptr);
-            for list in members.iter().filter(|ty| self.cx.is_list(ty)).cloned().collect::<Vec<_>>() {
+            for list in &members {
                 let (same, next) = (self.body.block(), self.body.block());
-                let is_same = match &list {
+                let is_same = match list {
                     Type::Struct(shape) => Op::InstanceOf { value: object, shape: *shape },
                     Type::Array(element) => Op::ArrayOf { object, element: self.cx.identity(element) },
                     _ => continue,
@@ -103,7 +106,7 @@ impl FunctionCx<'_, '_> {
                 let is_same = self.body.emit(is_same, Type::I1);
                 self.body.branch(is_same, same, next);
                 self.body.go_to(same);
-                let held = self.cast(object, &list);
+                let held = self.cast(object, list);
                 let held = self.convert(held, kept, span)?;
                 self.body.jump_with(join, held);
                 self.body.go_to(next);

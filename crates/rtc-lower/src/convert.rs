@@ -41,7 +41,7 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.converted_number(value, target, span)? {
             return Ok(value);
         }
-        if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
+        if self.cx.takes_any_object(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
             let value = self.held_by_unknown(value, span)?;
             return self.convert(value, target, span);
         }
@@ -65,20 +65,29 @@ impl FunctionCx<'_, '_> {
         self.fail(span, format!("a conversion from {source} to {target}"))
     }
 
-    /// `value`, a promise or an array, as the wider one that `target` has.
+    /// `value`, a promise or an array, as the wider one that `target` has, or an object with a `then` as its promise.
     fn shown(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let source = self.ty(value);
         if let (Type::Promise(_), Some(promise)) = (&source, self.cx.promise_in(target)) {
             return self.shown_promise(value, &promise, span).map(Some);
         }
+        if let (true, Some(promise)) = (self.cx.adopts(&source, target), self.cx.promise_in(target)) {
+            return self.as_promise(value, &promise, target, span).map(Some);
+        }
         self.cx.array_in(&source, target).map(|array| self.shown_array(value, &array, span)).transpose()
     }
 
-    /// `value`, an object or a function, as the member of `unknown` that holds it.
+    /// `value`, an object or a function, as the member of `unknown` or `object` that holds it.
     fn held_by_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
         let source = self.ty(value);
         if self.cx.is_list(&source) {
             return self.as_object(value, span);
+        }
+        if matches!(source, Type::Promise(_)) {
+            // What waits for an `unknown` reads it as a promise of any value.
+            let shown = Type::promise(self.cx.unknown());
+            let value = self.promise_as(value, &shown, span)?;
+            return Ok(self.cast(value, &Type::Ptr));
         }
         if source.is_object() {
             return Ok(self.seen_through(value));

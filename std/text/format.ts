@@ -13,12 +13,12 @@ import {
   templateError,
 } from "./spec.ts";
 
-function isNegative(value: number | i64 | bigint): boolean {
+function isNegative(value: number | i64 | u64 | bigint): boolean {
   return typeof value === "bigint" ? value < 0n : Number(value) < 0;
 }
 
 /** `value` in the radix of `kind`, without its sign. An integer keeps all its digits. */
-function inRadix(value: number | i64 | bigint, kind: string): string {
+function inRadix(value: number | i64 | u64 | bigint, kind: string): string {
   const radix = RADIXES[RADIX_KINDS.indexOf(kind)] ?? 10;
   const text = `${value}`;
   const isInteger = typeof value === "bigint" || digitsOf(text.replace("-", "")) >= 0;
@@ -28,7 +28,7 @@ function inRadix(value: number | i64 | bigint, kind: string): string {
 }
 
 /** The digits of a number, without its sign. */
-function digits(value: number | i64 | bigint, spec: Spec): string {
+function digits(value: number | i64 | u64 | bigint, spec: Spec): string {
   if (spec.kind === EXPONENT) {
     const places = spec.precision < 0 ? undefined : spec.precision;
     return Number(value)
@@ -55,7 +55,7 @@ function padded(text: string, spec: Spec, align: string): string {
   return spec.fill.repeat(before) + text + spec.fill.repeat(missing - before);
 }
 
-function numberText(value: number | i64 | bigint, spec: Spec): string {
+function numberText(value: number | i64 | u64 | bigint, spec: Spec): string {
   const sign = isNegative(value) ? "-" : spec.plus ? "+" : "";
   const isRadix = spec.kind !== "" && RADIX_KINDS.includes(spec.kind);
   const start = sign + (isRadix && spec.prefix ? `0${spec.kind.toLowerCase()}` : "");
@@ -65,6 +65,24 @@ function numberText(value: number | i64 | bigint, spec: Spec): string {
     return start + text.padStart(spec.width - start.length, "0");
   }
   return padded(start + text, spec, spec.align === "" ? ">" : spec.align);
+}
+
+/**
+ * The text of `value` by the specifiers of a placeholder, which are those of `Spec`. The compiler calls this function,
+ * `fieldOf` and `appendTo` for a template that it reads.
+ */
+function fitted(
+  value: Formattable,
+  fill: string,
+  align: string,
+  plus: boolean,
+  prefix: boolean,
+  zeros: boolean,
+  width: number,
+  precision: number,
+  kind: string,
+): string {
+  return formatted(value, { fill, align, plus, prefix, zeros, width, precision, kind });
 }
 
 /** The text of `value` by the specifiers `spec`. */
@@ -81,8 +99,7 @@ function formatted(value: Formattable, spec: Spec): string {
 }
 
 /** The field `name` of the last argument. */
-function fieldOf(args: readonly Formattable[], name: string): Formattable {
-  const last = args[args.length - 1];
+function fieldOf(last: Formattable, name: string): Formattable {
   const place = typeof last === "object" && last !== null ? keysOf(last).indexOf(name) : -1;
   if (place < 0 || typeof last !== "object" || last === null) {
     throw templateError(`no argument has the field '${name}'`);
@@ -95,6 +112,10 @@ function argumentAt(args: readonly Formattable[], place: number): Formattable {
     throw templateError(`the template asks for the argument ${place} and there are ${args.length}`);
   }
   return args[place];
+}
+
+function appendTo(out: StringBuilder, text: string): void {
+  out.append(text);
 }
 
 /** Where the next `{` or `}` is from `from` on, or the end. */
@@ -131,10 +152,13 @@ function write(out: StringBuilder, template: string, args: readonly Formattable[
     const value = name === ""
       ? argumentAt(args, next)
       : place < 0
-      ? fieldOf(args, name)
+      ? fieldOf(args[args.length - 1], name)
       : argumentAt(args, place);
     next += name === "" ? 1 : 0;
-    out.append(formatted(value, specOf(colon < 0 ? "" : inside.slice(colon + 1))));
+    const { fill, align, plus, prefix, zeros, width, precision, kind } = specOf(
+      colon < 0 ? "" : inside.slice(colon + 1),
+    );
+    appendTo(out, fitted(value, fill, align, plus, prefix, zeros, width, precision, kind));
     from = end + 1;
   }
 }

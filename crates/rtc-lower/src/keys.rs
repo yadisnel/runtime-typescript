@@ -36,7 +36,7 @@ pub(crate) enum Named {
 
 impl ModuleCx<'_> {
     /// The keys that the value of `expr` may be; none when its type is not of literals alone.
-    fn keys(&self, expr: &Expr) -> Vec<Key> {
+    pub fn keys(&self, expr: &Expr) -> Vec<Key> {
         if let Some(name) = self.shared.model.symbol_key(self.file, expr) {
             return vec![Key::Text(name)];
         }

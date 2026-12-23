@@ -17,7 +17,7 @@ nanNaN
 startRange:3|startRange:,|startRange:00|shared:-|endRange:5|endRange:,|endRange:00|shared: |shared:€
 RangeError
 TypeError
-Incorrect locale information provided
+Incorrect locale information provide
 RangeError
 es latn currency EUR
 2 2 auto

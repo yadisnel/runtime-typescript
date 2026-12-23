@@ -13,6 +13,8 @@ use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::lang_kinds::KindCall;
 use crate::library::ERRORS_NAME;
 
+pub use crate::lang_thenables::Thenables;
+
 /// The index of a symbol in [`Program::symbols`].
 pub type SymbolId = usize;
 
@@ -173,6 +175,8 @@ pub(crate) struct Tables {
     array_patterns: HashMap<(usize, Span), TypeId>,
     /// The function expressions whose `this` has the type that the function type expected there declares.
     pub contextual_this: HashSet<(usize, Span)>,
+    /// The `Record` and the mapped types written with keys that name no property: `string`, `number` or a template.
+    pub open_records: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
     /// The calls of a member of a value that may be one of several arrays, with the type of the elements of each.
@@ -385,10 +389,17 @@ pub struct Program {
     pub enums: Vec<crate::enum_objects::EnumIr>,
     /// The interfaces of the library that `std/lang/` has a class for, by their name.
     pub(crate) library_generics: HashMap<String, u32>,
+    /// The functions that make promises of the objects with a `then`, in a program that has one.
+    pub thenables: Option<Thenables>,
     tables: Tables,
 }
 
 impl Program {
+    /// Whether the `Record` or the mapped type at `span` in `file` has keys that name no property.
+    pub(crate) fn is_open_record(&self, file: usize, span: Span) -> bool {
+        self.tables.open_records.contains(&(file, span))
+    }
+
     pub(crate) fn new(
         modules: Vec<ModuleIr>,
         symbols: Vec<SymbolInfo>,
@@ -408,6 +419,7 @@ impl Program {
             template_texts: None,
             enums: Vec::new(),
             library_generics: HashMap::new(),
+            thenables: None,
             tables,
         };
         out.put_in_order(modules);
@@ -526,8 +538,8 @@ impl Program {
         }
     }
 
-    /// Gives the call at `span` of a method in the module of `file` its type arguments.
-    pub(crate) fn set_method_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
+    /// Gives the call at `span` of the module of `file` its type arguments, which take the place of those it has.
+    pub(crate) fn set_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
         self.tables.type_arguments(file, span, TypeArguments { parameters: Vec::new(), arguments });
     }
 

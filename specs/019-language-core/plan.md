@@ -34,7 +34,7 @@ speed from 008's inlining.
 
 ```text
 std/lang/{array.ts, string.ts, collections.ts, number.ts, math.ts, promise.ts, json.ts, date.ts, regexp.ts,
-          iterator.ts, typed_arrays.ts, intl.ts, globals.ts, console.ts, errors.ts, native.ts}
+          iterable.ts, iterator.ts, typed_arrays.ts, intl.ts, globals.ts, console.ts, errors.ts, native.ts}
 crates/rt-std-lang/src/{string.rs, unicode.rs, math.rs, regexp.rs, intl.rs, date.rs}
 crates/rt-std-lang/test262/selection.tsv
 crates/rt-regex/

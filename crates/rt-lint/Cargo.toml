@@ -16,6 +16,7 @@ workspace = true
 
 [dependencies]
 rt-regex = { path = "../rt-regex" }
+rt-std-text = { path = "../rt-std-text" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-syntax = { path = "../rtc-syntax" }

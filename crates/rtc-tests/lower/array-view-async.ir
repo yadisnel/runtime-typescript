@@ -129,7 +129,7 @@ block2(v22: str):
     v37 = call_runtime rt_string_concat(v34, v35, v36)
     v38 = fconst.f64 2.0 span(27:75)
     v39 = array_len v4 span(27:70)
-    v40 = ftosi.i64 v38
+    v40 = iconst.i64 2
     v41 = sitof.f64 v40
     v42 = fcmp.eq v41, v38
     branch v42, block4, block6
@@ -156,7 +156,7 @@ block8:
     v52 = union_payload v43, 0
     v53 = fconst.f64 0.0 span(27:79)
     v54 = array_len v52 span(27:70)
-    v55 = ftosi.i64 v53
+    v55 = iconst.i64 0
     v56 = sitof.f64 v55
     v57 = fcmp.eq v56, v53
     branch v57, block10, block12
@@ -340,7 +340,7 @@ fn @main.ts#again(v0: array<struct<0>>) -> f64 span(main.ts:30:1) {
 block0:
     v1 = fconst.f64 0.0 span(31:20)
     v2 = array_len v0 span(31:14)
-    v3 = ftosi.i64 v1
+    v3 = iconst.i64 0
     v4 = sitof.f64 v3
     v5 = fcmp.eq v4, v1
     branch v5, block2, block4

@@ -31,9 +31,16 @@ place that shape gives it. When the shapes of a type disagree (`ByShape` in 008)
 object type that also takes a primitive is a union of `ptr` with the type of each one it takes: `{ length: number }` is
 `ptr | str`.
 
+A type with an index signature by number, such as `ArrayLike<T>`, is a `ptr` too. A read by index asks `array_of` for an
+array of the elements that the type says, and the runtime for the element of any other list. In an object of a shape, the
+index is compared with the names of the properties that are numbers. An index without a value gives `undefined`.
+
 A value of type `unknown` is a union with a member for each way to hold a value: `bigint | closure<(rawptr) -> void> | f64
 | i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function
 of the source has: `typeof` tells it, and nothing calls it.
+
+A value of type `object` is the union of the last two, `closure<(rawptr) -> void> | ptr`: a function is an `object` too.
+An interface that only gives a name to an array type, `interface Row extends Array<string> {}`, is that `array<T>`.
 
 A type whose only property is a required `[Symbol.iterator]` is a `struct<N>` whose shape is named `@iterable.` and the
 type of its values. A value of the type is an object of that shape or any other object with an iterator, and
@@ -85,7 +92,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 
 | Family | Instructions |
 | --- | --- |
-| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `null`, `undefined` |
+| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `bytesconst`, `null`, `undefined` |
 | Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
@@ -129,7 +136,11 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 - `promise_wait p, s, @f` calls `f(s)` in a microtask once `p` is settled. `promise_state` is 0 for a pending promise, 1 for a
   fulfilled one and 2 for a rejected one; `promise_value` and `promise_reason` are read only in the last two.
 - `js(number)` or `js(bigint)` on an instruction with 64-bit integers says how the island emitter computes it (FR-017).
-
+  It is `number` when the ranges of its values show that none leaves ±(2^53 − 1), and `bigint` in the other cases. The
+  64-bit integers of an instruction, and those that an edge gives to its block, have the same representation. Those that
+  other code sees are a `bigint`: parameters, results, fields, elements and bindings. So are the operands of an operation
+  on bits. The integers of 32 bits or fewer have no mark, because a `number` has them all. The emitter adds 0 to a
+  `number` that may be −0.
 - `ftosi` and `ftoui` round towards zero, give 0 for a NaN and the nearest integer of the type for a value out of its
   range.
 - Two shapes of a module with the same name are the same shape at run time, seen with fields of other types: 008 gives

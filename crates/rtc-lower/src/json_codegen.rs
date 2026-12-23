@@ -82,7 +82,10 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         match (name, values.as_slice()) {
             ("toJsonText", [value]) => self.json_text(*value, &types, span),
             ("toJsonValue", [value, key]) => self.json_prepared(*value, &types, *key, span),
-            ("propertyOf", [object, key]) => self.property_of(*object, *key, span),
+            ("propertyOf", [object, key]) => {
+                let object = self.convert(*object, &Type::Ptr, span)?;
+                self.property_of(object, *key, span)
+            }
             _ => self.fail(span, "the JSON of no value"),
         }
     }
@@ -120,11 +123,11 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     }
 
     /// The name of the function that does `what` with a value of type `ty`.
-    fn json_name(&self, what: &str, ty: &Type, types: &[TypeId]) -> String {
+    fn json_name(&mut self, what: &str, ty: &Type, types: &[TypeId]) -> String {
         let mut name = vec![format!("{}#@json.{what}.{}", self.cx.out.name, self.cx.identity(ty))];
         if name[0].contains("ptr") {
             // The objects of two interfaces have one type here.
-            name.extend(types.iter().map(|ty| format!("{ty:?}")));
+            name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
         }
         name.join(".")
     }

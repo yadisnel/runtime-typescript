@@ -5,10 +5,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Interner, TypeId, well_known};
+use rtc_types::intern::{Interner, Signature, TypeId, well_known};
 use rtc_types::lang_kinds::KindCall;
 
-use crate::called::{called_params, function_arguments, method_arguments};
+use crate::called::{chosen, function_arguments, method_arguments};
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
@@ -67,11 +67,15 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         ids: HashMap::new(),
         edges: Vec::new(),
         guessed: Vec::new(),
+        callers: Vec::new(),
         generic: generic_methods(model),
         methods: Vec::new(),
-        seen: HashSet::new(),
+        seen: HashMap::new(),
         depths: HashMap::new(),
     };
+    if maker.is_adopted(THEN) {
+        maker.methods.push(MethodCall { name: THEN.to_owned(), arguments: Vec::new(), called: None });
+    }
     for id in &reach.functions {
         if scope(model, *id).is_empty() {
             maker.instance(*id, Vec::new());
@@ -123,9 +127,9 @@ pub fn given_each(model: &Model<'_>, types: &mut Interner, (file, span): (usize,
         let element = apply(types, *element, env);
         let element = open(types, element);
         let list: Vec<TypeId> = [element].into_iter().chain(all.iter().skip(1).copied()).collect();
-        if !lists.contains(&list) {
-            lists.push(list);
-        }
+        // The last one stays the last: it may be the one of the objects that are no lists.
+        lists.retain(|other| *other != list);
+        lists.push(list);
     }
     lists
 }
@@ -166,14 +170,17 @@ pub fn scope(model: &Model<'_>, id: FunctionId) -> Vec<String> {
     names
 }
 
+/// The method of an object that is taken for a promise.
+pub(crate) const THEN: &str = "then";
+
 /// A call of a method that may be generic.
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct MethodCall {
     name: String,
     /// Its type arguments; none when it is made through a type whose method is not generic.
     arguments: Vec<TypeId>,
-    /// The types of the parameters of the method it is made through, when it has no type arguments.
-    called: Vec<TypeId>,
+    /// The signature it is made through, when it is known.
+    called: Option<Signature>,
 }
 
 struct Maker<'m, 'p> {
@@ -189,7 +196,10 @@ struct Maker<'m, 'p> {
     generic: HashSet<String>,
     /// The calls of those names.
     methods: Vec<MethodCall>,
-    seen: HashSet<MethodCall>,
+    /// The position of each one in `methods`.
+    seen: HashMap<MethodCall, usize>,
+    /// The instantiations that make each of `methods`, by its position there.
+    callers: Vec<(InstanceId, usize)>,
     depths: HashMap<TypeId, usize>,
 }
 
@@ -251,8 +261,10 @@ impl Maker<'_, '_> {
                 let arguments = given(model, &mut self.mono.types, (file, *span), &env);
                 if !arguments.is_empty() {
                     let info = &model.functions[target];
-                    let arguments = function_arguments(model, &mut self.mono.types, target, &arguments);
-                    let to = extended(outer(model, info.parent, &env), &info.type_params, &arguments);
+                    let around = outer(model, info.parent, &env);
+                    let types = &mut self.mono.types;
+                    let arguments = function_arguments(model, types, (target, &around), (&arguments, None));
+                    let to = extended(around, &info.type_params, &arguments);
                     let made = self.instance(target, to);
                     self.edges[id].push(made);
                 }
@@ -275,14 +287,20 @@ impl Maker<'_, '_> {
         !self.model.functions[function].type_params.is_empty()
     }
 
+    /// Whether the methods `name` are called where an object of the program with a `then` is taken for a promise.
+    fn is_adopted(&self, name: &str) -> bool {
+        name == THEN && self.model.program.thenables.is_some()
+    }
+
     /// A function used as a value: its own type parameters, which no call gives, take any value.
     fn value(&mut self, from: InstanceId, function: FunctionId, env: &Env) {
         if !self.reach.functions.contains(&function) {
             return;
         }
         let info = &self.model.functions[function];
-        let arguments = function_arguments(self.model, &mut self.mono.types, function, &[]);
-        let to = extended(outer(self.model, info.parent, env), &info.type_params, &arguments);
+        let around = outer(self.model, info.parent, env);
+        let arguments = function_arguments(self.model, &mut self.mono.types, (function, &around), (&[], None));
+        let to = extended(around, &info.type_params, &arguments);
         let target = self.instance(function, to);
         self.edges[from].push(target);
         if !info.type_params.is_empty() {
@@ -294,14 +312,20 @@ impl Maker<'_, '_> {
     /// of them needs with an `unknown` it does write.
     fn mark_asked(&mut self) {
         let mut pending: Vec<InstanceId> = Vec::new();
+        let has_thenables = self.is_adopted(THEN);
         for (id, instance) in self.mono.instances.iter_mut().enumerate() {
-            instance.is_asked = instance.env.iter().all(|(_, ty)| *ty != well_known::UNKNOWN);
+            let info = &self.model.functions[instance.function];
+            let is_adopted = has_thenables && info.name == THEN && info.class.is_some();
+            instance.is_asked = is_adopted || instance.env.iter().all(|(_, ty)| *ty != well_known::UNKNOWN);
             pending.extend(instance.is_asked.then_some(id));
         }
         let mut asked = self.edges.clone();
         for (from, to) in &self.guessed {
             let at = asked[*from].iter().position(|target| target == to);
             at.map(|at| asked[*from].swap_remove(at));
+        }
+        for (from, method) in &self.callers {
+            asked[*from].extend(self.statics_called(&self.methods[*method]));
         }
         while let Some(from) = pending.pop() {
             let mut needed = std::mem::take(&mut asked[from]);
@@ -312,6 +336,21 @@ impl Maker<'_, '_> {
                 }
             }
         }
+    }
+
+    /// The instantiations of the static methods of one name with the type arguments a call gives; those of an object
+    /// come with its constructor.
+    fn statics_called(&self, MethodCall { name, arguments, .. }: &MethodCall) -> Vec<InstanceId> {
+        let is_called = |instance: &Instance| {
+            let of = &self.model.functions[instance.function];
+            let own = instance.env.iter().rev().zip(arguments.iter().rev());
+            of.is_static
+                && of.name == *name
+                && of.type_params.len() == arguments.len()
+                && own.into_iter().all(|((_, ty), given)| ty == given)
+        };
+        let instances = self.mono.instances.iter().enumerate();
+        instances.filter(|(_, instance)| is_called(instance)).map(|(id, _)| id).collect()
     }
 
     /// The instantiations an object needs when `constructor` is of one: the methods of its class with the same type
@@ -356,17 +395,19 @@ impl Maker<'_, '_> {
             Some(Named::Function(function)) if self.is_generic(function) => {
                 let info = &self.model.functions[function];
                 let lists = given_each(self.model, &mut self.mono.types, (file, span), env);
-                let scope = outer(self.model, info.parent, env);
+                let around = outer(self.model, info.parent, env);
+                let through = chosen(self.model, &mut self.mono.types, (file, callee, span), env);
                 let mut made = Vec::new();
                 for list in lists {
-                    let list = function_arguments(self.model, &mut self.mono.types, function, &list);
-                    made.push(self.instance(function, extended(scope.clone(), &info.type_params, &list)));
+                    let types = &mut self.mono.types;
+                    let list = function_arguments(self.model, types, (function, &around), (&list, through.as_ref()));
+                    made.push(self.instance(function, extended(around.clone(), &info.type_params, &list)));
                 }
                 made
             }
             Some(Named::Class(class)) => Vec::from_iter(self.new_class(class, &arguments, env)),
             _ => {
-                self.method_call((file, callee), &arguments, env);
+                self.method_call((from, file, callee, span), &arguments, env);
                 self.kind_calls(from, (file, span), env);
                 Vec::new()
             }
@@ -383,30 +424,34 @@ impl Maker<'_, '_> {
             let function = call.symbol.and_then(|symbol| self.model.function_of(symbol));
             let Some(function) = function.filter(|f| self.is_generic(*f)) else { continue };
             let info = &self.model.functions[function];
-            let arguments = function_arguments(self.model, &mut self.mono.types, function, &call.arguments);
-            let made =
-                self.instance(function, extended(outer(self.model, info.parent, env), &info.type_params, &arguments));
+            let around = outer(self.model, info.parent, env);
+            let types = &mut self.mono.types;
+            let arguments = function_arguments(self.model, types, (function, &around), (&call.arguments, None));
+            let made = self.instance(function, extended(around, &info.type_params, &arguments));
             self.edges[from].push(made);
         }
     }
 
-    /// Notes the call of `callee`, a member of an object, when a class of the program has a generic method it may be.
-    fn method_call(&mut self, (file, callee): (usize, &rtc_swc::ast::Expr), arguments: &[TypeId], env: &Env) {
+    /// Notes the call at `span` of `callee`, a member of an object, when a class of the program has a generic method it may be.
+    fn method_call(
+        &mut self,
+        (from, file, callee, span): (InstanceId, usize, &rtc_swc::ast::Expr, Span),
+        arguments: &[TypeId],
+        env: &Env,
+    ) {
         let mut names = self.called_members(file, callee);
         names.retain(|name| self.generic.contains(name));
         if names.is_empty() {
             return;
         }
-        let given = if arguments.is_empty() {
-            called_params(self.model, &mut self.mono.types, (file, callee), env)
-        } else {
-            Vec::new()
-        };
+        let through = chosen(self.model, &mut self.mono.types, (file, callee, span), env);
         for name in names {
-            let call = MethodCall { name, arguments: arguments.to_vec(), called: given.clone() };
-            if self.seen.insert(call.clone()) {
+            let call = MethodCall { name, arguments: arguments.to_vec(), called: through.clone() };
+            let at = *self.seen.entry(call.clone()).or_insert(self.methods.len());
+            if at == self.methods.len() {
                 self.methods.push(call);
             }
+            self.callers.push((from, at));
         }
     }
 
@@ -489,8 +534,9 @@ impl Maker<'_, '_> {
         }
         let (model, types) = (self.model, &mut self.mono.types);
         let calls = self.methods.iter().filter(|call| call.name == method.name);
+        let given = calls.map(|call| (&*call.arguments, call.called.as_ref())).collect::<Vec<_>>();
         let given: Vec<Vec<TypeId>> =
-            calls.map(|call| method_arguments(model, types, function, &call.arguments, &call.called)).collect();
+            given.into_iter().map(|call| method_arguments(model, types, (function, &env), call)).collect();
         for arguments in given {
             let own = own.iter().cloned().zip(arguments);
             self.instance(function, env.iter().cloned().chain(own).collect());

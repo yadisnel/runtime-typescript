@@ -74,7 +74,9 @@ Acceptance scenarios:
 - **FR-006**: Generators and async generators lower to state machines with `next`, `return` and `throw` entry points
   following ECMAScript's generator semantics, including `finally` on early `return`.
 - **FR-007**: `for…of` over arrays, strings, `Map`, `Set` and `rt:collections` types lowers to index or cursor loops
-  without iterator objects; over other iterables it uses the iterator protocol.
+  without iterator objects; over other iterables it uses the iterator protocol. `[Symbol.iterator]()` written in the
+  program gives an iterator object of `std/lang/iterable.ts` for an array, a tuple or a string, also when the value is
+  held as an `Iterable`.
 - **FR-008**: Closures lower to a struct of captured values (by reference cell when a captured variable is assigned
   after capture, by value otherwise) and a code pointer; a closure that captures nothing is a plain function pointer.
   The declaration of a variable counts as an assignment. When a closure exists before it runs, the cell records whether
@@ -91,11 +93,16 @@ Acceptance scenarios:
 - **FR-012**: Every loop back edge gets a preemption point, and so does the entry of every function that can be called
   again before it returns, where a call of a closure or of a method counts as a call of any function they can name. A
   function that neither loops nor recurs ends by itself and has none. A preemption point polls `rt_need_preempt` (002)
-  and yields when it is set; for synchronous code the yield saves the native stack segment of the task with the engine's
-  thread switching, and a loop inside an `async` function yields through its state machine.
+  and yields when it is set. Compiled code runs in turns, each on a stack of its own of 1 MiB (D-080): the call of a
+  handler, or the microtasks that follow a task, also those of `async` functions. A turn that yields is parked with its
+  stack, its arena, its trace context and its queue of microtasks, and the core serves other requests until it goes on.
+  Each turn is of a request, or of the core. A microtask is of the request whose code asked for it, wherever its state is.
+  While a turn of a request is parked, no other code of that request runs: its microtasks wait in the queue of the parked
+  turn, and its next turns wait for that one to end. A core parks up to 32 turns. With 32 parked, a turn that is asked to
+  yield goes on without yielding.
 - **FR-013**: Safepoints for the collector are the calls into the runtime that may allocate and the preemption points;
-  between safepoints, generated code holds heap pointers in registers freely (the collector scans stacks
-  conservatively, 011).
+  between safepoints, generated code holds heap pointers in registers freely. The collector scans conservatively the
+  stack in use and those of the parked turns, with the registers each one had when it yielded (011 FR-004).
 - **FR-014**: Allocation sites lower to `alloc_stack`, `alloc_arena` or `alloc_heap` according to 008, with the arena check of 008 FR-006 on heap stores in every build.
 - **FR-015**: Module initialization lowers to one function per module run once per core in post-order. A binding has a
   temporal dead zone flag only when something may read it before its declaration runs: a function or another module reads
@@ -109,7 +116,15 @@ Acceptance scenarios:
 - **FR-018**: A function, a method or a constructor with overloads lowers to two functions: the implementation, with its
   own signature, and the one its name stands for, whose signature answers for all of its overloads. The second one
   converts the arguments and the result. What the implementation returns is checked against the overload that the
-  checker chose for the call, and a value of another type throws `ERR_BAD_CAST` (JD-050).
+  checker chose for the call, and a value of another type throws `ERR_BAD_CAST` (JD-050). The type parameters that only
+  the implementation has take the types that make its signature the one of that overload: `wrap(v: string): string[]`
+  implemented by `wrap<T>(v: T): T[]` runs with `T` as `string`. A parameter tells a type before the result does.
+- **FR-019**: An object of the program with a `then` that can be called is taken for a promise where ECMAScript does it:
+  in `await`, in the `return` of an `async` function, in what settles a promise and in what the members of `Promise`
+  take, also when the object is held as an `unknown`. A promise of `std/lang/promise.ts` stands for the object: a
+  microtask calls its `then`, only the first call of the two functions it gets counts, and an error it throws rejects
+  the promise. What waits for the object goes on in the same microtask as in ECMAScript. Holding the object as a
+  `PromiseLike<T>` makes that promise (JD-051).
 
 ### Success criteria
 
