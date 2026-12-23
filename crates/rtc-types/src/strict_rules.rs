@@ -565,7 +565,7 @@ impl<'a> Visit<'a> for Rules<'a> {
         for member in &class.body {
             if let rtc_swc::ast::ClassMember::TsIndexSignature(signature) = member {
                 // The typed arrays of `std/lang/` have elements, which the compiler reads by their index.
-                if !self.program.is_core(self.file) {
+                if !crate::lang::is_text_of_core(self.text) {
                     self.index_signature(signature.span);
                 }
             }

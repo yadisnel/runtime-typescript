@@ -234,6 +234,48 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_regex_known",
+        params: &[Type::Str, Type::Str, Type::Ptr],
+        ret: Type::Void,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry {
+        name: "rt_regex_names",
+        params: &[Type::Str, Type::Str, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_regex_test",
+        params: &[Type::Str, Type::Str, Type::Str],
+        ret: Type::I64,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_regex_matches",
+        params: &[Type::Str, Type::Str, Type::Str, Type::I64, Type::I64, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_regex_split",
+        params: &[Type::Str, Type::Str, Type::Str, Type::I64, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_regex_replace",
+        params: &[Type::Str, Type::Str, Type::Str, Type::Str, Type::I8, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_text_class", params: &[Type::I64], ret: Type::I64, safepoint: false, nothrow: true },
     Entry {
@@ -364,10 +406,20 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_string_hash", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_bigint_hash", params: &[Type::BigInt], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_symbol_new", params: &[Type::Ptr], ret: Type::Symbol, safepoint: true, nothrow: false },
+    Entry { name: "rt_symbol_known", params: &[Type::I32], ret: Type::Symbol, safepoint: false, nothrow: true },
+    Entry { name: "rt_symbol_convert_fail", params: &[Type::I32], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_object_hash", params: &[Type::Ptr], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_find", params: &[Type::Ptr, Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_keys", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_values", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry {
+        name: "rt_error_suppress",
+        params: &[Type::Ptr, Type::Ptr],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_error_stack", params: &[Type::Ptr], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_error_stack_limit", params: &[], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_error_set_stack_limit", params: &[Type::I32], ret: Type::Void, safepoint: false, nothrow: true },
@@ -423,6 +475,14 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_json_parse", params: &[Type::Str, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_list_length", params: &[Type::Ptr], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_unknown_list", params: &[Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_promise_adopt",
+        params: &[Type::Ptr, Type::Ptr],
+        ret: Type::Void,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry { name: "rt_promise_followers", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_value_is_array", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
     Entry { name: "rt_object_freeze", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
     Entry { name: "rt_object_is_frozen", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
@@ -480,6 +540,11 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
     ENTRIES.iter().find(|entry| entry.name == snake).map(|entry| (entry.name, entry.params))
 }
 
+/// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
+pub(crate) fn gives_numbers(name: &str) -> bool {
+    matches!(name, "rt_regex_matches" | "rt_regex_split")
+}
+
 #[cfg(test)]
 mod tests {
     use super::ENTRIES;
@@ -505,12 +570,14 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        let contract = concat!(
-            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
-            include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md")
-        );
+        let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
+        let of_text = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md");
+        let of_symbols = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md");
+        let of_cells = include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md");
+        let contracts = [contract, of_text, of_symbols, of_cells];
         for entry in ENTRIES {
-            let line = contract.lines().find(|line| line.contains(&format!("fn {}(", entry.name)));
+            let mut lines = contracts.iter().flat_map(|contract| contract.lines());
+            let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));
             let line = line.expect("a function of the contract");
             assert_eq!(entry.nothrow, !line.contains("\"C-unwind\""), "{}", entry.name);
         }

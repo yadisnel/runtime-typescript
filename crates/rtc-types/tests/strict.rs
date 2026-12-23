@@ -376,6 +376,12 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
         0,
         0,
     ),
+    (
+        "class Tagged {\n  readonly [Symbol.toStringTag] = \"t\";\n}\nexport const text = String(new Tagged());\n",
+        "",
+        0,
+        0,
+    ),
     ("class Plain {\n  a = 1;\n}\nexport const text = String(new Plain());\n", "strict::object-coercion", 4, 28),
     ("declare const fn: () => number;\nexport const product = fn * 2;\n", "", 0, 0),
     ("declare const point: { x: number };\nexport const product = point * 2;\n", "", 0, 0),
@@ -445,4 +451,15 @@ fn each_form_of_a_rule_reports_where_its_construct_is() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn the_typed_arrays_of_std_may_have_elements() {
+    let text = rtc_types::text_of("rt:lang/typed_array.ts");
+    let signatures = |text: &str| {
+        let found = diagnostics(&[("../lang/typed_array.ts".to_owned(), text.to_owned())]);
+        found.iter().filter(|d| d.0 == "strict::index-signature").count()
+    };
+    assert_eq!(signatures(text), 0);
+    assert_eq!(signatures(&text.replacen("Kind extends", "Kind  extends", 1)), 1);
 }

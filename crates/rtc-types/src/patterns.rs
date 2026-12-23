@@ -181,7 +181,9 @@ impl Checker {
         if ty == well_known::ERROR {
             return self.default_value(pat, value);
         }
-        let defined = self.types.without_undefined(ty);
+        let known = self.read_as(ty);
+        let may_lack = self.types.members(known).contains(&well_known::UNDEFINED);
+        let defined = self.types.without_undefined(if may_lack { known } else { ty });
         if origin == Origin::Annotated {
             // The annotation around the pattern types the name: its default must fit.
             self.check_against(value, defined, pat.span(), false);

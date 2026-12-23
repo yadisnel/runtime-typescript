@@ -52,7 +52,10 @@ export function from$1<T>(items: Iterable<T>): T[] {
 }
 
 /** What `Array.from` gives of something with a length that is not iterable. */
-export function fromLength<T, U>(items: Sized, change: (value: T | undefined, index: number) => U): U[] {
+export function fromLength<T, U>(
+  items: Sized,
+  change: (value: T | undefined, index: number) => U,
+): U[] {
   const out: U[] = [];
   let index = 0;
   for (const value of elementsLike<T>(items)) {

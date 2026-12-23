@@ -1,0 +1,20 @@
+> Hello ANA
+- Pen: 1.5 for Ana
+- Ink: 3 for Ana
+Paid
+Hello BO
+Nothing
+Due LATE  (Late)
+[1;2;][][3;]
+[<<b>> }} {]
+no list
+ERR_TEMPLATE: the tag at 0 has no end
+ERR_TEMPLATE: the block 'if' has no end
+ERR_TEMPLATE: 'each' ends a block that is not open
+ERR_TEMPLATE: 'if' ends a block that is not open
+ERR_TEMPLATE: an 'else' without its block
+ERR_TEMPLATE: an 'else' without its block
+ERR_TEMPLATE: 'with' is not a block of a template
+ERR_TEMPLATE: 'a b' is not a variable of a template
+ERR_TEMPLATE: '' is not a variable of a template
+ERR_TEMPLATE: 'loud' is not a filter of a template

@@ -14,6 +14,7 @@ pub(crate) fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some(("Number", Vec::new())),
         Type::Boolean | Type::BooleanLiteral(_) => Some(("Boolean", Vec::new())),
         Type::BigInt => Some(("BigInt", Vec::new())),
+        Type::Symbol => Some(("Symbol", Vec::new())),
         Type::EnumMember { value, .. } => receiver(types, value),
         Type::Param(param) => types.constraint(param).and_then(|constraint| receiver(types, constraint)),
         Type::Union(_) => {
@@ -50,7 +51,7 @@ pub(crate) fn elements_of_arrays(types: &mut Interner, ty: TypeId) -> Vec<TypeId
 }
 
 /// The members of `ty` but `undefined` and `null`, which a value has before a `?.`.
-fn present(types: &Interner, ty: TypeId) -> Vec<TypeId> {
+pub(crate) fn present(types: &Interner, ty: TypeId) -> Vec<TypeId> {
     let members = types.members(ty).into_iter();
     members.filter(|ty| !matches!(types.get(*ty), Type::Undefined | Type::Null)).collect()
 }

@@ -96,7 +96,7 @@ impl FunctionCx<'_, '_> {
         let Some(symbol) = self.cx.shared.functions.keys().copied().find(is_it) else {
             return self.fail(call.span, format!("`rt:text` without its function `{name}`"));
         };
-        let (function, ty) = self.function_named(symbol, &[], call.span)?;
+        let (function, ty) = self.function_named(symbol, (&[], None), call.span)?;
         let signature = self.cx.signature_of(ty, call.span)?;
         let args = args.into_iter().zip(&signature.params);
         let args = args.map(|(value, ty)| self.convert(value, ty, call.span)).collect::<Lower<_>>()?;

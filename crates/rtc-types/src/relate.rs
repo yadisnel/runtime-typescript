@@ -54,6 +54,9 @@ impl Relations {
         if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to, target) {
             return true;
         }
+        if self.fits_mapped(types, source, target) {
+            return true;
+        }
         match (&from, &to) {
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
             (_, Type::Intersection(members)) => members.iter().all(|m| self.fits_part(types, source, *m)),
@@ -254,10 +257,11 @@ impl Relations {
             if a == b {
                 return Some(true);
             }
-            if let Some(related) = self.by_variance(types, g, &a, &b) {
-                return Some(related);
+            let by_arguments = self.by_variance(types, g, &a, &b);
+            if by_arguments == Some(true) || by_arguments.is_some() && !types.lists_parameters(g) {
+                return by_arguments;
             }
-            if a.iter().zip(&b).all(|(x, y)| self.assignable(types, *x, *y)) {
+            if by_arguments.is_none() && a.iter().zip(&b).all(|(x, y)| self.assignable(types, *x, *y)) {
                 return Some(true);
             }
         }
@@ -340,7 +344,12 @@ impl Relations {
                 }
             }
         }
-        target_calls.iter().all(|t| source_calls.iter().any(|s| self.signature(types, s, t)))
+        if let ([source], [target]) = (source_calls, target_calls) {
+            return self.signature(types, source, target);
+        }
+        // Among overloads the type parameters of a signature take anything, as in the official compiler.
+        let [source, target] = [source_calls, target_calls].map(|calls| erased(types, calls));
+        target.iter().all(|t| source.iter().any(|s| self.signature(types, s, t)))
     }
 
     /// Whether a function or a constructor has the member `wanted` every one has.
@@ -523,6 +532,18 @@ fn element_type(types: &mut Interner, source: TypeId) -> Option<TypeId> {
     }
 }
 
+/// `calls` with the error type, which fits everything, in place of their own type parameters.
+fn erased(types: &mut Interner, calls: &[Signature]) -> Vec<Signature> {
+    let erase = |call: &Signature| {
+        let map: Vec<(u32, TypeId)> = call.type_params.iter().map(|param| (*param, well_known::ERROR)).collect();
+        if map.is_empty() {
+            return call.clone();
+        }
+        types.substitute_signature(&Signature { type_params: Vec::new(), ..call.clone() }, &map)
+    };
+    calls.iter().map(erase).collect()
+}
+
 /// A generic `source` instantiated for a call through `target`: each of its type parameters takes what the target's
 /// parameters give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its
 /// constraint, or `unknown`, when neither does.
@@ -663,8 +684,7 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
 }
 
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
-/// number, and that of a tuple the number of its elements; the other members the library declares read as the error
-/// type, which fits any target.
+/// number, that of a tuple the number of its elements, and the others are those the library declares.
 pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
@@ -674,6 +694,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         _ => &["toLocaleString", "toString", "valueOf"],
     };
     let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
+    let is_text = matches!(types.get(source), Type::String | Type::StringLiteral(_));
     if let Type::Tuple { elements, shape, .. } = types.get(source)
         && crate::enum_constants::is_number_name(name)
     {
@@ -688,14 +709,12 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         let (length, shape) = (elements.len(), *shape);
         return Some(types.tuple_length(length, shape));
     }
-    if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
+    if name == "length" && (array || is_text) {
         return Some(well_known::NUMBER);
     }
-    if name == "[Symbol.iterator]" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
-        return Some(well_known::ERROR);
-    }
     // The declarations of a string have its members of Annex B, which only their use reports.
-    if matches!(types.get(source), Type::String | Type::StringLiteral(_)) && crate::annex_b::is_of_string(name) {
+    let is_iterator = name == "[Symbol.iterator]" && (array || is_text);
+    if is_iterator || (is_text && crate::annex_b::is_of_string(name)) {
         return Some(well_known::ERROR);
     }
     match types.get(source) {
@@ -708,6 +727,9 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         Type::BigInt => return Some(types.intern(Type::StringLiteral("BigInt".to_owned()))),
         Type::Symbol => return symbol_member(types, name),
         _ => {}
+    }
+    if let Some(declared) = types.declared_member(source, name) {
+        return Some(declared);
     }
     // A readonly array or tuple has none of the members that change it.
     let mutable =

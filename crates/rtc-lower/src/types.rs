@@ -1,5 +1,7 @@
 //! The IR types of the checker's types.
 
+use rtc_analysis::called::{implementing, standing};
+use rtc_analysis::model::FunctionId;
 use rtc_analysis::subst::{Env, apply, open};
 use rtc_ir::Type;
 use rtc_swc::common::Span;
@@ -8,6 +10,11 @@ use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as C
 use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
 use crate::ssa::index;
+
+/// The last `own` type arguments of `env`.
+fn own_arguments(env: &Env, own: usize) -> Vec<TypeId> {
+    env[env.len() - own..].iter().map(|(_, ty)| *ty).collect()
+}
 
 impl ModuleCx<'_> {
     /// The structure of the type `id`.
@@ -41,16 +48,40 @@ impl ModuleCx<'_> {
         }
     }
 
-    /// The type of a function whose checker's type is `id` when its own type parameters are the last `own` of `env`. An
-    /// overload with others has what stands for each one.
-    pub fn instantiated(&self, id: TypeId, env: &Env, own: usize) -> TypeId {
-        let Checked::Object { properties, mut calls } = self.structure(id) else { return self.concrete_in(id, env) };
-        let given: Vec<TypeId> = env[env.len() - own..].iter().map(|(_, ty)| *ty).collect();
-        for call in &mut calls {
-            *call = self.with_arguments(call, &given);
-        }
+    /// The type of the function `function`, whose checker's type is `id`, when its own type parameters are the last ones
+    /// of `env`. An overload with others has the types that its implementation has in the places of each one.
+    pub fn instantiated(&self, id: TypeId, env: &Env, function: Option<FunctionId>) -> TypeId {
+        let own = function.map_or(0, |id| self.shared.model.functions[id].type_params.len());
+        let given = own_arguments(env, own);
+        let written = self.implementation_with(function, env, &given);
+        self.with_each(id, env, |call| match &written {
+            Some(written) if !call.type_params.is_empty() => {
+                let arguments = standing(&mut self.shared.types.borrow_mut(), call, (&given, Some(written)));
+                self.with_arguments(call, &arguments)
+            }
+            _ => self.with_arguments(call, &given),
+        })
+    }
+
+    /// The type `id` of a function by itself when its own type parameters are the last ones of `env`.
+    pub fn instantiated_alone(&self, id: TypeId, env: &Env) -> TypeId {
+        self.with_each(id, env, |call| self.with_arguments(call, &own_arguments(env, call.type_params.len())))
+    }
+
+    /// The type `id` of a function with `change` made to its signatures and the type arguments `env`.
+    fn with_each(&self, id: TypeId, env: &Env, change: impl Fn(&Signature) -> Signature) -> TypeId {
+        let Checked::Object { properties, calls } = self.structure(id) else { return self.concrete_in(id, env) };
+        let calls = calls.iter().map(change).collect();
         let id = self.shared.types.borrow_mut().intern(Checked::Object { properties, calls });
         self.concrete_in(id, env)
+    }
+
+    /// The signature of the generic implementation of the overloads `function` with its type arguments, `given`.
+    fn implementation_with(&self, function: Option<FunctionId>, env: &Env, given: &[TypeId]) -> Option<Signature> {
+        let types = &mut *self.shared.types.borrow_mut();
+        let own = implementing(self.shared.model, types, function?, env).filter(|own| !own.type_params.is_empty())?;
+        let map: Vec<(u32, TypeId)> = own.type_params.iter().copied().zip(given.iter().copied()).collect();
+        Some(types.substitute_signature(&Signature { type_params: Vec::new(), ..own }, &map))
     }
 
     /// The type of the generic function `id` called with the type arguments `given`, at `span` when it has overloads; any
@@ -110,6 +141,7 @@ impl ModuleCx<'_> {
             Checked::Native(native) => ir_type(native),
             Checked::String | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
+            Checked::Symbol => Type::Symbol,
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.
             Checked::Unknown | Checked::Error => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
@@ -133,8 +165,9 @@ impl ModuleCx<'_> {
                     // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
                     [] => self.unknown(),
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
-                    _ => self
-                        .naming_itself(id, span, |cx| Ok(cx.view_type(id, &properties, span)?.unwrap_or(Type::Ptr)))?,
+                    _ => self.naming_itself(id, span, |cx| {
+                        Ok(cx.view_type(id, &properties, span)?.unwrap_or_else(|| cx.object_type(id)))
+                    })?,
                 }
             }
             Checked::Class(_) => self.constructor_type(id, span)?,
@@ -150,6 +183,20 @@ impl ModuleCx<'_> {
                 return self.fail(span, format!("a value of type `{shown}`"));
             }
         })
+    }
+
+    /// The type of the values of the object type `id`: an object, or one of the primitives that have its members.
+    fn object_type(&mut self, id: TypeId) -> Type {
+        let taken = self.shared.lists.borrow_mut().primitives(&mut self.shared.types.borrow_mut(), id);
+        let held = taken.into_iter().map(|primitive| match primitive {
+            well_known::STRING => Type::Str,
+            well_known::BOOLEAN => Type::I1,
+            well_known::BIGINT => Type::BigInt,
+            well_known::SYMBOL => Type::Symbol,
+            _ => Type::F64,
+        });
+        let members: Vec<Type> = [Type::Ptr].into_iter().chain(held).collect();
+        self.union(&members)
     }
 
     /// The type of the class whose checker's type is `id`, as the function that makes its objects.
@@ -319,6 +366,7 @@ impl ModuleCx<'_> {
             || self.shows(member, target)
             || self.array_in(member, target).is_some()
             || self.fits_held(member, target)
+            || self.adopts(member, target)
             || self.fits_view(member, target)
             || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.takes_any_object(target))
@@ -432,8 +480,9 @@ impl ModuleCx<'_> {
 }
 
 /// The ways to hold a value whose type is not known.
-fn unknown_members() -> [Type; 8] {
-    [Type::I1, Type::F64, Type::Str, Type::BigInt, Type::Ptr, any_closure(), Type::Null, Type::Undefined]
+fn unknown_members() -> [Type; 9] {
+    use Type::{BigInt, F64, I1, Null, Ptr, Str, Symbol, Undefined};
+    [I1, F64, Str, BigInt, Symbol, Ptr, any_closure(), Null, Undefined]
 }
 
 /// The type of a function in a value whose type is not known.

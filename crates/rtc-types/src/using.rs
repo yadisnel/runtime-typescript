@@ -7,10 +7,9 @@ use rtc_swc::ast::{Decl, Expr, Pat, Stmt, SwitchCase, UsingDecl, VarDecl, VarDec
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::Checker;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{TypeId, well_known};
 
 const DISPOSE: &str = "[Symbol.dispose]";
-const ASYNC_DISPOSE: &str = "[Symbol.asyncDispose]";
 
 /// The `const` declaration a `using` declaration binds as.
 pub(crate) fn as_const(using: &UsingDecl) -> VarDecl {
@@ -42,35 +41,30 @@ impl Checker {
         }
     }
 
-    /// TS2850 family: the value a `using` declaration holds must be disposable, `null` or `undefined`.
+    /// TS2850 family: the value a `using` declaration holds must be a `Disposable`, or an `AsyncDisposable` for an
+    /// `await using`, `null` or `undefined`.
     fn check_disposable(&mut self, is_await: bool, ty: TypeId, init: &Expr) {
-        let members = match self.types.get(ty) {
-            Type::Union(members) => members.clone(),
-            _ => vec![ty],
-        };
-        let mut missing = false;
-        for member in members {
-            if [well_known::NULL, well_known::UNDEFINED, well_known::ERROR].contains(&member) {
-                continue;
-            }
-            let disposes = self.property(member, DISPOSE).is_some()
-                || (is_await && self.property(member, ASYNC_DISPOSE).is_some());
-            missing |= !disposes;
-        }
-        if !missing {
+        let names: &[&str] = if is_await { &["AsyncDisposable", "Disposable"] } else { &["Disposable"] };
+        let taken: Vec<TypeId> = names.iter().filter_map(|name| self.library_type(name)).collect();
+        let empty = [well_known::NULL, well_known::UNDEFINED, well_known::ERROR];
+        let members: Vec<TypeId> = self.types.members(ty).into_iter().filter(|m| !empty.contains(m)).collect();
+        if members.iter().all(|member| taken.iter().any(|taken| self.assignable(*member, *taken))) {
             return;
         }
         let at = init.span();
         if is_await {
             let message = "The initializer of an 'await using' declaration must be either an object with a \
-                           '[Symbol.asyncDispose]()' or '[Symbol.dispose]()' method, or be 'null' or 'undefined'."
-                .to_owned();
-            self.report_official(2851, at, message);
-        } else {
+                           '[Symbol.asyncDispose]()' or '[Symbol.dispose]()' method, or be 'null' or 'undefined'.";
+            self.report_official(2851, at, message.to_owned());
+        } else if self.types.object_properties(ty).is_some() && self.property(ty, DISPOSE).is_none() {
             let shown = self.types.display(ty);
             let message =
                 format!("Property '{DISPOSE}' is missing in type '{shown}' but required in type 'Disposable'.");
             self.report_official(2741, at, message);
+        } else {
+            let message = "The initializer of a 'using' declaration must be either an object with a \
+                           '[Symbol.dispose]()' method, or be 'null' or 'undefined'.";
+            self.report_official(2850, at, message.to_owned());
         }
     }
 

@@ -2,7 +2,7 @@
 //! the place of each call of it.
 
 use rtc_swc::ast::{CallExpr, Callee, Expr, OptChainBase};
-use rtc_types::intern::well_known;
+use rtc_types::intern::{Type, well_known};
 use rtc_types::ir::Program;
 use rtc_types::walk::{Visit, walk_expr, walk_module};
 use rtc_types::{File, check, text_of};
@@ -80,8 +80,8 @@ fn the_modules_have_no_errors() {
 #[test]
 fn a_program_has_the_modules_of_the_members_it_calls() {
     let program = checked("export const last = [1, 2].at(-1);\n");
-    let first = ["rt:lang/native.ts", "rt:lang/math.ts", "rt:errors.ts", "rt:lang/date.ts", "rt:lang/globals.ts"];
-    let expected = [&first[..], &["rt:lang/iterator.ts", ARRAY, "main.ts"]].concat();
+    let first = ["rt:lang/native.ts", "rt:lang/math.ts", "rt:lang/symbol.ts", "rt:errors.ts", "rt:lang/date.ts"];
+    let expected = [&first[..], &["rt:lang/globals.ts", "rt:lang/iterator.ts", ARRAY, "main.ts"]].concat();
     assert_eq!(names(&program), expected);
     assert_eq!(program.entries, [0]);
     assert_eq!(names(&checked("export const n = [1, 2].length;\n")), ["main.ts"]);
@@ -139,4 +139,96 @@ fn a_program_with_errors_keeps_its_calls() {
     let checked = check(&[File { name: "main.ts", text: "export const n: string = [1].at(0);\n" }]);
     assert_eq!(checked.diagnostics.len(), 1);
     assert_eq!((names(&checked.program), calls(&checked.program)), (vec!["main.ts"], vec![call(".", 1, 0)]));
+}
+
+/// The kinds of receiver that the calls in `body` of a member of `value`, of type `ty`, have a function for.
+fn kinds(ty: &str, body: &str) -> Vec<&'static str> {
+    struct Spans(Vec<rtc_swc::common::Span>);
+    impl<'a> Visit<'a> for Spans {
+        fn expr(&mut self, expr: &'a Expr) {
+            if let Expr::Call(call) = expr {
+                self.0.push(call.span);
+            }
+            walk_expr(self, expr);
+        }
+    }
+    let program = checked(&format!("export function f(value: {ty}): unknown {{\n  return {body};\n}}\n"));
+    let mut spans = Spans(Vec::new());
+    walk_module(&mut spans, &program.module(0).expect("main.ts").ast);
+    let calls = spans.0.into_iter().flat_map(|span| program.kinds_at(0, span));
+    let kind = |receiver| match program.types.get(receiver) {
+        Type::Array { element: well_known::UNKNOWN, .. } => "a list",
+        Type::Array { .. } => "an array",
+        Type::String => "string",
+        Type::Number => "number",
+        _ => "other",
+    };
+    calls.map(|call| kind(call.receiver)).collect()
+}
+
+#[test]
+fn a_call_keeps_what_each_kind_of_receiver_runs() {
+    let cases: [(&str, &str, &[&str]); 9] = [
+        (
+            "string | string[] | { includes(x: string): boolean; own: 1 }",
+            "value.includes(\"a\")",
+            &["string", "an array"],
+        ),
+        ("{ includes(x: string): boolean }", "value.includes(\"a\")", &["a list", "string"]),
+        ("{ push(x: string): number }", "value.push(\"a\")", &["a list"]),
+        ("{ at(i: number): number | undefined }", "value.at(0)", &["a list"]),
+        // No array gives a number for every position.
+        ("{ at(i: number): number }", "value.at(0)", &[]),
+        ("{ find(id: string): string }", "value.find(\"a\")", &[]),
+        ("{ slice(from: number): unknown; name: string }", "value.slice(1)", &[]),
+        ("{ indexOf: (x: string) => number }", "value.indexOf(\"a\")", &["a list", "string"]),
+        ("{ toFixed(digits: number): string }", "value.toFixed(1)", &["number"]),
+    ];
+    for (ty, body, expected) in cases {
+        assert_eq!(kinds(ty, body), expected, "{ty}");
+    }
+}
+
+#[test]
+fn only_a_program_with_a_then_of_its_own_has_the_functions_for_such_objects() {
+    let with = [
+        "export class Later { then(ok: (value: number) => void): void { ok(1); } }\n",
+        "export const later = { then(ok: (value: number) => void): void { ok(1); } };\n",
+        "export const later = { then: (ok: (value: number) => void): void => ok(1) };\n",
+        "export const later = { get then(): (ok: (value: number) => void) => void { return (ok) => ok(1); } };\n",
+        "const then = (ok: (value: number) => void): void => ok(1);\nexport const later = { then };\n",
+        "export function late(on: { then?: () => void }): void { on.then = () => {}; }\n",
+    ];
+    for text in with {
+        assert!(checked(text).thenables.is_some(), "{text}");
+    }
+    let without = [
+        "export const next = Promise.resolve(1).then((n) => n + 1);\n",
+        "export const text = \"then\";\n",
+        "export const thence = { athen: 1, then_: 2 };\n",
+    ];
+    for text in without {
+        assert_eq!(checked(text).thenables, None, "{text}");
+    }
+}
+
+#[test]
+fn the_method_that_gives_an_iterator_is_a_function_for_what_may_be_a_list() {
+    let of = |ty: &str| {
+        let own = "class Own { [Symbol.iterator](): Iterator<number> { return { next: () => ({ done: true, value: 0 }) }; } }\n";
+        let text = format!(
+            "{own}export function f(v: {ty}): unknown {{ return v[Symbol.iterator](); }}\nexport const own = new Own();\n"
+        );
+        let mut found = calls(&checked(&text)).into_iter().map(|(name, ..)| name);
+        found.next_back().expect("the call")
+    };
+    for ty in ["number[]", "[number, string]", "string", "\"ab\"", "number[] | string"] {
+        assert_eq!(of(ty), "overList", "{ty}");
+    }
+    for ty in ["Iterable<number>", "Iterable<number> | string", "number[] | Set<string>"] {
+        assert_eq!(of(ty), "iteratorOf", "{ty}");
+    }
+    for ty in ["Own", "Set<number>", "Map<string, number>", "number[] | Set<number> | Set<string>"] {
+        assert_eq!(of(ty), ".", "{ty}");
+    }
 }

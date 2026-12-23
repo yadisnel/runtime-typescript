@@ -108,6 +108,8 @@ fn functions_that_change_the_outside_are_impure() {
         "const held = { get n(): number { console.log(1); return 1; } };\nexport function f(o: { n: number }): unknown { return Object.values(o); }\nf(held);\n",
         "const held = { get n(): number { console.log(1); return 1; } };\nexport function f(o: { n: number }): string { return JSON.stringify(o); }\nf(held);\n",
         "const own = { then(done: (n: number) => void): void { console.log(1); done(1); } };\nexport async function f(x: { then(done: (n: number) => void): void }): Promise<unknown> { return await x; }\nvoid f(own);\n",
+        "class L { then(ok: (n: number) => void): void { ok(1); } }\nexport function f(): L { return new L(); }\n",
+        "export function f(): unknown { return { then(ok: (n: number) => void): void { ok(1); } }; }\n",
         "class D { [Symbol.dispose](): void { console.log(1); } }\nexport function f(): void { using d = new D(); void d; }\n",
         "function Row(p: { n: number }): unknown { console.log(p.n); return <b>{p.n}</b>; }\nexport function f(): unknown { return <Row n={1} />; }\n",
         "function Row(p: { n: number }): unknown { return <b>{p.n}</b>; }\nconst all = { Row };\nexport function f(): unknown { return <all.Row n={1} />; }\n",

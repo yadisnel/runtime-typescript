@@ -59,7 +59,7 @@ fn reader(name: String, step: &Step<'_>, next: Option<String>) -> Function {
     let promise = body.param(Type::promise(shown.clone()));
     let converted = body.block();
     for made in &step.made {
-        let is_made = body.emit(Op::PromiseOf { promise, value: made.clone() }, Type::I1);
+        let is_made = body.emit(Op::PromiseOf { promise, value: Some(made.clone()) }, Type::I1);
         let other = body.block();
         body.branch(is_made, converted, other);
         body.go_to(other);

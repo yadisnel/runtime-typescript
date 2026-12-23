@@ -4,6 +4,17 @@
 // (`crates/rtc-lower/src/views.rs`). The length is read once, before the first call of a callback: a walk ends when the
 // callback makes the buffer shorter.
 
+import { toSorted } from "./array.ts";
+import {
+  ArrayBuffer,
+  detached,
+  MAX_INDEX,
+  outOfRange,
+  position,
+  toIndex,
+  View,
+} from "./array_buffer.ts";
+import { elementsLike, Iterator, type Sized } from "./iterator.ts";
 import {
   type Handle,
   bytesCopy,
@@ -21,17 +32,6 @@ import {
   stringJoin,
   textOf,
 } from "./native.ts";
-import { toSorted } from "./array.ts";
-import { elementsLike, Iterator, type Sized } from "./iterator.ts";
-import {
-  ArrayBuffer,
-  detached,
-  MAX_INDEX,
-  outOfRange,
-  position,
-  toIndex,
-  View,
-} from "./array_buffer.ts";
 
 /** The shared part of the typed arrays. `Kind` is the number of a class and `T` the type of the value of an element. */
 export abstract class TypedArray<Kind extends number, T extends number | bigint> extends View {
@@ -85,12 +85,12 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     }
     const values = typeof source === "number" || source === undefined ? [] : elementsOf<T>(source);
     const held = values instanceof TypedArray ? values.checkedLength$() : values.length;
-    const count = typeof source === "number" ? toIndex(source, "typed array length") : held;
-    this.#buffer = new ArrayBuffer(count * width);
+    const places = typeof source === "number" ? toIndex(source, "typed array length") : held;
+    this.#buffer = new ArrayBuffer(places * width);
     this.#bytes = ArrayBuffer.bytesOf$(this.#buffer);
     this.#first = 0;
-    this.#count = count;
-    this.#end = count * width;
+    this.#count = places;
+    this.#end = places * width;
     this.#write(values, 0, held);
   }
 
@@ -176,18 +176,18 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
       }
       return;
     }
-    let index = at;
+    let next = at;
     for (const value of source) {
-      this.#store(index, value);
-      index += 1;
+      this.#store(next, value);
+      next += 1;
     }
   }
 
-  at(index: number): T | undefined {
+  at(place: number): T | undefined {
     const length = this.checkedLength$();
-    const whole = integer(index);
-    const place = whole < 0 ? length + whole : whole;
-    return place >= 0 && place < length ? this.load$(place) : undefined;
+    const whole = integer(place);
+    const at = whole < 0 ? length + whole : whole;
+    return at >= 0 && at < length ? this.load$(at) : undefined;
   }
 
   copyWithin(target: number, start: number, end?: number): this {
@@ -486,15 +486,15 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
     return new ElementIterator<T, U>(this, read);
   }
 
-  with(index: number, value: T): this {
+  with(place: number, value: T): this {
     const length = this.checkedLength$();
-    const whole = integer(index);
-    const place = whole < 0 ? length + whole : whole;
-    if (place < 0 || place >= length) {
+    const whole = integer(place);
+    const at = whole < 0 ? length + whole : whole;
+    if (at < 0 || at >= length) {
       throw outOfRange("Invalid typed array index");
     }
     const made = this.slice();
-    made.#store(place, value);
+    made.#store(at, value);
     return made;
   }
 }

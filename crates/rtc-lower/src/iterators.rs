@@ -228,7 +228,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn set_flag(&mut self, flag: Var, value: bool) {
+    pub fn set_flag(&mut self, flag: Var, value: bool) {
         let value = self.boolean(value);
         self.body.set(flag, value);
     }

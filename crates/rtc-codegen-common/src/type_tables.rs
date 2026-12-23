@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn the_array_of_unknown_values_is_marked() {
-        let text = "union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined\n\
+        let text = "union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined\n\
                     union 1 = array<union<0>> | array<f64>\n";
         let table = TypeTable::join([&fragment(text)]).expect("a table");
         let marked = |key: &str| {

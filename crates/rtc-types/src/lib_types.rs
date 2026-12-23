@@ -3,7 +3,7 @@
 //! `library.rs` declares. Each stays an instance of its generic, so its type arguments can be read.
 
 use crate::binder::Checker;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Type, TypeId, ValueTypes, well_known};
 
 /// The generics of the library whose type arguments the checker reads.
 const LIBRARY: [&str; 16] = [
@@ -18,9 +18,9 @@ const LIBRARY: [&str; 16] = [
     "IterableIterator",
     "AsyncIterableIterator",
     "ArrayIterator",
+    "StringIterator",
     "MapIterator",
     "SetIterator",
-    "StringIterator",
     "IteratorObject",
     "IteratorResult",
 ];
@@ -38,9 +38,9 @@ const ITERATED: [&str; 11] = [
     "AsyncIterable",
     "AsyncIterableIterator",
     "ArrayIterator",
+    "StringIterator",
     "MapIterator",
     "SetIterator",
-    "StringIterator",
     "IteratorObject",
 ];
 
@@ -86,6 +86,16 @@ impl Checker {
                 }
             }
         }
+    }
+
+    /// Opens the library and records its declarations of arrays and strings, which any comparison may need.
+    pub(crate) fn record_value_types(&mut self) {
+        let values = ValueTypes {
+            array: self.library_generic_type("Array").map(|(_, generic)| generic),
+            readonly_array: self.library_generic_type("ReadonlyArray").map(|(_, generic)| generic),
+            string: self.library_type("String"),
+        };
+        self.types.set_value_types(values);
     }
 
     /// An instance of the library generic `name` with `args`.
@@ -207,21 +217,31 @@ impl Checker {
         if &*symbol.sym != "Symbol" {
             return None;
         }
+        self.member_of_symbol(object, &format!("[Symbol.{}]", name.sym))
+    }
+
+    fn member_of_symbol(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let object = self.types.expand(object);
-        if &*name.sym == "iterator"
-            && matches!(
-                self.types.get(object),
-                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
-            )
-        {
+        let library = match self.types.get(object).clone() {
+            Type::Union(members) => {
+                let all = members.into_iter().map(|member| self.member_of_symbol(member, name));
+                let all = all.collect::<Option<Vec<TypeId>>>()?;
+                return Some(self.types.union(&all));
+            }
+            Type::Param(param) => {
+                let constraint = self.types.constraint(param).filter(|constraint| *constraint != object)?;
+                return self.member_of_symbol(constraint, name);
+            }
+            Type::Array { .. } | Type::Tuple { .. } => Some("ArrayIterator"),
+            Type::String | Type::StringLiteral(_) => Some("StringIterator"),
+            _ => None,
+        };
+        if let Some(library) = library.filter(|_| name == ITERATOR) {
             let element = self.element_of(object);
-            let is_text = matches!(self.types.get(object), Type::String | Type::StringLiteral(_));
-            let iterator =
-                self.library_instance(if is_text { "StringIterator" } else { "ArrayIterator" }, vec![element]);
+            let iterator = self.library_instance(library, vec![element]);
             return Some(crate::builtins::function(&mut self.types, &[], iterator));
         }
-        let name = format!("[Symbol.{}]", name.sym);
-        self.own_property(object, &name).map(|own| self.inferred_member(object, &name).unwrap_or(own))
+        self.own_property(object, name).map(|own| self.inferred_member(object, name).unwrap_or(own))
     }
 
     /// The element an iterable yields, for `for…of`, spreads and patterns: the type argument of one of the library, the
