@@ -163,3 +163,24 @@ fn only_a_program_with_a_then_of_its_own_has_the_functions_for_such_objects() {
         assert_eq!(checked(text).thenables, None, "{text}");
     }
 }
+
+#[test]
+fn the_method_that_gives_an_iterator_is_a_function_for_what_may_be_a_list() {
+    let of = |ty: &str| {
+        let own = "class Own { [Symbol.iterator](): Iterator<number> { return { next: () => ({ done: true, value: 0 }) }; } }\n";
+        let text = format!(
+            "{own}export function f(v: {ty}): unknown {{ return v[Symbol.iterator](); }}\nexport const own = new Own();\n"
+        );
+        let mut found = calls(&checked(&text)).into_iter().map(|(name, ..)| name);
+        found.next_back().expect("the call")
+    };
+    for ty in ["number[]", "[number, string]", "string", "\"ab\"", "number[] | string"] {
+        assert_eq!(of(ty), "overList", "{ty}");
+    }
+    for ty in ["Iterable<number>", "Iterable<number> | string", "number[] | Set<string>"] {
+        assert_eq!(of(ty), "iteratorOf", "{ty}");
+    }
+    for ty in ["Own", "Set<number>", "Map<string, number>", "number[] | Set<number> | Set<string>"] {
+        assert_eq!(of(ty), ".", "{ty}");
+    }
+}

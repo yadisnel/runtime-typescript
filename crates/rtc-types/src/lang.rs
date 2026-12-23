@@ -17,6 +17,7 @@ use crate::array_lengths::{filled, may_be_length};
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
 use crate::lang_classes::Classes;
+use crate::lang_iterables::{self, ITERABLE};
 use crate::lang_receivers::{elements_of_arrays, receiver};
 use crate::lang_thenables;
 use crate::lib_types::ITERATOR;
@@ -28,7 +29,7 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 14] = [
+const MODULES: [(&str, &str, Option<&str>); 15] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
@@ -37,6 +38,7 @@ const MODULES: [(&str, &str, Option<&str>); 14] = [
     ("rt:lang/boolean.ts", include_str!("../../../std/lang/boolean.ts"), Some("Boolean")),
     ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
     ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
+    ("rt:lang/iterable.ts", include_str!("../../../std/lang/iterable.ts"), Some(ITERABLE)),
     ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), None),
     ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
     ("rt:lang/date.ts", include_str!("../../../std/lang/date.ts"), None),
@@ -90,7 +92,9 @@ pub fn text_of(name: &str) -> &'static str {
 /// The modules that join a program of `files`: none when it writes no name of a member.
 pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
     let is_used = files.iter().any(|file| {
-        member_names().iter().any(|name| file.text.contains(name.as_str())) || lang_thenables::is_written(file.text)
+        member_names().iter().any(|name| file.text.contains(name.as_str()))
+            || lang_thenables::is_written(file.text)
+            || lang_iterables::is_written(file.text)
     });
     let modules = MODULES.iter().filter(|_| is_used);
     modules.map(|(name, text, _)| File { name, text }).collect()
@@ -136,17 +140,17 @@ pub(crate) fn imports(first: usize) -> HashMap<String, usize> {
 }
 
 /// A member: its function, and what each type parameter takes when a call does not say it.
-struct Member {
+pub(crate) struct Member {
     symbol: SymbolId,
     ty: TypeId,
-    file: usize,
+    pub(crate) file: usize,
     parameters: Vec<Parameter>,
     /// The native function it only calls, with its own parameters.
     forwards: Option<Native>,
 }
 
 /// A function of `std/lang/native.ts`, with how many parameters it has.
-struct Native {
+pub(crate) struct Native {
     symbol: SymbolId,
     ty: TypeId,
     file: usize,
@@ -154,7 +158,7 @@ struct Native {
 }
 
 /// A type parameter, with the parameter its default names and the arguments that have it as their type.
-struct Parameter {
+pub(crate) struct Parameter {
     name: String,
     default: Option<usize>,
     arguments: Vec<usize>,
@@ -162,8 +166,8 @@ struct Parameter {
 
 /// The members of a program's core: those of the values of each global, and those of the global.
 #[derive(Default)]
-struct Members {
-    of_values: HashMap<(&'static str, String), Member>,
+pub(crate) struct Members {
+    pub(crate) of_values: HashMap<(&'static str, String), Member>,
     of_global: HashMap<(&'static str, String), Member>,
     constants: HashMap<(&'static str, String), f64>,
 }
@@ -305,11 +309,11 @@ fn as_written(tagged: &TaggedTpl) -> Tpl {
     Tpl { span: tagged.span, exprs: tagged.tpl.exprs.clone(), quasis: tagged.tpl.quasis.iter().map(text).collect() }
 }
 
-struct Calls<'p> {
-    program: &'p mut Program,
-    members: &'p Members,
+pub(crate) struct Calls<'p> {
+    pub(crate) program: &'p mut Program,
+    pub(crate) members: &'p Members,
     classes: &'p Classes,
-    file: usize,
+    pub(crate) file: usize,
     /// The files of the functions called.
     used: Vec<usize>,
 }
@@ -569,7 +573,7 @@ impl Calls<'_> {
     }
 
     /// The signature of a value of type `ty` that has only one.
-    fn signature(&mut self, ty: TypeId) -> Option<Signature> {
+    pub(crate) fn signature(&mut self, ty: TypeId) -> Option<Signature> {
         let ty = self.program.types.expand(ty);
         let ty = self.program.types.without_undefined(ty);
         match self.program.types.get(ty) {
@@ -605,7 +609,7 @@ impl Calls<'_> {
         args: &[ExprOrSpread],
         (span, result): (Span, Option<TypeId>),
     ) -> Option<(Ident, Option<ExprOrSpread>)> {
-        let MemberProp::Ident(name) = &member.prop else { return None };
+        let MemberProp::Ident(name) = &member.prop else { return self.iterator_call(member, args, (span, result)) };
         let members = self.members;
         let last = args.last().and_then(|arg| self.program.type_of(self.file, &arg.expr));
         let last = last.map(|ty| self.program.types.expand(ty));
@@ -629,62 +633,8 @@ impl Calls<'_> {
         Some((self.name_of(found, Ident::from(name.clone()), (args, elements), (span, result)), object))
     }
 
-    /// The member `name$i`, for a first argument that is iterable and is no list: an array, a tuple or a string.
-    fn for_iterable<'m>(
-        &mut self,
-        (group, global, name): (&'m HashMap<(&'static str, String), Member>, &str, &str),
-        args: &[ExprOrSpread],
-    ) -> Option<&'m Member> {
-        let found = group.get(&(known_global(global)?, format!("{name}$i")))?;
-        let given = self.program.type_of(self.file, &args.first()?.expr)?;
-        let given = self.program.types.widen(given);
-        (!self.is_list(given)).then_some(found)
-    }
-
-    /// Whether every value of type `ty` is an array, a tuple or a string.
-    fn is_list(&mut self, ty: TypeId) -> bool {
-        let ty = self.program.types.expand(ty);
-        match self.program.types.get(ty).clone() {
-            Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => true,
-            Type::Union(members) => members.into_iter().all(|member| self.is_list(member)),
-            Type::Param(param) => {
-                self.program.types.constraint(param).is_some_and(|constraint| self.is_list(constraint))
-            }
-            _ => false,
-        }
-    }
-
-    /// The type of the elements that an iterable of type `ty` gives.
-    fn yielded(&mut self, ty: TypeId) -> Option<TypeId> {
-        let ty = self.program.types.expand(ty);
-        match self.program.types.get(ty).clone() {
-            Type::Array { .. } | Type::Tuple { .. } => return self.elements(ty),
-            Type::String | Type::StringLiteral(_) => return Some(well_known::STRING),
-            Type::Union(members) => {
-                let given = members.into_iter().map(|member| self.yielded(member)).collect::<Option<Vec<TypeId>>>()?;
-                return Some(self.program.types.union(&given));
-            }
-            Type::Param(param) => return self.program.types.constraint(param).and_then(|bound| self.yielded(bound)),
-            _ => {}
-        }
-        let method = self.property_of(ty, ITERATOR)?;
-        let iterator = self.signature(method)?.ret;
-        let next = self.property_of(iterator, "next")?;
-        let step = self.signature(next)?.ret;
-        let step = self.program.types.expand(step);
-        // The object of the last step, the one with `done: true`, has no element.
-        let steps: Vec<TypeId> = self.program.types.members(step);
-        let mut given = Vec::new();
-        for step in steps {
-            if self.property_of(step, "done") != Some(well_known::TRUE) {
-                given.extend(self.property_of(step, "value"));
-            }
-        }
-        (!given.is_empty()).then(|| self.program.types.union(&given))
-    }
-
     /// The type of the property `name` of an object of type `ty`.
-    fn property_of(&mut self, ty: TypeId, name: &str) -> Option<TypeId> {
+    pub(crate) fn property_of(&mut self, ty: TypeId, name: &str) -> Option<TypeId> {
         let properties = self.program.types.object_properties(ty)?;
         properties.into_iter().find(|property| property.name == name).map(|property| property.ty)
     }
@@ -700,7 +650,7 @@ impl Calls<'_> {
 
     /// Records that the call at `span` with `args`, which gives a `result`, is one of `found`, and gives the name to
     /// call it by in the place of `name`. `elements` are the type arguments of its receiver.
-    fn name_of(
+    pub(crate) fn name_of(
         &mut self,
         found: &Member,
         mut name: Ident,
@@ -761,7 +711,7 @@ impl Calls<'_> {
     }
 
     /// The type of the elements of the array or the tuple `list`.
-    fn elements(&mut self, list: TypeId) -> Option<TypeId> {
+    pub(crate) fn elements(&mut self, list: TypeId) -> Option<TypeId> {
         let types = &mut self.program.types;
         let list = types.expand(list);
         match types.get(list).clone() {
@@ -787,13 +737,13 @@ impl Calls<'_> {
 }
 
 /// `name`, when it is a global whose members a module has.
-fn known_global(name: &str) -> Option<&'static str> {
+pub(crate) fn known_global(name: &str) -> Option<&'static str> {
     MODULES.iter().find_map(|(.., known)| known.filter(|known| *known == name))
 }
 
 /// The member `name` that a call with `args` calls: the one for that many arguments, or for a function as the last one,
 /// if there is one.
-fn find<'m>(
+pub(crate) fn find<'m>(
     members: &'m HashMap<(&'static str, String), Member>,
     global: &str,
     name: &str,

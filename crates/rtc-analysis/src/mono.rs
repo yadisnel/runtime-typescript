@@ -125,9 +125,9 @@ pub fn given_each(model: &Model<'_>, types: &mut Interner, (file, span): (usize,
         let element = apply(types, *element, env);
         let element = open(types, element);
         let list: Vec<TypeId> = [element].into_iter().chain(all.iter().skip(1).copied()).collect();
-        if !lists.contains(&list) {
-            lists.push(list);
-        }
+        // The last one stays the last: it may be the one of the objects that are no lists.
+        lists.retain(|other| *other != list);
+        lists.push(list);
     }
     lists
 }

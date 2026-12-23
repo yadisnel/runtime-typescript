@@ -74,7 +74,9 @@ Acceptance scenarios:
 - **FR-006**: Generators and async generators lower to state machines with `next`, `return` and `throw` entry points
   following ECMAScript's generator semantics, including `finally` on early `return`.
 - **FR-007**: `for…of` over arrays, strings, `Map`, `Set` and `rt:collections` types lowers to index or cursor loops
-  without iterator objects; over other iterables it uses the iterator protocol.
+  without iterator objects; over other iterables it uses the iterator protocol. `[Symbol.iterator]()` written in the
+  program gives an iterator object of `std/lang/iterable.ts` for an array, a tuple or a string, also when the value is
+  held as an `Iterable`.
 - **FR-008**: Closures lower to a struct of captured values (by reference cell when a captured variable is assigned
   after capture, by value otherwise) and a code pointer; a closure that captures nothing is a plain function pointer.
   The declaration of a variable counts as an assignment. When a closure exists before it runs, the cell records whether

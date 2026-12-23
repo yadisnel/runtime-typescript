@@ -129,6 +129,9 @@ impl FunctionCx<'_, '_> {
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
+            ("listedLength" | "listedAt", [source, ..]) => {
+                self.listed_part(source, args.get(1).copied(), arguments.span)?
+            }
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;

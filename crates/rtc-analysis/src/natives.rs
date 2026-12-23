@@ -236,10 +236,10 @@ fn reading_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
-        "hashOf" | "integer" | "lengthOf" | "textClass" | "textWidth" | "wholeOf" | "pointOf" | "numberOf"
-        | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt"
-        | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength"
-        | "stringStartsWith" => Returned::Scalar,
+        "hashOf" | "integer" | "lengthOf" | "listedLength" | "textClass" | "textWidth" | "wholeOf" | "pointOf"
+        | "numberOf" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
+        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
+        | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -264,7 +264,7 @@ fn reading_function(name: &str) -> Native {
         | "stringUriEncode" => Returned::String,
         "stringSplit" | "textSegments" | "keysOf" => Returned::Made,
         "listWith" | "pendingPromise" => Returned::Fresh,
-        "elementAt" => Returned::ArgumentElement,
+        "elementAt" | "listedAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
     };
