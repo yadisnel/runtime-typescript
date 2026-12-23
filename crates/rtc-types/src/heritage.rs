@@ -30,7 +30,7 @@ impl Checker {
                     }
                     Type::Error => {}
                     // The keys of a type that is still being built are not known.
-                    Type::Utility { name, .. } if name.starts_with(crate::mapped_types::MAPPED) => {}
+                    Type::Utility { name, .. } if crate::waiting_places::waits_at_place(&name) => {}
                     // An interface extends object types only (TS2312).
                     _ => {
                         let message = "An interface can only extend an object type or intersection of object types with statically known members.";

@@ -17,6 +17,8 @@ pub(crate) struct TypeParamInfo {
     pub name: String,
     /// Whether it is declared `const`: what it infers keeps its literal types.
     pub is_const: bool,
+    /// Whether it is an `infer` of a conditional type, which stands for all that is found for it together.
+    pub is_infer: bool,
 }
 
 /// How many objects inside objects inference opens before it reads no further.
@@ -31,7 +33,11 @@ impl Checker {
         let id = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
         let ty = self.types.intern(Type::Param(id));
         self.types.set_name(ty, &param.name.sym);
-        self.type_params.push(TypeParamInfo { name: param.name.sym.to_string(), is_const: param.is_const });
+        self.type_params.push(TypeParamInfo {
+            name: param.name.sym.to_string(),
+            is_const: param.is_const,
+            is_infer: false,
+        });
         self.type_param_ids.insert((self.file, param.name.span), id);
         id
     }
@@ -525,6 +531,7 @@ impl Checker {
         let mut fixed: Vec<(u32, TypeId)> = Vec::new();
         for (arg, i) in args.iter().zip(places).filter(|(arg, _)| crate::overloads::needs_context(&arg.expr)) {
             let expected = partial.params.get(*i).map(|p| p.ty);
+            let expected = expected.map(|ty| self.with_passed_parameters(signature, *i, &arg.expr, ty));
             let taken = self.taken_by_function(signature, *i, &arg.expr);
             for (param, ty) in std::mem::take(&mut self.declared.last_inferred) {
                 if taken.contains(&param) && fixed.iter().all(|(known, _)| *known != param) {
@@ -533,6 +540,7 @@ impl Checker {
             }
             types[*i] = self.check_argument(signature, *i, &arg.expr, expected);
             self.declared.call_receiver = receiver;
+            self.take_parameters(signature, *i, types[*i], &mut fixed);
             // What one function returns tells the next ones what they take.
             if given.is_empty() {
                 self.declared.fixed.clone_from(&fixed);
@@ -543,6 +551,56 @@ impl Checker {
             self.declared.fixed = fixed;
         }
         self.instantiate_call(signature, given, &types, return_context)
+    }
+
+    /// `expected`, the type the context expects of the function `argument`, with a parameter of type `unknown` for each one
+    /// the function takes after those the call passes on to it.
+    fn with_passed_parameters(
+        &mut self,
+        signature: &Signature,
+        index: usize,
+        argument: &rtc_swc::ast::Expr,
+        expected: TypeId,
+    ) -> TypeId {
+        let taken = match crate::flow::unparenthesized(argument) {
+            rtc_swc::ast::Expr::Arrow(arrow) => arrow.params.len(),
+            rtc_swc::ast::Expr::Fn(function) => function.function.params.len(),
+            _ => return expected,
+        };
+        let wanted = signature.params.get(index).and_then(|p| self.first_signature(p.ty));
+        let Some([Parameter { rest: true, ty: passed, .. }]) = wanted.as_ref().map(|s| s.params.as_slice()) else {
+            return expected;
+        };
+        if !self.is_inferred_here(*passed, &signature.type_params) {
+            return expected;
+        }
+        let Some(own) = self.first_signature(expected) else { return expected };
+        let mut own = self.types.spread_params(&own);
+        if own.params.len() >= taken || own.params.last().is_some_and(|p| p.rest) {
+            return expected;
+        }
+        let unknown =
+            |i: usize| Parameter { name: format!("args_{i}"), ty: well_known::UNKNOWN, optional: false, rest: false };
+        own.params.extend((own.params.len()..taken).map(unknown));
+        self.types.object(Vec::new(), vec![own])
+    }
+
+    /// A function of type `given`, the argument `index` of a call of `signature`, that needs more arguments than those the
+    /// call passes on to it (`run((a) => a)` for `run<A extends unknown[]>(f: (...args: A) => void, ...args: A)`): the
+    /// parameter that stands for them is the tuple of what the function takes.
+    fn take_parameters(&mut self, signature: &Signature, index: usize, given: TypeId, fixed: &mut [(u32, TypeId)]) {
+        let Some(wanted) = signature.params.get(index).and_then(|p| self.first_signature(p.ty)) else { return };
+        let [Parameter { rest: true, ty: passed, .. }] = wanted.params.as_slice() else { return };
+        let Type::Param(passed) = *self.types.get(*passed) else { return };
+        let (Some((_, known)), Some(own)) =
+            (fixed.iter_mut().find(|(param, _)| *param == passed), self.first_signature(given))
+        else {
+            return;
+        };
+        let taken = self.types.parameters_tuple(&own);
+        if matches!(self.types.get(taken), Type::Tuple { .. }) && !self.assignable(*known, taken) {
+            *known = taken;
+        }
     }
 
     /// The type of an argument of a generic call. What the context expects of the result reaches the results of a
@@ -567,9 +625,19 @@ impl Checker {
                 && !self.types.members(ret).iter().any(|m| self.is_inferred_here(*m, &signature.type_params))
         });
         self.declared.result_literals = if widens { ResultLiterals::Widened } else { ResultLiterals::AsExpected };
-        let ty = self.check_expr(argument, context);
+        let is_const = signature.params.get(index).or_else(|| signature.params.last().filter(|p| p.rest));
+        let is_const = is_const.is_some_and(|p| self.takes_const(p.ty));
+        let ty = if is_const { self.const_context(argument, context) } else { self.check_expr(argument, context) };
         self.declared.result_literals = ResultLiterals::AsExpected;
         ty
+    }
+
+    /// Whether what is given for `ty` is read as with `as const`: a `const` type parameter, or a union with one.
+    fn takes_const(&self, ty: TypeId) -> bool {
+        self.types.members(ty).into_iter().any(|member| match self.types.get(member) {
+            Type::Param(param) => self.type_param(*param).is_const,
+            _ => false,
+        })
     }
 
     /// Records the instantiation a call of `callee` at `span` made, with its type arguments.
@@ -766,7 +834,7 @@ impl Checker {
     fn infer_signature(&mut self, call: &Signature, from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         // The function's own type parameters are not the ones to infer, though one has the name of another.
         let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
-        self.infer_params(&call.params, from, params, map);
+        self.of_parameters(|c| c.infer_params(&call.params, from, params, map));
         self.infer(call.ret, from.ret, params, map);
         let told = [call, from].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
         if let [Some(asked), Some(told)] = told {
@@ -889,6 +957,12 @@ impl Checker {
     /// Whether a value of type `source` is of the kind of `shape`, so that one infers from the other: instances of one
     /// generic, functions, arrays or tuples, a list for what has elements by number.
     fn same_shape(&mut self, shape: TypeId, source: TypeId) -> bool {
+        // Two types that wait where the same one is written.
+        if let (Type::Utility { name, .. }, Type::Utility { name: other, .. }) =
+            (self.types.get(shape), self.types.get(source))
+        {
+            return name == other;
+        }
         if matches!(self.types.get(shape), Type::Instance { .. } | Type::Object { .. })
             && self.indexed_by_number(source).is_some()
         {
@@ -953,6 +1027,9 @@ impl Checker {
     /// A candidate for type parameter `param`: widened unless the parameter is `const` or its constraint keeps
     /// literals; a later candidate that the first fits is wider and replaces it, one that fits neither way is left.
     fn add_candidate(&mut self, param: u32, source: TypeId, map: &mut Vec<(u32, TypeId)>) {
+        if self.type_param(param).is_infer {
+            return self.add_found(param, source, map);
+        }
         let candidate = source;
         match map.iter().position(|(p, _)| *p == param) {
             None => map.push((param, candidate)),

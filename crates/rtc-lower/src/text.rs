@@ -147,7 +147,7 @@ impl FunctionCx<'_, '_> {
         let native = types.iter().any(|ty| !self.cx.natives_in(*ty).is_empty());
         if name[0].contains("ptr") || native {
             // The objects of two interfaces have one type here, and so do the integers with a sign and without.
-            name.extend(types.iter().map(|ty| format!("{ty:?}")));
+            name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
         }
         let name = name.join(".");
         if self.cx.made.insert(name.clone()) {

@@ -1,7 +1,7 @@
 //! Reads the calls of a function: what each one calls, by name, by the type of its receiver or by value, and the
 //! accesses to members that run an accessor.
 
-use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, SuperProp};
+use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, SuperProp, TaggedTpl};
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::lang_kinds::PUSH;
 
@@ -52,14 +52,10 @@ impl<'p> Lower<'_, 'p> {
             CallForm::New(_) => return None,
         };
         let (callees, this) = self.callees(callee);
-        let mut arguments = self.arguments(arguments);
-        if let CallForm::Tagged(tagged) = form {
-            // The strings come first: a frozen array made once.
-            arguments.push(Argument { value: self.global, spread: false, ty: None });
-            for expr in &tagged.tpl.exprs {
-                arguments.extend(self.argument(expr, false));
-            }
-        }
+        let arguments = match form {
+            CallForm::Tagged(tagged) => self.tagged_arguments(tagged),
+            _ => self.arguments(arguments),
+        };
         let text = match (self.model.named(self.file, callee), arguments.first()) {
             (Some(Named::Native(name)), Some(first)) => self.implied_by(&name, first.value, first.ty),
             _ => None,
@@ -70,15 +66,22 @@ impl<'p> Lower<'_, 'p> {
         let rest = self.rest(&callees, ty);
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
-        if let Some(text) = text {
-            self.push(Op::Flow(text, result));
-        }
         let thrown = self.thrown;
         self.push(Op::Call(CallOp { callees, this, arguments, rest, result, thrown, join }));
-        for given in of_kinds {
+        for given in text.into_iter().chain(of_kinds) {
             self.push(Op::Flow(given, result));
         }
         Some(result)
+    }
+
+    /// The arguments of the function of a tagged template.
+    fn tagged_arguments(&mut self, tagged: &'p TaggedTpl) -> Vec<Argument> {
+        // The strings come first: a frozen array made once.
+        let mut arguments = vec![Argument { value: self.global, spread: false, ty: None }];
+        for expr in &tagged.tpl.exprs {
+            arguments.extend(self.argument(expr, false));
+        }
+        arguments
     }
 
     /// Whether the code of the call may make the text, in place of the function.

@@ -35,6 +35,7 @@ mod class_overloads;
 mod classes;
 pub mod codes;
 mod comparable;
+mod conditional_types;
 mod constraint_cycles;
 mod contexts;
 mod control_flow;
@@ -94,6 +95,7 @@ mod literal_indexes;
 mod literal_keys;
 mod loop_types;
 mod mapped_inference;
+mod mapped_relations;
 mod mapped_templates;
 mod mapped_types;
 mod member_merges;
@@ -140,6 +142,7 @@ mod unknown_use;
 mod using;
 mod utility_types;
 mod variance;
+mod waiting_places;
 mod weak_types;
 
 /// One module of the program: its name, as imports name it, and its text.

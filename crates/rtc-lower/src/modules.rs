@@ -133,6 +133,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         class_shapes: HashMap::new(),
         env: Env::new(),
         made: HashSet::new(),
+        short_names: HashMap::new(),
         adapters: HashMap::new(),
         open_types: Vec::new(),
         holders: HashMap::new(),
