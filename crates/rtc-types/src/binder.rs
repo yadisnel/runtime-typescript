@@ -86,6 +86,8 @@ pub(crate) struct DeclaredState {
     pub const_values: HashMap<usize, Expr>,
     /// What each operand that may not run assigns, by where it is.
     pub operand_assignments: HashMap<crate::operand_assignments::OperandPlace, Vec<usize>>,
+    /// The variables that an operand assigns, with the type each one has where the operand does not run.
+    pub skipped_operands: HashMap<crate::operand_assignments::OperandPlace, Vec<crate::flow::Fact>>,
     /// The official number the next error has in place of its own: that of two types too large to compare.
     pub next_official: Option<u32>,
     /// The objects that `const`s hold as constants.

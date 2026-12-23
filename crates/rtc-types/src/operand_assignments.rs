@@ -36,7 +36,7 @@ fn assigns(expr: &Expr) -> bool {
 }
 
 impl Checker {
-    fn operand_place(&self, operand: &Expr) -> OperandPlace {
+    pub(crate) fn operand_place(&self, operand: &Expr) -> OperandPlace {
         let span = operand.span();
         (self.file, span.lo, span.hi)
     }

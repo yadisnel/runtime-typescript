@@ -12,6 +12,7 @@ use crate::binder::{Checker, SymbolKind};
 use crate::codes;
 use crate::flow::Fact;
 use crate::intern::{Type, TypeId, well_known};
+use crate::loop_types::Turn;
 use crate::patterns::Binding;
 use crate::truthiness::Guarded;
 
@@ -137,10 +138,11 @@ impl Checker {
         }
     }
 
-    /// Checks an operand that runs where `runs` holds and not where `skips` does; what it assigns joins what the
+    /// Checks `operand`, which runs where `runs` holds and not where `skips` does; what it assigns joins what the
     /// variable holds when it does not run.
     pub(crate) fn checked_on_path<T>(
         &mut self,
+        operand: &Expr,
         (runs, skips): (Vec<Fact>, Vec<Fact>),
         check: impl FnOnce(&mut Self) -> T,
     ) -> T {
@@ -151,7 +153,13 @@ impl Checker {
         self.super_pending = super_pending;
         let ran = self.narrowing.pop().unwrap_or_default();
         let skipped = skips.iter().copied().collect();
-        self.join_assigned(&[(runs.as_slice(), ran), (skips.as_slice(), skipped)]);
+        let held = self.join_assigned(&[(runs.as_slice(), ran), (skips.as_slice(), skipped)]);
+        let place = self.operand_place(operand);
+        if held.is_empty() {
+            self.declared.skipped_operands.remove(&place);
+        } else {
+            self.declared.skipped_operands.insert(place, held);
+        }
         given
     }
 
@@ -175,8 +183,8 @@ impl Checker {
     }
 
     /// The variables that two paths, each given with the facts it began with and what it left, assign have after them
-    /// the types of both.
-    fn join_assigned(&mut self, paths: &[(&[Fact], HashMap<usize, TypeId>); 2]) {
+    /// the types of both. Gives those of the second one.
+    fn join_assigned(&mut self, paths: &[(&[Fact], HashMap<usize, TypeId>); 2]) -> Vec<Fact> {
         let mut assigned: Vec<usize> = Vec::new();
         for (facts, left) in paths {
             let began: HashMap<usize, TypeId> = facts.iter().copied().collect();
@@ -185,12 +193,15 @@ impl Checker {
         }
         assigned.sort_unstable();
         assigned.dedup();
+        let mut on_second = Vec::new();
         for symbol in assigned {
             let here = self.type_here(symbol);
-            let held: Vec<TypeId> = paths.iter().map(|(_, left)| left.get(&symbol).copied().unwrap_or(here)).collect();
+            let held = paths.each_ref().map(|(_, left)| left.get(&symbol).copied().unwrap_or(here));
             let ty = self.joined(symbol, &held);
             self.narrow_to(symbol, ty);
+            on_second.push((symbol, held[1]));
         }
+        on_second
     }
 
     /// [`Self::meet`] at the end of the statement that began with `frames` frames open.
@@ -477,6 +488,22 @@ impl Checker {
         self.state_since(frames)
     }
 
+    /// What the variable `index`, with a `held` where `test` starts, has where `test` is true. The errors of the test are
+    /// reported where the loop is checked.
+    pub(crate) fn held_where_true(&mut self, index: usize, held: TypeId, test: &Expr) -> TypeId {
+        let start = self.state_since(self.narrowing.len());
+        let reported = self.diagnostics.len();
+        let end = self.path(&start, vec![(index, held)], |c| {
+            c.check_condition(test);
+            let facts = c.facts(test, true);
+            c.push_facts(facts);
+        });
+        self.diagnostics.drain(reported..);
+        self.go_to(&start);
+        self.narrowing.pop();
+        end.types.get(&index).copied().unwrap_or(held)
+    }
+
     /// Goes past the test of a loop, where it is false.
     fn pass_failed(&mut self, test: &Expr) {
         let facts = self.facts(test, false);
@@ -510,7 +537,7 @@ impl Checker {
     pub(crate) fn check_while(&mut self, test: &Expr, body: &Stmt) {
         let frames = self.open_frame();
         let entry = self.state_since(frames);
-        self.widen_loop_assignments(body);
+        self.widen_loop_assignments(&Turn { test: Some(test), ..Turn::of(body) });
         let before = self.diagnostics.len();
         self.check_condition(test);
         let in_test = before..self.diagnostics.len();
@@ -529,7 +556,7 @@ impl Checker {
     /// A `do…while`: the body runs at least once, so what it assigns is assigned after the loop.
     pub(crate) fn check_do_while(&mut self, test: &Expr, body: &Stmt) {
         let frames = self.open_frame();
-        self.widen_loop_assignments(body);
+        self.widen_loop_assignments(&Turn { test: Some(test), is_body_first: true, ..Turn::of(body) });
         let (turns, mut ends) = self.loop_body(frames, Vec::new(), body);
         self.meet(frames, &turns);
         self.check_condition(test);
@@ -573,7 +600,8 @@ impl Checker {
         self.record_head_assignments(looping);
         let frames = self.open_frame();
         let entry = self.state_since(frames);
-        self.widen_loop_assignments(&looping.body);
+        let (test, update) = (looping.test.as_deref(), looping.update.as_deref());
+        self.widen_loop_assignments(&Turn { test, update, ..Turn::of(&looping.body) });
         let mut facts = Vec::new();
         let before = self.diagnostics.len();
         if let Some(test) = &looping.test {
@@ -671,7 +699,7 @@ impl Checker {
     fn check_each(&mut self, body: &Stmt, bind: impl FnOnce(&mut Self)) {
         let frames = self.open_frame();
         let entry = self.state_since(frames);
-        self.widen_loop_assignments(body);
+        self.widen_loop_assignments(&Turn::of(body));
         self.push_scope();
         bind(self);
         let (mut ends, breaks) = self.loop_body(frames, Vec::new(), body);

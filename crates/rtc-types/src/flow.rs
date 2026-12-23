@@ -149,7 +149,11 @@ impl Checker {
     /// `left || right` when `truthy` is true, `left && right` falsy otherwise: one side has that value, or the left
     /// one the other value and the right one this value. A name either side narrows holds the union of the two.
     fn either(&mut self, left: &Expr, right: &Expr, truthy: bool) -> Vec<Fact> {
-        let first = self.facts(left, truthy);
+        let mut first = self.facts(left, truthy);
+        // The right side was checked, and what it assigned is in force: where it does not run, the variable has another
+        // type.
+        let skipped = self.declared.skipped_operands.get(&self.operand_place(right));
+        first.extend(skipped.into_iter().flatten().copied());
         let otherwise = self.facts(left, !truthy);
         self.push_facts(otherwise);
         let second = self.facts(right, truthy);
@@ -1201,11 +1205,12 @@ pub(crate) fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
 }
 
 impl Checker {
-    /// At the head of a loop, a name its body assigns may hold, on a later turn, any value of its declared type: its
-    /// narrowing from before the loop is dropped inside it.
-    pub(crate) fn widen_loop_assignments(&mut self, body: &rtc_swc::ast::Stmt) {
+    /// At the head of a loop, a name that a turn assigns may hold any value of its declared type: its narrowing from
+    /// before the loop is dropped inside it.
+    pub(crate) fn widen_loop_assignments(&mut self, turn: &crate::loop_types::Turn<'_>) {
         let mut names = Vec::new();
-        assigned_in(body, &mut names);
+        assigned_in(turn.body, &mut names);
+        turn.test.iter().chain(&turn.update).for_each(|expr| assigned_in_expr(expr, &mut names));
         let mut facts: Vec<Fact> = Vec::new();
         let mut entered: Vec<crate::loop_types::Entered> = Vec::new();
         for index in self.assigned_symbols(&names) {
@@ -1221,11 +1226,11 @@ impl Checker {
         if !facts.is_empty() {
             self.push_facts(facts);
         }
-        let known = self.loop_facts(&entered, body);
+        let known = self.loop_facts(&entered, turn);
         if !known.is_empty() {
             self.push_facts(known);
         }
-        self.enter_growing_loop(body);
+        self.enter_growing_loop(turn.body);
     }
 }
 
