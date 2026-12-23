@@ -14,10 +14,9 @@ union 4 = i1 | undefined
 union 5 = str | undefined
 union 6 = struct<0> | undefined
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_string_buffer_new(i8) -> ptr safepoint
-runtime rt_string_buffer_append(ptr, str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
-runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 runtime rt_string_next(str, i64) -> i64 nothrow
 runtime rt_string_symbol(str, i64, i8) -> str safepoint
 runtime rt_null_assertion_fail() -> void safepoint
@@ -287,7 +286,7 @@ fn @main.ts#widened(v0: struct<0>) -> str span(main.ts:26:1) {
     local value v0
     local wide v2
     local out v20
-    local out v27
+    local out v26
     local part v33
 block0:
     v1 = instance_of v0, struct<0> span(27:3)
@@ -329,29 +328,27 @@ block8:
     jump block9(v18)
 block9(v19: union<0>):
     v20 = call @main.ts#kind(v19)
-    v21 = iconst.i8 1 span(29:3)
-    v22 = call_runtime rt_string_buffer_new(v21)
-    call_runtime rt_string_buffer_append(v22, v20)
-    v23 = iconst.i64 0
-    v24 = instance_of v2, struct<2>
-    v25 = cast.ptr v2
-    branch v24, block14, block13
+    v21 = cast.ptr v20 span(29:3)
+    v22 = iconst.i64 0
+    v23 = instance_of v2, struct<2>
+    v24 = cast.ptr v2
+    branch v23, block14, block13
 block10:
-    v26 = iconst.i8 1
-    v27 = call_runtime rt_string_buffer_finish(v22, v26)
-    return v27 span(30:3)
-block11(v28: ptr):
-    throw v28 span(29:3)
-block12(v29: ptr):
-    jump block15(v23)
+    v25 = iconst.i8 1
+    v26 = call_runtime rt_string_built(v31, v25)
+    return v26 span(30:3)
+block11(v27: ptr):
+    throw v27 span(29:3)
+block12(v28: ptr):
+    jump block15(v21, v22)
 block13:
-    v30 = cast.struct<1> v25
-    v31 = call @"main.ts#Letters.[Symbol.iterator]"(v30) unwind block11
-    jump block12(v31)
+    v29 = cast.struct<1> v24
+    v30 = call @"main.ts#Letters.[Symbol.iterator]"(v29) unwind block11
+    jump block12(v30)
 block14:
-    jump block12(v25)
-block15(v32: i64):
-    branch v24, block18, block19
+    jump block12(v24)
+block15(v31: ptr, v32: i64):
+    branch v23, block18, block19
 block16:
     jump block10
 block17(v33: union<2>, v34: i64):
@@ -359,7 +356,7 @@ block17(v33: union<2>, v34: i64):
     v36 = union_tag v33
     switch v36, block27 [0: block26]
 block18:
-    v37 = cast.struct<2> v29 span(29:3)
+    v37 = cast.struct<2> v28 span(29:3)
     v38 = load_field v37, 1
     v39 = load_field v37, 1
     v40 = load_field v37, 2
@@ -367,7 +364,7 @@ block18:
     v42 = icmp.slt v32, v41
     branch v42, block20, block16
 block19:
-    v43 = cast.struct<1> v29
+    v43 = cast.struct<1> v28
     v44 = call @main.ts#Letters.next(v43) unwind block11
     v45 = cast.struct<3> v44
     v46 = load_field v45, 0
@@ -395,7 +392,7 @@ block24:
     v59 = make_union 2, 1, v58
     jump block17(v59, v32)
 block25(v60: ptr):
-    branch v24, block31, block30
+    branch v23, block31, block30
 block26:
     v61 = union_payload v33, 0 span(29:35)
     v62 = iconst.i32 10
@@ -408,13 +405,14 @@ block27:
 block28(v66: str):
     v67 = iconst.i8 1
     v68 = call_runtime rt_string_concat(v35, v66, v67) unwind block25
-    call_runtime rt_string_buffer_append(v22, v68) unwind block25 span(29:28)
-    jump block15(v34) span(29:3)
+    v69 = iconst.i8 1 span(29:28)
+    v70 = call_runtime rt_string_build(v31, v68, v69) unwind block25
+    jump block15(v70, v34) span(29:3)
 block29:
     throw v60 unwind block11
 block30:
-    v69 = undefined
-    v70 = make_union 3, 1, v69
+    v71 = undefined
+    v72 = make_union 3, 1, v71
     jump block31
 block31:
     jump block29

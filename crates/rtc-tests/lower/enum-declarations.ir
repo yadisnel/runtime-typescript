@@ -301,9 +301,8 @@ declare @"rt:lang/object.ts#keys<{ readonly Again: Step.Again; readonly One: Ste
 declare @"rt:lang/object.ts#values<{ readonly Green: Color.Green; readonly Red: Color.Red; }, Color>"(ptr) -> array<str>
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_string_buffer_new(i8) -> ptr safepoint
-runtime rt_string_buffer_append(ptr, str) -> void safepoint
-runtime rt_string_buffer_finish(ptr, i8) -> str safepoint
+runtime rt_string_build(ptr, str, i8) -> ptr safepoint
+runtime rt_string_built(ptr, i8) -> str safepoint
 
 fn @main.ts#twice(v0: f64) -> f64 span(main.ts:17:1) {
     local n v0
@@ -512,12 +511,12 @@ fn @main.ts#run() -> str span(main.ts:41:8) {
     local pen v3
     local out v43
     local out v57
-    local out v71
-    local all v73
-    local all v101
-    local all v91
+    local out v70
+    local all v72
+    local all v103
+    local all v93
     local step v83
-    local step v95
+    local step v97
 block0:
     v0 = alloc_stack struct<1> span(42:20)
     v1 = strconst "g" span(42:29)
@@ -603,33 +602,31 @@ block7(v41: str):
     array_push v59, v63 span(45:22)
     v64 = fconst.f64 1.5 span(45:35)
     array_push v59, v64 span(45:22)
-    v65 = iconst.i8 1 span(45:3)
-    v66 = call_runtime rt_string_buffer_new(v65)
-    call_runtime rt_string_buffer_append(v66, v57)
-    v67 = iconst.i64 0
-    jump block12(v67)
+    v65 = cast.ptr v57 span(45:3)
+    v66 = iconst.i64 0
+    jump block12(v65, v66)
 block8:
-    v68 = strconst "true" span(43:13)
-    jump block7(v68)
+    v67 = strconst "true" span(43:13)
+    jump block7(v67)
 block9:
-    v69 = strconst "false"
-    jump block7(v69)
+    v68 = strconst "false"
+    jump block7(v68)
 block10:
-    v70 = iconst.i8 1 span(45:3)
-    v71 = call_runtime rt_string_buffer_finish(v66, v70)
-    v72 = fconst.f64 0.0 span(46:13)
-    v73 = iconst.i64 0 span(46:3)
-    v74 = iconst.i64 2 span(47:22)
-    v75 = alloc_arena array<f64>, v74
-    v76 = fconst.f64 1.0 span(47:23)
-    array_push v75, v76 span(47:22)
-    v77 = fconst.f64 2.0 span(47:33)
-    array_push v75, v77 span(47:22)
-    v78 = iconst.i64 0 span(47:3)
-    jump block16(v73, v78)
-block11(v79: ptr):
-    throw v79 span(45:3)
-block12(v80: i64):
+    v69 = iconst.i8 1 span(45:3)
+    v70 = call_runtime rt_string_built(v79, v69)
+    v71 = fconst.f64 0.0 span(46:13)
+    v72 = iconst.i64 0 span(46:3)
+    v73 = iconst.i64 2 span(47:22)
+    v74 = alloc_arena array<f64>, v73
+    v75 = fconst.f64 1.0 span(47:23)
+    array_push v74, v75 span(47:22)
+    v76 = fconst.f64 2.0 span(47:33)
+    array_push v74, v76 span(47:22)
+    v77 = iconst.i64 0 span(47:3)
+    jump block16(v72, v77)
+block11(v78: ptr):
+    throw v78 span(45:3)
+block12(v79: ptr, v80: i64):
     v81 = array_len v59
     v82 = icmp.slt v80, v81
     branch v82, block13, block15
@@ -640,64 +637,65 @@ block13:
     v86 = call @main.ts#read(v85, v83) unwind block11 span(45:52)
     v87 = iconst.i8 1 span(45:48)
     v88 = call_runtime rt_string_concat(v84, v86, v87) unwind block11
-    call_runtime rt_string_buffer_append(v66, v88) unwind block11 span(45:41)
+    v89 = iconst.i8 1 span(45:41)
+    v90 = call_runtime rt_string_build(v79, v88, v89) unwind block11
     jump block14 span(45:3)
 block14:
-    v89 = iconst.i64 1
-    v90 = iadd.wrapping v80, v89
-    jump block12(v90)
+    v91 = iconst.i64 1
+    v92 = iadd.wrapping v80, v91
+    jump block12(v90, v92)
 block15:
     jump block10
-block16(v91: i64, v92: i64):
-    v93 = array_len v75 span(47:3)
-    v94 = icmp.slt v92, v93
-    branch v94, block17, block19
+block16(v93: i64, v94: i64):
+    v95 = array_len v74 span(47:3)
+    v96 = icmp.slt v94, v95
+    branch v96, block17, block19
 block17:
-    v95 = load_elem v75, v92
-    v96 = sitof.f64 v91 span(47:44)
-    v97 = toint.i32 v96
-    v98 = toint.i32 v95
-    v99 = bor v97, v98
-    v100 = sitof.f64 v99
-    v101 = ftosi.i64 v100
+    v97 = load_elem v74, v94
+    v98 = sitof.f64 v93 span(47:44)
+    v99 = toint.i32 v98
+    v100 = toint.i32 v97
+    v101 = bor v99, v100
+    v102 = sitof.f64 v101
+    v103 = ftosi.i64 v102
     jump block18 span(47:3)
 block18:
-    v102 = iconst.i64 1
-    v103 = iadd.wrapping v92, v102
-    jump block16(v101, v103)
+    v104 = iconst.i64 1
+    v105 = iadd.wrapping v94, v104
+    jump block16(v103, v105)
 block19:
-    v104 = strconst " " span(48:10)
-    v105 = iconst.i8 1
-    v106 = call_runtime rt_string_concat(v71, v104, v105)
-    v107 = sitof.f64 v91 span(48:20)
-    v108 = iconst.i32 10 span(48:10)
-    v109 = iconst.i8 1
-    v110 = call_runtime rt_number_to_string(v107, v108, v109)
+    v106 = strconst " " span(48:10)
+    v107 = iconst.i8 1
+    v108 = call_runtime rt_string_concat(v70, v106, v107)
+    v109 = sitof.f64 v93 span(48:20)
+    v110 = iconst.i32 10 span(48:10)
     v111 = iconst.i8 1
-    v112 = call_runtime rt_string_concat(v106, v110, v111)
-    v113 = strconst " "
-    v114 = iconst.i8 1
-    v115 = call_runtime rt_string_concat(v112, v113, v114)
-    v116 = load_global 1 span(48:39)
-    v117 = call @"rt:lang/object.ts#keys<{ readonly Again: Step.Again; readonly One: Step.One; readonly Three: Step.Three; readonly Two: Step.Two; }>"(v116) span(48:27)
-    v118 = undefined
-    v119 = make_union 0, 1, v118
-    v120 = call @"rt:lang/array.ts#join<string>"(v117, v119)
-    v121 = iconst.i8 1 span(48:10)
-    v122 = call_runtime rt_string_concat(v115, v120, v121)
-    v123 = strconst " "
-    v124 = iconst.i8 1
-    v125 = call_runtime rt_string_concat(v122, v123, v124)
-    v126 = load_global 2 span(48:69)
-    v127 = call @"rt:lang/object.ts#values<{ readonly Green: Color.Green; readonly Red: Color.Red; }, Color>"(v126) span(48:55)
-    v128 = array_len v127
-    v129 = sitof.f64 v128
-    v130 = iconst.i32 10 span(48:10)
-    v131 = iconst.i8 1
-    v132 = call_runtime rt_number_to_string(v129, v130, v131)
+    v112 = call_runtime rt_number_to_string(v109, v110, v111)
+    v113 = iconst.i8 1
+    v114 = call_runtime rt_string_concat(v108, v112, v113)
+    v115 = strconst " "
+    v116 = iconst.i8 1
+    v117 = call_runtime rt_string_concat(v114, v115, v116)
+    v118 = load_global 1 span(48:39)
+    v119 = call @"rt:lang/object.ts#keys<{ readonly Again: Step.Again; readonly One: Step.One; readonly Three: Step.Three; readonly Two: Step.Two; }>"(v118) span(48:27)
+    v120 = undefined
+    v121 = make_union 0, 1, v120
+    v122 = call @"rt:lang/array.ts#join<string>"(v119, v121)
+    v123 = iconst.i8 1 span(48:10)
+    v124 = call_runtime rt_string_concat(v117, v122, v123)
+    v125 = strconst " "
+    v126 = iconst.i8 1
+    v127 = call_runtime rt_string_concat(v124, v125, v126)
+    v128 = load_global 2 span(48:69)
+    v129 = call @"rt:lang/object.ts#values<{ readonly Green: Color.Green; readonly Red: Color.Red; }, Color>"(v128) span(48:55)
+    v130 = array_len v129
+    v131 = sitof.f64 v130
+    v132 = iconst.i32 10 span(48:10)
     v133 = iconst.i8 1
-    v134 = call_runtime rt_string_concat(v125, v132, v133)
-    return v134 span(48:3)
+    v134 = call_runtime rt_number_to_string(v131, v132, v133)
+    v135 = iconst.i8 1
+    v136 = call_runtime rt_string_concat(v127, v134, v135)
+    return v136 span(48:3)
 }
 
 fn @main.ts#@init() -> void span(main.ts:2:1) {

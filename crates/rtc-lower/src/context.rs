@@ -15,7 +15,7 @@ use rtc_types::ir::{Program, SymbolId, SymbolKind};
 
 use crate::alloc::Held;
 use crate::assign::written_name;
-use crate::body::Body;
+use crate::body::{Body, Var};
 use crate::captures::Captures;
 use crate::exceptions::Cleanup;
 use crate::inline::Marks;
@@ -133,8 +133,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub targets: Vec<Target>,
     /// The `finally` blocks around the code being lowered, outermost first.
     pub cleanups: Vec<Cleanup>,
-    /// The strings that the loops around are building: the buffer of each variable, and its region.
-    pub buffers: HashMap<SymbolId, (Value, i64)>,
+    /// The strings that the loops around are building: what holds the text of each variable, and its region.
+    pub buffers: HashMap<SymbolId, (Var, i64)>,
     /// The labels of the statement being lowered.
     pub labels: Vec<String>,
     /// The environment of a closure.

@@ -303,3 +303,28 @@ wait had no test at first. The new target `acme_response` ran for 46 seconds and
 
 The contract named `zerossl` without a way to give the account of a customer that it asks for: `tls.ca_account` and
 `tls.ca_account_key` are new.
+
+## 23-12-2026: strings that loops build (004 T018)
+
+The first version made an append buffer for every loop that builds a string. With three appends of 10 bytes that cost four
+times what the concatenations did. Now the loop concatenates until the string has 128 bytes and goes on in a buffer.
+
+Nanoseconds per append of 10 bytes, by the length of the string at the end. Each figure is the median of nine runs, and
+the smallest and the largest are in brackets:
+
+| Buffer from | 30 B | 120 B | 250 B | 500 B | 1000 B | 2000 B |
+| --- | --- | --- | --- | --- | --- | --- |
+| the start | 70 [53-107] | 40 [33-50] | 30 [27-43] | 20 [20-30] | 21 [14-21] | 21 [14-29] |
+| 64 B | 17 [13-23] | 23 [17-187] | 23 [20-33] | 17 [17-43] | 14 [7-43] | 14 [14-14] |
+| 128 B | 17 [10-33] | 23 [20-47] | 23 [17-40] | 20 [17-30] | 14 [14-21] | 14 [7-29] |
+| 256 B | 17 [13-30] | 30 [17-70] | 37 [27-257] | 23 [17-80] | 21 [14-214] | 14 [7-43] |
+| 1024 B | 17 [13-23] | 23 [20-123] | 43 [23-60] | 47 [37-140] | 71 [57-479] | 57 [36-71] |
+| never | 17 [13-30] | 23 [20-73] | 30 [23-157] | 40 [37-193] | 79 [57-136] | 179 [114-1129] |
+
+Measured on macOS arm64 with the profile `fast` (a release without LTO), a warm-up run discarded and a process for each
+length. The clock gives whole milliseconds, which is 3 to 7 ns per append, and other work kept the machine at a load of
+about 20, so 64 and 128 cannot be told apart. Linux, x86_64 and an idle machine are not measured.
+
+A loop that concatenates 10 bytes 7,150 times ended in `ERR_OUT_OF_MEMORY` in the test harness. The collector is not
+at fault: those strings are in the arena, which is freed when the request ends, and their copies add up to 255 MiB of the
+256 MiB that the harness gives.
