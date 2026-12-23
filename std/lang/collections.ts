@@ -1,5 +1,6 @@
 // `Map` and `Set` (019 FR-005): the entries in the order they were added, with an index of their places by hash. A
-// removed entry stays marked in its place until the removed ones are more than half of all.
+// removed entry stays marked in its place until the removed ones are more than half of all. A `for…of` goes over them
+// with `first$`, `after$` and `value$` (009 `contracts/cursors.md`).
 import { Iterator } from "./iterator.ts";
 import { elementAt, hashOf, keyOf, retyped } from "./native.ts";
 
@@ -98,12 +99,19 @@ class Keys<K> {
     return -1;
   }
 
+  /** The number of the first entry that stays among those with the number `from` or a later one; -1 at the end. */
+  numberFrom(from: number): number {
+    const place = this.next(from);
+    return place < 0 ? -1 : this.numberAt(place);
+  }
+
   /** The number of the entry at `place`. */
   numberAt(place: number): number {
     return this.numbers === undefined ? place : elementAt(this.numbers, place);
   }
 
-  private firstFrom(from: number): number {
+  /** The place of the first entry with the number `from` or a later one, removed or not. */
+  firstFrom(from: number): number {
     if (this.numbers === undefined) {
       return from;
     }
@@ -307,6 +315,19 @@ export class Map<K, V> {
   [Symbol.iterator](): Iterator<[K, V]> {
     return this.entries();
   }
+
+  protected first$(): number {
+    return this.#names.numberFrom(0);
+  }
+
+  protected after$(at: number): number {
+    return this.#names.numberFrom(at + 1);
+  }
+
+  protected value$(at: number): [K, V] {
+    const place = this.#names.firstFrom(at);
+    return [elementAt(this.#names.list, place), elementAt(this.#held, place)];
+  }
 }
 
 /** What a set takes to combine itself with: a set, a map or something with the same members. */
@@ -502,5 +523,17 @@ export class Set<T> {
 
   [Symbol.iterator](): Iterator<T> {
     return this.values();
+  }
+
+  protected first$(): number {
+    return this.#kept.numberFrom(0);
+  }
+
+  protected after$(at: number): number {
+    return this.#kept.numberFrom(at + 1);
+  }
+
+  protected value$(at: number): T {
+    return elementAt(this.#kept.list, this.#kept.firstFrom(at));
   }
 }

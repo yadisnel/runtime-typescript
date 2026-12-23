@@ -84,6 +84,10 @@ export class HashSet<T> extends Table<T> {
     return this.walk();
   }
 
+  protected value$(at: i64): T {
+    return elementAt(this.items, at);
+  }
+
   private walk(): FromLast<T> {
     return new FromLast(() => this.size, (place) => elementAt(this.items, place));
   }

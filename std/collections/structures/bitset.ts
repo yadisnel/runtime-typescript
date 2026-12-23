@@ -7,6 +7,7 @@ const WORD_BITS: i64 = 64;
 const WORD_SHIFT: i64 = 6;
 const BIT_MASK: i64 = 63;
 const LOWEST: i64 = 1;
+const ALL: i64 = -1;
 
 /** A set of whole numbers from 0, a bit each. */
 export class BitSet {
@@ -88,6 +89,19 @@ export class BitSet {
     return this.ones();
   }
 
+  // What a `for…of` goes over the bits that are set with (009 `contracts/cursors.md`).
+  protected first$(): i64 {
+    return oneFrom(this.words, 0);
+  }
+
+  protected after$(at: i64): i64 {
+    return oneFrom(this.words, at + 1);
+  }
+
+  protected value$(at: i64): i64 {
+    return at;
+  }
+
   /** A set of the larger of the two sizes whose words `join` gives. */
   private joined(o: BitSet, join: (one: i64, other: i64) => i64): BitSet {
     const out = new BitSet(this.bits > o.bits ? this.bits : o.bits);
@@ -109,27 +123,38 @@ export class BitSet {
   }
 }
 
+/** The first position from `from` on whose bit is set in `words`, or -1. */
+function oneFrom(words: readonly i64[], from: i64): i64 {
+  let at = from >> WORD_SHIFT;
+  if (at >= lengthOf(words)) {
+    return -1;
+  }
+  let word = elementAt(words, at) & (ALL << (from & BIT_MASK));
+  while (word === 0) {
+    at += 1;
+    if (at >= lengthOf(words)) {
+      return -1;
+    }
+    word = elementAt(words, at);
+  }
+  return at * WORD_BITS + zerosBelow(word);
+}
+
 /** The positions of the bits that are set in `words`. */
 class Ones extends Iterator<i64> {
-  private at: i64 = 0;
-  private word: i64;
+  private from: i64 = 0;
 
   constructor(private readonly words: readonly i64[]) {
     super();
-    this.word = lengthOf(words) > 0 ? elementAt(words, 0) : 0;
   }
 
   next(): IteratorResult<i64> {
-    while (this.word === 0) {
-      this.at += 1;
-      if (this.at >= lengthOf(this.words)) {
-        this.at = lengthOf(this.words);
-        return { value: undefined, done: true };
-      }
-      this.word = elementAt(this.words, this.at);
+    const at = oneFrom(this.words, this.from);
+    if (at < 0) {
+      this.from = lengthOf(this.words) * WORD_BITS;
+      return { value: undefined, done: true };
     }
-    const bit = zerosBelow(this.word);
-    this.word &= ~(LOWEST << bit);
-    return { value: this.at * WORD_BITS + bit, done: false };
+    this.from = at + 1;
+    return { value: at, done: false };
   }
 }

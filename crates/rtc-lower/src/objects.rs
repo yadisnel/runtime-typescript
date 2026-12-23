@@ -458,7 +458,7 @@ impl FunctionCx<'_, '_> {
         let has = self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
         self.body.branch(has, held, missing);
         self.body.go_to(held);
-        let value = self.load_field(slot.object, slot.field, slot.ty.clone());
+        let value = self.load_slot(slot);
         let value = each(self, Some(value))?;
         self.finish_path(join, value);
         self.body.go_to(missing);
@@ -466,6 +466,20 @@ impl FunctionCx<'_, '_> {
         self.finish_path(join, value);
         self.body.go_to(join);
         Ok(Some(out))
+    }
+
+    /// What the field of `slot` holds. Objects that hold tuples of other types have the same shape, so an object seen
+    /// through its type is asked for the one that the type says.
+    fn load_slot(&mut self, slot: &Slot) -> Value {
+        let held = self.load_field(slot.object, slot.field, slot.ty.clone());
+        let object = self.ty(slot.object);
+        if let Type::Struct(shape) = object
+            && self.cx.class_of(&object).is_none()
+        {
+            let name = self.cx.out.shapes[shape as usize].fields[slot.field as usize].name.clone();
+            self.only_its_tuples(held, &name);
+        }
+        held
     }
 
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
@@ -476,7 +490,7 @@ impl FunctionCx<'_, '_> {
             At::Dynamic(at) => return self.dynamic_value(slot, at),
             At::Length(length) => return self.whole_number(length),
         }
-        let held = self.load_field(slot.object, slot.field, slot.ty.clone());
+        let held = self.load_slot(slot);
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor && !setter.params.is_empty() => self.undefined(),
             Type::Closure(getter) if slot.is_accessor => {

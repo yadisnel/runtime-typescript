@@ -35,6 +35,7 @@ mod comparable;
 mod construct;
 mod context;
 mod convert;
+mod cursors;
 mod delegates;
 mod destructure;
 mod dispatch;

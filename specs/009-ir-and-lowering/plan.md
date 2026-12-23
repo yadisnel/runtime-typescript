@@ -34,7 +34,7 @@ engine (`thread.rs`), so a synchronous loop can yield without being rewritten as
 ```text
 crates/rtc-ir/src/{types.rs, inst.rs, func.rs, printer.rs, parser.rs, verify.rs}
 crates/rtc-lower/src/{lib.rs, exprs.rs, stmts.rs, classes.rs, closures.rs, destructure.rs, iter.rs, exceptions.rs,
-                      async_sm.rs, generators.rs, delegates.rs, preempt.rs, alloc.rs, modules.rs, strings.rs, overflow.rs,
+                      async_sm.rs, generators.rs, delegates.rs, cursors.rs, preempt.rs, alloc.rs, modules.rs, strings.rs, overflow.rs,
                       arena_check.rs, js_lowering.rs}
 crates/rtc-tests/lower/<rule>.ts + <rule>.ir
 ```

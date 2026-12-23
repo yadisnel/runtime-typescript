@@ -63,4 +63,17 @@ export class BinaryHeap<T> {
   [Symbol.iterator](): Iterator<T> {
     return new Walk((at) => at < this.length, (at) => elementAt(this.items, at));
   }
+
+  // What a `for…of` goes over the elements with (009 `contracts/cursors.md`).
+  protected first$(): i64 {
+    return this.length > 0 ? 0 : -1;
+  }
+
+  protected after$(at: i64): i64 {
+    return at + 1 < this.length ? at + 1 : -1;
+  }
+
+  protected value$(at: i64): T {
+    return elementAt(this.items, at);
+  }
 }

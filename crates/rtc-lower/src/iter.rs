@@ -1,5 +1,6 @@
 //! `for…of` and spreads (009 FR-007): over an array it is an index loop that reads the length again at each step, as the
-//! iterator of an array does, over a string a loop over its code points, and over any other object the iterator protocol.
+//! iterator of an array does, over a string a loop over its code points, over a collection of `std` a loop with its cursor,
+//! and over any other object the iterator protocol.
 
 use rtc_analysis::escape::Region;
 use rtc_ir::{BlockId, Type, Value};
@@ -62,6 +63,9 @@ impl FunctionCx<'_, '_> {
                 self.each(parts, &types, span, body)
             }
             Type::Struct(_) | Type::Ptr => {
+                if let Some(cursor) = self.cursor(source, types, span)? {
+                    return self.each_entry(&cursor, body);
+                }
                 let iterator = self.iterator(source, types, span)?;
                 let types = iterator.values().to_vec();
                 self.each_value(&iterator, |f, value, next, exit| body(f, value, &types, next, exit))

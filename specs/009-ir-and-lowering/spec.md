@@ -76,8 +76,9 @@ Acceptance scenarios:
   since the code that has its object may go on with it at any time. A `yield*` passes each step of the iterator as it is.
   The last step of a generator that was closed or had ended has no value, and a read whose type leaves out `undefined`
   throws (JD-080).
-- **FR-007**: `for…of` over arrays, strings, `Map`, `Set` and `rt:collections` types lowers to index or cursor loops
-  without iterator objects; over other iterables it uses the iterator protocol. `[Symbol.iterator]()` written in the
+- **FR-007**: `for…of` over arrays, strings, `Map`, `Set`, typed arrays and the `rt:collections` types other than
+  `BTreeMap` lowers to index or cursor loops without iterator objects (`contracts/cursors.md`); over other iterables it
+  uses the iterator protocol. `[Symbol.iterator]()` written in the
   program gives an iterator object of `std/lang/iterable.ts` for an array, a tuple or a string, also when the value is
   held as an `Iterable`.
 - **FR-008**: Closures lower to a struct of captured values (by reference cell when a captured variable is assigned

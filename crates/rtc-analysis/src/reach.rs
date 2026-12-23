@@ -12,14 +12,18 @@ use crate::model::{ClassId, FunctionId, FunctionKind, MethodInfo, Model, Node};
 use crate::uses::{MemberUse, MemberUseKind, NameUse, Uses};
 
 /// The members that native code, a statement or an operator calls without naming them: the conversions to a string
-/// and JSON, the iteration and promise protocols, and those of the sources and sinks of streams and of listeners.
-pub(crate) const IMPLICIT_MEMBERS: [&str; 16] = [
+/// and JSON, the iteration and promise protocols, the cursors of the collections of `std` (009
+/// `contracts/cursors.md`), and those of the sources and sinks of streams and of listeners.
+pub(crate) const IMPLICIT_MEMBERS: [&str; 19] = [
     "toString",
     "valueOf",
     "toJSON",
     "next",
     "return",
     "throw",
+    "first$",
+    "after$",
+    "value$",
     "then",
     "start",
     "pull",
