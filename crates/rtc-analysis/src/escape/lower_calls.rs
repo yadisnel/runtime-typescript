@@ -526,6 +526,14 @@ impl<'p> Lower<'_, 'p> {
             "toNumber" => {
                 self.convert(value, ty);
             }
+            "localTextOf" => {
+                let given = self.implicit(value, ty, "toLocaleString");
+                let text = self.convert(value, ty);
+                if let Some(given) = given {
+                    self.push(Op::Flow(given, text));
+                }
+                return Some(text);
+            }
             // Any object inside may have a `toJSON` or a getter, which may keep it.
             "toJsonText" if self.facts.runs_in_json(self.model) => {
                 self.push(Op::Raise(value, Level::Core, Reason::Native, true));

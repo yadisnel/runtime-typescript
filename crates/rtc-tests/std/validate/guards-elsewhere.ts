@@ -102,6 +102,9 @@ export function run(): string {
   lines.push(values.values().filter(isUser).map((user) => user.name).toArray().join("+"));
   lines.push(values.values().find(isUser)?.name ?? "none", values.findLast(isUser)?.name ?? "none");
   lines.push(["ab", "abc", 2].filter(isShort).join("+"), wrong([JSON.parse('{"name":1}')]));
+  // One loop, which has no call of `filter`.
+  const named = values.map((value) => value).filter((value): value is User => isUser(value));
+  lines.push(named.map((user) => user.name).join("+"));
   lines.push(inChain({ value: JSON.parse('{"name":"a"}') }), inChain({}), inChain(null));
   lines.push(kind("ab"), kind("abc"), kind(2), isShortText("abc"), isShortText("a"));
   lines.push(shape({ kind: "circle", radius: 10 }), shape({ text: "t", kind: "label" }), shape({ kind: "circle", radius: 1 }));

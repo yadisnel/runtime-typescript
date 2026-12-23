@@ -1,0 +1,26 @@
+0:a:undefined 1:é:undefined 3:👨‍👩‍👧:undefined 11:🇪🇸:undefined 15:!:undefined
+0 0:a:undefined
+1 1:é:undefined
+2 1:é:undefined
+3 3:👨‍👩‍👧:undefined
+10 3:👨‍👩‍👧:undefined
+11 11:🇪🇸:undefined
+15 15:!:undefined
+16 none
+99 none
+-1 none
+1.9 1:é:undefined
+NaN 0:a:undefined
+0:a:undefined
+true
+false
+0:Can't:true|5: :false|6:pay:true|9: :false|10:3.5:true|13: :false|14:€:false|15:,:false|16: :false|17:a_b:true|20: :false|21:—:false|22: :false|23:50:true|25:%:false|26: :false|27:_:false|28: :false|29:__:true|31: :false|32:ok:true
+7
+0:Hola. :undefined|6:¿Qué tal? :undefined|16:Sr. :undefined|20:Pérez vino a las 3.5. :undefined|42:Fin:undefined
+a
+ |b
+true
+0 none
+en-US word grapheme
+es
+RangeError

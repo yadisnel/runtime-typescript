@@ -12,6 +12,7 @@ pub mod dce;
 pub mod devirt;
 pub mod escape;
 pub mod explain;
+pub mod fusion;
 pub mod inline;
 pub mod inspect;
 pub mod int_infer;
@@ -73,6 +74,8 @@ pub struct Analysis<'p> {
     pub escape: escape::Escape,
     /// The purity of each function.
     pub purity: purity::Purities,
+    /// The chains of `map` and `filter` that run as one loop.
+    pub chains: fusion::Chains,
     /// The strings loops build in a buffer.
     pub buffers: concat::Buffers,
 }
@@ -99,9 +102,10 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
     let inlining = inline::decide(&model, &live_reach, &targets, &exports);
     let integers = int_infer::infer(&model, workers);
     let escape = escape::analyze(&model, &live_reach, handlers, options.nocapture.clone(), workers);
-    let purity = purity::purity(&model, &live_reach, &targets);
+    let (purity, writers) = purity::purity_and_writers(&model, &live_reach, &targets);
+    let chains = fusion::chains(&model, &live_reach, (&targets, &inlining), (&purity, &writers));
     let buffers = concat::buffers(&model, &live_reach);
-    Analysis { model, reach, targets, live, mono, shapes, inlining, integers, escape, purity, buffers }
+    Analysis { model, reach, targets, live, mono, shapes, inlining, integers, escape, purity, chains, buffers }
 }
 
 /// The shapes of the classes and the object literals of every instantiation, with a place for each optional field

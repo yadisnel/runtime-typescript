@@ -6,6 +6,7 @@ a
 b
 ab
 TypeError ERR_BAD_CAST
+a+b
 user
 no
 no

@@ -448,6 +448,42 @@ impl Checker {
     }
 }
 
+/// The keys that the literal `expr` writes, with those of the literals in it.
+pub(crate) fn written_keys(expr: &Expr) -> Vec<Span> {
+    let mut keys = Vec::new();
+    match expr {
+        Expr::Paren(paren) => keys.extend(written_keys(&paren.expr)),
+        Expr::Array(array) => {
+            keys.extend(array.elems.iter().flatten().flat_map(|item| written_keys(&item.expr)));
+        }
+        Expr::Object(object) => {
+            for prop in &object.props {
+                let PropOrSpread::Prop(prop) = prop else { continue };
+                keys.extend(named_key(prop).map(|(_, at)| at));
+                if let Prop::KeyValue(pair) = prop.as_ref() {
+                    keys.extend(written_keys(&pair.value));
+                }
+            }
+        }
+        _ => {}
+    }
+    keys
+}
+
+/// The value that the literal `expr`, or one in it, gives the property whose key is at `key`.
+pub(crate) fn value_at(expr: &Expr, key: Span) -> Option<&Expr> {
+    match expr {
+        Expr::Paren(paren) => value_at(&paren.expr, key),
+        Expr::Array(array) => array.elems.iter().flatten().find_map(|item| value_at(&item.expr, key)),
+        Expr::Object(object) => object.props.iter().find_map(|prop| {
+            let PropOrSpread::Prop(prop) = prop else { return None };
+            let Prop::KeyValue(pair) = prop.as_ref() else { return None };
+            if pair.key.span() == key { Some(&*pair.value) } else { value_at(&pair.value, key) }
+        }),
+        _ => None,
+    }
+}
+
 /// The written name of a property and the place of its key.
 pub(crate) fn named_key(prop: &Prop) -> Option<(String, Span)> {
     let key = match prop {

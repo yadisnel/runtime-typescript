@@ -5,8 +5,19 @@
 // The length is read once, before the first call of a callback. An array that a callback makes shorter has no holes to
 // visit, so the walk ends with it.
 
+import { numberText } from "./intl.ts";
 import { elementsLike, type Iterator, ListIterator, type Sized } from "./iterator.ts";
-import { elementAt, flatInto, integer, isArrayValue, stringJoin, textOf, told } from "./native.ts";
+import {
+  elementAt,
+  flatInto,
+  integer,
+  isArrayValue,
+  localTextOf,
+  stringJoin,
+  textOf,
+  told,
+  valuesOf,
+} from "./native.ts";
 
 /** The position that `index` names in a list of `length` elements, a negative one counted from the end. */
 function position(index: number, length: number): number {
@@ -578,6 +589,36 @@ export function sort<T>(self: T[], compare: (a: T, b: T) => number): T[] {
 
 export function toSorted$0<T>(self: readonly T[]): T[] {
   return orderedByText(self);
+}
+
+type LocalOptions = Intl.NumberFormatOptions & Intl.DateTimeFormatOptions;
+
+/** What a list inside another one may hold. */
+type Inner = string | number | bigint | boolean | symbol | object | null | undefined;
+
+function localText<T>(value: T, locales: Intl.LocalesArgument, options?: LocalOptions): string {
+  if (value === undefined || value === null) {
+    return "";
+  }
+  if (typeof value === "number" || typeof value === "bigint") {
+    return numberText(value, locales, options);
+  }
+  if (isArrayValue(value)) {
+    return toLocaleString(valuesOf<T, Inner>(value), locales, options);
+  }
+  return localTextOf(value, locales, options);
+}
+
+export function toLocaleString<T>(
+  self: readonly T[],
+  locales?: Intl.LocalesArgument,
+  options?: LocalOptions,
+): string {
+  const texts: string[] = [];
+  for (const value of self) {
+    texts.push(localText(value, locales, options));
+  }
+  return stringJoin(texts, ",");
 }
 
 export function toString<T>(self: readonly T[]): string {

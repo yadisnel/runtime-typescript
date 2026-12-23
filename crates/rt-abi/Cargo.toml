@@ -37,6 +37,7 @@ must_use_candidate = "allow"
 undocumented_unsafe_blocks = "deny"
 
 [dev-dependencies]
+rt-cldr = { path = "../rt-cldr" }
 xtask = { path = "../xtask" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

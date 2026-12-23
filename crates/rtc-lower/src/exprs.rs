@@ -155,20 +155,17 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         let checked = self.checked(expr)?;
-        let is_told = self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr);
-        if checked == well_known::NEVER && is_told && !self.body.is_dead() {
-            let ty = self.ty(value);
-            return Ok(self.fail_cast(checked, &ty));
-        }
-        // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`.
+        // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`. The
+        // types may be wrong there: a text is an `Iterable<T>`, and `typeof` leaves nothing of one.
         if checked == well_known::NEVER {
             let ty = self.ty(value);
+            self.is_no("never");
             let value = self.never(ty);
             self.body.kill();
             return Ok(value);
         }
         let ty = self.type_at(expr)?;
-        if is_told {
+        if self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr) {
             self.read_told(expr, value, &ty)?;
         }
         self.convert(value, &ty, expr.span())

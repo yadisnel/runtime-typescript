@@ -28,6 +28,12 @@ export declare function hashOf<T>(value: T): number;
 export declare function keyOf<T>(value: T): T;
 /** The text of a value, as a template gives it. */
 export declare function textOf<T>(value: T): string;
+/** What the `toLocaleString` of an object gives, or its text when it has none. */
+export declare function localTextOf<T>(
+  value: T,
+  locales: Intl.LocalesArgument,
+  options: (Intl.NumberFormatOptions & Intl.DateTimeFormatOptions) | undefined,
+): string;
 /** The JSON of a value in one line; `undefined` when JSON has none for it. */
 export declare function toJsonText<Of>(value: Of): string | undefined;
 /** What the `toJSON` of a value gives for the property `key`, or the value when it has none. */
@@ -226,6 +232,27 @@ export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
 
+// The functions of the runtime over the data of the locales: `intlAsk` is `rt_intl_ask`. A kind is the number of a
+// constructor of `Intl`, and `resolved` what `intlResolve` gave for it.
+
+/** What a formatter answers to a question (`intl.ts`). */
+export declare function intlAsk(kind: number, resolved: string, question: string): string;
+/** The order of two texts: -1, 0 or 1. */
+export declare function intlCompare(resolved: string, a: string, b: string): number;
+export declare function intlDate(kind: number, resolved: string, time: number): string;
+export declare function intlNumber(resolved: string, value: number): string;
+/** The options of a formatter, completed. A space ends each tag of `locales`. */
+export declare function intlResolve(kind: number, locales: string, options: string): string;
+/** The canonical tags (0), those with texts (1) or the values that an option takes (2), each with a space at its end. */
+export declare function intlValues(about: number, texts: string, options: string): string;
+
+// The functions of the runtime over the tables of Unicode: `textSegments` is `rt_text_segments`.
+
+/** 1 when a segment of `textSegments` for words is a word, and 0 when it is what is between two. */
+export declare function textIsWord(segment: string): number;
+/** The graphemes (0), the words with what is between them (1) or the sentences (2) of a text. */
+export declare function textSegments(text: string, granularity: number): string[];
+
 // The functions of the runtime over JSON: `jsonParse` is `rt_json_parse`. They add what they make to `made`.
 
 /** The element that `list`, an array or a tuple, has now at `index`: `undefined` past its end. */
@@ -245,7 +272,6 @@ export declare function jsonParse(text: string, made: unknown[]): void;
 
 export declare function bigintFromNumber(value: number): bigint;
 export declare function bigintFromString(text: string): bigint;
-export declare function bigintToNumber(value: bigint): number;
 export declare function bigintToString(value: bigint, radix: number): string;
 /** `operator` is 2 for `asIntN` and 3 for `asUintN`. */
 export declare function bigintUnary(operator: number, bits: number, value: bigint): bigint;
@@ -274,6 +300,8 @@ export declare function followersOf<List>(value: Promise<unknown>): List | undef
 export declare function forward<T>(made: Promise<T>, value: Promise<T>): boolean;
 /** Lets `task` run without anyone waiting for it: it settles another promise with its errors and never rejects. */
 export declare function detached(task: Promise<void>): void;
+/** The iterator of the library, whose name some modules give to its class. */
+export type AnyIterator<T> = Iterator<T, unknown, unknown>;
 /** The number of elements of the list that `source` is; -1 when it is no list but an object with an iterator. */
 export declare function listedLength(source: Iterable<unknown>): number;
 /** The element of that list at `place`, which has one there. */

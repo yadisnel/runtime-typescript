@@ -29,6 +29,7 @@ pub use bundles::{Array, Bundle, Bundles, Ints, InvalidBundles, Node, Table, Val
 pub use normalize::{Form, Normalized, combining_class, is_normalized, normalize};
 pub use properties::width;
 pub use segment::{Breaks, Granularity, breaks};
+pub use words::is_word;
 
 /// The CLDR root collation: `rt_collation::Tables` in its binary form.
 pub const COLLATION_ROOT: &[u8] = include_bytes!("../data/collation-root.bin");

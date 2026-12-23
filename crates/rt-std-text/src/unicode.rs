@@ -5,7 +5,7 @@ use rt_cldr::case::{self, Language};
 use rt_cldr::{breaks, combining_class};
 use rt_std_lang::wtf8::{code_points, from_points, places};
 
-/// The graphemes or the words of `text`, with what is between them.
+/// The graphemes, the words with what is between them, or the sentences of `text`.
 ///
 /// ```
 /// use rt_std_text::unicode::{Granularity, segments};
@@ -30,6 +30,12 @@ pub fn graphemes(text: &[u8]) -> usize {
         return text.len();
     }
     breaks(Granularity::Grapheme, places(text), text.len()).count()
+}
+
+/// Whether `segment`, one of those of [`Granularity::Word`], is a word and not what is between two.
+#[must_use]
+pub fn is_word(segment: &[u8]) -> bool {
+    rt_cldr::is_word(code_points(segment))
 }
 
 /// How many cells of a terminal `text` takes.

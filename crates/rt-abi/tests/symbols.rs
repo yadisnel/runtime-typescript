@@ -17,6 +17,7 @@ fn contract() -> BTreeSet<String> {
     let files = [
         "api-rt-abi.md",
         "api-rt-abi-bytes.md",
+        "api-rt-abi-hashes.md",
         "api-rt-abi-decimal.md",
         "api-rt-abi-symbols.md",
         "api-rt-abi-text.md",
@@ -70,7 +71,7 @@ macro_rules! linked {
 }
 
 /// The string methods, as compiled code names them.
-fn linked_string_methods() -> [EntryPoint; 44] {
+fn linked_string_methods() -> [EntryPoint; 45] {
     linked!(
         rt_string_length,
         rt_string_equals,
@@ -105,6 +106,7 @@ fn linked_string_methods() -> [EntryPoint; 44] {
         rt_text_fold,
         rt_text_graphemes,
         rt_text_has_format,
+        rt_text_is_word,
         rt_text_segments,
         rt_text_title,
         rt_text_unescape,
@@ -204,6 +206,10 @@ fn linked_functions() -> [EntryPoint; 36] {
 
 fn linked_dates() -> [EntryPoint; 4] {
     linked!(rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name)
+}
+
+fn linked_intl() -> [EntryPoint; 6] {
+    linked!(rt_intl_ask, rt_intl_compare, rt_intl_date, rt_intl_number, rt_intl_resolve, rt_intl_values)
 }
 
 fn linked_json() -> [EntryPoint; 16] {
@@ -315,6 +321,7 @@ fn compiled_code_links_with_each_name() {
     let values = [
         &linked_string_methods()[..],
         &linked_dates(),
+        &linked_intl(),
         &linked_json(),
         &linked_math(),
         &linked_bytes(),

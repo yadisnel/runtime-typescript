@@ -1,5 +1,6 @@
 // The members of `Number` (019 `contracts/api-number-math.md`). The rules for the names are those of `array.ts`.
 
+import { numberText } from "./intl.ts";
 import {
   integer,
   mathAbs,
@@ -78,4 +79,12 @@ export function toString(self: number, radix?: number): string {
 
 export function valueOf(self: number): number {
   return self;
+}
+
+export function toLocaleString(
+  self: number,
+  locales?: Intl.LocalesArgument,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return numberText(self, locales, options);
 }
