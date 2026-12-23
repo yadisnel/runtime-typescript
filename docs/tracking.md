@@ -5,6 +5,20 @@ the tests added with their result, the coverage measured per crate and per `std/
 its fix. Sections are ordered from the newest cycle to the oldest. The cycles of earlier days are in
 [docs/tracking/](tracking/), one file per day.
 
+## 23-12-2026: the ordered structures of `rt:collections` (023)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 023 T009 and T015. `Vec`, `Deque`, `BinaryHeap` and `BitSet` are written, but their tasks stay open: an array is not an `Iterable` in this branch, so `Vec.from(array)` does not compile. The natural order takes primitives only, since `Comparable` is not written |
+| Tests | Six programs, each with its output in Node (the one of `BitSet` with a model in Python, since the bits of a `number` are 32), run as native code on arm64. `Deque` and `BTreeMap` agree with an array over 10^5 random operations |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-002 |
+
+### Defects found and fixed in the cycle
+
+- A generic function that is the default of a parameter did not compile. The lowering asked for the type of the function before its place gave it type arguments.
+- A program that uses one generic class as `Box<number>` and as `Box<number | undefined>` did not compile when a
+  method took or gave a `T[]`. The call goes on for the objects it can take and throws for the others (JD-041).
+
 ## 23-12-2026: modules of `std/` in TypeScript, and `rt:result` (006, 029)
 
 | Item | Result |

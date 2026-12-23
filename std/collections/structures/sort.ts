@@ -84,7 +84,7 @@ export function sortStable<T>(items: T[], compare: Compare<T>): T[] {
 }
 
 /** Moves the element at `root` down the heap that starts at `low` and has `length` elements. */
-function sink<T>(items: T[], low: i64, [root, length]: readonly [i64, i64], compare: Compare<T>): void {
+export function sink<T>(items: T[], low: i64, [root, length]: readonly [i64, i64], compare: Compare<T>): void {
   let parent = root;
   while (2 * parent + 1 < length) {
     let child = 2 * parent + 1;

@@ -20,6 +20,14 @@ function inputs(length: number): number[][] {
   return out;
 }
 
+function listOf<T>(items: readonly T[]): Vec<T> {
+  const out = new Vec<T>();
+  for (const item of items) {
+    out.push(item);
+  }
+  return out;
+}
+
 function isSorted(items: Vec<number>): boolean {
   for (let at: i64 = 1; at < items.length; at += 1) {
     if (items.at(at - 1) > items.at(at)) {
@@ -57,8 +65,8 @@ export function run(): string {
   for (const length of [0, 1, 2, 19, 20, 21, 50, 127, 128, 1000, 3000]) {
     let right = 0;
     for (const input of inputs(length)) {
-      const stable = Vec.from(input);
-      const unstable = Vec.from(input);
+      const stable = listOf(input);
+      const unstable = listOf(input);
       const before = sum(stable);
       stable.sort();
       unstable.sortUnstable();
@@ -69,20 +77,20 @@ export function run(): string {
     lines.push(`${length} ${right}`);
   }
   lines.push(`stable ${isStable()}`);
-  const words = Vec.from(["pear", "fig", "apple", "Fig", ""]);
+  const words = listOf(["pear", "fig", "apple", "Fig", ""]);
   words.sort();
   lines.push(words.toArray().join(","));
   words.sort((a, b) => (a.length < b.length ? -1 : a.length > b.length ? 1 : 0));
   lines.push(words.toArray().join(","));
-  const odd = Vec.from([NaN, 2, -1, NaN, 0]);
+  const odd = listOf([NaN, 2, -1, NaN, 0]);
   odd.sortUnstable();
   lines.push(odd.toArray().join(","));
-  const flags = Vec.from([true, false, true]);
+  const flags = listOf([true, false, true]);
   flags.sort();
-  const large = Vec.from([3n, -5n, 1n]);
+  const large = listOf([3n, -5n, 1n]);
   large.sort();
   lines.push(`${flags.toArray().join(",")} ${large.toArray().join(",")}`);
-  const steps = Vec.from([10, 20, 30, 40]);
+  const steps = listOf([10, 20, 30, 40]);
   lines.push([10, 40, 5, 25, 50].map((n) => `${steps.binarySearch(n)}`).join(" "));
   return lines.join("\n");
 }

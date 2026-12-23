@@ -1,4 +1,5 @@
 import { checkCount, checkPlace } from "./bounds.ts";
+import { insertAt, removeAt } from "./lists.ts";
 import { orderOf, sameKey } from "./order.ts";
 import { sortStable, sortUnstable } from "./sort.ts";
 import { Walk } from "./walk.ts";
@@ -50,11 +51,9 @@ export class Vec<T> {
     putAt(this.items, v, i);
   }
 
-  /** Adds `v` at the end. The room doubles when there is none left. */
+  /** Adds `v` at the end. */
   push(v: T): void {
-    if (this.length === this.room) {
-      this.move(this.room === 0 ? FIRST_ROOM : this.room * 2);
-    }
+    this.makeRoom();
     this.items.push(v);
   }
 
@@ -71,22 +70,14 @@ export class Vec<T> {
   /** Puts `v` at `i`, which may be the length, and moves what follows. */
   insert(i: i64, v: T): void {
     checkPlace(i, this.length + 1);
-    this.push(v);
-    for (let at = this.length - 1; at > i; at -= 1) {
-      putAt(this.items, elementAt(this.items, at - 1), at);
-    }
-    putAt(this.items, v, i);
+    this.makeRoom();
+    insertAt(this.items, v, i);
   }
 
   /** Takes out the element at `i` and moves what follows. */
   remove(i: i64): T {
-    const value = this.at(i);
-    const last = this.length - 1;
-    for (let at = i; at < last; at += 1) {
-      putAt(this.items, elementAt(this.items, at + 1), at);
-    }
-    firstPlaces(this.items, last);
-    return value;
+    checkPlace(i, this.length);
+    return removeAt(this.items, i);
   }
 
   /** Takes out the element at `i` and puts the last one in its place. */
@@ -245,6 +236,13 @@ export class Vec<T> {
 
   [Symbol.iterator](): Iterator<T> {
     return new Walk((at) => at < this.length, (at) => elementAt(this.items, at));
+  }
+
+  /** Makes room for an element more: the room doubles when there is none left. */
+  private makeRoom(): void {
+    if (this.length === this.room) {
+      this.move(this.room === 0 ? FIRST_ROOM : this.room * 2);
+    }
   }
 
   /** Moves the elements to an array with room for `room`. */
