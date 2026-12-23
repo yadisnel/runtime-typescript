@@ -16,6 +16,7 @@ fn read(path: &str) -> String {
 fn contract() -> BTreeSet<String> {
     let files = [
         "api-rt-abi.md",
+        "api-rt-abi-bytes.md",
         "api-rt-abi-hashes.md",
         "api-rt-abi-decimal.md",
         "api-rt-abi-symbols.md",
@@ -70,7 +71,7 @@ macro_rules! linked {
 }
 
 /// The string methods, as compiled code names them.
-fn linked_string_methods() -> [EntryPoint; 43] {
+fn linked_string_methods() -> [EntryPoint; 45] {
     linked!(
         rt_string_length,
         rt_string_equals,
@@ -103,6 +104,8 @@ fn linked_string_methods() -> [EntryPoint; 43] {
         rt_locale_checked,
         rt_text_class,
         rt_text_fold,
+        rt_text_graphemes,
+        rt_text_has_format,
         rt_text_is_word,
         rt_text_segments,
         rt_text_title,
@@ -297,6 +300,19 @@ fn linked_symbols() -> [EntryPoint; 3] {
     linked!(rt_symbol_convert_fail, rt_symbol_known, rt_symbol_new)
 }
 
+fn linked_shared_bytes() -> [EntryPoint; 8] {
+    linked!(
+        rt_bytes_check,
+        rt_bytes_compare,
+        rt_bytes_in_text,
+        rt_bytes_index_of,
+        rt_bytes_index_of_byte,
+        rt_bytes_put_text,
+        rt_bytes_same,
+        rt_bytes_to_text
+    )
+}
+
 fn linked_decimals() -> [EntryPoint; 15] {
     linked!(
         rt_decimal_add,
@@ -330,6 +346,7 @@ fn compiled_code_links_with_each_name() {
         &linked_json(),
         &linked_math(),
         &linked_bytes(),
+        &linked_shared_bytes(),
     ]
     .concat();
     let groups = [

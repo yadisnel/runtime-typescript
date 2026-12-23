@@ -305,6 +305,14 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_regex_source", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_text_is_word", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
+    Entry { name: "rt_text_graphemes", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
+    Entry {
+        name: "rt_text_has_format",
+        params: &[Type::Str, Type::Str],
+        ret: Type::I8,
+        safepoint: false,
+        nothrow: true,
+    },
     Entry { name: "rt_text_class", params: &[Type::I64], ret: Type::I64, safepoint: false, nothrow: true },
     Entry {
         name: "rt_string_to_locale_case",
@@ -447,6 +455,14 @@ const ENTRIES: &[Entry] = &[
     },
     of_bytes("rt_bytes_from_base64", &[Type::Ptr, Type::Str, Type::I8, Type::I32], Type::I64),
     of_bytes("rt_bytes_from_hex", &[Type::Ptr, Type::Str], Type::I64),
+    throwing("rt_bytes_check", &[Type::Ptr], Type::Void),
+    of_bytes("rt_bytes_compare", &[Type::Ptr, Type::I64, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::I32),
+    of_bytes("rt_bytes_in_text", &[Type::Str], Type::I64),
+    of_bytes("rt_bytes_index_of", &[Type::Ptr, Type::I64, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::I64),
+    of_bytes("rt_bytes_index_of_byte", &[Type::Ptr, Type::I64, Type::I64, Type::I8], Type::I64),
+    of_bytes("rt_bytes_put_text", &[Type::Ptr, Type::I64, Type::Str], Type::Void),
+    of_bytes("rt_bytes_same", &[Type::Ptr, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::I8),
+    throwing("rt_bytes_to_text", &[Type::Ptr, Type::I64, Type::I64, Type::I8, Type::I8], Type::Str),
     Entry { name: "rt_string_hash", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_integer_hash", params: &[Type::I64], ret: Type::I32, safepoint: false, nothrow: true },
@@ -600,7 +616,8 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 
 /// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
 pub(crate) fn gives_integers(name: &str) -> bool {
-    name == "rt_bigint_low" || name.starts_with("rt_decimal_")
+    let of_bytes = ["rt_bytes_compare", "rt_bytes_in_text", "rt_bytes_index_of", "rt_bytes_index_of_byte"];
+    name == "rt_bigint_low" || name.starts_with("rt_decimal_") || of_bytes.contains(&name)
 }
 
 /// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
@@ -626,7 +643,7 @@ mod tests {
                 && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 79);
+        assert_eq!(functions.len(), 80);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }
@@ -640,7 +657,8 @@ mod tests {
         let of_cells = include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md");
         let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
         let of_decimals = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md");
-        let contracts = [contract, of_text, of_symbols, of_hashes, of_cells, of_turns, of_decimals];
+        let of_bytes = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md");
+        let contracts = [contract, of_bytes, of_text, of_symbols, of_hashes, of_cells, of_turns, of_decimals];
         for entry in ENTRIES {
             let mut lines = contracts.iter().flat_map(|contract| contract.lines());
             let line = lines.find(|line| line.contains(&format!("fn {}(", entry.name)));

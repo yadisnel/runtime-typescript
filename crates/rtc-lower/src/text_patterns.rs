@@ -20,7 +20,7 @@ impl FunctionCx<'_, '_> {
     pub fn keep_automaton(&mut self, tag: &Expr, template: &Tpl) {
         let ([text], true) = (template.quasis.as_slice(), self.is_of_module(tag, (TAG, MODULE))) else { return };
         let (source, flags) = split_template(&text.raw);
-        self.keep_pattern(source, flags);
+        self.known_automaton(source, flags);
     }
 
     /// Gives the runtime the automaton of the pattern of `new`, when it is one of `RegExp` with its texts written.
@@ -33,13 +33,14 @@ impl FunctionCx<'_, '_> {
             _ => None,
         });
         match texts.collect::<Option<Vec<_>>>().as_deref() {
-            Some([source]) => self.keep_pattern(source, ""),
-            Some([source, flags]) => self.keep_pattern(source, flags),
+            Some([source]) => self.known_automaton(source, ""),
+            Some([source, flags]) => self.known_automaton(source, flags),
             _ => {}
         }
     }
 
-    fn keep_pattern(&mut self, source: &str, flags: &str) {
+    /// Gives the runtime the automaton of the pattern `source`.
+    pub fn known_automaton(&mut self, source: &str, flags: &str) {
         // The checker reported a wrong pattern, and one without an automaton uses the other engine.
         let Ok(Some(tables)) = dfa::compile(source.as_bytes(), flags.as_bytes()) else { return };
         let (source, flags) = (self.string(source), self.string(flags));

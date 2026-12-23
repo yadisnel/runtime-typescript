@@ -24,6 +24,7 @@ use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
 use crate::matches::REGEXPS;
+use crate::told::Told;
 use crate::{Lowered, Options, functions};
 
 /// The module of `JSON`.
@@ -51,6 +52,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         symbols,
         functions,
         written_statics: written_members(model),
+        told: Told::of(model),
         late,
         instances,
         parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),

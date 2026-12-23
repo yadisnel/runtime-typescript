@@ -231,6 +231,11 @@ fn core_function(name: &str) -> Native {
         "weakValue" | "weakDeref" => {
             Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
         }
+        // The buffer has the bytes from then on.
+        "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
+        // A refinement of the program may keep the value that it checks.
+        "isValid" | "issuesOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
+        "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
         "listOf" | "matchList" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         // A method of the program may keep the locales and the options.
@@ -243,6 +248,16 @@ fn core_function(name: &str) -> Native {
 const NUMBER_OPERATIONS: &str = "\
 addOrNull addWrapping bigintLow bytesReversed fitting greatestOf leastOf mulOrNull mulWrapping nearest onesOf quotientOf \
 remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
+
+/// The functions that make a string of what they read.
+const TEXTS: &str = "\
+jsonIndent regexEscape regexReplace regexSource schemaText stringCharAt stringFromCodePoint stringJoin \
+stringNormalize stringPad \
+stringRepeat stringReplace stringSlice stringSubstring stringToLocaleCase stringToLowerCase stringToUpperCase \
+stringToWellFormed stringTrim stringUriDecode stringUriEncode textFold textOf textTitle textUnescape toJsonText";
+
+/// The function of `std/lang/native.ts` that gives a value as the type a type guard said of it.
+pub const TOLD: &str = "told";
 
 /// The same for a function that only reads its arguments.
 fn reading_function(name: &str) -> Native {
@@ -257,7 +272,9 @@ fn reading_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         _ if name.starts_with("bigint") => Returned::Fresh,
         "bytesNew" | "bytesGetBigint" => Returned::Fresh,
-        "bytesToBase64" | "bytesToHex" => Returned::String,
+        "bytesOf" => Returned::ArgumentElement,
+        "bytesOfList" => Returned::Argument,
+        "bytesToBase64" | "bytesToHex" | "bytesToText" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
         "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass"
@@ -265,35 +282,11 @@ fn reading_function(name: &str) -> Native {
         | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith"
         | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith"
         | "regexTest" => Returned::Scalar,
-        "stringCharAt"
-        | "stringFromCodePoint"
-        | "stringPad"
-        | "stringRepeat"
-        | "stringReplace"
-        | "stringSlice"
-        | "stringJoin"
-        | "stringSubstring"
-        | "jsonIndent"
-        | "textOf"
-        | "toJsonText"
-        | "regexReplace"
-        | "regexEscape"
-        | "regexSource"
-        | "textFold"
-        | "textTitle"
-        | "textUnescape"
-        | "stringNormalize"
-        | "stringToLocaleCase"
-        | "stringToLowerCase"
-        | "stringToUpperCase"
-        | "stringToWellFormed"
-        | "stringTrim"
-        | "stringUriDecode"
-        | "stringUriEncode" => Returned::String,
+        _ if TEXTS.split_whitespace().any(|function| function == name) => Returned::String,
         "stringSplit" | "textSegments" | "keysOf" | "fieldsOf" | "regexNames" => Returned::Made,
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
         "elementAt" | "listedAt" => Returned::ArgumentElement,
-        "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
+        "keyOf" | "localeChecked" | "retyped" | TOLD => Returned::Argument,
         _ => return OPAQUE,
     };
     Native { calls_none: true, ..native(Arguments::Read, result) }

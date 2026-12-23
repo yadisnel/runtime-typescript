@@ -294,25 +294,25 @@ global 9 @"rt:lang/iterator.ts#Listed.@ready": i1
 
 fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
 block0:
-    v0 = iconst.i1 1 span(15:8)
+    v0 = iconst.i1 1 span(16:8)
     store_global 0, v0
-    v1 = iconst.i1 1 span(180:1)
+    v1 = iconst.i1 1 span(181:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(246:1)
+    v2 = iconst.i1 1 span(247:1)
     store_global 2, v2
-    v3 = iconst.i1 1 span(264:1)
+    v3 = iconst.i1 1 span(265:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(283:1)
+    v4 = iconst.i1 1 span(284:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(343:1)
+    v5 = iconst.i1 1 span(344:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(359:1)
+    v6 = iconst.i1 1 span(360:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(376:8)
+    v7 = iconst.i1 1 span(377:8)
     store_global 7, v7
-    v8 = iconst.i1 1 span(411:1)
+    v8 = iconst.i1 1 span(412:1)
     store_global 8, v8
-    v9 = iconst.i1 1 span(428:1)
+    v9 = iconst.i1 1 span(429:1)
     store_global 9, v9
     return span(3:1)
 }

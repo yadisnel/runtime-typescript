@@ -16,6 +16,7 @@ dependencies = [
  "rt-std-json",
  "rt-std-lang",
  "rt-std-text",
+ "rt-std-validate",
  "rt-types",
  "rt-tz",
  "xtask",
@@ -296,6 +297,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-bytes"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-engine",
+ "rt-gc",
+]
+
+[[package]]
 name = "rt-std-crypto"
 version = "0.1.0"
 dependencies = [
@@ -410,6 +420,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-validate"
+version = "0.1.0"
+
+[[package]]
 name = "rt-tls"
 version = "0.1.0"
 dependencies = [
@@ -452,6 +466,7 @@ dependencies = [
  "rt-abi",
  "rtc-diag",
  "rtc-swc",
+ "rtc-syntax",
  "rtc-types",
 ]
 

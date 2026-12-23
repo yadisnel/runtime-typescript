@@ -34,6 +34,7 @@ pub use crate::regex_entry::{
     rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
     rt_regex_replace, rt_regex_source, rt_regex_split, rt_regex_test,
 };
+use crate::shared_bytes::shared_bytes_entry_points;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_build,
@@ -47,7 +48,8 @@ use crate::string_object::{self, bytes};
 use crate::symbol::symbol_entry_points;
 use crate::text_entry::text_entry_points;
 pub use crate::text_entry::{
-    rt_text_class, rt_text_fold, rt_text_is_word, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width,
+    rt_text_class, rt_text_fold, rt_text_graphemes, rt_text_has_format, rt_text_is_word, rt_text_segments,
+    rt_text_title, rt_text_unescape, rt_text_width,
 };
 use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
@@ -585,6 +587,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
+        .chain(shared_bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())

@@ -118,6 +118,26 @@ fn each_decision_has_its_reason() {
 }
 
 #[test]
+fn what_a_type_guard_may_make_again_is_of_the_heap() {
+    let text = concat!(
+        "function isUser(v: unknown): v is { name: string } { return typeof v === \"object\"; }\n",
+        "function isText(v: unknown): v is string { return typeof v === \"string\"; }\n",
+        "function isAny(v: unknown): boolean { return v !== null; }\n",
+        "function ask(v: unknown, test: (v: unknown) => boolean): boolean { return test(v); }\n",
+        "export function run(): boolean {\n",
+        "  return ask({ name: \"a\" }, isUser)\n",
+        "    || ask({ name: \"b\" }, isText)\n",
+        "    || ask({ name: \"c\" }, isAny);\n}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[(0, "run".to_owned())], &[]);
+    assert_eq!(decision(text, &escape, 6, "object"), (Region::Heap, Reason::Native));
+    for at in [7, 8] {
+        assert_eq!(decision(text, &escape, at, "object").0, Region::Stack, "line {at}");
+    }
+}
+
+#[test]
 fn a_native_function_declared_not_to_keep_its_arguments_leaves_them_where_they_are() {
     let text = "declare function peek(v: { n: number }): number;\nexport function get(): number {\n  return peek({ n: 1 });\n}\n";
     let program = program(&[("main.ts", text)]);
