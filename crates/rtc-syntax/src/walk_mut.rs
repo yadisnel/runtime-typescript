@@ -158,6 +158,7 @@ impl Walk<'_> {
             Stmt::For(looping) => {
                 match &mut looping.init {
                     Some(VarDeclOrExpr::VarDecl(var)) => self.declarators(&mut var.decls),
+                    Some(VarDeclOrExpr::UsingDecl(using)) => self.declarators(&mut using.decls),
                     Some(VarDeclOrExpr::Expr(expr)) => self.expr(expr),
                     None => {}
                 }

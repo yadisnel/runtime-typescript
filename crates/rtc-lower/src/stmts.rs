@@ -3,7 +3,8 @@
 use rtc_analysis::model::Node;
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::ast::{
-    ClassDecl, ClassExpr, Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Pat, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr,
+    ClassDecl, ClassExpr, Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Pat, Stmt, SwitchStmt, UsingDecl, VarDecl,
+    VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::ir::SymbolId;
@@ -11,6 +12,7 @@ use rtc_types::ir::SymbolId;
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower, Target};
 use crate::destructure::Mode;
+use crate::disposal::Waits;
 use crate::exceptions::Exit;
 use crate::exprs::bare;
 use crate::functions::Source;
@@ -24,14 +26,15 @@ impl FunctionCx<'_, '_> {
                 self.function_declaration(function)?;
             }
         }
-        self.in_order(stmts)
+        let waits = self.waits_of(stmts.iter());
+        self.in_order(stmts, waits)
     }
 
     /// The statements `stmts` of a block; what follows a `using` runs before it disposes of its value.
-    fn in_order(&mut self, stmts: &[Stmt]) -> Lower<()> {
+    fn in_order(&mut self, stmts: &[Stmt], waits: Option<Waits>) -> Lower<()> {
         for (at, stmt) in stmts.iter().enumerate() {
             if let Stmt::Decl(Decl::Using(using)) = stmt {
-                return self.using(using, &|f| f.in_order(&stmts[at + 1..]));
+                return self.using(using, waits, &|f, waits| f.in_order(&stmts[at + 1..], waits));
             }
             self.stmt(stmt)?;
         }
@@ -206,12 +209,22 @@ impl FunctionCx<'_, '_> {
                 }
                 self.variables(decl)?;
             }
+            Some(VarDeclOrExpr::UsingDecl(using)) => return self.for_using(&labels, stmt, using),
             Some(VarDeclOrExpr::Expr(expr)) => {
                 self.expr(expr)?;
             }
             None => {}
         }
         self.building(stmt.span, |f| f.repeat(labels, stmt, declared))
+    }
+
+    /// A `for (using name = value; …; …)`, whose end disposes of the value, once.
+    fn for_using(&mut self, labels: &[String], stmt: &ForStmt, using: &UsingDecl) -> Lower<()> {
+        for ident in using.decls.iter().flat_map(|d| names(&d.name)) {
+            self.open(ident)?;
+        }
+        let waits = using.is_await.then(|| self.waits());
+        self.using(using, waits, &|f, _| f.building(stmt.span, |f| f.repeat(labels.to_vec(), stmt, Vec::new())))
     }
 
     /// The part of a `for` that runs more than once; `declared` are the variables each step has anew.

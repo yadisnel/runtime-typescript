@@ -9,7 +9,7 @@ use rtc_swc::ast::{
     ArrowFunctionBody, Class, ClassMember, Constructor, Decl, DefaultDecl, Expr, ForHead, Function, Ident, MemberProp,
     Module, ModuleDecl, ModuleItem, ParamOrTsParamProp, Pat, PropName, Stmt, TsConditionalType, TsEntityName,
     TsExprWithTypeArgs, TsFnOrConstructorType, TsFnParam, TsInferType, TsKeywordTypeKind, TsLit, TsNamespaceBody,
-    TsParamPropParam, TsType, TsTypeElement, TsTypeParamDecl, TsTypeQueryExpr, VarDecl, VarDeclOrExpr,
+    TsParamPropParam, TsType, TsTypeElement, TsTypeParamDecl, TsTypeQueryExpr, UsingDecl, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 
@@ -191,11 +191,11 @@ impl<'a> Visit<'a> for Names<'_> {
         match stmt {
             Stmt::Block(block) => declare_all(&block.stmts, &mut scope),
             Stmt::Switch(switch) => switch.cases.iter().for_each(|case| declare_all(&case.cons, &mut scope)),
-            Stmt::For(looping) => {
-                if let Some(VarDeclOrExpr::VarDecl(var)) = &looping.init {
-                    declare_var(var, &mut scope);
-                }
-            }
+            Stmt::For(looping) => match &looping.init {
+                Some(VarDeclOrExpr::VarDecl(var)) => declare_var(var, &mut scope),
+                Some(VarDeclOrExpr::UsingDecl(using)) => declare_using(using, &mut scope),
+                _ => {}
+            },
             Stmt::ForOf(looping) => declare_head(&looping.left, &mut scope),
             Stmt::ForIn(looping) => declare_head(&looping.left, &mut scope),
             Stmt::Try(attempt) => return self.attempt(attempt),
@@ -623,6 +623,11 @@ fn declare_pattern(pat: &Pat, scope: &mut HashMap<String, Meaning>) {
     }
 }
 
+/// Declares the names of a `using`.
+fn declare_using(using: &UsingDecl, scope: &mut HashMap<String, Meaning>) {
+    using.decls.iter().for_each(|d| declare_pattern(&d.name, scope));
+}
+
 fn declare_var(var: &VarDecl, scope: &mut HashMap<String, Meaning>) {
     var.decls.iter().for_each(|d| declare_pattern(&d.name, scope));
 }
@@ -630,7 +635,7 @@ fn declare_var(var: &VarDecl, scope: &mut HashMap<String, Meaning>) {
 fn declare_head(head: &ForHead, scope: &mut HashMap<String, Meaning>) {
     match head {
         ForHead::VarDecl(var) => declare_var(var, scope),
-        ForHead::UsingDecl(using) => using.decls.iter().for_each(|d| declare_pattern(&d.name, scope)),
+        ForHead::UsingDecl(using) => declare_using(using, scope),
         ForHead::Pat(_) => {}
     }
 }
@@ -663,7 +668,7 @@ fn declare_item(item: &ModuleItem, scope: &mut HashMap<String, Meaning>) {
 fn declare(decl: &Decl, scope: &mut HashMap<String, Meaning>) {
     let (name, meaning) = match decl {
         Decl::Var(var) => return declare_var(var, scope),
-        Decl::Using(using) => return using.decls.iter().for_each(|d| declare_pattern(&d.name, scope)),
+        Decl::Using(using) => return declare_using(using, scope),
         Decl::Fn(f) => (&f.ident.sym, VALUE),
         Decl::Class(c) => (&c.ident.sym, BOTH),
         Decl::TsEnum(e) => (&e.id.sym, BOTH),
