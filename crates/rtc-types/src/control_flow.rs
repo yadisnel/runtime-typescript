@@ -24,6 +24,8 @@ pub(crate) struct FlowState {
     types: HashMap<usize, TypeId>,
     /// Whether no path gets here.
     dead: bool,
+    /// Whether a derived constructor may get here without having called `super()`.
+    super_pending: bool,
 }
 
 /// The statements being checked that a jump may leave, and whether the point being checked is past one.
@@ -72,6 +74,7 @@ impl Checker {
             assigned: self.symbols.iter().map(|s| s.assigned).collect(),
             types: types.collect(),
             dead: self.exits.dead,
+            super_pending: self.super_pending,
         }
     }
 
@@ -81,6 +84,7 @@ impl Checker {
             symbol.assigned = *assigned;
         }
         self.exits.dead = state.dead;
+        self.super_pending = state.super_pending;
         self.narrowing.push(state.types.clone());
     }
 
@@ -101,6 +105,7 @@ impl Checker {
         self.narrowing.truncate(frames);
         let live: Vec<&FlowState> = states.iter().filter(|state| !state.dead).collect();
         self.exits.dead = live.is_empty();
+        self.super_pending = live.iter().any(|state| state.super_pending);
         let mut changed: Vec<usize> = live.iter().flat_map(|state| state.types.keys().copied()).collect();
         changed.sort_unstable();
         changed.dedup();
@@ -139,8 +144,11 @@ impl Checker {
         (runs, skips): (Vec<Fact>, Vec<Fact>),
         check: impl FnOnce(&mut Self) -> T,
     ) -> T {
+        let super_pending = self.super_pending;
         self.push_facts(runs.clone());
         let given = check(self);
+        // It may not run, and call no `super()`.
+        self.super_pending = super_pending;
         let ran = self.narrowing.pop().unwrap_or_default();
         let skipped = skips.iter().copied().collect();
         self.join_assigned(&[(runs.as_slice(), ran), (skips.as_slice(), skipped)]);
@@ -153,11 +161,14 @@ impl Checker {
         (first, second): (Vec<Fact>, Vec<Fact>),
         mut check: impl FnMut(&mut Self, bool) -> T,
     ) -> (T, T) {
+        let start = self.super_pending;
         self.push_facts(first.clone());
         let a = check(self, true);
+        let pending = std::mem::replace(&mut self.super_pending, start);
         let after_first = self.narrowing.pop().unwrap_or_default();
         self.push_facts(second.clone());
         let b = check(self, false);
+        self.super_pending |= pending;
         let after_second = self.narrowing.pop().unwrap_or_default();
         self.join_assigned(&[(first.as_slice(), after_first), (second.as_slice(), after_second)]);
         (a, b)
@@ -281,8 +292,13 @@ impl Checker {
         let frames = self.narrowing.len();
         let start = self.state_since(frames);
         let taken = |value: bool| FlowState { dead: start.dead || is_known(&branch.test, !value), ..start.clone() };
-        let then = self.path(&taken(true), yes, |c| c.check_stmt(&branch.cons));
+        let given = [true, false].map(|value| self.assigned_when(&branch.test, value));
+        let then = self.path(&taken(true), yes, |c| {
+            c.assign_all(&given[0]);
+            c.check_stmt(&branch.cons);
+        });
         let otherwise = self.path(&taken(false), no, |c| {
+            c.assign_all(&given[1]);
             if let Some(alt) = &branch.alt {
                 c.check_stmt(alt);
             }
@@ -465,6 +481,8 @@ impl Checker {
     fn pass_failed(&mut self, test: &Expr) {
         let facts = self.facts(test, false);
         self.push_facts(facts);
+        let given = self.assigned_when(test, false);
+        self.assign_all(&given);
         self.exits.dead |= is_true(test);
     }
 
@@ -499,6 +517,8 @@ impl Checker {
         let tested = self.state_since(frames);
         let facts = self.facts(test, true);
         self.exits.dead |= is_known(test, false);
+        let given = self.assigned_when(test, true);
+        self.assign_all(&given);
         let (mut head, mut ends) = self.loop_body(frames, facts, body);
         self.forget_unknown_reads(in_test, &head);
         head.push(entry);
@@ -563,6 +583,8 @@ impl Checker {
         let in_test = before..self.diagnostics.len();
         let tested = self.state_since(frames);
         self.exits.dead |= looping.test.as_deref().is_some_and(|test| is_known(test, false));
+        let given = looping.test.as_deref().map(|test| self.assigned_when(test, true)).unwrap_or_default();
+        self.assign_all(&given);
         let (turns, mut ends) = self.loop_body(frames, facts, &looping.body);
         self.meet(frames, &turns);
         if let Some(update) = &looping.update {
@@ -636,6 +658,7 @@ impl Checker {
         let iterated = self.known(&looping.right, iterated);
         self.check_iterated(iterated, looping.right.span(), looping.is_await);
         let element = self.element_of(iterated);
+        let element = self.opened_elements(&looping.left, &looping.right, element);
         self.check_each(&looping.body, |c| match &looping.left {
             ForHead::VarDecl(var) => c.bind_loop_variable(var, element),
             // An existing name or member the loop assigns.
@@ -665,7 +688,12 @@ impl Checker {
         let start = self.state_since(frames);
         self.check_block(&attempt.block.stmts);
         let mut ends = vec![self.state_since(frames)];
-        let interrupted = |end: &FlowState| FlowState { assigned: start.assigned.clone(), dead: false, ..end.clone() };
+        let interrupted = |end: &FlowState| FlowState {
+            assigned: start.assigned.clone(),
+            dead: false,
+            super_pending: start.super_pending,
+            ..end.clone()
+        };
         if let Some(handler) = &attempt.handler {
             self.meet(frames, &[start.clone(), interrupted(&ends[0])]);
             self.check_handler(handler);
@@ -688,6 +716,7 @@ impl Checker {
             assigned: normal.assigned.iter().zip(&end.assigned).map(|(a, b)| *a || *b).collect(),
             types: normal.types.iter().chain(own).map(|(symbol, ty)| (*symbol, *ty)).collect(),
             dead: normal.dead || end.dead,
+            super_pending: normal.super_pending && end.super_pending,
         };
         self.leave(frames, &[after]);
     }

@@ -51,6 +51,8 @@ enum Found {
     Barred(Ident),
     /// An `infer` whose constraint another of its name does not share.
     Infer(Ident),
+    /// The first name of a path to a type, that no scope of the walk has.
+    Namespace(Ident),
     /// The word `intrinsic` where a type goes.
     Intrinsic(Span, Intrinsic),
 }
@@ -104,6 +106,7 @@ impl Checker {
                     self.report_official(2467, ident.span, message.to_owned());
                 }
                 Found::Intrinsic(at, how) => self.report_intrinsic(at, how),
+                Found::Namespace(ident) => self.check_namespace(&ident),
                 Found::Infer(ident) => {
                     let message = format!("All declarations of '{}' must have identical constraints.", ident.sym);
                     self.report_official(2838, ident.span, message);
@@ -323,8 +326,14 @@ impl<'a> Visit<'a> for Names<'_> {
         }
         match ty {
             TsType::TsTypeRef(reference) => {
-                if let TsEntityName::Ident(name) = &reference.type_name {
-                    self.type_name(name);
+                match &reference.type_name {
+                    TsEntityName::Ident(name) => self.type_name(name),
+                    path @ TsEntityName::TsQualifiedName(_) => {
+                        let root = leftmost(path);
+                        if !self.scopes.iter().any(|scope| scope.contains_key(&*root.sym)) {
+                            self.found.push(Found::Namespace(root.clone()));
+                        }
+                    }
                 }
                 walk_type(self, ty);
             }
@@ -661,6 +670,9 @@ fn declare_item(item: &ModuleItem, scope: &mut HashMap<String, Meaning>) {
             DefaultDecl::Fn(f) => scope.extend(f.ident.iter().map(|i| (i.sym.to_string(), VALUE))),
             DefaultDecl::TsInterfaceDecl(i) => scope.extend([(i.id.sym.to_string(), TYPE)]),
         },
+        ModuleItem::ModuleDecl(ModuleDecl::TsImportEquals(import)) => {
+            scope.insert(import.id.sym.to_string(), BOTH);
+        }
         _ => {}
     }
 }

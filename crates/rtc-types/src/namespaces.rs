@@ -125,6 +125,13 @@ impl Checker {
         }
     }
 
+    /// Reports `name`, the first of a path to a type, when it is neither a namespace nor an enum.
+    pub(crate) fn check_namespace(&mut self, name: &rtc_swc::ast::Ident) {
+        if self.lookup_namespace(&name.sym).is_none() && self.enum_members(&name.sym).is_none() {
+            self.report_no_namespace(name);
+        }
+    }
+
     /// Reports a name that is no namespace: TS2702 for a type, TS2503 for a name nothing declares.
     fn report_no_namespace(&mut self, name: &rtc_swc::ast::Ident) {
         // The types of the library's own namespaces (`Intl.NumberFormat`) are not modelled.
