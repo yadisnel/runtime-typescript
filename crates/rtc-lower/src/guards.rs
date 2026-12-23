@@ -138,7 +138,8 @@ impl FunctionCx<'_, '_> {
         self.made_of(value, told, None, span)
     }
 
-    /// The call `told(value)` at `span`, with which the library gives a value that a type guard accepted.
+    /// The call `told(value)` at `span`, with which the library gives a value that a type guard accepted, or the call of
+    /// `filter` at `span` that runs as part of a chain: both have the type of the value and the one of the guard.
     pub fn accepted_by_guard(&mut self, value: Value, span: Span) -> Lower<Value> {
         let [from, told] = self.cx.given(span)[..] else { return self.fail(span, "a guarded value of no type") };
         let target = self.cx.value_type(told, span)?;

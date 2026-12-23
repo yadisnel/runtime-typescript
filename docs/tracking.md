@@ -12,7 +12,7 @@ of the [lowering](tracking/2026-12-23-lowering.md).
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 048 T001 to T006, 010 T042 |
+| Closed tasks | 048 T001 to T006, 010 T045 |
 | Open tasks | The benchmark (048 T007) and the coverage (048 T008) |
 | Tests | The programs of `crates/rtc-tests/std/validate/`, `optional-field-of-classes`, `spread-of-missing` in the corpus of the lowering, `accepted-refinement-brands` in the strict suite, `explicit-predicates` and `optional-brands` in the corpus of types, recorded with tsc; `validated` and `shapes` in `rtc-analysis`; `validated_types` in `rt-cli`; `formats` in `rt-std-validate` |
 | Not checked | Linux, x86-64, Miri and coverage |
@@ -59,6 +59,39 @@ The memory of a `Bytes` is always an array of the collector, which the engine re
 - `value as Uint8Array` threw `ERR_BAD_CAST` when `value` was a `Readonly<Uint8Array>`, and the same with `Date`. The
   checker relates neither type to the other, which left the cast without a class to ask for.
 
+## 23-12-2026: `Intl` links to `std/lang` (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T006 to T009, T016, T019, T022, T026, T028, T031, T035 to T037, T040 and T042 |
+| Tests | `intl-dates`, `intl-numbers`, `intl-words`, `intl-segmenter`, `locale-texts`, `iterator-from`, `array-from-async` and `array-chains` in `crates/rtc-tests/std/`, with the output of Node; `is_word` in `rt-cldr`; `locales.rs` in `rtc-driver`; `in-iterable-views`, `recursive-lists` and `generic-narrowed-either` there too; `own-function-types` and `typeof-present` in `crates/rtc-tests/types/m1/`; `fusion.rs` in `rtc-analysis`; `defect_radix_rounding.rs` in `rt-jsnum` |
+| Not checked | Linux, x86-64 and coverage; an executable that starts with its section `.rt_locales` |
+
+`rt build` writes the data of the locales of `[i18n] locales` in the section `.rt_locales` when the program uses `Intl`
+or a `toLocaleString`. A locale without data is an error of the build. The object `@lines` now holds the table of lines.
+
+`xs.map(f).filter(g)` is one loop when the functions change nothing and one of them, at most, may throw
+(`specs/008-analysis/contracts/inlining.md`). A test now checks that only a `native.ts` declares functions without a
+body. It found one that nothing called.
+
+`Number("0x…")` rounded after each digit, so a text with more than 53 bits could end one unit away. It rounds once.
+
+The body of `const f = (n: number): number => …` read `f` without a type, so `const text: string = f(1)` was no error
+inside it (`own-function-types.ts`). After a test for `null` and `undefined`, `typeof value === "number"` left nothing
+of a type parameter, and the code of that branch was a trap (`typeof-present.ts`, `generic-narrowed-either.ts`).
+
+`lists.concat(list)`, with an element of `lists`, adds the numbers of `list` where only lists belong. It is now
+`strict::concat-elements`.
+
+`Symbol.iterator in value` asked the object that shows a list as an `Iterable`, and said that it had none
+(`in-iterable-views.ts`). The text of a list whose type names itself was a trap (`recursive-lists.ts`).
+
+The checker took any `T` as a `NonNullable<T>`. It is now `T & {}`, as in TypeScript; `non-nullable-parameters.ts` has
+the cases.
+
+`Intl.Segmenter` splits by the rules of UAX #29. ICU also has dictionaries for Chinese, Japanese and Thai, which join
+several signs in one word; rt gives each sign of those scripts on its own (JD-053).
+
 ## 23-12-2026: the symbols of `Symbol.for` (019)
 
 `Symbol.for` and `Symbol.keyFor` compile (T021). The table of a core is in `std/lang/symbol_registry.ts`, which a program
@@ -70,7 +103,7 @@ Node. Linux, x86-64, Miri and the coverage are not checked.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 022 T001 to T011 and T013, 010 T900 |
+| Closed tasks | 022 T001 to T011 and T013, 010 T038 |
 | Open tasks | 022 T012 needs `comptime` (015); T014 is the coverage; T015, `decimal.prototype.format`, needs `Intl.NumberFormat` (019) |
 | Tests | The programs of `crates/rtc-tests/std/num/`, `bigint-comparisons` and `inherited-members`; `crates/rt-abi/tests/decimal.rs`; `native_integers` in `rtc-codegen-cranelift` reads the machine-independent code of the sums; `bigint-comparisons` and `numeric-orders` in the corpus of types, recorded with tsc |
 | Measured | 300 000 random operations on decimals give what the `decimal` module of Python gives |
@@ -263,6 +296,22 @@ no rule on the left of `in`.
   It gave no error for `const users: { find(id: string): string } = words`.
 - Two types with overloads were compared with the type parameters of each signature, which refuses an array of numbers
   where an interface that extends `Array<number | string>` is asked for. TypeScript takes any type for them.
+
+## 23-12-2026: types that wait in generic bodies and `Result.all` (007, 029)
+
+| Item | Result |
+| --- | --- |
+| Tests | `mapped-conditional` and `list-keys` in `crates/rtc-tests/types/m1/`, `waiting-types` and `cast-empty-list` in `crates/rtc-tests/lower/`, `result/all` in `crates/rtc-tests/std/` |
+| Not checked | Linux, x86-64, coverage and a round of `tsc-agree` |
+
+`Result.all` gives the values of a list or a tuple of results, or the first error. Writing it found three defects.
+
+- A generic function with a conditional or a mapped type over its type parameter did not compile. Such a type is read
+  again in the text of the program when its parameters are known, which takes the checker. The types now keep it
+  (`waiting_reader.rs`) for the passes that come after.
+- `T[K]` with `K` any key of a list `T` fitted every type. A list was then accepted for any mapped type over it. `T[K]`
+  is now read as an element, the length or a method of the list.
+- `[] as number[]` threw `ERR_BAD_CAST`. The cast asked the empty list what it was made as, when it had no type yet.
 
 ## 23-12-2026: the coverage of the diagnostics (016)
 

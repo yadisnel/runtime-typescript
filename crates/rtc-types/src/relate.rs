@@ -10,11 +10,13 @@ use crate::intern::{
 use crate::tuples::TupleShape;
 
 /// Assignability with its cache.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Relations {
     pub(crate) cache: HashMap<(TypeId, TypeId), bool>,
     /// The generics whose instances are being expanded on the way to the current comparison, outermost first.
     pub(crate) expanding: Vec<u32>,
+    /// The pairs of unions with too many members to compare.
+    pub(crate) given_up: std::collections::HashSet<(TypeId, TypeId)>,
     /// How each generic compared so far uses its parameters, with the body it was measured on.
     pub(crate) variances: HashMap<u32, (TypeId, crate::variance::Measured)>,
 }
@@ -43,6 +45,9 @@ impl Relations {
     }
 
     fn decide(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        if let Some(related) = self.large_unions(types, source, target) {
+            return related;
+        }
         let (from, to) = (types.get(source).clone(), types.get(target).clone());
         if self.part_fits(types, &from, (&to, target)) {
             return true;
@@ -51,10 +56,8 @@ impl Relations {
             return related;
         }
         let open = waits_unknown(types, source) || waits_unknown(types, target);
-        if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to) {
-            return true;
-        }
-        if self.fits_mapped(types, source, target) {
+        let fits = open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to);
+        if fits || self.fits_mapped(types, source, target) {
             return true;
         }
         match (&from, &to) {
@@ -333,7 +336,7 @@ impl Relations {
                     }
                 }
                 None if self.function_has(types, source, source_calls, wanted) => {}
-                None if wanted.optional => {}
+                None if wanted.optional || crate::private_names::is_static(target, wanted) => {}
                 None if crate::intern::is_index_key(&wanted.name) => {
                     if !self.fits_index(types, source, wanted) {
                         return false;
@@ -409,7 +412,7 @@ impl Relations {
         self.variances.clear();
     }
 
-    /// A function of `source` where one of `target` is expected: no more required parameters than the target passes,
+    /// A function of `source` where one of `target` is expected: no more parameters that a call must pass than the target has,
     /// each target parameter assignable to the source one (`strictFunctionTypes`), and the return assignable unless
     /// the target returns `void`.
     fn signature(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> bool {
@@ -420,7 +423,7 @@ impl Relations {
         // A generic source is first instantiated by what the target gives its type parameters; the target's own stand
         // for themselves.
         if !source.type_params.is_empty() && source.type_params != target.type_params {
-            let instantiated = instantiate_for(types, source, target);
+            let instantiated = self.instantiate_for(types, source, target);
             return self.compare(types, &instantiated, target, position);
         }
         let (source, target) = (&types.spread_params(source), &types.spread_params(target));
@@ -551,18 +554,17 @@ fn erased(types: &mut Interner, calls: &[Signature]) -> Vec<Signature> {
     calls.iter().map(erase).collect()
 }
 
-/// A generic `source` instantiated for a call through `target`: each of its type parameters takes what the target's
-/// parameters give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its
-/// constraint, or `unknown`, when neither does.
-fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature) -> Signature {
+/// What each type parameter of a generic `source` stands for in a call through `target`: what the target's parameters
+/// give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its constraint, or
+/// `unknown`, when neither does.
+fn given_by(types: &mut Interner, source: &Signature, target: &Signature) -> Vec<(u32, TypeId)> {
     let declared = |signature: &Signature| -> Vec<u32> {
         signature.type_params.iter().map(|param| types.declared_param(*param)).collect()
     };
     if declared(source) == declared(target) {
         // The same method of two instances of its class: only the names of its type parameters may differ.
         let own: Vec<TypeId> = target.type_params.iter().map(|param| types.intern(Type::Param(*param))).collect();
-        let map: Vec<(u32, TypeId)> = source.type_params.iter().copied().zip(own).collect();
-        return types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map);
+        return source.type_params.iter().copied().zip(own).collect();
     }
     let mut map: Vec<(u32, TypeId)> = Vec::new();
     for (i, param) in source.params.iter().enumerate() {
@@ -582,9 +584,34 @@ fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature)
             map.push((*param, types.constraint(*param).unwrap_or(well_known::UNKNOWN)));
         }
     }
-    let mut instantiated = types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map);
-    instantiated.type_params = Vec::new();
-    instantiated
+    map
+}
+
+/// Whether `ty` is worked out from types that are all known, which nothing has done yet.
+fn is_unsettled(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).into_iter().any(
+        |member| matches!(types.get(member), Type::Utility { args, .. } if !args.iter().any(|arg| types.waits(*arg))),
+    )
+}
+
+impl Relations {
+    /// A generic `source` instantiated for a call through `target`. A type parameter whose constraint what the target
+    /// gives it does not fit is the members of it that do, or its constraint when none does.
+    fn instantiate_for(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> Signature {
+        let mut map = given_by(types, source, target);
+        for place in 0..map.len() {
+            let (param, given) = map[place];
+            let Some(constraint) = types.constraint(param) else { continue };
+            let constraint = types.substitute(constraint, &map);
+            if is_unsettled(types, constraint) || self.assignable(types, given, constraint) {
+                continue;
+            }
+            let mut fitting = types.members(given);
+            fitting.retain(|member| self.assignable(types, *member, constraint));
+            map[place].1 = if fitting.is_empty() { constraint } else { types.union(&fitting) };
+        }
+        types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map)
+    }
 }
 
 /// What `given` says of the type parameters of `params` that `written` names, by structure.
@@ -698,6 +725,13 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
     if param.optional { types.union(&[param.ty, well_known::UNDEFINED]) } else { param.ty }
 }
 
+/// The type of the place `name` of a tuple: only those that every value has are its properties.
+fn sure_place(elements: &[TypeId], shape: TupleShape, name: &str) -> Option<TypeId> {
+    let (present, _) = shape.lengths(elements.len());
+    let position = name.parse::<usize>().ok().filter(|position| *position < present);
+    position.map(|position| elements[position])
+}
+
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
 /// number, that of a tuple the number of its elements, and the others are those the library declares.
 pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
@@ -712,10 +746,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     if let Type::Tuple { elements, shape, .. } = types.get(source)
         && crate::enum_constants::is_number_name(name)
     {
-        // Only the places that every value has are its properties.
-        let (present, _) = shape.lengths(elements.len());
-        let position = name.parse::<usize>().ok().filter(|position| *position < present);
-        return position.map(|position| elements[position]);
+        return sure_place(elements, *shape, name);
     }
     if name == "length"
         && let Type::Tuple { elements, shape, .. } = types.get(source)
@@ -727,8 +758,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         return Some(well_known::NUMBER);
     }
     // The declarations of a string have its members of Annex B, which only their use reports.
-    let of_annex_b = types.get(source).is_text() && crate::annex_b::is_of_string(name);
-    if (name == "[Symbol.iterator]" && is_list) || of_annex_b {
+    if types.get(source).is_text() && crate::annex_b::is_of_string(name) {
         return Some(well_known::ERROR);
     }
     match types.get(source) {
@@ -744,6 +774,10 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     }
     if let Some(declared) = types.declared_member(source, name) {
         return Some(declared);
+    }
+    // The library may not be open.
+    if name == "[Symbol.iterator]" && is_list {
+        return Some(well_known::ERROR);
     }
     // A readonly array or tuple has none of the members that change it.
     let mutable =

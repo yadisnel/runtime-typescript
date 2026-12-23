@@ -32,6 +32,10 @@ impl FunctionCx<'_, '_> {
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
         }
+        if let Some(held) = self.cx.held(&source) {
+            let inner = self.load_field(value, 0, held);
+            return self.convert(inner, target, span);
+        }
         if let Some(shown) = self.shown(value, target, span)? {
             return self.convert(shown, target, span);
         }
@@ -49,7 +53,13 @@ impl FunctionCx<'_, '_> {
             let adapted = self.adapted(value, from, &to, span)?;
             return self.convert(adapted, target, span);
         }
-        if let Some(value) = self.through_holder(value, target, span)? {
+        self.convert_object(value, target, span)
+    }
+
+    /// The same for an object that `target` takes in another form.
+    fn convert_object(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+        let source = self.ty(value);
+        if let Some(value) = self.in_holder(value, target, span)? {
             return Ok(value);
         }
         if self.cx.is_list(&source) && self.cx.members(target).contains(&Type::Ptr) {

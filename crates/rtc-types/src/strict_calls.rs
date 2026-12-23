@@ -113,6 +113,7 @@ fn call_rules(rules: &mut Rules<'_>, call: &CallExpr) {
     {
         rules.filled_arrays.push(made.span);
     }
+    crate::array_joins::concat_rule(rules, call, callee);
     if !global_call_rules(rules, call, callee) {
         object_call_rules(rules, call, callee);
     }

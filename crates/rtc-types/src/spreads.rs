@@ -34,19 +34,56 @@ impl Checker {
     /// TS2698 for `...value` in an object literal when `value`, whose type is `ty`, may be a primitive that is not falsy
     /// or is never an object; a falsy value beside an object spreads nothing (`...(more && { a })`).
     pub(crate) fn check_spread_type(&mut self, ty: TypeId, spread: &SpreadElement) {
-        let mut given = self.types.members(ty);
-        given.retain(|member| *member != well_known::NEVER && !self.is_falsy(*member) && !self.extends_falsy(*member));
+        let mut given: Vec<TypeId> = Vec::new();
+        for member in self.types.members(ty) {
+            let known = self.known_of_parameter(member);
+            given.extend(self.types.members(known));
+        }
+        given.retain(|member| *member != well_known::NEVER && !self.is_falsy(*member));
         if ty != well_known::ERROR && (given.is_empty() || given.iter().any(|member| self.is_primitive(*member))) {
             let at = Span { lo: spread.dot3_token.lo, hi: spread.expr.span().hi };
             self.report_official(2698, at, "Spread types may only be created from object types.".to_owned());
         }
     }
 
-    /// Whether `ty` is a type parameter that only `undefined` and other falsy values fit.
-    fn extends_falsy(&self, ty: TypeId) -> bool {
-        let Type::Param(param) = self.types.get(ty) else { return false };
-        let constraint = self.types.constraint(*param);
-        constraint.is_some_and(|bound| self.types.members(bound).into_iter().all(|member| self.is_falsy(member)))
+    /// What is known of `ty` when it is a type parameter with a constraint: what its constraint is.
+    fn known_of_parameter(&mut self, ty: TypeId) -> TypeId {
+        let Type::Param(param) = *self.types.get(ty) else { return ty };
+        let bound = self.types.constraint(param).filter(|bound| *bound != well_known::UNKNOWN);
+        bound.map_or(ty, |bound| self.opened(bound))
+    }
+
+    /// The type of what `spread` adds to an object literal, which `expected` types: the whole need not be there.
+    pub(crate) fn spread_value(&mut self, spread: &SpreadElement, expected: Option<TypeId>) -> TypeId {
+        let ty = self.check_expr(&spread.expr, expected);
+        if let Expr::Object(inner) = crate::flow::unparenthesized(&spread.expr) {
+            self.ir.context(self.file, inner.span, ty);
+        }
+        let given = if ty == well_known::NEVER { ty } else { self.receiver(ty) };
+        self.check_spread_type(given, spread);
+        given
+    }
+
+    /// Whether what a value of type `ty` has is not known, so the literal that spreads it is of that type too: in each
+    /// member a type parameter that stands for objects, or a type worked out from one.
+    pub(crate) fn is_spread_whole(&mut self, ty: TypeId) -> bool {
+        self.types.members(ty).into_iter().all(|member| {
+            self.types.waits(member)
+                && self.types.conjuncts(member).into_iter().all(|part| {
+                    let known = self.known_of_parameter(part);
+                    self.types.members(known).into_iter().all(|one| !self.is_falsy(one) && !self.is_primitive(one))
+                })
+        })
+    }
+
+    /// The type of an object literal with `rest` after `parts`, what it has up to the last value spread whole.
+    pub(crate) fn after_spreads(&mut self, mut parts: Vec<TypeId>, rest: TypeId) -> TypeId {
+        if parts.is_empty() {
+            return rest;
+        }
+        parts.push(rest);
+        parts.retain(|part| !matches!(self.types.get(*part), Type::Object { properties, .. } if properties.is_empty()));
+        self.types.intersect(&parts)
     }
 
     /// The properties a spread of a value of type `ty` copies into an object literal: its own public ones, since methods

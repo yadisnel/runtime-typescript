@@ -108,3 +108,30 @@ fn a_link_to_a_folder_is_a_folder_and_a_file_in_memory_is_the_one_read() {
     assert_eq!(changed.read(&format!("{path}/b.ts")), Some(b"3".to_vec()));
     assert_eq!(changed.read(&format!("{path}/real/a.ts")), Some(b"1".to_vec()));
 }
+
+/// A folder of `files` with the manifest of the library, which `path` holds.
+fn library(name: &str, path: &str) -> Folder {
+    let manifest = "[package]\nname = \"std\"\nversion = \"1.0.0\"\n\n[package.exports]\n\"./lang/native\" = \"lang/native.ts\"\n\"./num\" = \"num/mod.ts\"\n";
+    let files = [
+        ("rt.toml", manifest),
+        ("lang/native.ts", "export {};\n"),
+        ("num/mod.ts", "import { one } from \"rt:result\";\nexport const two: number = one + one;\n"),
+        ("result/mod.ts", "export const one: number = 1;\n"),
+    ];
+    let paths: Vec<(String, &str)> = files.iter().map(|(file, text)| (format!("{path}/{file}"), *text)).collect();
+    let files: Vec<(&str, &str)> = paths.iter().map(|(file, text)| (&**file, *text)).collect();
+    Folder::new(name, &files)
+}
+
+/// The errors of the project in `path` of a folder.
+fn errors(folder: &Folder, path: &str) -> usize {
+    let project = Project::find(&folder.0.join(path), None).expect("the project");
+    deep(|| analyse(&project, &[], Threads(1), &Disk).expect("a check").found.len())
+}
+
+#[test]
+fn the_standard_library_imports_its_own_modules() {
+    assert_eq!(errors(&library("library", "std"), "std"), 0);
+    // A package that is not in the folder `std/` takes them from the toolchain, as any other.
+    assert_eq!(errors(&library("no-library", "other"), "other"), 1);
+}

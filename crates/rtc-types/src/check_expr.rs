@@ -34,8 +34,14 @@ impl Checker {
             Expr::Lit(lit) => self.native_literal(expr, expected).unwrap_or_else(|| self.literal_type(lit)),
             Expr::Ident(ident) => self.enum_member_read(ident).unwrap_or_else(|| self.read_name(ident)),
             Expr::Paren(paren) => self.check_expr(&paren.expr, expected),
-            Expr::Array(array) => self.array_literal(array, expected),
-            Expr::Object(object) => self.object_literal(object, expected),
+            Expr::Array(array) => {
+                let ty = self.array_literal(array, expected);
+                self.literal_given(ty)
+            }
+            Expr::Object(object) => {
+                let ty = self.object_literal(object, expected);
+                self.literal_given(ty)
+            }
             Expr::Member(member) => self.member(member),
             Expr::Call(call) => match &call.callee {
                 Callee::Expr(callee) => self.call_expr(call, callee, expected),
@@ -146,7 +152,7 @@ impl Checker {
                 self.narrowed_super(prop).unwrap_or(declared)
             }
             Expr::Class(class) => self.class_expr(class, expected),
-            Expr::OptChain(chain) => self.optional_chain(chain),
+            Expr::OptChain(chain) => self.on_chain(expr, chain, |c| c.optional_chain(chain)),
             Expr::Seq(seq) => self.sequence(seq, expected),
             Expr::New(new) => self.new_instance(new, expected),
             _ => well_known::ERROR,
@@ -302,8 +308,12 @@ impl Checker {
         self.check_condition(&cond.test);
         self.check_known_truthy(&cond.test, &[Guarded::Expr(&cond.cons)]);
         let (yes, no) = (self.facts(&cond.test, true), self.facts(&cond.test, false));
-        let (a, b) =
-            self.checked_on_both((yes, no), |c, is_first| check(c, if is_first { &cond.cons } else { &cond.alt }));
+        let (a, b) = self.checked_on_both((yes, no), |c, is_first| {
+            let branch = if is_first { &cond.cons } else { &cond.alt };
+            let given = c.assigned_when(&cond.test, is_first);
+            c.on_operand(branch, &given, |c| check(c, branch))
+        });
+        self.assign_from_branches(cond);
         self.types.union(&[a, b])
     }
 
@@ -623,10 +633,13 @@ impl Checker {
                 known if known != ty => self.apparent_callee(known),
                 _ => ty,
             },
-            Type::Intersection(members) => match self.types.constrained(&members) {
-                known if known != ty => self.apparent_callee(known),
-                _ => ty,
-            },
+            Type::Intersection(members) => {
+                let known: Vec<TypeId> = members.into_iter().map(|member| self.read_as(member)).collect();
+                match self.types.constrained(&known) {
+                    known if known != ty => self.apparent_callee(known),
+                    _ => ty,
+                }
+            }
             _ => ty,
         }
     }
@@ -683,7 +696,7 @@ impl Checker {
                     self.check_field_order(member, name);
                     self.record_method_receiver(member, object, &name.sym);
                 }
-                found.unwrap_or_else(|| {
+                found.or_else(|| self.member_of_any_name(object)).unwrap_or_else(|| {
                     self.missing_property(object, &name.sym, name.span);
                     well_known::ERROR
                 })
@@ -787,6 +800,12 @@ impl Checker {
         {
             return self.indexed_by_name(object, &name, at);
         }
+        let is_list = matches!(self.types.get(object), Type::Array { .. } | Type::Tuple { .. });
+        if matches!(self.types.get(index), Type::String | Type::Template { .. })
+            && (is_list || self.types.get(object).is_text())
+        {
+            return self.report_not_number(at);
+        }
         match self.types.get(object).clone() {
             Type::Tuple { elements, shape, .. } => self.indexed_tuple(&elements, shape, index),
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
@@ -876,6 +895,12 @@ impl Checker {
         self.inferred_member(object, name).or_else(|| self.type_late_property(object, name)).or(declared)
     }
 
+    /// The member `name` of the interface `interface` of the library.
+    fn library_member(&mut self, interface: &str, name: &str) -> Option<TypeId> {
+        let interface = self.library_type(interface)?;
+        self.own_property(interface, name)
+    }
+
     /// The same as the type of `object` says it.
     pub(crate) fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
@@ -901,6 +926,10 @@ impl Checker {
                 let string = self.library_type("String")?;
                 self.own_property(string, name).or_else(|| builtins::object_member(&mut self.types, name))
             }
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) if name == LOCALE_TEXT => {
+                self.library_member("Number", name)
+            }
+            Type::BigInt if name == LOCALE_TEXT => self.library_member("BigInt", name),
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) => builtins::number_member(&mut self.types, name),
             Type::BigInt => builtins::bigint_member(&mut self.types, name),
             Type::Boolean | Type::BooleanLiteral(_) => builtins::boolean_member(&mut self.types, name),
@@ -1011,12 +1040,15 @@ impl Checker {
     /// expression's name for a name or a property read, TS2532 otherwise.
     pub(crate) fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         let members = self.types.members(ty);
-        let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
+        // What a type parameter may hold and is `null` or `undefined` too, `T & null`, counts as them.
+        let is = |types: &Interner, member: TypeId, value| types.conjuncts(member).contains(&value);
+        let null = members.iter().any(|m| is(&self.types, *m, well_known::NULL));
+        let undefined = members.iter().any(|m| is(&self.types, *m, well_known::UNDEFINED));
         if !null && !undefined {
             return self.known(expr, ty);
         }
-        let rest: Vec<TypeId> =
-            members.into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED).collect();
+        let nullish = |m: &TypeId| is(&self.types, *m, well_known::NULL) || is(&self.types, *m, well_known::UNDEFINED);
+        let rest: Vec<TypeId> = members.into_iter().filter(|m| !nullish(m)).collect();
         let rest = self.types.union(&rest);
         let rest = if rest == well_known::NEVER { well_known::ERROR } else { rest };
         // The literal itself cannot be used (TS18050); a name or an expression may be null or undefined.
@@ -1293,7 +1325,9 @@ impl Checker {
             let before = self.diagnostics.len();
             if inferring.get(i).copied().unwrap_or(false) {
                 let ty = self.check_expr(&arg.expr, Some(target));
-                if !self.assignable(ty, target) {
+                if self.told_by_others(&arg.expr, ty, target) {
+                    self.check_against(&arg.expr, target, arg.expr.span(), true);
+                } else if !self.assignable(ty, target) {
                     self.report_misfit(&arg.expr, ty, target, arg.expr.span(), true);
                 }
             } else {
@@ -1525,6 +1559,9 @@ impl Checker {
     /// a literal source shows as its primitive when the target cannot hold a literal: `Type 'number' is not
     /// assignable to type 'string'`, but `Type '3' is not assignable to type '1 | 2'`.
     pub fn not_assignable(&mut self, source: TypeId, target: TypeId, argument: bool) -> String {
+        if let Some(message) = self.excessive_comparison(source, target) {
+            return message;
+        }
         let target = self.shown_target(source, target);
         let shown_source = if holds_literals(&self.types, target) { source } else { self.types.widen(source) };
         let (source, wanted) = (self.types.display(shown_source), self.types.display(target));
@@ -1789,7 +1826,12 @@ impl Checker {
             op => self.operand_context(op, expected),
         };
         let right = match self.operand_paths(binary) {
-            Some(paths) => self.checked_on_path(paths, |c| c.check_expr(&binary.right, context)),
+            Some(paths) => {
+                let given = self.assigned_by_left(binary);
+                self.checked_on_path(paths, |c| {
+                    c.on_operand(&binary.right, &given, |c| c.check_expr(&binary.right, context))
+                })
+            }
             None => self.check_expr(&binary.right, context),
         };
         let (left, right) = self.beside_native(binary, left, right);
@@ -2308,7 +2350,7 @@ impl Checker {
             _ => Vec::new(),
         };
         self.push_facts(facts);
-        let value = self.check_expr(&assign.right, Some(target));
+        let value = self.on_operand(&assign.right, &[], |c| c.check_expr(&assign.right, Some(target)));
         self.pop_facts();
         if matches!(crate::flow::unparenthesized(&assign.right), Expr::Array(array) if array.elems.is_empty()) {
             // `list &&= []` gives a list that holds nothing, whatever the target may hold.
@@ -2425,7 +2467,11 @@ impl Checker {
         {
             fitting.splice(place..=place, [well_known::TRUE, well_known::FALSE]);
         }
-        fitting.retain(|m| values.iter().any(|value| self.relations.assignable(&mut self.types, *value, *m)));
+        // What a value is written as, or a part of it, fits without a comparison: two unions may have thousands of members.
+        let own: std::collections::HashSet<TypeId> =
+            values.iter().flat_map(|value| self.types.conjuncts(*value)).chain(values.clone()).collect();
+        let fits = |c: &mut Self, m: TypeId| values.iter().any(|v| c.relations.assignable(&mut c.types, *v, m));
+        fitting.retain(|m| own.contains(m) || fits(self, *m));
         // What fits no member alone leaves the variable with its declared type, not with what it held before.
         if fitting.is_empty() { declared } else { self.types.union(&fitting) }
     }
@@ -2601,6 +2647,9 @@ impl Checker {
         if self.types.mentions_param(index) {
             return self.indexed_type(object, index);
         }
+        if let Some(ty) = self.written_by_text(object, index, (member.span, computed.expr.span())) {
+            return ty;
+        }
         if matches!(self.types.get(object), Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }) {
             self.report_readonly_element(object, computed, member.span);
             return well_known::ERROR;
@@ -2647,6 +2696,9 @@ pub(crate) fn entity_name(expr: &Expr) -> Option<String> {
         _ => key_name(expr),
     }
 }
+
+/// The member of a number and of a `bigint` whose types are those of `Intl`, which the library declares.
+const LOCALE_TEXT: &str = "toLocaleString";
 
 /// The globals of Node.js for which the official compiler suggests installing their types; the others are
 /// unknown names like any other.

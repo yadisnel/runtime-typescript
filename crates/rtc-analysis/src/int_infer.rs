@@ -304,6 +304,9 @@ impl<'p> Visit<'p> for Collector<'_, 'p> {
             Stmt::For(looping) => {
                 match &looping.init {
                     Some(VarDeclOrExpr::VarDecl(var)) => self.variables(var),
+                    Some(VarDeclOrExpr::UsingDecl(using)) => {
+                        using.decls.iter().filter_map(|d| d.init.as_deref()).for_each(|e| self.expr(e));
+                    }
                     Some(VarDeclOrExpr::Expr(e)) => self.expr(e),
                     None => {}
                 }

@@ -115,3 +115,8 @@ impl Change for Writer {
         }
     }
 }
+
+/// Whether `member` is a private name of the class value that `members` are of: another class may lack it.
+pub(crate) fn is_static(members: &[Property], member: &Property) -> bool {
+    member.name.starts_with('#') && members.iter().any(|other| crate::intern::is_construct_key(&other.name))
+}

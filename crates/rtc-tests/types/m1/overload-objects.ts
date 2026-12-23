@@ -1,36 +1,23 @@
-// An object literal with a function among the arguments of an overloaded call: each signature types it.
-interface Source<T> {
-  kind?: "text";
-  start(queue: { push(value: T): void }): void;
-}
-interface Bytes {
-  kind: "bytes";
-  start(queue: { push(value: number): void }): void;
-}
-declare function open(source: Bytes): "bytes";
-declare function open<T = string>(source: Source<T>): T;
-export const bytes: "text" = open({
-  kind: "bytes",
-  start(queue) {
-    queue.push("a");
-  },
-});
-export const text: number = open<string>({
-  start: (queue) => {
-    queue.push(1);
-  },
-});
-export const nested: number = open<string>({
-  kind: "text",
-  start(queue) {
-    queue.push("a");
-  },
-});
-declare function on(event: "open", options: { run: { (value: string): void } }): void;
-declare function on(event: "close", options: { run: { (value: number): void } }): void;
-on("close", {
-  run(value) {
-    const wrong: string = value;
-  },
-});
-on("open", { run: (value) => value.length });
+// Each overload reads an object literal in its own way, and none takes a property that it does not know.
+declare function tag(texts: TemplateStringsArray, one: { a: "x" }): number;
+declare function tag(texts: TemplateStringsArray, one: string): string;
+export const right: number = tag`${{ a: "x" }}`;
+export const wrong: number = tag`${{ a: "y" }}`;
+declare function pick(one: { kind: "a"; n: number }): number;
+declare function pick(one: { kind: "b" }, two?: string): string;
+declare function pick<T>(one: { value: T }): T;
+export const first: number = pick({ kind: "a", n: 1 });
+export const second: string = pick({ kind: "b" });
+export const third: string = pick({ value: "s" });
+export const fourth: number = pick({ value: "s" });
+pick({ kind: "b", extra: 1 });
+pick({ kind: missing });
+declare function nest(one: { in: { a: number } }): number;
+declare function nest(one: { in: { b: number } }, two?: number): string;
+nest({ in: { b: 1, c: 2 } });
+nest({ in: { a: 1 }, other: 2 });
+export const fifth: string = nest({ in: { b: 1 } });
+declare function run(one: { call: (x: number) => number }): number;
+declare function run(one: { call: (x: number) => string; name: string }): string;
+run({ call: (x) => x, more: 1 });
+export const sixth: string = run({ call: (x) => `${x}`, name: "n" });

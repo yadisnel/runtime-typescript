@@ -12,3 +12,19 @@ name, `this` or an assertion of its type, and one for each statement that branch
 | Recursion | a function that reaches itself through calls is never inlined |
 | `async` functions and generators | never: they have a state of their own |
 | Release builds | the same limits, then LLVM's own inliner (052) |
+
+## Chains of `map` and `filter`
+
+`xs.map(f).filter(g)` over an array is one loop that makes only the last array. Each function runs for an element before
+any of them runs for the next one, so the calls of a chain are joined from the last one backwards while all of this is
+true:
+
+- The function is an arrow or a function expression written in the call and inlined there, has no rest parameter and
+  takes two parameters at most. The third one would be the array that the chain does not make.
+- Its purity is not `impure`, and it writes to no object it is given.
+- One function of the chain, at most, may throw or go on for ever. The others hold only literals, names, properties
+  that no getter of a class answers, conditionals, array and object literals, and operators whose operands are texts,
+  numbers, booleans, `null` or `undefined`.
+
+The second parameter is the position in the array that the function would get: after a filter, how many elements the
+filter took before.
