@@ -14,6 +14,8 @@ use rtc_types::ir::SymbolId;
 
 mod alloc;
 mod arena_check;
+mod array_reads;
+mod array_views;
 mod arrays;
 mod assign;
 pub mod async_sm;
@@ -61,6 +63,7 @@ mod promise_reads;
 mod recursive;
 mod runtime;
 mod shape_walk;
+mod shown;
 mod ssa;
 pub mod stack_check;
 mod statics;

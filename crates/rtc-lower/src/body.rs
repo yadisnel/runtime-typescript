@@ -1,8 +1,11 @@
 //! The body of a function while it is lowered: blocks whose instructions read and write variables, turned into SSA form
 //! when the function is complete (009 FR-001, research R3).
 
+use std::collections::HashSet;
+
 use rtc_ir::{BlockId, Edge, Inst, Op, Param, Span, Type, Value};
 
+use crate::array_views::may_show;
 use crate::locals::Named;
 use crate::runtime;
 use crate::ssa::{self, Finished};
@@ -41,6 +44,8 @@ pub(crate) struct Body {
     /// The types of the values.
     pub types: Vec<Type>,
     current: usize,
+    /// The arrays that this code makes, which are what they say.
+    arrays: HashSet<Value>,
     /// The place in the source of the next instructions.
     pub span: Span,
     /// The block that receives the errors of the next instructions; none when they leave the function.
@@ -56,7 +61,16 @@ impl Body {
     /// An empty body whose place is `span`.
     pub fn new(span: Span) -> Self {
         let blocks = vec![Draft::default()];
-        Self { params: Vec::new(), blocks, vars: Vec::new(), types: Vec::new(), current: 0, span, handler: None }
+        Self {
+            params: Vec::new(),
+            blocks,
+            vars: Vec::new(),
+            types: Vec::new(),
+            current: 0,
+            arrays: HashSet::new(),
+            span,
+            handler: None,
+        }
     }
 
     /// A new value of type `ty`, which something has to define.
@@ -111,19 +125,38 @@ impl Body {
         self.current = block.0 as usize;
     }
 
+    /// The block that takes the next instructions.
+    pub fn at(&self) -> BlockId {
+        BlockId(ssa::index(self.current))
+    }
+
     fn push(&mut self, item: Item) {
         self.blocks[self.current].items.push(item);
     }
 
     fn inst(&mut self, result: Option<Value>, op: Op) {
         let span = self.span;
-        let unwind = self.handler.filter(|_| runtime::can_throw(&op)).map(to);
+        let unwind = self.handler.filter(|_| self.can_throw(&op)).map(to);
         self.push(Item::Inst(Inst { result, op, unwind, js: None, span }));
+    }
+
+    /// Whether `op` can throw here: a store does when the array may be shown as one of another element.
+    fn can_throw(&self, op: &Op) -> bool {
+        match op {
+            Op::StoreElem { array, .. } | Op::ArrayPush { array, .. } => {
+                !self.arrays.contains(array)
+                    && matches!(self.type_of(*array), Type::Array(element) if may_show(element))
+            }
+            op => runtime::can_throw(op),
+        }
     }
 
     /// Adds an instruction that gives a value of type `ty`.
     pub fn emit(&mut self, op: Op, ty: Type) -> Value {
         let value = self.new_value(ty);
+        if matches!(op, Op::Alloc { capacity: Some(_), .. }) {
+            self.arrays.insert(value);
+        }
         self.inst(Some(value), op);
         value
     }

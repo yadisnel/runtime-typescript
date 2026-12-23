@@ -31,8 +31,7 @@ impl FunctionCx<'_, '_> {
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
         }
-        if let (Type::Promise(_), Some(promise)) = (&source, self.cx.promise_in(target)) {
-            let shown = self.shown_promise(value, &promise, span)?;
+        if let Some(shown) = self.shown(value, target, span)? {
             return self.convert(shown, target, span);
         }
         if let Some(array) = self.fresh_as(value, target, span)? {
@@ -63,6 +62,15 @@ impl FunctionCx<'_, '_> {
             return self.fail(span, "a tuple as an array");
         }
         self.fail(span, format!("a conversion from {source} to {target}"))
+    }
+
+    /// `value`, a promise or an array, as the wider one that `target` has.
+    fn shown(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
+        let source = self.ty(value);
+        if let (Type::Promise(_), Some(promise)) = (&source, self.cx.promise_in(target)) {
+            return self.shown_promise(value, &promise, span).map(Some);
+        }
+        self.cx.array_in(&source, target).map(|array| self.shown_array(value, &array, span)).transpose()
     }
 
     /// `value`, an object or a function, as the member of `unknown` that holds it.

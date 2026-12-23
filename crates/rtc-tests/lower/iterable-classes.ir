@@ -330,7 +330,7 @@ block27(v41: i64):
 block28:
     return v2 span(79:3)
 block29(v42: struct<0>, v43: i64):
-    array_push.barrier v2, v42 span(78:31)
+    array_push.barrier v2, v42 unwind block56 span(78:31)
     v44 = array_len v2
     v45 = sitof.f64 v44
     jump block27(v43) span(78:3)
@@ -431,6 +431,16 @@ block55:
     v91 = cast.struct<18> v57
     v92 = load_field v91, 1
     jump block29(v92, v41)
+block56(v93: ptr):
+    branch v4, block59, block58
+block57:
+    throw v93
+block58:
+    v94 = undefined
+    v95 = make_union 0, 1, v94
+    jump block59
+block59:
+    jump block57
 }
 
 fn @"main.ts#from<number>"(v0: struct<19>) -> array<f64> span(main.ts:76:1) {

@@ -262,6 +262,7 @@ impl ModuleCx<'_> {
         self.members(target).contains(member)
             || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
             || (matches!(member, Type::Promise(_)) && self.promise_in(target).is_some())
+            || self.array_in(member, target).is_some()
             || self.fits_held(member, target)
             || self.fits_view(member, target)
             || self.members(target).iter().any(|to| may_widen(member, to))
