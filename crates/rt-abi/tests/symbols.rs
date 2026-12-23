@@ -1,5 +1,5 @@
-//! The exported symbols are those of the contract (010 SC-002): the entry points of `contracts/api-rt-abi.md`, all of
-//! them and no other. The engine defines `rt_need_preempt` (D-057).
+//! The exported symbols are those of the contract (010 SC-002): the entry points of `contracts/api-rt-abi.md` and
+//! `contracts/api-weak-cells.md`, all of them and no other. The engine defines `rt_need_preempt` (D-057).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -14,7 +14,9 @@ fn read(path: &str) -> String {
 
 /// The headings of the contract that name a function.
 fn contract() -> BTreeSet<String> {
-    let text = read("../../specs/010-abi-and-values/contracts/api-rt-abi.md");
+    let text = ["api-rt-abi.md", "api-weak-cells.md"]
+        .map(|name| read(&format!("../../specs/010-abi-and-values/contracts/{name}")))
+        .concat();
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
 
@@ -248,11 +250,15 @@ fn linked_hashes() -> [EntryPoint; 4] {
     linked!(rt_bigint_hash, rt_number_hash, rt_object_hash, rt_string_hash)
 }
 
+fn linked_cells() -> [EntryPoint; 3] {
+    linked!(rt_weak_deref, rt_weak_new, rt_weak_value)
+}
+
 #[test]
 fn compiled_code_links_with_each_name() {
     let values =
         [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
-    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_hashes(), &values].concat();
+    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_hashes(), &linked_cells(), &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

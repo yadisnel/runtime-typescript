@@ -73,6 +73,38 @@ pub fn register_finalizer(object: NonNull<u8>, finalizer: fn(NonNull<u8>));
 
 Runs `finalizer` once after the object is found dead.
 
+### `Heap::weak_cell`
+
+```rust
+pub unsafe fn weak_cell(key: NonNull<u8>, value: *mut u8, notice: *mut u8) -> Result<NonNull<u8>, OutOfMemory>;
+```
+
+A weak cell (FR-011); `value` and `notice` may be null. A key in an arena panics.
+
+### `Heap::take_notices`
+
+```rust
+pub fn take_notices() -> Vec<RootHandle>;
+```
+
+The notices of the cells whose keys the collections found dead since the last call, each one once.
+
+### `Heap::keep_for_job`
+
+```rust
+pub fn keep_for_job(object: NonNull<u8>);
+```
+
+Keeps an object alive until `Heap::end_job`: what a job reads through a `WeakRef` stays until the job ends.
+
+### `Heap::end_job`
+
+```rust
+pub fn end_job();
+```
+
+Forgets the objects of `Heap::keep_for_job`. The runtime calls it at the end of each task and its microtasks.
+
 ### `Heap::run_finalizers`
 
 ```rust

@@ -498,6 +498,13 @@ impl Interner {
         }
     }
 
+    /// How few arguments a function takes: the last parameters may be left out when they take `void`.
+    pub(crate) fn least_arguments(&self, signature: &Signature) -> usize {
+        let required = &signature.params[..signature.min_args()];
+        let takes_void = |p: &&Parameter| self.members(p.ty).contains(&well_known::VOID);
+        required.len() - required.iter().rev().take_while(takes_void).count()
+    }
+
     /// The members of `id`: its members when it is a union, itself otherwise.
     #[must_use]
     pub fn members(&self, id: TypeId) -> Vec<TypeId> {

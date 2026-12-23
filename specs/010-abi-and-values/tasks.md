@@ -65,3 +65,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 10: the bytes of `ArrayBuffer` of 019 (story 2)
 
 - [x] T032 [US2] `crates/rt-std-encoding/tests/encoding/into.rs` and `crates/rt-abi/tests/entry_points/bytes.rs` first, then `crates/rt-std-encoding/src/into.rs`, `crates/rt-abi/src/bytes.rs` and `bytes_entry.rs`: `rt_bytes_resize`, `rt_bytes_take`, `rt_bytes_copy`, `rt_bytes_sort`, `rt_bytes_get_number`, `rt_bytes_set_number`, `rt_bytes_get_bigint`, `rt_bytes_set_bigint`, `rt_bytes_to_base64`, `rt_bytes_to_hex`, `rt_bytes_from_base64`, `rt_bytes_from_hex` (FR-005, FR-011)
+
+## Phase 11: the weak references of 019 (story 2)
+
+- [x] T033 [US2] `crates/rt-abi/tests/entry_points/weak.rs` first, then `crates/rt-abi/src/weak_entry.rs` and `crates/rt-runtime/src/memory.rs`: `rt_weak_new`, `rt_weak_value`, `rt_weak_deref` (FR-005, FR-011)

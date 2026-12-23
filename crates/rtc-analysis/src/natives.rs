@@ -216,6 +216,12 @@ fn core_function(name: &str) -> Native {
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap.
         "jsonElement" | "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
+        // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
+        // may be another value later.
+        "weakCell" | "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
+        "weakValue" | "weakDeref" => {
+            Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
+        }
         "listOf" => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),

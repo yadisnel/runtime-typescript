@@ -45,6 +45,7 @@ use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
 use crate::unwind::{self, throw, throwing};
 use crate::uri_entry::uri_entry_points;
+use crate::weak_entry::weak_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
 /// What a function that cannot give an object returns when all went well: it only has to differ from 0.
@@ -534,5 +535,6 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(text_entry_points())
         .chain(uri_entry_points())
         .chain(hash_entry_points())
+        .chain(weak_entry_points())
         .collect()
 }

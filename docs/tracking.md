@@ -6,6 +6,25 @@ its fix. Sections are ordered from the newest cycle to the oldest. The cycles of
 [docs/tracking/](tracking/), one file per day. The first ones of 22-12-2026 are in two
 files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](tracking/2026-12-22-libraries.md).
 
+## 23-12-2026: weak references (019, 011, 010)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T013 and T014, 011 T022, 010 T033 |
+| Tests | `crates/rt-gc/tests/weak.rs` and weak cells in the random model of `tests/model.rs`; `entry_points/weak.rs` in `rt-abi`; `weak-collections` and `weak-references` in `crates/rtc-tests/std/` print what Node prints; `27-weak-references` in `escape-soundness` |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+Symbols are not keys yet: 019 T021 makes them values of the IR. The mark settles the cells in one pass, by a table of the
+cells that wait for each key, which it looks at again each time it reads an object, so a chain of keys and values costs
+the same in any order.
+
+### Defects found and fixed in the cycle
+
+- `const done: () => void = resolve` was an error, although a call may leave out the last parameters that take `void`
+  (007).
+- `new Map<Key, string>([[a, "x"], [b, "y"]])` did not compile when the keys were of several kinds: each pair kept a
+  type of its own instead of the one of the iterable (009).
+
 ## 23-12-2026: modules that import each other and reads by index of an `ArrayLike` (007, 009)
 
 | Item | Result |

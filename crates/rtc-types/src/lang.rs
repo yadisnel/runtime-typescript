@@ -28,7 +28,7 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 18] = [
+const MODULES: [(&str, &str, Option<&str>); 19] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
@@ -39,6 +39,7 @@ const MODULES: [(&str, &str, Option<&str>); 18] = [
     ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
     ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), None),
     ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
+    ("rt:lang/weak.ts", include_str!("../../../std/lang/weak.ts"), None),
     ("rt:lang/array_buffer.ts", include_str!("../../../std/lang/array_buffer.ts"), None),
     ("rt:lang/typed_array.ts", include_str!("../../../std/lang/typed_array.ts"), None),
     ("rt:lang/typed_arrays.ts", include_str!("../../../std/lang/typed_arrays.ts"), None),

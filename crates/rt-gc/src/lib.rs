@@ -31,6 +31,7 @@ mod space;
 pub mod stats;
 pub mod type_info;
 mod verify;
+pub mod weak;
 
 pub use arena::{Arena, ArenaGuard, ArenaId, ArenaTask, TaskKind};
 pub use finalize::Finalizer;

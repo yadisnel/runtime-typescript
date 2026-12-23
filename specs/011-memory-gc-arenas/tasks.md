@@ -38,3 +38,6 @@
 
 - [ ] T021 Miri on size classes and arenas; coverage of `rt-gc` at 95 % (SC-003)
 
+## Phase 5: weak references of 019
+
+- [x] T022 [US2] `crates/rt-gc/tests/weak.rs` and `crates/rt-gc/tests/model.rs` first, then `crates/rt-gc/src/weak.rs`: `Heap::weak_cell`, `Heap::take_notices`, `Heap::keep_for_job`, `Heap::end_job` (FR-011)

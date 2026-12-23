@@ -27,11 +27,25 @@ fn start(core: CoreId) {
 /// What follows each task: the microtasks it queued and those they queue, before any other task runs.
 fn task_ended() {
     rt_abi::microtasks::run();
+    Heap::end_job();
     Heap::run_finalizers();
+    tell_the_dead();
 }
 
 fn idle() -> bool {
-    Heap::idle_work(GcParams::default().slice)
+    let has_more = Heap::idle_work(GcParams::default().slice);
+    tell_the_dead() || has_more
+}
+
+/// Calls the functions that wait for the death of an object the collections found dead (019 FR-005), and gives whether
+/// there was any.
+fn tell_the_dead() -> bool {
+    let is_any = rt_abi::weak_entry::notify() > 0;
+    if is_any {
+        rt_abi::microtasks::run();
+        Heap::end_job();
+    }
+    is_any
 }
 
 /// Writes why the process ends and ends it, without waiting for the other cores.
