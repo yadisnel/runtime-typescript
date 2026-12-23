@@ -125,8 +125,11 @@ impl FunctionCx<'_, '_> {
     /// `value`, of a union type, as a `target`.
     fn convert_member(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         let source = self.ty(value);
-        let (shared, others): (Vec<Type>, Vec<Type>) =
-            self.cx.members(&source).into_iter().partition(|m| self.cx.fits(m, target));
+        let (shared, others): (Vec<Type>, Vec<Type>) = self
+            .cx
+            .members(&source)
+            .into_iter()
+            .partition(|m| self.cx.fits(m, target) || self.cx.is_match_as_texts(m, target));
         // TypeScript takes a tuple for an array, and here they are two kinds of object.
         let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {

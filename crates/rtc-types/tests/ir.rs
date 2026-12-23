@@ -202,6 +202,27 @@ fn modules_come_after_what_they_import_and_entries_are_what_nothing_imports() {
 }
 
 #[test]
+fn the_class_of_patterns_is_read_only_where_a_pattern_may_be() {
+    let has_library = |text: &str| !check(&[File { name: "main.ts", text }]).program.instantiations.is_empty();
+    for text in [
+        "export const n = 6 / 2;\n",
+        "const o = { n: 6 };\nexport const n = o[\"n\"] / 2;\n",
+        "export const path = \"a/b\" + '/c' + \"./d\" + `/e`;\n",
+        "// one / two\nexport const url = \"https://rt.dev\"; /* three */\n",
+    ] {
+        assert!(!has_library(text), "{text}");
+    }
+    for text in [
+        "export const p = /a/;\n",
+        "export function f() { return /a/; }\n",
+        "export const list = [\n  // the first\n  /a/,\n];\n",
+        "let n = 1;\nif (n > 0) /a/g;\n",
+    ] {
+        assert!(has_library(text), "{text}");
+    }
+}
+
+#[test]
 fn a_file_that_does_not_parse_has_no_module() {
     let program =
         check(&[File { name: "bad.ts", text: "let = ;" }, File { name: "ok.ts", text: "export {};\n" }]).program;

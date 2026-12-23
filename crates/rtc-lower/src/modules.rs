@@ -22,6 +22,7 @@ use crate::captures::{Captures, names};
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::functions::Source;
 use crate::instances::Instances;
+use crate::matches::REGEXPS;
 use crate::{Lowered, Options, functions};
 
 /// The module of `JSON`.
@@ -51,7 +52,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         written_statics: written_members(model),
         late,
         instances,
-        parses: program.modules.iter().any(|module| module.name == JSON),
+        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),

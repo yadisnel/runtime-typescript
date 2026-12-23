@@ -271,11 +271,21 @@ const ENTRIES: &[Entry] = &[
     },
     Entry {
         name: "rt_regex_replace",
-        params: &[Type::Str, Type::Str, Type::Str, Type::Str, Type::I8, Type::I8],
+        params: &[Type::Str, Type::Str, Type::Str, Type::Str, Type::I64, Type::I8, Type::I8],
         ret: Type::Str,
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_match_list",
+        params: &[Type::Ptr, Type::Ptr, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_match_record", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry { name: "rt_regex_escape", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
+    Entry { name: "rt_regex_source", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_text_class", params: &[Type::I64], ret: Type::I64, safepoint: false, nothrow: true },
     Entry {

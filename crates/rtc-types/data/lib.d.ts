@@ -63,15 +63,21 @@ interface DateConstructor {
 }
 declare var Date: DateConstructor;
 
+interface RegExpIndicesArray extends Array<[number, number] | undefined> {
+  groups?: { [key: string]: [number, number] };
+}
+interface RegExpStringIterator<T> extends IteratorObject<T, undefined, unknown> {
+  [Symbol.iterator](): RegExpStringIterator<T>;
+}
 interface RegExpMatchArray extends Array<string> {
-  indices?: any;
+  indices?: RegExpIndicesArray;
   index?: number;
   input?: string;
   0: string;
   groups?: { [key: string]: string };
 }
 interface RegExpExecArray extends Array<string> {
-  indices?: any;
+  indices?: RegExpIndicesArray;
   index: number;
   input: string;
   0: string;
@@ -94,7 +100,7 @@ interface RegExp {
   lastIndex: number;
   compile(pattern: string, flags?: string): any;
   [Symbol.match](string: string): RegExpMatchArray | null;
-  [Symbol.matchAll](str: string): IterableIterator<RegExpMatchArray>;
+  [Symbol.matchAll](str: string): RegExpStringIterator<RegExpExecArray>;
   [Symbol.replace](string: string, replaceValue: string): string;
   [Symbol.replace](string: string, replacer: (substring: string, ...args: any[]) => string): string;
   [Symbol.search](string: string): number;
@@ -1270,7 +1276,7 @@ interface String {
   lastIndexOf(searchString: string, position?: number): number;
   localeCompare(that: string, locales?: any, options?: any): number;
   match(regexp: string | RegExp): RegExpMatchArray | null;
-  matchAll(regexp: RegExp): IterableIterator<RegExpExecArray>;
+  matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
   normalize(form?: string): string;
   replace(searchValue: string | RegExp, replaceValue: string): string;
   replace(searchValue: string, replacer: (substring: string, offset: number, string: string) => string): string;
