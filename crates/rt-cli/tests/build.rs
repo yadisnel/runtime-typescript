@@ -8,7 +8,8 @@ use rt_object::write::{Object, StandardSection, Symbol, SymbolSection};
 use rt_object::{Architecture, BinaryFormat, Endianness, SymbolFlags, SymbolKind, SymbolScope};
 use support::{Project, Ran};
 
-const MAIN: &str = "import { total } from \"./total\";\nexport default { fetch(): number { return total(3); } };\n";
+const MAIN: &str =
+    "import { total } from \"./total\";\nexport default { fetch(): number { return total(3) + total(4); } };\n";
 const TOTAL: &str = "export function total(n: number): number {\n  let sum = 0;\n  \
     for (let i = 0; i < n; i++) {\n    sum += i * 2;\n  }\n  return sum;\n}\n";
 

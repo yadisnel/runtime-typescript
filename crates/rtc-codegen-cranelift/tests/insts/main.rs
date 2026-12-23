@@ -2,7 +2,8 @@
 //! some calls give, and the programs of `crates/rtc-tests/lower` and `crates/rtc-tests/std`, which give what they give
 //! in Node, and those of `crates/rtc-tests/overflow`, lowered for each build. Each file runs in a process of its own,
 //! this same executable with its path, on the architecture of the machine; both architectures compile it. The programs of
-//! `aborts` end the process, with the message their first line says.
+//! `aborts` end the process, with the message their first line says. `// @tz: <zone>` in the first line is the time zone
+//! of the process, which is UTC in the others.
 
 mod cases;
 mod programs;
@@ -34,6 +35,12 @@ fn compile(test: &Test, target: Target) -> Vec<ObjectFile> {
     let options = CodegenOptions::new(target, BuildMode::Development);
     let compiled = Cranelift.compile_program(&test.program, &options);
     compiled.unwrap_or_else(|error| panic!("{target:?}: {error}"))
+}
+
+/// The clock of the programs, which have no reactor.
+fn clock() -> i64 {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a time after the epoch");
+    i64::try_from(since.as_millis()).expect("milliseconds")
 }
 
 /// Runs the test of a file in this process and gives how many calls it checked.
@@ -89,6 +96,7 @@ fn files(dir: &Path, extension: &str) -> Vec<PathBuf> {
 fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     if Path::new(&argument).is_file() {
+        rt_abi::date_entry::set_clock(clock);
         println!("{} calls", run(Path::new(&argument), std::env::args().nth(2).is_some_and(|build| build == RELEASE)));
         return;
     }
@@ -108,9 +116,10 @@ fn main() {
         |path: &Path| names.is_empty() || names.iter().any(|name| path.to_string_lossy().contains(name.as_str()));
     let mut failed = 0;
     for (path, build) in all.filter(|(path, _)| is_asked(path)) {
-        let output = Command::new(&this).arg(&path).arg(build).output().expect("the test runs");
         let name = format!("{}{build}", path.file_name().unwrap_or_default().to_string_lossy());
         let source = std::fs::read_to_string(&path).expect("a test");
+        let zone = source.lines().next().and_then(|line| line.strip_prefix("// @tz: ")).unwrap_or("UTC");
+        let output = Command::new(&this).arg(&path).arg(build).env("TZ", zone).output().expect("the test runs");
         let errors = String::from_utf8_lossy(&output.stderr);
         let aborted = programs::abort(&source).map(|end| !output.status.success() && errors.contains(end));
         if aborted == Some(true) {

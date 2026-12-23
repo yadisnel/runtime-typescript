@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use rtc_swc::ast::Expr;
 
 use crate::devirt::{Target, Targets};
-use crate::model::{FunctionId, Model, Node, callee_member, member_name, peel};
+use crate::model::{FunctionId, FunctionKind, Model, Node, callee_member, member_name, peel};
 use crate::natives;
 use crate::reach::{IMPLICIT_MEMBERS, Reach};
 use crate::uses::{CallSite, MemberUseKind, NameUse, Uses};
@@ -114,7 +114,8 @@ fn used_otherwise(model: &Model<'_>, reach: &Reach) -> BTreeSet<FunctionId> {
     // A method read as a value, or that the language calls by itself, has callers that are not counted.
     let is_read = |f: &FunctionId| {
         let info = &model.functions[*f];
-        info.class.is_some() && (read.contains(&*info.name) || info.name.starts_with("[Symbol."))
+        let is_named = read.contains(&*info.name) || info.name.starts_with("[Symbol.");
+        info.class.is_some() && (is_named || (reach.reads_by_name && info.kind == FunctionKind::Getter))
     };
     used.extend(reach.functions.iter().filter(|f| is_read(f)));
     used

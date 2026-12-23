@@ -12,13 +12,6 @@ fn @"rt:lang/math.ts#@init"() -> void span("rt:lang/math.ts":4:1) {
 block0:
     return
 }
-module "rt:lang/globals.ts"
-file "rt:lang/globals.ts"
-
-fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
-block0:
-    return
-}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, items: union<2> }
@@ -130,6 +123,20 @@ block0:
     store_global 0, v0 span(8:8)
     return span(5:1)
 }
+module "rt:lang/date.ts"
+file "rt:lang/date.ts"
+
+fn @"rt:lang/date.ts#@init"() -> void span("rt:lang/date.ts":6:1) {
+block0:
+    return
+}
+module "rt:lang/globals.ts"
+file "rt:lang/globals.ts"
+
+fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
+block0:
+    return
+}
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
 
@@ -191,7 +198,7 @@ block10:
     v22 = union_payload v1, 0 span(254:60)
     jump block11(v22) span(254:28)
 block11(v23: str):
-    v24 = iconst.i8 0 span(254:10)
+    v24 = iconst.i8 1 span(254:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
     return v25 span(254:3)
 }
@@ -247,7 +254,7 @@ block10:
     v25 = union_payload v1, 0 span(254:60)
     jump block11(v25) span(254:28)
 block11(v26: str):
-    v27 = iconst.i8 0 span(254:10)
+    v27 = iconst.i8 1 span(254:10)
     v28 = call_runtime rt_string_join(v12, v26, v27)
     return v28 span(254:3)
 }
@@ -385,7 +392,7 @@ block9(v22: array<str>):
 fn @main.ts#either.@arrow(v0: ptr, v1: str) -> str span(main.ts:14:19) {
     local item v1
 block0:
-    v2 = iconst.i8 0 span(14:29)
+    v2 = iconst.i8 1 span(14:29)
     v3 = call_runtime rt_string_concat(v1, v1, v2)
     return v3 span(14:19)
 }
@@ -657,10 +664,10 @@ block3(v14: array<f64>):
     v49 = cast.ptr v46
     v50 = call @main.ts#filled(v49) span(39:8)
     v51 = iconst.i32 10 span(39:5)
-    v52 = iconst.i8 0
+    v52 = iconst.i8 1
     v53 = call_runtime rt_number_to_string(v50, v51, v52)
     v54 = strconst " "
-    v55 = iconst.i8 0
+    v55 = iconst.i8 1
     v56 = call_runtime rt_string_concat(v53, v54, v55)
     v57 = alloc_stack struct<2> span(39:29)
     v58 = undefined
@@ -675,9 +682,9 @@ block3(v14: array<f64>):
     v64 = cast.ptr v57
     v65 = call @main.ts#filled(v64) span(39:22)
     v66 = iconst.i32 10 span(39:5)
-    v67 = iconst.i8 0
+    v67 = iconst.i8 1
     v68 = call_runtime rt_number_to_string(v65, v66, v67)
-    v69 = iconst.i8 0
+    v69 = iconst.i8 1
     v70 = call_runtime rt_string_concat(v56, v68, v69)
     array_push v16, v70 span(33:10)
     v71 = iconst.i64 2 span(40:14)
@@ -696,24 +703,24 @@ block3(v14: array<f64>):
     array_push v72, v77 span(40:14)
     v80 = call @main.ts#total(v72) span(40:8)
     v81 = iconst.i32 10 span(40:5)
-    v82 = iconst.i8 0
+    v82 = iconst.i8 1
     v83 = call_runtime rt_number_to_string(v80, v81, v82)
     v84 = strconst " "
-    v85 = iconst.i8 0
+    v85 = iconst.i8 1
     v86 = call_runtime rt_string_concat(v83, v84, v85)
     v87 = iconst.i64 0 span(40:38)
     v88 = alloc_arena array<array<f64>>, v87
     v89 = call @main.ts#total(v88) span(40:32)
     v90 = iconst.i32 10 span(40:5)
-    v91 = iconst.i8 0
+    v91 = iconst.i8 1
     v92 = call_runtime rt_number_to_string(v89, v90, v91)
-    v93 = iconst.i8 0
+    v93 = iconst.i8 1
     v94 = call_runtime rt_string_concat(v86, v92, v93)
     array_push v16, v94 span(33:10)
     v95 = array_len v14 span(41:8)
     v96 = sitof.f64 v95
     v97 = iconst.i32 10 span(41:5)
-    v98 = iconst.i8 0
+    v98 = iconst.i8 1
     v99 = call_runtime rt_number_to_string(v96, v97, v98)
     array_push v16, v99 span(33:10)
     v100 = strconst " " span(42:10)

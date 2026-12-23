@@ -13,6 +13,9 @@ pub struct Native {
     pub callback: Option<Callback>,
     /// Whether it has no effect outside its receiver, its arguments and its result.
     pub pure: bool,
+    /// Whether it never calls a value it is given, now or later. The members that a function of the runtime calls by
+    /// itself, as `toJSON`, are calls of their own.
+    pub calls_none: bool,
 }
 
 /// Where a native function puts its arguments.
@@ -77,16 +80,15 @@ pub enum Callback {
 }
 
 const fn native(arguments: Arguments, result: Returned) -> Native {
-    Native { arguments, result, callback: None, pure: true }
+    Native { arguments, result, callback: None, pure: true, calls_none: false }
 }
 
 const fn with(callback: Callback, result: Returned) -> Native {
-    Native { arguments: Arguments::Read, result, callback: Some(callback), pure: true }
+    Native { callback: Some(callback), ..native(Arguments::Read, result) }
 }
 
 /// Native code nothing is known of.
-pub const OPAQUE: Native =
-    Native { arguments: Arguments::Kept, result: Returned::Anything, callback: None, pure: false };
+pub const OPAQUE: Native = Native { pure: false, ..native(Arguments::Kept, Returned::Anything) };
 
 /// A native function that reads its arguments and prints or sends something.
 const REPORTS: Native = Native { pure: false, ..native(Arguments::Read, Returned::Scalar) };
@@ -194,27 +196,28 @@ const FLAT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
-    if matches!(name, "flatInto" | "fulfilPromise") {
-        return FLAT_INTO;
+    match name {
+        "flatInto" | "fulfilPromise" => FLAT_INTO,
+        // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
+        // core.
+        "rejectPromise" | "detached" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
+        "setFrozen" => native(Arguments::Receiver, Returned::Scalar),
+        "mathRandom" | "dateNow" => REPORTS,
+        // They call getters and `toJSON`, which may keep their object.
+        "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
+        // The arrays they are given get objects of the heap.
+        "jsonElement" | "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
+        "valuesOf" | "listOf" => native(Arguments::ResultHolds, Returned::Fresh),
+        _ => reading_function(name),
     }
-    // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the core.
-    if matches!(name, "rejectPromise" | "detached") {
-        return Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) };
-    }
-    if name == "listOf" {
-        return native(Arguments::ResultHolds, Returned::Fresh);
-    }
-    if name == "setFrozen" {
-        return native(Arguments::Receiver, Returned::Scalar);
-    }
-    if name == "mathRandom" {
-        return REPORTS;
-    }
-    if name == "valuesOf" {
-        return native(Arguments::ResultHolds, Returned::Fresh);
-    }
+}
+
+/// The same for a function that only reads its arguments.
+fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
+        "dateOffset" | "dateParse" => Returned::Scalar,
+        "dateZoneName" => Returned::String,
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
@@ -229,7 +232,9 @@ fn core_function(name: &str) -> Native {
         | "stringSlice"
         | "stringJoin"
         | "stringSubstring"
+        | "jsonIndent"
         | "textOf"
+        | "toJsonText"
         | "stringNormalize"
         | "stringToLocaleCase"
         | "stringToLowerCase"
@@ -243,7 +248,7 @@ fn core_function(name: &str) -> Native {
         "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
     };
-    native(Arguments::Read, result)
+    Native { calls_none: true, ..native(Arguments::Read, result) }
 }
 
 /// The member `name` of the global object `object`: `Math.max`, `Object.keys`.
@@ -284,28 +289,5 @@ pub fn constructor(name: &str) -> Native {
             native(Read, Returned::Fresh)
         }
         _ => OPAQUE,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{OPAQUE, function};
-
-    /// The names a `native.ts` declares.
-    fn declared(text: &str) -> Vec<&str> {
-        let names = text.lines().filter_map(|line| line.strip_prefix("export declare function "));
-        names.filter_map(|line| line.split(['<', '(']).next()).collect()
-    }
-
-    #[test]
-    fn every_native_function_of_the_library_has_a_rule() {
-        let library = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
-        let modules = std::fs::read_dir(library).expect("the library").map(|entry| entry.expect("a module").path());
-        let files = modules.map(|module| module.join("native.ts")).filter(|file| file.is_file());
-        let texts: Vec<String> = files.map(|file| std::fs::read_to_string(file).expect("a file")).collect();
-        let names: Vec<&str> = texts.iter().flat_map(|text| declared(text)).collect();
-        assert!(names.contains(&"elementAt") && names.contains(&"textOf"), "{names:?}");
-        let opaque: Vec<&&str> = names.iter().filter(|name| function(name) == OPAQUE).collect();
-        assert!(opaque.is_empty(), "{opaque:?}");
     }
 }

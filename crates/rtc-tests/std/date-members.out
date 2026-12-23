@@ -1,0 +1,154 @@
+0 0 | 0 | Thu Jan 01 1970 00:00:00 GMT+0000 (Coordinated Universal Time) | Thu, 01 Jan 1970 00:00:00 GMT
+fields 1970 | 0 | 1 | 4
+time 0 | 0 | 0 | 0
+local 1970 | 0 | 1 | 4 | 0
+local time 0 | 0 | 0 | 0
+texts Thu Jan 01 1970 | 00:00:00 GMT+0000 (Coordinated Universal Time)
+iso 1970-01-01T00:00:00.000Z | 1970-01-01T00:00:00.000Z
+round trip 0
+-1 -1 | -1 | Wed Dec 31 1969 23:59:59 GMT+0000 (Coordinated Universal Time) | Wed, 31 Dec 1969 23:59:59 GMT
+fields 1969 | 11 | 31 | 3
+time 23 | 59 | 59 | 999
+local 1969 | 11 | 31 | 3 | 0
+local time 23 | 59 | 59 | 999
+texts Wed Dec 31 1969 | 23:59:59 GMT+0000 (Coordinated Universal Time)
+iso 1969-12-31T23:59:59.999Z | 1969-12-31T23:59:59.999Z
+round trip 0
+1 1 | 1 | Thu Jan 01 1970 00:00:00 GMT+0000 (Coordinated Universal Time) | Thu, 01 Jan 1970 00:00:00 GMT
+fields 1970 | 0 | 1 | 4
+time 0 | 0 | 0 | 1
+local 1970 | 0 | 1 | 4 | 0
+local time 0 | 0 | 0 | 1
+texts Thu Jan 01 1970 | 00:00:00 GMT+0000 (Coordinated Universal Time)
+iso 1970-01-01T00:00:00.001Z | 1970-01-01T00:00:00.001Z
+round trip 0
+951782400000 951782400000 | 951782400000 | Tue Feb 29 2000 00:00:00 GMT+0000 (Coordinated Universal Time) | Tue, 29 Feb 2000 00:00:00 GMT
+fields 2000 | 1 | 29 | 2
+time 0 | 0 | 0 | 0
+local 2000 | 1 | 29 | 2 | 0
+local time 0 | 0 | 0 | 0
+texts Tue Feb 29 2000 | 00:00:00 GMT+0000 (Coordinated Universal Time)
+iso 2000-02-29T00:00:00.000Z | 2000-02-29T00:00:00.000Z
+round trip 0
+951868799999 951868799999 | 951868799999 | Tue Feb 29 2000 23:59:59 GMT+0000 (Coordinated Universal Time) | Tue, 29 Feb 2000 23:59:59 GMT
+fields 2000 | 1 | 29 | 2
+time 23 | 59 | 59 | 999
+local 2000 | 1 | 29 | 2 | 0
+local time 23 | 59 | 59 | 999
+texts Tue Feb 29 2000 | 23:59:59 GMT+0000 (Coordinated Universal Time)
+iso 2000-02-29T23:59:59.999Z | 2000-02-29T23:59:59.999Z
+round trip 0
+-62198755200000 -62198755200000 | -62198755200000 | Fri Jan 01 -0001 00:00:00 GMT+0000 (Coordinated Universal Time) | Fri, 01 Jan -0001 00:00:00 GMT
+fields -1 | 0 | 1 | 5
+time 0 | 0 | 0 | 0
+local -1 | 0 | 1 | 5 | 0
+local time 0 | 0 | 0 | 0
+texts Fri Jan 01 -0001 | 00:00:00 GMT+0000 (Coordinated Universal Time)
+iso -000001-01-01T00:00:00.000Z | -000001-01-01T00:00:00.000Z
+round trip 0
+-62167219200000 -62167219200000 | -62167219200000 | Sat Jan 01 0000 00:00:00 GMT+0000 (Coordinated Universal Time) | Sat, 01 Jan 0000 00:00:00 GMT
+fields 0 | 0 | 1 | 6
+time 0 | 0 | 0 | 0
+local 0 | 0 | 1 | 6 | 0
+local time 0 | 0 | 0 | 0
+texts Sat Jan 01 0000 | 00:00:00 GMT+0000 (Coordinated Universal Time)
+iso 0000-01-01T00:00:00.000Z | 0000-01-01T00:00:00.000Z
+round trip 0
+-62167219200001 -62167219200001 | -62167219200001 | Fri Dec 31 -0001 23:59:59 GMT+0000 (Coordinated Universal Time) | Fri, 31 Dec -0001 23:59:59 GMT
+fields -1 | 11 | 31 | 5
+time 23 | 59 | 59 | 999
+local -1 | 11 | 31 | 5 | 0
+local time 23 | 59 | 59 | 999
+texts Fri Dec 31 -0001 | 23:59:59 GMT+0000 (Coordinated Universal Time)
+iso -000001-12-31T23:59:59.999Z | -000001-12-31T23:59:59.999Z
+round trip 0
+253402300800000 253402300800000 | 253402300800000 | Sat Jan 01 10000 00:00:00 GMT+0000 (Coordinated Universal Time) | Sat, 01 Jan 10000 00:00:00 GMT
+fields 10000 | 0 | 1 | 6
+time 0 | 0 | 0 | 0
+local 10000 | 0 | 1 | 6 | 0
+local time 0 | 0 | 0 | 0
+texts Sat Jan 01 10000 | 00:00:00 GMT+0000 (Coordinated Universal Time)
+iso +010000-01-01T00:00:00.000Z | +010000-01-01T00:00:00.000Z
+round trip 0
+1797961506123 1797961506123 | 1797961506123 | Tue Dec 22 2026 17:45:06 GMT+0000 (Coordinated Universal Time) | Tue, 22 Dec 2026 17:45:06 GMT
+fields 2026 | 11 | 22 | 2
+time 17 | 45 | 6 | 123
+local 2026 | 11 | 22 | 2 | 0
+local time 17 | 45 | 6 | 123
+texts Tue Dec 22 2026 | 17:45:06 GMT+0000 (Coordinated Universal Time)
+iso 2026-12-22T17:45:06.123Z | 2026-12-22T17:45:06.123Z
+round trip 0
+1000000000000.9 1000000000000 | 1000000000000 | Sun Sep 09 2001 01:46:40 GMT+0000 (Coordinated Universal Time) | Sun, 09 Sep 2001 01:46:40 GMT
+fields 2001 | 8 | 9 | 0
+time 1 | 46 | 40 | 0
+local 2001 | 8 | 9 | 0 | 0
+local time 1 | 46 | 40 | 0
+texts Sun Sep 09 2001 | 01:46:40 GMT+0000 (Coordinated Universal Time)
+iso 2001-09-09T01:46:40.000Z | 2001-09-09T01:46:40.000Z
+round trip 0
+-1.5 -1 | -1 | Wed Dec 31 1969 23:59:59 GMT+0000 (Coordinated Universal Time) | Wed, 31 Dec 1969 23:59:59 GMT
+fields 1969 | 11 | 31 | 3
+time 23 | 59 | 59 | 999
+local 1969 | 11 | 31 | 3 | 0
+local time 23 | 59 | 59 | 999
+texts Wed Dec 31 1969 | 23:59:59 GMT+0000 (Coordinated Universal Time)
+iso 1969-12-31T23:59:59.999Z | 1969-12-31T23:59:59.999Z
+round trip 0
+8640000000000000 8640000000000000 | 8640000000000000 | Sat Sep 13 275760 00:00:00 GMT+0000 (Coordinated Universal Time) | Sat, 13 Sep 275760 00:00:00 GMT
+fields 275760 | 8 | 13 | 6
+time 0 | 0 | 0 | 0
+local 275760 | 8 | 13 | 6 | 0
+local time 0 | 0 | 0 | 0
+texts Sat Sep 13 275760 | 00:00:00 GMT+0000 (Coordinated Universal Time)
+iso +275760-09-13T00:00:00.000Z | +275760-09-13T00:00:00.000Z
+round trip 0
+-8640000000000000 -8640000000000000 | -8640000000000000 | Tue Apr 20 -271821 00:00:00 GMT+0000 (Coordinated Universal Time) | Tue, 20 Apr -271821 00:00:00 GMT
+fields -271821 | 3 | 20 | 2
+time 0 | 0 | 0 | 0
+local -271821 | 3 | 20 | 2 | 0
+local time 0 | 0 | 0 | 0
+texts Tue Apr 20 -271821 | 00:00:00 GMT+0000 (Coordinated Universal Time)
+iso -271821-04-20T00:00:00.000Z | -271821-04-20T00:00:00.000Z
+round trip 0
+8640000000000001 NaN | NaN | Invalid Date | Invalid Date
+fields NaN | NaN | NaN | NaN
+time NaN | NaN | NaN | NaN
+local NaN | NaN | NaN | NaN | NaN
+local time NaN | NaN | NaN | NaN
+texts Invalid Date | Invalid Date
+iso RangeError
+-8640000000000001 NaN | NaN | Invalid Date | Invalid Date
+fields NaN | NaN | NaN | NaN
+time NaN | NaN | NaN | NaN
+local NaN | NaN | NaN | NaN | NaN
+local time NaN | NaN | NaN | NaN
+texts Invalid Date | Invalid Date
+iso RangeError
+Infinity NaN | NaN | Invalid Date | Invalid Date
+fields NaN | NaN | NaN | NaN
+time NaN | NaN | NaN | NaN
+local NaN | NaN | NaN | NaN | NaN
+local time NaN | NaN | NaN | NaN
+texts Invalid Date | Invalid Date
+iso RangeError
+NaN NaN | NaN | Invalid Date | Invalid Date
+fields NaN | NaN | NaN | NaN
+time NaN | NaN | NaN | NaN
+local NaN | NaN | NaN | NaN | NaN
+local time NaN | NaN | NaN | NaN
+texts Invalid Date | Invalid Date
+iso RangeError
+zero Infinity | Infinity
+UTC 1767225600000 | 1796083200000 | 1797965106123 | 915148800000 | -59011459200000
+UTC 1803603539999 | -34214400000 | 8640000000000000 | NaN
+UTC -8640000000000000 | -8640000000000000 | NaN | NaN | NaN
+missing NaN | NaN | 1769904000000
+fields 1769904000000 | -1385668493993 | -2208988800000 | -62198755200000
+copy 1234 | 1797965106123 | NaN
+set 1797961507500 | 1797961570005 | 1797958750005 | 1797955506007
+set 1798005906007 | 1797987723004 | 1796000523004 | 1797296523004 | 1799974923004
+set 1804035723004 | 1709427723004 | 1709168523004 | 1677632523004 | -62324981876996
+set local -62324981876999 | -62324981877999 | -62324981817999 | -62324971017999 | -62324625417999 | -62308987017999 | -61930295817999
+set local NaN | NaN | NaN | NaN | NaN | 1577836800000 | 8640000000000000
+set NaN | 5 | 0 | NaN | 13046400000
+now true | true | true

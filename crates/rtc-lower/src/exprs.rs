@@ -29,9 +29,7 @@ impl FunctionCx<'_, '_> {
                 let ty = f.type_at(expr)?;
                 return Ok(f.never(ty));
             }
-            let value = f.out_of_holder(value?, expr)?;
-            f.note_expr(value, expr);
-            Ok(value)
+            f.out_of_holder(value?, expr)
         })
     }
 
@@ -253,6 +251,9 @@ impl FunctionCx<'_, '_> {
         }
         if let Some(value) = self.typeof_test(bin)? {
             return Ok(value);
+        }
+        if bin.op == BinaryOp::In {
+            return self.has_property(bin);
         }
         let left = self.expr(&bin.left)?;
         if bin.op == BinaryOp::InstanceOf {
