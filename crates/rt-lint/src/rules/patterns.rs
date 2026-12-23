@@ -1,6 +1,7 @@
 //! `lint::regex-redos`: a regular expression that can take an exponential time.
 
-use rt_regex::{Flags, backtracks_exponentially, needs_backtracking};
+use rt_regex::{Flags, backtracks_exponentially};
+use rt_std_text::dfa;
 use rtc_diag::{Code, Diagnostic};
 use rtc_swc::ast::{Callee, Expr, ExprOrSpread, Lit, TaggedTpl};
 use rtc_swc::common::Spanned;
@@ -20,11 +21,14 @@ struct Pattern {
 
 impl Pattern {
     fn is_exponential(&self) -> bool {
-        let text = || self.text.chars().map(u32::from);
-        let flags = || Flags::from(self.flags.as_str());
         // A pattern with an error is a diagnostic of the compiler.
-        let runs = !self.is_of_text || needs_backtracking(text(), flags()).unwrap_or(false);
-        runs && backtracks_exponentially(text(), flags()).unwrap_or(false)
+        let text = self.text.chars().map(u32::from);
+        let is_slow = backtracks_exponentially(text, Flags::from(self.flags.as_str())).unwrap_or(false);
+        is_slow && !(self.is_of_text && self.has_automaton())
+    }
+
+    fn has_automaton(&self) -> bool {
+        dfa::compile(self.text.as_bytes(), self.flags.as_bytes()).is_ok_and(|tables| tables.is_some())
     }
 }
 

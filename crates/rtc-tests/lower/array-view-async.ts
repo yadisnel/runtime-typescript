@@ -1,4 +1,4 @@
-// Node keeps the text: an array of numbers has no room for it (JD-043).
+// Node keeps the text: an array of numbers has no room for it (JD-035).
 async function put(items: (string | number)[], value: string | number): Promise<string> {
   await undefined;
   items.push(value);

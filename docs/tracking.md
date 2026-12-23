@@ -30,6 +30,33 @@ as ECMA-262 says; the one of Node goes on.
 - A literal with numbers as names given to a parameter `ArrayLike` did not compile, nor did an empty list in one branch of
   a conditional whose type is a list or something else.
 
+## 23-12-2026: classes that extend the library, the primitive of an object and `new Array` (019, 009)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None |
+| Tests | `library-bases`, `private-names`, `primitives`, `union-arrays` and `array-new` in `crates/rtc-tests/std/`, whose expected output is the one of Node; `each_private_name_is_met_inside_its_class` in `crates/rtc-syntax/tests/walk_mut.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+### Defects found and fixed in the cycle
+
+- A class that extends `Map`, `Set`, `Date` or `Iterator` did not compile. One that extends `Array` or `Promise` still
+  does not.
+- A private member `#x` of a class and another `#x` of a class that extends it were one member: the second took the
+  place of the first, and the checker refused an object of the derived class where one of the base is asked for.
+- An object with `valueOf` or `[Symbol.toPrimitive]` did not compile in a template or a sum, nor did any object in an
+  order, under a unary operator or in `Number(object)`. A `Date` in a template was one of them.
+- `super.get(key)` in a class that extends `Map` called no function, because the call left out the type of `key`.
+- `new Set(values)` in a class that overrides `add` did not call it.
+- A member called on a value of the type `number[] | string[]` did not compile, although TypeScript takes it.
+- The contract of 003 gives `new Array<T>(n).fill(v)` as the way to write an array of `n` values, and the rule
+  `strict::array-holes` refused it. `new Array(a, b)` did not compile either.
+- `strict::array-holes` missed a length that is a value of an enum, of a union with a number, of a type parameter or
+  the only one of a spread array. A test expected `new Array(...sizes)` to pass, but it makes holes
+  when `sizes` has only one number.
+- After the merge of the overloads, `new Day(5)` threw `ERR_BAD_CAST` when `Day` extends `Date` without a constructor:
+  the class kept the overloads of the declaration of the library.
+
 ## 23-12-2026: `Date`, `JSON` and the iterables of `Promise` (019)
 
 | Item | Result |
@@ -103,6 +130,34 @@ which `Promise.try` needs to pass to a function the arguments that follow it.
   function went on, so the verifier refused the program.
 - `f.apply(null)` for a function that needs arguments, and a write of `f.name` or `f.length`, passed or had another
   error than the one of tsc.
+
+## 23-12-2026: the known templates of `format` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T008. The code of `format` and `formatTo` has the parts of a template that is a literal or a constant |
+| Tests | `crates/rtc-lower/tests/templates.rs` says which functions the code calls; the program `format-known.ts`, run as native code on arm64 |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-003 |
+
+### Defects found and fixed in the cycle
+
+- The write barrier stopped a program that kept `` `${text}` `` when `text` came from `split`. The analysis counts a
+  template as a new string, and the code gave the same one, which was in the arena. A template whose only part is a text
+  now goes through `rt_string_concat`, which copies the string when it is in another region. `strings-kept.ts` has the
+  case.
+
+## 23-12-2026: the automata of `re` (025)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 025 T009. `rt_std_text::dfa` makes the tables of a pattern and searches with them. Nothing calls it yet, because `re` and `Regex` belong to T004 and T005 |
+| Tests | `crates/rt-std-text/tests/dfa.rs` compares 6000 generated patterns with the engine of `RegExp`, from each place of each text. A longer run of 394,000 patterns, outside the repository, gives the same matches |
+| Not checked | Linux, x86-64, coverage and the benchmark of SC-002 |
+
+### Defects found and fixed in the cycle
+
+- `lint::regex-redos` accepted every pattern of `re` without lookaround or backreferences. One whose automaton is too
+  large runs on the engine that goes back. The rule gives its warning for those patterns too.
 
 ## 23-12-2026: `format` of `rt:text` (025)
 

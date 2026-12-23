@@ -492,7 +492,7 @@ impl<'p> Collector<'p> {
             None => {}
         }
         let constructor = self.constructor(class, id, &name);
-        let methods = class.body.iter().filter_map(|m| self.class_member(m, id)).collect();
+        let methods = one_of_each(class.body.iter().filter_map(|m| self.class_member(m, id)));
         self.model.classes[id] = Some(ClassInfo {
             ast: class,
             name,
@@ -830,4 +830,18 @@ fn is_inert(expr: &Expr) -> bool {
         }),
         _ => false,
     }
+}
+
+/// The members of a class with one for each name: the implementation of a method with overloads, whose signatures are
+/// declarations of the same method.
+fn one_of_each(declared: impl Iterator<Item = MethodInfo>) -> Vec<MethodInfo> {
+    let mut methods: Vec<MethodInfo> = Vec::new();
+    for method in declared {
+        let key = (&method.name, method.kind, method.is_static);
+        match methods.iter_mut().find(|other| (&other.name, other.kind, other.is_static) == key) {
+            Some(other) if other.function.is_none() => other.function = method.function,
+            _ => methods.push(method),
+        }
+    }
+    methods
 }

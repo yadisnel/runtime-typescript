@@ -60,8 +60,10 @@ mod modules;
 mod objects;
 mod operators;
 mod overflow;
+mod overloads;
 mod places;
 pub mod preempt;
+mod primitives;
 mod promise_reads;
 mod promises;
 mod recursive;
@@ -76,8 +78,10 @@ mod stmts;
 mod strings;
 mod tagged;
 mod text;
+mod text_format;
 mod types;
 mod union_places;
+mod union_receivers;
 mod views;
 
 /// What the build asks of the lowering.

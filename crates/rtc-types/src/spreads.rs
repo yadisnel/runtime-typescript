@@ -1,12 +1,15 @@
 //! Spread arguments and elements: a tuple gives its elements one by one, and any other iterable an unknown number of
 //! values, which only a rest parameter takes. A spread in an object literal copies the properties of its value.
 
-use rtc_swc::ast::{Expr, ExprOrSpread, ObjectLit, PropOrSpread};
-use rtc_swc::common::{Span, Spanned};
+use rtc_swc::ast::{Expr, ExprOrSpread, ObjectLit, PropOrSpread, SpreadElement};
+use rtc_swc::common::{BytePos, Span, Spanned};
+use rtc_syntax::parse::FIRST;
 
 use crate::binder::Checker;
 use crate::codes;
 use crate::intern::{Access, Parameter, Place, Property, Signature, Type, TypeId, well_known};
+
+const SPREAD_OUT_OF_PLACE: &str = "A spread argument must either have a tuple type or be passed to a rest parameter.";
 
 /// What an argument of a call passes.
 enum Passed<'a> {
@@ -28,6 +31,24 @@ impl Passed<'_> {
 }
 
 impl Checker {
+    /// TS2698 for `...value` in an object literal when `value`, whose type is `ty`, may be a primitive that is not falsy
+    /// or is never an object; a falsy value beside an object spreads nothing (`...(more && { a })`).
+    pub(crate) fn check_spread_type(&mut self, ty: TypeId, spread: &SpreadElement) {
+        let mut given = self.types.members(ty);
+        given.retain(|member| *member != well_known::NEVER && !self.is_falsy(*member) && !self.extends_falsy(*member));
+        if ty != well_known::ERROR && (given.is_empty() || given.iter().any(|member| self.is_primitive(*member))) {
+            let at = Span { lo: spread.dot3_token.lo, hi: spread.expr.span().hi };
+            self.report_official(2698, at, "Spread types may only be created from object types.".to_owned());
+        }
+    }
+
+    /// Whether `ty` is a type parameter that only `undefined` and other falsy values fit.
+    fn extends_falsy(&self, ty: TypeId) -> bool {
+        let Type::Param(param) = self.types.get(ty) else { return false };
+        let constraint = self.types.constraint(*param);
+        constraint.is_some_and(|bound| self.types.members(bound).into_iter().all(|member| self.is_falsy(member)))
+    }
+
     /// The properties a spread of a value of type `ty` copies into an object literal: its own public ones, since methods
     /// and accessors stay on the prototype of a class, or `whole` all it has. Those some member of a union does not have
     /// are optional, and `null`, `undefined` and the primitives give none. Nothing for a type rt knows no shape of.
@@ -150,6 +171,66 @@ impl Checker {
         signature.ret
     }
 
+    /// The result of a call that spreads arguments through the first of `calls`, each with its number, that takes them:
+    /// with several that take as many, TS2769 when they fit none.
+    pub(crate) fn spread_overload(
+        &mut self,
+        (span, called): (Span, Span),
+        calls: &[(usize, &Signature)],
+        args: &[ExprOrSpread],
+        (type_args, expected): (&[TypeId], Option<TypeId>),
+    ) -> TypeId {
+        let passed = self.passed(args);
+        let taking: Vec<(usize, &Signature)> =
+            calls.iter().copied().filter(|(_, call)| self.takes_count(call, &passed)).collect();
+        if taking.is_empty() {
+            self.report_spread_count(called, calls, &passed);
+            return well_known::ERROR;
+        }
+        let reported = self.diagnostics.len();
+        let mut wrong = Vec::new();
+        for (index, call) in &taking {
+            let is_generic = !call.type_params.is_empty();
+            self.call_expected = expected;
+            let call = if is_generic { self.instantiate_at_call(call, type_args, args) } else { (*call).clone() };
+            self.call_expected = None;
+            if is_generic {
+                self.record_type_arguments(span);
+            }
+            let ret = self.spread_call(called, &call, args);
+            if self.diagnostics.len() == reported || taking.len() == 1 {
+                self.ir.call(self.file, span, crate::ir::Callee::Overload(*index));
+                return ret;
+            }
+            wrong = self.diagnostics.split_off(reported);
+        }
+        // At what the last one does not take.
+        let at = |offset: u32| BytePos(offset + FIRST);
+        let at = wrong.first().map_or(span, |wrong| Span { lo: at(wrong.start), hi: at(wrong.end) });
+        self.report(codes::NO_OVERLOAD, at, "No overload matches this call.".to_owned());
+        well_known::ERROR
+    }
+
+    /// Whether `signature` takes as many values as `passed` gives: a spread of unknown length goes after those it asks for.
+    fn takes_count(&mut self, signature: &Signature, passed: &[Passed<'_>]) -> bool {
+        let (min, max) = (self.least_arguments(signature), signature.max_args());
+        match passed.iter().position(|value| matches!(value, Passed::Many(..))) {
+            Some(at) => at >= min && max.is_none(),
+            None => passed.len() >= min && max.is_none_or(|max| passed.len() <= max),
+        }
+    }
+
+    /// The error of a call that spreads arguments and whose number none of `calls` takes.
+    fn report_spread_count(&mut self, called: Span, calls: &[(usize, &Signature)], passed: &[Passed<'_>]) {
+        if let Some(Passed::Many(_, _, at)) = passed.iter().find(|value| matches!(value, Passed::Many(..))) {
+            return self.report_official(2556, *at, SPREAD_OUT_OF_PLACE.to_owned());
+        }
+        let min = calls.iter().map(|(_, call)| call.min_args()).min().unwrap_or(0);
+        let max = calls.iter().map(|(_, call)| call.max_args()).try_fold(0, |most, max| max.map(|m| most.max(m)));
+        let over = max.and_then(|max| passed.get(max)).map(Passed::span);
+        self.report_count(over.unwrap_or(called), passed.len(), min, max);
+    }
+
     fn passed<'a>(&mut self, args: &'a [ExprOrSpread]) -> Vec<Passed<'a>> {
         let mut passed = Vec::new();
         for arg in args {
@@ -191,10 +272,10 @@ impl Checker {
                     self.report(codes::NOT_ASSIGNABLE, *at, message);
                 }
             }
+            Passed::Many(ty, own, _) if *ty == well_known::NEVER => self.report_not_iterable(*ty, *own),
             Passed::Many(ty, own, at) => {
                 let Some(rest) = param.filter(|p| p.rest) else {
-                    let message = "A spread argument must either have a tuple type or be passed to a rest parameter.";
-                    self.report_official(2556, *at, message.to_owned());
+                    self.report_official(2556, *at, SPREAD_OUT_OF_PLACE.to_owned());
                     return;
                 };
                 self.check_iterated(*ty, *own, false);

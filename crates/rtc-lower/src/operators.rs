@@ -10,6 +10,7 @@ use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
 use crate::integers::is_number;
+use crate::primitives::Hint;
 use crate::ssa::index;
 use crate::types::is_unit;
 
@@ -43,7 +44,11 @@ pub(crate) fn type_name(ty: &Type) -> &'static str {
 
 impl FunctionCx<'_, '_> {
     pub fn unary(&mut self, unary: &UnaryExpr) -> Lower<Value> {
-        let value = self.expr(&unary.arg)?;
+        let mut value = self.expr(&unary.arg)?;
+        if matches!(unary.op, UnaryOp::Minus | UnaryOp::Tilde) && self.may_be_object(value) {
+            let types = [self.checked(&unary.arg)?];
+            value = self.number_of(value, &types, unary.span)?;
+        }
         if let Some(value) = self.native_unary(unary.op, value, unary.span)? {
             return Ok(value);
         }
@@ -53,7 +58,10 @@ impl FunctionCx<'_, '_> {
                 Ok(self.not(truth))
             }
             UnaryOp::TypeOf => self.type_of(value),
-            UnaryOp::Plus => self.number_of(value, unary.span),
+            UnaryOp::Plus => {
+                let types = [self.checked(&unary.arg)?];
+                self.number_of(value, &types, unary.span)
+            }
             UnaryOp::Minus if self.ty(value) == Type::F64 => {
                 Ok(self.body.emit(Op::Unary { op: Un::Fneg, arg: value }, Type::F64))
             }
@@ -97,8 +105,13 @@ impl FunctionCx<'_, '_> {
         Ok(self.holds(value, |member| name == type_name(member)))
     }
 
-    /// The `ToNumber` of ECMAScript.
-    pub fn number_of(&mut self, value: Value, span: Span) -> Lower<Value> {
+    /// Whether `value` is an object, or a union that may hold one.
+    fn may_be_object(&self, value: Value) -> bool {
+        self.cx.members(&self.ty(value)).iter().any(Type::is_object)
+    }
+
+    /// The `ToNumber` of ECMAScript of `value`, of one of the types `types` when it is an object.
+    pub fn number_of(&mut self, value: Value, types: &[TypeId], span: Span) -> Lower<Value> {
         match self.ty(value) {
             ty if is_number(&ty) => Ok(self.as_float(value)),
             Type::Str => Ok(self.call_runtime("rt_string_to_number", vec![value])),
@@ -109,9 +122,22 @@ impl FunctionCx<'_, '_> {
             Type::BigInt => Ok(self.call_runtime("rt_bigint_to_number", vec![value])),
             Type::Null => Ok(self.number(0.0)),
             Type::Undefined => Ok(self.number(f64::NAN)),
-            Type::Union(_) => self.per_member(value, &Type::F64, |f, inner, _| f.number_of(inner, span).map(Some)),
+            Type::Union(_) => {
+                self.per_member(value, &Type::F64, |f, inner, _| f.number_of(inner, types, span).map(Some))
+            }
+            Type::Struct(shape) if !self.is_tuple(shape) => self.number_of_object(value, types, span),
+            Type::Ptr => self.number_of_object(value, types, span),
+            Type::Array(_) | Type::Struct(_) | Type::Closure(_) => {
+                let text = self.text_of(value, types, REGION_HEAP, span)?;
+                self.number_of(text, &[], span)
+            }
             ty => self.fail(span, format!("the number of a value of type {ty}")),
         }
+    }
+
+    fn number_of_object(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+        let number = |f: &mut FunctionCx<'_, '_>, value| f.number_of(value, &[], span);
+        self.with_primitive(object, (types, Hint::Number), (&Type::F64, span), &number)
     }
 
     pub fn int32_of(&mut self, value: Value) -> Value {
@@ -146,6 +172,9 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.order_of_unions(op, [left, right], types, span)? {
             return Ok(value);
         }
+        if let Some(value) = self.order_of_objects(op, [left, right], types, span)? {
+            return Ok(value);
+        }
         match (self.ty(left), self.ty(right)) {
             (Type::F64, Type::F64) => self.numeric(op, left, right, span),
             (Type::Str, _) | (_, Type::Str) if op == BinaryOp::Add => self.concat([left, right], types, span),
@@ -165,8 +194,62 @@ impl FunctionCx<'_, '_> {
                 let zero = self.number(0.0);
                 Ok(if is_first { self.float(cond, sign, zero) } else { self.float(cond, zero, sign) })
             }
+            // The primitives of two objects of different kinds are compared as numbers.
+            _ if order(op).is_some() => {
+                let (left, right) = (self.number_of(left, &[], span)?, self.number_of(right, &[], span)?);
+                self.numeric(op, left, right, span)
+            }
             _ => self.no_operator(op, span),
         }
+    }
+
+    /// `left op right`, an order, when one side is an object: that of its primitive, the one of `left` read first.
+    fn order_of_objects(
+        &mut self,
+        op: BinaryOp,
+        [left, right]: [Value; 2],
+        types: [TypeId; 2],
+        span: Span,
+    ) -> Lower<Option<Value>> {
+        if order(op).is_none() {
+            return Ok(None);
+        }
+        if self.ty(left).is_object() {
+            return self
+                .with_primitive(left, (&types[..1], Hint::Number), (&Type::I1, span), &|f, left| {
+                    f.order_of_primitive(op, [left, right], types, span)
+                })
+                .map(Some);
+        }
+        if self.ty(right).is_object() {
+            return self
+                .with_primitive(right, (&types[1..], Hint::Number), (&Type::I1, span), &|f, right| {
+                    f.order_of_primitive(op, [left, right], types, span)
+                })
+                .map(Some);
+        }
+        Ok(None)
+    }
+
+    /// The same once one side is a primitive, which may be of several types.
+    fn order_of_primitive(
+        &mut self,
+        op: BinaryOp,
+        [left, right]: [Value; 2],
+        types: [TypeId; 2],
+        span: Span,
+    ) -> Lower<Value> {
+        if matches!(self.ty(left), Type::Union(_)) {
+            return self.per_member(left, &Type::I1, |f, left, _| {
+                f.order_of_primitive(op, [left, right], types, span).map(Some)
+            });
+        }
+        if matches!(self.ty(right), Type::Union(_)) {
+            return self.per_member(right, &Type::I1, |f, right, _| {
+                f.order_of_primitive(op, [left, right], types, span).map(Some)
+            });
+        }
+        self.operator(op, [left, right], types, span)
     }
 
     /// `left op right`, an order, when one side is a union of numbers of several types: that of the number it holds.

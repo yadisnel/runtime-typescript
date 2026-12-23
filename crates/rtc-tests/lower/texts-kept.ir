@@ -131,18 +131,18 @@ file "rt:lang/globals.ts"
 shape 0 "@object.1" { n: f64 }
 declare @main.ts#Labelled.toString(struct<0>) -> str
 
-fn @"rt:lang/globals.ts#String<string>"(v0: str) -> str span("rt:lang/globals.ts":53:8) {
+fn @"rt:lang/globals.ts#String<string>"(v0: str) -> str span("rt:lang/globals.ts":58:8) {
     local value v0
 block0:
-    return v0 span(54:3)
+    return v0 span(59:3)
 }
 
-fn @"rt:lang/globals.ts#String<Labelled>"(v0: ptr) -> str span("rt:lang/globals.ts":53:8) {
+fn @"rt:lang/globals.ts#String<Labelled>"(v0: ptr) -> str span("rt:lang/globals.ts":58:8) {
     local value v0
 block0:
-    v1 = cast.struct<0> v0 span(54:10)
+    v1 = cast.struct<0> v0 span(59:10)
     v2 = call @main.ts#Labelled.toString(v1)
-    return v2 span(54:3)
+    return v2 span(59:3)
 }
 
 fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
@@ -161,15 +161,15 @@ file "rt:lang/array.ts"
 union 0 = str | undefined
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":247:8) {
+fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":265:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(248:27)
+    v2 = iconst.i64 0 span(266:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(249:3)
+    v4 = iconst.i64 0 span(267:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -177,41 +177,41 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(250:16)
+    v9 = iconst.i1 0 span(268:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(249:3)
+    v10 = iconst.i64 1 span(267:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(252:10)
-    v13 = union_tag v1 span(252:28)
+    v12 = cast.ptr v3 span(270:10)
+    v13 = union_tag v1 span(270:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block9, block10
 block5:
-    v16 = strconst "" span(250:56)
+    v16 = strconst "" span(268:56)
     unreachable
 block6:
-    jump block7(v8) span(250:16)
+    jump block7(v8) span(268:16)
 block7(v17: str):
-    array_push.barrier v3, v17 span(250:5)
+    array_push.barrier v3, v17 span(268:5)
     v18 = array_len v3
     v19 = sitof.f64 v18
-    jump block3 span(249:3)
+    jump block3 span(267:3)
 block8:
-    v20 = iconst.i1 0 span(250:39)
-    branch v20, block5, block6 span(250:16)
+    v20 = iconst.i1 0 span(268:39)
+    branch v20, block5, block6 span(268:16)
 block9:
-    v21 = strconst "," span(252:54)
-    jump block11(v21) span(252:28)
+    v21 = strconst "," span(270:54)
+    jump block11(v21) span(270:28)
 block10:
-    v22 = union_payload v1, 0 span(252:60)
-    jump block11(v22) span(252:28)
+    v22 = union_payload v1, 0 span(270:60)
+    jump block11(v22) span(270:28)
 block11(v23: str):
-    v24 = iconst.i8 1 span(252:10)
+    v24 = iconst.i8 1 span(270:10)
     v25 = call_runtime rt_string_join(v12, v23, v24)
-    return v25 span(252:3)
+    return v25 span(270:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -233,7 +233,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 fn @main.ts#run() -> str span(main.ts:13:8) {
     local n v15
     local made v21
-    local labelled v30
+    local labelled v33
 block0:
     v0 = load_global 0 span(14:3)
     v1 = fconst.f64 0.0 span(14:18)
@@ -271,45 +271,51 @@ block5:
     v20 = iconst.i8 0
     v21 = call_runtime rt_string_concat(v16, v19, v20)
     v22 = load_global 0 span(17:5)
-    array_push.barrier v22, v21
-    v23 = array_len v22
-    v24 = sitof.f64 v23
-    v25 = load_global 0 span(18:5)
-    v26 = call @"rt:lang/globals.ts#String<string>"(v21) span(18:16)
-    array_push.barrier v25, v26 span(18:5)
-    v27 = array_len v25
-    v28 = sitof.f64 v27
-    v29 = alloc_heap struct<0> span(19:22)
-    call @main.ts#Labelled.@constructor(v29, v15)
-    v30 = cast.ptr v29
-    v31 = load_global 0 span(20:5)
-    v32 = cast.struct<0> v30 span(20:16)
-    v33 = call @main.ts#Labelled.toString(v32)
-    array_push.barrier v31, v33 span(20:5)
-    v34 = array_len v31
-    v35 = sitof.f64 v34
-    v36 = load_global 0 span(21:5)
-    v37 = call @"rt:lang/globals.ts#String<Labelled>"(v30) span(21:16)
-    array_push.barrier v36, v37 span(21:5)
-    v38 = array_len v36
-    v39 = sitof.f64 v38
-    v40 = load_global 0 span(22:5)
-    v41 = cast.struct<0> v30 span(22:16)
-    v42 = call @main.ts#Labelled.toString(v41)
-    array_push.barrier v40, v42 span(22:5)
-    v43 = array_len v40
-    v44 = sitof.f64 v43
+    v23 = strconst "" span(17:16)
+    v24 = iconst.i8 0
+    v25 = call_runtime rt_string_concat(v21, v23, v24)
+    array_push.barrier v22, v25 span(17:5)
+    v26 = array_len v22
+    v27 = sitof.f64 v26
+    v28 = load_global 0 span(18:5)
+    v29 = call @"rt:lang/globals.ts#String<string>"(v21) span(18:16)
+    array_push.barrier v28, v29 span(18:5)
+    v30 = array_len v28
+    v31 = sitof.f64 v30
+    v32 = alloc_heap struct<0> span(19:22)
+    call @main.ts#Labelled.@constructor(v32, v15)
+    v33 = cast.ptr v32
+    v34 = load_global 0 span(20:5)
+    v35 = cast.struct<0> v33 span(20:16)
+    v36 = call @main.ts#Labelled.toString(v35)
+    v37 = strconst ""
+    v38 = iconst.i8 0
+    v39 = call_runtime rt_string_concat(v36, v37, v38)
+    array_push.barrier v34, v39 span(20:5)
+    v40 = array_len v34
+    v41 = sitof.f64 v40
+    v42 = load_global 0 span(21:5)
+    v43 = call @"rt:lang/globals.ts#String<Labelled>"(v33) span(21:16)
+    array_push.barrier v42, v43 span(21:5)
+    v44 = array_len v42
+    v45 = sitof.f64 v44
+    v46 = load_global 0 span(22:5)
+    v47 = cast.struct<0> v33 span(22:16)
+    v48 = call @main.ts#Labelled.toString(v47)
+    array_push.barrier v46, v48 span(22:5)
+    v49 = array_len v46
+    v50 = sitof.f64 v49
     jump block6 span(15:3)
 block6:
-    v45 = iconst.i64 1
-    v46 = iadd.wrapping v12, v45
-    jump block4(v46)
+    v51 = iconst.i64 1
+    v52 = iadd.wrapping v12, v51
+    jump block4(v52)
 block7:
-    v47 = load_global 0 span(24:10)
-    v48 = strconst " " span(24:21)
-    v49 = make_union 0, 0, v48 span(24:10)
-    v50 = call @"rt:lang/array.ts#join<string>"(v47, v49)
-    return v50 span(24:3)
+    v53 = load_global 0 span(24:10)
+    v54 = strconst " " span(24:21)
+    v55 = make_union 0, 0, v54 span(24:10)
+    v56 = call @"rt:lang/array.ts#join<string>"(v53, v55)
+    return v56 span(24:3)
 }
 
 fn @main.ts#Labelled.@constructor(v0: struct<0>, v1: f64) -> void span(main.ts:4:1) {

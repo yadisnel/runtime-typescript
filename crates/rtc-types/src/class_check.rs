@@ -9,6 +9,7 @@ use rtc_swc::ast::{
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::{Checker, ThisContext};
+use crate::class_overloads::WrittenMethod;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Access, Property, Type, TypeId, well_known};
@@ -61,6 +62,7 @@ impl Checker {
         let info = self.classes[id as usize].clone();
         // The official compiler checks the heritage before the members.
         self.check_class_heritage(id, class, name_span);
+        self.check_null_base(id, class, name_span);
         self.check_decorators(id, class);
         self.class_stack.push(id);
         let computed_name_of = self.computed_name_of.take();
@@ -87,6 +89,17 @@ impl Checker {
             }
         }
         self.check_initialized(class);
+    }
+
+    /// TS2417 for a class that extends `null` when an interface of its name gives it a base type.
+    fn check_null_base(&mut self, id: u32, class: &Class, name_span: Span) {
+        let is_null = matches!(class.super_class.as_deref(), Some(Expr::Lit(rtc_swc::ast::Lit::Null(_))));
+        if is_null && self.merged_interface_extends(id) {
+            let name = &self.classes[id as usize].name;
+            let message =
+                format!("Class static side 'typeof {name}' incorrectly extends base class static side 'null'.");
+            self.report_official(2417, name_span, message);
+        }
     }
 
     pub(crate) fn check_class_member(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
@@ -158,20 +171,29 @@ impl Checker {
             self.declared.getter_return = setter.map(|ty| (ty, method.key.span()));
         }
         self.check_accessor_shape(method);
-        let ty = self.check_method(&method.function, this, contextual.as_ref());
+        let ty = self.check_method(&method.function, this, contextual.as_ref(), method.kind);
         self.declared.getter_return = None;
-        self.record_inferred_member(id, method, this, ty);
+        self.record_implementation(&method.function, WrittenMethod::of_method(method).has_overloads(body), ty);
+        self.record_inferred_member(id, method, ty);
+    }
+
+    /// Records the type `ty` of the method `function` when it implements the signatures of other declarations.
+    fn record_implementation(&mut self, function: &rtc_swc::ast::Function, has_overloads: bool, ty: TypeId) {
+        if function.body.is_some() && has_overloads {
+            let ids = self.type_param_list(function.type_params.as_deref());
+            let ty = self.generic_signature(ty, ids);
+            self.ir.implementation(self.file, function.span, ty);
+        }
     }
 
     /// Keeps the type the body of a method or a getter without a return type gives it, for the reads after it.
-    fn record_inferred_member(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, this: TypeId, ty: TypeId) {
+    fn record_inferred_member(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, ty: TypeId) {
         if !infers_return(&method.function, method.kind) {
             return;
         }
         let Some(name) = self.class_key_name(&method.key) else { return };
         // The implementation of overloads says nothing of what a call returns.
-        let this = self.types.expand(this);
-        if self.declared_property(this, &name).and_then(|own| self.call_count(own)).is_some_and(|calls| calls > 1) {
+        if self.ir.is_implementation(self.file, method.function.span) {
             return;
         }
         self.record_inferred_type(id, (method.is_static, name), &method.function, method.kind, ty);
@@ -200,14 +222,6 @@ impl Checker {
         let what = crate::late_returns::Inferred::Member(id, is_static, name.clone());
         let ty = self.settled(&what, ty, kind != MethodKind::Getter);
         self.declared.inferred_members.insert((id, is_static, name), ty);
-    }
-
-    /// How many call signatures a type has.
-    fn call_count(&self, ty: TypeId) -> Option<usize> {
-        match self.types.get(ty) {
-            Type::Object { calls, .. } => Some(calls.len()),
-            _ => None,
-        }
     }
 
     /// TS2675 for a class that extends one whose constructor is private.
@@ -347,7 +361,7 @@ impl Checker {
             && let Some(param) = method.function.params.first()
         {
             self.check_setter_parameter(&param.pat);
-            self.check_setter_returns(&method.function);
+            self.check_setter_returns(&method.function, method.key.span());
         }
         if method.kind == MethodKind::Setter
             && let Some(param) = method.function.params.first()
@@ -436,9 +450,11 @@ impl Checker {
             self.declared.getter_return =
                 annotation.map(|annotation| (self.resolve(&annotation.type_ann), method.key.span));
         }
-        let ty = self.check_method(&method.function, this, contextual.as_ref());
+        let ty = self.check_method(&method.function, this, contextual.as_ref(), method.kind);
         self.declared.getter_return = None;
-        if infers_return(&method.function, method.kind) {
+        let has_overloads = WrittenMethod::of_private(method).has_overloads(body);
+        self.record_implementation(&method.function, has_overloads, ty);
+        if infers_return(&method.function, method.kind) && !has_overloads {
             self.record_inferred_type(id, (method.is_static, name), &method.function, method.kind, ty);
         }
         self.check_private_setter(method, body);
@@ -448,7 +464,7 @@ impl Checker {
     fn check_private_setter(&mut self, method: &rtc_swc::ast::PrivateMethod, body: &[ClassMember]) {
         let getter = |m: &ClassMember| matches!(m, ClassMember::PrivateMethod(o) if o.kind == MethodKind::Getter && o.key.name == method.key.name);
         if method.kind == MethodKind::Setter {
-            self.check_setter_returns(&method.function);
+            self.check_setter_returns(&method.function, method.key.span());
         }
         if method.kind == MethodKind::Setter && !body.iter().any(getter) {
             let name = format!("#{}", method.key.name);
@@ -456,9 +472,10 @@ impl Checker {
         }
     }
 
-    /// A method without a body that no later member of its name implements (TS2391), and a setter without a
-    /// parameter type and no getter (TS7032, as `noImplicitAny` asks).
+    /// A constructor or a method without a body that no later member of its name implements (TS2390, TS2391), a getter
+    /// without a type and a setter without one and no getter (TS7033, TS7032, as `noImplicitAny` asks).
     fn check_method_shape(&mut self, member: &ClassMember, later: &[ClassMember], all: &[ClassMember]) {
+        self.check_bodiless_method(member, later);
         if let ClassMember::Constructor(constructor) = member
             && constructor.body.is_none()
             && !self.ambient
@@ -468,7 +485,6 @@ impl Checker {
         }
         let ClassMember::Method(method) = member else { return };
         let name = prop_name(&method.key);
-        let same = |m: &ClassMember| matches!(m, ClassMember::Method(o) if prop_name(&o.key) == name && o.is_static == method.is_static);
         // A getter without a body has no return to infer its property's type from (TS7033).
         if method.kind == MethodKind::Getter
             && method.function.body.is_none()
@@ -479,28 +495,6 @@ impl Checker {
                 "Property '{shown}' implicitly has type 'any', because its get accessor lacks a return type annotation."
             );
             self.report_numbered(codes::IMPLICIT_ANY, 7033, method.key.span(), message);
-        }
-        // A method without a body has no return to infer from (TS7010, as `noImplicitAny` asks).
-        if method.function.body.is_none()
-            && method.function.return_type.is_none()
-            && method.kind == MethodKind::Method
-            && let Some(shown) = name.clone().or_else(|| self.key_text(&method.key))
-        {
-            let message =
-                format!("'{shown}', which lacks return-type annotation, implicitly has an 'any' return type.");
-            self.report_numbered(codes::IMPLICIT_ANY, 7010, method.key.span(), message);
-        }
-        // An overload needs its implementation, or another overload, right after it.
-        // An optional method (`f?(): void`) may have no implementation.
-        let bodiless = method.kind == MethodKind::Method && method.function.body.is_none();
-        if bodiless && !method.is_abstract && !method.is_optional && !self.ambient {
-            let implementation = later.iter().filter(|m| same(m)).find_map(|m| match m {
-                ClassMember::Method(o) if o.function.body.is_some() => Some(o),
-                _ => None,
-            });
-            if implementation.is_none() || !later.first().is_some_and(same) {
-                self.implementation_expected(method, later.first());
-            }
         }
         if method.kind == MethodKind::Setter
             && !has_getter(method, all)
@@ -519,35 +513,6 @@ impl Checker {
             "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
         );
         self.report_numbered(codes::IMPLICIT_ANY, 7032, at, message);
-    }
-
-    /// An overload whose implementation does not follow it, reported as the official compiler does by the member
-    /// that does follow: one of the same name but another `static` mark (TS2387, TS2388), an implementation of
-    /// another name (TS2389), or anything else (TS2391).
-    fn implementation_expected(&mut self, method: &rtc_swc::ast::ClassMethod, next: Option<&ClassMember>) {
-        let name = prop_name(&method.key);
-        if let Some(ClassMember::Method(next)) = next
-            && next.kind == MethodKind::Method
-        {
-            if name.is_some() && prop_name(&next.key) == name {
-                if method.is_static != next.is_static {
-                    let (official, message) = if method.is_static {
-                        (2387, "Function overload must be static.")
-                    } else {
-                        (2388, "Function overload must not be static.")
-                    };
-                    self.report_official(official, next.key.span(), message.to_owned());
-                }
-                return;
-            }
-            if next.function.body.is_some() {
-                let message = format!("Function implementation name must be '{}'.", name.unwrap_or_default());
-                self.report_official(2389, next.key.span(), message);
-                return;
-            }
-        }
-        let message = "Function implementation is missing or not immediately following the declaration.";
-        self.report_official(2391, method.key.span(), message.to_owned());
     }
 
     /// TS2612: a field of a derived class without an initializer that the base already has, not as an abstract
@@ -690,6 +655,8 @@ impl Checker {
     /// Two private members of one name: a static and an instance one are TS2804, two methods TS2393, a getter and
     /// a setter one accessor, and any other pair TS2300, each at both names.
     fn check_duplicate_private(&mut self, body: &[ClassMember]) {
+        let is_overload =
+            |span: Span| body.iter().filter_map(WrittenMethod::of).any(|m| m.at == span && m.is_overload());
         let members: Vec<(String, bool, Option<MethodKind>, Span)> = body
             .iter()
             .filter_map(|member| match member {
@@ -711,6 +678,9 @@ impl Checker {
                     let text = "Static and non static members cannot share the same private name.";
                     (2804, format!("Duplicate identifier '#{name}'. {text}"))
                 } else if *kind == Some(MethodKind::Method) && *other_kind == Some(MethodKind::Method) {
+                    if is_overload(*span) || is_overload(*other_span) {
+                        continue;
+                    }
                     (2393, "Duplicate function implementation.".to_owned())
                 } else if accessors {
                     continue;
@@ -827,7 +797,10 @@ impl Checker {
         function: &rtc_swc::ast::Function,
         this: TypeId,
         contextual: Option<&crate::intern::Signature>,
+        kind: MethodKind,
     ) -> TypeId {
+        // The type written after a setter (TS1095) asks nothing of its body.
+        let returned = function.return_type.as_deref().filter(|_| kind != MethodKind::Setter);
         self.push_this(ThisContext::Typed(this));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
         let ty = self.with_type_params(function.type_params.as_deref(), |c| {
@@ -842,7 +815,7 @@ impl Checker {
             if let Some(own) = own {
                 c.push_this(ThisContext::Typed(own));
             }
-            let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual);
+            let ty = c.check_function(&function.params, body, returned, contextual);
             if own.is_some() {
                 c.pop_this();
             }
@@ -1822,7 +1795,7 @@ fn has_getter(setter: &rtc_swc::ast::ClassMethod, members: &[ClassMember]) -> bo
 }
 
 /// The name of an accessor: its key, or the variable or the member access that a computed one is, as it is written.
-fn accessor_name(key: &rtc_swc::ast::PropName) -> Option<String> {
+pub(crate) fn accessor_name(key: &rtc_swc::ast::PropName) -> Option<String> {
     let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
     let mut names = Vec::new();
     let mut expr = computed.expr.as_ref();

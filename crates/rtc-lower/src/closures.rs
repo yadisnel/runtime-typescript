@@ -10,6 +10,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::context::{FunctionCx, Lower};
 use crate::functions::{Environment, Source};
+use crate::overloads::entry_name;
 use crate::places::Place;
 use crate::ssa::index;
 use crate::types::any_closure;
@@ -24,11 +25,14 @@ impl FunctionCx<'_, '_> {
         let signature = self.cx.signature_of(ty, source.span)?;
         let captured = self.cx.captures.of(source.span).to_vec();
         let name = self.cx.unique_name(name.to_owned());
+        let has_overloads = self.cx.implemented_at(source.span).is_some();
+        let name = if has_overloads { entry_name(&name) } else { name };
         // An arrow has the `this` of the function around it.
         let this = if self.cx.captures.uses_this(source.span) { self.this_object() } else { None };
         let (env, places) = self.environment(&name, &captured, this, source.span)?;
         let environment = Environment {
             ty: env.map_or(Type::Ptr, |env| self.ty(env)),
+            seen: None,
             places,
             this: this.map(|_| index(captured.len())),
             scope: self.scope,
@@ -107,7 +111,7 @@ impl FunctionCx<'_, '_> {
         } else {
             let name = format!("{}#@adapter.{}", self.cx.out.name, self.cx.adapters.len());
             self.cx.adapters.insert(key, name.clone());
-            let environment = Environment { ty: env.clone(), places: Vec::new(), this: None, scope: None };
+            let environment = Environment { ty: env.clone(), seen: None, places: Vec::new(), this: None, scope: None };
             crate::functions::emit(self.cx, name.clone(), span, to, Some(environment), |f, params| {
                 if f.takes_never(&from.params, &to.params) {
                     f.body.end(Op::Unreachable);
@@ -123,6 +127,7 @@ impl FunctionCx<'_, '_> {
                     f.body.end(Op::Unreachable);
                     return Ok(());
                 }
+                let value = if ret == Type::Void { value } else { f.taken(value, &ret, true) };
                 f.return_value(value, span)
             })?;
             name
@@ -153,7 +158,7 @@ impl FunctionCx<'_, '_> {
         let name = if own { name } else { format!("{}#{name}", self.cx.out.name) };
         if self.cx.made.insert(name.clone()) {
             let ty = env.map_or(Type::Ptr, |env| self.ty(env));
-            let environment = Environment { ty, places: Vec::new(), this: None, scope: None };
+            let environment = Environment { ty, seen: None, places: Vec::new(), this: None, scope: None };
             crate::functions::emit(self.cx, name.clone(), span, &signature, Some(environment), lower)?;
         }
         Ok(self.body.emit(Op::MakeClosure { function: name, env }, Type::Closure(Box::new(signature))))

@@ -10,6 +10,8 @@ use rtc_analysis::shapes::ShapeId;
 use rtc_analysis::subst::Env;
 use rtc_types::intern::{Interner, TypeId};
 
+use crate::overloads::{entry_name, implements};
+
 /// The index of a class with its type arguments in [`Instances::classes`].
 pub(crate) type ClassKey = usize;
 
@@ -83,6 +85,7 @@ impl Instances {
             }
             let name = out.function_name(model, types, instance.function, &instance.env);
             let name = names.unique(name);
+            let name = if implements(model, instance.function) { entry_name(&name) } else { name };
             out.functions.entry(instance.function).or_default().push((instance.env.clone(), name));
         }
         out

@@ -10,7 +10,7 @@ use rtc_analysis::subst::Env;
 use rtc_analysis::uses::MemberUseKind;
 use rtc_ir::inst::Region;
 use rtc_ir::{Declaration, Initializers, Module as IrModule, Op, Suspends, Type};
-use rtc_swc::ast::{Class, Constructor, Decl, DefaultDecl, Expr, Function, ModuleDecl, ModuleItem, Stmt};
+use rtc_swc::ast::{Class, Constructor, Decl, DefaultDecl, Expr, Function, Ident, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
 use rtc_types::File;
@@ -33,11 +33,7 @@ type Symbols = HashMap<(usize, Span), SymbolId>;
 pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Options, symbols: &Symbols) -> Lowered {
     let program = analysis.model.program;
     let modules: Vec<&ModuleIr> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
-    let declared = modules.iter().flat_map(|m| declared_functions(m, symbols).into_iter().map(|(s, f)| (m.file, s, f)));
-    let id_of = |(file, symbol, function): (usize, SymbolId, &Function)| {
-        Some((symbol, analysis.model.function_at(Node::new(file, function.span))?))
-    };
-    let functions: HashMap<SymbolId, FunctionId> = declared.filter_map(id_of).collect();
+    let functions = modules.iter().flat_map(|module| function_ids(&analysis.model, module)).collect::<HashMap<_, _>>();
     let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols)).collect();
     let mut types = std::mem::take(&mut analysis.mono.types);
     let instances = Instances::new(&analysis, &mut types, &functions.values().copied().collect());
@@ -167,15 +163,28 @@ fn default_symbol(module: &ModuleIr) -> Option<SymbolId> {
     module.export_symbols.iter().find(|(name, _)| name == "default").map(|(_, symbol)| *symbol)
 }
 
+/// The functions a module declares at its top level, by their symbols.
+fn function_ids(model: &Model<'_>, module: &ModuleIr) -> Vec<(SymbolId, FunctionId)> {
+    let id = |function: &Function| model.function_at(Node::new(module.file, function.span));
+    declared_functions(model, module)
+        .into_iter()
+        .filter_map(|(symbol, function)| Some((symbol, id(function)?)))
+        .collect()
+}
+
 /// The functions a module declares at its top level, with a body, each with its symbol.
-fn declared_functions<'p>(module: &'p ModuleIr, symbols: &Symbols) -> Vec<(SymbolId, &'p Function)> {
+fn declared_functions<'p>(model: &Model<'_>, module: &'p ModuleIr) -> Vec<(SymbolId, &'p Function)> {
+    let symbol = |ident: &Ident, function: &Function| {
+        let id = model.function_at(Node::new(module.file, function.span))?;
+        model.function_symbol(module.file, ident, id)
+    };
     let declared = |item: &'p ModuleItem| match item {
         ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => match &export.decl {
             DefaultDecl::Fn(function) => Some((default_symbol(module)?, &*function.function)),
             _ => None,
         },
         item => match declaration(item)? {
-            Decl::Fn(f) => Some((symbols.get(&(module.file, f.ident.span)).copied()?, &*f.function)),
+            Decl::Fn(f) if f.function.body.is_some() => Some((symbol(&f.ident, &f.function)?, &*f.function)),
             _ => None,
         },
     };
@@ -184,7 +193,7 @@ fn declared_functions<'p>(module: &'p ModuleIr, symbols: &Symbols) -> Vec<(Symbo
 
 impl ModuleCx<'_> {
     fn module(&mut self, module: &ModuleIr) {
-        for (symbol, function) in declared_functions(module, self.shared.symbols) {
+        for (symbol, function) in declared_functions(self.shared.model, module) {
             let done = self.declared_function(symbol, function);
             self.unsupported.extend(done.err());
         }
@@ -207,9 +216,10 @@ impl ModuleCx<'_> {
         let Some(source) = Source::function(function) else { return Ok(()) };
         let shared = self.shared;
         let instances = shared.functions.get(&symbol).and_then(|id| shared.instances.functions.get(id));
+        let own = shared.functions.get(&symbol).map_or(0, |id| shared.model.functions[*id].type_params.len());
         for (env, name) in instances.into_iter().flatten() {
             self.runs_through(&source)?;
-            let ty = self.instantiated(self.program().symbols[symbol].ty, env);
+            let ty = self.instantiated(self.program().symbols[symbol].ty, env, own);
             self.env.clone_from(env);
             let done = functions::lower(self, name.clone(), &source, ty, None);
             self.env.clear();

@@ -36,16 +36,31 @@ impl Checker {
     /// The elements of an array literal that do not fit those of `target`.
     fn element_misfits(&mut self, array: &ArrayLit, target: TypeId) -> Vec<Misfit> {
         let target = self.non_null(target);
-        let members: Vec<TypeId> = self.types.members(target).into_iter().map(|m| self.types.expand(m)).collect();
+        let members = self.types.members(target);
         let mut found = Vec::new();
         if members.iter().all(|m| self.is_primitive(*m)) {
             return found;
         }
+        // What any iterable gives is what the literal is compared with.
+        let iterated: Vec<Option<TypeId>> =
+            members.iter().map(|member| self.library_argument(*member, &["Iterable"], 0)).collect();
+        let members: Vec<TypeId> = members.into_iter().map(|m| self.types.expand(m)).collect();
         for (i, item) in array.elems.iter().enumerate() {
             let Some(item) = item.as_ref().filter(|item| item.spread.is_none()) else { return found };
-            let wanted: Vec<TypeId> = members.iter().filter_map(|m| self.expected_element(*m, i)).collect();
-            // Where some members of the union have no elements, the literal is compared with the one that has.
-            if wanted.len() != members.len() && wanted.len() != 1 {
+            let given: Vec<(bool, TypeId)> = members
+                .iter()
+                .zip(&iterated)
+                .filter_map(|(member, element)| {
+                    let element = element.or_else(|| self.expected_element(*member, i))?;
+                    Some((self.is_primitive(*member), element))
+                })
+                .collect();
+            // Where some members of the union have no elements, the literal is compared with the one that has, which is
+            // no text.
+            let some = given.len() != members.len() && given.len() != 1;
+            let wanted: Vec<TypeId> =
+                given.into_iter().filter(|(is_text, _)| !(some && *is_text)).map(|(_, element)| element).collect();
+            if some && wanted.len() != 1 {
                 return found;
             }
             let wanted = self.types.union(&wanted);
@@ -56,7 +71,7 @@ impl Checker {
     }
 
     /// What an array, a tuple, a string or an object with an index signature of numbers has at `index`.
-    fn expected_element(&self, ty: TypeId, index: usize) -> Option<TypeId> {
+    pub(crate) fn expected_element(&self, ty: TypeId, index: usize) -> Option<TypeId> {
         match self.types.get(ty) {
             Type::Array { element, .. } => Some(*element),
             // One of the rest is no error of its own, but of the whole literal.

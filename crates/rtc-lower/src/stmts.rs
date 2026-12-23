@@ -1,5 +1,6 @@
 //! Statements: declarations, loops, `switch`, and the jumps out of them.
 
+use rtc_analysis::model::Node;
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::ast::{
     ClassDecl, ClassExpr, Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Pat, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr,
@@ -27,13 +28,15 @@ impl FunctionCx<'_, '_> {
     }
 
     fn function_declaration(&mut self, function: &FnDecl) -> Lower<()> {
-        let symbol = self.cx.declared(&function.ident)?;
+        // An overload has no code: the function that implements it follows.
+        let Some(source) = Source::function(&function.function) else { return Ok(()) };
+        let model = self.cx.shared.model;
+        let id = model.function_at(Node::new(self.cx.file, source.span));
+        let symbol = id.and_then(|id| model.function_symbol(self.cx.file, &function.ident, id));
+        let Some(symbol) = symbol else { return self.fail(function.ident.span, "this function") };
         if !self.is_local(symbol) {
             return Ok(());
         }
-        let Some(source) = Source::function(&function.function) else {
-            return self.fail(function.ident.span, "a function with overloads");
-        };
         if self.cx.generic_function(symbol).is_some() {
             let kept = self.generic_closures(symbol, &source)?;
             return self.define(symbol, kept, function.ident.span);

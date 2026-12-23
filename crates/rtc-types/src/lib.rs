@@ -23,6 +23,7 @@ mod aliases;
 mod ambient;
 mod annex_b;
 mod arithmetic;
+mod array_lengths;
 mod assign_patterns;
 mod binder;
 mod builtins;
@@ -30,6 +31,7 @@ mod check_decl;
 mod check_expr;
 mod circular;
 mod class_check;
+mod class_overloads;
 mod classes;
 pub mod codes;
 mod comparable;
@@ -38,7 +40,9 @@ mod contexts;
 mod control_flow;
 pub mod declarations;
 mod decorators;
+mod default_cycles;
 pub mod describe;
+mod discriminants;
 mod elaborate;
 mod enum_constants;
 mod enum_merges;
@@ -71,8 +75,10 @@ mod jsx;
 mod keys;
 mod known_utilities;
 mod lang;
+mod lang_bases;
 mod lang_classes;
 mod lang_constants;
+mod lang_receivers;
 mod late;
 mod late_returns;
 mod later_parameters;
@@ -82,10 +88,13 @@ mod library_classes;
 mod links;
 mod literal_accessors;
 mod literal_freshness;
+mod literal_indexes;
 mod literal_keys;
+mod loop_types;
 mod mapped_inference;
 mod mapped_templates;
 mod mapped_types;
+mod member_merges;
 mod merging;
 mod missing_names;
 mod module_aliases;
@@ -100,8 +109,10 @@ mod optional_chains;
 mod order;
 mod overload_fit;
 mod overloads;
+mod pattern_shapes;
 mod patterns;
 mod predicates;
+mod private_names;
 mod receivers;
 mod recursive_returns;
 mod regex_class;
@@ -348,21 +359,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut known = HashMap::new();
     tables.map_types(&mut |ty| *known.entry(ty).or_insert_with(|| checker.without_this(ty)));
     let symbols = symbol_table(checker);
-    let classes = checker
-        .classes
-        .iter()
-        .map(|c| ir::ClassIr {
-            name: c.name.clone(),
-            instance: c.instance,
-            value: c.value,
-            base: c.base.map(|b| b as usize),
-            construct: c.construct.clone(),
-            statics: c.statics.clone(),
-            file: c.file,
-            decl: c.decl,
-            library: c.library.clone(),
-        })
-        .collect();
+    let classes = checker.classes.iter().map(classes::ClassInfo::described).collect();
     let types = std::mem::take(&mut checker.types);
     let instantiations = tables.take_instantiations();
     let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
