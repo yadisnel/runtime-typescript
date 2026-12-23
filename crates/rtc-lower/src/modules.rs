@@ -23,19 +23,20 @@ use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
+use crate::unset::Unset;
 use crate::{Lowered, Options, functions};
 
 /// The module of `JSON`.
 const JSON: &str = "rt:lang/json.ts";
 
-type Symbols = HashMap<(usize, Span), SymbolId>;
+pub(crate) type Symbols = HashMap<(usize, Span), SymbolId>;
 
 /// Lowers every module of the program of `analysis`.
 pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Options, symbols: &Symbols) -> Lowered {
     let program = analysis.model.program;
     let modules: Vec<&ModuleIr> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
     let functions = modules.iter().flat_map(|module| function_ids(&analysis.model, module)).collect::<HashMap<_, _>>();
-    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols)).collect();
+    let (unset, late) = without_value(program, &modules, symbols);
     let mut types = std::mem::take(&mut analysis.mono.types);
     let instances = Instances::new(&analysis, &mut types, &functions.values().copied().collect());
     let model = &analysis.model;
@@ -51,6 +52,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         functions,
         written_statics: written_members(model),
         late,
+        unset,
         instances,
         parses: program.modules.iter().any(|module| module.name == JSON),
         recursive: RefCell::new(Vec::new()),
@@ -125,7 +127,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         index: LineIndex::new(
             files.get(module.file).map_or_else(|| rtc_types::text_of(&module.name), |file| file.text),
         ),
-        captures: Captures::new(shared.model, module.file, &module.ast, shared.symbols),
+        captures: Captures::new(shared.model, module, shared.symbols, &shared.unset),
         out: rtc_ir::Module {
             name: module.name.clone(),
             files: vec![module.name.clone()],
@@ -290,6 +292,14 @@ impl FunctionCx<'_, '_> {
             },
         }
     }
+}
+
+/// The variables of `modules` declared without a value, and the bindings whose reads check that they have one.
+fn without_value(program: &Program, modules: &[&ModuleIr], symbols: &Symbols) -> (Unset, HashSet<SymbolId>) {
+    let unset: Unset = modules.iter().flat_map(|m| crate::unset::unset(program, m, symbols)).collect();
+    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols));
+    let late = late.chain(unset.keys().copied()).collect();
+    (unset, late)
 }
 
 /// The bindings of a module that something may read before their declaration runs: one that a function or another module

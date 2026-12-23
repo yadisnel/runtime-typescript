@@ -24,6 +24,7 @@ use crate::instances::{ClassKey, Instances};
 use crate::iterable_views::Views;
 use crate::places::Place;
 use crate::tuple_lists::TupleLists;
+use crate::unset::Unset;
 use crate::{Options, Unsupported, runtime};
 
 /// The result of lowering a construct.
@@ -51,6 +52,8 @@ pub(crate) struct Shared<'a> {
     pub written_statics: HashSet<String>,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
+    /// The variables declared without a value.
+    pub unset: Unset,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
     /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.

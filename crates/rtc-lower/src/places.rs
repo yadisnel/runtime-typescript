@@ -139,21 +139,36 @@ impl FunctionCx<'_, '_> {
     /// Gives a declared name its first value.
     pub fn define(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
         self.write(symbol, value, span)?;
-        if let Some(Place::Cell { cell, late: true }) = self.places.get(&symbol).copied() {
-            let (object, ready) = (self.body.get(cell), self.boolean(true));
-            self.store_field(object, CELL_READY, ready);
+        // Any write marks a variable declared without a value.
+        if self.cx.shared.unset.contains_key(&symbol) { Ok(()) } else { self.mark_ready(symbol, span) }
+    }
+
+    /// Records that a binding has a value, when a read checks it.
+    fn mark_ready(&mut self, symbol: SymbolId, span: Span) -> Lower<()> {
+        if !self.is_local(symbol) {
+            if let Some(global) = self.cx.globals_of(symbol, span)?.ready {
+                let value = self.boolean(true);
+                self.body.effect(Op::StoreGlobal { global, value });
+            }
+            return Ok(());
         }
-        if !self.is_local(symbol)
-            && let Some(global) = self.cx.globals_of(symbol, span)?.ready
-        {
-            let value = self.boolean(true);
-            self.body.effect(Op::StoreGlobal { global, value });
-        }
+        let cell = match self.places.get(&symbol).copied() {
+            Some(Place::Cell { cell, late: true }) => self.body.get(cell),
+            Some(Place::CapturedCell { field, late: true }) => self.captured(field),
+            _ => return Ok(()),
+        };
+        let ready = self.boolean(true);
+        self.store_field(cell, CELL_READY, ready);
         Ok(())
     }
 
     /// Gives a binding a value of any type it admits.
     pub fn write(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
+        self.write_value(symbol, value, span)?;
+        if self.cx.shared.unset.contains_key(&symbol) { self.mark_ready(symbol, span) } else { Ok(()) }
+    }
+
+    fn write_value(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
         let ty = self.cx.symbol_type(symbol, span)?;
         let value = self.convert(value, &ty, span)?;
         if !self.is_local(symbol) {
@@ -214,8 +229,15 @@ impl FunctionCx<'_, '_> {
             }
             Place::Captured(field) => return Ok(self.captured(field)),
             Place::Environment => return self.own_environment(span),
-            // The checker refuses a read before the declaration in the same function.
-            Place::Cell { cell, .. } => self.body.get(cell),
+            // The checker refuses a read before there is a value in the same function, except for `let x!: T`.
+            Place::Cell { cell, late } => {
+                let cell = self.body.get(cell);
+                if late && self.cx.shared.unset.get(&symbol) == Some(&true) {
+                    let ready = self.load_field(cell, CELL_READY, Type::I1);
+                    self.check_ready(ready, symbol);
+                }
+                cell
+            }
             Place::CapturedCell { field, late } => {
                 let cell = self.captured(field);
                 if late {
@@ -262,13 +284,17 @@ impl FunctionCx<'_, '_> {
     /// The variable of the next iteration of a `for`: a new cell with the same value, since the closures of the
     /// iteration that ends keep the old one.
     pub fn renew(&mut self, symbol: SymbolId, span: Span) -> Lower<()> {
-        let Some(Place::Cell { cell, .. }) = self.places.get(&symbol).copied() else { return Ok(()) };
+        let Some(Place::Cell { cell, late }) = self.places.get(&symbol).copied() else { return Ok(()) };
         let old = self.body.get(cell);
         let ty = self.cx.symbol_type(symbol, span)?;
         let value = self.load_field(old, CELL_VALUE, ty);
         let region = self.cx.region_of_cell(symbol, span)?;
         let new = self.alloc(self.ty(old), region);
         self.store_field(new, CELL_VALUE, value);
+        if late {
+            let ready = self.load_field(old, CELL_READY, Type::I1);
+            self.store_field(new, CELL_READY, ready);
+        }
         self.body.set(cell, new);
         Ok(())
     }
