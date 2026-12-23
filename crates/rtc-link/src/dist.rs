@@ -95,6 +95,13 @@ impl Dist {
         self.folder.join("build.json")
     }
 
+    /// The files that [`write`](Self::write) leaves.
+    #[must_use]
+    pub fn written(&self) -> Vec<PathBuf> {
+        let all = [self.executable(), self.debug(), self.manifest(), self.sbom()];
+        all.into_iter().filter(|path| path.is_file()).collect()
+    }
+
     /// The name of [`Dist::debug`], which the executable says to the debuggers.
     #[must_use]
     pub fn debug_name(&self) -> String {

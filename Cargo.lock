@@ -54,6 +54,7 @@ name = "rt-cli"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-blake3",
  "rt-fmt",
  "rt-json-core",
  "rt-lint",
@@ -242,6 +243,7 @@ version = "0.1.0"
 name = "rt-project"
 version = "0.1.0"
 dependencies = [
+ "rt-blake3",
  "rt-json-core",
  "rt-lint",
  "rt-names",
