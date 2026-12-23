@@ -1,6 +1,8 @@
 //! An interpreter of the IR for the tests: it runs what the lowering gives, so a program is checked by its result and
 //! not only by its text.
 
+mod bytes;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
@@ -614,6 +616,8 @@ impl Frame<'_, '_> {
                 items(*array).borrow_mut()[at(*index)] = self.get(*value);
                 Data::Unit
             }
+            Op::LoadBytes { ty, big, array, at } => self.load_bytes(ty, *big, (*array, *at)),
+            Op::StoreBytes { big, array, at, value } => self.store_bytes(*big, (*array, *at), *value),
             Op::ArrayPush { array, value, .. } => {
                 items(*array).borrow_mut().push(self.get(*value));
                 Data::Unit

@@ -1,6 +1,6 @@
 //! The part of the parser that reads instructions (009 FR-002).
 
-use crate::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, OR_NULL, Op, Overflow, Region, UnaryOp, Value};
+use crate::inst::{BIG, BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, OR_NULL, Op, Overflow, Region, UnaryOp, Value};
 use crate::parser::{Parsed, Parser};
 use crate::text::unhex;
 use crate::types::Type;
@@ -17,6 +17,9 @@ impl Parser {
             return Ok(op);
         }
         if let Some(op) = self.stored(head, suffix)? {
+            return Ok(op);
+        }
+        if let Some(op) = self.bytes_access(head, suffix)? {
             return Ok(op);
         }
         if let Some(region) = Region::from_suffix(suffix).filter(|_| head == "promise_new") {
@@ -88,6 +91,23 @@ impl Parser {
         Ok(match (head, IntCond::from_name(suffix), FloatCond::from_name(suffix)) {
             ("icmp", Some(cond), _) => Some(Op::Icmp { cond, args: self.pair()? }),
             ("fcmp", _, Some(cond)) => Some(Op::Fcmp { cond, args: self.pair()? }),
+            _ => None,
+        })
+    }
+
+    /// The accesses to the bytes of a number, with the lowest first or the highest.
+    fn bytes_access(&mut self, head: &str, suffix: &str) -> Parsed<Option<Op>> {
+        Ok(match head {
+            "load_bytes" => {
+                let ty = suffix.split_once('.').filter(|(order, _)| *order == BIG).map(|(_, ty)| ty);
+                let big = ty.is_some();
+                let ty = self.ty_named(ty.unwrap_or(suffix))?;
+                Some(Op::LoadBytes { ty, big, array: self.value()?, at: self.next_value()? })
+            }
+            "store_bytes" if suffix.is_empty() || suffix == BIG => {
+                let (array, at, value) = (self.value()?, self.next_value()?, self.next_value()?);
+                Some(Op::StoreBytes { big: suffix == BIG, array, at, value })
+            }
             _ => None,
         })
     }

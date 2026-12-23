@@ -100,6 +100,16 @@ block0:
     return
 }
 
+fn @bytes(v0: array<i8>, v1: i64, v2: i16) -> void span(m.ts:1:1) {
+block0:
+    v3 = load_bytes.f32 v0, v1
+    v4 = load_bytes.be.i64 v0, v1
+    v5 = load_bytes.i8 v0, v1
+    store_bytes v0, v1, v3
+    store_bytes.be v0, v1, v2
+    return
+}
+
 fn @calls(v0: f64, v1: str, v2: struct<2>, v3: i32) -> f64 span(m.ts:1:1) {
 block0:
     v4 = call @scale(v0) unwind block1(v1)

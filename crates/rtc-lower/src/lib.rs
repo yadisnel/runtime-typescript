@@ -78,6 +78,7 @@ mod records;
 mod recursive;
 mod runtime;
 mod shape_walk;
+mod shared_bytes;
 mod shared_values;
 mod shown;
 mod ssa;

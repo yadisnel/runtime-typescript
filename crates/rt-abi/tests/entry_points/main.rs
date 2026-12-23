@@ -15,6 +15,7 @@ mod numbers;
 #[cfg(not(miri))]
 mod regexes;
 mod settled;
+mod shared_bytes;
 mod strings;
 mod symbol_values;
 mod turns;

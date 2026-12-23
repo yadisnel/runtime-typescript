@@ -295,6 +295,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-bytes"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-engine",
+ "rt-gc",
+]
+
+[[package]]
 name = "rt-std-crypto"
 version = "0.1.0"
 dependencies = [

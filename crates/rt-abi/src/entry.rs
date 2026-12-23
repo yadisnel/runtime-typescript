@@ -32,6 +32,7 @@ use crate::regex_entry::regex_entry_points;
 pub use crate::regex_entry::{
     rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test,
 };
+use crate::shared_bytes::shared_bytes_entry_points;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_build,
@@ -573,6 +574,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
+        .chain(shared_bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())

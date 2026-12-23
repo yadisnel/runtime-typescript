@@ -16,6 +16,7 @@ fn read(path: &str) -> String {
 fn contract() -> BTreeSet<String> {
     let files = [
         "api-rt-abi.md",
+        "api-rt-abi-bytes.md",
         "api-rt-abi-decimal.md",
         "api-rt-abi-symbols.md",
         "api-rt-abi-text.md",
@@ -270,6 +271,19 @@ fn linked_symbols() -> [EntryPoint; 3] {
     linked!(rt_symbol_convert_fail, rt_symbol_known, rt_symbol_new)
 }
 
+fn linked_shared_bytes() -> [EntryPoint; 8] {
+    linked!(
+        rt_bytes_check,
+        rt_bytes_compare,
+        rt_bytes_in_text,
+        rt_bytes_index_of,
+        rt_bytes_index_of_byte,
+        rt_bytes_put_text,
+        rt_bytes_same,
+        rt_bytes_to_text
+    )
+}
+
 fn linked_decimals() -> [EntryPoint; 15] {
     linked!(
         rt_decimal_add,
@@ -296,8 +310,15 @@ fn linked_cells() -> [EntryPoint; 3] {
 
 #[test]
 fn compiled_code_links_with_each_name() {
-    let values =
-        [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math(), &linked_bytes()].concat();
+    let values = [
+        &linked_string_methods()[..],
+        &linked_dates(),
+        &linked_json(),
+        &linked_math(),
+        &linked_bytes(),
+        &linked_shared_bytes(),
+    ]
+    .concat();
     let groups = [
         &linked_functions()[..],
         &linked_failures(),

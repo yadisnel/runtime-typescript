@@ -152,6 +152,9 @@ impl FunctionCx<'_, '_> {
                 self.num_operation(name, &args, arguments.span)?
             }
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
+            _ if crate::shared_bytes::OPERATIONS.contains(&name) => {
+                self.shared_bytes_operation(name, &args, arguments.span)?
+            }
             _ => match self.over_bytes(name, &args, arguments.span)? {
                 Some(value) => value,
                 None => return self.native_function(name, &args, arguments.span),
@@ -229,6 +232,9 @@ impl FunctionCx<'_, '_> {
         if values.len() < params.len() {
             let region = self.made_region(span)?;
             values.push(self.int(Type::I8, region));
+        }
+        if crate::shared_bytes::WRITERS.contains(&function) && self.cx.program().is_core(self.cx.file) {
+            self.check_writable(values[0]);
         }
         let given = self.call_runtime(function, values);
         let value = match self.ty(given) {

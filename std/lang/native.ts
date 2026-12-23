@@ -149,6 +149,8 @@ export declare function bytesLength(bytes: Handle): number;
 // The functions of the runtime over them: `bytesCopy` is `rt_bytes_copy`.
 
 export declare function bytesResize(bytes: Handle, length: number): void;
+/** Throws when a `Bytes` of `rt:bytes` shares them. */
+export declare function bytesCheck(bytes: Handle): void;
 export declare function bytesTake(to: Handle, from: Handle): void;
 export declare function bytesCopy(
   to: Handle,

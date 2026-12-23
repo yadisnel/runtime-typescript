@@ -153,6 +153,8 @@ impl Gen {
             14 => Op::LoadField { object, field },
             15 => Op::StoreField { object, field, value, barrier },
             16 => Op::HasField { object, field },
+            17 if self.flag() => Op::LoadBytes { ty: self.ty(), big: barrier, array: object, at: value },
+            18 if self.flag() => Op::StoreBytes { big: barrier, array: object, at: self.value(), value },
             17 => Op::LoadElem { array: object, index: value },
             18 => Op::StoreElem { array: object, index: self.value(), value, barrier },
             19 => Op::ArrayPush { array: object, value, barrier },

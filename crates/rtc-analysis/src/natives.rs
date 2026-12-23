@@ -230,6 +230,8 @@ fn core_function(name: &str) -> Native {
         "weakValue" | "weakDeref" => {
             Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
         }
+        // The buffer has the bytes from then on.
+        "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
         "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),
@@ -253,7 +255,9 @@ fn reading_function(name: &str) -> Native {
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
         "bytesNew" | "bytesGetBigint" => Returned::Fresh,
-        "bytesToBase64" | "bytesToHex" => Returned::String,
+        "bytesOf" => Returned::ArgumentElement,
+        "bytesOfList" => Returned::Argument,
+        "bytesToBase64" | "bytesToHex" | "bytesToText" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
         "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass" | "textWidth"

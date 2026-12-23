@@ -181,6 +181,14 @@ impl<'a> Typing<'a> {
                 same(self.of(*value)?, self.element(*array)?, "the value")?;
                 Ok(Type::Void)
             }
+            Op::LoadBytes { ty, array, at, .. } => {
+                self.number_in_bytes(ty, [*array, *at])?;
+                Ok(ty.clone())
+            }
+            Op::StoreBytes { array, at, value, .. } => {
+                self.number_in_bytes(self.of(*value)?, [*array, *at])?;
+                Ok(Type::Void)
+            }
             Op::ArrayPush { array, value, .. } => {
                 same(self.of(*value)?, self.element(*array)?, "the value")?;
                 Ok(Type::Void)
@@ -241,6 +249,15 @@ impl<'a> Typing<'a> {
             Type::Array(element) => Ok(element),
             other => Err(format!("{array} is {other}, not an array")),
         }
+    }
+
+    /// Checks an access to the bytes of a number of type `ty` in an array of bytes.
+    fn number_in_bytes(&self, ty: &Type, [array, at]: [Value; 2]) -> Typed<()> {
+        same(self.element(array)?, &Type::I8, "the element")?;
+        same(self.of(at)?, &Type::I64, "the place")?;
+        ensure(ty.is_float() || ty.int_bits().is_some_and(|bits| bits > 1), || {
+            format!("{ty} has no bytes to read or write")
+        })
     }
 
     fn global(&self, global: u32) -> Typed<&'a Type> {
