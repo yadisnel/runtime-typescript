@@ -16,7 +16,7 @@ use crate::links::Links;
 const ROUNDS_OF_ALIASES: usize = 4;
 
 /// The symbols that the modules of a cycle declare at their top level.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct CycleSymbols {
     /// Each by its file, its name, where it is declared, and its turn among those of the file without a name.
     known: HashMap<(usize, String, BytePos, usize), usize>,

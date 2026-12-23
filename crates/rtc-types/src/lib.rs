@@ -154,6 +154,7 @@ mod using;
 mod utility_types;
 mod variance;
 mod waiting_places;
+mod waiting_reader;
 mod weak_types;
 
 /// One module of the program: its name, as imports name it, and its text.
@@ -329,7 +330,7 @@ fn check_with_links(
         modules.truncate(files.len() - 1);
     }
     let mut program = typed_ir(&mut checker, modules);
-    let mut diagnostics = checker.diagnostics;
+    let mut diagnostics = std::mem::take(&mut checker.diagnostics);
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
     // as the official compiler does; the order of the errors at one place stays that of the checks.
@@ -345,9 +346,15 @@ fn check_with_links(
     let strict = strict_rules::check(&program, &texts, &diagnostics);
     diagnostics.extend(strict);
     diagnostics.retain(|d| d.file < written);
+    close(&mut program, checker);
+    Checked { diagnostics, program }
+}
+
+/// Leaves `program` as the passes after `checker` read it.
+fn close(program: &mut ir::Program, checker: binder::Checker) {
     let modules = program.take_modules();
     program.set_modules(modules);
-    Checked { diagnostics, program }
+    program.types.reader = waiting_reader::Reader::of(checker);
 }
 
 /// The typed IR of a checked program: the checker's symbols, types and tables, with the modules that parsed.
