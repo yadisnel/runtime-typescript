@@ -12,6 +12,8 @@ mod number;
 mod options;
 #[path = "intl/plural.rs"]
 mod plural;
+#[path = "intl/service.rs"]
+mod service;
 #[path = "intl/tags.rs"]
 mod tags;
 #[path = "intl/words.rs"]

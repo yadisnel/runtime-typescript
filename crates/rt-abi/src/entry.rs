@@ -22,6 +22,7 @@ use crate::date_entry::date_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::hash_entry::hash_entry_points;
+use crate::intl_entry::intl_entry_points;
 use crate::json_entry::json_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
@@ -538,6 +539,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(number_entry_points())
         .chain(math_entry_points())
         .chain(date_entry_points())
+        .chain(intl_entry_points())
         .chain(json_entry_points())
         .chain(unicode_entry_points())
         .chain(text_entry_points())

@@ -226,8 +226,8 @@ fn core_function(name: &str) -> Native {
 fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        "dateOffset" | "dateParse" => Returned::Scalar,
-        "dateZoneName" => Returned::String,
+        "dateOffset" | "dateParse" | "intlCompare" => Returned::Scalar,
+        "dateZoneName" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => Returned::String,
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,

@@ -13,6 +13,7 @@ use std::fmt;
 pub use self::collator::{collation, collation_names, collator_options};
 pub use self::date::{Purpose, date_format, date_options, date_resolved};
 pub use self::locale::{Locales, available, numbering_systems};
+pub(super) use self::number::UNITS;
 pub use self::number::{number_format, number_options};
 pub use self::words::{
     Names, PluralRules, display_names, list_format, list_options, name_options, plural_options, plural_rules,

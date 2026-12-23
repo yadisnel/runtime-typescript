@@ -59,7 +59,7 @@ const USUAL_FRACTION: u16 = 3;
 const USUAL_CURRENCY_DIGITS: u16 = 2;
 
 /// The units that ECMA-402 takes, alone or in pairs with `-per-`.
-pub(super) const UNITS: [&str; 45] = [
+pub(in crate::intl) const UNITS: [&str; 45] = [
     "acre",
     "bit",
     "byte",

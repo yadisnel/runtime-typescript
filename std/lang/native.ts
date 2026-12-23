@@ -136,6 +136,20 @@ export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
 
+// The functions of the runtime over the data of the locales: `intlAsk` is `rt_intl_ask`. A kind is the number of a
+// constructor of `Intl`, and `resolved` what `intlResolve` gave for it.
+
+/** What a formatter answers to a question (`intl.ts`). */
+export declare function intlAsk(kind: number, resolved: string, question: string): string;
+/** The order of two texts: -1, 0 or 1. */
+export declare function intlCompare(resolved: string, a: string, b: string): number;
+export declare function intlDate(kind: number, resolved: string, time: number): string;
+export declare function intlNumber(resolved: string, value: number): string;
+/** The options of a formatter, completed. A space ends each tag of `locales`. */
+export declare function intlResolve(kind: number, locales: string, options: string): string;
+/** The canonical tags (0), those with texts (1) or the values that an option takes (2), each with a space at its end. */
+export declare function intlValues(about: number, texts: string, options: string): string;
+
 // The functions of the runtime over JSON: `jsonParse` is `rt_json_parse`. They add what they make to `made`.
 
 /** The element that `list`, an array or a tuple, has now at `index`: `undefined` past its end. */
