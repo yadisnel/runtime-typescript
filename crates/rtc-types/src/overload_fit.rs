@@ -1,9 +1,11 @@
 //! The overloads of a function against its implementation (TS2394).
 
-use rtc_swc::ast::{ClassMember, Function};
-use rtc_swc::common::{Span, Spanned};
+use rtc_swc::ast::{ClassMember, Constructor, Function};
+use rtc_swc::common::Span;
 
 use crate::binder::Checker;
+use crate::class_overloads::WrittenMethod;
+use crate::classes::Members;
 use crate::intern::{Signature, TypeId, well_known};
 
 impl Checker {
@@ -28,6 +30,7 @@ impl Checker {
     pub(crate) fn check_method_overloads_fit(&mut self, body: &[ClassMember]) {
         let method = |member: &ClassMember| match member {
             ClassMember::Method(method) => self.class_key_name(&method.key).map(|name| (name, method.is_static)),
+            ClassMember::PrivateMethod(method) => Some((format!("#{}", method.key.name), method.is_static)),
             _ => None,
         };
         let names: Vec<Option<(String, bool)>> = body.iter().map(method).collect();
@@ -35,15 +38,35 @@ impl Checker {
         for run in names.chunk_by(|a, b| a.is_some() && a == b) {
             let members = &body[start..start + run.len()];
             start += run.len();
-            let declared: Vec<(&Function, Span)> = members
-                .iter()
-                .filter_map(|member| match member {
-                    ClassMember::Method(method) => Some((&*method.function, method.key.span())),
-                    _ => None,
-                })
-                .collect();
+            let written = members.iter().filter_map(WrittenMethod::of);
+            let declared: Vec<(&Function, Span)> = written.map(|method| (method.function, method.at)).collect();
             self.check_overloads_fit(&declared);
         }
+        self.check_constructors_fit(body);
+    }
+
+    /// [`Self::check_overloads_fit`] for the constructors of a class.
+    fn check_constructors_fit(&mut self, body: &[ClassMember]) {
+        let constructors = body.iter().filter_map(|member| match member {
+            ClassMember::Constructor(constructor) => Some(constructor),
+            _ => None,
+        });
+        let (written, overloads): (Vec<_>, Vec<_>) = constructors.partition(|constructor| constructor.body.is_some());
+        let Some(implementation) = written.first().map(|written| self.constructor_signature(written)) else { return };
+        for overload in overloads {
+            let asked = self.constructor_signature(overload);
+            if !self.implements(&implementation, &asked) {
+                self.report_unfit_overload(overload.span);
+                return;
+            }
+        }
+    }
+
+    fn constructor_signature(&mut self, constructor: &Constructor) -> Signature {
+        let mut members = Members::default();
+        self.constructor_member(0, constructor, &mut members);
+        let params = members.construct.or_else(|| members.overloads.pop()).unwrap_or_default();
+        Signature::new(params, well_known::VOID)
     }
 
     fn report_unfit_overload(&mut self, at: Span) {

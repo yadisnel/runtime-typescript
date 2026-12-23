@@ -13,6 +13,7 @@ use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
 use crate::integers::is_number;
+use crate::primitives::Hint;
 use crate::ssa::index;
 
 /// The radix numbers are written in.
@@ -33,6 +34,11 @@ impl FunctionCx<'_, '_> {
 
     /// The text of `value`, of one of the types `types` when it is an object. A string made for it goes in `region`.
     pub fn text_of(&mut self, value: Value, types: &[TypeId], region: i64, span: Span) -> Lower<Value> {
+        self.text_by(value, (types, Hint::Text), region, span)
+    }
+
+    /// The same for a use that asks an object for the primitive of `hint`.
+    pub fn text_by(&mut self, value: Value, (types, hint): (&[TypeId], Hint), region: i64, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::Str => Ok(value),
             Type::F32 => {
@@ -63,22 +69,16 @@ impl FunctionCx<'_, '_> {
             Type::Null => Ok(self.string("null")),
             Type::Undefined => Ok(self.string("undefined")),
             Type::Union(_) => {
-                self.per_member(value, &Type::Str, |f, inner, _| f.text_of(inner, types, region, span).map(Some))
+                let each = |f: &mut Self, inner, _: &Type| f.text_by(inner, (types, hint), region, span).map(Some);
+                self.per_member(value, &Type::Str, each)
             }
             Type::Array(element) => self.text_of_array(value, &element, (types, region), span),
             Type::Closure(_) => Ok(self.string(FUNCTION_TEXT)),
             Type::Struct(shape) if self.is_tuple(shape) => self.text_of_tuple(value, shape, (types, region), span),
             Type::Struct(_) | Type::Ptr => {
-                let value = self.never_a_list(value, "the text of an `Iterable` that may be a list", span);
-                if self.may_be_list(value, types) {
-                    return self.as_list_or(
-                        value,
-                        (&Type::Str, span),
-                        |f, list| f.text_of_list(list, region, span),
-                        |f| f.text_of_object(value, types, span),
-                    );
-                }
-                self.text_of_object(value, types, span)
+                self.with_primitive(value, (types, hint), (&Type::Str, span), &|f, value| {
+                    f.text_of(value, &[], region, span)
+                })
             }
             ty => self.fail(span, format!("the text of a value of type {ty}")),
         }
@@ -190,12 +190,6 @@ impl FunctionCx<'_, '_> {
 
     /// The text of an object: what its `toString` gives, and `"[object Object]"` for one without it.
     pub fn text_of_object(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
-        // They come before `toString`, the second only in a sum, which reads neither from a plain object.
-        for name in ["[Symbol.toPrimitive]", "valueOf"] {
-            if !self.holders(object, types, Member::method(name)).classes.is_empty() {
-                return self.fail(span, format!("the text of an object with `{name}`"));
-            }
-        }
         let member = Member::method("toString");
         let holders = self.holders(object, types, member);
         self.by_class(

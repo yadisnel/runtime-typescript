@@ -83,6 +83,10 @@ Acceptance scenarios:
   slots in declaration order; `super` calls are direct.
 - **FR-010**: Destructuring, spread, rest, default parameters, optional chaining, `??`, logical assignment, template
   literals and tagged templates lower to simple operations; tagged templates pass a frozen strings array created once.
+  An object where a primitive is asked for gives what its `[Symbol.toPrimitive]` returns for `"string"` in a template,
+  `"number"` in an order or an arithmetic operator and `"default"` in a sum; without that member, its `toString` in a
+  template and in the sum of a `Date`, and its `valueOf` in any other place, or its `toString` when `valueOf` returns
+  an object.
 - **FR-011**: `try`, `catch`, `finally` and `using` lower to landing pads and cleanup blocks (005).
 - **FR-012**: Every loop back edge gets a preemption point, and so does the entry of every function that can be called
   again before it returns, where a call of a closure or of a method counts as a call of any function they can name. A
@@ -102,6 +106,10 @@ Acceptance scenarios:
 - **FR-017**: The island JavaScript emitter (043) reads the same IR for client functions; operations with no JavaScript
   equivalent (native integers) carry their JavaScript lowering in the IR (`i64` as `number` within ±2^53 checked, or
   `bigint` when a value can exceed it).
+- **FR-018**: A function, a method or a constructor with overloads lowers to two functions: the implementation, with its
+  own signature, and the one its name stands for, whose signature answers for all of its overloads. The second one
+  converts the arguments and the result. What the implementation returns is checked against the overload that the
+  checker chose for the call, and a value of another type throws `ERR_BAD_CAST` (JD-050).
 
 ### Success criteria
 

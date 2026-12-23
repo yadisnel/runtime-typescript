@@ -16,7 +16,7 @@ use crate::exprs::bare;
 
 /// The methods every function has.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Method {
+pub(crate) enum Method {
     Call,
     Apply,
     Bind,
@@ -24,7 +24,7 @@ enum Method {
 
 impl Method {
     /// The one `member` names.
-    fn of(member: &MemberExpr) -> Option<Self> {
+    pub fn of(member: &MemberExpr) -> Option<Self> {
         match written_name(&member.prop)?.as_str() {
             "call" => Some(Self::Call),
             "apply" => Some(Self::Apply),

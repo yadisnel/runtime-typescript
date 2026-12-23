@@ -246,7 +246,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         Ok(out)
     }
 
-    fn is_date(&self, key: ClassKey) -> bool {
+    pub fn is_date(&self, key: ClassKey) -> bool {
         let class = &self.cx.program().classes[self.cx.instance(key).class];
         let module = self.cx.program().modules.iter().find(|module| module.file == class.file);
         class.name == DATE.1 && module.is_some_and(|module| module.name == DATE.0)

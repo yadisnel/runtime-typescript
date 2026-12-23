@@ -335,16 +335,13 @@ impl Checker {
             // The overloads of a default function and its implementation declare one name.
             DefaultDecl::Fn(function) => {
                 if let Some(ident) = &function.ident
-                    && self.lookup_local(&ident.sym).is_none()
+                    && self.lookup_local(&ident.sym).is_none_or(|i| self.symbols[i].kind == SymbolKind::Function)
                 {
-                    let ty = self.declared_signature(&function.function);
-                    let index = self.declare(&ident.sym, ty, SymbolKind::Function, ident.span);
-                    let named = rtc_swc::ast::FnDecl {
+                    self.hoist_function(&rtc_swc::ast::FnDecl {
                         ident: ident.clone(),
                         declare: false,
                         function: function.function.clone(),
-                    };
-                    self.record_late_function(index, &named);
+                    });
                 }
             }
             DefaultDecl::TsInterfaceDecl(_) => {}
@@ -455,7 +452,7 @@ impl Checker {
             ModuleDecl::ExportNamed(rtc_swc::ast::NamedExport {
                 src: Some(src), specifiers, type_only, with, ..
             }) => {
-                self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
+                self.check_import_attributes(*type_only, with.as_deref(), src.span);
                 let Some(target) = self.resolve_source(src) else { return };
                 for specifier in specifiers {
                     match specifier {
@@ -470,7 +467,7 @@ impl Checker {
                 }
             }
             ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, span }) => {
-                self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
+                self.check_import_attributes(*type_only, with.as_deref(), src.span);
                 if let Some(target) = self.resolve_source(src) {
                     self.check_star_source(target, src);
                     self.check_star_conflicts(earlier, target, *span);
@@ -596,7 +593,8 @@ impl Checker {
     /// the implementation's excluded.
     fn hoist_function(&mut self, function: &rtc_swc::ast::FnDecl) {
         let name: &str = &function.ident.sym;
-        let previous = self.lookup_local(name).filter(|i| self.symbols[*i].kind == SymbolKind::Function);
+        let is_function = |c: &Self, i: usize| c.symbols[i].kind == SymbolKind::Function && !c.is_enum(i);
+        let previous = self.lookup_local(name).filter(|i| is_function(self, *i));
         let Some(index) = previous else {
             let ty = self.declared_signature(&function.function);
             let index = self.declare(name, ty, SymbolKind::Function, function.ident.span);
@@ -615,14 +613,7 @@ impl Checker {
         if function.body.is_some() {
             return;
         }
-        let mut calls = match self.types.get(self.symbols[index].ty) {
-            Type::Object { calls, .. } => calls.clone(),
-            _ => Vec::new(),
-        };
-        if let Type::Object { calls: own, .. } = self.types.get(ty) {
-            calls.extend(own.iter().cloned());
-        }
-        self.symbols[index].ty = self.types.intern(Type::Object { properties: Vec::new(), calls });
+        self.symbols[index].ty = self.types.with_calls_of(self.symbols[index].ty, ty);
     }
 
     /// TS2391 for a function declaration without a body that the next statement does not continue with a
@@ -663,7 +654,11 @@ impl Checker {
     pub(crate) fn first_call(&mut self, function: &Function) -> Signature {
         let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
-            let params = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
+            let params = function.params.iter().map(|param| {
+                let taken = c.parameter(&param.pat, None);
+                c.shaped_parameter(&param.pat, taken)
+            });
+            let params = params.collect();
             let params = crate::patterns::settle_defaults(&mut c.types, params);
             let ret = match &function.return_type {
                 Some(t) => c.resolve(&t.type_ann),
@@ -790,8 +785,15 @@ impl Checker {
                 self.symbols[index].reached = true;
                 self.mark_assigned(index);
             } else {
-                // A pattern binds each of its names from the element (TS2451 for a name it repeats).
-                self.bind_pattern(&declarator.name, element, Binding::New(kind));
+                // A pattern binds each of its names from the element (TS2451 for a name it repeats), and none is reached
+                // before its place.
+                let mut names = Vec::new();
+                crate::patterns::pattern_names(&declarator.name, &mut names);
+                for (name, span) in names {
+                    let index = self.declare(&name, well_known::ERROR, kind, span);
+                    self.mark_assigned(index);
+                }
+                self.bind_pattern(&declarator.name, element, Binding::Hoisted);
             }
         }
     }
@@ -818,6 +820,9 @@ impl Checker {
         let ty = self.check_expr(source, None);
         self.pop_scope();
         self.report_own_reads(declared);
+        for declarator in &var.decls {
+            self.check_default_cycles(&[&declarator.name], false);
+        }
         ty
     }
 
@@ -846,10 +851,7 @@ impl Checker {
         self.declared.initializing.retain(|index| names.iter().all(|(own, ..)| own != index));
         for (index, name, span) in names {
             if self.declared.early_reads.contains(&index) {
-                let message = format!(
-                    "'{name}' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer."
-                );
-                self.report_numbered(codes::IMPLICIT_ANY, 7022, span, message);
+                self.report_own_type(&name, span);
             }
         }
     }
@@ -971,9 +973,12 @@ impl Checker {
         let ty = self.check_function_value(f, None, false);
         let ids = self.type_param_list(f.type_params.as_deref());
         let ty = self.generic_signature(ty, ids);
-        if let Some(index) = self.lookup(&function.ident.sym)
-            && !self.overloaded.contains(&index)
-        {
+        let Some(index) = self.lookup(&function.ident.sym) else { return };
+        if self.overloaded.contains(&index) {
+            if f.body.is_some() {
+                self.ir.implementation(self.file, f.span, ty);
+            }
+        } else {
             let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
             self.symbols[index].ty = self.with_expandos(index, ty);
             self.check_function_cycle(index, &function.ident, crate::late_returns::block(f.body.as_ref()));
@@ -1008,6 +1013,7 @@ impl Checker {
                 self.ambient = ambient || class.declare;
                 self.rebuild_derived(&Hoisted::Decl(decl), id);
                 self.check_class(id, &class.class, class.ident.span);
+                self.check_class_redeclared(id, &class.class);
                 self.ambient = ambient;
                 self.rebuild_inferred(&Hoisted::Decl(decl), id, &class.class);
             }
@@ -1041,7 +1047,19 @@ impl Checker {
                     Some(crate::modules::Export::Local { value: Some(symbol), .. }) => Some(symbol),
                     _ => None,
                 };
-                if let Some(symbol) = named.or(unnamed) {
+                let Some(symbol) = named.or(unnamed) else { return };
+                let is_overload = f.body.is_none();
+                if self.overloaded.contains(&symbol) && !is_overload {
+                    let ids = self.type_param_list(f.type_params.as_deref());
+                    let ty = self.generic_signature(ty, ids);
+                    self.ir.implementation(self.file, f.span, ty);
+                } else if self.overloaded.contains(&symbol) {
+                    self.add_overload(symbol, f);
+                } else if is_overload && !self.ambient {
+                    // The first signature of a function without a name.
+                    self.symbols[symbol].ty = self.declared_signature(f);
+                    self.overloaded.insert(symbol);
+                } else {
                     self.symbols[symbol].ty = self.with_expandos(symbol, ty);
                 }
             }
@@ -1168,7 +1186,12 @@ impl Checker {
             let names = self.untyped_names(&declarator.name, declarator.init.as_deref());
             let Pat::Ident(binding) = &declarator.name else {
                 self.check_var_pattern(var.kind, declarator);
-                self.report_own_reads(names);
+                // A name its own initializer reads has no type; one a default reads, only when that leads back to it.
+                let read = declarator.init.as_deref().map(crate::default_cycles::read_for_type).unwrap_or_default();
+                let in_defaults = crate::default_cycles::read_by_defaults(&declarator.name);
+                let is_own = |(_, name, _): &(usize, String, Span)| read.contains(name) || !in_defaults.contains(name);
+                self.report_own_reads(names.into_iter().filter(is_own).collect());
+                self.check_default_cycles(&[&declarator.name], true);
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
@@ -1268,6 +1291,7 @@ impl Checker {
     /// type `number`, not `number | undefined`.
     pub(crate) fn destructured_init(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
         let ty = self.pattern_literal(pattern, init);
+        let ty = if matches!(pattern, Pat::Object(_)) { self.read_literals(init, ty) } else { ty };
         self.opened_by_pattern(pattern, init, ty)
     }
 
@@ -1597,6 +1621,8 @@ impl Checker {
     /// Declares the parameters of a function in its scope and returns them for its signature.
     pub(crate) fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
         let mut signature_params = Vec::new();
+        let has_value = params.iter().any(|param| matches!(param, Pat::Assign(_)));
+        self.check_default_cycles(params, has_value);
         self.open_parameters(params);
         for (i, pat) in params.iter().enumerate() {
             let context = contextual.and_then(|c| self.context_param(c, i));
@@ -1638,7 +1664,7 @@ impl Checker {
             if let Pat::Object(pattern) = pat {
                 self.record_destructured_group(pattern, param.ty);
             }
-            signature_params.push(param);
+            signature_params.push(if contextual.is_none() { self.shaped_parameter(pat, param) } else { param });
             self.next_parameter();
         }
         self.close_parameters();
@@ -1739,7 +1765,7 @@ fn body_start(body: Option<Body<'_>>) -> rtc_swc::common::BytePos {
 }
 
 /// Whether a parameter's pattern has its own annotation.
-fn annotated(pat: &Pat) -> bool {
+pub(crate) fn annotated(pat: &Pat) -> bool {
     match pat {
         Pat::Assign(assign) => annotated(&assign.left),
         Pat::Ident(binding) => binding.type_ann.is_some(),

@@ -36,6 +36,33 @@ regular expression literals also reads these templates. It says which groups tak
 - `rt check` took a getter or a method of a class as a field that `{name}` of `format` can read. The program threw
   `ERR_FORMAT`.
 
+## 23-12-2026: classes that extend the library, the primitive of an object and `new Array` (019, 009)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None |
+| Tests | `library-bases`, `private-names`, `primitives`, `union-arrays` and `array-new` in `crates/rtc-tests/std/`, whose expected output is the one of Node; `each_private_name_is_met_inside_its_class` in `crates/rtc-syntax/tests/walk_mut.rs` |
+| Not checked | Linux, x86-64 and coverage |
+
+### Defects found and fixed in the cycle
+
+- A class that extends `Map`, `Set`, `Date` or `Iterator` did not compile. One that extends `Array` or `Promise` still
+  does not.
+- A private member `#x` of a class and another `#x` of a class that extends it were one member: the second took the
+  place of the first, and the checker refused an object of the derived class where one of the base is asked for.
+- An object with `valueOf` or `[Symbol.toPrimitive]` did not compile in a template or a sum, nor did any object in an
+  order, under a unary operator or in `Number(object)`. A `Date` in a template was one of them.
+- `super.get(key)` in a class that extends `Map` called no function, because the call left out the type of `key`.
+- `new Set(values)` in a class that overrides `add` did not call it.
+- A member called on a value of the type `number[] | string[]` did not compile, although TypeScript takes it.
+- The contract of 003 gives `new Array<T>(n).fill(v)` as the way to write an array of `n` values, and the rule
+  `strict::array-holes` refused it. `new Array(a, b)` did not compile either.
+- `strict::array-holes` missed a length that is a value of an enum, of a union with a number, of a type parameter or
+  the only one of a spread array. A test expected `new Array(...sizes)` to pass, but it makes holes
+  when `sizes` has only one number.
+- After the merge of the overloads, `new Day(5)` threw `ERR_BAD_CAST` when `Day` extends `Date` without a constructor:
+  the class kept the overloads of the declaration of the library.
+
 ## 23-12-2026: `Date`, `JSON` and the iterables of `Promise` (019)
 
 | Item | Result |

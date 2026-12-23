@@ -1,6 +1,7 @@
 //! `value as T` and `<T>value`: nothing runs when every value of the type before fits in `T`; a cast to a subclass or
 //! to some members of a union asks the value and throws `ERR_BAD_CAST` when it is of none of them (003).
 
+use rtc_ir::inst::BinaryOp;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::{Span, Spanned};
@@ -63,16 +64,27 @@ impl FunctionCx<'_, '_> {
     pub fn cast_expr(&mut self, expr: &Expr, inner: &Expr) -> Lower<Value> {
         let value = self.expr(inner)?;
         let (from, to) = (self.checked(inner)?, self.checked(expr)?);
-        if let Some(parts) = self.cx.cast_parts(from, to) {
-            let is_one = self.is_one_of(value, &parts, expr.span())?;
-            let (wrong, next) = (self.body.block(), self.body.block());
-            self.body.branch(is_one, next, wrong);
-            self.body.go_to(wrong);
-            self.fail_cast(to, &Type::Undefined);
-            self.body.go_to(next);
+        self.as_type(value, (from, to), expr.span())
+    }
+
+    /// Throws when `value`, of the checker's type `from`, is no `to`.
+    pub fn only_if_is(&mut self, value: Value, (from, to): (TypeId, TypeId), span: Span) -> Lower<()> {
+        let Some(parts) = self.cx.cast_parts(from, to) else { return Ok(()) };
+        let is_one = self.is_one_of(value, &parts, span)?;
+        let (wrong, next) = (self.body.block(), self.body.block());
+        self.body.branch(is_one, next, wrong);
+        self.body.go_to(wrong);
+        self.fail_cast(to, &Type::Undefined);
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    /// Whether `value`, of the checker's type `from`, is a `to`.
+    pub fn is_a(&mut self, value: Value, (from, to): (TypeId, TypeId), span: Span) -> Lower<Value> {
+        match self.cx.cast_parts(from, to) {
+            Some(parts) => self.is_one_of(value, &parts, span),
+            None => Ok(self.boolean(true)),
         }
-        let target = self.type_at(expr)?;
-        self.convert(value, &target, expr.span())
     }
 
     /// Throws the `ERR_BAD_CAST` of a value that is no `ty`, where a `result` is asked for.
@@ -170,8 +182,19 @@ impl FunctionCx<'_, '_> {
         let kind = self.ty(value);
         let (join, out) = self.join(Type::I1);
         for (part, ty) in wanted {
+            if let Some(is_one) = self.is_list_of(value, &kind, ty) {
+                let (yes, next) = (self.body.block(), self.body.block());
+                self.body.branch(is_one, yes, next);
+                self.body.go_to(yes);
+                let found = self.boolean(true);
+                self.body.jump_with(join, found);
+                self.body.go_to(next);
+                continue;
+            }
+            // Nothing in a function or a promise says what it gives: whoever asks for it checks that.
+            let is_told_later = matches!(kind, Type::Closure(_) | Type::Promise(_)) && self.cx.fits(&kind, ty);
             let is_view = self.cx.is_view(&kind) || self.cx.members(ty).iter().any(|member| self.cx.is_view(member));
-            if !(self.cx.members(ty).contains(&kind) || is_view && self.cx.fits(&kind, ty)) {
+            if !(self.cx.members(ty).contains(&kind) || is_told_later || is_view && self.cx.fits(&kind, ty)) {
                 continue;
             }
             let (yes, next) = (self.body.block(), self.body.block());
@@ -186,6 +209,24 @@ impl FunctionCx<'_, '_> {
         self.body.jump_with(join, none);
         self.body.go_to(join);
         Ok(out)
+    }
+
+    /// Whether the array `value`, of type `kind`, was made as one of the arrays of `ty`; none when `ty` takes it as it is.
+    fn is_list_of(&mut self, value: Value, kind: &Type, ty: &Type) -> Option<Value> {
+        let members = self.cx.members(ty);
+        let has_lists = members.iter().any(|ty| matches!(ty, Type::Array(_)));
+        if !has_lists || !matches!(kind, Type::Array(_)) || members.contains(kind) || self.cx.fits(kind, ty) {
+            return None;
+        }
+        let object = self.cast(value, &Type::Ptr);
+        let mut out = None;
+        for member in &members {
+            let Type::Array(element) = member else { continue };
+            let element = self.cx.identity(element);
+            let is_one = self.body.emit(Op::ArrayOf { object, element }, Type::I1);
+            out = Some(out.map_or(is_one, |before| self.binary(BinaryOp::Bor, before, is_one, Type::I1)));
+        }
+        out
     }
 
     /// Whether `value`, which is held as the values of `ty` are, is one of them.

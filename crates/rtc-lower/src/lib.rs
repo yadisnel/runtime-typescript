@@ -60,8 +60,10 @@ mod modules;
 mod objects;
 mod operators;
 mod overflow;
+mod overloads;
 mod places;
 pub mod preempt;
+mod primitives;
 mod promise_reads;
 mod promises;
 mod recursive;
@@ -79,6 +81,7 @@ mod text;
 mod text_format;
 mod types;
 mod union_places;
+mod union_receivers;
 
 /// What the build asks of the lowering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

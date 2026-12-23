@@ -1,6 +1,6 @@
 //! Arrays shown as others (009 FR-001): a `number[]` goes where a `(string | number)[]` is asked for and is still the same
 //! array, whose elements stay as they were made. `array_reads` makes the reads and the writes of such a type go through the
-//! functions that this module adds. A value the array has no room for throws `ERR_BAD_CAST` (JD-043).
+//! functions that this module adds. A value the array has no room for throws `ERR_BAD_CAST` (JD-035).
 
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::common::Span;
@@ -80,7 +80,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The same for a value that is held in one way.
-    fn member_back(&mut self, value: Value, kept: &Type, span: Span) -> Lower<Value> {
+    pub fn member_back(&mut self, value: Value, kept: &Type, span: Span) -> Lower<Value> {
         let from = self.ty(value);
         let members = self.cx.members(kept);
         if members.contains(&from) {

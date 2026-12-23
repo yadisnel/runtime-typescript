@@ -3,12 +3,12 @@
 
 use rtc_analysis::called::{called_params, method_arguments};
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, MethodInfo, key_name};
-use rtc_analysis::mono::{extended, given, outer};
+use rtc_analysis::mono::{extended, given, given_each, outer};
 use rtc_analysis::subst::Env;
 use rtc_ir::{Shape, Signature, Slot, Type, Vtable};
 use rtc_swc::ast::{Class, Expr};
 use rtc_swc::common::Span;
-use rtc_types::intern::{Property, TypeId};
+use rtc_types::intern::{Parameter, Property, Signature as Checked, TypeId, well_known};
 
 use crate::context::{Lower, ModuleCx};
 use crate::instances::{ClassInstance, ClassKey};
@@ -55,6 +55,8 @@ pub(crate) struct Callable {
     pub rest: bool,
     /// Whether its code runs: nothing calls it otherwise.
     pub is_live: bool,
+    /// Its signature in the program, the one that answers for all when it has overloads; none for an accessor.
+    pub call: Option<Checked>,
 }
 
 impl Callable {
@@ -139,6 +141,11 @@ impl<'a> ModuleCx<'a> {
         given(self.shared.model, &mut self.shared.types.borrow_mut(), (self.file, span), &self.env)
     }
 
+    /// The type arguments of each function that the call at `span` may call.
+    pub fn given_each(&self, span: Span) -> Vec<Vec<TypeId>> {
+        given_each(self.shared.model, &mut self.shared.types.borrow_mut(), (self.file, span), &self.env)
+    }
+
     /// The types of the parameters of the member that `callee` names, when the call gives no type arguments.
     pub fn called_params(&self, callee: &Expr) -> Vec<TypeId> {
         let types = &mut self.shared.types.borrow_mut();
@@ -170,9 +177,12 @@ impl<'a> ModuleCx<'a> {
         let Some(property) = property else { return self.fail(span, format!("the member `{}`", member.name)) };
         let function = self.own_member(class, member, is_static).and_then(|method| method.function);
         let names = function.map_or(&[][..], |id| self.shared.model.functions[id].type_params.as_slice());
-        let own = function.map(|id| method_arguments(self.shared.model, id, member.args, member.called));
+        let shared = self.shared;
+        let arguments =
+            |id| method_arguments(shared.model, &mut shared.types.borrow_mut(), id, member.args, member.called);
+        let own = function.map(arguments);
         let env = extended(env.clone(), names, &own.unwrap_or_default());
-        let ty = self.instantiated(property.ty, &env);
+        let ty = self.instantiated(property.ty, &env, names.len());
         let (signature, types, rest) = match member.kind {
             FunctionKind::Getter => {
                 (Signature { params: Vec::new(), ret: self.value_type(ty, span)? }, Vec::new(), false)
@@ -185,18 +195,25 @@ impl<'a> ModuleCx<'a> {
         let name = function.and_then(|id| self.shared.instances.name_of(id, &env));
         let is_live = name.is_some();
         let name = name.unwrap_or_default().to_owned();
-        Ok(Callable { name, signature, types, rest, is_live })
+        let call = if member.kind == FunctionKind::Method { self.call_of(ty) } else { None };
+        Ok(Callable { name, signature, types, rest, is_live, call })
+    }
+
+    /// The signature `construct` of a class with the type arguments `env`, as the one of a function that gives nothing.
+    pub fn constructing(&self, construct: &Checked, env: &Env) -> Checked {
+        let of_class = |param: &Parameter| Parameter { ty: self.concrete_in(param.ty, env), ..param.clone() };
+        let params: Vec<_> = construct.params.iter().map(of_class).collect();
+        Checked::new(self.taken(&params), well_known::VOID)
     }
 
     /// The function that gives its fields to a new object of the class `key`.
     pub fn constructor(&mut self, key: ClassKey, span: Span) -> Lower<Callable> {
         let ClassInstance { class, env, .. } = self.instance(key);
         let function: Option<FunctionId> = self.shared.model.classes[*class].as_ref().map(|info| info.constructor);
-        let mut construct = self.program().classes[*class].construct.clone();
-        construct.type_params.clear();
-        construct.params.iter_mut().for_each(|p| p.ty = self.concrete_in(p.ty, env));
-        construct.params = self.taken(&construct.params);
-        construct.ret = rtc_types::intern::well_known::VOID;
+        let declared = &self.program().classes[*class];
+        let overloads: Vec<_> = declared.overloads.iter().map(|call| self.constructing(call, env)).collect();
+        let construct =
+            if overloads.is_empty() { self.constructing(&declared.construct, env) } else { self.joined(&overloads) };
         let mut signature = self.signature(&construct, span)?;
         if self.is_local_class(*class) {
             signature.params.insert(0, Type::Ptr);
@@ -207,7 +224,7 @@ impl<'a> ModuleCx<'a> {
         let name = function.and_then(|id| self.shared.instances.name_of(id, env));
         let is_live = name.is_some();
         let name = name.unwrap_or_default().to_owned();
-        Ok(self.outside(*class, Callable { name, signature, types, rest, is_live }))
+        Ok(self.outside(*class, Callable { name, signature, types, rest, is_live, call: Some(construct) }))
     }
 
     /// The struct of the objects of the class `key`, with its superclass and its vtable.
@@ -307,7 +324,8 @@ impl<'a> ModuleCx<'a> {
             Some(own.name)
         } else {
             let name = self.bridge_name(&own.name, first);
-            let bridge = Callable { name, signature: signature.clone(), types: Vec::new(), rest: false, is_live: true };
+            let signature = signature.clone();
+            let bridge = Callable { name, signature, types: Vec::new(), rest: false, is_live: true, call: None };
             Some(self.outside(self.instance(owner).class, bridge).name)
         };
         let kind = match member.kind {

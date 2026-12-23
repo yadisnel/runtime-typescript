@@ -3,16 +3,17 @@
 use rtc_analysis::collect::constructor_param;
 use rtc_analysis::model::{ClassId, FunctionId, Param};
 use rtc_analysis::subst::Env;
-use rtc_ir::{Op, Value};
+use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{Class, ClassMember, Constructor, Pat};
 use rtc_swc::common::Span;
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Signature, TypeId};
 
 use crate::class_env::ClassRef;
 use crate::classes::{Callable, Member};
 use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
 use crate::functions::{Source, emit};
-use crate::instances::ClassKey;
+use crate::instances::{ClassInstance, ClassKey};
+use crate::overloads::{Entry, constructs_by_overloads, implementation_name};
 
 /// The constructor `class` writes.
 pub(crate) fn written_constructor(class: &Class) -> Option<&Constructor> {
@@ -86,12 +87,38 @@ impl<'a> ModuleCx<'a> {
     }
 
     fn method_code(&mut self, source: &Source<'_>, callable: Callable, scope: Scope) -> Lower<()> {
-        let Callable { name, signature, types, .. } = callable;
-        let taken = signature.params.len() - types.len();
-        emit(self, name, source.span, &signature, None, |f, params| {
-            f.enter_class(scope, params[..taken].first().copied(), source.span)?;
-            f.code(source, &params[taken..], &types)
+        let own = self.implemented_at(source.span).and_then(|own| self.call_of(own));
+        self.class_function(callable, own, source.span, |f, before, values, types| {
+            f.enter_class(scope, before.first().copied(), source.span)?;
+            f.code(source, values, types)
         })
+    }
+
+    /// Adds to the module the function `callable`, whose code `lower` gives from what goes before its parameters and from
+    /// their values and types. When the code implements overloads, `own` is its signature.
+    fn class_function(
+        &mut self,
+        callable: Callable,
+        own: Option<Signature>,
+        span: Span,
+        lower: impl FnOnce(&mut FunctionCx<'_, '_>, &[Value], &[Value], &[TypeId]) -> Lower<()>,
+    ) -> Lower<()> {
+        let Callable { name, signature, types, call, .. } = callable;
+        let before = signature.params.len() - types.len();
+        let (Some(own), Some(call)) = (own, call) else {
+            return emit(self, name, span, &signature, None, |f, params| {
+                let (first, values) = params.split_at(before);
+                lower(f, first, values, &types)
+            });
+        };
+        let mut whole = self.signature(&own, span)?;
+        whole.params.splice(0..0, signature.params[..before].iter().cloned());
+        let types: Vec<TypeId> = self.taken(&own.params).iter().map(|param| self.concrete(param.ty)).collect();
+        emit(self, implementation_name(&name), span, &whole, None, |f, params| {
+            let (first, values) = params.split_at(before);
+            lower(f, first, values, &types)
+        })?;
+        self.entry(Entry { name, signature, before, env: None, call: &call, own: &own }, span)
     }
 
     /// The function of `class` in the source whose function is `id`.
@@ -121,6 +148,8 @@ impl<'a> ModuleCx<'a> {
         emit(self, name, span, &slot.signature, None, |f, params| {
             let args = f.passed(params, &own.signature.params, span)?;
             let value = f.call_op(Op::Call { function: own.name, args }, own.signature.ret);
+            let ret = f.ret.clone();
+            let value = if ret == Type::Void { value } else { f.given_back(value, &ret, span)? };
             f.return_value(value, span)
         })
     }
@@ -130,19 +159,14 @@ impl<'a> ModuleCx<'a> {
         if !callable.is_live {
             return Ok(());
         }
-        let Callable { name, signature, types, .. } = callable;
-        let class = self.instance(key).class;
-        let taken = signature.params.len() - types.len();
-        emit(self, name, ast.span, &signature, None, |f, params| {
-            let environment = params[1..taken].first().copied();
-            f.enter_constructor(
-                Scope { class, home: class, key: Some(key), is_static: false },
-                params[0],
-                environment,
-            )?;
-            let values = &params[taken..];
+        let ClassInstance { class, env, .. } = self.instance(key);
+        let has_overloads = constructs_by_overloads(self.shared.model, *class);
+        let own = has_overloads.then(|| self.constructing(&self.program().classes[*class].construct, env));
+        let scope = Scope { class: *class, home: *class, key: Some(key), is_static: false };
+        self.class_function(callable, own, ast.span, |f, before, values, types| {
+            f.enter_constructor(scope, before[0], before.get(1).copied())?;
             match written_constructor(ast) {
-                Some(written) => f.written_code(key, ast, written, (values, &types)),
+                Some(written) => f.written_code(key, ast, written, (values, types)),
                 None => f.implicit_code(key, ast, values),
             }
         })

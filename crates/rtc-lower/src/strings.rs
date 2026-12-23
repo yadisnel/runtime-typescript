@@ -9,14 +9,15 @@ use rtc_types::intern::TypeId;
 
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
+use crate::primitives::Hint;
 use crate::text::is_plain;
 
 impl FunctionCx<'_, '_> {
     /// `left + right`, where one of them is a string.
     pub fn concat(&mut self, [left, right]: [Value; 2], types: [TypeId; 2], span: Span) -> Lower<Value> {
         let region = self.string_region(span)?;
-        let left = self.text_of(left, &types[..1], region, span)?;
-        let right = self.text_of(right, &types[1..], region, span)?;
+        let left = self.text_by(left, (&types[..1], Hint::Either), region, span)?;
+        let right = self.text_by(right, (&types[1..], Hint::Either), region, span)?;
         Ok(self.join_text(left, right, region))
     }
 
