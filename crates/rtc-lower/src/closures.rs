@@ -168,7 +168,7 @@ impl FunctionCx<'_, '_> {
     /// the function. A generic one has the type arguments of the place at `span` that takes it.
     pub fn function_value(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
         let given = self.cx.given(span);
-        let (function, ty) = self.function_named(symbol, &given, span)?;
+        let (function, ty) = self.function_named(symbol, (&given, None), span)?;
         let signature = self.cx.signature_of(ty, span)?;
         let own = self.cx.program().symbols[symbol].file == self.cx.file;
         let module = self.cx.out.name.clone();

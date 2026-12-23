@@ -59,7 +59,7 @@ impl FunctionCx<'_, '_> {
         }
         let rest = Arguments { args: &method.arguments(rest), span: arguments.span, by_native: true, texts: None };
         if method != Method::Bind {
-            return self.call_static(of, owner.class, &name, &rest);
+            return self.call_static(of, owner.class, Member::method(&name), &rest);
         }
         let closure = self.static_method_value((of, owner.class), &name, true, function.span)?;
         self.bound(closure, &member.obj, &rest).map(Some)

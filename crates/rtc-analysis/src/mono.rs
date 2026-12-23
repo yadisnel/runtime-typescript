@@ -5,9 +5,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_swc::common::{BytePos, Span, Spanned};
-use rtc_types::intern::{Interner, TypeId, well_known};
+use rtc_types::intern::{Interner, Signature, TypeId, well_known};
 
-use crate::called::{called_params, function_arguments, method_arguments};
+use crate::called::{chosen, function_arguments, method_arguments};
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
@@ -134,8 +134,8 @@ struct MethodCall {
     name: String,
     /// Its type arguments; none when it is made through a type whose method is not generic.
     arguments: Vec<TypeId>,
-    /// The types of the parameters of the method it is made through, when it has no type arguments.
-    called: Vec<TypeId>,
+    /// The signature it is made through, when it is known.
+    called: Option<Signature>,
 }
 
 struct Maker<'m, 'p> {
@@ -213,8 +213,10 @@ impl Maker<'_, '_> {
                 let arguments = given(model, &mut self.mono.types, (file, *span), &env);
                 if !arguments.is_empty() {
                     let info = &model.functions[target];
-                    let arguments = function_arguments(model, &mut self.mono.types, target, &arguments);
-                    let to = extended(outer(model, info.parent, &env), &info.type_params, &arguments);
+                    let around = outer(model, info.parent, &env);
+                    let types = &mut self.mono.types;
+                    let arguments = function_arguments(model, types, (target, &around), (&arguments, None));
+                    let to = extended(around, &info.type_params, &arguments);
                     let made = self.instance(target, to);
                     self.edges[id].push(made);
                 }
@@ -243,8 +245,9 @@ impl Maker<'_, '_> {
             return;
         }
         let info = &self.model.functions[function];
-        let arguments = function_arguments(self.model, &mut self.mono.types, function, &[]);
-        let to = extended(outer(self.model, info.parent, env), &info.type_params, &arguments);
+        let around = outer(self.model, info.parent, env);
+        let arguments = function_arguments(self.model, &mut self.mono.types, (function, &around), (&[], None));
+        let to = extended(around, &info.type_params, &arguments);
         let target = self.instance(function, to);
         self.edges[from].push(target);
         if !info.type_params.is_empty() {
@@ -317,13 +320,16 @@ impl Maker<'_, '_> {
         let target = match self.model.named(file, callee) {
             Some(Named::Function(function)) if self.is_generic(function) => {
                 let info = &self.model.functions[function];
-                let arguments = function_arguments(self.model, &mut self.mono.types, function, &arguments);
-                let to = extended(outer(self.model, info.parent, env), &info.type_params, &arguments);
+                let around = outer(self.model, info.parent, env);
+                let (model, types) = (self.model, &mut self.mono.types);
+                let through = chosen(model, types, (file, callee, span), env);
+                let arguments = function_arguments(model, types, (function, &around), (&arguments, through.as_ref()));
+                let to = extended(around, &info.type_params, &arguments);
                 Some(self.instance(function, to))
             }
             Some(Named::Class(class)) => self.new_class(class, &arguments, env),
             _ => {
-                self.method_call((file, callee), &arguments, env);
+                self.method_call((file, callee, span), &arguments, env);
                 None
             }
         };
@@ -333,20 +339,21 @@ impl Maker<'_, '_> {
         }
     }
 
-    /// Notes the call of `callee`, a member of an object, when a class of the program has a generic method it may be.
-    fn method_call(&mut self, (file, callee): (usize, &rtc_swc::ast::Expr), arguments: &[TypeId], env: &Env) {
+    /// Notes the call at `span` of `callee`, a member of an object, when a class of the program has a generic method it may be.
+    fn method_call(
+        &mut self,
+        (file, callee, span): (usize, &rtc_swc::ast::Expr, Span),
+        arguments: &[TypeId],
+        env: &Env,
+    ) {
         let mut names = self.called_members(file, callee);
         names.retain(|name| self.generic.contains(name));
         if names.is_empty() {
             return;
         }
-        let given = if arguments.is_empty() {
-            called_params(self.model, &mut self.mono.types, (file, callee), env)
-        } else {
-            Vec::new()
-        };
+        let through = chosen(self.model, &mut self.mono.types, (file, callee, span), env);
         for name in names {
-            let call = MethodCall { name, arguments: arguments.to_vec(), called: given.clone() };
+            let call = MethodCall { name, arguments: arguments.to_vec(), called: through.clone() };
             if self.seen.insert(call.clone()) {
                 self.methods.push(call);
             }
@@ -432,8 +439,9 @@ impl Maker<'_, '_> {
         }
         let (model, types) = (self.model, &mut self.mono.types);
         let calls = self.methods.iter().filter(|call| call.name == method.name);
+        let given = calls.map(|call| (&*call.arguments, call.called.as_ref())).collect::<Vec<_>>();
         let given: Vec<Vec<TypeId>> =
-            calls.map(|call| method_arguments(model, types, function, &call.arguments, &call.called)).collect();
+            given.into_iter().map(|call| method_arguments(model, types, (function, &env), call)).collect();
         for arguments in given {
             let own = own.iter().cloned().zip(arguments);
             self.instance(function, env.iter().cloned().chain(own).collect());
