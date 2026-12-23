@@ -306,11 +306,19 @@ impl Checker {
         // Another name for a type that has one, `type B = A`, changes no message either.
         let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
             if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
-        if !template && !renamed && self.types.takes_name(ty) {
+        if !template && !renamed && !self.is_function_of_library(ty) && self.types.takes_name(ty) {
             let shown = self.shown_name(name);
             self.types.set_name(ty, shown);
         }
         Some(ty)
+    }
+
+    /// Whether `ty`, a type that is being declared, is one of the library with a call and no members (`VoidFunction`): every
+    /// function type of the program with that call is the same type, and messages write the call.
+    fn is_function_of_library(&self, ty: TypeId) -> bool {
+        // The files of the library are not modules of the program.
+        self.modules.get(self.file).is_none()
+            && matches!(self.types.get(ty), Type::Object { properties, calls } if properties.is_empty() && !calls.is_empty())
     }
 
     /// Declares the statements' declarations, as [`Self::hoist_all`] does.
