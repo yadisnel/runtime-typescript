@@ -377,7 +377,7 @@ block22:
     v188 = call_runtime rt_string_concat(v185, v186, v187)
     v189 = fconst.f64 0.0 span(26:33)
     v190 = array_len v140 span(26:27)
-    v191 = ftosi.i64 v189
+    v191 = iconst.i64 0
     v192 = sitof.f64 v191
     v193 = fcmp.eq v192, v189
     branch v193, block24, block26
@@ -418,7 +418,7 @@ block28:
     v217 = cast.array<str> v216
     v218 = fconst.f64 0.0 span(26:57)
     v219 = array_len v217 span(26:47)
-    v220 = ftosi.i64 v218
+    v220 = iconst.i64 0
     v221 = sitof.f64 v220
     v222 = fcmp.eq v221, v218
     branch v222, block30, block32

@@ -320,7 +320,7 @@ block4:
     v50 = call_runtime rt_string_concat(v47, v48, v49)
     v51 = fconst.f64 2.0 span(11:73)
     v52 = array_len v12 span(11:68)
-    v53 = ftosi.i64 v51
+    v53 = iconst.i64 2
     v54 = sitof.f64 v53
     v55 = fcmp.eq v54, v51
     branch v55, block6, block8

@@ -80,7 +80,7 @@ block10(v29: str):
     v42 = call_runtime rt_string_concat(v39, v40, v41)
     v43 = fconst.f64 1.0 span(14:40)
     v44 = call_runtime rt_string_length(v0) span(14:35)
-    v45 = ftosi.i64 v43
+    v45 = iconst.i64 1
     v46 = sitof.f64 v45
     v47 = fcmp.eq v46, v43
     branch v47, block12, block14
@@ -113,7 +113,7 @@ block17(v58: str):
     v63 = call_runtime rt_string_concat(v60, v61, v62)
     v64 = fconst.f64 3.0 span(14:51)
     v65 = call_runtime rt_string_length(v0) span(14:46)
-    v66 = ftosi.i64 v64
+    v66 = iconst.i64 3
     v67 = sitof.f64 v66
     v68 = fcmp.eq v67, v64
     branch v68, block19, block21

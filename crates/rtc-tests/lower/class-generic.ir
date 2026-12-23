@@ -246,7 +246,7 @@ block1(v95: str):
     v132 = call @"main.ts#Reader<number>.twice"(v131, v130)
     v133 = fconst.f64 1.0 span(111:44)
     v134 = array_len v132 span(111:13)
-    v135 = ftosi.i64 v133
+    v135 = iconst.i64 1
     v136 = sitof.f64 v135
     v137 = fcmp.eq v136, v133
     branch v137, block5, block7
@@ -291,7 +291,7 @@ block10(v152: str):
     v160 = call @"main.ts#Reader<string>.twice"(v159, v158)
     v161 = fconst.f64 1.0 span(111:79)
     v162 = array_len v160 span(111:50)
-    v163 = ftosi.i64 v161
+    v163 = iconst.i64 1
     v164 = sitof.f64 v163
     v165 = fcmp.eq v164, v161
     branch v165, block12, block14

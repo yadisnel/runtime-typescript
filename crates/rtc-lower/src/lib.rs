@@ -83,6 +83,7 @@ mod thenables;
 mod types;
 mod union_places;
 mod union_receivers;
+mod wholes;
 
 /// What the build asks of the lowering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

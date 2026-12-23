@@ -416,7 +416,7 @@ impl FunctionCx<'_, '_> {
         match slot.at {
             At::Field => {}
             At::Dynamic(at) => return self.dynamic_value(slot, at),
-            At::Length(length) => return self.as_number(length),
+            At::Length(length) => return self.whole_number(length),
         }
         let held = self.load_field(slot.object, slot.field, slot.ty.clone());
         match &slot.ty {

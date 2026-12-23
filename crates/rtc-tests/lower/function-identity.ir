@@ -382,7 +382,7 @@ block0:
     array_push v16, v55 span(11:10)
     v56 = fconst.f64 0.0 span(19:12)
     v57 = array_len v10 span(19:5)
-    v58 = ftosi.i64 v56
+    v58 = iconst.i64 0
     v59 = sitof.f64 v58
     v60 = fcmp.eq v59, v56
     branch v60, block2, block4
@@ -428,7 +428,7 @@ block11(v81: i1):
     array_push v16, v81 span(11:10)
     v82 = fconst.f64 1.0 span(20:12)
     v83 = array_len v10 span(20:5)
-    v84 = ftosi.i64 v82
+    v84 = iconst.i64 1
     v85 = sitof.f64 v84
     v86 = fcmp.eq v85, v82
     branch v86, block13, block15
