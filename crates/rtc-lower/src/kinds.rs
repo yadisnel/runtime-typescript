@@ -100,13 +100,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             return self.call_of_library(value, kind, called);
         }
         if matches!(ty, Type::Closure(_)) {
-            if called.name == "toString" && called.arguments.args.is_empty() {
-                return self.text_of(value, &[], REGION_HEAP, called.member.span);
-            }
-            return match self.function_method(called.member, value, called.arguments)? {
-                Some(result) => Ok(result),
-                None => self.fail(span, format!("`{}` of a function", called.name)),
-            };
+            return self.call_of_function(value, called);
         }
         let mut receivers = Vec::new();
         let of = self.checked(&called.member.obj)?;
@@ -130,6 +124,18 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             },
             |f| f.call_of_object(value, receivers, called),
         )
+    }
+
+    /// The call when the receiver is `function`: of its `toString`, or of `call`, `apply` or `bind`.
+    fn call_of_function(&mut self, function: Value, called: &Called<'_, 'm, 'a>) -> Lower<Value> {
+        let span = called.arguments.span;
+        let given = if called.name == "toString" {
+            Some(self.text_of(function, &[], REGION_HEAP, span)?)
+        } else {
+            self.function_method(called.member, function, called.arguments)?
+        };
+        let Some(given) = given else { return self.fail(span, "a call of this member of a function") };
+        self.convert(given, &called.result, span)
     }
 
     /// The call of the function of `kind` with `value` as its first argument.

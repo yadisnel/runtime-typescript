@@ -60,6 +60,7 @@ mod field_types;
 mod field_values;
 mod flow;
 mod function_members;
+mod function_properties;
 mod generic_values;
 mod generics;
 mod grammar;
@@ -375,6 +376,11 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut known = HashMap::new();
     tables.map_types(&mut |ty| *known.entry(ty).or_insert_with(|| checker.without_this(ty)));
     let symbols = symbol_table(checker);
+    let mut function_properties = checker.function_properties();
+    for property in &mut function_properties {
+        let opened = checker.opened(property.ty);
+        property.ty = checker.without_this(opened);
+    }
     let classes = checker.classes.iter().map(classes::ClassInfo::described).collect();
     let mut types = std::mem::take(&mut checker.types);
     types.open_array_interfaces();
@@ -383,6 +389,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
     program.enums = checker.enums();
+    program.function_properties = function_properties;
     program.library_generics = class_interfaces(checker);
     program
 }

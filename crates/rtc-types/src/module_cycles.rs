@@ -160,6 +160,8 @@ impl Checker {
         self.symbols[index] = symbol;
         self.overloaded.remove(&index);
         self.declared.expandos.remove(&index);
+        self.declared.late_expandos.remove(&index);
+        self.declared.expando_assignments.retain(|(function, _), _| *function != index);
         self.declared.namespace_exports.remove(&index);
         self.declared.type_only_exports.remove(&index);
         index

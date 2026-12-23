@@ -526,15 +526,9 @@ fn failure_entry_points() -> [EntryPoint; 9] {
     ]
 }
 
-/// Those of symbols and of weak cells.
-fn value_entry_points() -> impl Iterator<Item = EntryPoint> {
-    symbol_entry_points().into_iter().chain(weak_entry_points())
-}
-
-/// Every entry point this crate defines. `rt_need_preempt` is the engine's (D-057).
-#[must_use]
-pub fn entry_points() -> Vec<EntryPoint> {
-    let own = named![
+/// Those of memory, texts, errors and promises.
+fn core_entry_points() -> [EntryPoint; 32] {
+    named![
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_beside,
@@ -567,8 +561,14 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_await,
         rt_microtask_enqueue,
         rt_stack_check
-    ];
-    own.into_iter()
+    ]
+}
+
+/// Every entry point this crate defines. `rt_need_preempt` is the engine's (D-057).
+#[must_use]
+pub fn entry_points() -> Vec<EntryPoint> {
+    core_entry_points()
+        .into_iter()
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
@@ -582,6 +582,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(regex_entry_points())
         .chain(uri_entry_points())
         .chain(hash_entry_points())
-        .chain(value_entry_points())
+        .chain(weak_entry_points())
+        .chain(symbol_entry_points())
         .collect()
 }

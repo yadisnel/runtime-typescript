@@ -188,3 +188,33 @@ fn each_private_name_is_met_inside_its_class() {
     assert_eq!(names.found.join(" "), expected);
     assert!(names.around.is_empty());
 }
+
+/// Takes out each statement that is a number, and counts the expressions met.
+#[derive(Default)]
+struct WithoutNumbers {
+    statements: usize,
+    expressions: usize,
+}
+
+impl Change for WithoutNumbers {
+    fn expr(&mut self, _expr: &mut Expr) {
+        self.expressions += 1;
+    }
+
+    fn before_statement(&mut self, stmt: &mut Stmt) {
+        self.statements += 1;
+        if matches!(stmt, Stmt::Expr(statement) if matches!(&*statement.expr, Expr::Lit(_))) {
+            *stmt = Stmt::Empty(EmptyStmt { span: DUMMY_SP });
+        }
+    }
+}
+
+#[test]
+fn a_statement_is_changed_before_its_parts() {
+    let text = "1; a; function f() { 2; b; } { 3; c; }";
+    let mut module = parse_file(text.as_bytes(), FileKind::Ts).program.expect("the text parses");
+    let mut change = WithoutNumbers::default();
+    change_module(&mut module, &mut change);
+    // The numbers are gone when the parts are walked.
+    assert_eq!((change.statements, change.expressions), (8, 3));
+}

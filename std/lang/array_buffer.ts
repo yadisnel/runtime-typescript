@@ -2,7 +2,15 @@
 // share, and its length is the `byteLength` of the buffer (010 `contracts/layouts.md`): what makes the buffer shorter,
 // or leaves it without bytes, is seen by each view.
 
-import { bytesCopy, bytesLength, bytesNew, bytesResize, bytesTake, type Handle, integer } from "./native.ts";
+import {
+  bytesCopy,
+  bytesLength,
+  bytesNew,
+  bytesResize,
+  bytesTake,
+  type Handle,
+  integer,
+} from "./native.ts";
 
 /** The greatest index of ECMAScript. */
 export const MAX_INDEX = 9007199254740991;

@@ -57,6 +57,25 @@ A loop that concatenates 10 bytes 7,150 times ended in `ERR_OUT_OF_MEMORY` in th
 at fault: those strings are in the arena, which is freed when the request ends, and their copies add up to 255 MiB of the
 256 MiB that the harness gives.
 
+## 23-12-2026: the properties of functions, and symbols as weak keys (009, 019)
+
+`f.name = value` in the scope that declares `f` compiles: the property is a variable of its own, and a call of a
+property that holds a declared function is direct. `rt:num` (022) needs it for `i32.parse` and the rest.
+
+A symbol is a key of `WeakMap` and `WeakSet` and a target of `WeakRef` and `FinalizationRegistry`, and `new WeakSet()`
+compiles with no types. `Symbol.for` does not compile yet, so no program has a registered symbol, which
+those classes refuse.
+
+| What | Result |
+| --- | --- |
+| Tests | `crates/rtc-tests/std/function-properties.ts` and `weak-symbols.ts`, with the output of Node; the suites of `rtc-types`, `rtc-syntax` and `rtc-lower` |
+| Not checked | Coverage, Miri, Linux and the whole suite of `rtc-codegen-cranelift` |
+
+### Defects found and fixed in the cycle
+
+- The checker gave no type to a property whose value is not a literal, as in `f.half = half` or `f.total = start`, so its
+  uses were not checked. It now takes the type of the value.
+
 ## 23-12-2026: interfaces over arrays, and functions as an `object` (009, 003, 007)
 
 | Item | Result |

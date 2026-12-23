@@ -76,7 +76,7 @@ impl FunctionCx<'_, '_> {
         Ok(given)
     }
 
-    /// The object that dies when `value`, an object, a function or a symbol, can no longer be reached: for a function,
+    /// The object that dies when `value`, an object, a symbol or a function, can no longer be reached: for a function,
     /// its environment, and null when it has none.
     fn weak_target(&mut self, value: Value, span: Span) -> Lower<Value> {
         let ty = self.ty(value);
@@ -91,9 +91,8 @@ impl FunctionCx<'_, '_> {
         match ty {
             Type::Union(_) => self.per_member(value, &Type::Ptr, |f, inner, _| f.weak_target(inner, span).map(Some)),
             Type::Closure(_) => self.function_environment(value, span),
-            Type::Symbol => Ok(self.cast(value, &Type::Ptr)),
-            ty if ty.is_object() => Ok(self.cast(value, &Type::Ptr)),
-            // The type `{}` also takes the values that are no objects.
+            ty if ty.is_object() || ty == Type::Symbol => Ok(self.cast(value, &Type::Ptr)),
+            // The type `{}` also takes the values of the other types.
             _ => {
                 let expected = self.string("object");
                 self.call_runtime("rt_cast_fail", vec![expected]);

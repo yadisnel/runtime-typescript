@@ -189,6 +189,7 @@ pub(crate) struct Members {
 pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
     crate::enum_objects::change(program, &mut modules);
+    crate::function_properties::change(program, &mut modules);
     let members = Members::of(program, &modules);
     let classes = Classes::of(program, &mut modules);
     for module in &mut modules {
