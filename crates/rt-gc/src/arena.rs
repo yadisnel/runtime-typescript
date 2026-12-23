@@ -17,6 +17,7 @@ use crate::heap::{Heap, with_cell};
 use crate::object::{OBJECT_ALIGN, set_header};
 use crate::oom::OutOfMemory;
 use crate::params::ARENA_SHARED_MAX;
+use crate::pool::LAST_SIZE;
 
 /// Memory of an arena.
 #[derive(Debug)]
@@ -24,8 +25,16 @@ pub(crate) struct Block {
     pub(crate) start: NonNull<u8>,
     /// The bytes with objects, from the start; for the block in use, `Arena::bump` says it.
     pub(crate) filled: usize,
-    /// The size of a block of one object; 0 for a shared block of the pool.
-    pub(crate) dedicated: usize,
+    pub(crate) origin: Origin,
+}
+
+/// Where the memory of a block comes from.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Origin {
+    /// The pool, which cut it in blocks of its size of this number.
+    Shared(usize),
+    /// Taken for one object of these bytes.
+    Dedicated(usize),
 }
 
 /// The memory of one request or task.
@@ -37,6 +46,8 @@ pub struct Arena {
     end: Cell<*mut u8>,
     /// The position in `blocks` of the shared block in use.
     current: Cell<usize>,
+    /// The number of the size of the next shared block (FR-008).
+    next: Cell<usize>,
     /// The bytes of its objects.
     bytes: Cell<usize>,
     /// The arena that was current when this one started.
@@ -75,6 +86,7 @@ impl Arena {
             bump: Cell::new(std::ptr::null_mut()),
             end: Cell::new(std::ptr::null_mut()),
             current: Cell::new(0),
+            next: Cell::new(0),
             bytes: Cell::new(0),
             parent: Cell::new(parent),
             at: Cell::new(0),
@@ -220,14 +232,14 @@ impl Arena {
         let size = size.checked_next_multiple_of(OBJECT_ALIGN)?;
         let memory = if size <= ARENA_SHARED_MAX {
             if self.end.get().addr() - self.bump.get().addr() < size {
-                self.next_block()?;
+                self.next_block(size)?;
             }
             let memory = self.bump.get();
             self.bump.set(memory.wrapping_add(size));
             NonNull::new(memory)?
         } else {
             let start = with_cell(|cell| cell.with_pressure(|| cell.pool.borrow_mut().dedicated(size, &cell.memory)))?;
-            self.blocks.borrow_mut().push(Block { start, filled: size, dedicated: size });
+            self.blocks.borrow_mut().push(Block { start, filled: size, origin: Origin::Dedicated(size) });
             start
         };
         // SAFETY: `size` bytes that belong to the arena and to no object yet.
@@ -236,16 +248,18 @@ impl Arena {
         Some(memory)
     }
 
-    /// Goes on in a new shared block.
-    fn next_block(&self) -> Option<()> {
-        let (start, size) = with_cell(|cell| {
-            let block = cell.with_pressure(|| cell.pool.borrow_mut().shared(&cell.memory));
-            block.map(|start| (start, cell.params.arena_block))
+    /// Goes on in a new shared block, of the first size from the next one on where an object of `needed` bytes fits.
+    fn next_block(&self, needed: usize) -> Option<()> {
+        let (start, number, size) = with_cell(|cell| {
+            let wanted = cell.pool.borrow().size_for(self.next.get(), needed);
+            self.next.set((wanted + 1).min(LAST_SIZE));
+            let block = cell.with_pressure(|| cell.pool.borrow_mut().shared(wanted, needed, &cell.memory));
+            block.map(|(start, number)| (start, number, cell.pool.borrow().size(number)))
         })?;
         self.sync();
         let mut blocks = self.blocks.borrow_mut();
         self.current.set(blocks.len());
-        blocks.push(Block { start, filled: 0, dedicated: 0 });
+        blocks.push(Block { start, filled: 0, origin: Origin::Shared(number) });
         self.bump.set(start.as_ptr());
         self.end.set(start.as_ptr().wrapping_add(size));
         Some(())
