@@ -1046,6 +1046,14 @@ extern "C" fn rt_error_capture(error: *mut u8);
 Records the return addresses of the calls of compiled code under way in a new error, up to `rt_error_stack_limit`, by
 walking the frame pointers (005 FR-007). The errors the runtime makes have theirs already.
 
+### `rt_error_suppress`
+
+```rust
+extern "C-unwind" fn rt_error_suppress(error: *mut u8, suppressed: *mut u8) -> *mut u8;
+```
+
+The `SuppressedError` of `error`, which the end of a `using` threw while `suppressed` left its block.
+
 ### `rt_error_stack`
 
 ```rust

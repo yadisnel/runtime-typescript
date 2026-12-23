@@ -4,9 +4,9 @@
 
 ## Phase 1: story 1, semantics (P1)
 
-- [ ] T001 [US1] exception corpus programs: nested `finally`, `return` in `finally`, rethrow, across `await`, `using` with `SuppressedError`, `Promise.any` with `AggregateError`; fail first (FR-003, FR-004, FR-010)
-- [ ] T002 [US1] checker rules for `throw` and `catch` types in `crates/rtc-types/src/exceptions.rs` (FR-001, FR-002)
-- [ ] T003 [US1] `crates/rtc-lower/src/exceptions.rs`: landing pads, `finally` cleanup paths, `using` disposal (FR-003, FR-004)
+- [x] T001 [US1] exception corpus programs: nested `finally`, `return` in `finally`, rethrow, across `await`, `using` with `SuppressedError`, `Promise.any` with `AggregateError`; fail first (FR-003, FR-004, FR-010)
+- [x] T002 [US1] checker rules for `throw` and `catch` types in `crates/rtc-types/src/strict_rules.rs` (FR-001, FR-002)
+- [x] T003 [US1] `crates/rtc-lower/src/exceptions.rs`: landing pads and `finally` cleanup paths; `crates/rtc-lower/src/disposal.rs`: `using` disposal (FR-003, FR-004)
 - [x] T004 [US1] `crates/rt-abi/src/unwind.rs`: `rt_personality`, LSDA reading, the toolchain's static `libunwind.a` (FR-005)
 - [ ] T005 [US1] `std/lang/errors.ts` and `crates/rt-abi/src/error.rs`: `Error`, `Error.prototype.toString`, `Error.stackTraceLimit`, `TypeError`, `RangeError`, `SyntaxError`, `ReferenceError`, `URIError`, `EvalError`, `AggregateError`, `SuppressedError` (FR-010, FR-017)
 
