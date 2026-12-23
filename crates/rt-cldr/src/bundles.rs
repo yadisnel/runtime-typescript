@@ -456,6 +456,17 @@ impl<'a> Bundle<'a> {
         entries
     }
 
+    /// The table of each locale at `path`, from its own to the root. An entry of one hides the same of the next ones.
+    #[must_use]
+    pub fn tables(&self, path: &str) -> Vec<Table<'a>> {
+        let mut tables = Vec::new();
+        self.follow(path, &mut |value| {
+            tables.extend(value.as_table());
+            false
+        });
+        tables
+    }
+
     /// Gives `take` what each locale has at `path`, until it takes one. An alias goes on from the first locale at the
     /// path it says, as in ICU.
     fn follow(&self, path: &str, take: &mut dyn FnMut(Value<'a>) -> bool) -> (String, Option<Value<'a>>) {

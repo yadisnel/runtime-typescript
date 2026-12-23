@@ -43,6 +43,15 @@ from Node in these cases, which the tests leave out:
 - `Intl.DisplayNames` names each variant of a language. ICU looks for all of them as one name and writes the codes when
   there are several. The name of `und` is the one of CLDR, `Unknown language`; ICU writes `root`.
 - `Intl.DisplayNames` reads `gb` as `GB`, as ECMA-402 says. V8 looks for a region or a script with the case it has.
+- The new moons and the terms of the sun of the calendars of China and Korea are computed with the series of Meeus, which
+  ICU cuts shorter. 23 of the 5,022 months from 1899 to 2101 start on another day than in ICU. The leap month of 1987 is
+  the 6, as in the published calendar, and ICU puts it after the 7.
+- `buddhist`, `roc` and `japanese` count the days before 1582 as `gregory` does. ICU reads them in the Julian calendar.
+- `iso8601` writes the names of its months and of its eras, which V8 leaves out. A pattern with `Y`, such as the long
+  dates of other calendars in Galician, writes the year. V8 aborts with it.
+- When a locale has no pattern for a set of fields, the nearest one gets one field more, as in ICU. Any other field that
+  is missing is left out: `{ hour, second, fractionalSecondDigits }` in German writes no fraction.
+- A year before the first of an Islamic calendar has the era `BH` of CLDR 48. ICU gives it a negative number.
 - A range keeps the numbering system that is asked for. V8 forgets `latn` in a locale with other digits.
 
 ## R4. How a member written in TypeScript becomes a call
