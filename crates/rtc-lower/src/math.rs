@@ -11,7 +11,21 @@ use crate::context::{FunctionCx, Lower};
 pub(crate) const OPERATIONS: [&str; 9] =
     ["mathAbs", "mathCeil", "mathFloor", "mathFround", "mathImul", "mathMax", "mathMin", "mathSqrt", "mathTrunc"];
 
+/// The functions between a `number` and an integer type, whose value the caller knows to fit.
+pub(crate) const CONVERSIONS: [&str; 3] = ["numberOf", "pointOf", "wholeOf"];
+
 impl FunctionCx<'_, '_> {
+    /// The call of the function `name` of [`CONVERSIONS`].
+    pub fn conversion(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
+        let [arg] = args else { return self.fail(span, "a conversion with other arguments") };
+        let value = self.expr(arg)?;
+        Ok(match name {
+            "numberOf" => self.as_number(value),
+            "pointOf" => self.int32_of(value),
+            _ => self.whole(value),
+        })
+    }
+
     /// The call at `span` of `name`, one of [`OPERATIONS`], with `args`.
     pub fn operation(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         let args = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;

@@ -19,7 +19,7 @@ use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
-use crate::{rtx, tsconfig};
+use crate::{rtx, text_format, tsconfig};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -91,8 +91,9 @@ pub(crate) fn built(
     let mut found = of_entries(roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
     let habits = of_project(&graph);
-    let (checked, typed) = check(&mut graph, &sources);
+    let (mut checked, typed) = check(&mut graph, &sources);
     found.extend(of_types(&checked, &typed));
+    found.extend(of_templates(&mut checked, &typed));
     found = with_habits(found, &habits);
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
@@ -195,6 +196,15 @@ fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
 fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let found = checked.diagnostics.iter();
     found.map(|d| place(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
+}
+
+/// The templates of `format` that their calls do not fit.
+fn of_templates(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
+    let diagnostic = |misfit: text_format::Misfit| {
+        let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
+        text_format::Misfit::CODE.diagnostic(misfit.message).at(at, "")
+    };
+    text_format::misfits(checked).into_iter().map(diagnostic).collect()
 }
 
 /// The habits of each source module of the project, with the module they are in.

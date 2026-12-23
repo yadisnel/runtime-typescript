@@ -32,7 +32,9 @@ impl FunctionCx<'_, '_> {
     /// Whether `object`, of one of the types `receivers`, may be an array or a tuple.
     pub fn may_be_list(&self, object: Value, receivers: &[TypeId]) -> bool {
         let types = self.cx.shared.types.borrow();
-        *self.body.type_of(object) == Type::Ptr && receivers.iter().any(|ty| may_be_list(&types, *ty, is_member))
+        *self.body.type_of(object) == Type::Ptr
+            && !self.no_lists.contains(&object)
+            && receivers.iter().any(|ty| may_be_list(&types, *ty, is_member))
     }
 
     /// Whether `object` may be a list whose length the property `name` is. Any other member of a list has no rule.
@@ -46,6 +48,36 @@ impl FunctionCx<'_, '_> {
             self.refuse_for_lists(format!("the member `{name}` of an object that may be a list"), span);
         }
         name == LENGTH
+    }
+
+    /// The value, of type `result`, that `list` makes of `object` as an array of `unknown` when it is a list, and that
+    /// `known` makes for any other object.
+    pub fn as_list_or(
+        &mut self,
+        object: Value,
+        (result, span): (&Type, Span),
+        list: impl FnOnce(&mut Self, Value) -> Lower<Value>,
+        known: impl FnOnce(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let (join, out) = self.join(result.clone());
+        let (inside, other) = (self.body.block(), self.body.block());
+        let is_list = self.is_list_object(object);
+        self.body.branch(is_list, inside, other);
+        self.body.go_to(inside);
+        let elements = self.unknown_list(object);
+        let value = list(self, elements)?;
+        let value = self.convert(value, result, span)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(other);
+        let is_first = self.no_lists.insert(object);
+        let value = known(self);
+        if is_first {
+            self.no_lists.remove(&object);
+        }
+        let value = value?;
+        self.body.jump_with(join, value);
+        self.body.go_to(join);
+        Ok(out)
     }
 
     /// Refuses `what` when the program has a list as a value of an object type.

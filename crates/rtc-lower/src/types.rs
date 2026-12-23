@@ -310,7 +310,7 @@ impl ModuleCx<'_> {
         self.members(target).contains(member)
             || self.adapts(member, target)
             || (matches!(member, Type::Closure(_)) && self.is_unknown(target))
-            || (matches!(member, Type::Promise(_)) && self.promise_in(target).is_some())
+            || self.shows(member, target)
             || self.array_in(member, target).is_some()
             || self.fits_held(member, target)
             || self.fits_view(member, target)
@@ -318,6 +318,18 @@ impl ModuleCx<'_> {
             || (member.is_object() && self.is_unknown(target))
             || (*member == Type::Ptr && self.takes_unknown_list(target))
             || (self.is_list(member) && self.members(target).contains(&Type::Ptr))
+    }
+
+    /// Whether `member` is a promise that can be seen as the one `target` holds: some value of it is one that the other
+    /// has. A promise with no value goes where one of any value is asked for, and the other way round.
+    fn shows(&self, member: &Type, target: &Type) -> bool {
+        let (Type::Promise(own), Some(Type::Promise(asked))) = (member, self.promise_in(target)) else { return false };
+        let is_empty = |ty: &Type| matches!(ty, Type::Void | Type::Undefined);
+        // A type that names itself may have this same pair of types inside: they meet.
+        let is_open = |ty: &Type| matches!(ty, Type::Closure(_) | Type::Promise(_)) || self.held(ty).is_some();
+        is_empty(own)
+            || is_empty(&asked)
+            || self.members(own).iter().any(|value| is_open(value) || self.fits(value, &asked))
     }
 
     /// Whether `target` takes an object of no known type only as an array of `unknown`, which the program narrowed it to.

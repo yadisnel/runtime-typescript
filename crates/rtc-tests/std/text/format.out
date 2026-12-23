@@ -1,0 +1,23 @@
+Ana has 3 items
+a b a b {} {c}
+1-two!
+true 12 null undefined (1, 2) 
+[   42] [42   ] [ 42  ] [   42] [**42**] [00042] [+42] [+0042] [😀😀42]
+[-1234.57] [-1234.568] [-1234.57] [-1235] [-1.2345678e3] [-1.2e3]
+[ab] [AB] [253] [10101011] [0xab] [0b10101011] [0x00AB]
+[-ff] [-0xff] [-2.55e2]
+400000000000000000 7   -3 20000000000001
+[año   ] [   año] [--añ---] [true ]
+  NaN Infinity
+"a \"b\"\n" 1.5 2n null
+{ name: "Ana", at: { x: 1, y: 2 } } { a: "x" } {}
+Ana
+ERR_FORMAT: the template asks for the argument 0 and there are 0
+ERR_FORMAT: the template asks for the argument 3 and there are 1
+ERR_FORMAT: no argument has the field 'name'
+ERR_FORMAT: no argument has the field 'name'
+ERR_FORMAT: the brace at 2 has no pair
+ERR_FORMAT: the brace at 2 has no pair
+ERR_FORMAT: 'q' is not a specifier of a format
+ERR_FORMAT: '.' is not a specifier of a format
+ERR_FORMAT: 'x' is for a number
