@@ -7,6 +7,7 @@ use rtc_swc::common::Span;
 
 use crate::context::{FunctionCx, Lower};
 use crate::ssa::index;
+use crate::thenables::Settling;
 
 impl FunctionCx<'_, '_> {
     /// The call at `span` of the function `name` with `args`.
@@ -40,13 +41,42 @@ impl FunctionCx<'_, '_> {
                 self.body.effect(Op::PromiseReject { promise, error });
                 Ok(self.undefined())
             }
-            ("isPromise", [value]) => {
-                let value = self.expr(value)?;
-                self.is_promise(value)
-            }
             ("listOf", [values]) => {
                 let values = self.expr(values)?;
                 self.list_from(values, span)
+            }
+            _ => self.of_thenables(name, args, span),
+        }
+    }
+
+    /// The same for the functions about objects with a `then`.
+    fn of_thenables(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
+        match (name, args) {
+            ("promiseOf", [value]) => {
+                let value = self.expr(value)?;
+                self.promise_of(value, span)
+            }
+            ("adoptPromise", [promise, followers]) => {
+                let promise = self.expr(promise)?;
+                let followers = self.expr(followers)?;
+                let args = [promise, followers].map(|object| self.cast(object, &Type::Ptr));
+                self.call_runtime("rt_promise_adopt", args.to_vec());
+                Ok(self.undefined())
+            }
+            ("followersOf", [promise]) => {
+                let promise = self.expr(promise)?;
+                let Some(list) = self.cx.given(span).first().copied() else {
+                    return self.fail(span, "a list of an unknown type");
+                };
+                let list = self.cx.value_type(list, span)?;
+                let promise = self.cast(promise, &Type::Ptr);
+                let followers = self.call_runtime("rt_promise_followers", vec![promise]);
+                self.unless_null(followers, &list, span)
+            }
+            ("forward", [made, value]) => {
+                let made = self.expr(made)?;
+                let value = self.expr(value)?;
+                self.forward(made, value, span)
             }
             (_, args) => {
                 for arg in args {
@@ -57,15 +87,21 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// Whether `value` is a promise.
-    fn is_promise(&mut self, value: Value) -> Lower<Value> {
-        match self.ty(value) {
-            Type::Union(_) if self.has_promise(value) => self.per_member(value, &Type::I1, |f, inner, _| {
-                let is_one = matches!(f.ty(inner), Type::Promise(_));
-                Ok(Some(f.boolean(is_one)))
-            }),
-            ty => Ok(self.boolean(matches!(ty, Type::Promise(_)))),
-        }
+    /// The promise that `value` is or that stands for it, as the call at `span` gives it: `undefined` for any other value.
+    fn promise_of(&mut self, value: Value, span: Span) -> Lower<Value> {
+        let Some(held) = self.cx.given(span).get(1).copied() else {
+            return self.fail(span, "a promise of an unknown value");
+        };
+        let promise = Type::promise(self.cx.settled_type(held, span)?);
+        let target = self.cx.union(&[promise.clone(), Type::Undefined]);
+        let given = self.per_promise(value, (&target, span), &mut |f, given| {
+            let given = match given {
+                Settling::Promise(found) => f.promise_as(found, &promise, span)?,
+                Settling::Plain(_) => f.undefined(),
+            };
+            f.convert(given, &target, span).map(Some)
+        })?;
+        given.map_or_else(|| self.fail(span, "a promise that nothing gives"), Ok)
     }
 
     /// The array or the tuple that the call at `span` gives, with the elements of the array `values`.

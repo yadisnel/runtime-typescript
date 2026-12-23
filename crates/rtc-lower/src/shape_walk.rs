@@ -37,19 +37,21 @@ pub(crate) fn is_accessor(name: &str) -> bool {
 }
 
 /// The name of the property whose value, or one of whose accessors, the field `name` holds.
-fn property_name(name: &str) -> &str {
+pub(crate) fn property_name(name: &str) -> &str {
     name.strip_prefix(GETTER).or_else(|| name.strip_prefix(SETTER)).unwrap_or(name)
 }
 
 /// The index of an array that `name` is.
-fn array_index(name: &str) -> Option<u32> {
+pub(crate) fn array_index(name: &str) -> Option<u32> {
     name.parse::<u32>().ok().filter(|index| *index != u32::MAX && index.to_string() == name)
 }
 
 impl ModuleCx<'_> {
-    /// The fields of the shape `id` that hold the properties `Object.keys` gives, in its order.
+    /// The fields of the shape `id` that hold the properties `Object.keys` gives, in its order: none has a symbol as its
+    /// key.
     fn enumerable(&self, id: ShapeId) -> Vec<&Placed> {
         let mut fields = own(&self.shapes().shapes[id].layout.fields);
+        fields.retain(|field| !self.program().is_symbol_key(property_name(&field.name)));
         if let Some(key) = self.shared.instances.of_shape(id) {
             fields.retain(|field| !self.is_hidden(key, property_name(&field.name)));
         }
@@ -130,11 +132,22 @@ impl FunctionCx<'_, '_> {
         object: Value,
         receivers: &[TypeId],
         span: Span,
-        mut each: impl FnMut(&mut Self, &Type, ShapeId) -> Lower<()>,
+        each: impl FnMut(&mut Self, &Type, ShapeId) -> Lower<()>,
     ) -> Lower<()> {
         let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), receivers);
+        self.per_shape_of(object, &shapes, span, each)
+    }
+
+    /// The same for each of `shapes`.
+    pub fn per_shape_of(
+        &mut self,
+        object: Value,
+        shapes: &[ShapeId],
+        span: Span,
+        mut each: impl FnMut(&mut Self, &Type, ShapeId) -> Lower<()>,
+    ) -> Lower<()> {
         let mut views = Vec::new();
-        for shape in shapes {
+        for &shape in shapes {
             views.push((self.cx.shape_type(shape, &[], span)?, shape));
         }
         // An object of a class is one of its superclass too, so the class asks first.

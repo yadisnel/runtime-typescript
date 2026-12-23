@@ -5,7 +5,7 @@ shape 1 "@adapter.@env" { function: closure<(rawptr) -> void> }
 union 0 = f64 | str
 union 1 = f64 | str | undefined
 union 2 = array<union<0>> | undefined
-union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
+union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 4 = ptr | undefined
 union 5 = f64 | undefined
 union 6 = array<f64> | undefined
@@ -523,7 +523,7 @@ block3:
     jump block1(v13)
 block4:
     v14 = undefined
-    v15 = make_union 3, 7, v14
+    v15 = make_union 3, 8, v14
     jump block1(v15)
 block5:
     v16 = icmp.ult v8, v11 span(46:3)
@@ -542,39 +542,43 @@ block9:
     unreachable
 block10:
     v18 = union_tag v6 span(47:10)
-    switch v18, block18 [0: block11, 1: block12, 2: block13, 3: block14, 4: block15, 5: block16, 6: block17]
+    switch v18, block19 [0: block11, 1: block12, 2: block13, 3: block14, 4: block15, 5: block16, 6: block17, 7: block18]
 block11:
     v19 = union_payload v6, 0
     v20 = strconst "bigint"
-    jump block19(v20)
+    jump block20(v20)
 block12:
     v21 = union_payload v6, 1
     v22 = strconst "function"
-    jump block19(v22)
+    jump block20(v22)
 block13:
     v23 = union_payload v6, 2
     v24 = strconst "number"
-    jump block19(v24)
+    jump block20(v24)
 block14:
     v25 = union_payload v6, 3
     v26 = strconst "boolean"
-    jump block19(v26)
+    jump block20(v26)
 block15:
     v27 = union_payload v6, 4
     v28 = strconst "object"
-    jump block19(v28)
+    jump block20(v28)
 block16:
     v29 = union_payload v6, 5
     v30 = strconst "string"
-    jump block19(v30)
+    jump block20(v30)
 block17:
-    v31 = strconst "object"
-    jump block19(v31)
+    v31 = union_payload v6, 6
+    v32 = strconst "symbol"
+    jump block20(v32)
 block18:
-    v32 = strconst "undefined"
-    jump block19(v32)
-block19(v33: str):
-    return v33 span(47:3)
+    v33 = strconst "object"
+    jump block20(v33)
+block19:
+    v34 = strconst "undefined"
+    jump block20(v34)
+block20(v35: str):
+    return v35 span(47:3)
 }
 
 fn @main.ts#objects(v0: array<ptr>) -> f64 span(main.ts:50:1) {
@@ -1566,7 +1570,7 @@ block0:
 fn @main.ts#@shown.write.3(v0: array<f64>, v1: i64, v2: union<3>) -> void span(main.ts:79:33) {
 block0:
     v3 = union_tag v2
-    switch v3, block8 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7]
+    switch v3, block9 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7, 7: block8]
 block1:
     v4 = union_payload v2, 0
     v5 = strconst "number"
@@ -1579,7 +1583,7 @@ block2:
     unreachable
 block3:
     v8 = union_payload v2, 2
-    jump block9(v8)
+    jump block10(v8)
 block4:
     v9 = union_payload v2, 3
     v10 = strconst "number"
@@ -1596,22 +1600,27 @@ block6:
     call_runtime rt_cast_fail(v14)
     unreachable
 block7:
-    v15 = strconst "number"
-    call_runtime rt_cast_fail(v15)
-    unreachable
-block8:
+    v15 = union_payload v2, 6
     v16 = strconst "number"
     call_runtime rt_cast_fail(v16)
     unreachable
-block9(v17: f64):
-    store_elem v0, v1, v17
+block8:
+    v17 = strconst "number"
+    call_runtime rt_cast_fail(v17)
+    unreachable
+block9:
+    v18 = strconst "number"
+    call_runtime rt_cast_fail(v18)
+    unreachable
+block10(v19: f64):
+    store_elem v0, v1, v19
     return
 }
 
 fn @main.ts#@shown.add.3(v0: array<f64>, v1: union<3>) -> void span(main.ts:79:33) {
 block0:
     v2 = union_tag v1
-    switch v2, block8 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7]
+    switch v2, block9 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7, 7: block8]
 block1:
     v3 = union_payload v1, 0
     v4 = strconst "number"
@@ -1624,7 +1633,7 @@ block2:
     unreachable
 block3:
     v7 = union_payload v1, 2
-    jump block9(v7)
+    jump block10(v7)
 block4:
     v8 = union_payload v1, 3
     v9 = strconst "number"
@@ -1641,15 +1650,20 @@ block6:
     call_runtime rt_cast_fail(v13)
     unreachable
 block7:
-    v14 = strconst "number"
-    call_runtime rt_cast_fail(v14)
-    unreachable
-block8:
+    v14 = union_payload v1, 6
     v15 = strconst "number"
     call_runtime rt_cast_fail(v15)
     unreachable
-block9(v16: f64):
-    array_push v0, v16
+block8:
+    v16 = strconst "number"
+    call_runtime rt_cast_fail(v16)
+    unreachable
+block9:
+    v17 = strconst "number"
+    call_runtime rt_cast_fail(v17)
+    unreachable
+block10(v18: f64):
+    array_push v0, v18
     return
 }
 

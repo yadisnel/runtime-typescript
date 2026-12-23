@@ -82,8 +82,9 @@ pub(crate) struct DeclaredState {
     pub alias_depth: usize,
     /// The `const`s whose value may be a constant enum expression, with that value.
     pub const_values: HashMap<usize, Expr>,
-    /// The `const`s that hold a `Symbol()` of their own, with no annotation: each is a `unique symbol` key.
-    pub unique_symbols: HashSet<usize>,
+    /// The names as keys of the `const`s that hold a `Symbol()` of their own, by the file and the place where each is
+    /// declared.
+    pub unique_keys: HashMap<(usize, BytePos), String>,
     /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
     /// are built first.
     pub pending_keys: HashMap<String, String>,
@@ -234,6 +235,8 @@ pub(crate) struct DeclaredState {
     pub recursive_aliases: HashSet<(usize, BytePos)>,
     /// The scopes open where that declaration is written: what is declared inside it is read in its order.
     pub late_depth: usize,
+    /// The symbols that the modules of the cycle being hoisted declare, which every round declares again.
+    pub cycle_symbols: Option<crate::module_cycles::CycleSymbols>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -676,7 +679,6 @@ impl Checker {
     /// Declares a value in the innermost scope; a second declaration of a name in the same scope is
     /// `type::duplicate`, reported at both names (TS2451).
     pub fn declare(&mut self, name: &str, ty: TypeId, kind: SymbolKind, decl: Span) -> usize {
-        let index = self.symbols.len();
         let reached = matches!(kind, SymbolKind::Function | SymbolKind::Parameter);
         let assigned = reached;
         let (file, depth) = (self.file, self.scopes.len());
@@ -685,7 +687,7 @@ impl Checker {
             self.scopes.last_mut().expect("a scope").values.insert(name.to_owned(), reserved);
             return reserved;
         }
-        self.symbols.push(Symbol {
+        let index = self.place_symbol(Symbol {
             ty,
             kind,
             decl,
@@ -1366,12 +1368,7 @@ impl Checker {
             properties.push(Property { optional, ..Property::new(name, ty) });
             return;
         };
-        if let (Type::Object { properties: own, calls: first }, Type::Object { calls: more, .. }) =
-            (self.types.get(properties[at].ty).clone(), self.types.get(ty).clone())
-        {
-            let calls = first.into_iter().chain(more).collect();
-            properties[at].ty = self.types.intern(Type::Object { properties: own, calls });
-        }
+        properties[at].ty = self.types.with_call(properties[at].ty, ty);
     }
 
     /// The name of a signature's key as messages write it, with where it starts: a name, a string, a number, or a

@@ -210,7 +210,7 @@ fn a_text_that_almost_matches_is_read_once() {
 fn matches_follow_each_other() {
     let all = |source: &str, flags: &str, text: &str| -> Vec<Range<usize>> {
         let tables = tables(source, flags);
-        let matches = Dfa::new(&tables).unwrap().matches(text.as_bytes()).collect::<Vec<_>>();
+        let matches = Dfa::new(&tables).unwrap().matches(text.as_bytes(), Place::START).collect::<Vec<_>>();
         matches.iter().map(|found| found.start.unit()..found.end.unit()).collect()
     };
     for (source, flags) in [("a", ""), ("a*", ""), ("", ""), ("", "u"), (r"\b", ""), ("[^a]", ""), ("$", "")] {

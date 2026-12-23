@@ -30,11 +30,15 @@ const four = 4;
 const wide: number | undefined = lengths[`${four}px`];
 type Sizes = Record<`size-${number}`, boolean>;
 const isLarge: Sizes["size-4"] = 1;
+type Fixed = { readonly [name: `data-${string}`]: string; [name: string]: string };
+declare const fixed: Fixed;
+fixed["data-a"] = "y";
+fixed["other"] = "y";
 console.log(wrongData, noName, data, size, unknownName, byName, keyOfData, open, both, fromOpen, wide, isLarge);
 "#;
 
 /// Where the official compiler reports an error in the program.
-const OFFICIAL: [&str; 9] = ["7:39", "8:36", "10:7", "11:21", "13:39", "19:72", "21:7", "22:60", "26:7"];
+const OFFICIAL: [&str; 10] = ["7:39", "8:36", "10:7", "11:21", "13:39", "19:72", "21:7", "22:60", "26:7", "29:1"];
 
 #[test]
 fn an_index_signature_by_a_template_takes_the_names_among_its_texts() {

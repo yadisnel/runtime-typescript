@@ -28,7 +28,7 @@ impl Checker {
         };
         let Type::Object { calls, .. } = self.types.get(construct) else { return well_known::ERROR };
         let mut open: Vec<u32> = calls.iter().flat_map(|call| call.type_params.iter().copied()).collect();
-        open.retain(|param| self.type_param(*param).default.is_none());
+        open.retain(|param| self.types.type_default(*param).is_none());
         self.set_defaults(&open, Some(well_known::ERROR));
         let ty = self.call_type(new.span, &new.callee, construct, args);
         self.set_defaults(&open, None);
@@ -48,8 +48,10 @@ impl Checker {
 
     fn set_defaults(&mut self, params: &[u32], default: Option<TypeId>) {
         for param in params {
-            let declared = self.types.declared_param(*param);
-            self.type_params[declared as usize].default = default;
+            match default {
+                Some(default) => self.types.set_type_default(*param, default),
+                None => self.types.forget_type_default(*param),
+            }
         }
     }
 
@@ -135,7 +137,7 @@ impl Checker {
         for signature in overloads {
             let params = &signature.type_params;
             let fits = given.len() <= params.len()
-                && params[given.len()..].iter().all(|param| self.type_param(*param).default.is_some());
+                && params[given.len()..].iter().all(|param| self.types.type_default(*param).is_some());
             if fits {
                 let map = self.argument_map(&given, params);
                 let plain = Signature { type_params: Vec::new(), ..signature };

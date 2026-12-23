@@ -15,4 +15,6 @@ pub mod rtx;
 pub mod schema;
 pub mod templates;
 mod text_format;
+mod text_names;
+mod text_template;
 pub mod tsconfig;

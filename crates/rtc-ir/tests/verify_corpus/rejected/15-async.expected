@@ -13,3 +13,5 @@
 @resolve_text block0: v0 is str, not a promise in `promise_resolve v0`
 @reject_text block0: the error is str, not an object in `promise_reject v0, v1`
 @reject_nothing block0: v0 is ptr, not a promise in `promise_reject v0, v0`
+@own_of_none block0: it is only for `async` functions in `v1 = promise_own`
+@is_text_a_promise block0: v0 is str, not a promise in `v1 = promise_of v0`

@@ -3,16 +3,26 @@
 //! the official TS7053 too.
 
 use rtc_swc::ast::Expr;
-use rtc_swc::common::Span;
+use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::{Checker, offset};
 use crate::codes;
-use crate::intern::{NUMBER_INDEX_KEY, STRING_INDEX_KEY, Type, TypeId, well_known};
+use crate::intern::{NUMBER_INDEX_KEY, Property, STRING_INDEX_KEY, Type, TypeId, well_known};
 
 /// The number the official compiler gives a key its object's type does not have.
 const NO_INDEX: u32 = 7053;
 
 impl Checker {
+    /// The type of the static members of `class` that the names of `key` name; none when one of them is missing.
+    fn keyed_static(&mut self, class: TypeId, key: TypeId) -> Option<TypeId> {
+        let names = self.literal_keys(key);
+        if names.is_empty() || names.len() < self.types.members(key).len() {
+            return None;
+        }
+        let found = names.iter().map(|name| self.property(class, name)).collect::<Option<Vec<_>>>()?;
+        Some(self.types.union(&found))
+    }
+
     /// The type of `object[key]` when `object` has declared fields and `key` is made of literals or is a string, a
     /// number or a symbol; `None` for any other pair, which other rules look at.
     pub(crate) fn keyed(&mut self, object: TypeId, key: TypeId, written: &Expr, at: Span) -> Option<TypeId> {
@@ -20,8 +30,13 @@ impl Checker {
         if let Type::Union(members) = self.types.get(expanded).clone() {
             return self.missing_in_union(object, &members, key, at);
         }
-        if key == well_known::ERROR && matches!(self.types.get(expanded), Type::Class(_)) {
-            return Some(self.report_untyped_key(object, at));
+        if matches!(self.types.get(expanded), Type::Class(_)) {
+            let is_untyped = key == well_known::ERROR;
+            return if is_untyped {
+                Some(self.report_untyped_key(object, at))
+            } else {
+                self.keyed_static(expanded, key)
+            };
         }
         let Type::Object { properties, calls } = self.types.get(expanded) else { return None };
         // An object without fields may come from a type with an index signature, reported where it is written.
@@ -47,6 +62,9 @@ impl Checker {
         if key == well_known::ERROR {
             return Some(self.report_untyped_key(object, at));
         }
+        if self.asks_number(expanded, key) {
+            return Some(self.report_not_number(written.span()));
+        }
         let names = self.literal_keys(key);
         if names.is_empty() {
             let open = matches!(self.types.get(key), Type::String | Type::Number | Type::Native(_) | Type::Symbol);
@@ -58,15 +76,34 @@ impl Checker {
         if names.len() < self.types.members(key).len() {
             return None;
         }
+        Some(self.keyed_by_names((object, expanded), &names, at))
+    }
+
+    /// The type of the properties `names` of `object`, whose expanded type is `expanded`; an error at the first missing.
+    fn keyed_by_names(&mut self, (object, expanded): (TypeId, TypeId), names: &[String], at: Span) -> TypeId {
         let mut found = Vec::new();
         for name in names {
-            let Some(ty) = self.property(expanded, &name) else {
-                self.report_no_key((object, expanded), &name, at);
-                return Some(well_known::ERROR);
+            let Some(ty) = self.property(expanded, name) else {
+                self.report_no_key((object, expanded), name, at);
+                return well_known::ERROR;
             };
             found.push(ty);
         }
-        Some(self.types.union(&found))
+        self.types.union(&found)
+    }
+
+    /// Whether `key` is a text that names nothing in `object`, which has an index signature of numbers.
+    fn asks_number(&mut self, object: TypeId, key: TypeId) -> bool {
+        matches!(self.types.get(key), Type::String | Type::Template { .. } | Type::StringLiteral(_))
+            && self.own_property(object, NUMBER_INDEX_KEY).is_some()
+            && self.literal_name(key).is_none_or(|name| self.property(object, &name).is_none())
+    }
+
+    /// TS7015 for a key that is no number where only numbers name something; the type it gives.
+    pub(crate) fn report_not_number(&mut self, at: Span) -> TypeId {
+        let message = "Element implicitly has an 'any' type because index expression is not of type 'number'.";
+        self.report_numbered(codes::IMPLICIT_ANY, 7015, at, message.to_owned());
+        well_known::ERROR
     }
 
     /// TS7053 for a key of any type, which names no property; the type it gives.
@@ -213,18 +250,52 @@ impl Checker {
         }
     }
 
+    /// Whether an index signature by number takes `key`: a number, or its text.
+    fn is_number_key(&self, key: TypeId) -> bool {
+        match self.types.get(key) {
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) => true,
+            Type::StringLiteral(name) => crate::enum_constants::is_number_name(name),
+            _ => false,
+        }
+    }
+
     /// What the index signature of `object` that takes `key` gives, for a key that names none of its own properties.
     pub(crate) fn indexed_by_signature(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
+        self.signature_for(object, key).map(|signature| signature.ty)
+    }
+
+    /// The index signature of `object` that takes `key`, a key that names none of its own properties.
+    fn signature_for(&mut self, object: TypeId, key: TypeId) -> Option<Property> {
         if self.literal_name(key).is_some_and(|name| self.own_property(object, &name).is_some()) {
             return None;
         }
-        if let Some(ty) = self.indexed_by_template(object, key) {
-            return Some(ty);
+        let object = self.types.expand(object);
+        let Type::Object { properties, .. } = self.types.get(object).clone() else { return None };
+        if let Some(signature) = self.template_for(&properties, key) {
+            return Some(signature.clone());
         }
-        let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_) | Type::Native(_));
+        let numeric = self.is_number_key(key);
         let textual = matches!(self.types.get(key), Type::String | Type::Template { .. } | Type::StringLiteral(_));
-        let own = |fits: bool, name: &str| if fits { self.own_property(object, name) } else { None };
-        own(numeric, NUMBER_INDEX_KEY).or_else(|| own(numeric || textual, STRING_INDEX_KEY))
+        let find = |fits: bool, name: &str| properties.iter().find(|property| fits && property.name == name);
+        find(numeric, NUMBER_INDEX_KEY).or_else(|| find(numeric || textual, STRING_INDEX_KEY)).cloned()
+    }
+
+    /// TS2542 at `at` for a write of `object` at `key` that goes through a readonly index signature, and whether it does.
+    /// One readonly signature among the types of a union is enough.
+    pub(crate) fn writes_readonly_signature(&mut self, object: TypeId, key: TypeId, at: Span) -> bool {
+        let apparent = match *self.types.get(object) {
+            Type::Param(param) => self.types.constraint(param).unwrap_or(object),
+            _ => object,
+        };
+        let parts: Vec<TypeId> = self.types.members(apparent).into_iter().map(|part| self.types.expand(part)).collect();
+        let is_readonly =
+            parts.into_iter().any(|part| self.signature_for(part, key).is_some_and(|signature| signature.readonly));
+        if is_readonly {
+            let shown = self.types.display(apparent);
+            let message = format!("Index signature in type '{shown}' only permits reading.");
+            self.report_numbered(codes::READONLY, 2542, at, message);
+        }
+        is_readonly
     }
 
     fn report_dynamic_key(&mut self, object: TypeId, key: TypeId, at: Span) {

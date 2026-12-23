@@ -73,7 +73,7 @@ impl Checker {
             _ => None,
         });
         let declarators: Vec<&rtc_swc::ast::VarDeclarator> = keys.flatten().collect();
-        let pending = declarators.iter().copied().filter_map(crate::enum_constants::key_of_const).collect();
+        let pending = declarators.iter().filter_map(|declarator| self.key_of_const(declarator)).collect();
         let consts = declarators.into_iter().filter_map(crate::enum_constants::constant_of).collect();
         let outer = std::mem::replace(&mut self.declared.pending_keys, pending);
         let outer_consts = std::mem::replace(&mut self.declared.pending_consts, consts);
@@ -1693,8 +1693,11 @@ impl Checker {
             return ty;
         }
         if has_context {
-            self.check_against(&assign.right, ty, assign.right.span(), false);
-            return ty;
+            // The default takes the place of `undefined`, unless it may be `undefined` itself.
+            let given = self.check_against(&assign.right, ty, assign.left.span(), false);
+            let is_object = matches!(crate::flow::unparenthesized(&assign.right), rtc_swc::ast::Expr::Object(_));
+            let stays = !is_object && self.types.members(given).contains(&well_known::UNDEFINED);
+            return if stays { ty } else { self.types.without_undefined(ty) };
         }
         self.default_value(&assign.left, &assign.right)
     }

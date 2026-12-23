@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use rtc_types::intern::{Access, Interner, Parameter, Property, Signature, Type, TypeId, well_known};
+use rtc_types::intern::{Access, Interner, NUMBER_INDEX_KEY, Parameter, Property, Signature, Type, TypeId, well_known};
 
 use crate::natives;
 
@@ -51,7 +51,7 @@ pub fn may_be_library(types: &Interner, ty: TypeId) -> bool {
 /// Whether an array or a tuple may be a value of the object type `ty`: `is_member` says that every list has a property.
 #[must_use]
 pub fn may_be_list(types: &Interner, ty: TypeId, is_member: impl Fn(&str) -> bool) -> bool {
-    let is_index = |name: &str| name.parse::<u32>().is_ok();
+    let is_index = |name: &str| name == NUMBER_INDEX_KEY || name.parse::<u32>().is_ok();
     let Some(parts) = parts(types, ty) else { return true };
     parts.into_iter().any(|part| match types.get(part) {
         Type::Object { properties, .. } => {
@@ -107,13 +107,28 @@ impl Admits {
     }
 }
 
-/// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes; a
-/// private or protected one is the same only when the same class declares it.
+/// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes. An
+/// index signature by number asks for no property: it says what each one with a number for a name is.
 fn has_all(types: &Interner, has: &[Property], wanted: &[Property]) -> bool {
+    let (indexed, wanted): (Vec<&Property>, Vec<&Property>) = wanted.iter().partition(|w| w.name == NUMBER_INDEX_KEY);
+    let is_numbered = |p: &&Property| p.name.parse::<f64>().is_ok();
+    if indexed.iter().any(|w| has.iter().filter(is_numbered).any(|p| !may_fit(types, p, w))) {
+        return false;
+    }
     wanted.iter().all(|w| match has.iter().find(|p| p.name == w.name) {
-        Some(p) => (w.access == Access::Public || p.access == w.access) && may_fit(types, p, w),
+        Some(p) => may_be_same(p.access, w.access) && may_fit(types, p, w),
         None => w.optional,
     })
+}
+
+/// Whether a member of access `has` may be the one of access `wanted`. A private one is the same only when the same class
+/// declares it; a subclass declares a protected one again, with its access or as a public one.
+fn may_be_same(has: Access, wanted: Access) -> bool {
+    match wanted {
+        Access::Public => true,
+        Access::Protected(_) => !matches!(has, Access::Private(_)),
+        Access::Private(_) => has == wanted,
+    }
 }
 
 /// A set of kinds of values, a bit each.

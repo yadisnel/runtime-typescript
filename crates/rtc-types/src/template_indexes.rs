@@ -34,7 +34,7 @@ impl Interner {
     pub(crate) fn index_takes(&mut self, index: TypeId, name: &str) -> bool {
         match index {
             well_known::STRING => true,
-            well_known::NUMBER => name.parse::<f64>().is_ok(),
+            well_known::NUMBER => crate::enum_constants::is_number_name(name),
             _ => {
                 let name = self.intern(Type::StringLiteral(name.to_owned()));
                 self.text_fits(name, index)
@@ -76,12 +76,9 @@ impl Checker {
         }
     }
 
-    /// What the index signature by a template literal type of `object` that takes every text of `key` gives.
-    pub(crate) fn indexed_by_template(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
-        let Type::Object { properties, .. } = self.types.get(object).clone() else { return None };
+    /// The index signature of `properties` by a template literal type that takes every text of `key`.
+    pub(crate) fn template_for<'p>(&mut self, properties: &'p [Property], key: TypeId) -> Option<&'p Property> {
         let mut templates = properties.iter().filter(|property| property.name.starts_with(TEMPLATE_INDEX));
-        let taken = templates
-            .find(|property| Interner::index_type(&property.name).is_some_and(|index| self.assignable(key, index)));
-        taken.map(|property| property.ty)
+        templates.find(|property| Interner::index_type(&property.name).is_some_and(|index| self.assignable(key, index)))
     }
 }
