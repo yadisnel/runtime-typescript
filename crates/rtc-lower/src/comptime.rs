@@ -42,6 +42,8 @@ pub struct Evaluated {
     pub node: Node,
     /// The name of the function.
     pub function: String,
+    /// Whether the program gets a copy of the result that it may write, and not the constant.
+    pub is_copied: bool,
 }
 
 /// The function written at a place.
@@ -172,8 +174,9 @@ impl FunctionCx<'_, '_> {
             let value = function.call_value(closure, argument, &arguments)?;
             function.return_value(value, span)
         })?;
+        let is_copied = self.cx.program().is_copied_result(self.cx.file, span);
         let env: Env = self.cx.env.clone();
-        self.cx.evaluated.push((Evaluated { node, function: name.clone() }, env));
+        self.cx.evaluated.push((Evaluated { node, function: name.clone(), is_copied }, env));
         Ok(name)
     }
 

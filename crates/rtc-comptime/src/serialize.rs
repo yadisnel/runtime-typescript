@@ -7,6 +7,7 @@ use rt_abi::bigint::as_inline;
 use rt_abi::object::{NULL, UNDEFINED, kind};
 use rtc_analysis::repr::Repr;
 use rtc_codegen_common::backend::CodegenError;
+use rtc_codegen_common::constants::copy_map;
 use rtc_codegen_common::layout::{
     BuiltInLayout, PAYLOAD_OFFSET, Scalar, ShapeLayout, ValueLayout, is_unit, optional_tag, repr,
 };
@@ -15,9 +16,15 @@ use rtc_codegen_harness::Program as Loaded;
 use rtc_codegen_harness::memory::Object;
 use rtc_ir::inst::ConvertOp;
 use rtc_ir::text::Wtf8;
-use rtc_ir::{Block, Constant, ConstantObject, Function, Inst, Item, Module, Op, Program, Span, Type, Value, import};
+use rtc_ir::{
+    Block, Constant, ConstantObject, Function, Inst, Item, Module, Op, Program, RuntimeFunction, Signature, Span, Type,
+    Value, import,
+};
 
-use crate::worker::{ERROR, VALUE};
+use crate::worker::{ERROR, Evaluation, VALUE};
+
+/// The runtime function that makes the objects of a constant again.
+const COPY: &str = "rt_constant_copy";
 
 /// What a function gave.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,9 +94,9 @@ impl<'p> Reader<'p> {
         is_present.then(|| self.loaded.stack_of(word(&bytes, field.offset as usize, Scalar::I64)))
     }
 
-    /// What `function` gave, whose object is at `kept`.
+    /// What the function of `evaluation` gave, whose object is at `kept`.
     #[must_use]
-    pub fn result(&self, function: &str, kept: u64) -> Outcome {
+    pub fn result(&self, evaluation: &Evaluation, kept: u64) -> Outcome {
         if let Some(stack) = self.error(kept) {
             return Outcome::Threw(stack);
         }
@@ -106,10 +113,14 @@ impl<'p> Reader<'p> {
         };
         let ty = import::ty(from, &mut writer.out, &field.ty);
         let item = writer.value(&bytes, layout.fields[VALUE as usize].offset as usize, &ty);
-        match item.and_then(|item| writer.objects().map(|objects| (item, objects))) {
-            Ok((item, objects)) => {
-                let span = from.functions.iter().find(|f| f.name == function).map(|f| f.span);
-                Outcome::Value(Box::new(writer.function(function, (&item, ty), objects, span)))
+        let constants = item.and_then(|item| Ok((item, writer.objects()?))).and_then(|(item, objects)| {
+            writer.constants(objects, evaluation.is_copied)?;
+            Ok(item)
+        });
+        match constants {
+            Ok(item) => {
+                let span = from.functions.iter().find(|f| f.name == evaluation.function).map(|f| f.span);
+                Outcome::Value(Box::new(writer.function(&evaluation.function, (&item, ty), span)))
             }
             Err(what) => Outcome::Unfit(what),
         }
@@ -275,18 +286,30 @@ impl Writer<'_, '_> {
         Ok(items)
     }
 
-    /// The module with the function `name`, which gives `item`, a value of type `ty`.
-    fn function(
-        mut self,
-        name: &str,
-        (item, ty): (&Item, Type),
-        objects: Vec<ConstantObject>,
-        span: Option<Span>,
-    ) -> Module {
-        let span = span.unwrap_or(Span { file: 0, line: 1, column: 1, call: 0 });
-        if !objects.is_empty() {
-            self.out.constants.push(Constant { objects });
+    /// Puts `objects` in a constant, and when the program gets a copy of them, the map of that constant in another one.
+    fn constants(&mut self, objects: Vec<ConstantObject>, is_copied: bool) -> Result<(), String> {
+        if objects.is_empty() {
+            return Ok(());
         }
+        self.out.constants.push(Constant { objects });
+        if is_copied {
+            let map = copy_map(&self.out, 0, &self.out.constants[0])?;
+            let items = map.into_iter().map(|word| Item::Int(word.cast_signed().into())).collect();
+            self.out.constants.push(Constant { objects: vec![ConstantObject { ty: Type::array(Type::I32), items }] });
+            let signature = Signature { params: vec![Type::Ptr, Type::Ptr], ret: Type::Ptr };
+            self.out.runtime.push(RuntimeFunction {
+                name: COPY.to_owned(),
+                signature,
+                safepoint: true,
+                nothrow: false,
+            });
+        }
+        Ok(())
+    }
+
+    /// The module with the function `name`, which gives `item`, a value of type `ty`.
+    fn function(mut self, name: &str, (item, ty): (&Item, Type), span: Option<Span>) -> Module {
+        let span = span.unwrap_or(Span { file: 0, line: 1, column: 1, call: 0 });
         let mut code = Code { module: &self.out, span, insts: Vec::new() };
         let value = code.item(item, &ty);
         code.insts.push(Inst { result: None, op: Op::Return(Some(value)), unwind: None, js: None, span });
@@ -324,6 +347,10 @@ impl Code<'_> {
         value
     }
 
+    fn cast(&mut self, value: Value, ty: &Type) -> Value {
+        self.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: value })
+    }
+
     fn item(&mut self, item: &Item, ty: &Type) -> Value {
         match (item, ty) {
             (Item::Member(member, value), Type::Union(union)) => {
@@ -339,11 +366,14 @@ impl Code<'_> {
             // Only the first object is not inside another one.
             (Item::Object(_), ty) => {
                 let object = self.emit(Op::LoadConstant(0));
-                let made = self.module.constants[0].objects.first().map(|object| &object.ty);
-                if made == Some(ty) {
-                    return object;
+                if self.module.constants.len() > 1 {
+                    let map = self.emit(Op::LoadConstant(1));
+                    let args = [object, map].map(|object| self.cast(object, &Type::Ptr)).to_vec();
+                    let copy = self.emit(Op::CallRuntime { function: COPY.to_owned(), args });
+                    return self.cast(copy, ty);
                 }
-                self.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: object })
+                let made = self.module.constants[0].objects.first().map(|object| &object.ty);
+                if made == Some(ty) { object } else { self.cast(object, ty) }
             }
             (Item::Absent | Item::Undefined | Item::Member(..), _) => self.emit(Op::Undefined),
         }

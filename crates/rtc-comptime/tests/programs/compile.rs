@@ -8,9 +8,10 @@ use rtc_analysis::model::Model;
 use rtc_analysis::parallel::Here;
 use rtc_comptime::find::find;
 use rtc_comptime::trim::{Trimmed, trim};
+use rtc_comptime::worker::Evaluation;
 use rtc_ir::parser::parse;
 use rtc_ir::{Module, Program};
-use rtc_lower::{ComptimeCall, Options, PREPARE, async_sm, inline, lower_with, preempt, stack_check};
+use rtc_lower::{ComptimeCall, Evaluated, Options, PREPARE, async_sm, inline, lower_with, preempt, stack_check};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::{File, Linked, check_linked};
 
@@ -23,7 +24,7 @@ pub struct Compiled {
     /// What the calls need.
     pub trimmed: Trimmed,
     /// The functions of the calls.
-    pub functions: Vec<String>,
+    pub evaluations: Vec<Evaluation>,
 }
 
 pub fn compile(path: &Path) -> Compiled {
@@ -46,11 +47,15 @@ pub fn compile(path: &Path) -> Compiled {
     async_sm::split(&mut whole);
     preempt::add(&mut whole);
     stack_check::add(&mut whole);
-    let functions: Vec<String> = lowered.evaluated.into_iter().map(|evaluated| evaluated.function).collect();
-    let names: Vec<&str> = functions.iter().map(String::as_str).collect();
+    let evaluations: Vec<Evaluation> = lowered.evaluated.into_iter().map(evaluation).collect();
+    let names: Vec<&str> = evaluations.iter().map(|evaluation| &*evaluation.function).collect();
     let trimmed = trim(&whole, &names, PREPARE);
     assert!(trimmed.unknown.is_empty(), "{:?}", trimmed.unknown);
-    Compiled { whole, trimmed, functions }
+    Compiled { whole, trimmed, evaluations }
+}
+
+fn evaluation(evaluated: Evaluated) -> Evaluation {
+    Evaluation { function: evaluated.function, is_copied: evaluated.is_copied }
 }
 
 /// The module whose function `test` initializes the program and gives what its `run` gives.

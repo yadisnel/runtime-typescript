@@ -70,6 +70,8 @@ fn instead(call: &Inst, code: &Function, next: &mut u32) -> Vec<Inst> {
     let moved = insts.iter().map(|inst| {
         let mut inst = Inst { result: inst.result.map(renamed), span: call.span, ..inst.clone() };
         inst.map_uses(&renamed);
+        // The copy of a constant can find no memory, which the `try` around the call catches.
+        inst.unwind = call.unwind.clone().filter(|_| matches!(inst.op, Op::CallRuntime { .. }));
         inst
     });
     moved.collect()

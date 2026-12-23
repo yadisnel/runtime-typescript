@@ -45,6 +45,15 @@ pub enum Failure {
     },
 }
 
+/// A function whose result the build needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Evaluation {
+    /// Its name.
+    pub function: String,
+    /// Whether its result is a copy of the constant that the program may write.
+    pub is_copied: bool,
+}
+
 /// The name of the function that keeps the result of `function`.
 fn keeper(function: &str) -> String {
     format!("{function}.@kept")
@@ -84,14 +93,14 @@ fn kept(module: &mut Module, name: String, call: Op, ret: &Type) {
     });
 }
 
-/// `program` with a function that keeps the result of each of `functions`, and another one that runs the declarations.
+/// `program` with a function that keeps the result of each of `evaluations`, and another one that runs the declarations.
 #[must_use]
-pub fn with_results(mut program: Program, functions: &[String]) -> Program {
+pub fn with_results(mut program: Program, evaluations: &[Evaluation]) -> Program {
     for module in &mut program.modules {
         let own: Vec<(String, Type)> = module
             .functions
             .iter()
-            .filter(|function| functions.contains(&function.name))
+            .filter(|function| evaluations.iter().any(|evaluation| evaluation.function == function.name))
             .map(|function| (function.name.clone(), function.ret.clone()))
             .collect();
         for (function, ret) in own {
@@ -108,13 +117,13 @@ pub fn with_results(mut program: Program, functions: &[String]) -> Program {
     program
 }
 
-/// Runs `functions` of `program`, which [`with_results`] gave, and gives a module for each one, whose only function has
+/// Runs `evaluations` of `program`, which [`with_results`] gave, and gives a module for each one, whose only function has
 /// its name and gives its result. The process has to be a new one, and runs nothing else afterwards.
 ///
 /// # Errors
 ///
 /// The first function without a result.
-pub fn run(program: &Program, functions: &[String], backend: &dyn Backend) -> Result<Vec<Module>, Failure> {
+pub fn run(program: &Program, evaluations: &[Evaluation], backend: &dyn Backend) -> Result<Vec<Module>, Failure> {
     let options = CodegenOptions::new(HOST, BuildMode::Development);
     let objects = backend.compile_program(program, &options).map_err(Failure::Codegen)?;
     let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();
@@ -126,14 +135,15 @@ pub fn run(program: &Program, functions: &[String], backend: &dyn Backend) -> Re
         if let Outcome::Threw(stack) = reader.started(loaded.give(&symbol(START))) {
             return Err(Failure::Threw { function: None, stack });
         }
-        functions.iter().map(|function| result(&loaded, &reader, function)).collect()
+        evaluations.iter().map(|evaluation| result(&loaded, &reader, evaluation)).collect()
     })
 }
 
-fn result(loaded: &Loaded, reader: &Reader<'_>, function: &str) -> Result<Module, Failure> {
-    match reader.result(function, loaded.give(&symbol(&keeper(function)))) {
+fn result(loaded: &Loaded, reader: &Reader<'_>, evaluation: &Evaluation) -> Result<Module, Failure> {
+    let function = &evaluation.function;
+    match reader.result(evaluation, loaded.give(&symbol(&keeper(function)))) {
         Outcome::Value(module) => Ok(*module),
-        Outcome::Threw(stack) => Err(Failure::Threw { function: Some(function.to_owned()), stack }),
-        Outcome::Unfit(what) => Err(Failure::Unfit { function: function.to_owned(), what }),
+        Outcome::Threw(stack) => Err(Failure::Threw { function: Some(function.clone()), stack }),
+        Outcome::Unfit(what) => Err(Failure::Unfit { function: function.clone(), what }),
     }
 }

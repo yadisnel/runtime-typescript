@@ -268,11 +268,12 @@ fn linked_regexes() -> [EntryPoint; 6] {
     linked!(rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test)
 }
 
-fn linked_hashes() -> [EntryPoint; 7] {
+fn linked_hashes() -> [EntryPoint; 8] {
     linked!(
         rt_bigint_hash,
         rt_hash_join,
         rt_hash_secret,
+        rt_constant_copy,
         rt_integer_hash,
         rt_number_hash,
         rt_object_hash,

@@ -38,7 +38,7 @@ pub unsafe fn region_beside(owner: NonNull<u8>) -> Region {
 }
 
 /// An empty buffer for `capacity` elements.
-fn new_buffer(
+pub(crate) fn new_buffer(
     (elem_type, elem_size): (u32, u32),
     capacity: i64,
     region: Region,

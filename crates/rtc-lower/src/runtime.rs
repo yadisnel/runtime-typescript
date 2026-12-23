@@ -436,6 +436,13 @@ const ENTRIES: &[Entry] = &[
     },
     of_bytes("rt_bytes_from_base64", &[Type::Ptr, Type::Str, Type::I8, Type::I32], Type::I64),
     of_bytes("rt_bytes_from_hex", &[Type::Ptr, Type::Str], Type::I64),
+    Entry {
+        name: "rt_constant_copy",
+        params: &[Type::Ptr, Type::Ptr],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_hash_secret", params: &[], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_string_hash", params: &[Type::Str, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_number_hash", params: &[Type::F64, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
