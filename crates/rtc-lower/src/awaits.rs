@@ -143,6 +143,18 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The promise that the timer `id` settles in `delay` milliseconds, whole numbers.
+    pub fn timer_wait(&mut self, id: &Expr, delay: &Expr) -> Lower<Value> {
+        let (id, delay) = (self.expr(id)?, self.expr(delay)?);
+        let (id, delay) = (self.whole(id), self.whole(delay));
+        // The core keeps it until its time comes, which no request ends.
+        let op = Op::PromiseNew { region: Region::Heap, ty: Type::Void };
+        let promise = self.body.emit(op, Type::promise(Type::Void));
+        let object = self.cast(promise, &Type::Ptr);
+        self.call_runtime("rt_timer_wait", vec![object, id, delay]);
+        Ok(promise)
+    }
+
     /// Goes on in the next microtask.
     pub fn next_microtask(&mut self) {
         let region = self.suspends.map_or(Region::Heap, |suspends| suspends.state);

@@ -265,6 +265,15 @@ export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
 
+// The timers of the core, each one with its number: `timerNew` is `rt_timer_new`.
+
+export declare function timerNew(): number;
+/** A promise that is settled in `delay` milliseconds, unless the timer `id` is cleared before. */
+export declare function timerWait(id: number, delay: number): Promise<void>;
+/** Whether nothing has cleared the timer. */
+export declare function timerIsLive(id: number): boolean;
+export declare function timerClear(id: number): void;
+
 // The functions of the runtime over the data of the locales: `intlAsk` is `rt_intl_ask`. A kind is the number of a
 // constructor of `Intl`, and `resolved` what `intlResolve` gave for it.
 
