@@ -1,5 +1,3 @@
-import { Date } from "./rt:lang/date.ts";
-
 export function run(): string {
   const lines: string[] = [];
   const show = (name: string, ...values: (number | string)[]): void => {

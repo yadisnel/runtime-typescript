@@ -39,7 +39,8 @@ the value it shifts. The number of bits to shift by is taken modulo the width of
 `num::mixed-operands`; comparisons take any two numeric types.
 
 A numeric literal beside an operand of a native type has that type when it is one of its values: `width + 1` is an `i32`
-when `width` is. The operands of an operator whose result is given to a native type take it in the same way, except those
+when `width` is. So has one that a branch of `?:` gives when the other branch is of a native type: `start < 0 ? 0 : start` is an `i64` when
+`start` is. The operands of an operator whose result is given to a native type take it in the same way, except those
 of `/` and `**`.
 
 The conversions of the widening matrix are made where a value is given to a variable, a parameter or a result. Inside

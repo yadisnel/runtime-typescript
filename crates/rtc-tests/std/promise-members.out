@@ -23,6 +23,10 @@ race a
 value 1, reason RangeError: far, value plain
 next 2
 fulfilled rejected
+any good
+AggregateError: All promises were rejected
+RangeError: far; Error: also
+AggregateError: All promises were rejected
 1
 2
 s1

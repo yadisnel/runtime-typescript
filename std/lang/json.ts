@@ -59,14 +59,41 @@ function revived(key: string, value: unknown, reviver: Reviver): unknown {
   return reviver(key, elementAt(object, 0));
 }
 
-export function stringify<Of>(value: Of): string | undefined {
-  return toJsonText(value);
+export function stringify<Self>(value: Self): string {
+  return known(toJsonText(value));
 }
 
-export function stringify$2<Of>(
-  value: Of,
+export function stringify$2<Self>(
+  value: Self,
   replacer: Replacer | Names | null | undefined,
-): string | undefined {
+): string {
+  return known(replaced(value, replacer));
+}
+
+export function stringify$3<Self>(
+  value: Self,
+  replacer: Replacer | Names | null | undefined,
+  space: string | number | null | undefined,
+): string {
+  const text = known(replaced(value, replacer));
+  const indent = indentOf(space);
+  return indent === "" ? text : jsonIndent(text, indent);
+}
+
+/** `text`, which a function, a symbol and `undefined` do not have. */
+function known(text: string | undefined): string {
+  if (text === undefined) {
+    const error = new TypeError("The value has no JSON text");
+    error.code = "ERR_JSON_NO_TEXT";
+    throw error;
+  }
+  return text;
+}
+
+/** The text of `value`, with the values or the names that `replacer` gives. */
+function replaced<Of>(value: Of, replacer: Replacer | Names | null | undefined):
+  | string
+  | undefined {
   if (replacer === null || replacer === undefined) {
     return toJsonText(value);
   }
@@ -75,16 +102,6 @@ export function stringify$2<Of>(
     return new Writer(replacer, undefined).written(replacer("", first));
   }
   return new Writer(undefined, namesOf(replacer)).written(first);
-}
-
-export function stringify$3<Of>(
-  value: Of,
-  replacer: Replacer | Names | null | undefined,
-  space: string | number | null | undefined,
-): string | undefined {
-  const text = stringify$2(value, replacer);
-  const indent = indentOf(space);
-  return text === undefined || indent === "" ? text : jsonIndent(text, indent);
 }
 
 /** What goes before an entry for each level it is in. */

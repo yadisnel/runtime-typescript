@@ -124,6 +124,12 @@ const FORMS: &[(&str, &str)] = &[
     ("export function f(a: i64, b: number): boolean { return a < b || a === b || b >= a; }", ""),
     ("export function f(a: i32, b: string): boolean { return a === b; }", "type::comparison"),
     ("export function f(a: i32, b: string): string { return a + b; }", ""),
+    // The literals of a branch beside a native one.
+    ("export function f(a: i64, b: i64): i64 { const from = a < 0 ? 0 : a; return b - from; }", ""),
+    ("export function f(a: i64, b: boolean): i64 { return (b ? a : (1)) * (b ? (a > 1 ? 2 : -3) : a); }", ""),
+    ("export function f(a: i64, b: boolean): i64 { const c = b ? a : 1.5; return c; }", "num::literal-fraction"),
+    ("export function f(a: u8, b: boolean): u8 { const c = b ? a : 256; return c; }", "num::literal-range"),
+    ("export function f(a: i64, b: boolean): string { const c = b ? a : \"n\"; return `${c}`; }", ""),
     // The other uses of a number.
     ("export const a: i32 = 60 * 60 + 1.5;", "num::literal-fraction"),
     ("export const a: i32 = 7 / 2;", "num::implicit-narrowing"),

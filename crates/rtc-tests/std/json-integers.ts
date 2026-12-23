@@ -1,5 +1,4 @@
 // @environment: each type of a number is written with all its digits, wherever the value is.
-import { stringify, stringify$2 } from "./rt:lang/json.ts";
 
 interface Sizes {
   word: u32;
@@ -29,11 +28,11 @@ export function run(): string {
   const hidden: unknown = sizes;
   const hiddenWords: unknown = words;
   return [
-    stringify(hidden) ?? "",
-    stringify(hiddenWords) ?? "",
-    stringify$2(hidden, ["word", "signed", "byte"]) ?? "",
-    stringify$2(sizes, (_key, value) => value) ?? "",
-    stringify([words, ints]) ?? "",
-    stringify({ words, longs, ints, fars, pair, optional, mixed }) ?? "",
+    JSON.stringify(hidden) ?? "",
+    JSON.stringify(hiddenWords) ?? "",
+    JSON.stringify(hidden, ["word", "signed", "byte"]) ?? "",
+    JSON.stringify(sizes, (_key, value) => value) ?? "",
+    JSON.stringify([words, ints]) ?? "",
+    JSON.stringify({ words, longs, ints, fars, pair, optional, mixed }) ?? "",
   ].join("\n");
 }

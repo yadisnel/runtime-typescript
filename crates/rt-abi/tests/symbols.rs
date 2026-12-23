@@ -220,10 +220,14 @@ fn linked_math() -> [(&'static str, *const ()); 29] {
     )
 }
 
+fn linked_hashes() -> [EntryPoint; 4] {
+    linked!(rt_bigint_hash, rt_number_hash, rt_object_hash, rt_string_hash)
+}
+
 #[test]
 fn compiled_code_links_with_each_name() {
     let values = [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math()].concat();
-    let mut linked = [&linked_functions()[..], &linked_failures(), &values].concat();
+    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_hashes(), &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

@@ -50,6 +50,7 @@ that no code is listed twice.
 | `ERR_JSON_BIGINT` | `TypeError` | 019 | `JSON.stringify` of a value with a `bigint` |
 | `ERR_JSON_CYCLE` | `TypeError` | 019 | `JSON.stringify` of a value that holds itself |
 | `ERR_JSON_DEPTH` | `SyntaxError` | 026 | JSON nested deeper than 512 levels |
+| `ERR_JSON_NO_TEXT` | `TypeError` | 019 | `JSON.stringify` of `undefined`, a function or a value whose `toJSON` gives one (JD-048) |
 | `ERR_JSON_SYNTAX` | `SyntaxError` | 026 | Text that is not JSON |
 | `ERR_JSON_UTF8` | `SyntaxError` | 026 | Invalid UTF-8 in JSON bytes |
 | `ERR_JWKS_UNAVAILABLE` | `Error` | 047 | JSON Web Key Set unreachable past its cache |
