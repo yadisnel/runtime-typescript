@@ -203,29 +203,34 @@ interface SetConstructor {
   readonly prototype: Set<any>;
 }
 declare var Set: SetConstructor;
-interface WeakMap<K, V> {
+type WeakKey = WeakKeyTypes[keyof WeakKeyTypes];
+interface WeakKeyTypes {
+  object: object;
+  symbol: symbol;
+}
+interface WeakMap<K extends WeakKey, V> {
   readonly [Symbol.toStringTag]: string;
   delete(key: K): boolean;
   get(key: K): V | undefined;
   has(key: K): boolean;
-  set(key: K, value: V): WeakMap<K, V>;
+  set(key: K, value: V): this;
 }
 interface WeakMapConstructor {
-  new <K = any, V = any>(entries?: Iterable<readonly [K, V]> | null): WeakMap<K, V>;
-  new <K = any, V = any>(entries?: readonly (readonly [K, V])[] | null): WeakMap<K, V>;
-  readonly prototype: WeakMap<any, any>;
+  new <K extends WeakKey = WeakKey, V = any>(entries?: Iterable<readonly [K, V]> | null): WeakMap<K, V>;
+  new <K extends WeakKey = WeakKey, V = any>(entries?: readonly (readonly [K, V])[] | null): WeakMap<K, V>;
+  readonly prototype: WeakMap<WeakKey, any>;
 }
 declare var WeakMap: WeakMapConstructor;
-interface WeakSet<T> {
+interface WeakSet<T extends WeakKey> {
   readonly [Symbol.toStringTag]: string;
-  add(value: T): WeakSet<T>;
+  add(value: T): this;
   delete(value: T): boolean;
   has(value: T): boolean;
 }
 interface WeakSetConstructor {
-  new <T = any>(values?: Iterable<T> | null): WeakSet<T>;
-  new <T = any>(values?: readonly T[] | null): WeakSet<T>;
-  readonly prototype: WeakSet<any>;
+  new <T extends WeakKey = WeakKey>(values?: Iterable<T> | null): WeakSet<T>;
+  new <T extends WeakKey = WeakKey>(values?: readonly T[] | null): WeakSet<T>;
+  readonly prototype: WeakSet<WeakKey>;
 }
 declare var WeakSet: WeakSetConstructor;
 
@@ -260,15 +265,15 @@ interface IteratorConstructor {
 }
 declare var Iterator: IteratorConstructor;
 interface ArrayIterator<T> extends IteratorObject<T, undefined, unknown> {
-  next(): IteratorResult<T, any>;
   [Symbol.iterator](): ArrayIterator<T>;
 }
 interface MapIterator<T> extends IteratorObject<T, undefined, unknown> {
-  next(): IteratorResult<T, any>;
   [Symbol.iterator](): MapIterator<T>;
 }
+interface StringIterator<T> extends IteratorObject<T, undefined, unknown> {
+  [Symbol.iterator](): StringIterator<T>;
+}
 interface SetIterator<T> extends IteratorObject<T, undefined, unknown> {
-  next(): IteratorResult<T, any>;
   [Symbol.iterator](): SetIterator<T>;
 }
 interface IteratorYieldResult<TYield> {
@@ -410,6 +415,11 @@ interface ArrayBufferConstructor {
 }
 declare var ArrayBuffer: ArrayBufferConstructor;
 type ArrayBufferLike = ArrayBuffer | SharedArrayBuffer;
+interface ArrayBufferView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+  readonly buffer: TArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+}
 interface DataView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: string;
   readonly buffer: TArrayBuffer;
@@ -1249,6 +1259,7 @@ interface PromiseConstructor {
 declare var Promise: PromiseConstructor;
 
 interface String {
+  [Symbol.iterator](): StringIterator<string>;
   toString(): string;
   charAt(pos: number): string;
   charCodeAt(index: number): number;

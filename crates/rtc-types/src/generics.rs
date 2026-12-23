@@ -106,7 +106,14 @@ impl Checker {
 
     /// Whether `params` take `given` type arguments: at least the ones without a default and at most all of them.
     pub(crate) fn takes_type_arguments(&self, params: &[u32], given: usize) -> bool {
-        given >= self.required_type_arguments(params) && given <= params.len()
+        let whole = given == 0 || given == params.len() || !self.is_untold(params);
+        whole && given >= self.required_type_arguments(params) && given <= params.len()
+    }
+
+    /// Whether `params` are those of `new Map()`: every one is `any` when nothing tells it. The official library writes
+    /// a signature without them beside another that asks for them all, so a call gives all or none.
+    fn is_untold(&self, params: &[u32]) -> bool {
+        params.len() > 1 && params.iter().all(|param| self.types.type_default(*param) == Some(well_known::ERROR))
     }
 
     fn required_type_arguments(&self, params: &[u32]) -> usize {
@@ -116,9 +123,13 @@ impl Checker {
     /// Type arguments no overload takes: TS2743 when some take fewer and others more, TS2558 with the closest count
     /// otherwise.
     pub(crate) fn report_overload_type_arguments(&mut self, calls: &[Signature], given: usize, at: Span) {
-        let fewer = calls.iter().map(|c| c.type_params.len()).filter(|most| *most < given).max();
-        let more =
-            calls.iter().map(|c| self.required_type_arguments(&c.type_params)).filter(|least| *least > given).min();
+        let counts = |call: &Signature| {
+            let (least, most) = (self.required_type_arguments(&call.type_params), call.type_params.len());
+            if self.is_untold(&call.type_params) && given < most { (most, 0) } else { (least, most) }
+        };
+        let counts: Vec<(usize, usize)> = calls.iter().map(counts).collect();
+        let fewer = counts.iter().map(|(_, most)| *most).filter(|most| *most < given).max();
+        let more = counts.iter().map(|(least, _)| *least).filter(|least| *least > given).min();
         let (official, message) = match (fewer, more) {
             (Some(below), Some(above)) => (
                 2743,
@@ -695,11 +706,17 @@ impl Checker {
         for property in properties {
             if let Some(found) = from.iter().find(|p| p.name == property.name) {
                 self.infer(property.ty, found.ty, params, map);
-            } else if property.name == crate::intern::STRING_INDEX_KEY {
-                // An object without an index signature gives it the types of its properties together.
-                let own = from.iter().filter(|p| !crate::intern::is_signature_key(&p.name)).map(|p| p.ty);
-                let own = self.types.union(&own.collect::<Vec<_>>());
-                self.infer(property.ty, own, params, map);
+            } else if crate::intern::is_signature_key(&property.name) {
+                // An object without an index signature gives it the types of its properties together, and to one of
+                // numbers those of the properties that have a number as their name.
+                let by_number = property.name == crate::intern::NUMBER_INDEX_KEY;
+                let is_read = |name: &str| !by_number || name.parse::<f64>().is_ok();
+                let own = from.iter().filter(|p| !crate::intern::is_signature_key(&p.name) && is_read(&p.name));
+                let own: Vec<TypeId> = own.map(|p| p.ty).collect();
+                if !own.is_empty() || !by_number {
+                    let own = self.types.union(&own);
+                    self.infer(property.ty, own, params, map);
+                }
             }
         }
         let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) else { return };
