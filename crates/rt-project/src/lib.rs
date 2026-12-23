@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+mod comptime_calls;
 pub mod disk;
 pub mod fix;
 pub mod jsonc;
