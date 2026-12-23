@@ -12,6 +12,7 @@ use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
 use crate::operators::type_name;
 use crate::ssa::index;
+use crate::symbols::DESCRIPTION;
 
 /// The name of the length of a list.
 const LENGTH: &str = "length";
@@ -31,6 +32,7 @@ fn primitive(ty: &Type) -> Option<TypeId> {
         Type::F64 => Some(well_known::NUMBER),
         Type::I1 => Some(well_known::BOOLEAN),
         Type::BigInt => Some(well_known::BIGINT),
+        Type::Symbol => Some(well_known::SYMBOL),
         _ => None,
     }
 }
@@ -66,6 +68,7 @@ impl FunctionCx<'_, '_> {
         let at = match (part, &ty, size) {
             (Part::Named(name), Type::Array(_), _) if name == LENGTH => return Ok(Reference::Length(object)),
             (Part::Named(name), Type::Str, _) if name == LENGTH => return Ok(Reference::TextLength(object)),
+            (Part::Named(name), Type::Symbol, _) if name == DESCRIPTION => return Ok(self.description(object)),
             (Part::Named(name), _, Some(size)) if name == LENGTH => return Ok(Reference::Size(size)),
             (Part::Named(name), _, Some(size)) => {
                 let Some(position) = (0..size).find(|at| at.to_string() == *name) else {

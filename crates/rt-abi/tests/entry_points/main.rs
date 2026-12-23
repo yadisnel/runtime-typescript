@@ -12,4 +12,5 @@ mod json;
 mod numbers;
 mod settled;
 mod strings;
+mod symbol_values;
 mod values;

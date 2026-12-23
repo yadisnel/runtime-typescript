@@ -78,6 +78,7 @@ pub mod stack_check;
 mod statics;
 mod stmts;
 mod strings;
+mod symbols;
 mod tagged;
 mod text;
 mod types;

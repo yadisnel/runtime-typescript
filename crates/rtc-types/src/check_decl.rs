@@ -73,7 +73,7 @@ impl Checker {
             _ => None,
         });
         let declarators: Vec<&rtc_swc::ast::VarDeclarator> = keys.flatten().collect();
-        let pending = declarators.iter().copied().filter_map(crate::enum_constants::key_of_const).collect();
+        let pending = declarators.iter().filter_map(|declarator| self.key_of_const(declarator)).collect();
         let consts = declarators.into_iter().filter_map(crate::enum_constants::constant_of).collect();
         let outer = std::mem::replace(&mut self.declared.pending_keys, pending);
         let outer_consts = std::mem::replace(&mut self.declared.pending_consts, consts);

@@ -61,3 +61,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 9: the text of 025 (story 2)
 
 - [x] T031 [US2] `crates/rt-std-text/tests/` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-text/src/` and `crates/rt-abi/src/text_entry.rs`: `rt_text_class`, `rt_text_fold`, `rt_text_segments`, `rt_text_title`, `rt_text_unescape`, `rt_text_width` (FR-011)
+
+## Phase 10: symbols as values, of 019 (story 2)
+
+- [x] T034 [US2] `crates/rt-abi/tests/entry_points/symbol_values.rs` first, then `crates/rt-gc/src/type_info.rs` and `crates/rt-abi/src/symbol.rs`: `rt_symbol_new`, `rt_symbol_known`, `rt_symbol_convert_fail` (FR-011)

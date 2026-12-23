@@ -14,6 +14,7 @@ pub(crate) fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some(("Number", Vec::new())),
         Type::Boolean | Type::BooleanLiteral(_) => Some(("Boolean", Vec::new())),
         Type::BigInt => Some(("BigInt", Vec::new())),
+        Type::Symbol => Some(("Symbol", Vec::new())),
         Type::EnumMember { value, .. } => receiver(types, value),
         Type::Param(param) => types.constraint(param).and_then(|constraint| receiver(types, constraint)),
         Type::Union(_) => {

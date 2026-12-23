@@ -39,7 +39,7 @@ fn a_construct_without_a_rule_is_named() {
         ),
         ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
         ("a: { n: number }[]", "for (using o of a) { o.n; }", "a `using` of a value without `[Symbol.dispose]`"),
-        ("a: symbol", "a;", "a value of type `symbol`"),
+        ("a: symbol, b: object", "a in b;", "a symbol that only runs tell on the left of `in`"),
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
         ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),
         (

@@ -343,7 +343,8 @@ impl FunctionCx<'_, '_> {
 
     /// The name `super.name` writes.
     fn super_name(&self, prop: &SuperPropExpr) -> Lower<String> {
-        rtc_analysis::model::super_name(&prop.prop).map_or_else(|| self.fail(prop.span, "a computed member"), Ok)
+        let name = self.cx.shared.model.super_name(self.cx.file, &prop.prop);
+        name.map_or_else(|| self.fail(prop.span, "a computed member"), Ok)
     }
 
     /// `super.name(…)`: the method of the superclass, whatever the class of the object is.

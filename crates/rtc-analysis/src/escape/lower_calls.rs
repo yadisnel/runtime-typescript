@@ -10,7 +10,7 @@ use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
 use crate::model::{
-    Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel, super_name,
+    Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel,
 };
 use crate::natives::{self, Arguments, Native, Returned};
 use crate::uses::CallForm;
@@ -191,7 +191,7 @@ impl<'p> Lower<'_, 'p> {
             return self.member_callees(callee, member);
         }
         if let Expr::SuperProp(property) = peel(callee) {
-            let found = super_name(&property.prop).and_then(|name| {
+            let found = self.model.super_name(self.file, &property.prop).and_then(|name| {
                 self.base()?.1.and_then(|base| self.model.method(base, &name, FunctionKind::Method, false)?.function)
             });
             let callee = found.map_or(CalleeOp::Native(natives::OPAQUE), |f| CalleeOp::Functions(vec![f]));

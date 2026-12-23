@@ -160,6 +160,9 @@ export declare function bigintToString(value: bigint, radix: number): string;
 /** `operator` is 2 for `asIntN` and 3 for `asUintN`. */
 export declare function bigintUnary(operator: number, bits: number, value: bigint): bigint;
 
+/** A new symbol that `description`, which is `undefined` or has a text, describes. */
+export declare function symbolOf<T>(description: T): symbol;
+
 // The promises, which the compiler makes and settles as it does those of an `async` function.
 
 /** A promise that nothing has settled. */

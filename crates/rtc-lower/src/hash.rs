@@ -31,7 +31,7 @@ impl FunctionCx<'_, '_> {
                 let number = self.as_float(value);
                 self.call_runtime("rt_number_hash", vec![number])
             }
-            ty if ty.is_object() => {
+            ty if ty.is_object() || ty == Type::Symbol => {
                 let object = self.cast(value, &Type::Ptr);
                 self.call_runtime("rt_object_hash", vec![object])
             }

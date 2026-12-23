@@ -24,6 +24,7 @@ fn kind_name(ty: &Type) -> &'static str {
         Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
         Type::Str => "string",
         Type::BigInt => "bigint",
+        Type::Symbol => "symbol",
         Type::Closure(_) => "function",
         Type::Null => "null",
         Type::Undefined | Type::Void => "undefined",

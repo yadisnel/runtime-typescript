@@ -3,7 +3,7 @@
 //! one. A member whose initializer is not one is computed: a `const enum` may not have one (TS2474), its value must
 //! be a number (TS18033), and the member after it needs an initializer (TS1061).
 
-use rtc_swc::ast::{BinaryOp, Expr, Lit, MemberExpr, MemberProp, Pat, UnaryOp, VarDeclarator};
+use rtc_swc::ast::{BinaryOp, Expr, Ident, Lit, MemberExpr, MemberProp, Pat, UnaryOp, VarDeclarator};
 
 use crate::binder::{Checker, SymbolKind};
 use crate::intern::{Interner, Type, TypeId, well_known};
@@ -201,7 +201,8 @@ impl Checker {
         let init = without_const(init);
         if kind == SymbolKind::Const && is_symbol_call(init) && binding.type_ann.as_deref().is_none_or(is_unique_symbol)
         {
-            self.declared.unique_symbols.insert(index);
+            let key = self.unique_key(&binding.id);
+            self.ir.record_unique_key(index, key);
         }
         if kind == SymbolKind::Const && binding.type_ann.is_none() {
             self.declared.widening_consts.insert(index);
@@ -210,6 +211,41 @@ impl Checker {
             && let Some((_, init)) = constant_of(declarator)
         {
             self.declared.const_values.insert(index, init);
+        }
+    }
+
+    /// The name as a key of the symbol that the `const` `name` of this file holds: `[name]`, or `[name#2]` when another
+    /// `const` of the program with the same name has that one.
+    fn unique_key(&mut self, name: &Ident) -> String {
+        let keys = &mut self.declared.unique_keys;
+        let place = (self.file, name.span.lo);
+        if let Some(key) = keys.get(&place) {
+            return key.clone();
+        }
+        let first = std::iter::once(format!("[{}]", name.sym));
+        let others = (2..).map(|n: usize| format!("[{}#{n}]", name.sym));
+        let mut free = first.chain(others).filter(|key| !keys.values().any(|taken| taken == key));
+        let key = free.next().unwrap_or_default();
+        keys.insert(place, key.clone());
+        key
+    }
+
+    /// The name and the key name of `const name = value` when its value is a fixed key: a string or a number it is
+    /// given with no annotation, or a `Symbol()` of its own (unannotated or `unique symbol`).
+    pub(crate) fn key_of_const(&mut self, declarator: &VarDeclarator) -> Option<(String, String)> {
+        let (Pat::Ident(binding), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return None };
+        let name = binding.id.sym.to_string();
+        let init = without_const(init);
+        if is_symbol_call(init) && binding.type_ann.as_deref().is_none_or(is_unique_symbol) {
+            return Some((name, self.unique_key(&binding.id)));
+        }
+        if binding.type_ann.is_some() {
+            return None;
+        }
+        match init {
+            Expr::Lit(Lit::Str(s)) => Some((name, s.value.to_string_lossy().into_owned())),
+            Expr::Lit(Lit::Num(n)) => Some((name, n.value.to_string())),
+            _ => None,
         }
     }
 
@@ -247,26 +283,6 @@ pub(crate) fn constant_of(declarator: &VarDeclarator) -> Option<(String, Expr)> 
 /// Whether `expr` is a call of `Symbol`, which makes a new symbol.
 fn is_symbol_call(expr: &Expr) -> bool {
     matches!(expr, Expr::Call(call) if matches!(&call.callee, rtc_swc::ast::Callee::Expr(callee) if matches!(callee.as_ref(), Expr::Ident(name) if &*name.sym == "Symbol")))
-}
-
-/// The name and the key name of `const name = value` when its value is a fixed key: a string or a number it is
-/// given with no annotation, or a `Symbol()` of its own (unannotated or `unique symbol`), named as its key is
-/// written (`[name]`).
-pub(crate) fn key_of_const(declarator: &VarDeclarator) -> Option<(String, String)> {
-    let (Pat::Ident(binding), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return None };
-    let name = binding.id.sym.to_string();
-    let init = without_const(init);
-    if is_symbol_call(init) && binding.type_ann.as_deref().is_none_or(is_unique_symbol) {
-        return Some((name.clone(), format!("[{name}]")));
-    }
-    if binding.type_ann.is_some() {
-        return None;
-    }
-    match init {
-        Expr::Lit(Lit::Str(s)) => Some((name, s.value.to_string_lossy().into_owned())),
-        Expr::Lit(Lit::Num(n)) => Some((name, n.value.to_string())),
-        _ => None,
-    }
 }
 
 /// Whether an annotation is `unique symbol`.

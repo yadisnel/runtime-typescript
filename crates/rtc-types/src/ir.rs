@@ -167,6 +167,8 @@ struct NodeKey {
 pub(crate) struct Tables {
     expr_types: HashMap<NodeKey, TypeId>,
     references: HashMap<(usize, Span), SymbolId>,
+    /// The names as keys of the constants that hold a symbol of their own.
+    unique_keys: HashMap<SymbolId, String>,
     calls: HashMap<(usize, Span), Callee>,
     array_patterns: HashMap<(usize, Span), TypeId>,
     /// The function expressions whose `this` has the type that the function type expected there declares.
@@ -227,6 +229,16 @@ impl Tables {
         let key = (file, ident.span);
         let before = self.references.insert(key, symbol);
         self.keep(before.map(|symbol| Replaced::Reference(key, symbol)));
+    }
+
+    /// Records the name as a key of the symbol that the constant `symbol` holds.
+    pub(crate) fn record_unique_key(&mut self, symbol: SymbolId, key: String) {
+        self.unique_keys.insert(symbol, key);
+    }
+
+    /// The name as a key of the symbol that the constant `symbol` holds.
+    pub(crate) fn unique_key(&self, symbol: SymbolId) -> Option<&str> {
+        self.unique_keys.get(&symbol).map(String::as_str)
     }
 
     /// Records the callee of the call at `span` in `file`.
@@ -542,6 +554,19 @@ impl Program {
     #[must_use]
     pub fn symbol_of(&self, file: usize, ident: &Ident) -> Option<SymbolId> {
         self.tables.references.get(&(file, ident.span)).copied()
+    }
+
+    /// The name as a key of the symbol that `ident`, a name reference of the module of `file`, holds: `[KEY]` for a
+    /// constant `KEY` with a `Symbol()` of its own.
+    #[must_use]
+    pub fn unique_key(&self, file: usize, ident: &Ident) -> Option<&str> {
+        self.tables.unique_key(self.target_of(self.symbol_of(file, ident)?))
+    }
+
+    /// Whether `name` is the name of a member that a symbol is the key of.
+    #[must_use]
+    pub fn is_symbol_key(&self, name: &str) -> bool {
+        name.starts_with("[Symbol.") || self.tables.unique_keys.values().any(|key| key == name)
     }
 
     /// The callee `call`, a call of the module of `file`, resolves to.

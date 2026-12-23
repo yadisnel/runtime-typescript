@@ -8,9 +8,11 @@ import {
   numberParseInt,
   stringUriDecode,
   stringUriEncode,
+  symbolOf,
   textOf,
   toNumber,
 } from "./native.ts";
+import { toString as symbolText } from "./symbol.ts";
 
 export function BigInt<T>(value: T): bigint {
   if (typeof value === "bigint") {
@@ -56,7 +58,15 @@ export function String$0(): string {
 }
 
 export function String<T>(value: T): string {
-  return textOf(value);
+  return typeof value === "symbol" ? symbolText(value) : textOf(value);
+}
+
+export function Symbol$0(): symbol {
+  return symbolOf(undefined);
+}
+
+export function Symbol<T>(description: T): symbol {
+  return symbolOf(description);
 }
 
 export function decodeURI(uri: string): string {
