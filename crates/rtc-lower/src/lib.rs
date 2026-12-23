@@ -44,6 +44,7 @@ mod function_members;
 mod functions;
 mod generic_closures;
 mod hash;
+mod indexed;
 pub mod inline;
 mod instances;
 mod integers;

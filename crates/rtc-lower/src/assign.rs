@@ -14,6 +14,7 @@ use crate::context::{FunctionCx, Lower};
 use crate::destructure::Mode;
 use crate::dispatch::Holders;
 use crate::exprs::bare;
+use crate::indexed::Index;
 use crate::keys::{Key, Named};
 use crate::ssa::index;
 use crate::types::is_unit;
@@ -44,6 +45,12 @@ pub(crate) enum Reference {
         view: Value,
         at: Value,
         holders: Holders,
+    },
+    /// A place of a value whose type has an index signature by number, with the index as a `number`.
+    Indexed {
+        object: Value,
+        receivers: Vec<TypeId>,
+        at: Value,
     },
     /// A position of a tuple.
     Position {
@@ -124,6 +131,14 @@ impl FunctionCx<'_, '_> {
     pub fn receiver(&mut self, expr: &Expr) -> Lower<Value> {
         match (bare(expr), self.this_object()) {
             (Expr::This(_), Some(this)) => Ok(this),
+            (Expr::Ident(name), _) => {
+                let value = self.expr(expr)?;
+                let model = self.cx.shared.model;
+                if model.symbol(self.cx.file, name).is_some_and(|symbol| model.is_literal_object(symbol)) {
+                    self.no_lists.insert(value);
+                }
+                Ok(value)
+            }
             _ => self.expr(expr),
         }
     }
@@ -226,6 +241,9 @@ impl FunctionCx<'_, '_> {
             Reference::Static { class, name } => self.read_static(*class, name, span),
             Reference::Element { array, at, element } => self.read_element(*array, *at, element, span),
             Reference::View { view, at, holders } => self.read_view(*view, *at, holders, span),
+            Reference::Indexed { object, receivers, at } => {
+                self.read_indexed(*object, receivers, &Index { at: *at, name: None }, span)
+            }
             Reference::Position { tuple, field, ty } => Ok(self.load_field(*tuple, *field, ty.clone())),
             Reference::Length(array) => {
                 let length = self.length(*array);
@@ -281,6 +299,7 @@ impl FunctionCx<'_, '_> {
                 self.store_of_union((*object, receivers, part), value, span)
             }
             Reference::PositionAt { .. } => self.fail(span, "a write of a tuple at any index"),
+            Reference::Indexed { .. } => self.fail(span, "a write at an index of an object that may be a list"),
             Reference::EnumName { .. } => self.fail(span, "a write into an enum"),
             Reference::Raw(_) => self.fail(span, "a write of the texts of a template"),
             Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),

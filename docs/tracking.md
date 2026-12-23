@@ -7,6 +7,24 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [the services](tracking/2026-12-22-services.md). The first ones of 23-12-2026 are
 [there too](tracking/2026-12-23.md).
 
+## 23-12-2026: modules that import each other and reads by index of an `ArrayLike` (007, 009)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None |
+| Tests | `module-cycles`, `module-cycle-aliases`, `number-names` and `number-keys` in `crates/rtc-tests/types/m1/` have the errors of the official compiler; `class-cycles` in `lower/` and `array-like` in `std/` print what Node prints |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+### Defects found and fixed in the cycle
+
+- In modules that import each other, the first one read the classes and the aliases of the others before they had a type.
+- `list[1]` and `list[i]` of an `ArrayLike<number>` that holds an array did not compile, nor did they on an object with
+  places as properties. A write at an index of such a value still does not compile; `ArrayLike` is readonly.
+- `list["1"]` and `{ 0: head }` were errors on a type with an index signature by number, which takes the text of a number.
+- A key that is any other text gave TS7053 there; the official compiler gives TS7015.
+- `["a"]` did not fit `{ 0: string }`, nor did a tuple.
+- The `[]` of `list &&= []` had the type of the list, so that `(list &&= []).push(1)` was no error.
+
 ## 23-12-2026: members of a value of several kinds (019)
 
 | Item | Result |

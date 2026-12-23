@@ -17,7 +17,7 @@ use rtc_types::intern::{Parameter, Place, Property, Signature, Type as Checked, 
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::Source;
-use crate::shape_walk::is_accessor;
+use crate::shape_walk::{array_index, is_accessor};
 use crate::ssa::index;
 
 /// The shape of the objects a place of the program makes, with the properties of their type.
@@ -342,8 +342,20 @@ impl FunctionCx<'_, '_> {
     /// The value of the property `name` of `object`.
     pub fn read_property(&mut self, object: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
         let Some(ty) = self.property_type(receivers, name, span)? else {
-            return self.fail(span, format!("the member `{name}`"));
+            return match self.written_index(name).filter(|_| self.has_number_index(receivers)) {
+                Some(index) => self.read_indexed(object, receivers, &index, span),
+                None => self.fail(span, format!("the member `{name}`")),
+            };
         };
+        if let Some(index) = array_index(name).filter(|_| self.may_be_list(object, receivers)) {
+            let at = self.number(f64::from(index));
+            return self.when_list(
+                object,
+                &ty,
+                |f| f.list_element(object, at, &ty, span),
+                |f| f.read_property(object, receivers, name, span),
+            );
+        }
         let holders = self.holders(object, receivers, Member::method(name));
         if !holders.classes.is_empty() {
             return self.method_value((object, receivers, name), &holders, (&ty, span));
@@ -388,26 +400,46 @@ impl FunctionCx<'_, '_> {
         result: &Type,
         each: impl Fn(&mut Self, Option<Value>) -> Lower<Option<Value>>,
     ) -> Lower<Value> {
-        self.per_slot(object, (receivers, name, span), (GETTER, result), |f, slot| {
-            let Some(slot) = slot else { return each(f, None) };
-            if slot.absence != Absence::Bit {
-                let value = f.held_in(slot);
-                return each(f, Some(value));
-            }
-            let (join, out) = f.join(result.clone());
-            let (held, missing) = (f.body.block(), f.body.block());
-            let has = f.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
-            f.body.branch(has, held, missing);
-            f.body.go_to(held);
-            let value = f.load_field(slot.object, slot.field, slot.ty.clone());
-            let value = each(f, Some(value))?;
-            f.finish_path(join, value);
-            f.body.go_to(missing);
-            let value = each(f, None)?;
-            f.finish_path(join, value);
-            f.body.go_to(join);
-            Ok(Some(out))
-        })
+        self.per_slot(object, (receivers, name, span), (GETTER, result), |f, slot| f.in_slot(slot, result, &each))
+    }
+
+    /// The same for an object of one of the shapes of the program.
+    pub fn with_shape_field(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        result: &Type,
+        each: impl Fn(&mut Self, Option<Value>) -> Lower<Option<Value>>,
+    ) -> Lower<Value> {
+        let of = (receivers, name, span);
+        self.per_static_slot(object, of, (GETTER, result), |f, slot| f.in_slot(slot, result, &each))
+    }
+
+    /// What `each` makes of the value in `slot`, or of its absence.
+    fn in_slot(
+        &mut self,
+        slot: Option<&Slot>,
+        result: &Type,
+        each: &impl Fn(&mut Self, Option<Value>) -> Lower<Option<Value>>,
+    ) -> Lower<Option<Value>> {
+        let Some(slot) = slot else { return each(self, None) };
+        if slot.absence != Absence::Bit {
+            let value = self.held_in(slot);
+            return each(self, Some(value));
+        }
+        let (join, out) = self.join(result.clone());
+        let (held, missing) = (self.body.block(), self.body.block());
+        let has = self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
+        self.body.branch(has, held, missing);
+        self.body.go_to(held);
+        let value = self.load_field(slot.object, slot.field, slot.ty.clone());
+        let value = each(self, Some(value))?;
+        self.finish_path(join, value);
+        self.body.go_to(missing);
+        let value = each(self, None)?;
+        self.finish_path(join, value);
+        self.body.go_to(join);
+        Ok(Some(out))
     }
 
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a

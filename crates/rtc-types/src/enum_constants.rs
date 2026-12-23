@@ -63,6 +63,12 @@ pub(crate) fn number_text(n: f64) -> String {
     rt_jsnum::number::to_string(n)
 }
 
+/// Whether `name` is the text of a number, as the name of a place of a list is: `"1"`, not `"01"`.
+#[must_use]
+pub fn is_number_name(name: &str) -> bool {
+    name.parse::<f64>().is_ok_and(|number| number_text(number) == name)
+}
+
 /// A number as a 32-bit integer, as JavaScript's bitwise operators take it (ToInt32): its integer part modulo
 /// 2^32, read as signed.
 fn int32(n: f64) -> i32 {

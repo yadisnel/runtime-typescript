@@ -197,6 +197,42 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The property `key` of `object` as a `ty` when `JSON.parse` made it, `undefined` when it has none, and what `known`
+    /// gives for any other object.
+    pub fn dynamic_or(
+        &mut self,
+        object: Value,
+        key: Value,
+        (ty, span): (&Type, Span),
+        known: impl FnOnce(&mut Self) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let (join, out) = self.join(ty.clone());
+        let (made, other) = (self.body.block(), self.body.block());
+        let (held, missing) = (self.body.block(), self.body.block());
+        let at = self.dynamic_place(object, key);
+        let not_dynamic = self.int(Type::I64, NOT_DYNAMIC);
+        let is_other = self.compare(IntCond::Eq, at, not_dynamic);
+        self.body.branch(is_other, other, made);
+        self.body.go_to(made);
+        let zero = self.int(Type::I64, 0);
+        let is_held = self.compare(IntCond::Sge, at, zero);
+        self.body.branch(is_held, held, missing);
+        self.body.go_to(held);
+        let (values, unknown) = (self.dynamic_values(object), self.cx.unknown());
+        let value = self.element(values, at, &unknown);
+        let value = self.fitted_back(value, ty, span)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(missing);
+        let undefined = self.undefined();
+        let undefined = self.convert(undefined, ty, span)?;
+        self.body.jump_with(join, undefined);
+        self.body.go_to(other);
+        let value = known(self)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
     /// Returns the property `key` of `object` when `JSON.parse` made it, as an `unknown`. The code goes on for any other.
     pub fn return_dynamic(&mut self, object: Value, key: Value, span: Span) -> Lower<()> {
         let (made, other) = (self.body.block(), self.body.block());

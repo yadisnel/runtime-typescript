@@ -232,6 +232,8 @@ pub(crate) struct DeclaredState {
     pub recursive_aliases: HashSet<(usize, BytePos)>,
     /// The scopes open where that declaration is written: what is declared inside it is read in its order.
     pub late_depth: usize,
+    /// The symbols that the modules of the cycle being hoisted declare, which every round declares again.
+    pub cycle_symbols: Option<crate::module_cycles::CycleSymbols>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -674,7 +676,6 @@ impl Checker {
     /// Declares a value in the innermost scope; a second declaration of a name in the same scope is
     /// `type::duplicate`, reported at both names (TS2451).
     pub fn declare(&mut self, name: &str, ty: TypeId, kind: SymbolKind, decl: Span) -> usize {
-        let index = self.symbols.len();
         let reached = matches!(kind, SymbolKind::Function | SymbolKind::Parameter);
         let assigned = reached;
         let (file, depth) = (self.file, self.scopes.len());
@@ -683,7 +684,7 @@ impl Checker {
             self.scopes.last_mut().expect("a scope").values.insert(name.to_owned(), reserved);
             return reserved;
         }
-        self.symbols.push(Symbol {
+        let index = self.place_symbol(Symbol {
             ty,
             kind,
             decl,

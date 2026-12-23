@@ -31,6 +31,10 @@ place that shape gives it. When the shapes of a type disagree (`ByShape` in 008)
 object type that also takes a primitive is a union of `ptr` with the type of each one it takes: `{ length: number }` is
 `ptr | str`.
 
+A type with an index signature by number, such as `ArrayLike<T>`, is a `ptr` too. A read by index asks `array_of` for an
+array of the elements that the type says, and the runtime for the element of any other list. In an object of a shape, the
+index is compared with the names of the properties that are numbers. An index without a value gives `undefined`.
+
 A value of type `unknown` is a union with a member for each way to hold a value: `bigint | closure<(rawptr) -> void> | f64
 | i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function
 of the source has: `typeof` tells it, and nothing calls it.
