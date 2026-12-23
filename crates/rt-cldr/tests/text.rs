@@ -2,7 +2,7 @@
 //! in proportion to the length. The conformance files of Unicode are in the tests of `rt-cldrgen`.
 
 use rt_cldr::case::{self, Language};
-use rt_cldr::{Form, Granularity, breaks, combining_class, is_normalized, normalize, width};
+use rt_cldr::{Form, Granularity, breaks, combining_class, is_normalized, is_word, normalize, width};
 
 fn cps(text: &str) -> Vec<u32> {
     text.chars().map(u32::from).collect()
@@ -153,4 +153,31 @@ fn long_runs_take_time_in_proportion_to_their_length() {
             assert_eq!(ends.last(), Some(run.len()));
         }
     }
+}
+
+#[test]
+fn a_word_is_not_what_is_between_words() {
+    for word in [
+        "ñu",
+        "3.5",
+        "can't",
+        "a_b",
+        "_1",
+        "__",
+        "カタカナ",
+        "漢",
+        "ひ",
+        "สวัสดี",
+        "한국어",
+        "א״ב",
+        "Ⅳ",
+        "ー_",
+        "e\u{301}",
+    ] {
+        assert!(is_word(cps(word)), "{word}");
+    }
+    for other in ["", "_", " ", ",", "%", "😀", "½", "²", "\u{301}", "\u{200d}", "🇪🇸"] {
+        assert!(!is_word(cps(other)), "{other}");
+    }
+    assert!(!is_word([0xd800]));
 }

@@ -291,7 +291,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// How many bits to shift a `ty` by: the low bits of `value`, which the shift takes modulo the width.
-    fn count(&mut self, value: Value, ty: &Type) -> Value {
+    pub fn count(&mut self, value: Value, ty: &Type) -> Value {
         let from = match self.ty(value) {
             Type::F64 | Type::F32 => {
                 let number = self.as_float(value);

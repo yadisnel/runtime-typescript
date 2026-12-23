@@ -26,7 +26,8 @@ Acceptance scenarios:
 
 As a developer of a shop, I want `decimal` to add, multiply and round prices with no rounding error.
 
-Independent test: the decimal corpus of `std/num/tests/decimal/` with General Decimal Arithmetic test cases adapted to 28 digits.
+Independent test: the operations of `crates/rt-abi/tests/data/decimal.tsv`, whose results are computed with exact
+fractions, and `crates/rtc-tests/std/num/decimal-values.ts`.
 
 Acceptance scenarios:
 
@@ -50,8 +51,10 @@ Acceptance scenarios:
 ### Success criteria
 
 - **SC-001**: Every symbol of `contracts/api-rt-num.md` has tests of its normal, boundary and error cases on both targets and builds.
-- **SC-002**: Decimal arithmetic agrees with the adapted General Decimal Arithmetic test cases.
-- **SC-003**: `checkedAdd` on `i64` compiles to an add and a branch on the overflow flag, checked in generated code.
+- **SC-002**: Decimal arithmetic agrees with exact fractions rounded to the scale of the result, for every operation and
+  rounding mode.
+- **SC-003**: `checkedAdd` on `i64` compiles to an add, and a test of its result for `null` to a branch on the overflow flag, checked in
+  the code of both targets.
 
 ## Edge cases
 

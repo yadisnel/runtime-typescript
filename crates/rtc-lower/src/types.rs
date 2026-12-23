@@ -11,6 +11,9 @@ use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
 use crate::ssa::index;
 
+/// The only property of the type that `std/num/native.ts` gives to the bits of a `decimal`.
+const DIGITS_KEY: &str = "digits$";
+
 /// The last `own` type arguments of `env`.
 fn own_arguments(env: &Env, own: usize) -> Vec<TypeId> {
     env[env.len() - own..].iter().map(|(_, ty)| *ty).collect()
@@ -164,6 +167,7 @@ impl ModuleCx<'_> {
                 match properties.as_slice() {
                     // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
                     [] => self.unknown(),
+                    [only] if only.name == DIGITS_KEY => Type::Decimal,
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
                     _ => self.naming_itself(id, span, |cx| {
                         Ok(cx.view_type(id, &properties, span)?.unwrap_or_else(|| cx.object_type(id)))

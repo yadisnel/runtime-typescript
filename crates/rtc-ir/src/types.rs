@@ -29,6 +29,8 @@ pub enum Type {
     Str,
     /// A `bigint`.
     BigInt,
+    /// The digits, the sign and the scale of a `decimal`: 128 bits.
+    Decimal,
     /// A `symbol`: an object that is equal to itself only.
     Symbol,
     /// The type of `null`.
@@ -64,6 +66,7 @@ pub const SIMPLE_TYPES: &[(&str, Type)] = &[
     ("rawptr", Type::RawPtr),
     ("str", Type::Str),
     ("bigint", Type::BigInt),
+    ("decimal", Type::Decimal),
     ("symbol", Type::Symbol),
     ("null", Type::Null),
     ("undefined", Type::Undefined),

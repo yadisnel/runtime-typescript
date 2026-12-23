@@ -3,15 +3,19 @@
 // names listed here. globals.d.ts has the other names of the language and web.d.ts those of the web standards; a name of
 // lib-names.txt that no file declares is an error (003, `strict::missing-library`). What the checker models itself
 // (numbers, the elements and the indexes of arrays, `Symbol`, `console`, the utility types and `FlatArray`) is not here. A
-// method of an array that returns `this` is declared to return `T[]`.
+// method of an array that returns `this` is declared to return `T[]`. A type of the namespace `Intl` is declared here as
+// `Intl$Name`, which a program reaches as `Intl.Name` and in no other way.
 
 interface Date {
   toString(): string;
   toDateString(): string;
   toTimeString(): string;
-  toLocaleString(locales?: any, options?: any): string;
-  toLocaleDateString(locales?: any, options?: any): string;
-  toLocaleTimeString(locales?: any, options?: any): string;
+  toLocaleString(locales?: string | string[], options?: Intl$DateTimeFormatOptions): string;
+  toLocaleString(locales?: Intl$LocalesArgument, options?: Intl$DateTimeFormatOptions): string;
+  toLocaleDateString(locales?: string | string[], options?: Intl$DateTimeFormatOptions): string;
+  toLocaleDateString(locales?: Intl$LocalesArgument, options?: Intl$DateTimeFormatOptions): string;
+  toLocaleTimeString(locales?: string | string[], options?: Intl$DateTimeFormatOptions): string;
+  toLocaleTimeString(locales?: Intl$LocalesArgument, options?: Intl$DateTimeFormatOptions): string;
   valueOf(): number;
   getTime(): number;
   getFullYear(): number;
@@ -274,6 +278,9 @@ declare var Iterator: IteratorConstructor & (abstract new <T, TResult = undefine
 interface ArrayIterator<T> extends IteratorObject<T, undefined, unknown> {
   [Symbol.iterator](): ArrayIterator<T>;
 }
+interface StringIterator<T> extends IteratorObject<T, undefined, unknown> {
+  [Symbol.iterator](): StringIterator<T>;
+}
 interface MapIterator<T> extends IteratorObject<T, undefined, unknown> {
   [Symbol.iterator](): MapIterator<T>;
 }
@@ -498,7 +505,8 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Int8Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Int8Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Int8Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Int8Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Int8Array<ArrayBuffer>;
   toString(): string;
@@ -562,7 +570,8 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Uint8Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Uint8Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Uint8Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Uint8Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Uint8Array<ArrayBuffer>;
   toString(): string;
@@ -644,7 +653,8 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike = ArrayBufferLi
   some(predicate: (value: number, index: number, array: Uint8ClampedArray<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Uint8ClampedArray<TArrayBuffer>;
   subarray(begin?: number, end?: number): Uint8ClampedArray<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Uint8ClampedArray<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Uint8ClampedArray<ArrayBuffer>;
   toString(): string;
@@ -708,7 +718,8 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Int16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Int16Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Int16Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Int16Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Int16Array<ArrayBuffer>;
   toString(): string;
@@ -772,7 +783,8 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Uint16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Uint16Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Uint16Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Uint16Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Uint16Array<ArrayBuffer>;
   toString(): string;
@@ -836,7 +848,8 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Int32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Int32Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Int32Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Int32Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Int32Array<ArrayBuffer>;
   toString(): string;
@@ -900,7 +913,8 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Uint32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Uint32Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Uint32Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Uint32Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Uint32Array<ArrayBuffer>;
   toString(): string;
@@ -964,7 +978,8 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Float16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Float16Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Float16Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Float16Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Float16Array<ArrayBuffer>;
   toString(): string;
@@ -1025,7 +1040,8 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Float32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Float32Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Float32Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Float32Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Float32Array<ArrayBuffer>;
   toString(): string;
@@ -1089,7 +1105,8 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   some(predicate: (value: number, index: number, array: Float64Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
   sort(compareFn?: (a: number, b: number) => number): Float64Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): Float64Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): Float64Array<ArrayBuffer>;
   toSorted(compareFn?: (a: number, b: number) => number): Float64Array<ArrayBuffer>;
   toString(): string;
@@ -1151,7 +1168,8 @@ interface BigInt64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> 
   some(predicate: (value: bigint, index: number, array: BigInt64Array<TArrayBuffer>) => boolean, thisArg?: any): boolean;
   sort(compareFn?: (a: bigint, b: bigint) => number | bigint): BigInt64Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): BigInt64Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): BigInt64Array<ArrayBuffer>;
   toSorted(compareFn?: (a: bigint, b: bigint) => number): BigInt64Array<ArrayBuffer>;
   toString(): string;
@@ -1211,7 +1229,8 @@ interface BigUint64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike>
   some(predicate: (value: bigint, index: number, array: BigUint64Array<TArrayBuffer>) => boolean, thisArg?: any): boolean;
   sort(compareFn?: (a: bigint, b: bigint) => number | bigint): BigUint64Array<TArrayBuffer>;
   subarray(begin?: number, end?: number): BigUint64Array<TArrayBuffer>;
-  toLocaleString(locales?: any, options?: any): string;
+  toLocaleString(): string;
+  toLocaleString(locales: string | string[], options?: Intl$NumberFormatOptions): string;
   toReversed(): BigUint64Array<ArrayBuffer>;
   toSorted(compareFn?: (a: bigint, b: bigint) => number): BigUint64Array<ArrayBuffer>;
   toString(): string;
@@ -1274,7 +1293,8 @@ interface String {
   concat(...strings: string[]): string;
   indexOf(searchString: string, position?: number): number;
   lastIndexOf(searchString: string, position?: number): number;
-  localeCompare(that: string, locales?: any, options?: any): number;
+  localeCompare(that: string, locales?: string | string[], options?: Intl$CollatorOptions): number;
+  localeCompare(that: string, locales?: Intl$LocalesArgument, options?: Intl$CollatorOptions): number;
   match(regexp: string | RegExp): RegExpMatchArray | null;
   matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
   normalize(form?: string): string;
@@ -1398,74 +1418,430 @@ interface ArrayConstructor {
 }
 declare var Array: ArrayConstructor;
 
-interface NumberFormatPart {
-  type: string;
+type Intl$UnicodeBCP47LocaleIdentifier = string;
+type Intl$LocalesArgument =
+  | Intl$UnicodeBCP47LocaleIdentifier
+  | Intl$Locale
+  | readonly (Intl$UnicodeBCP47LocaleIdentifier | Intl$Locale)[]
+  | undefined;
+interface Intl$CollatorOptions {
+  usage?: "sort" | "search" | undefined;
+  localeMatcher?: "lookup" | "best fit" | undefined;
+  numeric?: boolean | undefined;
+  caseFirst?: "upper" | "lower" | "false" | undefined;
+  sensitivity?: "base" | "accent" | "case" | "variant" | undefined;
+  collation?:
+    | "big5han"
+    | "compat"
+    | "default"
+    | "dict"
+    | "direct"
+    | "ducet"
+    | "emoji"
+    | "eor"
+    | "gb2312"
+    | "phonebk"
+    | "phonetic"
+    | "pinyin"
+    | "reformed"
+    | "searchjl"
+    | "stroke"
+    | "trad"
+    | "unihan"
+    | "zhuyin"
+    | undefined;
+  ignorePunctuation?: boolean | undefined;
+}
+interface Intl$ResolvedCollatorOptions {
+  locale: string;
+  usage: string;
+  sensitivity: string;
+  ignorePunctuation: boolean;
+  collation: string;
+  caseFirst: string;
+  numeric: boolean;
+}
+interface Intl$Collator {
+  compare(x: string, y: string): number;
+  resolvedOptions(): Intl$ResolvedCollatorOptions;
+}
+interface Intl$CollatorConstructor {
+  new (locales?: string | string[], options?: Intl$CollatorOptions): Intl$Collator;
+  (locales?: string | string[], options?: Intl$CollatorOptions): Intl$Collator;
+  new (locales?: Intl$LocalesArgument, options?: Intl$CollatorOptions): Intl$Collator;
+  (locales?: Intl$LocalesArgument, options?: Intl$CollatorOptions): Intl$Collator;
+  supportedLocalesOf(locales: Intl$LocalesArgument, options?: Intl$CollatorOptions): string[];
+}
+type Intl$NumberFormatOptionsStyle = "decimal" | "percent" | "currency" | "unit";
+type Intl$NumberFormatOptionsCurrencyDisplay = "code" | "symbol" | "name" | "narrowSymbol";
+type Intl$NumberFormatOptionsUseGrouping = "min2" | "auto" | "always" | "true" | "false" | boolean;
+type Intl$ResolvedNumberFormatOptionsUseGrouping = "min2" | "auto" | "always" | false;
+type Intl$NumberFormatOptionsSignDisplay = "auto" | "never" | "always" | "exceptZero" | "negative";
+interface Intl$NumberFormatOptions {
+  localeMatcher?: "lookup" | "best fit" | undefined;
+  style?: Intl$NumberFormatOptionsStyle | undefined;
+  currency?: string | undefined;
+  currencyDisplay?: Intl$NumberFormatOptionsCurrencyDisplay | undefined;
+  useGrouping?: Intl$NumberFormatOptionsUseGrouping | undefined;
+  minimumIntegerDigits?: number | undefined;
+  minimumFractionDigits?: number | undefined;
+  maximumFractionDigits?: number | undefined;
+  minimumSignificantDigits?: number | undefined;
+  maximumSignificantDigits?: number | undefined;
+  numberingSystem?: string | undefined;
+  compactDisplay?: "short" | "long" | undefined;
+  notation?: "standard" | "scientific" | "engineering" | "compact" | undefined;
+  signDisplay?: Intl$NumberFormatOptionsSignDisplay | undefined;
+  unit?: string | undefined;
+  unitDisplay?: "short" | "long" | "narrow" | undefined;
+  currencySign?: "standard" | "accounting" | undefined;
+  roundingPriority?: "auto" | "morePrecision" | "lessPrecision" | undefined;
+  roundingIncrement?:
+    | 1
+    | 2
+    | 5
+    | 10
+    | 20
+    | 25
+    | 50
+    | 100
+    | 200
+    | 250
+    | 500
+    | 1000
+    | 2000
+    | 2500
+    | 5000
+    | undefined;
+  roundingMode?:
+    | "ceil"
+    | "floor"
+    | "expand"
+    | "trunc"
+    | "halfCeil"
+    | "halfFloor"
+    | "halfExpand"
+    | "halfTrunc"
+    | "halfEven"
+    | undefined;
+  trailingZeroDisplay?: "auto" | "stripIfInteger" | undefined;
+}
+interface Intl$ResolvedNumberFormatOptions {
+  locale: string;
+  numberingSystem: string;
+  style: Intl$NumberFormatOptionsStyle;
+  currency?: string;
+  currencyDisplay?: Intl$NumberFormatOptionsCurrencyDisplay;
+  minimumIntegerDigits: number;
+  minimumFractionDigits?: number;
+  maximumFractionDigits?: number;
+  minimumSignificantDigits?: number;
+  maximumSignificantDigits?: number;
+  useGrouping: Intl$ResolvedNumberFormatOptionsUseGrouping;
+  compactDisplay?: "short" | "long";
+  notation: "standard" | "scientific" | "engineering" | "compact";
+  signDisplay: Intl$NumberFormatOptionsSignDisplay;
+  unit?: string;
+  unitDisplay?: "short" | "long" | "narrow";
+  currencySign?: "standard" | "accounting";
+  roundingPriority: "auto" | "morePrecision" | "lessPrecision";
+  roundingMode:
+    | "ceil"
+    | "floor"
+    | "expand"
+    | "trunc"
+    | "halfCeil"
+    | "halfFloor"
+    | "halfExpand"
+    | "halfTrunc"
+    | "halfEven";
+  roundingIncrement: 1 | 2 | 5 | 10 | 20 | 25 | 50 | 100 | 200 | 250 | 500 | 1000 | 2000 | 2500 | 5000;
+  trailingZeroDisplay: "auto" | "stripIfInteger";
+}
+type Intl$NumberFormatPartTypes =
+  | "literal"
+  | "nan"
+  | "infinity"
+  | "percent"
+  | "integer"
+  | "group"
+  | "decimal"
+  | "fraction"
+  | "plusSign"
+  | "minusSign"
+  | "percentSign"
+  | "currency"
+  | "compact"
+  | "exponentInteger"
+  | "exponentMinusSign"
+  | "exponentSeparator"
+  | "unit"
+  | "unknown";
+type Intl$NumberFormatRangePartTypes = Intl$NumberFormatPartTypes | "approximatelySign";
+interface Intl$NumberFormatPart {
+  type: Intl$NumberFormatPartTypes;
   value: string;
 }
-interface IntlConstructor<T> {
-  new (locales?: any, options?: any): T;
-  (locales?: any, options?: any): T;
-  supportedLocalesOf(locales: any, options?: any): string[];
-  readonly prototype: any;
+interface Intl$NumberRangeFormatPart {
+  type: Intl$NumberFormatRangePartTypes;
+  value: string;
+  source: "startRange" | "endRange" | "shared";
 }
-interface IntlOptionalConstructor<T> {
-  new (locales?: any, options?: any): T;
-  supportedLocalesOf(locales?: any, options?: any): string[];
-  readonly prototype: any;
+type Intl$StringNumericLiteral = `${number}` | "Infinity" | "-Infinity" | "+Infinity";
+interface Intl$NumberFormat {
+  format(value: number | bigint | Intl$StringNumericLiteral): string;
+  resolvedOptions(): Intl$ResolvedNumberFormatOptions;
+  formatToParts(number?: number | bigint): Intl$NumberFormatPart[];
+  formatToParts(value: number | bigint | Intl$StringNumericLiteral): Intl$NumberFormatPart[];
+  formatRange(start: number | bigint | Intl$StringNumericLiteral, end: number | bigint | Intl$StringNumericLiteral): string;
+  formatRangeToParts(
+    start: number | bigint | Intl$StringNumericLiteral,
+    end: number | bigint | Intl$StringNumericLiteral,
+  ): Intl$NumberRangeFormatPart[];
 }
-interface IntlCollator {
-  readonly compare: (x: string, y: string) => number;
-  resolvedOptions(): any;
+interface Intl$NumberFormatConstructor {
+  new (locales?: string | string[], options?: Intl$NumberFormatOptions): Intl$NumberFormat;
+  (locales?: string | string[], options?: Intl$NumberFormatOptions): Intl$NumberFormat;
+  new (locales?: Intl$LocalesArgument, options?: Intl$NumberFormatOptions): Intl$NumberFormat;
+  (locales?: Intl$LocalesArgument, options?: Intl$NumberFormatOptions): Intl$NumberFormat;
+  supportedLocalesOf(locales: Intl$LocalesArgument, options?: Intl$NumberFormatOptions): string[];
+  readonly prototype: Intl$NumberFormat;
 }
-interface IntlNumberFormat {
-  format(value: any): string;
-  formatToParts(number?: any): NumberFormatPart[];
-  formatRange(start: any, end: any): string;
-  formatRangeToParts(start: any, end: any): any[];
-  resolvedOptions(): any;
+interface Intl$DateTimeFormatOptions {
+  localeMatcher?: "best fit" | "lookup" | undefined;
+  weekday?: "long" | "short" | "narrow" | undefined;
+  era?: "long" | "short" | "narrow" | undefined;
+  year?: "numeric" | "2-digit" | undefined;
+  month?: "numeric" | "2-digit" | "long" | "short" | "narrow" | undefined;
+  day?: "numeric" | "2-digit" | undefined;
+  hour?: "numeric" | "2-digit" | undefined;
+  minute?: "numeric" | "2-digit" | undefined;
+  second?: "numeric" | "2-digit" | undefined;
+  timeZoneName?: "short" | "long" | "shortOffset" | "longOffset" | "shortGeneric" | "longGeneric" | undefined;
+  formatMatcher?: "best fit" | "basic" | undefined;
+  hour12?: boolean | undefined;
+  timeZone?: string | undefined;
+  calendar?: string | undefined;
+  dayPeriod?: "narrow" | "short" | "long" | undefined;
+  numberingSystem?: string | undefined;
+  dateStyle?: "full" | "long" | "medium" | "short" | undefined;
+  timeStyle?: "full" | "long" | "medium" | "short" | undefined;
+  hourCycle?: "h11" | "h12" | "h23" | "h24" | undefined;
+  fractionalSecondDigits?: 1 | 2 | 3 | undefined;
 }
-interface IntlDateTimeFormat {
-  readonly format: (date?: Date | number) => string;
-  formatToParts(date?: Date | number): NumberFormatPart[];
-  formatRange(startDate: any, endDate: any): string;
-  formatRangeToParts(startDate: any, endDate: any): any[];
-  resolvedOptions(): any;
+interface Intl$ResolvedDateTimeFormatOptions {
+  locale: string;
+  calendar: string;
+  numberingSystem: string;
+  timeZone: string;
+  hour12?: boolean;
+  weekday?: string;
+  era?: string;
+  year?: string;
+  month?: string;
+  day?: string;
+  hour?: string;
+  minute?: string;
+  second?: string;
+  timeZoneName?: string;
+  formatMatcher?: "basic" | "best fit";
+  dateStyle?: "full" | "long" | "medium" | "short";
+  timeStyle?: "full" | "long" | "medium" | "short";
+  hourCycle?: "h11" | "h12" | "h23" | "h24";
+  dayPeriod?: "narrow" | "short" | "long";
+  fractionalSecondDigits?: 1 | 2 | 3;
 }
-interface IntlPluralRules {
-  select(n: number): string;
-  selectRange(start: any, end: any): string;
-  resolvedOptions(): any;
+type Intl$DateTimeFormatPartTypes =
+  | "day"
+  | "dayPeriod"
+  | "era"
+  | "hour"
+  | "literal"
+  | "minute"
+  | "month"
+  | "second"
+  | "timeZoneName"
+  | "weekday"
+  | "year"
+  | "unknown"
+  | "fractionalSecond";
+interface Intl$DateTimeFormatPart {
+  type: Intl$DateTimeFormatPartTypes;
+  value: string;
 }
-interface IntlRelativeTimeFormat {
-  format(value: number, unit: any): string;
-  formatToParts(value: number, unit: any): any[];
-  resolvedOptions(): any;
+interface Intl$DateTimeRangeFormatPart extends Intl$DateTimeFormatPart {
+  source: "startRange" | "endRange" | "shared";
 }
-interface IntlListFormat {
+interface Intl$DateTimeFormat {
+  format(date?: Date | number): string;
+  resolvedOptions(): Intl$ResolvedDateTimeFormatOptions;
+  formatToParts(date?: Date | number): Intl$DateTimeFormatPart[];
+  formatRange(startDate: Date | number | bigint, endDate: Date | number | bigint): string;
+  formatRangeToParts(startDate: Date | number | bigint, endDate: Date | number | bigint): Intl$DateTimeRangeFormatPart[];
+}
+interface Intl$DateTimeFormatConstructor {
+  new (locales?: string | string[], options?: Intl$DateTimeFormatOptions): Intl$DateTimeFormat;
+  (locales?: string | string[], options?: Intl$DateTimeFormatOptions): Intl$DateTimeFormat;
+  new (locales?: Intl$LocalesArgument, options?: Intl$DateTimeFormatOptions): Intl$DateTimeFormat;
+  (locales?: Intl$LocalesArgument, options?: Intl$DateTimeFormatOptions): Intl$DateTimeFormat;
+  supportedLocalesOf(locales: Intl$LocalesArgument, options?: Intl$DateTimeFormatOptions): string[];
+  readonly prototype: Intl$DateTimeFormat;
+}
+type Intl$LDMLPluralRule = "zero" | "one" | "two" | "few" | "many" | "other";
+type Intl$PluralRuleType = "cardinal" | "ordinal";
+interface Intl$PluralRulesOptions {
+  localeMatcher?: "lookup" | "best fit" | undefined;
+  type?: Intl$PluralRuleType | undefined;
+  minimumIntegerDigits?: number | undefined;
+  minimumFractionDigits?: number | undefined;
+  maximumFractionDigits?: number | undefined;
+  minimumSignificantDigits?: number | undefined;
+  maximumSignificantDigits?: number | undefined;
+}
+interface Intl$ResolvedPluralRulesOptions {
+  locale: string;
+  pluralCategories: Intl$LDMLPluralRule[];
+  type: Intl$PluralRuleType;
+  minimumIntegerDigits: number;
+  minimumFractionDigits: number;
+  maximumFractionDigits: number;
+  minimumSignificantDigits?: number;
+  maximumSignificantDigits?: number;
+}
+interface Intl$PluralRules {
+  resolvedOptions(): Intl$ResolvedPluralRulesOptions;
+  select(n: number): Intl$LDMLPluralRule;
+  selectRange(start: number, end: number): Intl$LDMLPluralRule;
+}
+interface Intl$PluralRulesConstructor {
+  new (locales?: string | readonly string[], options?: Intl$PluralRulesOptions): Intl$PluralRules;
+  (locales?: string | readonly string[], options?: Intl$PluralRulesOptions): Intl$PluralRules;
+  new (locales?: Intl$LocalesArgument, options?: Intl$PluralRulesOptions): Intl$PluralRules;
+  (locales?: Intl$LocalesArgument, options?: Intl$PluralRulesOptions): Intl$PluralRules;
+  supportedLocalesOf(locales: Intl$LocalesArgument, options?: { localeMatcher?: "lookup" | "best fit" }): string[];
+}
+type Intl$RelativeTimeFormatUnitSingular =
+  | "year"
+  | "quarter"
+  | "month"
+  | "week"
+  | "day"
+  | "hour"
+  | "minute"
+  | "second";
+type Intl$RelativeTimeFormatUnit = Intl$RelativeTimeFormatUnitSingular | `${Intl$RelativeTimeFormatUnitSingular}s`;
+type Intl$RelativeTimeFormatLocaleMatcher = "lookup" | "best fit";
+type Intl$RelativeTimeFormatNumeric = "always" | "auto";
+type Intl$RelativeTimeFormatStyle = "long" | "short" | "narrow";
+interface Intl$RelativeTimeFormatOptions {
+  localeMatcher?: Intl$RelativeTimeFormatLocaleMatcher;
+  numeric?: Intl$RelativeTimeFormatNumeric;
+  style?: Intl$RelativeTimeFormatStyle;
+}
+interface Intl$ResolvedRelativeTimeFormatOptions {
+  locale: Intl$UnicodeBCP47LocaleIdentifier;
+  style: Intl$RelativeTimeFormatStyle;
+  numeric: Intl$RelativeTimeFormatNumeric;
+  numberingSystem: string;
+}
+type Intl$RelativeTimeFormatPart =
+  | { type: "literal"; value: string }
+  | {
+      type: Exclude<Intl$NumberFormatPartTypes, "literal">;
+      value: string;
+      unit: Intl$RelativeTimeFormatUnitSingular;
+    };
+interface Intl$RelativeTimeFormat {
+  format(value: number, unit: Intl$RelativeTimeFormatUnit): string;
+  formatToParts(value: number, unit: Intl$RelativeTimeFormatUnit): Intl$RelativeTimeFormatPart[];
+  resolvedOptions(): Intl$ResolvedRelativeTimeFormatOptions;
+}
+type Intl$LocaleHourCycleKey = "h12" | "h23" | "h11" | "h24";
+type Intl$LocaleCollationCaseFirst = "upper" | "lower" | "false";
+interface Intl$LocaleOptions {
+  baseName?: string;
+  calendar?: string;
+  caseFirst?: Intl$LocaleCollationCaseFirst;
+  collation?: string;
+  hourCycle?: Intl$LocaleHourCycleKey;
+  language?: string;
+  numberingSystem?: string;
+  numeric?: boolean;
+  region?: string;
+  script?: string;
+}
+interface Intl$Locale extends Intl$LocaleOptions {
+  baseName: string;
+  language: string;
+  maximize(): Intl$Locale;
+  minimize(): Intl$Locale;
+  toString(): Intl$UnicodeBCP47LocaleIdentifier;
+}
+type Intl$DisplayNamesFallback = "code" | "none";
+type Intl$DisplayNamesType = "language" | "region" | "script" | "calendar" | "dateTimeField" | "currency";
+type Intl$DisplayNamesLanguageDisplay = "dialect" | "standard";
+interface Intl$DisplayNamesOptions {
+  localeMatcher?: Intl$RelativeTimeFormatLocaleMatcher;
+  style?: Intl$RelativeTimeFormatStyle;
+  type: Intl$DisplayNamesType;
+  languageDisplay?: Intl$DisplayNamesLanguageDisplay;
+  fallback?: Intl$DisplayNamesFallback;
+}
+interface Intl$ResolvedDisplayNamesOptions {
+  locale: Intl$UnicodeBCP47LocaleIdentifier;
+  style: Intl$RelativeTimeFormatStyle;
+  type: Intl$DisplayNamesType;
+  fallback: Intl$DisplayNamesFallback;
+  languageDisplay?: Intl$DisplayNamesLanguageDisplay;
+}
+interface Intl$DisplayNames {
+  of(code: string): string | undefined;
+  resolvedOptions(): Intl$ResolvedDisplayNamesOptions;
+}
+type Intl$ListFormatLocaleMatcher = "lookup" | "best fit";
+type Intl$ListFormatType = "conjunction" | "disjunction" | "unit";
+type Intl$ListFormatStyle = "long" | "short" | "narrow";
+interface Intl$ListFormatOptions {
+  localeMatcher?: Intl$ListFormatLocaleMatcher | undefined;
+  type?: Intl$ListFormatType | undefined;
+  style?: Intl$ListFormatStyle | undefined;
+}
+interface Intl$ResolvedListFormatOptions {
+  locale: string;
+  style: Intl$ListFormatStyle;
+  type: Intl$ListFormatType;
+}
+interface Intl$ListFormat {
   format(list: Iterable<string>): string;
-  formatToParts(list: Iterable<string>): NumberFormatPart[];
-  resolvedOptions(): any;
+  formatToParts(list: Iterable<string>): { type: "element" | "literal"; value: string }[];
+  resolvedOptions(): Intl$ResolvedListFormatOptions;
 }
-interface IntlSegmenter {
-  segment(input: string): any;
-  resolvedOptions(): any;
+interface Intl$SegmenterOptions {
+  localeMatcher?: "best fit" | "lookup" | undefined;
+  granularity?: "grapheme" | "word" | "sentence" | undefined;
 }
-interface IntlLocale {
-  readonly baseName: string;
-  readonly calendar?: any;
-  readonly caseFirst?: any;
-  readonly collation?: any;
-  readonly hourCycle?: any;
-  readonly language: string;
-  readonly numberingSystem?: any;
-  readonly numeric?: boolean;
-  readonly region?: string;
-  readonly script?: string;
-  maximize(): IntlLocale;
-  minimize(): IntlLocale;
-  toString(): string;
+interface Intl$ResolvedSegmenterOptions {
+  locale: string;
+  granularity: "grapheme" | "word" | "sentence";
 }
-type DurationFormatUnit =
+interface Intl$SegmentData {
+  segment: string;
+  index: number;
+  input: string;
+  isWordLike?: boolean;
+}
+interface Intl$SegmentIterator<T> extends IteratorObject<T, undefined, unknown> {
+  [Symbol.iterator](): Intl$SegmentIterator<T>;
+}
+interface Intl$Segments {
+  containing(codeUnitIndex?: number): Intl$SegmentData | undefined;
+  [Symbol.iterator](): Intl$SegmentIterator<Intl$SegmentData>;
+}
+interface Intl$Segmenter {
+  segment(input: string): Intl$Segments;
+  resolvedOptions(): Intl$ResolvedSegmenterOptions;
+}
+type Intl$DurationFormatUnit =
   | "years"
   | "months"
   | "weeks"
@@ -1476,41 +1852,57 @@ type DurationFormatUnit =
   | "milliseconds"
   | "microseconds"
   | "nanoseconds";
-interface IntlDurationFormat {
-  format(duration: Partial<Record<DurationFormatUnit, number>>): string;
-  formatToParts(duration: Partial<Record<DurationFormatUnit, number>>): NumberFormatPart[];
+interface Intl$DurationFormat {
+  format(duration: Partial<Record<Intl$DurationFormatUnit, number>>): string;
+  formatToParts(duration: Partial<Record<Intl$DurationFormatUnit, number>>): any[];
   resolvedOptions(): any;
 }
-interface DisplayNamesOptions {
-  localeMatcher?: "lookup" | "best fit";
-  style?: "long" | "short" | "narrow";
-  type: "language" | "region" | "script" | "calendar" | "dateTimeField" | "currency";
-  languageDisplay?: "dialect" | "standard";
-  fallback?: "code" | "none";
-}
-interface IntlDisplayNames {
-  of(code: string): string | undefined;
-  resolvedOptions(): any;
-}
-interface Intl {
-  readonly Collator: IntlConstructor<IntlCollator>;
-  readonly NumberFormat: IntlConstructor<IntlNumberFormat>;
-  readonly DateTimeFormat: IntlConstructor<IntlDateTimeFormat>;
-  readonly PluralRules: IntlConstructor<IntlPluralRules>;
-  readonly RelativeTimeFormat: IntlOptionalConstructor<IntlRelativeTimeFormat>;
-  readonly ListFormat: IntlOptionalConstructor<IntlListFormat>;
-  readonly DurationFormat: IntlOptionalConstructor<IntlDurationFormat>;
-  readonly Segmenter: IntlOptionalConstructor<IntlSegmenter>;
-  readonly Locale: { new (tag: string | IntlLocale, options?: any): IntlLocale };
-  readonly DisplayNames: {
-    readonly prototype: any;
-    new (locales: any, options: DisplayNamesOptions): IntlDisplayNames;
-    supportedLocalesOf(locales?: any, options?: any): string[];
+declare var Intl: {
+  readonly Collator: Intl$CollatorConstructor;
+  readonly NumberFormat: Intl$NumberFormatConstructor;
+  readonly DateTimeFormat: Intl$DateTimeFormatConstructor;
+  readonly PluralRules: Intl$PluralRulesConstructor;
+  readonly RelativeTimeFormat: {
+    new (locales?: Intl$LocalesArgument, options?: Intl$RelativeTimeFormatOptions): Intl$RelativeTimeFormat;
+    supportedLocalesOf(locales?: Intl$LocalesArgument, options?: Intl$RelativeTimeFormatOptions): string[];
   };
-  getCanonicalLocales(locale?: any): string[];
-  supportedValuesOf(key: string): string[];
-}
-declare var Intl: Intl;
+  readonly Locale: {
+    new (tag: Intl$UnicodeBCP47LocaleIdentifier | Intl$Locale, options?: Intl$LocaleOptions): Intl$Locale;
+  };
+  readonly DisplayNames: {
+    prototype: Intl$DisplayNames;
+    new (locales: Intl$LocalesArgument, options: Intl$DisplayNamesOptions): Intl$DisplayNames;
+    supportedLocalesOf(
+      locales?: Intl$LocalesArgument,
+      options?: { localeMatcher?: Intl$RelativeTimeFormatLocaleMatcher },
+    ): string[];
+  };
+  readonly ListFormat: {
+    prototype: Intl$ListFormat;
+    new (locales?: Intl$LocalesArgument, options?: Intl$ListFormatOptions): Intl$ListFormat;
+    supportedLocalesOf(
+      locales: Intl$LocalesArgument,
+      options?: Pick<Intl$ListFormatOptions, "localeMatcher">,
+    ): string[];
+  };
+  readonly Segmenter: {
+    prototype: Intl$Segmenter;
+    new (locales?: Intl$LocalesArgument, options?: Intl$SegmenterOptions): Intl$Segmenter;
+    supportedLocalesOf(
+      locales: Intl$LocalesArgument,
+      options?: Pick<Intl$SegmenterOptions, "localeMatcher">,
+    ): string[];
+  };
+  readonly DurationFormat: {
+    prototype: Intl$DurationFormat;
+    new (locales?: Intl$LocalesArgument, options?: any): Intl$DurationFormat;
+    supportedLocalesOf(locales?: Intl$LocalesArgument, options?: any): string[];
+  };
+  getCanonicalLocales(locale?: string | readonly string[]): string[];
+  supportedValuesOf(
+    key: "calendar" | "collation" | "currency" | "numberingSystem" | "timeZone" | "unit",
+  ): string[];
+};
 
 interface ConcatArray<T> {
   readonly length: number;
@@ -1545,7 +1937,10 @@ interface ReadonlyArray<T> {
   find<S extends T>(predicate: (value: T, index: number, obj: readonly T[]) => value is S, thisArg?: any): S | undefined;
   find(predicate: (value: T, index: number, obj: readonly T[]) => unknown, thisArg?: any): T | undefined;
   findIndex(predicate: (value: T, index: number, obj: readonly T[]) => unknown, thisArg?: any): number;
-  toLocaleString(locales: string | string[], options?: any): string;
+  toLocaleString(
+    locales: string | string[],
+    options?: Intl$NumberFormatOptions & Intl$DateTimeFormatOptions,
+  ): string;
   [Symbol.iterator](): ArrayIterator<T>;
   entries(): ArrayIterator<[number, T]>;
   keys(): ArrayIterator<number>;
@@ -1600,7 +1995,10 @@ interface Array<T> {
   findIndex(predicate: (value: T, index: number, obj: T[]) => unknown, thisArg?: any): number;
   fill(value: T, start?: number, end?: number): T[];
   copyWithin(target: number, start: number, end?: number): T[];
-  toLocaleString(locales: string | string[], options?: any): string;
+  toLocaleString(
+    locales: string | string[],
+    options?: Intl$NumberFormatOptions & Intl$DateTimeFormatOptions,
+  ): string;
   [Symbol.iterator](): ArrayIterator<T>;
   entries(): ArrayIterator<[number, T]>;
   keys(): ArrayIterator<number>;

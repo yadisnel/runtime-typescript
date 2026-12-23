@@ -13,8 +13,9 @@ use crate::uses::{MemberUse, MemberUseKind, NameUse, Uses};
 
 /// The members that native code, a statement or an operator calls without naming them: the conversions to a string
 /// and JSON, the iteration and promise protocols, and those of the sources and sinks of streams and of listeners.
-pub(crate) const IMPLICIT_MEMBERS: [&str; 16] = [
+pub(crate) const IMPLICIT_MEMBERS: [&str; 17] = [
     "toString",
+    LOCAL_TEXT,
     "valueOf",
     "toJSON",
     "next",
@@ -34,6 +35,9 @@ pub(crate) const IMPLICIT_MEMBERS: [&str; 16] = [
 
 /// The module of the functions that the compiler and the runtime have, and the one that reads a property of any name.
 const PROPERTY_OF: (&str, &str) = ("rt:lang/native.ts", "propertyOf");
+/// The one that calls the member [`LOCAL_TEXT`] of any object.
+const LOCAL_TEXT_OF: (&str, &str) = (PROPERTY_OF.0, "localTextOf");
+const LOCAL_TEXT: &str = "toLocaleString";
 
 /// What the use of a member tells of its receiver.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +86,8 @@ pub fn reach_resolved(
         pending: Vec::new(),
         members: BTreeSet::new(),
         admitted: HashMap::new(),
-        property_of: property_of(model),
+        property_of: exported(model, PROPERTY_OF),
+        local_text_of: exported(model, LOCAL_TEXT_OF),
     };
     walk.start(exports);
     loop {
@@ -104,11 +109,13 @@ struct Walk<'m, 'p> {
     admitted: HashMap<TypeId, Admits>,
     /// The function that reads a property of any name.
     property_of: Option<SymbolId>,
+    /// The function that calls `toLocaleString`, which brings the data of the locales to the executable.
+    local_text_of: Option<SymbolId>,
 }
 
-fn property_of(model: &Model<'_>) -> Option<SymbolId> {
-    let module = model.program.modules.iter().find(|module| module.name == PROPERTY_OF.0)?;
-    model.export(module.file, PROPERTY_OF.1)
+fn exported(model: &Model<'_>, (module, name): (&str, &str)) -> Option<SymbolId> {
+    let module = model.program.modules.iter().find(|found| found.name == module)?;
+    model.export(module.file, name)
 }
 
 impl Walk<'_, '_> {
@@ -133,7 +140,7 @@ impl Walk<'_, '_> {
             self.symbol(functions.adopted);
             self.symbol(functions.forwarded);
         }
-        for name in IMPLICIT_MEMBERS {
+        for name in IMPLICIT_MEMBERS.into_iter().filter(|name| *name != LOCAL_TEXT) {
             self.members.insert((name.to_owned(), None, false));
         }
     }
@@ -226,7 +233,12 @@ impl Walk<'_, '_> {
     /// Reaches the methods the members used so far may be; whether any was new.
     fn reach_methods(&mut self) -> bool {
         let had_names = self.found.reads_by_name;
-        self.found.reads_by_name |= self.property_of.is_some_and(|symbol| self.found.bindings.contains(&symbol));
+        let is_used = |symbol: Option<SymbolId>| symbol.is_some_and(|symbol| self.found.bindings.contains(&symbol));
+        let (reads_by_name, gives_local_texts) = (is_used(self.property_of), is_used(self.local_text_of));
+        self.found.reads_by_name |= reads_by_name;
+        if gives_local_texts {
+            self.members.insert((LOCAL_TEXT.to_owned(), None, false));
+        }
         let mut reached = Vec::new();
         let used: Vec<(String, Option<TypeId>, bool)> = self.members.iter().cloned().collect();
         for class in self.found.instantiated.clone() {

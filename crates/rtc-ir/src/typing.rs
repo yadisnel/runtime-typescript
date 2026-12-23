@@ -1,7 +1,7 @@
 //! The types of the instructions (009 FR-001, FR-003): what each one takes and what it gives.
 
 use crate::func::{Function, Module, Param, Shape};
-use crate::inst::{BinaryOp, ConvertOp, Edge, Inst, IntCond, Op, Region, UnaryOp, Value};
+use crate::inst::{BinaryOp, ConvertOp, Edge, Inst, IntCond, IntOp, Op, Region, UnaryOp, Value};
 use crate::types::{Signature, Type};
 
 type Typed<T> = Result<T, String>;
@@ -85,6 +85,7 @@ impl<'a> Typing<'a> {
                 ensure(ty.int_bits().is_some_and(|b| b > 1), || format!("{ty} has no integer arithmetic"))?;
                 Ok(ty.clone())
             }
+            Op::IntOrNull { union, op, args, .. } => self.int_or_null(*union, *op, *args),
             Op::Binary { op, args } => self.binary(*op, *args),
             Op::Unary { op, arg } => self.unary(*op, *arg),
             Op::Convert { op, ty, arg } => convert(*op, self.of(*arg)?, ty),
@@ -111,13 +112,25 @@ impl<'a> Typing<'a> {
         Ok(left)
     }
 
+    fn int_or_null(&self, union: u32, op: IntOp, args: [Value; 2]) -> Typed<Type> {
+        ensure(!matches!(op, IntOp::Div | IntOp::Rem), || format!("`{}` always fits or throws", op.name()))?;
+        let ty = self.pair(args)?;
+        ensure(ty.int_bits().is_some_and(|b| b > 1), || format!("{ty} has no integer arithmetic"))?;
+        let members = self.module.unions.get(union as usize).ok_or_else(|| format!("there is no union {union}"))?;
+        let fits = members.len() == 2 && members.contains(ty) && members.contains(&Type::Null);
+        ensure(fits, || format!("the union {union} is not one of {ty} and null"))?;
+        Ok(Type::Union(union))
+    }
+
     fn binary(&self, op: BinaryOp, args: [Value; 2]) -> Typed<Type> {
         let ty = self.pair(args)?;
         let (fits, result) = match op {
             BinaryOp::Strcmp => (*ty == Type::Str, Type::I32),
             BinaryOp::Streq => (*ty == Type::Str, Type::I1),
             BinaryOp::Band | BinaryOp::Bor | BinaryOp::Bxor => (ty.int_bits().is_some(), ty.clone()),
-            BinaryOp::Ishl | BinaryOp::Sshr | BinaryOp::Ushr => (ty.int_bits().is_some_and(|b| b > 1), ty.clone()),
+            BinaryOp::Ishl | BinaryOp::Sshr | BinaryOp::Ushr | BinaryOp::Rotl => {
+                (ty.int_bits().is_some_and(|b| b > 1), ty.clone())
+            }
             _ => (ty.is_float(), ty.clone()),
         };
         ensure(fits, || format!("`{}` does not take {ty}", op.name()))?;
@@ -132,6 +145,11 @@ impl<'a> Typing<'a> {
                 Type::F32 | Type::F64,
             ) => ty.clone(),
             (UnaryOp::Bnot, _) if ty.int_bits().is_some() => ty.clone(),
+            (UnaryOp::Popcnt | UnaryOp::Clz | UnaryOp::Ctz | UnaryOp::Bswap, _)
+                if ty.int_bits().is_some_and(|b| b > 1) =>
+            {
+                ty.clone()
+            }
             (UnaryOp::ArrayLen, Type::Array(_)) => Type::I64,
             (UnaryOp::UnionTag, Type::Union(_)) | (UnaryOp::PromiseState, Type::Promise(_)) => Type::I32,
             (UnaryOp::PromiseValue, Type::Promise(value)) if **value != Type::Void => (**value).clone(),

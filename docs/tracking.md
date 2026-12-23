@@ -35,7 +35,7 @@ of `replace` may now name the groups, which was what 019 T010 waited for.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 019 T027, 010 T037 |
+| Closed tasks | 019 T027, 010 T039 |
 | Tests | `regexps`, `regexp-values`, `regexp-called`, `regexp-matches` and `regexp-replacer` in `crates/rtc-tests/std/` print what Node prints; `regexp-groups` and `regexp-iterables` have the differences of JD-057; `entry_points/regexes.rs` in `rt-abi` |
 | Not checked | test262, Linux, x86-64, Miri and coverage |
 
@@ -47,6 +47,68 @@ tables of a literal pattern are made when the program is compiled.
 
 - `RegExpStringIterator` and `RegExpIndicesArray` were declared twice in the files of the library, so the result of
   `matchAll` and its iterator were of two types and no class answered for a call of `next`.
+
+## 23-12-2026: `Intl` links to `std/lang` (019)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T006 to T009, T016, T019, T022, T026, T028, T031, T035 to T037, T040 and T042 |
+| Tests | `intl-dates`, `intl-numbers`, `intl-words`, `intl-segmenter`, `locale-texts`, `iterator-from`, `array-from-async` and `array-chains` in `crates/rtc-tests/std/`, with the output of Node; `is_word` in `rt-cldr`; `locales.rs` in `rtc-driver`; `in-iterable-views`, `recursive-lists` and `generic-narrowed-either` there too; `own-function-types` and `typeof-present` in `crates/rtc-tests/types/m1/`; `fusion.rs` in `rtc-analysis`; `defect_radix_rounding.rs` in `rt-jsnum` |
+| Not checked | Linux, x86-64 and coverage; an executable that starts with its section `.rt_locales` |
+
+`rt build` writes the data of the locales of `[i18n] locales` in the section `.rt_locales` when the program uses `Intl`
+or a `toLocaleString`. A locale without data is an error of the build. The object `@lines` now holds the table of lines.
+
+`xs.map(f).filter(g)` is one loop when the functions change nothing and one of them, at most, may throw
+(`specs/008-analysis/contracts/inlining.md`). A test now checks that only a `native.ts` declares functions without a
+body. It found one that nothing called.
+
+`Number("0x…")` rounded after each digit, so a text with more than 53 bits could end one unit away. It rounds once.
+
+The body of `const f = (n: number): number => …` read `f` without a type, so `const text: string = f(1)` was no error
+inside it (`own-function-types.ts`). After a test for `null` and `undefined`, `typeof value === "number"` left nothing
+of a type parameter, and the code of that branch was a trap (`typeof-present.ts`, `generic-narrowed-either.ts`).
+
+`lists.concat(list)`, with an element of `lists`, adds the numbers of `list` where only lists belong. It is now
+`strict::concat-elements`.
+
+`Symbol.iterator in value` asked the object that shows a list as an `Iterable`, and said that it had none
+(`in-iterable-views.ts`). The text of a list whose type names itself was a trap (`recursive-lists.ts`).
+
+The checker took any `T` as a `NonNullable<T>`. It is now `T & {}`, as in TypeScript; `non-nullable-parameters.ts` has
+the cases.
+
+`Intl.Segmenter` splits by the rules of UAX #29. ICU also has dictionaries for Chinese, Japanese and Thai, which join
+several signs in one word; rt gives each sign of those scripts on its own (JD-053).
+
+## 23-12-2026: the symbols of `Symbol.for` (019)
+
+`Symbol.for` and `Symbol.keyFor` compile (T021). The table of a core is in `std/lang/symbol_registry.ts`, which a program
+has when it uses one of the two or a weak collection. `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` throw
+`TypeError` for those symbols, with the messages of Node. `crates/rtc-tests/std/registered-symbols.ts` has the output of
+Node. Linux, x86-64, Miri and the coverage are not checked.
+
+## 23-12-2026: `rt:num` (022)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 022 T001 to T011 and T013, 010 T038 |
+| Open tasks | 022 T012 needs `comptime` (015); T014 is the coverage; T015, `decimal.prototype.format`, needs `Intl.NumberFormat` (019) |
+| Tests | The programs of `crates/rtc-tests/std/num/`, `bigint-comparisons` and `inherited-members`; `crates/rt-abi/tests/decimal.rs`; `native_integers` in `rtc-codegen-cranelift` reads the machine-independent code of the sums; `bigint-comparisons` and `numeric-orders` in the corpus of types, recorded with tsc |
+| Measured | 300 000 random operations on decimals give what the `decimal` module of Python gives |
+| Not checked | Linux, x86-64, Miri and coverage |
+
+An `add` of two `i32` compiles to one instruction, and a test of its result for `null` to a branch on the overflow
+flag. The cases of IBM for decimals were run and are not in the repository, since they have no license that allows it.
+
+### Defects found and fixed in the cycle
+
+- After `if (a === 0n) return`, the checker took `a` for a value of no type, and the code that followed ended the
+  process.
+- `<` between a `T extends number` and a `bigint` was an error of types.
+- The test of an optional number for `null` built its tag before it compared it. It reads the tag that is there.
+- A member of a value of type `Readonly<Uint8Array>` or `Readonly<Date>` ended the process: an object was admitted by a
+  type only when its class declared `toLocaleString`, which each object inherits.
 
 ## 23-12-2026: the first blocks of an arena (011)
 
@@ -103,8 +165,8 @@ at fault: those strings are in the arena, which is freed when the request ends, 
 property that holds a declared function is direct. `rt:num` (022) needs it for `i32.parse` and the rest.
 
 A symbol is a key of `WeakMap` and `WeakSet` and a target of `WeakRef` and `FinalizationRegistry`, and `new WeakSet()`
-compiles with no types. `Symbol.for` does not compile yet, so no program has a registered symbol, which
-those classes refuse.
+compiles with no types. Those of `Symbol.for`, which those
+classes refuse, came later in the day.
 
 | What | Result |
 | --- | --- |

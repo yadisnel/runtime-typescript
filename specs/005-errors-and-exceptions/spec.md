@@ -135,3 +135,6 @@ Acceptance scenarios:
   read when the core starts, and an unlimited stack counts as one of 8 MiB.
 - An error thrown during unwinding of another (a destructor in `using`): `SuppressedError` semantics of TypeScript 5.2,
   with `error` and `suppressed`.
+- `using` calls the method that the value had when it was declared, although a field with it changes later, and the end
+  of a block with `await using` waits once for all the `null` and `undefined` that its variables hold. The head of a
+  `for` can declare it, and the value is disposed of once, when the loop ends.

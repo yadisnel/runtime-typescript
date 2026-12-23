@@ -1,0 +1,13 @@
+@f00 block0: `idiv` always fits or throws in `v2 = idiv.or_null 0, v0, v1`
+@f01 block0: `irem` always fits or throws in `v2 = irem.or_null 0, v0, v1`
+@f02 block0: the operands are i32 and i64 in `v2 = iadd.or_null 0, v0, v1`
+@f03 block0: f64 has no integer arithmetic in `v2 = isub.or_null 0, v0, v1`
+@f04 block0: there is no union 9 in `v2 = imul.or_null 9, v0, v1`
+@f05 block0: the union 1 is not one of i32 and null in `v2 = iadd.or_null.unsigned 1, v0, v1`
+@f06 block0: the union 2 is not one of i32 and null in `v2 = iadd.or_null.unsigned 2, v0, v1`
+@f07 block0: the union 3 is not one of i32 and null in `v2 = iadd.or_null.unsigned 3, v0, v1`
+@f08 block0: `rotl` does not take i1 in `v2 = rotl v0, v1`
+@f09 block0: `popcnt` does not take i1 in `v1 = popcnt v0`
+@f10 block0: `clz` does not take f64 in `v1 = clz v0`
+@f11 block0: `ctz` does not take str in `v1 = ctz v0`
+@f12 block0: `bswap` does not take i1 in `v1 = bswap v0`

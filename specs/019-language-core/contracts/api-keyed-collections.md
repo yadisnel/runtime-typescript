@@ -1,7 +1,8 @@
 # Contract: `Map`, `Set` and weak references
 
 Per-core objects; they cross cores only as copies (030). `Map` and `Set` are in `std/lang/collections.ts`; `WeakMap`,
-`WeakSet`, `WeakRef` and `FinalizationRegistry`, in `std/lang/weak.ts`.
+`WeakSet`, `WeakRef` and `FinalizationRegistry`, in `std/lang/weak.ts`. A symbol can be a key of those four, except one
+of `Symbol.for`, which throws `TypeError` where a key, a target or a token is kept.
 
 ### `Map`
 

@@ -19,8 +19,15 @@ use rtc_link::link::{BUILD_ID_LEN, BuildId, Link};
 use rtc_link::manifest::Manifest;
 use rtc_link::sections::Sections;
 
-const PARTS: Sections<'static> =
-    Sections { assets: b"assets", pages: b"", routes: b"routes", functions: b"", sbom: "{}", licenses: "MIT" };
+const PARTS: Sections<'static> = Sections {
+    assets: b"assets",
+    pages: b"",
+    routes: b"routes",
+    functions: b"",
+    locales: b"locales",
+    sbom: "{}",
+    licenses: "MIT",
+};
 
 fn id(inputs: &[Input], manifest: &Manifest, sections: Sections<'_>) -> BuildId {
     Link::read(inputs.to_vec(), manifest, sections).expect("files").build_id()

@@ -6,6 +6,7 @@ version = 4
 name = "rt-abi"
 version = "0.1.0"
 dependencies = [
+ "rt-cldr",
  "rt-engine",
  "rt-gc",
  "rt-jsnum",
@@ -336,6 +337,8 @@ name = "rt-std-lang"
 version = "0.1.0"
 dependencies = [
  "rt-cldr",
+ "rt-collation",
+ "rt-libm",
  "rt-regex",
  "rt-tz",
 ]
@@ -475,6 +478,9 @@ name = "rtc-codegen-cranelift"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-cldr",
+ "rt-gc",
+ "rt-std-lang",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-harness",
@@ -529,6 +535,9 @@ name = "rtc-driver"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-cldr",
+ "rt-collation",
+ "rt-std-lang",
  "rtc-analysis",
  "rtc-cache",
  "rtc-codegen-common",
@@ -559,10 +568,12 @@ name = "rtc-link"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-cldr",
  "rt-json-core",
  "rt-link",
  "rt-names",
  "rt-object",
+ "rt-std-lang",
  "rtc-diag",
 ]
 

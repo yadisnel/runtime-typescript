@@ -239,13 +239,22 @@ impl Arena {
             NonNull::new(memory)?
         } else {
             let start = with_cell(|cell| cell.with_pressure(|| cell.pool.borrow_mut().dedicated(size, &cell.memory)))?;
-            self.blocks.borrow_mut().push(Block { start, filled: size, origin: Origin::Dedicated(size) });
+            self.add(Block { start, filled: size, origin: Origin::Dedicated(size) });
             start
         };
         // SAFETY: `size` bytes that belong to the arena and to no object yet.
         unsafe { memory.write_bytes(0, size) };
         self.bytes.set(self.bytes.get() + size);
         Some(memory)
+    }
+
+    /// Notes a new block. The arena of most requests has one, so the list has no room for more until there is another.
+    fn add(&self, block: Block) {
+        let mut blocks = self.blocks.borrow_mut();
+        if blocks.is_empty() {
+            blocks.reserve_exact(1);
+        }
+        blocks.push(block);
     }
 
     /// Goes on in a new shared block, of the first size from the next one on where an object of `needed` bytes fits.
@@ -257,9 +266,8 @@ impl Arena {
             block.map(|(start, number)| (start, number, cell.pool.borrow().size(number)))
         })?;
         self.sync();
-        let mut blocks = self.blocks.borrow_mut();
-        self.current.set(blocks.len());
-        blocks.push(Block { start, filled: 0, origin: Origin::Shared(number) });
+        self.current.set(self.blocks.borrow().len());
+        self.add(Block { start, filled: 0, origin: Origin::Shared(number) });
         self.bump.set(start.as_ptr());
         self.end.set(start.as_ptr().wrapping_add(size));
         Some(())

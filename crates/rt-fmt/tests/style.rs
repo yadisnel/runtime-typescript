@@ -17,6 +17,7 @@ fn quotes_semicolons_and_indentation() {
     ts("const a = 'x'\nif(a){\n\tf( a )\n}", "const a = \"x\";\nif (a) {\n  f(a);\n}\n");
     ts(r#"f('say "hi"', 'it\'s')"#, "f(\"say \\\"hi\\\"\", \"it's\");\n");
     ts("let a = 1, b\nlet c, d", "let a = 1,\n  b;\nlet c, d;\n");
+    ts("for(await using a=f();a.n;)g()", "for (await using a = f(); a.n;) g();\n");
 }
 
 #[test]

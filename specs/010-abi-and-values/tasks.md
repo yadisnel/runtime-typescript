@@ -60,7 +60,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 
 ## Phase 9: the text of 025 (story 2)
 
-- [x] T031 [US2] `crates/rt-std-text/tests/` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-text/src/` and `crates/rt-abi/src/text_entry.rs`: `rt_text_class`, `rt_text_fold`, `rt_text_segments`, `rt_text_title`, `rt_text_unescape`, `rt_text_width` (FR-011)
+- [x] T031 [US2] `crates/rt-std-text/tests/` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-text/src/` and `crates/rt-abi/src/text_entry.rs`: `rt_text_class`, `rt_text_fold`, `rt_text_is_word`, `rt_text_segments`, `rt_text_title`, `rt_text_unescape`, `rt_text_width` (FR-011)
 
 ## Phase 10: the bytes of `ArrayBuffer` of 019 (story 2)
 
@@ -82,6 +82,14 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 
 - [x] T036 [US2] `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_integer_hash`, `rt_hash_join` (FR-011)
 
-## Phase 15: the regular expressions of 019 (story 2)
+## Phase 15: the locales of 019 (story 2)
 
-- [x] T037 [US2] `crates/rt-abi/tests/entry_points/regexes.rs` first, then `crates/rt-abi/src/regex_entry.rs`: `rt_regex_escape`, `rt_regex_source`, `rt_match_list`, `rt_match_record` (FR-011, FR-005)
+- [x] T037 [US2] `crates/rt-std-lang/tests/intl/service.rs` and `crates/rt-abi/tests/entry_points/intl.rs` first, then `crates/rt-std-lang/src/intl/service.rs` and `crates/rt-abi/src/intl_entry.rs`: `rt_intl_resolve`, `rt_intl_values`, `rt_intl_ask`, `rt_intl_number`, `rt_intl_date`, `rt_intl_compare` (FR-011)
+
+## Phase 16: the decimals of 022 (story 2)
+
+- [x] T038 [US2] `crates/rt-abi/tests/entry_points/decimals.rs` and `tests/decimal.rs` first, then `crates/rt-abi/src/decimal_math.rs`, `wide.rs`, `decimal_entry.rs` and `bigint_entry.rs`: `rt_decimal_add`, `rt_decimal_multiply`, `rt_decimal_divide`, `rt_decimal_remainder`, `rt_decimal_round`, `rt_decimal_with_scale`, `rt_decimal_negate`, `rt_decimal_compare`, `rt_decimal_scale`, `rt_decimal_parse`, `rt_decimal_from_long`, `rt_decimal_from_number`, `rt_decimal_to_long`, `rt_decimal_to_number`, `rt_decimal_to_string`, `rt_bigint_low` (FR-011, FR-013)
+
+## Phase 17: the regular expressions of 019 (story 2)
+
+- [x] T039 [US2] `crates/rt-abi/tests/entry_points/regexes.rs` first, then `crates/rt-abi/src/regex_entry.rs`: `rt_regex_escape`, `rt_regex_source`, `rt_match_list`, `rt_match_record` (FR-011, FR-005)

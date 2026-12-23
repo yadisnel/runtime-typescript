@@ -127,6 +127,12 @@ impl Gen {
             4 => Op::Bigconst(self.pick(&["0", "-12", "340282366920938463463374607431768211456"]).to_owned()),
             5 => Op::Null,
             6 => Op::Undefined,
+            7 if self.flag() => Op::IntOrNull {
+                union: self.small(),
+                op: self.pick(IntOp::ALL),
+                unsigned: self.flag(),
+                args: self.pair(),
+            },
             7 => Op::Int {
                 op: self.pick(IntOp::ALL),
                 overflow: self.pick(Overflow::ALL),

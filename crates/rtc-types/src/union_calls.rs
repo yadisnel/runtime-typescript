@@ -10,13 +10,29 @@ impl Checker {
     pub(crate) fn union_callee(&mut self, members: &[TypeId]) -> Option<TypeId> {
         let mut signatures = Vec::new();
         for member in members {
-            let member = self.apparent_callee(*member);
-            let Type::Object { calls, .. } = self.types.get(member) else { return None };
+            let callee = self.apparent_callee(*member);
+            let Type::Object { calls, .. } = self.types.get(callee) else { return None };
             let [signature] = calls.as_slice() else { return None };
+            // What `typeof` tells of a type parameter says nothing of how it is called beside other functions.
+            if self.takes_anything(signature) && self.types.conjuncts(*member).len() > 1 {
+                return None;
+            }
             signatures.push(signature.clone());
         }
         let type_params = self.share_type_parameters(&mut signatures)?;
-        let params = self.union_parameters(&signatures)?;
+        // One that takes anything asks for nothing, and takes what the others do not.
+        let (free, asking): (Vec<Signature>, Vec<Signature>) =
+            signatures.iter().cloned().partition(|signature| self.takes_anything(signature));
+        let params = match free.first() {
+            Some(first) if !asking.is_empty() => {
+                let mut params = self.union_parameters(&asking)?;
+                if params.last().is_none_or(|last| !last.rest) {
+                    params.extend(first.params.iter().cloned());
+                }
+                params
+            }
+            _ => self.union_parameters(&signatures)?,
+        };
         let rets: Vec<TypeId> = signatures.iter().map(|s| s.ret).collect();
         let ret = self.types.union(&rets);
         let predicate = union_predicate(&signatures, &mut self.types);
@@ -24,6 +40,12 @@ impl Checker {
         let this = (!receivers.is_empty()).then(|| self.intersection(&receivers));
         let calls = vec![Signature { type_params, predicate, this, ..Signature::new(params, ret) }];
         Some(self.types.intern(Type::Object { properties: Vec::new(), calls }))
+    }
+
+    /// Whether a signature takes any arguments: `(...args: any[])`.
+    fn takes_anything(&self, signature: &Signature) -> bool {
+        let [Parameter { ty, rest: true, .. }] = signature.params.as_slice() else { return false };
+        matches!(self.types.get(*ty), Type::Array { element: well_known::ERROR, .. })
     }
 
     /// Gives every generic one of `signatures` the type parameters of the first, which are returned; none when they are

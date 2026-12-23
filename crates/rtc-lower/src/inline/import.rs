@@ -166,7 +166,7 @@ impl Import<'_> {
     fn op(&mut self, op: &mut Op) {
         match op {
             Op::Convert { ty, .. } | Op::Alloc { ty, .. } | Op::PromiseNew { ty, .. } => *ty = self.ty(ty),
-            Op::MakeUnion { union, .. } => *union = self.union(*union),
+            Op::MakeUnion { union, .. } | Op::IntOrNull { union, .. } => *union = self.union(*union),
             Op::InstanceOf { shape, .. } | Op::CheckedCast { shape, .. } => *shape = self.shape(*shape),
             Op::LoadGlobal(global) | Op::StoreGlobal { global, .. } => *global = self.global(*global),
             Op::Call { function, .. } | Op::MakeClosure { function, .. } => self.declare(function),

@@ -1,0 +1,318 @@
+; @popcnt8(0) = 0
+; @popcnt8(1) = 1
+; @popcnt8(-1) = 8
+; @popcnt8(127) = 7
+; @popcnt8(-128) = 1
+; @popcnt8(6) = 2
+; @popcnt8(-56) = 3
+; @clz8(0) = 8
+; @clz8(1) = 7
+; @clz8(-1) = 0
+; @clz8(127) = 1
+; @clz8(-128) = 0
+; @clz8(6) = 5
+; @clz8(-56) = 0
+; @ctz8(0) = 8
+; @ctz8(1) = 0
+; @ctz8(-1) = 0
+; @ctz8(127) = 0
+; @ctz8(-128) = 7
+; @ctz8(6) = 1
+; @ctz8(-56) = 3
+; @bswap8(0) = 0
+; @bswap8(1) = 1
+; @bswap8(-1) = -1
+; @bswap8(127) = 127
+; @bswap8(-128) = -128
+; @bswap8(6) = 6
+; @bswap8(-56) = -56
+; @rotl8(1, 0) = 1
+; @rotl8(1, 1) = 2
+; @rotl8(1, 7) = -128
+; @rotl8(1, 8) = 1
+; @rotl8(1, 9) = 2
+; @rotl8(1, -1) = -128
+; @rotl8(-3, 0) = -3
+; @rotl8(-3, 1) = -5
+; @rotl8(-3, 7) = -2
+; @rotl8(-3, 8) = -3
+; @rotl8(-3, 9) = -5
+; @rotl8(-3, -1) = -2
+; @rotl8(-128, 0) = -128
+; @rotl8(-128, 1) = 1
+; @rotl8(-128, 7) = 64
+; @rotl8(-128, 8) = -128
+; @rotl8(-128, 9) = 1
+; @rotl8(-128, -1) = 64
+; @popcnt16(0) = 0
+; @popcnt16(1) = 1
+; @popcnt16(-1) = 16
+; @popcnt16(32767) = 15
+; @popcnt16(-32768) = 1
+; @popcnt16(6) = 2
+; @popcnt16(-56) = 11
+; @popcnt16(258) = 2
+; @clz16(0) = 16
+; @clz16(1) = 15
+; @clz16(-1) = 0
+; @clz16(32767) = 1
+; @clz16(-32768) = 0
+; @clz16(6) = 13
+; @clz16(-56) = 0
+; @clz16(258) = 7
+; @ctz16(0) = 16
+; @ctz16(1) = 0
+; @ctz16(-1) = 0
+; @ctz16(32767) = 0
+; @ctz16(-32768) = 15
+; @ctz16(6) = 1
+; @ctz16(-56) = 3
+; @ctz16(258) = 1
+; @bswap16(0) = 0
+; @bswap16(1) = 256
+; @bswap16(-1) = -1
+; @bswap16(32767) = -129
+; @bswap16(-32768) = 128
+; @bswap16(6) = 1536
+; @bswap16(-56) = -14081
+; @bswap16(258) = 513
+; @rotl16(1, 0) = 1
+; @rotl16(1, 1) = 2
+; @rotl16(1, 15) = -32768
+; @rotl16(1, 16) = 1
+; @rotl16(1, 17) = 2
+; @rotl16(1, -1) = -32768
+; @rotl16(-3, 0) = -3
+; @rotl16(-3, 1) = -5
+; @rotl16(-3, 15) = -2
+; @rotl16(-3, 16) = -3
+; @rotl16(-3, 17) = -5
+; @rotl16(-3, -1) = -2
+; @rotl16(-32768, 0) = -32768
+; @rotl16(-32768, 1) = 1
+; @rotl16(-32768, 15) = 16384
+; @rotl16(-32768, 16) = -32768
+; @rotl16(-32768, 17) = 1
+; @rotl16(-32768, -1) = 16384
+; @popcnt32(0) = 0
+; @popcnt32(1) = 1
+; @popcnt32(-1) = 32
+; @popcnt32(2147483647) = 31
+; @popcnt32(-2147483648) = 1
+; @popcnt32(6) = 2
+; @popcnt32(-56) = 27
+; @popcnt32(258) = 2
+; @clz32(0) = 32
+; @clz32(1) = 31
+; @clz32(-1) = 0
+; @clz32(2147483647) = 1
+; @clz32(-2147483648) = 0
+; @clz32(6) = 29
+; @clz32(-56) = 0
+; @clz32(258) = 23
+; @ctz32(0) = 32
+; @ctz32(1) = 0
+; @ctz32(-1) = 0
+; @ctz32(2147483647) = 0
+; @ctz32(-2147483648) = 31
+; @ctz32(6) = 1
+; @ctz32(-56) = 3
+; @ctz32(258) = 1
+; @bswap32(0) = 0
+; @bswap32(1) = 16777216
+; @bswap32(-1) = -1
+; @bswap32(2147483647) = -129
+; @bswap32(-2147483648) = 128
+; @bswap32(6) = 100663296
+; @bswap32(-56) = -922746881
+; @bswap32(258) = 33619968
+; @rotl32(1, 0) = 1
+; @rotl32(1, 1) = 2
+; @rotl32(1, 31) = -2147483648
+; @rotl32(1, 32) = 1
+; @rotl32(1, 33) = 2
+; @rotl32(1, -1) = -2147483648
+; @rotl32(-3, 0) = -3
+; @rotl32(-3, 1) = -5
+; @rotl32(-3, 31) = -2
+; @rotl32(-3, 32) = -3
+; @rotl32(-3, 33) = -5
+; @rotl32(-3, -1) = -2
+; @rotl32(-2147483648, 0) = -2147483648
+; @rotl32(-2147483648, 1) = 1
+; @rotl32(-2147483648, 31) = 1073741824
+; @rotl32(-2147483648, 32) = -2147483648
+; @rotl32(-2147483648, 33) = 1
+; @rotl32(-2147483648, -1) = 1073741824
+; @popcnt64(0) = 0
+; @popcnt64(1) = 1
+; @popcnt64(-1) = 64
+; @popcnt64(9223372036854775807) = 63
+; @popcnt64(-9223372036854775808) = 1
+; @popcnt64(6) = 2
+; @popcnt64(-56) = 59
+; @popcnt64(258) = 2
+; @clz64(0) = 64
+; @clz64(1) = 63
+; @clz64(-1) = 0
+; @clz64(9223372036854775807) = 1
+; @clz64(-9223372036854775808) = 0
+; @clz64(6) = 61
+; @clz64(-56) = 0
+; @clz64(258) = 55
+; @ctz64(0) = 64
+; @ctz64(1) = 0
+; @ctz64(-1) = 0
+; @ctz64(9223372036854775807) = 0
+; @ctz64(-9223372036854775808) = 63
+; @ctz64(6) = 1
+; @ctz64(-56) = 3
+; @ctz64(258) = 1
+; @bswap64(0) = 0
+; @bswap64(1) = 72057594037927936
+; @bswap64(-1) = -1
+; @bswap64(9223372036854775807) = -129
+; @bswap64(-9223372036854775808) = 128
+; @bswap64(6) = 432345564227567616
+; @bswap64(-56) = -3963167672086036481
+; @bswap64(258) = 144396663052566528
+; @rotl64(1, 0) = 1
+; @rotl64(1, 1) = 2
+; @rotl64(1, 63) = -9223372036854775808
+; @rotl64(1, 64) = 1
+; @rotl64(1, 65) = 2
+; @rotl64(1, -1) = -9223372036854775808
+; @rotl64(-3, 0) = -3
+; @rotl64(-3, 1) = -5
+; @rotl64(-3, 63) = -2
+; @rotl64(-3, 64) = -3
+; @rotl64(-3, 65) = -5
+; @rotl64(-3, -1) = -2
+; @rotl64(-9223372036854775808, 0) = -9223372036854775808
+; @rotl64(-9223372036854775808, 1) = 1
+; @rotl64(-9223372036854775808, 63) = 4611686018427387904
+; @rotl64(-9223372036854775808, 64) = -9223372036854775808
+; @rotl64(-9223372036854775808, 65) = 1
+; @rotl64(-9223372036854775808, -1) = 4611686018427387904
+module "bit_counts.ts"
+file "bit_counts.ts"
+
+fn @popcnt8(v0: i8) -> i8 span(bit_counts.ts:1:1) {
+block0:
+    v1 = popcnt v0
+    return v1
+}
+
+fn @clz8(v0: i8) -> i8 span(bit_counts.ts:1:1) {
+block0:
+    v1 = clz v0
+    return v1
+}
+
+fn @ctz8(v0: i8) -> i8 span(bit_counts.ts:1:1) {
+block0:
+    v1 = ctz v0
+    return v1
+}
+
+fn @bswap8(v0: i8) -> i8 span(bit_counts.ts:1:1) {
+block0:
+    v1 = bswap v0
+    return v1
+}
+
+fn @rotl8(v0: i8, v1: i8) -> i8 span(bit_counts.ts:1:1) {
+block0:
+    v2 = rotl v0, v1
+    return v2
+}
+
+fn @popcnt16(v0: i16) -> i16 span(bit_counts.ts:1:1) {
+block0:
+    v1 = popcnt v0
+    return v1
+}
+
+fn @clz16(v0: i16) -> i16 span(bit_counts.ts:1:1) {
+block0:
+    v1 = clz v0
+    return v1
+}
+
+fn @ctz16(v0: i16) -> i16 span(bit_counts.ts:1:1) {
+block0:
+    v1 = ctz v0
+    return v1
+}
+
+fn @bswap16(v0: i16) -> i16 span(bit_counts.ts:1:1) {
+block0:
+    v1 = bswap v0
+    return v1
+}
+
+fn @rotl16(v0: i16, v1: i16) -> i16 span(bit_counts.ts:1:1) {
+block0:
+    v2 = rotl v0, v1
+    return v2
+}
+
+fn @popcnt32(v0: i32) -> i32 span(bit_counts.ts:1:1) {
+block0:
+    v1 = popcnt v0
+    return v1
+}
+
+fn @clz32(v0: i32) -> i32 span(bit_counts.ts:1:1) {
+block0:
+    v1 = clz v0
+    return v1
+}
+
+fn @ctz32(v0: i32) -> i32 span(bit_counts.ts:1:1) {
+block0:
+    v1 = ctz v0
+    return v1
+}
+
+fn @bswap32(v0: i32) -> i32 span(bit_counts.ts:1:1) {
+block0:
+    v1 = bswap v0
+    return v1
+}
+
+fn @rotl32(v0: i32, v1: i32) -> i32 span(bit_counts.ts:1:1) {
+block0:
+    v2 = rotl v0, v1
+    return v2
+}
+
+fn @popcnt64(v0: i64) -> i64 span(bit_counts.ts:1:1) {
+block0:
+    v1 = popcnt v0
+    return v1
+}
+
+fn @clz64(v0: i64) -> i64 span(bit_counts.ts:1:1) {
+block0:
+    v1 = clz v0
+    return v1
+}
+
+fn @ctz64(v0: i64) -> i64 span(bit_counts.ts:1:1) {
+block0:
+    v1 = ctz v0
+    return v1
+}
+
+fn @bswap64(v0: i64) -> i64 span(bit_counts.ts:1:1) {
+block0:
+    v1 = bswap v0
+    return v1
+}
+
+fn @rotl64(v0: i64, v1: i64) -> i64 span(bit_counts.ts:1:1) {
+block0:
+    v2 = rotl v0, v1
+    return v2
+}

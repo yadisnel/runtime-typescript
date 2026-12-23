@@ -6,11 +6,21 @@ memory are those of [the other runtime functions](api-rt-abi.md).
 ### `rt_text_segments`
 
 ```rust
-extern "C-unwind" fn rt_text_segments(s: *mut u8, words: u8, region: u8) -> *mut u8;
+extern "C-unwind" fn rt_text_segments(s: *mut u8, granularity: i32, region: u8) -> *mut u8;
 ```
 
-The extended grapheme clusters of `s` (UAX #29) in an array of strings, or its words and what is between them when
-`words` is not 0. `rt:text` calls it and the five that follow (025).
+The segments of `s` (UAX #29) in an array of strings: the extended grapheme clusters when `granularity` is 0, the words
+and what is between them when it is 1, the sentences when it is 2. `rt:text` (025) calls it, and so does
+`Intl.Segmenter` (019).
+
+### `rt_text_is_word`
+
+```rust
+extern "C" fn rt_text_is_word(s: *mut u8) -> i32;
+```
+
+1 when `s`, one of the words of `rt_text_segments`, is a word: it has a letter, a digit, a sign of a script without
+spaces, or two `_`. 0 when it is what is between two words.
 
 ### `rt_text_fold`
 
