@@ -474,6 +474,8 @@ name = "rtc-codegen-cranelift"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-cldr",
+ "rt-std-lang",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-harness",

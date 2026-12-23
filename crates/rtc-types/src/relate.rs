@@ -692,9 +692,6 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
         return Some(well_known::NUMBER);
     }
-    if name == "[Symbol.iterator]" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
-        return Some(well_known::ERROR);
-    }
     // The declarations of a string have its members of Annex B, which only their use reports.
     if matches!(types.get(source), Type::String | Type::StringLiteral(_)) && crate::annex_b::is_of_string(name) {
         return Some(well_known::ERROR);
@@ -712,6 +709,10 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     }
     if let Some(declared) = types.declared_member(source, name) {
         return Some(declared);
+    }
+    // The library may not be open.
+    if name == "[Symbol.iterator]" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
+        return Some(well_known::ERROR);
     }
     // A readonly array or tuple has none of the members that change it.
     let mutable =

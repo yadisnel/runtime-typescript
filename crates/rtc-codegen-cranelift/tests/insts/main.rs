@@ -38,6 +38,14 @@ fn compile(test: &Test, target: Target) -> Vec<ObjectFile> {
     compiled.unwrap_or_else(|error| panic!("{target:?}: {error}"))
 }
 
+/// The data of the locales of the programs: all of it, with the locale that Node has for the texts expected.
+const LOCALES: rt_std_lang::intl::service::Data<'static> = rt_std_lang::intl::service::Data {
+    bundles: rt_cldr::BUNDLES,
+    collation_root: rt_cldr::COLLATION_ROOT,
+    collation_locales: rt_cldr::COLLATION_LOCALES,
+    usual: "en-US",
+};
+
 /// The clock of the programs, which have no reactor.
 fn clock() -> i64 {
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a time after the epoch");
@@ -98,6 +106,7 @@ fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
+        rt_abi::intl_entry::set_data(LOCALES);
         println!("{} calls", run(Path::new(&argument), std::env::args().nth(2).is_some_and(|build| build == RELEASE)));
         return;
     }

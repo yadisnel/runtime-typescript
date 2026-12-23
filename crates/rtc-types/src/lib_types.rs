@@ -222,9 +222,7 @@ impl Checker {
                 Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
             )
         {
-            let element = self.element_of(object);
-            let iterator = self.library_instance("IterableIterator", vec![element]);
-            return Some(crate::builtins::function(&mut self.types, &[], iterator));
+            return self.types.declared_member(object, ITERATOR);
         }
         let name = format!("[Symbol.{}]", name.sym);
         self.own_property(object, &name).map(|own| self.inferred_member(object, &name).unwrap_or(own))

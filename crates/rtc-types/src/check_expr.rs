@@ -886,6 +886,12 @@ impl Checker {
         self.inferred_member(object, name).or_else(|| self.type_late_property(object, name)).or(declared)
     }
 
+    /// The member `name` of the interface `interface` of the library.
+    fn library_member(&mut self, interface: &str, name: &str) -> Option<TypeId> {
+        let interface = self.library_type(interface)?;
+        self.own_property(interface, name)
+    }
+
     /// The same as the type of `object` says it.
     pub(crate) fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
@@ -911,6 +917,10 @@ impl Checker {
                 let string = self.library_type("String")?;
                 self.own_property(string, name).or_else(|| builtins::object_member(&mut self.types, name))
             }
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) if name == LOCALE_TEXT => {
+                self.library_member("Number", name)
+            }
+            Type::BigInt if name == LOCALE_TEXT => self.library_member("BigInt", name),
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) => builtins::number_member(&mut self.types, name),
             Type::BigInt => builtins::bigint_member(&mut self.types, name),
             Type::Boolean | Type::BooleanLiteral(_) => builtins::boolean_member(&mut self.types, name),
@@ -2560,6 +2570,9 @@ pub(crate) fn entity_name(expr: &Expr) -> Option<String> {
         _ => key_name(expr),
     }
 }
+
+/// The member of a number and of a `bigint` whose types are those of `Intl`, which the library declares.
+const LOCALE_TEXT: &str = "toLocaleString";
 
 /// The globals of Node.js for which the official compiler suggests installing their types; the others are
 /// unknown names like any other.

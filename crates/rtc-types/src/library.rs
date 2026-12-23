@@ -7,8 +7,9 @@ use std::rc::Rc;
 use rtc_swc::ast::{Decl, Expr, Ident, MemberProp, Module, ModuleItem, Pat, Stmt};
 use rtc_syntax::parse::{FileKind, parse_file};
 
-use crate::binder::{Checker, Scope};
+use crate::binder::{Checker, Generic, Scope};
 use crate::intern::{Property, Type, TypeId};
+use crate::namespaces::NamedType;
 
 /// How many files the library has.
 pub(crate) const FILES: usize = 3;
@@ -45,6 +46,9 @@ pub(crate) fn is_library_file(file: usize) -> bool {
     file > LIBRARY_FILE - FILES
 }
 
+/// How the names of the types of the namespace `Intl` start in the declarations of the library.
+const INTL: &str = "Intl$";
+
 /// The members of the library's objects that a later version of the language adds, with that version (TS2550).
 const LATER: &[(&str, &str, &str)] =
     &[("MapConstructor", "getOrInsert", "esnext"), ("SymbolConstructor", "metadata", "esnext")];
@@ -70,7 +74,9 @@ fn declared_names() -> &'static [(&'static str, usize)] {
             .enumerate()
             .flat_map(|(file, text)| text.lines().map(move |line| (file, line)))
             .filter_map(|(file, line)| Some((file, heads.iter().find_map(|head| line.strip_prefix(head))?)))
-            .filter_map(|(file, rest)| Some((rest.split(|c: char| !(c.is_alphanumeric() || c == '_')).next()?, file)))
+            .filter_map(|(file, rest)| {
+                Some((rest.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).next()?, file))
+            })
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -86,7 +92,7 @@ fn file_of(name: &str) -> Option<usize> {
 
 /// Whether the library has a declaration of `name`, or a class of its own for an error.
 pub(crate) fn declares(name: &str) -> bool {
-    file_of(name).is_some() || ERROR_CLASSES.contains(&name)
+    file_of(name).is_some() && !name.starts_with(INTL) || ERROR_CLASSES.contains(&name)
 }
 
 /// The version of the language that adds member `name` to the library type `owner`.
@@ -179,6 +185,9 @@ impl Checker {
     /// The type the library declares under `name`: an error class, or an instance of its own for a type without
     /// parameters, whose members are read when they are needed.
     pub(crate) fn library_type(&mut self, name: &str) -> Option<TypeId> {
+        if self.is_hidden(name) {
+            return None;
+        }
         if let Some(module) = self.error_module(name) {
             return self.modules[module].scope.as_ref()?.type_of(name);
         }
@@ -199,7 +208,28 @@ impl Checker {
 
     /// The type parameters and the interner's index of the generic type the library declares under `name`.
     pub(crate) fn library_generic_type(&mut self, name: &str) -> Option<(Vec<u32>, u32)> {
+        if self.is_hidden(name) {
+            return None;
+        }
         self.open_library(name)?.generic_of(name).filter(|(params, _)| !params.is_empty())
+    }
+
+    /// Whether `name` is one that the library gives to a type of a namespace and the file being checked is not of it.
+    fn is_hidden(&self, name: &str) -> bool {
+        name.starts_with(INTL) && !is_library_file(self.file)
+    }
+
+    /// What the library declares as `name` in the namespace `Intl`.
+    pub(crate) fn type_of_intl(&mut self, name: &str) -> NamedType {
+        let name = format!("{INTL}{name}");
+        let Some(scope) = self.open_library(&name) else { return NamedType::default() };
+        let generic = scope.generic_of(&name).map(|(params, generic)| Generic::Instance(params, generic));
+        NamedType { ty: scope.type_of(&name), generic, ..NamedType::default() }
+    }
+
+    /// How a message writes the type that is declared as `name`.
+    pub(crate) fn shown_name<'n>(&self, name: &'n str) -> &'n str {
+        name.strip_prefix(INTL).filter(|_| is_library_file(self.file)).unwrap_or(name)
     }
 
     /// The type of the value the library declares under `name`.

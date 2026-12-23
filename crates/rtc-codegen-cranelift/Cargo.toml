@@ -22,6 +22,8 @@ rtc-ir = { path = "../rtc-ir" }
 
 [dev-dependencies]
 rt-abi = { path = "../rt-abi" }
+rt-cldr = { path = "../rt-cldr" }
+rt-std-lang = { path = "../rt-std-lang" }
 rtc-codegen-harness = { path = "../rtc-codegen-harness" }
 rtc-lower = { path = "../rtc-lower" }
 rtc-resolve = { path = "../rtc-resolve" }
