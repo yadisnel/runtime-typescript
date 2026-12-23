@@ -552,8 +552,9 @@ impl FunctionCx<'_, '_> {
                 let is_open = f.property_type(receivers, name, span)?.is_some_and(|ty| f.cx.is_unknown(&ty));
                 f.per_slot(object, (receivers, name, span), (SETTER, &Type::Undefined), |f, slot| {
                     let Some(slot) = slot else { return Ok(None) };
-                    // A literal has no room for a property that only the one beside it has.
-                    let is_checked = is_open || slot.ty == Type::Undefined;
+                    // A literal has no room for a property that only the one beside it has, and an object may be here
+                    // because it lacks an optional property that its shape has with another type.
+                    let is_checked = is_open || slot.ty == Type::Undefined || slot.absence != Absence::Never;
                     let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
                     f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))
