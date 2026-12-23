@@ -44,7 +44,10 @@ impl FunctionCx<'_, '_> {
     /// The call `expr` of what `callee` gives.
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
-            self.call_declared(symbol, None, callee, arguments)?
+            match self.call_of_format(symbol, arguments)? {
+                Some(value) => value,
+                None => self.call_declared(symbol, None, callee, arguments)?,
+            }
         } else if let Some((symbol, function)) =
             self.cx.named(callee).and_then(|symbol| Some((symbol, self.cx.generic_function(symbol)?)))
         {
@@ -81,7 +84,10 @@ impl FunctionCx<'_, '_> {
         callee: &Expr,
         arguments: &Arguments<'_>,
     ) -> Lower<Value> {
-        let given = self.cx.given(arguments.span);
+        let given = match self.cx.given_each(arguments.span).as_slice() {
+            [given] => given.clone(),
+            lists => return self.call_for_each_array((symbol, lists), first, arguments),
+        };
         let through = self.cx.chosen(callee, arguments.span);
         let (function, ty) = self.function_named(symbol, (&given, through.as_ref()), callee.span())?;
         let signature = self.cx.signature_of(ty, callee.span())?;
@@ -144,6 +150,7 @@ impl FunctionCx<'_, '_> {
 
     /// The call at `span` of `hashOf`, `keyOf` or `toNumber`.
     fn of_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+        let types = self.cx.given(span);
         let value = self.expr(value)?;
         match name {
             "hashOf" => {
@@ -151,7 +158,7 @@ impl FunctionCx<'_, '_> {
                 Ok(self.as_number(hash))
             }
             "keyOf" => self.map_key(value, span),
-            _ => self.number_of(value, span),
+            _ => self.number_of(value, &types, span),
         }
     }
 

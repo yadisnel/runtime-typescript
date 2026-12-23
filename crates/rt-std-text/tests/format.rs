@@ -1,6 +1,11 @@
 //! The placeholders of the templates of `format`.
 
-use rt_std_text::format::{Argument, Invalid, Placeholder, placeholders};
+use rt_std_text::format::{Argument, Invalid, Part, Placeholder, Spec, parts};
+
+fn placeholders(template: &str) -> Result<Vec<Placeholder>, Invalid> {
+    let value = |part| if let Part::Value(placeholder) = part { Some(placeholder) } else { None };
+    Ok(parts(template)?.into_iter().filter_map(value).collect())
+}
 
 fn arguments(template: &str) -> Vec<Argument> {
     placeholders(template).expect("a template").into_iter().map(|one| one.argument).collect()
@@ -9,8 +14,8 @@ fn arguments(template: &str) -> Vec<Argument> {
 /// The kind of the specifiers `spec`.
 fn kind(spec: &str) -> Result<Option<char>, Invalid> {
     let found = placeholders(&format!("{{:{spec}}}"))?;
-    let [Placeholder { argument: Argument::At(0), kind }] = found.as_slice() else { panic!("{found:?}") };
-    Ok(*kind)
+    let [Placeholder { argument: Argument::At(0), spec }] = found.as_slice() else { panic!("{found:?}") };
+    Ok(spec.kind)
 }
 
 #[test]
@@ -34,6 +39,32 @@ fn the_specifiers_have_an_order() {
     for wrong in ["q", ".", ".x", "5+", "#+", "xx", "**<5", "x5", "é"] {
         assert_eq!(kind(wrong), Err(Invalid::Spec(2..2 + wrong.len())), "{wrong}");
     }
+}
+
+#[test]
+fn the_specifiers_say_how_a_value_is_written() {
+    let found = placeholders("{:}{:*^+#012.3x}{:.0}").unwrap();
+    let specs: Vec<Spec> = found.into_iter().map(|one| one.spec).collect();
+    let all = Spec {
+        fill: '*',
+        align: Some('^'),
+        plus: true,
+        prefix: true,
+        zeros: true,
+        width: 12.0,
+        precision: Some(3.0),
+        kind: Some('x'),
+    };
+    assert_eq!(specs, [Spec::default(), all, Spec { precision: Some(0.0), ..Spec::default() }]);
+}
+
+#[test]
+fn the_texts_go_between_the_placeholders() {
+    let text = |text: &str| Part::Text(text.to_owned());
+    let value = |place| Part::Value(Placeholder { argument: Argument::At(place), spec: Spec::default() });
+    assert_eq!(parts("a{{{}}}{}b{0}"), Ok(vec![text("a{"), value(0), text("}"), value(1), text("b"), value(0)]));
+    assert_eq!(parts("{{}}"), Ok(vec![text("{}")]));
+    assert_eq!(parts(""), Ok(Vec::new()));
 }
 
 #[test]

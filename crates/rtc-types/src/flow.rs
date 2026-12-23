@@ -4,7 +4,10 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::{BinaryOp, Decl, ExportSpecifier, Expr, Lit, ModuleDecl, ModuleExportName, ModuleItem, UnaryOp};
+use rtc_swc::ast::{
+    AssignTargetPat, BinaryOp, Decl, ExportSpecifier, Expr, Lit, ModuleDecl, ModuleExportName, ModuleItem,
+    ObjectPatProp, Pat, UnaryOp,
+};
 use rtc_swc::common::{BytePos, Spanned as _};
 
 use crate::binder::{BodyRuns, Checker, ReturnContext, Symbol, SymbolKind};
@@ -17,6 +20,12 @@ pub(crate) type Fact = (usize, TypeId);
 
 /// The symbol of a name and the path of the properties read from it, joined by dots.
 pub(crate) type Place = (usize, String);
+
+/// The root and the path of `super.name`: a property of `this` that no program can name otherwise.
+fn super_path(read: &rtc_swc::ast::SuperPropExpr) -> Option<(String, String)> {
+    let rtc_swc::ast::SuperProp::Ident(name) = &read.prop else { return None };
+    Some((THIS.to_owned(), format!("super.{}", name.sym)))
+}
 
 impl Checker {
     /// Opens a frame of narrowed types holding `facts`.
@@ -95,7 +104,7 @@ impl Checker {
                 let array = if truthy { self.is_array_test(call) } else { None };
                 array.map_or_else(|| self.predicate_facts(call, truthy), |fact| vec![fact])
             }
-            Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) => {
+            Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) | Expr::SuperProp(_) => {
                 // A `const` that holds a condition tells what the condition tells, and its own truthiness.
                 let mut facts =
                     self.alias_of(test, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default();
@@ -471,8 +480,8 @@ impl Checker {
         }
         let has = |types: &crate::intern::Interner, member: TypeId| matches!(types.get(member), Type::Object { properties, .. } if properties.iter().any(|p| p.name == key));
         if matches!(self.types.get(ty), Type::Union(_)) {
-            let kept = self.filter(ty, |types, member| has(types, member) == truthy);
-            return Some((symbol, kept));
+            let kept = self.members_with(ty, &key, truthy);
+            return Some((symbol, self.types.union(&kept)));
         }
         if !truthy || has(&self.types, ty) {
             return None;
@@ -501,6 +510,19 @@ impl Checker {
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         Some((symbol, self.types.intern(Type::Object { properties, calls })))
+    }
+
+    /// The members of the union `ty` that may have the property `key`, or that may lack it: an optional one may be there
+    /// or not, unless it only says what the literals beside this one have.
+    fn members_with(&self, ty: TypeId, key: &str, present: bool) -> Vec<TypeId> {
+        let holds = |member: &TypeId| {
+            let Type::Object { properties, .. } = self.types.get(*member) else { return !present };
+            let Some(own) = properties.iter().find(|p| p.name == key) else { return !present };
+            let is_filler =
+                own.optional && own.ty == well_known::UNDEFINED && self.declared.joined_literals.contains(member);
+            if present { !is_filler } else { own.optional }
+        };
+        self.types.members(ty).into_iter().filter(holds).collect()
     }
 
     /// `Array.isArray(name)` when it is true: the array members of a union, the readonly ones included. `None` for a
@@ -543,7 +565,7 @@ impl Checker {
         let expr = without_assertions(expr);
         let symbol = match expr {
             Expr::Ident(ident) => self.lookup(&ident.sym)?,
-            Expr::Member(_) | Expr::OptChain(_) => self.path_symbol(expr)?,
+            Expr::Member(_) | Expr::OptChain(_) | Expr::SuperProp(_) => self.path_symbol(expr)?,
             Expr::This(_) => self.this_symbol()?,
             // An assignment gives what its target holds after it, and a comma what its last operand gives.
             Expr::Assign(assign) if is_plain_or_logical(assign.op) => self.target_symbol(&assign.left)?,
@@ -558,6 +580,9 @@ impl Checker {
 
     /// The root name and the path of a chain of property reads, `a.b.c` as `("a", "b.c")`.
     fn property_path(&self, expr: &Expr) -> Option<(String, String)> {
+        if let Expr::SuperProp(read) = without_assertions(expr) {
+            return super_path(read);
+        }
         self.member_path(property_read(expr)?)
     }
 
@@ -676,6 +701,13 @@ impl Checker {
         let parts = of_value.filter_map(|((_, path), symbol)| Some((path.strip_prefix(&prefix)?, *symbol)));
         let parts = parts.filter(|(part, _)| part.starts_with('[') && !part.contains('.'));
         parts.filter_map(|(part, symbol)| Some((part.to_owned(), self.narrowed(symbol)?))).collect()
+    }
+
+    /// The type the conditions around `super.name` leave it, if any does.
+    pub(crate) fn narrowed_super(&self, read: &rtc_swc::ast::SuperPropExpr) -> Option<TypeId> {
+        let this = self.declared.this_symbols.last().copied().flatten()?;
+        let symbol = self.path_symbols.get(&(this, super_path(read)?.1))?;
+        self.narrowed(*symbol)
     }
 
     /// The symbol of a property read `root.a.b` whose root is a name: found, or made with the read's type as its
@@ -998,14 +1030,51 @@ fn assigned_in_loop(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
         }
         Stmt::ForOf(looping) => {
             if let ForHead::Pat(pat) = &looping.left {
-                let mut names = Vec::new();
-                crate::patterns::pattern_names(pat, &mut names);
-                out.extend(names.into_iter().map(|(name, _)| name));
+                assigned_by(pat, out);
             }
             assigned_in(&looping.body, out);
         }
-        Stmt::ForIn(looping) => assigned_in(&looping.body, out),
+        Stmt::ForIn(looping) => {
+            if let ForHead::Pat(pat) = &looping.left {
+                assigned_by(pat, out);
+            }
+            assigned_in(&looping.body, out);
+        }
         _ => {}
+    }
+}
+
+/// The names and the properties the pattern an assignment writes to gives a value.
+fn assigned_by_target(pattern: &AssignTargetPat, out: &mut Vec<String>) {
+    match pattern {
+        AssignTargetPat::Array(array) => assigned_by(&Pat::Array(array.clone()), out),
+        AssignTargetPat::Object(object) => assigned_by(&Pat::Object(object.clone()), out),
+        AssignTargetPat::Invalid(_) => {}
+    }
+}
+
+/// The names and the properties a pattern assigns.
+fn assigned_by(pat: &Pat, out: &mut Vec<String>) {
+    match pat {
+        Pat::Ident(binding) => out.push(binding.id.sym.to_string()),
+        Pat::Expr(target) => match without_assertions(target) {
+            Expr::Ident(ident) => out.push(ident.sym.to_string()),
+            Expr::Member(member) => out.extend(written_path(member).map(|(root, path)| format!("{root}{PATH}{path}"))),
+            _ => {}
+        },
+        Pat::Array(array) => array.elems.iter().flatten().for_each(|element| assigned_by(element, out)),
+        Pat::Assign(assign) => assigned_by(&assign.left, out),
+        Pat::Rest(rest) => assigned_by(&rest.arg, out),
+        Pat::Object(object) => {
+            for prop in &object.props {
+                match prop {
+                    ObjectPatProp::KeyValue(pair) => assigned_by(&pair.value, out),
+                    ObjectPatProp::Assign(own) => out.push(own.key.id.sym.to_string()),
+                    ObjectPatProp::Rest(rest) => assigned_by(&rest.arg, out),
+                }
+            }
+        }
+        Pat::Invalid(_) => {}
     }
 }
 
@@ -1026,6 +1095,9 @@ pub(crate) fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
     match expr {
         Expr::Assign(assign) => {
             out.extend(assigned_target(&assign.left));
+            if let rtc_swc::ast::AssignTarget::Pat(pattern) = &assign.left {
+                assigned_by_target(pattern, out);
+            }
             assigned_in_expr(&assign.right, out);
         }
         Expr::Update(update) => {
@@ -1078,17 +1150,23 @@ impl Checker {
         let mut names = Vec::new();
         assigned_in(body, &mut names);
         let mut facts: Vec<Fact> = Vec::new();
+        let mut entered: Vec<crate::loop_types::Entered> = Vec::new();
         for index in self.assigned_symbols(&names) {
-            if self.narrowed(index).is_none() {
-                continue;
-            }
+            let Some(before) = self.narrowed(index) else { continue };
             let declared = self.symbols[index].ty;
             let open = self.needs_assignment(index);
             let ty = if open { self.types.union(&[declared, well_known::UNDEFINED]) } else { declared };
+            if !open && names.contains(&self.symbols[index].name) {
+                entered.push((index, self.symbols[index].name.clone(), before));
+            }
             facts.push((index, ty));
         }
         if !facts.is_empty() {
             self.push_facts(facts);
+        }
+        let known = self.loop_facts(&entered, body);
+        if !known.is_empty() {
+            self.push_facts(known);
         }
         self.enter_growing_loop(body);
     }
@@ -1208,7 +1286,7 @@ impl LastAssignments {
 struct OwnNames(Vec<String>);
 
 impl OwnNames {
-    fn add(&mut self, pat: &rtc_swc::ast::Pat) {
+    fn add(&mut self, pat: &Pat) {
         let mut names = Vec::new();
         crate::patterns::pattern_names(pat, &mut names);
         self.0.extend(names.into_iter().map(|(name, _)| name));

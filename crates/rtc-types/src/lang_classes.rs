@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use rtc_swc::ast::{Expr, Ident};
 
 use crate::intern::{Property, Type, TypeId, well_known};
-use crate::ir::{ModuleIr, Program, SymbolId};
+use crate::ir::{ClassIr, ModuleIr, Program, SymbolId};
 
 /// The name of each interface, that of its class, and the module that declares it.
 const CLASSES: [(&str, &str, &str); 8] = [
@@ -36,21 +36,23 @@ pub(crate) struct Classes(HashMap<&'static str, (SymbolId, TypeId, usize)>);
 
 impl Classes {
     /// Finds the classes in `modules` and makes each interface another name of its class.
-    pub(crate) fn of(program: &mut Program, modules: &[ModuleIr]) -> Self {
-        let mut out = HashMap::new();
+    pub(crate) fn of(program: &mut Program, modules: &mut [ModuleIr]) -> Self {
+        let (mut out, mut bases) = (HashMap::new(), HashMap::new());
         for (interface, class, module) in CLASSES {
             let Some(module) = modules.iter().find(|m| m.name == module) else { continue };
             let exported = module.export_symbols.iter().find(|(name, _)| name == class);
             let Some((_, symbol)) = exported else { continue };
-            let Some(info) = program.classes.iter().find(|c| c.file == module.file && c.name == class) else {
-                continue;
-            };
+            let declared = |c: &ClassIr| c.library.is_none() && c.file == module.file && c.name == class;
+            let Some(id) = program.classes.iter().position(declared) else { continue };
+            let info = &program.classes[id];
             out.insert(class, (program.target_of(*symbol), info.value, module.file));
+            bases.insert(class, id);
             let instance = info.instance;
             if let Some(generic) = program.library_generics.get(interface) {
                 program.types.rename_as(*generic, instance);
             }
         }
+        crate::lang_bases::extend(program, modules, &bases);
         Self(out)
     }
 

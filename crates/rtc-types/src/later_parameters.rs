@@ -90,11 +90,13 @@ impl Checker {
     }
 
     /// Whether what is being checked runs after the call has bound the parameters of `group`: in a function that is
-    /// not called where it is written, or in the value of an instance field.
+    /// not called where it is written, in an `async` one or a generator, or in the value of an instance field.
     fn runs_after(&self, group: usize) -> bool {
         let open = &self.declared.later_parameters[group];
-        self.declared.field_scopes.len() > open.fields
-            || self.returns.iter().skip(open.functions).any(|function| function.runs != BodyRuns::Here)
+        let runs_later = |function: &crate::binder::ReturnContext| {
+            function.runs != BodyRuns::Here || function.kind.is_async || function.kind.is_generator
+        };
+        self.declared.field_scopes.len() > open.fields || self.returns.iter().skip(open.functions).any(runs_later)
     }
 
     fn report_later(&mut self, ident: &Ident, itself: bool, group: usize) {

@@ -20,7 +20,7 @@ impl FunctionCx<'_, '_> {
             Type::Undefined => self.int(Type::I32, UNDEFINED),
             Type::Null => self.int(Type::I32, NULL),
             Type::I1 => {
-                let bit = self.number_of(value, span)?;
+                let bit = self.number_of(value, &[], span)?;
                 let bit = self.int32_of(bit);
                 let first = self.int(Type::I32, FALSE);
                 self.binary(BinaryOp::Bor, first, bit, Type::I32)

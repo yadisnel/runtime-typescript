@@ -94,7 +94,7 @@ mod tests {
     use super::{frame, symbol};
 
     /// The name in the IR, the symbol, the text of the frame and whether it is hidden.
-    const NAMES: [(&str, &str, &str, bool); 20] = [
+    const NAMES: [(&str, &str, &str, bool); 21] = [
         ("src/routes/users.ts#GET", "src/routes/users.ts::GET", "GET", false),
         ("main.ts#run.@arrow", "main.ts::run::{closure#0}", "<anonymous>", false),
         ("main.ts#run.@arrow@2", "main.ts::run::{closure#1}", "<anonymous>", false),
