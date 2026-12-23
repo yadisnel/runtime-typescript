@@ -233,10 +233,15 @@ impl Checker {
 
     /// TS2769: at the argument the last overload rejects, or at the call when no parameter of it stands there.
     fn report_no_overload(&mut self, span: Span, calls: &[Signature], given: &Given<'_>, misfits: &[Misfit]) {
-        let at = misfits.last().map_or(span, |(i, ty, wanted)| {
-            let argument = &given.args[*i].expr;
-            self.misfits(argument, *ty, *wanted).first().map_or(argument.span(), |(_, _, at)| *at)
-        });
+        // The parts of a literal that do not fit, for the last signature that says which they are.
+        let mut places = misfits.last().map_or(vec![span], |(at, ..)| vec![given.args[*at].expr.span()]);
+        for (at, ty, wanted) in misfits.iter().rev() {
+            let parts = self.misfits(&given.args[*at].expr, *ty, *wanted);
+            if !parts.is_empty() {
+                places = parts.into_iter().map(|(_, _, at)| at).collect();
+                break;
+            }
+        }
         // The functions typed by a signature are checked with the first one's types.
         if let Some(first) = calls.first() {
             let untyped = |a: &ExprOrSpread| needs_context(&a.expr) || is_array_literal(&a.expr);
@@ -245,6 +250,8 @@ impl Checker {
                 self.check_expr(&arg.expr, context);
             }
         }
-        self.report(codes::NO_OVERLOAD, at, "No overload matches this call.".to_owned());
+        for at in places {
+            self.report(codes::NO_OVERLOAD, at, "No overload matches this call.".to_owned());
+        }
     }
 }
