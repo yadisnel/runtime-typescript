@@ -27,6 +27,10 @@ fn is_array_literal(expr: &Expr) -> bool {
     matches!(crate::flow::unparenthesized(expr), Expr::Array(_))
 }
 
+fn is_literal(expr: &Expr) -> bool {
+    matches!(crate::flow::unparenthesized(expr), Expr::Array(_) | Expr::Object(_))
+}
+
 /// Whether an argument takes types from the signature: a function with a parameter of no type, or an object literal
 /// that holds one.
 pub(crate) fn needs_context(expr: &Expr) -> bool {
@@ -195,7 +199,7 @@ impl Checker {
             return Err(misfit);
         }
         if !given.args.iter().any(|a| needs_context(&a.expr)) {
-            self.record_function_values(given.args, &types, &first);
+            self.record_arguments(given.args, &types, &first);
             return Ok(first.ret);
         }
         for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| needs_context(&a.expr)) {
@@ -205,7 +209,7 @@ impl Checker {
         let whole = instantiate(self, &types);
         match self.first_misfit(&whole, &types) {
             None => {
-                self.record_function_values(given.args, &types, &whole);
+                self.record_arguments(given.args, &types, &whole);
                 Ok(whole.ret)
             }
             Some(misfit) => {
@@ -215,13 +219,26 @@ impl Checker {
         }
     }
 
-    /// Records the type arguments of the generic functions among `args`, of types `types`, given to `signature`.
-    fn record_function_values(&mut self, args: &[ExprOrSpread], types: &[TypeId], signature: &Signature) {
+    /// Records what the parameters of `signature`, the one chosen, make of `args`, of types `types`: the type
+    /// arguments of the generic functions, and the types of the literals, which are made as the parameters ask.
+    fn record_arguments(&mut self, args: &[ExprOrSpread], types: &[TypeId], signature: &Signature) {
         for (i, (arg, ty)) in args.iter().zip(types).enumerate() {
-            if let Some(expected) = self.overload_parameter(signature, i) {
-                self.record_function_value(&arg.expr, *ty, expected);
+            let Some(expected) = self.overload_parameter(signature, i) else { continue };
+            self.record_function_value(&arg.expr, *ty, expected);
+            if arg.spread.is_none() && is_literal(&arg.expr) {
+                self.settle_literal(&arg.expr, expected);
             }
         }
+    }
+
+    /// Gives the literal `expr`, which fits `expected`, the types that it asks for. The calls inside it leave the type
+    /// arguments of the one around it as they were.
+    fn settle_literal(&mut self, expr: &Expr, expected: TypeId) {
+        let reported = self.diagnostics.len();
+        let (parameters, arguments) = (self.last_type_parameters.clone(), self.last_type_arguments.clone());
+        self.check_against(expr, expected, expr.span(), true);
+        self.diagnostics.truncate(reported);
+        (self.last_type_parameters, self.last_type_arguments) = (parameters, arguments);
     }
 
     /// What `signature` takes as its argument `index`.

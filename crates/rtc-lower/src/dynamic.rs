@@ -1,0 +1,351 @@
+//! What is only known when the program runs: the objects that `JSON.parse` makes, whose keys no shape has, the arrays of
+//! an `unknown`, and the operator `in`. An object of any keys gets to a type through the narrowing of an `unknown`, so
+//! only a type whose properties are `unknown` can have one (003 FR-015).
+
+use rtc_analysis::compat::admits;
+use rtc_analysis::layout::Absence;
+use rtc_ir::inst::{BinaryOp as Bin, IntCond};
+use rtc_ir::{BlockId, Op, Type, Value};
+use rtc_swc::ast::{BinExpr, Expr, Lit};
+use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::TypeId;
+
+use crate::alloc::REGION_HEAP;
+use crate::context::{FunctionCx, Lower};
+use crate::objects::Slot;
+
+/// What `rt_dynamic_find` gives for an object that `JSON.parse` did not make.
+const NOT_DYNAMIC: i64 = -2;
+/// The members that every object has (ECMA-262 §20.1.3).
+const OF_EVERY_OBJECT: [&str; 12] = [
+    "constructor",
+    "hasOwnProperty",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toLocaleString",
+    "toString",
+    "valueOf",
+    "__defineGetter__",
+    "__defineSetter__",
+    "__lookupGetter__",
+    "__lookupSetter__",
+    "__proto__",
+];
+/// The members that every array has besides its elements (ECMA-262 §23.1.3).
+const OF_EVERY_ARRAY: [&str; 38] = [
+    "length",
+    "at",
+    "concat",
+    "copyWithin",
+    "entries",
+    "every",
+    "fill",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flat",
+    "flatMap",
+    "forEach",
+    "includes",
+    "indexOf",
+    "join",
+    "keys",
+    "lastIndexOf",
+    "map",
+    "pop",
+    "push",
+    "reduce",
+    "reduceRight",
+    "reverse",
+    "shift",
+    "slice",
+    "some",
+    "sort",
+    "splice",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "unshift",
+    "values",
+    "with",
+    "toLocaleString",
+];
+
+/// The key on the left of `in`.
+enum Key {
+    /// One that the program writes.
+    Written(String),
+    /// The text of any other.
+    Text(Value),
+}
+
+impl FunctionCx<'_, '_> {
+    /// Whether `object`, of one of the types `receivers`, may be one that `JSON.parse` made.
+    pub fn may_be_dynamic(&self, object: Value, receivers: &[TypeId]) -> bool {
+        let is_open = |ty: &TypeId| admits(&self.cx.shared.types.borrow(), *ty).dynamic();
+        self.cx.shared.parses && self.cx.class_of(self.body.type_of(object)).is_none() && receivers.iter().any(is_open)
+    }
+
+    /// The place of the property `key` in `object`, or below 0 as `rt_dynamic_find` says.
+    pub fn dynamic_place(&mut self, object: Value, key: Value) -> Value {
+        let object = self.cast(object, &Type::Ptr);
+        self.call_runtime("rt_dynamic_find", vec![object, key])
+    }
+
+    /// The array of the values of `object`, which `JSON.parse` made.
+    pub fn dynamic_values(&mut self, object: Value) -> Value {
+        let ty = Type::array(self.cx.unknown());
+        let object = self.cast(object, &Type::Ptr);
+        let values = self.call_runtime("rt_dynamic_values", vec![object]);
+        self.cast(values, &ty)
+    }
+
+    /// Lowers `each` for the property `name` of an object that `JSON.parse` made, and `known` for any other, and joins
+    /// the results, of type `result`.
+    pub fn per_kind_of_object<E: FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>>(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        result: &Type,
+        each: &mut E,
+        known: impl FnOnce(&mut Self, &mut E) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let (join, out) = self.join(result.clone());
+        let (made, other) = (self.body.block(), self.body.block());
+        let (held, missing) = (self.body.block(), self.body.block());
+        let key = self.string(name);
+        let at = self.dynamic_place(object, key);
+        let not_dynamic = self.int(Type::I64, NOT_DYNAMIC);
+        let is_other = self.compare(IntCond::Eq, at, not_dynamic);
+        self.body.branch(is_other, other, made);
+        self.body.go_to(made);
+        let zero = self.int(Type::I64, 0);
+        let is_held = self.compare(IntCond::Sge, at, zero);
+        self.body.branch(is_held, held, missing);
+
+        self.body.go_to(held);
+        let values = self.dynamic_values(object);
+        let ty = self.property_type(receivers, name, span)?;
+        let ty = ty.unwrap_or_else(|| self.cx.unknown());
+        let slot = Slot { object: values, field: 0, ty, absence: Absence::Never, is_accessor: false, at: Some(at) };
+        let value = each(self, Some(&slot))?;
+        self.finish_path(join, value);
+
+        self.body.go_to(missing);
+        let value = each(self, None)?;
+        if value.is_none() {
+            self.wrong_property(name);
+        }
+        self.finish_path(join, value);
+
+        self.body.go_to(other);
+        let value = known(self, each)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    /// The value at `at` among those of an object that `JSON.parse` made, as the type of its property. A property whose
+    /// type is not `unknown` is one that the program did not look at: any other value throws.
+    pub fn dynamic_value(&mut self, slot: &Slot, at: Value) -> Value {
+        let unknown = self.cx.unknown();
+        let value = self.element(slot.object, at, &unknown);
+        if slot.ty == unknown {
+            return value;
+        }
+        let members = self.cx.members(&slot.ty);
+        let is_simple = |ty: &Type| matches!(ty, Type::I1 | Type::F64 | Type::Str | Type::Null | Type::Undefined);
+        let (fits, wrong) = (self.body.block(), self.body.block());
+        let is_right = self.holds(value, |ty| is_simple(ty) && members.contains(ty));
+        self.body.branch(is_right, fits, wrong);
+        self.body.go_to(wrong);
+        self.wrong_property("");
+        self.body.end(Op::Unreachable);
+        self.body.go_to(fits);
+        let kept: Vec<Type> = members.into_iter().filter(is_simple).collect();
+        let kept = self.cx.union(&kept);
+        self.convert(value, &kept, Span::default()).unwrap_or(value)
+    }
+
+    /// Runs `made` with the arrays of the keys and of the values of `object` when `JSON.parse` made it, and `known` when
+    /// it is any other.
+    pub fn with_dynamic(
+        &mut self,
+        object: Value,
+        made: impl FnOnce(&mut Self, Value, Value) -> Lower<()>,
+        known: impl FnOnce(&mut Self) -> Lower<()>,
+    ) -> Lower<()> {
+        let (inside, other, next) = (self.body.block(), self.body.block(), self.body.block());
+        let (key, not_dynamic) = (self.string(""), self.int(Type::I64, NOT_DYNAMIC));
+        let at = self.dynamic_place(object, key);
+        let is_other = self.compare(IntCond::Eq, at, not_dynamic);
+        self.body.branch(is_other, other, inside);
+        self.body.go_to(inside);
+        let plain = self.cast(object, &Type::Ptr);
+        let keys = self.call_runtime("rt_dynamic_keys", vec![plain]);
+        let keys = self.cast(keys, &Type::array(Type::Str));
+        let values = self.dynamic_values(object);
+        made(self, keys, values)?;
+        self.body.jump(next);
+        self.body.go_to(other);
+        known(self)?;
+        self.body.jump(next);
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    /// Returns the property `key` of `object` when `JSON.parse` made it, as an `unknown`. The code goes on for any other.
+    pub fn return_dynamic(&mut self, object: Value, key: Value, span: Span) -> Lower<()> {
+        let (made, other) = (self.body.block(), self.body.block());
+        let (held, missing) = (self.body.block(), self.body.block());
+        let at = self.dynamic_place(object, key);
+        let not_dynamic = self.int(Type::I64, NOT_DYNAMIC);
+        let is_other = self.compare(IntCond::Eq, at, not_dynamic);
+        self.body.branch(is_other, other, made);
+        self.body.go_to(made);
+        let zero = self.int(Type::I64, 0);
+        let is_held = self.compare(IntCond::Sge, at, zero);
+        self.body.branch(is_held, held, missing);
+        self.body.go_to(held);
+        let (values, unknown) = (self.dynamic_values(object), self.cx.unknown());
+        let value = self.element(values, at, &unknown);
+        self.body.end(Op::Return(Some(value)));
+        self.body.go_to(missing);
+        self.return_undefined(span)?;
+        self.body.go_to(other);
+        Ok(())
+    }
+
+    /// The elements of `object`, which the program found to be an array: itself when they are `unknown`, and else a copy.
+    pub fn unknown_list(&mut self, object: Value) -> Value {
+        self.cx.hold(&Type::Ptr);
+        let ty = Type::array(self.cx.unknown());
+        let list = self.call_runtime("rt_unknown_list", vec![object]);
+        self.cast(list, &ty)
+    }
+
+    /// Whether `object` is an array or a tuple.
+    pub fn is_list_object(&mut self, object: Value) -> Value {
+        let object = self.cast(object, &Type::Ptr);
+        let (array, zero) = (self.call_runtime("rt_value_is_array", vec![object]), self.int(Type::I8, 0));
+        self.compare(IntCond::Ne, array, zero)
+    }
+
+    /// `key in object`.
+    pub fn has_property(&mut self, bin: &BinExpr) -> Lower<Value> {
+        let key = match &*bin.left {
+            Expr::Lit(Lit::Str(name)) => Key::Written(name.value.to_string_lossy().into_owned()),
+            left => {
+                let types = [self.checked(left)?];
+                let value = self.expr(left)?;
+                Key::Text(self.text_of(value, &types, REGION_HEAP, left.span())?)
+            }
+        };
+        let types = [self.checked(&bin.right)?];
+        let object = self.expr(&bin.right)?;
+        self.has_key(object, &key, (&types, bin.span))
+    }
+
+    fn has_key(&mut self, object: Value, key: &Key, of: (&[TypeId], Span)) -> Lower<Value> {
+        match self.ty(object) {
+            Type::Union(_) => self.per_member(object, &Type::I1, |f, inner, member| {
+                if member.is_object() { f.has_key(inner, key, of).map(Some) } else { Ok(None) }
+            }),
+            Type::Array(_) => {
+                let length = self.length(object);
+                self.has_index(length, key, of.1)
+            }
+            Type::Struct(shape) if self.is_tuple(shape) => {
+                let size = self.cx.out.shapes[shape as usize].fields.len();
+                let size = self.int(Type::I64, i64::from(crate::ssa::index(size)));
+                self.has_index(size, key, of.1)
+            }
+            Type::Struct(_) | Type::Ptr => self.object_has_key(object, key, of),
+            ty => self.fail(of.1, format!("`in` on a value of type {ty}")),
+        }
+    }
+
+    /// Whether `key` is `name`; none when the program writes another one.
+    fn is_named_key(&mut self, key: &Key, name: &str) -> Option<Value> {
+        match key {
+            Key::Written(written) => (written == name).then(|| self.boolean(true)),
+            Key::Text(text) => {
+                let name = self.string(name);
+                Some(self.binary(Bin::Streq, *text, name, Type::I1))
+            }
+        }
+    }
+
+    /// Goes to `join` with `true` when `key` is one of `names`.
+    fn known_keys(&mut self, key: &Key, names: &[&str], join: BlockId) {
+        for name in names {
+            let Some(is_name) = self.is_named_key(key, name) else { continue };
+            let (yes, next) = (self.body.block(), self.body.block());
+            self.body.branch(is_name, yes, next);
+            self.body.go_to(yes);
+            let found = self.boolean(true);
+            self.body.jump_with(join, found);
+            self.body.go_to(next);
+        }
+    }
+
+    /// Whether a list of `length` elements has `key`: the index of one, or a member of every array.
+    fn has_index(&mut self, length: Value, key: &Key, span: Span) -> Lower<Value> {
+        let (join, out) = self.join(Type::I1);
+        self.known_keys(key, &OF_EVERY_ARRAY, join);
+        self.known_keys(key, &OF_EVERY_OBJECT, join);
+        let text = match key {
+            Key::Written(name) => self.string(name),
+            Key::Text(text) => *text,
+        };
+        // An index is the text of a whole number below the length.
+        let number = self.number_of(text, span)?;
+        let at = self.whole(number);
+        let whole = self.as_number(at);
+        let whole = self.text_of(whole, &[], REGION_HEAP, span)?;
+        let is_index = self.binary(Bin::Streq, whole, text, Type::I1);
+        let below = self.compare(IntCond::Ult, at, length);
+        let found = self.binary(Bin::Band, is_index, below, Type::I1);
+        self.body.jump_with(join, found);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    fn object_has_key(&mut self, object: Value, key: &Key, of: (&[TypeId], Span)) -> Lower<Value> {
+        let (join, out) = self.join(Type::I1);
+        self.known_keys(key, &OF_EVERY_OBJECT, join);
+        if self.may_be_dynamic(object, of.0) {
+            let text = match key {
+                Key::Written(name) => self.string(name),
+                Key::Text(text) => *text,
+            };
+            let at = self.dynamic_place(object, text);
+            let (made, other) = (self.body.block(), self.body.block());
+            let (zero, not_dynamic) = (self.int(Type::I64, 0), self.int(Type::I64, NOT_DYNAMIC));
+            let is_other = self.compare(IntCond::Eq, at, not_dynamic);
+            self.body.branch(is_other, other, made);
+            self.body.go_to(made);
+            let found = self.compare(IntCond::Sge, at, zero);
+            self.body.jump_with(join, found);
+            self.body.go_to(other);
+        }
+        self.property_in_shapes(object, of, join, |f, name| f.is_named_key(key, name))?;
+        // An object of no shape of the program: a list, or one of the library.
+        let (list, other) = (self.body.block(), self.body.block());
+        let is_list = self.is_list_object(object);
+        self.body.branch(is_list, list, other);
+        self.body.go_to(list);
+        let object = self.cast(object, &Type::Ptr);
+        let elements = self.unknown_list(object);
+        let length = self.length(elements);
+        let found = self.has_index(length, key, of.1)?;
+        self.body.jump_with(join, found);
+        self.body.go_to(other);
+        let none = self.boolean(false);
+        self.body.jump_with(join, none);
+        self.body.go_to(join);
+        Ok(out)
+    }
+}

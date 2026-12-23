@@ -113,7 +113,7 @@ fn steps<'c>(
 /// The function `name` that reads a promise when it is one of `step`, and leaves the others to `next`.
 fn reader(name: String, step: &Step<'_>, next: Option<String>) -> Function {
     let Conversion { function, signature, .. } = step.conversion;
-    let (shown, span) = (&signature.ret, rtc_ir::Span { file: 0, line: 1, column: 1 });
+    let (shown, span) = (&signature.ret, rtc_ir::Span { file: 0, line: 1, column: 1, call: 0 });
     let mut body = Body::new(span);
     let promise = body.param(Type::promise(shown.clone()));
     let converted = body.block();
@@ -135,7 +135,7 @@ fn reader(name: String, step: &Step<'_>, next: Option<String>) -> Function {
     let value = body.emit(Op::Call { function: function.clone(), args: vec![promise] }, shown.clone());
     body.end(Op::Return(Some(value)));
     let (params, locals, blocks) = body.finish(&[]).expect("a function without variables");
-    Function { name, params, ret: shown.clone(), suspends: None, span, locals, blocks }
+    Function { name, params, ret: shown.clone(), suspends: None, span, inlined: Vec::new(), locals, blocks }
 }
 
 /// Makes the reads of `module` calls of the functions `names`, by the value of the promise.

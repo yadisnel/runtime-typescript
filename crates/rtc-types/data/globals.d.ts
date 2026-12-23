@@ -224,8 +224,8 @@ interface ObjectConstructor {
   groupBy<K extends PropertyKey, T>(items: Iterable<T>, keySelector: (item: T, index: number) => K): Partial<Record<K, T[]>>;
 }
 interface JSON {
-  parse(text: string, reviver?: (this: any, key: string, value: any) => any): unknown;
-  stringify(value: any, replacer?: (this: any, key: string, value: any) => any, space?: string | number): string;
+  parse(text: string, reviver?: (this: any, key: string, value: unknown) => unknown): unknown;
+  stringify(value: any, replacer?: (this: any, key: string, value: unknown) => unknown, space?: string | number): string;
   stringify(value: any, replacer?: (number | string)[] | null, space?: string | number): string;
   readonly [Symbol.toStringTag]: string;
 }

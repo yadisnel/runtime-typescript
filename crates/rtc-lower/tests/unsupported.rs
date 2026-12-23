@@ -42,6 +42,16 @@ fn a_construct_without_a_rule_is_named() {
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
         ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),
         (
+            "g: ((...a: string[]) => void) | ((a: string, b: string) => void)",
+            "g(\"a\", \"b\");",
+            "a union of functions with a rest parameter",
+        ),
+        (
+            "g: { (a: string): void; (a: number, ...b: number[]): void }",
+            "g;",
+            "a function with overloads and a rest parameter as a value",
+        ),
+        (
             "a: number[]",
             "const g = (x: number) => x; g(...a);",
             "a spread of any length where each value has its place",
@@ -95,7 +105,16 @@ fn a_class_without_a_rule_is_named() {
     let cases = [
         ("class A { *m(): Generator<number> { yield 1; } }\nnew A().m();", "a generator"),
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
-        ("new Date();", "the global `Date`"),
+        ("new WeakMap<object, number>();", "the global `WeakMap`"),
+        ("class Cache extends Map<string, number> {}\nnew Cache().get(\"a\");", "a class that extends this value"),
+        (
+            "class Cache<K> extends Map<K, number> { n = 1; override get(key: K): number { return super.get(key) ?? this.n; } }\nconst c = new Cache<string>([[\"a\", 1]]);\nc.get(\"a\"); c.size; c instanceof Map;",
+            "a class that extends this value",
+        ),
+        (
+            "class Count extends Iterator<number> { next() { return { done: true as const, value: undefined }; } }\nfor (const n of new Count()) n.toFixed();",
+            "a class that extends this value",
+        ),
     ];
     let mut wrong = Vec::new();
     for (text, expected) in cases {

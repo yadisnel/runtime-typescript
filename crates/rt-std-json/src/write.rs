@@ -7,7 +7,7 @@ pub fn write_f64(out: &mut Vec<u8>, x: f64) {
     if let Some(integer) = small_integer(x) {
         write_integer(out, x < 0.0, integer);
     } else if x.is_finite() {
-        out.extend_from_slice(rt_abi::num_format::to_string(x).as_bytes());
+        out.extend_from_slice(rt_jsnum::number::to_string(x).as_bytes());
     } else {
         out.extend_from_slice(b"null");
     }
@@ -28,7 +28,7 @@ fn small_integer(x: f64) -> Option<u64> {
 }
 
 /// Writes every digit of an integer.
-fn write_integer(out: &mut Vec<u8>, negative: bool, magnitude: u64) {
+pub fn write_integer(out: &mut Vec<u8>, negative: bool, magnitude: u64) {
     /// The digits of `u64::MAX`.
     const LONGEST: usize = 20;
     let mut digits = [b'0'; LONGEST];
@@ -43,6 +43,54 @@ fn write_integer(out: &mut Vec<u8>, negative: bool, magnitude: u64) {
         out.push(b'-');
     }
     out.extend_from_slice(&digits[start..]);
+}
+
+/// The JSON `text`, which is in one line without spaces, with a line for each entry as [`Writer::indented`] writes them.
+#[must_use]
+pub fn indented(text: &[u8], indent: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text.len() * 2);
+    let line = |out: &mut Vec<u8>, depth: usize| {
+        out.push(b'\n');
+        (0..depth).for_each(|_| out.extend_from_slice(indent));
+    };
+    let (mut depth, mut in_string, mut at) = (0_usize, false, 0);
+    while let Some(&byte) = text.get(at) {
+        at += 1;
+        if in_string {
+            let len = if byte == b'\\' { 2 } else { 1 };
+            out.extend_from_slice(&text[at - 1..(at - 1 + len).min(text.len())]);
+            (at, in_string) = (at - 1 + len, byte != b'"');
+            continue;
+        }
+        match byte {
+            b'[' | b'{' if text.get(at).is_some_and(|next| !matches!(next, b']' | b'}')) => {
+                depth += 1;
+                out.push(byte);
+                line(&mut out, depth);
+            }
+            b'[' | b'{' => {
+                // An empty container has no line of its own.
+                out.push(byte);
+                out.extend(text.get(at));
+                at += 1;
+            }
+            b']' | b'}' => {
+                depth = depth.saturating_sub(1);
+                line(&mut out, depth);
+                out.push(byte);
+            }
+            b',' => {
+                out.push(byte);
+                line(&mut out, depth);
+            }
+            b':' => out.extend_from_slice(b": "),
+            _ => {
+                in_string = byte == b'"';
+                out.push(byte);
+            }
+        }
+    }
+    out
 }
 
 /// Writes one JSON value into a buffer, with the commas and the line breaks that it needs.
@@ -222,7 +270,7 @@ mod tests {
         for x in all.iter().flat_map(|&x| [x, -x]) {
             let mut out = Vec::new();
             write_f64(&mut out, x);
-            assert_eq!(String::from_utf8(out).expect("ASCII"), rt_abi::num_format::to_string(x));
+            assert_eq!(String::from_utf8(out).expect("ASCII"), rt_jsnum::number::to_string(x));
         }
     }
 
@@ -254,6 +302,22 @@ mod tests {
         w.string(b"d");
         w.end_object();
         assert_eq!(w.finish(), expected.as_bytes());
+    }
+
+    #[test]
+    fn a_text_in_one_line_gets_the_lines_of_the_writer() {
+        for indent in [&b" "[..], b"\t", b"\"[,"] {
+            let (one_line, lines) = (sample(Writer::new(Vec::new())), sample(Writer::indented(Vec::new(), indent)));
+            assert_eq!(String::from_utf8(indented(one_line.as_bytes(), indent)).expect("UTF-8"), lines);
+        }
+        for (text, expected) in [
+            (r#""a\\""#, r#""a\\""#),
+            (r#"["\"],:{","\\"]"#, "[\n-\"\\\"],:{\",\n-\"\\\\\"\n]"),
+            ("[[[]]]", "[\n-[\n--[]\n-]\n]"),
+            ("-1", "-1"),
+        ] {
+            assert_eq!(String::from_utf8(indented(text.as_bytes(), b"-")).expect("UTF-8"), expected);
+        }
     }
 
     #[test]

@@ -8,7 +8,7 @@ use rtc_swc::common::Spanned;
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
 use crate::flow::Place;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Interner, Parameter, Property, Type, TypeId, well_known};
 
 /// The names `pat` binds, with their spans, in order.
 pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
@@ -110,7 +110,12 @@ impl Checker {
                 }
             }
             Pat::Array(array) => self.bind_array(array, ty, binding, origin),
-            Pat::Object(object) => self.bind_object(object, ty, binding, origin),
+            Pat::Object(object) => {
+                if object.props.is_empty() {
+                    self.check_empty_pattern(ty, object.span);
+                }
+                self.bind_object(object, ty, binding, origin);
+            }
             Pat::Assign(assign) => {
                 let piece = self.with_default(ty, &assign.left, &assign.right, origin);
                 self.bind_pattern_in(&assign.left, piece, binding, origin.with_default());
@@ -120,6 +125,19 @@ impl Checker {
             Pat::Expr(expr) => self.assign_piece(expr, ty),
             Pat::Invalid(_) => {}
         }
+    }
+
+    /// `{}` reads no property, but its value may be neither `null` nor `undefined` (TS2531, TS2532, TS2533).
+    fn check_empty_pattern(&mut self, ty: TypeId, at: Span) {
+        let members = self.types.members(ty);
+        let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
+        let (code, number, what) = match (null, undefined) {
+            (true, false) => (codes::POSSIBLY_NULL, 2531, "'null'"),
+            (false, true) => (codes::POSSIBLY_UNDEFINED, 2532, "'undefined'"),
+            (true, true) => (codes::POSSIBLY_UNDEFINED, 2533, "'null' or 'undefined'"),
+            (false, false) => return,
+        };
+        self.report_numbered(code, number, at, format!("Object is possibly {what}."));
     }
 
     /// TS7022 for `{ a = 0, b = a } = {}`: the pattern gives its default `{}` a type, which needs the type of `b`'s
@@ -243,9 +261,12 @@ impl Checker {
         if !self.iterable(ty) {
             self.report_not_iterable(ty, array.span);
         }
+        let known = std::mem::take(&mut self.declared.narrowed_parts);
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };
-            let piece = if let Pat::Rest(_) = element {
+            let piece = if let Some(ty) = known.get(&format!("[{i}]")).filter(|_| !matches!(element, Pat::Rest(_))) {
+                *ty
+            } else if let Pat::Rest(_) = element {
                 self.rest_of(ty, i)
             } else {
                 let position = u32::try_from(i).map_or(f64::INFINITY, f64::from);
@@ -347,12 +368,12 @@ impl Checker {
         let index = self.check_expr(&computed.expr, None);
         let failed = index == well_known::ERROR && self.diagnostics.len() > before;
         if let Some(name) = crate::classes::prop_name(key) {
-            return (self.destructured(ty, &name, computed.expr.span()), Some(name));
+            return (self.destructured_at(ty, &name, computed.expr.span(), computed.span), Some(name));
         }
         let at = computed.expr.span();
         self.check_index_name(index, computed.span);
         if let Some(name) = self.literal_name(index).or_else(|| self.symbol_key_name(&computed.expr)) {
-            let piece = if ty == well_known::ERROR { ty } else { self.destructured(ty, &name, at) };
+            let piece = if ty == well_known::ERROR { ty } else { self.destructured_at(ty, &name, at, computed.span) };
             return (piece, Some(name));
         }
         // A key of a union of literals reads any of their properties.
@@ -402,9 +423,14 @@ impl Checker {
 
     /// The property `name` of a value of type `ty` an object pattern reads: TS2339 when it has none.
     fn destructured(&mut self, ty: TypeId, name: &str, at: Span) -> TypeId {
+        self.destructured_at(ty, name, at, at)
+    }
+
+    /// [`Self::destructured`] for a key at `key`, brackets included, where a member that is not accessible is reported.
+    fn destructured_at(&mut self, ty: TypeId, name: &str, at: Span, key: Span) -> TypeId {
         // `unknown` has no properties to destructure.
         if let Some(piece) = self.property(ty, name).filter(|_| ty != well_known::UNKNOWN) {
-            self.check_access(ty, &rtc_swc::ast::IdentName { span: at, sym: name.into() });
+            self.check_access(ty, &rtc_swc::ast::IdentName { span: key, sym: name.into() });
             return piece;
         }
         // An array or a tuple is read by position too: `{ 0: first } = list`.
@@ -524,4 +550,15 @@ fn written_property(property: &ObjectPatProp) -> String {
         }
         ObjectPatProp::Rest(rest) => format!("...{}", written_name(&rest.arg)),
     }
+}
+
+/// The parameters of a function as its callers see them: one that may be left out, before another that must be given,
+/// must be given too, `undefined` for its default.
+pub(crate) fn settle_defaults(types: &mut Interner, mut params: Vec<Parameter>) -> Vec<Parameter> {
+    let last = params.iter().rposition(|param| !param.optional && !param.rest).unwrap_or(0);
+    for param in params.iter_mut().take(last).filter(|param| param.optional) {
+        param.optional = false;
+        param.ty = types.union(&[param.ty, well_known::UNDEFINED]);
+    }
+    params
 }

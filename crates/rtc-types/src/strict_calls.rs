@@ -195,7 +195,7 @@ fn untold_collection(rules: &mut Rules<'_>, expr: &Expr, new: &NewExpr) {
     if new.type_args.is_some() || new.args.as_ref().is_some_and(|args| !args.is_empty()) {
         return;
     }
-    let made = rules.type_of(expr).and_then(|ty| rules.program.types.opened_from(ty));
+    let made = rules.type_of(expr).and_then(|ty| rules.program.types.reference_of(ty));
     let Some((_, args)) = made else { return };
     if args.contains(&well_known::ERROR) {
         let message = format!("nothing tells the types of this '{name}', which are then 'any'");

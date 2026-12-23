@@ -1,0 +1,8 @@
+ok 12
+true false true
+ok 24
+12 12
+err not a number: x
+false true false
+err not a number: x
+7 15

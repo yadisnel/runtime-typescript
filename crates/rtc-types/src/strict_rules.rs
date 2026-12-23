@@ -45,6 +45,8 @@ pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic
 
 /// The official number of `this` whose type is implicitly `any`.
 const FREE_THIS_OFFICIAL: u32 = 2683;
+/// The official number of a member read from a value that is `undefined`.
+const POSSIBLY_UNDEFINED_OFFICIAL: u32 = 2532;
 
 /// What `this` means where the walk is.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -541,7 +543,8 @@ impl<'a> Visit<'a> for Rules<'a> {
         for param in &function.params {
             self.parameter_decorators(&param.decorators);
         }
-        let typed = function.this_param.as_ref().is_some_and(|this| this.type_ann.is_some());
+        let typed = function.this_param.as_ref().is_some_and(|this| this.type_ann.is_some())
+            || self.program.has_contextual_this(self.file, function.span);
         self.this.push(match (method, typed) {
             (true, _) => ThisContext::Class,
             (false, true) => ThisContext::TypedFunction,
@@ -600,6 +603,12 @@ impl<'a> Visit<'a> for Rules<'a> {
             && *self.this.last().unwrap_or(&ThisContext::Module) != ThisContext::Class
         {
             self.free_this(member.span);
+            if self.this.last().is_none_or(|context| *context == ThisContext::Module)
+                && let Some(last) = self.out.last_mut()
+            {
+                // At the top level `this` is `undefined`.
+                last.official = POSSIBLY_UNDEFINED_OFFICIAL;
+            }
             if let MemberProp::Computed(computed) = &member.prop {
                 self.expr(&computed.expr);
             }
@@ -662,7 +671,7 @@ impl Rules<'_> {
         })
     }
 
-    /// `this` outside a class: the official compiler's TS2683 too, unless a `this` parameter gives it a type.
+    /// `this` outside a class: the official compiler's TS2683 too in a function without a `this` parameter.
     fn free_this(&mut self, span: Span) {
         let context = *self.this.last().unwrap_or(&ThisContext::Module);
         let label = if context == ThisContext::Module {
@@ -672,7 +681,7 @@ impl Rules<'_> {
         };
         let message = "'this' outside a class has no known type".to_owned();
         self.emit_at("strict::free-this", span, message, label.to_owned());
-        if context != ThisContext::TypedFunction
+        if context == ThisContext::Function
             && let Some(last) = self.out.last_mut()
         {
             last.official = FREE_THIS_OFFICIAL;

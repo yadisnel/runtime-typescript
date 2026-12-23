@@ -43,7 +43,7 @@ impl FunctionCx<'_, '_> {
         }
         let types = self.cx.shared.types.borrow();
         let admitted: Vec<_> = receivers.iter().map(|r| admits(&types, *r)).collect();
-        let (mut classes, mut others) = (Vec::new(), false);
+        let (mut classes, mut others) = (Vec::new(), self.may_be_dynamic(object, receivers));
         for (id, shape) in self.cx.shapes().shapes.iter().enumerate() {
             if !admitted.iter().any(|a| a.object(&types, &shape.properties)) {
                 continue;
@@ -127,8 +127,15 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The result `value` of a call as a `result`; `undefined` when nothing uses it.
-    fn given_back(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
-        if *result == Type::Undefined { Ok(self.undefined()) } else { self.convert(value, result, span) }
+    pub fn given_back(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
+        if *result == Type::Undefined {
+            return Ok(self.undefined());
+        }
+        if self.ty(value) == Type::Undefined && !self.cx.fits(&Type::Undefined, result) {
+            // The method never returns: it has no value where one is asked for.
+            return Ok(self.never(result.clone()));
+        }
+        self.convert(value, result, span)
     }
 
     /// Lowers `each` for the class whose member `member` `object` has: one of `overriding`, which goes from the classes
@@ -228,7 +235,10 @@ impl FunctionCx<'_, '_> {
         ready: impl Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         let span = arguments.span;
-        let ty = self.checked(callee)?;
+        let ty = match self.cx.program().union_signature(self.cx.file, span) {
+            Some(ty) => ty,
+            None => self.checked(callee)?,
+        };
         let Some(ty) = self.cx.callable(ty) else { return self.fail(callee.span(), "a call of this value") };
         let given = self.cx.given(span);
         let ty = self.cx.called_with(ty, &given);

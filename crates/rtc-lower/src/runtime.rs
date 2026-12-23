@@ -45,6 +45,16 @@ const ENTRIES: &[Entry] = &[
     text_of_number("rt_number_to_fixed"),
     text_of_number("rt_number_to_precision"),
     text_of_number("rt_number_to_string"),
+    of_numbers("rt_date_now", &[], Type::I64),
+    of_numbers("rt_date_offset", &[Type::I64, Type::I8], Type::I64),
+    of_numbers("rt_date_parse", &[Type::Str], Type::F64),
+    Entry {
+        name: "rt_date_zone_name",
+        params: &[Type::I64, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     of_numbers("rt_math_acos", &[Type::F64], Type::F64),
     of_numbers("rt_math_acosh", &[Type::F64], Type::F64),
     of_numbers("rt_math_asin", &[Type::F64], Type::F64),
@@ -328,6 +338,61 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_bigint_hash", params: &[Type::BigInt], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_object_hash", params: &[Type::Ptr], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_dynamic_find", params: &[Type::Ptr, Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
+    Entry { name: "rt_dynamic_keys", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry { name: "rt_dynamic_values", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry { name: "rt_error_stack", params: &[Type::Ptr], ret: Type::Str, safepoint: true, nothrow: false },
+    Entry { name: "rt_string_buffer_new", params: &[Type::I8], ret: Type::Ptr, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_string_buffer_append",
+        params: &[Type::Ptr, Type::Str],
+        ret: Type::Void,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_string_buffer_finish",
+        params: &[Type::Ptr, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_json_string", params: &[Type::Ptr, Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_json_number", params: &[Type::Ptr, Type::F64], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_json_integer",
+        params: &[Type::Ptr, Type::I64, Type::I8],
+        ret: Type::Void,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_json_key", params: &[Type::Ptr, Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_json_enter", params: &[Type::Ptr, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_json_leave", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
+    Entry { name: "rt_json_bigint_fail", params: &[], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_json_indent",
+        params: &[Type::Str, Type::Str, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_json_element",
+        params: &[Type::Ptr, Type::I64, Type::Ptr],
+        ret: Type::Void,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_json_object",
+        params: &[Type::Ptr, Type::Ptr, Type::Ptr],
+        ret: Type::Void,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_json_parse", params: &[Type::Str, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_unknown_list", params: &[Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry { name: "rt_value_is_array", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
     Entry { name: "rt_object_freeze", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
     Entry { name: "rt_object_is_frozen", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
@@ -399,10 +464,11 @@ mod tests {
             declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split(['(', '<']).next());
         let is_runtime = |name: &&str| {
             let of_ir = crate::math::OPERATIONS.contains(name) || IR_BYTES.contains(name);
-            ["bigint", "bytes", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
+            ["bigint", "bytes", "date", "json", "string", "number", "math"].iter().any(|kind| name.starts_with(kind))
+                && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 72);
+        assert_eq!(functions.len(), 80);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }

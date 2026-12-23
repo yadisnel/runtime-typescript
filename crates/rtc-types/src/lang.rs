@@ -24,7 +24,7 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 16] = [
+const MODULES: [(&str, &str, Option<&str>); 18] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
@@ -39,6 +39,8 @@ const MODULES: [(&str, &str, Option<&str>); 16] = [
     ("rt:lang/typed_array.ts", include_str!("../../../std/lang/typed_array.ts"), None),
     ("rt:lang/typed_arrays.ts", include_str!("../../../std/lang/typed_arrays.ts"), None),
     ("rt:lang/data_view.ts", include_str!("../../../std/lang/data_view.ts"), None),
+    ("rt:lang/date.ts", include_str!("../../../std/lang/date.ts"), None),
+    ("rt:lang/json.ts", include_str!("../../../std/lang/json.ts"), Some("JSON")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
@@ -425,23 +427,31 @@ impl Calls<'_> {
         }
     }
 
-    /// Makes `callee`, a method that the library declares with many signatures, the one that the class of `std/lang/`
-    /// has for `count` arguments, in the call at `span` that gives a `result`.
+    /// Makes `callee`, a method that the library declares with many signatures or without the rest parameter it has,
+    /// the one that the class of `std/lang/` has for `count` arguments, in the call at `span` that gives a `result`.
     fn choose_method(&mut self, callee: &mut Expr, count: Option<usize>, (span, result): (Span, Option<TypeId>)) {
         let Some(ty) = self.program.type_of(self.file, callee) else { return };
         let Expr::Member(member) = callee else { return };
         let MemberProp::Ident(name) = &mut member.prop else { return };
-        if !matches!(self.program.types.get(ty), Type::Object { calls, .. } if calls.len() > 1) {
-            return;
-        }
-        let Some(object) = self.program.type_of(self.file, &member.obj) else { return };
-        let object = self.program.types.expand(object);
-        let Type::Object { properties, .. } = self.program.types.get(object) else { return };
+        let Type::Object { calls, .. } = self.program.types.get(ty) else { return };
+        let is_many = calls.len() > 1;
+        let of_class = self.classes.statics_of(self.program, self.file, &member.obj);
+        let properties = if of_class.is_some() {
+            of_class
+        } else {
+            let object = self.program.type_of(self.file, &member.obj);
+            object.and_then(|object| self.program.types.object_properties(object))
+        };
+        let Some(properties) = properties else { return };
         let exact = count.map(|count| format!("{}${count}", name.sym));
         let named = |name: &str| properties.iter().find(|property| property.name == name);
         let Some(method) = exact.and_then(|exact| named(&exact)).or_else(|| named(&name.sym)) else { return };
-        let ty = method.ty;
-        name.sym = method.name.as_str().into();
+        let (ty, chosen) = (method.ty, method.name.clone());
+        let has_rest = self.signature(ty).is_some_and(|signature| signature.params.iter().any(|param| param.rest));
+        if !is_many && !has_rest {
+            return;
+        }
+        name.sym = chosen.as_str().into();
         self.program.set_type(self.file, callee, ty);
         let (Some(result), Some(signature)) = (result, self.signature(ty)) else { return };
         let arguments = signature.type_params.iter().map(|param| self.taken_by(*param, signature.ret, result));

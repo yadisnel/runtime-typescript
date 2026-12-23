@@ -90,14 +90,16 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.call_of_core(name, arguments)? {
             return Ok(value);
         }
-        if name != "captureStack" {
-            return self.fail(arguments.span, "the stack of an error");
-        }
+        let function = match name {
+            "captureStack" => "rt_error_capture",
+            "stackOf" => "rt_error_stack",
+            _ => return self.fail(arguments.span, format!("the function `{name}` of the runtime")),
+        };
         let args = self.args(arguments, false, &[Type::Ptr])?;
-        Ok(self.call_runtime("rt_error_capture", args))
+        Ok(self.call_runtime(function, args))
     }
 
-    /// The call of a function of `std/lang/native.ts` that is an operation of the IR; none for any other.
+    /// The call of a function of a `native.ts` that is an operation of the IR; none for any other.
     fn call_of_core(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
         if arguments.texts.is_some() {
             return self.fail(arguments.span, "a function of the library as a tag");
@@ -119,12 +121,12 @@ impl FunctionCx<'_, '_> {
                 self.element(array, at, &element)
             }
             ("retyped", [value]) => self.retyped(value, arguments.span)?,
-            ("textOf" | "hashOf" | "keyOf" | "toNumber", [value]) => {
-                self.converted_value(name, value, arguments.span)?
-            }
+            ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
                 self.about_properties(name, value, arguments.span)?
             }
+            ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
+            ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;
@@ -145,15 +147,10 @@ impl FunctionCx<'_, '_> {
         Ok(Some(value))
     }
 
-    /// The call `name(value)` at `span` of a function that gives the text, the number, the hash or the key of a value.
+    /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
     fn converted_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let value = self.expr(value)?;
         match name {
-            "textOf" => {
-                let types = self.cx.given(span);
-                let region = self.string_region(span)?;
-                self.text_of(value, &types, region, span)
-            }
             "hashOf" => {
                 let hash = self.hash_of(value, span)?;
                 Ok(self.as_number(hash))

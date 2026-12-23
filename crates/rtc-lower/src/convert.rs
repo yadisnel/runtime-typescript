@@ -7,6 +7,7 @@ use rtc_swc::common::Span;
 
 use crate::body::to;
 use crate::context::{FunctionCx, Lower};
+use crate::integers::native_of;
 use crate::ssa::index;
 use crate::types::{any_closure, is_unit};
 
@@ -20,6 +21,10 @@ impl FunctionCx<'_, '_> {
         }
         if self.body.is_dead() {
             return Ok(self.never(target.clone()));
+        }
+        if source == Type::Ptr && self.cx.takes_unknown_list(target) {
+            let list = self.unknown_list(value);
+            return self.convert(list, target, span);
         }
         if let Type::Union(_) = source {
             return self.convert_member(value, target, span);
@@ -43,7 +48,7 @@ impl FunctionCx<'_, '_> {
             if !source.is_object() {
                 self.cx.hold(&source);
             }
-            let value = if source.is_object() { self.whole_object(value) } else { self.cast(value, &held) };
+            let value = if source.is_object() { self.seen_through(value) } else { self.cast(value, &held) };
             return self.convert(value, target, span);
         }
         if let (Type::Closure(from), Some(to)) = (&source, self.cx.closure_in(target)) {
@@ -97,6 +102,10 @@ impl FunctionCx<'_, '_> {
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
             return self.fail(span, "a tuple as an array");
         }
+        let is_empty_list = |m: &Type| *m == Type::array(Type::Undefined);
+        if takes_array && others.iter().any(is_empty_list) {
+            return self.fail(span, "an array of `undefined` as another array");
+        }
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);
         }
@@ -125,11 +134,7 @@ impl FunctionCx<'_, '_> {
             member => {
                 let union = self.ty(value);
                 let index = self.member_index(&union, member).unwrap_or_default();
-                let held = self.body.emit(Op::UnionPayload { value, member: index }, member.clone());
-                if let Some(natives) = self.natives.get(&value).cloned() {
-                    self.natives.insert(held, natives);
-                }
-                held
+                self.body.emit(Op::UnionPayload { value, member: index }, member.clone())
             }
         }
     }
@@ -190,7 +195,7 @@ impl FunctionCx<'_, '_> {
         let ty = self.ty(value);
         match &ty {
             Type::I1 => Ok(value),
-            Type::I8 | Type::I32 | Type::I64 | Type::F32 => self.native_truth(value, span),
+            ty if native_of(ty).is_some() => self.native_truth(value, span),
             Type::F64 => {
                 // Neither zero nor NaN: both comparisons are false with a NaN.
                 let zero = self.number(0.0);
@@ -210,6 +215,10 @@ impl FunctionCx<'_, '_> {
             }
             Type::Union(_) => self.per_member(value, &Type::I1, |f, inner, _| f.truthy(inner, span).map(Some)),
             Type::Closure(_) => Ok(self.boolean(true)),
+            ty if self.cx.is_view(ty) => {
+                let whole = self.seen_through(value);
+                self.truthy(whole, span)
+            }
             ty if ty.is_object() => Ok(self.boolean(true)),
             ty if is_unit(ty) => Ok(self.boolean(false)),
             ty => self.fail(span, format!("the truth of a value of type {ty}")),

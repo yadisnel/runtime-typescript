@@ -9,7 +9,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
-use crate::literal_accessors::{getter_annotation, is_getter_of};
+use crate::literal_accessors::{getter_annotation, is_getter_of, written_parameter};
 use crate::literal_keys::WrittenKeys;
 use crate::tuples::TupleShape;
 
@@ -118,7 +118,7 @@ impl Checker {
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             let Prop::Setter(setter) = prop.as_ref() else { continue };
-            let Some(param) = setter.function.params.first().filter(|p| !crate::generics::untyped(&p.pat)) else {
+            let Some(param) = written_parameter(&setter.function).filter(|p| !crate::generics::untyped(&p.pat)) else {
                 continue;
             };
             let Some(name) = prop_name(&setter.key) else { continue };
@@ -208,7 +208,7 @@ impl Checker {
                 (name, if keep { ty } else { self.widen_value(&kv.value, ty) })
             }
             Prop::Shorthand(ident) => {
-                let ty = self.read_name(ident);
+                let ty = self.shorthand_type(ident);
                 (ident.sym.to_string(), self.widen_value(&Expr::Ident(ident.clone()), ty))
             }
             Prop::Method(method) => {

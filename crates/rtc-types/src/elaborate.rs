@@ -418,11 +418,7 @@ impl Checker {
             let PropOrSpread::Prop(prop) = prop else { continue };
             let Some((name, at)) = named_key(prop) else { continue };
             if objects.iter().all(|member| self.property(*member, &name).is_none()) && !objects.is_empty() {
-                let shown = self.types.display(target);
-                let message = format!(
-                    "Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'."
-                );
-                self.report(codes::EXCESS_PROPERTY, at, message);
+                self.report_excess(&name, at, target);
                 return true;
             }
         }

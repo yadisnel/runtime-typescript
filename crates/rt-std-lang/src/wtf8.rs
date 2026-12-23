@@ -32,17 +32,22 @@ pub(crate) fn units(text: &[u8]) -> impl Iterator<Item = u16> + Clone + '_ {
     })
 }
 
-/// The bytes of a text of these units: a pair becomes its code point.
-pub(crate) fn from_units(units: impl IntoIterator<Item = u16>, capacity: usize) -> Vec<u8> {
+/// The bytes of a text of these code points, in which a lone surrogate is one.
+pub(crate) fn from_points(points: impl IntoIterator<Item = u32>, capacity: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(capacity);
-    for point in char::decode_utf16(units) {
-        match point {
-            Ok(c) => out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
-            Err(lone) => {
-                let [high, low] = lone.unpaired_surrogate().to_be_bytes();
-                out.extend([0xE0 | high >> 4, 0x80 | (high & 0xF) << 2 | low >> 6, 0x80 | low & 0x3F]);
-            }
+    for point in points {
+        if let Some(c) = char::from_u32(point) {
+            out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
+        } else {
+            let [.., high, low] = point.to_be_bytes();
+            out.extend([0xE0 | high >> 4, 0x80 | (high & 0xF) << 2 | low >> 6, 0x80 | low & 0x3F]);
         }
     }
     out
+}
+
+/// The bytes of a text of these units: a pair becomes its code point.
+pub(crate) fn from_units(units: impl IntoIterator<Item = u16>, capacity: usize) -> Vec<u8> {
+    let points = char::decode_utf16(units);
+    from_points(points.map(|point| point.map_or_else(|lone| lone.unpaired_surrogate().into(), u32::from)), capacity)
 }

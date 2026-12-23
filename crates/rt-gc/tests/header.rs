@@ -27,6 +27,14 @@ fn every_flag_is_set_and_cleared_alone() {
 }
 
 #[test]
+fn the_header_of_an_object_in_a_frame_is_not_one_of_a_constant() {
+    let header = Header::in_frame(7);
+    assert_eq!((header.type_id(), header.region()), (7, Region::Stack));
+    assert!(header.has(Flags::IMMORTAL) && !header.has(Flags::FROZEN));
+    assert_eq!(header.with(Flags::FROZEN).region(), Region::Stack);
+}
+
+#[test]
 fn immortal_headers_are_read_only_and_const() {
     const LITERAL: Header = Header::immortal(1);
     assert_eq!(LITERAL.region(), Region::ReadOnly);

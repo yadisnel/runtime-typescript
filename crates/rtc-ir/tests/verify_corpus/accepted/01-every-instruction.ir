@@ -120,3 +120,20 @@ block2:
 block3(v2: i32):
     unreachable
 }
+
+fn @without_a_sign(v0: u32, v1: u64) -> u64 span(m.ts:1:1) {
+block0:
+    v2 = cast.i32 v0
+    v3 = cast.u32 v2
+    v4 = uext.u64 v3
+    v5 = iadd.checked.unsigned v1, v4
+    v6 = cast.i64 v5
+    v7 = cast.u64 v6
+    v8 = icmp.ult v7, v5
+    v9 = uitof.f64 v7
+    v10 = ftoui.u64 v9
+    v11 = trunc.u32 v10
+    v12 = iconst.u32 -1
+    v13 = bxor v11, v12
+    return v10
+}

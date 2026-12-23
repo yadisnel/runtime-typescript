@@ -247,7 +247,7 @@ impl Relations {
         (to, target): (&Type, TypeId),
     ) -> Option<bool> {
         // Two instances of one generic relate by their arguments; any other instance by its expansion.
-        if let (Some((g, a)), Some((h, b))) = (instance_of(types, from, source), instance_of(types, to, target))
+        if let (Some((g, a)), Some((h, b))) = (types.reference_of(source), types.reference_of(target))
             && g == h
             && a.len() == b.len()
         {
@@ -551,15 +551,6 @@ fn element_type(types: &mut Interner, source: TypeId) -> Option<TypeId> {
         Type::Array { element, .. } => Some(element),
         Type::Tuple { elements, .. } => Some(types.union(&elements)),
         Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
-        _ => None,
-    }
-}
-
-/// The generic type that `ty`, of id `id`, is an instance of, with its type arguments, also once it was expanded.
-fn instance_of(types: &Interner, ty: &Type, id: TypeId) -> Option<(u32, Vec<TypeId>)> {
-    match ty {
-        Type::Instance { generic, args } => Some((*generic, args.clone())),
-        Type::Object { .. } => types.opened_from(id).map(|(generic, args)| (generic, args.to_vec())),
         _ => None,
     }
 }

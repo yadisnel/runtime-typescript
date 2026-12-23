@@ -21,7 +21,7 @@ block3:
     branch v5, block4, block5 span(13:3)
 block4:
     v6 = strconst "n" span(14:12)
-    unreachable span(14:18)
+    unreachable
 block5:
     jump block6 span(13:3)
 block6:
@@ -36,7 +36,7 @@ block0:
     branch v1, block1, block2 span(10:3)
 block1:
     v2 = strconst "s" span(11:12)
-    unreachable span(11:18)
+    unreachable
 block2:
     jump block3 span(10:3)
 block3:
@@ -66,7 +66,7 @@ block0:
     branch v1, block1, block2 span(10:3)
 block1:
     v2 = strconst "s" span(11:12)
-    unreachable span(11:18)
+    unreachable
 block2:
     jump block3 span(10:3)
 block3:
@@ -74,7 +74,7 @@ block3:
     branch v3, block4, block5 span(13:3)
 block4:
     v4 = strconst "n" span(14:12)
-    unreachable span(14:18)
+    unreachable
 block5:
     jump block6 span(13:3)
 block6:
@@ -89,7 +89,7 @@ block0:
     branch v1, block1, block2 span(20:3)
 block1:
     v2 = strconst "none" span(21:12)
-    return v2 span(21:5)
+    unreachable
 block2:
     jump block3 span(20:3)
 block3:
@@ -138,7 +138,7 @@ block1:
     jump block3(v3) span(27:10)
 block2:
     v4 = fconst.f64 0.0 span(27:50)
-    jump block3(v4) span(27:10)
+    unreachable
 block3(v5: f64):
     return v5 span(27:3)
 }
