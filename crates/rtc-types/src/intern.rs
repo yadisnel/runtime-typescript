@@ -395,6 +395,8 @@ pub struct Interner {
     values: ValueTypes,
     /// The library's `Promise` and `PromiseLike`.
     promises: Vec<u32>,
+    /// The library's `IteratorReturnResult`.
+    last_step: Option<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
     class_shapes: HashMap<u32, TypeId>,
     /// The class that each class extends, by their indexes.
@@ -456,6 +458,7 @@ impl Default for Interner {
             iterable: None,
             values: ValueTypes::default(),
             promises: Vec::new(),
+            last_step: None,
             class_shapes: HashMap::new(),
             class_bases: HashMap::new(),
             orders: HashMap::new(),
@@ -1015,6 +1018,18 @@ impl Interner {
     /// Records that a generic is the library's `Promise` or its `PromiseLike`.
     pub fn set_promise(&mut self, generic: u32) {
         self.promises.push(generic);
+    }
+
+    /// Records that a generic is the library's `IteratorReturnResult`.
+    pub fn set_last_step(&mut self, generic: u32) {
+        self.last_step = Some(generic);
+    }
+
+    /// Whether `ty` is that of the last step of an iterator. Its `value` has the type of what the iterator returns, and it
+    /// is `undefined` in a generator that a caller closed or asks once more.
+    #[must_use]
+    pub fn is_last_step(&self, ty: TypeId) -> bool {
+        self.last_step.is_some() && self.opened_from(ty).map(|(generic, _)| generic) == self.last_step
     }
 
     /// What a promise of the type `ty` is resolved with; none for a type that is no promise of the library.

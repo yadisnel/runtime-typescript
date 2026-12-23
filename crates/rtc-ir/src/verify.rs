@@ -187,8 +187,14 @@ fn function(module: &Module, function: &Function) -> Vec<VerifyError> {
     let mut errors = Errors::at(format!("@{}", function.name));
     let signature = function.signature();
     parts(&signature).into_iter().flat_map(|ty| missing_types(module, ty)).for_each(|e| errors.add(e));
-    let async_ret = function.suspends.is_none() || matches!(function.ret, Type::Promise(_));
-    errors.require(async_ret, || format!("an `async` function returns {}, not a promise", function.ret));
+    if let Some(suspends) = function.suspends {
+        let ret = &function.ret;
+        let (kind, gives, fits) = match suspends.promise {
+            Some(_) => ("an `async` function", "a promise", matches!(ret, Type::Promise(_))),
+            None => ("a generator", "a function", matches!(ret, Type::Closure(_))),
+        };
+        errors.require(fits, || format!("{kind} returns {ret}, not {gives}"));
+    }
     for (known, call) in (0..).zip(&function.inlined) {
         for span in [call.span, call.at] {
             errors.require((span.file as usize) < module.files.len(), || {

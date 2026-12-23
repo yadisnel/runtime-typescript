@@ -1,0 +1,15 @@
+a 0 a 1 a 2
+b 0 {"value":"stop","done":true} {"done":true}
+a got x; a caught y; a got z; a closed; b closed
+[1,2,"a","ñ","😀",3,4]
+1 TypeError true
+1 {"value":"given","done":true} {"done":true}
+[1,2,3] {"value":"end of steps","done":true}
+{"value":"me","done":true}
+TypeError The iterator does not provide a 'throw' method.
+[1,2,3] {"value":"end of steps","done":true}
+{"value":"closed by me","done":true}
+TypeError The iterator does not provide a 'throw' method.
+["return me","return undefined"]
+[1,2,3,1,2,3]
+1275 50

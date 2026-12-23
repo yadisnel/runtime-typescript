@@ -1,4 +1,4 @@
-//! The state machines of the `async` functions (009 FR-004): which functions each one becomes and what its state keeps.
+//! The state machines of the `async` functions and of the generators (009 FR-004, FR-006): which functions each one becomes and what its state keeps.
 
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
@@ -111,4 +111,53 @@ fn a_wait_keeps_what_only_its_error_needs() {
          v5 = sitof.f64 v1\n    return v5\n}\n",
     );
     assert!(kept(&module).contains(&Type::I32), "{}", print(&module));
+}
+
+/// The fields of the state of the first function.
+fn fields(module: &Module) -> Vec<(&str, Type)> {
+    module.shapes[0].fields.iter().map(|field| (field.name.as_str(), field.ty.clone())).collect()
+}
+
+#[test]
+fn a_generator_gives_the_function_that_goes_on_with_it() {
+    let module = split(
+        "fn @f(v0: f64, v1: f64) -> closure<(f64) -> f64> generator.arena span(m.ts:1:1) {\nblock0:\n    \
+         v2 = fadd v0, v1\n    begin block1\nblock1(v3: f64):\n    yield v2, block2\nblock2(v4: f64):\n    \
+         v5 = fadd v4, v2\n    return v5\n}\n",
+    );
+    assert_eq!(names(&module), ["f", "f.@resume"]);
+    // What `v2` is made of is used up before the generator begins.
+    assert_eq!(fields(&module), [("state", Type::I32), ("value0", Type::F64)]);
+    let [f, resume] = module.functions.as_slice() else { panic!("two functions") };
+    let ends = f.blocks.iter().flat_map(|block| &block.insts).filter(|inst| inst.op.is_terminator()).count();
+    assert_eq!(ends, 2, "the code before `begin` runs through: {}", print(&module));
+    assert_eq!((resume.params.len(), &resume.ret), (2, &Type::F64));
+    assert_eq!(count(&module, |op| matches!(op, Op::MakeClosure { function, .. } if function == "f.@resume")), 1);
+    assert_eq!(count(&module, |op| matches!(op, Op::PromiseNew { .. })), 0);
+}
+
+#[test]
+fn a_generator_that_waits_keeps_the_arguments_of_the_call_that_goes_on_with_it() {
+    let module = split(
+        "fn @f(v0: f64) -> closure<(f64, closure<(f64) -> void>) -> void> generator.heap span(m.ts:1:1) {\n\
+         block0:\n    begin block1\nblock1(v1: f64, v2: closure<(f64) -> void>):\n    v3 = fadd v0, v1\n    \
+         v4 = call @work(v3)\n    suspend v4, block2\nblock2(v5: f64):\n    yield v5 to v2, block3\n\
+         block3(v6: f64, v7: closure<(f64) -> void>):\n    return\n}\n",
+    );
+    assert_eq!(names(&module), ["f", "f.@next", "f.@resume"]);
+    let kept: Vec<&str> = fields(&module).iter().map(|(name, _)| *name).collect();
+    assert_eq!(kept[..3], ["state", "argument0", "argument1"]);
+    let rets: Vec<&Type> = module.functions[1..].iter().map(|function| &function.ret).collect();
+    assert_eq!(rets, [&Type::Void, &Type::Void]);
+    // The rejection of the promise leaves the function: nothing in this one takes it.
+    assert_eq!(count(&module, |op| matches!(op, Op::Throw(_))), 1);
+    assert_eq!(count(&module, |op| matches!(op, Op::CallIndirect { .. })), 1);
+}
+
+#[test]
+fn a_generator_that_never_begins_is_a_plain_function() {
+    let module =
+        split("fn @f(v0: ptr) -> closure<() -> void> generator.heap span(m.ts:1:1) {\nblock0:\n    throw v0\n}\n");
+    assert_eq!((names(&module), module.shapes.len()), (vec!["f"], 0));
+    assert_eq!(count(&module, |op| matches!(op, Op::Throw(_))), 1);
 }

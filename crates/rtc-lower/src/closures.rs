@@ -21,7 +21,6 @@ type Places = Vec<(SymbolId, Place)>;
 impl FunctionCx<'_, '_> {
     /// The closure of a function written inside this one, called `name`, whose checker's type is `ty`.
     pub fn closure(&mut self, name: &str, source: &Source<'_>, ty: TypeId) -> Lower<Value> {
-        self.cx.runs_through(source)?;
         let signature = self.cx.signature_of(ty, source.span)?;
         let captured = self.cx.captures.of(source.span).to_vec();
         let name = self.cx.unique_name(name.to_owned());

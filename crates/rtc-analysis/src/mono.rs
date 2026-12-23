@@ -236,6 +236,7 @@ impl Maker<'_, '_> {
         let model = self.model;
         let Instance { function, env, .. } = self.mono.instances[id].clone();
         let file = model.functions[function].node.file;
+        self.of_generator(id, function, &env);
         let own = std::iter::once(&model.uses[function]);
         // The initializers of the module's used bindings run with it.
         let is_module = model.functions[function].kind == FunctionKind::Module;
@@ -280,6 +281,23 @@ impl Maker<'_, '_> {
                     self.class_value(*class, &env);
                 }
             }
+        }
+    }
+
+    /// The functions of `std/lang/` that the code of `function`, a generator, calls.
+    fn of_generator(&mut self, id: InstanceId, function: FunctionId, env: &Env) {
+        let info = &self.model.functions[function];
+        let Some(functions) = self.model.program.generators.filter(|_| info.is_generator) else { return };
+        let made = if info.is_async { functions.made_async } else { functions.made };
+        let given = given(self.model, &mut self.mono.types, (info.node.file, info.node.span()), env);
+        for (symbol, count) in [(made, 3), (functions.yielded, 2), (functions.ended, 2)] {
+            let Some(target) = self.model.function_of(symbol) else { continue };
+            let names = &self.model.functions[target].type_params;
+            let arguments = given.iter().take(count).copied().collect::<Vec<TypeId>>();
+            let arguments =
+                function_arguments(self.model, &mut self.mono.types, (target, &Env::new()), (&arguments, None));
+            let target = self.instance(target, extended(Env::new(), names, &arguments));
+            self.edges[id].push(target);
         }
     }
 
@@ -571,10 +589,11 @@ fn merge(model: &Model<'_>, mono: &mut Mono, edges: &[Vec<InstanceId>]) {
     let mut looked: HashMap<FunctionId, BTreeSet<String>> = HashMap::new();
     let mut keys: HashMap<(FunctionId, Vec<ArgumentKey>), usize> = HashMap::new();
     let mut classes: Vec<usize> = Vec::with_capacity(mono.instances.len());
-    for instance in &mono.instances {
+    let Mono { instances, types, .. } = mono;
+    for instance in instances.iter() {
         let looked = looked.entry(instance.function).or_insert_with(|| inspected(model, instance.function));
         let arguments =
-            instance.env.iter().map(|(name, ty)| (Repr::of(&mono.types, *ty), looked.contains(name).then_some(*ty)));
+            instance.env.iter().map(|(name, ty)| (Repr::held(types, *ty), looked.contains(name).then_some(*ty)));
         let next = keys.len();
         classes.push(*keys.entry((instance.function, arguments.collect())).or_insert(next));
     }

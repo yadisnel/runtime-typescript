@@ -223,8 +223,8 @@ export class FromLast<T> extends Iterator<T> {
     this.at = (this.at < size ? this.at : size) - 1;
     if (this.at < 0) {
       this.at = 0;
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
-    return { done: false, value: this.read(this.at) };
+    return { value: this.read(this.at), done: false };
   }
 }

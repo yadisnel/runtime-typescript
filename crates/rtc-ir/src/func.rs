@@ -183,12 +183,13 @@ pub struct InlinedCall {
     pub at: Span,
 }
 
-/// Where an `async` function puts what lives longer than its call.
+/// Where a function that stops and goes on later puts what lives longer than its call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Suspends {
-    /// The region of its promise, which lives as long as what holds it.
-    pub promise: Region,
-    /// The region of its state, which lives as long as its task.
+    /// The region of the promise of an `async` function, which lives as long as what holds it. The body of a generator
+    /// has none: it gives a function that runs it up to its next `yield`.
+    pub promise: Option<Region>,
+    /// The region of its state, which lives as long as its task or as that function.
     pub state: Region,
 }
 
@@ -304,6 +305,8 @@ impl Module {
             | Op::ArrayPush { .. }
             | Op::PromiseNew { .. }
             | Op::PromiseWait { .. }
+            | Op::Begin { .. }
+            | Op::Yield { .. }
             | Op::Suspend { .. } => true,
             _ => false,
         }

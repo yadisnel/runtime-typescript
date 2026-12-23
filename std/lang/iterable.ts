@@ -20,10 +20,10 @@ class Listed<T> extends Base<T> {
     const place = this.place;
     if (place < 0 || place >= listedLength(this.source)) {
       this.place = -1;
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     this.place = place + 1;
-    return { done: false, value: listedAt(this.source, place) };
+    return { value: listedAt(this.source, place), done: false };
   }
 }
 

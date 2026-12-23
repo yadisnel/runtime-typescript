@@ -323,7 +323,7 @@ shape 3 "@object.3" extends 1 { from: f64, to: f64, label: str }
 shape 4 "@object.5" { items: array<f64> }
 shape 5 "@object.6" { items: array<str> }
 shape 6 "@object.4" { value: union<6> }
-shape 7 "@object.7" { done: i1, value: undefined }
+shape 7 "@object.7" { value: undefined, done: i1 }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | str
@@ -534,7 +534,7 @@ block3:
     branch v97, block4, block5
 block4:
     v98 = cast.struct<7> v90
-    v99 = load_field v98, 1
+    v99 = load_field v98, 0
     v100 = make_union 6, 8, v99
     jump block1(v100)
 block5:

@@ -1,0 +1,114 @@
+//! What the code of a generator needs of the types (009 FR-006): those of its values, of its result and of what its
+//! `next` takes, and those of the iterator that a `yield*` or a `for await` goes over.
+
+use rtc_swc::ast::Function;
+use rtc_swc::common::{BytePos, Span};
+
+use crate::binder::Checker;
+use crate::intern::{TypeId, well_known};
+use crate::lang_generators::{Delegation, Steps};
+use crate::lib_types::{ASYNC_ITERATOR, FunctionKind, ITERATOR};
+
+/// The generics of the library that a generator gives.
+const GIVEN: [&str; 8] = [
+    "Generator",
+    "Iterator",
+    "Iterable",
+    "IterableIterator",
+    "AsyncGenerator",
+    "AsyncIterator",
+    "AsyncIterable",
+    "AsyncIterableIterator",
+];
+
+impl Checker {
+    /// Records the types of the generator `function`, whose type is `ty`.
+    pub(crate) fn record_generator(&mut self, function: &Function, ty: TypeId) {
+        if !function.is_generator {
+            return;
+        }
+        let kind = FunctionKind { is_async: function.is_async, is_generator: true, is_expression: false };
+        let ret = self.first_signature(ty).map_or(well_known::ERROR, |signature| signature.ret);
+        // A wider type may have other members, which a generator is not.
+        let members = self.types.members(ret);
+        let given = members.into_iter().find(|member| self.yield_target(kind, Some(*member)).is_some());
+        let arguments = match given {
+            Some(given) => (0..3).map(|at| self.library_argument(given, &GIVEN, at)).collect(),
+            None => vec![self.iterated(ret), None, None],
+        };
+        let arguments = arguments.into_iter().map(known).collect();
+        self.ir.generator(self.file, function.span, arguments);
+    }
+
+    /// Records what the `yield*` or the `for await` that begins at `at` goes over, the expression at `span` of type
+    /// `source`; `waits` when it is in `async` code. Gives the type of what its iterator returns at the end.
+    pub(crate) fn record_delegation(
+        &mut self,
+        source: TypeId,
+        (at, span): (BytePos, Span),
+        waits: bool,
+    ) -> Option<TypeId> {
+        let expanded = self.types.expand(source);
+        let of_async = if waits { self.iterator_by(expanded, ASYNC_ITERATOR) } else { None };
+        let (iterator, steps) = match of_async {
+            Some(iterator) => (iterator, Steps::Async),
+            None => (self.iterator_by(expanded, ITERATOR)?, if waits { Steps::Awaited } else { Steps::Plain }),
+        };
+        let next = self.property(iterator, "next").and_then(|next| self.first_signature(next))?;
+        let result = if steps == Steps::Async { self.awaited(next.ret) } else { next.ret };
+        let (value, returned) = self.given_by_steps(result);
+        let (value, returned) = match steps {
+            Steps::Awaited => (value.map(|ty| self.awaited(ty)), returned.map(|ty| self.awaited(ty))),
+            _ => (value, returned),
+        };
+        let sent = next.params.first().filter(|param| !param.rest).map(|param| param.ty);
+        let sent = self.library_argument(iterator, &GIVEN, 2).or(sent);
+        let arguments = [value, returned, sent].into_iter().map(known).collect();
+        self.ir.delegation(self.file, span, Delegation { at, steps, iterator, arguments });
+        returned
+    }
+
+    /// The type of each value that a `yield*` in an `async` generator, or a `for await`, gets of a `source`: without an
+    /// async iterator, the promises among its elements are awaited.
+    pub(crate) fn awaited_element(&mut self, source: TypeId) -> TypeId {
+        let element = self.element_of(source);
+        let expanded = self.types.expand(source);
+        if self.iterator_by(expanded, ASYNC_ITERATOR).is_some() { element } else { self.awaited(element) }
+    }
+
+    /// The type of what the method `name` of a value of type `source` gives.
+    fn iterator_by(&mut self, source: TypeId, name: &str) -> Option<TypeId> {
+        let method = self.member_of_symbol(source, name)?;
+        let mut given = Vec::new();
+        for method in self.types.members(method) {
+            let ret = self.first_signature(method)?.ret;
+            // A method that returns `this` returns the object itself.
+            given.push(if ret == well_known::ERROR { source } else { ret });
+        }
+        Some(self.types.union(&given))
+    }
+
+    /// The types of the values in the objects of type `result`: those of the iterator, and that of its end.
+    fn given_by_steps(&mut self, result: TypeId) -> (Option<TypeId>, Option<TypeId>) {
+        let result = self.types.expand(result);
+        let (mut values, mut ends) = (Vec::new(), Vec::new());
+        for step in self.types.members(result) {
+            let done = self.property(step, "done").unwrap_or(well_known::FALSE);
+            let Some(value) = self.property(step, "value") else { continue };
+            if done != well_known::TRUE {
+                values.push(value);
+            }
+            let done = self.types.members(done);
+            if done.contains(&well_known::TRUE) || done.contains(&well_known::BOOLEAN) {
+                ends.push(value);
+            }
+        }
+        let mut union = |all: Vec<TypeId>| (!all.is_empty()).then(|| self.types.union(&all));
+        (union(values), union(ends))
+    }
+}
+
+/// `ty`, or `unknown` when nothing says what it is.
+fn known(ty: Option<TypeId>) -> TypeId {
+    ty.filter(|ty| *ty != well_known::ERROR).unwrap_or(well_known::UNKNOWN)
+}

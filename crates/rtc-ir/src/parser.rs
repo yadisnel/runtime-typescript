@@ -66,7 +66,7 @@ impl Parser {
         self.eat(&Token::Punct(c))
     }
 
-    fn eat_word(&mut self, word: &str) -> bool {
+    pub(crate) fn eat_word(&mut self, word: &str) -> bool {
         self.eat(&Token::Word(word.to_owned()))
     }
 
@@ -332,7 +332,8 @@ impl Parser {
         self.expect(&Token::Arrow)?;
         let ret = self.ty()?;
         let regions = [Region::Heap, Region::Arena];
-        let pairs = regions.into_iter().flat_map(|promise| regions.map(|state| Suspends { promise, state }));
+        let promises = regions.map(Some).into_iter().chain([None]);
+        let pairs = promises.flat_map(|promise| regions.map(|state| Suspends { promise, state }));
         let suspends = pairs.into_iter().find(|suspends| self.eat_word(&suspends.to_string()));
         self.keyword("span")?;
         let span = self.span(None)?;

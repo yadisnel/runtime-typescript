@@ -1,0 +1,11 @@
+@begins_nothing block0: it is only for generators in `begin block1`
+@begins_nothing block1: the value is void, expected closure<() -> void> in `return`
+@yields_nowhere block0: it is only for generators in `yield v0, block1`
+@gives_a_number: a generator returns i32, not a function
+@loses_an_argument block0: block1 has no parameter for the ptr it receives in `begin block1`
+@other_argument block0: parameter 2 of block1 is str, expected ptr in `begin block1`
+@yields_text block1: the value is str, expected i32 in `yield v0, block2`
+@returns_text block1: the value is str, expected i32 in `return v0`
+@tells_a_number block1: the function that gets the value is closure<(i32) -> void>, expected closure<(str) -> void> in `yield v0 to v1, block2`
+@tells_and_gives block1: what the generator gives is i32, expected void in `yield v0 to v1, block2`
+@has_no_promise block1: it is only for `async` functions in `v0 = promise_own`

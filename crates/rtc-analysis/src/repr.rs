@@ -1,7 +1,8 @@
 //! How a value of a type is held in a field, a variable or an element, with its size and its alignment: the rows of
 //! 010 `contracts/layouts.md`.
 
-use rtc_types::intern::{Interner, Type, TypeId};
+use rtc_types::intern::{CONSTRUCT_KEY, Interner, Type, TypeId};
+use rtc_types::lists::Lists;
 use rtc_types::numeric::Native;
 
 /// The bytes a member of a union may take before it is boxed.
@@ -93,6 +94,48 @@ impl Repr {
             }
         }
         Self::of_members(members, nullish)
+    }
+
+    /// The representation of a field of type `ty`, as the IR has it: a value of `object` may be a function, one of an
+    /// object type may be a primitive with its members, and a class is the function that makes its objects.
+    #[must_use]
+    pub fn held(types: &mut Interner, ty: TypeId) -> Self {
+        let ty = types.expand(ty);
+        let mut nullish = false;
+        let mut members = Vec::new();
+        for member in types.members(ty) {
+            match types.get(member) {
+                Type::Null | Type::Undefined | Type::Void | Type::Never => nullish = true,
+                _ => members.extend(Self::held_as(types, member)),
+            }
+        }
+        Self::of_members(members, nullish)
+    }
+
+    /// The representations that a value of the member `ty` of a union may have.
+    fn held_as(types: &mut Interner, ty: TypeId) -> Vec<Self> {
+        let ty = types.expand(ty);
+        match types.get(ty).clone() {
+            Type::NonPrimitive => vec![Repr::Closure, Repr::Pointer],
+            Type::Class(_) => vec![Repr::Closure],
+            Type::Object { calls, .. } if !calls.is_empty() => vec![Repr::Closure],
+            Type::Object { properties, .. } => match properties.as_slice() {
+                [] => vec![Repr::Any],
+                [only] if only.name == CONSTRUCT_KEY => vec![Self::held(types, only.ty)],
+                _ => {
+                    let primitives = Lists::default().primitives(types, ty);
+                    let held = primitives.into_iter().map(|primitive| Self::of_member(types, primitive));
+                    [Repr::Pointer].into_iter().chain(held).collect()
+                }
+            },
+            Type::Intersection(parts) => {
+                let parts =
+                    parts.into_iter().filter(|part| *types.get(*part) != Type::NonPrimitive).collect::<Vec<_>>();
+                let held = parts.into_iter().map(|part| Self::held(types, part));
+                vec![held.fold(Repr::Pointer, |all, part| if part == Repr::Pointer { all } else { part })]
+            }
+            _ => vec![Self::of_member(types, ty)],
+        }
     }
 
     /// The representation of a union of values held as `members`; `nullish` says whether `null` or `undefined` is one

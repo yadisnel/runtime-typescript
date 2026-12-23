@@ -13,6 +13,8 @@ use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::lang_kinds::KindCall;
 use crate::library::ERRORS_NAME;
 
+use crate::lang_generators::Delegation;
+pub use crate::lang_generators::Generators;
 pub use crate::lang_thenables::Thenables;
 
 /// The index of a symbol in [`Program::symbols`].
@@ -188,6 +190,10 @@ pub(crate) struct Tables {
     contexts: HashMap<(usize, Span), TypeId>,
     /// The types of the functions with a body that have overloads, by the span of the function.
     implementations: HashMap<(usize, Span), TypeId>,
+    /// The files with a generator.
+    generators: HashSet<usize>,
+    /// What a `yield*` or a `for await` goes over, by the span of its expression.
+    delegations: HashMap<(usize, Span), Delegation>,
     /// What the declarations being checked before their turn have replaced, oldest first.
     replaced: Vec<Replaced>,
     /// How many of those declarations are open.
@@ -276,6 +282,17 @@ impl Tables {
         self.keep(before.map(|arguments| Replaced::TypeArguments((file, span), arguments)));
     }
 
+    /// Records the generator at `span` in `file`, with the types of its values, of its result and of what `next` takes.
+    pub fn generator(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
+        self.generators.insert(file);
+        self.type_arguments(file, span, TypeArguments { parameters: Vec::new(), arguments });
+    }
+
+    /// Records what the `yield*` or the `for await` over the expression at `span` in `file` goes over.
+    pub fn delegation(&mut self, file: usize, span: Span, delegation: Delegation) {
+        self.delegations.insert((file, span), delegation);
+    }
+
     /// Records the type that the object literal at `span` in `file` is given to, or that the object pattern there
     /// takes apart.
     pub fn context(&mut self, file: usize, span: Span, ty: TypeId) {
@@ -347,6 +364,9 @@ impl Tables {
         let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
         let receivers = self.receivers.values_mut().flatten();
         instantiated.chain(given).chain(receivers).for_each(|ty| *ty = f(*ty));
+        for of in self.delegations.values_mut() {
+            of.arguments.iter_mut().chain([&mut of.iterator]).for_each(|ty| *ty = f(*ty));
+        }
         for call in self.kinds.values_mut().flatten() {
             call.arguments.iter_mut().chain([&mut call.receiver]).for_each(|ty| *ty = f(*ty));
         }
@@ -393,6 +413,8 @@ pub struct Program {
     pub(crate) library_generics: HashMap<String, u32>,
     /// The functions that make promises of the objects with a `then`, in a program that has one.
     pub thenables: Option<Thenables>,
+    /// The functions that make the objects of generators, in a program that has one.
+    pub generators: Option<Generators>,
     tables: Tables,
 }
 
@@ -423,6 +445,7 @@ impl Program {
             function_properties: Vec::new(),
             library_generics: HashMap::new(),
             thenables: None,
+            generators: None,
             tables,
         };
         out.put_in_order(modules);
@@ -508,6 +531,16 @@ impl Program {
     pub(crate) fn set_reference(&mut self, file: usize, name: &Ident, (symbol, ty): (SymbolId, TypeId)) {
         self.tables.expression(file, &Expr::Ident(name.clone()), ty);
         self.tables.reference(file, name, symbol);
+    }
+
+    /// Whether the module of `file` has a generator.
+    pub(crate) fn has_generators(&self, file: usize) -> bool {
+        self.tables.generators.contains(&file)
+    }
+
+    /// What the `yield*` or the `for await` over the expression at `span` in the module of `file` goes over, once.
+    pub(crate) fn take_delegation(&mut self, file: usize, span: Span) -> Option<Delegation> {
+        self.tables.delegations.remove(&(file, span))
     }
 
     /// Gives the generic function that `name` reads as a value in the module of `file` its type arguments.

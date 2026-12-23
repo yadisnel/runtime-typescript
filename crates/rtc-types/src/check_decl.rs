@@ -11,6 +11,7 @@ use crate::binder::{BodyRuns, Checker, ResultLiterals, ReturnContext, SymbolKind
 use crate::codes;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::patterns::Binding;
+use crate::thenables::Awaiting;
 
 /// The name of a default export without one of its own.
 const DEFAULT_NAME: &str = "default";
@@ -1096,6 +1097,7 @@ impl Checker {
                 crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator, is_expression };
             let ty = c.check_function(&f.params, body, f.return_type.as_deref(), contextual);
             c.pop_this();
+            c.record_generator(f, ty);
             c.with_receiver(ty, this)
         })
     }
@@ -1338,7 +1340,7 @@ impl Checker {
     ) -> TypeId {
         if let Some(target) = declared {
             let target = self.return_target(kind, target);
-            self.check_returned(expr, target, expr.span(), kind);
+            self.check_given(expr, target, expr.span(), kind.is_async.then_some(Awaiting::Returned));
             return target;
         }
         self.undeclared_result(expr, kind, true)
@@ -1363,29 +1365,29 @@ impl Checker {
         if kept { ty } else { self.widen_value(expr, ty) }
     }
 
-    /// A returned value against what the function must return: in an `async` function, a promise of it fits too. Each
-    /// branch of a conditional is a returned value of its own.
-    fn check_returned(
+    /// A returned or yielded value against what the function must give: one that is awaited may be a promise of it. Each
+    /// branch of a conditional is a value of its own.
+    pub(crate) fn check_given(
         &mut self,
         arg: &rtc_swc::ast::Expr,
         target: TypeId,
         at: Span,
-        kind: crate::lib_types::FunctionKind,
+        awaiting: Option<Awaiting>,
     ) -> TypeId {
         let bare = crate::flow::unparenthesized(arg);
         if let rtc_swc::ast::Expr::Cond(cond) = bare {
-            let ty = self.each_branch(cond, |c, branch| c.check_returned(branch, target, branch.span(), kind));
+            let ty = self.each_branch(cond, |c, branch| c.check_given(branch, target, branch.span(), awaiting));
             self.ir.expression(self.file, arg, ty);
             self.ir.expression(self.file, bare, ty);
             return ty;
         }
         // A literal is no promise: what does not fit is reported inside it, as in any other function.
         let literal = matches!(bare, rtc_swc::ast::Expr::Object(_) | rtc_swc::ast::Expr::Array(_));
-        if literal || !kind.is_async {
+        let Some(awaiting) = awaiting.filter(|_| !literal) else {
             return self.check_against(arg, target, at, false);
-        }
+        };
         let ty = self.check_expr(arg, Some(target));
-        let awaited = self.awaited_at(ty, at, crate::thenables::Awaiting::Returned);
+        let awaited = self.awaited_at(ty, at, awaiting);
         if !self.assignable(awaited, target) {
             let message = self.not_assignable(awaited, target, false);
             self.report(codes::NOT_ASSIGNABLE, at, message);
@@ -1447,7 +1449,7 @@ impl Checker {
         };
         let ty = if let Some(target) = declared {
             let target = self.return_target(kind, target);
-            self.check_returned(arg, target, keyword, kind);
+            self.check_given(arg, target, keyword, kind.is_async.then_some(Awaiting::Returned));
             target
         } else {
             self.undeclared_result(arg, kind, is_only)

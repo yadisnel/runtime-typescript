@@ -42,6 +42,8 @@ block4(v12: ptr):
   Blocks are numbered in the order they are written.
 - The attribute `async.R.R` of a function that waits goes before its span: the regions of its promise and of its state,
   each one `heap` or `arena`.
+- The body of a generator has the attribute `generator.R` there, with the region of its state. Its result is the type of
+  the function that goes on with it.
 - `local name v3` between the line of the function and `block0` says that the value holds the variable `name` of the
   source, for the debugger (017 FR-002). `local name v3, 0, 1` says that the variable is in the field 1 of the object
   that the field 0 of the value holds. A variable that takes several values has a line for each one.
@@ -77,6 +79,8 @@ block4(v12: ptr):
 | `switch v1, block9 [0: block1, 1: block2(v2)]` | The value, the default edge and the edge of each case |
 | `return v1`, `throw v1`, `unreachable` | The value, if any |
 | `suspend v1, block2(v3)` | The promise and the block to continue at |
+| `begin block1(v3)` | The block of a generator to continue at when its function is called for the first time |
+| `yield v1, block2(v3)`, `yield v1 to v2, block2(v3)` | The value given to the caller, the function that gets it when the generator is `async`, and the block to continue at |
 | `promise_wait v1, v2, @f` | The promise, the state and the function that takes it |
 | `promise_of v1, "(f64\|undefined)"` | The promise and the type of the value it was made with, as text; without it, whether an object shown as a promise is one |
 | `promise_own` | None: the promise of the `async` function |

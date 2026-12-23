@@ -149,13 +149,13 @@ class Entries<K, V, R> extends Iterator<R> {
     }
     const top = lengthOf(this.path) - 1;
     if (top < 0) {
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     const node = elementAt(this.path, top);
     const place = elementAt(this.places, top);
     const key = elementAt(node.keys, place);
     if (!this.isWithin(key)) {
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     firstPlaces(this.from, 0);
     this.from.push(key);
@@ -165,7 +165,7 @@ class Entries<K, V, R> extends Iterator<R> {
       this.descend(elementAt(node.children, place + 1));
     }
     this.leaveEnded();
-    return { done: false, value: this.shown(key, elementAt(node.values, place)) };
+    return { value: this.shown(key, elementAt(node.values, place)), done: false };
   }
 
   /** Finds the next entry from the root. */

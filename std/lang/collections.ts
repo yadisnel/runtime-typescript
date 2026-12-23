@@ -198,10 +198,10 @@ class Entries<K, T> extends Iterator<T> {
     const place = this.from < 0 ? -1 : this.keys.next(this.from);
     if (place < 0) {
       this.from = -1;
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     this.from = this.keys.numberAt(place) + 1;
-    return { done: false, value: this.read(place) };
+    return { value: this.read(place), done: false };
   }
 }
 

@@ -9,9 +9,9 @@ export class Items<T> extends Iterator<T> {
   next(): IteratorResult<T> {
     const value = this.items[this.at];
     if (value === undefined) {
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     this.at += 1;
-    return { done: false, value };
+    return { value, done: false };
   }
 }

@@ -59,7 +59,8 @@ impl FunctionCx<'_, '_> {
     /// Lets the function, or the top level of the module, at `span` wait.
     pub fn wait_in(&mut self, span: Span) -> Lower<()> {
         let decided = |kind| self.cx.region_of(kind, span).map(place);
-        let suspends = Suspends { promise: decided(AllocationKind::Promise)?, state: decided(AllocationKind::State)? };
+        let suspends =
+            Suspends { promise: Some(decided(AllocationKind::Promise)?), state: decided(AllocationKind::State)? };
         self.suspends = Some(suspends);
         Ok(())
     }
@@ -113,10 +114,14 @@ impl FunctionCx<'_, '_> {
 
     /// Waits for `value` and gives what it is settled with, as a `target`. A value that is no promise also waits for
     /// the next microtask.
-    fn wait_for(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+    pub fn wait_for(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         let given = self.per_promise(value, (target, span), &mut |f, given| match given {
             Settling::Promise(promise) => {
                 let settled = f.suspend(promise);
+                if f.is_never(settled, target) {
+                    f.body.end(Op::Unreachable);
+                    return Ok(None);
+                }
                 let is_told = f.cx.is_unknown(target) || !f.cx.is_unknown(&f.ty(settled));
                 let settled = if is_told { settled } else { f.taken(settled, target, true) };
                 f.convert(settled, target, span).map(Some)
@@ -126,7 +131,22 @@ impl FunctionCx<'_, '_> {
                 f.plain_as(value, target, span)
             }
         })?;
-        given.map_or_else(|| self.fail(span, "a value that nothing gives"), Ok)
+        Ok(given.unwrap_or_else(|| {
+            // The code after a promise that is always rejected is in no path.
+            let next = self.body.block();
+            self.body.go_to(next);
+            self.body.block_param(next, target.clone())
+        }))
+    }
+
+    /// Whether `settled`, the value of a promise, is that of one that is never fulfilled: it has none, and what waits
+    /// for it needs a `target`.
+    fn is_never(&self, settled: Value, target: &Type) -> bool {
+        let of = self.ty(settled);
+        of == Type::Undefined
+            && !self.cx.is_unknown(target)
+            && *target != Type::Void
+            && !self.cx.members(target).iter().any(|member| self.cx.fits(&of, member))
     }
 
     /// Waits for `value`, which may be no promise, and drops what it is settled with.

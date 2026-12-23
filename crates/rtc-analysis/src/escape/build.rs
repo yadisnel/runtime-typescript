@@ -277,13 +277,7 @@ impl Builder<'_, '_> {
             };
             nodes.insert(label, node);
         }
-        if let Some(callee) = callee {
-            // The state of a function that suspends holds the environment it goes on with.
-            let state = if info.is_generator { Some(call.result) } else { nodes.get(&Label::Task).copied() };
-            if let Some(state) = state {
-                self.graph().hold(callee, state);
-            }
-        }
+        self.keep_environment(callee, info.is_generator, nodes.get(&Label::Task).copied());
         self.pass(id, call, &nodes);
         let mut places = BTreeMap::new();
         for (label, node) in &nodes {
@@ -313,6 +307,17 @@ impl Builder<'_, '_> {
             });
         }
         self.built.invocations.push((id, places));
+    }
+
+    /// Keeps the environment `callee` of a function that suspends as long as its state, `task`, which goes on with it.
+    fn keep_environment(&mut self, callee: Option<Var>, is_generator: bool, task: Option<Var>) {
+        let Some(callee) = callee else { return };
+        if is_generator {
+            // Whoever has the generator object may go on with the body at any time.
+            self.graph().raise_all(callee, Level::Core, Reason::Native);
+        } else if let Some(state) = task {
+            self.graph().hold(callee, state);
+        }
     }
 
     /// Gives the arguments of `call` to the parameters of `id`. A rest parameter holds those from its position on,

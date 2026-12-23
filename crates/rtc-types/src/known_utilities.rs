@@ -90,6 +90,7 @@ impl Interner {
                 let kept: Vec<TypeId> = members.filter(fits).collect();
                 Some(self.union(&kept))
             }
+            ("Awaited", [ty]) => Some(self.settled(*ty)),
             _ => self.known_utility(name, &args),
         }
     }

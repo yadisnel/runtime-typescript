@@ -105,7 +105,7 @@ impl<'a> ModuleCx<'a> {
                 continue;
             }
             let named = |p: &&Property| p.name == placed.name;
-            let fits = |p: &&Property| named(p) && Repr::of(&self.shared.types.borrow(), p.ty) == placed.repr;
+            let fits = |p: &&Property| named(p) && Repr::held(&mut self.shared.types.borrow_mut(), p.ty) == placed.repr;
             let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
             if placed.repr.has_closure() {
                 // The function has the signature it was made with, and the type that reads it may ask for another.
@@ -200,7 +200,13 @@ impl FunctionCx<'_, '_> {
         }
         let names = [name, &format!("{accessor}{name}")];
         let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, &names);
-        let properties = self.cx.properties(receivers, name);
+        let mut properties = self.cx.properties(receivers, name);
+        if name == "value" && self.cx.may_be_last_step(receivers) {
+            let types = &mut *self.cx.shared.types.borrow_mut();
+            for property in &mut properties {
+                property.ty = types.union(&[property.ty, well_known::UNDEFINED]);
+            }
+        }
         let mut views = Vec::new();
         for (shape, placed) in places {
             views.push((self.cx.shape_type(shape, &properties, span)?, placed));
@@ -391,6 +397,7 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         self.with_field(object, (receivers, name, span), ty, |f, value| {
             let Some(value) = value else { return f.absent(ty, span) };
+            let value = f.given_as(value, ty);
             let held = f.ty(value);
             if f.cx.members(&held).iter().any(|member| f.cx.fits(member, ty)) {
                 f.convert(value, ty, span).map(Some)
@@ -399,6 +406,15 @@ impl FunctionCx<'_, '_> {
                 Ok(None)
             }
         })
+    }
+
+    /// `value`, read from a field as a `ty`. TypeScript gives the last step of a generator the type of what it returns, and
+    /// the generator that a caller closed, or asks once more, returns `undefined`: a type without it throws.
+    fn given_as(&mut self, value: Value, ty: &Type) -> Value {
+        let has_nothing = |f: &Self, ty: &Type| f.cx.members(ty).contains(&Type::Undefined);
+        let held = self.ty(value);
+        let is_open = held != Type::Undefined && has_nothing(self, &held) && !has_nothing(self, ty);
+        if is_open { self.taken(value, ty, true) } else { value }
     }
 
     /// What `each` makes, of type `result`, of the value in the field `name` of `object`, which it gets with the type the

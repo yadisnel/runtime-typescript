@@ -87,7 +87,7 @@ interface Source<T> {
   return?(): IteratorResult<T, unknown>;
 }
 
-const END: IteratorReturnResult<undefined> = { done: true, value: undefined };
+const END: IteratorReturnResult<undefined> = { value: undefined, done: true };
 
 /** Closes `source` and throws `error`, also when closing it throws another. */
 function abandon<T>(source: Source<T>, error: unknown): never {
@@ -233,7 +233,7 @@ class Mapped<T, U> extends Helper<T, U> {
     }
     const value = this.ask(this.change, step.value, this.index);
     this.index += 1;
-    return { done: false, value };
+    return { value, done: false };
   }
 }
 
@@ -249,7 +249,7 @@ class Filtered<T, S> extends Helper<T, S> {
       const kept = this.ask(this.keeps, step.value, this.index);
       this.index += 1;
       if (kept) {
-        return { done: false, value: retyped<T, S>(step.value) };
+        return { value: retyped<T, S>(step.value), done: false };
       }
     }
     return END;
@@ -268,7 +268,7 @@ class Taken<T> extends Helper<T, T> {
     }
     this.left -= 1;
     const step = this.source.next();
-    return step.done === true ? END : { done: false, value: step.value };
+    return step.done === true ? END : { value: step.value, done: false };
   }
 }
 
@@ -284,7 +284,7 @@ class Dropped<T> extends Helper<T, T> {
       }
     }
     const step = this.source.next();
-    return step.done === true ? END : { done: false, value: step.value };
+    return step.done === true ? END : { value: step.value, done: false };
   }
 }
 
@@ -311,7 +311,7 @@ export class ListIterator<T, U> extends Iterator<U> {
       return END;
     }
     this.place = place + 1;
-    return { done: false, value: this.read(elementAt(this.list, place), place) };
+    return { value: this.read(elementAt(this.list, place), place), done: false };
   }
 }
 

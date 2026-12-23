@@ -14,16 +14,11 @@ use crate::ssa::index;
 
 impl FunctionCx<'_, '_> {
     pub fn for_of(&mut self, labels: Vec<String>, stmt: &ForOfStmt) -> Lower<()> {
-        if stmt.is_await {
-            return self.fail(stmt.span, "a `for await`");
-        }
         let (pat, mode): (&Pat, Mode) = match &stmt.left {
             ForHead::VarDecl(vars) => (&vars.decls[0].name, Mode::Declare),
             ForHead::Pat(pat) => (pat, Mode::Assign),
             ForHead::UsingDecl(using) => (&using.decls[0].name, Mode::Declare),
         };
-        let types = [self.checked(&stmt.right)?];
-        let source = self.expr(&stmt.right)?;
         let step = |f: &mut Self, value: Value, types: &[TypeId], next: BlockId, exit: BlockId| {
             if mode == Mode::Declare {
                 // The names of each step are new variables, which the closures of that step keep.
@@ -35,6 +30,11 @@ impl FunctionCx<'_, '_> {
                 f.loop_body(labels, &stmt.body, next, exit)
             })
         };
+        if stmt.is_await {
+            return self.building(stmt.span, |f| f.each_awaited(stmt, step));
+        }
+        let types = [self.checked(&stmt.right)?];
+        let source = self.expr(&stmt.right)?;
         self.building(stmt.span, |f| f.each(source, &types, stmt.right.span(), step))
     }
 

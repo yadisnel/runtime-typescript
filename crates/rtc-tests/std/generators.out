@@ -1,0 +1,23 @@
+0
+{"value":1,"done":false} {"value":2,"done":false} {"value":"to 3","done":true} {"done":true}
+begin 1, end
+1 2 true
+called: parameter
+name? hello Ana, city? 7
+plain {"value":"one","done":false} {"value":"given","done":true} {"done":true} {"done":true} inner,outer
+yields {"value":"one","done":false} {"value":"from finally","done":false} {"value":"given","done":true} {"done":true} inner,outer
+returns {"value":"one","done":false} {"value":"another","done":true} {"done":true} {"done":true} inner,outer
+waiting caught one waiting
+out: two {"done":true}
+{"value":"early","done":true} {"done":true} 0
+early {"done":true}
+TypeError: Generator is already running
+0 1 1 2 3 5 8 13 21 34 closed
+0 1 [5,6,7] 3
+[["a",1],["b",2]] [0,1,4]
+0,2,2,4,6 10
+[object Generator] Generator
+root a a1 a2 b [0,1,2]
+[3,3,3]
+[3,6,9]
+{"value":4321,"done":true}

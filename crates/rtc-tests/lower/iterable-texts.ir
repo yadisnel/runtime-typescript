@@ -14,6 +14,7 @@ union 4 = i1 | undefined
 union 5 = str | undefined
 union 6 = struct<0> | undefined
 runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
@@ -358,7 +359,7 @@ block16:
 block17(v33: union<2>, v34: i64):
     v35 = strconst "," span(29:35)
     v36 = union_tag v33
-    switch v36, block27 [0: block26]
+    switch v36, block29 [0: block28]
 block18:
     v37 = cast.struct<2> v28 span(29:3)
     v38 = load_field v37, 1
@@ -392,34 +393,43 @@ block23(v55: i1):
 block24:
     v56 = cast.struct<3> v44
     v57 = load_field v56, 1
-    v58 = union_payload v57, 0
-    v59 = make_union 2, 1, v58
-    jump block17(v59, v32)
-block25(v60: ptr):
-    branch v23, block31, block30
+    v58 = union_tag v57
+    v59 = iconst.i32 1
+    v60 = icmp.eq v58, v59
+    branch v60, block25, block26
+block25:
+    v61 = strconst "number | string"
+    call_runtime rt_cast_fail(v61) unwind block11
+    unreachable
 block26:
-    v61 = union_payload v33, 0 span(29:35)
-    v62 = iconst.i32 10
-    v63 = iconst.i8 1
-    v64 = call_runtime rt_number_to_string(v61, v62, v63) unwind block25
-    jump block28(v64)
-block27:
-    v65 = union_payload v33, 1
-    jump block28(v65)
-block28(v66: str):
+    v62 = union_payload v57, 0
+    v63 = make_union 2, 1, v62
+    jump block17(v63, v32)
+block27(v64: ptr):
+    branch v23, block33, block32
+block28:
+    v65 = union_payload v33, 0 span(29:35)
+    v66 = iconst.i32 10
     v67 = iconst.i8 1
-    v68 = call_runtime rt_string_concat(v35, v66, v67) unwind block25
-    v69 = iconst.i8 1 span(29:28)
-    v70 = call_runtime rt_string_build(v31, v68, v69) unwind block25
-    jump block15(v70, v34) span(29:3)
+    v68 = call_runtime rt_number_to_string(v65, v66, v67) unwind block27
+    jump block30(v68)
 block29:
-    throw v60 unwind block11
-block30:
-    v71 = undefined
-    v72 = make_union 3, 1, v71
-    jump block31
+    v69 = union_payload v33, 1
+    jump block30(v69)
+block30(v70: str):
+    v71 = iconst.i8 1
+    v72 = call_runtime rt_string_concat(v35, v70, v71) unwind block27
+    v73 = iconst.i8 1 span(29:28)
+    v74 = call_runtime rt_string_build(v31, v72, v73) unwind block27
+    jump block15(v74, v34) span(29:3)
 block31:
-    jump block29
+    throw v64 unwind block11
+block32:
+    v75 = undefined
+    v76 = make_union 3, 1, v75
+    jump block33
+block33:
+    jump block31
 }
 
 fn @main.ts#@length.@iterable.str(v0: ptr, v1: ptr) -> i64 span(main.ts:27:9) {

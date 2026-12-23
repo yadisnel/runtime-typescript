@@ -1,0 +1,30 @@
+module m
+file m.ts
+fn @counts(v0: i32) -> closure<(f64, ptr) -> i32> generator.arena span(m.ts:1:1) {
+block0:
+    begin block1(v0)
+block1(v1: f64, v2: ptr, v3: i32):
+    yield v3, block2(v3)
+block2(v4: f64, v5: ptr, v6: i32):
+    return v6
+}
+
+fn @never_yields() -> closure<() -> void> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1:
+    return
+}
+
+fn @waits(v0: promise<i32>) -> closure<(closure<(i32) -> void>) -> void> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1(v1: closure<(i32) -> void>):
+    suspend v0, block2(v1) unwind block4
+block2(v2: i32, v3: closure<(i32) -> void>):
+    yield v2 to v3, block3
+block3(v4: closure<(i32) -> void>):
+    return
+block4(v5: ptr):
+    throw v5
+}

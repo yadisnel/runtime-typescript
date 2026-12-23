@@ -68,13 +68,6 @@ impl<'s> Source<'s> {
     }
 }
 
-impl ModuleCx<'_> {
-    /// Refuses a generator.
-    pub fn runs_through(&self, source: &Source<'_>) -> Lower<()> {
-        if source.is_generator { self.fail(source.span, "a generator") } else { Ok(()) }
-    }
-}
-
 /// Lowers a function into its module, before the functions written inside it.
 pub(crate) fn lower(
     cx: &mut ModuleCx<'_>,
@@ -148,6 +141,9 @@ impl ModuleCx<'_> {
 
 impl FunctionCx<'_, '_> {
     pub fn code(&mut self, source: &Source<'_>, params: &[Value], types: &[TypeId]) -> Lower<()> {
+        if source.is_generator {
+            return self.generator(source, params, types);
+        }
         if source.is_async {
             self.begin_async(source.span)?;
         }
@@ -189,16 +185,26 @@ impl FunctionCx<'_, '_> {
     pub fn end_of_code(&mut self, span: Span) -> Lower<()> {
         let ret = self.ret.clone();
         if ret == Type::Void || self.cx.members(&ret).contains(&Type::Undefined) {
-            let value = self.undefined();
-            return self.return_value(value, span);
+            return self.return_nothing(span);
         }
         // The checker saw that no path gets here.
         self.body.end(Op::Unreachable);
         Ok(())
     }
 
+    /// Returns `undefined`.
+    pub fn return_nothing(&mut self, span: Span) -> Lower<()> {
+        let value = self.undefined();
+        self.return_plain(value, span)
+    }
+
     /// Returns `value`.
     pub fn return_value(&mut self, value: Value, span: Span) -> Lower<()> {
+        if let Some(turns) = &self.turns {
+            let given = if self.ret == Type::Void { Type::Undefined } else { self.ret.clone() };
+            let value = if turns.is_async() { self.wait_for(value, &given, span)? } else { value };
+            return self.return_plain(value, span);
+        }
         if self.suspends.is_some() && self.cx.may_be_promise(self.body.type_of(value)) {
             return self.return_promise(value, span);
         }

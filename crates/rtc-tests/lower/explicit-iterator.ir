@@ -203,7 +203,7 @@ shape 1 "@object.3" vtable 0 {  }
 shape 2 "@object.2" extends 1 vtable 1 { place: f64, source: struct<0> }
 shape 3 "@object.1" {  }
 shape 4 "@object.5" { done: i1, value: undefined }
-shape 5 "@object.6" { done: i1, value: f64 }
+shape 5 "@object.6" { value: f64, done: i1 }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 vtable 0 { next(struct<1>, union<0>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<1>) -> str = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<1>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<1>) -> void = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.dispose]", take(struct<1>, f64) -> ptr = abstract, drop(struct<1>, f64) -> ptr = abstract, reduce$1(struct<1>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<1>) -> array<f64> = abstract, forEach(struct<1>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<1>, closure<(f64, f64) -> union<0>>) -> i1 = abstract, every(struct<1>, closure<(f64, f64) -> union<0>>) -> i1 = abstract }
 vtable 1 extends 0 { next(struct<2>, union<0>) -> ptr = @"rt:lang/iterable.ts#Listed<number>.next.@as.Iterator<number, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<2>) -> str = @"rt:lang/iterable.ts#Listed<number>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<1>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<1>) -> void = @"rt:lang/iterator.ts#Iterator<number, undefined, unknown>.[Symbol.dispose]", take(struct<1>, f64) -> ptr = abstract, drop(struct<1>, f64) -> ptr = abstract, reduce$1(struct<1>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<1>) -> array<f64> = abstract, forEach(struct<1>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<1>, closure<(f64, f64) -> union<0>>) -> i1 = abstract, every(struct<1>, closure<(f64, f64) -> union<0>>) -> i1 = abstract }
@@ -322,10 +322,10 @@ block1:
     v5 = fneg v4 span(22:20)
     store_field v0, 0, v5 span(22:7)
     v6 = alloc_arena struct<4> span(23:14)
-    v7 = iconst.i1 1 span(23:22)
-    store_field v6, 0, v7 span(23:14)
-    v8 = undefined span(23:35)
-    store_field v6, 1, v8 span(23:14)
+    v7 = undefined span(23:23)
+    store_field v6, 1, v7 span(23:14)
+    v8 = iconst.i1 1 span(23:40)
+    store_field v6, 0, v8 span(23:14)
     v9 = cast.ptr v6
     return v9 span(23:7)
 block2:
@@ -335,13 +335,13 @@ block3:
     v11 = fadd v1, v10 span(25:18)
     store_field v0, 0, v11 span(25:5)
     v12 = alloc_arena struct<5> span(26:12)
-    v13 = iconst.i1 0 span(26:20)
-    store_field v12, 0, v13 span(26:12)
-    v14 = load_field v0, 1 span(26:43)
-    v15 = ftosi.i64 v1 span(26:34)
-    v16 = load_field v14, 1
-    v17 = load_field v14, 3
-    v18 = call_indirect v17(v16, v15)
+    v13 = load_field v0, 1 span(26:30)
+    v14 = ftosi.i64 v1 span(26:21)
+    v15 = load_field v13, 1
+    v16 = load_field v13, 3
+    v17 = call_indirect v16(v15, v14)
+    store_field v12, 0, v17 span(26:12)
+    v18 = iconst.i1 0 span(26:57)
     store_field v12, 1, v18 span(26:12)
     v19 = cast.ptr v12
     return v19 span(26:5)
@@ -379,7 +379,7 @@ shape 0 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>,
 shape 1 "@object.3" vtable 0 {  }
 shape 2 "@object.4" { next: closure<(union<0>) -> ptr>, return?: closure<(union<0>) -> ptr>, throw?: closure<(union<0>) -> ptr> }
 shape 3 "@object.5" { done: i1, value: undefined }
-shape 4 "@object.6" { done: i1, value: f64 }
+shape 4 "@object.6" { value: f64, done: i1 }
 shape 5 "@object.1" {  }
 shape 6 "@adapter.@env" { function: closure<(rawptr) -> void> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
@@ -436,30 +436,45 @@ block8:
 block9:
     unreachable
 block10(v18: ptr):
-    v19 = cast.struct<3> v18
-    v20 = load_field v19, 0
-    v21 = make_union 2, 0, v20
-    v22 = iconst.i1 1 span(11:35)
-    v23 = union_tag v21 span(11:10)
-    switch v23, block14 [0: block13]
+    v19 = instance_of v18, struct<3>
+    branch v19, block14, block15
 block11:
-    v24 = cast.struct<1> v1
-    v25 = call_virtual v24, 0(v9)
-    jump block10(v25)
+    v20 = cast.struct<1> v1
+    v21 = call_virtual v20, 0(v9)
+    jump block10(v21)
 block12:
-    v26 = union_payload v7, 0
-    v27 = call_indirect v26(v9)
-    jump block10(v27)
-block13:
-    v28 = union_payload v21, 0
-    v29 = icmp.eq v28, v22
-    jump block15(v29)
+    v22 = union_payload v7, 0
+    v23 = call_indirect v22(v9)
+    jump block10(v23)
+block13(v24: union<2>):
+    v25 = iconst.i1 1 span(11:35)
+    v26 = union_tag v24 span(11:10)
+    switch v26, block19 [0: block18]
 block14:
-    v30 = iconst.i1 0
-    jump block15(v30)
-block15(v31: i1):
-    v32 = bnot v31
-    branch v32, block2, block3 span(11:3)
+    v27 = cast.struct<3> v18
+    v28 = load_field v27, 0
+    v29 = make_union 2, 0, v28
+    jump block13(v29)
+block15:
+    v30 = instance_of v18, struct<4>
+    branch v30, block16, block17
+block16:
+    v31 = cast.struct<4> v18
+    v32 = load_field v31, 1
+    v33 = make_union 2, 0, v32
+    jump block13(v33)
+block17:
+    unreachable
+block18:
+    v34 = union_payload v24, 0
+    v35 = icmp.eq v34, v25
+    jump block20(v35)
+block19:
+    v36 = iconst.i1 0
+    jump block20(v36)
+block20(v37: i1):
+    v38 = bnot v37
+    branch v38, block2, block3 span(11:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:17:8) {
@@ -504,7 +519,7 @@ block3:
     branch v24, block4, block5
 block4:
     v25 = cast.struct<4> v17
-    v26 = load_field v25, 1
+    v26 = load_field v25, 0
     v27 = make_union 3, 0, v26
     jump block1(v27)
 block5:

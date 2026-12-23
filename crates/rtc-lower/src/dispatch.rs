@@ -161,7 +161,8 @@ impl FunctionCx<'_, '_> {
     /// Whether the method of the class `key` takes one of `values`, or gives a `result`, as an array or an `Iterable`
     /// whose elements are held in another way: `number[]` where the type of the object says `(number | undefined)[]`.
     /// Neither can be read as the other, so an object of that class does not go on. The same goes for an object of a
-    /// class with other type arguments, whose method takes other numbers, other objects or functions of them.
+    /// class with other type arguments, whose method takes other numbers, other objects or functions of them, and for one
+    /// whose method gives an object where a promise is asked for.
     fn moves_other_list(
         &mut self,
         (key, member): (ClassKey, Member<'_>),
@@ -175,6 +176,10 @@ impl FunctionCx<'_, '_> {
         };
         let is_apart = |from: &Type, to: &Type| {
             let is_told = |member: &Type| matches!(member, Type::Struct(_) | Type::Closure(_)) || is_number(member);
+            // An object is no promise: an iterator that gives its steps at once is not one that gives promises of them.
+            let is_promise = |to: &Type| matches!(to, Type::Promise(_));
+            let wants_promise = self.cx.members(to).iter().all(is_promise);
+            let is_told = |member: &Type| is_told(member) || wants_promise && *member == Type::Ptr;
             let members = self.cx.members(from);
             !members.is_empty() && members.iter().all(|member| is_told(member) && !self.cx.fits(member, to))
         };

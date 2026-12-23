@@ -8,10 +8,10 @@ export class Walk<T> extends Iterator<T> {
 
   next(): IteratorResult<T> {
     if (!this.has(this.at)) {
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     const value = this.read(this.at);
     this.at += 1;
-    return { done: false, value };
+    return { value, done: false };
   }
 }

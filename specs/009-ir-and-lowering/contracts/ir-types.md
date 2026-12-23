@@ -107,6 +107,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Closures | `make_closure`, `bind_closure` |
 | Calls | `call`, `call_indirect`, `call_virtual`, `call_runtime`, each with an optional unwind edge |
 | Control | `jump`, `branch`, `switch`, `return`, `throw`, `unreachable` |
+| Generators | `begin`, `yield` |
 | Async | `suspend`, `promise_wait`, `promise_new`, `promise_resolve`, `promise_reject`, `promise_state`, `promise_value`, `promise_reason` |
 | Scheduling | `preempt_check`, `safepoint` |
 | Debug | `breakpoint`; the `span` attached to every instruction |
@@ -137,6 +138,11 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
   that capture nothing does not read it.
 - `suspend p, blockN` ends a block of an `async` function. The function continues at `blockN`, whose first parameter is
   the value of the promise, or at its unwind edge with the reason of the rejection.
+- The body of a generator returns a function, whose parameters and result are those of its type. `begin blockN` ends the
+  code that runs when the generator is called, and `yield v, blockN` a call of that function, which returns `v`. The next
+  call goes on at `blockN`, whose first parameters are its arguments. `yield v to t, blockN` calls `t(v)` once the state
+  is saved, and the function returns nothing: `t` may go on with the generator. `return v` gives `v` and ends it. An
+  error without an unwind edge leaves the call it is thrown in.
 - `promise_wait p, s, @f` calls `f(s)` in a microtask once `p` is settled. `promise_state` is 0 for a pending promise, 1 for a
   fulfilled one and 2 for a rejected one; `promise_value` and `promise_reason` are read only in the last two.
 - `js(number)` or `js(bigint)` on an instruction with 64-bit integers says how the island emitter computes it (FR-017).
@@ -171,8 +177,9 @@ path without errors runs no test of how it got to the `finally` (005 FR-006).
 - Every operand has the type its instruction takes, and every edge passes as many arguments as its block has parameters,
   with their types.
 - Unwind edges are only on instructions that can throw.
-- `suspend` is only in functions with the attribute `async`. The state machines replace it and the attribute, so the back
-  end sees neither.
+- `suspend` is only in functions with the attribute `async` or `generator`, `promise_own` in those with `async`, and
+  `begin` and `yield` in those with `generator`. The state machines replace them and the attributes, so the back end sees
+  none of them.
 - An object of `alloc_stack` is not returned, thrown, or stored anywhere, and stores of collected values carry
   `barrier` where the rule above asks for it.
 - After the preemption pass, every cycle of blocks holds a `preempt_check` (FR-012, FR-013).

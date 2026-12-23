@@ -5,6 +5,7 @@
 
 pub mod build;
 pub mod facts;
+mod generators;
 pub mod graph;
 mod lower;
 mod lower_calls;
