@@ -299,7 +299,10 @@ impl FunctionCx<'_, '_> {
 
     /// An operator on two values of type `number`.
     pub fn numeric(&mut self, op: BinaryOp, left: Value, right: Value, span: Span) -> Lower<Value> {
-        if let Some((cond, _)) = order(op) {
+        if let Some((cond, whole)) = order(op) {
+            if let Some([left, right]) = self.both_whole(left, right) {
+                return Ok(self.compare(whole, left, right));
+            }
             return Ok(self.float(cond, left, right));
         }
         let float = match op {
@@ -357,7 +360,10 @@ impl FunctionCx<'_, '_> {
             }
             (Type::Closure(_), Type::Closure(_)) => self.same_function(left, right, span),
             (a, b) if a != b => Ok(self.boolean(false)),
-            (Type::F64, _) => Ok(self.float(FloatCond::Eq, left, right)),
+            (Type::F64, _) => Ok(match self.both_whole(left, right) {
+                Some([left, right]) => self.compare(IntCond::Eq, left, right),
+                None => self.float(FloatCond::Eq, left, right),
+            }),
             (Type::I1, _) => Ok(self.body.emit(Op::Icmp { cond: IntCond::Eq, args: [left, right] }, Type::I1)),
             (Type::Str, _) => Ok(self.binary(Bin::Streq, left, right, Type::I1)),
             (Type::BigInt, _) => Ok(self.equal_bigints(left, right)),

@@ -45,6 +45,10 @@ pub struct Arena {
     pub(crate) at: Cell<usize>,
     /// Its name, from the first time something asks for it.
     pub(crate) id: Cell<ArenaId>,
+    /// How many parked turns run in it. While there is one, its memory stays, also when its task has ended.
+    pins: Cell<u32>,
+    /// Whether its task has ended.
+    pub(crate) has_ended: Cell<bool>,
     /// What [`CoreContext::in_request`](core_ctx::CoreContext::in_request) reads for its code.
     request: u32,
 }
@@ -75,6 +79,8 @@ impl Arena {
             parent: Cell::new(parent),
             at: Cell::new(0),
             id: Cell::new(ArenaId::default()),
+            pins: Cell::new(0),
+            has_ended: Cell::new(false),
             request,
         }
     }
@@ -91,6 +97,20 @@ impl Arena {
         let arena = with_cell(|cell| cell.pool.borrow_mut().register(Box::new(Self::new(parent, request))));
         core_ctx::with(|core| core.arena.set(arena.as_ptr().cast_const().cast()));
         ArenaGuard { arena, core: PhantomData }
+    }
+
+    /// Keeps the current arena, and those that were current when it started, until the result drops.
+    #[must_use]
+    pub fn pin_current() -> ArenaPins {
+        let mut next = core_ctx::with(|core| core.arena.get().cast::<Self>());
+        let mut pinned = Vec::new();
+        // SAFETY: the arenas of the chain are alive: each one ends before the one it started in, or has a pin.
+        while let Some(arena) = unsafe { next.as_ref() } {
+            arena.pins.set(arena.pins.get() + 1);
+            pinned.push(NonNull::from(arena));
+            next = arena.parent.get();
+        }
+        ArenaPins(pinned)
     }
 
     /// Runs `task` with an arena of its own, released when the task ends or is dropped.
@@ -266,10 +286,48 @@ impl ArenaGuard {
 impl Drop for ArenaGuard {
     fn drop(&mut self) {
         self.unlink();
-        // SAFETY: the guard is the only owner, and the arena is not in the chain any more.
-        let arena = unsafe { self.arena.as_ref() };
-        let (at, bytes, blocks) = (arena.at.get(), arena.bytes.get(), arena.blocks.take());
-        with_cell(|cell| cell.pool.borrow_mut().release(at, bytes, blocks, &cell.memory));
+        // SAFETY: the guard's arena is alive until `release`.
+        let pins = unsafe {
+            self.arena.as_ref().has_ended.set(true);
+            self.arena.as_ref().pins.get()
+        };
+        if pins == 0 {
+            // SAFETY: the arena is not in the chain any more, and no parked turn runs in it.
+            unsafe { release(self.arena) };
+        }
+    }
+}
+
+/// Gives back the memory of an arena that has ended.
+///
+/// # Safety
+///
+/// The arena is alive, and no code uses it any more.
+unsafe fn release(arena: NonNull<Arena>) {
+    // SAFETY: the caller's contract; the reference is not used after the pool frees the arena.
+    let arena = unsafe { arena.as_ref() };
+    let (at, bytes, blocks) = (arena.at.get(), arena.bytes.get(), arena.blocks.take());
+    with_cell(|cell| cell.pool.borrow_mut().release(at, bytes, blocks, &cell.memory));
+}
+
+/// Keeps the memory of the arenas of a parked turn until it drops.
+#[derive(Debug, Default)]
+pub struct ArenaPins(Vec<NonNull<Arena>>);
+
+impl Drop for ArenaPins {
+    fn drop(&mut self) {
+        for arena in &self.0 {
+            // SAFETY: the pin has kept it.
+            let is_over = unsafe {
+                let arena = arena.as_ref();
+                arena.pins.set(arena.pins.get() - 1);
+                arena.pins.get() == 0 && arena.has_ended.get()
+            };
+            if is_over {
+                // SAFETY: its task has ended, and this was the last turn that ran in it.
+                unsafe { release(*arena) };
+            }
+        }
     }
 }
 

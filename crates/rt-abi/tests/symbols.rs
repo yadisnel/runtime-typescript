@@ -62,7 +62,7 @@ macro_rules! linked {
 }
 
 /// The string methods, as compiled code names them.
-fn linked_string_methods() -> [EntryPoint; 40] {
+fn linked_string_methods() -> [EntryPoint; 42] {
     linked!(
         rt_string_length,
         rt_string_equals,
@@ -102,6 +102,8 @@ fn linked_string_methods() -> [EntryPoint; 40] {
         rt_string_buffer_new,
         rt_string_buffer_append,
         rt_string_buffer_finish,
+        rt_string_build,
+        rt_string_built,
         rt_integer_to_string,
         rt_unsigned_to_string
     )

@@ -126,6 +126,11 @@ pub fn use_thread_stack() {
     unsafe { Heap::set_stack(base) };
 }
 
+/// Changes the lowest address of the stack in use, and gives the one before.
+pub(crate) fn replace_lowest(lowest: usize) -> usize {
+    LOWEST.replace(lowest)
+}
+
 /// Whether the stack has room for another call of a recursion. It has when nobody said where the stack is.
 pub(crate) fn has_room() -> bool {
     let here = 0_u8;

@@ -133,7 +133,11 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 - `promise_wait p, s, @f` calls `f(s)` in a microtask once `p` is settled. `promise_state` is 0 for a pending promise, 1 for a
   fulfilled one and 2 for a rejected one; `promise_value` and `promise_reason` are read only in the last two.
 - `js(number)` or `js(bigint)` on an instruction with 64-bit integers says how the island emitter computes it (FR-017).
-
+  It is `number` when the ranges of its values show that none leaves ±(2^53 − 1), and `bigint` in the other cases. The
+  64-bit integers of an instruction, and those that an edge gives to its block, have the same representation. Those that
+  other code sees are a `bigint`: parameters, results, fields, elements and bindings. So are the operands of an operation
+  on bits. The integers of 32 bits or fewer have no mark, because a `number` has them all. The emitter adds 0 to a
+  `number` that may be −0.
 - `ftosi` and `ftoui` round towards zero, give 0 for a NaN and the nearest integer of the type for a value out of its
   range.
 - Two shapes of a module with the same name are the same shape at run time, seen with fields of other types: 008 gives

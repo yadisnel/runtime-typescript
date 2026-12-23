@@ -185,9 +185,11 @@ impl Checker {
         let may_lack = self.types.members(known).contains(&well_known::UNDEFINED);
         let defined = self.types.without_undefined(if may_lack { known } else { ty });
         if origin == Origin::Annotated {
-            // The annotation around the pattern types the name: its default must fit.
-            self.check_against(value, defined, pat.span(), false);
-            return defined;
+            // The annotation around the pattern types the name: its default must fit. One that may be `undefined` leaves
+            // that in the type.
+            let is_literal = matches!(value, Expr::Lit(_) | Expr::Tpl(_) | Expr::Array(_) | Expr::Object(_));
+            let default = self.check_against(value, if is_literal { defined } else { ty }, pat.span(), false);
+            return if self.types.without_undefined(default) == default { defined } else { ty };
         }
         let default = self.check_expr(value, Some(defined));
         let default = if self.assignable(default, defined) { defined } else { self.types.widen(default) };

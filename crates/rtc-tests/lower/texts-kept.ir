@@ -288,7 +288,7 @@ fn @main.ts#run() -> str span(main.ts:13:8) {
 block0:
     v0 = load_global 0 span(14:3)
     v1 = fconst.f64 0.0 span(14:18)
-    v2 = ftosi.i64 v1 span(14:3)
+    v2 = iconst.i64 0 span(14:3)
     v3 = sitof.f64 v2
     v4 = fcmp.eq v3, v1
     v5 = array_len v0

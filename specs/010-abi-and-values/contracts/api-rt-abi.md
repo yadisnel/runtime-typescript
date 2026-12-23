@@ -412,6 +412,24 @@ extern "C-unwind" fn rt_string_buffer_finish(buffer: *mut u8, region: u8) -> *mu
 
 The string with what the buffer holds. The buffer stays as it is.
 
+### `rt_string_build`
+
+```rust
+extern "C-unwind" fn rt_string_build(held: *mut u8, s: *mut u8, region: u8) -> *mut u8;
+```
+
+Adds `s` to `held`, what a loop has built (004 FR-016), and gives what holds both: a new string while it has less than
+128 bytes, and from there on an append buffer, which later calls write and give back. Only this function and
+`rt_string_built` read the result. Past the longest string it throws `RangeError` `ERR_STRING_TOO_LONG`.
+
+### `rt_string_built`
+
+```rust
+extern "C-unwind" fn rt_string_built(held: *mut u8, region: u8) -> *mut u8;
+```
+
+The string of what a loop has built.
+
 ### `rt_number_to_string`
 
 ```rust
@@ -1147,7 +1165,9 @@ it in the ABI without defining it again (D-057).
 extern "C-unwind" fn rt_preempt_yield();
 ```
 
-Yields a synchronous task to the reactor (009).
+Parks the running turn: gives the core to the reactor, and returns when the turn goes on (009 FR-012). The turn keeps its
+stack, its arena, its trace context and its microtasks. It returns at once when the core has 32 turns parked, or when no
+turn runs.
 
 ### `rt_promise_new`
 
