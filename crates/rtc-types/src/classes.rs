@@ -503,7 +503,9 @@ impl Checker {
                 let shaped: Vec<usize> =
                     self.classes.iter().enumerate().filter(|(_, c)| c.instance == instance).map(|(i, _)| i).collect();
                 let only = if let [only] = shaped.as_slice() { Some(*only) } else { None };
-                named.or(only).and_then(|i| u32::try_from(i).ok())
+                let found = named.or(only).and_then(|i| u32::try_from(i).ok());
+                // The type an import has is of before the class got those of its fields.
+                found.or_else(|| self.class_of_value(&ident.sym))
             }
             // A call of a function that returns a class (`extends mixin()`): the class its return type names.
             Expr::Call(call) => {
@@ -515,6 +517,14 @@ impl Checker {
                     _ => None,
                 }
             }
+            _ => None,
+        }
+    }
+
+    /// The class that is the value of `name`.
+    fn class_of_value(&self, name: &str) -> Option<u32> {
+        match self.types.get(self.symbols[self.lookup(name)?].ty) {
+            Type::Class(id) => Some(*id),
             _ => None,
         }
     }
