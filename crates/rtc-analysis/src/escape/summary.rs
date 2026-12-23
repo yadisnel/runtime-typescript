@@ -13,8 +13,8 @@ pub struct Summary {
     places: Vec<Place>,
     /// How long each place's values must live, whoever calls it.
     floors: Vec<(Level, Reason)>,
-    /// The flows between places.
-    flows: Vec<(usize, usize)>,
+    /// The flows between places, and whether what flows may hold something.
+    flows: Vec<(usize, usize, bool)>,
     /// The places whose values the second one's hold.
     holds: Vec<(usize, usize)>,
     /// The places whose values may be functions made here, which only the callee's code knows.
@@ -32,20 +32,21 @@ impl Summary {
             nodes.push((Place { label, content: false }, var));
             nodes.push((Place { label, content: true }, built.graph.content(var)));
         }
+        let nodes: Vec<(Place, Var, Var)> =
+            nodes.into_iter().map(|(place, var)| (place, built.graph.find(var), built.graph.content(var))).collect();
         let graph = &built.graph;
-        let nodes: Vec<(Place, Var)> = nodes.into_iter().map(|(p, v)| (p, graph.find(v))).collect();
         let levels = graph.levels();
         let mut summary =
             Summary { callbacks: built.callbacks.iter().map(|(h, n)| (*h, *n)).collect(), ..Self::default() };
-        for (index, (place, var)) in nodes.iter().enumerate() {
+        for (index, (place, var, held_here)) in nodes.iter().enumerate() {
             summary.places.push(*place);
             summary.floors.push(levels[*var]);
             let own = |t: &Target| !matches!(t, Target::Interface(_));
             summary.unknown.push(graph.targets(*var).iter().any(own));
             let (flows, held) = (graph.reached(*var, false), graph.reached(*var, true));
-            for (other, (_, to)) in nodes.iter().enumerate().filter(|(other, _)| *other != index) {
+            for (other, (_, to, held_there)) in nodes.iter().enumerate().filter(|(other, _)| *other != index) {
                 if to == var || flows.contains(to) {
-                    summary.flows.push((index, other));
+                    summary.flows.push((index, other, held_here == held_there));
                 } else if held.contains(to) {
                     summary.holds.push((index, other));
                 }
@@ -73,8 +74,10 @@ impl Summary {
                 graph.target(node(index), Target::Unknown);
             }
         }
-        for (from, to) in &self.flows {
-            if self.places[*from].content && self.places[*to].content {
+        for (from, to, is_whole) in &self.flows {
+            if !is_whole {
+                graph.flow_bare(node(*from), node(*to));
+            } else if self.places[*from].content && self.places[*to].content {
                 graph.merge(node(*from), node(*to));
             } else {
                 graph.flow(node(*from), node(*to));

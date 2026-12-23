@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use rtc_syntax::parse::{FileKind, parse_file};
 
+pub use application::{APPLICATION, HANDLE};
 pub use lang::text_of;
 use library::ERRORS;
 use links::Links;
@@ -23,6 +24,7 @@ mod alias_cycles;
 mod aliases;
 mod ambient;
 mod annex_b;
+mod application;
 mod arithmetic;
 mod array_interfaces;
 mod array_joins;
@@ -316,6 +318,36 @@ fn module_info(file: &File<'_>) -> modules::ModuleInfo {
     modules::ModuleInfo { name: file.name.replace('\\', "/"), text: file.text.to_owned(), ..Default::default() }
 }
 
+/// Adds to a program the modules that it may use and nobody writes: those of the language core and of the web standards,
+/// the one of the application, which it gives, and the one of the error classes.
+fn join_toolchain(
+    checker: &mut binder::Checker,
+    files: &mut Vec<File<'_>>,
+    modules: &mut Vec<Option<rtc_swc::ast::Module>>,
+) -> Option<application::Application> {
+    let joining = lang::modules_for(files);
+    let places = files.iter().chain(&joining).enumerate().map(|(at, file)| (file.name, at)).collect();
+    for file in joining {
+        checker.links.push(file.name, lang::imports(file.name, &places));
+        modules.push(parse(&file));
+        files.push(file);
+    }
+    let application = application::find(files, modules, files.len());
+    if let Some(application) = application {
+        let file = File { name: APPLICATION, text: application::TEXT };
+        checker.links.push(APPLICATION, application.imports(files));
+        modules.push(parse(&file));
+        files.push(file);
+    }
+    if files.iter().any(|file| file.text.contains("Error")) {
+        checker.declared.errors = Some(files.len());
+        checker.links.push(library::ERRORS_NAME, HashMap::new());
+        files.push(File { name: library::ERRORS_NAME, text: ERRORS });
+        modules.extend(files.last().map(parse));
+    }
+    application
+}
+
 /// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
 /// that may name one.
 fn check_with_links(
@@ -328,18 +360,7 @@ fn check_with_links(
     checker.links = links;
     let mut files = files.to_vec();
     let written = files.len();
-    let core = lang::modules_for(&files);
-    for file in core {
-        checker.links.push(file.name, lang::imports(written));
-        modules.push(parse(&file));
-        files.push(file);
-    }
-    if files.iter().any(|file| file.text.contains("Error")) {
-        checker.declared.errors = Some(files.len());
-        checker.links.push(library::ERRORS_NAME, HashMap::new());
-        files.push(File { name: library::ERRORS_NAME, text: ERRORS });
-        modules.extend(files.last().map(parse));
-    }
+    let application = join_toolchain(&mut checker, &mut files, &mut modules);
     checker.modules = files.iter().map(module_info).collect();
     if let Some(text) = environment {
         checker.declare_environment(text);
@@ -351,8 +372,15 @@ fn check_with_links(
     if errors.is_some_and(|errors| checker.modules.iter().all(|module| !module.imports.contains(&errors))) {
         modules.truncate(files.len() - 1);
     }
-    let mut program = typed_ir(&mut checker, modules);
+    let served = application.filter(|application| application.is_served(&mut checker));
     let mut diagnostics = std::mem::take(&mut checker.diagnostics);
+    if let Some(served) = served {
+        served.report(&mut diagnostics);
+    } else if let Some(application) = application {
+        modules[application.file] = None;
+    }
+    let mut program = typed_ir(&mut checker, modules);
+    program.application = served.map(|application| application.main);
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
     // as the official compiler does; the order of the errors at one place stays that of the checks.

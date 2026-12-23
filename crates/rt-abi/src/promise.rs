@@ -1,6 +1,7 @@
 //! Promises (FR-009): the state, the continuations in the order they were registered, the reason of a rejection and
 //! the value, unboxed. What waits on a promise runs in later microtasks, in the order it was registered (009 FR-005).
 
+use std::ffi::c_void;
 use std::ptr::NonNull;
 
 use rt_gc::generations::{ArenaStore, write_barrier, write_barrier_ambiguous};
@@ -71,6 +72,21 @@ pub struct Continuation {
     pub arena_state: *mut u8,
     /// The request whose code waits, for the microtask that goes on.
     pub owner: Owner,
+    /// The return address of the call with which an `async` function waits, for the stacks of errors, and then the state
+    /// struct is a [`Waiting`]; 0 for the functions of the runtime.
+    pub place: usize,
+}
+
+/// The start of the state struct of an `async` function (009 FR-004).
+#[derive(Debug)]
+#[repr(C)]
+pub struct Waiting {
+    /// The header.
+    pub header: Header,
+    /// The number of the point it goes on from.
+    pub point: i32,
+    /// The promise of the function.
+    pub promise: *mut Promise,
 }
 
 /// A pending promise of `type_id`, a registered type.
@@ -214,9 +230,9 @@ unsafe fn settle(promise: *mut Promise, state: PromiseState) {
         let mut next = std::mem::replace(&mut (*promise).continuations, std::ptr::null_mut());
         let mut waiting = Vec::new();
         while let Some(continuation) = next.as_ref() {
-            let Continuation { resume, state, arena, arena_state, owner, .. } = *continuation;
+            let Continuation { resume, state, arena, arena_state, owner, place, .. } = *continuation;
             let env = if arena_state.is_null() { state } else { arena_state };
-            waiting.push(Microtask { f: resume, env, arena, owner });
+            waiting.push(Microtask { f: resume, env, arena, owner, is_state: place != 0 });
             next = continuation.previous;
         }
         waiting.into_iter().rev().for_each(microtasks::add);
@@ -236,11 +252,12 @@ unsafe fn settle(promise: *mut Promise, state: PromiseState) {
 ///
 /// # Safety
 ///
-/// `promise` is a live promise, and `state` a live object or null.
+/// `promise` is a live promise, and `state` a live object or null, which is a [`Waiting`] when `place` is not 0.
 pub unsafe fn wait(
     state: *mut u8,
     promise: NonNull<u8>,
     resume: extern "C-unwind" fn(*mut u8),
+    place: usize,
 ) -> Result<(), OutOfMemory> {
     let object = promise.cast::<Promise>().as_ptr();
     // SAFETY: the caller's contract. The handle keeps the state alive while the continuation is made; the caller's frame
@@ -248,7 +265,7 @@ pub unsafe fn wait(
     unsafe {
         (*object).flags |= FLAG_HANDLED;
         if (*object).state != PromiseState::Pending {
-            microtasks::enqueue(resume, state);
+            microtasks::go_on(resume, state, place != 0);
             return Ok(());
         }
         let _alive = NonNull::new(state).map(Heap::root);
@@ -268,8 +285,34 @@ pub unsafe fn wait(
         (*continuation).arena = arena;
         (*continuation).owner = Owner::current();
         (*continuation).resume = resume;
+        (*continuation).place = place;
         (*continuation).previous = (*object).continuations;
         (*object).continuations = continuation;
     }
     Ok(())
+}
+
+/// Gives `visit` the places where the functions that wait for the one with the state `state` wait, the innermost first,
+/// until it is false. It ends at a promise that nothing waits for, or several functions do: then none of them is the
+/// caller.
+///
+/// # Safety
+///
+/// `state` is null or the live state struct of an `async` function.
+pub(crate) unsafe fn callers(state: *const u8, mut visit: impl FnMut(usize) -> bool) {
+    let mut state = state.cast::<c_void>().cast::<Waiting>();
+    // SAFETY: the caller's contract. A live state has its live promise, whose continuations are live and have the state of
+    // the function that waits; one in an arena is live while the arena is.
+    while let Some(waiting) = unsafe { state.as_ref() } {
+        // SAFETY: as above.
+        let Some(next) = (unsafe { waiting.promise.as_ref().and_then(|promise| promise.continuations.as_ref()) })
+        else {
+            return;
+        };
+        let is_alive = next.arena == ArenaId::default() || Arena::is_in_use(next.arena);
+        if !next.previous.is_null() || next.place == 0 || !is_alive || !visit(next.place) {
+            return;
+        }
+        state = if next.arena_state.is_null() { next.state } else { next.arena_state }.cast();
+    }
 }

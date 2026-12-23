@@ -15,11 +15,10 @@ function both(): Point {
 function through(p: Point): Point {
   return p;
 }
-export default {
-  fetch(): number {
-    kept.push(stored());
-    kept.push(through(both()));
-    const own = through({ x: 4 });
-    return used().x + both().x + own.x;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  kept.push(stored());
+  kept.push(through(both()));
+  const own = through({ x: 4 });
+  return used().x + both().x + own.x;
+}

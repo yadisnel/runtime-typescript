@@ -76,6 +76,11 @@ pub fn build(model: &Model<'_>, flow: &Flow, summaries: &[Summary]) -> Built {
     for (label, var) in &flow.labels {
         builder.add_label(*label, *var);
     }
+    for op in &flow.ops {
+        if let Op::Bare(var) = op {
+            builder.built.graph.set_bare(*var);
+        }
+    }
     builder.operations();
     while std::mem::take(&mut builder.changed) {
         builder.built.graph.spread_targets();
@@ -103,7 +108,7 @@ impl Builder<'_, '_> {
             let place = Place { label, content };
             if place.holder().is_some() {
                 self.graph().target(node, Target::Interface(place));
-            } else if matches!(label, Label::CallbackReturn(_)) {
+            } else if matches!(label, Label::CallbackReturn(_) | Label::CallbackThrow(_)) {
                 self.graph().target(node, Target::Unknown);
             }
         }
@@ -151,6 +156,7 @@ impl Builder<'_, '_> {
                     self.graph().target(*var, Target::Unknown);
                     self.graph().target(held, Target::Unknown);
                 }
+                Op::Bare(_) => {}
                 Op::Call(call) => self.calls.push(call.clone()),
             }
         }
@@ -237,9 +243,11 @@ impl Builder<'_, '_> {
         }
         let given = self.built.callbacks.entry(holder).or_default();
         *given = Given { count: given.count.max(call.arguments.len()), rest: call.rest };
-        let result = self.label(Label::CallbackReturn(holder));
-        self.graph().flow(result, call.result);
-        self.graph().flow(result, call.thrown);
+        for (label, into) in [(Label::CallbackReturn(holder), call.result), (Label::CallbackThrow(holder), call.thrown)]
+        {
+            let given = self.label(label);
+            self.graph().flow(given, into);
+        }
     }
 
     /// The invocation of function `id` that the call `index` is inside of.
@@ -273,7 +281,9 @@ impl Builder<'_, '_> {
                 Label::Return => call.result,
                 Label::Throw => call.thrown,
                 Label::Task => self.task(call.join),
-                Label::Param(_) | Label::CallbackArgument(..) | Label::CallbackReturn(_) => self.graph().node(),
+                Label::Param(_) | Label::CallbackArgument(..) | Label::CallbackReturn(_) | Label::CallbackThrow(_) => {
+                    self.graph().node()
+                }
             };
             nodes.insert(label, node);
         }
@@ -294,12 +304,24 @@ impl Builder<'_, '_> {
         let invocation = self.invocations.len();
         let within = self.within.get(&index).copied();
         self.invocations.push(Invocation { id, nodes: nodes.clone(), within });
-        for (holder, Given { count, rest }) in summary.callbacks() {
+        self.given_calls(invocation, &summary.callbacks(), &nodes, &places);
+        self.built.invocations.push((id, places));
+    }
+
+    /// The calls that an invocation makes of the functions its caller gives.
+    fn given_calls(
+        &mut self,
+        invocation: usize,
+        callbacks: &[(Holder, Given)],
+        nodes: &BTreeMap<Label, Var>,
+        places: &BTreeMap<Place, Var>,
+    ) {
+        for (holder, Given { count, rest }) in callbacks.iter().copied() {
             let argument = |i| nodes.get(&Label::CallbackArgument(holder, i)).copied();
             let arguments = (0..count).filter_map(argument).enumerate();
             let arguments = arguments.map(|(i, value)| Argument { value, spread: rest == Some(i), ty: None });
             let Some(callee) = places.get(&holder.place()).copied() else { continue };
-            let Some(result) = nodes.get(&Label::CallbackReturn(holder)).copied() else { continue };
+            let [result, thrown] = [Label::CallbackReturn(holder), Label::CallbackThrow(holder)].map(|l| nodes[&l]);
             self.within.insert(self.calls.len(), invocation);
             self.calls.push(CallOp {
                 callees: vec![CalleeOp::Value(callee)],
@@ -308,11 +330,10 @@ impl Builder<'_, '_> {
                 arguments: arguments.collect(),
                 rest,
                 result,
-                thrown: call.thrown,
+                thrown,
                 join: Join::Floating,
             });
         }
-        self.built.invocations.push((id, places));
     }
 
     /// Gives the arguments of `call` to the parameters of `id`. A rest parameter holds those from its position on,

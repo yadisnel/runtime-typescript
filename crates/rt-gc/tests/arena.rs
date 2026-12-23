@@ -69,12 +69,13 @@ fn without_an_arena_objects_go_to_the_heap() {
 fn a_full_block_is_followed_by_another() {
     let _core = Core::start(64 << 20, common::verified());
     let arena = Arena::enter();
-    // The first one fills the block of 16 KiB, and the next four one of 64 KiB.
+    // A block of 64 KiB, less its start, holds three.
     let objects: Vec<_> = (0..6).map(|_| Arena::alloc(kind::RAW, ARENA_SHARED_MAX)).collect();
     let step = |i: usize| objects[i + 1].addr().get().abs_diff(objects[i].addr().get());
-    assert_eq!([1, 2, 3].map(step), [ARENA_SHARED_MAX; 3]);
+    assert_eq!([0, 1, 3, 4].map(step), [ARENA_SHARED_MAX; 4]);
+    assert_ne!(step(2), ARENA_SHARED_MAX);
     assert!(objects.iter().all(|o| Arena::contains(o.as_ptr()) && Arena::current_holds(o.as_ptr())));
-    assert_eq!(Heap::stats().reserved_bytes, 2 * CHUNK_SIZE);
+    assert_eq!(Heap::stats().reserved_bytes, CHUNK_SIZE);
     drop(arena);
     let stats = Heap::stats();
     assert_eq!((stats.arenas, stats.arena_bytes.sum, stats.arena_bytes.count()), (0, 6 * ARENA_SHARED_MAX as u64, 1));
@@ -86,7 +87,7 @@ fn runs(count: usize) -> Vec<usize> {
     let mut end = 0;
     for _ in 0..count {
         let object = Arena::alloc(kind::RAW, 64).addr().get();
-        if object != end || object.is_multiple_of(CHUNK_SIZE) {
+        if object != end {
             runs.push(0);
         }
         *runs.last_mut().expect("a run") += 64;
@@ -102,7 +103,8 @@ fn the_blocks_of_an_arena_grow() {
         let _empty = Arena::enter();
         assert_eq!(Heap::stats().reserved_bytes, 0, "an arena without objects has no block");
     }
-    let sizes = [1 << 10, 4 << 10, 16 << 10, 64 << 10];
+    // Each block has 16 bytes of its own before its objects.
+    let sizes = [(1 << 10) + 16, 1 << 9, 2 << 10, 8 << 10, 64 << 10].map(|block| (block - 16) / 64 * 64);
     let all: usize = sizes.iter().sum();
     for round in 0..3 {
         let _arena = Arena::enter();
@@ -110,9 +112,9 @@ fn the_blocks_of_an_arena_grow() {
         assert_eq!(Heap::stats().reserved_bytes, sizes.len() * CHUNK_SIZE, "one chunk for each size");
     }
     let _arena = Arena::enter();
-    let grown = runs(all / 64 + 2 * 1024);
-    assert_eq!(grown[..3], sizes[..3]);
-    assert_eq!(grown[3..].iter().sum::<usize>(), 3 * sizes[3], "the size stays at 64 KiB");
+    let grown = runs((all + 2 * sizes[4]) / 64);
+    assert_eq!(grown[..4], sizes[..4]);
+    assert_eq!(grown[4..], [sizes[4]; 3], "the size stays at 64 KiB");
 }
 
 #[test]
@@ -122,10 +124,10 @@ fn an_object_skips_the_blocks_where_it_does_not_fit() {
     let small = Arena::alloc(kind::RAW, 64);
     let wide = Arena::alloc(kind::RAW, 5 << 10);
     assert!(Arena::current_holds(small.as_ptr()) && Arena::current_holds(wide.as_ptr()));
-    assert_eq!(Heap::stats().reserved_bytes, 2 * CHUNK_SIZE, "a block of 1 KiB and one of 16 KiB");
-    let next = Arena::alloc(kind::RAW, 11 << 10);
+    assert_eq!(Heap::stats().reserved_bytes, 2 * CHUNK_SIZE, "a block of 1 KiB and one of 8 KiB");
+    let next = Arena::alloc(kind::RAW, 2 << 10);
     assert_eq!(next.addr().get() - wide.addr().get(), 5 << 10, "the rest of the block is used");
-    let _ = Arena::alloc(kind::RAW, 64);
+    let _ = Arena::alloc(kind::RAW, 1 << 10);
     assert_eq!(Heap::stats().reserved_bytes, 3 * CHUNK_SIZE, "the block after it has 64 KiB");
 }
 
@@ -158,7 +160,7 @@ fn released_blocks_serve_the_next_arena() {
             put(object, 9_992, u64::MAX);
         }
     }
-    assert_eq!(Heap::stats().reserved_bytes, 2 * CHUNK_SIZE, "one chunk of 16 KiB blocks and one of 64 KiB");
+    assert_eq!(Heap::stats().reserved_bytes, CHUNK_SIZE, "one chunk of 64 KiB blocks");
 }
 
 #[test]
@@ -171,7 +173,7 @@ fn large_objects_have_a_block_of_their_own() {
     assert_eq!(next.addr().get() - small.addr().get(), 16, "the shared block goes on");
     let end = large.as_ptr().wrapping_add(ARENA_SHARED_MAX + 16);
     assert!(Arena::contains(end.wrapping_sub(1)) && Arena::current_holds(large.as_ptr()));
-    assert_eq!(Heap::stats().reserved_bytes, CHUNK_SIZE + ARENA_SHARED_MAX + 16);
+    assert_eq!(Heap::stats().reserved_bytes, CHUNK_SIZE + 16 + ARENA_SHARED_MAX + 16, "with the start of the block");
     drop(arena);
     assert_eq!(Heap::stats().reserved_bytes, CHUNK_SIZE, "its memory goes back at once");
     assert!(!Arena::contains(large.as_ptr()));
@@ -360,8 +362,8 @@ fn unused_chunks_go_back_when_memory_runs_out() {
     let _core = Core::start(3 * CHUNK_SIZE, GcParams::default());
     {
         let _arena = Arena::enter();
-        // Two chunks of 64 KiB blocks hold 192 of them. The others go to the blocks of 16 KiB, which have the third.
-        for _ in 0..256 {
+        // Three chunks have 48 blocks of 64 KiB, with six of them each.
+        for _ in 0..288 {
             let _ = Arena::alloc(kind::RAW, 10_000);
         }
         assert!(Arena::try_alloc(kind::RAW, 10_000).is_err());

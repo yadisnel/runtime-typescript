@@ -3,13 +3,13 @@
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::verify_scheduled;
-use rtc_ir::{Initializers, Op, Program};
+use rtc_ir::{Op, Program};
 use rtc_lower::preempt;
 
 /// `program` with its preemption points; each module is given without its header.
 fn scheduled(modules: &[&str]) -> Program {
     let parsed = modules.iter().map(|text| parse(&format!("module m\nfile m.ts\n{text}")).expect("a module"));
-    let mut program = Program { modules: parsed.collect(), initializers: Initializers::default() };
+    let mut program = Program { modules: parsed.collect(), ..Program::default() };
     preempt::add(&mut program);
     for module in &program.modules {
         assert_eq!(verify_scheduled(module), Ok(()), "{}", print(module));

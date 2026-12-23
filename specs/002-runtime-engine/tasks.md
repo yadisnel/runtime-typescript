@@ -62,3 +62,7 @@ failing test first.
 - [ ] T034 `docs/tracking.md`: size and startup measurement of the static echo program on 16 cores (SC-002)
 - [ ] T035 `docs/tracking.md`: blocking interference measurement with 16 threads of 10 ms calls (SC-005)
 - [ ] T036 coverage of `rt-runtime` and of the changed files of `rt-engine` at 95 %; results in `docs/tracking.md` (SC-001)
+
+## Phase 8: connections with limits (story 4, P1)
+
+- [ ] T037 [US4] `crates/rt-runtime/tests/listen.rs` first, then `crates/rt-runtime/src/listen.rs` and `alarm.rs`: `TcpStream::split`, `Reader::read`, `Writer::write_all`, `Stopper::stop_reading`, `Stopper::stop_writing`, `Alarm::set`, `Alarm::poll_rung` (FR-012)

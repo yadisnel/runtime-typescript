@@ -4,5 +4,6 @@ error[strict::legacy-decorator]: parameter decorators exist only in the legacy d
 5 |   constructor(@inject readonly name: string) {}
   |               ^^^^^^^ parameter decorator
   |
-  = help: use standard decorators on the class or on its members
-  |   constructor(readonly name: string) {}
+  = help: Use a standard decorator on a class or on one of its members.
+
+1 error

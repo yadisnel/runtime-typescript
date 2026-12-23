@@ -65,7 +65,8 @@ impl FunctionCx<'_, '_> {
         self.allocate(ty, None, decision)
     }
 
-    /// A new object of `ty`, a shape the lowering adds to hold `value`.
+    /// A new object of `ty`, a shape or an array, that the lowering adds to hold `value` or what `value` holds. An array
+    /// is empty.
     pub fn alloc_beside(&mut self, ty: Type, value: Value) -> Value {
         self.cx.hold(self.body.type_of(value));
         self.body.emit(Op::Alloc { region: Region::Beside, ty: ty.clone(), capacity: Some(value) }, ty)

@@ -17,19 +17,18 @@ function check(n: number): void {
     throw new Broken("large");
   }
 }
-export default {
-  fetch(): number {
-    let result = 0;
-    try {
-      result = find("abcd");
-    } catch (error) {
-      result = error instanceof Missing ? 1 : 2;
-    }
-    try {
-      check(result);
-    } catch (error) {
-      seen.push(error);
-    }
-    return result;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  let result = 0;
+  try {
+    result = find("abcd");
+  } catch (error) {
+    result = error instanceof Missing ? 1 : 2;
+  }
+  try {
+    check(result);
+  } catch (error) {
+    seen.push(error);
+  }
+  return result;
+}

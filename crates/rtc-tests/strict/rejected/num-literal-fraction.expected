@@ -5,3 +5,5 @@ error[num::literal-fraction]: the number has a fraction, and 'i32' holds integer
   |                    ^^^
   |
   = help: Write an integer, or declare a `number`.
+
+1 error

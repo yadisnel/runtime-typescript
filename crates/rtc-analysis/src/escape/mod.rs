@@ -14,7 +14,6 @@ pub mod summary;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rtc_swc::ast::{Expr, ModuleDecl, ModuleItem, Prop, PropOrSpread};
 use rtc_types::ir::SymbolId;
 
 use crate::escape::build::{Built, build};
@@ -22,7 +21,7 @@ use crate::escape::facts::Facts;
 use crate::escape::graph::{Label, Level, Place, Reason, higher};
 use crate::escape::ops::{AllocationKind, CalleeOp, Flow, Op};
 use crate::escape::summary::Summary;
-use crate::model::{Body, FunctionId, FunctionKind, Model, Node, key_name, peel};
+use crate::model::{FunctionId, FunctionKind, Model, Node};
 use crate::mono::THEN;
 use crate::natives::Arguments;
 use crate::parallel::{Workers, in_parallel};
@@ -31,9 +30,6 @@ use crate::reach::Reach;
 /// The size under which a function that runs inside and outside requests is compiled twice (cost rule of
 /// `contracts/escape-rules.md`).
 pub const MAX_SIZE_COMPILED_TWICE: u32 = 200;
-
-/// The member of the default export of an entry module that handles requests (014 FR-001).
-const HANDLER: &str = "fetch";
 
 /// Where an allocation lives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -105,7 +101,7 @@ struct Context {
 }
 
 /// Analyses the functions `reach` found. `handlers` are the exports the server calls with a request, each a file and
-/// a name, besides the `fetch` of the default export of an entry; `nocapture` the native functions that keep none of
+/// a name; `nocapture` the native functions that keep none of
 /// their arguments; `workers` reads the functions.
 #[must_use]
 pub fn analyze(
@@ -205,13 +201,12 @@ impl Down<'_, '_> {
                 self.any_caller(id);
             }
         }
-        let called = self.model.uses.iter().flat_map(|u| &u.members).any(|m| m.name == HANDLER);
         for id in &reach.functions {
             if self.model.functions[*id].kind == FunctionKind::Module {
                 self.join(*id, &Context { outside: true, ..Context::default() });
             }
             for leaked in &self.built[*id].leaked {
-                if called || !roots.contains(leaked) {
+                if facts.served.is_none_or(|served| served.function != *leaked) {
                     self.any_caller(*leaked);
                 }
             }
@@ -329,49 +324,16 @@ fn levels(built: &Built, context: &Context, demands: &Demands) -> (Vec<(Level, R
 
 /// The functions the server calls with a request.
 fn request_roots(model: &Model<'_>, handlers: &[(usize, String)]) -> BTreeSet<FunctionId> {
-    let exported = handlers
-        .iter()
-        .filter_map(|(file, name)| model.export(*file, name).and_then(|symbol| model.function_of(symbol)));
-    let mut roots: BTreeSet<FunctionId> = exported.collect();
-    for file in &model.program.entries {
-        let Some(module) = model.modules.get(file) else { continue };
-        let Body::Module(ast) = model.functions[*module].body else { continue };
-        for item in &ast.body {
-            if let ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) = item
-                && let Expr::Object(object) = peel(&export.expr)
-            {
-                roots.extend(object.props.iter().filter_map(|prop| handler(model, *file, prop)));
-            }
-        }
-    }
-    roots
+    let exported = handlers.iter().filter_map(|(file, name)| model.export(*file, name));
+    exported.filter_map(|symbol| model.function_of(symbol)).collect()
 }
 
-/// The function a property named `fetch` holds.
-fn handler(model: &Model<'_>, file: usize, prop: &PropOrSpread) -> Option<FunctionId> {
-    let PropOrSpread::Prop(prop) = prop else { return None };
-    let (key, node) = match prop.as_ref() {
-        Prop::Method(method) => (&method.key, Node::new(file, method.function.span)),
-        Prop::KeyValue(kv) => (
-            &kv.key,
-            match peel(&kv.value) {
-                Expr::Arrow(arrow) => Node::new(file, arrow.span),
-                Expr::Fn(f) => Node::new(file, f.function.span),
-                _ => return None,
-            },
-        ),
-        _ => return None,
-    };
-    let is_handler = key_name(model, file, key).as_deref() == Some(HANDLER);
-    if is_handler { model.function_at(node) } else { None }
-}
-
-/// The methods of the objects a function gives to native code that may keep them, which may call them.
+/// The methods of the objects a function gives to native code that may keep them and call them.
 fn exposed(model: &Model<'_>, flow: &Flow, facts: &Facts) -> Vec<FunctionId> {
     let mut out = Vec::new();
     for op in &flow.ops {
         let Op::Call(call) = op else { continue };
-        let kept = |c: &CalleeOp| matches!(c, CalleeOp::Native(native) if native.arguments == Arguments::Kept);
+        let kept = |c: &CalleeOp| matches!(c, CalleeOp::Native(native) if native.arguments == Arguments::Kept && !native.calls_none);
         if call.callees.iter().any(kept) {
             for argument in &call.arguments {
                 out.extend(facts.all_methods(model, argument.ty));

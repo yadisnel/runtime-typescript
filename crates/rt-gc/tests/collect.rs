@@ -369,3 +369,20 @@ fn histograms_count_by_powers_of_two() {
     assert_eq!((histogram.buckets[39], histogram.count(), histogram.max), (2, 7, u64::MAX));
     assert_eq!(histogram.sum, u64::MAX, "it does not wrap");
 }
+
+#[test]
+fn the_bytes_taken_from_the_heap_only_grow_with_its_objects() {
+    let _core = Core::start(64 << 20, common::verified());
+    let taken = || Heap::stats().allocated_bytes;
+    let before = taken();
+    node();
+    let one = taken() - before;
+    assert!(one >= 16, "{one}");
+    Heap::collect(CollectKind::Major);
+    node();
+    assert_eq!(taken(), before + 2 * one, "a collection forgets nothing");
+    let arena = Arena::enter();
+    let _ = Arena::alloc(NODE, 16);
+    drop(arena);
+    assert_eq!(taken(), before + 2 * one, "an arena is not the heap");
+}

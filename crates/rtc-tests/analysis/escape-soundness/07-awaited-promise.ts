@@ -8,9 +8,8 @@ async function load(id: number): Promise<Row> {
   return row;
 }
 async function pause(): Promise<void> {}
-export default {
-  async fetch(): Promise<number> {
-    const first = await load(1);
-    return first.id;
-  },
-};
+// The server calls it for each request.
+export async function fetch(): Promise<number> {
+  const first = await load(1);
+  return first.id;
+}

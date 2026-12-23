@@ -1,0 +1,393 @@
+//! The declarations of a module of the standard library (003 FR-025): what the official TypeScript compiler and the
+//! editors read in `.rt/types/`. The library writes the type of all it exports, so they come from its text alone, with
+//! the comments that the editors show.
+
+use std::collections::BTreeSet;
+
+use rtc_swc::ast::{
+    Accessibility, Class, ClassMember, Constructor, Decl, Expr, Function, Lit, MethodKind, Module, ModuleDecl,
+    ModuleItem, ParamOrTsParamProp, Pat, PropName, Stmt, Str, TsParamProp, TsParamPropParam, TsTypeAnn, VarDecl,
+    VarDeclKind,
+};
+use rtc_swc::common::{BytePos, Span, Spanned};
+use rtc_syntax::parse::{FileKind, parse_file};
+
+/// The first position that the parser gives.
+const FIRST: u32 = 1;
+const EXTENSION: &str = ".ts";
+/// The member that says that a class has private ones, as the official compiler writes it.
+const HIDDEN: &str = "#private;";
+
+/// The declarations of the module `text`, or nothing when it is not a module that compiles.
+#[must_use]
+pub fn declarations(text: &str) -> Option<String> {
+    let module = parse_file(text.as_bytes(), FileKind::Ts).program?;
+    Some(Source(text).module(&module))
+}
+
+/// The text of a module.
+#[derive(Clone, Copy)]
+struct Source<'a>(&'a str);
+
+/// The names of what was written without its body: the declaration with a body that follows is not for the callers.
+#[derive(Default)]
+struct Overloads(BTreeSet<String>);
+
+impl Overloads {
+    /// Whether the callers see the declaration of `name`.
+    fn is_seen(&mut self, name: &str, has_body: bool) -> bool {
+        if has_body {
+            return !self.0.contains(name);
+        }
+        self.0.insert(name.to_owned());
+        true
+    }
+}
+
+fn place(position: BytePos) -> usize {
+    position.0.saturating_sub(FIRST) as usize
+}
+
+fn keyword(accessibility: Option<Accessibility>) -> &'static str {
+    match accessibility {
+        Some(Accessibility::Private) => "private ",
+        Some(Accessibility::Protected) => "protected ",
+        Some(Accessibility::Public) | None => "",
+    }
+}
+
+fn word(is_there: bool, word: &'static str) -> &'static str {
+    if is_there { word } else { "" }
+}
+
+impl<'a> Source<'a> {
+    fn of(self, span: Span) -> &'a str {
+        &self.0[place(span.lo)..place(span.hi)]
+    }
+
+    /// Puts together the pieces that `write` gives, each with the comments before it.
+    fn pieces<T>(
+        self,
+        (start, end): (usize, usize),
+        parts: &[T],
+        span: impl Fn(&T) -> Span,
+        mut write: impl FnMut(&T) -> Option<String>,
+    ) -> String {
+        let (mut out, mut from) = (String::new(), start);
+        for part in parts {
+            let at = span(part);
+            if let Some(text) = write(part) {
+                out.push_str(&self.0[from..place(at.lo)]);
+                out.push_str(&text);
+            }
+            from = place(at.hi);
+        }
+        out.push_str(&self.0[from..end]);
+        out
+    }
+
+    fn module(self, module: &Module) -> String {
+        let mut overloads = Overloads::default();
+        let body = self.pieces((0, self.0.len()), &module.body, Spanned::span, |item| self.item(item, &mut overloads));
+        // Without it, a declaration that the module does not export would be of its callers too.
+        format!("{}\n\nexport {{}};\n", body.trim_end())
+    }
+
+    fn item(self, item: &ModuleItem, overloads: &mut Overloads) -> Option<String> {
+        match item {
+            ModuleItem::ModuleDecl(ModuleDecl::Import(import)) => Some(self.with_path(import.span, &import.src)),
+            ModuleItem::ModuleDecl(ModuleDecl::ExportAll(all)) => Some(self.with_path(all.span, &all.src)),
+            ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(named)) => match &named.src {
+                Some(src) => Some(self.with_path(named.span, src)),
+                None => Some(self.of(named.span).to_owned()),
+            },
+            ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => {
+                self.decl(&export.decl, overloads).map(|text| format!("export {text}"))
+            }
+            ModuleItem::ModuleDecl(other) => Some(self.of(other.span()).to_owned()),
+            // The values that a module keeps for itself have no type that its callers name.
+            ModuleItem::Stmt(Stmt::Decl(Decl::Fn(_) | Decl::Var(_) | Decl::Using(_))) => None,
+            ModuleItem::Stmt(Stmt::Decl(decl)) => self.decl(decl, overloads),
+            ModuleItem::Stmt(_) => None,
+        }
+    }
+
+    /// An import or an export without the extension of its path, which a file of declarations has not.
+    fn with_path(self, span: Span, src: &Str) -> String {
+        let text = self.of(span);
+        let at = place(src.span.lo) - place(span.lo);
+        let end = place(src.span.hi) - place(span.lo);
+        let path = &text[at + 1..end - 1];
+        format!("{}\"{}\"{}", &text[..at], path.strip_suffix(EXTENSION).unwrap_or(path), &text[end..])
+    }
+
+    fn decl(self, decl: &Decl, overloads: &mut Overloads) -> Option<String> {
+        match decl {
+            Decl::Class(class) => {
+                let kind = word(class.class.is_abstract, "abstract ");
+                Some(format!("declare {kind}class {}", self.class(self.of(class.ident.span), &class.class)))
+            }
+            Decl::Fn(declared) => {
+                let (name, function) = (self.of(declared.ident.span), &declared.function);
+                let is_seen = overloads.is_seen(name, function.body.is_some());
+                is_seen.then(|| format!("declare function {name}{};", self.signature(function)))
+            }
+            Decl::Var(variables) => Some(self.variables(variables)),
+            Decl::Using(_) => None,
+            other => Some(self.of(other.span()).to_owned()),
+        }
+    }
+
+    fn variables(self, variables: &VarDecl) -> String {
+        let kind = if variables.kind == VarDeclKind::Const { "const" } else { "let" };
+        let one = |declarator: &rtc_swc::ast::VarDeclarator| match (&declarator.name, declarator.init.as_deref()) {
+            (Pat::Ident(name), Some(Expr::Class(class))) if name.type_ann.is_none() => {
+                format!("{}: {}", name.id.sym, self.functions(&class.class))
+            }
+            (Pat::Ident(name), init) => {
+                format!("{}{}", name.id.sym, self.type_or_literal(name.type_ann.as_deref(), init))
+            }
+            (other, _) => self.of(other.span()).to_owned(),
+        };
+        let all: Vec<String> = variables.decls.iter().map(one).collect();
+        format!("declare {kind} {};", all.join(", "))
+    }
+
+    /// The type that is written, or the literal that says it.
+    fn type_or_literal(self, written: Option<&TsTypeAnn>, value: Option<&Expr>) -> String {
+        match (written, value) {
+            (None, Some(Expr::Lit(literal @ (Lit::Str(_) | Lit::Num(_) | Lit::Bool(_) | Lit::BigInt(_))))) => {
+                format!(" = {}", self.of(literal.span()))
+            }
+            (written, _) => self.annotation(written),
+        }
+    }
+
+    fn annotation(self, written: Option<&TsTypeAnn>) -> String {
+        written.map_or_else(String::new, |written| format!(": {}", self.of(written.type_ann.span())))
+    }
+
+    fn signature(self, function: &Function) -> String {
+        let types = function.type_params.as_ref().map_or("", |types| self.of(types.span));
+        let this = function.this_param.iter().map(|this| self.of(this.span).to_owned());
+        let params = function.params.iter().enumerate().map(|(place, param)| self.parameter(place, &param.pat));
+        let params: Vec<String> = this.chain(params).collect();
+        format!("{types}({}){}", params.join(", "), self.annotation(function.return_type.as_deref()))
+    }
+
+    /// The parameter at `place`: one with a value of its own may be left out, and one without a name has its place.
+    fn parameter(self, place: usize, pattern: &Pat) -> String {
+        match pattern {
+            Pat::Ident(name) => {
+                format!("{}{}{}", name.id.sym, word(name.id.optional, "?"), self.annotation(name.type_ann.as_deref()))
+            }
+            Pat::Rest(rest) => {
+                let name = match rest.arg.as_ref() {
+                    Pat::Ident(name) => name.id.sym.to_string(),
+                    _ => format!("arg{place}"),
+                };
+                format!("...{name}{}", self.annotation(rest.type_ann.as_deref()))
+            }
+            Pat::Assign(assign) => {
+                let (name, written) = match assign.left.as_ref() {
+                    Pat::Ident(name) => (name.id.sym.to_string(), name.type_ann.as_deref()),
+                    Pat::Object(object) => (format!("arg{place}"), object.type_ann.as_deref()),
+                    Pat::Array(array) => (format!("arg{place}"), array.type_ann.as_deref()),
+                    _ => (format!("arg{place}"), None),
+                };
+                format!("{name}?{}", self.annotation(written))
+            }
+            Pat::Object(object) => format!("arg{place}{}", self.annotation(object.type_ann.as_deref())),
+            Pat::Array(array) => format!("arg{place}{}", self.annotation(array.type_ann.as_deref())),
+            Pat::Expr(_) | Pat::Invalid(_) => format!("arg{place}"),
+        }
+    }
+
+    /// The class `name` from its name on.
+    fn class(self, name: &str, class: &Class) -> String {
+        let types = class.type_params.as_ref().map_or("", |types| self.of(types.span));
+        let given = class.super_type_params.as_ref().map_or("", |types| self.of(types.span));
+        let base = class.super_class.as_ref();
+        let base = base.map_or_else(String::new, |base| format!(" extends {}{given}", self.of(base.span())));
+        let kinds: Vec<&str> = class.implements.iter().map(|kind| self.of(kind.span)).collect();
+        let kinds = if kinds.is_empty() { String::new() } else { format!(" implements {}", kinds.join(", ")) };
+        let (mut overloads, mut hidden) = (Overloads::default(), BTreeSet::new());
+        let members = self.members(class, |member| self.member(member, &mut overloads, &mut hidden));
+        format!("{name}{types}{base}{kinds} {members}")
+    }
+
+    /// The type of a class that nobody makes objects of: its functions.
+    fn functions(self, class: &Class) -> String {
+        self.members(class, |member| match member {
+            ClassMember::Method(method) if method.is_static && method.accessibility.is_none() => {
+                Some(format!("{}{};", self.of(method.key.span()), self.signature(&method.function)))
+            }
+            _ => None,
+        })
+    }
+
+    /// The members that `write` gives, in their braces.
+    fn members(self, class: &Class, write: impl FnMut(&ClassMember) -> Option<String>) -> String {
+        let ends = [
+            class.type_params.as_ref().map(|types| types.span.hi),
+            class.super_class.as_ref().map(|base| base.span().hi),
+            class.super_type_params.as_ref().map(|types| types.span.hi),
+            class.implements.last().map(|kind| kind.span.hi),
+        ];
+        let head = ends.into_iter().flatten().max().unwrap_or(class.span.lo);
+        let end = place(class.span.hi);
+        let open = self.0[place(head)..end].find('{').map_or(end, |at| place(head) + at);
+        self.pieces((open, end), &class.body, Spanned::span, write)
+    }
+
+    fn member(self, member: &ClassMember, overloads: &mut Overloads, hidden: &mut BTreeSet<String>) -> Option<String> {
+        let mut once = |text: String| hidden.insert(text.clone()).then_some(text);
+        match member {
+            ClassMember::Constructor(constructor) => {
+                let is_seen = overloads.is_seen("constructor", constructor.body.is_some());
+                is_seen.then(|| self.constructor(constructor))
+            }
+            ClassMember::Method(method) => {
+                let is_static = word(method.is_static, "static ");
+                let name = self.of(method.key.span());
+                if method.accessibility == Some(Accessibility::Private) {
+                    return once(format!("private {is_static}{name};"));
+                }
+                let kind = match method.kind {
+                    MethodKind::Method => "",
+                    MethodKind::Getter => "get ",
+                    MethodKind::Setter => "set ",
+                };
+                let called = format!("{is_static}{kind}{name}");
+                let is_seen = overloads.is_seen(&called, method.function.body.is_some());
+                let access = keyword(method.accessibility);
+                let is_abstract = word(method.is_abstract, "abstract ");
+                let optional = word(method.is_optional, "?");
+                let signature = self.signature(&method.function);
+                is_seen.then(|| format!("{access}{is_abstract}{called}{optional}{signature};"))
+            }
+            ClassMember::ClassProp(prop) => {
+                let is_static = word(prop.is_static, "static ");
+                let head = format!("{is_static}{}{}", word(prop.readonly, "readonly "), self.key(&prop.key));
+                if prop.accessibility == Some(Accessibility::Private) {
+                    return Some(format!("private {head};"));
+                }
+                let value = prop.value.as_deref().filter(|_| prop.readonly);
+                let written = self.type_or_literal(prop.type_ann.as_deref(), value);
+                let is_abstract = word(prop.is_abstract, "abstract ");
+                let optional = word(prop.is_optional, "?");
+                Some(format!("{}{is_abstract}{head}{optional}{written};", keyword(prop.accessibility)))
+            }
+            ClassMember::PrivateMethod(_) | ClassMember::PrivateProp(_) => once(HIDDEN.to_owned()),
+            ClassMember::TsIndexSignature(signature) => Some(self.of(signature.span).to_owned()),
+            ClassMember::AutoAccessor(_) | ClassMember::Empty(_) | ClassMember::StaticBlock(_) => None,
+        }
+    }
+
+    fn key(self, key: &PropName) -> &'a str {
+        self.of(key.span())
+    }
+
+    /// A constructor, with the fields that its parameters declare after it.
+    fn constructor(self, constructor: &Constructor) -> String {
+        let mut fields = String::new();
+        let mut params = Vec::new();
+        for (place, param) in constructor.params.iter().enumerate() {
+            params.push(match param {
+                ParamOrTsParamProp::Param(param) => self.parameter(place, &param.pat),
+                ParamOrTsParamProp::TsParamProp(prop) => {
+                    fields.push_str("\n  ");
+                    fields.push_str(&self.field(prop));
+                    match &prop.param {
+                        TsParamPropParam::Ident(name) => self.parameter(place, &Pat::Ident(name.clone())),
+                        TsParamPropParam::Assign(assign) => self.parameter(place, &Pat::Assign(assign.clone())),
+                    }
+                }
+            });
+        }
+        format!("{}constructor({});{fields}", keyword(constructor.accessibility), params.join(", "))
+    }
+
+    fn field(self, prop: &TsParamProp) -> String {
+        let (name, written) = match &prop.param {
+            TsParamPropParam::Ident(name) => (name.id.sym.to_string(), name.type_ann.as_deref()),
+            TsParamPropParam::Assign(assign) => match assign.left.as_ref() {
+                Pat::Ident(name) => (name.id.sym.to_string(), name.type_ann.as_deref()),
+                other => (self.of(other.span()).to_owned(), None),
+            },
+        };
+        let is_private = prop.accessibility == Some(Accessibility::Private);
+        let written = if is_private { String::new() } else { self.annotation(written) };
+        format!("{}{}{name}{written};", keyword(prop.accessibility), word(prop.readonly, "readonly "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::declarations;
+
+    fn assert_gives(text: &str, expected: &str) {
+        assert_eq!(declarations(text).expect("a module"), format!("{expected}\n\nexport {{}};\n"));
+    }
+
+    #[test]
+    fn a_function_has_its_signature_with_its_comment() {
+        assert_gives(
+            "/** Adds. */\nexport function add<T>(a: T, b: i32 = 1, ...rest: T[]): T {\n  return a;\n}\n",
+            "/** Adds. */\nexport declare function add<T>(a: T, b?: i32, ...rest: T[]): T;",
+        );
+        assert_gives(
+            "export async function f({ a }: P, [b]: Q = [], c?: R): Promise<void> {}",
+            "export declare function f(arg0: P, arg1?: Q, c?: R): Promise<void>;",
+        );
+    }
+
+    #[test]
+    fn what_a_module_keeps_goes_with_its_comment() {
+        assert_gives(
+            "type A = string;\n/** Hidden. */\nfunction help(): A {\n  return \"\";\n}\nconst x = 1;\nexport type B = A;",
+            "type A = string;\nexport type B = A;",
+        );
+    }
+
+    #[test]
+    fn only_the_overloads_of_a_function_are_seen() {
+        assert_gives(
+            "export function f(a: string): string;\nexport function f(a: i32): i32;\nexport function f(a: unknown): unknown {\n  return a;\n}",
+            "export declare function f(a: string): string;\nexport declare function f(a: i32): i32;",
+        );
+    }
+
+    #[test]
+    fn a_path_loses_its_extension() {
+        assert_gives(
+            "import type { A } from \"./a.ts\";\nexport { b, type C } from \"./b.ts\";\nexport * from \"rt:num\";\nexport { A };",
+            "import type { A } from \"./a\";\nexport { b, type C } from \"./b\";\nexport * from \"rt:num\";\nexport { A };",
+        );
+    }
+
+    #[test]
+    fn a_constant_has_its_type_or_its_literal() {
+        assert_gives(
+            "export const A: readonly i32[] = [1];\nexport const B = \"b\";\nexport let c: i32 = 0;",
+            "export declare const A: readonly i32[];\nexport declare const B = \"b\";\nexport declare let c: i32;",
+        );
+        assert_gives(
+            "export const All = class {\n  /** One. */\n  static async one<T>(v: T): Promise<T> {\n    return v;\n  }\n\n  static #two = 2;\n};",
+            "export declare const All: {\n  /** One. */\n  one<T>(v: T): Promise<T>;\n};",
+        );
+    }
+
+    #[test]
+    fn a_class_shows_what_its_callers_use() {
+        assert_gives(
+            "export abstract class A<T> extends B<T> implements C, D {\n  readonly ok = true;\n  count: i32 = 0;\n  private items: T[] = [];\n  #x = 1;\n  #y(): void {}\n  static {\n    start();\n  }\n\n  /** Makes one. */\n  constructor(readonly name: string, other: T, private readonly size: i32 = 1) {\n    super();\n  }\n\n  get length(): i32 {\n    return 0;\n  }\n\n  private get p(): i32 {\n    return 0;\n  }\n\n  private set p(v: i32) {}\n\n  protected static async load(): Promise<void> {}\n\n  abstract next(): T;\n\n  [Symbol.iterator](): Iterator<T> {\n    return this;\n  }\n}",
+            "export declare abstract class A<T> extends B<T> implements C, D {\n  readonly ok = true;\n  count: i32;\n  private items;\n  #private;\n\n  /** Makes one. */\n  constructor(name: string, other: T, size?: i32);\n  readonly name: string;\n  private readonly size;\n\n  get length(): i32;\n\n  private p;\n\n  protected static load(): Promise<void>;\n\n  abstract next(): T;\n\n  [Symbol.iterator](): Iterator<T>;\n}",
+        );
+    }
+
+    #[test]
+    fn a_text_that_does_not_parse_has_none() {
+        assert_eq!(declarations("export function ("), None);
+    }
+}

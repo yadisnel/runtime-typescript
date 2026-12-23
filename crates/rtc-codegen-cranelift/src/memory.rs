@@ -29,6 +29,8 @@ const VTABLE: u32 = 8;
 const LENGTH: u32 = 8;
 const CAPACITY: u32 = 16;
 const ELEMENTS: u32 = 24;
+/// The size of the object of an array, whose elements are apart.
+const ARRAY_SIZE: u32 = 32;
 
 /// A place in an object: the object and the address the value goes to.
 #[derive(Clone, Copy)]
@@ -196,6 +198,12 @@ impl FunctionCx<'_, '_> {
     fn alloc(&mut self, region: Region, ty: &Type, capacity: Option<Value>) -> Codegen<ir::Value> {
         let shape = match (ty, capacity) {
             (Type::Struct(shape), _) => *shape as usize,
+            (Type::Array(element), Some(held)) if region == Region::Beside => {
+                // Its fields are zero: it has no elements and no room for any.
+                let (id, size) = (self.array_type(element)?, self.int(types::I32, i64::from(ARRAY_SIZE)));
+                let held = self.pointer_in(held)?;
+                return self.runtime_value(Runtime::AllocBeside, &[id, size, held]);
+            }
             (Type::Array(element), Some(capacity)) => {
                 let id = self.array_type(element)?;
                 let (kind, size) = self.element_type(element);

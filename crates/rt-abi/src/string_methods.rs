@@ -451,19 +451,29 @@ unsafe fn push(array: NonNull<u8>, string: NonNull<u8>) {
     }
 }
 
+/// The strings of an array.
+///
+/// # Safety
+///
+/// `array` is an array of strings that stays as it is during `'a`.
+pub(crate) unsafe fn strings_of<'a>(array: NonNull<u8>) -> &'a [NonNull<u8>] {
+    // SAFETY: the caller's contract; an array without elements may have no buffer.
+    unsafe {
+        let array = array.cast::<Array>().as_ref();
+        let length = usize::try_from(array.length).unwrap_or(0);
+        let first = NonNull::new(array.elements.cast::<std::ffi::c_void>().cast::<NonNull<u8>>());
+        std::slice::from_raw_parts(first.unwrap_or(NonNull::dangling()).as_ptr(), length)
+    }
+}
+
 /// `array.join(separator)`.
 ///
 /// # Safety
 ///
 /// `array` is a live array of strings and `separator` a live string.
 pub(crate) unsafe fn join(array: NonNull<u8>, separator: NonNull<u8>, region: Region) -> Made {
-    // SAFETY: the caller's contract; an array without elements may have no buffer.
-    let (strings, separator) = unsafe {
-        let array = array.cast::<Array>().as_ref();
-        let length = usize::try_from(array.length).unwrap_or(0);
-        let first = NonNull::new(array.elements.cast::<std::ffi::c_void>().cast::<NonNull<u8>>());
-        (std::slice::from_raw_parts(first.unwrap_or(NonNull::dangling()).as_ptr(), length), bytes(separator))
-    };
+    // SAFETY: the caller's contract.
+    let (strings, separator) = unsafe { (strings_of(array), bytes(separator)) };
     if let [only] = strings {
         // SAFETY: a string of the array.
         let only = unsafe { Str::new(*only) };

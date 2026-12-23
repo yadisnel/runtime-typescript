@@ -10,10 +10,9 @@ function emit(name: string): void {
     listener(event);
   }
 }
-export default {
-  fetch(): number {
-    listen((event) => console.log(event.name));
-    emit("ready");
-    return listeners.length;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  listen((event) => console.log(event.name));
+  emit("ready");
+  return listeners.length;
+}

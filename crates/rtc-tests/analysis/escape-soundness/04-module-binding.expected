@@ -1,9 +1,8 @@
 7 instance heap
-8 object heap
 10 array heap
 11 object heap
-13 array both
+13 array arena
 14 object heap
-14 string both
+14 string arena
 14 string heap
 14 array heap

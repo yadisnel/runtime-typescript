@@ -237,7 +237,8 @@ impl Listener {
 
 /// An accepted TCP connection, served by the core that accepted it.
 pub struct TcpStream {
-    socket: ConnectedSocket,
+    /// A [`Stopper`] holds it too.
+    socket: Rc<RefCell<ConnectedSocket>>,
     input: InputStream<u8>,
     output: OutputStream<u8>,
 }
@@ -249,7 +250,7 @@ impl TcpStream {
         // the program sends next (`sendfile` included).
         let output = socket
             .output_with(OUTPUT_BUFFER, OutputStreamOptions { batch_flushes: false, ..OutputStreamOptions::default() });
-        TcpStream { socket, input, output }
+        TcpStream { socket: Rc::new(RefCell::new(socket)), input, output }
     }
 
     /// The next bytes the peer sent; empty once the peer closed its side.
@@ -258,8 +259,12 @@ impl TcpStream {
     ///
     /// The system error of the read.
     pub async fn read(&mut self) -> io::Result<Vec<u8>> {
-        let buffer = self.input.read().await.map_err(|e| io_error(&e))?;
-        Ok(buffer.as_slice().to_vec())
+        Reader(&mut self.input).read().await
+    }
+
+    /// The two directions of the connection, which may be used at the same time, and what stops them.
+    pub fn split(&mut self) -> (Reader<'_>, Writer<'_>, Stopper) {
+        (Reader(&mut self.input), Writer(&mut self.output), Stopper(Rc::clone(&self.socket)))
     }
 
     /// Writes all of `bytes` and flushes them.
@@ -268,8 +273,7 @@ impl TcpStream {
     ///
     /// The system error of the write.
     pub async fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
-        self.output.write(bytes).await.map_err(|e| io_error(&e))?;
-        self.output.flush().await.map_err(|e| io_error(&e))
+        Writer(&mut self.output).write_all(bytes).await
     }
 
     /// Whether `TCP_NODELAY` is on.
@@ -278,7 +282,7 @@ impl TcpStream {
     ///
     /// The system error of `getsockopt`.
     pub fn nodelay(&self) -> io::Result<bool> {
-        self.socket.get_nodelay().map_err(|e| io_error(&e))
+        self.socket.borrow().get_nodelay().map_err(|e| io_error(&e))
     }
 
     /// Sends `len` bytes of `file` from `offset` after the bytes already written (002 FR-015); see
@@ -286,7 +290,8 @@ impl TcpStream {
     pub(crate) async fn send_file(&mut self, file: &std::fs::File, offset: u64, len: u64) -> io::Result<u64> {
         use std::os::fd::AsRawFd as _;
         self.output.flush().await.map_err(|e| io_error(&e))?;
-        self.socket.sendfile(file.as_raw_fd(), offset, len).await.map_err(|e| io_error(&e))
+        let sending = self.socket.borrow_mut().sendfile(file.as_raw_fd(), offset, len);
+        sending.await.map_err(|e| io_error(&e))
     }
 
     /// Closes the connection: flushes and closes the output, then the input.
@@ -297,5 +302,50 @@ impl TcpStream {
     pub async fn close(&mut self) -> io::Result<()> {
         self.output.close().await.map_err(|e| io_error(&e))?;
         self.input.close().await.map_err(|e| io_error(&e))
+    }
+}
+
+/// What a connection receives.
+pub struct Reader<'a>(&'a mut InputStream<u8>);
+
+impl Reader<'_> {
+    /// The next bytes the peer sent; empty once the peer closed its side or [`Stopper::stop_reading`] did.
+    ///
+    /// # Errors
+    ///
+    /// The system error of the read.
+    pub async fn read(&mut self) -> io::Result<Vec<u8>> {
+        let buffer = self.0.read().await.map_err(|e| io_error(&e))?;
+        Ok(buffer.as_slice().to_vec())
+    }
+}
+
+/// What a connection sends.
+pub struct Writer<'a>(&'a mut OutputStream<u8>);
+
+impl Writer<'_> {
+    /// Writes all of `bytes` and flushes them.
+    ///
+    /// # Errors
+    ///
+    /// The system error of the write.
+    pub async fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.0.write(bytes).await.map_err(|e| io_error(&e))?;
+        self.0.flush().await.map_err(|e| io_error(&e))
+    }
+}
+
+/// Ends the directions of a connection from outside a read or a write that waits.
+pub struct Stopper(Rc<RefCell<ConnectedSocket>>);
+
+impl Stopper {
+    /// Reads no more: the read that waits and the ones after it give nothing or fail.
+    pub fn stop_reading(&self) {
+        self.0.borrow_mut().shutdown_input();
+    }
+
+    /// Writes no more: the write that waits and the ones after it fail.
+    pub fn stop_writing(&self) {
+        self.0.borrow_mut().shutdown_output();
     }
 }

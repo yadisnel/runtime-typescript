@@ -4,7 +4,6 @@ error[strict::class-factory]: a function that returns a class makes a type at ru
 3 |   return class {
   |   ^^^^^^^^^^^^ class returned by 'makeCounter'
   |
-  = help: declare the class at module level; use composition or generics
-  |   class Counter {
-  |     count = 0;
-  |   }
+  = help: Declare the class, and use composition or type parameters for what varies.
+
+1 error

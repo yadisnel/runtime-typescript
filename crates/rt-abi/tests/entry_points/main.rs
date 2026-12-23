@@ -15,9 +15,12 @@ mod json;
 mod numbers;
 #[cfg(not(miri))]
 mod regexes;
+mod requests;
 mod settled;
 mod strings;
 mod symbol_values;
 mod turns;
+#[cfg(not(miri))]
+mod urls;
 mod values;
 mod weak;

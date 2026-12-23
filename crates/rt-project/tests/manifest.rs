@@ -81,7 +81,8 @@ allow = ["10.0.0.0/8", "::1/128"]
 [tls]
 mode = "auto"
 [[redirects]]
-from = "/a"
+source = "/a"
+destination = "/b"
 "#;
     let manifest = manifest(text);
     assert_eq!(manifest.text("package.name"), "my-app");
@@ -130,7 +131,8 @@ fn a_value_of_another_kind_says_what_the_key_takes() {
         ("server", "port = \"80\"", "`server.port` is a number from 0 to 65535, and this is a string"),
         ("server", "port = 70000", "`server.port` is 70000; it goes from 0 to 65535"),
         ("server", "pin = 1", "`server.pin` is true or false, and this is an integer"),
-        ("server", "hostname = true", "`server.hostname` is a text, and this is a boolean"),
+        ("server", "hostname = true", "`server.hostname` is an IP address, or \"localhost\", and this is a boolean"),
+        ("server", "hostname = \"web\"", "`server.hostname` is \"web\"; it is an IP address or \"localhost\""),
         ("server", "steer = \"x\"", "`server.steer` is \"x\"; it is one of \"hash\", \"cpu\""),
         ("server", "steer = 1", "`server.steer` is one of \"hash\", \"cpu\", and this is an integer"),
         ("limits", "body = \"8 MB\"", "`limits.body` is \"8 MB\"; a size is a number with B, KiB, MiB or GiB"),
@@ -264,4 +266,61 @@ fn a_default_is_a_right_value_and_the_one_of_the_contract() {
         let plain = value.trim_matches('"');
         assert!(row.split(" | ").nth(2).is_some_and(|cell| cell.contains(plain)), "{key} = {value}: {row}");
     }
+}
+
+#[test]
+fn a_rule_that_cannot_be_followed_is_refused() {
+    let redirects = |rule: &str| only(&format!("[[redirects]]\n{rule}\n")).0;
+    let paths = [
+        ("destination = \"/b\"", "has a rule without `source`"),
+        ("source = \"/a\"", "has the source \"/a\" without `destination`"),
+        ("source = 1", "has a rule whose `source` is an integer"),
+        ("from = \"/a\"", "has a rule with the key `from`, which is none of its own"),
+        (
+            "source = \"a\"\ndestination = \"/b\"",
+            "has the source \"a\"; it is a path, which starts with / and has no query",
+        ),
+        (
+            "source = \"/:a*/b\"\ndestination = \"/b\"",
+            "has the source \"/:a*/b\"; a parameter is :name, or :name* at the end",
+        ),
+        (
+            "source = \"/x:a\"\ndestination = \"/b\"",
+            "has the source \"/x:a\"; a parameter is :name, or :name* at the end",
+        ),
+        ("source = \"/:a/:a\"\ndestination = \"/b\"", "has the source \"/:a/:a\", with the parameter :a twice"),
+        (
+            "source = \"/a\"\ndestination = \"//b\"",
+            "has the destination \"//b\"; it is a path, or a URL of http or https",
+        ),
+        (
+            "source = \"/a\"\ndestination = \"javascript:x\"",
+            "has the destination \"javascript:x\"; it is a path, or a URL of http or https",
+        ),
+        (
+            "source = \"/:a\"\ndestination = \"/:b\"",
+            "has the destination \"/:b\", whose parameter :b is not in the source",
+        ),
+    ];
+    for (rule, problem) in paths {
+        assert_eq!(redirects(rule), format!("`redirects` {problem}"));
+    }
+    let conditions = [
+        ("type = \"ip\"", "of type \"ip\"; it is one of host, header, cookie, query"),
+        ("type = \"host\"", "of type \"host\" without `value`"),
+        ("type = \"header\", name = \"x\"", "of type \"header\" with a wrong `name`"),
+    ];
+    for (condition, problem) in conditions {
+        let rule = format!("source = \"/a\"\ndestination = \"/b\"\nhas = [{{ {condition} }}]");
+        assert_eq!(redirects(&rule), format!("`redirects` has a condition {problem}"));
+    }
+}
+
+#[test]
+fn a_rewrite_and_a_base_path_are_paths_of_the_application() {
+    let rewrite = "[[rewrites]]\nsource = \"/a\"\ndestination = \"https://b.example/\"\n";
+    let problem = "`rewrites` has the destination \"https://b.example/\"; a rewrite goes to a path of the application";
+    assert_eq!(only(rewrite).0, problem);
+    let base = "`routing.base_path` is \"/app/\"; it is a path such as \"/app\"";
+    assert_eq!(only("[routing]\nbase_path = \"/app/\"\n").0, base);
 }

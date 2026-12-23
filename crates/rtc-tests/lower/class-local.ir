@@ -3,28 +3,28 @@ file "main.ts"
 shape 0 cell { value: f64 }
 shape 1 main.ts#maker.Item.@class { made: struct<0>, prefix: str }
 shape 2 main.ts#maker.@arrow.@env { Item: ptr }
-shape 3 "@object.1" { "@class.63": ptr, n: f64 }
+shape 3 "@object.1" { "@class.77": ptr, n: f64 }
 shape 4 main.ts#counters.Counter.@class { start: f64, "@static.total": f64 }
-shape 5 "@object.2" { "@class.64": ptr, id: f64 }
+shape 5 "@object.2" { "@class.78": ptr, id: f64 }
 shape 6 main.ts#inherited.Base.@class { step: f64, "@static.tag": str }
 shape 7 main.ts#inherited.Derived.@class { Base: ptr, extra: f64 }
-shape 8 "@object.3" vtable 0 { "@class.65": ptr, size: f64 }
-shape 9 "@object.4" extends 8 vtable 1 { "@class.65": ptr, size: f64, "@class.66": ptr }
+shape 8 "@object.3" vtable 0 { "@class.79": ptr, size: f64 }
+shape 9 "@object.4" extends 8 vtable 1 { "@class.79": ptr, size: f64, "@class.80": ptr }
 shape 10 cell { value: ptr, ready: i1 }
 shape 11 main.ts#hoisted.other.@env { Late: struct<10> }
-shape 12 "@object.5" { "@class.67": ptr, value: str }
+shape 12 "@object.5" { "@class.81": ptr, value: str }
 shape 13 main.ts#hoisted.@arrow.@env { Late: struct<10> }
 shape 14 main.ts#hoisted.Late.@class { other: closure<() -> str> }
 shape 15 main.ts#eachStep.Step.@class { i: f64 }
-shape 16 "@object.6" { "@class.68": ptr }
+shape 16 "@object.6" { "@class.82": ptr }
 shape 17 main.ts#sameClass.Own.@class { i: f64 }
 shape 18 main.ts#sameClass.@arrow.@env { Own: ptr }
-shape 19 "@object.7" { "@class.69": ptr, x: f64 }
+shape 19 "@object.7" { "@class.83": ptr, x: f64 }
 shape 20 main.ts#nested.Outer.@class {  }
-shape 21 "@object.8" { "@class.70": ptr, level: f64 }
+shape 21 "@object.8" { "@class.84": ptr, level: f64 }
 shape 22 main.ts#nested.Outer.down.Inner.@class { Outer: ptr, outer: f64 }
-shape 23 "@object.9" { "@class.71": ptr }
-shape 24 "@object.0" { "@class.72": ptr }
+shape 23 "@object.9" { "@class.85": ptr }
+shape 24 "@object.0" { "@class.86": ptr }
 shape 25 main.ts#InBlock.@class { hidden: str, "@static.made": f64 }
 shape 26 main.ts#@init.@arrow.@env { InBlock: ptr }
 union 0 = closure<(rawptr) -> void> | ptr
@@ -87,36 +87,36 @@ block0:
     v8 = cast.struct<5> v5 span(39:13)
     v9 = load_field v8, 1
     v10 = iconst.i32 10 span(39:10)
-    v11 = iconst.i8 0
+    v11 = iconst.i8 1
     v12 = call_runtime rt_number_to_string(v9, v10, v11)
     v13 = strconst " "
-    v14 = iconst.i8 0
+    v14 = iconst.i8 1
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     v16 = cast.struct<5> v7 span(39:25)
     v17 = load_field v16, 1
     v18 = iconst.i32 10 span(39:10)
-    v19 = iconst.i8 0
+    v19 = iconst.i8 1
     v20 = call_runtime rt_number_to_string(v17, v18, v19)
-    v21 = iconst.i8 0
+    v21 = iconst.i8 1
     v22 = call_runtime rt_string_concat(v15, v20, v21)
     v23 = strconst " "
-    v24 = iconst.i8 0
+    v24 = iconst.i8 1
     v25 = call_runtime rt_string_concat(v22, v23, v24)
     v26 = cast.struct<4> v2 span(39:38)
     v27 = load_field v26, 1
     v28 = iconst.i32 10 span(39:10)
-    v29 = iconst.i8 0
+    v29 = iconst.i8 1
     v30 = call_runtime rt_number_to_string(v27, v28, v29)
-    v31 = iconst.i8 0
+    v31 = iconst.i8 1
     v32 = call_runtime rt_string_concat(v25, v30, v31)
     v33 = strconst " "
-    v34 = iconst.i8 0
+    v34 = iconst.i8 1
     v35 = call_runtime rt_string_concat(v32, v33, v34)
     v36 = cast.struct<5> v5 span(39:55)
     v37 = call @main.ts#counters.Counter.isMine(v36, v7)
     branch v37, block2, block3 span(39:10)
 block1(v38: str):
-    v39 = iconst.i8 0
+    v39 = iconst.i8 1
     v40 = call_runtime rt_string_concat(v35, v38, v39)
     return v40 span(39:3)
 block2:
@@ -172,7 +172,7 @@ block1:
     v21 = iconst.i8 1 span(67:10)
     v22 = call_runtime rt_string_concat(v19, v20, v21)
     v23 = call @main.ts#inherited.Base.@static.of.@of.main.ts#inherited.Derived(v8) span(67:34)
-    v24 = iconst.i8 0 span(67:10)
+    v24 = iconst.i8 1 span(67:10)
     v25 = call_runtime rt_string_concat(v22, v23, v24)
     return v25 span(67:3)
 block2(v26: ptr):
@@ -338,7 +338,7 @@ block4:
     v23 = iconst.i64 0
     jump block7(v22, v23)
 block5:
-    v24 = iconst.i8 0
+    v24 = iconst.i8 1
     v25 = call_runtime rt_string_built(v27, v24)
     return v25 span(98:3)
 block6(v26: ptr):
@@ -358,7 +358,7 @@ block9:
 block10:
     jump block5
 block11(v35: str):
-    v36 = iconst.i8 0 span(96:5)
+    v36 = iconst.i8 1 span(96:5)
     v37 = call_runtime rt_string_build(v27, v35, v36) unwind block6
     jump block9 span(95:3)
 block12:
@@ -434,7 +434,7 @@ block4:
     v30 = iconst.i64 0
     jump block7(v29, v30)
 block5:
-    v31 = iconst.i8 0
+    v31 = iconst.i8 1
     v32 = call_runtime rt_string_built(v34, v31)
     return v32 span(117:3)
 block6(v33: ptr):
@@ -474,7 +474,7 @@ block16:
     v51 = strconst "n" span(114:36)
     jump block17(v51) span(114:15)
 block17(v52: str):
-    v53 = iconst.i8 0 span(114:7)
+    v53 = iconst.i8 1 span(114:7)
     v54 = call_runtime rt_string_build(v42, v52, v53) unwind block6
     jump block13 span(113:5)
 }
@@ -657,19 +657,19 @@ block0:
     v3 = load_field v2, 1 span(16:17)
     v4 = load_field v0, 1 span(16:26)
     v5 = iconst.i32 10 span(16:14)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_number_to_string(v4, v5, v6)
-    v8 = iconst.i8 0
+    v8 = iconst.i8 1
     v9 = call_runtime rt_string_concat(v3, v7, v8)
     v10 = strconst "/"
-    v11 = iconst.i8 0
+    v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
     v13 = load_field v2, 0 span(16:36)
     v14 = load_field v13, 0
     v15 = iconst.i32 10 span(16:14)
-    v16 = iconst.i8 0
+    v16 = iconst.i8 1
     v17 = call_runtime rt_number_to_string(v14, v15, v16)
-    v18 = iconst.i8 0
+    v18 = iconst.i8 1
     v19 = call_runtime rt_string_concat(v12, v17, v18)
     return v19 span(16:7)
 }
@@ -863,7 +863,7 @@ block0:
     v3 = load_field v0, 1 span(75:14)
     v4 = load_field v2, 0 span(75:27)
     v5 = call_indirect v4()
-    v6 = iconst.i8 0 span(75:14)
+    v6 = iconst.i8 1 span(75:14)
     v7 = call_runtime rt_string_concat(v3, v5, v6)
     return v7 span(75:7)
 }
@@ -886,9 +886,9 @@ block0:
     v3 = strconst "s" span(89:16)
     v4 = load_field v2, 0 span(89:20)
     v5 = iconst.i32 10 span(89:16)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_number_to_string(v4, v5, v6)
-    v8 = iconst.i8 0
+    v8 = iconst.i8 1
     v9 = call_runtime rt_string_concat(v3, v7, v8)
     return v9 span(89:9)
 }
@@ -936,7 +936,7 @@ block0:
     v11 = cast.struct<21> v10
     v12 = load_field v11, 1
     v13 = iconst.i32 10 span(130:14)
-    v14 = iconst.i8 0
+    v14 = iconst.i8 1
     v15 = call_runtime rt_number_to_string(v12, v13, v14)
     return v15 span(130:7)
 }

@@ -4,5 +4,7 @@ error[strict::any]: the type 'any' turns off type checking
 2 | function parse(text: string): any {
   |                               ^^^ 'any' is not allowed
   |
-  = help: name the concrete type, or return 'unknown' and narrow it
+  = help: Name the concrete type, or use `unknown` and narrow it before you read the value.
   |   function parse(text: string): unknown {
+
+1 error

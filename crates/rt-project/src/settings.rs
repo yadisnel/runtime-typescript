@@ -1,0 +1,79 @@
+//! What `rt.toml` sets for the program when it runs (012 `contracts/program-object.md`): a line `key=value` for each key
+//! that the project gives, with the sizes in bytes and the times in microseconds. The executable carries it.
+
+use std::fmt::Write as _;
+
+use rt_toml::tree::Value;
+
+use crate::manifest::Manifest;
+use crate::routing;
+use crate::schema::{Kind, SCHEMA, duration, host, size};
+
+/// The tables of `rt.toml` that the runtime reads.
+const TABLES: [&str; 4] = ["server.", "limits.", "gc.", "blocking."];
+
+/// The value as the runtime reads it. The manifest has checked it against the schema.
+fn text(kind: Kind, value: &Value) -> Option<String> {
+    match (kind, value) {
+        (Kind::Size, Value::String(text)) => size(text).map(|bytes| bytes.to_string()),
+        (Kind::Duration, Value::String(text)) => duration(text).map(|time| time.to_string()),
+        (Kind::Host, Value::String(text)) => host(text).map(|host| host.to_string()),
+        (_, Value::String(text)) => Some(text.clone()),
+        (_, Value::Integer(number)) => Some(number.to_string()),
+        (_, Value::Float(number)) => Some(number.to_string()),
+        (_, Value::Boolean(is_on)) => Some(is_on.to_string()),
+        _ => None,
+    }
+}
+
+/// The settings of the program of `manifest`; empty when it sets none.
+#[must_use]
+pub fn of(manifest: &Manifest) -> String {
+    let read = SCHEMA.iter().filter(|(key, _)| TABLES.iter().any(|table| key.starts_with(table)));
+    let set = read.filter_map(|(key, kind)| Some((key, text(*kind, manifest.get(key)?)?)));
+    set.fold(String::new(), |mut out, (key, value)| {
+        let _ = writeln!(out, "{key}={value}");
+        out
+    }) + &routing::settings(manifest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::of;
+    use crate::manifest::read;
+
+    fn settings(text: &str) -> String {
+        of(&read(&format!("[package]\nname = \"a\"\nversion = \"1.0.0\"\n{text}"), 0).expect("a right manifest"))
+    }
+
+    #[test]
+    fn only_what_the_project_sets_for_the_runtime_is_there() {
+        assert_eq!(settings("[build]\ncache_size = \"1GiB\""), "");
+        assert_eq!(settings("[server]\nport = 8080"), "server.port=8080\n");
+    }
+
+    #[test]
+    fn the_values_are_in_the_units_of_the_runtime() {
+        let text = "[server]\nhostname = \"localhost\"\npin = false\nstall_threshold = \"25ms\"\n\
+                    [limits]\nbody = \"2MiB\"\nheaders = 4096\n[limits.h2]\nhpack_table = \"0B\"\n\
+                    [gc]\nheap_growth = 1.5\n[blocking]\nthreads = 3";
+        let expected = "server.hostname=127.0.0.1\nserver.pin=false\nserver.stall_threshold=25000\n\
+                        limits.body=2097152\nlimits.headers=4096\nlimits.h2.hpack_table=0\ngc.heap_growth=1.5\n\
+                        blocking.threads=3\n";
+        assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn the_rules_of_the_paths_go_in_the_order_of_the_server() {
+        let text = "[routing]\nbase_path = \"/app\"\ntrailing_slash = \"never\"\n\
+                    [[rewrites]]\nsource = \"/api/:v/users\"\ndestination = \"/users?api=:v\"\n\
+                    [[redirects]]\nsource = \"/a\"\ndestination = \"/b\"\npermanent = true\n\
+                    has = [{ type = \"host\", value = \"old.example\" }, { type = \"cookie\", key = \"x\", value = \"1\" }]\n\
+                    [[redirects]]\nsource = \"/c/:p*\"\ndestination = \"https://d.example/:p*\"";
+        let expected = "routing.base_path=/app\nrouting.trailing_slash=never\n\
+                        routing.rules=permanent\u{1f}/a\u{1f}/b\u{1f}host\u{1d}old.example\u{1f}cookie\u{1d}x\u{1d}1\u{1e}\
+                        temporary\u{1f}/c/:p*\u{1f}https://d.example/:p*\u{1e}\
+                        rewrite\u{1f}/api/:v/users\u{1f}/users?api=:v\n";
+        assert_eq!(settings(text), expected);
+    }
+}

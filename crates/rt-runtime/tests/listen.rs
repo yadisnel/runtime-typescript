@@ -7,16 +7,38 @@
 
 rt_runtime::use_engine_allocator!();
 
-use std::io::{Read, Write};
+use std::future::{Future as _, poll_fn};
+use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream as StdTcpStream};
+use std::pin::pin;
 use std::process::Command;
 use std::time::Duration;
 
-use rt_runtime::{CoreId, ListenOptions, Runtime, Steer, core_id, listen};
+use rt_runtime::{Alarm, CoreId, ListenOptions, Runtime, Steer, TcpStream, core_id, listen};
 
 const CASE_VAR: &str = "RT_LISTEN_CASE";
 const PORT_VAR: &str = "RT_LISTEN_PORT";
 const CONNECTIONS: usize = 40;
+/// How long the server waits for a client that says `wait`.
+const LIMIT: Duration = Duration::from_millis(50);
+
+/// How many bytes come before an alarm rings, which stops the read that waits.
+async fn read_until_the_alarm(stream: &mut TcpStream) -> io::Result<usize> {
+    let (mut reader, _writer, stopper) = stream.split();
+    let mut alarm = Alarm::default();
+    // Only the last limit counts.
+    alarm.set(Duration::from_secs(3600));
+    alarm.set(LIMIT);
+    let mut reading = pin!(reader.read());
+    poll_fn(|context| {
+        if alarm.poll_rung(context).is_ready() {
+            stopper.stop_reading();
+        }
+        reading.as_mut().poll(context)
+    })
+    .await
+    .map(|bytes| bytes.len())
+}
 
 /// Serves connections on this core until one says `stop`: each gets `<core at accept> <core after an await>
 /// <nodelay>`.
@@ -41,6 +63,13 @@ async fn serve(address: SocketAddr) -> i32 {
         };
         if request.starts_with(b"stop") {
             return 0;
+        }
+        if request.starts_with(b"wait") {
+            // The client sends nothing more and leaves its side open.
+            let rest = read_until_the_alarm(&mut stream).await;
+            let _ = stream.write_all(format!("{rest:?}").as_bytes()).await;
+            let _ = stream.close().await;
+            continue;
         }
         // An await between accepting and answering: the connection is still served by the same core.
         let _ = rt_engine::engine::core::sleep::sleep_steady(Duration::from_millis(1)).await;
@@ -104,6 +133,10 @@ fn drive(name: &str, connections: usize) -> Vec<String> {
     }
     if name == "per_core" && cores_seen.len() != 2 {
         failures.push(format!("{name}: connections reached the cores {cores_seen:?}"));
+    }
+    match ask(port, "wait") {
+        Some(reply) if reply == "Ok(0)" => {}
+        other => failures.push(format!("{name}: a read with a limit gave {other:?}")),
     }
     // One `stop` per core, repeated until the process ends (the kernel picks the core of each connection).
     while child.try_wait().expect("wait").is_none() && std::time::Instant::now() < deadline {

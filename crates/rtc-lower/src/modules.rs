@@ -13,9 +13,9 @@ use rtc_ir::{Declaration, Initializers, Module as IrModule, Op, Suspends, Type};
 use rtc_swc::ast::{Class, Constructor, Decl, DefaultDecl, Expr, Function, Ident, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
-use rtc_types::File;
 use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
+use rtc_types::{APPLICATION, File, HANDLE};
 
 use crate::body::{Body, to};
 use crate::captures::{Captures, names};
@@ -72,6 +72,8 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();
+    let serves = program.modules.iter().any(|module| module.name == APPLICATION);
+    out.program.handler = serves.then(|| format!("{APPLICATION}#{HANDLE}"));
     out.program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
         out.program.modules.push(start(&initializers));
         Initializers::Waiting(START.to_owned())

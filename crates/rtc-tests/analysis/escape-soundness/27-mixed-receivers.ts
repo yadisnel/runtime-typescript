@@ -7,16 +7,15 @@ interface Sized {
 }
 let kept: Sized = "none";
 let first: { at: number }[] = [];
-export default {
-  fetch(request: Request): number {
-    const list: { at: number }[] = [];
-    const stack: Stack = list;
-    stack.push({ at: 1 });
-    first = [list[0]!];
-    const text = request.url + "!";
-    kept = text;
-    const lost = request.url + "?";
-    const read: Sized = lost;
-    return read.length;
-  },
-};
+// The server calls it for each request.
+export function fetch(request: Request): number {
+  const list: { at: number }[] = [];
+  const stack: Stack = list;
+  stack.push({ at: 1 });
+  first = [list[0]!];
+  const text = request.url + "!";
+  kept = text;
+  const lost = request.url + "?";
+  const read: Sized = lost;
+  return read.length;
+}

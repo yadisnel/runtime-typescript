@@ -6,7 +6,14 @@
 // visit, so the walk ends with it.
 
 import { numberText } from "./intl.ts";
-import { elementsLike, type Iterator, ListIterator, type Sized } from "./iterator.ts";
+import {
+  elementsLike,
+  type Iterator,
+  ListEntries,
+  ListKeys,
+  ListValues,
+  type Sized,
+} from "./iterator.ts";
 import {
   elementAt,
   flatInto,
@@ -124,7 +131,7 @@ export function copyWithin<T>(self: T[], target: number, start: number, end?: nu
 }
 
 export function entries<T>(self: readonly T[]): Iterator<[number, T]> {
-  return new ListIterator<T, [number, T]>(self, (value, place) => [place, value]);
+  return new ListEntries<T>(self);
 }
 
 export function every<T>(
@@ -277,7 +284,7 @@ export function join<T>(self: readonly T[], separator?: string): string {
 }
 
 export function keys<T>(self: readonly T[]): Iterator<number> {
-  return new ListIterator<T, number>(self, (_, place) => place);
+  return new ListKeys<T>(self);
 }
 
 export function lastIndexOf<T>(self: readonly T[], value: T, from?: number): number {
@@ -630,5 +637,5 @@ export function toSorted<T>(self: readonly T[], compare: (a: T, b: T) => number)
 }
 
 export function values<T>(self: readonly T[]): Iterator<T> {
-  return new ListIterator<T, T>(self, (value) => value);
+  return new ListValues<T>(self);
 }

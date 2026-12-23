@@ -10,10 +10,9 @@ function later(): Promise<Row> {
 function now(): Promise<Row> {
   return new Promise((resolve) => resolve({ n: 2 }));
 }
-export default {
-  async fetch(): Promise<number> {
-    const a = await later();
-    const b = await now();
-    return a.n + b.n;
-  },
-};
+// The server calls it for each request.
+export async function fetch(): Promise<number> {
+  const a = await later();
+  const b = await now();
+  return a.n + b.n;
+}

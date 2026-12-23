@@ -120,3 +120,110 @@ extern "C-unwind" fn rt_regex_replace(source: *mut u8, flags: *mut u8, s: *mut u
 `s` with `by` in place of its first match, or of all of them when `all` is not 0. `$1`, `$<name>`, `$&` and the others
 are those of `String.prototype.replace`. It throws `RangeError` `ERR_STRING_TOO_LONG` as every function that makes a
 string.
+
+### `rt_url_parse`
+
+```rust
+extern "C-unwind" fn rt_url_parse(s: *mut u8, base: *mut u8, has_base: u8, region: u8) -> *mut u8;
+```
+
+The text of the URL that `s` is, from the URL `base` when `has_base` is not 0. It is empty when `s` or `base` is no URL.
+`URL` and `URLSearchParams` (021) call it and the five that follow, which read a lone surrogate as U+FFFD.
+
+### `rt_url_places`
+
+```rust
+extern "C-unwind" fn rt_url_places(href: *mut u8, region: u8) -> *mut u8;
+```
+
+The two ends of each part of the URL `href` in its own text, in an array of 18 numbers: the protocol, the user, the
+password, the host with its port, the host, the port, the path, the search and the hash.
+
+### `rt_url_set`
+
+```rust
+extern "C-unwind" fn rt_url_set(href: *mut u8, part: i64, value: *mut u8, region: u8) -> *mut u8;
+```
+
+The text of the URL `href` after its part `part`, counted from 0 in the order of `rt_url_places`, takes `value` as the
+setter of `URL` does. With 9 in `part`, `value` is the whole query as `URLSearchParams` writes it.
+
+### `rt_url_origin`
+
+```rust
+extern "C-unwind" fn rt_url_origin(href: *mut u8, region: u8) -> *mut u8;
+```
+
+The origin of the URL `href`, which is `null` for the schemes without one.
+
+### `rt_form_pairs`
+
+```rust
+extern "C-unwind" fn rt_form_pairs(s: *mut u8, region: u8) -> *mut u8;
+```
+
+The names and the values of `s` in `application/x-www-form-urlencoded`, in an array of strings with each value after its
+name.
+
+### `rt_form_text`
+
+```rust
+extern "C-unwind" fn rt_form_text(list: *mut u8, region: u8) -> *mut u8;
+```
+
+The text in `application/x-www-form-urlencoded` of an array as the one of `rt_form_pairs`.
+
+### `rt_request_taken`
+
+```rust
+extern "C" fn rt_request_taken() -> i64;
+```
+
+The number of the request that the server has just given to the program (014). `std/web/serve.ts` calls it before it
+waits for anything, and gives the number to the five that follow. No number is used twice on a core: those five do
+nothing, and give an empty value, for a request that has ended.
+
+### `rt_request_part`
+
+```rust
+extern "C-unwind" fn rt_request_part(id: i64, part: i64, region: u8) -> *mut u8;
+```
+
+The method of the request `id` when `part` is 0, its URL when it is 1, and its body when it is 2, with U+FFFD for the
+bytes that are not UTF-8. The body is given once and is empty from then on.
+
+### `rt_request_headers`
+
+```rust
+extern "C-unwind" fn rt_request_headers(id: i64, region: u8) -> *mut u8;
+```
+
+The names and the values of the headers of the request `id`, in an array of strings with each value after its name. A
+value has a character for each of its bytes.
+
+### `rt_request_has_body`
+
+```rust
+extern "C" fn rt_request_has_body(id: i64) -> u8;
+```
+
+1 when the body of the request `id` has bytes that were not given yet, 0 otherwise.
+
+### `rt_request_answer`
+
+```rust
+extern "C" fn rt_request_answer(id: i64, status: i64, reason: *mut u8, headers: *mut u8, body: *mut u8);
+```
+
+Answers the request `id` with a copy of these values: `headers` is an array as the one of `rt_request_headers`, and an
+empty `reason` is the usual text of the status. Only the first answer of a request counts.
+
+### `rt_request_fail`
+
+```rust
+extern "C" fn rt_request_fail(id: i64, status: i64, detail: *mut u8, headers: *mut u8, stack: *mut u8);
+```
+
+Ends the request `id` with the error that its `fetch` threw. The server answers a problem document (RFC 9457) with
+`status`, `detail` unless it is empty, and `headers`, an array as the one of `rt_request_headers`. It writes `stack` in
+its log unless it is empty.

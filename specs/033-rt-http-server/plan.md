@@ -31,7 +31,8 @@ TypeScript API and router generation over the engine's HTTP/1.1 code and rt's HT
 ```text
 std/http/server/{mod.ts, ctx.ts, router.ts, middleware.ts, cookies.ts, cors.ts, compress.ts, security.ts, ratelimit.ts, static.ts, errors.ts, tests/}
 crates/rt-std-http/src/{h1.rs, h2/, serve.rs}
-crates/rtc-lower/src/router_gen.rs
+crates/rtc-resolve/src/route_tree.rs
+crates/rtc-types/src/application.rs
 crates/rt-http-proto/
 crates/rt-compress/
 fuzz/targets/{h1_request.rs, h2_frames.rs, hpack.rs, cookies.rs, router_paths.rs}

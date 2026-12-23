@@ -35,6 +35,9 @@ fn the_executable_and_its_descriptions_are_in_dist() {
     assert_eq!(ran.code, 0, "{}", ran.err);
     assert!(ran.err.contains("built `dist/app` for linux-arm64: "), "{}", ran.err);
     assert!(ran.err.contains("3 of 3 objects compiled, 0 % from the cache"), "{}", ran.err);
+    let stages = ran.err.lines().filter_map(|line| line.split_once(" ms  ")).map(|(_, stage)| stage);
+    let stages: Vec<&str> = stages.filter(|stage| !stage.starts_with(' ')).collect();
+    assert_eq!(stages, ["analysis", "lowering", "code", "link"]);
     let executable = std::fs::read(project.0.join("dist/app")).expect("the executable");
     assert!(ElfFile::parse(&executable).is_ok());
     let manifest = std::fs::read_to_string(project.0.join("dist/build.json")).expect("the manifest");
@@ -151,6 +154,19 @@ fn explain_prints_the_decisions_of_a_place() {
     assert_eq!(project.rt("build --explain src/main.ts:2"), ran);
     assert_eq!(project.rt("build --explain src/main.ts:1"), Ran::new(0, "", ""));
     assert_eq!(project.rt("build --explain src/none.ts").code, 2);
+}
+
+#[test]
+fn what_a_request_makes_is_in_its_arena() {
+    let bodies =
+        ["fetch: () => new Response(`${[1].length}`)", "async fetch() { return new Response(`${[1].length}`); }"];
+    for body in bodies {
+        let project = Project::app(&[("src/main.ts", &format!("export default {{ {body} }};\n"))]);
+        install_module(&project, "web");
+        let ran = project.rt("build --explain src/main.ts:1");
+        let array = ran.out.lines().find(|line| line.contains(": array ")).unwrap_or_default();
+        assert!(array.contains(" in the arena: "), "{body}: {}{}", ran.out, ran.err);
+    }
 }
 
 #[test]

@@ -1,0 +1,75 @@
+//! The folder `.rt/types/` of a project (003 `contracts/project-config.md`): the declarations of the modules `rt:*` and
+//! `rtx:*` of the toolchain, which the `paths` of its `tsconfig.json` name.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
+use crate::declarations::declarations;
+
+/// The folder, in a project.
+pub const TYPES: &str = ".rt/types";
+/// The folder of the experimental modules, in the library and in [`TYPES`].
+const EXPERIMENTAL: &str = "rtx";
+/// The folder of the others in [`TYPES`].
+const STABLE: &str = "rt";
+/// The file that a module is.
+const MODULE: &str = "mod.ts";
+
+/// The files of a folder and of the ones in it.
+fn files(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.is_dir() { found.extend(files(&path)?) } else { found.push(path) }
+    }
+    Ok(found)
+}
+
+/// Adds to `found` the declarations of each module of `library`, by their path in `out`.
+fn read(library: &Path, out: &Path, found: &mut BTreeMap<PathBuf, String>) -> io::Result<()> {
+    let folders: Vec<PathBuf> = fs::read_dir(library)?.map(|entry| Ok(entry?.path())).collect::<io::Result<_>>()?;
+    for folder in folders.into_iter().filter(|folder| folder.join(MODULE).is_file()) {
+        let Some(name) = folder.file_name().and_then(|name| name.to_str()) else { continue };
+        found.insert(out.join(format!("{name}.d.ts")), format!("export * from \"./{name}/mod\";\n"));
+        for file in files(&folder)? {
+            let Ok(place) = file.strip_prefix(&folder) else { continue };
+            if file.extension().is_some_and(|extension| extension == "ts")
+                && let Some(text) = declarations(&fs::read_to_string(&file)?)
+            {
+                found.insert(out.join(name).join(place.with_extension("d.ts")), text);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Writes in `project` the declarations of `library`, the `std/` of a toolchain: only those that are not there, and
+/// without the ones of another toolchain. The program that calls it has a deep stack ([`crate::pool::deep`]).
+///
+/// # Errors
+///
+/// A file that cannot be read or written.
+pub fn write(project: &Path, library: &Path) -> io::Result<()> {
+    let folder = project.join(TYPES);
+    let mut wanted = BTreeMap::new();
+    for (modules, name) in [(library.to_path_buf(), STABLE), (library.join(EXPERIMENTAL), EXPERIMENTAL)] {
+        let out = folder.join(name);
+        if modules.is_dir() {
+            read(&modules, &out, &mut wanted)?;
+        }
+        if out.is_dir() {
+            for old in files(&out)?.iter().filter(|file| !wanted.contains_key(*file)) {
+                fs::remove_file(old)?;
+            }
+        }
+    }
+    for (path, text) in wanted {
+        if fs::read(&path).is_ok_and(|given| given == text.as_bytes()) {
+            continue;
+        }
+        path.parent().map_or(Ok(()), fs::create_dir_all)?;
+        fs::write(&path, text)?;
+    }
+    Ok(())
+}

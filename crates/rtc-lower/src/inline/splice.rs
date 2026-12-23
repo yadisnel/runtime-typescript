@@ -188,7 +188,7 @@ pub(crate) fn tidy(function: &mut Function) {
             edge.block = BlockId(numbers[&edge.block.0]);
         }
     }
-    crate::ssa::remove_unused_units(&mut function.blocks);
+    crate::ssa::remove_unused_constants(&mut function.blocks);
     let count = values_of(function) as usize;
     let held = function.locals.iter().map(|local| local.value.0 as usize + 1).max().unwrap_or_default();
     renumber(&mut function.params, &mut function.locals, &mut function.blocks, count.max(held));

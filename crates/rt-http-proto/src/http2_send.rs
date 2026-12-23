@@ -1,6 +1,7 @@
 //! The answers of a connection of HTTP/2: their fields, and their data as the windows of the client
 //! allow (RFC 9113, section 5.2).
 
+use super::priority::PRIORITY;
 use super::{Connection, code, flag, frame, kind};
 use crate::fields::{Answer, CONTENT_LENGTH};
 use crate::hpack::Field;
@@ -42,6 +43,9 @@ impl Connection {
         let s = open.ok_or(SendError::Closed)?;
         let answer = Answer::new(status, headers, s.head, body);
         s.answered = true;
+        for (_, value) in headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case(PRIORITY)) {
+            s.priority = s.priority.with(value);
+        }
         s.bodyless = !answer.has_body;
         // Without the body of a `HEAD` or a 204, a whole answer ends with its fields.
         let end = body == Some(0) || (s.bodyless && body.is_some());
@@ -137,38 +141,47 @@ impl Connection {
         self.close(stream, !whole);
     }
 
-    /// Writes the data the windows allow.
+    /// Writes the data that the windows allow, the most urgent first (RFC 9218, section 10).
     pub(super) fn flush(&mut self) {
-        let ids: Vec<u32> = self.streams.keys().copied().collect();
-        for id in ids {
-            let max = i64::from(self.peer_frame_size);
-            let mut done = false;
-            if let Some(s) = self.streams.get_mut(&id) {
-                while !s.pending.is_empty() {
-                    let n = max.min(s.send_window).min(self.send_window);
-                    if n <= 0 {
-                        break;
-                    }
-                    // A frame is at most 2^24 bytes, so the count fits both types.
-                    let pending = i64::try_from(s.pending.len()).unwrap_or(i64::MAX);
-                    let n = n.min(pending);
-                    let chunk: Vec<u8> =
-                        s.pending.drain(..usize::try_from(n).unwrap_or(0)).collect();
-                    s.send_window -= n;
-                    self.send_window -= n;
-                    let last = s.pending.is_empty() && s.end_after;
-                    let f = if last { flag::END_STREAM } else { 0 };
-                    frame(&mut self.out, kind::DATA, f, id, &chunk);
-                    done = last;
-                }
-                if s.pending.is_empty() && s.end_after && !done && !s.local_done {
-                    frame(&mut self.out, kind::DATA, flag::END_STREAM, id, &[]);
-                    done = true;
-                }
+        for (whole, mut shared) in self.turns() {
+            for id in whole {
+                while self.send_frame(id) {}
             }
-            if done {
-                self.finish(id);
+            while let Some(id) = shared.pop_front() {
+                if self.send_frame(id) {
+                    self.last_turn = id;
+                    shared.push_back(id);
+                }
             }
         }
+    }
+
+    /// Writes one frame of the data of `id`; whether more of it may go.
+    fn send_frame(&mut self, id: u32) -> bool {
+        let (now, max) = (self.now_ms(), i64::from(self.peer_frame_size));
+        let Some(s) = self.streams.get_mut(&id) else {
+            return false;
+        };
+        // A frame is at most 2^24 bytes, so the count fits both types.
+        let waiting = i64::try_from(s.pending.len()).unwrap_or(i64::MAX);
+        let size = max.min(s.send_window).min(self.send_window).min(waiting).max(0);
+        if size == 0 && waiting > 0 {
+            s.stalled_since_ms.get_or_insert(now);
+            return false;
+        }
+        if waiting == 0 && !s.end_after {
+            return false;
+        }
+        let chunk: Vec<u8> = s.pending.drain(..usize::try_from(size).unwrap_or(0)).collect();
+        s.send_window -= size;
+        self.send_window -= size;
+        s.stalled_since_ms = None;
+        let (is_empty, is_last) = (s.pending.is_empty(), s.pending.is_empty() && s.end_after);
+        frame(&mut self.out, kind::DATA, if is_last { flag::END_STREAM } else { 0 }, id, &chunk);
+        self.budget.sent_data();
+        if is_last {
+            self.finish(id);
+        }
+        !is_empty
     }
 }

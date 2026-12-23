@@ -55,7 +55,7 @@ Each implementation task makes the selected test262 tests of its members pass; t
 ## Phase 4: story 2, speed (P1)
 
 - [x] T040 [US2] callback inlining and `map`/`filter` fusion tests on generated code; then the wiring with 008 (FR-003, FR-012)
-- [ ] T041 [US2] benchmarks of chains against loops and of `JSON.stringify` against Node 24 (SC-003, SC-004)
+- [ ] T041 [US2] `bench/micro/chains` and `bench/micro/json`: benchmarks of chains against loops and of `JSON.stringify` against Node 24 (SC-003, SC-004)
 - [x] T042 `std/lang/native.ts` declarations and the rule that every Rust member goes through it or 010 (FR-017)
 
 ## Fuzzing (D-054)

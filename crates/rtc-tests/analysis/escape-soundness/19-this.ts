@@ -21,13 +21,12 @@ class Clock {
     }, 5);
   }
 }
-export default {
-  fetch(): number {
-    const node = new Node1();
-    node.enter();
-    const service = new Service();
-    const clock = new Clock();
-    clock.start();
-    return node.id + service.name.length + clock.at;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  const node = new Node1();
+  node.enter();
+  const service = new Service();
+  const clock = new Clock();
+  clock.start();
+  return node.id + service.name.length + clock.at;
+}

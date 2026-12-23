@@ -12,7 +12,7 @@ use rt_abi::layouts::{
     Closure, Field, Layout, Nullable, ObjectLayout, Optional, Union, Vtable, is_object, nullable_pointer, undefined,
 };
 use rt_abi::object::kind;
-use rt_abi::promise::{Continuation, Promise, PromiseState, VALUE_OFFSET};
+use rt_abi::promise::{Continuation, Promise, PromiseState, VALUE_OFFSET, Waiting};
 
 fn size(size: u32, align: u32) -> Layout {
     Layout { size, align }
@@ -240,7 +240,11 @@ fn promises_store_their_value_unboxed() {
     let at = [offset_of!(Continuation, resume), offset_of!(Continuation, state), offset_of!(Continuation, previous)];
     let of_arena =
         [offset_of!(Continuation, arena), offset_of!(Continuation, arena_state), offset_of!(Continuation, owner)];
-    assert_eq!((at, of_arena, size_of::<Continuation>()), ([8, 16, 24], [32, 40, 48], 56));
+    assert_eq!(
+        (offset_of!(Continuation, place), offset_of!(Waiting, point), offset_of!(Waiting, promise)),
+        (56, 8, 16)
+    );
+    assert_eq!((at, of_arena, size_of::<Continuation>()), ([8, 16, 24], [32, 40, 48], 64));
 }
 
 #[test]

@@ -1,0 +1,32 @@
+[package]
+name = "rt-std-http"
+description = "The native part of rt:http (033): the server that gives each request to the fetch of a program (014)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[dependencies]
+rt-abi = { path = "../rt-abi" }
+rt-http-proto = { path = "../rt-http-proto" }
+rt-json-core = { path = "../rt-json-core" }
+rt-std-web = { path = "../rt-std-web" }
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rt-engine = { path = "../rt-engine" }
+rt-gc = { path = "../rt-gc" }
+rt-runtime = { path = "../rt-runtime" }
+
+# It starts its own engine (`harness = false`).
+[[test]]
+name = "fetch_bridge"
+path = "tests/entry/fetch_bridge.rs"
+harness = false

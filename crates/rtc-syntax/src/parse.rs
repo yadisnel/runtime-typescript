@@ -141,7 +141,9 @@ fn parse_text(text: &str, kind: FileKind) -> Pass {
     let input = StringInput::new(text, BytePos(FIRST), BytePos(FIRST + length));
     let mut parser = Parser::new_from(Lexer::new(syntax, ES_VERSION, input, Some(&comments)));
     let result = parser.parse_module_then_comments().map_err(|e| from_error(&e));
-    let recovered = parser.take_errors().iter().map(from_error).collect();
+    // `strict::with` says it with its alternative.
+    let is_ours = |error: &&Error| !matches!(error.kind(), SyntaxError::TS2410 | SyntaxError::WithInStrict);
+    let recovered = parser.take_errors().iter().filter(is_ours).map(from_error).collect();
     let too_deep = parser.too_deep().map(|span| diagnostic(codes::TOO_DEEP, SyntaxError::TooDeep.msg().into(), span));
     drop(parser);
     Pass { result, recovered, too_deep, comments: collect_comments(comments) }
@@ -245,5 +247,12 @@ mod tests {
         assert!(parsed.diagnostics[0].message.contains("larger than 4 bytes"));
         assert!(parse_limited(b"const a = 1;", FileKind::Ts, 12).diagnostics.is_empty());
         assert_eq!(MAX_SOURCE, 4_294_967_293);
+    }
+
+    #[test]
+    fn the_with_statement_is_for_the_rules_of_the_language() {
+        let parsed = parse_limited(b"with (Math) {}", FileKind::Ts, MAX_SOURCE);
+        assert!(parsed.program.is_some());
+        assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
     }
 }

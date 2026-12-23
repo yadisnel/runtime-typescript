@@ -4,5 +4,7 @@ error[strict::for-in]: 'for…in' walks the keys of an object at run time
 3 | for (const key in totals) {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^ 'for…in' loop
   |
-  = help: loop with 'for…of' over 'Object.keys' of the object, or over a map
+  = help: Use `for…of` over `Object.keys(value)`, or over a map.
   |   for (const key of Object.keys(totals)) {
+
+1 error

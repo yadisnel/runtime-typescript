@@ -38,6 +38,7 @@ The symbol of a function and its name in DWARF come from its name in the IR (`rt
 | `src/a.ts#User.@get.name`, `src/a.ts#User.@set.name` | `src/a.ts::User.get name`, `src/a.ts::User.set name` | `get User.name`, `set User.name` |
 | `src/a.ts#User.@constructor` | `src/a.ts::User.constructor` | `new User` |
 | `src/a.ts#@init` | `src/a.ts::{init}` | `<module>` |
+| `src/a.ts#load.@resume`, the code of an `async` function that waits | `src/a.ts::load.{resume}` | `load`; the function `src/a.ts#load`, which only starts it, is left out |
 | `src/a.ts#load.@value` and other names with `@` | `src/a.ts::load.{value}` | left out: the compiler added it |
 
 The stack does not show type arguments.

@@ -4,5 +4,6 @@ error[strict::label]: 'continue' names a label that is not on a loop
 5 |       continue check;
   |       ^^^^^^^^^^^^^^^ 'check' labels a block
   |
-  = help: restructure the loop: 'continue' the loop itself
-  |   continue;
+  = help: Put the label on the loop, or write the condition with `if`.
+
+1 error

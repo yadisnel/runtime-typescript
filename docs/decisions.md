@@ -933,8 +933,11 @@ The decision that makes an experimental module stable (040 FR-014) has this form
 - Context: SC-002 of 009 gives an awaiting request under 2 KiB beyond its connection buffers. Every arena started with a
   block of 64 KiB, and an awaiting request keeps its arena, so each one kept at least one page of 4 KiB resident and
   64 KiB reserved from the memory of the core, which is 3 GiB for 50,000 requests.
-- Decision: the first block of an arena has 1 KiB, the second 4 KiB, the third 16 KiB, and the others the size of
-  `gc.arena_block`. The pool has a free list for each size. A 1 MiB chunk is cut in blocks of one size.
-- An arena that grows past 21 KiB takes three blocks more than before. A core that has used the four sizes reserves up to
-  3 MiB more, of which only the pages in use are resident.
+- Decision: the first block of an arena has 1,040 bytes, the second 512, the third 2 KiB, the fourth 8 KiB, and the others
+  the size of `gc.arena_block`. The first 16 bytes of a block are the link to the block before it and its bytes in use,
+  so an arena needs no list apart. The pool has a free list for each size. A 1 MiB chunk is cut in blocks of one size.
+- The request of `awaiting.rs` has 1,296 bytes in its arena when it waits. With a second block of 4 KiB it cost 5,761
+  bytes; with one of 512 bytes it costs under 2 KiB.
+- An arena that grows past 12 KiB takes four blocks more than with blocks of 64 KiB only. A core that has used the five
+  sizes reserves up to 4 MiB more, of which only the pages in use are resident.
 - Affects: 009, 011

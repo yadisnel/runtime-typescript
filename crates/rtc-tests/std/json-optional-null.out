@@ -1,0 +1,4 @@
+{} {"id":1} {} undefined
+{"text":null} {"text":null,"id":1} {} null text=null
+{"text":"t","next":null,"list":null} {"text":"t","next":null,"list":null,"id":1} {"next":null,"list":null} t text="t" next=null list=null
+{"next":{"text":null,"next":{"list":[1]}}} {"next":{"text":null,"next":{"list":[1]}},"id":1} {"next":{"text":null,"next":{"list":[1]}}} undefined next={"text":null,"next":{"list":[1]}}

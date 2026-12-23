@@ -1,0 +1,25 @@
+accept: a | content-type: text/plain
+text/plain
+none
+a, b
+[]
+accept: c | content-type: text/plain | x-one:  | zed: z
+true false
+accept,content-type,x-one
+c,text/plain,
+accept=c true
+content-type=text/plain true
+x-one= true
+Headers Iterator
+a=1 + c=3; Path=/
+a=1, c=3; Path=/
+a: 0 | b: 2 | set-cookie: a=1 | set-cookie: c=3; Path=/
+a: 0 | b: 2 | set-cookie: only
+2
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+nothing
+!#$%&'*+-.^_`|~09azaz: ÿ

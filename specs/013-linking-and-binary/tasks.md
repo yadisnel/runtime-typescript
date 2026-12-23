@@ -23,7 +23,7 @@
 ## Phase 4: speed and reproducibility
 
 - [ ] T010 `docs/tracking.md`: link skipping and full relink from cached objects in development builds, with its benchmark (FR-009, SC-004)
-- [ ] T011 `crates/rtc-link/tests/`: reproducibility test in two containers with different paths (FR-010, SC-003)
+- [ ] T011 `e2e/tests/static_binary.rs`: the same project built by two toolchains in different folders, each with its cache, gives the same bytes (FR-010, SC-003)
 - [ ] T012 size of the `fullstack` release executable recorded (SC-002)
 - [ ] T013 coverage of `rtc-link` at 95 % (SC-001)
 

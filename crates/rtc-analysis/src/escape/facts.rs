@@ -1,15 +1,16 @@
 //! What the escape analysis asks of the whole program before it reads a function: what each function captures, which
 //! members are methods, accessors or values stored in objects, and which classes have instances.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_swc::ast::{Prop, PropOrSpread};
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
 
-use crate::compat::{admits, may_be_library};
-use crate::model::{FunctionId, FunctionKind, Model, key_name};
+use crate::compat::{admits, is_nominal, may_be_library};
+use crate::model::{ClassId, FunctionId, FunctionKind, Model, key_name};
 use crate::reach::Reach;
+use crate::served::{self, Served};
 use crate::uses::Uses;
 
 /// The facts.
@@ -19,12 +20,16 @@ pub struct Facts {
     /// The arrows that use the `this` of the function around them.
     captures_this: Vec<bool>,
     captured: BTreeSet<SymbolId>,
-    /// The names object literals and class fields store values under.
+    /// The names object literals store values under.
     stored: BTreeSet<String>,
+    /// The classes that store values under each name of a field.
+    fields: BTreeMap<String, BTreeSet<ClassId>>,
     accessors: BTreeSet<String>,
     /// The names of the accessors of object literals, which hold them as functions.
     held_accessors: BTreeSet<String>,
     instantiated: BTreeSet<usize>,
+    /// The `fetch` that only the server calls.
+    pub served: Option<Served>,
     /// The native functions declared not to keep their arguments.
     pub nocapture: BTreeSet<String>,
 }
@@ -37,6 +42,7 @@ impl Facts {
             captures: vec![BTreeSet::new(); model.functions.len()],
             captures_this: arrows_with_this(model),
             instantiated: reach.instantiated.clone(),
+            served: served::find(model),
             nocapture,
             ..Facts::default()
         };
@@ -46,8 +52,10 @@ impl Facts {
         for uses in model.uses.iter().chain(model.binding_uses.values()) {
             facts.literals(model, uses);
         }
-        for class in model.classes.iter().flatten() {
-            facts.stored.extend(crate::shapes::field_names(model, class));
+        for (id, class) in model.classes.iter().enumerate().filter_map(|(id, c)| Some((id, c.as_ref()?))) {
+            for name in crate::shapes::field_names(model, class) {
+                facts.fields.entry(name).or_default().insert(id);
+            }
             let accessors = class.methods.iter().filter(|m| m.kind != FunctionKind::Method);
             facts.accessors.extend(accessors.map(|m| m.name.clone()));
         }
@@ -132,15 +140,42 @@ impl Facts {
     /// Whether an object may hold a value under `name`.
     #[must_use]
     pub fn is_stored(&self, name: &str) -> bool {
-        self.stored.contains(name)
+        self.stored.contains(name) || self.fields.contains_key(name)
     }
 
-    /// Whether `JSON.stringify` may run code of the program: a `toJSON` or a getter of an object literal.
+    /// Whether an object that a value of type `ty` may be holds a value under `name`: a literal, or an instance of a
+    /// class with that field.
     #[must_use]
-    pub fn runs_in_json(&self, model: &Model<'_>) -> bool {
-        let name = "toJSON";
-        let is_method = !self.methods(model, None, name, FunctionKind::Method).is_empty();
-        is_method || self.is_stored(name) || !self.held_accessors.is_empty()
+    pub fn is_stored_in(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
+        // No literal has the private member of a class.
+        let is_instance = ty.is_some_and(|ty| is_nominal(&model.program.types, ty));
+        let in_literal = !is_instance && self.stored.contains(name);
+        let Some(classes) = self.fields.get(name) else { return in_literal };
+        in_literal || self.instances(model, ty).any(|c| model.ancestry(c).iter().any(|c| classes.contains(c)))
+    }
+
+    /// Whether the member `name` of a value of type `ty` is a method of classes without instances: nothing calls it.
+    #[must_use]
+    pub fn has_no_receiver(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
+        let types = &model.program.types;
+        let Some(ty) = ty.filter(|ty| is_nominal(types, *ty)) else { return false };
+        let admitted = admits(types, ty);
+        let is_of = |class: ClassId| {
+            admitted.object(types, &types.declared_properties(model.program.classes[class].instance))
+                && model.method(class, name, FunctionKind::Method, false).is_some()
+        };
+        self.instances(model, Some(ty)).next().is_none()
+            && (0..model.classes.len()).any(|class| model.classes[class].is_some() && is_of(class))
+    }
+
+    /// The classes whose instances a value of type `ty` may be.
+    fn instances<'a>(&'a self, model: &'a Model<'_>, ty: Option<TypeId>) -> impl Iterator<Item = ClassId> + 'a {
+        let types = &model.program.types;
+        let admitted = ty.map(|ty| admits(types, ty));
+        self.instantiated.iter().copied().filter(move |class| {
+            let instance = types.declared_properties(model.program.classes[*class].instance);
+            admitted.as_ref().is_none_or(|a| a.object(types, &instance))
+        })
     }
 
     /// The getters of the classes that have objects.
@@ -164,6 +199,12 @@ impl Facts {
         self.held_accessors.contains(name)
     }
 
+    /// Whether `name` is an accessor of an object literal that a value of type `ty` may be.
+    #[must_use]
+    pub fn is_held_accessor_in(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
+        self.is_held_accessor(name) && !ty.is_some_and(|ty| is_nominal(&model.program.types, ty))
+    }
+
     /// Whether some object literal has an accessor.
     #[must_use]
     pub fn has_held_accessors(&self) -> bool {
@@ -179,27 +220,21 @@ impl Facts {
         name: &str,
         kind: FunctionKind,
     ) -> Vec<FunctionId> {
-        let types = &model.program.types;
-        let admitted = receiver.map(|ty| admits(types, ty));
-        let mut out = BTreeSet::new();
-        for class in &self.instantiated {
-            let Some(function) = model.method(*class, name, kind, false).and_then(|m| m.function) else { continue };
-            let instance = types.declared_properties(model.program.classes[*class].instance);
-            if admitted.as_ref().is_none_or(|a| a.object(types, &instance)) {
-                out.insert(function);
-            }
+        let method = |class| model.method(class, name, kind, false).and_then(|m| m.function);
+        // Few classes have the method, and what a type admits takes longer to know.
+        if !self.instantiated.iter().any(|class| method(*class).is_some()) {
+            return Vec::new();
         }
-        out.into_iter().collect()
+        self.instances(model, receiver).filter_map(method).collect::<BTreeSet<_>>().into_iter().collect()
     }
 
     /// Every method and accessor of the classes whose instances a value of type `ty` may be; none without a type.
     #[must_use]
     pub fn all_methods(&self, model: &Model<'_>, ty: Option<TypeId>) -> Vec<FunctionId> {
-        let types = &model.program.types;
-        let Some(admitted) = ty.map(|ty| admits(types, ty)) else { return Vec::new() };
-        let of =
-            |class: &usize| admitted.object(types, &types.declared_properties(model.program.classes[*class].instance));
-        let classes = self.instantiated.iter().filter(|c| of(c)).flat_map(|c| model.ancestry(*c));
+        if ty.is_none() {
+            return Vec::new();
+        }
+        let classes = self.instances(model, ty).flat_map(|c| model.ancestry(c));
         let infos = classes.filter_map(|c| model.classes[c].as_ref());
         infos.flat_map(|info| &info.methods).filter(|m| !m.is_static).filter_map(|m| m.function).collect()
     }
@@ -235,31 +270,39 @@ pub fn may_be_text(model: &Model<'_>, ty: Option<TypeId>) -> bool {
     ty.is_none_or(|ty| !types.members(ty).iter().all(is_other))
 }
 
+/// Whether no value of type `ty` holds another one: a text or a number.
+#[must_use]
+pub fn holds_nothing(model: &Model<'_>, ty: Option<TypeId>) -> bool {
+    let types = &model.program.types;
+    ty.is_some_and(|ty| types.members(ty).iter().all(|m| is_bare(types.get(*m))))
+}
+
+fn is_bare(ty: &Type) -> bool {
+    matches!(
+        ty,
+        Type::String
+            | Type::Template { .. }
+            | Type::StringLiteral(_)
+            | Type::Number
+            | Type::Native(_)
+            | Type::NumberLiteral(_)
+            | Type::Boolean
+            | Type::BooleanLiteral(_)
+            | Type::BigInt
+            | Type::Symbol
+            | Type::Undefined
+            | Type::Null
+            | Type::EnumMember { .. }
+    )
+}
+
 /// Whether every value of type `ty` is one of the language core that is not an object of the program: a string, an
 /// array, a number.
 #[must_use]
 pub fn is_core_value(model: &Model<'_>, ty: Option<TypeId>) -> bool {
     let types = &model.program.types;
     ty.is_some_and(|ty| {
-        types.members(ty).iter().all(|m| {
-            matches!(
-                types.get(*m),
-                Type::Array { .. }
-                    | Type::Tuple { .. }
-                    | Type::String
-                    | Type::Template { .. }
-                    | Type::StringLiteral(_)
-                    | Type::Number
-                    | Type::Native(_)
-                    | Type::NumberLiteral(_)
-                    | Type::Boolean
-                    | Type::BooleanLiteral(_)
-                    | Type::BigInt
-                    | Type::Symbol
-                    | Type::Undefined
-                    | Type::Null
-                    | Type::EnumMember { .. }
-            )
-        })
+        let is_core = |ty: &Type| is_bare(ty) || matches!(ty, Type::Array { .. } | Type::Tuple { .. });
+        types.members(ty).iter().all(|m| is_core(types.get(*m)))
     })
 }

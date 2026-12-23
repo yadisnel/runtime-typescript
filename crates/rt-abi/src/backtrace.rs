@@ -31,6 +31,7 @@ fn frames(addresses: &[usize], limit: usize, full: bool) -> String {
         if left == 0 {
             break;
         }
+        let (address, waits) = trace::place(*address);
         // The address is the one after the call.
         let places = locate(address.wrapping_sub(1));
         let is_native = places.is_none();
@@ -50,7 +51,8 @@ fn frames(addresses: &[usize], limit: usize, full: bool) -> String {
             let Location { function, hidden, file, line, column } = place;
             let shown = !hidden && file != ERROR_CLASSES;
             if full || shown && (first || !place.is_standard()) {
-                let _ = write!(out, "\n    at {function} ({file}:{line}:{column})");
+                let waits = if waits { "async " } else { "" };
+                let _ = write!(out, "\n    at {waits}{function} ({file}:{line}:{column})");
             }
             first &= !shown;
         }

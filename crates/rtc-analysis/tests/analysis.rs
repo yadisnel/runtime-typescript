@@ -92,43 +92,43 @@ class Circle extends Shape { constructor(readonly r: number) { super(); } area()
 class Square extends Shape { area(): number { return 2; } }
 const shapes: Shape[] = [new Circle(1), new Square()];
 async function log(text: string): Promise<void> { console.log(text); }
-export default {
-  fetch(): number {
-    const own = new Circle(2);
-    const sums = shapes.map((s) => s.area() + own.area());
-    void log(`${sums.length}`);
-    return sums.length;
-  },
-};
+// The server calls it.
+export function fetch(): number {
+  const own = new Circle(2);
+  const sums = shapes.map((s) => s.area() + own.area());
+  void log(`${sums.length}`);
+  return sums.length;
+}
 ";
 
 #[test]
 fn a_line_is_explained_with_the_decision_and_the_reason_of_each_allocation_and_call() {
     let program = program(&[("main.ts", EXPLAINED)]);
-    let analysis = analyze(&program, &Options::default(), &Here);
+    let options = Options { handlers: vec![(0, "fetch".to_owned())], ..Options::default() };
+    let analysis = analyze(&program, &options, &Here);
     let at = |line| explain(&analysis, 0, "src/main.ts", EXPLAINED, Some(line));
     assert_eq!(
         at(8),
         concat!(
-            "src/main.ts:8:17: call direct to the constructor of Circle: a static member, a constructor and super have one target; inlined: the function is small\n",
-            "src/main.ts:8:17: instance in the arena: an object of its function holds it\n",
+            "src/main.ts:8:15: call direct to the constructor of Circle: a static member, a constructor and super have one target; inlined: the function is small\n",
+            "src/main.ts:8:15: instance in the arena: an object of its function holds it\n",
         )
     );
     assert_eq!(
         at(9),
         concat!(
-            "src/main.ts:9:18: call direct to map: it is called by name; inlined: nothing else calls it\n",
-            "src/main.ts:9:29: closure on the stack: nothing outside its function holds it\n",
-            "src/main.ts:9:29: closure; inlined: a function of the library calls it for each element\n",
-            "src/main.ts:9:36: call virtual through slot 0 to Circle.area, Square.area: the classes of the type implement it differently\n",
-            "src/main.ts:9:47: call direct to Circle.area: the object is made by a new of its class; inlined: the function is small\n",
+            "src/main.ts:9:16: call direct to map: it is called by name; inlined: nothing else calls it\n",
+            "src/main.ts:9:27: closure on the stack: nothing outside its function holds it\n",
+            "src/main.ts:9:27: closure; inlined: a function of the library calls it for each element\n",
+            "src/main.ts:9:34: call virtual through slot 0 to Circle.area, Square.area: the classes of the type implement it differently\n",
+            "src/main.ts:9:45: call direct to Circle.area: the object is made by a new of its class; inlined: the function is small\n",
         )
     );
     assert_eq!(
         at(10),
         concat!(
-            "src/main.ts:10:10: call direct to log: it is called by name; not inlined: it suspends\n",
-            "src/main.ts:10:14: string on the heap: nothing waits for the promise that holds it\n",
+            "src/main.ts:10:8: call direct to log: it is called by name; not inlined: it suspends\n",
+            "src/main.ts:10:12: string on the heap: nothing waits for the promise that holds it\n",
         )
     );
     assert_eq!(at(11), "");

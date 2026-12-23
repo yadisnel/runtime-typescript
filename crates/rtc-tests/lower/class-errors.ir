@@ -399,37 +399,37 @@ fn @main.ts#run() -> str span(main.ts:23:8) {
     local same v104
     local e v117
 block0:
-    v0 = alloc_heap struct<2> span(24:17)
+    v0 = alloc_arena struct<2> span(24:17)
     v1 = undefined
     v2 = make_union 0, 1, v1
-    store_field.barrier v0, 2, v2
+    store_field v0, 2, v2
     v3 = undefined
     v4 = make_union 1, 1, v3
-    store_field.barrier v0, 3, v4
+    store_field v0, 3, v4
     v5 = strconst "inner" span(24:32)
     v6 = undefined span(24:17)
     v7 = make_union 1, 0, v5
     v8 = make_union 0, 1, v6
     call @"rt:errors.ts#RangeError.@constructor"(v0, v7, v8)
     v9 = cast.ptr v0
-    v10 = alloc_heap struct<5> span(25:16)
+    v10 = alloc_arena struct<5> span(25:16)
     v11 = undefined
     v12 = make_union 0, 1, v11
-    store_field.barrier v10, 2, v12
+    store_field v10, 2, v12
     v13 = undefined
     v14 = make_union 1, 1, v13
-    store_field.barrier v10, 3, v14
+    store_field v10, 3, v14
     v15 = fconst.f64 500.0 span(25:30)
     v16 = strconst "broken" span(25:35)
     call @main.ts#HttpError.@constructor(v10, v15, v16, v9) span(25:16)
     v17 = cast.ptr v10
-    v18 = alloc_heap struct<7> span(26:17)
+    v18 = alloc_arena struct<7> span(26:17)
     v19 = undefined
     v20 = make_union 0, 1, v19
-    store_field.barrier v18, 2, v20
+    store_field v18, 2, v20
     v21 = undefined
     v22 = make_union 1, 1, v21
-    store_field.barrier v18, 3, v22
+    store_field v18, 3, v22
     v23 = strconst "plain" span(26:27)
     v24 = undefined span(26:17)
     v25 = make_union 1, 0, v23
@@ -440,26 +440,26 @@ block0:
     v29 = instance_of v27, struct<0> span(27:3)
     branch v29, block2, block3
 block1(v30: undefined):
-    v31 = alloc_heap struct<4> span(28:16)
+    v31 = alloc_arena struct<4> span(28:16)
     v32 = undefined
     v33 = make_union 0, 1, v32
-    store_field.barrier v31, 2, v33
+    store_field v31, 2, v33
     v34 = undefined
     v35 = make_union 1, 1, v34
-    store_field.barrier v31, 3, v35
+    store_field v31, 3, v35
     v36 = undefined
     v37 = make_union 1, 1, v36
     call @"rt:errors.ts#SuppressedError.@constructor"(v31, v27, v9, v37)
     v38 = cast.ptr v31
     v39 = iconst.i64 7 span(29:24)
     v40 = alloc_arena array<ptr>, v39
-    v41 = alloc_heap struct<0> span(29:25)
+    v41 = alloc_arena struct<0> span(29:25)
     v42 = undefined
     v43 = make_union 0, 1, v42
-    store_field.barrier v41, 2, v43
+    store_field v41, 2, v43
     v44 = undefined
     v45 = make_union 1, 1, v44
-    store_field.barrier v41, 3, v45
+    store_field v41, 3, v45
     v46 = undefined
     v47 = undefined
     v48 = make_union 1, 1, v46
@@ -467,13 +467,13 @@ block1(v30: undefined):
     call @"rt:errors.ts#Error.@constructor"(v41, v48, v49)
     v50 = cast.ptr v41
     array_push v40, v50 span(29:24)
-    v51 = alloc_heap struct<0> span(29:38)
+    v51 = alloc_arena struct<0> span(29:38)
     v52 = undefined
     v53 = make_union 0, 1, v52
-    store_field.barrier v51, 2, v53
+    store_field v51, 2, v53
     v54 = undefined
     v55 = make_union 1, 1, v54
-    store_field.barrier v51, 3, v55
+    store_field v51, 3, v55
     v56 = strconst "called" span(29:44)
     v57 = undefined span(29:38)
     v58 = make_union 1, 0, v56
@@ -481,13 +481,13 @@ block1(v30: undefined):
     call @"rt:errors.ts#Error.@constructor"(v51, v58, v59)
     v60 = cast.ptr v51
     array_push v40, v60 span(29:24)
-    v61 = alloc_heap struct<1> span(29:55)
+    v61 = alloc_arena struct<1> span(29:55)
     v62 = undefined
     v63 = make_union 0, 1, v62
-    store_field.barrier v61, 2, v63
+    store_field v61, 2, v63
     v64 = undefined
     v65 = make_union 1, 1, v64
-    store_field.barrier v61, 3, v65
+    store_field v61, 3, v65
     v66 = undefined
     v67 = undefined
     v68 = make_union 1, 1, v66
@@ -498,13 +498,13 @@ block1(v30: undefined):
     v71 = cast.struct<5> v17 span(29:68)
     v72 = call @main.ts#HttpError.self(v71)
     array_push v40, v72 span(29:24)
-    v73 = alloc_heap struct<6> span(29:81)
+    v73 = alloc_arena struct<6> span(29:81)
     v74 = undefined
     v75 = make_union 0, 1, v74
-    store_field.barrier v73, 2, v75
+    store_field v73, 2, v75
     v76 = undefined
     v77 = make_union 1, 1, v76
-    store_field.barrier v73, 3, v77
+    store_field v73, 3, v77
     v78 = strconst "/x" span(29:94)
     call @main.ts#NotFound.@constructor(v73, v78) span(29:81)
     v79 = cast.ptr v73
@@ -815,15 +815,15 @@ fn @main.ts#NotFound.@constructor(v0: struct<6>, v1: str) -> void span(main.ts:1
 block0:
     v2 = fconst.f64 404.0 span(13:11)
     v3 = strconst "no " span(13:16)
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_string_concat(v3, v1, v4)
-    v6 = alloc_heap struct<3> span(13:30)
+    v6 = alloc_arena struct<3> span(13:30)
     v7 = undefined
     v8 = make_union 0, 1, v7
-    store_field.barrier v6, 2, v8
+    store_field v6, 2, v8
     v9 = undefined
     v10 = make_union 1, 1, v9
-    store_field.barrier v6, 3, v10
+    store_field v6, 3, v10
     v11 = strconst "parse" span(13:46)
     v12 = undefined span(13:30)
     v13 = make_union 1, 0, v11

@@ -59,7 +59,7 @@ const BUILT_IN: [(u32, TypeInfo); 13] = [
     (kind::ARRAY, TypeInfo { size: 32, pointer_offsets: &[0x18 | AMBIGUOUS] }),
     (kind::ELEMENTS, TypeInfo { size: 16, pointer_offsets: &[] }),
     (kind::BIGINT, TypeInfo { size: 16, pointer_offsets: &[] }),
-    (kind::CONTINUATION, TypeInfo { size: 48, pointer_offsets: &[16, 24] }),
+    (kind::CONTINUATION, TypeInfo { size: 64, pointer_offsets: &[16, 24] }),
     (kind::POINTER, TypeInfo { size: 8, pointer_offsets: &[0] }),
     (kind::CLOSURE, TypeInfo { size: 16, pointer_offsets: &[8] }),
     (kind::UNION_16, TypeInfo { size: 16, pointer_offsets: &[8 | AMBIGUOUS] }),

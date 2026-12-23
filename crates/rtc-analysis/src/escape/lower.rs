@@ -12,7 +12,7 @@ use rtc_swc::common::Spanned;
 use rtc_types::intern::{Type, TypeId, well_known};
 use rtc_types::ir::SymbolId;
 
-use crate::escape::facts::Facts;
+use crate::escape::facts::{Facts, holds_nothing};
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::ops::{AllocationKind, Flow, Join, Op, SiteOp};
 use crate::model::{Body, FunctionId, FunctionKind, Model, Node, Param, peel};
@@ -528,12 +528,26 @@ impl<'p> Lower<'_, 'p> {
             Expr::Cond(e) => {
                 self.expr(&e.test);
                 let parts = [self.expr_joined(&e.cons, join), self.expr_joined(&e.alt, join)];
-                return self.either(parts);
+                let value = self.either(parts)?;
+                return Some(self.bare(value, expr));
             }
             _ => {}
         }
         let value = self.value(expr, join);
-        value.filter(|_| self.is_reference(self.type_of(expr)) || matches!(expr, Expr::Await(_)))
+        let value = value.filter(|_| self.is_reference(self.type_of(expr)) || matches!(expr, Expr::Await(_)))?;
+        Some(self.bare(value, expr))
+    }
+
+    /// `value`, the value of `expr`, in a node of its own when it is a text: what holds a text shares nothing with
+    /// what else holds it.
+    fn bare(&mut self, value: Var, expr: &Expr) -> Var {
+        if !holds_nothing(self.model, self.type_of(expr)) {
+            return value;
+        }
+        let own = self.var();
+        self.push(Op::Bare(own));
+        self.push(Op::Flow(value, own));
+        own
     }
 
     /// The value of one of two expressions.

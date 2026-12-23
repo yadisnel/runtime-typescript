@@ -47,6 +47,21 @@ fn http1_answers_go_out_in_the_order_of_their_requests() {
 }
 
 #[test]
+fn the_text_of_the_status_is_the_one_given_or_the_usual_one() {
+    for (reason, line) in [
+        ("Fine", "HTTP/1.1 200 Fine\r\n"),
+        ("", "HTTP/1.1 200 OK\r\n"),
+        ("a\r\nSet-Cookie: x", "HTTP/1.1 200 OK\r\n"),
+    ] {
+        let mut c = h1();
+        c.feed(b"GET / HTTP/1.1\r\nHost: h\r\n\r\n", 0);
+        c.respond_with_reason(1, &ok(""), reason);
+        let out = String::from_utf8(c.take_output()).expect("from_utf8 succeeds");
+        assert!(out.starts_with(line), "{out}");
+    }
+}
+
+#[test]
 fn http1_connections_close_when_asked_or_refused() {
     let mut c = h1();
     let found =
@@ -199,4 +214,37 @@ fn problems_name_their_status() {
         p.body,
         b"{\"type\":\"about:blank\",\"title\":\"Too Many Requests\",\"status\":429}"
     );
+}
+
+#[test]
+fn time_ends_the_streams_that_nobody_reads_and_the_idle_connections() {
+    let mut c = Conn::new(None, Settings::default(), 0);
+    let mut hello = h2_hello("/");
+    // No window for the answers.
+    hello.extend(frame(0x4, 0, 0, &[0, 4, 0, 0, 0, 0]));
+    assert_eq!(ids(&c.feed(&hello, 1_000)), [1]);
+    c.respond(1, &ok("hello"));
+    c.touch(50_000);
+    assert_eq!(c.deadline_ms(), 1_000 + limits::IDLE_TIMEOUT_MS);
+    assert_eq!(c.expire(limits::IDLE_TIMEOUT_MS), []);
+    let cancelled = c.expire(1_000 + limits::IDLE_TIMEOUT_MS);
+    assert!(matches!(cancelled[..], [Incoming::Cancelled { id: 1 }]), "{cancelled:?}");
+    assert!(!c.is_closed());
+    assert_eq!(c.deadline_ms(), 50_000 + limits::IDLE_TIMEOUT_MS);
+    c.expire(50_000 + limits::IDLE_TIMEOUT_MS);
+    assert!(c.is_closed());
+    let mut c = h1();
+    assert_eq!((c.expire(limits::IDLE_TIMEOUT_MS - 1), c.is_closed()), (vec![], false));
+    c.expire(limits::IDLE_TIMEOUT_MS);
+    assert!(c.is_closed());
+}
+
+#[test]
+fn a_connection_says_which_abuse_ended_it() {
+    let mut c = Conn::new(None, Settings::default(), 0);
+    c.feed(&h2_hello("/"), 0);
+    assert_eq!(c.abuse(), None);
+    c.feed(&frame(0x6, 0, 0, &[0; 8]).repeat(11), 0);
+    assert_eq!((c.abuse(), c.is_closed()), (Some(http2::Abuse::Pings), true));
+    assert_eq!(h1().abuse(), None);
 }

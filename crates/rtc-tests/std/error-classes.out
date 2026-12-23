@@ -1,0 +1,19 @@
+Error||Error|Error||-
+Error|one|Error: one|Error: one||cause
+TypeError|two|TypeError: two|TypeError: two|type|cause
+RangeError||RangeError|RangeError|range|-
+SyntaxError|four|SyntaxError: four|SyntaxError: four|syntax|-
+ReferenceError|five|ReferenceError: five|ReferenceError: five|reference|-
+URIError|six|URIError: six|URIError: six|uri|-
+EvalError|seven|EvalError: seven|EvalError: seven|eval|cause
+AggregateError|eight|AggregateError: eight|AggregateError: eight|aggregate of +cause|cause
+AggregateError||AggregateError|AggregateError|aggregate of cause|-
+SuppressedError|nine|SuppressedError: nine|SuppressedError: nine|suppressed Error: cause by TypeError: late|-
+SuppressedError||SuppressedError|SuppressedError|suppressed Error by Error: cause|-
+NotFound|no /x|NotFound: no /x|NotFound: no /x|range|cause
+|message|message|message||-
+Coded|changed|Coded: changed|Coded: changed||-
+URIError: true
+URIError: true
+true
+true

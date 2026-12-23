@@ -4,5 +4,6 @@ error[strict::opaque-type]: 'Function' says nothing about the parameters or the 
 2 | function call(f: Function): unknown {
   |                  ^^^^^^^^ opaque type 'Function'
   |
-  = help: use a function type
-  |   function call(f: () => unknown): unknown {
+  = help: Write the function type or the object type, or use `unknown`.
+
+1 error

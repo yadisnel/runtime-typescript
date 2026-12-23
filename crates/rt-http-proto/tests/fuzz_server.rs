@@ -112,6 +112,7 @@ fn feed(rng: &mut Rng, seeds: &[Vec<u8>]) {
             max_header_list: u32::try_from(MAX_LIST).expect("512 fits a u32"),
             ..Settings::default()
         },
+        ..ConnSettings::default()
     };
     let mut conn = Conn::new(None, settings, 0);
     let mut h2 = http2::Connection::new(settings.http2);

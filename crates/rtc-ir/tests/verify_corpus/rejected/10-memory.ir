@@ -169,6 +169,6 @@ block0:
 
 fn @f25(v0: i64) -> void span(m.ts:1:1) {
 block0:
-    v1 = alloc_beside array<i32>, v0
+    v1 = alloc_beside array<i32>
     return
 }

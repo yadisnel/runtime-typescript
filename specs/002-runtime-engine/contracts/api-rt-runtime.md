@@ -171,6 +171,63 @@ pub async fn read(&mut self) -> io::Result<Vec<u8>>;
 
 The next bytes the peer sent; empty once the peer closed its side.
 
+### `TcpStream::split`
+
+```rust
+pub fn split(&mut self) -> (Reader<'_>, Writer<'_>, Stopper);
+```
+
+The two directions of the connection, which one task may use at the same time, and what stops them.
+
+### `Reader::read`
+
+```rust
+pub async fn read(&mut self) -> io::Result<Vec<u8>>;
+```
+
+As `TcpStream::read`.
+
+### `Writer::write_all`
+
+```rust
+pub async fn write_all(&mut self, bytes: &[u8]) -> io::Result<()>;
+```
+
+As `TcpStream::write_all`.
+
+### `Stopper::stop_reading`
+
+```rust
+pub fn stop_reading(&self);
+```
+
+The connection reads no more: the read that waits and the ones after it give nothing or fail.
+
+### `Stopper::stop_writing`
+
+```rust
+pub fn stop_writing(&self);
+```
+
+The connection writes no more: the write that waits and the ones after it fail.
+
+### `Alarm::set`
+
+```rust
+pub fn set(&mut self, limit: Duration);
+```
+
+Makes the alarm ring after `limit`; the time it had before is forgotten. An alarm belongs to its core, and dropping it cancels
+it.
+
+### `Alarm::poll_rung`
+
+```rust
+pub fn poll_rung(&mut self, context: &mut Context<'_>) -> Poll<()>;
+```
+
+Ready once, after the alarm rings.
+
 ### `TcpStream::write_all`
 
 ```rust

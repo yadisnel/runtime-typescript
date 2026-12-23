@@ -22,9 +22,12 @@ of the objects in the order of the link, with zeros between them where a piece a
 
 ## The symbols of the program
 
-`rt-start` takes `rt_program_init`, `rt_program_roots` and the section `.rt_types` from the program object (012
-`contracts/program-object.md`). It registers the types before the cores start; on each core it adds the module bindings
-to the roots of the heap, and then it initializes the modules.
+`rt-start` takes `rt_program_init`, `rt_program_roots`, `rt_program_handler` and the section `.rt_types` from the
+program object (012 `contracts/program-object.md`). It registers the types before the cores start; on each core it adds
+the module bindings to the roots of the heap, and then it initializes the modules. When `rt_program_handler` is not zero,
+the core then serves requests with it (014) at the address of `rt_program_settings`, or at the port of the variable
+`PORT` when it is set. The rest of `rt_program_settings` changes the plan of the cores, the heaps and the limits of the
+server.
 
 ## `.rt_locales`
 

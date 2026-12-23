@@ -264,7 +264,16 @@ Keeps work alive after the response, inside the request's time limit.
 private constructor();
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The cookies of a request, and those of its answer. What is set or deleted is read at once.
+
+### `Cookies.of`
+
+```ts
+static of(request: Headers, answer: Headers): Cookies;
+```
+
+The cookies of a request with the headers `request`. What is set goes to the headers `answer`. `ctx.cookies` is the one of
+its request.
 
 ### `Cookies.prototype.get`
 
@@ -272,7 +281,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 get(name: string): string | undefined;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The value of the first one with that name.
 
 ### `Cookies.prototype.getAll`
 
@@ -280,7 +289,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 getAll(): [string, string][];
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+A copy of all of them, in the order of the request; those that are set go at the end.
 
 ### `Cookies.prototype.set`
 
@@ -288,7 +297,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 set(name: string, value: string, options?: CookieOptions): void;
 ```
 
-Defaults `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` (principle VI).
+Defaults `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` (principle VI). The one set before with the same name, path and domain is
+replaced. It refuses what `serializeCookie` does.
 
 ### `Cookies.prototype.delete`
 
@@ -296,7 +306,7 @@ Defaults `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` (principle VI).
 delete(name: string, options?: { path?: string; domain?: string }): void;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The answer tells the browser to delete the one it keeps with that path and that domain.
 
 ### `parseCookie`
 
@@ -304,7 +314,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 function parseCookie(header: string): [string, string][];
 ```
 
-RFC 6265.
+The names and the values of a `Cookie`, in order (RFC 6265). A value goes without its quotes, and decoded when
+`decodeURIComponent` can read it. What has no `=` or no name is left out.
 
 ### `serializeCookie`
 
@@ -312,7 +323,27 @@ RFC 6265.
 function serializeCookie(name: string, value: string, options?: CookieOptions): string;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The value of a `Set-Cookie`. A value with a sign that no cookie has goes as `encodeURIComponent` writes it. It throws a
+`TypeError` with the code `ERR_COOKIE` for a name that is no token, an attribute with a control character or a `;`, an
+invalid date, and a cookie that browsers refuse: `sameSite: "none"` or `partitioned` without `secure`, or a name with the
+prefix `__Secure-` or `__Host-` that does not keep what the prefix says.
+
+### `CookieOptions`
+
+```ts
+interface CookieOptions {
+  domain?: string;
+  path?: string;
+  expires?: Date;
+  maxAge?: Duration;
+  secure?: boolean;
+  httpOnly?: boolean;
+  sameSite?: "strict" | "lax" | "none";
+  partitioned?: boolean;
+}
+```
+
+The attributes of a cookie. `path` is `/` by default, `sameSite` is `lax`, and `secure` and `httpOnly` are `true`.
 
 ### `cors`
 
@@ -381,10 +412,12 @@ One structured line per request (038) with method, route, status, duration, byte
 ### `HttpError`
 
 ```ts
-class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: Error }); status: i32; expose: boolean; }
+class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: Error }); status: i32; expose: boolean; headers: Headers; }
 ```
 
-Thrown from a handler: becomes a response with its status; the message is shown only when `expose` (default for 4xx).
+Thrown from a handler: becomes a response with its status and its headers, whose body is a problem document (RFC 9457).
+The message is its `detail` only when `expose` (default for 4xx). One of 500 or more goes to the log with its stack. A
+status outside 400 to 599 throws `RangeError` `ERR_HTTP_STATUS`. Its `code` is `ERR_HTTP`.
 
 ### `[[redirects]]`
 
@@ -396,7 +429,10 @@ permanent = true
 has = [{ type = "host", value = "old.example.com" }]
 ```
 
-Compiled into the decision tree; `permanent` gives 308, otherwise 307.
+The first rule that fits is followed, in the order of `rt.toml`; `permanent` gives 308, otherwise 307. A parameter `:name`
+takes a segment, and `:name*`, at the end, the rest of the path. Each condition of `has` has a `type`: `host` with its
+`value`, or `header`, `cookie` or `query` with a `key` and an optional `value`. The query of the request goes to the
+destination after its own. A destination that is a path never leads to another host, whatever the parameters hold.
 
 ### `[[rewrites]]`
 
@@ -417,7 +453,9 @@ base_path = "/app"
 hosts = ["example.com", "api.example.com"]
 ```
 
-
+With `trailing_slash = "never"`, `/about/` goes with 308 to `/about`; with `"always"`, the contrary, except for a last
+segment with a dot. Without the key both are served. The application is under `base_path`: the program sees the paths
+without it, and what is outside gets a 404.
 
 ### `host folders`
 
@@ -427,13 +465,25 @@ src/routes/(host=api.example.com)/…
 
 Route groups bound to a host.
 
+### `[limits]`
+
+```ts
+[limits] body = "1MiB"; headers = "64KiB"; header_count = 100; h2_streams = 100; header_timeout = "5s"; idle_timeout = "75s"; request_timeout = "30s"
+```
+
+The limits of D-035 with their defaults. A request whose program does not answer in `request_timeout`, counted from when
+the request is whole, gets the status 504; what the program answers later goes to nobody.
+
 ### `[limits.h2]`
 
 ```ts
-[limits.h2] resets_per_second = 100; pings_per_second = 10; settings_per_second = 10; window_updates_per_second = 1000; hpack_table = "4KiB"
+[limits.h2] resets_per_second = 100; pings_per_second = 10; settings_per_second = 10; window_updates_per_second = 1000; other_frames_per_second = 100; hpack_table = "4KiB"
 ```
 
-HTTP/2 abuse limits with their defaults.
+HTTP/2 abuse limits with their defaults. A client has a second of each kind and gets it back as the time passes. The
+resets are those of the client and those that its errors make the server send. Each frame of data that the server sends
+gives the client two `WINDOW_UPDATE` that do not count. The other frames are `PRIORITY`, `PRIORITY_UPDATE`, `GOAWAY`, those of
+unknown types and `DATA` without data or end.
 
 ### `decodeBody`
 

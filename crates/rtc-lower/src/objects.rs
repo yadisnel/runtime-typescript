@@ -603,11 +603,22 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<()> {
         self.per_slot(object, (receivers, name, span), (GETTER, &Type::Undefined), |f, slot| {
             if let Some(slot) = slot {
-                f.when_held(slot, span, &mut then)?;
+                let own = f.own_slot(slot, (receivers, name, span))?;
+                f.when_held(own.as_ref().unwrap_or(slot), span, &mut then)?;
             }
             Ok(Some(f.undefined()))
         })?;
         Ok(())
+    }
+
+    /// The `slot` of the property `name` in an object of `JSON.parse` that has it, with the type of a property that is
+    /// there: no `undefined` of its absence. None for any other object, whose shape says the type.
+    fn own_slot(&mut self, slot: &Slot, (receivers, name, span): (&[TypeId], &str, Span)) -> Lower<Option<Slot>> {
+        let At::Dynamic(at) = slot.at else { return Ok(None) };
+        let properties = self.cx.properties(receivers, name);
+        let types = properties.iter().map(|p| self.cx.value_type(p.ty, span)).collect::<Lower<Vec<_>>>()?;
+        let ty = self.cx.union(&types);
+        Ok(Some(Slot { ty, at: At::Dynamic(at), ..*slot }))
     }
 
     /// What `then` does with the value in `slot`, when the object holds the field.
@@ -621,7 +632,17 @@ impl FunctionCx<'_, '_> {
     /// The value in `slot` where the object is known to hold the field.
     pub fn present_in(&mut self, slot: &Slot, span: Span) -> Lower<Value> {
         let value = self.held_in(slot);
-        if slot.absence == Absence::Undefined { self.present(value, span) } else { Ok(value) }
+        if slot.absence != Absence::Undefined {
+            return Ok(value);
+        }
+        // `null` is a value of the field, and only `undefined` marks that it is not there.
+        let ty = self.ty(value);
+        let members: Vec<Type> = self.cx.members(&ty).into_iter().filter(|m| *m != Type::Undefined).collect();
+        if members.is_empty() {
+            return Ok(value);
+        }
+        let ty = self.cx.union(&members);
+        self.convert(value, &ty, span)
     }
 
     /// What `then` does when the object holds the field of `slot`.

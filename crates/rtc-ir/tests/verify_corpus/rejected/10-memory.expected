@@ -23,4 +23,4 @@
 @f22 block0: the length is f64, expected i64 in `array_truncate v0, v1`
 @f23 block0: v0 is str, not an array in `array_truncate v0, v1`
 @f24 block0: `alloc_beside` needs the value the object will hold in `v0 = alloc_beside struct<0>`
-@f25 block0: `alloc_beside` does not allocate array<i32> in `v1 = alloc_beside array<i32>, v0`
+@f25 block0: `alloc_beside` needs the value the object will hold in `v1 = alloc_beside array<i32>`

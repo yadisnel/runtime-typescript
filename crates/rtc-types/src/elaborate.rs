@@ -7,7 +7,7 @@ use rtc_swc::common::{Span, Spanned};
 use crate::binder::Checker;
 use crate::classes::prop_name;
 use crate::codes;
-use crate::intern::{NUMBER_INDEX_KEY, Signature, Type, TypeId, well_known};
+use crate::intern::{NUMBER_INDEX_KEY, Property, Signature, Type, TypeId, well_known};
 
 /// A part of a value that does not fit: its type, the type expected there and where it is.
 type Misfit = (TypeId, TypeId, Span);
@@ -164,21 +164,24 @@ impl Checker {
     pub(crate) fn only_array(&mut self, members: &[TypeId]) -> Option<TypeId> {
         let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
         let (arrays, others): (Vec<TypeId>, Vec<TypeId>) = expanded.into_iter().partition(|m| self.is_array_like(*m));
-        let never_array = |m: &TypeId| match self.types.get(*m) {
+        let [only] = *arrays.as_slice() else { return None };
+        others.into_iter().all(|other| self.is_never_array(other, only)).then_some(only)
+    }
+
+    /// Whether no array is an `other`, a type that is not one: `array` says what members they all have.
+    fn is_never_array(&mut self, other: TypeId, array: TypeId) -> bool {
+        match self.types.get(other).clone() {
             Type::Object { properties, calls } => {
-                !calls.is_empty()
-                    || properties.iter().any(|p| {
-                        let shared = crate::builtins::READONLY_ARRAY_MEMBERS.contains(&p.name.as_str())
-                            || crate::builtins::MUTATING_ARRAY_MEMBERS.contains(&p.name.as_str());
-                        !p.optional && !shared && !crate::intern::is_signature_key(&p.name)
-                    })
+                let is_other = |p: &Property| !p.optional && !crate::intern::is_signature_key(&p.name);
+                !calls.is_empty() || properties.iter().any(|p| is_other(p) && self.property(array, &p.name).is_none())
             }
-            Type::Error | Type::Unknown | Type::Param(_) | Type::Utility { .. } | Type::Instance { .. } => false,
+            Type::Error
+            | Type::Unknown
+            | Type::NonPrimitive
+            | Type::Param(_)
+            | Type::Utility { .. }
+            | Type::Instance { .. } => false,
             _ => true,
-        };
-        match arrays.as_slice() {
-            [only] if others.iter().all(never_array) => Some(*only),
-            _ => None,
         }
     }
 

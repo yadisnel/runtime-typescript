@@ -5,6 +5,7 @@ mod host;
 mod parser;
 
 use std::fmt::{self, Write as _};
+use std::ops::Range;
 
 pub use encode::{form_pairs, form_text};
 pub use host::Host;
@@ -187,6 +188,42 @@ impl Url {
     pub fn set_query(&mut self, text: &str) {
         self.query = (!text.is_empty()).then(|| text.to_owned());
     }
+}
+
+/// Where each part is in `href`, the text that a URL writes, in the order of [`Part::ALL`]. A part that a URL lacks, and
+/// a query or a fragment without characters, is empty.
+#[must_use]
+pub fn places(href: &str) -> [Range<usize>; 9] {
+    let from = |start: usize, marks: &[char]| href[start..].find(marks).map_or(href.len(), |at| start + at);
+    let scheme = from(0, &[':']) + 1;
+    let hash = from(scheme, &['#']);
+    let search = from(scheme, &['?', '#']);
+    let has_host = href[scheme..].starts_with("//");
+    let start = if has_host { scheme + 2 } else { scheme };
+    let end = if has_host { from(start, &['/', '?', '#']) } else { start };
+    let (user, password, host) = match href[start..end].find('@').map(|at| start + at) {
+        None => (start..start, start..start, start),
+        Some(at) => {
+            let colon = href[start..at].find(':').map_or(at, |colon| start + colon);
+            (start..colon, (colon + 1).min(at)..at, at + 1)
+        }
+    };
+    let brackets = href[host..end].find(']').map_or(host, |at| host + at);
+    let port = href[brackets..end].find(':').map(|at| brackets + at);
+    // The two characters that keep a path from being read as a host are not of the path.
+    let path = if !has_host && href[scheme..].starts_with("/.//") { scheme + 2 } else { end };
+    let marked = |start: usize, end: usize| if end - start > 1 { start..end } else { start..start };
+    [
+        0..scheme,
+        user,
+        password,
+        host..end,
+        host..port.unwrap_or(end),
+        port.map_or(end, |port| port + 1)..end,
+        path..search,
+        marked(search, hash),
+        marked(hash, href.len()),
+    ]
 }
 
 impl fmt::Display for Path {

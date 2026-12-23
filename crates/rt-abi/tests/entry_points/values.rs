@@ -11,11 +11,11 @@ use rt_abi::bigint::{as_inline, inline};
 use rt_abi::date_entry::{rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name, set_clock};
 use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary,
-    rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_low,
-    rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string,
-    rt_object_freeze, rt_object_is_frozen, rt_promise_adopt, rt_promise_followers, rt_promise_new, rt_promise_reject,
-    rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8, rt_string_to_number,
-    rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
+    rt_bigint_compare, rt_bigint_compare_number, rt_bigint_compare_string, rt_bigint_from_number,
+    rt_bigint_from_string, rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
+    rt_microtask_enqueue, rt_number_to_string, rt_object_freeze, rt_object_is_frozen, rt_promise_adopt,
+    rt_promise_followers, rt_promise_new, rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat,
+    rt_string_from_utf8, rt_string_to_number, rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Flags, Region};
@@ -498,6 +498,12 @@ fn a_bigint_comes_from_a_number_or_a_text_and_gives_a_number() {
         assert_eq!(orders.map(f64::to_bits), [1f64, -1f64].map(f64::to_bits));
         assert_eq!(rt_bigint_compare_number(read("3"), 3.0).to_bits(), 0f64.to_bits());
         assert!(order(f64::NAN).is_nan());
+        let order = |text: &str| rt_bigint_compare_string(large, string(text, HEAP));
+        let orders = [order(" 9007199254740992\n"), order("0x20000000000001"), order("9007199254740994"), order("")];
+        assert_eq!(orders.map(f64::to_bits), [1f64, 0.0, -1.0, 1.0].map(f64::to_bits));
+        let endless = "9".repeat(400_000);
+        assert_eq!([order(&endless), order(&format!("-{endless}"))].map(f64::to_bits), [-1f64, 1.0].map(f64::to_bits));
+        assert!(order("1.5").is_nan() && order("x").is_nan());
         for op in [2, 3] {
             assert_eq!(code(|| rt_bigint_unary(op, 1 << 53, large, HEAP)), "ERR_BIGINT_RANGE");
         }

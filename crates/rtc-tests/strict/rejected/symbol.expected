@@ -4,5 +4,6 @@ error[strict::symbol]: a symbol other than the well-known ones is a key that no 
 2 | const secret = Symbol("secret");
   |                ^^^^^^^^^^^^^^^^ new symbol
   |
-  = help: use a string literal key or a class field
-  |   const box = { secret: 1 };
+  = help: Use a string literal key, or a private field `#name`.
+
+1 error

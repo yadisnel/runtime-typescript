@@ -127,7 +127,8 @@ Keeps an object alive from native code until the handle drops.
 pub fn stats() -> HeapStats;
 ```
 
-Per-core statistics for metrics.
+Per-core statistics for metrics. `allocated_bytes` counts what the core took from its heap since it started. With
+`RT_GC_STATS=1` an executable writes them when each core ends (FR-017).
 
 ### `use_collector`
 

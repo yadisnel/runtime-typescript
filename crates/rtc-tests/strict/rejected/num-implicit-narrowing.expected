@@ -5,3 +5,5 @@ error[num::implicit-narrowing]: a value of type 'number' may not be one of 'i32'
   |       ^^^^^
   |
   = help: Convert it with the function of `rt:num` that has the name of the type, which checks the value.
+
+1 error

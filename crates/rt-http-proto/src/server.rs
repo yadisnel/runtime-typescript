@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, VecDeque};
 use crate::fields::Answer;
 use crate::http1::{Limits, Request};
 use crate::http2::{self, Event as H2Event, Protocol};
-use crate::limits;
+use crate::limits::{self, Timeouts};
 use crate::server1::{Asked, RequestReader, SERVER_LIMITS, encode_head, reason_phrase};
 
 /// The media type of a problem document (RFC 9457).
@@ -69,11 +69,17 @@ pub struct Settings {
     pub http1: Limits,
     /// HTTP/2 settings.
     pub http2: http2::Settings,
+    /// The times of both.
+    pub timeouts: Timeouts,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { http1: SERVER_LIMITS, http2: http2::Settings::default() }
+        Settings {
+            http1: SERVER_LIMITS,
+            http2: http2::Settings::default(),
+            timeouts: Timeouts::default(),
+        }
     }
 }
 
@@ -106,8 +112,9 @@ impl Slot {
     }
 
     /// Writes a whole answer.
-    fn respond(&mut self, r: &Response) {
-        let answer = Answer::new(r.status, &r.headers, self.asked.head, Some(r.body.len()));
+    fn respond(&mut self, r: &Response, reason: &str) {
+        let answer = Answer::new(r.status, &r.headers, self.asked.head, Some(r.body.len()))
+            .with_reason(reason);
         self.asked.close |= answer.close;
         self.bytes.extend(encode_head(&answer, self.asked, false));
         if answer.has_body {
@@ -289,6 +296,7 @@ impl Conn {
         }
         let found = match &mut self.wire {
             Wire::Http2(h2) => {
+                h2.set_time(now_ms);
                 let events = h2.feed(&bytes);
                 self.out.extend(h2.take_output());
                 self.take_h2(events)
@@ -358,7 +366,7 @@ impl Conn {
                     h1.owes_continue = false;
                     self.closing = true;
                     let mut slot = Slot::new(Asked { close: true, ..Asked::default() });
-                    slot.respond(&Response::problem(refused.status));
+                    slot.respond(&Response::problem(refused.status), "");
                     slot
                 }
             };
@@ -399,10 +407,16 @@ impl Conn {
     /// ignored. The answer to a `HEAD` has the length of the body and not the body, and the fields that
     /// are not valid or belong to the framing are left out.
     pub fn respond(&mut self, id: u32, r: &Response) {
+        self.respond_with_reason(id, r, "");
+    }
+
+    /// Answers as [`respond`](Self::respond), with `reason` as the text of the status: the usual one when it is empty
+    /// or is not one, and none in HTTP/2, which has no place for it.
+    pub fn respond_with_reason(&mut self, id: u32, r: &Response, reason: &str) {
         self.with_h2(|h2| h2.respond(id, r.status, &r.headers, &r.body));
         self.with_slot(id, |s| {
             if s.progress == Progress::Waiting {
-                s.respond(r);
+                s.respond(r, reason);
             }
         });
     }
@@ -437,10 +451,43 @@ impl Conn {
         std::mem::take(&mut self.out)
     }
 
-    /// When the connection closes if nothing happens ([`crate::limits::deadline_ms`]).
+    /// When [`expire`](Self::expire) has something to end if nothing happens ([`Timeouts::deadline_ms`]).
     #[must_use]
     pub fn deadline_ms(&self) -> u64 {
-        limits::deadline_ms(self.last_activity_ms, self.partial_since_ms)
+        let own = self.settings.timeouts.deadline_ms(self.last_activity_ms, self.partial_since_ms);
+        let stalled = match &self.wire {
+            Wire::Http2(h2) => h2.stalled_since_ms(),
+            Wire::Http1(_) | Wire::Undecided(_) => None,
+        };
+        stalled.map_or(own, |since| own.min(since.saturating_add(self.settings.timeouts.idle_ms)))
+    }
+
+    /// Ends what waited too long at `now_ms`: the streams of HTTP/2 whose client does not read their answers, whose
+    /// requests it gives as cancelled, and the connection when nothing happened in it.
+    pub fn expire(&mut self, now_ms: u64) -> Vec<Incoming> {
+        let mut cancelled = Vec::new();
+        if let Wire::Http2(h2) = &mut self.wire
+            && let Some(since) = now_ms.checked_sub(self.settings.timeouts.idle_ms)
+        {
+            let events = h2.reset_stalled(since);
+            self.out.extend(h2.take_output());
+            cancelled = self.take_h2(events);
+        }
+        if self.settings.timeouts.deadline_ms(self.last_activity_ms, self.partial_since_ms)
+            <= now_ms
+        {
+            self.close();
+        }
+        cancelled
+    }
+
+    /// The abuse for which the server ended the connection, if that was why.
+    #[must_use]
+    pub fn abuse(&self) -> Option<http2::Abuse> {
+        match &self.wire {
+            Wire::Http2(h2) => h2.abuse(),
+            Wire::Http1(_) | Wire::Undecided(_) => None,
+        }
     }
 
     /// Notes activity at `now_ms` that is not a read (an answer written, a stream that moved).

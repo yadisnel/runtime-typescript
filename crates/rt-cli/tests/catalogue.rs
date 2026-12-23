@@ -1,11 +1,12 @@
 //! Every code of the catalogue has a program that produces it, with what `rt check` prints for it (016 SC-001): the
 //! wrong example of its page, whose output is in `crates/rtc-tests/catalogue/`, or the program of another suite. The
-//! right example gives nothing, and every code the compiler crates name has its page.
+//! right example gives nothing, and every code the compiler crates name has its page. The same goes for the rejected
+//! programs of the strict suite and their rewrites (003 FR-004), whose executables only Linux runs.
 //! `RT_CATALOGUE_BLESS=1` writes the outputs again.
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rt_project::pool::deep;
 use rtc_diag::Code;
@@ -69,6 +70,46 @@ fn every_code_has_a_program_with_its_output() {
     let is_rule = |code: Code| code.name().starts_with("lint::");
     let of_pages = Code::all().filter(|code| !elsewhere.contains(code) && !is_rule(*code));
     let problems: Vec<String> = deep(|| of_pages.filter_map(|code| problem(code, bless)).collect());
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The modules of a program of the strict suite: the file `<name>.ts`, or those of the folder `<name>`.
+fn program(folder: &Path, name: &str) -> Vec<(String, String)> {
+    let read = |path: &Path| fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let row = folder.join(name);
+    if !row.is_dir() {
+        return vec![("src/main.ts".to_owned(), read(&folder.join(format!("{name}.ts"))))];
+    }
+    let modules = fs::read_dir(&row).expect("a program").map(|entry| entry.expect("a module").path());
+    let called = |path: &Path| format!("src/{}", path.file_name().expect("a name").to_string_lossy());
+    modules.map(|path| (called(&path), read(&path))).collect()
+}
+
+/// What is wrong with a rejected program of the strict suite, whose expected output is in the file `path`.
+fn rejected_problem(path: &Path, bless: bool) -> Option<String> {
+    let folder = path.parent().expect("a folder");
+    let name = path.file_stem().expect("a name").to_string_lossy();
+    let (_, output) = checked(&program(folder, &name));
+    let (codes, _) = checked(&program(folder, &format!("{name}.fixed")));
+    if !codes.is_empty() {
+        return Some(format!("{name}: the rewrite gives {codes:?}"));
+    }
+    if bless {
+        fs::write(path, &output).expect("the output");
+    }
+    let expected = fs::read_to_string(path).expect("the expected output");
+    (expected != output).then(|| format!("{name}:\n{output}"))
+}
+
+// covers 003/FR-004
+#[test]
+fn the_rejected_programs_of_the_strict_suite_print_what_it_expects() {
+    let bless = std::env::var_os("RT_CATALOGUE_BLESS").is_some();
+    let folder = root().join("crates/rtc-tests/strict/rejected");
+    let paths = fs::read_dir(folder).expect("the suite").map(|entry| entry.expect("an entry").path());
+    let expected: Vec<PathBuf> = paths.filter(|path| path.extension().is_some_and(|e| e == "expected")).collect();
+    assert!(expected.len() > 40, "{}", expected.len());
+    let problems: Vec<String> = deep(|| expected.iter().filter_map(|path| rejected_problem(path, bless)).collect());
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 

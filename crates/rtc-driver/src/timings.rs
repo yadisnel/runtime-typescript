@@ -12,6 +12,8 @@ pub enum Stage {
     Lowering,
     /// The objects, from the cache or compiled.
     Code,
+    /// The executable, or finding that it is already made (013).
+    Link,
 }
 
 impl fmt::Display for Stage {
@@ -20,6 +22,7 @@ impl fmt::Display for Stage {
             Self::Analysis => "analysis",
             Self::Lowering => "lowering",
             Self::Code => "code",
+            Self::Link => "link",
         })
     }
 }

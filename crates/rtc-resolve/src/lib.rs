@@ -10,6 +10,7 @@ pub mod graph;
 pub mod hash;
 pub mod npm;
 pub mod provider;
+pub mod route_tree;
 pub mod routes;
 pub mod rules;
 mod specifier;

@@ -1,0 +1,152 @@
+//! The requests that the server gives to the program (010 T044).
+
+use std::pin::pin;
+use std::ptr::NonNull;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::{Context, Poll, Wake, Waker};
+
+use crate::common::Core;
+use rt_abi::entry::{rt_string_from_utf8, rt_string_split};
+use rt_abi::request_entry::{
+    Exchange, Failure, Received, Reply, end_of, rt_request_answer, rt_request_fail, rt_request_has_body,
+    rt_request_headers, rt_request_part, rt_request_taken,
+};
+use rt_abi::string_object::bytes;
+use rt_abi::turns::Owner;
+
+const HEAP: u8 = 0;
+const METHOD: i64 = 0;
+const URL: i64 = 1;
+const BODY: i64 = 2;
+
+/// Counts how many times it is woken.
+#[derive(Default)]
+struct Count(AtomicUsize);
+
+impl Wake for Count {
+    fn wake(self: Arc<Self>) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+fn string(text: &[u8]) -> *mut u8 {
+    // SAFETY: the bytes of a text.
+    unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), HEAP) }
+}
+
+fn text(string: *mut u8) -> String {
+    // SAFETY: a live string.
+    String::from_utf8(unsafe { bytes(NonNull::new(string).expect("a string")) }.to_vec()).expect("a text")
+}
+
+fn part(id: i64, part: i64) -> String {
+    // SAFETY: any number is a request, which may have ended.
+    text(unsafe { rt_request_part(id, part, HEAP) })
+}
+
+fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+}
+
+fn exchange(url: &str, body: &[u8]) -> (Exchange, i64) {
+    exchange_of(Owner::request(), url, body)
+}
+
+fn exchange_of(owner: Owner, url: &str, body: &[u8]) -> (Exchange, i64) {
+    let headers = pairs(&[("host", "a")]);
+    let received = Received { method: "PUT".to_owned(), url: url.to_owned(), headers, body: body.to_vec() };
+    let exchange = Exchange::new(received, owner);
+    exchange.offer();
+    (exchange, rt_request_taken())
+}
+
+/// An array of the strings that `texts` has between bars.
+fn list(texts: &[u8]) -> *mut u8 {
+    // SAFETY: live strings.
+    unsafe { rt_string_split(string(texts), string(b"|"), i64::MAX, HEAP) }
+}
+
+fn answer(id: i64, body: &str) {
+    // SAFETY: live strings and an array of strings.
+    unsafe {
+        rt_request_answer(id, 201, string(b"Made"), list(b"x-a|1|x-b|2"), string(body.as_bytes()));
+    }
+}
+
+/// The reply that is there now.
+fn reply(exchange: &Exchange, waker: &Waker) -> Poll<Result<Reply, Failure>> {
+    pin!(exchange.reply()).poll(&mut Context::from_waker(waker))
+}
+
+#[test]
+fn the_program_reads_the_request_it_was_given() {
+    let _core = Core::start();
+    let (_first, a) = exchange("http://a/1", b"");
+    let (_second, b) = exchange("http://a/2", b"\xffhi");
+    assert_eq!([a, b].map(|id| part(id, URL)), ["http://a/1", "http://a/2"]);
+    assert_eq!(part(a, METHOD), "PUT");
+    assert_eq!([a, b].map(|id| rt_request_has_body(id)), [0, 1]);
+    // SAFETY: a live array of strings.
+    let joined = unsafe { rt_abi::entry::rt_string_join(rt_request_headers(a, HEAP), string(b"|"), HEAP) };
+    assert_eq!(text(joined), "host|a");
+    assert_eq!(part(b, BODY), "\u{fffd}hi");
+    assert_eq!(part(b, BODY), "", "the body is given once");
+}
+
+#[test]
+fn the_reply_wakes_the_server() {
+    let _core = Core::start();
+    let count = Arc::new(Count::default());
+    let waker = Waker::from(Arc::clone(&count));
+    let (exchange, id) = exchange("http://a/", b"");
+    assert_eq!(reply(&exchange, &waker), Poll::Pending);
+    answer(id, "é");
+    assert_eq!(count.0.load(Ordering::Relaxed), 1);
+    // SAFETY: a live string.
+    unsafe { rt_request_fail(id, 500, string(b""), list(b""), string(b"late")) };
+    let headers = pairs(&[("x-a", "1"), ("x-b", "2")]);
+    let made = Reply { status: 201, reason: "Made".to_owned(), headers, body: "é".as_bytes().to_vec() };
+    assert_eq!(reply(&exchange, &waker), Poll::Ready(Ok(made)), "the first one is the reply");
+}
+
+#[test]
+fn a_failure_has_what_the_client_and_the_log_read() {
+    let _core = Core::start();
+    let (exchange, id) = exchange("http://a/", b"");
+    // SAFETY: a live string.
+    unsafe { rt_request_fail(id, 409, string(b"taken"), list(b"x-a|1"), string(b"Error: taken")) };
+    let headers = vec![("x-a".to_owned(), "1".to_owned())];
+    let failure = Failure { status: 409, detail: "taken".to_owned(), headers, stack: "Error: taken".to_owned() };
+    assert_eq!(reply(&exchange, Waker::noop()), Poll::Ready(Err(failure)));
+}
+
+#[test]
+fn a_late_answer_is_of_no_other_request() {
+    let _core = Core::start();
+    let (gone, late) = exchange("http://a/1", b"x");
+    drop(gone);
+    let (next, id) = exchange("http://a/2", b"");
+    assert_ne!(late, id);
+    answer(late, "of the first");
+    assert_eq!(reply(&next, Waker::noop()), Poll::Pending);
+    assert_eq!((rt_request_has_body(late), part(late, URL).as_str()), (0, ""));
+}
+
+// covers 005/FR-015
+#[test]
+fn an_error_that_nothing_waits_for_ends_the_request_of_its_code() {
+    let _core = Core::start();
+    let (first, second) = (Owner::request(), Owner::request());
+    let (one, _) = exchange_of(first, "http://a/1", b"");
+    let (two, id) = exchange_of(second, "http://a/2", b"");
+    let failure = || Failure::of_program("Error: no".to_owned());
+    assert!(!end_of(Owner::CORE, failure()) && !end_of(Owner::request(), failure()));
+    assert!(end_of(first, failure()));
+    assert_eq!(reply(&one, Waker::noop()), Poll::Ready(Err(failure())));
+    assert_eq!(reply(&two, Waker::noop()), Poll::Pending);
+    answer(id, "");
+    assert!(!end_of(second, failure()), "it has its reply");
+    assert!(matches!(reply(&two, Waker::noop()), Poll::Ready(Ok(_))));
+    assert!(!end_of(second, failure()), "the server has taken its reply");
+}

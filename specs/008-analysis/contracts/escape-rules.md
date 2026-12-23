@@ -23,8 +23,13 @@ with it. The state holds the arguments. When nothing waits for the task of one c
 arguments of every call of the function are in the heap. The rest of the values that do not outlive the
 request are in the arena.
 
-A request starts at the `fetch` of the default export of an entry module and at the exports the router names (040).
+A request starts at the function that gives an application its requests (014) and at the exports the router names (040).
 The values its caller sees (what it returns or throws, what its parameters hold) live at least as long as the request.
+
+The `fetch` of an application is called for requests only when nothing but the server can call it: the default export of
+`src/main.ts` is an object literal without spreads or accessors, the program names that object nowhere else, and none of
+its functions uses `this`. In any other object literal, code that is not known may call the `fetch`, and what it returns
+is on the heap. The `fetch` of a class is a method, which is known by its type.
 
 A promise is awaited within the request when the call that makes it is the operand of an `await` or of a `return`.
 Any other promise is stored: an exception between making it and awaiting it would leave its task running after the
@@ -37,6 +42,16 @@ What the function stores in that object, and what any caller stores in it later,
 
 The array of a rest parameter is made by the caller, so its allocation is at the call. When the value of a call is not
 known, the array goes where the functions the value may be need it.
+
+A text and a number hold nothing, so two objects that hold the same one share nothing else. Any other value that goes from
+one object to another makes what both hold live as long as the longest-lived of them.
+
+A call of the member `name` runs the methods of the classes that the type of the receiver admits, and what the objects it
+admits hold under that name: a field of another class with the same name is not one of them. When only objects of one
+class are of that type, since it has a private or protected member, and the program makes none, the call never runs.
+`JSON.stringify` only reads its value, and calls every `toJSON` and accessor that an object inside may have.
+
+What a function throws is told apart from what it returns, also in a function that its caller gives.
 
 A function value is resolved where it is made: the caller that gives it knows its code. When its value is stored, returned
 or given to a function that is not known, any code may call it: what it returns and what is stored in its arguments is

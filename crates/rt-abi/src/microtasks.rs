@@ -18,6 +18,8 @@ pub(crate) struct Microtask {
     pub env: *mut u8,
     /// The arena of the object, where the function runs.
     pub arena: ArenaId,
+    /// Whether the object is the state struct of an `async` function.
+    pub is_state: bool,
     /// The request whose code asked for it. While a turn of it is parked, the function waits.
     pub owner: Owner,
 }
@@ -62,6 +64,8 @@ fn roots(roots: &mut Roots<'_>) {
     };
     with_queue(|queue| of_queue(queue));
     turns::each_parked_queue(of_queue);
+    // SAFETY: null, or the state of the running function, which this keeps alive; one of an arena is alive with it.
+    unsafe { roots.value(turns::running()) };
 }
 
 /// Queues a microtask: after the parked turn of its owner, when there is one.
@@ -105,7 +109,17 @@ pub fn is_pending() -> bool {
 ///
 /// When the core has no queue.
 pub unsafe fn enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8) {
-    add(Microtask { f, env, arena: Arena::id_of(env), owner: Owner::current() });
+    // SAFETY: the caller's contract.
+    unsafe { go_on(f, env, false) };
+}
+
+/// Queues a microtask as [`enqueue`] does; `is_state` says that `env` is the state struct of an `async` function.
+///
+/// # Safety
+///
+/// As in [`enqueue`], and `env` is what `is_state` says.
+pub(crate) unsafe fn go_on(f: extern "C-unwind" fn(*mut u8), env: *mut u8, is_state: bool) {
+    add(Microtask { f, env, arena: Arena::id_of(env), is_state, owner: Owner::current() });
 }
 
 /// Queues a function without state, which gets null, for the code of the runtime.
@@ -114,7 +128,13 @@ pub unsafe fn enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8) {
 ///
 /// When the core has no queue.
 pub fn enqueue_function(f: extern "C-unwind" fn(*mut u8)) {
-    add(Microtask { f, env: std::ptr::null_mut(), arena: ArenaId::default(), owner: Owner::current() });
+    add(Microtask {
+        f,
+        env: std::ptr::null_mut(),
+        arena: ArenaId::default(),
+        is_state: false,
+        owner: Owner::current(),
+    });
 }
 
 /// Runs the queued microtasks and those they queue, until there are none, and then reports the rejections that nothing
@@ -125,8 +145,9 @@ pub fn enqueue_function(f: extern "C-unwind" fn(*mut u8)) {
 /// When the core has no queue.
 pub fn run() -> usize {
     let mut count = 0;
-    while let Some(Microtask { f, env, arena, owner }) = with_queue(VecDeque::pop_front) {
-        count += usize::from(turns::owned(owner, || Arena::resume(arena, || f(env))).is_some());
+    while let Some(Microtask { f, env, arena, is_state, owner }) = with_queue(VecDeque::pop_front) {
+        let state = if is_state { env } else { std::ptr::null_mut() };
+        count += usize::from(turns::owned(owner, state, || Arena::resume(arena, || f(env))).is_some());
     }
     crate::rejection::check();
     count

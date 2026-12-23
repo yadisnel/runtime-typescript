@@ -4,6 +4,6 @@ error[strict::add-property]: the assignment adds the field 'z', which the type o
 3 | (point as { x: number; y: number; z?: number }).z = 3;
   |                                                ^^^^^^ 'z' is not a field of 'point'
   |
-  = help: declare the field, optional if needed
-  |   const point: { x: number; y: number; z?: number } = { x: 1, y: 2 };
-  |   point.z = 3;
+  = help: Declare the field in the object's type, optional if it is not always there.
+
+1 error

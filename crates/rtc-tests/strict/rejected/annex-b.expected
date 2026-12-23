@@ -4,5 +4,7 @@ error[strict::annex-b]: 'trimLeft' is for old web pages, and rt does not have it
 3 | console.log(line.trimLeft());
   |                  ^^^^^^^^ use 'trimStart'
   |
-  = help: use the member that the message names
+  = help: Use the member that the message names.
   |   console.log(line.trimStart());
+
+1 error

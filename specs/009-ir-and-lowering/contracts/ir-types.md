@@ -123,7 +123,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 - `alloc_stack`, `alloc_arena` and `alloc_heap` give an object with every field zeroed, so the collector can run before
   its fields are stored. `alloc_stack` takes only shapes, whose size is fixed. `alloc_arena` takes the heap when there is
   no arena, so a function that runs inside and outside requests has one version of each allocation.
-- `alloc_beside struct<N>, v` makes an object that will hold `v`, which came from code that knows where it lives: in the
+- `alloc_beside struct<N>, v` makes an object that will hold `v`, which came from code that knows where it lives, and
+  `alloc_beside array<T>, v` an empty array that will hold `v` or, when `v` is a list, what `v` holds: in the
   arena when `v` points to one, and else in the heap. The lowering uses it for the objects it adds by itself, which 008
   does not see: the environment of the function that adapts a closure to another type, and the object that holds a
   value of a recursive type.

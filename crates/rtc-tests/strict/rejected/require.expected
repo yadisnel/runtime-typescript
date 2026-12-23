@@ -4,5 +4,7 @@ error[strict::require]: 'export =' is a CommonJS export
 3 | export = config;
   | ^^^^^^^^^^^^^^^^ CommonJS export
   |
-  = help: use an ES module export
+  = help: Use `import` and `export`.
   |   export default config;
+
+1 error

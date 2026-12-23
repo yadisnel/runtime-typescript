@@ -18,7 +18,7 @@
 
 - [x] T007 [US3] `crates/rtc-analysis/tests/int_infer.rs`: induction variables bounded by lengths inferred; unbounded growth, division, `-0` producers left as `f64` (FR-008)
 - [x] T008 [US3] `crates/rtc-analysis/src/int_infer.rs` (FR-008)
-- [ ] T009 [US3] `crates/rtc-tests/differential/numbers/`: differential numeric corpus with inference on and off (FR-008, SC-001)
+- [x] T009 [US3] `crates/rtc-tests/differential/numbers/`: differential numeric corpus with inference on and off (FR-008, SC-001)
 
 ## Phase 4: formatting and parsing
 
@@ -32,7 +32,7 @@
 
 - [x] T015 [US4] `crates/rt-abi/tests/string.rs`: layout, lengths, ASCII flag, lazy index, astral indexes, lone surrogates, UTF-16-order comparison, U+FFFD on output; fail first (FR-011, FR-012, FR-013, FR-014)
 - [x] T016 [US4] `crates/rt-abi/src/string.rs`: creation, lengths, flags, hash, lazy index, comparison, WTF-8 to UTF-8 (FR-011, FR-012, FR-013, FR-014, SC-004)
-- [ ] T017 [US4] read-only literals with precomputed fields and folded concatenation in `crates/rtc-lower/src/strings.rs` (FR-015)
+- [x] T017 [US4] read-only literals with precomputed fields and folded concatenation in `crates/rtc-lower/src/strings.rs` (FR-015)
 - [x] T018 [US4] `crates/rtc-tests/lower/`: append-buffer lowering for loop concatenation, with an escape test (FR-016)
 - [x] T019 [US4] `ERR_STRING_TOO_LONG` test (FR-011)
 

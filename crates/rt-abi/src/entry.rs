@@ -15,8 +15,8 @@ use rt_gc::header::{Flags, Region};
 use crate::alloc::{self, allocate, region};
 use crate::bigint_entry::bigint_entry_points;
 pub use crate::bigint_entry::{
-    rt_bigint_binary, rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string,
-    rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
+    rt_bigint_binary, rt_bigint_compare, rt_bigint_compare_number, rt_bigint_compare_string, rt_bigint_from_number,
+    rt_bigint_from_string, rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
 use crate::bytes_entry::bytes_entry_points;
 use crate::date_entry::date_entry_points;
@@ -32,6 +32,10 @@ use crate::promise;
 use crate::regex_entry::regex_entry_points;
 pub use crate::regex_entry::{
     rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test,
+};
+use crate::request_entry::request_entry_points;
+pub use crate::request_entry::{
+    rt_request_answer, rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken,
 };
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
@@ -52,6 +56,8 @@ use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
 use crate::unwind::{self, throw, throwing};
 use crate::uri_entry::uri_entry_points;
+use crate::url_entry::url_entry_points;
+pub use crate::url_entry::{rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set};
 use crate::weak_entry::weak_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
@@ -427,8 +433,10 @@ extern "C" fn promise_new(type_id: u32, to: u8) -> *mut u8 {
 }
 
 unsafe extern "C" fn await_promise(state: *mut u8, promise: *mut u8, resume: extern "C-unwind" fn(*mut u8)) -> usize {
+    // This function returns to `rt_await`, which returns to the code that waits.
+    let place = trace::outer(trace::frame_pointer!());
     // SAFETY: the contract of `rt_await`.
-    match unsafe { promise::wait(state, object(promise), resume) } {
+    match unsafe { promise::wait(state, object(promise), resume, place) } {
         Ok(()) => DONE,
         Err(failure) => thrown(memory_error(failure)).addr(),
     }
@@ -585,6 +593,8 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(text_entry_points())
         .chain(regex_entry_points())
         .chain(uri_entry_points())
+        .chain(url_entry_points())
+        .chain(request_entry_points())
         .chain(hash_entry_points())
         .chain(weak_entry_points())
         .chain(symbol_entry_points())

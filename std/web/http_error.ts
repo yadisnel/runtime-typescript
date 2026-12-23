@@ -1,0 +1,39 @@
+// `HttpError` of `rt:http` (033 FR-011): an error that is the answer to its request.
+import type { Fields } from "./native.ts";
+
+const FIRST = 400;
+const FIRST_OF_SERVER = 500;
+const LAST = 599;
+
+export interface HttpErrorOptions {
+  /** Whether the client reads the message: by default, that of an error of its own. */
+  expose?: boolean;
+  headers?: [string, string][] | Fields | Headers;
+  cause?: Error;
+}
+
+function checked(status: i32): i32 {
+  if (status < FIRST || status > LAST) {
+    const error = new RangeError(
+      `The status ${status} is not one of an error, from ${FIRST} to ${LAST}`,
+    );
+    error.code = "ERR_HTTP_STATUS";
+    throw error;
+  }
+  return status;
+}
+
+export class HttpError extends Error {
+  readonly status: i32;
+  readonly expose: boolean;
+  readonly headers: Headers;
+
+  constructor(status: i32, message = "", options: HttpErrorOptions = {}) {
+    super(message, options.cause === undefined ? undefined : { cause: options.cause });
+    this.name = "HttpError";
+    this.code = "ERR_HTTP";
+    this.status = checked(status);
+    this.expose = options.expose ?? status < FIRST_OF_SERVER;
+    this.headers = new Headers(options.headers);
+  }
+}

@@ -3,7 +3,7 @@
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::verify;
-use rtc_ir::{Initializers, Module, Op, Program, Type};
+use rtc_ir::{Module, Op, Program, Type};
 use rtc_lower::async_sm;
 
 const HEAD: &str = "module \"m\"\nfile \"m.ts\"\n\ndeclare @work(f64) -> promise<f64>\n\n";
@@ -12,7 +12,7 @@ const HEAD: &str = "module \"m\"\nfile \"m.ts\"\n\ndeclare @work(f64) -> promise
 fn split(text: &str) -> Module {
     let module = parse(&format!("{HEAD}{text}")).unwrap_or_else(|error| panic!("{error:?}"));
     assert_eq!(verify(&module), Ok(()));
-    let mut program = Program { modules: vec![module], initializers: Initializers::default() };
+    let mut program = Program { modules: vec![module], ..Program::default() };
     async_sm::split(&mut program);
     let module = program.modules.remove(0);
     assert_eq!(verify(&module), Ok(()), "{}", print(&module));

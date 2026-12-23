@@ -4,4 +4,6 @@ error[strict::concat-elements]: 'concat' adds the elements of an array, and thes
 3 |   return lists.concat(list);
   |                       ^^^^ the elements of 'list', and not the array
   |
-  = help: write the array as one element: '[...lists, list]'
+  = help: Write the array as one element: `[...lists, list]`.
+
+1 error

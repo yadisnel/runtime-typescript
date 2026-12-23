@@ -1,0 +1,17 @@
++ 306: right
+- 289: right
+* 153: right
+/ 256: right
+% 256: right
+** 26: right
+& 56: right
+| 56: right
+^ 56: right
+<< 48: right
+>> 48: right
+< 71: right
+<= 71: right
+> 71: right
+>= 71: right
+- 5: right
+~ 16: right

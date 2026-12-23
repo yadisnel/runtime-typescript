@@ -29,6 +29,8 @@ pub mod kind {
     pub const WINDOW_UPDATE: u8 = 0x8;
     /// CONTINUATION.
     pub const CONTINUATION: u8 = 0x9;
+    /// `PRIORITY_UPDATE` (RFC 9218, section 7.1).
+    pub const PRIORITY_UPDATE: u8 = 0x10;
 }
 
 /// Frame flags.
@@ -59,6 +61,8 @@ pub mod setting {
     pub const MAX_FRAME_SIZE: u16 = 0x5;
     /// `SETTINGS_MAX_HEADER_LIST_SIZE`.
     pub const MAX_HEADER_LIST_SIZE: u16 = 0x6;
+    /// `SETTINGS_NO_RFC7540_PRIORITIES` (RFC 9218, section 2.1).
+    pub const NO_RFC7540_PRIORITIES: u16 = 0x9;
 }
 
 /// Error codes (RFC 9113, section 7).
@@ -79,6 +83,8 @@ pub mod code {
     pub const CANCEL: u32 = 0x8;
     /// `COMPRESSION_ERROR`.
     pub const COMPRESSION_ERROR: u32 = 0x9;
+    /// `ENHANCE_YOUR_CALM`.
+    pub const ENHANCE_YOUR_CALM: u32 = 0xb;
 }
 
 /// The method that asks for a tunnel, which has an authority and no path (RFC 9113, section 8.5).

@@ -148,7 +148,7 @@ impl<'t> Manifest<'t> {
     /// The tables that the manifest lacks: those of `[[name]]` are lists.
     fn tables(&self) -> Vec<Item> {
         let is_list = self.line.brackets() > 1;
-        let lists = SCHEMA.iter().filter(|(_, kind)| *kind == Kind::Tables).map(|(rule, _)| *rule);
+        let lists = SCHEMA.iter().filter(|(_, kind)| matches!(kind, Kind::Rules(_))).map(|(rule, _)| *rule);
         let before = |rule: &'static str| rule.match_indices('.').map(move |(dot, _)| &rule[..dot]);
         let tables = SCHEMA.iter().flat_map(|(rule, _)| before(rule)).filter(|name| !name.contains('*'));
         let mut found: Vec<&str> = if is_list { lists.collect() } else { tables.collect() };

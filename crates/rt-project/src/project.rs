@@ -106,8 +106,13 @@ impl Project {
     /// The folder with the `std/` that the project imports as `rt:*`: the one of the program, or the one above the
     /// project when it is that library, which imports the modules it is made of.
     fn toolchain(&self) -> PathBuf {
-        let is_library = self.folder.ends_with("std") && exports(&self.manifest).contains_key(LIBRARY_ONLY);
-        self.folder.parent().filter(|_| is_library).map_or_else(toolchain, Path::to_path_buf)
+        self.folder.parent().filter(|_| self.is_library()).map_or_else(toolchain, Path::to_path_buf)
+    }
+
+    /// Whether the project is the standard library.
+    #[must_use]
+    pub fn is_library(&self) -> bool {
+        self.folder.ends_with("std") && exports(&self.manifest).contains_key(LIBRARY_ONLY)
     }
 
     /// The entry points of the project, the files it exports as a package among them.

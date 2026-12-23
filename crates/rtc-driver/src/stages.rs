@@ -155,9 +155,12 @@ impl Driver<'_> {
         });
         let mut made = made.into_iter().collect::<Result<Vec<_>, _>>()?;
         let types: Vec<_> = made.iter().map(|made| &made.object.types).collect();
-        let parts =
-            types.iter().map(|types| types.encode()).chain([format!("{:?}", program.initializers).into_bytes()]);
-        let compile = || self.backend.compile_program_object(&types, &program.initializers, self.options);
+        let parts = types.iter().map(|types| types.encode()).chain([format!(
+            "{:?} {:?} {:?}",
+            program.initializers, program.handler, program.settings
+        )
+        .into_bytes()]);
+        let compile = || self.backend.compile_program_object(&types, program, self.options);
         let last = self.object("@program", self.key("program", &joined(parts)), compile)?;
         made.push(last);
         Ok(made)

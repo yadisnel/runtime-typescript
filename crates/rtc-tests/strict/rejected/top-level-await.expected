@@ -4,7 +4,6 @@ error[strict::top-level-await]: top-level 'await' outside 'src/main.ts', 'rt run
 1 | export const config = await Promise.resolve({ port: 8080 });
   |                       ^^^^^ 'config.ts' would wait while it loads
   |
-  = help: await in 'src/main.ts', or export a function that the caller awaits
-  |   export async function loadConfig(): Promise<{ port: number }> {
-  |     return { port: 8080 };
-  |   }
+  = help: Move the `await` into a function that `src/main.ts` calls.
+
+1 error

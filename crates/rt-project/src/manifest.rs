@@ -57,6 +57,15 @@ impl Manifest {
         }
     }
 
+    /// The whole number of a path, when the manifest gives it.
+    #[must_use]
+    pub fn number(&self, path: &str) -> Option<i64> {
+        match self.get(path) {
+            Some(Value::Integer(number)) => Some(*number),
+            _ => None,
+        }
+    }
+
     /// Whether a switch is on.
     #[must_use]
     pub fn on(&self, path: &str) -> bool {

@@ -1,0 +1,13 @@
+//! The native part of `rt:http` (033): the server that gives each request to the `fetch` of a program (014).
+
+#![forbid(unsafe_code)]
+
+pub mod address;
+#[cfg(target_os = "linux")]
+mod connection;
+pub mod error_page;
+#[cfg(target_os = "linux")]
+pub mod fetch_bridge;
+pub mod limits;
+pub mod message;
+pub mod routing;

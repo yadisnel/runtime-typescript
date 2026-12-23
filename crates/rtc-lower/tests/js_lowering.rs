@@ -9,11 +9,11 @@ mod support;
 use std::path::{Path, PathBuf};
 
 use native::lowered;
+use rtc_ir::Program;
 use rtc_ir::inst::JsNumber;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::verify;
-use rtc_ir::{Initializers, Program};
 use rtc_lower::{Options, js_lowering};
 use support::Machine;
 
@@ -54,7 +54,7 @@ fn programs_have_their_marks_and_run() {
 fn marks(text: &str) -> Vec<Option<JsNumber>> {
     let module = parse(&format!("module m\nfile m.ts\n{text}")).expect("a module");
     assert_eq!(verify(&module), Ok(()), "{text}");
-    let mut program = Program { modules: vec![module], initializers: Initializers::default() };
+    let mut program = Program { modules: vec![module], ..Program::default() };
     js_lowering::mark(&mut program);
     let functions = program.modules.iter().flat_map(|module| &module.functions);
     functions.flat_map(|f| &f.blocks).flat_map(|block| &block.insts).map(|inst| inst.js).collect()

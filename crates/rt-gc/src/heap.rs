@@ -222,6 +222,7 @@ impl Heap {
             let (collector, pool) = (cell.collector.borrow(), cell.pool.borrow());
             HeapStats {
                 heap_bytes: collector.space.bytes,
+                allocated_bytes: collector.stats.allocated_bytes + cell.allocated.get() as u64,
                 reserved_bytes: cell.memory.used(),
                 arena_bytes: pool.finished,
                 arenas: pool.arenas().len(),

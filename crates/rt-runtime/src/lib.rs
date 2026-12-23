@@ -11,6 +11,8 @@ use std::fmt;
 use std::time::Duration;
 
 pub mod activation;
+#[cfg(target_os = "linux")]
+mod alarm;
 pub mod backend;
 #[cfg(target_os = "linux")]
 mod blocking;
@@ -30,6 +32,7 @@ mod memory;
 mod run;
 #[cfg(target_os = "linux")]
 mod sendfile;
+pub mod settings;
 #[cfg(target_os = "linux")]
 pub mod signals;
 pub mod start;
@@ -40,13 +43,15 @@ mod submit;
 mod turns;
 
 #[cfg(target_os = "linux")]
+pub use alarm::Alarm;
+#[cfg(target_os = "linux")]
 pub use blocking::{BlockingError, spawn_blocking};
 #[cfg(target_os = "linux")]
 pub use handover_io::{HandoverServer, handover_listen, handover_take};
 #[cfg(target_os = "linux")]
 pub use hooks::{on_core_start, on_core_stop, on_idle, on_task_end, spawn};
 #[cfg(target_os = "linux")]
-pub use listen::{Listener, TcpStream, listen};
+pub use listen::{Listener, Reader, Stopper, TcpStream, Writer, listen};
 #[cfg(target_os = "linux")]
 pub use memory::use_collector;
 /// Whether the current task has used its quota and should yield (002 FR-019); compiled code reads the same flag through
@@ -206,7 +211,8 @@ impl std::error::Error for StartError {}
 pub struct Builder {
     request: Request,
     backend: Option<Backend>,
-    blocking: Option<(u32, u32)>,
+    blocking_threads: Option<u32>,
+    blocking_queue: Option<u32>,
     task_quota: Option<Duration>,
     stall_threshold: Option<Duration>,
 }
@@ -243,7 +249,8 @@ impl Builder {
     /// Sizes the blocking pool: its threads and the queue of each core.
     #[must_use]
     pub fn blocking(mut self, threads: u32, queue_per_core: u32) -> Self {
-        self.blocking = Some((threads, queue_per_core));
+        self.blocking_threads = Some(threads);
+        self.blocking_queue = Some(queue_per_core);
         self
     }
 
@@ -271,13 +278,12 @@ impl Builder {
         let request = Request { rt_cores: environment.rt_cores.clone(), ..self.request };
         let plan = cores::plan(machine, &request)?;
         let backend = backend::choose(environment.rt_reactor.as_deref(), self.backend, environment.probe)?;
-        let (threads, queue) =
-            self.blocking.unwrap_or((MIN_BLOCKING_THREADS.max(2 * plan.cores), DEFAULT_BLOCKING_QUEUE));
+        let threads = self.blocking_threads.unwrap_or(MIN_BLOCKING_THREADS.max(2 * plan.cores));
         Ok(Runtime {
             plan,
             backend,
             blocking_threads: threads,
-            blocking_queue: queue,
+            blocking_queue: self.blocking_queue.unwrap_or(DEFAULT_BLOCKING_QUEUE),
             task_quota: self.task_quota.unwrap_or(DEFAULT_TASK_QUOTA),
             stall_threshold: self.stall_threshold.unwrap_or(DEFAULT_STALL_THRESHOLD),
         })

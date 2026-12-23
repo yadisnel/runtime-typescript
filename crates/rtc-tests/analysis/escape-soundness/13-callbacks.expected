@@ -1,7 +1,6 @@
 5 array heap
 15 array arena
 15 object arena
-17 object heap
 19 cell arena
 20 closure stack
 23 array arena

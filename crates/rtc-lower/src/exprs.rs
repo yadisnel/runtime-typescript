@@ -9,6 +9,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::context::{FunctionCx, Lower};
 use crate::functions::Source;
+use crate::strings::joined_literals;
 use crate::types::is_unit;
 
 /// `expr` without the parentheses around it.
@@ -250,6 +251,9 @@ impl FunctionCx<'_, '_> {
             let ty = self.type_at(expr)?;
             let left = self.expr(&bin.left)?;
             return self.logical(bin.op, left, &bin.right, &ty);
+        }
+        if let Some(text) = joined_literals(expr) {
+            return Ok(self.body.emit(Op::Strconst(text.into_iter().collect()), Type::Str));
         }
         if let Some(value) = self.typeof_test(bin)? {
             return Ok(value);

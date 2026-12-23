@@ -11,7 +11,7 @@ use rtc_analysis::model::Model;
 use rtc_analysis::parallel::Here;
 use rtc_analysis::reach::{Receivers, reach};
 use rtc_types::ir::Program;
-use rtc_types::{File, check};
+use rtc_types::{APPLICATION, File, HANDLE, check};
 
 mod support;
 mod threads;
@@ -57,7 +57,7 @@ fn every_program_of_the_corpus_has_its_regions() {
         let text = std::fs::read_to_string(path).expect("a program");
         let expected = std::fs::read_to_string(path.with_extension("expected")).expect("its regions");
         let program = program(&[("main.ts", &text)]);
-        let (_, escape) = escape(&program, &[], &[]);
+        let (_, escape) = escape(&program, &[(0, "fetch".to_owned())], &[]);
         let mut found = regions(&text, &escape);
         let mut wanted: Vec<String> = expected.lines().map(str::to_owned).collect();
         found.sort();
@@ -75,6 +75,7 @@ fn decision(text: &str, escape: &Escape, at: usize, kind: &str) -> (Region, Reas
     let found: Vec<_> = escape
         .allocations
         .iter()
+        .filter(|((node, _), _)| node.file == 0)
         .filter(|((node, k), _)| line(text, node.lo) == at && format!("{k:?}").to_lowercase() == kind)
         .map(|(_, a)| (a.region, a.reason))
         .collect();
@@ -157,28 +158,56 @@ fn a_program_without_requests_uses_the_heap_and_the_stack() {
 
 #[test]
 fn every_way_to_write_the_handler_is_a_request() {
+    const FETCH: &str = "fetch(): Response { return new Response(`${make().length}`); }";
     for (handler, region) in [
-        ("export default { fetch: (): number => make().length };", Region::Arena),
-        ("export default { fetch: function (): number { return make().length; } };", Region::Arena),
-        ("export default { \"fetch\"(): number { return make().length; } };", Region::Arena),
-        ("export default { other(): number { return make().length; } };", Region::Both),
-        ("export default { fetch: run };\nfunction run(): number { return make().length; }", Region::Both),
-        ("const app = { fetch(): number { return make().length; } };\nexport default app;", Region::Both),
-        ("export default { get fetch(): number { return make().length; } };", Region::Both),
-        ("const app = { fetch(): number { return make().length; } };\napp.fetch();", Region::Both),
+        ("export default { fetch: () => new Response(`${make().length}`) };", Region::Arena),
+        ("export default { fetch: function () { return new Response(`${make().length}`); } };", Region::Arena),
+        ("export default { \"fetch\"() { return new Response(`${make().length}`); } };", Region::Arena),
+        ("export default { FETCH, port: 1 };", Region::Arena),
+        ("const app = { FETCH };\nexport default app;", Region::Arena),
+        ("const app = { FETCH };\nexport { app as default };", Region::Arena),
+        ("class App { FETCH }\nexport default new App();", Region::Arena),
+        ("export default { fetch: run };\nfunction run() { return new Response(`${make().length}`); }", Region::Both),
+        // Others may get the object, or the function.
+        ("const app = { FETCH };\nexport default app;\nexport const other = [app];", Region::Both),
+        ("const app = { FETCH };\napp.fetch();\nexport default app;", Region::Both),
+        ("export default { FETCH, other() { return this; } };", Region::Both),
+        ("export default { FETCH, other() { return () => this; } };", Region::Both),
+        ("export default { ...{ n: 1 }, FETCH };", Region::Both),
     ] {
+        let handler = handler.replace("FETCH", FETCH);
         let text = format!("function make(): number[] {{ return [1]; }}\n{handler}\nexport const x = 1;\n");
         let program = program(&[("main.ts", &text)]);
-        let (_, escape) = escape(&program, &[], &[]);
+        let (_, escape) = escape(&program, &served(&program), &[]);
         assert_eq!(decision(&text, &escape, 1, "array").0, region, "{handler}");
     }
 }
 
+#[test]
+fn what_another_module_gets_is_of_no_request_only() {
+    let main = "function make(): number[] { return [1]; }\nexport default { fetch: () => new Response(`${make().length}`) };\n";
+    for (other, region) in [
+        ("export const x = 1;", Region::Arena),
+        ("import app from \"./main.ts\";\nexport const x = [app];", Region::Both),
+        ("import * as main from \"./main.ts\";\nexport const x = [main.default];", Region::Both),
+    ] {
+        let program = program(&[("main.ts", main), ("other.ts", other)]);
+        let (_, escape) = escape(&program, &served(&program), &[]);
+        assert_eq!(decision(main, &escape, 1, "array").0, region, "{other}");
+    }
+}
+
+/// What the server calls in an application.
+fn served(program: &Program) -> Vec<(usize, String)> {
+    let application = program.modules.iter().find(|module| module.name == APPLICATION).expect("an application");
+    vec![(application.file, HANDLE.to_owned())]
+}
+
 /// The regions of the allocations of line 2 of a program whose first line is `prelude` and whose handler is `body`.
 fn handler_line(prelude: &str, body: &str) -> Vec<String> {
-    let text = format!("{prelude}\nexport default {{ fetch(): unknown {{ {body} }} }};\n");
+    let text = format!("{prelude}\nexport function handle(): unknown {{ {body} }}\n");
     let program = program(&[("main.tsx", &text)]);
-    let (_, escape) = escape(&program, &[], &[]);
+    let (_, escape) = escape(&program, &[(0, HANDLE.to_owned())], &[]);
     regions(&text, &escape).into_iter().filter(|r| r.starts_with("2 ") && r != "2 object heap").collect()
 }
 
@@ -353,4 +382,134 @@ fn a_large_program_is_analysed_in_any_number_of_threads_alike() {
     let one = analyze(&model, &found, &[], BTreeSet::new(), &Here);
     assert!(one.functions.len() > 200, "{}", one.functions.len());
     assert_eq!(one, analyze(&model, &found, &[], BTreeSet::new(), &Threads(7)));
+}
+
+#[test]
+fn what_a_callback_returns_is_not_what_it_throws() {
+    let text = concat!(
+        "class Held extends Error { constructor(readonly held: { n: number }) { super(); } } const seen: unknown[] = [];\n",
+        "function check(n: number): void { if (n > 9) { const e = new RangeError(\"no\"); seen.push(e); throw e; } }\n",
+        "function each<T>(make: () => T): T { return make(); }\n",
+        "export function get(): number {\n",
+        "  check(1);\n",
+        "  return each(() => ({ n: 1 })).n;\n",
+        "}\n",
+        "export function thrown(): number {\n",
+        "  try { return each((): number => { throw new Held({ n: 1 }); }); } catch (e) { seen.push(e); return 0; }\n",
+        "}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let handlers = ["get", "thrown"].map(|name| (0, name.to_owned()));
+    let (_, escape) = escape(&program, &handlers, &[]);
+    assert_eq!(decision(text, &escape, 6, "object"), (Region::Arena, Reason::Caller));
+    assert_eq!(decision(text, &escape, 9, "object").0, Region::Heap);
+}
+
+#[test]
+fn a_field_of_another_class_is_not_the_method_of_the_same_name() {
+    let text = concat!(
+        "class Lazy { constructor(private readonly read: () => number) {} get(): number { return this.read(); } }\n",
+        "class Page { #text = \"a\"; read(): string { return this.#text; } }\n",
+        "const lazy = new Lazy(() => 1);\n",
+        "export function get(): number {\n",
+        "  const page = new Page();\n",
+        "  return page.read().length + lazy.get();\n",
+        "}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
+    assert_ne!(decision(text, &escape, 5, "instance").0, Region::Heap);
+}
+
+#[test]
+fn a_text_in_json_reads_its_value_unless_a_method_of_it_keeps_it() {
+    let text = concat!(
+        "const seen: Kept[] = [];\n",
+        "class Kept { n = 1; toJSON(): number { seen.push(this); return this.n; } }\n",
+        "export function plain(): string { return JSON.stringify({ a: 1 }); }\n",
+        "export function inside(): string { return JSON.stringify([new Kept()]); }\n",
+    );
+    let plain = text.replace("seen.push(this); ", "");
+    let handlers = ["plain", "inside"].map(|name| (0, name.to_owned()));
+    for (text, region) in [(plain.as_str(), Region::Arena), (text, Region::Heap)] {
+        let program = program(&[("main.ts", text)]);
+        let (_, escape) = escape(&program, &handlers, &[]);
+        assert_eq!(decision(text, &escape, 4, "instance").0, region, "{text}");
+    }
+}
+
+#[test]
+fn a_method_of_a_class_without_instances_keeps_nothing() {
+    let text = concat!(
+        "class Log { #lines: string[] = []; add(line: Line): void { this.#lines.push(line.text); } }\n",
+        "class Line { #log: Log | undefined; constructor(readonly text: string) {} end(): void { this.#log?.add(this); } }\n",
+        "export function get(): number {\n",
+        "  const line = new Line(\"a\");\n",
+        "  line.end();\n",
+        "  return line.text.length;\n",
+        "}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
+    assert_ne!(decision(text, &escape, 4, "instance").0, Region::Heap);
+}
+
+#[test]
+fn objects_that_hold_the_same_text_share_nothing_else() {
+    let text = concat!(
+        "const usual = \"en\";\n",
+        "const seen: Page[] = [];\n",
+        "class Page { readonly parts: number[] = []; constructor(readonly name: string) {} }\n",
+        "export function get(): number {\n",
+        "  const kept = new Page(usual);\n",
+        "  seen.push(kept);\n",
+        "  const own = new Page(kept.name);\n",
+        "  own.parts.push(1);\n",
+        "  return own.name.length;\n",
+        "}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
+    assert_eq!(decision(text, &escape, 5, "instance").0, Region::Heap);
+    assert_ne!(decision(text, &escape, 7, "instance").0, Region::Heap);
+}
+
+#[test]
+fn a_function_of_a_literal_is_not_the_method_of_a_class_with_private_members() {
+    let text = concat!(
+        "class Cart {\n",
+        "  #names: { value: string }[];\n",
+        "  constructor(names: { value: string }[]) { this.#names = names; }\n",
+        "  names(): { value: string }[] { return this.#names; }\n",
+        "  get size(): number { return this.#names.length; }\n",
+        "  all(): number { return this.names().length + this.size; }\n",
+        "}\n",
+        "export function get(): number {\n",
+        "  const empty = { names: (): number => 0, get size(): number { return 0; } };\n",
+        "  const cart = new Cart([{ value: \"a\" }]);\n",
+        "  return cart.all() + empty.names() + empty.size;\n",
+        "}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
+    assert_ne!(decision(text, &escape, 10, "instance").0, Region::Heap);
+    assert_ne!(decision(text, &escape, 10, "object").0, Region::Heap);
+}
+
+#[test]
+fn a_promise_that_fails_calls_no_method_of_the_program() {
+    let text = concat!(
+        "class Tool { make(size: number): number[] { return [size]; } }\n",
+        "function work(size: number): Promise<number> {\n",
+        "  return new Promise((resolve, reject) => {\n",
+        "    if (size > 2) { reject(new Error(\"large\")); } else { resolve(size); }\n",
+        "  });\n",
+        "}\n",
+        "export async function get(): Promise<number> {\n",
+        "  return new Tool().make(await work(1)).length;\n",
+        "}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
+    assert_ne!(decision(text, &escape, 1, "array").0, Region::Heap);
 }

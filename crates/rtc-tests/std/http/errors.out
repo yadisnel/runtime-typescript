@@ -1,0 +1,9 @@
+HttpError|ERR_HTTP|404||true||none
+HttpError|ERR_HTTP|409|It is taken|true||none
+HttpError|ERR_HTTP|500|No store|false||none
+HttpError|ERR_HTTP|503|Later|true|retry-after=5|inside
+HttpError|ERR_HTTP|401|Who?|false|www-authenticate=Basic|none
+HttpError|ERR_HTTP|429|Slow|true|retry-after=1|none
+RangeError ERR_HTTP_STATUS The status 399 is not one of an error, from 400 to 599
+RangeError ERR_HTTP_STATUS The status 600 is not one of an error, from 400 to 599
+true true HttpError: Bad

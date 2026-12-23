@@ -54,9 +54,10 @@ impl Lists {
     /// type, and `never[]`, whose members give no element: `at` gives `undefined`, which is no `number`.
     fn fits(&mut self, types: &mut Interner, properties: Vec<Property>) -> bool {
         let kept = properties.into_iter().filter(|property| !is_of_tuples(types, property)).collect::<Vec<_>>();
-        let kept = kept.into_iter().map(|property| loose(types, property)).collect();
-        let wanted = types.object(kept, Vec::new());
-        [well_known::ERROR, well_known::NEVER].into_iter().all(|element| {
+        // `concat` of a `never[]` takes no element at all, so what counts of its functions is what they give.
+        [(well_known::ERROR, false), (well_known::NEVER, true)].into_iter().all(|(element, takes_any)| {
+            let properties = kept.iter().map(|property| loose(types, property.clone(), takes_any)).collect();
+            let wanted = types.object(properties, Vec::new());
             let list = types.intern(Type::Array { element, readonly: false });
             self.relations.assignable(types, list, wanted)
         })
@@ -70,12 +71,20 @@ fn is_of_tuples(types: &Interner, property: &Property) -> bool {
 }
 
 /// `property` with its functions seen as methods, whose parameters relate in either direction: those of a `never[]` take
-/// nothing, and those of another array do.
-fn loose(types: &mut Interner, property: Property) -> Property {
+/// nothing, and those of another array do. With `takes_any`, the functions take arguments of any type.
+fn loose(types: &mut Interner, property: Property, takes_any: bool) -> Property {
     let Type::Object { properties, calls } = types.get(property.ty).clone() else { return property };
     if calls.is_empty() {
         return property;
     }
-    let calls = calls.into_iter().map(|call| Signature { method: true, ..call }).collect();
+    let any = types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+    let calls = calls.into_iter().map(|call| {
+        let mut params = call.params;
+        for param in params.iter_mut().filter(|_| takes_any) {
+            param.ty = if param.rest { any } else { well_known::ERROR };
+        }
+        Signature { method: true, params, ..call }
+    });
+    let calls = calls.collect();
     Property { ty: types.object(properties, calls), ..property }
 }

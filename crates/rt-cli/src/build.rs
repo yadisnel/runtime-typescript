@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 use std::{fs, io};
 
 use rt_names::{LINUX_X64, LOCK_FILE, Target};
@@ -15,7 +16,7 @@ use rtc_codegen_common::backend::{self, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_diag::{Code, Diagnostic, Span};
 use rtc_driver::locales::Locales;
-use rtc_driver::{BuildError, Built, Driver, Lowered, Timings};
+use rtc_driver::{BuildError, Built, Driver, Lowered, Stage, Timings};
 use rtc_link::dist::{DebugInfo, Dist};
 use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::licenses;
@@ -124,12 +125,19 @@ fn trim(project: &Project, settings: &Settings) {
     }
 }
 
+/// What the executable knows of its project when it runs (012 `contracts/program-object.md`).
+fn settings_of(project: &Project, mode: BuildMode) -> String {
+    let mode = if mode == BuildMode::Development { "build.mode=development\n" } else { "" };
+    rt_project::settings::of(&project.manifest) + mode
+}
+
 /// Builds the executable of the project.
 ///
 /// # Errors
 ///
 /// A problem of the link, or a file that cannot be written.
-pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
+pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
+    lowered.program.settings = settings_of(project, settings.code.mode);
     let store = Store::new(settings.cache.clone());
     let locales =
         Locales { all: &project.manifest.names("i18n.locales"), usual: project.manifest.text("i18n.default") };
@@ -143,12 +151,15 @@ pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result
     }
     // Two builds of a project write the same files, so the second waits for the first.
     let _lock = store.lock_link().map_err(|error| Failure::io(store.root(), &error))?;
+    let start = Instant::now();
     let manifest = manifest(project, settings);
     let dist = Dist::new(&settings.out, &manifest.name);
     let done = |files: Vec<PathBuf>| -> Result<Done, Failure> {
         let executable = dist.executable();
         let size = fs::metadata(&executable).map_err(|error| Failure::io(&executable, &error))?.len();
-        Ok(Done { executable, size, timings: built.timings.clone(), warnings: warnings(&built), files })
+        let mut timings = built.timings.clone();
+        timings.stages.push((Stage::Link, start.elapsed()));
+        Ok(Done { executable, size, timings, warnings: warnings(&built), files })
     };
     let described = format!("{manifest:?} {:?} {} {locales:?}", settings.debug, settings.out.display());
     let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
@@ -162,16 +173,7 @@ pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result
     let mut files: Vec<PathBuf> = inputs.iter().map(|input| input.path.clone()).collect();
     files.retain(|path| !path.starts_with(&folder) && path.is_file());
     files.push(record::program());
-    let bill = sbom::json_of(&Contents {
-        name: &manifest.name,
-        version: &manifest.version,
-        rt: &manifest.rt,
-        source_date: manifest.source_date,
-        packages: &[],
-        crates: &[],
-        std_crates: &program.std_crates,
-        libc: settings.libc,
-    });
+    let bill = bill(&manifest, &program);
     let licenses = licenses::text(&program.std_crates, settings.libc);
     let sections = Sections { sbom: &bill, licenses: &licenses, locales: &locales, ..Sections::default() };
     let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
@@ -180,6 +182,20 @@ pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result
     files.extend(dist.written());
     record.keep(&files);
     done(files)
+}
+
+/// The bill of materials of the executable.
+fn bill(manifest: &Manifest, program: &Program) -> String {
+    sbom::json_of(&Contents {
+        name: &manifest.name,
+        version: &manifest.version,
+        rt: &manifest.rt,
+        source_date: manifest.source_date,
+        packages: &[],
+        crates: &[],
+        std_crates: &program.std_crates,
+        libc: manifest.libc,
+    })
 }
 
 /// Writes the objects where the linker reads them, by their place in the program.

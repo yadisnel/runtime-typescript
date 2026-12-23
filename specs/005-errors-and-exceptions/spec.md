@@ -108,11 +108,13 @@ Acceptance scenarios:
 - **FR-013**: An exception uncaught in a server `task` or `stream` logs the same entry; a stream is closed with an error
   event (SSE `event: error`, WebSocket close code 1011).
 - **FR-014**: An exception uncaught during module initialization or in `main` prints the error and stack to standard
-  error and exits with code 1 after the other cores stop.
+  error and exits with code 1. The other cores run the same modules, so the process does not wait for them, and only the
+  first error is printed.
 - **FR-015**: A promise rejected with no handler by the end of the microtask checkpoint is logged once with level
   `error` and the stack; inside a request it also turns that request into a 500 if it has not answered yet (JD-010).
 - **FR-016**: In development builds the 500 response body is an HTML or JSON page (by `Accept`) with the message and
-  stack; in release builds the body is `Internal Server Error` with no detail.
+  stack; in release builds the body is a problem document (RFC 9457) with the title `Internal Server Error` and no
+  detail.
 - **FR-017**: `Error.prototype.toString`, `name`, `message`, `cause`, `errors` (on `AggregateError`) and `code` follow
   ECMAScript and the contract.
 - **FR-018**: Functions in a cycle of the call graph check the stack pointer against the core's stack limit in

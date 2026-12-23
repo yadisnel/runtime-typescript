@@ -14,17 +14,16 @@ function make(f: () => Item): Item {
 function twice(f: (item: Item) => void): void {
   visit([{ n: 1 }], f);
 }
-export default {
-  fetch(): number {
-    let sum = 0;
-    twice((item) => {
-      sum += item.n;
-    });
-    visit([{ n: 2 }], (item) => {
-      kept.push(item);
-    });
-    kept.push(make(() => ({ n: 3 })));
-    const own = make(() => ({ n: 4 }));
-    return sum + own.n;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  let sum = 0;
+  twice((item) => {
+    sum += item.n;
+  });
+  visit([{ n: 2 }], (item) => {
+    kept.push(item);
+  });
+  kept.push(make(() => ({ n: 3 })));
+  const own = make(() => ({ n: 4 }));
+  return sum + own.n;
+}

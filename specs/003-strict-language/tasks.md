@@ -23,7 +23,7 @@ it and is marked with its milestone.
 
 ## Phase 3: story 2, rejected programs (P1)
 
-- [ ] T011 [US2] `crates/rtc-tests/strict/rejected/`: one program, `.expected` and `.fixed.ts` per code of the "Rejected" table (FR-004, SC-003)
+- [x] T011 [US2] `crates/rtc-tests/strict/rejected/`: one program, `.expected` and `.fixed.ts` per code of the "Rejected" table (FR-004, SC-003)
 - [x] T012 [US2] `crates/rtc-tests/strict/rejected/`: one program per code of the "Accepted with limits" table beyond its limit (FR-003, SC-003)
 - [x] T013 [US2] edge cases: `unknown-escape` in a generic, `generic-depth`, literal-union key accepted (FR-003, FR-005)
 

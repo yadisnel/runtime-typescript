@@ -4,5 +4,6 @@ error[strict::array-property]: an array has no place for the property 'title'
 2 | interface Row extends Array<string> {
   |           ^^^ 'Row' is an array with more properties
   |
-  = help: declare an object type with the array in a field
-  |   cells: string[];
+  = help: Declare an object type with the array in one field and the other properties beside it.
+
+1 error

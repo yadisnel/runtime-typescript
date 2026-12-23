@@ -9,7 +9,7 @@ use rtc_codegen_common::rt_lines::Row;
 use rtc_codegen_cranelift::{Cranelift, clif, write_clif};
 use rtc_codegen_harness::elf::Object;
 use rtc_ir::parser::parse;
-use rtc_ir::{Initializers, Module, Program};
+use rtc_ir::{Module, Program};
 
 const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
 /// `EM_X86_64` and `EM_AARCH64`.
@@ -149,8 +149,39 @@ fn the_lines_follow_the_code() {
 }
 
 #[test]
+fn the_program_object_has_the_function_that_answers_a_request() {
+    for (handler, expected) in [(Some("stops"), vec!["stops"]), (None, vec![])] {
+        let handler = handler.map(str::to_owned);
+        let program = Program { modules: vec![module(MODULE)], handler, ..Program::default() };
+        for target in TARGETS {
+            let options = CodegenOptions::new(target, BuildMode::Release);
+            let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
+            let object = Object::read(&objects[1].bytes);
+            let section = object.section_of("rt_program_handler").expect("its constant");
+            let named: Vec<&str> = section.relocations.iter().map(|r| &*object.symbols[r.symbol].name).collect();
+            assert_eq!((section.data.len(), named), (8, expected.clone()), "{target:?}");
+        }
+    }
+}
+
+#[test]
+fn the_program_object_has_the_settings_as_a_c_string() {
+    for (settings, expected) in [("server.port=80\n", &b"server.port=80\n\0"[..]), ("", b"\0")] {
+        let settings = settings.to_owned();
+        let program = Program { modules: vec![module(MODULE)], settings, ..Program::default() };
+        for target in TARGETS {
+            let options = CodegenOptions::new(target, BuildMode::Release);
+            let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
+            let object = Object::read(&objects[1].bytes);
+            let section = object.section_of("rt_program_settings").expect("its constant");
+            assert_eq!(section.data, expected, "{target:?}");
+        }
+    }
+}
+
+#[test]
 fn the_program_object_has_the_types() {
-    let program = Program { modules: vec![module(MODULE)], initializers: Initializers::default() };
+    let program = Program { modules: vec![module(MODULE)], ..Program::default() };
     for target in TARGETS {
         let options = CodegenOptions::new(target, BuildMode::Development);
         let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
@@ -169,7 +200,7 @@ fn the_program_object_has_the_types() {
 
 #[test]
 fn the_table_of_lines_has_the_distance_to_each_function() {
-    let program = Program { modules: vec![module(MODULE)], initializers: Initializers::default() };
+    let program = Program { modules: vec![module(MODULE)], ..Program::default() };
     for (target, relative) in TARGETS.into_iter().zip([2, 261]) {
         let options = CodegenOptions::new(target, BuildMode::Release);
         let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
@@ -190,7 +221,7 @@ fn the_table_of_lines_has_the_distance_to_each_function() {
 fn two_modules_that_disagree_about_a_class_are_an_error() {
     let other = "module \"n.ts\"\nfile \"n.ts\"\nshape 0 Animal { age: i32 }\n\n\
         fn @made() -> struct<0> span(n.ts:1:1) {\nblock0:\n    v0 = alloc_heap struct<0>\n    return v0\n}\n";
-    let program = Program { modules: vec![module(MODULE), module(other)], initializers: Initializers::default() };
+    let program = Program { modules: vec![module(MODULE), module(other)], ..Program::default() };
     let options = CodegenOptions::new(Target::X64, BuildMode::Development);
     let error = Cranelift.compile_program(&program, &options).map(|objects| objects.len()).expect_err("one class");
     assert_eq!(error.place, "@program");
@@ -227,8 +258,7 @@ fn the_bytes_depend_only_on_the_program_and_the_options() {
             text.replace(&format!("module \"{name}\""), &format!("module \"{n}{name}\""))
         })
     };
-    let program =
-        Program { modules: (0..MODULES).map(|n| module(&named(n))).collect(), initializers: Initializers::default() };
+    let program = Program { modules: (0..MODULES).map(|n| module(&named(n))).collect(), ..Program::default() };
     // Each copy of a method has its name, so the modules would disagree about the vtables.
     let program = Program {
         modules: program

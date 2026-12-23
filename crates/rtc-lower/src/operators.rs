@@ -187,15 +187,8 @@ impl FunctionCx<'_, '_> {
                 Ok(self.body.emit(Op::Icmp { cond, args: [sign, zero] }, Type::I1))
             }
             (Type::BigInt, Type::BigInt) => self.of_bigints(op, left, right, span),
-            (Type::BigInt, Type::F64) | (Type::F64, Type::BigInt) => {
-                // Their mathematical values are compared, and a NaN is in no order.
-                let Some((cond, _)) = order(op) else { return self.no_operator(op, span) };
-                let is_first = self.ty(left) == Type::BigInt;
-                let (big, number) = if is_first { (left, right) } else { (right, left) };
-                let sign = self.call_runtime("rt_bigint_compare_number", vec![big, number]);
-                let zero = self.number(0.0);
-                Ok(if is_first { self.float(cond, sign, zero) } else { self.float(cond, zero, sign) })
-            }
+            (Type::BigInt, _) if order(op).is_some() => self.beside(op, [left, right], true, span),
+            (_, Type::BigInt) if order(op).is_some() => self.beside(op, [right, left], false, span),
             // The primitives of two objects of different kinds are compared as numbers.
             _ if order(op).is_some() => {
                 let (left, right) = (self.number_of(left, &[], span)?, self.number_of(right, &[], span)?);
@@ -203,6 +196,20 @@ impl FunctionCx<'_, '_> {
             }
             _ => self.no_operator(op, span),
         }
+    }
+
+    /// The order `op` of the `bigint` `big` and a primitive of another type, by their mathematical values. A `NaN` and a
+    /// text that is no integer are in no order. `is_first` says whether `big` is on the left.
+    fn beside(&mut self, op: BinaryOp, [big, other]: [Value; 2], is_first: bool, span: Span) -> Lower<Value> {
+        let Some((cond, _)) = order(op) else { return self.no_operator(op, span) };
+        let sign = if self.ty(other) == Type::Str {
+            self.call_runtime("rt_bigint_compare_string", vec![big, other])
+        } else {
+            let number = self.number_of(other, &[], span)?;
+            self.call_runtime("rt_bigint_compare_number", vec![big, number])
+        };
+        let zero = self.number(0.0);
+        Ok(if is_first { self.float(cond, sign, zero) } else { self.float(cond, zero, sign) })
     }
 
     /// `left op right`, an order, when one side is an object: that of its primitive, the one of `left` read first.
@@ -254,7 +261,8 @@ impl FunctionCx<'_, '_> {
         self.operator(op, [left, right], types, span)
     }
 
-    /// `left op right`, an order, when one side is a union of numbers of several types: that of the number it holds.
+    /// `left op right`, an order, when one side is a union whose members are not all compared as the same numbers: that of
+    /// the value it holds.
     fn order_of_unions(
         &mut self,
         op: BinaryOp,
@@ -262,18 +270,23 @@ impl FunctionCx<'_, '_> {
         types: [TypeId; 2],
         span: Span,
     ) -> Lower<Option<Value>> {
-        let holds_numbers = |f: &Self, value: Value| {
-            let ty = f.ty(value);
-            matches!(ty, Type::Union(_)) && f.cx.members(&ty).iter().all(is_number)
-        };
         if order(op).is_none() {
             return Ok(None);
         }
-        if holds_numbers(self, left) {
+        let may_be_text = |f: &Self, value: Value| f.cx.members(&f.ty(value)).contains(&Type::Str);
+        let has_texts = may_be_text(self, left) && may_be_text(self, right);
+        let is_split = |f: &Self, value: Value| {
+            let ty = f.ty(value);
+            let members = f.cx.members(&ty);
+            let asks =
+                |member: &Type| *member == Type::BigInt || member.is_object() || has_texts && *member == Type::Str;
+            matches!(ty, Type::Union(_)) && (members.iter().all(is_number) || members.iter().any(asks))
+        };
+        if is_split(self, left) {
             let each = |f: &mut Self, inner, _: &Type| f.operator(op, [inner, right], types, span).map(Some);
             return self.per_member(left, &Type::I1, each).map(Some);
         }
-        if holds_numbers(self, right) {
+        if is_split(self, right) {
             let each = |f: &mut Self, inner, _: &Type| f.operator(op, [left, inner], types, span).map(Some);
             return self.per_member(right, &Type::I1, each).map(Some);
         }

@@ -4,6 +4,6 @@ error[strict::shared-mutation]: a getter of the shared object 'SETTINGS' writes 
 6 |     reads++;
   |     ^^^^^^^ writes 'reads', of which each core has its own copy
   |
-  = help: keep the getter free of side effects, or keep the state in a per-core binding
-  |   get theme(): string {
-  |     return "dark";
+  = help: Keep the accessor free of changes, and keep the state in a variable of the module.
+
+1 error

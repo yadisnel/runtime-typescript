@@ -60,7 +60,7 @@ fn ok(specifier: &str) -> Target {
 fn std_errors_list_what_exists() {
     let e = err("rt:nope");
     assert_eq!(e.code, codes::UNKNOWN_STD);
-    assert!(e.message.contains("there are empty, http, sql"), "{}", e.message);
+    assert!(e.message.contains("there are http, sql"), "{}", e.message);
     let bare = Context { toolchain: "/none".to_owned(), ..setup().1 };
     let e = resolve(&setup().0, &bare, &main_module(), "rt:sql", false).expect_err("an empty toolchain");
     assert!(e.message.ends_with("; there are none"), "{}", e.message);

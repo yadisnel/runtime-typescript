@@ -45,7 +45,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 
 - [x] T023 [US2] `crates/rt-abi/tests/entry_points/values.rs` first, then `crates/rt-abi/src/number_entry.rs` and `math_entry.rs`: `rt_number_parse_float`, `rt_number_parse_int`, `rt_number_to_exponential`, `rt_number_to_fixed`, `rt_number_to_precision`, `rt_math_acos`, `rt_math_acosh`, `rt_math_asin`, `rt_math_asinh`, `rt_math_atan`, `rt_math_atan2`, `rt_math_atanh`, `rt_math_cbrt`, `rt_math_clz32`, `rt_math_cos`, `rt_math_cosh`, `rt_math_exp`, `rt_math_expm1`, `rt_math_f16round`, `rt_math_hypot`, `rt_math_log`, `rt_math_log10`, `rt_math_log1p`, `rt_math_log2`, `rt_math_random`, `rt_math_sin`, `rt_math_sinh`, `rt_math_tan`, `rt_math_tanh` (FR-011)
 - [x] T024 [US2] `crates/rt-abi/tests/entry_points/values.rs` first, then `crates/rt-abi/src/uri_entry.rs`: `rt_string_uri_encode`, `rt_string_uri_decode` (FR-011)
-- [x] T025 [US2] `crates/rt-abi/tests/entry_points/exceptions.rs` first, then `crates/rt-abi/src/entry.rs` and `bigint_entry.rs`: `rt_bigint_compare_number`, `rt_bigint_from_number`, `rt_bigint_from_string`, `rt_bigint_to_number`, `rt_property_type_fail`, `rt_cast_fail`, `rt_value_is_array`, `rt_object_freeze`, `rt_object_is_frozen` (FR-011)
+- [x] T025 [US2] `crates/rt-abi/tests/entry_points/exceptions.rs` first, then `crates/rt-abi/src/entry.rs` and `bigint_entry.rs`: `rt_bigint_compare_number`, `rt_bigint_compare_string`, `rt_bigint_from_number`, `rt_bigint_from_string`, `rt_bigint_to_number`, `rt_property_type_fail`, `rt_cast_fail`, `rt_value_is_array`, `rt_object_freeze`, `rt_object_is_frozen` (FR-011)
 - [x] T026 [US2] `crates/rt-std-lang/tests/string.rs` and `crates/rt-abi/tests/entry_points/strings.rs` first, then `crates/rt-std-lang/src/string.rs`, `locale.rs` and `crates/rt-abi/src/unicode_entry.rs`: `rt_string_normalize`, `rt_string_to_locale_case`, `rt_locale_checked` (FR-011)
 
 ## Phase 7: the keys of `Map` and `Set` of 019 (story 2)
@@ -89,3 +89,11 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 16: the decimals of 022 (story 2)
 
 - [x] T038 [US2] `crates/rt-abi/tests/entry_points/decimals.rs` and `tests/decimal.rs` first, then `crates/rt-abi/src/decimal_math.rs`, `wide.rs`, `decimal_entry.rs` and `bigint_entry.rs`: `rt_decimal_add`, `rt_decimal_multiply`, `rt_decimal_divide`, `rt_decimal_remainder`, `rt_decimal_round`, `rt_decimal_with_scale`, `rt_decimal_negate`, `rt_decimal_compare`, `rt_decimal_scale`, `rt_decimal_parse`, `rt_decimal_from_long`, `rt_decimal_from_number`, `rt_decimal_to_long`, `rt_decimal_to_number`, `rt_decimal_to_string`, `rt_bigint_low` (FR-011, FR-013)
+
+## Phase 19: the URL of 021 (story 2)
+
+- [x] T041 [US2] `crates/rt-abi/tests/entry_points/urls.rs` first, then `crates/rt-abi/src/url_entry.rs`: `rt_url_parse`, `rt_url_places`, `rt_url_set`, `rt_url_origin`, `rt_form_pairs`, `rt_form_text` (FR-011)
+
+## Phase 20: the requests of 014 (story 2)
+
+- [x] T048 [US2] `crates/rt-abi/tests/entry_points/requests.rs` first, then `crates/rt-abi/src/request_entry.rs`: `rt_request_taken`, `rt_request_part`, `rt_request_headers`, `rt_request_has_body`, `rt_request_answer`, `rt_request_fail` (FR-011)

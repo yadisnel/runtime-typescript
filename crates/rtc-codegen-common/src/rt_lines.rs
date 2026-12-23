@@ -2,7 +2,7 @@
 //! that joins them, where the linker writes how far each function is.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rt_dwarf::leb128::write::Leb128;
 use rt_object::write::{Object, Relocation, StandardSegment, Symbol, SymbolSection};
@@ -80,6 +80,8 @@ const HEADER: usize = 20;
 const FUNCTION: usize = 12;
 /// The bit of a function the compiler added.
 const HIDDEN: u64 = 1;
+/// What the name of the function that goes on after the waits of another one has after the name of that one.
+const RESUMED: &str = ".@resume";
 /// The alignment of the table.
 const ALIGN: u64 = 4;
 /// The symbol of the table, by which the start of the program finds it, and its object.
@@ -93,6 +95,8 @@ struct Tail<'t> {
     start: usize,
     bytes: Vec<u8>,
     texts: HashMap<Cow<'t, str>, u32>,
+    /// The `async` functions that wait: they only make the state and call the one that has their code.
+    starts: HashSet<&'t str>,
 }
 
 fn unsigned(out: &mut Vec<u8>, value: u64) {
@@ -130,7 +134,8 @@ impl<'t> Tail<'t> {
     /// The flags and the place of the name of the function with this symbol.
     fn name(&mut self, symbol: &str) -> Result<[u64; 2], CodegenError> {
         let frame = frame(symbol);
-        Ok([u64::from(frame.hidden) * HIDDEN, self.text(Cow::Owned(frame.text))?.into()])
+        let hidden = frame.hidden || self.starts.contains(symbol);
+        Ok([u64::from(hidden) * HIDDEN, self.text(Cow::Owned(frame.text))?.into()])
     }
 
     /// The record of a function whose files have the indices `files` in the table.
@@ -178,7 +183,9 @@ fn encode(fragments: &[&LineFragment]) -> Result<Vec<u8>, CodegenError> {
     files.dedup();
     let functions = count(fragments.iter().map(|fragment| fragment.functions.len()).sum())?;
     let start = HEADER + functions as usize * FUNCTION + files.len() * 4;
-    let mut tail = Tail { start, ..Tail::default() };
+    let all = fragments.iter().flat_map(|fragment| &fragment.functions);
+    let starts = all.filter_map(|function| function.symbol.strip_suffix(RESUMED)).collect();
+    let mut tail = Tail { start, starts, ..Tail::default() };
     let mut fixed = Vec::new();
     for fragment in fragments {
         let index = |file: &String| files.binary_search(&&**file).map_or(Ok(0), count);

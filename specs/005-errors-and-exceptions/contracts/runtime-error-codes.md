@@ -30,6 +30,7 @@ that no code is listed twice.
 | `ERR_URI` | `URIError` | 010 | `encodeURI` or a relative of a lone surrogate, or `decodeURI` or a relative of an escape that is not of UTF-8 |
 | `ERR_BASE32` | `SyntaxError` | 027 | Malformed base32 input |
 | `ERR_BASE64` | `SyntaxError` | 019, 027 | Malformed base64 input |
+| `ERR_COOKIE` | `TypeError` | 033 | A name, an attribute or a date that no cookie has, or a cookie that browsers refuse |
 | `ERR_CORE_STOPPED` | `Error` | 030 | The target core stopped during `submitTo` |
 | `ERR_CRYPTO_AUTH` | `CryptoError` | 046 | Authentication tag or signature did not verify |
 | `ERR_CRYPTO_INPUT` | `CryptoError` | 046 | Invalid input or parameter to a primitive |
@@ -47,6 +48,8 @@ that no code is listed twice.
 | `ERR_FS_UNSAFE_REMOVE` | `FsError` | 031 | Removal of `/`, the project root or a folder that contains it |
 | `ERR_FORMAT` | `SyntaxError` | 025 | Template of `format` that is malformed, or that asks for an argument or a field that is not given |
 | `ERR_HEX` | `SyntaxError` | 019, 027 | Malformed hexadecimal input |
+| `ERR_HTTP` | `HttpError` | 033 | An error of a program that is the answer to its request |
+| `ERR_HTTP_STATUS` | `RangeError` | 033 | A status of an `HttpError` that is not one of an error |
 | `ERR_INDEX_RANGE` | `RangeError` | 019, 023, 024 | Index outside an array, a collection or a buffer |
 | `ERR_INTL_VALUE` | `RangeError`, `TypeError` | 019 | Locale, option or value that a constructor of `Intl` or one of its members does not take |
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |

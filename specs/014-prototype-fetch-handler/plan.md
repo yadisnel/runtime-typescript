@@ -32,10 +32,27 @@ back end only need the M0 rows of 003.
 
 ```text
 examples/hello/{rt.toml, src/main.ts, tests/hello.test.ts}
-std/web/{request.ts, response.ts, headers.ts, url.ts}
-crates/rt-std-web/   crates/rt-std-http/src/fetch_bridge.rs
+std/web/{request.ts, response.ts, headers.ts, body.ts, url.ts, serve.ts, native.ts}
+crates/rt-std-web/   crates/rt-std-http/src/{fetch_bridge.rs, message.rs, address.rs}
+crates/rt-abi/src/request_entry.rs
+crates/rtc-types/src/application.rs   crates/rtc-analysis/src/served.rs
 bench/scenarios/m0/
 ```
+
+## How a request reaches the program
+
+1. When the default export of `src/main.ts` has a `fetch`, the checker adds the module `rt:application.ts`, which nobody
+   writes. Its function `handle` gives that export to `serve` of `std/web/serve.ts`, whose parameter has the type of
+   FR-001, so an export that does not fit is an ordinary type error at the export.
+2. The program object names `handle` in `rt_program_handler` (012). `rt-start` calls `rt-std-http` with it once the
+   modules of the core are initialized.
+3. For each request `rt-std-http` begins an `Exchange` of `rt-abi`, enters an arena and calls `handle`. `serve.ts` makes
+   the `Request` from the exchange, awaits `fetch` and leaves the status, the headers and the body of the `Response`
+   there; an error leaves its stack instead.
+4. The server writes the answer and ends the arena when the code of the request has ended.
+
+When nothing but the server can reach the object with the `fetch`, the analysis knows that `serve.ts` calls that
+function and no other, and what it makes is in the arena (008 `contracts/escape-rules.md`).
 
 ## Performance budget
 

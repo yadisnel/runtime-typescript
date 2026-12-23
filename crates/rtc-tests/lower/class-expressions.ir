@@ -69,7 +69,7 @@ fn @main.ts#run() -> str span(main.ts:58:8) {
     local kind v58
     local made v60
 block0:
-    v0 = alloc_heap struct<2> span(59:16)
+    v0 = alloc_stack struct<2> span(59:16)
     v1 = strconst "root" span(59:25)
     call @main.ts#Node.@constructor(v0, v1) span(59:16)
     v2 = cast.ptr v0
@@ -246,7 +246,7 @@ fn @main.ts#Node.@constructor(v0: struct<2>, v1: str) -> void span(main.ts:13:14
     local this v0
 block0:
     v2 = iconst.i64 0 span(14:31)
-    v3 = alloc_heap array<ptr>, v2
+    v3 = alloc_arena array<ptr>, v2
     store_field.barrier v0, 0, v3 span(13:14)
     store_field.barrier v0, 1, v1
     return
@@ -257,7 +257,7 @@ fn @main.ts#Node.add(v0: struct<2>, v1: str) -> ptr span(main.ts:16:3) {
     local child v3
     local this v0
 block0:
-    v2 = alloc_heap struct<2> span(17:19)
+    v2 = alloc_arena struct<2> span(17:19)
     call @main.ts#Node.@constructor(v2, v1)
     v3 = cast.ptr v2
     v4 = load_field v0, 0 span(18:5)

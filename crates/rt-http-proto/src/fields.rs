@@ -87,6 +87,8 @@ pub(crate) fn parse_line(line: &str) -> Result<(String, String), &'static str> {
 pub(crate) struct Answer {
     /// The status: 500 for one that is not from 200 to 599.
     pub(crate) status: u16,
+    /// The text of the status, when it is not the usual one.
+    pub(crate) reason: Option<String>,
     /// The valid fields, without those of the connection and the length.
     pub(crate) fields: Vec<(String, String)>,
     /// The value of `Content-Length`.
@@ -129,11 +131,18 @@ impl Answer {
             .collect();
         Answer {
             status,
+            reason: None,
             fields,
             length,
             has_body: !head && !matches!(status, NO_CONTENT | RESET_CONTENT | NOT_MODIFIED),
             close: lists(headers, CONNECTION, CLOSE),
         }
+    }
+
+    /// The same with the text `reason` for its status. An empty one, or one that would end the line, is ignored.
+    pub(crate) fn with_reason(self, reason: &str) -> Answer {
+        let is_right = !reason.is_empty() && is_field_value(reason);
+        Answer { reason: is_right.then(|| reason.to_owned()), ..self }
     }
 }
 

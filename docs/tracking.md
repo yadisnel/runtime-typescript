@@ -8,6 +8,68 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [there too](tracking/2026-12-23.md), with those
 of the [lowering](tracking/2026-12-23-lowering.md).
 
+## 23-12-2026: the server of `fetch`, URLs and the memory of a request (014, 004, 005, 011)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 003 T011, 014 T002 and T003, 004 T009 and T017, 005 T005 and T019, 010 T041 and T048 |
+| Tests | `url` programs of `crates/rtc-tests/std/`; `folded-texts` and `lists-of-local-objects` in `crates/rtc-tests/lower/`; `bigint-vectors` (1,855 rows of test262), `loops`, `edges` and `random-1` to `random-4` in `crates/rtc-tests/differential/numbers/`, in three builds; `error-classes`; `async-stacks` and `folded-halves` in `crates/rtc-tests/std/`; `what_a_request_makes_is_in_its_arena` in `rt-cli`; two in `rtc-analysis/tests/escape.rs` |
+| Not checked | Linux, where the server accepts connections; x86-64, coverage and the scenarios of `bench/scenarios/m0/`. The code of 014 T001 and T004 to T008, 033 T010, T011, T019, T023 and T024, 011 T025 and 002 T037 is written and its tasks stay open until then |
+
+The analysis looked for the `fetch` of the program in a module called `main.ts`, and `rt build` calls it `src/main.ts`:
+no function was the one of a request, so every object of a request went to the heap.
+
+A promise that failed made every method of the program one that unknown code calls, because the native function that
+keeps the error was taken as one that calls its methods. A getter or a function of an object literal was also taken as a
+member of a class with private members, of which no literal is a value.
+
+A request that waits has 1,296 bytes in its arena now that its objects go there. The second block of an arena had 4 KiB,
+so the request cost 5,761 bytes. It has 512 bytes now, and each block keeps at its start the link to the one before it
+(D-081): the request costs 2,020 bytes, under the 2,048 of 009 SC-002.
+
+The stack of an error had no line of an `async` function: its code is in a function that the compiler adds, and the stack
+left that one out. It now has the line, and after it the functions that wait, marked `async`, as in Node.
+
+A promise that a request rejects and nothing handles ends that request with a 500 when it had no answer yet (005 FR-015).
+When the modules fail on several cores, the process prints the first error only (005 FR-014).
+
+A connection reads its next requests while the ones before them run, so HTTP/2 answers each one when it is ready. A client
+that does not read its answer loses the connection, or the stream in HTTP/2, after the idle time; before, the server
+waited for ever. The limits of HTTP/2 against floods of frames and rapid resets are those of 033 FR-015, and its answers
+go in the order of their priorities (RFC 9218), where before they went by the number of their stream.
+
+A chunk line over its limit got 400 when it came whole and 431 when it came in pieces; it gets 431 in both now. The
+fuzz targets `h1_request`, `h2_frames` and `hpack` ran for 60 seconds each without a failure.
+
+`rt check` validated `[limits]`, `[gc]`, `[blocking]` and most of `[server]`, but the programs ignored them. The executable
+carries what the project sets in `rt_program_settings` (012), and the cores, the heaps and the server start with it. A
+request that has no answer after `limits.request_timeout`, 30 seconds by default, gets a 504.
+
+`<`, `<=`, `>` and `>=` between two values of a union compared them as numbers: two texts of a `string | number` were in
+no order. Two large `bigint` values of a `bigint | number` were equal. Each value is compared by its own type now
+(`union-orders.ts`), and a `bigint` with a text as `BigInt(text)` reads it.
+
+`[[redirects]]`, `[[rewrites]]`, `trailing_slash` and `base_path` work in the server before the program sees the request
+(033 FR-013). A rewrite to another origin needs the HTTP client of 034, so the manifest refuses it.
+
+A request with a compressed body gets a 415 (033 FR-016); before, the program took the compressed bytes as its text. The
+parts of a form are read in `rt-std-web`, and wait for `FormData` (021) to reach the programs.
+
+`HttpError` of `rt:http` is the answer to its request (033 FR-011). A development build shows the message and the stack
+of the other errors, as a page or as a problem document (005 FR-016).
+
+`parseCookie` and `serializeCookie` read and write cookies, and the class `Cookies` has those of a request with those that
+its answer sets (033 FR-010). A program that gave a `Headers` to `HttpError` did not compile: the class of the module and
+the one of the web standards were two types.
+
+`rt build --timings` also prints the time of the link. The programs of the micro-benchmarks (`bench/micro/`), the scenario
+`rebuild` and the test of the static executable (`e2e/tests/static_binary.rs`) are written and have not run: they need
+Linux.
+
+`rt check` writes in `.rt/types/` the declarations of the modules of `rt:` that the official compiler reads (003 FR-025).
+Each code of the strict subset has a program that is refused and its rewriting, and a test compares what `rt` prints for
+them.
+
 ## 23-12-2026: `Intl` links to `std/lang` (019)
 
 | Item | Result |

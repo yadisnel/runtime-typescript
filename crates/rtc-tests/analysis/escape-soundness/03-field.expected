@@ -1,5 +1,4 @@
 8 instance heap
-9 object heap
 11 instance stack
 12 object arena
 13 object heap

@@ -55,7 +55,7 @@ Acceptance scenarios:
   `build.cache_size` (default 10 GiB) by least recent use at the end of a build that adds to it.
 - **FR-007**: The registry (061) stores the cached IR of each package version per target; `rt` downloads it when the
   content hash matches the published source, and otherwise compiles locally.
-- **FR-008**: `rt build --timings` prints the time of each stage and each module, and the cache hit rate.
+- **FR-008**: `rt build --timings` prints the time of each stage, the link among them, and of each module, and the cache hit rate.
 - **FR-009**: A corrupted cache entry (bad checksum) is deleted and rebuilt with a warning, never used.
 - **FR-010**: A build without diagnostics leaves the record of what it asked the file system and what it was told: the
   bytes of each file, the names in each folder it listed, where each path led, and what was not there. The next build

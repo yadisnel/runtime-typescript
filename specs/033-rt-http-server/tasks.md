@@ -17,11 +17,11 @@ Tests of each story come first and are seen to fail.
 ## Phase 3: the server
 - [ ] T006 [US1] `std/http/server/` and `crates/rt-std-http`: `serve`, `Server.prototype.port`, `Server.prototype.stop`, `FetchApp`, `route`, `router`, `middleware`, `Ctx`, `Ctx.prototype.req`, `Ctx.prototype.url`, `Ctx.prototype.method`, `Ctx.prototype.params`, `Ctx.prototype.query`, `Ctx.prototype.body` (FR-001, FR-002, FR-005, FR-006, FR-007, FR-008)
 - [ ] T007 [US1] `std/http/server/` and `crates/rt-std-http`: `Ctx.prototype.headers`, `Ctx.prototype.cookies`, `Ctx.prototype.ip`, `Ctx.prototype.traceId`, `Ctx.prototype.signal`, `Ctx.prototype.set`, `Ctx.prototype.get`, `Ctx.prototype.state`, `Ctx.prototype.json`, `Ctx.prototype.text`, `Ctx.prototype.html`, `Ctx.prototype.redirect`, `Ctx.prototype.notFound`, `Ctx.prototype.status` (FR-001, FR-008, FR-010)
-- [ ] T008 [US1] `std/http/server/` and `crates/rt-std-http`: `Ctx.prototype.stream`, `Ctx.prototype.file`, `Ctx.prototype.header`, `Ctx.prototype.waitUntil`, `Cookies`, `Cookies.prototype.get`, `Cookies.prototype.getAll`, `Cookies.prototype.set`, `Cookies.prototype.delete`, `parseCookie`, `serializeCookie`, `cors`, `compress`, `securityHeaders` (FR-001, FR-009, FR-010)
+- [ ] T008 [US1] `std/http/server/` and `crates/rt-std-http`: `Ctx.prototype.stream`, `Ctx.prototype.file`, `Ctx.prototype.header`, `Ctx.prototype.waitUntil`, `Cookies`, `Cookies.of`, `Cookies.prototype.get`, `Cookies.prototype.getAll`, `Cookies.prototype.set`, `Cookies.prototype.delete`, `parseCookie`, `serializeCookie`, `CookieOptions`, `cors`, `compress`, `securityHeaders` (FR-001, FR-009, FR-010)
 - [ ] T009 [US1] `std/http/server/` and `crates/rt-std-http`: `rateLimit`, `bodyLimit`, `requestTimeout`, `serveDir`, `requestLog`, `HttpError` (FR-001, FR-009, FR-010, FR-011)
 - [ ] T010 `crates/rt-std-http/src/h1.rs` on the HTTP/1.1 parser and writer of `rt-http-proto` over the engine's sockets, zero-copy headers; 014's example moved onto it with its tests green (FR-003)
-- [ ] T011 `crates/rt-std-http/src/h2/`: frames, HPACK, flow control, priorities, `GOAWAY` (FR-004)
-- [ ] T012 `crates/rtc-lower/src/router_gen.rs`: decision-tree router generation from route files and literal arrays (FR-005)
+- [ ] T011 `crates/rt-http-proto/src/http2*.rs`, served by `crates/rt-std-http/src/fetch_bridge.rs`: frames, HPACK, flow control, priorities, `GOAWAY` (FR-004)
+- [ ] T012 `crates/rtc-resolve/src/route_tree.rs` with `tests/route_tree.rs`, then the router that `crates/rtc-types/src/application.rs` writes: decision-tree router generation from route files and literal arrays (FR-005)
 - [ ] T013 per-folder middleware chains and typed `ctx.set` (FR-007)
 - [ ] T014 `std/http/server/ctx.ts`: decoding of params, query and bodies with 048 validators and RFC 9457 problems (FR-008)
 - [ ] T015 streaming, `sendfile`, conditional and range requests (FR-009)
@@ -32,8 +32,8 @@ Tests of each story come first and are seen to fail.
 
 ## Additions from the modern-frameworks review (D-039)
 
-- [ ] T020 `std/http/server/tests/`: routing corpus of redirects, rewrites, trailing slashes, base path and hosts; fail first (FR-013, FR-014, SC-004)
-- [ ] T021 `[[redirects]]`, `[[rewrites]]`, `[routing]` and `host folders` compiled into the router of `crates/rtc-lower/src/router_gen.rs` (FR-013, FR-014)
+- [ ] T020 `crates/rt-std-http/tests/routing.rs` and `crates/rt-project/tests/manifest.rs`: routing corpus of redirects, rewrites, trailing slashes, base path and hosts; fail first (FR-013, FR-014, SC-004)
+- [ ] T021 `[[redirects]]`, `[[rewrites]]`, `[routing]` and `host folders` in `crates/rt-project/src/routing.rs` and `crates/rt-std-http/src/routing.rs`, and the hosts in the router (FR-013, FR-014)
 
 ## Fuzzing (D-054)
 
@@ -41,10 +41,10 @@ Tests of each story come first and are seen to fail.
 
 ## Security review (D-054)
 
-- [ ] T023 `std/http/server/tests/`: abuse test clients for Rapid Reset, CONTINUATION floods, HPACK bombs, control-frame floods and zero windows; fail first (FR-015, SC-005)
-- [ ] T024 `[limits.h2]` enforcement in `crates/rt-std-http/src/h2/abuse.rs` with `GOAWAY` codes and metrics (FR-015)
-- [ ] T025 `decodeBody` and `[limits.multipart]` with their tests (FR-016)
+- [ ] T023 `crates/rt-http-proto/src/http2_tests.rs` and `crates/rt-std-http/tests/fetch_bridge.rs`: abuse test clients for Rapid Reset, CONTINUATION floods, HPACK bombs, control-frame floods and zero windows; fail first (FR-015, SC-005)
+- [ ] T024 `[limits.h2]` enforcement in `crates/rt-http-proto/src/http2_abuse.rs` with `GOAWAY` codes and metrics (FR-015)
+- [ ] T025 `decodeBody` and `[limits.multipart]` in `crates/rt-std-http/src/message.rs` and `crates/rt-std-web/src/multipart.rs`, with their tests (FR-016)
 ## Phase 4: closing
 - [ ] T026 M4, once 057 exists: `docs/tracking.md`: TechEmpower comparison with axum through 057 and routing benchmark (SC-002, SC-003)
 - [ ] T027 coverage of `std/http/server/` and `rt-std-http` at 95 % (SC-001)
-
+- [ ] T028 `crates/rt-std-http/tests/limits.rs` and `e2e/tests/settings.rs` first, then `crates/rt-project/src/settings.rs`, `crates/rt-runtime/src/settings.rs`, `crates/rt-std-http/src/limits.rs` and `connection.rs`: `[limits]`: what it, `server`, `gc` and `blocking` of `rt.toml` set goes in the executable and reaches the cores, the heaps and the server, with the time to answer a request (FR-003, FR-015)

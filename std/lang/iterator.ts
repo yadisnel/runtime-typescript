@@ -373,16 +373,16 @@ class Dropped<T> extends Helper<T, T> {
 }
 
 /** What `keys`, `values` and `entries` of an array give: it reads each element when it gets there. */
-export class ListIterator<T, U> extends Iterator<U> {
+abstract class ListIterator<T, U> extends Iterator<U> {
   /** The next place; -1 at the end. */
   private place = 0;
 
-  constructor(
-    private readonly list: readonly T[],
-    private readonly read: (value: T, place: number) => U,
-  ) {
+  constructor(private readonly list: readonly T[]) {
     super();
   }
+
+  /** What the iterator gives of the element `value` at `place`. */
+  protected abstract read(value: T, place: number): U;
 
   override get [Symbol.toStringTag](): string {
     return "Array Iterator";
@@ -396,6 +396,24 @@ export class ListIterator<T, U> extends Iterator<U> {
     }
     this.place = place + 1;
     return { done: false, value: this.read(elementAt(this.list, place), place) };
+  }
+}
+
+export class ListEntries<T> extends ListIterator<T, [number, T]> {
+  protected override read(value: T, place: number): [number, T] {
+    return [place, value];
+  }
+}
+
+export class ListKeys<T> extends ListIterator<T, number> {
+  protected override read(_: T, place: number): number {
+    return place;
+  }
+}
+
+export class ListValues<T> extends ListIterator<T, T> {
+  protected override read(value: T): T {
+    return value;
   }
 }
 

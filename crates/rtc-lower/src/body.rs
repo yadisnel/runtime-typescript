@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use rtc_ir::text::Wtf8;
 use rtc_ir::{BlockId, Edge, Inst, Op, Param, Span, Type, Value};
 
 use crate::array_views::may_show;
@@ -52,6 +53,8 @@ pub(crate) struct Body {
     wholes: HashMap<Value, Value>,
     /// The constants of type `number`.
     constants: HashMap<Value, f64>,
+    /// The constants of type `string`.
+    texts: HashMap<Value, Wtf8>,
     /// The place in the source of the next instructions.
     pub span: Span,
     /// The block that receives the errors of the next instructions; none when they leave the function.
@@ -76,6 +79,7 @@ impl Body {
             arrays: HashSet::new(),
             wholes: HashMap::new(),
             constants: HashMap::new(),
+            texts: HashMap::new(),
             span,
             handler: None,
         }
@@ -168,6 +172,9 @@ impl Body {
         if let Op::Fconst { ty: Type::F64, bits } = op {
             self.constants.insert(value, f64::from_bits(bits));
         }
+        if let Op::Strconst(text) = &op {
+            self.texts.insert(value, text.clone());
+        }
         self.inst(Some(value), op);
         value
     }
@@ -175,6 +182,11 @@ impl Body {
     /// The value of `number`, when it is a constant.
     pub fn number_at(&self, number: Value) -> Option<f64> {
         self.constants.get(&number).copied()
+    }
+
+    /// The string of `text`, when it is a constant.
+    pub fn text_at(&self, text: Value) -> Option<&Wtf8> {
+        self.texts.get(&text)
     }
 
     /// Notes that `number` is the integer `whole`.

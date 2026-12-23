@@ -172,27 +172,27 @@ class Keys<K> {
   }
 }
 
+/** The keys of a map, with the value of each one at its place. */
+class Pairs<K, V> extends Keys<K> {
+  held: V[] = [];
+}
+
 /** SameValueZero: `===`, and a NaN is the same as another. */
 function isSame<K, S>(one: K, other: K | S): boolean {
   return one === other || (one !== one && other !== other);
 }
 
 /** Goes over the entries of a map or a set, those added on the way included. */
-class Entries<K, T> extends Iterator<T> {
+abstract class Entries<K, T> extends Iterator<T> {
   /** The number of the first entry to visit; -1 at the end. */
   private from = 0;
 
-  constructor(
-    private readonly keys: Keys<K>,
-    private readonly name: string,
-    private readonly read: (place: number) => T,
-  ) {
+  constructor(private readonly keys: Keys<K>) {
     super();
   }
 
-  override get [Symbol.toStringTag](): string {
-    return this.name;
-  }
+  /** What the iterator gives of the entry at `place`. */
+  protected abstract read(place: number): T;
 
   override next(): IteratorResult<T, undefined> {
     const place = this.from < 0 ? -1 : this.keys.next(this.from);
@@ -205,9 +205,59 @@ class Entries<K, T> extends Iterator<T> {
   }
 }
 
+abstract class MapIterator<K, V, T> extends Entries<K, T> {
+  constructor(protected readonly pairs: Pairs<K, V>) {
+    super(pairs);
+  }
+
+  override get [Symbol.toStringTag](): string {
+    return "Map Iterator";
+  }
+}
+
+class MapEntries<K, V> extends MapIterator<K, V, [K, V]> {
+  protected override read(place: number): [K, V] {
+    return [elementAt(this.pairs.list, place), elementAt(this.pairs.held, place)];
+  }
+}
+
+class MapKeys<K, V> extends MapIterator<K, V, K> {
+  protected override read(place: number): K {
+    return elementAt(this.pairs.list, place);
+  }
+}
+
+class MapValues<K, V> extends MapIterator<K, V, V> {
+  protected override read(place: number): V {
+    return elementAt(this.pairs.held, place);
+  }
+}
+
+abstract class SetIterator<T, U> extends Entries<T, U> {
+  constructor(protected readonly kept: Keys<T>) {
+    super(kept);
+  }
+
+  override get [Symbol.toStringTag](): string {
+    return "Set Iterator";
+  }
+}
+
+class SetEntries<T> extends SetIterator<T, [T, T]> {
+  protected override read(place: number): [T, T] {
+    const value = elementAt(this.kept.list, place);
+    return [value, value];
+  }
+}
+
+class SetValues<T> extends SetIterator<T, T> {
+  protected override read(place: number): T {
+    return elementAt(this.kept.list, place);
+  }
+}
+
 export class Map<K, V> {
-  readonly #names: Keys<K> = new Keys<K>();
-  #held: V[] = [];
+  readonly #names: Pairs<K, V> = new Pairs<K, V>();
 
   constructor(entries?: Iterable<readonly [K, V]> | null) {
     if (entries !== undefined && entries !== null) {
@@ -243,7 +293,7 @@ export class Map<K, V> {
 
   get<S>(key: S): V | undefined {
     const place = this.#names.placeOf(key);
-    return place < 0 ? undefined : elementAt(this.#held, place);
+    return place < 0 ? undefined : elementAt(this.#names.held, place);
   }
 
   has<S>(key: S): boolean {
@@ -252,10 +302,10 @@ export class Map<K, V> {
 
   set(key: K, value: V): Map<K, V> {
     const place = this.#names.add(key);
-    if (place === this.#held.length) {
-      this.#held.push(value);
+    if (place === this.#names.held.length) {
+      this.#names.held.push(value);
     } else {
-      this.#held[place] = value;
+      this.#names.held[place] = value;
     }
     return this;
   }
@@ -269,16 +319,16 @@ export class Map<K, V> {
     if (this.#names.isSparse) {
       const held: V[] = [];
       for (const kept of this.#names.packed()) {
-        held.push(elementAt(this.#held, kept));
+        held.push(elementAt(this.#names.held, kept));
       }
-      this.#held = held;
+      this.#names.held = held;
     }
     return true;
   }
 
   clear(): void {
     this.#names.clear();
-    this.#held = [];
+    this.#names.held = [];
   }
 
   forEach(visit: (value: V, key: K, map: Map<K, V>) => void): void {
@@ -288,20 +338,15 @@ export class Map<K, V> {
   }
 
   entries(): Iterator<[K, V]> {
-    const read = (place: number): [K, V] => [
-      elementAt(this.#names.list, place),
-      elementAt(this.#held, place),
-    ];
-    return new Entries<K, [K, V]>(this.#names, "Map Iterator", read);
+    return new MapEntries<K, V>(this.#names);
   }
 
   keys(): Iterator<K> {
-    return new Entries<K, K>(this.#names, "Map Iterator", (place) =>
-      elementAt(this.#names.list, place));
+    return new MapKeys<K, V>(this.#names);
   }
 
   values(): Iterator<V> {
-    return new Entries<K, V>(this.#names, "Map Iterator", (place) => elementAt(this.#held, place));
+    return new MapValues<K, V>(this.#names);
   }
 
   [Symbol.iterator](): Iterator<[K, V]> {
@@ -384,11 +429,7 @@ export class Set<T> {
   }
 
   entries(): Iterator<[T, T]> {
-    const read = (place: number): [T, T] => {
-      const value = elementAt(this.#kept.list, place);
-      return [value, value];
-    };
-    return new Entries<T, [T, T]>(this.#kept, "Set Iterator", read);
+    return new SetEntries<T>(this.#kept);
   }
 
   keys(): Iterator<T> {
@@ -496,8 +537,7 @@ export class Set<T> {
   }
 
   values(): Iterator<T> {
-    return new Entries<T, T>(this.#kept, "Set Iterator", (place) =>
-      elementAt(this.#kept.list, place));
+    return new SetValues<T>(this.#kept);
   }
 
   [Symbol.iterator](): Iterator<T> {

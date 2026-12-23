@@ -49,6 +49,8 @@ impl Histogram {
 pub struct HeapStats {
     /// The bytes of the objects in the heap, the dead ones not swept yet included.
     pub heap_bytes: usize,
+    /// The bytes that the core has taken from its heap for objects since it started.
+    pub allocated_bytes: u64,
     /// The bytes of the objects the last collection left alive.
     pub live_bytes: usize,
     /// The memory the heap and the arenas took from the core.

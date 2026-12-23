@@ -3,7 +3,7 @@
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::{verify, verify_scheduled};
-use rtc_ir::{Initializers, Op, Program};
+use rtc_ir::{Op, Program};
 use rtc_lower::{preempt, stack_check};
 
 const FIRST: &str = "module a
@@ -46,7 +46,7 @@ fn is_check(op: &Op) -> bool {
 #[test]
 fn the_functions_of_a_recursion_look_at_the_stack_first() {
     let modules = [FIRST, SECOND, THIRD].map(|text| parse(text).expect("a module")).to_vec();
-    let mut program = Program { modules, initializers: Initializers::default() };
+    let mut program = Program { modules, ..Program::default() };
     preempt::add(&mut program);
     stack_check::add(&mut program);
     let mut checked = Vec::new();

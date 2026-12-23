@@ -1,0 +1,27 @@
+GET http://example.com/ - false
+DELETE http://example.com/a?b=c - false
+patch http://example.com/ text/plain;charset=UTF-8 false
+POST http://example.com/ application/x-www-form-urlencoded;charset=UTF-8 false
+PUT http://example.com/ application/json false
+[1]
+PUT http://example.com/ application/json true
+PUT http://example.com/ application/json false
+TypeError
+TypeError
+[1]
+[] [] false SyntaxError
+true false false 2
+one �
+TypeError
+TypeError
+new
+: TypeError
+a b: TypeError
+trace: TypeError
+CONNECT: TypeError
+Track: TypeError
+ok: none
+TypeError
+TypeError
+TypeError
+TypeError

@@ -178,12 +178,11 @@ block0:
     v3 = iconst.i1 0
     branch v3, block1, block2
 block1:
-    v4 = strconst "none" span(10:25)
-    unreachable
+    unreachable span(10:25)
 block2:
     jump block3(v2) span(10:10)
-block3(v5: str):
-    return v5 span(10:3)
+block3(v4: str):
+    return v4 span(10:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:13:8) {
@@ -198,13 +197,13 @@ block0:
     v0 = call @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() span(14:18)
     v1 = fconst.f64 0.0 span(15:27)
     call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v1) span(15:3)
-    v2 = alloc_heap struct<0> span(16:25)
+    v2 = alloc_stack struct<0> span(16:25)
     v3 = undefined
     v4 = make_union 0, 1, v3
-    store_field.barrier v2, 2, v4
+    store_field v2, 2, v4
     v5 = undefined
     v6 = make_union 1, 1, v5
-    store_field.barrier v2, 3, v6
+    store_field v2, 3, v6
     v7 = strconst "plain" span(16:35)
     v8 = undefined span(16:25)
     v9 = make_union 1, 0, v7
@@ -212,13 +211,13 @@ block0:
     call @"rt:errors.ts#Error.@constructor"(v2, v9, v10)
     v11 = cast.ptr v2
     v12 = call @main.ts#stackOf(v11) span(16:17)
-    v13 = alloc_heap struct<1> span(17:25)
+    v13 = alloc_stack struct<1> span(17:25)
     v14 = undefined
     v15 = make_union 0, 1, v14
-    store_field.barrier v13, 2, v15
+    store_field v13, 2, v15
     v16 = undefined
     v17 = make_union 1, 1, v16
-    store_field.barrier v13, 3, v17
+    store_field v13, 3, v17
     v18 = strconst "typed" span(17:39)
     v19 = undefined span(17:25)
     v20 = make_union 1, 0, v18
@@ -226,13 +225,13 @@ block0:
     call @"rt:errors.ts#TypeError.@constructor"(v13, v20, v21)
     v22 = cast.ptr v13
     v23 = call @main.ts#stackOf(v22) span(17:17)
-    v24 = alloc_heap struct<2> span(18:25)
+    v24 = alloc_stack struct<2> span(18:25)
     v25 = undefined
     v26 = make_union 0, 1, v25
-    store_field.barrier v24, 2, v26
+    store_field v24, 2, v26
     v27 = undefined
     v28 = make_union 1, 1, v27
-    store_field.barrier v24, 3, v28
+    store_field v24, 3, v28
     v29 = undefined
     v30 = undefined
     v31 = make_union 1, 1, v29

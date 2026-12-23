@@ -19,14 +19,13 @@ async function returned(): Promise<number> {
   }
 }
 
-export default {
-  async fetch(): Promise<void> {
-    try {
-      await returned();
-    } catch (error) {
-      if (error instanceof Failure) {
-        kept.push(error.part);
-      }
+// The server calls it for each request.
+export async function fetch(): Promise<void> {
+  try {
+    await returned();
+  } catch (error) {
+    if (error instanceof Failure) {
+      kept.push(error.part);
     }
-  },
-};
+  }
+}

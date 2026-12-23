@@ -13,6 +13,7 @@ use crate::model::{
     Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel,
 };
 use crate::natives::{self, Arguments, Native, Returned};
+use crate::served::FETCH;
 use crate::templates;
 use crate::uses::CallForm;
 
@@ -65,7 +66,7 @@ impl<'p> Lower<'_, 'p> {
         let of_kinds = this.map(|this| self.calls_of_kinds(this, &arguments, node)).unwrap_or_default();
         // A callee of several function types passes its arguments through one signature.
         let ty = self.model.program.union_signature(self.file, node.span()).or_else(|| self.type_of(callee));
-        let rest = self.rest(&callees, ty);
+        let rest = if self.is_native_call(&callees, callee) { None } else { self.rest(&callees, ty) };
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
         let thrown = self.thrown;
@@ -130,12 +131,21 @@ impl<'p> Lower<'_, 'p> {
         results
     }
 
+    /// Whether the call of `callee` goes straight to native code, which takes its arguments one by one. A call of a
+    /// method of an interface goes by the type of the method, also when a value of the library has the method.
+    fn is_native_call(&self, callees: &[CalleeOp], callee: &Expr) -> bool {
+        let of_interface = match peel(callee) {
+            Expr::Member(member) if !self.is_library_name(&member.obj) => {
+                !is_core_value(self.model, self.type_of(&member.obj))
+            }
+            _ => false,
+        };
+        !of_interface && callees.iter().all(|callee| matches!(callee, CalleeOp::Native(_)))
+    }
+
     /// The position of the rest parameter of what a call calls, whose type is `ty`: the caller goes by the type, which
-    /// can ask for other parameters than the function has. Native code takes its arguments one by one.
+    /// can ask for other parameters than the function has.
     fn rest(&self, callees: &[CalleeOp], ty: Option<TypeId>) -> Option<usize> {
-        if callees.iter().all(|callee| matches!(callee, CalleeOp::Native(_))) {
-            return None;
-        }
         let types = &self.model.program.types;
         let calls = |member: TypeId| {
             let shape = match types.get(member) {
@@ -299,18 +309,21 @@ impl<'p> Lower<'_, 'p> {
         if is_core_value(self.model, ty) {
             return vec![CalleeOp::Native(native)];
         }
+        if let Some(served) = self.facts.served.filter(|s| s.caller == self.file && name == FETCH) {
+            return vec![CalleeOp::Functions(vec![served.function])];
+        }
         let mut out = Vec::new();
         let methods = self.facts.methods(self.model, ty, name, FunctionKind::Method);
         if !methods.is_empty() {
             out.push(CalleeOp::Functions(methods));
         }
-        if self.facts.is_stored(name) || self.facts.is_accessor(name) {
+        if self.facts.is_stored_in(self.model, ty, name) || self.facts.is_accessor(name) {
             let held = self.read_member(this, ty, &[name.to_owned()]);
             out.push(CalleeOp::Value(held));
         }
         // An object of the library, whose type the checker leaves open or that no class of the program fits.
         let open = ty.is_none_or(|ty| crate::compat::may_be_library(&self.model.program.types, ty));
-        if out.is_empty() || open {
+        if out.is_empty() && !self.facts.has_no_receiver(self.model, ty, name) || open {
             out.push(CalleeOp::Native(native));
         }
         out
@@ -445,7 +458,7 @@ impl<'p> Lower<'_, 'p> {
         result: Var,
     ) {
         let mut callees = vec![CalleeOp::Functions(self.facts.methods(self.model, ty, name, kind))];
-        if self.facts.is_held_accessor(name) {
+        if self.facts.is_held_accessor_in(self.model, ty, name) {
             let held = self.load(object);
             callees.push(CalleeOp::Value(held));
         }
@@ -458,7 +471,7 @@ impl<'p> Lower<'_, 'p> {
     fn implicit(&mut self, this: Var, ty: Option<TypeId>, name: &str) -> Option<Var> {
         let methods = self.facts.methods(self.model, ty, name, FunctionKind::Method);
         let mut callees = vec![CalleeOp::Functions(methods.clone())];
-        if self.facts.is_stored(name) {
+        if self.facts.is_stored_in(self.model, ty, name) {
             let held = self.load(this);
             callees.push(CalleeOp::Value(held));
         } else if methods.is_empty() {
@@ -498,10 +511,15 @@ impl<'p> Lower<'_, 'p> {
                 }
                 return Some(text);
             }
-            // Any object inside may have a `toJSON` or a getter, which may keep it.
-            "toJsonText" if self.facts.runs_in_json(self.model) => {
-                self.push(Op::Raise(value, Level::Core, Reason::Native, true));
-                self.implicit(value, None, TO_JSON);
+            // Any object inside may have a `toJSON` or a getter, which may keep it. What they give is only read.
+            "toJsonText" => {
+                let inside = self.load(value);
+                for object in [value, inside] {
+                    self.implicit(object, None, TO_JSON);
+                }
+                if self.facts.has_held_accessors() {
+                    self.run_on(inside, vec![CalleeOp::Value(inside)]);
+                }
             }
             "toJsonValue" => {
                 if let Some(given) = self.implicit(value, None, TO_JSON) {

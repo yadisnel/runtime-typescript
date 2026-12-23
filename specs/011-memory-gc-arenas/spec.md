@@ -81,8 +81,9 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
   `rt_write_barrier` (010) marks a 512-byte card dirty when an old object gets a pointer to a young one; a major
   collection does not look at that bit.
 - **FR-008**: Each request and each server task gets an arena: a chain of blocks from per-core free lists, bump
-  allocation, objects over 16 KiB in dedicated blocks. The first block has 1 KiB, and the next ones 4 KiB, 16 KiB and from
-  then on 64 KiB (D-081). An object that does not fit in the block whose turn it is takes the first size where it fits.
+  allocation, objects over 16 KiB in dedicated blocks. Each block starts with 16 bytes that link it to the one before. The
+  first block has room for 1 KiB of objects, and the next ones have 512 bytes, 2 KiB, 8 KiB and from then on 64 KiB
+  (D-081). An object that does not fit in the block whose turn it is takes the first size where it fits.
   When the core has no memory for more blocks of a size, the arena takes a free one of another size where the object fits.
   An arena without objects has no block. The arena belongs to the future of its task (`Arena::run`),
   which makes it the current one each time the task runs, because the tasks of a core run by turns, and releases it when
@@ -113,6 +114,8 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
   can lie inside that range, so a hit is confirmed with the region in the header of the stored object. The process ends with
   `rt: arena pointer stored in heap` and the types of both objects; a soundness defect of escape analysis becomes a crash
   with its cause, never a use-after-free.
+- **FR-017**: `RT_GC_STATS=1` makes an executable write, when each core ends, one line with the figures of its heap:
+  `rt-gc: core=0 allocated_bytes=… heap_bytes=… live_bytes=… minor=… major=…`. It goes to the standard error.
 
 ### Success criteria
 

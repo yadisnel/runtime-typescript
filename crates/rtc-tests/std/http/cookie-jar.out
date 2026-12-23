@@ -1,0 +1,15 @@
+id=1|id=2|theme=a b
+1 a b undefined
+3
+theme=a b|id=6
+other=1
+id=5; Path=/shop; HttpOnly; Secure; SameSite=Lax
+id=6; Path=/; HttpOnly; SameSite=Lax
+.
+undefined
+other=1
+id=6; Path=/; HttpOnly; SameSite=Lax
+id=; Path=/shop; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax
+theme=; Domain=example.com; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax
+ERR_COOKIE
+4

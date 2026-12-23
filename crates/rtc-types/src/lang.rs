@@ -16,7 +16,7 @@ use crate::File;
 use crate::array_lengths::{filled, may_be_length};
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
-use crate::lang_classes::{Classes, is_of_intl, name_in_intl};
+use crate::lang_classes::{Classes, is_of_intl, name_in_intl, web_names};
 use crate::lang_constants::constants;
 use crate::lang_iterables::{self, ITERABLE};
 use crate::lang_receivers::{elements_of_arrays, receiver};
@@ -25,6 +25,9 @@ use crate::lists::Lists;
 
 /// The folder of the modules, which no file of a project can be in.
 const FOLDER: &str = "rt:lang/";
+
+/// The folder of the modules of the web standards.
+const WEB: &str = "rt:web/";
 
 /// The global whose members are the names of the global scope.
 const GLOBAL: &str = "globalThis";
@@ -59,6 +62,18 @@ const MODULES: [(&str, &str, Option<&str>); 23] = [
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
 
+/// The modules of the web standards (021), which join only a program that writes the name of one of their classes.
+const WEB_MODULES: [(&str, &str); 8] = [
+    ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
+    ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
+    ("rt:web/body.ts", include_str!("../../../std/web/body.ts")),
+    ("rt:web/request.ts", include_str!("../../../std/web/request.ts")),
+    ("rt:web/response.ts", include_str!("../../../std/web/response.ts")),
+    ("rt:web/http_error.ts", include_str!("../../../std/web/http_error.ts")),
+    ("rt:web/serve.ts", include_str!("../../../std/web/serve.ts")),
+    ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
+];
+
 /// The type parameter of a function of `std/lang/` that takes the type of the elements of what a call gives.
 const MADE: &str = "Made";
 
@@ -91,31 +106,42 @@ const FILLED: &str = "filled";
 /// The parameter of a function of `std/lang/` that takes the receiver of its member.
 const RECEIVER: &str = "self";
 
-/// Whether `name` is the name of a module of the language core.
+/// Whether `name` is the name of a module of the language core or of the web standards.
 pub(crate) fn is_core(name: &str) -> bool {
-    name.starts_with(FOLDER)
+    name.starts_with(FOLDER) || name.starts_with(WEB)
 }
 
 /// Whether `text` is that of a module of the language core, which has another name when `std/` is itself the project.
 pub(crate) fn is_text_of_core(text: &str) -> bool {
-    MODULES.iter().any(|(_, module, _)| *module == text)
+    texts().any(|(_, module)| module == text)
 }
 
-/// The text of the module `name` of the language core or of the error classes, which a program has without a file.
+/// The name and the text of each module of the language core and of the web standards.
+fn texts() -> impl Iterator<Item = (&'static str, &'static str)> {
+    MODULES.iter().map(|(name, text, _)| (*name, *text)).chain(WEB_MODULES)
+}
+
+/// The text of the module `name` of the language core, of the web standards, of the application or of the error classes,
+/// which a program has without a file.
 #[must_use]
 pub fn text_of(name: &str) -> &'static str {
-    MODULES.iter().find(|(module, ..)| *module == name).map_or(crate::ERRORS, |(_, text, _)| text)
+    let application = (crate::APPLICATION, crate::application::TEXT);
+    let mut texts = texts().chain([application]);
+    texts.find(|(module, _)| *module == name).map_or(crate::ERRORS, |(_, text)| text)
 }
 
-/// The modules that join a program of `files`: none when it writes no name of a member.
+/// The modules that join a program of `files`: none when it writes no name of a member. One that the program reaches by
+/// its imports, as `rt:http` does with some of the web standards, is already there.
 pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
+    let is_web = files.iter().any(|file| web_names().any(|name| file.text.contains(name)));
     let is_used = files.iter().any(|file| {
         member_names().iter().any(|name| file.text.contains(name.as_str()))
             || lang_thenables::is_written(file.text)
             || lang_iterables::is_written(file.text)
     });
-    let modules = MODULES.iter().filter(|_| is_used);
-    modules.map(|(name, text, _)| File { name, text }).collect()
+    let is_there = |name: &str| files.iter().any(|file| file.name == name);
+    let modules = texts().filter(|(name, _)| (is_web || (is_used && !name.starts_with(WEB))) && !is_there(name));
+    modules.map(|(name, text)| File { name, text }).collect()
 }
 
 /// `.at`, `.map`…: the members as a program writes them.
@@ -151,10 +177,17 @@ fn exported_names(text: &'static str) -> impl Iterator<Item = &'static str> {
     written.filter_map(|line| line.split(['<', '(', '$', ' ']).next())
 }
 
-/// The modules the import of each module leads to, by its specifier; `first` is the file of the first module.
-pub(crate) fn imports(first: usize) -> HashMap<String, usize> {
-    let names = MODULES.iter().enumerate();
-    names.map(|(i, (name, ..))| (name.replacen(FOLDER, "./", 1), first + i)).collect()
+/// The modules that the imports of the module `importer` lead to, by their specifiers; `places` has the file of each
+/// module by its name.
+pub(crate) fn imports(importer: &str, places: &HashMap<&str, usize>) -> HashMap<String, usize> {
+    let is_web = importer.starts_with(WEB);
+    let specifier = |name: &str| match name.strip_prefix(WEB) {
+        Some(file) => format!("./{file}"),
+        None => name.replacen(FOLDER, if is_web { "../lang/" } else { "./" }, 1),
+    };
+    // The language core imports none of the web standards.
+    let modules = texts().filter(|(name, _)| is_web || !name.starts_with(WEB));
+    modules.filter_map(|(name, _)| Some((specifier(name), *places.get(name)?))).collect()
 }
 
 /// A member: its function, and what each type parameter takes when a call does not say it.

@@ -1,7 +1,8 @@
 //! `Object.keys` and `Object.values`: what the shapes of a program say of the properties of a value (019 FR-007).
 
 use rtc_analysis::compat::may_be_library;
-use rtc_analysis::escape::Region;
+use rtc_analysis::escape::Region as Decision;
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
@@ -43,8 +44,8 @@ impl FunctionCx<'_, '_> {
                 let part = if name == "shownOf" { Part::Shown } else { Part::Value };
                 self.properties_of(value, (part, &element), &[*of], span)
             }
-            ("isList", _) => Ok(self.is_list(value, &types, true)),
-            ("isArrayValue", _) => Ok(self.is_list(value, &types, false)),
+            ("isList", _) => self.is_list(value, &types, true),
+            ("isArrayValue", _) => self.is_list(value, &types, false),
             ("setFrozen", _) => {
                 self.set_frozen(value)?;
                 Ok(self.undefined())
@@ -110,13 +111,22 @@ impl FunctionCx<'_, '_> {
             // The objects of two interfaces have one type here.
             name.extend(types.iter().map(|ty| self.cx.short_name(*ty)));
         }
+        // The list holds the values themselves, so it goes where the analysis says for this call. It leaves the function
+        // that makes it, whose frame cannot keep it.
+        let region = match self.cx.region_of(AllocationKind::Native, span)? {
+            Decision::Stack | Decision::Arena => Decision::Arena,
+            other => other,
+        };
+        if region != Decision::Heap {
+            name.push(format!("{region:?}").to_lowercase());
+        }
         let name = name.join(".");
         let list = Type::array(element.clone());
         if self.cx.made.insert(name.clone()) {
             let signature = Signature { params: vec![from], ret: list.clone() };
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 let none = f.int(Type::I64, 0);
-                let out = f.new_array(element, none, Region::Heap);
+                let out = f.new_array(element, none, region);
                 f.append_properties(out, params[0], part, (types, span))?;
                 f.body.end(Op::Return(Some(out)));
                 Ok(())
@@ -228,7 +238,23 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Whether `value`, of one of the types `types`, is an array, a tuple or, when `with_text`, a string.
-    fn is_list(&mut self, value: Value, types: &[TypeId], with_text: bool) -> Value {
+    fn is_list(&mut self, value: Value, types: &[TypeId], with_text: bool) -> Lower<Value> {
+        let ty = self.ty(value);
+        if self.cx.members(&ty).iter().any(|member| self.cx.is_view(member)) {
+            return self.per_member(value, &Type::I1, |f, inner, member| {
+                if !f.cx.is_view(member) {
+                    return f.is_list(inner, types, with_text).map(Some);
+                }
+                // An `Iterable` of an array is that array.
+                let whole = f.seen_through(inner);
+                f.is_list(whole, types, with_text).map(Some)
+            });
+        }
+        Ok(self.is_known_list(value, types, with_text))
+    }
+
+    /// The same for a value that no view holds.
+    fn is_known_list(&mut self, value: Value, types: &[TypeId], with_text: bool) -> Value {
         let ty = self.ty(value);
         let is_open = |ty: &TypeId| may_be_library(&self.cx.shared.types.borrow(), *ty);
         if self.cx.members(&ty).contains(&Type::Ptr) && types.iter().any(is_open) {
