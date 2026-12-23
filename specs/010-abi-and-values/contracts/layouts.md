@@ -13,6 +13,7 @@
 | General union | tag u8 (see below), payload at byte 8 as large as the largest member; a member over 16 bytes is a pointer to a box; a `decimal` payload is only 8-aligned | 16 or 24, 8 |
 | Object and class | header (8), vtable pointer if needed (8), then for each class of the chain, superclass first: the presence bits of its fields and the fields | a multiple of its alignment, 8 (16 with a `decimal` field) |
 | Array | header (8), length i64, capacity i64, pointer to the first element (null while the capacity is 0) | 32, 8 |
+| Match of a pattern | the four fields of an array, then a pointer to the object with `index`, `input`, `groups` and `indices` | 40, 8 |
 | Element buffer | header (8), element type id u32, element size u32, elements from byte 16 | 16 + capacity × element size, 16 |
 | Closure | code pointer, environment pointer | 16, 8 |
 | `bigint` | `v × 4 + 1` for a value `v` of 62 bits, else a pointer to its limbs | 8, 8 |
@@ -87,6 +88,7 @@ multiple of that width. The buffer starts at a multiple of 16, so each element i
 | 11 | dynamic object |
 | 12 | symbol |
 | 13 | weak cell |
+| 14 | match of a pattern, which is a list for all that reads one |
 | 16 to 24 | `Error`, `TypeError`, `RangeError`, `SyntaxError`, `ReferenceError`, `URIError`, `EvalError`, `AggregateError`, `SuppressedError` |
 | 256 and up | the types of the program: its shapes, and each type of array and of promise |
 

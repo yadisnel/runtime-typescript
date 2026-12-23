@@ -283,12 +283,6 @@ interface FinalizationRegistryConstructor {
   readonly prototype: FinalizationRegistry<any>;
   new <T>(cleanupCallback: (heldValue: T) => void): FinalizationRegistry<T>;
 }
-interface RegExpStringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
-  [Symbol.iterator](): RegExpStringIterator<T>;
-}
-interface RegExpIndicesArray extends Array<[number, number] | undefined> {
-  groups?: { [key: string]: [number, number]; };
-}
 interface ImportMeta {
   url: string;
   resolve(specifier: string): string;

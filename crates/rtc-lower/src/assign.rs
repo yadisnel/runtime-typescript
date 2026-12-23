@@ -6,7 +6,7 @@ use rtc_swc::ast::{
     SimpleAssignTarget, UpdateExpr, UpdateOp,
 };
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{TypeId, well_known};
+use rtc_types::intern::{STRING_INDEX_KEY, TypeId, well_known};
 use rtc_types::ir::SymbolId;
 
 use crate::class_env::ClassRef;
@@ -16,6 +16,7 @@ use crate::dispatch::Holders;
 use crate::exprs::bare;
 use crate::indexed::Index;
 use crate::keys::{Key, Named};
+use crate::matches::is_of_match;
 use crate::ssa::index;
 use crate::symbols::DESCRIPTION;
 use crate::types::is_unit;
@@ -53,6 +54,12 @@ pub(crate) enum Reference {
         receivers: Vec<TypeId>,
         at: Value,
     },
+    /// What an object with the groups of a match has by the string `name`.
+    Named {
+        object: Value,
+        receivers: Vec<TypeId>,
+        name: Value,
+    },
     /// A position of a tuple.
     Position {
         tuple: Value,
@@ -87,6 +94,12 @@ pub(crate) enum Reference {
         object: Value,
         holder: TypeId,
         at: Value,
+    },
+    /// A property of what a pattern found, an array of `element` that has it behind.
+    OfMatch {
+        list: Value,
+        element: Type,
+        name: String,
     },
     /// The length of an array.
     Length(Value),
@@ -162,6 +175,9 @@ impl FunctionCx<'_, '_> {
             Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
             Type::Array(_) if written.as_deref() == Some("raw") => Ok(Reference::Raw(object)),
             Type::Array(element) => {
+                if let Some(name) = written.filter(|name| is_of_match(name)) {
+                    return Ok(Reference::OfMatch { list: object, element: *element, name });
+                }
                 let at = self.position(member, "this member of an array")?;
                 Ok(Reference::Element { array: object, at, element: *element })
             }
@@ -179,6 +195,9 @@ impl FunctionCx<'_, '_> {
                 let receivers = vec![self.checked(&member.obj)?];
                 if let Some(element) = self.element_reference(member, object, &receivers)? {
                     return Ok(element);
+                }
+                if let Some(name) = self.name_of_any(member, &receivers)? {
+                    return Ok(Reference::Named { object, receivers, name });
                 }
                 self.keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }))
             }
@@ -204,6 +223,18 @@ impl FunctionCx<'_, '_> {
             let Some(field) = found else { return f.fail(span, "this member of a tuple") };
             Ok(Reference::Position { tuple: object, field: index(field), ty: fields[field].ty.clone() })
         })
+    }
+
+    /// The string that names a property of `receivers`, whose type has an index signature by string; none when the
+    /// program writes the name or the type has no such signature.
+    pub fn name_of_any(&mut self, member: &MemberExpr, receivers: &[TypeId]) -> Lower<Option<Value>> {
+        let MemberProp::Computed(computed) = &member.prop else { return Ok(None) };
+        let is_open = !self.cx.properties(receivers, STRING_INDEX_KEY).is_empty();
+        if !is_open || !self.cx.keys(&computed.expr).is_empty() || written_name(&member.prop).is_some() {
+            return Ok(None);
+        }
+        let name = self.expr(&computed.expr)?;
+        Ok(if self.ty(name) == Type::Str { Some(name) } else { None })
     }
 
     /// The index `member` reads, as a `number`; `named` says what a member that is no index is.
@@ -253,6 +284,8 @@ impl FunctionCx<'_, '_> {
             }
             Reference::EnumName { object, holder, at } => self.read_enum_name(*object, *holder, *at, span),
             Reference::Raw(texts) => Ok(self.raw_texts(*texts)),
+            Reference::Named { object, receivers, name } => self.read_named(*object, receivers, *name, span),
+            Reference::OfMatch { list, element, name } => self.read_of_match(*list, element, name, span),
             Reference::TextLength(text) => {
                 let length = self.text_length(*text);
                 Ok(self.whole_number(length))
@@ -303,6 +336,7 @@ impl FunctionCx<'_, '_> {
             Reference::PositionAt { .. } => self.fail(span, "a write of a tuple at any index"),
             Reference::Indexed { .. } => self.fail(span, "a write at an index of an object that may be a list"),
             Reference::EnumName { .. } => self.fail(span, "a write into an enum"),
+            Reference::OfMatch { .. } | Reference::Named { .. } => self.fail(span, "a write of a property of a match"),
             Reference::Raw(_) => self.fail(span, "a write of the texts of a template"),
             Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),
             Reference::TextLength(_) | Reference::Unit { .. } => self.fail(span, "a write into a string"),

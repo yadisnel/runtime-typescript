@@ -81,3 +81,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 14: the keys of 023 (story 2)
 
 - [x] T036 [US2] `crates/rt-abi/tests/entry_points/hashes.rs` first, then `crates/rt-abi/src/hash_entry.rs`: `rt_integer_hash`, `rt_hash_join` (FR-011)
+
+## Phase 15: the regular expressions of 019 (story 2)
+
+- [x] T037 [US2] `crates/rt-abi/tests/entry_points/regexes.rs` first, then `crates/rt-abi/src/regex_entry.rs`: `rt_regex_escape`, `rt_regex_source`, `rt_match_list`, `rt_match_record` (FR-011, FR-005)

@@ -54,7 +54,8 @@ Independent test: the functions of `contracts/api-rt-abi.md` and of the contract
   `number[] | string[]`. Other unions (`string | i32`) are a 1-byte tag and a payload of the largest member,
   with each member over 16 bytes boxed.
 - **FR-005**: Arrays are a header object with `length` (i64), `capacity` (i64) and a pointer to an element buffer;
-  elements are stored unboxed by their element type; growth doubles capacity.
+  elements are stored unboxed by their element type; growth doubles capacity. What `RegExp.prototype.exec` gives is the
+  same with one more pointer, to the object with its other properties, and all that reads an array reads it as one.
 - **FR-006**: Strings follow 004. `Map` and `Set` of the language core follow the layout of 019 (insertion-ordered
   hash tables).
 - **FR-007**: Closures are two words: code pointer and environment pointer (null for capture-free closures).

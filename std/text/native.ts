@@ -51,5 +51,6 @@ export declare function regexReplace(
   flags: string,
   text: string,
   by: string,
+  from: i64,
   all: boolean,
 ): string;

@@ -20,6 +20,7 @@ use crate::lang_classes::Classes;
 use crate::lang_constants::constants;
 use crate::lang_iterables::{self, ITERABLE};
 use crate::lang_receivers::{elements_of_arrays, receiver};
+use crate::lang_regexps;
 use crate::lang_thenables;
 use crate::lists::Lists;
 
@@ -30,9 +31,10 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 21] = [
+const MODULES: [(&str, &str, Option<&str>); 23] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
+    ("rt:lang/string_patterns.ts", include_str!("../../../std/lang/string_patterns.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
     ("rt:lang/number.ts", include_str!("../../../std/lang/number.ts"), Some("Number")),
     ("rt:lang/bigint.ts", include_str!("../../../std/lang/bigint.ts"), Some("BigInt")),
@@ -49,6 +51,7 @@ const MODULES: [(&str, &str, Option<&str>); 21] = [
     ("rt:lang/typed_arrays.ts", include_str!("../../../std/lang/typed_arrays.ts"), None),
     ("rt:lang/data_view.ts", include_str!("../../../std/lang/data_view.ts"), None),
     ("rt:lang/date.ts", include_str!("../../../std/lang/date.ts"), None),
+    ("rt:lang/regexp.ts", include_str!("../../../std/lang/regexp.ts"), None),
     ("rt:lang/json.ts", include_str!("../../../std/lang/json.ts"), Some("JSON")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
@@ -107,6 +110,7 @@ pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
         member_names().iter().any(|name| file.text.contains(name.as_str()))
             || lang_thenables::is_written(file.text)
             || lang_iterables::is_written(file.text)
+            || lang_regexps::is_written(file.text)
     });
     let modules = MODULES.iter().filter(|_| is_used);
     modules.map(|(name, text, _)| File { name, text }).collect()
@@ -190,6 +194,7 @@ pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
     crate::enum_objects::change(program, &mut modules);
     crate::function_properties::change(program, &mut modules);
+    lang_regexps::name_lists(program);
     let members = Members::of(program, &modules);
     let classes = Classes::of(program, &mut modules);
     for module in &mut modules {
@@ -301,7 +306,7 @@ fn as_written(tagged: &TaggedTpl) -> Tpl {
 pub(crate) struct Calls<'p> {
     pub(crate) program: &'p mut Program,
     pub(crate) members: &'p Members,
-    classes: &'p Classes,
+    pub(crate) classes: &'p Classes,
     pub(crate) file: usize,
     /// The files of the functions called.
     used: Vec<usize>,
@@ -315,6 +320,12 @@ impl Calls<'_> {
         match expr {
             Expr::Call(call) => self.call(call, given),
             Expr::OptChain(chain) => self.chain(chain, given),
+            Expr::Lit(Lit::Regex(literal)) => {
+                *expr = self.regexp_of(literal);
+                if let Some(given) = given {
+                    self.program.set_type(self.file, expr, given);
+                }
+            }
             Expr::TaggedTpl(tagged) if self.is_string_raw(&tagged.tag) => {
                 let template = Expr::Tpl(as_written(tagged));
                 self.program.set_type(self.file, &template, well_known::STRING);
@@ -431,6 +442,7 @@ impl Calls<'_> {
     }
 
     fn call(&mut self, call: &mut CallExpr, given: Option<TypeId>) {
+        self.regexp_call(call);
         let is_plain = call.args.iter().all(|arg| arg.spread.is_none());
         if let Callee::Expr(callee) = &mut call.callee {
             self.classes.choose_from(self.program, self.file, (callee, &call.args));
@@ -628,9 +640,11 @@ impl Calls<'_> {
         };
         let written = if self.is_length_alone((global, &name.sym), args) { FROM_LENGTH } else { &name.sym };
         let of_iterable = if global == "Promise" { self.for_iterable((group, global, written), args) } else { None };
-        let found = of_iterable.or_else(|| find(group, global, written, args, takes_function))?;
+        let of_pattern = if global == "String" { self.with_pattern(written, args) } else { None };
+        let of_pattern = of_pattern.and_then(|name| find(group, global, &name, args, takes_function));
+        let found = of_iterable.or(of_pattern).or_else(|| find(group, global, written, args, takes_function))?;
         let object = elements.is_some().then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
-        let elements = elements.unwrap_or_default();
+        let elements = self.elements_given(elements.unwrap_or_default(), result);
         Some((self.name_of(found, Ident::from(name.clone()), (args, elements), (span, result)), object))
     }
 

@@ -8,7 +8,7 @@ use rtc_ir::inst::{BinaryOp as Bin, IntCond};
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::ast::{BinExpr, Expr, Lit};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{STRING_INDEX_KEY, TypeId};
 
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
@@ -154,6 +154,27 @@ impl FunctionCx<'_, '_> {
         Ok(out)
     }
 
+    /// The type of what `receivers` have by any name, which are the groups of a match (019 FR-011): one may be missing.
+    pub fn named_type(&mut self, receivers: &[TypeId], span: Span) -> Lower<Option<Type>> {
+        let named = self.cx.properties(receivers, STRING_INDEX_KEY);
+        let held = named.iter().map(|p| self.cx.value_type(p.ty, span)).collect::<Lower<Vec<_>>>()?;
+        if held.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(self.cx.union(&held.into_iter().chain([Type::Undefined]).collect::<Vec<_>>())))
+    }
+
+    /// The property of `object` that the string `key` names, for the same types.
+    pub fn read_named(&mut self, object: Value, receivers: &[TypeId], key: Value, span: Span) -> Lower<Value> {
+        let Some(ty) = self.named_type(receivers, span)? else {
+            return self.fail(span, "a member whose name is not known");
+        };
+        self.dynamic_or(object, key, (&ty, span), |f| {
+            let missing = f.undefined();
+            f.convert(missing, &ty, span)
+        })
+    }
+
     /// The value at `at` among those of an object that `JSON.parse` made, as the type of its property. A property whose
     /// type is not `unknown` is one that the program did not look at: any other value throws.
     pub fn dynamic_value(&mut self, slot: &Slot, at: Value) -> Value {
@@ -163,6 +184,10 @@ impl FunctionCx<'_, '_> {
             return value;
         }
         let members = self.cx.members(&slot.ty);
+        if members.iter().any(|ty| self.cx.is_tuple(ty)) {
+            // The places of a group in a match.
+            return self.fitted_back(value, &slot.ty, Span::default()).unwrap_or(value);
+        }
         let is_simple = |ty: &Type| matches!(ty, Type::I1 | Type::F64 | Type::Str | Type::Null | Type::Undefined);
         let (fits, wrong) = (self.body.block(), self.body.block());
         let is_right = self.holds(value, |ty| is_simple(ty) && members.contains(ty));

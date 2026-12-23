@@ -76,6 +76,43 @@ export declare function stringTrim(text: string, sides: number): string;
 export declare function stringUriDecode(text: string, isComponent: boolean): string;
 export declare function stringUriEncode(text: string, isComponent: boolean): string;
 
+// The functions over a pattern, given as its source and its flags (025 has more of them).
+
+/** `list`, which nobody uses after this, as an `M` with `record` behind. */
+export declare function matchList<M>(list: object, record: object): M;
+/** `RegExp.escape(text)`. */
+export declare function regexEscape(text: string): string;
+/** The ends of the first `most` matches from a UTF-16 unit on and those of their groups; all when it is negative. */
+export declare function regexMatches(
+  source: string,
+  flags: string,
+  text: string,
+  from: number,
+  most: number,
+): number[];
+/** The name of each group of a pattern, empty for one without a name. It throws a `SyntaxError` for a wrong one. */
+export declare function regexNames(source: string, flags: string): string[];
+/** A text with `by` in place of its first match from a unit on, or of all of them. */
+export declare function regexReplace(
+  source: string,
+  flags: string,
+  text: string,
+  by: string,
+  from: number,
+  all: boolean,
+): string;
+/** A pattern as it can be between two slashes. */
+export declare function regexSource(source: string): string;
+/** The ends of the first `limit` pieces of a text; all when it is negative. */
+export declare function regexSplit(
+  source: string,
+  flags: string,
+  text: string,
+  limit: number,
+): number[];
+/** 2 when a pattern matches somewhere in a text, and 1 when it does not. */
+export declare function regexTest(source: string, flags: string, text: string): number;
+
 // The operations on numbers a machine has.
 
 export declare function mathAbs(x: number): number;

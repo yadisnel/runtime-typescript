@@ -8,7 +8,7 @@ ECMAScript regular expressions; Annex B features are not supported.
 constructor(pattern: string | RegExp, flags?: string);
 ```
 
-ECMAScript syntax and semantics through `regress`; literal patterns are validated at compile time and compiled once per core on first use; dynamic patterns throw `SyntaxError` on invalid syntax.
+ECMAScript syntax and semantics through `regress` (`rt-regex`). A literal pattern is validated at compile time, and each core compiles it once, on its first use. A pattern that is only known when the program runs throws `SyntaxError` when it is wrong. `RegExp(pattern, flags)` without `new` is the same, and gives the object it gets when that is a `RegExp` and there are no flags.
 
 ### `RegExp.escape`
 
@@ -24,7 +24,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 exec(s: string): RegExpExecArray | null;
 ```
 
-Group names of a literal pattern are typed.
+The match is an array with `index`, `input`, `groups` and, with the flag `d`, `indices` (010 `layouts.md`). A group that took no part is `undefined`; where the program asks for a `string` in its place, a `TypeError` is thrown (JD-057).
 
 ### `RegExp.prototype.test`
 

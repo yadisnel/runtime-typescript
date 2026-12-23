@@ -29,7 +29,8 @@ use crate::number_entry::number_entry_points;
 use crate::promise;
 use crate::regex_entry::regex_entry_points;
 pub use crate::regex_entry::{
-    rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test,
+    rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
+    rt_regex_replace, rt_regex_source, rt_regex_split, rt_regex_test,
 };
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{

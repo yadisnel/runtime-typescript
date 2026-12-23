@@ -37,6 +37,7 @@ impl FunctionCx<'_, '_> {
             let constructor = self.expr(&new.callee)?;
             return self.call_value(constructor, &new.callee, &arguments);
         };
+        self.keep_literal(new);
         self.object_of(of, &arguments)
     }
 

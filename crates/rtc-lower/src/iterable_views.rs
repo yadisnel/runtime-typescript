@@ -218,7 +218,7 @@ impl FunctionCx<'_, '_> {
         self.convert(value, &view, span)
     }
 
-    /// `value` as a `target`, when one of the two is an `Iterable`.
+    /// `value` as a `target`, when one of the two is an `Iterable` or it is a match as a list of texts.
     pub fn as_view(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let source = self.ty(value);
         if let Some(view) = self.cx.view_in(&source, target) {
@@ -237,6 +237,9 @@ impl FunctionCx<'_, '_> {
             let takes_texts = self.cx.members(target).contains(&Type::Str);
             let whole = if takes_texts { self.seen_through(value) } else { self.whole_object(value)? };
             return self.convert(whole, target, span).map(Some);
+        }
+        if self.cx.is_match_as_texts(&source, target) {
+            return self.texts_of_match(value, target, span).map(Some);
         }
         Ok(None)
     }

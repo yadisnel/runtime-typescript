@@ -230,7 +230,7 @@ fn core_function(name: &str) -> Native {
         "weakValue" | "weakDeref" => {
             Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
         }
-        "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
+        "listOf" | "matchList" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),
     }
@@ -267,6 +267,8 @@ fn reading_function(name: &str) -> Native {
         | "textOf"
         | "toJsonText"
         | "regexReplace"
+        | "regexEscape"
+        | "regexSource"
         | "textFold"
         | "textTitle"
         | "textUnescape"

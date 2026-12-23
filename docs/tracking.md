@@ -8,6 +8,23 @@ files: [the compiler](tracking/2026-12-22-compiler.md), [the libraries](tracking
 [there too](tracking/2026-12-23.md), with those
 of the [lowering](tracking/2026-12-23-lowering.md).
 
+## 23-12-2026: regular expressions (019, 010)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 019 T027, 010 T037 |
+| Tests | `regexps`, `regexp-values`, `regexp-called`, `regexp-matches` and `regexp-replacer` in `crates/rtc-tests/std/` print what Node prints; `regexp-groups` and `regexp-iterables` have the differences of JD-057; `entry_points/regexes.rs` in `rt-abi` |
+| Not checked | test262, Linux, x86-64, Miri and coverage |
+
+`RegExp` is a class of `std/lang/regexp.ts`, and a program without a pattern does not have it. A match is an array with a
+pointer more, to the object with `index`, `input`, `groups` and `indices`; the other arrays cost what they did. The
+tables of a literal pattern are made when the program is compiled.
+
+### Defects found and fixed in the cycle
+
+- `RegExpStringIterator` and `RegExpIndicesArray` were declared twice in the files of the library, so the result of
+  `matchAll` and its iterator were of two types and no class answered for a call of `next`.
+
 ## 23-12-2026: the first blocks of an arena (011)
 
 | Item | Result |

@@ -11,12 +11,14 @@ use std::ops::Range;
 use std::ptr::NonNull;
 use std::rc::Rc;
 
-use rt_gc::OutOfMemory;
-use rt_gc::object::kind;
+use rt_gc::header::Region;
+use rt_gc::object::{header, kind};
+use rt_gc::{Heap, OutOfMemory};
+use rt_std_lang::regexp;
 use rt_std_text::regex::{Failure as Search, Invalid, Regex};
 
-use crate::alloc::{new_array, region};
-use crate::array::Array;
+use crate::alloc::{allocate, new_array, region};
+use crate::array::{Array, MatchArray};
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::error::ErrorClass;
 use crate::fail::{error, memory_error, string_error};
@@ -203,6 +205,7 @@ unsafe extern "C" fn replace(
     flags: *mut u8,
     text: *mut u8,
     replacement: *mut u8,
+    from: i64,
     all: u8,
     to: u8,
 ) -> *mut u8 {
@@ -211,11 +214,70 @@ unsafe extern "C" fn replace(
         unsafe { (bytes(object(source)), bytes(object(flags)), bytes(object(text)), bytes(object(replacement))) };
     let made = || {
         let most = if all == 0 { 1 } else { usize::MAX };
-        Ok(new_string(&compiled(source, flags)?.replace(text, replacement, most)?, region(to))?)
+        Ok(new_string(&compiled(source, flags)?.replace(text, replacement, count(from, 0), most)?, region(to))?)
     };
     or_throw(made(), thrown)
 }
 
+unsafe extern "C" fn escape(text: *mut u8, to: u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_regex_escape`.
+    let text = unsafe { bytes(object(text)) };
+    or_throw(new_string(&regexp::escape(text), region(to)).map_err(Failure::from), thrown)
+}
+
+unsafe extern "C" fn source_text(source: *mut u8, to: u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_regex_source`.
+    let source = unsafe { bytes(object(source)) };
+    or_throw(new_string(&regexp::source_text(source), region(to)).map_err(Failure::from), thrown)
+}
+
+unsafe extern "C" fn match_list(list: *mut u8, record: *mut u8, to: u8) -> *mut u8 {
+    or_throw(match_array(object(list), object(record), region(to)).map_err(Failure::from), thrown)
+}
+
+/// An array with the elements of `list`, and `record` behind.
+fn match_array(list: NonNull<u8>, record: NonNull<u8>, region: Region) -> Result<NonNull<u8>, OutOfMemory> {
+    let _alive = (Heap::root(list), Heap::root(record));
+    let made = allocate(kind::MATCH, size_of::<MatchArray>(), region)?;
+    // SAFETY: a new object of that size, and a live array. Nothing is older than the new object, so there is no barrier.
+    unsafe {
+        let (from, to) = (list.cast::<Array>().as_ref(), made.cast::<MatchArray>().as_mut());
+        to.array.length = from.length;
+        to.array.capacity = from.capacity;
+        to.array.elements = from.elements;
+        to.record = record.as_ptr();
+    }
+    Ok(made)
+}
+
+/// The object behind `list` that `rt_match_list` gave it, or null for any other array.
+///
+/// # Safety
+///
+/// `list` is a live array.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_match_record(list: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of this function. The kind says that it is a `MatchArray`.
+    unsafe {
+        match header(object(list)).type_id() {
+            kind::MATCH => (*object(list).cast::<MatchArray>().as_ptr()).record,
+            _ => std::ptr::null_mut(),
+        }
+    }
+}
+
+throwing! {
+    /// An array with the elements of `list` and the object `record` behind. `list` is not used any more.
+    fn rt_match_list(list: *mut u8, record: *mut u8, region: u8) -> *mut u8 = match_list;
+}
+throwing! {
+    /// `RegExp.escape(s)`.
+    fn rt_regex_escape(s: *mut u8, region: u8) -> *mut u8 = escape;
+}
+throwing! {
+    /// The pattern `source` as it can be between two slashes.
+    fn rt_regex_source(source: *mut u8, region: u8) -> *mut u8 = source_text;
+}
 throwing! {
     /// The name of each group of the pattern `source` with the flags `flags`, empty for one without a name. It throws
     /// `ERR_REGEX_SYNTAX` when it is no pattern.
@@ -237,9 +299,16 @@ throwing! {
     fn rt_regex_split(source: *mut u8, flags: *mut u8, s: *mut u8, limit: i64, region: u8) -> *mut u8 = split;
 }
 throwing! {
-    /// `s` with `by` in place of its first match, or of all of them when `all` is not 0.
-    fn rt_regex_replace(source: *mut u8, flags: *mut u8, s: *mut u8, by: *mut u8, all: u8, region: u8) -> *mut u8 =
-        replace;
+    /// `s` with `by` in place of its first match from the unit `from` on, or of all of them when `all` is not 0.
+    fn rt_regex_replace(
+        source: *mut u8,
+        flags: *mut u8,
+        s: *mut u8,
+        by: *mut u8,
+        from: i64,
+        all: u8,
+        region: u8
+    ) -> *mut u8 = replace;
 }
 
 /// Keeps in this core the pattern `source` with the flags `flags`, whose tables the compiler made: `tables` is a
@@ -261,6 +330,17 @@ pub unsafe extern "C" fn rt_regex_known(source: *mut u8, flags: *mut u8, tables:
     });
 }
 
-pub(crate) fn regex_entry_points() -> [EntryPoint; 6] {
-    named![rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test]
+pub(crate) fn regex_entry_points() -> [EntryPoint; 10] {
+    named![
+        rt_match_list,
+        rt_match_record,
+        rt_regex_escape,
+        rt_regex_known,
+        rt_regex_matches,
+        rt_regex_names,
+        rt_regex_replace,
+        rt_regex_source,
+        rt_regex_split,
+        rt_regex_test
+    ]
 }

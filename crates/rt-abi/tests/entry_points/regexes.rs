@@ -6,15 +6,16 @@ use crate::common::Core;
 use crate::frames::caught;
 use rt_abi::array::Array;
 use rt_abi::entry::{
-    rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test,
-    rt_string_from_utf8,
+    rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
+    rt_regex_replace, rt_regex_source, rt_regex_split, rt_regex_test, rt_string_from_utf8, rt_value_is_array,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::Region;
 use rt_abi::image;
+use rt_abi::json_entry::rt_list_length;
 use rt_abi::object::header;
 use rt_abi::string_object::bytes;
-use rt_gc::Arena;
+use rt_gc::{Arena, CollectKind, Heap};
 
 const HEAP: u8 = 0;
 const ARENA: u8 = 1;
@@ -62,7 +63,7 @@ fn split(pattern: (&str, &str), s: &str, limit: i64) -> Vec<f64> {
 
 fn replace(source: &str, s: &str, by: &str, all: u8) -> String {
     // SAFETY: live strings of this core.
-    text(unsafe { rt_regex_replace(string(source), string(""), string(s), string(by), all, HEAP) })
+    text(unsafe { rt_regex_replace(string(source), string(""), string(s), string(by), 0, all, HEAP) })
 }
 
 fn test(source: &str, s: &str) -> i64 {
@@ -102,7 +103,7 @@ fn the_names_and_the_replaced_text_are_strings_of_the_region() {
             let source = string("(?<year>a)(b)");
             (
                 rt_regex_names(source, string(""), to),
-                rt_regex_replace(source, string(""), string("ab ab"), string("$2$<year>"), 1, to),
+                rt_regex_replace(source, string(""), string("ab ab"), string("$2$<year>"), 0, 1, to),
                 rt_regex_matches(source, string(""), string("ab"), 0, 1, to),
             )
         };
@@ -178,4 +179,52 @@ fn a_pattern_of_the_program_uses_the_tables_of_the_program() {
     known("x", constant(b"others"));
     known("y", constant(b"no tables"));
     assert_eq!([test("x", "b"), test("x", "x"), test("y", "y")], [2, 1, 2]);
+}
+
+#[test]
+fn a_pattern_is_replaced_from_a_place_and_written_as_a_literal() {
+    let _core = Core::start();
+    let from = |from: i64, flags: &str| {
+        // SAFETY: live strings of this core.
+        text(unsafe { rt_regex_replace(string("b"), string(flags), string("bbb"), string("<$&>"), from, 0, HEAP) })
+    };
+    assert_eq!([from(1, "y"), from(2, ""), from(3, "")], ["b<b>b", "bb<b>", "bbb"]);
+    // SAFETY: as above.
+    let source = |pattern: &str| text(unsafe { rt_regex_source(string(pattern), HEAP) });
+    assert_eq!([source("a/b\n"), source("")], ["a\\/b\\n", "(?:)"]);
+    // SAFETY: as above.
+    assert_eq!(text(unsafe { rt_regex_escape(string("1+a"), HEAP) }), "\\x31\\+a");
+}
+
+#[test]
+fn a_match_is_a_list_with_an_object_behind() {
+    let _core = Core::start();
+    let _arena = Arena::enter();
+    for (to, region) in [(HEAP, Region::Heap), (ARENA, Region::Arena)] {
+        // SAFETY: live objects of this core.
+        unsafe {
+            let names = rt_regex_names(string("(?<a>x)(?<b>y)"), string(""), to);
+            let behind = rt_regex_names(string("(z)"), string(""), to);
+            assert!(rt_match_record(names).is_null(), "a list has nothing behind");
+            let made = rt_match_list(names, behind, to);
+            assert_eq!((rt_match_record(made), region_of(made)), (behind, region));
+            assert_eq!((rt_list_length(made), rt_value_is_array(made)), (2, 1));
+            assert_eq!(elements(made).into_iter().map(text).collect::<Vec<_>>(), ["a", "b"]);
+        }
+    }
+}
+
+#[test]
+fn a_collection_keeps_what_a_match_points_to() {
+    let _core = Core::start();
+    // SAFETY: live objects of this core, which the handle keeps.
+    unsafe {
+        let names = rt_regex_names(string("(?<first>x)"), string(""), HEAP);
+        let behind = rt_regex_names(string("(?<behind>x)"), string(""), HEAP);
+        let made = Heap::root(live(rt_match_list(names, behind, HEAP)));
+        Heap::collect(CollectKind::Major);
+        let made = made.object().as_ptr();
+        assert_eq!(elements(made).into_iter().map(text).collect::<Vec<_>>(), ["first"]);
+        assert_eq!(elements(rt_match_record(made)).into_iter().map(text).collect::<Vec<_>>(), ["behind"]);
+    }
 }

@@ -97,7 +97,7 @@ fn the_replacements_are_those_of_regexp() {
             for by in ["", "-", "<$&$1$<x>$$>", "$`|$'"] {
                 for most in [1, usize::MAX] {
                     let expected = pattern.replace(&read, &all[..all.len().min(most)], by.as_bytes()).unwrap();
-                    let replaced = regex.replace(text.as_bytes(), by.as_bytes(), most).unwrap();
+                    let replaced = regex.replace(text.as_bytes(), by.as_bytes(), 0, most).unwrap();
                     assert_eq!(replaced, expected, "/{source}/ {text:?} {by} {most}");
                 }
             }

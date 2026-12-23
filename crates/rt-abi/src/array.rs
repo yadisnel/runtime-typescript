@@ -25,6 +25,16 @@ pub struct Array {
     pub elements: *mut u8,
 }
 
+/// The object of a match of a pattern: an array, and the object with its other properties.
+#[derive(Debug)]
+#[repr(C)]
+pub struct MatchArray {
+    /// The match and its groups.
+    pub array: Array,
+    /// The object with `index`, `input`, `groups` and `indices`.
+    pub record: *mut u8,
+}
+
 impl Array {
     /// The start of the buffer, or `None` while the capacity is 0.
     #[must_use]

@@ -87,6 +87,7 @@ mod lang_constants;
 mod lang_iterables;
 pub mod lang_kinds;
 mod lang_receivers;
+mod lang_regexps;
 mod lang_thenables;
 mod late;
 mod late_returns;

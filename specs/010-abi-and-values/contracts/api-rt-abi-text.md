@@ -104,9 +104,42 @@ one. The groups of a match follow the piece before it, -1 for one that took no p
 ### `rt_regex_replace`
 
 ```rust
-extern "C-unwind" fn rt_regex_replace(source: *mut u8, flags: *mut u8, s: *mut u8, by: *mut u8, all: u8, region: u8) -> *mut u8;
+extern "C-unwind" fn rt_regex_replace(source: *mut u8, flags: *mut u8, s: *mut u8, by: *mut u8, from: i64, all: u8, region: u8) -> *mut u8;
 ```
 
-`s` with `by` in place of its first match, or of all of them when `all` is not 0. `$1`, `$<name>`, `$&` and the others
-are those of `String.prototype.replace`. It throws `RangeError` `ERR_STRING_TOO_LONG` as every function that makes a
+`s` with `by` in place of its first match from the UTF-16 unit `from` on, or of all of them when `all` is not 0. `$1`,
+`$<name>`, `$&` and the others are those of `String.prototype.replace`. It throws `RangeError` `ERR_STRING_TOO_LONG` as every function that makes a
 string.
+
+### `rt_regex_escape`
+
+```rust
+extern "C-unwind" fn rt_regex_escape(s: *mut u8, region: u8) -> *mut u8;
+```
+
+`RegExp.escape(s)` (019).
+
+### `rt_regex_source`
+
+```rust
+extern "C-unwind" fn rt_regex_source(source: *mut u8, region: u8) -> *mut u8;
+```
+
+The pattern `source` as it can be between two slashes, which is the `source` of a `RegExp` (019).
+
+### `rt_match_list`
+
+```rust
+extern "C-unwind" fn rt_match_list(list: *mut u8, record: *mut u8, region: u8) -> *mut u8;
+```
+
+What `RegExp.prototype.exec` gives: an array with the elements of `list`, which nothing uses after the call, and the
+object `record`, with the properties that an array lacks (`layouts.md`).
+
+### `rt_match_record`
+
+```rust
+extern "C" fn rt_match_record(list: *mut u8) -> *mut u8;
+```
+
+The object that `rt_match_list` put behind `list`, or null for any other array.

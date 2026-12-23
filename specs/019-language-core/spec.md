@@ -75,7 +75,8 @@ the code and the rewrite of 003, so that I know what rt has instead.
 - **FR-010**: `Date` of `contracts/api-date.md`, with the time zone from `TZ` read once at startup (UTC by default,
   JD-012), zone data from 028, and `Date.now` from the core's cached clock.
 - **FR-011**: `RegExp` of `contracts/api-regexp.md` with the ECMAScript syntax and semantics of the `regress` engine;
-  literal patterns are validated at compile time (`syntax::invalid-regex`) and compiled once per core on first use;
+  literal patterns are validated at compile time with the errors of the official compiler (TS1499 to TS1538) and
+  compiled once per core on first use;
   every match runs under the step limit of 056 (`ERR_REGEX_STEPS`).
 - **FR-012**: Iterator helpers of `contracts/api-iterator.md`; chains of `map` and `filter` over arrays fuse into one
   loop.

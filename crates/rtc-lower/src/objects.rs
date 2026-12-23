@@ -16,6 +16,7 @@ use rtc_types::intern::{Parameter, Place, Property, Signature, Type as Checked, 
 
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
+use crate::dynamic::OF_EVERY_OBJECT;
 use crate::functions::Source;
 use crate::shape_walk::{array_index, is_accessor};
 use crate::ssa::index;
@@ -107,12 +108,16 @@ impl<'a> ModuleCx<'a> {
             let named = |p: &&Property| p.name == placed.name;
             let fits = |p: &&Property| named(p) && Repr::of(&self.shared.types.borrow(), p.ty) == placed.repr;
             let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
+            let own = found.properties.iter().find(named).map(|p| p.ty);
             if placed.repr.has_closure() {
                 // The function has the signature it was made with, and the type that reads it may ask for another.
                 of.clear();
             }
+            if let Some(own) = own {
+                of = self.with_match(of, own);
+            }
             if of.is_empty() {
-                of.extend(found.properties.iter().find(named).map(|p| p.ty));
+                of.extend(own);
             }
             let ty = self.field_type(placed, &of, span)?;
             fields.push(Field { name: placed.name.clone(), ty, optional: placed.presence.is_some() });
@@ -178,7 +183,13 @@ impl FunctionCx<'_, '_> {
         if properties.iter().any(|p| p.optional) {
             members.push(Type::Undefined);
         }
-        Ok(if members.is_empty() { None } else { Some(self.cx.union(&members)) })
+        if members.is_empty() {
+            if OF_EVERY_OBJECT.contains(&name) {
+                return Ok(None);
+            }
+            return self.named_type(receivers, span);
+        }
+        Ok(Some(self.cx.union(&members)))
     }
 
     /// The views of `object`, of one of the types `receivers`, through which its property `name` is reached, each with
@@ -392,7 +403,8 @@ impl FunctionCx<'_, '_> {
         self.with_field(object, (receivers, name, span), ty, |f, value| {
             let Some(value) = value else { return f.absent(ty, span) };
             let held = f.ty(value);
-            if f.cx.members(&held).iter().any(|member| f.cx.fits(member, ty)) {
+            let takes = |member: &Type| f.cx.fits(member, ty) || f.cx.is_match_as_texts(member, ty);
+            if f.cx.members(&held).iter().any(takes) {
                 f.convert(value, ty, span).map(Some)
             } else {
                 // An object of another member of a union, which the test before this read leaves out.
@@ -588,7 +600,10 @@ impl FunctionCx<'_, '_> {
     /// or an element of the narrower one has no room for the rest.
     pub fn fitted(&mut self, value: Value, ty: &Type, span: Span) -> Lower<Value> {
         let from = self.ty(value);
-        if self.cx.members(&from).iter().any(|m| !self.cx.fits(m, ty)) {
+        let value = self.group_as(value, ty);
+        let takes =
+            |m: &Type| self.cx.fits(m, ty) || self.cx.is_match_as_texts(m, ty) || self.cx.is_group_as_text(&from, ty);
+        if !self.cx.members(&from).iter().all(takes) {
             return self.fail(span, format!("a write of {from} where a {ty} is kept"));
         }
         self.convert(value, ty, span)

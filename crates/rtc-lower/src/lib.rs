@@ -62,6 +62,7 @@ mod kinds;
 mod list_objects;
 mod lists;
 mod locals;
+mod matches;
 mod math;
 mod modules;
 mod objects;

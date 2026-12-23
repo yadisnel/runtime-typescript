@@ -53,7 +53,7 @@ static PLACES: RwLock<Vec<(u32, &'static [u32])>> = RwLock::new(Vec::new());
 /// The built-in kinds, by id. Strings and arrays: the UTF-16 index and the elements. Continuations: the state struct
 /// and the previous one; the state in an arena, which is not the heap's, does not count. Weak cells: the notice;
 /// `weak.rs` reads the key and the value.
-const BUILT_IN: [(u32, TypeInfo); 13] = [
+const BUILT_IN: [(u32, TypeInfo); 14] = [
     (kind::RAW, TypeInfo { size: 0, pointer_offsets: &[] }),
     (kind::STRING, TypeInfo { size: 32, pointer_offsets: &[24] }),
     (kind::ARRAY, TypeInfo { size: 32, pointer_offsets: &[0x18 | AMBIGUOUS] }),
@@ -67,6 +67,7 @@ const BUILT_IN: [(u32, TypeInfo); 13] = [
     (kind::DYNAMIC, TypeInfo { size: 32, pointer_offsets: &[8, 16, 24] }),
     (kind::SYMBOL, TypeInfo { size: 16, pointer_offsets: &[8] }),
     (kind::WEAK_CELL, TypeInfo { size: 32, pointer_offsets: &[24] }),
+    (kind::MATCH, TypeInfo { size: 40, pointer_offsets: &[0x18 | AMBIGUOUS, 32] }),
 ];
 
 impl TypeInfo {
@@ -125,7 +126,7 @@ impl TypeInfo {
     #[must_use]
     pub fn is_list(type_id: u32) -> bool {
         let of_program = LISTS[0].load(Ordering::Relaxed)..LISTS[1].load(Ordering::Relaxed);
-        type_id == kind::ARRAY || of_program.contains(&type_id)
+        matches!(type_id, kind::ARRAY | kind::MATCH) || of_program.contains(&type_id)
     }
 
     /// Whether the objects of a type are arrays of values whose type is not known.
@@ -138,7 +139,7 @@ impl TypeInfo {
     /// the offset of each element in the object and how it is held. Empty for the other types.
     #[must_use]
     pub fn places(type_id: u32) -> &'static [u32] {
-        if type_id == kind::ARRAY {
+        if matches!(type_id, kind::ARRAY | kind::MATCH) {
             return STRING_PLACES;
         }
         let known = PLACES.read().unwrap_or_else(PoisonError::into_inner);

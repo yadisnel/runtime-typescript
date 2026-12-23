@@ -257,8 +257,19 @@ fn linked_math() -> [(&'static str, *const ()); 29] {
     )
 }
 
-fn linked_regexes() -> [EntryPoint; 6] {
-    linked!(rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test)
+fn linked_regexes() -> [EntryPoint; 10] {
+    linked!(
+        rt_match_list,
+        rt_match_record,
+        rt_regex_escape,
+        rt_regex_known,
+        rt_regex_matches,
+        rt_regex_names,
+        rt_regex_replace,
+        rt_regex_source,
+        rt_regex_split,
+        rt_regex_test
+    )
 }
 
 fn linked_hashes() -> [EntryPoint; 6] {
