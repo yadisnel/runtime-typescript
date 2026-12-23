@@ -92,6 +92,16 @@ impl ListFormat {
         ListFormat { start: pattern("start"), middle: pattern("middle"), two, end, changed }
     }
 
+    /// The text of the list.
+    #[must_use]
+    pub fn format(&self, texts: &[&str]) -> String {
+        let text = |part: ListPart<'_>| match part {
+            ListPart::Element(at) => texts[at].to_owned(),
+            ListPart::Literal(text) => text.to_owned(),
+        };
+        self.parts(texts).into_iter().map(text).collect()
+    }
+
     /// The parts of the list of `texts`.
     #[must_use]
     pub fn parts(&self, texts: &[&str]) -> Vec<ListPart<'_>> {

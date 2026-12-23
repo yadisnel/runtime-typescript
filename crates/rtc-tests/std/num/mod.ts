@@ -90,9 +90,9 @@ export declare class decimal {
 }
 
 export declare const i32: {
-  (value: number | bigint | string): i32;
-  wrapping(value: number | bigint): i32;
-  saturating(value: number | bigint): i32;
+  (value: NumSource): i32;
+  wrapping(value: IntSource): i32;
+  saturating(value: IntSource): i32;
   readonly MIN: i32;
   readonly MAX: i32;
   parse(s: string, radix?: i32): i32;
@@ -100,9 +100,9 @@ export declare const i32: {
 };
 
 export declare const i64: {
-  (value: number | bigint | string): i64;
-  wrapping(value: number | bigint): i64;
-  saturating(value: number | bigint): i64;
+  (value: NumSource): i64;
+  wrapping(value: IntSource): i64;
+  saturating(value: IntSource): i64;
   readonly MIN: i64;
   readonly MAX: i64;
   parse(s: string, radix?: i32): i64;
@@ -110,9 +110,9 @@ export declare const i64: {
 };
 
 export declare const u8: {
-  (value: number | bigint | string): u8;
-  wrapping(value: number | bigint): u8;
-  saturating(value: number | bigint): u8;
+  (value: NumSource): u8;
+  wrapping(value: IntSource): u8;
+  saturating(value: IntSource): u8;
   readonly MIN: u8;
   readonly MAX: u8;
   parse(s: string, radix?: i32): u8;
@@ -120,9 +120,9 @@ export declare const u8: {
 };
 
 export declare const u32: {
-  (value: number | bigint | string): u32;
-  wrapping(value: number | bigint): u32;
-  saturating(value: number | bigint): u32;
+  (value: NumSource): u32;
+  wrapping(value: IntSource): u32;
+  saturating(value: IntSource): u32;
   readonly MIN: u32;
   readonly MAX: u32;
   parse(s: string, radix?: i32): u32;
@@ -130,9 +130,9 @@ export declare const u32: {
 };
 
 export declare const u64: {
-  (value: number | bigint | string): u64;
-  wrapping(value: number | bigint): u64;
-  saturating(value: number | bigint): u64;
+  (value: NumSource): u64;
+  wrapping(value: IntSource): u64;
+  saturating(value: IntSource): u64;
   readonly MIN: u64;
   readonly MAX: u64;
   parse(s: string, radix?: i32): u64;
@@ -140,16 +140,25 @@ export declare const u64: {
 };
 
 export declare const f32: {
-  (value: number | bigint | string): f32;
+  (value: NumSource): f32;
 };
 
 export declare const f64: {
-  (value: number | bigint | string): f64;
+  (value: NumSource): f64;
 };
 
 // What the contracts name and do not declare.
 
 export type IntType = i32 | i64 | u8 | u32 | u64;
 export type NumType = IntType | f32 | f64;
-export type RoundingMode = "ceil" | "floor" | "expand" | "trunc" | "halfCeil" | "halfExpand" | "halfEven";
-export interface NumError extends Error { readonly code: string }
+export type RoundingMode =
+  | "up"
+  | "down"
+  | "ceil"
+  | "floor"
+  | "half-up"
+  | "half-down"
+  | "half-even";
+export type NumSource = number | i64 | u64 | bigint | string;
+export type IntSource = number | i64 | u64 | bigint;
+export type NumError = SyntaxError | RangeError;

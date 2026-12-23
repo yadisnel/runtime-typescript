@@ -52,8 +52,8 @@ Acceptance scenarios:
   (`contracts/link-command.md`), so that the manifest can hold it; with `--libc gnu`: dynamic PIE against the system sysroot found by `rt doctor`.
 - **FR-004**: The executable has these extra sections: `.rt_assets` (embedded assets, 045), `.rt_pages` (prerendered
   pages, 043), `.rt_routes` (route table, 033), `.rt_fn` (server function table, 044), `.rt_lines` (017), `.rt_types`
-  (collector type info, 011) and `.rt_manifest` (`contracts/manifest.md`). `contracts/sections.md` has their layout and
-  says who writes each one.
+  (collector type info, 011), `.rt_locales` (data of the locales, 019) and `.rt_manifest` (`contracts/manifest.md`).
+  `contracts/sections.md` has their layout and says who writes each one.
 - **FR-005**: The entry point `_start` of the C runtime calls `main` of the startup object `rt-start` (D-066), which
   installs the engine allocator (002 FR-006); `rt-runtime` reads the configuration (054), registers the type tables,
   starts the cores and calls `rt_program_init` of the compiled program on each one.

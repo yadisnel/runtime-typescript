@@ -97,9 +97,9 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Family | Instructions |
 | --- | --- |
 | Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `bytesconst`, `null`, `undefined` |
-| Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
+| Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are; `iadd.or_null`, `isub.or_null` and `imul.or_null` give a union of the type and `null`, which is `null` when the result does not fit |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
-| Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
+| Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`, `rotl`, `popcnt`, `clz`, `ctz`, `bswap`; the count of a shift or of a rotation is taken modulo the width |
 | Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, one closure type to another, or the bits of an integer as another of its width, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
 | Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `alloc_beside`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |

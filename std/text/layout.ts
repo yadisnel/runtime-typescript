@@ -1,13 +1,14 @@
 import { numberOf, textSegments, textWidth } from "./native.ts";
+import { GRAPHEMES } from "./unicode.ts";
 
 /** `s` when it has `maxGraphemes` or fewer, or its start and `ellipsis`, which counts. */
 export function shorten(s: string, maxGraphemes: i64, ellipsis: string = "…"): string {
   const most = Math.max(numberOf(maxGraphemes), 0);
-  const parts = textSegments(s, false);
+  const parts = textSegments(s, GRAPHEMES);
   if (parts.length <= most) {
     return s;
   }
-  const end = textSegments(ellipsis, false).slice(0, most);
+  const end = textSegments(ellipsis, GRAPHEMES).slice(0, most);
   return parts.slice(0, most - end.length).join("") + end.join("");
 }
 
@@ -22,7 +23,7 @@ export interface WrapOptions {
 function piecesOf(word: string, width: number): string[] {
   const out: string[] = [];
   let piece = "";
-  for (const part of textSegments(word, false)) {
+  for (const part of textSegments(word, GRAPHEMES)) {
     if (piece !== "" && textWidth(piece) + textWidth(part) > width) {
       out.push(piece);
       piece = "";

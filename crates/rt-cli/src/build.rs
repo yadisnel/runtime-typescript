@@ -12,6 +12,7 @@ use rtc_cache::Store;
 use rtc_codegen_common::backend::{self, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_diag::{Code, Diagnostic, Span};
+use rtc_driver::locales::Locales;
 use rtc_driver::{BuildError, Built, Driver, Lowered, Timings};
 use rtc_link::dist::{DebugInfo, Dist};
 use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
@@ -111,6 +112,9 @@ fn refused(error: BuildError, typed: &[usize]) -> Failure {
 /// A problem of the link, or a file that cannot be written.
 pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
     let store = Store::new(project.folder.join(PROJECT_CACHE));
+    let locales =
+        Locales { all: &project.manifest.names("i18n.locales"), usual: project.manifest.text("i18n.default") };
+    let locales = rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)?;
     let built = driver(settings, Some(&store)).compile(lowered).map_err(|error| refused(error, &[]))?;
     let warnings = warnings(&built);
     // Two builds of a project write the same files, so the second waits for the first.
@@ -131,7 +135,7 @@ pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result
         libc: settings.libc,
     });
     let licenses = licenses::text(&program.std_crates, settings.libc);
-    let sections = Sections { sbom: &bill, licenses: &licenses, ..Sections::default() };
+    let sections = Sections { sbom: &bill, licenses: &licenses, locales: &locales, ..Sections::default() };
     let dist = Dist::new(&settings.out, &manifest.name);
     let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
     let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;

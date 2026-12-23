@@ -29,6 +29,18 @@ pub enum TimeUnit {
 }
 
 impl TimeUnit {
+    /// Every unit, the shortest first.
+    pub const ALL: [TimeUnit; 8] = [
+        TimeUnit::Second,
+        TimeUnit::Minute,
+        TimeUnit::Hour,
+        TimeUnit::Day,
+        TimeUnit::Week,
+        TimeUnit::Month,
+        TimeUnit::Quarter,
+        TimeUnit::Year,
+    ];
+
     /// Its name in CLDR and in the parts.
     #[must_use]
     pub fn name(self) -> &'static str {

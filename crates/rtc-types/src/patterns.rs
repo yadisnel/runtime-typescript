@@ -192,6 +192,7 @@ impl Checker {
             return if self.types.without_undefined(default) == default { defined } else { ty };
         }
         let default = self.check_expr(value, Some(defined));
+        let default = self.opened_by_pattern(pat, value, default);
         let default = if self.assignable(default, defined) { defined } else { self.types.widen(default) };
         self.types.union(&[defined, default])
     }
@@ -205,7 +206,7 @@ impl Checker {
     /// The type of literal `init`, of type `ty`, as `pattern` destructures it: what the pattern gives a default and the
     /// literal leaves out is there, typed by its default.
     pub(crate) fn opened_by_pattern(&mut self, pattern: &Pat, init: &Expr, ty: TypeId) -> TypeId {
-        match (pattern, crate::flow::unparenthesized(init), self.types.get(ty).clone()) {
+        match (pattern, crate::pattern_literals::written(init), self.types.get(ty).clone()) {
             (Pat::Object(pattern), Expr::Object(object), Type::Object { mut properties, calls }) => {
                 self.open_properties(pattern, object, &mut properties);
                 properties.sort_by(|a, b| a.name.cmp(&b.name));
@@ -232,7 +233,7 @@ impl Checker {
         for prop in &pattern.props {
             let (name, value, default) = match prop {
                 ObjectPatProp::KeyValue(pair) => {
-                    let Some(name) = crate::classes::prop_name(&pair.key) else { continue };
+                    let Some(name) = self.pattern_key(&pair.key) else { continue };
                     (name, Some(pair.value.as_ref()), default_of(&pair.value))
                 }
                 ObjectPatProp::Assign(assign) => (assign.key.id.sym.to_string(), None, assign.value.as_deref()),
@@ -308,6 +309,7 @@ impl Checker {
                 self.check_tuple_index(ty, position, element.span());
                 self.element_at(ty, i)
             };
+            self.check_part_default(element, binding == Binding::Assigned);
             self.bind_pattern_in(element, piece, binding, origin);
         }
     }
@@ -324,6 +326,7 @@ impl Checker {
                     let known = place.as_ref().filter(|_| !has_default);
                     let (inner, piece) = self.piece_at(known, name.as_deref(), piece);
                     self.declared.pattern_place = inner.filter(|_| matches!(kv.value.as_ref(), Pat::Object(_)));
+                    self.check_part_default(&kv.value, binding == Binding::Assigned);
                     self.bind_pattern_in(&kv.value, piece, binding, origin);
                     taken.extend(name);
                 }

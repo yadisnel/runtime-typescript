@@ -14,10 +14,14 @@ use crate::string_methods::{list_of, new_string};
 use crate::string_object::bytes;
 use crate::unwind::throwing;
 
-unsafe extern "C" fn segments(s: *mut u8, words: u8, to: u8) -> *mut u8 {
+unsafe extern "C" fn segments(s: *mut u8, granularity: i32, to: u8) -> *mut u8 {
     // SAFETY: the contract of `rt_text_segments`.
     let text = unsafe { bytes(object(s)) };
-    let granularity = if words == 0 { Granularity::Grapheme } else { Granularity::Word };
+    let granularity = match granularity {
+        0 => Granularity::Grapheme,
+        1 => Granularity::Word,
+        _ => Granularity::Sentence,
+    };
     or_throw(list_of(&unicode::segments(text, granularity), region(to)), string_error)
 }
 
@@ -42,8 +46,8 @@ unsafe extern "C" fn unescape(s: *mut u8, to: u8) -> *mut u8 {
 }
 
 throwing! {
-    /// The graphemes of `s`, or its words when `words` is not 0, in an array.
-    fn rt_text_segments(s: *mut u8, words: u8, region: u8) -> *mut u8 = segments;
+    /// The graphemes of `s` when `granularity` is 0, its words when it is 1 and its sentences when it is 2, in an array.
+    fn rt_text_segments(s: *mut u8, granularity: i32, region: u8) -> *mut u8 = segments;
 }
 throwing! {
     /// The case folding of `s`.
@@ -70,12 +74,31 @@ pub unsafe extern "C" fn rt_text_width(s: *mut u8) -> i64 {
     i64::try_from(unicode::width(unsafe { bytes(object(s)) })).unwrap_or(i64::MAX)
 }
 
+/// Whether `s`, one of the words of `rt_text_segments`, is a word and not what is between two: 1 or 0.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_text_is_word(s: *mut u8) -> i32 {
+    // SAFETY: the contract of the function.
+    i32::from(unicode::is_word(unsafe { bytes(object(s)) }))
+}
+
 /// What the code point `point` is in a word: 0 nothing, 1 a letter, 2 a capital, 3 a number and 4 a mark.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_text_class(point: i64) -> i64 {
     u32::try_from(point).map_or(0, |point| unicode::class(point) as i64)
 }
 
-pub(crate) fn text_entry_points() -> [EntryPoint; 6] {
-    named![rt_text_class, rt_text_fold, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width]
+pub(crate) fn text_entry_points() -> [EntryPoint; 7] {
+    named![
+        rt_text_class,
+        rt_text_fold,
+        rt_text_is_word,
+        rt_text_segments,
+        rt_text_title,
+        rt_text_unescape,
+        rt_text_width
+    ]
 }

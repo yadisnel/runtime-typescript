@@ -14,6 +14,7 @@ import {
   toIndex,
   View,
 } from "./array_buffer.ts";
+import { numberText } from "./intl.ts";
 import { elementsLike, Iterator, type Sized } from "./iterator.ts";
 import {
   type Handle,
@@ -466,6 +467,15 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
 
   toSorted(compare?: (a: T, b: T) => number): this {
     return this.slice().sort(compare);
+  }
+
+  toLocaleString(locales?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions): string {
+    const length = this.checkedLength$();
+    const texts: string[] = [];
+    for (let index = 0; index < length; index += 1) {
+      texts.push(numberText(this.load$(index), locales, options));
+    }
+    return stringJoin(texts, ",");
   }
 
   toString(): string {

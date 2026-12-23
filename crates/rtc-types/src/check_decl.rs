@@ -73,7 +73,9 @@ impl Checker {
             _ => None,
         });
         let declarators: Vec<&rtc_swc::ast::VarDeclarator> = keys.flatten().collect();
-        let pending = declarators.iter().filter_map(|declarator| self.key_of_const(declarator)).collect();
+        let own = declarators.iter().filter_map(|declarator| self.key_of_const(declarator)).collect::<Vec<_>>();
+        let parts = declarators.iter().flat_map(|declarator| crate::constant_parts::keys_of_parts(declarator));
+        let pending = own.into_iter().chain(parts).collect();
         let consts = declarators.into_iter().filter_map(crate::enum_constants::constant_of).collect();
         let outer = std::mem::replace(&mut self.declared.pending_keys, pending);
         let outer_consts = std::mem::replace(&mut self.declared.pending_consts, consts);
@@ -304,7 +306,8 @@ impl Checker {
         let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
             if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
         if !template && !renamed && self.types.takes_name(ty) {
-            self.types.set_name(ty, name);
+            let shown = self.shown_name(name);
+            self.types.set_name(ty, shown);
         }
         Some(ty)
     }
@@ -559,7 +562,7 @@ impl Checker {
                 for declarator in &var.decls {
                     let mut names = Vec::new();
                     crate::patterns::pattern_names(&declarator.name, &mut names);
-                    let alone = std::rc::Rc::new(VarDecl { decls: vec![declarator.clone()], ..VarDecl::clone(var) });
+                    let alone = std::sync::Arc::new(VarDecl { decls: vec![declarator.clone()], ..VarDecl::clone(var) });
                     for (name, span) in names {
                         let index = self.declare(&name, well_known::ERROR, kind, span);
                         self.record_late(index, &alone);
@@ -800,6 +803,28 @@ impl Checker {
         }
     }
 
+    /// The type `element` of what a `for…of` with `head` takes from `source`: when that is an array literal of object
+    /// literals, a pattern may give a default to a property they do not have.
+    pub(crate) fn opened_elements(&mut self, head: &ForHead, source: &rtc_swc::ast::Expr, element: TypeId) -> TypeId {
+        let (ForHead::VarDecl(var), rtc_swc::ast::Expr::Array(array)) = (head, crate::flow::unparenthesized(source))
+        else {
+            return element;
+        };
+        let Some(pattern @ Pat::Object(_)) = var.decls.first().map(|declarator| &declarator.name) else {
+            return element;
+        };
+        let values: Vec<&rtc_swc::ast::Expr> = array.elems.iter().flatten().map(|value| &*value.expr).collect();
+        if values.is_empty() || !values.iter().all(|value| matches!(value, rtc_swc::ast::Expr::Object(_))) {
+            return element;
+        }
+        let mut opened = Vec::new();
+        for value in values {
+            let Some(ty) = self.ir.type_of(self.file, value) else { return element };
+            opened.push(self.opened_by_pattern(pattern, value, ty));
+        }
+        self.types.union(&opened)
+    }
+
     /// The value a `for…of` or `for…in` loop goes over, checked where the names a `let` or `const` head declares
     /// exist but are not yet reached: reading one there is TS2448, and TS7022 at the name it reads itself through.
     pub(crate) fn check_loop_source(&mut self, head: &ForHead, source: &rtc_swc::ast::Expr) -> TypeId {
@@ -874,7 +899,12 @@ impl Checker {
             }
             Type::Intersection(members) => match self.types.constrained(&members) {
                 known if known != iterated => self.element_of(known),
-                _ => well_known::ERROR,
+                _ => {
+                    // A value of each member's is one of all of them.
+                    let iterable: Vec<TypeId> = members.into_iter().filter(|member| self.iterable(*member)).collect();
+                    let elements: Vec<TypeId> = iterable.into_iter().map(|member| self.element_of(member)).collect();
+                    if elements.is_empty() { well_known::ERROR } else { self.types.intersect(&elements) }
+                }
             },
             // A type parameter iterates as its constraint does.
             Type::Param(param) => match self.types.constraint(param) {
@@ -930,10 +960,15 @@ impl Checker {
 
     fn restore_assigned(&mut self, state: &[bool]) {
         for (index, assigned) in state.iter().enumerate().take(self.symbols.len()) {
-            if self.symbols[index].assigned != *assigned {
-                self.symbols[index].assigned = *assigned;
-                self.sync_narrowing(index);
-            }
+            self.set_assigned(index, *assigned);
+        }
+    }
+
+    /// Takes the variable `index` as assigned here, or as not assigned.
+    pub(crate) fn set_assigned(&mut self, index: usize, assigned: bool) {
+        if self.symbols[index].assigned != assigned {
+            self.symbols[index].assigned = assigned;
+            self.sync_narrowing(index);
         }
     }
 
@@ -1247,6 +1282,7 @@ impl Checker {
         }
         self.name_class_value(&name.sym, init);
         self.name_function(&name.sym, name.span, init);
+        self.know_written_type(&name.sym, init);
         let ty = self.check_expr(init, None);
         if kind == VarDeclKind::Const {
             return (ty, None);
@@ -1295,6 +1331,9 @@ impl Checker {
     pub(crate) fn destructured_init(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
         let ty = self.pattern_literal(pattern, init);
         let ty = if matches!(pattern, Pat::Object(_)) { self.read_literals(init, ty) } else { ty };
+        if !crate::pattern_literals::is_empty(pattern) {
+            self.check_pattern_literal(pattern, init);
+        }
         self.opened_by_pattern(pattern, init, ty)
     }
 
@@ -1482,8 +1521,10 @@ impl Checker {
         // A function or an arrow in a derived constructor may run after `super()`: `this` there is no error.
         let super_pending = std::mem::replace(&mut self.super_pending, false);
         let fields = std::mem::take(&mut self.uninitialized_fields);
+        let around = std::mem::take(&mut self.declared.members.fields_around);
         let ty = self.check_callable_body(params, body, return_type, contextual);
         self.uninitialized_fields = fields;
+        self.declared.members.fields_around = around;
         self.super_pending = super_pending;
         ty
     }
@@ -1558,11 +1599,14 @@ impl Checker {
         if let (Some(annotation), Some(target)) = (return_type, declared) {
             self.check_result_annotation(kind, annotation, target, body.is_some());
         }
-        let expected_yield = contextual.filter(|_| declared.is_none()).and_then(|c| self.expected_yield(kind, c.ret));
+        let of_generator = contextual.filter(|_| declared.is_none()).map(|c| c.ret);
+        let expected_yield = of_generator.and_then(|ret| self.expected_yield(kind, ret));
+        let expected_sent = of_generator.and_then(|ret| self.expected_sent(kind, ret));
         let expected = contextual.and_then(|c| self.expected_return(kind, c.ret));
         let context = ReturnContext {
             declared,
             expected_yield,
+            expected_sent,
             expected,
             scope: self.scopes.len(),
             kind,
@@ -1573,27 +1617,39 @@ impl Checker {
             parameters: params.iter().map(|pat| self.named_parameter(pat)).collect(),
             ..ReturnContext::default()
         };
+        let (expression_type, context, ends) = self.check_function_body(body, context);
+        self.pop_scope();
+        if let (Some(Body::Block(stmts)), Some(at), Some(target)) = (body, declared_at, declared)
+            && !kind.is_generator
+        {
+            let target = self.return_target(kind, target);
+            self.check_all_paths_return(stmts, at, target, ends);
+        }
+        let ret = match (declared, expression_type) {
+            (Some(target), _) => target,
+            (None, Some(ty)) => self.inferred_return(kind, ty, (well_known::NEVER, None)),
+            (None, None) => self.block_return(body, &context, ends),
+        };
+        let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
+        let predicate = predicate.or(context.refined.filter(|_| ret == well_known::BOOLEAN));
+        self.callable(Signature { predicate, ..Signature::new(signature_params, ret) })
+    }
+
+    /// Checks `body` as that of the function `context` tells of: the type of one that is an expression, what is known of
+    /// the function then, and whether its end is reached.
+    fn check_function_body(
+        &mut self,
+        body: Option<Body<'_>>,
+        context: ReturnContext,
+    ) -> (Option<TypeId>, ReturnContext, bool) {
+        let (declared, kind) = (context.declared, context.kind);
         let mut expression_type = None;
         let (context, ends) = self.in_function(context, |c| match body {
             Some(Body::Block(stmts)) => c.check_body(stmts),
             Some(Body::Expr(expr)) => expression_type = Some(c.expression_body(expr, declared, kind)),
             None => {}
         });
-        self.pop_scope();
-        if let (Some(Body::Block(stmts)), Some(at), Some(target)) = (body, declared_at, declared) {
-            let target = self.return_target(kind, target);
-            if !kind.is_generator {
-                self.check_all_paths_return(stmts, at, target, ends);
-            }
-        }
-        let ret = match (declared, expression_type) {
-            (Some(target), _) => target,
-            (None, Some(ty)) => self.inferred_return(kind, ty, well_known::NEVER),
-            (None, None) => self.block_return(body, &context, ends),
-        };
-        let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
-        let predicate = predicate.or(context.refined.filter(|_| ret == well_known::BOOLEAN));
-        self.callable(Signature { predicate, ..Signature::new(signature_params, ret) })
+        (expression_type, context, ends)
     }
 
     /// The return type a block body without an annotation gives its function: the union of what it returns, `void`
@@ -1610,7 +1666,11 @@ impl Checker {
         }
         let returned = if returned.is_empty() { nothing } else { self.types.union(&returned) };
         let yielded = self.types.union(&context.yielded);
-        self.inferred_return(kind, returned, yielded)
+        let sent = match context.asked.as_slice() {
+            [] => context.expected_sent,
+            asked => Some(self.types.intersect(asked)),
+        };
+        self.inferred_return(kind, returned, (yielded, sent))
     }
 
     /// Checks the default of a parameter, which runs when the function is called, as its body does.

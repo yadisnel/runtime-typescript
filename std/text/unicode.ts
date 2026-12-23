@@ -9,15 +9,19 @@ import {
   wholeOf,
 } from "./native.ts";
 
+/** The granularities of `textSegments`. */
+export const GRAPHEMES = 0;
+export const WORDS = 1;
+
 type Form = "NFC" | "NFD" | "NFKC" | "NFKD";
 
 /** The extended grapheme clusters of `s` (UAX #29): what a person reads as one character. */
 export function graphemes(s: string): IteratorObject<string> {
-  return new Items(textSegments(s, false));
+  return new Items(textSegments(s, GRAPHEMES));
 }
 
 export function graphemeCount(s: string): i64 {
-  return wholeOf(textSegments(s, false).length);
+  return wholeOf(textSegments(s, GRAPHEMES).length);
 }
 
 export function codePoints(s: string): IteratorObject<i32> {
@@ -43,7 +47,7 @@ export function words(s: string, locale?: string): IteratorObject<string> {
   if (locale !== undefined) {
     localeChecked(locale);
   }
-  return new Items(textSegments(s, true).filter(isWord));
+  return new Items(textSegments(s, WORDS).filter(isWord));
 }
 
 /** The cells of a terminal that `s` takes (UAX #11). An emoji takes two. */

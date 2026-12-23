@@ -10,7 +10,7 @@ use crate::intern::{Place, Property, well_known};
 impl Checker {
     /// The property `getter` makes, read-only when `object` has no setter of its name.
     pub(crate) fn getter_property(&mut self, object: &ObjectLit, getter: &GetterProp) -> Option<Property> {
-        let name = prop_name(&getter.key)?;
+        let name = self.literal_key_name(&getter.key, true)?;
         let ty = getter_annotation(object, getter).map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
         Some(Property { readonly: setter_of(object, &getter.key).is_none(), ..Property::new(name, ty) })
     }
@@ -20,7 +20,7 @@ impl Checker {
         if let Some(getter) = object.props.iter().find_map(|prop| getter_of(prop, &setter.key)) {
             return self.getter_property(object, getter);
         }
-        let name = prop_name(&setter.key)?;
+        let name = self.literal_key_name(&setter.key, true)?;
         let ty = setter_annotation(setter).map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
         Some(Property { place: Place::SetOnly, ..Property::new(name, ty) })
     }

@@ -69,7 +69,8 @@ impl Checker {
             let element = expected.and_then(|expected| self.element_beside_others(expected));
             return self.types.intern(Type::Array { element: element.unwrap_or(well_known::NEVER), readonly: false });
         }
-        let element = self.types.union(&elements);
+        let is_excessive = self.check_shapes(&elements, array.span);
+        let element = if is_excessive { well_known::ERROR } else { self.types.union(&elements) };
         self.types.intern(Type::Array { element, readonly: false })
     }
 
@@ -93,17 +94,17 @@ impl Checker {
         let mut properties: Vec<Property> = Vec::new();
         let mut indexed: Vec<Property> = Vec::new();
         let mut keys = WrittenKeys::default();
+        // What the literal has before and in the last value spread whose properties are not known.
+        let mut parts: Vec<TypeId> = Vec::new();
         for prop in &object.props {
             match prop {
                 PropOrSpread::Spread(spread) => {
-                    // What is spread is typed by the context of the whole literal, though it need not have all of it.
-                    let ty = self.check_expr(&spread.expr, expected);
-                    if let Expr::Object(inner) = crate::flow::unparenthesized(&spread.expr) {
-                        self.ir.context(self.file, inner.span, ty);
+                    let ty = self.spread_value(spread, expected);
+                    if self.is_spread_whole(ty) {
+                        parts.push(self.types.object(std::mem::take(&mut properties), Vec::new()));
+                        parts.push(ty);
+                        continue;
                     }
-                    let spreads_never = ty == well_known::NEVER;
-                    let ty = self.receiver(ty);
-                    self.check_spread_type(if spreads_never { well_known::NEVER } else { ty }, spread);
                     // `this`, whose type is the class's own polymorphic one, keeps the members no spread copies.
                     let whole = matches!(spread.expr.as_ref(), Expr::This(_));
                     for property in self.copied_properties(ty, whole).unwrap_or_default() {
@@ -128,7 +129,8 @@ impl Checker {
         let this = expected.map(|e| self.non_null(e)).filter(|e| self.is_object_context(*e)).unwrap_or(ty);
         let found = self.check_methods(object, this, expected);
         let ty = self.with_found_members(ty, &found);
-        self.with_setters(object, ty)
+        let ty = self.with_setters(object, ty);
+        self.after_spreads(parts, ty)
     }
 
     /// An object literal's type with what its annotated setters take, which is also what a getter of the name without an
@@ -329,7 +331,7 @@ impl Checker {
         }
         let literal = crate::late_returns::LateLiteral {
             this,
-            object: std::rc::Rc::new(object.clone()),
+            object: std::sync::Arc::new(object.clone()),
             context,
             module: self.file,
             depth: self.scopes.len(),
