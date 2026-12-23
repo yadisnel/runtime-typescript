@@ -83,7 +83,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 
 | Family | Instructions |
 | --- | --- |
-| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `null`, `undefined` |
+| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `bytesconst`, `null`, `undefined` |
 | Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
 | Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |

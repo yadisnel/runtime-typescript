@@ -26,6 +26,7 @@ pub mod num_parse;
 pub mod number_entry;
 pub mod preempt;
 pub mod promise;
+pub mod regex_entry;
 pub mod rejection;
 #[cfg(not(miri))]
 pub mod settled;

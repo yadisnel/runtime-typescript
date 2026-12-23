@@ -13,6 +13,16 @@ use crate::intern::{NUMBER_INDEX_KEY, STRING_INDEX_KEY, Type, TypeId, well_known
 const NO_INDEX: u32 = 7053;
 
 impl Checker {
+    /// The type of the static members of `class` that the names of `key` name; none when one of them is missing.
+    fn keyed_static(&mut self, class: TypeId, key: TypeId) -> Option<TypeId> {
+        let names = self.literal_keys(key);
+        if names.is_empty() || names.len() < self.types.members(key).len() {
+            return None;
+        }
+        let found = names.iter().map(|name| self.property(class, name)).collect::<Option<Vec<_>>>()?;
+        Some(self.types.union(&found))
+    }
+
     /// The type of `object[key]` when `object` has declared fields and `key` is made of literals or is a string, a
     /// number or a symbol; `None` for any other pair, which other rules look at.
     pub(crate) fn keyed(&mut self, object: TypeId, key: TypeId, written: &Expr, at: Span) -> Option<TypeId> {
@@ -22,6 +32,9 @@ impl Checker {
         }
         if key == well_known::ERROR && matches!(self.types.get(expanded), Type::Class(_)) {
             return Some(self.report_untyped_key(object, at));
+        }
+        if matches!(self.types.get(expanded), Type::Class(_)) {
+            return self.keyed_static(expanded, key);
         }
         let Type::Object { properties, calls } = self.types.get(expanded) else { return None };
         // An object without fields may come from a type with an index signature, reported where it is written.

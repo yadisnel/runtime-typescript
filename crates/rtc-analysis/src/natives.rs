@@ -203,6 +203,9 @@ pub fn function(name: &str) -> Native {
 /// It puts its second argument, or what that one holds, in the first.
 const PUT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
+/// The function of a `native.ts` that makes an object of its type argument with the values of a list.
+pub const RECORD_OF: &str = "recordOf";
+
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
     match name {
@@ -216,7 +219,7 @@ fn core_function(name: &str) -> Native {
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap.
         "jsonElement" | "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
-        "listOf" => native(Arguments::ResultHolds, Returned::Fresh),
+        "listOf" | RECORD_OF => native(Arguments::ResultHolds, Returned::Fresh),
         _ if lists_values(name) => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),
     }
@@ -234,7 +237,7 @@ fn reading_function(name: &str) -> Native {
         "hashOf" | "integer" | "lengthOf" | "textClass" | "textWidth" | "wholeOf" | "pointOf" | "numberOf"
         | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
         | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" => Returned::Scalar,
+        | "stringLength" | "stringStartsWith" | "regexTest" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -246,6 +249,7 @@ fn reading_function(name: &str) -> Native {
         | "jsonIndent"
         | "textOf"
         | "toJsonText"
+        | "regexReplace"
         | "textFold"
         | "textTitle"
         | "textUnescape"
@@ -257,8 +261,8 @@ fn reading_function(name: &str) -> Native {
         | "stringTrim"
         | "stringUriDecode"
         | "stringUriEncode" => Returned::String,
-        "stringSplit" | "textSegments" | "keysOf" => Returned::Made,
-        "listWith" | "pendingPromise" => Returned::Fresh,
+        "stringSplit" | "textSegments" | "keysOf" | "fieldsOf" | "regexNames" => Returned::Made,
+        "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,

@@ -10,6 +10,7 @@
 | `toint` | `fcvt_to_sint_sat` to 64 bits; a value outside that range calls `rt_number_to_int32` |
 | `ftosi`, `ftoui` | `fcvt_to_sint_sat`, `fcvt_to_uint_sat`, and a clamp for 8 and 16 bits |
 | `strconst`, `bigconst` | the address of an immortal object in read-only memory; a `bigint` of 62 bits is an immediate |
+| `bytesconst` | the address of the bytes in read-only memory, after an immortal header and their length |
 | `alloc_heap`, `alloc_arena` | call of `rt_alloc_heap`, `rt_alloc_arena` or `rt_alloc_array`, with the id of the type, then the store of the vtable pointer |
 | `alloc_stack` | a stack slot, zeroed, with an immortal header |
 | `load_field`, `store_field` | `load`, `store` with the offset of 010 |

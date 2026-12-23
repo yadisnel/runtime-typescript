@@ -2,6 +2,7 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::natives;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -125,6 +126,7 @@ impl FunctionCx<'_, '_> {
                 [value],
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
+            ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
             ("hashOf" | "keyOf" | "toNumber", [value]) => self.of_value(name, value, arguments.span)?,
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
@@ -207,7 +209,8 @@ impl FunctionCx<'_, '_> {
             }
             // An array, whose type only the program knows.
             Type::Ptr => {
-                let ty = Type::array(Type::Str);
+                let element = if runtime::gives_numbers(function) { Type::F64 } else { Type::Str };
+                let ty = Type::array(element);
                 self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: given }, ty)
             }
             _ => given,

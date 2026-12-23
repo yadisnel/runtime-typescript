@@ -98,7 +98,8 @@ pub(crate) struct Scanner<'a> {
     /// Whether the body has a named group, which makes `\k` a reference.
     has_names: bool,
     groups: usize,
-    names: BTreeSet<String>,
+    /// The names of the groups, in the order of the pattern.
+    names: Vec<String>,
     /// The names of the groups that take part in every match of what is read of the alternative.
     sure: BTreeSet<String>,
     form: Form,
@@ -127,7 +128,7 @@ impl<'a> Scanner<'a> {
             class: ClassState::default(),
             has_names: false,
             groups: 0,
-            names: BTreeSet::new(),
+            names: Vec::new(),
             sure: BTreeSet::new(),
             form: Form::Literal,
             scopes: vec![BTreeSet::new()],
@@ -521,7 +522,9 @@ impl<'a> Scanner<'a> {
             let message = "Named capturing groups with the same name must be mutually exclusive to each other.";
             self.error(1515, start, self.pos - start, message);
         } else {
-            self.names.insert(name.clone());
+            if !self.names.contains(&name) {
+                self.names.push(name.clone());
+            }
             self.sure.insert(name.clone());
             self.scopes.last_mut().expect("a scope").insert(name);
         }

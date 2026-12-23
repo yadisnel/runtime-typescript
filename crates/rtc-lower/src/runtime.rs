@@ -229,6 +229,48 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_regex_known",
+        params: &[Type::Str, Type::Str, Type::Ptr],
+        ret: Type::Void,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry {
+        name: "rt_regex_names",
+        params: &[Type::Str, Type::Str, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_regex_test",
+        params: &[Type::Str, Type::Str, Type::Str],
+        ret: Type::I64,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_regex_matches",
+        params: &[Type::Str, Type::Str, Type::Str, Type::I64, Type::I64, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_regex_split",
+        params: &[Type::Str, Type::Str, Type::Str, Type::I64, Type::I8],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_regex_replace",
+        params: &[Type::Str, Type::Str, Type::Str, Type::Str, Type::I8, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_text_width", params: &[Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_text_class", params: &[Type::I64], ret: Type::I64, safepoint: false, nothrow: true },
     Entry {
@@ -436,6 +478,11 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
     ENTRIES.iter().find(|entry| entry.name == snake).map(|entry| (entry.name, entry.params))
 }
 
+/// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
+pub(crate) fn gives_numbers(name: &str) -> bool {
+    matches!(name, "rt_regex_matches" | "rt_regex_split")
+}
+
 #[cfg(test)]
 mod tests {
     use super::ENTRIES;
@@ -458,8 +505,10 @@ mod tests {
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
         let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
+        let of_text = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md");
         for entry in ENTRIES {
-            let line = contract.lines().find(|line| line.contains(&format!("fn {}(", entry.name)));
+            let line =
+                contract.lines().chain(of_text.lines()).find(|line| line.contains(&format!("fn {}(", entry.name)));
             let line = line.expect("a function of the contract");
             assert_eq!(entry.nothrow, !line.contains("\"C-unwind\""), "{}", entry.name);
         }

@@ -100,6 +100,24 @@ pub fn quote(points: impl IntoIterator<Item = u32>) -> String {
     out
 }
 
+/// The two hexadecimal digits of each byte.
+#[must_use]
+pub fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// The bytes that [`hex`] writes as `digits`; none when they are not that.
+#[must_use]
+pub fn unhex(digits: &[u8]) -> Option<Vec<u8>> {
+    let digit = |byte: u8| char::from(byte).to_digit(16).and_then(|digit| u8::try_from(digit).ok());
+    let (pairs, []) = digits.as_chunks::<2>() else { return None };
+    pairs.iter().map(|[high, low]| Some(digit(*high)? << 4 | digit(*low)?)).collect()
+}
+
 /// Whether `c` can be in a name written without quotes.
 #[must_use]
 pub fn is_name_char(c: char) -> bool {
