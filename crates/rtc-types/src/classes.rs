@@ -72,6 +72,12 @@ fn member_name(member: &ClassMember) -> Option<&PropName> {
     }
 }
 
+/// The construct signatures that a class writes without a body, with the parameters `lists`; `construct` is the one that
+/// has it.
+fn written_overloads(lists: Vec<Vec<Parameter>>, construct: &Signature) -> Vec<Signature> {
+    lists.into_iter().map(|params| Signature::new(params, construct.ret)).collect()
+}
+
 /// The signatures `inherited` of a base's constructor, for a class whose own constructor would be `construct`.
 fn constructing(inherited: &[Signature], construct: &Signature) -> Vec<Signature> {
     let made = |signature: &Signature| Signature {
@@ -98,6 +104,7 @@ impl ClassInfo {
             base_arguments: self.base_arguments.iter().map(|(_, ty)| *ty).collect(),
             own: self.own.clone(),
             construct: self.construct.clone(),
+            overloads: self.overloads.clone(),
             statics: self.statics.clone(),
             file: self.file,
             decl: self.decl,
@@ -133,6 +140,8 @@ struct Members {
     instance: Vec<Property>,
     statics: Vec<Property>,
     construct: Option<Vec<Parameter>>,
+    /// The parameters of the constructors without a body, before the one that has it.
+    overloads: Vec<Vec<Parameter>>,
     abstracts: Vec<String>,
     implemented: Vec<String>,
 }
@@ -286,16 +295,8 @@ impl Checker {
         let Inherited { instance, statics, mut abstracts, base_arguments, .. } = inherited;
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
-        let mut instance = with_own(instance, members.instance);
+        let instance = self.with_declared(id, with_own(instance, members.instance));
         let mut statics = with_own(statics, members.statics);
-        for added in self.class_interface_members(id) {
-            if instance.iter().all(|p| p.name != added.name) {
-                instance.push(added);
-            }
-        }
-        // Two classes with the same members (`TypeError`, `RangeError`) stay apart for `instanceof`.
-        instance.retain(|p| p.name != crate::inferred_members::CLASS);
-        instance.push(self.class_tag(id));
         statics.sort_by(|a, b| a.name.cmp(&b.name));
         let open = self.types.object(instance, Vec::new());
         let instance_type = self.close_this(generic, open);
@@ -304,7 +305,12 @@ impl Checker {
         let type_params = self.type_param_list(class.type_params.as_deref());
         let params = construct.unwrap_or_default();
         let construct = Signature { type_params, ..Signature::new(params, instance_type) };
-        let overloads = if inherits_constructor { constructing(&base_overloads, &construct) } else { Vec::new() };
+        let overloads = if inherits_constructor {
+            base_overloads.clone()
+        } else {
+            written_overloads(members.overloads, &construct)
+        };
+        let overloads = constructing(&overloads, &construct);
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
@@ -319,6 +325,19 @@ impl Checker {
         record_heritage(info, class);
         self.record_members(id, class, base);
         instance_type
+    }
+
+    /// The members `instance` of the class `id` with those that an interface of its name adds, and its own mark.
+    fn with_declared(&mut self, id: u32, mut instance: Vec<Property>) -> Vec<Property> {
+        for added in self.class_interface_members(id) {
+            if instance.iter().all(|p| p.name != added.name) {
+                instance.push(added);
+            }
+        }
+        // Two classes with the same members (`TypeError`, `RangeError`) stay apart for `instanceof`.
+        instance.retain(|p| p.name != crate::inferred_members::CLASS);
+        instance.push(self.class_tag(id));
+        instance
     }
 
     /// The class `class` extends; none for a global of the library none of whose constructors takes the type arguments
@@ -632,7 +651,11 @@ impl Checker {
                 }
             }
         }
-        out.construct = Some(crate::patterns::settle_defaults(&mut self.types, params));
+        let params = crate::patterns::settle_defaults(&mut self.types, params);
+        if constructor.body.is_none() {
+            out.overloads.push(params.clone());
+        }
+        out.construct = Some(params);
     }
 
     /// A method, a getter or a setter as a property: a method's type is its signature, an accessor's the value it
@@ -656,6 +679,10 @@ impl Checker {
         let side = if is_static { &mut out.statics } else { &mut out.instance };
         if let Some(existing) = side.iter_mut().find(|p| p.name == name) {
             if kind == MethodKind::Method {
+                // Another signature of the method; its implementation adds none.
+                if function.body.is_none() {
+                    existing.ty = self.types.with_calls_of(existing.ty, ty);
+                }
                 return;
             }
             // A getter and a setter of one name make one property, writable.

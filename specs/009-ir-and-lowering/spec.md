@@ -106,6 +106,10 @@ Acceptance scenarios:
 - **FR-017**: The island JavaScript emitter (043) reads the same IR for client functions; operations with no JavaScript
   equivalent (native integers) carry their JavaScript lowering in the IR (`i64` as `number` within ±2^53 checked, or
   `bigint` when a value can exceed it).
+- **FR-018**: A function, a method or a constructor with overloads lowers to two functions: the implementation, with its
+  own signature, and the one its name stands for, whose signature answers for all of its overloads. The second one
+  converts the arguments and the result. What the implementation returns is checked against the overload that the
+  checker chose for the call, and a value of another type throws `ERR_BAD_CAST` (JD-050).
 
 ### Success criteria
 

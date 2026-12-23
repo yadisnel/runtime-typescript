@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use rtc_swc::common::{BytePos, Span, Spanned};
 use rtc_types::intern::{Interner, TypeId, well_known};
 
-use crate::called::{called_params, method_arguments};
+use crate::called::{called_params, function_arguments, method_arguments};
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
@@ -234,6 +234,7 @@ impl Maker<'_, '_> {
                 let arguments = given(model, &mut self.mono.types, (file, *span), &env);
                 if !arguments.is_empty() {
                     let info = &model.functions[target];
+                    let arguments = function_arguments(model, &mut self.mono.types, target, &arguments);
                     let to = extended(outer(model, info.parent, &env), &info.type_params, &arguments);
                     let made = self.instance(target, to);
                     self.edges[id].push(made);
@@ -263,7 +264,8 @@ impl Maker<'_, '_> {
             return;
         }
         let info = &self.model.functions[function];
-        let to = extended(outer(self.model, info.parent, env), &info.type_params, &[]);
+        let arguments = function_arguments(self.model, &mut self.mono.types, function, &[]);
+        let to = extended(outer(self.model, info.parent, env), &info.type_params, &arguments);
         let target = self.instance(function, to);
         self.edges[from].push(target);
         if !info.type_params.is_empty() {
@@ -338,8 +340,12 @@ impl Maker<'_, '_> {
                 let info = &self.model.functions[function];
                 let lists = given_each(self.model, &mut self.mono.types, (file, span), env);
                 let scope = outer(self.model, info.parent, env);
-                let to = lists.iter().map(|list| extended(scope.clone(), &info.type_params, list));
-                to.map(|to| self.instance(function, to)).collect()
+                let mut made = Vec::new();
+                for list in lists {
+                    let list = function_arguments(self.model, &mut self.mono.types, function, &list);
+                    made.push(self.instance(function, extended(scope.clone(), &info.type_params, &list)));
+                }
+                made
             }
             Some(Named::Class(class)) => Vec::from_iter(self.new_class(class, &arguments, env)),
             _ => {
@@ -450,9 +456,10 @@ impl Maker<'_, '_> {
             self.instance(function, env);
             return;
         }
+        let (model, types) = (self.model, &mut self.mono.types);
         let calls = self.methods.iter().filter(|call| call.name == method.name);
         let given: Vec<Vec<TypeId>> =
-            calls.map(|call| method_arguments(self.model, function, &call.arguments, &call.called)).collect();
+            calls.map(|call| method_arguments(model, types, function, &call.arguments, &call.called)).collect();
         for arguments in given {
             let own = own.iter().cloned().zip(arguments);
             self.instance(function, env.iter().cloned().chain(own).collect());

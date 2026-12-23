@@ -917,6 +917,19 @@ impl Interner {
         self.bounds.insert(id, bounds);
     }
 
+    /// The type of the function `ty` with the signatures of `other` after its own, each one once: a declaration may be
+    /// read more than once.
+    pub(crate) fn with_calls_of(&mut self, ty: TypeId, other: TypeId) -> TypeId {
+        let calls_of = |types: &Self, ty: TypeId| match types.get(ty) {
+            Type::Object { calls, .. } => calls.clone(),
+            _ => Vec::new(),
+        };
+        let mut calls = calls_of(self, ty);
+        let added: Vec<Signature> = calls_of(self, other).into_iter().filter(|call| !calls.contains(call)).collect();
+        calls.extend(added);
+        self.intern(Type::Object { properties: Vec::new(), calls })
+    }
+
     /// The constraint of type parameter `param`, if it has one.
     #[must_use]
     pub fn constraint(&self, param: u32) -> Option<TypeId> {

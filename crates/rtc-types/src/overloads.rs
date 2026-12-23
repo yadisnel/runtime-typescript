@@ -70,14 +70,18 @@ impl Checker {
             return well_known::ERROR;
         }
         let expected = self.call_expected.take();
+        if args.iter().any(|a| a.spread.is_some()) {
+            let calls = calls.iter().enumerate().filter(|(_, s)| type_args.is_empty() || takes(self, s));
+            let calls: Vec<(usize, &Signature)> = calls.collect();
+            return self.spread_overload((span, called), &calls, args, (&type_args, expected));
+        }
         let candidates: Vec<(usize, &Signature)> = calls
             .iter()
             .enumerate()
             .filter(|(_, s)| args.len() >= self.least_arguments(s) && s.max_args().is_none_or(|max| args.len() <= max))
             .filter(|(_, s)| type_args.is_empty() || takes(self, s))
             .collect();
-        let spread = args.iter().any(|a| a.spread.is_some());
-        if let ([(index, only)], false) = (candidates.as_slice(), spread) {
+        if let [(index, only)] = candidates.as_slice() {
             self.ir.call(self.file, span, crate::ir::Callee::Overload(*index));
             self.call_expected = expected;
             return self.call_only(span, only, &type_args, args);

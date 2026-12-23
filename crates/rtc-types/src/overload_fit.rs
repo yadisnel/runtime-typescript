@@ -4,6 +4,7 @@ use rtc_swc::ast::{ClassMember, Function};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
+use crate::class_overloads::WrittenMethod;
 use crate::intern::{Signature, TypeId, well_known};
 
 impl Checker {
@@ -28,6 +29,7 @@ impl Checker {
     pub(crate) fn check_method_overloads_fit(&mut self, body: &[ClassMember]) {
         let method = |member: &ClassMember| match member {
             ClassMember::Method(method) => self.class_key_name(&method.key).map(|name| (name, method.is_static)),
+            ClassMember::PrivateMethod(method) => Some((format!("#{}", method.key.name), method.is_static)),
             _ => None,
         };
         let names: Vec<Option<(String, bool)>> = body.iter().map(method).collect();
@@ -35,14 +37,38 @@ impl Checker {
         for run in names.chunk_by(|a, b| a.is_some() && a == b) {
             let members = &body[start..start + run.len()];
             start += run.len();
-            let declared: Vec<(&Function, Span)> = members
-                .iter()
-                .filter_map(|member| match member {
-                    ClassMember::Method(method) => Some((&*method.function, method.key.span())),
-                    _ => None,
-                })
-                .collect();
+            let written = members.iter().filter_map(WrittenMethod::of);
+            let declared: Vec<(&Function, Span)> = written.map(|method| (method.function, method.at)).collect();
             self.check_overloads_fit(&declared);
+        }
+    }
+
+    /// The same for the constructors `body` declares, of the class `id`.
+    pub(crate) fn check_constructor_overloads_fit(&mut self, id: u32, body: &[ClassMember]) {
+        let bodiless = |member: &ClassMember| match member {
+            ClassMember::Constructor(constructor) if constructor.body.is_none() => Some(constructor.key.span()),
+            _ => None,
+        };
+        let is_implementation =
+            |member: &ClassMember| matches!(member, ClassMember::Constructor(c) if c.body.is_some());
+        if !body.iter().any(is_implementation) {
+            return;
+        }
+        let info = &self.classes[id as usize];
+        let (implementation, overloads) = (info.construct.clone(), info.overloads.clone());
+        let any: Vec<(u32, TypeId)> =
+            implementation.type_params.iter().map(|param| (*param, well_known::ERROR)).collect();
+        let mut erased = |call: &Signature| {
+            let call = Signature { type_params: Vec::new(), ret: well_known::VOID, ..call.clone() };
+            self.types.substitute_signature(&call, &any)
+        };
+        let implementation = erased(&implementation);
+        let overloads: Vec<Signature> = overloads.iter().map(erased).collect();
+        for (overload, name) in overloads.iter().zip(body.iter().filter_map(bodiless)) {
+            if !self.implements(&implementation, overload) {
+                self.report_unfit_overload(name);
+                return;
+            }
         }
     }
 

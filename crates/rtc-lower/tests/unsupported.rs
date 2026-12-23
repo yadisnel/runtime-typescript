@@ -47,11 +47,6 @@ fn a_construct_without_a_rule_is_named() {
             "a union of functions with a rest parameter",
         ),
         (
-            "g: { (a: string): void; (a: number, ...b: number[]): void }",
-            "g;",
-            "a function with overloads and a rest parameter as a value",
-        ),
-        (
             "a: number[]",
             "const g = (x: number) => x; g(...a);",
             "a spread of any length where each value has its place",

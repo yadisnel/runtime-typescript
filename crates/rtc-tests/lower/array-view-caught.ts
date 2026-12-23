@@ -1,4 +1,4 @@
-// Node keeps every value: an array of numbers with a string in it is what JD-043 leaves out.
+// Node keeps every value: an array of numbers with a string in it is what JD-035 leaves out.
 type Value = string | number;
 
 function tried(items: Value[], value: Value): string {
