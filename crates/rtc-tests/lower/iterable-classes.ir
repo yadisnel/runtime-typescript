@@ -250,7 +250,6 @@ union 8 = struct<24> | null
 union 9 = struct<24> | null | undefined
 union 10 = array<str> | undefined
 union 11 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
-union 12 = struct<0> | bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | null | undefined
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<3>) -> str
 runtime rt_null_assertion_fail() -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
@@ -3920,77 +3919,22 @@ block21:
     v41 = iconst.i1 0 span(68:67)
     store_field v40, 0, v41 span(68:59)
     v42 = load_field v0, 1 span(68:81)
-    v43 = instance_of v5, struct<15> span(68:93)
-    branch v43, block27, block28
-block22(v44: ptr):
-    return v44 span(68:5)
+    v43 = cast.struct<16> v5 span(68:93)
+    v44 = load_field v43, 1
+    v45 = call_indirect v42(v44) span(68:81)
+    store_field v40, 1, v45 span(68:59)
+    v46 = cast.ptr v40
+    jump block22(v46) span(68:12)
+block22(v47: ptr):
+    return v47 span(68:5)
 block23:
-    v45 = union_payload v8, 0 span(68:12)
-    jump block25(v45)
+    v48 = union_payload v8, 0 span(68:12)
+    jump block25(v48)
 block24:
-    v46 = iconst.i1 0
-    jump block25(v46)
-block25(v47: i1):
-    branch v47, block20, block21
-block26(v48: union<11>):
-    v49 = union_payload v48, 2 span(68:81)
-    v50 = call_indirect v42(v49)
-    store_field v40, 1, v50 span(68:59)
-    v51 = cast.ptr v40
-    jump block22(v51) span(68:12)
-block27:
-    v52 = cast.struct<15> v5 span(68:93)
-    v53 = load_field v52, 1
-    v54 = union_tag v53
-    switch v54, block34 [0: block29, 1: block30, 2: block31, 3: block32, 4: block33]
-block28:
-    v55 = instance_of v5, struct<16>
-    branch v55, block36, block37
-block29:
-    v56 = union_payload v53, 0
-    v57 = cast.ptr v56
-    v58 = make_union 11, 4, v57
-    jump block35(v58)
-block30:
-    v59 = union_payload v53, 1
-    v60 = cast.ptr v59
-    v61 = make_union 11, 4, v60
-    jump block35(v61)
-block31:
-    v62 = union_payload v53, 2
-    v63 = cast.ptr v62
-    v64 = make_union 11, 4, v63
-    jump block35(v64)
-block32:
-    v65 = union_payload v53, 3
-    v66 = cast.ptr v65
-    v67 = make_union 11, 4, v66
-    jump block35(v67)
-block33:
-    v68 = union_payload v53, 4
-    v69 = make_union 11, 5, v68
-    jump block35(v69)
-block34:
-    v70 = undefined
-    v71 = make_union 11, 7, v70
-    jump block35(v71)
-block35(v72: union<11>):
-    jump block26(v72)
-block36:
-    v73 = cast.struct<16> v5
-    v74 = load_field v73, 1
-    v75 = make_union 11, 2, v74
-    jump block26(v75)
-block37:
-    v76 = instance_of v5, struct<17>
-    branch v76, block38, block39
-block38:
-    v77 = cast.struct<17> v5
-    v78 = load_field v77, 1
-    v79 = make_union 11, 3, v78
-    jump block26(v79)
-block39:
-    unreachable
+    v49 = iconst.i1 0
+    jump block25(v49)
+block25(v50: i1):
+    branch v50, block20, block21
 }
 
 fn @"main.ts#Mapped<number, string>.[Symbol.iterator]"(v0: struct<6>) -> ptr span(main.ts:71:3) {
@@ -4100,47 +4044,22 @@ block21:
     v41 = iconst.i1 0 span(68:67)
     store_field v40, 0, v41 span(68:59)
     v42 = load_field v0, 1 span(68:81)
-    v43 = instance_of v5, struct<18> span(68:93)
-    branch v43, block27, block28
-block22(v44: ptr):
-    return v44 span(68:5)
+    v43 = cast.struct<18> v5 span(68:93)
+    v44 = load_field v43, 1
+    v45 = call_indirect v42(v44) span(68:81)
+    store_field v40, 1, v45 span(68:59)
+    v46 = cast.ptr v40
+    jump block22(v46) span(68:12)
+block22(v47: ptr):
+    return v47 span(68:5)
 block23:
-    v45 = union_payload v8, 0 span(68:12)
-    jump block25(v45)
+    v48 = union_payload v8, 0 span(68:12)
+    jump block25(v48)
 block24:
-    v46 = iconst.i1 0
-    jump block25(v46)
-block25(v47: i1):
-    branch v47, block20, block21
-block26(v48: union<12>):
-    v49 = union_payload v48, 0 span(68:81)
-    v50 = call_indirect v42(v49)
-    store_field v40, 1, v50 span(68:59)
-    v51 = cast.ptr v40
-    jump block22(v51) span(68:12)
-block27:
-    v52 = cast.struct<18> v5 span(68:93)
-    v53 = load_field v52, 1
-    v54 = make_union 12, 0, v53
-    jump block26(v54)
-block28:
-    v55 = instance_of v5, struct<16>
-    branch v55, block29, block30
-block29:
-    v56 = cast.struct<16> v5
-    v57 = load_field v56, 1
-    v58 = make_union 12, 3, v57
-    jump block26(v58)
-block30:
-    v59 = instance_of v5, struct<17>
-    branch v59, block31, block32
-block31:
-    v60 = cast.struct<17> v5
-    v61 = load_field v60, 1
-    v62 = make_union 12, 4, v61
-    jump block26(v62)
-block32:
-    unreachable
+    v49 = iconst.i1 0
+    jump block25(v49)
+block25(v50: i1):
+    branch v50, block20, block21
 }
 
 fn @"main.ts#Mapped<[string, number], string>.[Symbol.iterator]"(v0: struct<7>) -> ptr span(main.ts:71:3) {

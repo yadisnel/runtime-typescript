@@ -26,6 +26,10 @@ use crate::json_entry::json_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
 use crate::promise;
+use crate::regex_entry::regex_entry_points;
+pub use crate::regex_entry::{
+    rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test,
+};
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_char_at,
@@ -530,6 +534,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(json_entry_points())
         .chain(unicode_entry_points())
         .chain(text_entry_points())
+        .chain(regex_entry_points())
         .chain(uri_entry_points())
         .chain(hash_entry_points())
         .collect()

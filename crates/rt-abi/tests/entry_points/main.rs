@@ -10,6 +10,8 @@ mod frames;
 mod hashes;
 mod json;
 mod numbers;
+#[cfg(not(miri))]
+mod regexes;
 mod settled;
 mod strings;
 mod values;

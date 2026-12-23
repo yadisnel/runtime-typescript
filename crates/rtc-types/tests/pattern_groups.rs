@@ -51,7 +51,7 @@ fn a_pattern_without_names_has_no_groups() {
 
 #[test]
 fn a_group_that_always_takes_part_is_a_string() {
-    let both = "{ month: string; year: string; }";
+    let both = "{ year: string; month: string; }";
     assert_eq!(groups(r"(?<year>\d{4})-(?<month>\d{2})"), both);
     assert_eq!(groups(r"(?<year>\d(?<month>x))/gi"), both);
     for pattern in [
@@ -113,7 +113,7 @@ fn the_groups_are_read_with_their_types() {
         messages,
         [
             "Type 'string | undefined' is not assignable to type 'string'.",
-            "Property 'day' does not exist on type '{ month: string | undefined; year: string; }'."
+            "Property 'day' does not exist on type '{ year: string; month: string | undefined; }'."
         ]
     );
 }

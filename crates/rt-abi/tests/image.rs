@@ -67,3 +67,15 @@ fn a_bigint_is_inline_or_an_object_with_its_limbs() {
     }
     assert_eq!(image::bigint("12n"), None);
 }
+
+#[test]
+fn the_bytes_of_the_runtime_follow_their_length() {
+    for bytes in [&b""[..], b"tables", &[0, 255, 7]] {
+        let placed = Placed::new(&image::bytes(bytes));
+        let object = placed.object();
+        // SAFETY: an image that outlives the reads.
+        assert_eq!(unsafe { image::constant_bytes(object) }, bytes);
+        // SAFETY: as above.
+        assert_eq!(unsafe { header(object) }.region(), Region::ReadOnly);
+    }
+}

@@ -116,6 +116,9 @@ fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono) -> Shapes {
         for rest in &model.uses[instance.function].rests {
             shapes.of_rest(model, &mut mono.types, *rest, &instance.env);
         }
+        for call in &model.uses[instance.function].calls {
+            shapes.of_record(model, &mut mono.types, call, &instance.env);
+        }
     }
     for (file, literal, object) in model.binding_uses.values().flat_map(|u| &u.objects) {
         shapes.of_literal(model, &mut mono.types, (*file, literal, object), &Vec::new());
