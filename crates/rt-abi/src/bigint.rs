@@ -169,13 +169,23 @@ pub unsafe fn read(word: u64) -> BigInt {
     if let Some(v) = as_inline(word) {
         return BigInt::from_i64(v);
     }
+    // SAFETY: the caller's contract; the value is not inline.
+    let (negative, limbs) = unsafe { large(word) };
+    BigInt::from_limbs(negative, limbs.iter().flat_map(|&limb| halves(limb)).collect())
+}
+
+/// Whether a value that is not inline is negative, and its limbs. Equal values have the same.
+///
+/// # Safety
+///
+/// `word` is the address of a live [`Limbs`] object with its limbs, which stays while the caller reads them.
+pub(crate) unsafe fn large<'a>(word: u64) -> (bool, &'a [u64]) {
     let object = std::ptr::with_exposed_provenance::<Limbs>(address(word));
     // SAFETY: the caller passes a live object, whose `count` limbs follow its start.
-    let (negative, limbs) = unsafe {
+    unsafe {
         let count = (*object).count as usize;
         ((*object).negative != 0, std::slice::from_raw_parts(object.add(1).cast::<u64>(), count))
-    };
-    BigInt::from_limbs(negative, limbs.iter().flat_map(|&limb| halves(limb)).collect())
+    }
 }
 
 /// The low and the high half of a limb.

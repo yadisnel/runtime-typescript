@@ -13,6 +13,7 @@ pub mod dynamic;
 pub mod entry;
 pub mod error;
 pub mod fail;
+pub mod hash_entry;
 pub mod image;
 pub mod json_entry;
 pub mod json_write;

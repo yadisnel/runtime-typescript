@@ -21,6 +21,7 @@ pub use crate::bigint_entry::{
 use crate::date_entry::date_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
+use crate::hash_entry::hash_entry_points;
 use crate::json_entry::json_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
@@ -466,6 +467,21 @@ macro_rules! named {
 }
 pub(crate) use named;
 
+/// The entry points that throw what a check of compiled code found.
+fn failure_entry_points() -> [EntryPoint; 9] {
+    named![
+        rt_checked_cast_fail,
+        rt_null_assertion_fail,
+        rt_overflow_fail,
+        rt_div_zero_fail,
+        rt_index_gap_fail,
+        rt_tdz_fail,
+        rt_property_type_fail,
+        rt_cast_fail,
+        rt_arena_violation
+    ]
+}
+
 /// Every entry point this crate defines. `rt_need_preempt` is the engine's (D-057).
 #[must_use]
 pub fn entry_points() -> Vec<EntryPoint> {
@@ -498,18 +514,10 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_promise_reject,
         rt_await,
         rt_microtask_enqueue,
-        rt_checked_cast_fail,
-        rt_null_assertion_fail,
-        rt_overflow_fail,
-        rt_stack_check,
-        rt_div_zero_fail,
-        rt_index_gap_fail,
-        rt_tdz_fail,
-        rt_property_type_fail,
-        rt_cast_fail,
-        rt_arena_violation
+        rt_stack_check
     ];
     own.into_iter()
+        .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
@@ -518,5 +526,6 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(json_entry_points())
         .chain(unicode_entry_points())
         .chain(uri_entry_points())
+        .chain(hash_entry_points())
         .collect()
 }

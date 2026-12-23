@@ -97,6 +97,11 @@ const RT: &str = "rt:";
 const RTX: &str = "rtx:";
 const CRATE: &str = "crate:";
 
+/// The folders of `std/` that are not modules of `rt:`: the experimental modules and the language core (019).
+const NOT_MODULES: [&str; 2] = ["lang", "rtx"];
+/// The files of a module that are not submodules: the module itself and its declarations of native functions.
+const NOT_SUBMODULES: [&str; 2] = ["mod.ts", "native.ts"];
+
 /// Resolves `specifier`, imported by `from`; `json` says whether the import carries `with { type: "json" }`.
 ///
 /// # Errors
@@ -151,7 +156,7 @@ fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx:
     let std = format!("{}/std", context.toolchain);
     let (scheme, base) = if rtx { (RTX, format!("{std}/rtx")) } else { (RT, std.clone()) };
     let (module, sub) = name.split_once('/').map_or((name, None), |(m, s)| (m, Some(s)));
-    let modules = list(provider, &base, |entry| entry.dir && (rtx || entry.name != "rtx"));
+    let modules = list(provider, &base, |entry| entry.dir && (rtx || !NOT_MODULES.contains(&&*entry.name)));
     if module.is_empty() || !modules.iter().any(|m| m == module) {
         let known =
             if modules.is_empty() { "there are none".to_owned() } else { format!("there are {}", modules.join(", ")) };
@@ -163,7 +168,7 @@ fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx:
         None => format!("{prefix}{module}/mod.ts"),
         Some(sub) => {
             let folder = format!("{base}/{module}");
-            let files = list(provider, &folder, |entry| !entry.dir && entry.name != "mod.ts");
+            let files = list(provider, &folder, |entry| !entry.dir && !NOT_SUBMODULES.contains(&&*entry.name));
             let subs: Vec<String> = files.iter().filter_map(|s| s.strip_suffix(".ts")).map(str::to_owned).collect();
             if rtx || !subs.iter().any(|s| s == sub) {
                 let message =

@@ -825,31 +825,29 @@ block3(v8: array<str>):
 
 fn @main.ts#chosen(v0: i1) -> f64 span(main.ts:37:1) {
     local isEmpty v0
-    local list v9
+    local list v7
 block0:
     branch v0, block1, block2 span(38:16)
 block1:
     v1 = iconst.i64 0 span(38:26)
-    v2 = alloc_arena array<undefined>, v1
-    v3 = iconst.i64 0 span(38:16)
-    v4 = alloc_arena array<f64>, v3
-    jump block3(v4)
+    v2 = alloc_arena array<f64>, v1
+    jump block3(v2) span(38:16)
 block2:
-    v5 = iconst.i64 2 span(38:31)
-    v6 = alloc_arena array<f64>, v5
-    v7 = fconst.f64 1.5 span(38:32)
-    array_push v6, v7 span(38:31)
-    v8 = fconst.f64 2.0 span(38:37)
-    array_push v6, v8 span(38:31)
-    jump block3(v6) span(38:16)
-block3(v9: array<f64>):
-    v10 = fconst.f64 4.0 span(39:13)
-    array_push v9, v10 span(39:3)
-    v11 = array_len v9
+    v3 = iconst.i64 2 span(38:31)
+    v4 = alloc_arena array<f64>, v3
+    v5 = fconst.f64 1.5 span(38:32)
+    array_push v4, v5 span(38:31)
+    v6 = fconst.f64 2.0 span(38:37)
+    array_push v4, v6 span(38:31)
+    jump block3(v4) span(38:16)
+block3(v7: array<f64>):
+    v8 = fconst.f64 4.0 span(39:13)
+    array_push v7, v8 span(39:3)
+    v9 = array_len v7
+    v10 = sitof.f64 v9
+    v11 = array_len v7 span(40:10)
     v12 = sitof.f64 v11
-    v13 = array_len v9 span(40:10)
-    v14 = sitof.f64 v13
-    return v14 span(40:3)
+    return v12 span(40:3)
 }
 
 fn @main.ts#change(v0: union<11>) -> str span(main.ts:43:1) {

@@ -21,13 +21,8 @@ impl Checker {
         let target = self.resolve(type_ann);
         let source = self.check_expr(expr, Some(target));
         let (wide_source, wide_target) = (self.types.widen(source), self.types.widen(target));
-        // A type parameter may be any member of its constraint: one that converts is enough.
-        let members: Vec<TypeId> = self.compared_members(target).into_iter().filter(|m| *m != target).collect();
-        let converts = self.assignable(source, wide_target)
-            || self.assignable(target, wide_source)
-            || members
-                .into_iter()
-                .any(|m| !matches!(self.types.get(m), Type::Param(_)) && self.assignable(m, wide_source));
+        let converts =
+            self.assignable(source, wide_target) || self.overlaps(target, wide_source) || self.overlaps(source, target);
         if !converts {
             let (s, t) = (self.types.display(wide_source), self.types.display(target));
             let message = format!(
@@ -47,18 +42,38 @@ impl Checker {
         if literal {
             // The elaboration names the part that does not fit; its diagnostics equal to those of the first walk
             // are dropped once the file is checked.
-            self.check_against(&satisfies.expr, target, satisfies.expr.span(), false);
+            let at = self.satisfies_keyword(satisfies);
+            let reported = self.diagnostics.len();
+            self.check_against(&satisfies.expr, target, at, false);
+            // A property it lacks is the error; whatever else is wrong with the whole is TS1360.
+            let whole = crate::binder::offset(at.lo);
+            let found = self.diagnostics.split_off(reported);
+            let (unfit, kept): (Vec<_>, Vec<_>) =
+                found.into_iter().partition(|d| d.start == whole && !d.message.contains("is missing"));
+            self.diagnostics.extend(kept);
+            if !unfit.is_empty() {
+                self.report_unsatisfying(at, ty, target);
+            }
         } else if !self.assignable(ty, target) {
-            let (s, t) = (self.types.display(ty), self.types.display(target));
-            // The official compiler reports it from the `satisfies` keyword, which has no span of its own.
-            let (after, before) = (satisfies.expr.span().hi, satisfies.type_ann.span().lo);
-            let gap = (crate::binder::offset(after) as usize, crate::binder::offset(before) as usize);
-            let keyword = self.modules[self.file].text.get(gap.0..gap.1).and_then(|between| between.find("satisfies"));
-            let lo = keyword.map_or(after, |k| after + rtc_swc::common::BytePos(u32::try_from(k).unwrap_or(0)));
-            let at = Span { lo, hi: satisfies.type_ann.span().hi };
-            self.report_official(1360, at, format!("Type '{s}' does not satisfy the expected type '{t}'."));
+            let at = self.satisfies_keyword(satisfies);
+            self.report_unsatisfying(at, ty, target);
         }
         ty
+    }
+
+    fn report_unsatisfying(&mut self, at: Span, ty: TypeId, target: TypeId) {
+        let (s, t) = (self.types.display(ty), self.types.display(target));
+        self.report_official(1360, at, format!("Type '{s}' does not satisfy the expected type '{t}'."));
+    }
+
+    /// From the `satisfies` keyword, which has no span of its own, to the end of the type: where the official compiler
+    /// reports a value that does not fit.
+    fn satisfies_keyword(&self, satisfies: &TsSatisfiesExpr) -> Span {
+        let (after, before) = (satisfies.expr.span().hi, satisfies.type_ann.span().lo);
+        let gap = (crate::binder::offset(after) as usize, crate::binder::offset(before) as usize);
+        let keyword = self.modules[self.file].text.get(gap.0..gap.1).and_then(|between| between.find("satisfies"));
+        let lo = keyword.map_or(after, |k| after + rtc_swc::common::BytePos(u32::try_from(k).unwrap_or(0)));
+        Span { lo, hi: satisfies.type_ann.span().hi }
     }
 
     /// The type of `expr as const`: literals keep their literal types, arrays become readonly tuples and objects get
@@ -142,6 +157,10 @@ impl Checker {
 
     /// The type of `left op right` for `&&`, `||` and `??`: what the left side gives when it decides, and the right one.
     pub fn logical(&mut self, op: BinaryOp, left: TypeId, right: TypeId) -> TypeId {
+        // The right operand is never read when the left one cannot let it.
+        if op == BinaryOp::LogicalOr && self.types.members(left).iter().all(|m| self.is_always_truthy(*m)) {
+            return left;
+        }
         let mut kept = vec![right];
         for member in self.types.members(left) {
             kept.extend(match op {
@@ -154,6 +173,11 @@ impl Checker {
             });
         }
         self.types.union(&kept)
+    }
+
+    /// Whether a type that is not a union has no falsy value for certain.
+    fn is_always_truthy(&self, member: TypeId) -> bool {
+        matches!(self.types.get(member), Type::Symbol)
     }
 
     /// The type of the falsy values of a type that is not a union, if it has any.
@@ -202,7 +226,10 @@ impl Checker {
         let Some(op) = crate::arithmetic::of_assignment(assign.op) else { return value };
         let value = self.taken_beside(&assign.right, value, target);
         let result = match op {
-            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => self.logical(op, read, value),
+            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
+                let value = self.beside_arrays((&assign.right, value), &[read]);
+                self.logical(op, read, value)
+            }
             _ => {
                 let operation = Operation { op, assigns: true, at: assign.span };
                 self.operate(operation, Operand { ty: read, at }, Operand { ty: value, at: assign.right.span() })

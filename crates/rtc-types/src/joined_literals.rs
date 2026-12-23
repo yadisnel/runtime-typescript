@@ -1,0 +1,163 @@
+//! Object literals that end up in one type (007 FR-002): the branches of a conditional, the operands of `||` and `??`,
+//! the elements of an array. Each literal takes the properties the others have as optional ones of type `undefined`, so
+//! that `(c ? { a: 1 } : { b: 2 }).a` reads a `number` or `undefined`; one that fits the type of a value beside it has
+//! that type, so that `options || {}` has the type of `options`. An `[]` has the type of an array beside it: `never[]`
+//! is a subtype of any of them.
+
+use rtc_swc::ast::{BinaryOp, Expr, PropOrSpread};
+
+use crate::binder::Checker;
+use crate::intern::{Property, Type, TypeId, well_known};
+
+/// An object literal among the values that end up in one type.
+struct Literal<'a> {
+    expr: &'a Expr,
+    ty: TypeId,
+    /// Whether it spreads another value, whose properties do not go to the literals beside it.
+    spreads: bool,
+}
+
+/// Adds to `found` the object literals and the `[]` that `expr` may give.
+fn literals<'a>(expr: &'a Expr, found: &mut Vec<&'a Expr>) {
+    match expr {
+        Expr::Array(array) if array.elems.is_empty() => found.push(expr),
+        Expr::Paren(paren) => literals(&paren.expr, found),
+        Expr::TsConstAssertion(assertion) => literals(&assertion.expr, found),
+        Expr::Object(_) => found.push(expr),
+        Expr::Cond(cond) => {
+            literals(&cond.cons, found);
+            literals(&cond.alt, found);
+        }
+        Expr::Bin(bin) if matches!(bin.op, BinaryOp::LogicalOr | BinaryOp::NullishCoalescing) => {
+            literals(&bin.right, found);
+        }
+        _ => {}
+    }
+}
+
+impl Checker {
+    /// The types of `values`, which end up in one type, with that of an array among them for each `[]`.
+    fn join_empties(&mut self, values: &[(&Expr, TypeId)]) -> Vec<TypeId> {
+        let types: Vec<TypeId> = values.iter().map(|(_, ty)| *ty).collect();
+        values.iter().map(|value| self.beside_arrays(*value, &types)).collect()
+    }
+
+    /// The type of `value` in a union with `types`, which gives an `[]` the type of the first array among them.
+    pub(crate) fn beside_arrays(&mut self, (expr, ty): (&Expr, TypeId), types: &[TypeId]) -> TypeId {
+        let mut found = Vec::new();
+        literals(expr, &mut found);
+        if !found.iter().any(|expr| matches!(expr, Expr::Array(_))) {
+            return ty;
+        }
+        let empty = self.types.intern(Type::Array { element: well_known::NEVER, readonly: false });
+        let members: Vec<TypeId> = types.iter().flat_map(|ty| self.types.members(*ty)).collect();
+        let is_array = |ty: &TypeId| *ty != empty && matches!(self.types.get(*ty), Type::Array { .. });
+        let Some(other) = members.into_iter().find(is_array) else { return ty };
+        let changed = [(empty, other)];
+        self.retype(expr, &changed);
+        self.replaced(ty, &changed)
+    }
+
+    /// The types of `values`, which end up in one type in the context `expected`, with their literals joined. The
+    /// context gives the object literals their type.
+    pub(crate) fn join_types(&mut self, values: &[(&Expr, TypeId)], expected: Option<TypeId>) -> Vec<TypeId> {
+        let types = self.join_empties(values);
+        if expected.is_some() {
+            return types;
+        }
+        let values: Vec<(&Expr, TypeId)> = values.iter().zip(types).map(|((expr, _), ty)| (*expr, ty)).collect();
+        self.join_literals(&values)
+    }
+
+    /// The types of `values`, which end up in one type, with the object literals among them joined.
+    fn join_literals(&mut self, values: &[(&Expr, TypeId)]) -> Vec<TypeId> {
+        let types: Vec<TypeId> = values.iter().map(|(_, ty)| *ty).collect();
+        let mut found = Vec::new();
+        for (expr, _) in values {
+            literals(expr, &mut found);
+        }
+        let literals: Vec<Literal<'_>> = found.into_iter().filter_map(|expr| self.literal_of_join(expr)).collect();
+        if literals.is_empty() || types.contains(&well_known::ERROR) {
+            return types;
+        }
+        let others = self.types_beside(&types, &literals);
+        let changed: Vec<(TypeId, TypeId)> =
+            literals.iter().map(|literal| (literal.ty, self.joined_literal(literal, &literals, &others))).collect();
+        if changed.iter().all(|(before, after)| before == after) {
+            return types;
+        }
+        for (expr, _) in values {
+            self.retype(expr, &changed);
+        }
+        types.into_iter().map(|ty| self.replaced(ty, &changed)).collect()
+    }
+
+    fn literal_of_join<'a>(&self, expr: &'a Expr) -> Option<Literal<'a>> {
+        let Expr::Object(object) = expr else { return None };
+        let ty = self.ir.type_of(self.file, expr)?;
+        let spreads = object.props.iter().any(|prop| matches!(prop, PropOrSpread::Spread(_)));
+        matches!(self.types.get(ty), Type::Object { .. }).then_some(Literal { expr, ty, spreads })
+    }
+
+    /// The object types with members among `types` that no literal gives.
+    fn types_beside(&mut self, types: &[TypeId], literals: &[Literal<'_>]) -> Vec<TypeId> {
+        let empty = self.empty_object();
+        let members: Vec<TypeId> = types.iter().flat_map(|ty| self.types.members(*ty)).collect();
+        members
+            .into_iter()
+            .filter(|ty| *ty != empty && literals.iter().all(|literal| literal.ty != *ty))
+            .filter(|ty| matches!(self.types.get(*ty), Type::Object { .. } | Type::Instance { .. }))
+            .collect()
+    }
+
+    /// The type of `literal` beside the others of `all` and the values of the types `others`.
+    fn joined_literal(&mut self, literal: &Literal<'_>, all: &[Literal<'_>], others: &[TypeId]) -> TypeId {
+        if let Some(whole) = others.iter().find(|other| self.assignable(literal.ty, **other)) {
+            return *whole;
+        }
+        let mut properties = self.types.declared_properties(literal.ty);
+        let written = properties.len();
+        for other in all.iter().filter(|other| !other.spreads && !std::ptr::eq(other.expr, literal.expr)) {
+            for property in self.types.declared_properties(other.ty) {
+                if properties.iter().all(|own| own.name != property.name) {
+                    let absent = Property { optional: true, ..Property::new(property.name, well_known::UNDEFINED) };
+                    properties.push(absent);
+                }
+            }
+        }
+        if properties.len() == written {
+            return literal.ty;
+        }
+        let joined = self.types.object(properties, Vec::new());
+        self.declared.joined_literals.insert(joined);
+        joined
+    }
+
+    /// `ty` with the members `changed` lists replaced.
+    fn replaced(&mut self, ty: TypeId, changed: &[(TypeId, TypeId)]) -> TypeId {
+        let after = |member: TypeId| changed.iter().find(|(before, _)| *before == member).map_or(member, |(_, ty)| *ty);
+        let members: Vec<TypeId> = self.types.members(ty).into_iter().map(after).collect();
+        self.types.union(&members)
+    }
+
+    /// Records the types the literals in `expr`, and what holds them, have now.
+    fn retype(&mut self, expr: &Expr, changed: &[(TypeId, TypeId)]) {
+        match expr {
+            Expr::Paren(paren) => self.retype(&paren.expr, changed),
+            Expr::TsConstAssertion(assertion) => self.retype(&assertion.expr, changed),
+            Expr::Cond(cond) => {
+                self.retype(&cond.cons, changed);
+                self.retype(&cond.alt, changed);
+            }
+            Expr::Bin(bin) if matches!(bin.op, BinaryOp::LogicalOr | BinaryOp::NullishCoalescing) => {
+                self.retype(&bin.right, changed);
+            }
+            Expr::Object(_) | Expr::Array(_) => {}
+            _ => return,
+        }
+        if let Some(ty) = self.ir.type_of(self.file, expr) {
+            let ty = self.replaced(ty, changed);
+            self.ir.expression(self.file, expr, ty);
+        }
+    }
+}

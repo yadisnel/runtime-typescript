@@ -5,6 +5,7 @@
 // The length is read once, before the first call of a callback. An array that a callback makes shorter has no holes to
 // visit, so the walk ends with it.
 
+import { type Iterator, ListIterator } from "./iterator.ts";
 import {
   elementAt,
   flatInto,
@@ -30,6 +31,37 @@ export function isArray<Self>(value: Self): boolean {
 
 export function of<T>(...items: T[]): T[] {
   return items;
+}
+
+export function from<T, U>(items: Iterable<T>, change: (value: T, index: number) => U): U[] {
+  const out: U[] = [];
+  let index = 0;
+  for (const item of items) {
+    out.push(change(item, index));
+    index += 1;
+  }
+  return out;
+}
+
+export function from$1<T>(items: Iterable<T>): T[] {
+  const out: T[] = [];
+  for (const item of items) {
+    out.push(item);
+  }
+  return out;
+}
+
+/** What `Array.from` gives of something with a length and no elements. */
+export function fromLength<T, U>(
+  items: { readonly length: number },
+  change: (value: T | undefined, index: number) => U,
+): U[] {
+  const length = integer(items.length);
+  const out: U[] = [];
+  for (let index = 0; index < length; index += 1) {
+    out.push(change(undefined, index));
+  }
+  return out;
 }
 
 export function at<T>(self: readonly T[], place: number): T | undefined {
@@ -67,6 +99,10 @@ export function copyWithin<T>(self: T[], target: number, start: number, end?: nu
     count -= 1;
   }
   return self;
+}
+
+export function entries<T>(self: readonly T[]): Iterator<[number, T]> {
+  return new ListIterator<T, [number, T]>(self, (value, place) => [place, value]);
 }
 
 export function every<T>(
@@ -216,6 +252,10 @@ export function join<T>(self: readonly T[], separator?: string): string {
     parts.push(value === undefined || value === null ? "" : textOf(value));
   }
   return stringJoin(parts, separator === undefined ? "," : separator);
+}
+
+export function keys<T>(self: readonly T[]): Iterator<number> {
+  return new ListIterator<T, number>(self, (_, place) => place);
 }
 
 export function lastIndexOf<T>(self: readonly T[], value: T, from?: number): number {
@@ -535,4 +575,8 @@ export function toString<T>(self: readonly T[]): string {
 
 export function toSorted<T>(self: readonly T[], compare: (a: T, b: T) => number): T[] {
   return ordered(self, compare);
+}
+
+export function values<T>(self: readonly T[]): Iterator<T> {
+  return new ListIterator<T, T>(self, (value) => value);
 }

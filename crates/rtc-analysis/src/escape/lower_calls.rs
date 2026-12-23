@@ -178,7 +178,7 @@ impl<'p> Lower<'_, 'p> {
 
     fn native_function(&self, name: &str) -> Native {
         if self.facts.nocapture.contains(name) {
-            return Native { arguments: Arguments::Read, result: Returned::Anything, callback: None, pure: false };
+            return Native { arguments: Arguments::Read, ..natives::OPAQUE };
         }
         natives::function(name)
     }
@@ -517,4 +517,4 @@ pub fn rest_position(model: &Model<'_>, id: FunctionId) -> Option<usize> {
 }
 
 /// A native function of the class a class of the program extends.
-const OWN: Native = Native { arguments: Arguments::Receiver, result: Returned::Scalar, callback: None, pure: true };
+const OWN: Native = Native { arguments: Arguments::Receiver, result: Returned::Scalar, pure: true, ..natives::OPAQUE };

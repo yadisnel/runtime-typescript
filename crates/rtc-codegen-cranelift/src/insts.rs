@@ -72,9 +72,7 @@ impl FunctionCx<'_, '_> {
                 return Ok(self.of_promise(*op, *arg, ty));
             }
             Op::Unary { op, arg } => self.unary(*op, *arg)?,
-            // A cast of a closure, the only conversion to one, keeps its two words.
-            Op::Convert { ty: Type::Closure(_), arg, .. } => return Ok(self.parts(*arg)),
-            Op::Convert { op, ty, arg } => self.convert(*op, ty, *arg)?,
+            Op::Convert { op, ty, arg } => return self.convert(*op, ty, *arg),
             Op::Icmp { cond, args } => {
                 let (a, b) = (self.one(args[0]), self.one(args[1]));
                 self.b.ins().icmp(int_condition(*cond), a, b)
@@ -94,6 +92,16 @@ impl FunctionCx<'_, '_> {
             op => return self.memory(op, ty),
         };
         Ok(vec![value])
+    }
+
+    /// `arg` as a `ty`. A closure is two words, its code and its environment: as an integer or a pointer it is one.
+    fn cast(&self, ty: &Type, arg: Value) -> Parts {
+        let parts = self.parts(arg);
+        match (ty, parts.as_slice()) {
+            (Type::I64, [code, _]) => vec![*code],
+            (Type::Ptr, [_, environment]) => vec![*environment],
+            _ => parts,
+        }
     }
 
     /// The Cranelift type of a type with one scalar.
@@ -246,11 +254,12 @@ impl FunctionCx<'_, '_> {
         })
     }
 
-    fn convert(&mut self, op: ConvertOp, ty: &Type, arg: Value) -> Codegen<ir::Value> {
-        let value = self.one(arg);
+    fn convert(&mut self, op: ConvertOp, ty: &Type, arg: Value) -> Codegen<Parts> {
+        let value = self.parts(arg)[0];
         let (from, to) = (self.type_of(value), self.scalar(ty));
-        Ok(match op {
-            ConvertOp::Cast => value,
+        Ok(vec![match op {
+            ConvertOp::Cast => return Ok(self.cast(ty, arg)),
+            ConvertOp::ToInt => self.int32_of(value)?,
             ConvertOp::Sext => self.widen(value, to, false),
             ConvertOp::Uext => self.widen(value, to, true),
             ConvertOp::Trunc => self.b.ins().ireduce(to, value),
@@ -262,8 +271,7 @@ impl FunctionCx<'_, '_> {
             ConvertOp::Ftosi | ConvertOp::Ftoui => self.integer_of(value, to, op == ConvertOp::Ftoui),
             ConvertOp::Fext => self.b.ins().fpromote(to, value),
             ConvertOp::Ftrunc => self.b.ins().fdemote(to, value),
-            ConvertOp::ToInt => self.int32_of(value)?,
-        })
+        }])
     }
 
     /// The integer nearest to a float in the range of `ty`, 0 for a NaN.

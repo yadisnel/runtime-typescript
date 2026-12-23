@@ -27,12 +27,13 @@ pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thr
 /// Crates allowed to use `unsafe` (constitution, Engineering standards); every other crate forbids it at its root.
 pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
-/// Crates that may use `unsafe` in one folder or file of their sources only (D-067, D-070, D-076, D-077), with that path.
+/// Crates that may use `unsafe` in one folder or file of their sources only (D-067, D-070, D-076 to D-078), with that path.
 pub const UNSAFE_MODULES: &[(&str, &str)] = &[
     ("rt-blake3", "src/arch"),
     ("rt-crypto", "src/arch"),
     ("rt-hash", "src/arch"),
     ("rt-random", "src/sys.rs"),
+    ("rt-sqlite", "src/ffi.rs"),
     ("rt-std-encoding", "src/arch"),
     ("rt-std-json", "src/arch"),
 ];

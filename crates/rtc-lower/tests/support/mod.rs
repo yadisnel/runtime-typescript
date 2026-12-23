@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
+use std::hash::BuildHasher;
 use std::rc::Rc;
 
 use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
@@ -426,7 +427,15 @@ impl Frame<'_, '_> {
             }
             ConvertOp::Fext => Data::Float(self.float(arg)),
             ConvertOp::Ftrunc => Data::Float(rounded(self.float(arg), ty)),
-            ConvertOp::Cast => self.get(arg),
+            ConvertOp::Cast => match (self.get(arg), ty) {
+                // The two words of a closure.
+                (Data::Closure(_, env), Type::Ptr) => env.map_or(Data::Unit, |env| *env),
+                (Data::Closure(function, _), Type::I64) => {
+                    let hash = std::hash::BuildHasherDefault::<std::hash::DefaultHasher>::default().hash_one(function);
+                    Data::Int(hash.cast_signed())
+                }
+                (value, _) => value,
+            },
         }
     }
 
@@ -479,6 +488,7 @@ impl Frame<'_, '_> {
             Data::Object(object) => Rc::as_ptr(&object).addr(),
             Data::Array(items) => Rc::as_ptr(&items).addr(),
             Data::Promise(promise) => Rc::as_ptr(&promise).addr(),
+            Data::Unit => 0,
             other => panic!("{other:?} has no identity"),
         }
     }

@@ -30,8 +30,10 @@ pub(crate) enum Item {
 pub(crate) struct Draft {
     pub params: Vec<Param>,
     pub items: Vec<Item>,
-    /// Whether it comes after a value there is none of.
+    /// Whether it comes after a value there is none of, or only a condition that never holds leads to it.
     is_dead: bool,
+    /// Whether code that may run leads to it.
+    is_entered: bool,
 }
 
 /// The body.
@@ -178,6 +180,7 @@ impl Body {
 
     /// Ends the current block. What is lowered after it goes to a block no path reaches, which the SSA form drops.
     pub fn end(&mut self, op: Op) {
+        self.enter(&op);
         self.inst(None, op);
         let dead = self.block();
         self.go_to(dead);
@@ -196,6 +199,34 @@ impl Body {
     /// Ends the current block with a branch on `cond`.
     pub fn branch(&mut self, cond: Value, then: BlockId, otherwise: BlockId) {
         self.end(Op::Branch { cond, then: to(then), otherwise: to(otherwise) });
+    }
+
+    /// Notes which blocks `op`, the end of the current one, leads to. One is dead while only dead code or the side that a
+    /// constant never takes leads to it: the test of a generic function may have one answer for the types it is lowered
+    /// with.
+    fn enter(&mut self, op: &Op) {
+        let never = match op {
+            Op::Branch { cond, then, otherwise } => {
+                self.constant(*cond).map(|holds| if holds { otherwise.block } else { then.block })
+            }
+            _ => None,
+        };
+        for edge in op.edges() {
+            let may_run = !self.is_dead() && never != Some(edge.block);
+            let target = &mut self.blocks[edge.block.0 as usize];
+            target.is_entered |= may_run;
+            target.is_dead = !target.is_entered;
+        }
+    }
+
+    /// What the last instruction gives, when it is a constant that `value` names.
+    fn constant(&self, value: Value) -> Option<bool> {
+        match self.blocks[self.current].items.last()? {
+            Item::Inst(Inst { result, op: Op::Iconst { value: held, .. }, .. }) if *result == Some(value) => {
+                Some(*held != 0)
+            }
+            _ => None,
+        }
     }
 
     /// A new variable of type `ty`, without a value.

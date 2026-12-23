@@ -13,9 +13,11 @@ use crate::builtins;
 use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
-use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
+use crate::function_members::is_fixed_in_functions;
+use crate::intern::{Interner, Place, Property, Signature, Type, TypeId, well_known};
 use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
+use crate::tuples::TupleShape;
 
 impl Checker {
     /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
@@ -47,7 +49,8 @@ impl Checker {
                     for arg in &call.args {
                         self.check_in_context(&arg.expr);
                     }
-                    well_known::ERROR
+                    // What the module exports is not known here.
+                    self.library_instance("Promise", vec![well_known::ERROR])
                 }
             },
             Expr::Bin(binary) => self.binary(binary, expected),
@@ -117,7 +120,7 @@ impl Checker {
                 self.awaited_at(ty, wait.span, Awaiting::Operand)
             }
             // A target of the error type (an auto-typed `let`) types nothing.
-            Expr::Yield(value) => self.yield_expr(value, expected.is_some_and(|e| e != well_known::ERROR)),
+            Expr::Yield(value) => self.yield_expr(value, expected.filter(|e| *e != well_known::ERROR)),
             Expr::JSXElement(element) => self.jsx_element(element),
             Expr::JSXFragment(fragment) => self.jsx_fragment(fragment),
             Expr::TsAs(assertion) => self.assertion(assertion),
@@ -128,10 +131,7 @@ impl Checker {
                 ty
             }
             Expr::TsSatisfies(satisfies) => self.satisfies(satisfies),
-            Expr::TsNonNull(non_null) => {
-                let ty = self.check_expr(&non_null.expr, expected);
-                self.non_null(ty)
-            }
+            Expr::TsNonNull(non_null) => self.non_null_assertion(non_null, expected),
             Expr::Fn(function) => {
                 let reported = self.diagnostics.len();
                 let ty = self.function_expression(function, expected);
@@ -165,6 +165,22 @@ impl Checker {
         self.generic_signature(ty, ids)
     }
 
+    /// `value!`: a name before the `!` counts as assigned.
+    fn non_null_assertion(&mut self, assertion: &rtc_swc::ast::TsNonNullExpr, expected: Option<TypeId>) -> TypeId {
+        let unassigned = match assertion.expr.as_ref() {
+            Expr::Ident(name) => self.lookup(&name.sym).filter(|index| self.needs_assignment(*index)),
+            _ => None,
+        };
+        if let Some(index) = unassigned {
+            self.symbols[index].assigned = true;
+        }
+        let ty = self.check_expr(&assertion.expr, expected);
+        if let Some(index) = unassigned {
+            self.symbols[index].assigned = false;
+        }
+        self.non_null(ty)
+    }
+
     /// `a?.b` and `f?.()`: the chain stops at `null` or `undefined`, which joins the result's type.
     fn optional_chain(&mut self, chain: &rtc_swc::ast::OptChainExpr) -> TypeId {
         use rtc_swc::ast::OptChainBase;
@@ -176,7 +192,7 @@ impl Checker {
                 }
                 self.mark_growing(member, false);
                 let object = self.check_expr(&member.obj, None);
-                let defined = self.non_null(object);
+                let defined = self.defined_part(object);
                 let read = self.member_of(member, defined);
                 let narrowed = self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol));
                 (object, narrowed.unwrap_or(read))
@@ -191,7 +207,7 @@ impl Checker {
         };
         // Where the chain may stop, the result may be `undefined`; a link without `?.` reads an object that already
         // carries the `undefined` of the links before it.
-        let may_stop = self.types.members(object).iter().any(|m| *m == well_known::NULL || *m == well_known::UNDEFINED);
+        let may_stop = object != well_known::UNKNOWN && self.defined_part(object) != object;
         if may_stop { self.types.union(&[result, well_known::UNDEFINED]) } else { result }
     }
 
@@ -261,7 +277,11 @@ impl Checker {
 
     /// `test ? cons : alt`, each branch under what the test tells.
     fn conditional(&mut self, cond: &rtc_swc::ast::CondExpr, expected: Option<TypeId>) -> TypeId {
-        self.each_branch(cond, |c, branch| c.check_expr(branch, expected))
+        let ty = self.each_branch(cond, |c, branch| c.check_expr(branch, expected));
+        let types = [&cond.cons, &cond.alt].map(|branch| self.ir.type_of(self.file, branch));
+        let [Some(yes), Some(no)] = types else { return ty };
+        let joined = self.join_types(&[(&cond.cons, yes), (&cond.alt, no)], expected);
+        self.types.union(&joined)
     }
 
     /// The type of `test ? cons : alt`, whose branches `check` checks.
@@ -273,12 +293,8 @@ impl Checker {
         self.check_condition(&cond.test);
         self.check_known_truthy(&cond.test, &[Guarded::Expr(&cond.cons)]);
         let (yes, no) = (self.facts(&cond.test, true), self.facts(&cond.test, false));
-        self.push_facts(yes);
-        let a = check(self, &cond.cons);
-        self.pop_facts();
-        self.push_facts(no);
-        let b = check(self, &cond.alt);
-        self.pop_facts();
+        let (a, b) =
+            self.checked_on_both((yes, no), |c, is_first| check(c, if is_first { &cond.cons } else { &cond.alt }));
         self.types.union(&[a, b])
     }
 
@@ -368,6 +384,21 @@ impl Checker {
         well_known::ERROR
     }
 
+    /// Whether a read of `name` here runs before its declaration.
+    pub(crate) fn is_early_read(&self, name: &str) -> bool {
+        self.lookup(name).is_some_and(|index| !self.symbols[index].reached && !self.runs_later(index))
+    }
+
+    /// Whether the code being checked runs after the scope of the symbol `index` is whole: in a function called later,
+    /// or in the value of an instance field.
+    fn runs_later(&self, index: usize) -> bool {
+        let symbol = &self.symbols[index];
+        let out_of_turn = self.declared.late_marks.is_some() && symbol.depth <= self.declared.late_depth;
+        out_of_turn
+            || self.declared.field_scopes.iter().any(|scope| symbol.depth < *scope)
+            || self.returns.iter().any(|function| symbol.depth < function.scope && function.runs != BodyRuns::Here)
+    }
+
     /// A read of a class, an enum, a `let` or a `const` that runs before its declaration.
     fn report_early_read(&mut self, ident: &Ident, index: usize) {
         let name: &str = &ident.sym;
@@ -395,10 +426,20 @@ impl Checker {
         }
     }
 
+    /// The type of the value that the shorthand property `ident` takes, a read of that name.
+    pub(crate) fn shorthand_type(&mut self, ident: &Ident) -> TypeId {
+        let ty = self.read_name(ident);
+        self.ir.expression(self.file, &Expr::Ident(ident.clone()), ty);
+        ty
+    }
+
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
     /// suggestion), and `type::unassigned` when a `let` is read before every path assigns it (TS2454).
     pub fn read_name(&mut self, ident: &Ident) -> TypeId {
         let name: &str = &ident.sym;
+        if let Some(ty) = self.later_parameter(ident) {
+            return ty;
+        }
         let Some(index) = self.lookup(name) else {
             return self.unbound_name(ident);
         };
@@ -421,8 +462,7 @@ impl Checker {
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
         // The body of a function called where it is written runs there.
-        let runs_later = late
-            || self.returns.iter().any(|function| symbol.depth < function.scope && function.runs != BodyRuns::Here);
+        let runs_later = self.runs_later(index);
         if !symbol.reached && !runs_later && !in_types {
             self.report_early_read(ident, index);
             let symbol = &self.symbols[index];
@@ -448,25 +488,28 @@ impl Checker {
     /// tells that it was; the type a narrowed one has there. In a function that runs later, the error waits for an
     /// assignment anywhere.
     fn unassigned_read(&mut self, index: usize, ident: &Ident, deferred: bool) -> Option<TypeId> {
-        if deferred {
-            self.declared.deferred_reads.push((index, self.file, ident.span));
-            return None;
-        }
         let here = self.narrowed(index);
         if here.is_some_and(|here| !self.types.members(here).contains(&well_known::UNDEFINED)) {
             return here;
         }
+        if deferred {
+            self.declared.deferred_reads.push((index, self.file, ident.span));
+            return None;
+        }
         let message = format!("Variable '{}' is used before being assigned.", ident.sym);
         self.report(codes::UNASSIGNED, ident.span, message);
-        here.map(|here| self.types.without_undefined(here))
+        // What the variable holds is not known there: its declared type says what it may.
+        Some(self.symbols[index].ty)
     }
 
     /// Whether symbol `index` is a `let` not yet assigned here whose type leaves `undefined` out: reading it is TS2454.
     pub(crate) fn needs_assignment(&self, index: usize) -> bool {
         let symbol = &self.symbols[index];
-        // `any`, `unknown` and a type with `undefined` need no assignment before a read, as in the official compiler.
+        // `any`, `unknown` and a type with `undefined` need no assignment before a read, as in the official compiler, and
+        // code that never runs reads nothing.
         symbol.kind == SymbolKind::Let
             && !symbol.assigned
+            && !self.exits.dead
             && symbol.ty != well_known::ERROR
             && symbol.ty != well_known::UNKNOWN
             && !self.types.members(symbol.ty).contains(&well_known::UNDEFINED)
@@ -514,7 +557,7 @@ impl Checker {
             return self.frozen(&argument.expr, expected);
         }
         let given: Vec<TypeId> = call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
-        let callee_type = self.callee_type(callee, &call.args);
+        let callee_type = self.callee_type(callee, &call.args, expected);
         self.call_expected = expected;
         self.give_type_arguments(given, call.type_args.as_deref());
         let ty = self.call_type(call.span, callee, callee_type, &call.args);
@@ -577,38 +620,6 @@ impl Checker {
         }
     }
 
-    /// A union of functions called as one: each member with one signature that is not generic, all with as many
-    /// parameters; it takes what every member takes (the intersection of their parameter types) and returns any
-    /// of their results, telling what any of their predicates about one target tells.
-    fn union_callee(&mut self, members: &[TypeId]) -> Option<TypeId> {
-        let mut signatures = Vec::new();
-        for member in members {
-            let member = self.apparent_callee(*member);
-            let Type::Object { calls, .. } = self.types.get(member).clone() else { return None };
-            let [signature] = calls.as_slice() else { return None };
-            if !signature.type_params.is_empty() {
-                return None;
-            }
-            signatures.push(signature.clone());
-        }
-        let first = signatures.first()?.clone();
-        if signatures.iter().any(|s| s.params.len() != first.params.len()) {
-            return None;
-        }
-        let mut params = first.params.clone();
-        for (i, param) in params.iter_mut().enumerate() {
-            let types: Vec<TypeId> = signatures.iter().map(|s| s.params[i].ty).collect();
-            param.ty = self.intersection(&types);
-        }
-        let rets: Vec<TypeId> = signatures.iter().map(|s| s.ret).collect();
-        let ret = self.types.union(&rets);
-        let predicate = union_predicate(&signatures, &mut self.types);
-        let receivers: Vec<TypeId> = signatures.iter().filter_map(|s| s.this).collect();
-        let this = (!receivers.is_empty()).then(|| self.intersection(&receivers));
-        let calls = vec![Signature { predicate, this, ..Signature::new(params, ret) }];
-        Some(self.types.intern(Type::Object { properties: Vec::new(), calls }))
-    }
-
     /// The type of a property read, with `type::no-property` when the object's type has no such member (TS2339, or
     /// TS2551 with a suggestion) and `type::possibly-undefined` when the object may be `undefined`.
     fn member(&mut self, member: &MemberExpr) -> TypeId {
@@ -656,6 +667,7 @@ impl Checker {
                 };
                 if found.is_some() {
                     self.check_access(object, name);
+                    self.check_abstract_read(&member.obj, &name.sym, name.span);
                     self.check_field_order(member, name);
                     self.record_method_receiver(member, object, &name.sym);
                 }
@@ -681,6 +693,11 @@ impl Checker {
                     return well_known::ERROR;
                 }
                 self.check_tuple_indexes(object, index, computed.expr.span());
+                if matches!(crate::flow::unparenthesized(&member.obj), Expr::Object(literal) if self.has_known_keys(literal))
+                    && let Some(ty) = self.literal_element(object, index, member.span)
+                {
+                    return ty;
+                }
                 match self.keyed(object, index, &computed.expr, member.span) {
                     Some(ty) => ty,
                     None => self.indexed(object, index, computed.expr.span()),
@@ -743,25 +760,7 @@ impl Checker {
             return self.indexed_by_name(object, &name, at);
         }
         match self.types.get(object).clone() {
-            Type::Tuple { elements, shape, .. } => {
-                // One literal, or a union of them.
-                let mut read = Vec::new();
-                for member in self.types.members(index) {
-                    let Type::NumberLiteral(bits) = self.types.get(member) else { break };
-                    let bits = *bits;
-                    let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
-                    // A whole index past the elements the type names is one of its rest.
-                    let past = f64::from_bits(bits) >= 0.0 && f64::from_bits(bits).fract() == 0.0;
-                    let at = (0..elements.len()).find(|i| position(*i)).or_else(|| past.then_some(elements.len()));
-                    let element = at.and_then(|at| self.tuple_element(&elements, shape, at));
-                    read.push(element.unwrap_or(well_known::UNDEFINED));
-                }
-                if read.len() == self.types.members(index).len() {
-                    return self.types.union(&read);
-                }
-                let union = self.types.union(&elements);
-                self.types.union(&[union, well_known::UNDEFINED])
-            }
+            Type::Tuple { elements, shape, .. } => self.indexed_tuple(&elements, shape, index),
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
             // A type parameter is indexed as its constraint.
@@ -774,6 +773,12 @@ impl Checker {
                 self.known_indexed(object, index)
             }
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
+            Type::Utility { name, .. } if name.starts_with(crate::mapped_types::MAPPED) => {
+                match self.apparent_utility(object) {
+                    known if known != object => self.indexed(known, index, at),
+                    _ => well_known::ERROR,
+                }
+            }
             Type::Intersection(members) => match self.types.constrained(&members) {
                 known if known != object => self.indexed(known, index, at),
                 _ => well_known::ERROR,
@@ -781,6 +786,28 @@ impl Checker {
             Type::Union(members) => self.indexed_union(&members, index, at),
             _ => well_known::ERROR,
         }
+    }
+
+    /// `tuple[index]`: the element at a literal position, or at each one of a union of them; any element for another
+    /// index.
+    fn indexed_tuple(&mut self, elements: &[TypeId], shape: TupleShape, index: TypeId) -> TypeId {
+        // One literal, or a union of them.
+        let mut read = Vec::new();
+        for member in self.types.members(index) {
+            let Type::NumberLiteral(bits) = self.types.get(member) else { break };
+            let bits = *bits;
+            let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
+            // A whole index past the elements the type names is one of its rest.
+            let past = f64::from_bits(bits) >= 0.0 && f64::from_bits(bits).fract() == 0.0;
+            let at = (0..elements.len()).find(|i| position(*i)).or_else(|| past.then_some(elements.len()));
+            let element = at.and_then(|at| self.tuple_element(elements, shape, at));
+            read.push(element.unwrap_or(well_known::UNDEFINED));
+        }
+        if read.len() == self.types.members(index).len() {
+            return self.types.union(&read);
+        }
+        let union = self.types.union(elements);
+        self.types.union(&[union, well_known::UNDEFINED])
     }
 
     /// `text["length"]`: the member of that name, or the element when the name is a position (`pair["0"]`); TS7015 for
@@ -995,7 +1022,7 @@ impl Checker {
                 ty
             }
             Expr::Yield(value) => {
-                let ty = self.yield_expr(value, true);
+                let ty = self.yield_expr(value, Some(well_known::ERROR));
                 self.ir.expression(self.file, expr, ty);
                 ty
             }
@@ -1028,6 +1055,64 @@ impl Checker {
         instantiated
     }
 
+    /// TS2349 for a call of a `callee` without call signatures, at its name when it is a member; TS6234 when it is an
+    /// accessor called without arguments, which was meant to be read.
+    fn report_not_callable(&mut self, callee: &Expr, ty: TypeId, is_bare: bool) {
+        if self.report_missing_callee(callee, ty) {
+            return;
+        }
+        let shown = self.types.display(ty);
+        let member = match callee {
+            Expr::Member(member) => Some(member),
+            Expr::OptChain(chain) => match chain.base.as_ref() {
+                rtc_swc::ast::OptChainBase::Member(member) => Some(member),
+                rtc_swc::ast::OptChainBase::Call(_) => None,
+            },
+            _ => None,
+        };
+        let name = member.and_then(|member| match &member.prop {
+            MemberProp::Ident(name) => Some((member, name)),
+            _ => None,
+        });
+        let at = name.map_or_else(|| callee.span(), |(_, name)| name.span);
+        let object = name.and_then(|(member, _)| self.ir.type_of(self.file, &member.obj));
+        let is_accessor = is_bare
+            && object.zip(name).is_some_and(|(object, (_, name))| {
+                let object = self.receiver(object);
+                // A method can be called: what cannot, on a prototype, is what a getter gives.
+                self.property_info(object, &name.sym).is_some_and(|property| property.place == Place::Prototype)
+            });
+        if is_accessor {
+            let message = format!(
+                "This expression is not callable because it is a 'get' accessor. Did you mean to use it without '()'?\n  Type '{shown}' has no call signatures."
+            );
+            self.report_numbered(codes::NOT_CALLABLE, 6234, at, message);
+        } else {
+            let message = format!("This expression is not callable.\n  Type '{shown}' has no call signatures.");
+            self.report(codes::NOT_CALLABLE, at, message);
+        }
+    }
+
+    /// TS2721, TS2722 or TS2723 for a call of a function that may be `null` or `undefined`, an optional method for one;
+    /// false when `ty` is not one.
+    fn report_missing_callee(&mut self, callee: &Expr, ty: TypeId) -> bool {
+        let members = self.types.members(ty);
+        let (missing, present): (Vec<TypeId>, Vec<TypeId>) =
+            members.into_iter().partition(|m| [well_known::NULL, well_known::UNDEFINED].contains(m));
+        let present = self.types.union(&present);
+        if missing.is_empty() || self.first_signature(present).is_none() {
+            return false;
+        }
+        let (code, official, shown) = match missing.as_slice() {
+            [well_known::NULL] => (codes::POSSIBLY_NULL, 2721, "'null'"),
+            [well_known::UNDEFINED] => (codes::POSSIBLY_UNDEFINED, 2722, "'undefined'"),
+            _ => (codes::POSSIBLY_UNDEFINED, 2723, "'null' or 'undefined'"),
+        };
+        let message = format!("Cannot invoke an object which is possibly {shown}.");
+        self.report_numbered(code, official, callee.span(), message);
+        true
+    }
+
     /// A call of a callee of type `callee_type`.
     pub(crate) fn call_type(
         &mut self,
@@ -1045,9 +1130,7 @@ impl Checker {
         }
         let callee_type = self.member_of_arrays(callee, callee_type);
         let Some(signature) = self.first_signature(callee_type) else {
-            let shown = self.types.display(callee_type);
-            let message = format!("This expression is not callable.\n  Type '{shown}' has no call signatures.");
-            self.report(codes::NOT_CALLABLE, callee.span(), message);
+            self.report_not_callable(callee, callee_type, args.is_empty());
             return well_known::ERROR;
         };
         let apparent = self.apparent_callee(callee_type);
@@ -1055,9 +1138,17 @@ impl Checker {
             && calls.len() > 1
         {
             let calls = calls.clone();
-            return self.overloaded_call((span, called_at(callee, span)), &calls, args);
+            let given = self.overloaded_call((span, called_at(callee, span)), &calls, args);
+            if let Some(chosen) = self.ir.overload_at(self.file, span).and_then(|index| calls.get(index)) {
+                self.check_receiver(chosen, callee, span);
+            }
+            return given;
         }
-        let resolved = self.resolved_callee(callee);
+        let expanded = self.types.expand(callee_type);
+        let resolved = match self.types.get(expanded) {
+            Type::Union(_) => crate::ir::Callee::Union { signature: apparent },
+            _ => self.resolved_callee(callee),
+        };
         self.ir.call(self.file, span, resolved);
         let given = std::mem::take(&mut self.call_type_args);
         let return_context = self.call_expected.take();
@@ -1240,7 +1331,11 @@ impl Checker {
             (Expr::Object(object), Type::Object { properties, calls })
                 if calls.is_empty() && !properties.is_empty() =>
             {
+                let reported = self.diagnostics.len();
                 self.elaborate_object(object, &properties, target, at);
+                if self.diagnostics.len() == reported {
+                    self.check_spreads((expr, object), target, at, argument);
+                }
                 let methods = self.check_methods(object, target, Some(target));
                 self.check_method_returns(&methods, &properties);
                 self.ir.expression(self.file, expr, target);
@@ -1396,13 +1491,11 @@ impl Checker {
     }
 
     /// The names of the properties a spread brings; `None` when rt does not know the shape of what it spreads.
-    fn spread_names(&mut self, expr: &Expr) -> Option<Vec<String>> {
-        let ty = self.check_expr(expr, None);
+    fn spread_names(&mut self, expr: &Expr, target: TypeId) -> Option<Vec<String>> {
+        let ty = self.check_expr(expr, Some(target));
         let ty = self.receiver(ty);
-        match self.types.get(ty) {
-            Type::Object { properties, .. } => Some(properties.iter().map(|p| p.name.clone()).collect()),
-            _ => None,
-        }
+        let copied = self.copied_properties(ty, true)?;
+        Some(copied.into_iter().map(|property| property.name).collect())
     }
 
     /// The name, the key's span and what an object literal's property gives; `None` for `{ a = 1 }`, valid only as
@@ -1438,10 +1531,14 @@ impl Checker {
         let mut spread_names: Vec<String> = Vec::new();
         let mut open = false;
         let union = self.declared.union_context.take();
-        for prop in &object.props {
+        let mut keys = crate::literal_keys::WrittenKeys::default();
+        let mut overwritten: Vec<(String, Span)> = Vec::new();
+        let mut excess: Option<(String, Span)> = None;
+        let mut misfits = false;
+        for (position, prop) in object.props.iter().enumerate() {
             let prop = match prop {
                 PropOrSpread::Spread(spread) => {
-                    match self.spread_names(&spread.expr) {
+                    match self.spread_names(&spread.expr, target) {
                         Some(names) => spread_names.extend(names),
                         None => open = true,
                     }
@@ -1454,32 +1551,115 @@ impl Checker {
                 open = true;
                 continue;
             };
-            // The context of a function is what every member of the union gives the property, not the one object's.
-            if let (Some(union), Supplied::Value(part)) = (union, value)
-                && crate::overloads::needs_context(part)
-                && let Some(given) = self.contextual_property(union, &name)
-                && self.contextual_signature(given, written_parameters(part)).is_none()
-            {
-                self.check_expr(part, None);
+            self.duplicate_key(prop, &mut keys);
+            // The last property of a name is the one the literal has: only its value is held against the target.
+            if is_overwritten(&name, prop, &object.props[position + 1..]) {
+                self.check_overwritten(value, wanted_property(properties, &name));
+                overwritten.push((name.clone(), key_span));
                 seen.push(name);
                 continue;
             }
-            self.elaborate_property(&name, key_span, value, properties, target);
+            if !self.lacks_context(union, &name, value) {
+                let reported = self.diagnostics.len();
+                if self.elaborate_property(&name, key_span, value, properties) {
+                    misfits |= self.has_misfit(reported, key_span, value);
+                    self.repeat_misfit(reported, key_span, overwritten.iter().filter(|(key, _)| *key == name));
+                } else {
+                    excess.get_or_insert((name.clone(), key_span));
+                }
+            }
             seen.push(name);
         }
-        // A property the target does not know is the only error the official compiler gives for the literal.
+        if let Some((name, key)) = excess {
+            if !misfits {
+                self.report_excess(&name, key, target);
+            }
+            return;
+        }
+        if !open {
+            self.report_missing_property(properties, (seen, spread_names), target, at);
+        }
+    }
+
+    /// Whether the value of property `name` is a function the members of `union` give no context, not even the one object
+    /// among them: it is then checked without one.
+    fn lacks_context(&mut self, union: Option<TypeId>, name: &str, value: Supplied<'_>) -> bool {
+        if let (Some(union), Supplied::Value(part)) = (union, value)
+            && crate::overloads::needs_context(part)
+            && let Some(given) = self.contextual_property(union, name)
+            && self.contextual_signature(given, written_parameters(part)).is_none()
+        {
+            self.check_expr(part, None);
+            return true;
+        }
+        false
+    }
+
+    /// Whether what was reported from `reported` on says that the property at `key`, whose value is `value`, does not fit:
+    /// an error in the body of a function is its own.
+    fn has_misfit(&self, reported: usize, key: Span, value: Supplied<'_>) -> bool {
+        let has_body = match value {
+            Supplied::Value(Expr::Arrow(arrow)) => matches!(*arrow.body, ArrowFunctionBody::FunctionBody(_)),
+            Supplied::Value(Expr::Fn(_)) => true,
+            _ => false,
+        };
+        self.diagnostics[reported..].iter().any(|error| {
+            [codes::NOT_ASSIGNABLE, codes::EXCESS_PROPERTY].contains(&error.code)
+                && (!has_body || error.start == crate::binder::offset(key.lo))
+        })
+    }
+
+    /// TS2353 at the first property of a literal, called `name`, that `target` does not know.
+    pub(crate) fn report_excess(&mut self, name: &str, key: Span, target: TypeId) {
+        let shown = self.types.display(target);
+        let message =
+            format!("Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'.");
+        self.report(codes::EXCESS_PROPERTY, key, message);
+    }
+
+    /// Repeats the misfit reported from `reported` on at the key `at` of a property at the keys of the ones it overwrites.
+    fn repeat_misfit<'k>(&mut self, reported: usize, at: Span, overwritten: impl Iterator<Item = &'k (String, Span)>) {
+        let is_misfit = |error: &&crate::Diagnostic| {
+            error.code == codes::NOT_ASSIGNABLE && error.start == crate::binder::offset(at.lo)
+        };
+        let Some(message) = self.diagnostics[reported..].iter().find(is_misfit).map(|error| error.message.clone())
+        else {
+            return;
+        };
+        for (_, key) in overwritten {
+            self.report(codes::NOT_ASSIGNABLE, *key, message.clone());
+        }
+    }
+
+    /// The value of a property that a later one of its name replaces, checked where the target wants `wanted`.
+    fn check_overwritten(&mut self, value: Supplied<'_>, wanted: Option<&Property>) {
+        if let Supplied::Value(value) | Supplied::Computed(value) = value {
+            self.check_expr(value, wanted.map(|wanted| wanted.ty));
+        }
+    }
+
+    /// The first of `properties` that a literal must have and does not, among those it writes, `seen`, and those its
+    /// spreads bring; none when it writes one the target does not know, which is said instead.
+    fn report_missing_property(
+        &mut self,
+        properties: &[Property],
+        (mut seen, spread): (Vec<String>, Vec<String>),
+        target: TypeId,
+        at: Span,
+    ) {
         if seen.iter().any(|name| wanted_property(properties, name).is_none()) {
             return;
         }
-        if open {
-            return;
-        }
-        let missing: Vec<&Property> = properties
+        seen.extend(spread);
+        let missing = properties
             .iter()
             .filter(|p| !p.optional && !crate::intern::is_index_key(&p.name))
-            .filter(|p| !seen.contains(&p.name) && !spread_names.contains(&p.name))
-            .collect();
-        if let Some(first) = missing.first() {
+            .filter(|p| !seen.contains(&p.name));
+        // What every object has (`toString`) is there without being written.
+        let absent = missing
+            .into_iter()
+            .find(|p| builtins::object_member(&mut self.types, &p.name).is_none_or(|own| !self.assignable(own, p.ty)));
+        if let Some(first) = absent {
             let shown = self.types.display(target);
             let message =
                 format!("Property '{}' is missing in type '{{}}' but required in type '{shown}'.", missing_name(first));
@@ -1488,25 +1668,13 @@ impl Checker {
     }
 
     /// One property of an object literal checked against the target's property of that name: TS2322 at its key when
-    /// its value does not fit, `type::excess-property` (TS2353) when the target has no such property.
-    fn elaborate_property(
-        &mut self,
-        name: &str,
-        key_span: Span,
-        value: Supplied<'_>,
-        properties: &[Property],
-        target: TypeId,
-    ) {
+    /// its value does not fit. `false` when the target has no such property: its value has no context then.
+    fn elaborate_property(&mut self, name: &str, key_span: Span, value: Supplied<'_>, properties: &[Property]) -> bool {
         let Some(wanted) = wanted_property(properties, name) else {
             if let Supplied::Value(value) | Supplied::Computed(value) = value {
                 self.check_expr(value, None);
             }
-            let shown = self.types.display(target);
-            let message = format!(
-                "Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'."
-            );
-            self.report(codes::EXCESS_PROPERTY, key_span, message);
-            return;
+            return false;
         };
         let ty = match value {
             // The type of an optional property is a union with `undefined`, whose misfit is the whole function.
@@ -1515,7 +1683,7 @@ impl Checker {
             }
             Supplied::Value(value) => {
                 self.check_against(value, wanted.ty, key_span, false);
-                return;
+                return true;
             }
             Supplied::Typed(ty) => ty,
             Supplied::Computed(value) => {
@@ -1527,17 +1695,18 @@ impl Checker {
                     );
                     self.report_numbered(codes::NOT_ASSIGNABLE, 2418, key_span, message);
                 }
-                return;
+                return true;
             }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
-                self.check_expr(&Expr::Ident(ident), None)
+                self.shorthand_type(&ident)
             }
         };
         if !self.assignable(ty, wanted.ty) {
             let message = self.not_assignable(ty, wanted.ty, false);
             self.report(codes::NOT_ASSIGNABLE, key_span, message);
         }
+        true
     }
 
     /// A binary operation: operands that may be `undefined` in arithmetic and relations (TS18048, TS2532), and
@@ -1549,16 +1718,6 @@ impl Checker {
             BinaryOp::NullishCoalescing => self.check_expr(&binary.left, expected),
             op => self.check_expr(&binary.left, self.operand_context(op, expected)),
         };
-        // The right operand of `&&` runs where the left is truthy, of `||` where it is falsy.
-        let guard = match binary.op {
-            BinaryOp::LogicalAnd => Some(self.facts(&binary.left, true)),
-            BinaryOp::LogicalOr => Some(self.facts(&binary.left, false)),
-            _ => None,
-        };
-        let guarded = guard.is_some();
-        if let Some(facts) = guard {
-            self.push_facts(facts);
-        }
         // The context types what a logical operator gives; without one, the left operand types the right one's
         // functions and literals (`handler || (e => …)`).
         let context = match binary.op {
@@ -1568,20 +1727,24 @@ impl Checker {
             }
             op => self.operand_context(op, expected),
         };
-        let right = self.check_expr(&binary.right, context);
-        if guarded {
-            self.pop_facts();
-        }
+        let right = match self.operand_paths(binary) {
+            Some(paths) => self.checked_on_path(paths, |c| c.check_expr(&binary.right, context)),
+            None => self.check_expr(&binary.right, context),
+        };
         let (left, right) = self.beside_native(binary, left, right);
         match binary.op {
             BinaryOp::EqEq | BinaryOp::NotEq | BinaryOp::EqEqEq | BinaryOp::NotEqEq => {
                 self.equality_type(binary, left, right)
             }
             BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
+                let values = [(binary.left.as_ref(), left), (binary.right.as_ref(), right)];
+                let joins = binary.op != BinaryOp::LogicalAnd;
+                let right = if joins { self.join_types(&values, expected)[1] } else { right };
                 self.logical(binary.op, left, right)
             }
             BinaryOp::InstanceOf => {
                 self.check_instanceof_operand(left, binary.left.span());
+                self.check_instanceof_class(right, binary.right.span());
                 well_known::BOOLEAN
             }
             BinaryOp::In => {
@@ -1734,6 +1897,14 @@ impl Checker {
         }
     }
 
+    /// TS2359 for a right operand of `instanceof` that is a primitive, which has no instances.
+    fn check_instanceof_class(&mut self, right: TypeId, at: Span) {
+        if self.is_primitive(right) {
+            let message = "The right-hand side of an 'instanceof' expression must be either of type 'any', a class, function, or other type assignable to the 'Function' interface type, or an object type with a 'Symbol.hasInstance' method.";
+            self.report_official(2359, at, message.to_owned());
+        }
+    }
+
     /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot
     /// overlap are `type::comparison` (TS2367).
     fn equality_type(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
@@ -1812,7 +1983,9 @@ impl Checker {
         for member in self.types.members(ty) {
             match self.types.get(member) {
                 Type::Param(param) => match self.types.constraint(*param) {
-                    Some(constraint) if constraint != member => out.extend(self.compared_members(constraint)),
+                    Some(constraint) if constraint != member && constraint != well_known::UNKNOWN => {
+                        out.extend(self.compared_members(constraint));
+                    }
                     _ => out.push(member),
                 },
                 Type::Intersection(members) => {
@@ -1900,16 +2073,13 @@ impl Checker {
     fn assign(&mut self, assign: &rtc_swc::ast::AssignExpr) -> TypeId {
         // `[a, b] = value` and `({ a } = value)` assign the names of the pattern from the value.
         if let AssignTarget::Pat(pattern) = &assign.left {
-            let pattern = Pat::from(pattern.clone());
-            let value = self.destructured_init(&pattern, &assign.right);
-            self.declared.narrowed_parts = self.narrowed_parts(&assign.right);
-            self.assign_pattern(&pattern, value);
-            return value;
+            return self.assign_parts(&Pat::from(pattern.clone()), &assign.right);
         }
         self.declared.compound_target = assign.op != AssignOp::Assign;
         let target = self.assign_target(&assign.left);
         let target = self.compound_target(assign, target);
-        self.record_target(assign, target);
+        let read = self.accessor_read(&assign.left);
+        self.record_target(assign, read.unwrap_or(target));
         let optional = self.writes_optional_property(&assign.left);
         let value = if assign.op == AssignOp::Assign && optional {
             self.assign_optional(&assign.right, target, assign.left.span())
@@ -1930,6 +2100,12 @@ impl Checker {
             && let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left
             && let Some(symbol) = self.assigned_path(member)
         {
+            self.note_freshness(symbol, &assign.right);
+            self.narrow_assigned(symbol, value);
+        }
+        if assign.op == AssignOp::Assign
+            && let Some(symbol) = self.written_symbol(&assign.left)
+        {
             self.narrow_assigned(symbol, value);
         }
         if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left
@@ -1938,8 +2114,8 @@ impl Checker {
             self.forget_paths(index);
             self.mark_assigned(index);
             // `x ??= y` and the other logical assignments leave the variable with what they give.
-            let logical = matches!(assign.op, AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
-            if assign.op == AssignOp::Assign || logical {
+            if !is_arithmetic {
+                self.note_freshness(index, &assign.right);
                 self.narrow_assigned(index, value);
             }
         }
@@ -1964,7 +2140,8 @@ impl Checker {
     /// narrowed to, with its literals widened, which is also the type it has afterwards.
     fn compound_target(&mut self, assign: &rtc_swc::ast::AssignExpr, declared: TypeId) -> TypeId {
         let is_logical = matches!(assign.op, AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
-        if assign.op == AssignOp::Assign || is_logical || declared == well_known::ERROR {
+        let is_fixed = assign.op == AssignOp::Assign || is_logical || declared == well_known::ERROR;
+        if is_fixed || self.accessor_read(&assign.left).is_some() {
             return declared;
         }
         let symbol = self.target_symbol(&assign.left);
@@ -1980,14 +2157,16 @@ impl Checker {
     fn assign_compound(&mut self, assign: &rtc_swc::ast::AssignExpr, target: TypeId) -> Result<TypeId, TypeId> {
         // An arithmetic compound assignment reads its target first: it may not be null or undefined.
         let arithmetic = !matches!(assign.op, AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
+        let accessor = self.accessor_read(&assign.left);
         let read = match &assign.left {
             AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if arithmetic => {
-                self.defined(&Expr::Ident(binding.id.clone()), target)
+                let held = self.untyped_value(&binding.id).unwrap_or(target);
+                self.defined(&Expr::Ident(binding.id.clone()), held)
             }
             AssignTarget::Simple(SimpleAssignTarget::TsNonNull(_)) => self.non_null(target),
-            _ => target,
+            _ => accessor.unwrap_or(target),
         };
-        let value = self.check_expr(&assign.right, None);
+        let value = if arithmetic { self.check_expr(&assign.right, None) } else { self.logical_value(assign, target) };
         if assign.op == AssignOp::AddAssign
             && self.is_string_like(read)
             && self.check_symbol_operand("+=", &assign.right, value)
@@ -1999,11 +2178,40 @@ impl Checker {
         let value = if arithmetic && !joins { self.defined(&assign.right, value) } else { value };
         // A logical one reads what the target holds there and takes all its type does.
         let held = if arithmetic { None } else { self.target_symbol(&assign.left).and_then(|s| self.narrowed(s)) };
-        Ok(self.compound(assign, (held.unwrap_or(read), read), value))
+        // An accessor takes what its setter does, whatever its getter gives.
+        let taken = if accessor.is_some() || target == well_known::ERROR { target } else { read };
+        let written = if arithmetic { self.written_symbol(&assign.left) } else { None };
+        let taken = written.and_then(|symbol| self.narrowed(symbol)).map_or(taken, |last| self.types.widen(last));
+        Ok(self.compound(assign, (held.unwrap_or(read), taken), value))
+    }
+
+    /// What a `let` without a type or a value holds where a compound assignment reads it.
+    fn untyped_value(&self, name: &Ident) -> Option<TypeId> {
+        let index = self.lookup(&name.sym)?;
+        let is_untyped = self.declared.auto_lets.typed.contains_key(&index);
+        is_untyped.then(|| self.narrowed(index).unwrap_or(well_known::UNDEFINED))
+    }
+
+    /// The value of a logical assignment, checked where the target has the value that makes it run (`x &&= …` runs when
+    /// `x` is truthy).
+    fn logical_value(&mut self, assign: &rtc_swc::ast::AssignExpr, target: TypeId) -> TypeId {
+        let read = match &assign.left {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => Some(Expr::Ident(binding.id.clone())),
+            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => Some(Expr::Member(member.clone())),
+            _ => None,
+        };
+        let facts = match read {
+            Some(read) if assign.op == AssignOp::AndAssign => self.facts(&read, true),
+            _ => Vec::new(),
+        };
+        self.push_facts(facts);
+        let value = self.check_expr(&assign.right, Some(target));
+        self.pop_facts();
+        value
     }
 
     /// What narrows the target of an assignment: its variable, or the path of a property.
-    fn target_symbol(&mut self, target: &AssignTarget) -> Option<usize> {
+    pub(crate) fn target_symbol(&mut self, target: &AssignTarget) -> Option<usize> {
         match target {
             AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.lookup(&binding.id.sym),
             AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.narrowed_path(member),
@@ -2059,8 +2267,13 @@ impl Checker {
         if !assigned {
             return well_known::UNDEFINED;
         }
+        let here = self.narrowed(index);
         if !deferred {
-            return self.narrowed(index).unwrap_or(well_known::UNDEFINED);
+            return here.unwrap_or(well_known::UNDEFINED);
+        }
+        // Assigned on every path to a function made after its last assignment, it keeps what it was given.
+        if let Some(ty) = here.filter(|_| self.symbols[index].assigned) {
+            return ty;
         }
         let name = &ident.sym;
         let message = format!("Variable '{name}' implicitly has an 'any' type.");
@@ -2089,6 +2302,12 @@ impl Checker {
         let declared = self.symbols[index].ty;
         let values = self.types.members(value);
         let mut fitting = self.types.members(declared);
+        // `boolean` is the union of its two values.
+        if values.iter().all(|value| *value != well_known::BOOLEAN && *value != well_known::ERROR)
+            && let Some(place) = fitting.iter().position(|member| *member == well_known::BOOLEAN)
+        {
+            fitting.splice(place..=place, [well_known::TRUE, well_known::FALSE]);
+        }
         fitting.retain(|m| values.iter().any(|value| self.relations.assignable(&mut self.types, *value, *m)));
         // What fits no member alone leaves the variable with its declared type, not with what it held before.
         let narrowed = if fitting.is_empty() { declared } else { self.types.union(&fitting) };
@@ -2118,10 +2337,18 @@ impl Checker {
         // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
         let parts: Vec<TypeId> = self.types.members(object).iter().flat_map(|m| self.types.conjuncts(*m)).collect();
         let readonly = parts.iter().any(|member| match self.types.get(*member) {
-            Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
+            Type::Object { properties, calls } => match properties.iter().find(|p| p.name == *name.sym) {
+                Some(property) => property.readonly,
+                None => !calls.is_empty() && is_fixed_in_functions(&name.sym),
+            },
+            Type::Class(id) => {
+                is_fixed_in_functions(&name.sym)
+                    && self.classes[*id as usize].statics.iter().all(|p| p.name != *name.sym)
+            }
             _ => false,
         });
-        self.check_access(object, name);
+        self.check_write_access(object, name);
+        self.check_abstract_read(&member.obj, &name.sym, name.span);
         self.check_field_order(member, name);
         if readonly && !self.initializing(member) {
             let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
@@ -2131,7 +2358,7 @@ impl Checker {
         // An optional property is written with its own type: `exactOptionalPropertyTypes` keeps
         // `undefined` out (TS2412).
         let seen = if itself == object { object } else { self.seen_from(object, itself) };
-        if let Some(own) = self.optional_property(seen, &name.sym) {
+        if let Some(own) = self.optional_property(seen, &name.sym).or_else(|| self.written_type(seen, &name.sym)) {
             return own;
         }
         if let Some(ty) = self.property(itself, &name.sym) {
@@ -2167,6 +2394,11 @@ impl Checker {
             Type::Class(id) => self.classes[*id as usize].statics.iter().any(|p| p.name == key && p.readonly),
             _ => false,
         };
+        if self.is_private_method(expanded, &key) {
+            let message = format!("Cannot assign to private method '{key}'. Private methods are not writable.");
+            self.report_official(2803, name.span, message);
+            return well_known::ERROR;
+        }
         // An accessor lives on the prototype: a constructor does not initialize it.
         let accessor = self.classes.iter().any(|c| c.instance == expanded && c.prototype_members.contains(&key));
         if readonly && (accessor || !self.initializing(member)) {
@@ -2174,7 +2406,15 @@ impl Checker {
             self.report_numbered(codes::READONLY, 2540, name.span, message);
             return well_known::ERROR;
         }
-        self.private_member(object, &name.name, name.span)
+        let read = self.private_member(object, &name.name, name.span);
+        self.written_type(object, &key).unwrap_or(read)
+    }
+
+    /// Whether `key` is a private method of `object`, and not an accessor.
+    fn is_private_method(&self, object: TypeId, key: &str) -> bool {
+        let Some(ty) = self.own_property(object, key) else { return false };
+        let is_callable = matches!(self.types.get(ty), Type::Object { calls, .. } if calls.iter().any(|c| c.method));
+        is_callable && self.classes.iter().any(|c| c.instance == object && c.prototype_members.iter().any(|m| m == key))
     }
 
     /// A write at an index of a readonly array or tuple.
@@ -2331,26 +2571,25 @@ enum Supplied<'a> {
     Typed(TypeId),
 }
 
+/// Whether a property after `prop` in its literal gives `name` another value.
+fn is_overwritten(name: &str, prop: &Prop, later: &[PropOrSpread]) -> bool {
+    is_value(prop)
+        && later.iter().any(|later| {
+            matches!(later, PropOrSpread::Prop(later) if is_value(later)
+                && crate::elaborate::named_key(later).is_some_and(|(key, _)| key == name))
+        })
+}
+
+/// Whether a property of a literal is a name and its value, not an accessor or a method.
+fn is_value(prop: &Prop) -> bool {
+    matches!(prop, Prop::KeyValue(_) | Prop::Shorthand(_))
+}
+
 /// What `properties` say of the property `name` of a value: the property itself, or the index signature that takes it.
 fn wanted_property<'p>(properties: &'p [Property], name: &str) -> Option<&'p Property> {
     let find = |key: &str| properties.iter().find(|p| p.name == key);
     let numeric = || if name.parse::<f64>().is_ok() { find(crate::intern::NUMBER_INDEX_KEY) } else { None };
     find(name).or_else(numeric).or_else(|| find(crate::intern::STRING_INDEX_KEY))
-}
-
-/// The predicate of a union of signatures: when every one has a predicate about the same target, the union of
-/// their types.
-fn union_predicate(signatures: &[Signature], types: &mut Interner) -> Option<crate::intern::Predicate> {
-    let first = signatures.first()?.predicate?;
-    let mut asked = Vec::new();
-    for signature in signatures {
-        let predicate = signature.predicate?;
-        if predicate.target != first.target || predicate.asserts != first.asserts {
-            return None;
-        }
-        asked.push(predicate.ty?);
-    }
-    Some(crate::intern::Predicate { ty: Some(types.union(&asked)), ..first })
 }
 
 /// Where a call of `callee` at `span` begins to be wrong: the name of the member it calls, or the call.

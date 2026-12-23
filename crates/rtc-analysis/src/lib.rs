@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod called;
 pub mod collect;
 pub mod compat;
 pub mod concat;

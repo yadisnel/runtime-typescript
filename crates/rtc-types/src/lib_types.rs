@@ -25,7 +25,7 @@ const LIBRARY: [&str; 15] = [
 ];
 
 /// The names of the members that give an iterator.
-const ITERATOR: &str = "[Symbol.iterator]";
+pub(crate) const ITERATOR: &str = "[Symbol.iterator]";
 const ASYNC_ITERATOR: &str = "[Symbol.asyncIterator]";
 
 /// The generics a `for…of` or a `for await…of` iterates, whose first type argument is the element.
@@ -266,7 +266,11 @@ impl Checker {
     /// `async` function holds, the return type of a generator.
     pub(crate) fn return_target(&mut self, kind: FunctionKind, declared: TypeId) -> TypeId {
         if kind.is_generator {
-            let names = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };
+            let names = if kind.is_async {
+                ["AsyncGenerator", "AsyncIterator", "AsyncIterableIterator"]
+            } else {
+                ["Generator", "Iterator", "IterableIterator"]
+            };
             return self.library_argument(declared, &names, 1).unwrap_or(well_known::ERROR);
         }
         if kind.is_async {
@@ -314,16 +318,39 @@ impl Checker {
         })
     }
 
-    /// What a generator expression yields where its context expects it to return `expected`; nothing is known of a union
-    /// with a member no generator is.
+    /// What iterating a value of a type that is no generator gives; none for one that cannot be iterated.
+    fn elements_of_other(&mut self, ty: TypeId) -> Option<TypeId> {
+        let ty = self.types.expand(ty);
+        match self.types.get(ty) {
+            Type::Array { .. } | Type::Tuple { .. } | Type::String => Some(self.element_of(ty)),
+            _ => self.iterated(ty),
+        }
+    }
+
+    /// What a generator expression yields where its context expects it to return `expected`: of a union, the members a
+    /// generator may be count.
     pub(crate) fn expected_yield(&mut self, kind: FunctionKind, expected: TypeId) -> Option<TypeId> {
-        let members = self.types.members(expected);
         if !kind.is_generator {
             return None;
         }
-        let found: Vec<TypeId> =
-            members.into_iter().map(|m| self.yield_target(kind, Some(m))).collect::<Option<Vec<TypeId>>>()?;
-        Some(self.types.union(&found))
+        let members = self.types.members(expected);
+        // Any other iterable of a union counts with its elements, though no generator fits it.
+        let found: Vec<TypeId> = members
+            .into_iter()
+            .filter_map(|m| self.yield_target(kind, Some(m)).or_else(|| self.elements_of_other(m)))
+            .collect();
+        (!found.is_empty()).then(|| self.types.union(&found))
+    }
+
+    /// What a function expression of `kind` returns where its context expects it to return `expected`, in the same way.
+    pub(crate) fn expected_return(&mut self, kind: FunctionKind, expected: TypeId) -> Option<TypeId> {
+        let is_known = |ty: &TypeId| !matches!(*ty, well_known::ERROR | well_known::VOID);
+        if !kind.is_generator {
+            return Some(self.return_target(kind, expected)).filter(is_known);
+        }
+        let members = self.types.members(expected);
+        let found: Vec<TypeId> = members.into_iter().map(|m| self.return_target(kind, m)).filter(is_known).collect();
+        (!found.is_empty()).then(|| self.types.union(&found))
     }
 
     /// The type a function of `kind` returns from what its body returns and yields, without an annotation.
@@ -339,15 +366,27 @@ impl Checker {
         }
     }
 
+    /// The context of `source` in `yield* source`: an iterable of what the generator yields, or a generator of it that
+    /// returns what is expected of the whole expression.
+    fn delegated_context(&mut self, yielded: Option<TypeId>, returned: Option<TypeId>) -> Option<TypeId> {
+        let element = yielded.unwrap_or(well_known::ERROR);
+        let iterable = yielded.map(|element| self.library_instance("Iterable", vec![element]));
+        let generator = returned
+            .filter(|ty| *ty != well_known::ERROR)
+            .map(|returned| self.library_instance("Generator", vec![element, returned, well_known::UNKNOWN]));
+        let contexts: Vec<TypeId> = iterable.into_iter().chain(generator).collect();
+        (!contexts.is_empty()).then(|| self.types.union(&contexts))
+    }
+
     /// `yield value`: the value against what the generator yields (TS2322 at it), recorded for an inferred
     /// generator type; its own value is what the caller sends back, the declared generator's third argument (the
     /// error type without one). `yield* source`: what the source yields against the same, and its value what a
     /// delegated generator returns.
-    pub(crate) fn yield_expr(&mut self, value: &rtc_swc::ast::YieldExpr, typed_context: bool) -> TypeId {
+    pub(crate) fn yield_expr(&mut self, value: &rtc_swc::ast::YieldExpr, context: Option<TypeId>) -> TypeId {
         let (kind, declared) = self.returns.last().map_or((FunctionKind::default(), None), |r| (r.kind, r.declared));
         // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057); the
         // value of `yield*` is what the source returns.
-        if !typed_context && declared.is_none() && !value.delegate {
+        if context.is_none() && declared.is_none() && !value.delegate {
             let message = "'yield' expression implicitly results in an 'any' type because its containing generator lacks a return-type annotation.";
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }
@@ -365,7 +404,7 @@ impl Checker {
             // returns.
             (Some(arg), target) if value.delegate => {
                 use rtc_swc::common::Spanned;
-                let context = expected.map(|element| self.library_instance("Iterable", vec![element]));
+                let context = self.delegated_context(expected, context);
                 let source = self.check_expr(arg, context);
                 self.check_iterated(source, arg.span(), kind.is_async);
                 let element = self.element_of(source);

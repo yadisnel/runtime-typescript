@@ -190,12 +190,15 @@ impl Pass<'_> {
                 _ => None,
             })
             .collect();
+        let casts: HashMap<Value, Value> =
+            insts(caller).filter_map(|inst| Some((inst.result?, environments::cast_of_closure(inst)?))).collect();
         let calls = caller.blocks.iter().enumerate().flat_map(|(block, data)| {
             data.insts.iter().enumerate().map(move |(position, inst)| (block, position, inst))
         });
         let found = calls.into_iter().find_map(|(block, position, inst)| {
             let Op::CallIndirect { closure, args } = &inst.op else { return None };
-            let (function, env) = made.get(closure)?;
+            let written = std::iter::successors(Some(*closure), |value| casts.get(value).copied()).last()?;
+            let (function, env) = made.get(&written)?;
             let place = self.callee(function, &caller.name).filter(|_| self.marks.is_closure(function))?;
             // Without an environment nothing reads the parameter.
             let args = [env.unwrap_or(*closure)].into_iter().chain(args.iter().copied()).collect::<Vec<_>>();

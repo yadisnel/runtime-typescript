@@ -179,9 +179,9 @@ block0:
     branch v3, block1, block2
 block1:
     v4 = strconst "none" span(10:25)
-    jump block3(v4) span(10:10)
+    unreachable
 block2:
-    jump block3(v2)
+    jump block3(v2) span(10:10)
 block3(v5: str):
     return v5 span(10:3)
 }

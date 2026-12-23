@@ -37,12 +37,20 @@ fn a_construct_without_a_rule_is_named() {
             "const o = { n: 1 }; const b: { n: number | string } = o; b.n = \"x\";",
             "a write of str where a f64 is kept",
         ),
-        ("g: () => void, h: () => void", "g === h;", "the equality of values of type closure<() -> void>"),
         ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
         ("a: symbol", "a;", "a value of type `symbol`"),
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
-        ("g: (...a: [number, string]) => void", "g(1, \"a\");", "a rest parameter whose type is a tuple"),
-        ("", "const g = (...a: [number, string]) => a; g(1, \"a\");", "a rest parameter whose type is a tuple"),
+        ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),
+        (
+            "g: ((...a: string[]) => void) | ((a: string, b: string) => void)",
+            "g(\"a\", \"b\");",
+            "a union of functions with a rest parameter",
+        ),
+        (
+            "g: { (a: string): void; (a: number, ...b: number[]): void }",
+            "g;",
+            "a function with overloads and a rest parameter as a value",
+        ),
         (
             "a: number[]",
             "const g = (x: number) => x; g(...a);",
@@ -108,6 +116,15 @@ fn a_class_without_a_rule_is_named() {
         ("class A { *m(): Generator<number> { yield 1; } }\nnew A().m();", "a generator"),
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
         ("new Date();", "the global `Date`"),
+        ("class Cache extends Map<string, number> {}\nnew Cache().get(\"a\");", "a class that extends this value"),
+        (
+            "class Cache<K> extends Map<K, number> { n = 1; override get(key: K): number { return super.get(key) ?? this.n; } }\nconst c = new Cache<string>([[\"a\", 1]]);\nc.get(\"a\"); c.size; c instanceof Map;",
+            "a class that extends this value",
+        ),
+        (
+            "class Count extends Iterator<number> { next() { return { done: true as const, value: undefined }; } }\nfor (const n of new Count()) n.toFixed();",
+            "a class that extends this value",
+        ),
     ];
     let mut wrong = Vec::new();
     for (text, expected) in cases {
