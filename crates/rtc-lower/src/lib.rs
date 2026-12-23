@@ -51,6 +51,7 @@ mod integers;
 mod iter;
 mod iterable_views;
 mod iterators;
+pub mod js_lowering;
 mod json_codegen;
 mod keys;
 mod list_objects;

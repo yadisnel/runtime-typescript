@@ -6,9 +6,10 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
 use std::rc::Rc;
 
-use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
+use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Overflow, UnaryOp};
+use rtc_ir::printer::print_inst;
 use rtc_ir::typing::Typing;
-use rtc_ir::{Edge, Function, Initializers, Module, Op, Program, Shape, Type, Value};
+use rtc_ir::{Edge, Function, Initializers, Inst, Module, Op, Program, Shape, Type, Value};
 
 /// A value at run time.
 #[derive(Clone, Debug)]
@@ -288,8 +289,21 @@ impl Frame<'_, '_> {
         Step::To(block)
     }
 
+    /// Checks that a `number` of JavaScript has each integer of an instruction marked `js(number)`.
+    fn check_exact(&self, inst: &Inst, values: &[Value]) {
+        for value in values.iter().filter(|_| inst.js == Some(JsNumber::Number)) {
+            let held = match (self.ty(*value), &self.values[value]) {
+                (Type::U64, Data::Int(held)) => unsigned(*held, 64),
+                (Type::I64, Data::Int(held)) => i128::from(*held),
+                _ => continue,
+            };
+            assert!(held.abs() < 1 << 53, "{value} is {held} in {}", print_inst(inst));
+        }
+    }
+
     fn block(&mut self, function: &Function, block: usize) -> Result<Step, Stop> {
         for inst in &function.blocks[block].insts {
+            self.check_exact(inst, &inst.op.operands());
             let value = match &inst.op {
                 Op::Throw(error) => Err(match self.get(*error) {
                     Data::Failure(thrown) => Stop::Failure(*thrown),
@@ -321,6 +335,7 @@ impl Frame<'_, '_> {
                 let ty = self.scalars.check(inst).expect("an instruction with its types");
                 self.scalars.define(result, ty);
                 self.values.insert(result, value);
+                self.check_exact(inst, &[result]);
             }
         }
         panic!("block{block} has no terminator")
