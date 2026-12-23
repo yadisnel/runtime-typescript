@@ -1,5 +1,6 @@
 //! The programs of `crates/rtc-tests/lower`, `crates/rtc-tests/std` and `crates/rtc-tests/overflow`, lowered and with
-//! their preemption points. Those of `overflow` see the native types of `rt-env.d.ts`.
+//! their preemption points. Those of `overflow`, and those whose first line starts with `// @environment`, see the native
+//! types of `rt-env.d.ts`.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -64,16 +65,25 @@ pub fn has_two_builds(path: &Path) -> bool {
     path.parent().is_some_and(|folder| folder.ends_with("overflow"))
 }
 
-/// The program of one file with the types of the environment.
-fn check_native(file: File<'_>) -> Checked {
-    let module = parse_file(file.text.as_bytes(), FileKind::Ts).program;
-    check_linked(vec![Linked { file, module, imports: HashMap::new() }], ENVIRONMENT)
+/// The program of `files` with the types of the environment. The checker adds the modules of the core after them, and
+/// `rt:lang/native.ts` is one: the file of that name is not another.
+fn check_native(files: &[File<'_>]) -> Checked {
+    let files: Vec<File<'_>> = files.iter().filter(|file| file.name != NATIVE).copied().collect();
+    let added = check(&files).program.modules.iter().find(|module| module.name == NATIVE).map(|module| module.file);
+    let names = files.iter().enumerate().map(|(at, file)| (format!("./{}", file.name), at));
+    let imports: HashMap<String, usize> = names.chain(added.map(|at| ("./native.ts".to_owned(), at))).collect();
+    let linked = files.iter().map(|file| {
+        let module = parse_file(file.text.as_bytes(), FileKind::Ts).program;
+        Linked { file: *file, module, imports: imports.clone() }
+    });
+    check_linked(linked.collect(), ENVIRONMENT)
 }
 
 pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let checked = if has_two_builds(path) { check_native(inputs[0]) } else { check(&inputs) }.link();
+    let is_native = has_two_builds(path) || text.starts_with("// @environment");
+    let checked = if is_native { check_native(&inputs) } else { check(&inputs) }.link();
     assert_eq!(checked.diagnostics, []);
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];

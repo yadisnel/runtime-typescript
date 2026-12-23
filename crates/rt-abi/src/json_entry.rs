@@ -11,7 +11,7 @@ use rt_gc::object::header;
 use rt_std_json::{Index, Kind, Reader, SyntaxError};
 
 use crate::dynamic::{
-    Dynamic, Unknown, add_object, list_length, new_list, push_undefined, set_unknown, unknown_elements,
+    Dynamic, Unknown, add_object, list_length, new_list, push_undefined, set_unknown, unknown_element, unknown_elements,
 };
 use crate::entry::{DONE, EntryPoint, named, object, thrown};
 use crate::error::ErrorClass;
@@ -221,12 +221,33 @@ throwing! {
     fn rt_unknown_list(value: *mut u8) -> *mut u8 = unknown_list;
 }
 
+unsafe extern "C" fn json_element(value: *mut u8, at: i64, made: *mut u8) -> usize {
+    // SAFETY: the contract of `rt_json_element`: the caller keeps the list and the array alive.
+    unsafe {
+        let element = usize::try_from(at).map_or(Unknown::UNDEFINED, |at| unknown_element(object(value), at));
+        match push_undefined(object(made)) {
+            Ok(place) => {
+                set_unknown(object(made), place, element);
+                DONE
+            }
+            Err(failure) => thrown(memory_error(failure)).addr(),
+        }
+    }
+}
+
+throwing! {
+    /// Adds to `made`, an array of `unknown` of the heap, the element `at` that `value`, an array or a tuple, has now:
+    /// `undefined` past its end.
+    fn rt_json_element(value: *mut u8, at: i64, made: *mut u8) -> () = json_element;
+}
+
 /// The functions of this module and of [`crate::json_write`].
 pub(crate) fn json_entry_points() -> impl Iterator<Item = EntryPoint> {
     let own = named![
         rt_dynamic_find,
         rt_dynamic_keys,
         rt_dynamic_values,
+        rt_json_element,
         rt_json_object,
         rt_json_parse,
         rt_list_length,

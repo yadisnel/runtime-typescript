@@ -202,7 +202,7 @@ fn core_function(name: &str) -> Native {
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap.
-        "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
+        "jsonElement" | "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
         "valuesOf" => native(Arguments::ResultHolds, Returned::Fresh),
         _ => reading_function(name),
     }

@@ -13,13 +13,13 @@ use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
 use rtc_types::intern::{TypeId, well_known};
-use rtc_types::numeric::Native;
 
 use crate::alloc::REGION_HEAP;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
 use crate::instances::ClassKey;
+use crate::integers::{is_number, native_of};
 use crate::objects::Slot;
 use crate::ssa::index;
 
@@ -122,8 +122,8 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// The name of the function that does `what` with a value of type `ty`.
     fn json_name(&self, what: &str, ty: &Type, types: &[TypeId]) -> String {
         let mut name = vec![format!("{}#@json.{what}.{}", self.cx.out.name, self.cx.identity(ty))];
-        if name[0].contains("ptr") || types.iter().any(|ty| !self.cx.natives_in(*ty).is_empty()) {
-            // The objects of two interfaces have one type here, and so do the integers with a sign and without.
+        if name[0].contains("ptr") {
+            // The objects of two interfaces have one type here.
             name.extend(types.iter().map(|ty| format!("{ty:?}")));
         }
         name.join(".")
@@ -354,9 +354,9 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
                 self.flush(out);
                 self.call_runtime("rt_json_string", vec![out.buffer, value]);
             }
-            Type::F64 | Type::F32 | Type::I8 | Type::I32 | Type::I64 => {
+            ty if is_number(&ty) => {
                 self.flush(out);
-                self.json_number(value, types, out);
+                self.json_number(value, out);
             }
             ty => {
                 self.flush(out);
@@ -367,15 +367,15 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     }
 
     /// Writes a number: every digit of an integer.
-    fn json_number(&mut self, value: Value, types: &[TypeId], out: &Out) {
-        let native = self.native_known(value, types);
-        if matches!(self.ty(value), Type::F64 | Type::F32) {
+    fn json_number(&mut self, value: Value, out: &Out) {
+        let ty = self.ty(value);
+        if ty.is_float() {
             let number = self.as_float(value);
             self.call_runtime("rt_json_number", vec![out.buffer, number]);
             return;
         }
         let long = self.widened(value, &Type::I64);
-        let is_unsigned = self.int(Type::I8, i64::from(native == Some(Native::U64)));
+        let is_unsigned = self.int(Type::I8, i64::from(ty == Type::U64));
         self.call_runtime("rt_json_integer", vec![out.buffer, long, is_unsigned]);
     }
 
@@ -490,14 +490,32 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         }
         out.pending.push('[');
         self.flush(out);
-        self.each_index(list, 0, |f, at, _, _| {
+        let length = self.length(list);
+        self.each_below(length, |f, at| {
+            // A `toJSON` or a getter may have taken elements out.
+            let now = f.length(list);
+            let is_there = f.compare(IntCond::Slt, at, now);
+            let (there, gone, next) = (f.body.block(), f.body.block(), f.body.block());
+            f.body.branch(is_there, there, gone);
+            f.body.go_to(there);
             let value = f.element(list, at, element);
-            let mut own = out.branch();
-            f.json_value(value, &types, Place::Element(at), &mut own, span)?;
-            f.flush(&mut own);
+            f.json_element(value, &types, at, out, span)?;
+            f.body.jump(next);
+            f.body.go_to(gone);
+            let undefined = f.undefined();
+            f.json_element(undefined, &[well_known::UNDEFINED], at, out, span)?;
+            f.body.jump(next);
+            f.body.go_to(next);
             Ok(())
         })?;
         out.pending.push(']');
+        Ok(())
+    }
+
+    fn json_element(&mut self, value: Value, types: &[TypeId], at: Value, out: &Out, span: Span) -> Lower<()> {
+        let mut own = out.branch();
+        self.json_value(value, types, Place::Element(at), &mut own, span)?;
+        self.flush(&mut own);
         Ok(())
     }
 
@@ -618,25 +636,24 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// `value` after its `toJSON(name)`, as an `unknown`.
     fn json_prepared(&mut self, value: Value, types: &[TypeId], name: Value, span: Span) -> Lower<Value> {
         let unknown = self.cx.unknown();
-        self.after_to_json(value, types, (Place::Named(name), &unknown, span), &mut |f, value, types| {
-            f.as_unknown(value, types, span)
+        self.after_to_json(value, types, (Place::Named(name), &unknown, span), &mut |f, value, _| {
+            f.as_unknown(value, span)
         })
     }
 
-    /// `value`, of one of the types `types`, as an `unknown`, which has every number as a `number`.
-    fn as_unknown(&mut self, value: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+    /// `value` as an `unknown`, which has every number as a `number`.
+    fn as_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
         let (ty, unknown) = (self.ty(value), self.cx.unknown());
         if let Some(held) = self.cx.held(&ty) {
             let inner = self.load_field(value, 0, held);
-            return self.as_unknown(inner, types, span);
+            return self.as_unknown(inner, span);
         }
         if matches!(ty, Type::Union(_)) && !self.cx.is_unknown(&ty) {
-            return self.per_member(value, &unknown, |f, inner, _| f.as_unknown(inner, types, span).map(Some));
+            return self.per_member(value, &unknown, |f, inner, _| f.as_unknown(inner, span).map(Some));
         }
-        if !matches!(ty, Type::I8 | Type::I32 | Type::I64 | Type::F32) {
+        if native_of(&ty).is_none() {
             return self.convert(value, &unknown, span);
         }
-        self.native_known(value, types);
         let number = self.as_float(value);
         self.convert(number, &unknown, span)
     }
@@ -670,12 +687,10 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// Returns the property `name` of an object of the shape `id`: one it holds or one that its class has a getter for.
     fn return_property(&mut self, (object, name): (Value, Value), (ty, id): (&Type, ShapeId), span: Span) -> Lower<()> {
         for (written, slot) in self.own_slots(object, ty, id) {
-            let property = self.cx.shapes().shapes[id].properties.iter().find(|p| p.name == written);
-            let types: Vec<TypeId> = property.map(|p| self.cx.concrete(p.ty)).into_iter().collect();
             let next = self.when_named(name, &written);
             self.when_there(&slot, |f| {
                 let held = f.present_in(&slot, span)?;
-                let held = f.as_unknown(held, &types, span)?;
+                let held = f.as_unknown(held, span)?;
                 f.body.end(Op::Return(Some(held)));
                 Ok(())
             })?;
@@ -692,7 +707,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             let ty = self.cx.value_type(property.ty, span)?;
             let next = self.when_named(name, &property.name);
             let held = self.invoke(object, (key, member), &[], (&ty, span))?;
-            let held = self.as_unknown(held, &[self.cx.concrete(property.ty)], span)?;
+            let held = self.as_unknown(held, span)?;
             self.body.end(Op::Return(Some(held)));
             self.body.go_to(next);
         }

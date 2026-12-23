@@ -29,9 +29,7 @@ impl FunctionCx<'_, '_> {
                 let ty = f.type_at(expr)?;
                 return Ok(f.never(ty));
             }
-            let value = f.out_of_holder(value?, expr)?;
-            f.note_expr(value, expr);
-            Ok(value)
+            f.out_of_holder(value?, expr)
         })
     }
 
