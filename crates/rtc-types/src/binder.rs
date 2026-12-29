@@ -1123,7 +1123,7 @@ impl Checker {
         self.declared.type_literal_depth += 1;
         let ty = self.object_type(&literal.members, false);
         self.declared.type_literal_depth -= 1;
-        if !crate::library::is_library_file(self.file) {
+        if !self.is_own_declaration() {
             self.types.set_written(ty);
         }
         ty

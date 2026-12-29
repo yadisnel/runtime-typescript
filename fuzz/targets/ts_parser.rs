@@ -6,9 +6,9 @@
 use rtc_swc::ast::EsVersion;
 use rtc_swc::codegen::text_writer::JsWriter;
 use rtc_swc::codegen::{Config, Emitter};
+use rtc_swc::common::SourceMap;
 use rtc_swc::common::comments::SingleThreadedComments;
 use rtc_swc::common::sync::Lrc;
-use rtc_swc::common::SourceMap;
 use rtc_swc::parser::lexer::Lexer;
 use rtc_swc::parser::{EsSyntax, Parser, StringInput, Syntax, TsSyntax};
 

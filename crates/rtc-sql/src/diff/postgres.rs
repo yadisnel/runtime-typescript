@@ -178,7 +178,7 @@ fn made(one: &Definition) -> String {
 fn more_values(old: &Definition, new: &Definition) -> Option<Vec<String>> {
     let added = new.text.strip_suffix(')')?.strip_prefix(old.text.strip_suffix(')')?)?.strip_prefix(", ")?;
     let values = words(added).into_iter().filter(|word| *word != ",");
-    Some(values.map(|value| format!("alter type {} add value {value}", new.name)).collect())
+    Some(values.map(|value| format!("alter type {} add value if not exists {value}", new.name)).collect())
 }
 
 fn under_tables(from: &Schema, to: &Schema, out: &mut Vec<String>) {
@@ -187,9 +187,13 @@ fn under_tables(from: &Schema, to: &Schema, out: &mut Vec<String>) {
             None => out.push(made(one)),
             Some(old) if old.text == one.text => {}
             Some(_) if one.kind == "sequence" => out.push(format!("alter sequence {} {}", one.name, one.text)),
-            Some(old) => out.extend(more_values(old, one).unwrap_or_else(|| {
-                vec![format!("-- The type {} has other values, and these statements do not change them.", one.name)]
-            })),
+            Some(old) if more_values(old, one).is_some() => {}
+            Some(_) => {
+                out.push(format!(
+                    "-- The type {} has other values, and these statements do not change them.",
+                    one.name
+                ));
+            }
         }
     }
 }
@@ -232,7 +236,16 @@ fn tables(from: &Schema, to: &Schema, out: &mut Vec<String>) {
     }
 }
 
-/// The statements that go from `from` to `to`; none when they are the same.
+/// The statements that add the new values of the enums. A transaction cannot use a value that it added, so they are of no
+/// migration with the others.
+#[must_use]
+pub fn values(from: &Schema, to: &Schema) -> String {
+    let changed = to.of(&["type"]).filter_map(|one| from.like(one).map(|old| (old, one)));
+    let added: Vec<String> = changed.filter_map(|(old, one)| more_values(old, one)).flatten().collect();
+    super::script(&added)
+}
+
+/// The statements that go from `from` to `to`, without those of [`values`]; none when they are the same.
 #[must_use]
 pub fn statements(from: &Schema, to: &Schema) -> String {
     let gone = Gone::new(from, to);

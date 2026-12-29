@@ -1,0 +1,17 @@
+* * * * [*] /books/:id(\d+)/:page? * [*] true
+true false
+example.com [["0","example.com"]] | /books/12/3 [["id","12"],["page","3"]] | a=b [["0","a=b"]]
+example.com [["0","example.com"]] | /books/12 [["id","12"],["page",null]] |  [["0",""]] no match
+https * * *.example.com [8080] /a/* q=:query [top] false
+www.example.com [["0","www"]] | /a/b/c [["0","b/c"]] | q=x [["query","x"]]
+https * * example.com [] /a/c/:name.html * [*] false
+true true
+2 /a/c/y.html,https://example.com y
+true false
+true false
+* * * * [*] * * [*] false
+https * * {sub.}?example.com [] /%C3%B1/{a}* * [*] false
+data * *  [] text/:kind * [*] false
+TypeError TypeError
+TypeError
+TypeError

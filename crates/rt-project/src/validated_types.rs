@@ -1,8 +1,9 @@
-//! The types that the calls of `rt:validate` (048) and of `rt:json` (026) are given: `validate::type` for one that no
-//! value can be checked against, and `validate::pattern` for one with a `Pattern` that is no regular expression.
+//! The types that the calls of `rt:validate` (048), of `rt:json` (026) and of `msgpack.decode` (027) are given:
+//! `validate::type` for one that no value can be checked against, and `validate::pattern` for one with a `Pattern`
+//! that is no regular expression.
 
 use rt_std_text::dfa;
-use rtc_analysis::validated::{Kind, reached};
+use rtc_analysis::validated::{Classes, DATE, Kind, reached_with};
 use rtc_diag::Code;
 use rtc_swc::ast::{CallExpr, Callee, Expr, MemberExpr, MemberProp};
 use rtc_swc::common::{Span, Spanned};
@@ -13,13 +14,17 @@ use rtc_types::ir::Program;
 
 use crate::text_names::{Misfit, Names};
 
-/// The module with the functions, by its name in the program.
+/// The module of `rt:validate`, by its name in the program.
 const MODULE: &str = "rt:validate/mod.ts";
-/// Those that make a validator of their type argument.
+/// Its functions that make a validator of their type argument.
 const FUNCTIONS: [&str; 5] = ["validate", "tryValidate", "is", "validator", "jsonSchema"];
 /// The object of `rt:json` whose functions read a text as their type argument, by its module and its name.
 const JSON: (&str, &str) = ("rt:json/mod.ts", "json");
 const READERS: [&str; 3] = ["parse", "tryParse", "codec"];
+/// The module and the function that read `MessagePack`.
+const MSGPACK: (&str, &str) = ("rt:encoding/msgpack.ts", "decode");
+/// The class of the bytes that `MessagePack` gives.
+const BYTES: (&str, &str) = ("rt:bytes/bytes.ts", "Bytes");
 
 /// A type that a call asks a validator or a decoder of.
 struct Asked {
@@ -28,6 +33,8 @@ struct Asked {
     ty: TypeId,
     /// Whether the call reads a text, where a `decimal` keeps its digits.
     reads_text: bool,
+    /// Whether the value may have the objects that `MessagePack` gives.
+    classes: Classes,
 }
 
 /// The types of the program that have no validator, in the order of their calls.
@@ -35,9 +42,13 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
     let program = &checked.program;
     let mut types = program.types.clone();
     let mut out = Vec::new();
-    for Asked { file, span, ty, reads_text } in asked(program) {
+    for Asked { file, span, ty, reads_text, classes } in asked(program) {
         let mut report = |code: Code, message: String| out.push(Misfit { message, ..Misfit::at(code, file, span) });
-        match reached(program, &mut types, ty) {
+        let inside = reached_with(program, &mut types, ty, classes).and_then(|inside| {
+            let other = inside.iter().find(|one| matches!(one.kind, Kind::Instance(ty) if !is_packed(program, ty)));
+            other.map_or(Ok(()), |other| Err(other.ty)).map(|()| inside)
+        });
+        match inside {
             // The code that calls the generic function gives the type.
             Err(wrong) if is_given(&types, wrong) => {}
             Err(wrong) => {
@@ -57,6 +68,16 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
         }
     }
     out
+}
+
+/// Whether `MessagePack` gives objects of the type `ty`: data and instants.
+pub(crate) fn is_packed(program: &Program, ty: TypeId) -> bool {
+    let Some(class) = program.class_of_instance(ty) else {
+        return program.library_interface(ty).is_some_and(|(name, _)| name == DATE);
+    };
+    let class = &program.classes[class];
+    let module = program.module(class.file).map(|module| module.name.as_str());
+    module == Some(BYTES.0) && class.name == BYTES.1
 }
 
 /// Whether the type arguments of a generic function decide what `ty` is: its parameter, or a type computed from it.
@@ -92,16 +113,19 @@ impl Finder<'_, '_> {
         let Names { program, file } = self.names;
         let Callee::Expr(callee) = &call.callee else { return None };
         let reads_text = self.reads_text(callee);
-        if !reads_text && !self.is_validator(callee) {
-            return None;
-        }
+        let classes = if reads_text { Classes::Refused } else { self.classes_of(callee)? };
         let ty = *program.type_arguments_at(file, call.span)?.arguments.first()?;
         let span = call.type_args.as_ref().map_or_else(|| callee.span(), |written| written.span);
-        Some(Asked { file, span, ty, reads_text })
+        Some(Asked { file, span, ty, reads_text, classes })
     }
 
-    fn is_validator(&self, callee: &Expr) -> bool {
-        self.home_of(callee).is_some_and(|(module, name)| module == MODULE && FUNCTIONS.contains(&name))
+    /// What `callee` does with the objects of a class; none when it is no function that makes a validator.
+    fn classes_of(&self, callee: &Expr) -> Option<Classes> {
+        match self.home_of(callee)? {
+            (MODULE, name) if FUNCTIONS.contains(&name) => Some(Classes::Refused),
+            MSGPACK => Some(Classes::Taken),
+            _ => None,
+        }
     }
 
     /// Whether `callee` is a function of `json` that reads a text.

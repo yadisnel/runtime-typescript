@@ -59,7 +59,15 @@ function newBytes(length: number, room: number): Handle {
 }
 
 /** What `ArrayBuffer.isView` tells: `DataView` and the typed arrays extend it. */
-export abstract class View {}
+export abstract class View {
+  abstract get buffer(): ArrayBuffer;
+  abstract get byteOffset(): number;
+  abstract get byteLength(): number;
+  /** The bytes of an element, 1 in a `DataView`. No program can name this member. */
+  abstract width$(): number;
+  /** A view of the same class with `byteLength` bytes of `buffer`. No program can name this member. */
+  abstract over$(buffer: ArrayBuffer, byteOffset: number, byteLength: number): View;
+}
 
 export class ArrayBuffer {
   #bytes: Handle;

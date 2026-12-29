@@ -210,9 +210,7 @@ impl Checker {
         let mut types = given.types.clone();
         // The type arguments that the call writes say what each literal is.
         let asked = if given.type_args.is_empty() { signature.clone() } else { instantiate(self, &types) };
-        for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| is_plain_literal(&a.expr)) {
-            types[i] = self.in_open_context(&arg.expr, (&asked, i), &signature.type_params);
-        }
+        self.arguments_told(given, (signature, &asked), &mut types);
         let mut first = instantiate(self, &types);
         self.convert_literals(given.args, &mut types, &first);
         if let Some(misfit) = self.type_misfit(&first, &types) {
@@ -251,14 +249,25 @@ impl Checker {
         }
     }
 
-    /// The type of `argument` where the parameter `index` of `signature` is, before its `type_params` are known.
-    fn in_open_context(
+    /// Checks each literal of `given` with what its parameter of `asked` expects, where `asked` is `signature` with the
+    /// type arguments that the call writes. So does it with a call when those, or the context, tell a type argument.
+    fn arguments_told(
         &mut self,
-        argument: &Expr,
-        (signature, index): (&Signature, usize),
-        type_params: &[u32],
-    ) -> TypeId {
-        let context = self.overload_parameter(signature, index);
+        given: &Given<'_>,
+        (signature, asked): (&Signature, &Signature),
+        types: &mut [TypeId],
+    ) {
+        let told = if given.type_args.is_empty() { self.told_by_return(signature, given.expected) } else { Vec::new() };
+        let is_told = !given.type_args.is_empty() || !told.is_empty();
+        let reads_context = |expr: &Expr| is_plain_literal(expr) || is_told && is_call(expr) && !needs_context(expr);
+        for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| reads_context(&a.expr)) {
+            let context = self.overload_parameter(asked, i).map(|ty| self.types.substitute(ty, &told));
+            types[i] = self.in_open_context(&arg.expr, context, &signature.type_params);
+        }
+    }
+
+    /// The type of `argument` where a `context` is expected, before the `type_params` of the signature are known.
+    fn in_open_context(&mut self, argument: &Expr, context: Option<TypeId>, type_params: &[u32]) -> TypeId {
         let context = context.and_then(|ty| self.open_context(ty, type_params));
         self.check_expr(argument, context)
     }
@@ -274,7 +283,8 @@ impl Checker {
     ) {
         for (i, arg) in args.iter().enumerate().filter(|(_, a)| is_call(&a.expr)) {
             let reported = self.diagnostics.len();
-            types[i] = self.in_open_context(&arg.expr, (signature, i), type_params);
+            let context = self.overload_parameter(signature, i);
+            types[i] = self.in_open_context(&arg.expr, context, type_params);
             // What was wrong in it alone is already said.
             let found = self.diagnostics.split_off(reported);
             let new = found.into_iter().filter(|d| !self.diagnostics.contains(d)).collect::<Vec<_>>();

@@ -27,7 +27,8 @@ use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
 use crate::{
-    comptime_calls, durations, rtx, sql, text_format, text_template, text_types, tsconfig, validated_types, zones,
+    comptime_calls, durations, messages, proto_types, request_data, rtx, schedules, sql, text_format, text_template,
+    text_types, tsconfig, validated_types, zones,
 };
 
 /// How long the parts of an analysis took.
@@ -327,17 +328,22 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
 }
 
 /// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, the types
-/// without a validator, those of the paths and the queries that no text gives, and the texts that are no duration or no
-/// time zone.
+/// without a validator, those of the paths and the queries that no text gives, the cached
+/// functions that read the request, and the texts that are no duration, no cron
+/// schedule or no time zone.
 fn of_calls(checked: &mut Checked, typed: &[usize], origins: &[rtc_types::Origin]) -> Vec<Diagnostic> {
     let of_format = text_format::misfits(checked);
     let found = [
         text_template::misfits(checked),
         comptime_calls::misfits(checked),
         validated_types::misfits(checked),
+        proto_types::misfits(checked),
         text_types::misfits(checked, origins),
         durations::misfits(checked),
+        request_data::misfits(checked),
+        schedules::misfits(checked),
         zones::misfits(checked),
+        messages::misfits(checked),
     ];
     of_format.into_iter().chain(found.into_iter().flatten()).map(|misfit| of_misfit(misfit, typed)).collect()
 }

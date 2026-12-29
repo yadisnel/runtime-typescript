@@ -1,0 +1,66 @@
+  GET http://one.test/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+200 true false http://one.test/0 basic path /0
+  GET http://one.test/302?to=/0 accept=*/* authorization=Basic x content-type=- cookie=a=b x-own=1 
+  GET http://one.test/0 accept=*/* authorization=Basic x content-type=- cookie=a=b x-own=1 
+200 true true http://one.test/0 basic path /0
+  GET http://one.test/302?to=http://two.test/0 accept=*/* authorization=Basic x content-type=- cookie=a=b x-own=1 
+  GET http://two.test/0 accept=*/* authorization=- content-type=- cookie=- x-own=1 
+200 true true http://two.test/0 cors path /0
+  POST http://one.test/301?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  GET http://one.test/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+200 true true http://one.test/0 basic path /0
+  PUT http://one.test/301?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  PUT http://one.test/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+200 true true http://one.test/0 basic path /0
+  POST http://one.test/302?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  GET http://one.test/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+200 true true http://one.test/0 basic path /0
+  PUT http://one.test/302?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  PUT http://one.test/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+200 true true http://one.test/0 basic path /0
+  POST http://one.test/303?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  GET http://one.test/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+200 true true http://one.test/0 basic path /0
+  PUT http://one.test/303?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  GET http://one.test/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+200 true true http://one.test/0 basic path /0
+  POST http://one.test/307?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  POST http://one.test/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+200 true true http://one.test/0 basic path /0
+  PUT http://one.test/307?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  PUT http://one.test/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+200 true true http://one.test/0 basic path /0
+  POST http://one.test/308?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  POST http://one.test/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+200 true true http://one.test/0 basic path /0
+  PUT http://one.test/308?to=/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+  PUT http://one.test/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+200 true true http://one.test/0 basic path /0
+  HEAD http://one.test/303?to=/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+  HEAD http://one.test/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+200 true true http://one.test/0 basic 
+  GET http://one.test/302 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+302 false false http://one.test/302 basic moved
+  GET http://one.test/302?to=/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+302 false false http://one.test/302?to=/0 basic moved
+  GET http://one.test/302?to=/0 accept=*/* authorization=- content-type=- cookie=- x-own=- 
+TypeError
+  GET http://one.test/302?to=ftp://one.test/ accept=*/* authorization=- content-type=- cookie=- x-own=- 
+TypeError
+  GET http://one.test/302?to=http://[ accept=*/* authorization=- content-type=- cookie=- x-own=- 
+TypeError
+200 OK text/plain;charset=US-ASCII data:,a%20b%zz%4 a b%zz%4
+200 OK text/html;charset=utf-8 data:text/html;charset=utf-8,<p> <p>
+200 OK text/plain;charset=x data:;charset=x,y y
+200 OK text/plain;charset=US-ASCII data:;base64,aGk= hi
+200 OK text/plain;a="b\"c" data:TEXT/Plain ; a="b\"c" ;a=2; BASE64,aG k hi
+200 OK text/plain;charset=US-ASCII data:bad,x x
+TypeError
+TypeError
+TypeError
+TypeError
+AbortError
+RangeError
+  POST http://one.test/0 accept=*/* authorization=- content-type=text/plain;charset=UTF-8 cookie=- x-own=- text
+200 true false http://one.test/0 basic path /0
+true TypeError

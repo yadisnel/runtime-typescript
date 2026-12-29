@@ -1,4 +1,4 @@
-//! crates: rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
+//! crates: rt-abi, rt-tz, rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
 //! The decoders of `rt:json` (026 FR-002, FR-003, T008): `fuzz/programs/json_typed.ts`, compiled once in the process,
 //! reads any text as a type, and gives the value or the issues that `JSON.parse` and the validator of the type give.
 

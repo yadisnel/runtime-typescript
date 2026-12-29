@@ -1,0 +1,9 @@
+error[encoding::proto]: `Item` has no field for the property `name` of `Item`
+ --> src/main.ts:8:37
+  |
+8 | export const items = protobuf.schema<Item>(`syntax = "proto3";
+  |                                     ^^^^^^
+  |
+  = help: Write the text of a file of proto3 in the call or in a constant, and a type with a property for each field of its message.
+
+1 error

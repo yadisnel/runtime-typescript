@@ -296,7 +296,11 @@ impl Checker {
     }
 
     /// What the type a context expects of the result tells of the type parameters of `signature`.
-    fn told_by_return(&mut self, signature: &Signature, return_context: Option<TypeId>) -> Vec<(u32, TypeId)> {
+    pub(crate) fn told_by_return(
+        &mut self,
+        signature: &Signature,
+        return_context: Option<TypeId>,
+    ) -> Vec<(u32, TypeId)> {
         let mut told = Vec::new();
         if let Some(expected) = return_context {
             let around = std::mem::take(&mut self.declared.found);
@@ -781,12 +785,12 @@ impl Checker {
                     let from = self.types.union(&elements);
                     self.infer(element, from, params, map);
                 }
-                // The array is given where the context takes any iterable: `new Map(list.map((x) => [x, 1]))`.
-                _ => {
-                    if let Some(from) = self.library_argument(source, &["Iterable"], 0) {
-                        self.infer(element, from, params, map);
-                    }
+                // An array is an iterable of its elements.
+                Type::Instance { .. } if self.iterable(source) => {
+                    let from = self.element_of(source);
+                    self.infer(element, from, params, map);
                 }
+                _ => {}
             },
             Type::Union(members) => self.infer_union(&members, source, params, map),
             Type::Utility { name, args } => self.infer_mapped((&name, &args), source, params, map),

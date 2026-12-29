@@ -96,7 +96,7 @@ fn kind_in_text(kind: &Kind) -> Option<i64> {
         Kind::Text | Kind::TextLiteral(_) => TEXT,
         Kind::List(_) | Kind::Tuple(_) => LIST,
         Kind::Object(_) => OBJECT,
-        Kind::Unknown | Kind::Undefined | Kind::Union(_) => return None,
+        Kind::Unknown | Kind::Undefined | Kind::Union(_) | Kind::Instance(_) => return None,
     })
 }
 

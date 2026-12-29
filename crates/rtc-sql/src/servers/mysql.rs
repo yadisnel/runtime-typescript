@@ -44,6 +44,12 @@ fn without_owner(text: &str) -> String {
     start.map_or_else(|| text.to_owned(), |at| format!("CREATE{}", &text[at..]))
 }
 
+/// MySQL keeps the `;` after a routine or a trigger as a part of it.
+fn without_end(one: Definition) -> Definition {
+    let text = one.text.trim_end_matches(|last: char| last == ';' || last.is_whitespace()).to_owned();
+    Definition { text, ..one }
+}
+
 /// What the database of `connection` has.
 pub(super) fn schema(connection: &mut impl Connection) -> Result<Vec<Definition>, Refused> {
     let mut out = Vec::new();
@@ -59,5 +65,5 @@ pub(super) fn schema(connection: &mut impl Connection) -> Result<Vec<Definition>
     }
     let texts = connection.rows(TEXTS)?.into_iter();
     out.extend(texts.filter_map(|row| Definition::of_row(row.into_iter().take(4).collect())));
-    Ok(out)
+    Ok(out.into_iter().map(without_end).collect())
 }

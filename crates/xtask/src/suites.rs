@@ -1,4 +1,4 @@
-//! `strict-suite` and `bench-reference` (001 FR-020): each passes with "no suite yet" until the
+//! `strict-suite`, `differential` and `bench-reference` (001 FR-020): each passes with "no suite yet" until the
 //! specification that owns it creates its folder, then runs it.
 
 use std::path::Path;
@@ -16,9 +16,10 @@ pub struct Suite {
     pub owner: &'static str,
 }
 
-/// The suites in the order of the constitution.
+/// The three suites in the order of the constitution.
 pub const SUITES: &[Suite] = &[
     Suite { name: "strict-suite", folder: "crates/rtc-tests/strict", owner: "003" },
+    Suite { name: "differential", folder: "crates/rtc-tests/differential/shims", owner: "020" },
     Suite { name: "bench-reference", folder: "bench/scenarios/reference", owner: "057" },
 ];
 

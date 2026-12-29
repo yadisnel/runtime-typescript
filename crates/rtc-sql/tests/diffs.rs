@@ -107,8 +107,11 @@ fn what_the_tables_need_changes_before_them() {
     let one = |kind: &str, name: &str, text: &str| postgres(Vec::new(), vec![definition(kind, "", name, text)]);
     let state = one("type", "state", "enum ('on', 'off')");
     let more = one("type", "state", "enum ('on', 'off', 'it''s, new', 'last')");
-    let added = ["alter type state add value 'it''s, new';", "alter type state add value 'last';"];
-    assert_eq!(lines(&state, &more), added);
+    // A transaction cannot use a value that it added.
+    let added = "alter type state add value if not exists 'it''s, new';\n\
+                 alter type state add value if not exists 'last';\n";
+    assert_eq!((state.values_to(&more).as_str(), state.statements_to(&more).as_str()), (added, ""));
+    assert_eq!((state.values_to(&state), more.values_to(&state)), (String::new(), String::new()));
     let fewer = lines(&more, &state);
     assert!(fewer.len() == 1 && fewer[0].starts_with("-- The type state"), "{fewer:?}");
     let (slow, fast) = (one("sequence", "s", "as bigint cache 1"), one("sequence", "s", "as bigint cache 9"));
