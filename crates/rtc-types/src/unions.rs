@@ -100,7 +100,10 @@ impl Checker {
     fn chosen(&mut self, ty: TypeId, place: (Option<&str>, bool), own: &[TypeId], all: Option<&[TypeId]>) -> TypeId {
         let mut kept = Vec::new();
         for member in self.types.members(ty) {
-            if place.0.is_none() && all.is_none() && let Some(literals) = self.literals_among(member, own) {
+            if place.0.is_none()
+                && all.is_none()
+                && let Some(literals) = self.literals_among(member, own)
+            {
                 kept.extend(literals);
                 continue;
             }

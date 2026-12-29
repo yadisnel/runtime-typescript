@@ -35,3 +35,28 @@ export function wrong(kind: string, other: string): "a" | undefined {
       return undefined;
   }
 }
+
+function read(): string {
+  return "a";
+}
+
+// A property that is only a name keeps the literal as one with its value does.
+export function named(): Part {
+  const kind = read();
+  if (kind === "a") {
+    return { kind, n: 1 };
+  }
+  switch (kind) {
+    case "b":
+      return { kind, n: 2 };
+    default:
+      return { kind: "c" };
+  }
+}
+
+export function widened(): { kind: string } {
+  const kind = "a";
+  const made = { kind };
+  made.kind = "other";
+  return made;
+}

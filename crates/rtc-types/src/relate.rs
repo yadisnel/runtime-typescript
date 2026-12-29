@@ -261,10 +261,13 @@ impl Relations {
     fn apparent_fit(&mut self, types: &mut Interner, source: TypeId, properties: &[Property]) -> bool {
         properties.iter().all(|wanted| {
             let element = (wanted.name == NUMBER_INDEX_KEY).then(|| element_type(types, source)).flatten();
-            wanted.optional
-                || element.is_some_and(|element| self.assignable(types, element, wanted.ty))
-                || apparent_member(types, source, &wanted.name)
-                    .is_some_and(|found| self.assignable(types, found, wanted.ty))
+            if element.is_some_and(|element| self.assignable(types, element, wanted.ty)) {
+                return true;
+            }
+            match apparent_member(types, source, &wanted.name) {
+                Some(found) => self.assignable(types, found, wanted.ty),
+                None => wanted.optional,
+            }
         })
     }
 
@@ -828,7 +831,7 @@ fn bigint_member(types: &mut Interner, name: &str) -> Option<TypeId> {
 }
 
 /// The type of a function without parameters that returns `result`.
-fn gives(types: &mut Interner, result: TypeId) -> TypeId {
+pub(crate) fn gives(types: &mut Interner, result: TypeId) -> TypeId {
     types.object(Vec::new(), vec![Signature::new(Vec::new(), result)])
 }
 

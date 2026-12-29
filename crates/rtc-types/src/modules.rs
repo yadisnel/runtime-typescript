@@ -161,13 +161,18 @@ impl Checker {
                         } else {
                             self.modules[index].star.push(module);
                         }
-                        if !self.modules[index].imports.contains(&module) {
-                            self.modules[index].imports.push(module);
-                        }
+                        self.record_dependency(index, module);
                     }
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// Records that module `index` runs after `module`, which it imports or re-exports from.
+    fn record_dependency(&mut self, index: usize, module: usize) {
+        if !self.modules[index].imports.contains(&module) {
+            self.modules[index].imports.push(module);
         }
     }
 
@@ -189,6 +194,7 @@ impl Checker {
         for listed in &named.specifiers {
             if let (ExportSpecifier::Namespace(namespace), Some(module)) = (listed, target) {
                 self.collect_namespace_export(index, export_name(&namespace.name), module, named.type_only);
+                self.record_dependency(index, module);
                 continue;
             }
             let ExportSpecifier::Named(spec) = listed else { continue };
@@ -196,9 +202,7 @@ impl Checker {
             let exported = spec.exported.as_ref().map_or_else(|| orig.clone(), export_name);
             let export = match (&source, target) {
                 (Some(_), Some(module)) => {
-                    if !self.modules[index].imports.contains(&module) {
-                        self.modules[index].imports.push(module);
-                    }
+                    self.record_dependency(index, module);
                     Export::From { module, name: orig, type_only: named.type_only || spec.is_type_only }
                 }
                 (Some(_), None) => Export::Local { value: None, ty: Some(well_known::ERROR) },
@@ -615,10 +619,7 @@ impl Checker {
         self.check_import_attributes(import.type_only, import.with.as_deref(), import.src.span);
         let target = self.resolve_module(&import.src, import.specifiers.is_empty());
         if let Some(module) = target {
-            let file = self.file;
-            if !self.modules[file].imports.contains(&module) {
-                self.modules[file].imports.push(module);
-            }
+            self.record_dependency(self.file, module);
         }
         for specifier_node in &import.specifiers {
             match specifier_node {
