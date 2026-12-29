@@ -16,7 +16,7 @@ impl Interner {
     /// `ty` with the utility types and the operators whose parts are known replaced by what they give, inside other
     /// types too. One that still waits for a type parameter stays.
     pub fn worked_out(&mut self, ty: TypeId) -> TypeId {
-        if self.names_utility(ty) { self.work_out(ty, &mut HashMap::new()) } else { ty }
+        if self.mentions_utility(ty) { self.work_out(ty, &mut HashMap::new()) } else { ty }
     }
 
     /// Whether `ty` is `T[K]` of types that are known and `T` has no property `K`: what it is in the code of a method for
