@@ -4,6 +4,7 @@
 //! types of `rt-env.d.ts`.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use rtc_analysis::analyze;
@@ -136,13 +137,23 @@ fn insert(files: &mut MemoryProvider, folder: &Path, to: &str) {
     }
 }
 
-/// The modules that `main.ts` reaches, those of the standard library included, resolved as `rt build` does.
+/// The modules that `main.ts` reaches, those of the standard library included, resolved as `rt build` does. A part
+/// called `rt:<name>/mod.ts` is a module more of the library.
 fn with_library(parts: &[(String, String)]) -> Vec<GraphModule> {
     let mut files = MemoryProvider::default();
     insert(&mut files, &root().join("std"), "/toolchain/std");
+    let mut manifest = std::fs::read_to_string(root().join("std/rt.toml")).expect("the manifest of the library");
     for (name, text) in parts {
-        files.insert_file(&format!("/project/{name}"), text.as_bytes().to_vec());
+        let path = if let Some(path) = name.strip_prefix("rt:") {
+            let module = path.strip_suffix("/mod.ts").expect("the main file of a module");
+            writeln!(manifest, "\"./{module}\" = \"{path}\"").expect("a text");
+            format!("/toolchain/std/{path}")
+        } else {
+            format!("/project/{name}")
+        };
+        files.insert_file(&path, text.as_bytes().to_vec());
     }
+    files.insert_file("/toolchain/std/rt.toml", manifest.into_bytes());
     let context = Context { project: "/project".to_owned(), toolchain: "/toolchain".to_owned(), ..Default::default() };
     let main = Entry { path: "main.ts".to_owned(), kind: EntryKind::Main, patterns: Vec::new() };
     let graph = build(&files, &context, &Entries { entries: vec![main], ..Default::default() });

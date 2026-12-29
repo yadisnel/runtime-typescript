@@ -11,7 +11,7 @@ your program assigns again has no value yet.
 The function itself has to be known too: write it in the call, or give the name of one that is declared.
 
 ```ts wrong
-export function squares(size: number): number[] {
+export function squares(size: number): readonly number[] {
   return comptime(() => [size, size * size]);
 }
 ```

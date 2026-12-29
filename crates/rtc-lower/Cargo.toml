@@ -16,6 +16,7 @@ workspace = true
 
 [dependencies]
 rt-std-text = { path = "../rt-std-text" }
+rt-std-time = { path = "../rt-std-time" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-ir = { path = "../rtc-ir" }
 rtc-swc = { path = "../rtc-swc" }

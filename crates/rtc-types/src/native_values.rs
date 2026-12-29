@@ -17,6 +17,8 @@ pub const LITERAL_FRACTION: &str = "num::literal-fraction";
 pub const IMPLICIT_NARROWING: &str = "num::implicit-narrowing";
 /// `num::mixed-operands`: an operator between two types no type holds together.
 pub const MIXED_OPERANDS: &str = "num::mixed-operands";
+/// `num::bigint-mix`: an operator between a `bigint` and a number, the official TS2365.
+pub const BIGINT_MIX: &str = "num::bigint-mix";
 
 /// Which number an operand is.
 #[derive(Clone, Copy, PartialEq, Eq)]

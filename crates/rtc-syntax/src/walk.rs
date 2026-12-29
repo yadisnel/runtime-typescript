@@ -437,7 +437,7 @@ fn walk_other_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
 }
 
 /// The parts of the target of an assignment that are expressions.
-fn assign_target<'a, V: Visit<'a> + ?Sized>(v: &mut V, target: &'a AssignTarget) {
+pub fn assign_target<'a, V: Visit<'a> + ?Sized>(v: &mut V, target: &'a AssignTarget) {
     match target {
         AssignTarget::Simple(SimpleAssignTarget::Member(m)) => member(v, &m.obj, &m.prop),
         AssignTarget::Simple(SimpleAssignTarget::Paren(e)) => v.expr(&e.expr),

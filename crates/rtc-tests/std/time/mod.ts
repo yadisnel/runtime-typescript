@@ -147,4 +147,4 @@ export declare class TimeZone {
 
 // What the contracts name and do not declare.
 
-export interface DatePeriod { readonly years: i32; readonly months: i32; readonly days: i32 }
+export interface DatePeriod { readonly years: i32; readonly months: i32; readonly weeks: i32; readonly days: i32 }

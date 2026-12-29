@@ -61,7 +61,11 @@ impl<'a> Typing<'a> {
     pub fn check(&self, inst: &Inst) -> Result<Type, String> {
         let ty = self.op(&inst.op)?;
         if let Some(edge) = &inst.unwind {
-            ensure(self.module.can_throw(inst), || "it cannot throw, but it has an unwind edge".to_owned())?;
+            // A tuple shown as one of wider elements has no room for every value of them.
+            let is_store = matches!(inst.op, Op::StoreField { .. });
+            ensure(is_store || self.module.can_throw(inst), || {
+                "it cannot throw, but it has an unwind edge".to_owned()
+            })?;
             self.edge(edge, &[&Type::Ptr])?;
         }
         ensure(inst.result.is_none() || ty != Type::Void, || "it gives no value, but it defines one".to_owned())?;

@@ -86,6 +86,8 @@ pub(crate) struct DeclaredState {
     pub const_values: HashMap<usize, Expr>,
     /// What each operand that may not run assigns, by where it is.
     pub operand_assignments: HashMap<crate::operand_assignments::OperandPlace, Vec<usize>>,
+    /// The variables that an operand assigns, with the type each one has where the operand does not run.
+    pub skipped_operands: HashMap<crate::operand_assignments::OperandPlace, Vec<crate::flow::Fact>>,
     /// The official number the next error has in place of its own: that of two types too large to compare.
     pub next_official: Option<u32>,
     /// The objects that `const`s hold as constants.
@@ -214,6 +216,8 @@ pub(crate) struct DeclaredState {
     pub inferred_members: HashMap<(u32, bool, String), TypeId>,
     /// The `const`s without an annotation, whose literal widens where another name takes it.
     pub widening_consts: HashSet<usize>,
+    /// The `switch`es without a `default` whose clauses take every value, by their file and their place.
+    pub exhaustive: HashSet<(usize, BytePos)>,
     /// The module each namespace of `import * as` holds the types of.
     pub namespace_modules: HashMap<usize, usize>,
     /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
@@ -975,7 +979,7 @@ impl Checker {
                 TsLit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
                 TsLit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
                 TsLit::Tpl(template) => self.template_type(template),
-                TsLit::BigInt(_) => well_known::BIGINT,
+                TsLit::BigInt(n) => self.types.big_literal(n, false),
             },
             // `unique symbol` is a `symbol` of its own; rt reads it as `symbol`.
             TsType::TsTypeOperator(operator) if operator.op == TsTypeOperatorOp::Unique => well_known::SYMBOL,
@@ -1185,6 +1189,11 @@ impl Checker {
         p: &rtc_swc::ast::TsPropertySignature,
         signatures: &mut Vec<(Property, Span)>,
     ) -> Option<Property> {
+        if let Expr::Lit(Lit::BigInt(name)) = p.key.as_ref()
+            && !p.computed
+        {
+            self.report_big_name(name.span);
+        }
         if p.type_ann.is_none()
             && let Some((name, at)) = self.signature_name(&p.key, p.computed)
         {

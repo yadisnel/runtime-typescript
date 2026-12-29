@@ -7,19 +7,22 @@ use rtc_analysis::collect::field_name;
 use rtc_analysis::model::{Model, Param};
 use rtc_swc::ast::{
     AssignExpr, AssignTarget, AssignTargetPat, Callee, Class, Constructor, Decl, Expr, ForHead, ForOfStmt, ForStmt,
-    Function, Ident, Module, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, UsingDecl, VarDecl,
+    Function, Ident, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, UsingDecl, VarDecl,
     VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::ir::{Program, SymbolId, SymbolKind};
+use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{
     Visit, walk_class, walk_constructor, walk_decl, walk_expr, walk_function, walk_module, walk_stmt,
 };
 
+use crate::unset::Unset;
+
 /// How a variable that closures share is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Cell {
-    /// Whether a closure exists before the declaration of the variable runs, so a read must check that it ran.
+    /// Whether a closure may read the variable before it has a value, so a read must check that it has one: the
+    /// closure exists before the declaration runs, or the declaration gives no value.
     pub late: bool,
 }
 
@@ -49,11 +52,16 @@ pub(crate) fn declared(program: &Program, symbol: SymbolId) -> SymbolId {
 
 impl Captures {
     /// The captures of `module`, the module of `file`; `symbols` gives the symbol each declaration introduces.
-    pub fn new(model: &Model<'_>, file: usize, module: &Module, symbols: &HashMap<(usize, Span), SymbolId>) -> Self {
+    pub fn new(
+        model: &Model<'_>,
+        module: &ModuleIr,
+        symbols: &HashMap<(usize, Span), SymbolId>,
+        unset: &Unset,
+    ) -> Self {
         let mut walk = Walk {
             model,
             program: model.program,
-            file,
+            file: module.file,
             symbols,
             closures: Vec::new(),
             functions: Vec::new(),
@@ -65,8 +73,8 @@ impl Captures {
             classes: Vec::new(),
             names: HashMap::new(),
         };
-        walk_module(&mut walk, module);
-        walk.resolve()
+        walk_module(&mut walk, &module.ast);
+        walk.resolve(unset)
     }
 
     /// What the function at `span` takes from outside.
@@ -290,7 +298,7 @@ impl Walk<'_> {
     }
 
     /// The captures the events show.
-    fn resolve(self) -> Captures {
+    fn resolve(self, unset: &Unset) -> Captures {
         let declarations = self.events.iter().filter(|e| e.kind == Kind::Declare);
         let declared: HashMap<SymbolId, &Event> = declarations.map(|e| (e.symbol, e)).collect();
         let mut out = Captures { this: self.this, names: self.names, ..Captures::default() };
@@ -322,7 +330,8 @@ impl Walk<'_> {
             let declaration = declared[&event.symbol];
             let closures: Vec<&Closure> = ids.iter().map(|id| &self.closures[*id]).collect();
             if closures.iter().any(|closure| after(event, closure, declaration)) {
-                let late = closures.iter().any(|c| c.created < declaration.at);
+                let is_before = closures.iter().any(|c| c.created < declaration.at);
+                let late = is_before || unset.contains_key(&event.symbol);
                 out.cells.insert(event.symbol, Cell { late });
             }
         }

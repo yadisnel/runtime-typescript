@@ -44,6 +44,7 @@ impl Interner {
             }
             Type::Tuple { elements, readonly, shape } => {
                 let elements = self.work_out_all(elements, done);
+                let shape = shape.with_ending(|types| self.work_out(types, done));
                 self.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Instance { generic, args } => {
@@ -228,11 +229,12 @@ impl Interner {
                 | Type::Symbol
                 | Type::StringLiteral(_)
                 | Type::NumberLiteral(_)
+                | Type::BigIntLiteral(_)
                 | Type::BooleanLiteral(_)
                 | Type::Undefined
                 | Type::Null => object,
                 _ if how == "Readonly" => self.readonly_of(object),
-                _ => well_known::ERROR,
+                _ => self.list_with_optional(object, how == "Partial").unwrap_or(well_known::ERROR),
             };
         };
         let properties = properties

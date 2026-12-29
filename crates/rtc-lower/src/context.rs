@@ -24,6 +24,8 @@ use crate::instances::{ClassKey, Instances};
 use crate::iterable_views::Views;
 use crate::places::Place;
 use crate::told::Told;
+use crate::tuple_lists::TupleLists;
+use crate::unset::Unset;
 use crate::{Options, Unsupported, runtime};
 
 /// The result of lowering a construct.
@@ -33,6 +35,8 @@ pub(crate) type Lower<T> = Result<T, Unsupported>;
 pub(crate) struct Shared<'a> {
     pub program: &'a Program,
     pub options: Options,
+    /// Its calls of `comptime`.
+    pub comptime: &'a [crate::ComptimeCall],
     /// What 008 says of it.
     pub analysis: &'a Analysis<'a>,
     /// Its functions and its classes.
@@ -53,6 +57,8 @@ pub(crate) struct Shared<'a> {
     pub told: Told,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
+    /// The variables declared without a value.
+    pub unset: Unset,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
     /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
@@ -61,6 +67,8 @@ pub(crate) struct Shared<'a> {
     pub held: RefCell<Held>,
     /// The lists it sees as an `Iterable`.
     pub views: RefCell<Views>,
+    /// The tuples given as arrays, and what would show that those are copies.
+    pub tuple_lists: RefCell<TupleLists>,
     /// The types a list may be seen as.
     pub lists: RefCell<Lists>,
     /// The calls that are inlined.
@@ -91,6 +99,8 @@ pub(crate) struct ModuleCx<'a> {
     pub open_types: Vec<TypeId>,
     /// The shape that holds a value of each type that names itself.
     pub holders: HashMap<TypeId, u32>,
+    /// The functions made so far for the calls of `comptime`, each with the type arguments in force.
+    pub evaluated: Vec<(crate::Evaluated, Env)>,
 }
 
 /// What `this` is in a function: a value, or a field of the environment of an arrow.

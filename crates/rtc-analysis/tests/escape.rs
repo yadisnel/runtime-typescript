@@ -88,7 +88,7 @@ fn each_decision_has_its_reason() {
     let text = concat!(
         "declare function send(v: { n: number }): void;\n",
         "const held: { n: number }[] = [];\n",
-        "async function detached(v: { n: number }): Promise<void> { console.log(v.n); }\n",
+        "async function detached(v: { n: number }): Promise<void> { show(v.n); }\n",
         "function give(): { n: number } { return { n: 1 }; }\n",
         "const later: (() => { n: number })[] = [];\n",
         "export function get(): number {\n",
@@ -169,7 +169,7 @@ fn code_that_runs_in_both_places_is_compiled_twice_when_it_is_small() {
 
 #[test]
 fn a_program_without_requests_uses_the_heap_and_the_stack() {
-    let text = "function f(): number { const o = { n: 1 }; const xs = [o.n]; return xs.length; }\nconsole.log(f());\n";
+    let text = "function f(): number { const o = { n: 1 }; const xs = [o.n]; return xs.length; }\nshow(f());\n";
     let program = program(&[("main.ts", text)]);
     let (_, escape) = escape(&program, &[], &[]);
     assert_eq!(decision(text, &escape, 1, "object"), (Region::Stack, Reason::Local));

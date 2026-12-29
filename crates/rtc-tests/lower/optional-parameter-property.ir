@@ -1,0 +1,101 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { name: str, parent?: union<0> }
+union 0 = ptr | undefined
+union 1 = str | undefined
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#run() -> str span(main.ts:6:8) {
+    local alone v4
+    local child v8
+block0:
+    v0 = alloc_arena struct<0> span(7:17)
+    v1 = strconst "a" span(7:29)
+    v2 = undefined span(7:17)
+    v3 = make_union 0, 1, v2
+    call @main.ts#Counter.@constructor(v0, v1, v3)
+    v4 = cast.ptr v0
+    v5 = alloc_stack struct<0> span(8:17)
+    v6 = strconst "b" span(8:29)
+    v7 = make_union 0, 0, v4 span(8:17)
+    call @main.ts#Counter.@constructor(v5, v6, v7)
+    v8 = cast.ptr v5
+    v9 = cast.struct<0> v4 span(9:13)
+    v10 = has_field v9, 1
+    branch v10, block2, block3
+block1(v11: union<0>):
+    v12 = union_tag v11
+    v13 = iconst.i32 1
+    v14 = icmp.eq v12, v13
+    branch v14, block5, block6 span(9:10)
+block2:
+    v15 = load_field v9, 1 span(9:13)
+    jump block1(v15)
+block3:
+    v16 = undefined
+    v17 = make_union 0, 1, v16
+    jump block1(v17)
+block4(v18: str):
+    v19 = strconst " " span(9:10)
+    v20 = iconst.i8 1
+    v21 = call_runtime rt_string_concat(v18, v19, v20)
+    v22 = cast.struct<0> v8 span(9:43)
+    v23 = has_field v22, 1
+    branch v23, block10, block11
+block5:
+    v24 = strconst "true" span(9:10)
+    jump block4(v24)
+block6:
+    v25 = strconst "false"
+    jump block4(v25)
+block7(v26: union<1>):
+    v27 = union_tag v26
+    switch v27, block14 [0: block13]
+block8:
+    v28 = undefined span(9:43)
+    v29 = make_union 1, 1, v28
+    jump block7(v29)
+block9(v30: union<0>):
+    v31 = union_tag v30
+    v32 = iconst.i32 1
+    v33 = icmp.eq v31, v32
+    branch v33, block8, block12
+block10:
+    v34 = load_field v22, 1
+    jump block9(v34)
+block11:
+    v35 = undefined
+    v36 = make_union 0, 1, v35
+    jump block9(v36)
+block12:
+    v37 = union_payload v30, 0
+    v38 = cast.struct<0> v37
+    v39 = load_field v38, 0
+    v40 = make_union 1, 0, v39
+    jump block7(v40)
+block13:
+    v41 = union_payload v26, 0 span(9:10)
+    jump block15(v41)
+block14:
+    v42 = strconst "undefined"
+    jump block15(v42)
+block15(v43: str):
+    v44 = iconst.i8 1
+    v45 = call_runtime rt_string_concat(v21, v43, v44)
+    return v45 span(9:3)
+}
+
+fn @main.ts#Counter.@constructor(v0: struct<0>, v1: str, v2: union<0>) -> void span(main.ts:2:1) {
+    local name v1
+    local parent v2
+    local this v0
+block0:
+    store_field.barrier v0, 0, v1
+    store_field.barrier v0, 1, v2
+    return
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

@@ -80,13 +80,17 @@ fn a_list_without_a_rule_is_named() {
             "const i: Iterable<number> = a; Object.keys(i);",
             "the properties of an `Iterable` that may be a list",
         ),
-        ("p: [number, number]", "const a: number[] = p;", "a tuple as an array"),
+        ("p: [number, number]", "const a: number[] = p;", "a tuple as an array that can be written"),
         (
             "",
             "let a: number[] | string[]; let b: number[] | string[]; a = b = [];",
             "a conversion from array<undefined> to union<0>",
         ),
-        ("p: [number, number], c: boolean", "const a: number[] = c ? p : [];", "a tuple as an array"),
+        (
+            "p: [number, number], c: boolean",
+            "const a: number[] = c ? p : [];",
+            "an array of `undefined` as another array",
+        ),
     ];
     assert_reasons(&cases);
 }
@@ -151,4 +155,75 @@ export function good(base: Base): number { return base.first(); }
     let reasons: Vec<String> = lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
     assert!(!reasons.is_empty());
     assert!(reasons.iter().all(|what| what == "a tuple with optional or rest elements"), "{reasons:?}");
+}
+
+/// What has no rule in the program `text`.
+fn reasons_of(text: &str) -> Vec<String> {
+    lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect()
+}
+
+/// Checks what has no rule when each of `programs` follows a function that takes a tuple as a `readonly` array.
+fn assert_reasons_after_a_copy(programs: &[(&str, Option<&str>)]) {
+    let read = concat!(
+        "function joined(list: readonly (string | number)[]): string { return list.join(); }\n",
+        "export function f(p: [string, number]): string { return joined(p); }\n",
+    );
+    let found = programs.iter().map(|(more, expected)| {
+        let mut found = reasons_of(&format!("{read}{more}\n"));
+        found.dedup();
+        (more, expected, found)
+    });
+    let wrong: Vec<_> = found.filter(|(_, expected, found)| found != &Vec::from_iter(**expected)).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_tuple_is_no_array_when_one_like_it_is_written() {
+    let reason = "a tuple as an array, since line 3 of main.ts writes into a tuple of this type";
+    let cases = [
+        ("", false),
+        ("export function good(p: [number, string]) { p[0] = 1; }", false),
+        ("export function good(p: [string, number, number]) { p[0] = \"a\"; }", false),
+        ("export function good(p: number[]) { p[0] = 1; }", false),
+        (
+            concat!(
+                "function add(...to: (string | number)[]): void { to.push(1); }\n",
+                "export function good(p: [string, number]) { add(...p); }",
+            ),
+            false,
+        ),
+        ("export function good(p: [string, number]) { p[1] = 1; }", true),
+        ("export function good(p: [string, number]) { p[1]++; }", true),
+        ("export function good(p: [unknown, unknown]) { p[1] = 1; }", true),
+        ("export function good(p: [string, number]) { [p[0], p[1]] = [\"a\", 1]; }", true),
+        ("export function good(p: [string, number]) { for (p[1] of [1, 2]) { p; } }", true),
+        ("export function good(p: { q: [string, number] }) { p.q[1] = 1; }", true),
+        ("export function good(p: [string, number]) { p.reverse(); }", true),
+        ("export function good(p: [string, number]) { p.sort(); }", true),
+        ("export function good(p: [string, number]) { p.fill(\"a\", 0, 1); }", true),
+        ("export function good(p: [string, number]) { p.copyWithin(0, 1); }", true),
+    ];
+    assert_reasons_after_a_copy(&cases.map(|(more, is_told)| (more, is_told.then_some(reason))));
+}
+
+#[test]
+fn a_tuple_is_no_array_that_can_be_written() {
+    let cases = [
+        "export function good(p: [string, number]) { const q: (string | number)[] = p; return q; }",
+        concat!(
+            "function add(to: string): void; function add(to: (string | number)[]): void;\n",
+            "function add(to: string | (string | number)[]): void { if (typeof to !== \"string\") { to.push(1); } }\n",
+            "export function good(p: [string, number]) { add(p); }",
+        ),
+        concat!(
+            "function add<T>(to: T[], value: T): void { to.push(value); }\n",
+            "export function good(p: [string, number]) { add<string | number>(p, 1); }",
+        ),
+        concat!(
+            "function add<T extends (string | number)[]>(to: T): void { const list: (string | number)[] = to; list.push(1); }\n",
+            "export function good(p: [string, number]) { add(p); }",
+        ),
+        "export function good(p: { q: [string, number] }) { const s: { q: (string | number)[] } = p; return s.q.length; }",
+    ];
+    assert_reasons_after_a_copy(&cases.map(|more| (more, Some("a tuple as an array that can be written"))));
 }

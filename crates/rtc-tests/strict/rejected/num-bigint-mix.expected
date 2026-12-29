@@ -1,0 +1,9 @@
+error[num::bigint-mix]: Operator '*' cannot be applied to types 'bigint' and 'number'.
+ --> src/main.ts:4:13
+  |
+4 | console.log(seconds * days);
+  |             ^^^^^^^^^^^^^^
+  |
+  = help: Write both as `bigint`, or convert one of them with `BigInt()` or `Number()`.
+
+1 error

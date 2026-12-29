@@ -197,6 +197,13 @@ fn number_fits(types: &Interner, given: TypeId, taken: TypeId) -> bool {
 }
 
 fn overlap(types: &Interner, one: TypeId, other: TypeId, depth: usize) -> bool {
+    if depth > 0
+        && let (Some(one), Some(other)) = (types.promised(one), types.promised(other))
+    {
+        // A promise without a value goes where one of any value is asked for, and the other way round.
+        let is_empty = |ty| types.members(ty).iter().any(|ty| kind(types, *ty) == NOTHING || is_never(types, *ty));
+        return is_empty(one) || is_empty(other) || overlap(types, one, other, depth - 1);
+    }
     let (Some(ones), Some(others)) = (parts(types, one), parts(types, other)) else { return true };
     ones.iter().any(|a| others.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
 }
@@ -208,6 +215,11 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
     match (types.get(one), types.get(other)) {
         _ if depth == 0 => true,
         (Type::Array { element: a, .. }, Type::Array { element: b, .. }) => overlap(types, *a, *b, depth - 1),
+        (Type::Tuple { elements: a, shape: one, .. }, Type::Tuple { elements: b, shape: other, .. })
+            if one.is_fixed() && other.is_fixed() =>
+        {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| overlap(types, *a, *b, depth - 1))
+        }
         (Type::Object { calls: a, .. }, Type::Object { calls: b, .. }) if !a.is_empty() && !b.is_empty() => {
             // A function whose result nobody reads may give anything.
             a.iter().any(|a| b.iter().any(|b| calls_overlap(types, (a, b), depth - 1)))
@@ -323,7 +335,7 @@ fn kind(types: &Interner, part: TypeId) -> Kinds {
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => NUMBER,
         Type::String | Type::Template { .. } | Type::StringLiteral(_) => STRING,
         Type::Boolean | Type::BooleanLiteral(_) => BOOLEAN,
-        Type::BigInt => BIGINT,
+        Type::BigInt | Type::BigIntLiteral(_) => BIGINT,
         Type::Symbol => SYMBOL,
         Type::EnumMember { value, .. } => kind(types, *value),
         Type::Object { calls, .. } if !calls.is_empty() => FUNCTION,

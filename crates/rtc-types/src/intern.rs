@@ -2,7 +2,7 @@
 //! their ids and the relation cache can key on them.
 
 use crate::tuples::TupleShape;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// An interned type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -257,6 +257,8 @@ pub enum Type {
     BooleanLiteral(bool),
     /// A number literal type, by the bits of its value.
     NumberLiteral(u64),
+    /// A `bigint` literal type: the digits of its value in decimal, with its sign and without zeros before them.
+    BigIntLiteral(String),
     /// A string literal type.
     StringLiteral(String),
     /// The texts with a value of each part between two of `texts`, one more than the parts: `` `id-${string}` ``.
@@ -391,6 +393,8 @@ pub struct Interner {
     opened: HashMap<TypeId, Option<(u32, Vec<TypeId>)>>,
     /// The generic types, by index.
     generics: Vec<GenericDef>,
+    /// The tuples that fitted an array that can be written: the types of their elements, and that of the array's.
+    written_as_lists: HashSet<(Vec<TypeId>, TypeId)>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
     /// The library's `Array`, `ReadonlyArray` and `String`, whose members the values of the language have.
@@ -460,6 +464,7 @@ impl Default for Interner {
             origins: HashMap::new(),
             opened: HashMap::new(),
             generics: Vec::new(),
+            written_as_lists: HashSet::new(),
             iterable: None,
             values: ValueTypes::default(),
             promises: Vec::new(),
@@ -546,6 +551,7 @@ impl Interner {
             .filter(|id| match self.get(*id) {
                 Type::BooleanLiteral(_) => !has(&flat, well_known::BOOLEAN),
                 Type::NumberLiteral(_) => !has(&flat, well_known::NUMBER),
+                Type::BigIntLiteral(_) => !has(&flat, well_known::BIGINT),
                 Type::StringLiteral(_) | Type::Template { .. } => !has(&flat, well_known::STRING),
                 _ => true,
             })
@@ -584,6 +590,16 @@ impl Interner {
         matches!(self.get(id), Type::StringLiteral(_)) && self.text_fits(id, template)
     }
 
+    /// Notes that a tuple of `elements` fits an array of `element` that can be written.
+    pub(crate) fn note_written_as_list(&mut self, elements: &[TypeId], element: TypeId) {
+        self.written_as_lists.insert((elements.to_vec(), element));
+    }
+
+    /// The elements of each tuple that was found to fit an array that can be written, with the element of the array.
+    pub fn written_as_lists(&self) -> impl Iterator<Item = (&[TypeId], TypeId)> {
+        self.written_as_lists.iter().map(|(elements, element)| (elements.as_slice(), *element))
+    }
+
     /// The members of `id`: its members when it is a union, itself otherwise.
     #[must_use]
     pub fn members(&self, id: TypeId) -> Vec<TypeId> {
@@ -602,6 +618,7 @@ impl Interner {
             .map(|member| match self.get(member) {
                 Type::BooleanLiteral(_) => well_known::BOOLEAN,
                 Type::NumberLiteral(_) => well_known::NUMBER,
+                Type::BigIntLiteral(_) => well_known::BIGINT,
                 Type::StringLiteral(_) => well_known::STRING,
                 _ => member,
             })
@@ -657,7 +674,7 @@ impl Interner {
     /// argument. Each type is visited once, so a recursive type is walked in linear time.
     #[must_use]
     pub fn mentions_param(&self, id: TypeId) -> bool {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
             if !seen.insert(current) {
@@ -682,7 +699,7 @@ impl Interner {
     /// Whether `id` names one of `params` anywhere, in the signatures it holds too.
     #[must_use]
     pub fn mentions_any(&self, id: TypeId, params: &[u32]) -> bool {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
             if !seen.insert(current) {
@@ -699,7 +716,7 @@ impl Interner {
     /// The type parameters a type names, in the order met, not looking inside generic instances.
     #[must_use]
     pub fn params_in(&self, id: TypeId) -> Vec<u32> {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut params = Vec::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
@@ -732,7 +749,7 @@ impl Interner {
     }
 
     fn reaches_utility(&self, id: TypeId, in_arguments: bool) -> bool {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
             if !seen.insert(current) {
@@ -895,6 +912,22 @@ impl Interner {
             Type::Object { .. } => self.opened_from(ty).map(|(generic, args)| (generic, args.to_vec())),
             _ => None,
         }
+    }
+
+    /// The name of the interface of `generics` that `ty` is of, with its type arguments.
+    pub(crate) fn interface_among<'g>(
+        &self,
+        generics: &'g HashMap<String, u32>,
+        ty: TypeId,
+    ) -> Option<(&'g str, Vec<TypeId>)> {
+        let reference = self.reference_of(ty);
+        let is_it = |generic: u32| match &reference {
+            Some((of, _)) => *of == generic,
+            // An object of an interface without type parameters keeps no reference to it.
+            None => self.generic_body(generic) == ty,
+        };
+        let (name, _) = generics.iter().find(|(_, generic)| is_it(**generic))?;
+        Some((name, reference.map(|(_, arguments)| arguments).unwrap_or_default()))
     }
 
     /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
@@ -1162,6 +1195,7 @@ impl Interner {
             }
             Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.substitute(e, map)).collect();
+                let shape = shape.with_ending(|types| self.substitute(types, map));
                 self.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Union(members) => {
@@ -1312,7 +1346,10 @@ impl Interner {
     #[must_use]
     pub fn takes_name(&self, id: TypeId) -> bool {
         let ty = self.get(id);
-        let literal = matches!(ty, Type::BooleanLiteral(_) | Type::NumberLiteral(_) | Type::StringLiteral(_));
+        let literal = matches!(
+            ty,
+            Type::BooleanLiteral(_) | Type::NumberLiteral(_) | Type::BigIntLiteral(_) | Type::StringLiteral(_)
+        );
         !literal && !matches!(ty, Type::EnumMember { .. }) && keyword_name(ty).is_none()
     }
 
@@ -1334,6 +1371,11 @@ impl Interner {
         if let (crate::indexed_types::INDEXED, [object, index]) = (name, args) {
             return format!("{}[{}]", self.display_operand(*object, depth), self.display_at(*index, depth));
         }
+        if let Some(kinds) = crate::spread_tuples::spread_kinds(name) {
+            let shown: Vec<String> =
+                kinds.iter().zip(args).map(|(kind, ty)| kind.written(&self.display_operand(*ty, depth))).collect();
+            return format!("[{}]", shown.join(", "));
+        }
         if name == "keyof" {
             let shown: Vec<String> = args.iter().map(|a| self.display_operand(*a, depth)).collect();
             return format!("keyof {}", shown.join(", "));
@@ -1350,6 +1392,7 @@ impl Interner {
         match self.get(id) {
             Type::BooleanLiteral(value) => value.to_string(),
             Type::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
+            Type::BigIntLiteral(digits) => format!("{digits}n"),
             Type::StringLiteral(text) => format!("\"{text}\""),
             Type::Template { texts, parts } => self.display_template(texts, parts),
             Type::Utility { name, .. } if crate::waiting_places::waits_at_place(name) => {
@@ -1399,8 +1442,8 @@ impl Interner {
     }
 
     /// Where a member goes when a union is written out, as the official compiler (7.0) orders it: by kind (`void`,
-    /// `string`, `number`, `bigint`, string literals, number literals, booleans, enum members, type parameters,
-    /// named object types, anonymous ones), then by value or by name, then in the order the types were made.
+    /// `string`, `number`, `bigint`, string literals, number literals, `bigint` literals, booleans, enum members,
+    /// type parameters, named object types, anonymous ones), then by value or by name, then in the order the types were made.
     fn display_key(&self, id: TypeId) -> DisplayKey {
         let named = |rank: u8, name: String| DisplayKey { rank, value: 0, name, id };
         match self.get(id) {
@@ -1414,21 +1457,22 @@ impl Interner {
             Type::StringLiteral(text) => named(5, text.clone()),
             Type::Template { .. } => named(5, self.display_at(id, 1)),
             Type::NumberLiteral(bits) => DisplayKey { rank: 6, value: ordered_bits(*bits), name: String::new(), id },
-            Type::Boolean | Type::BooleanLiteral(false) => named(7, String::new()),
-            Type::BooleanLiteral(true) => DisplayKey { rank: 7, value: 1, name: String::new(), id },
-            Type::EnumMember { .. } => named(8, self.display_at(id, 1)),
-            Type::Never => named(9, String::new()),
-            Type::Param(_) | Type::Utility { .. } | Type::Intersection(_) => named(10, self.display_at(id, 1)),
-            Type::Array { readonly, .. } => named(11, if *readonly { "ReadonlyArray" } else { "Array" }.to_owned()),
+            Type::BigIntLiteral(_) => named(7, String::new()),
+            Type::Boolean | Type::BooleanLiteral(false) => named(8, String::new()),
+            Type::BooleanLiteral(true) => DisplayKey { rank: 8, value: 1, name: String::new(), id },
+            Type::EnumMember { .. } => named(9, self.display_at(id, 1)),
+            Type::Never => named(10, String::new()),
+            Type::Param(_) | Type::Utility { .. } | Type::Intersection(_) => named(11, self.display_at(id, 1)),
+            Type::Array { readonly, .. } => named(12, if *readonly { "ReadonlyArray" } else { "Array" }.to_owned()),
             Type::Instance { .. } | Type::Class(_) | Type::Object { .. } | Type::Tuple { .. } | Type::Union(_) => {
                 match self.names.get(&id) {
-                    Some(name) => named(11, name.trim_start_matches("typeof ").to_owned()),
-                    None if matches!(self.get(id), Type::Instance { .. }) => named(11, self.display_at(id, 1)),
-                    None => named(12, String::new()),
+                    Some(name) => named(12, name.trim_start_matches("typeof ").to_owned()),
+                    None if matches!(self.get(id), Type::Instance { .. }) => named(12, self.display_at(id, 1)),
+                    None => named(13, String::new()),
                 }
             }
-            Type::NonPrimitive => named(9, "object".to_owned()),
-            Type::Undefined | Type::Null => named(13, String::new()),
+            Type::NonPrimitive => named(10, "object".to_owned()),
+            Type::Undefined | Type::Null => named(14, String::new()),
         }
     }
 
@@ -1437,7 +1481,7 @@ impl Interner {
         let shown = self.display_member(id, depth);
         let open = match self.get(id) {
             Type::Union(_) | Type::Intersection(_) => !self.names.contains_key(&id),
-            Type::Class(_) => true,
+            Type::Class(_) | Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => true,
             _ => false,
         };
         if open { format!("({shown})") } else { shown }
@@ -1501,10 +1545,14 @@ impl Interner {
 
     /// An element of a tuple: `T`, `T?` without the `undefined` that says that it may be left out, or `...T[]`.
     fn display_element(&self, elements: &[TypeId], shape: TupleShape, index: usize, depth: usize) -> String {
-        let (least, most) = shape.lengths(elements.len());
+        let least = shape.required(elements.len());
         let ty = elements[index];
-        if most.is_none() && index + 1 == elements.len() {
-            return format!("...{}[]", self.display_operand(ty, depth));
+        if shape.rest && index + 1 == elements.len() {
+            let ending = self.ending(shape);
+            let (rest, after) = ending.split_first().map_or((ty, &[][..]), |(rest, after)| (*rest, after));
+            let rest = format!("...{}[]", self.display_operand(rest, depth));
+            let after = after.iter().map(|ty| self.display_at(*ty, depth));
+            return std::iter::once(rest).chain(after).collect::<Vec<_>>().join(", ");
         }
         if index < least {
             return self.display_at(ty, depth);
