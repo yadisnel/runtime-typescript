@@ -22,10 +22,20 @@ pub(crate) enum Columns {
     MySql(Rc<[mysql::wire::Column]>),
 }
 
+/// What a query takes and gives.
+#[derive(Clone, Debug)]
+pub enum Description {
+    /// Of PostgreSQL.
+    Postgres(Rc<postgres::session::Statement>),
+    /// Of MySQL: how many parameters it takes, and its columns.
+    MySql(usize, Vec<mysql::wire::Column>),
+}
+
 /// What happened. The number is that of the query.
 pub(crate) enum Happened {
     StartTls,
     Ready,
+    Described(u64, Description),
     Columns(u64, Columns),
     Row(u64, Row),
     /// How many rows it read or changed, and the identifier of the first new one.
@@ -131,6 +141,13 @@ impl Session {
         }
     }
 
+    pub(crate) fn describe(&mut self, text: &str) -> u64 {
+        match self {
+            Self::Postgres(session) => session.describe(text),
+            Self::MySql(session) => session.describe(text),
+        }
+    }
+
     pub(crate) fn script(&mut self, text: &str) -> u64 {
         match self {
             Self::Postgres(session) => session.script(text),
@@ -185,6 +202,7 @@ fn from_postgres(event: postgres::session::Event) -> Happened {
     match event {
         Event::StartTls => Happened::StartTls,
         Event::Ready => Happened::Ready,
+        Event::Described(id, statement) => Happened::Described(id, Description::Postgres(statement)),
         Event::Started(id, statement) => Happened::Columns(id, Columns::Postgres(statement)),
         Event::Row(id, row) => Happened::Row(id, row),
         Event::CopyIn(id) => Happened::CopyIn(id),
@@ -201,6 +219,7 @@ fn from_mysql(event: mysql::session::Event) -> Happened {
     match event {
         Event::StartTls => Happened::StartTls,
         Event::Ready => Happened::Ready,
+        Event::Described(id, parameters, columns) => Happened::Described(id, Description::MySql(parameters, columns)),
         Event::Started(id, columns) => Happened::Columns(id, Columns::MySql(columns)),
         Event::Row(id, row) => Happened::Row(id, row),
         Event::Done { id, rows, last_id } => Happened::Done(id, rows, last_id),

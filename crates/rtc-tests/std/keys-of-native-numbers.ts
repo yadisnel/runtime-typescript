@@ -22,8 +22,13 @@ function found<K>(all: Map<K, string>, key: K): string {
 
 export function run(): string {
   const all = names();
-  const lines = [LARGE, LARGE - 1, LARGE + 1, -1].map((key) => `${key}: ${all.get(key) ?? "nothing"}`);
-  lines.push(`${all.has(LARGE)} ${all.has(LARGE + 1)}`, found(all, LARGE), found(new Map([["a", "b"]]), "a"));
+  const asked: i64[] = [LARGE, LARGE - 1, LARGE + 1, -1];
+  const lines = asked.map((key) => `${key}: ${all.get(key) ?? "nothing"}`);
+  lines.push(
+    `${all.has(LARGE)} ${all.has(LARGE + 1)}`,
+    found(all, LARGE),
+    found(new Map([["a", "b"]]), "a"),
+  );
   lines.push(`${all.delete(LARGE)} ${all.delete(LARGE)} ${all.size}`, unsigned());
   return lines.join("\n");
 }

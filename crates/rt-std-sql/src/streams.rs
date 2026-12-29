@@ -5,7 +5,7 @@ use crate::failure::{Failure, code};
 use crate::packed;
 use crate::postgres::copy::{self, Rows};
 use crate::question::{Outcome, Question};
-use crate::server::{Server, Transport};
+use crate::server::{Server, Transport, signed};
 use crate::value::Mismatch;
 
 /// A `COPY` that sends rows to a table.
@@ -22,6 +22,14 @@ pub struct CopyOut {
     kinds: Vec<u32>,
     names: Vec<String>,
     rows: Rows,
+}
+
+impl CopyOut {
+    /// The number that [`Server::end`] takes to leave the rows that are still to come.
+    #[must_use]
+    pub fn cursor(&self) -> i64 {
+        signed(self.id)
+    }
 }
 
 impl<T: Transport> Server<T> {

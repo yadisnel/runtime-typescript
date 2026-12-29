@@ -29,6 +29,8 @@ pub(crate) struct File {
 struct Cursor {
     statement: Statement,
     columns: Vec<String>,
+    /// Whether it gave its last row. SQLite would start the query again.
+    has_ended: bool,
 }
 
 /// What a call to the database gives.
@@ -146,7 +148,7 @@ impl File {
             file.db.bind(&mut statement, &given).map_err(&fail)?;
             let columns = statement.columns().into_iter().map(|column| column.name).collect();
             file.last_cursor += 1;
-            file.cursors.insert(file.last_cursor, Cursor { statement, columns });
+            file.cursors.insert(file.last_cursor, Cursor { statement, columns, has_ended: false });
             Ok(file.last_cursor)
         })
         .await
@@ -159,10 +161,10 @@ impl File {
                 let Self { db, cursors, .. } = file;
                 let cursor = cursors.get_mut(&cursor).ok_or_else(Failure::closed)?;
                 let mut rows = Vec::new();
-                while rows.len() < BATCH
-                    && let Some(row) = db.next_row(&mut cursor.statement).map_err(of_query(""))?
-                {
-                    rows.push(row);
+                while rows.len() < BATCH && !cursor.has_ended {
+                    let row = db.next_row(&mut cursor.statement).map_err(of_query(""))?;
+                    cursor.has_ended = row.is_none();
+                    rows.extend(row);
                 }
                 Ok((cursor.columns.clone(), rows))
             })

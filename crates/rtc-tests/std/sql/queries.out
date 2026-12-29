@@ -23,12 +23,12 @@ at: 2026-12-29T10:20:30.123456Z
 date: 1970-01-01T00:00:00.005Z
 day: 2024-02-29
 time: 01:02:03
-local: 2024-02-29T23:59:59.500
+local: 2024-02-29T23:59:59.5
 tags: a ñ
 nested: [1 null] []
 prices: 0.10
 address: Mayor 1 2.5
-nothing: null
+absent: null
 no row: ERR_SQL_NO_ROWS the query gave no row
 many rows: ERR_SQL_TOO_MANY_ROWS the query gave 3 rows
 missing column: ERR_SQL_DECODE the result has no column "state"

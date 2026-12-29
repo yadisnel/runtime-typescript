@@ -33,7 +33,7 @@ pub struct Address {
     pub parameters: Vec<(String, String)>,
     /// Whether it asks for TLS.
     pub tls: Option<Tls>,
-    /// How long to wait for the connection.
+    /// How long the connection may take. Zero is as long as it takes, as in the client of PostgreSQL.
     pub connect_timeout: Option<Duration>,
 }
 
@@ -153,8 +153,7 @@ impl Address {
             "sslmode" | "ssl-mode" => self.tls = Some(tls_of(&value).ok_or_else(|| no_value(&name))?),
             "connect_timeout" => {
                 let seconds: u32 = value.parse().map_err(|_| no_value(&name))?;
-                // Zero waits as long as it takes, as in the client of PostgreSQL.
-                self.connect_timeout = (seconds != 0).then(|| Duration::from_secs(seconds.into()));
+                self.connect_timeout = Some(Duration::from_secs(seconds.into()));
             }
             _ if self.kind == Kind::Postgres => self.parameters.push((name, value)),
             _ => {

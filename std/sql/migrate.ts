@@ -61,14 +61,14 @@ async function unlock(tx: Transaction, dialect: Dialect): Promise<void> {
 async function hasTable(tx: Transaction, dialect: Dialect): Promise<boolean> {
   const question = dialect === "sqlite"
     ? tx.sql<
-        Counted,
+        Counted
       >`select count(*) as count from sqlite_master where type = 'table' and name = 'rt_migrations'`
     : dialect === "mysql"
     ? tx.sql<
-        Counted,
+        Counted
       >`select count(*) as count from information_schema.tables where table_schema = database() and table_name = 'rt_migrations'`
     : tx.sql<
-        Counted,
+        Counted
       >`select count(*) as count from information_schema.tables where table_schema = current_schema() and table_name = 'rt_migrations'`;
   const { count } = await question.one();
   return count > 0;

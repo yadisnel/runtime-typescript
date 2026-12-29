@@ -57,6 +57,10 @@ extern "C" fn sql_module() -> i64 {
     rt_std_sql::calls::MODULE.address()
 }
 
+extern "C" fn storage_module() -> i64 {
+    rt_std_storage::calls::MODULE.address()
+}
+
 extern "C" fn http_client_module() -> i64 {
     rt_std_http::client::calls::MODULE.address()
 }
@@ -76,6 +80,7 @@ fn external(name: &str) -> Option<u64> {
         ("__tls_get_addr", need_preempt as *const ()),
         ("rt_fs_module", fs_module as *const ()),
         ("rt_sql_module", sql_module as *const ()),
+        ("rt_storage_module", storage_module as *const ()),
         ("rt_http_client_module", http_client_module as *const ()),
         ("rt_mail_module", mail_module as *const ()),
         ("rt_net_module", net_module as *const ()),

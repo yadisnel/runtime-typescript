@@ -19,6 +19,7 @@ rt-std-sql = { path = "../rt-std-sql" }
 rt-std-http = { path = "../rt-std-http" }
 rt-std-mail = { path = "../rt-std-mail" }
 rt-std-net = { path = "../rt-std-net" }
+rt-std-storage = { path = "../rt-std-storage" }
 
 # The lints of the workspace, with `unsafe` allowed (constitution, technical constraints) and its comment required.
 [lints.rust]

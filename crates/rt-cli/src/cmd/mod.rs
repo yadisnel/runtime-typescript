@@ -28,6 +28,7 @@ pub mod rtx;
 pub mod run;
 mod session;
 pub mod sql;
+mod sql_server;
 pub mod test;
 pub mod tree;
 pub mod upgrade;

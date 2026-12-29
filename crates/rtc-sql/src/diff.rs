@@ -1,5 +1,8 @@
-//! The statements that take a database of SQLite from what its migrations make to what a file of the project says
-//! (`rt sql diff`, FR-015). A person reads them before anything runs them.
+//! The statements that take a database from what its migrations make to what a file of the project says (`rt sql diff`,
+//! FR-015). A person reads them before anything runs them. Those of SQLite are here.
+
+pub mod mysql;
+pub mod postgres;
 
 use std::fmt::Write as _;
 
@@ -12,10 +15,34 @@ const OF_TABLE: [&str; 5] = ["constraint", "primary", "unique", "check", "foreig
 /// What a column that `alter table` cannot add has.
 const NOT_ADDED: [&str; 5] = ["primary", "unique", "generated", "as", "references"];
 
+/// What a database has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Schema {
+    /// Of SQLite.
+    Sqlite(Vec<Definition>),
+    /// Of PostgreSQL.
+    Postgres(postgres::Schema),
+    /// Of MySQL or MariaDB.
+    MySql(Vec<Definition>),
+}
+
+impl Schema {
+    /// The statements that go from here to `to`, of a database of the same kind; none when they are the same.
+    #[must_use]
+    pub fn statements_to(&self, to: &Self) -> String {
+        match (self, to) {
+            (Self::Sqlite(from), Self::Sqlite(to)) => statements(from, to),
+            (Self::Postgres(from), Self::Postgres(to)) => postgres::statements(from, to),
+            (Self::MySql(from), Self::MySql(to)) => mysql::statements(from, to),
+            _ => String::new(),
+        }
+    }
+}
+
 /// Something that a statement made.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Definition {
-    /// `table`, `index`, `view` or `trigger`.
+    /// `table`, `index`, `view`, `trigger` or another kind that its database has.
     pub kind: String,
     /// Its name.
     pub name: String,
@@ -23,6 +50,14 @@ pub struct Definition {
     pub table: String,
     /// The statement.
     pub text: String,
+}
+
+impl Definition {
+    /// The one of a row with the kind, the table, the name and the text.
+    pub(crate) fn of_row(row: Vec<String>) -> Option<Self> {
+        let [kind, table, name, text] = <[String; 4]>::try_from(row).ok()?;
+        Some(Self { kind, name, table, text })
+    }
 }
 
 /// The parts of `create table`.
@@ -73,12 +108,13 @@ fn pieces(text: &str) -> Option<(Vec<&str>, &str)> {
     None
 }
 
-fn parts(text: &str) -> Option<Parts<'_>> {
+/// The parts of a text of `create table`, where those that are no column start with a word of `of_table`.
+fn parts<'t>(text: &'t str, of_table: &[&str]) -> Option<Parts<'t>> {
     let (pieces, end) = pieces(text)?;
     let mut parts = Parts { columns: Vec::new(), rules: Vec::new(), end };
     for piece in pieces {
         let first = *words(piece).first()?;
-        if OF_TABLE.contains(&first.to_lowercase().as_str()) {
+        if of_table.contains(&first.to_lowercase().as_str()) {
             parts.rules.push(piece);
         } else {
             parts.columns.push((name_in(first), piece));
@@ -112,7 +148,7 @@ fn added<'t>(from: &Parts<'_>, to: &Parts<'t>) -> Option<Vec<&'t str>> {
 
 /// A table with the rows of another one, in its place: SQLite changes nothing else of a table.
 fn rebuilt(from: &Definition, to: &Definition, out: &mut String) {
-    let (Some(old), Some(new)) = (parts(&from.text), parts(&to.text)) else {
+    let (Some(old), Some(new)) = (parts(&from.text, &OF_TABLE), parts(&to.text, &OF_TABLE)) else {
         let _ = writeln!(out, "-- The table {} changed, and these statements do not have it.", quoted_name(&to.name));
         return;
     };
@@ -132,6 +168,12 @@ fn rebuilt(from: &Definition, to: &Definition, out: &mut String) {
     }
     let _ = writeln!(out, "drop table {table};");
     let _ = writeln!(out, "alter table {temporary} rename to {table};");
+}
+
+/// The text of `statements`, some of which are comments.
+fn script(statements: &[String]) -> String {
+    let line = |one: &String| if one.starts_with("--") { format!("{one}\n") } else { format!("{one};\n") };
+    statements.iter().map(line).collect()
 }
 
 /// The statements that go from `from` to `to`; none when they are the same.
@@ -155,7 +197,7 @@ pub fn statements(from: &[Definition], to: &[Definition]) -> String {
         if is_same(&old.text, &one.text) {
             continue;
         }
-        let change = parts(&old.text).zip(parts(&one.text));
+        let change = parts(&old.text, &OF_TABLE).zip(parts(&one.text, &OF_TABLE));
         if let Some(new) = change.as_ref().and_then(|(old, new)| added(old, new)) {
             for column in new {
                 let _ = writeln!(tables, "alter table {} add column {column};", quoted_name(&one.name));

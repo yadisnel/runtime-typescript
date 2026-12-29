@@ -31,6 +31,8 @@ rt-mcp = { path = "../rt-mcp" }
 rt-names = { path = "../rt-names" }
 rt-pkg = { path = "../rt-pkg" }
 rt-project = { path = "../rt-project" }
+rt-std-net = { path = "../rt-std-net" }
+rt-std-sql = { path = "../rt-std-sql" }
 rt-toml = { path = "../rt-toml" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }

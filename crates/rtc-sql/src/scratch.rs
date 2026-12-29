@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use crate::diff::Schema;
 use crate::records::Record;
 
 /// Why a database refuses a text.
@@ -11,6 +12,8 @@ pub struct Refused {
     pub message: String,
     /// The byte of the text where it is.
     pub offset: Option<usize>,
+    /// Whether it is for a table or a column that there is not.
+    pub is_unknown: bool,
 }
 
 impl fmt::Display for Refused {
@@ -59,4 +62,10 @@ pub trait Scratch {
     ///
     /// [`Refused`]
     fn tables(&mut self) -> Result<Vec<Table>, Refused>;
+    /// Everything that the migrations made.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused`]
+    fn schema(&mut self) -> Result<Schema, Refused>;
 }

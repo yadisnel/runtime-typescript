@@ -11,6 +11,7 @@ const DISCARD: i64 = 3;
 const CANCEL: i64 = 4;
 const CLOSE: i64 = 5;
 const STATS: i64 = 6;
+const OPEN_SERVER: i64 = 7;
 
 fn ask(operation: i64, numbers: &[i64], texts: &[&str]) -> Result<Answer, Answer> {
     let texts = texts.iter().map(|text| (*text).to_owned()).collect();
@@ -66,5 +67,41 @@ fn a_closed_database_names_those_who_wait() {
 fn what_nobody_opened_is_closed() {
     for operation in [ACQUIRE, RELEASE, DISCARD, CANCEL, CLOSE, STATS, 99] {
         assert_eq!(code(operation, &[-1]), "ERR_SQL_CLOSED", "{operation}");
+    }
+}
+
+/// The options of a server that nobody gives: the pool, the two times and TLS.
+const NO_OPTIONS: [i64; 6] = [-1, -1, -1, -1, -1, 0];
+
+fn open_server(kind: i64, address: &str, options: [i64; 6]) -> Result<Answer, Answer> {
+    ask(OPEN_SERVER, &[&[kind][..], &options].concat(), &[address, "shop"])
+}
+
+#[test]
+fn a_server_opens_with_its_first_query() {
+    for (kind, address) in [(0, "postgres://ana@db.example.com/shop"), (1, "mysql://ana@db.example.com/shop")] {
+        let database = open_server(kind, address, NO_OPTIONS).expect("a database").numbers[0];
+        assert_eq!(numbers(STATS, &[database]), [0, 0, 0, 0]);
+        assert_eq!(numbers(ACQUIRE, &[database]), [1], "there is no connection yet");
+    }
+}
+
+#[test]
+fn the_pool_of_a_server_has_the_places_of_its_options() {
+    let options = [0, 2, 1000, 1000, 1000, 2];
+    let database = open_server(0, "postgres://ana@db.example.com", options).expect("a database").numbers[0];
+    let kinds: Vec<i64> = (0..3).map(|_| numbers(ACQUIRE, &[database])[0]).collect();
+    assert_eq!(kinds, [1, 1, 2], "two places, and the third one waits");
+}
+
+#[test]
+fn an_address_of_another_server_is_refused_without_its_password() {
+    for (kind, address, text) in [
+        (0, "mysql://ana:secret@db", "the address is not one of PostgreSQL"),
+        (1, "postgres://ana:secret@db", "the address is not one of MySQL"),
+        (1, "mysql://ana:secret@db?charset=x", "the address of a MySQL database has no parameter \"charset\""),
+    ] {
+        let failure = open_server(kind, address, NO_OPTIONS).expect_err("an error").texts;
+        assert_eq!(failure[..2], ["ERR_SQL_DATABASE", text]);
     }
 }

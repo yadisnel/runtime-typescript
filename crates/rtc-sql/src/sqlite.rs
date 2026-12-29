@@ -5,7 +5,7 @@ use std::path::Path;
 
 use rt_sqlite::{Connection, Options, Value};
 
-use crate::diff::Definition;
+use crate::diff::{Definition, Schema};
 use crate::kinds::Dialect;
 use crate::outer::Outer;
 use crate::records::{Column, Record};
@@ -21,7 +21,8 @@ pub struct Sqlite {
 }
 
 fn refused(error: rt_sqlite::Error) -> Refused {
-    Refused { message: error.message, offset: error.offset }
+    let is_unknown = ["no such column", "no such table"].iter().any(|start| error.message.starts_with(start));
+    Refused { message: error.message, offset: error.offset, is_unknown }
 }
 
 fn text(value: Option<&Value>) -> String {
@@ -126,6 +127,10 @@ impl Scratch for Sqlite {
             parameters: vec![String::new(); parameters],
             columns,
         })
+    }
+
+    fn schema(&mut self) -> Result<Schema, Refused> {
+        self.definitions().map(Schema::Sqlite)
     }
 
     fn tables(&mut self) -> Result<Vec<Table>, Refused> {

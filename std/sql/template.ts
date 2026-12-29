@@ -7,7 +7,7 @@ import { runnerOf } from "./runner.ts";
 
 /** A query on the database of the project. Every value between its texts is a parameter. */
 export function sql<Row = void>(strings: TemplateStringsArray, ...values: SqlValue[]): SqlQuery<
-  Row,
+  Row
 > {
   return new SqlQuery<Row>(SqlFragment.ofTemplate(strings, values), () => runnerOf(database()));
 }

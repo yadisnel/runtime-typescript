@@ -93,6 +93,8 @@ dependencies = [
  "rt-pkg-test",
  "rt-project",
  "rt-runtime",
+ "rt-std-net",
+ "rt-std-sql",
  "rt-toml",
  "rtc-analysis",
  "rtc-cache",
@@ -427,6 +429,7 @@ dependencies = [
  "rt-std-mail",
  "rt-std-net",
  "rt-std-sql",
+ "rt-std-storage",
 ]
 
 [[package]]
@@ -580,6 +583,7 @@ dependencies = [
  "rt-sqlite",
  "rt-std-encoding",
  "rt-std-json",
+ "rt-std-net",
  "rt-x509",
 ]
 
@@ -587,8 +591,12 @@ dependencies = [
 name = "rt-std-storage"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-crypto",
+ "rt-engine",
+ "rt-image",
  "rt-json-core",
+ "rt-runtime",
  "rt-std-encoding",
  "rt-x509",
 ]
@@ -740,6 +748,7 @@ dependencies = [
  "rt-std-mail",
  "rt-std-net",
  "rt-std-sql",
+ "rt-std-storage",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",

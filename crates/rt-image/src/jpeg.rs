@@ -1,5 +1,6 @@
 //! JPEG: its size and its pixels, as a viewer shows them.
 
+pub use rt_jpeg::BEST;
 use rt_jpeg::{Decoder, ImageInfo, PixelFormat};
 
 use crate::{CHANNELS, Error, Image, checked_area, index};
@@ -60,6 +61,26 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
     }
     let (width, height) = if turn.swaps { (height, width) } else { (width, height) };
     Image::new(width, height, turned.into_flattened()).ok_or(Error::Truncated)
+}
+
+/// A JPEG that looks like `image`, from the smallest file with a `quality` of 1 to the nearest one with [`BEST`]. The format
+/// has no alpha, so what is behind the image is white.
+///
+/// # Errors
+///
+/// When a side is longer than the format takes.
+pub fn encode(image: &Image, quality: u8) -> Result<Vec<u8>, Error> {
+    let side = |value: u32| u16::try_from(value).map_err(|_| Error::TooLarge);
+    let (width, height) = (side(image.width())?, side(image.height())?);
+    let over_white = |&[red, green, blue, alpha]: &[u8; CHANNELS]| {
+        [red, green, blue].map(|value| {
+            let (most, alpha) = (u16::from(u8::MAX), u16::from(alpha));
+            let sum = u16::from(value) * alpha + most * (most - alpha);
+            ((sum + most / 2) / most).to_le_bytes()[0]
+        })
+    };
+    let pixels: Vec<[u8; 3]> = image.pixels().as_chunks().0.iter().map(over_white).collect();
+    rt_jpeg::encode(&pixels, width, height, quality).ok_or(Error::Truncated)
 }
 
 fn opened(file: &[u8]) -> Result<(Decoder<&[u8]>, ImageInfo), Error> {

@@ -14,5 +14,6 @@ pub mod queries;
 pub mod records;
 pub mod schema;
 pub mod scratch;
+pub mod servers;
 pub mod sqlite;
 mod words;

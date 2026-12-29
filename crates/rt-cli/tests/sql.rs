@@ -46,10 +46,8 @@ fn project(body: &str) -> Project {
 
 fn records(project: &Project) -> Vec<String> {
     let entries = fs::read_dir(project.0.join(".rt/sql")).into_iter().flatten().flatten();
-    entries
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| name.ends_with(".json"))
-        .collect()
+    let records = entries.filter(|entry| entry.path().extension().is_some_and(|extension| extension == "json"));
+    records.map(|entry| entry.file_name().to_string_lossy().into_owned()).collect()
 }
 
 #[test]

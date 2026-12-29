@@ -36,6 +36,8 @@ pub(crate) enum Steps {
     Async,
     /// At once, in code that waits for their values.
     Awaited,
+    /// In promises or at once, which only the value says.
+    Either,
 }
 
 /// What a `yield*` or a `for await` goes over.
@@ -44,8 +46,8 @@ pub(crate) struct Delegation {
     /// Where the word `yield` or `for` is: nothing else is in it.
     pub at: BytePos,
     pub steps: Steps,
-    /// The type of the iterator.
-    pub iterator: TypeId,
+    /// The type of the iterator, or none for [`Steps::Either`].
+    pub iterator: Option<TypeId>,
     /// The types of its values, of its result and of what its `next` takes.
     pub arguments: Vec<TypeId>,
 }
@@ -93,16 +95,20 @@ impl Calls<'_> {
         // The types go by the place of each node, and no other one is in the word.
         let place = |from: u32, to: u32| Span { lo: BytePos(at.0 + from), hi: BytePos(at.0 + to) };
         let name = if steps == Steps::Async { "asyncIterator" } else { "iterator" };
-        let iterator = self.iterator_of(source.clone(), name, iterator, &place);
+        let gone_over = match iterator {
+            Some(iterator) => self.iterator_of(source.clone(), name, iterator, &place),
+            None => source.clone(),
+        };
         let function = match steps {
             Steps::Plain => "delegated",
             Steps::Async => "delegatedAsync",
             Steps::Awaited => "delegatedSync",
+            Steps::Either => "delegatedEither",
         };
         let members = self.members;
         let Some(found) = members.of_global.get(&(GENERATOR, function.to_owned())) else { return };
         let ty = found.ty;
-        let args = vec![ExprOrSpread { spread: None, expr: Box::new(iterator) }];
+        let args = vec![ExprOrSpread { spread: None, expr: Box::new(gone_over) }];
         let callee = Ident::from((function.into(), place(0, 1)));
         let span = place(1, 2);
         let callee = self.name_of(found, callee, (&args, arguments.clone()), (span, None));
