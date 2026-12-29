@@ -1,6 +1,9 @@
 //! The declaration order of the properties of object types (008 FR-001, 010 `contracts/layouts.md`). An object type
 //! keeps its properties sorted by name, so types that differ only in their order are one type; its fields are laid
-//! out in the order of the declaration that made the type first.
+//! out in the order of the declaration that made the type first. The same goes for a union of names, whose order is that
+//! of the properties of a mapped type over it.
+
+use std::collections::HashSet;
 
 use crate::intern::{Interner, Property, Signature, Type, TypeId};
 
@@ -13,6 +16,27 @@ impl Interner {
         let id = self.intern(Type::Object { properties, calls });
         self.orders.entry(id).or_insert(order);
         id
+    }
+
+    /// The union of `members`, given in the order the program writes them.
+    pub(crate) fn union_in_order(&mut self, members: &[TypeId]) -> TypeId {
+        let order: Vec<TypeId> = members.iter().flat_map(|member| self.members_in_order(*member)).collect();
+        let id = self.union(members);
+        let Type::Union(kept) = self.get(id) else { return id };
+        if self.name_orders.contains_key(&id) || !kept.iter().any(|member| self.literal_name(*member).is_some()) {
+            return id;
+        }
+        let mut left: HashSet<TypeId> = kept.iter().copied().collect();
+        let mut order: Vec<TypeId> = order.into_iter().filter(|member| left.remove(member)).collect();
+        order.extend(kept.iter().filter(|member| left.contains(member)));
+        self.name_orders.insert(id, order);
+        id
+    }
+
+    /// The members of a union in the order the program first writes them, when some of them are names; the type itself
+    /// when it is no union.
+    pub(crate) fn members_in_order(&self, id: TypeId) -> Vec<TypeId> {
+        self.name_orders.get(&id).cloned().unwrap_or_else(|| self.members(id))
     }
 
     /// Interns `ty`, an object type with properties of `source`, in the order of `source`.

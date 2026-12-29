@@ -63,7 +63,7 @@ impl Checker {
         let bound = self.resolve(&conditional.check_type);
         let opened = self.opened(bound);
         let members = match self.types.get(opened) {
-            Type::Union(members) => members.clone(),
+            Type::Union(_) => self.types.members_in_order(opened),
             Type::Boolean => [true, false].map(|value| self.types.intern(Type::BooleanLiteral(value))).to_vec(),
             Type::Never => return well_known::NEVER,
             _ => return self.conditional_once(conditional, of_constraint),
@@ -72,7 +72,7 @@ impl Checker {
             .into_iter()
             .map(|member| self.with_named_type(&name, member, |c| c.conditional_once(conditional, of_constraint)))
             .collect();
-        self.types.union(&results)
+        self.types.union_in_order(&results)
     }
 
     /// The name of the type parameter that a conditional type compares alone, whose members it takes apart.

@@ -199,7 +199,7 @@ impl Checker {
         if decl.is_const {
             self.const_enum_names.insert((self.file, decl.id.span));
         }
-        let ty = self.types.union(&members);
+        let ty = self.types.union_in_order(&members);
         self.types.set_name(ty, &decl.id.sym);
         ty
     }

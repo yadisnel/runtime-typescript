@@ -949,7 +949,7 @@ impl Checker {
             TsType::TsParenthesizedType(inner) => self.resolve(&inner.type_ann),
             TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsUnionType(union)) => {
                 let members: Vec<TypeId> = union.types.iter().map(|t| self.resolve(t)).collect();
-                self.types.union(&members)
+                self.types.union_in_order(&members)
             }
             TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsIntersectionType(intersection)) => {
                 let members: Vec<TypeId> = intersection.types.iter().map(|t| self.resolve(t)).collect();

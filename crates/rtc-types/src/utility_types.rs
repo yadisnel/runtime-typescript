@@ -99,9 +99,9 @@ impl Checker {
 
     /// A utility type of one argument whose result each member of a union gives apart.
     pub(crate) fn distributed_utility(&mut self, name: &str, ty: TypeId) -> TypeId {
-        let members = self.types.members(ty);
+        let members = self.types.members_in_order(ty);
         let results: Vec<TypeId> = members.into_iter().map(|member| self.utility_of_member(name, member)).collect();
-        self.types.union(&results)
+        self.types.union_in_order(&results)
     }
 
     fn utility_of_member(&mut self, name: &str, ty: TypeId) -> TypeId {
