@@ -1,5 +1,5 @@
-import { en } from "./en.ts";
-import { es } from "./es.ts";
+import { en } from "./validation_en.ts";
+import { es } from "./validation_es.ts";
 
 /** What an issue is. */
 export type IssueCode =

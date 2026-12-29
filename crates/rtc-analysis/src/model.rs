@@ -328,22 +328,14 @@ impl<'p> Model<'p> {
             return Named::Namespace(module);
         }
         let symbol = self.resolve(symbol);
-        let info = &self.program.symbols[symbol];
-        let is_class = self.class_symbols.contains_key(&symbol);
-        if !is_class
-            && self.is_global(symbol)
-            && self.function_of(symbol).is_none()
-            && self.program.declares_natives(info.file)
-        {
-            // Those modules bind nothing else but the functions the runtime has.
-            Named::Native(info.name.clone())
-        } else if let Some(function) = self.function_of(symbol) {
+        if let Some(function) = self.function_of(symbol) {
             Named::Function(function)
         } else if let Some(class) = self.class_symbols.get(&symbol) {
             Named::Class(*class)
         } else if self.owners.contains_key(&symbol) {
             Named::Binding(symbol)
         } else {
+            // Nothing declares the functions that the runtime has.
             Named::Native(self.program.symbols[symbol].name.clone())
         }
     }

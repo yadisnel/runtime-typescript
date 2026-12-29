@@ -249,7 +249,10 @@ impl<'a> ModuleCx<'a> {
     pub fn runtime_name(&self, callee: &Expr) -> Option<String> {
         let symbol = self.named(callee).filter(|symbol| self.shared.model.class_of(*symbol).is_none())?;
         let info = &self.program().symbols[symbol];
-        let is_native = info.kind == SymbolKind::ModuleBinding && self.program().declares_natives(info.file);
+        // A variable of those modules may hold a function too, and something declares it.
+        let is_native = info.kind == SymbolKind::ModuleBinding
+            && self.shared.model.owner(symbol).is_none()
+            && self.program().declares_natives(info.file);
         is_native.then(|| info.name.clone())
     }
 

@@ -1131,23 +1131,30 @@ impl Checker {
         self.types.union(&kept)
     }
 
-    /// Whether a constraint asks for literal types to be kept: a primitive or a union of them.
+    /// Whether a constraint asks for literal types to be kept, as the official compiler looks for it: something in its
+    /// unions and intersections is a primitive or a `keyof`, whose types are literals.
     pub(crate) fn keeps_literals(&self, constraint: TypeId) -> bool {
-        // `keyof T` is made of literals, as the official compiler's index types are.
-        if matches!(self.types.get(constraint), Type::Utility { name, .. } if name == crate::type_ops::KEYOF) {
-            return true;
+        match self.types.get(constraint) {
+            Type::Union(members) | Type::Intersection(members) => members.iter().any(|m| self.keeps_literals(*m)),
+            Type::Utility { name, .. } => name == crate::type_ops::KEYOF,
+            ty => matches!(
+                ty,
+                Type::String
+                    | Type::Number
+                    | Type::Boolean
+                    | Type::BigInt
+                    | Type::Symbol
+                    | Type::StringLiteral(_)
+                    | Type::Template { .. }
+                    | Type::NumberLiteral(_)
+                    | Type::BigIntLiteral(_)
+                    | Type::BooleanLiteral(_)
+                    | Type::EnumMember { .. }
+                    | Type::Undefined
+                    | Type::Void
+                    | Type::Null
+            ),
         }
-        self.types.members(constraint).iter().all(|m| {
-            matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt | Type::Symbol)
-                || matches!(
-                    self.types.get(*m),
-                    Type::StringLiteral(_)
-                        | Type::Template { .. }
-                        | Type::NumberLiteral(_)
-                        | Type::BigIntLiteral(_)
-                        | Type::BooleanLiteral(_)
-                )
-        })
     }
 }
 

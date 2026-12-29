@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use rtc_analysis::subst::parameters;
+use rtc_analysis::text_forms::{TextField, text_fields, text_forms};
 use rtc_analysis::validated::{Asked, Kind, Refinements, asked, is_primitive, reached};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::intern::{Interner, TypeId};
@@ -116,6 +117,55 @@ fn no_value_is_validated_against_some_types() {
         assert!(inside(ty).is_err(), "{ty}");
         assert!(inside(&format!("{{ held: ({ty})[] }}")).is_err(), "{ty}");
     }
+}
+
+/// The names of the properties of `ty` with `?` for one that may be missing and `[]` for a list, or the property with a
+/// type that no text gives.
+fn fields(ty: &str) -> Result<String, String> {
+    let shown = |field: TextField| {
+        let marks = [(field.is_list, "[]"), (field.is_optional, "?")];
+        let marks = marks.into_iter().filter(|(has, _)| *has).map(|(_, mark)| mark);
+        std::iter::once(field.name.as_str()).chain(marks).collect::<String>()
+    };
+    with(ty, |program, types, id| match text_fields(program, types, id) {
+        Ok(fields) => Ok(fields.into_iter().map(shown).collect::<Vec<_>>().join(" ")),
+        Err(wrong) => Err(format!("{}: {}", wrong.name, types.display(wrong.ty))),
+    })
+}
+
+#[test]
+fn a_type_of_texts_has_its_names() {
+    let written =
+        "{ id: i64; to?: string; on: boolean | undefined; tags: string[]; at?: Level[]; some: string | u8[] }";
+    assert_eq!(fields(written), Ok("id to? on? tags[] at[]? some[]".to_owned()));
+    assert_eq!(fields("{ size: number & Min<1>; state: \"a\" | 2 | Colour }"), Ok("size state".to_owned()));
+}
+
+#[test]
+fn a_type_that_no_text_gives_is_told_with_its_property() {
+    let wrong = [
+        ("{ id: i32; at: Point }", "at: Point"),
+        ("{ note: string | null }", "note: null"),
+        ("{ any?: unknown }", "any: unknown"),
+        ("{ none: undefined }", "none: undefined"),
+        ("{ run: () => void }", "run: () => void"),
+        ("{ pair: [string, string] }", "pair: [string, string]"),
+        ("{ rows: string[][] }", "rows: string[]"),
+        ("{ holes: (string | undefined)[] }", "holes: string | undefined"),
+        ("{ lists: string[] | u8[] }", "lists: u8[]"),
+        ("string[]", ": string[]"),
+        ("bigint", ": bigint"),
+    ];
+    for (ty, expected) in wrong {
+        assert_eq!(fields(ty), Err(expected.to_owned()), "{ty}");
+    }
+}
+
+#[test]
+fn any_text_is_tried_last() {
+    let kinds = with("string | u8 | true", |program, types, id| text_forms(program, types, id).expect("texts").scalars);
+    let kinds: Vec<Kind> = kinds.into_iter().map(|one| one.kind).collect();
+    assert!(matches!(&kinds[..], [_, _, Kind::Text]), "{kinds:?}");
 }
 
 #[test]

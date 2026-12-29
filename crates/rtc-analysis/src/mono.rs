@@ -8,7 +8,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Interner, Signature, TypeId, well_known};
 use rtc_types::lang_kinds::KindCall;
 
-use crate::called::{chosen, function_arguments, method_arguments};
+use crate::called::{chosen, function_arguments, is_of_another, method_arguments};
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
@@ -532,18 +532,21 @@ impl Maker<'_, '_> {
         for (class, env) in self.mono.classes.clone() {
             let Some(info) = &model.classes[class] else { continue };
             for method in &info.methods {
-                self.method(method, if method.is_static { outer(model, Some(info.parent), &env) } else { env.clone() });
+                let of = (!method.is_static).then_some(class);
+                let env = if method.is_static { outer(model, Some(info.parent), &env) } else { env.clone() };
+                self.method(method, of, env);
             }
         }
         for class in &self.reach.classes {
             let Some(info) = &model.classes[*class] else { continue };
             if scope(model, info.parent).is_empty() {
-                info.methods.iter().filter(|m| m.is_static).for_each(|m| self.method(m, Vec::new()));
+                info.methods.iter().filter(|m| m.is_static).for_each(|m| self.method(m, None, Vec::new()));
             }
         }
     }
 
-    fn method(&mut self, method: &crate::model::MethodInfo, env: Env) {
+    /// The instantiations of `method`, one of the objects of the class `of` unless it is static.
+    fn method(&mut self, method: &crate::model::MethodInfo, of: Option<ClassId>, env: Env) {
         let Some(function) = method.function.filter(|f| self.reach.functions.contains(f)) else { return };
         let own = &self.model.functions[function].type_params;
         if own.is_empty() {
@@ -556,6 +559,10 @@ impl Maker<'_, '_> {
         let given: Vec<Vec<TypeId>> =
             given.into_iter().map(|call| method_arguments(model, types, (function, &env), call)).collect();
         for arguments in given {
+            let types = &mut self.mono.types;
+            if of.is_some_and(|class| is_of_another(model, types, (class, &method.name, &env), &arguments)) {
+                continue;
+            }
             let own = own.iter().cloned().zip(arguments);
             self.instance(function, env.iter().cloned().chain(own).collect());
         }

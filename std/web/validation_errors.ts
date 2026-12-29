@@ -3,7 +3,7 @@ import {
   type IssueCode,
   messageOf,
   type ValidationParams,
-} from "./messages/table.ts";
+} from "./validation_messages.ts";
 
 /** A problem of a value. */
 export interface ValidationIssue {

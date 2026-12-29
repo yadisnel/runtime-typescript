@@ -248,7 +248,8 @@ fn core_function(name: &str) -> Native {
         }
         // The buffer has the bytes from then on.
         "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
-        "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
+        "fromTexts" | "fromValues" | "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
+        "fieldKeys" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
         _ if name == "listOf" || name == "matchList" || name == RECORD_OF || lists_values(name) => {
             Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
         }
