@@ -1016,6 +1016,17 @@ impl Interner {
         !own.is_empty() && own.iter().map(|p| &p.name).eq(other.iter().map(|p| &p.name))
     }
 
+    /// Whether the reference `source` opens into an object with each of the members of the reference `wanted`.
+    pub(crate) fn has_each_member_of(&mut self, source: TypeId, wanted: TypeId) -> bool {
+        let (source, wanted) = (self.expand(source), self.expand(wanted));
+        let (Type::Object { properties: own, .. }, Type::Object { properties: wanted, .. }) =
+            (self.get(source), self.get(wanted))
+        else {
+            return false;
+        };
+        !wanted.is_empty() && wanted.iter().all(|wanted| own.iter().any(|p| p.name == wanted.name))
+    }
+
     /// Records the types of the library that declare the members of arrays and strings.
     pub(crate) fn set_value_types(&mut self, values: ValueTypes) {
         self.values = values;
