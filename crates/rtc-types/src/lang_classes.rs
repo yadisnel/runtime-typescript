@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, Ident, IdentName, MemberExpr, MemberProp, NewExpr};
 use rtc_swc::common::{BytePos, Span, Spanned};
 
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Property, Signature, Type, TypeId, well_known};
 use crate::ir::{ClassIr, ModuleIr, Program, SymbolId};
 use crate::lang::INTL;
 use crate::lang_regexps::REGEXP;
@@ -214,12 +214,21 @@ impl Classes {
         let Some(method) = self.method(program, file, member) else { return };
         let Type::Object { calls, .. } = program.types.get(method) else { return };
         let [signature] = calls.as_slice() else { return };
+        let signature = signature.clone();
         let params = signature.type_params.clone();
         let given = program.type_arguments_at(file, span).map(|given| given.arguments.clone());
         let given = given.filter(|given| given.len() == params.len());
         let arguments = given.unwrap_or_else(|| {
-            let default = |param: &u32| program.types.type_default(*param).unwrap_or(well_known::UNKNOWN);
-            params.iter().map(default).collect()
+            let called = called(program, file, (member, span));
+            let taken = |param: &u32| {
+                let is_it = |ty: TypeId| matches!(program.types.get(ty), Type::Param(id) if id == param);
+                let place = signature.params.iter().position(|own| !own.rest && is_it(own.ty))?;
+                called.as_ref()?.params.get(place).filter(|given| !given.rest).map(|given| given.ty)
+            };
+            let of = |param: &u32| {
+                program.types.type_default(*param).or_else(|| taken(param)).unwrap_or(well_known::UNKNOWN)
+            };
+            params.iter().map(of).collect()
         });
         program.set_type(file, &Expr::Member(member.clone()), method);
         program.set_arguments(file, span, arguments);
@@ -245,6 +254,19 @@ impl Classes {
         let object = program.types.expand(object);
         let Type::Object { properties, .. } = program.types.get(object) else { return None };
         properties.iter().find(is_it).map(|property| property.ty)
+    }
+}
+
+/// The signature of the interface that the call at `span` of `member` goes through. Where the class has a type parameter
+/// of its own, as the `S` of `has<S>(key: S)`, the type there is what the call gives it.
+fn called(program: &mut Program, file: usize, (member, span): (&MemberExpr, Span)) -> Option<Signature> {
+    let ty = program.type_of(file, &Expr::Member(member.clone()))?;
+    let ty = program.types.without_undefined(ty);
+    let Type::Object { calls, .. } = program.types.get(ty) else { return None };
+    if let [only] = calls.as_slice() {
+        Some(only.clone())
+    } else {
+        calls.get(program.overload_at(file, span)?).cloned()
     }
 }
 
