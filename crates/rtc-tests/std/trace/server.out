@@ -1,0 +1,12 @@
+nobody gets it: true
+internal inside [0fb2d29974608226] its trace 0 
+  
+server GET /users/:id [b7ad6b7169203331] its trace 0 
+  server.port=8080 server.address=a.example url.scheme=http url.path=/users/7 http.request.method=GET http.route=/users/:id http.response.status_code=200
+server GET [] a new trace 0 
+  server.port=443 server.address=a.example url.scheme=https url.path=/none http.request.method=GET http.response.status_code=404
+server GET [] a new trace 1 broken
+  server.port=443 server.address=a.example url.scheme=https url.path=/ http.request.method=GET http.response.status_code=500 error.type=TypeError
+server GET [] a new trace 0 
+  server.port=443 server.address=a.example url.scheme=https url.path=/ http.request.method=GET http.response.status_code=502 error.type=502
+outside: true
