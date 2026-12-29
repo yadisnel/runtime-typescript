@@ -1,11 +1,17 @@
 //! The project a command works on: its folder, its manifest and what the module graph needs to know of it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use rt_names::MANIFEST_FILE;
+use rt_pkg::manifest::Local;
+use rt_pkg::place::{Found, Place};
+use rt_pkg::store;
+pub use rt_pkg::trouble::Trouble as ProjectError;
+use rt_pkg::wanted::Origin;
 use rt_toml::tree::Value;
 use rtc_diag::{Report, Source};
+use rtc_resolve::boundaries::Boundaries;
 use rtc_resolve::entries::{Entries, entries};
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Dependency};
@@ -20,15 +26,6 @@ pub struct Project {
     pub folder: PathBuf,
     /// Its manifest.
     pub manifest: Manifest,
-}
-
-/// Why there is no project to work on.
-#[derive(Debug)]
-pub enum ProjectError {
-    /// There is no manifest, or it cannot be read.
-    Missing(String),
-    /// The manifest has something wrong.
-    Wrong(Report, Vec<Source>),
 }
 
 impl Project {
@@ -70,15 +67,65 @@ impl Project {
         path.canonicalize().map_err(|error| unreadable(&path, &error))
     }
 
-    /// The names of the packages the manifest declares, those for development included.
-    fn dependency_names(&self) -> impl Iterator<Item = &str> {
-        let names = self.manifest.names("dependencies").into_iter().chain(self.manifest.names("dev-dependencies"));
-        names.filter(|name| *name != "policy")
+    /// The project as the packages see it.
+    #[must_use]
+    pub fn local(&self) -> Local {
+        Local { folder: self.folder.clone(), manifest: self.manifest.packages.clone() }
     }
 
-    /// The folders of the dependencies given by their path.
-    pub fn dependency_folders(&self) -> impl Iterator<Item = PathBuf> {
-        self.dependency_names().filter_map(|name| self.path_of(name))
+    /// Where its dependencies are: the project, or its workspace.
+    ///
+    /// # Errors
+    ///
+    /// When the manifest of the workspace, or that of a member, is wrong.
+    pub fn place(&self) -> Result<Place, ProjectError> {
+        Place::around(self.local())
+    }
+
+    /// The folders whose files a check of the project reads: its own, those of the packages given by their path, and its
+    /// workspace. With a wrong manifest in one of them, those that the manifest of the project names.
+    #[must_use]
+    pub fn folders(&self) -> Vec<PathBuf> {
+        let reached = |place: &Place| {
+            let found = place.reached(&self.local(), None).ok()?.found.into_values();
+            let workspace = place.workspace.as_ref().map(|workspace| workspace.root.folder.clone());
+            Some(found.map(|found| found.folder).chain(workspace).collect::<Vec<_>>())
+        };
+        let packages = &self.manifest.packages;
+        let named = packages.needs.iter().chain(&packages.dev_needs).filter_map(|(_, wanted)| match &wanted.origin {
+            Origin::Path(path) => Some(self.folder.join(path)),
+            _ => None,
+        });
+        let more = self.place().ok().as_ref().and_then(reached).unwrap_or_else(|| named.collect());
+        let mut all: Vec<PathBuf> = [self.folder.clone()].into_iter().chain(more).collect();
+        all.sort();
+        // The files of a folder inside another are those of the other too.
+        let inside = |folder: &PathBuf| all.iter().any(|other| other != folder && folder.starts_with(other));
+        let mut kept: Vec<PathBuf> = all.iter().filter(|folder| !inside(folder)).cloned().collect();
+        kept.dedup();
+        kept
+    }
+
+    /// The folder with the lock, the cache and the files that the editors read: that of the project, or the root of its
+    /// workspace.
+    #[must_use]
+    pub fn root(&self) -> PathBuf {
+        self.place().map_or_else(|_| self.folder.clone(), |place| place.root)
+    }
+
+    /// Whether the project makes a program: it has a main module or routes. A package without them is only imported.
+    #[must_use]
+    pub fn is_program(&self) -> bool {
+        self.folder.join("src/main.ts").is_file() || self.folder.join("src/routes").is_dir()
+    }
+
+    /// The boundaries that the imports of the project and of the members of its workspace keep (059 FR-013).
+    ///
+    /// # Errors
+    ///
+    /// When the manifest of the workspace, or that of a member, is wrong.
+    pub fn boundaries(&self) -> Result<Boundaries, ProjectError> {
+        Ok(self.place()?.boundaries(&self.local()))
     }
 
     /// What the module graph needs to know of the project.
@@ -87,19 +134,23 @@ impl Project {
     ///
     /// The manifest of a dependency that is wrong or missing.
     pub fn context(&self) -> Result<Context, ProjectError> {
-        let names = |path: &str| self.manifest.names(path).into_iter().map(str::to_owned);
+        let packages = &self.manifest.packages;
+        let named: BTreeSet<&String> = packages.needs.iter().chain(&packages.dev_needs).map(|(name, _)| name).collect();
+        let reached = self.place()?.reached(&self.local(), store::user_cache().as_deref())?;
+        let hidden = reached.found.keys().chain(&reached.missing).filter(|name| !named.contains(name));
+        let hidden = hidden.cloned().collect();
         let mut dependencies = BTreeMap::new();
-        for name in self.dependency_names() {
-            if let Some(folder) = self.path_of(name) {
-                dependencies.insert(name.to_owned(), dependency(&folder)?);
-            }
+        for (name, found) in reached.found {
+            dependencies.insert(name, dependency(found)?);
         }
         Ok(Context {
             project: disk::text(&self.folder).unwrap_or_default(),
             toolchain: disk::text(&self.toolchain()).unwrap_or_default(),
             rtx: self.manifest.on("features.rtx"),
             dependencies,
-            crates: names("crates").collect(),
+            hidden,
+            missing: reached.missing,
+            crates: self.manifest.names("crates").into_iter().map(str::to_owned).collect(),
         })
     }
 
@@ -123,19 +174,6 @@ impl Project {
         found.add_exports(files, &context.project, &exports);
         found
     }
-
-    /// The folder of a dependency given by its path.
-    fn path_of(&self, name: &str) -> Option<PathBuf> {
-        let of = |table: &str| {
-            let Some(Value::Table(all)) = self.manifest.get(table) else { return None };
-            let Value::Table(source) = &all.get(name)?.value else { return None };
-            match &source.get("path")?.value {
-                Value::String(path) => Some(self.folder.join(path)),
-                _ => None,
-            }
-        };
-        of("dependencies").or_else(|| of("dev-dependencies"))
-    }
 }
 
 fn unreadable(path: &Path, error: &std::io::Error) -> ProjectError {
@@ -145,16 +183,15 @@ fn unreadable(path: &Path, error: &std::io::Error) -> ProjectError {
 /// What only the standard library exports: the names of the functions of the runtime.
 const LIBRARY_ONLY: &str = "./lang/native";
 
-/// A dependency in a folder, with the files its manifest exports.
-fn dependency(folder: &Path) -> Result<Dependency, ProjectError> {
-    let path = folder.join(MANIFEST_FILE);
+/// A package on this machine, with the files its manifest exports.
+fn dependency(found: Found) -> Result<Dependency, ProjectError> {
+    let path = found.folder.join(MANIFEST_FILE);
     let shown = path.display().to_string();
-    let text = std::fs::read_to_string(&path)
-        .map_err(|error| ProjectError::Missing(format!("cannot read `{shown}`: {error}")))?;
+    let text = std::fs::read_to_string(&path).map_err(|error| unreadable(&path, &error))?;
     let manifest = manifest::read(&text, 0)
         .map_err(|found| ProjectError::Wrong(Report::new(found), vec![Source::project(shown, text.clone())]))?;
-    let folder = folder.canonicalize().ok().as_deref().and_then(disk::text).unwrap_or_default();
-    Ok(Dependency { folder, exports: exports(&manifest) })
+    let folder = disk::text(&found.folder).unwrap_or_default();
+    Ok(Dependency { folder, exports: exports(&manifest), needs: found.needs })
 }
 
 /// The files a manifest exports, by the name other packages import them with.

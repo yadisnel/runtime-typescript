@@ -1,6 +1,7 @@
 //! The options of `tsconfig.json` that rt needs (003 `contracts/project-config.md`): an editor or the official compiler
 //! that reads other values sees another program than rt.
 
+use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 use rtc_diag::{Code, Diagnostic, Source, Span};
@@ -31,6 +32,43 @@ pub fn drift(folder: &Path, index: usize) -> Option<(Vec<Diagnostic>, Source)> {
     let text = std::fs::read_to_string(folder.join(FILE)).ok()?;
     let found = check(folder, &text).into_iter().map(|(message, at)| warning(message, index, at)).collect();
     Some((found, Source::project(FILE, text)))
+}
+
+/// The text of the `tsconfig.json` of a workspace with one member more: its folders in `include`, and the files that it
+/// exports in `paths`. Nothing when it is already there or the file has another form.
+#[must_use]
+pub fn with_member(text: &str, folder: &str, exports: &[(String, String)]) -> Option<String> {
+    let root = jsonc::parse(text).ok()?;
+    let include = &root.field("include")?.node;
+    let paths = &root.field(OPTIONS)?.node.field("paths")?.node;
+    if include.texts().iter().any(|path| path.starts_with(&format!("{folder}/"))) {
+        return None;
+    }
+    let mut folders = String::new();
+    for part in ["src", "tests"] {
+        // Writing to a string cannot fail.
+        let _ = write!(folders, ", \"{folder}/{part}\"");
+    }
+    let names: Vec<String> =
+        exports.iter().map(|(name, file)| format!("\"{name}\": [\"./{folder}/{file}\"]")).collect();
+    // The last value of each list, from the end of the file so that the first place stays right.
+    let mut places = vec![(last_of(include)?, folders)];
+    let field = paths.fields().last()?;
+    let line = text.get(..field.span.start)?;
+    let indent = &line[line.rfind('\n').map_or(0, |end| end + 1)..];
+    let separator = if indent.trim().is_empty() { format!(",\n{indent}") } else { ", ".to_owned() };
+    places.push((field.node.span.end, separator.clone() + &names.join(&separator)));
+    places.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let mut out = text.to_owned();
+    for (at, new) in places {
+        out.insert_str(at, &new);
+    }
+    jsonc::parse(&out).ok().map(|_| out)
+}
+
+/// Where the last value of a list ends.
+fn last_of(list: &Node) -> Option<usize> {
+    if let Value::List(items) = &list.value { items.last().map(|item| item.span.end) } else { None }
 }
 
 fn warning(message: String, file: usize, at: std::ops::Range<usize>) -> Diagnostic {
@@ -102,7 +140,10 @@ fn differs(folder: &Path, own: &Node, table: Option<&str>, name: &str, needed: &
             table.and_then(|table| own.field(table)).map_or(own.span.start..own.span.start + 1, |f| f.span.clone());
         return Some((format!("`{owner}` has no `{name}`, and rt compiles with `{value}`"), at));
     };
-    let same = comparable(name, &given.node, &given.folder) == comparable(name, needed, folder);
+    let (has, needs) = (comparable(name, &given.node, &given.folder), comparable(name, needed, folder));
+    // The members of a workspace add their folders and their names.
+    let has_all = || PATHS.contains(&name) && needs.lines().all(|line| has.lines().any(|given| given == line));
+    let same = has == needs || has_all();
     (!same).then(|| changed(own, table, name, &given, &value))
 }
 

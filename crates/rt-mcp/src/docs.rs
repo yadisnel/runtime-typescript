@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use rt_json_core::Value;
 use rt_lsp::message::object;
 use rt_lsp::names::Units;
-use rt_lsp::outline::{Declaration, documentation};
+use rt_lsp::outline::Declaration;
 use rt_lsp::types::declared_type;
 use rt_project::analysis::{Analysis, analyse, source_files};
 use rt_project::disk::Disk;
@@ -18,6 +18,7 @@ use rt_project::templates::RT_ENV;
 use rtc_resolve::provider::SourceProvider as _;
 use rtc_swc::ast::{ExportDecl, Module, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::Spanned as _;
+use rtc_syntax::docs::documentation;
 use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::{FileKind, parse_file};
 

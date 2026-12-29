@@ -2,7 +2,9 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+pub(crate) use rt_pkg::store::user_cache;
 
 use crate::args::Invocation;
 use crate::cmd::check::without_project;
@@ -21,7 +23,7 @@ pub fn run(invocation: &Invocation) -> Output {
         }
     } else {
         match project(invocation) {
-            Ok(project) => (project.folder.join(PROJECT_CACHE), PROJECT_CACHE.to_owned()),
+            Ok(project) => (project.root().join(PROJECT_CACHE), PROJECT_CACHE.to_owned()),
             Err(error) => return without_project(invocation, error),
         }
     };
@@ -31,13 +33,6 @@ pub fn run(invocation: &Invocation) -> Output {
         Err(error) => return Output::error(&format!("cannot remove `{shown}`: {error}"), exit::ENVIRONMENT),
     };
     if invocation.has("--quiet") { Output::default() } else { Output::note(message) }
-}
-
-/// The cache that every project of the user shares: `rt` in `XDG_CACHE_HOME`, or in `~/.cache`.
-pub(crate) fn user_cache() -> Option<PathBuf> {
-    let folder = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
-    let base = folder("XDG_CACHE_HOME").or_else(|| Some(folder("HOME")?.join(".cache")))?;
-    Some(base.join("rt"))
 }
 
 /// Removes a folder and says how many bytes its files had; nothing when it does not exist. A link is removed, and what

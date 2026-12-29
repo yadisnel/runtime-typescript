@@ -1,6 +1,6 @@
-//! `rt.lock` (040 FR-007): the exact version and the checksum of every package, read by the commands that build and
-//! written only by the resolver (059). The same lock is always the same text, so a change of the file is a change of a
-//! version.
+//! `rt.lock` (040 FR-007, 059 FR-004): the exact version and the checksum of every package, read by the commands that
+//! build and written only by the resolver. The same lock is always the same text, so a change of the file is a change
+//! of a version.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -9,15 +9,16 @@ use std::path::Path;
 use std::{fs, io};
 
 use rt_names::LOCK_FILE;
-use rt_project::project::ProjectError;
-use rt_project::schema::is_version;
 use rt_toml::tree::{self, Item, Table, Value};
 use rtc_diag::{Code, Diagnostic, Report, Source, Span};
 
+use crate::archive::CHECKSUM;
+use crate::name::is_name;
+use crate::trouble::Trouble;
+use crate::version::Version;
+
 /// The version of the format.
 const VERSION: i64 = 1;
-/// How a checksum starts, before its 64 hexadecimal digits.
-const CHECKSUM: &str = "sha256:";
 
 /// The locked packages of a project.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -60,16 +61,16 @@ impl Lock {
     /// # Errors
     ///
     /// When the file cannot be read or has something wrong.
-    pub fn read(folder: &Path) -> Result<Option<Self>, ProjectError> {
+    pub fn read(folder: &Path) -> Result<Option<Self>, Trouble> {
         let path = folder.join(LOCK_FILE);
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(ProjectError::Missing(format!("cannot read `{}`: {error}", path.display()))),
+            Err(error) => return Err(Trouble::Missing(format!("cannot read `{}`: {error}", path.display()))),
         };
         parse(&text, 0)
             .map(Some)
-            .map_err(|found| ProjectError::Wrong(Report::new(found), vec![Source::project(LOCK_FILE, text)]))
+            .map_err(|found| Trouble::Wrong(Report::new(found), vec![Source::project(LOCK_FILE, text)]))
     }
 
     /// Writes the lock of the project in a folder, whole or not at all.
@@ -118,7 +119,8 @@ fn pair(out: &mut String, key: &str, value: &str) {
 }
 
 /// A text between the quotes of TOML.
-pub(crate) fn quoted(text: &str) -> String {
+#[must_use]
+pub fn quoted(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
         match c {
@@ -202,7 +204,7 @@ impl Reader {
 
     fn package(&mut self, item: &Item) -> Option<Package> {
         let table = self.table(item, "[[package]]", &["name", "version", "source", "checksum", "dependencies"])?;
-        let name = self.text(item, table, "name", |text| !text.is_empty(), "a name");
+        let name = self.text(item, table, "name", is_name, "the name of a package");
         let version = self.text(item, table, "version", is_version, "a version, as in \"1.0.0\"");
         let form = "`registry+`, `git+` or `path+` and an address";
         let source = self.text(item, table, "source", is_source, form);
@@ -285,6 +287,10 @@ impl Reader {
             }
         }
     }
+}
+
+fn is_version(text: &str) -> bool {
+    Version::parse(text).is_some()
 }
 
 fn is_source(text: &str) -> bool {
