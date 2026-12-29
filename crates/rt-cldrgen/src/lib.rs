@@ -5,11 +5,13 @@
 pub mod builder;
 pub mod cldr;
 pub mod collation;
+pub mod layout;
 pub mod locales;
 pub mod parse;
 pub mod resbundle;
 pub mod root_elements;
 pub mod rules;
+pub mod scripts;
 pub mod source;
 pub mod ucd;
 
@@ -66,6 +68,8 @@ pub fn generate(
         ("data/bundles.bin", cldr::bundles(icu, cldr)?),
         ("src/tables.rs", ucd::tables(ucd)?.into_bytes()),
         ("src/idna_tables.rs", ucd::idna_tables(ucd, idna)?.into_bytes()),
+        ("src/layout_tables.rs", layout::layout_tables(ucd)?.into_bytes()),
+        ("src/script_tables.rs", scripts::script_tables(ucd)?.into_bytes()),
     ])
 }
 

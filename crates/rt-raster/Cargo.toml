@@ -1,0 +1,40 @@
+[package]
+name = "rt-raster"
+description = "Drawing over pixels, fonts, shaping of text and SVG: the code of `tiny-skia`, `ttf-parser`, `rustybuzz` and `resvg`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT AND BSD-3-Clause"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dependencies]
+rt-cldr = { path = "../rt-cldr" }
+rt-deflate = { path = "../rt-deflate" }
+rt-encoding-core = { path = "../rt-encoding-core" }
+rt-image = { path = "../rt-image" }
+
+[lints.rust]
+missing_docs = "warn"
+
+# The import keeps the style of its source (D-056), with the exceptions that `tiny-skia` has.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+approx_constant = "allow"
+clone_on_copy = "allow"
+collapsible_else_if = "allow"
+collapsible_if = "allow"
+comparison_chain = "allow"
+enum_variant_names = "allow"
+eq_op = "allow"
+excessive_precision = "allow"
+identity_op = "allow"
+manual_range_contains = "allow"
+needless_range_loop = "allow"
+neg_cmp_op_on_partial_ord = "allow"
+too_many_arguments = "allow"
+upper_case_acronyms = "allow"
+wrong_self_convention = "allow"

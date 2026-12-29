@@ -397,6 +397,16 @@ name = "rt-random"
 version = "0.1.0"
 
 [[package]]
+name = "rt-raster"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-deflate",
+ "rt-encoding-core",
+ "rt-image",
+]
+
+[[package]]
 name = "rt-regex"
 version = "0.1.0"
 
@@ -579,6 +589,15 @@ dependencies = [
  "rt-std-fs",
  "rt-tls",
  "rt-x509",
+]
+
+[[package]]
+name = "rt-std-og"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-image",
+ "rt-raster",
 ]
 
 [[package]]
