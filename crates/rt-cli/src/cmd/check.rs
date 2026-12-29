@@ -7,8 +7,9 @@ use std::{fs, io};
 use rt_project::analysis::{Analysis, analyse};
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
-use rt_project::project::ProjectError;
+use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::templates::{RT_ENV, RT_ENV_FILE};
+use rt_project::types::{self, TYPES};
 use rtc_diag::{Report, Severity, Source, json, sarif, terminal};
 
 use crate::args::{Color, Invocation};
@@ -26,14 +27,15 @@ fn once(invocation: &Invocation) -> Output {
         let threads = Threads::of(invocation.value("--jobs"));
         // A path is written from the folder the command runs in.
         let paths = paths(invocation);
-        let analysis = deep(|| analyse(&project, &paths, threads, &Disk))?;
-        let written = declarations(&project.folder);
+        let (analysis, types) = deep(|| (analyse(&project, &paths, threads, &Disk), types_of(&project)));
+        let (analysis, types) = (analysis?, types.map_err(|error| (TYPES, error)));
+        let written = declarations(&project.folder).map_err(|error| (RT_ENV_FILE, error)).and(types);
         Ok((project.manifest.on("build.deny_warnings"), analysis, written))
     });
     match found {
         Ok((deny, analysis, written)) => {
             let mut output = checked(invocation, deny || invocation.has("--deny-warnings"), analysis);
-            output.err.extend(written.err().map(|error| format!("warning: cannot write `{RT_ENV_FILE}`: {error}\n")));
+            output.err.extend(written.err().map(|(name, error)| format!("warning: cannot write `{name}`: {error}\n")));
             output
         }
         Err(error) => without_project(invocation, error),
@@ -48,6 +50,11 @@ pub(super) fn paths(invocation: &Invocation) -> Vec<PathBuf> {
 /// A path of the command line, with the shortest form when the command runs in the current folder.
 pub(super) fn in_folder(invocation: &Invocation, path: &str) -> PathBuf {
     invocation.value("-C").map_or(PathBuf::from(path), |folder| Path::new(folder).join(path))
+}
+
+/// Writes the declarations of the library for the editors and the official compiler. The library itself has its modules.
+fn types_of(project: &Project) -> io::Result<()> {
+    if project.is_library() { Ok(()) } else { types::write(&project.folder, &toolchain().join("std")) }
 }
 
 /// Writes again the global declarations that another version of rt left (003 `contracts/api-rt-env.md`).

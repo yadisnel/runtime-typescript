@@ -58,6 +58,19 @@ export class Deque<T> {
     return new Walk((at) => at < this.length, (at) => this.present(at));
   }
 
+  // What a `for…of` goes over the elements with (009 `contracts/cursors.md`).
+  protected first$(): i64 {
+    return this.length > 0 ? 0 : -1;
+  }
+
+  protected after$(at: i64): i64 {
+    return at + 1 < this.length ? at + 1 : -1;
+  }
+
+  protected value$(at: i64): T {
+    return this.present(at);
+  }
+
   /** The element `i`, which is one of them. */
   private present(i: i64): T {
     const inFront = lengthOf(this.front);

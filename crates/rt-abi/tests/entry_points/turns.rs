@@ -105,7 +105,7 @@ fn no_microtask_of_a_parked_request_runs_in_the_middle_of_its_code() {
         // One queued before the turn is parked, and one that another request lets run while it is.
         enqueue_function(first);
         // SAFETY: a live promise and a function that takes nothing.
-        unsafe { wait(std::ptr::null_mut(), asked, second).expect("memory") };
+        unsafe { wait(std::ptr::null_mut(), asked, second, 0).expect("memory") };
         log("before");
         yield_to(move || {
             assert!(own.is_parked() && !microtasks::is_pending());
@@ -141,7 +141,7 @@ fn a_microtask_that_yields_belongs_to_the_request_that_asked_for_it() {
     let _asked = Heap::root(asked);
     run(owner, ROOM, move || {
         // SAFETY: a live promise and a function that takes nothing.
-        unsafe { wait(std::ptr::null_mut(), asked, long).expect("memory") };
+        unsafe { wait(std::ptr::null_mut(), asked, long, 0).expect("memory") };
     });
     // The turn that settles it is of nobody, and the microtask is still of the request.
     run(Owner::request(), ROOM, move || {
@@ -162,7 +162,7 @@ fn a_rejection_waits_for_the_code_that_may_handle_it() {
         unsafe { reject(refused, error.as_ptr()).expect("in the heap") };
         yield_to(|| assert_eq!(rt_abi::rejection::check(), 0, "its request may still handle it"));
         // SAFETY: a live promise and a function that takes nothing.
-        unsafe { wait(std::ptr::null_mut(), refused, first).expect("memory") };
+        unsafe { wait(std::ptr::null_mut(), refused, first, 0).expect("memory") };
     });
     assert_eq!((logged(), rt_abi::rejection::check()), (vec!["first"], 0));
 }

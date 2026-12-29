@@ -87,9 +87,12 @@ fn function_rules(rules: &mut Rules<'_>, expr: &Expr) {
     }
 }
 
-/// Whether a module may `await` at its top level: `src/main.ts` and the tests.
+/// The start of the name of the file that `rt run` compiles.
+pub const SCRIPT: &str = "run:";
+
+/// Whether a module may `await` at its top level: `src/main.ts`, the script of `rt run` and the tests.
 fn may_wait_at_top(name: &str) -> bool {
-    name == "main.ts" || name.ends_with(".test.ts") || name.ends_with(".test.tsx")
+    name == "main.ts" || name.starts_with(SCRIPT) || name.ends_with(".test.ts") || name.ends_with(".test.tsx")
 }
 
 fn call_rules(rules: &mut Rules<'_>, call: &CallExpr) {

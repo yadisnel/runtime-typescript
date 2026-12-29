@@ -27,6 +27,7 @@ union 8 = str | undefined
 global 0 @main.ts#kept: array<ptr>
 global 1 @main.ts#last: array<array<f64>>
 global 2 @main.ts#later: union<0>
+runtime rt_array_kept(ptr) -> ptr safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
@@ -90,9 +91,12 @@ block4:
 }
 
 fn @main.ts#keepArrays(v0: array<array<f64>>) -> void span(main.ts:19:1) {
-    local lists v0
+    local lists v3
 block0:
-    store_global 1, v0 span(20:3)
+    v1 = cast.ptr v0
+    v2 = call_runtime rt_array_kept(v1)
+    v3 = cast.array<array<f64>> v2
+    store_global 1, v3 span(20:3)
     return span(19:1)
 }
 
@@ -104,7 +108,7 @@ block0:
     return v2 span(24:3)
 }
 
-fn @main.ts#each(v0: closure<(array<array<f64>>) -> void>) -> void span(main.ts:27:1) {
+fn @main.ts#each(v0: closure<(rest array<array<f64>>) -> void>) -> void span(main.ts:27:1) {
     local run v0
 block0:
     v1 = iconst.i64 2 span(28:3)
@@ -880,9 +884,12 @@ block45:
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: array<array<f64>>) -> void span(main.ts:98:8) {
-    local lists v1
+    local lists v4
 block0:
-    store_global 1, v1 span(99:5)
+    v2 = cast.ptr v1
+    v3 = call_runtime rt_array_kept(v2)
+    v4 = cast.array<array<f64>> v3
+    store_global 1, v4 span(99:5)
     return span(98:8)
 }
 

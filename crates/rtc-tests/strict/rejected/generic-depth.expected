@@ -4,5 +4,6 @@ error[strict::generic-depth]: 'wrap' instantiates itself more than 64 levels dee
 3 |   return depth === 0 ? value : wrap([value], depth - 1);
   |                                ^^^^^^^^^^^^^^^^^^^^^^^^ instantiates 'wrap' with 'T[]' inside 'wrap<T>'
   |
-  = help: keep the type the same across the recursive call
-  |   function wrap(value: unknown[], depth: number): unknown[] {
+  = help: Give the recursion a type that does not grow.
+
+1 error

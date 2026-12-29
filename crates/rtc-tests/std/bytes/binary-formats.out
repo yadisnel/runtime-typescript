@@ -1,0 +1,53 @@
+length: 58
+integers: c8fe34121234fefffed4efcdab8989abcdeffefffffffffeee9067452301efcdab8989abcdef01234567fefffffffffffffffffffffed5fa0e00
+8 bits: 200 -2
+16 bits: 4660 4660 -2 -300
+32 bits: 2309737967 2309737967 -2 -70000
+unsigned: 9920249030613615975 9920249030613615975
+signed: -2 -5000000000
+remaining: 0
+floats: 0000c03fbdcccccd182d4454fb210940fe37e43c8800759c7ff8000000000000
+f32: 1.5 true
+f64: 3.141592653589793 -1e+300 NaN
+varU64 0: 00 0
+varU64 127: 7f 127
+varU64 128: 8001 128
+varU64 300: ac02 300
+varU64 4294967295: ffffffff0f 4294967295
+varU64 9223372036854775807: ffffffffffffffff7f 9223372036854775807
+varU64 18446744073709551615: ffffffffffffffffff01 18446744073709551615
+varI64 0: 00 0
+varI64 -1: 01 -1
+varI64 1: 02 1
+varI64 -64: 7f -64
+varI64 64: 8001 64
+varI64 9223372036854775807: feffffffffffffffff01 9223372036854775807
+varI64 -9223372036854775808: ffffffffffffffffff01 -9223372036854775808
+varU64 cut: RangeError ERR_UNEXPECTED_END 1
+varU64 large: RangeError ERR_INT_RANGE 0
+varU64 long: RangeError ERR_INT_RANGE 0
+varU64 padded: 1 2
+text length: 6 0 3
+texts: 61c3b1e282acefbfbd797a03
+after finish: 0 0
+again: 07 12
+text: añ€ 6
+wrong text: �
+bytes: yz 1
+start: 0 3
+u32 past: RangeError ERR_UNEXPECTED_END 0
+u64 past: RangeError ERR_UNEXPECTED_END 0
+u8 past: RangeError ERR_UNEXPECTED_END 3
+bytes past: RangeError ERR_UNEXPECTED_END
+text past: RangeError ERR_UNEXPECTED_END
+skip past: RangeError ERR_UNEXPECTED_END
+skip below: RangeError ERR_INDEX_RANGE
+bytes below: RangeError ERR_INDEX_RANGE
+position past: RangeError ERR_INDEX_RANGE
+position below: RangeError ERR_INDEX_RANGE
+back: 234
+i8: RangeError ERR_INT_RANGE RangeError ERR_INT_RANGE
+u16: RangeError ERR_INT_RANGE nothing
+i16: RangeError ERR_INT_RANGE RangeError ERR_INT_RANGE
+written: ffff
+capacity: RangeError ERR_INDEX_RANGE

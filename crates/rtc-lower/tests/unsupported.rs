@@ -42,11 +42,6 @@ fn a_construct_without_a_rule_is_named() {
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
         ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),
         (
-            "g: ((...a: string[]) => void) | ((a: string, b: string) => void)",
-            "g(\"a\", \"b\");",
-            "a union of functions with a rest parameter",
-        ),
-        (
             "a: number[]",
             "const g = (x: number) => x; g(...a);",
             "a spread of any length where each value has its place",
@@ -59,11 +54,9 @@ fn a_construct_without_a_rule_is_named() {
             "a class without this static method as its receiver",
         ),
         ("n: number", "enum E { A = 0 / 0 } E[n];", "the names of an enum with a `NaN`"),
-        ("", "/a/;", "this kind of literal"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function as a value"),
         ("", "const o = { m<T>(t: T): T { return t; } }; o.m(1);", "a generic function as a value"),
-        ("", "function* g(): Generator<number> { yield 1; }", "a generator"),
     ];
     assert_reasons(&cases);
 }
@@ -101,7 +94,6 @@ fn a_list_without_a_rule_is_named() {
 #[test]
 fn a_class_without_a_rule_is_named() {
     let cases = [
-        ("class A { *m(): Generator<number> { yield 1; } }\nnew A().m();", "a generator"),
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
         ("new SharedArrayBuffer(8);", "the global `SharedArrayBuffer`"),
         ("class List extends Array<number> {}\nnew List().length;", "a class that extends this value"),
@@ -117,8 +109,18 @@ fn a_class_without_a_rule_is_named() {
 }
 
 #[test]
+fn a_function_that_nothing_uses_is_left_out() {
+    let text = "function helper(): number {\n  return 1;\n}\nexport function good(): number {\n  function unused(): number {\n    return helper();\n  }\n  function* steps(): Generator<number> {\n    yield helper();\n  }\n  return 2;\n}\n";
+    let lowered = lowered(text, Options::default());
+    assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
+    let functions = lowered.program.modules.iter().flat_map(|module| &module.functions);
+    let names: Vec<&str> = functions.map(|f| f.name.as_str()).filter(|name| name.starts_with("main.ts")).collect();
+    assert_eq!(names, ["main.ts#good", "main.ts#@init"]);
+}
+
+#[test]
 fn only_the_function_with_the_construct_is_left_out() {
-    let text = "export function bad(): void {\n  const inner = () => 1;\n  inner();\n  /a/;\n}\nexport function good(): number {\n  return 1;\n}\n";
+    let text = "export function bad(): void {\n  const inner = () => 1;\n  inner();\n  new SharedArrayBuffer(8);\n}\nexport function good(): number {\n  return 1;\n}\n";
     let lowered = lowered(text, Options::default());
     let module = &lowered.program.modules[0];
     let names: Vec<&str> = module.functions.iter().map(|f| f.name.as_str()).collect();

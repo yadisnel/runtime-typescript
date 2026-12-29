@@ -268,7 +268,7 @@ fn @main.ts#run() -> str span(main.ts:55:8) {
     local out v208
     local out v234
     local out v253
-    local out v298
+    local out v297
     local before v43
     local spread v80
     local plain v118
@@ -681,14 +681,13 @@ block36:
     v292 = strconst "yes" span(80:78)
     jump block38(v292) span(80:69)
 block37:
-    v293 = strconst "no" span(80:86)
-    unreachable
-block38(v294: str):
-    v295 = iconst.i8 1 span(80:10)
-    v296 = call_runtime rt_string_concat(v283, v294, v295)
-    v297 = iconst.i8 1 span(80:3)
-    v298 = call_runtime rt_string_concat(v253, v296, v297)
-    return v298 span(81:3)
+    unreachable span(80:86)
+block38(v293: str):
+    v294 = iconst.i8 1 span(80:10)
+    v295 = call_runtime rt_string_concat(v283, v293, v294)
+    v296 = iconst.i8 1 span(80:3)
+    v297 = call_runtime rt_string_concat(v253, v295, v296)
+    return v297 span(81:3)
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: f64) -> f64 span(main.ts:79:42) {

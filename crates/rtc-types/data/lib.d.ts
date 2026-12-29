@@ -67,15 +67,21 @@ interface DateConstructor {
 }
 declare var Date: DateConstructor;
 
+interface RegExpIndicesArray extends Array<[number, number] | undefined> {
+  groups?: { [key: string]: [number, number] };
+}
+interface RegExpStringIterator<T> extends IteratorObject<T, undefined, unknown> {
+  [Symbol.iterator](): RegExpStringIterator<T>;
+}
 interface RegExpMatchArray extends Array<string> {
-  indices?: any;
+  indices?: RegExpIndicesArray;
   index?: number;
   input?: string;
   0: string;
   groups?: { [key: string]: string };
 }
 interface RegExpExecArray extends Array<string> {
-  indices?: any;
+  indices?: RegExpIndicesArray;
   index: number;
   input: string;
   0: string;
@@ -98,7 +104,7 @@ interface RegExp {
   lastIndex: number;
   compile(pattern: string, flags?: string): any;
   [Symbol.match](string: string): RegExpMatchArray | null;
-  [Symbol.matchAll](str: string): IterableIterator<RegExpMatchArray>;
+  [Symbol.matchAll](str: string): RegExpStringIterator<RegExpExecArray>;
   [Symbol.replace](string: string, replaceValue: string): string;
   [Symbol.replace](string: string, replacer: (substring: string, ...args: any[]) => string): string;
   [Symbol.search](string: string): number;
@@ -284,13 +290,14 @@ interface StringIterator<T> extends IteratorObject<T, undefined, unknown> {
 interface SetIterator<T> extends IteratorObject<T, undefined, unknown> {
   [Symbol.iterator](): SetIterator<T>;
 }
+// The value is the first field, as in the steps that V8 makes: the order shows in the text of a step (JD-011).
 interface IteratorYieldResult<TYield> {
-  done?: false;
   value: TYield;
+  done?: false;
 }
 interface IteratorReturnResult<TReturn> {
-  done: true;
   value: TReturn;
+  done: true;
 }
 type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
 interface Iterator<T, TReturn = any, TNext = any> {
@@ -1290,7 +1297,7 @@ interface String {
   localeCompare(that: string, locales?: string | string[], options?: Intl$CollatorOptions): number;
   localeCompare(that: string, locales?: Intl$LocalesArgument, options?: Intl$CollatorOptions): number;
   match(regexp: string | RegExp): RegExpMatchArray | null;
-  matchAll(regexp: RegExp): IterableIterator<RegExpExecArray>;
+  matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
   normalize(form?: string): string;
   replace(searchValue: string | RegExp, replaceValue: string): string;
   replace(searchValue: string, replacer: (substring: string, offset: number, string: string) => string): string;

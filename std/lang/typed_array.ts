@@ -212,7 +212,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   entries(): Iterator<[number, T]> {
-    return this.#iterator<[number, T]>((value, place) => [place, value]);
+    return new ElementEntries<T>(this);
   }
 
   every(predicate: (value: T, index: number, array: this) => boolean): boolean {
@@ -330,7 +330,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   keys(): Iterator<number> {
-    return this.#iterator<number>((_, place) => place);
+    return new ElementKeys<T>(this);
   }
 
   /** `from` has no element when the call gives none: `undefined` is the place 0. */
@@ -483,17 +483,24 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
   }
 
   values(): Iterator<T> {
-    return this.#iterator<T>((value) => value);
+    return new ElementValues<T>(this);
   }
 
   [Symbol.iterator](): Iterator<T> {
     return this.values();
   }
 
-  /** An iterator of what `read` gives of each element. */
-  #iterator<U>(read: (value: T, place: number) => U): Iterator<U> {
-    this.checkedLength$();
-    return new ElementIterator<T, U>(this, read);
+  // What a `for…of` goes over the elements with (009 `contracts/cursors.md`).
+  protected first$(): number {
+    return this.checkedLength$() > 0 ? 0 : -1;
+  }
+
+  protected after$(at: number): number {
+    return at + 1 < this.checkedLength$() ? at + 1 : -1;
+  }
+
+  protected value$(at: number): T {
+    return this.load$(at);
   }
 
   with(place: number, value: T): this {
@@ -516,17 +523,19 @@ function emptyReduce(): TypeError {
 }
 
 /** What `keys`, `values` and `entries` give: it reads each element when it gets there. */
-class ElementIterator<T extends number | bigint, U> extends Iterator<U> {
+abstract class ElementIterator<T extends number | bigint, U> extends Iterator<U> {
   /** The next place; -1 at the end. */
   #place = 0;
   readonly #list: TypedArray<number, T>;
-  readonly #read: (value: T, place: number) => U;
 
-  constructor(list: TypedArray<number, T>, read: (value: T, place: number) => U) {
+  constructor(list: TypedArray<number, T>) {
     super();
+    list.checkedLength$();
     this.#list = list;
-    this.#read = read;
   }
+
+  /** What the iterator gives of the element `value` at `place`. */
+  protected abstract read(value: T, place: number): U;
 
   override get [Symbol.toStringTag](): string {
     return "Array Iterator";
@@ -536,10 +545,28 @@ class ElementIterator<T extends number | bigint, U> extends Iterator<U> {
     const place = this.#place;
     if (place < 0 || place >= this.#list.checkedLength$()) {
       this.#place = -1;
-      return { done: true, value: undefined };
+      return { value: undefined, done: true };
     }
     this.#place = place + 1;
-    return { done: false, value: this.#read(this.#list.load$(place), place) };
+    return { value: this.read(this.#list.load$(place), place), done: false };
+  }
+}
+
+class ElementEntries<T extends number | bigint> extends ElementIterator<T, [number, T]> {
+  protected override read(value: T, place: number): [number, T] {
+    return [place, value];
+  }
+}
+
+class ElementKeys<T extends number | bigint> extends ElementIterator<T, number> {
+  protected override read(_: T, place: number): number {
+    return place;
+  }
+}
+
+class ElementValues<T extends number | bigint> extends ElementIterator<T, T> {
+  protected override read(value: T): T {
+    return value;
   }
 }
 

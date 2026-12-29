@@ -2,5 +2,4 @@
 7 object arena
 10 object heap
 13 object heap
-18 object heap
 22 object stack

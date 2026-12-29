@@ -343,10 +343,11 @@ fn the_table_of_a_program_registers_its_types() {
         0,
     ]);
     assert_eq!([349, 350, 351, 352, 353].map(TypeInfo::is_list), [false, false, true, true, false]);
-    assert_eq!([kind::ARRAY, kind::STRING].map(TypeInfo::is_list), [true, false]);
+    assert_eq!([kind::ARRAY, kind::MATCH, kind::STRING].map(TypeInfo::is_list), [true, true, false]);
     assert_eq!([kind::FREE, 351, 352].map(TypeInfo::is_unknown_list), [false, false, true]);
     assert_eq!([350, 351, 352].map(TypeInfo::places), [&[][..], &[8, 256], &[]]);
     assert_eq!((TypeInfo::unknown_list(), TypeInfo::places(kind::ARRAY)), (Some(352), &[8, HELD_POINTER][..]));
+    assert_eq!(TypeInfo::places(kind::MATCH), TypeInfo::places(kind::ARRAY));
     let entries = [(350, 24, &[8, 17][..]), (351, 16, &[]), (352, 16, &[8])];
     for (id, size, pointer_offsets) in entries {
         assert_eq!(TypeInfo::of(id), TypeInfo { size, pointer_offsets });
@@ -368,4 +369,21 @@ fn histograms_count_by_powers_of_two() {
     assert_eq!(histogram.buckets[..4], [1, 1, 2, 1]);
     assert_eq!((histogram.buckets[39], histogram.count(), histogram.max), (2, 7, u64::MAX));
     assert_eq!(histogram.sum, u64::MAX, "it does not wrap");
+}
+
+#[test]
+fn the_bytes_taken_from_the_heap_only_grow_with_its_objects() {
+    let _core = Core::start(64 << 20, common::verified());
+    let taken = || Heap::stats().allocated_bytes;
+    let before = taken();
+    node();
+    let one = taken() - before;
+    assert!(one >= 16, "{one}");
+    Heap::collect(CollectKind::Major);
+    node();
+    assert_eq!(taken(), before + 2 * one, "a collection forgets nothing");
+    let arena = Arena::enter();
+    let _ = Arena::alloc(NODE, 16);
+    drop(arena);
+    assert_eq!(taken(), before + 2 * one, "an arena is not the heap");
 }

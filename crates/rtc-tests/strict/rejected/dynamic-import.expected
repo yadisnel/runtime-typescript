@@ -4,5 +4,6 @@ error[strict::dynamic-import]: 'import()' with a computed path cannot be resolve
 3 | const loaded: { greet: () => string } = await import(path);
   |                                               ^^^^^^^^^^^^ the path is the value of 'path'
   |
-  = help: import the module statically
-  |   import { greet } from "./greet";
+  = help: Use a static `import` at the top of the file.
+
+1 error

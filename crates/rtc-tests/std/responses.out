@@ -1,0 +1,27 @@
+200  true default false <>   false
+200  true default false <> content-type=text/plain;charset=UTF-8 Hello true
+200  true default false <> content-type=text/plain;charset=UTF-8  true
+204  true default false <>   false
+404 Not Found false default false <> content-type=text/plain;charset=UTF-8;x-a=1 Not found true
+200  true default false <> content-type=text/html <p> true
+200  true default false <> content-type=application/x-www-form-urlencoded;charset=UTF-8 a=1&b=x+y true
+299  true default false <> content-type=text/plain;charset=UTF-8 x true
+200  true default false <> content-type=application/json {"id":7,"name":"Ana \"ñ\""} true
+201  true default false <> content-type=application/json {"message":"Hello"} true
+200  true default false <> content-type=application/problem+json [1,null,"a"] true
+200  true default false <> content-type=application/json null true
+0  false error false <>   false
+302  false default false <> location=http://example.com/a  false
+308  false default false <> location=http://example.com/b  false
+{"id":7,"name":"Ana \"ñ\""}
+TypeError
+202  true default false <> content-type=application/json {"id":7,"name":"Ana \"ñ\""} true
+read once
+199: RangeError
+600: RangeError
+0: RangeError
+NaN: RangeError
+TypeError
+TypeError
+TypeError
+TypeError

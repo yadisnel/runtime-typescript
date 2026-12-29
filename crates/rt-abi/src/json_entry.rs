@@ -236,7 +236,7 @@ unsafe extern "C" fn json_element(value: *mut u8, at: i64, made: *mut u8) -> usi
 }
 
 throwing! {
-    /// Adds to `made`, an array of `unknown` of the heap, the element `at` that `value`, an array or a tuple, has now:
+    /// Adds to `made`, an array of `unknown` of the region of `value`, the element `at` that `value`, an array or a tuple, has now:
     /// `undefined` past its end.
     fn rt_json_element(value: *mut u8, at: i64, made: *mut u8) -> () = json_element;
 }

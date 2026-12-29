@@ -31,10 +31,10 @@ class Waited<T> implements Steps<T> {
   async next(): Promise<IteratorResult<T, unknown>> {
     const step = this.source.next();
     if (step.done === true) {
-      return { done: true, value: await step.value };
+      return { value: await step.value, done: true };
     }
     try {
-      return { done: false, value: await step.value };
+      return { value: await step.value, done: false };
     } catch (error) {
       try {
         this.source.return?.();

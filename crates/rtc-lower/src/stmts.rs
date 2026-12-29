@@ -48,7 +48,9 @@ impl FunctionCx<'_, '_> {
         let id = model.function_at(Node::new(self.cx.file, source.span));
         let symbol = id.and_then(|id| model.function_symbol(self.cx.file, &function.ident, id));
         let Some(symbol) = symbol else { return self.fail(function.ident.span, "this function") };
-        if !self.is_local(symbol) {
+        // What a function that nothing uses calls may have no code either.
+        let is_live = id.is_some_and(|id| self.cx.shared.analysis.live.functions.contains(&id));
+        if !is_live || !self.is_local(symbol) {
             return Ok(());
         }
         if self.cx.generic_function(symbol).is_some() {
@@ -94,7 +96,7 @@ impl FunctionCx<'_, '_> {
             Stmt::Return(stmt) => {
                 let value = match &stmt.arg {
                     Some(arg) => self.expr(arg)?,
-                    None => self.undefined(),
+                    None => return self.return_nothing(stmt.span),
                 };
                 self.return_value(value, stmt.span)
             }

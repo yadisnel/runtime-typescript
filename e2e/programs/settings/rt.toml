@@ -1,0 +1,27 @@
+[package]
+name = "settings"
+version = "0.1.0"
+
+[server]
+port = 3000
+cores = 2
+pin = false
+
+[limits]
+body = "1KiB"
+request_timeout = "500ms"
+
+[gc]
+arena_block = "32KiB"
+
+[routing]
+trailing_slash = "never"
+
+[[redirects]]
+source = "/old/:path*"
+destination = "/new/:path*"
+permanent = true
+
+[[rewrites]]
+source = "/shown/:name"
+destination = "/inside?name=:name"

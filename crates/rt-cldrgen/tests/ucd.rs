@@ -6,9 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rt_cldr::case::{self, Language};
 use rt_cldr::{Form, Granularity, breaks, is_normalized, normalize};
-use rt_cldrgen::pinned;
 use rt_cldrgen::source::{Archive, Source as _};
 use rt_cldrgen::ucd::tables;
+use rt_cldrgen::{pinned, pinned_file};
+use rt_std_web::idna::{to_ascii, to_unicode};
 use support::repo;
 
 fn ucd() -> Archive {
@@ -160,4 +161,65 @@ fn a_line_that_does_not_read_is_an_error() {
         bad.remove(name);
         assert_eq!(tables(&bad).unwrap_err(), format!("no file {name}"));
     }
+}
+
+/// A field of `IdnaTestV2.txt`, whose escapes are code points; nothing for one with a lone surrogate.
+fn unescaped(field: &str) -> Option<String> {
+    let mut units = Vec::new();
+    let mut rest = field;
+    while let Some(at) = rest.find('\\') {
+        units.extend(rest[..at].encode_utf16());
+        let (digits, after) = match rest[at + 1..].strip_prefix("x{") {
+            Some(braced) => braced.split_once('}').unwrap(),
+            None => rest[at + 2..].split_at(4),
+        };
+        match char::from_u32(u32::from_str_radix(digits, 16).unwrap()) {
+            Some(c) => units.extend(c.encode_utf16(&mut [0; 2]).iter()),
+            None => units.push(u16::from_str_radix(digits, 16).unwrap()),
+        }
+        rest = after;
+    }
+    units.extend(rest.encode_utf16());
+    String::from_utf16(&units).ok()
+}
+
+/// Whether a status has an error of the checks that a URL asks for: not those of lengths (`A4_1`, `A4_2`, and
+/// `X4_2` for an empty label), of hyphens (`V2`, `V3`) nor of the characters of STD3 (`U1`).
+fn is_wrong(status: &str) -> bool {
+    let errors = status.trim_matches(['[', ']']).split(',').map(str::trim);
+    errors
+        .filter(|e| !e.is_empty())
+        .any(|e| !matches!(e, "A4_1" | "A4_2" | "X4_2" | "V2" | "V3" | "U1"))
+}
+
+#[test]
+fn domain_names() {
+    let file = pinned_file(&repo(), "idna-test").unwrap();
+    let mut tested = 0;
+    for line in file["IdnaTestV2.txt"].lines() {
+        let data = line.split('#').next().unwrap_or_default();
+        if data.trim().is_empty() {
+            continue;
+        }
+        let fields: Vec<&str> = data.split(';').map(str::trim).collect();
+        let text =
+            |field: &str| if field == "\"\"" { Some(String::new()) } else { unescaped(field) };
+        let or = |field: usize, other: Option<String>| match fields[field] {
+            "" => other,
+            field => text(field),
+        };
+        let Some(source) = text(fields[0]) else { continue };
+        let Some(unicode) = or(1, Some(source.clone())) else { continue };
+        let is_unicode_wrong = is_wrong(fields[2]);
+        let (given, is_right) = to_unicode(&source);
+        assert_eq!(is_right, !is_unicode_wrong, "{line}");
+        if is_right {
+            assert_eq!(given, unicode, "{line}");
+        }
+        let status = if fields[4].is_empty() { fields[2] } else { fields[4] };
+        let ascii = or(3, Some(unicode)).filter(|_| !is_wrong(status));
+        assert_eq!(to_ascii(&source), ascii, "{line}");
+        tested += 1;
+    }
+    assert!(tested > 6000, "{tested} lines");
 }

@@ -11,6 +11,7 @@ use crate::binder::{BodyRuns, Checker, ResultLiterals, ReturnContext, SymbolKind
 use crate::codes;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::patterns::Binding;
+use crate::thenables::Awaiting;
 
 /// The name of a default export without one of its own.
 const DEFAULT_NAME: &str = "default";
@@ -254,6 +255,20 @@ impl Checker {
         }
     }
 
+    /// Whether messages write `ty` by the name that `item`, its declaration, gives it.
+    fn names_type(&self, item: &Hoisted<'_>, ty: TypeId) -> bool {
+        // The union a template literal type makes keeps no alias name: messages write its members.
+        let template = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
+            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsLitType(l) if matches!(l.lit, rtc_swc::ast::TsLit::Tpl(_))));
+        // Another name for a type that has one, `type B = A`, changes no message either.
+        let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
+            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
+        // A function type of the program is the same type as one of the library, `VoidFunction`, and has no such name.
+        let bare = crate::library::is_library_file(self.file)
+            && matches!(self.types.get(ty), Type::Object { properties, .. } if properties.is_empty());
+        !template && !renamed && !bare && self.types.takes_name(ty)
+    }
+
     /// Declares the type an alias or an interface names, and gives it.
     fn hoist_type(&mut self, item: &Hoisted<'_>) -> Option<TypeId> {
         let class = match item {
@@ -299,13 +314,7 @@ impl Checker {
         {
             self.declare_deferred(name, alias.type_params.as_deref().cloned(), (*alias.type_ann).clone());
         }
-        // The union a template literal type makes keeps no alias name: messages write its members.
-        let template = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
-            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsLitType(l) if matches!(l.lit, rtc_swc::ast::TsLit::Tpl(_))));
-        // Another name for a type that has one, `type B = A`, changes no message either.
-        let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
-            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
-        if !template && !renamed && self.types.takes_name(ty) {
+        if self.names_type(item, ty) {
             let shown = self.shown_name(name);
             self.types.set_name(ty, shown);
         }
@@ -935,14 +944,23 @@ impl Checker {
         Some(Parameter { ty, optional: true, rest: false, ..rest.clone() })
     }
 
-    /// The type the signature `context` gives a rest parameter at `index`: its own rest parameter there, or a tuple of
-    /// the parameters left.
+    /// The type the signature `context` gives a rest parameter at `index`: its own rest parameter there or before, or a
+    /// tuple of the parameters left.
     fn rest_context(&mut self, context: &Signature, index: usize) -> TypeId {
         let left = context.params.get(index..).unwrap_or_default();
         if let [only] = left
             && only.rest
         {
             return only.ty;
+        }
+        if left.is_empty()
+            && let Some(rest) = context.params.last().filter(|param| param.rest)
+        {
+            let rest = self.types.expand(rest.ty);
+            if let Type::Array { element, .. } = *self.types.get(rest) {
+                // It takes what is left of that one.
+                return self.types.intern(Type::Array { element, readonly: false });
+            }
         }
         let whole = self.types.spread_params(context);
         self.types.tuple_of_params(whole.params.get(index..).unwrap_or_default())
@@ -1135,6 +1153,7 @@ impl Checker {
                 crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator, is_expression };
             let ty = c.check_function(&f.params, body, f.return_type.as_deref(), contextual);
             c.pop_this();
+            c.record_generator(f, ty);
             c.with_receiver(ty, this)
         })
     }
@@ -1381,7 +1400,7 @@ impl Checker {
     ) -> TypeId {
         if let Some(target) = declared {
             let target = self.return_target(kind, target);
-            self.check_returned(expr, target, expr.span(), kind);
+            self.check_given(expr, target, expr.span(), kind.is_async.then_some(Awaiting::Returned));
             return target;
         }
         self.undeclared_result(expr, kind, true)
@@ -1406,29 +1425,29 @@ impl Checker {
         if kept { ty } else { self.widen_value(expr, ty) }
     }
 
-    /// A returned value against what the function must return: in an `async` function, a promise of it fits too. Each
-    /// branch of a conditional is a returned value of its own.
-    fn check_returned(
+    /// A returned or yielded value against what the function must give: one that is awaited may be a promise of it. Each
+    /// branch of a conditional is a value of its own.
+    pub(crate) fn check_given(
         &mut self,
         arg: &rtc_swc::ast::Expr,
         target: TypeId,
         at: Span,
-        kind: crate::lib_types::FunctionKind,
+        awaiting: Option<Awaiting>,
     ) -> TypeId {
         let bare = crate::flow::unparenthesized(arg);
         if let rtc_swc::ast::Expr::Cond(cond) = bare {
-            let ty = self.each_branch(cond, |c, branch| c.check_returned(branch, target, branch.span(), kind));
+            let ty = self.each_branch(cond, |c, branch| c.check_given(branch, target, branch.span(), awaiting));
             self.ir.expression(self.file, arg, ty);
             self.ir.expression(self.file, bare, ty);
             return ty;
         }
         // A literal is no promise: what does not fit is reported inside it, as in any other function.
         let literal = matches!(bare, rtc_swc::ast::Expr::Object(_) | rtc_swc::ast::Expr::Array(_));
-        if literal || !kind.is_async {
+        let Some(awaiting) = awaiting.filter(|_| !literal) else {
             return self.check_against(arg, target, at, false);
-        }
+        };
         let ty = self.check_expr(arg, Some(target));
-        let awaited = self.awaited_at(ty, at, crate::thenables::Awaiting::Returned);
+        let awaited = self.awaited_at(ty, at, awaiting);
         if !self.assignable(awaited, target) {
             let message = self.not_assignable(awaited, target, false);
             self.report(codes::NOT_ASSIGNABLE, at, message);
@@ -1490,7 +1509,7 @@ impl Checker {
         };
         let ty = if let Some(target) = declared {
             let target = self.return_target(kind, target);
-            self.check_returned(arg, target, keyword, kind);
+            self.check_given(arg, target, keyword, kind.is_async.then_some(Awaiting::Returned));
             target
         } else {
             self.undeclared_result(arg, kind, is_only)

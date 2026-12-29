@@ -1,6 +1,8 @@
 //! An interpreter of the IR for the tests: it runs what the lowering gives, so a program is checked by its result and
 //! not only by its text.
 
+mod bytes;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
@@ -614,6 +616,8 @@ impl Frame<'_, '_> {
                 items(*array).borrow_mut()[at(*index)] = self.get(*value);
                 Data::Unit
             }
+            Op::LoadBytes { ty, big, array, at } => self.load_bytes(ty, *big, (*array, *at)),
+            Op::StoreBytes { big, array, at, value } => self.store_bytes(*big, (*array, *at), *value),
             Op::ArrayPush { array, value, .. } => {
                 items(*array).borrow_mut().push(self.get(*value));
                 Data::Unit
@@ -758,6 +762,10 @@ impl Frame<'_, '_> {
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_integer_to_string" | "rt_bigint_to_string" => Data::Text(self.int(args[0]).to_string()),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
+            "rt_string_hash" => {
+                let join = |hash: i64, byte: u8| (hash * 31 + i64::from(byte)) & i64::from(i32::MAX);
+                Data::Int(self.text(args[0]).bytes().fold(0, join))
+            }
             // The texts of these programs have one unit per code point.
             "rt_string_length" => Data::Int(int_of(self.text(args[0]).chars().count())),
             "rt_string_char_at" => {
@@ -771,6 +779,23 @@ impl Frame<'_, '_> {
             "rt_string_symbol" => {
                 Data::Text(symbol_at(&self.text(args[0]), self.int(args[1])).expect("a code point").to_string())
             }
+            "rt_tdz_fail" | "rt_property_type_fail" | "rt_cast_fail" => {
+                return Err(failure(function, self.text(args[0])));
+            }
+            "rt_index_gap_fail" => {
+                return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
+            }
+            // Nothing of these programs writes into a frozen object.
+            "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
+            "rt_null_assertion_fail" => return Err(failure(function, String::new())),
+            name if name.starts_with("rt_bigint_") => self.about_bigint(name, args),
+            other => self.about_object(other, args),
+        })
+    }
+
+    /// The functions of `bigint`, whose values have 64 bits here.
+    fn about_bigint(&self, function: &str, args: &[Value]) -> Data {
+        match function {
             "rt_bigint_from_string" => Data::Int(self.text(args[0]).parse().expect("an integer of 64 bits")),
             "rt_bigint_compare_number" => {
                 let (a, b) = (float_of(i128::from(self.int(args[0]))), self.float(args[1]));
@@ -789,17 +814,8 @@ impl Frame<'_, '_> {
                 })
             }
             "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
-            "rt_tdz_fail" | "rt_property_type_fail" | "rt_cast_fail" => {
-                return Err(failure(function, self.text(args[0])));
-            }
-            "rt_index_gap_fail" => {
-                return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
-            }
-            // Nothing of these programs writes into a frozen object.
-            "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
-            "rt_null_assertion_fail" => return Err(failure(function, String::new())),
-            other => self.about_object(other, args),
-        })
+            other => panic!("{other} is not a function of the corpus"),
+        }
     }
 
     /// The functions that ask an object what it is.
@@ -817,6 +833,8 @@ impl Frame<'_, '_> {
                 let [name, message] = ["name", "message"].map(|field| text_in(&fields[field]));
                 Data::Text(if message.is_empty() { name } else { format!("{name}: {message}") })
             }
+            // There is only one place for the objects here.
+            "rt_array_kept" => self.get(args[0]),
             "rt_list_length" => Data::Int(match self.get(args[0]) {
                 Data::Array(items) => int_of(items.borrow().len()),
                 Data::Object(object) if object.shapes.iter().any(|shape| shape.starts_with("@tuple.")) => {

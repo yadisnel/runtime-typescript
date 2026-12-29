@@ -22,19 +22,21 @@ pub(crate) struct Member<'n> {
     pub args: &'n [TypeId],
     /// The signature it is called through.
     pub called: Option<&'n Checked>,
+    /// Whether the last value it is called with is the array of a rest parameter.
+    pub rest: bool,
 }
 
 impl<'n> Member<'n> {
     pub fn method(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Method, args: &[], called: None }
+        Self { name, kind: FunctionKind::Method, args: &[], called: None, rest: false }
     }
 
     pub fn getter(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Getter, args: &[], called: None }
+        Self { name, kind: FunctionKind::Getter, args: &[], called: None, rest: false }
     }
 
     pub fn setter(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Setter, args: &[], called: None }
+        Self { name, kind: FunctionKind::Setter, args: &[], called: None, rest: false }
     }
 
     fn is(&self, method: &MethodInfo) -> bool {
@@ -186,12 +188,8 @@ impl<'a> ModuleCx<'a> {
         let env = extended(env.clone(), names, &own.unwrap_or_default());
         let ty = self.instantiated(property.ty, &env, function);
         let (signature, types, rest) = match member.kind {
-            FunctionKind::Getter => {
-                (Signature { params: Vec::new(), ret: self.value_type(ty, span)? }, Vec::new(), false)
-            }
-            FunctionKind::Setter => {
-                (Signature { params: vec![self.value_type(ty, span)?], ret: Type::Void }, vec![ty], false)
-            }
+            FunctionKind::Getter => (Signature::new(Vec::new(), self.value_type(ty, span)?), Vec::new(), false),
+            FunctionKind::Setter => (Signature::new(vec![self.value_type(ty, span)?], Type::Void), vec![ty], false),
             _ => (self.signature_of(ty, span)?, self.parameter_types(ty), self.has_rest(ty)),
         };
         let name = function.and_then(|id| self.shared.instances.name_of(id, &env));
@@ -312,7 +310,7 @@ impl<'a> ModuleCx<'a> {
 
     fn slots(&mut self, key: ClassKey, span: Span) -> Lower<Vec<Slot>> {
         let members = self.slot_members(key);
-        let member = |name, kind| Member { name, kind, args: &[], called: None };
+        let member = |name, kind| Member { name, kind, args: &[], called: None, rest: false };
         members.iter().map(|(first, name, kind)| self.slot(key, *first, member(name, *kind), span)).collect()
     }
 

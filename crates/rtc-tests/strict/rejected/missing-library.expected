@@ -5,3 +5,5 @@ error[strict::missing-library]: rt does not have 'XMLHttpRequest' of the library
   |                     ^^^^^^^^^^^^^^ use 'fetch'
   |
   = help: Use what the message names, or a module of rt.
+
+1 error

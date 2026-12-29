@@ -49,6 +49,15 @@ impl ModuleCx<'_> {
                 parts.push(target);
             }
         }
+        // Neither type takes the other, as those of `Readonly<Date>` and `Date` when a class of the core has other names
+        // for the members with several signatures: the object says of what class it is.
+        if parts.is_empty() {
+            let is_object = |ty: &TypeId| match types.get(*ty) {
+                Checked::Object { calls, .. } => calls.is_empty(),
+                other => matches!(other, Checked::Instance { .. }),
+            };
+            parts.extend(types.members(to).into_iter().filter(is_object));
+        }
         Some(parts)
     }
 
@@ -107,6 +116,60 @@ impl FunctionCx<'_, '_> {
         let source = self.ty(value);
         let members = self.cx.members(&source);
         let targets = self.cx.members(ty);
+        let wrong = self.wrong_kinds(&members, ty, takes_lists);
+        if wrong.is_empty() || self.body.is_dead() {
+            return value;
+        }
+        let shown: Vec<&str> = targets.iter().map(kind_name).collect();
+        let shown = shown.join(" | ");
+        if wrong.len() == members.len() {
+            self.is_no(&shown);
+            return self.never(ty.clone());
+        }
+        let (refused, next) = (self.body.block(), self.body.block());
+        let is_refused = self.holds(value, |member| wrong.contains(member));
+        self.body.branch(is_refused, refused, next);
+        self.body.go_to(refused);
+        match self.groups.get(&value).copied() {
+            Some(at) if self.cx.is_group_as_text(&source, ty) => self.is_no_group(at),
+            _ => self.is_no(&shown),
+        }
+        self.body.go_to(next);
+        value
+    }
+
+    /// Throws when `value`, that of the property `name`, holds a tuple that is not of its type: a tuple of a narrower
+    /// type holds its elements in another way.
+    pub fn only_its_tuples(&mut self, value: Value, name: &str) {
+        let ty = self.ty(value);
+        for member in self.cx.members(&ty) {
+            let Type::Struct(shape) = member else { continue };
+            if !self.is_tuple(shape) {
+                continue;
+            }
+            let next = self.body.block();
+            let tuple = if ty == member {
+                value
+            } else {
+                let is_member = self.holds(value, |held| *held == member);
+                let asked = self.body.block();
+                self.body.branch(is_member, asked, next);
+                self.body.go_to(asked);
+                self.payload(value, &member)
+            };
+            let object = self.cast(tuple, &Type::Ptr);
+            let is_same = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
+            let wrong = self.body.block();
+            self.body.branch(is_same, next, wrong);
+            self.body.go_to(wrong);
+            self.wrong_property(name);
+            self.body.go_to(next);
+        }
+    }
+
+    /// The types among `members` of the values of a kind that `ty` does not have.
+    fn wrong_kinds(&self, members: &[Type], ty: &Type, takes_lists: bool) -> Vec<Type> {
+        let targets = self.cx.members(ty);
         let is_refused = |member: &Type| {
             !takes_lists
                 && self.cx.is_list(member)
@@ -122,23 +185,13 @@ impl FunctionCx<'_, '_> {
             // An object type takes a list, unless the checker says that this one does not.
             is_refused(member) || (!self.cx.fits(member, ty) && (is_untold(member) || is_other || !has_kind))
         };
-        let wrong: Vec<Type> = members.iter().filter(|member| is_wrong(member)).cloned().collect();
-        if wrong.is_empty() || self.body.is_dead() {
-            return value;
-        }
-        let shown: Vec<&str> = targets.iter().map(kind_name).collect();
-        let shown = shown.join(" | ");
-        if wrong.len() == members.len() {
-            self.is_no(&shown);
-            return self.never(ty.clone());
-        }
-        let (refused, next) = (self.body.block(), self.body.block());
-        let is_refused = self.holds(value, |member| wrong.contains(member));
-        self.body.branch(is_refused, refused, next);
-        self.body.go_to(refused);
-        self.is_no(&shown);
-        self.body.go_to(next);
-        value
+        members.iter().filter(|member| is_wrong(member)).cloned().collect()
+    }
+
+    /// Whether `value` is of a kind that `ty` does not have; nothing when it never is.
+    pub fn is_unfit(&mut self, value: Value, ty: &Type) -> Option<Value> {
+        let wrong = self.wrong_kinds(&self.cx.members(&self.ty(value)), ty, true);
+        (!wrong.is_empty()).then(|| self.holds(value, |member| wrong.contains(member)))
     }
 
     /// `value` to be written in the property `name` of a value of one of the types `receivers`. An optional property

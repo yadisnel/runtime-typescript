@@ -1,0 +1,27 @@
+new: 0 0
+pushed: 200 true
+appended: c6c7c3b1efbfbd78790203
+sized: 10
+reserve none: 10
+reserve: 15 10
+cut beyond: 6
+cut: 4
+set: aBcd!
+frozen: 0 0 0
+clear: 0 true
+split: head 4 12
+head kept: head
+rest: body and a tail that needs more room
+empty: 0 0
+after: body new
+own: abab ab
+set end: RangeError ERR_INDEX_RANGE
+set below: RangeError ERR_INDEX_RANGE
+split beyond: RangeError ERR_INDEX_RANGE
+split below: RangeError ERR_INDEX_RANGE
+reserve below: RangeError ERR_INDEX_RANGE
+reserve beyond: RangeError ERR_INDEX_RANGE
+cut below: RangeError ERR_INDEX_RANGE
+capacity below: RangeError ERR_INDEX_RANGE
+capacity beyond: RangeError ERR_INDEX_RANGE
+kept: ab

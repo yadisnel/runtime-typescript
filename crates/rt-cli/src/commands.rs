@@ -226,6 +226,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::explain::run,
     },
     CommandSpec {
+        name: "run",
+        usage: "<script.ts> [-- args...]",
+        summary: "Compile a script and run it with the arguments after `--`.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::run::run,
+    },
+    CommandSpec {
         name: "clean",
         usage: "",
         summary: "Remove what rt keeps to build the project faster.",

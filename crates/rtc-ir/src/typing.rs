@@ -1,6 +1,6 @@
 //! The types of the instructions (009 FR-001, FR-003): what each one takes and what it gives.
 
-use crate::func::{Function, Module, Param, Shape};
+use crate::func::{Function, Module, Param, Shape, Suspends};
 use crate::inst::{BinaryOp, ConvertOp, Edge, Inst, IntCond, IntOp, Op, Region, UnaryOp, Value};
 use crate::types::{Signature, Type};
 
@@ -20,7 +20,7 @@ fn ensure(condition: bool, message: impl FnOnce() -> String) -> Typed<()> {
 }
 
 fn same(found: &Type, expected: &Type, what: &str) -> Typed<()> {
-    ensure(found == expected, || format!("{what} is {found}, expected {expected}"))
+    ensure(found.is_held_as(expected), || format!("{what} is {found}, expected {expected}"))
 }
 
 impl<'a> Typing<'a> {
@@ -62,7 +62,7 @@ impl<'a> Typing<'a> {
         let ty = self.op(&inst.op)?;
         if let Some(edge) = &inst.unwind {
             ensure(self.module.can_throw(inst), || "it cannot throw, but it has an unwind edge".to_owned())?;
-            self.edge(edge, Some(&Type::Ptr))?;
+            self.edge(edge, &[&Type::Ptr])?;
         }
         ensure(inst.result.is_none() || ty != Type::Void, || "it gives no value, but it defines one".to_owned())?;
         Ok(ty)
@@ -78,6 +78,10 @@ impl<'a> Typing<'a> {
             Op::Strconst(_) => Ok(Type::Str),
             Op::Bigconst(_) => Ok(Type::BigInt),
             Op::Bytesconst(_) => Ok(Type::Ptr),
+            Op::LoadConstant(id) => {
+                let first = self.module.constants.get(*id as usize).and_then(|constant| constant.objects.first());
+                first.map(|object| object.ty.clone()).ok_or_else(|| format!("there is no constant {id}"))
+            }
             Op::Null => Ok(Type::Null),
             Op::Undefined => Ok(Type::Undefined),
             Op::Int { args, .. } => {
@@ -181,6 +185,14 @@ impl<'a> Typing<'a> {
                 same(self.of(*value)?, self.element(*array)?, "the value")?;
                 Ok(Type::Void)
             }
+            Op::LoadBytes { ty, array, at, .. } => {
+                self.number_in_bytes(ty, [*array, *at])?;
+                Ok(ty.clone())
+            }
+            Op::StoreBytes { array, at, value, .. } => {
+                self.number_in_bytes(self.of(*value)?, [*array, *at])?;
+                Ok(Type::Void)
+            }
             Op::ArrayPush { array, value, .. } => {
                 same(self.of(*value)?, self.element(*array)?, "the value")?;
                 Ok(Type::Void)
@@ -205,14 +217,14 @@ impl<'a> Typing<'a> {
 
     fn alloc(&self, region: Region, ty: &Type, capacity: Option<Value>) -> Typed<Type> {
         match (ty, capacity) {
-            (Type::Struct(_), Some(held)) if region == Region::Beside => {
+            (Type::Struct(_) | Type::Array(_), Some(held)) if region == Region::Beside => {
                 self.of(held)?;
             }
-            (Type::Struct(_), None) if region == Region::Beside => {
+            (Type::Struct(_) | Type::Array(_), None) if region == Region::Beside => {
                 return Err("`alloc_beside` needs the value the object will hold".to_owned());
             }
             (Type::Struct(_), None) => {}
-            (Type::Array(_), Some(capacity)) if !matches!(region, Region::Stack | Region::Beside) => {
+            (Type::Array(_), Some(capacity)) if region != Region::Stack => {
                 same(self.of(capacity)?, &Type::I64, "the capacity")?;
             }
             (Type::Struct(_), Some(_)) => return Err("only an array has a capacity".to_owned()),
@@ -241,6 +253,15 @@ impl<'a> Typing<'a> {
             Type::Array(element) => Ok(element),
             other => Err(format!("{array} is {other}, not an array")),
         }
+    }
+
+    /// Checks an access to the bytes of a number of type `ty` in an array of bytes.
+    fn number_in_bytes(&self, ty: &Type, [array, at]: [Value; 2]) -> Typed<()> {
+        same(self.element(array)?, &Type::I8, "the element")?;
+        same(self.of(at)?, &Type::I64, "the place")?;
+        ensure(ty.is_float() || ty.int_bits().is_some_and(|bits| bits > 1), || {
+            format!("{ty} has no bytes to read or write")
+        })
     }
 
     fn global(&self, global: u32) -> Typed<&'a Type> {
@@ -308,7 +329,7 @@ impl<'a> Typing<'a> {
     }
 
     fn closure(&self, function: &str, env: Option<Value>) -> Typed<Type> {
-        let Signature { params, ret } = self.signature_of(function)?;
+        let Signature { params, ret, .. } = self.signature_of(function)?;
         let Some((first, rest)) = params.split_first() else {
             return Err(format!("@{function} has no parameter for its environment"));
         };
@@ -335,20 +356,20 @@ impl<'a> Typing<'a> {
         Ok(())
     }
 
-    /// Checks the arguments of an edge against the parameters of its block; `first` is the type of the parameter the
-    /// edge itself fills, if it fills one.
-    fn edge(&self, edge: &Edge, first: Option<&Type>) -> Typed<()> {
+    /// Checks the arguments of an edge against the parameters of its block; `first` has the types of the
+    /// parameters that the edge itself fills.
+    fn edge(&self, edge: &Edge, first: &[&Type]) -> Typed<()> {
         let block = &self.function.blocks[edge.block.0 as usize];
         let params: Vec<Type> = block.params.iter().map(|p| p.ty.clone()).collect();
-        let rest = match (first, params.split_first()) {
-            (None, _) => &params[..],
-            (Some(first), Some((param, rest))) => {
-                same(param, first, &format!("the first parameter of {}", edge.block))?;
-                rest
-            }
-            (Some(first), None) => return Err(format!("{} has no parameter for the {first} it receives", edge.block)),
-        };
-        self.args(&edge.args, rest).map_err(|e| format!("the edge to {}: {e}", edge.block))
+        for (position, received) in first.iter().enumerate() {
+            let Some(param) = params.get(position) else {
+                return Err(format!("{} has no parameter for the {received} it receives", edge.block));
+            };
+            let what =
+                if position == 0 { "the first parameter".to_owned() } else { format!("parameter {}", position + 1) };
+            same(param, received, &format!("{what} of {}", edge.block))?;
+        }
+        self.args(&edge.args, &params[first.len()..]).map_err(|e| format!("the edge to {}: {e}", edge.block))
     }
 
     fn promise(&self, op: &Op) -> Typed<Type> {
@@ -369,7 +390,7 @@ impl<'a> Typing<'a> {
             }
             Op::PromiseWait { promise, state, resume } => {
                 self.promised(*promise)?;
-                let expected = Signature { params: vec![self.of(*state)?.clone()], ret: Type::Void };
+                let expected = Signature::new(vec![self.of(*state)?.clone()], Type::Void);
                 let found = self.module.signature_of(resume).ok_or_else(|| format!("@{resume} does not exist"))?;
                 ensure(found == expected, || format!("@{resume} does not take the state alone"))?;
             }
@@ -398,32 +419,61 @@ impl<'a> Typing<'a> {
     }
 
     fn in_async(&self) -> Typed<()> {
-        ensure(self.function.suspends.is_some(), || "it is only for `async` functions".to_owned())
+        let is_async = self.function.suspends.is_some_and(|suspends| suspends.promise.is_some());
+        ensure(is_async, || "it is only for `async` functions".to_owned())
+    }
+
+    /// The signature of the function that goes on with this generator.
+    fn resumed(&self) -> Typed<&Signature> {
+        match (&self.function.ret, self.function.suspends) {
+            (Type::Closure(signature), Some(Suspends { promise: None, .. })) => Ok(signature),
+            _ => Err("it is only for generators".to_owned()),
+        }
+    }
+
+    /// The edge of a point where a generator stops, whose block gets the arguments of the next call.
+    fn goes_on(&self, then: &Edge, signature: &Signature) -> Typed<()> {
+        self.edge(then, &signature.params.iter().collect::<Vec<_>>())
+    }
+
+    /// `value`, which a call that goes on with the generator gives, or which it calls `tell` with.
+    fn yielded(&self, value: Value, tell: Option<Value>, signature: &Signature) -> Typed<()> {
+        let Some(tell) = tell else { return self.optional(Some(value), &signature.ret) };
+        let told = Signature::new(vec![self.of(value)?.clone()], Type::Void);
+        same(self.of(tell)?, &Type::Closure(Box::new(told)), "the function that gets the value")?;
+        same(&signature.ret, &Type::Void, "what the generator gives")
     }
 
     fn terminator(&self, op: &Op) -> Typed<()> {
         match op {
-            Op::Jump(edge) => self.edge(edge, None),
+            Op::Jump(edge) => self.edge(edge, &[]),
             Op::Branch { cond, then, otherwise } => {
                 same(self.of(*cond)?, &Type::I1, "the condition")?;
-                self.edge(then, None)?;
-                self.edge(otherwise, None)
+                self.edge(then, &[])?;
+                self.edge(otherwise, &[])
             }
             Op::Switch { value, default, cases } => {
                 let ty = self.of(*value)?;
                 ensure(ty.int_bits().is_some(), || format!("{ty} is not an integer type"))?;
-                self.edge(default, None)?;
-                cases.iter().try_for_each(|(case, edge)| constant(ty, *case).and_then(|_| self.edge(edge, None)))
+                self.edge(default, &[])?;
+                cases.iter().try_for_each(|(case, edge)| constant(ty, *case).and_then(|_| self.edge(edge, &[])))
             }
             Op::Return(value) => match &self.function.ret {
                 Type::Promise(inner) if self.function.suspends.is_some() => self.optional(*value, inner),
+                Type::Closure(resumed) if self.function.suspends.is_some() => self.optional(*value, &resumed.ret),
                 ret => self.optional(*value, ret),
             },
             Op::Throw(error) => self.error(*error),
+            Op::Begin { then } => self.goes_on(then, self.resumed()?),
+            Op::Yield { value, tell, then } => {
+                let signature = self.resumed()?;
+                self.yielded(*value, *tell, signature)?;
+                self.goes_on(then, signature)
+            }
             Op::Suspend { promise, then } => {
-                self.in_async()?;
-                let value = self.promised(*promise)?;
-                self.edge(then, Some(value).filter(|v| **v != Type::Void))
+                ensure(self.function.suspends.is_some(), || "it is only for `async` functions".to_owned())?;
+                let value = Some(self.promised(*promise)?).filter(|v| **v != Type::Void);
+                self.edge(then, value.as_slice())
             }
             _ => Ok(()),
         }
@@ -431,7 +481,8 @@ impl<'a> Typing<'a> {
 }
 
 /// The type of an integer constant, whose value must fit in it as a signed number; a boolean is 0 or 1.
-fn constant(ty: &Type, value: i64) -> Typed<Type> {
+/// `ty`, the type of the integer `value`.
+pub(crate) fn constant(ty: &Type, value: i64) -> Typed<Type> {
     let bits = ty.int_bits().ok_or_else(|| format!("{ty} is not an integer type"))?;
     let fits = if bits == 1 { matches!(value, 0 | 1) } else { value >> (bits - 1) == value >> 63 };
     ensure(fits, || format!("{value} does not fit in {ty}"))?;

@@ -11,6 +11,7 @@ use crate::intern::{Type, TypeId, well_known};
 pub(crate) enum Awaiting {
     Operand,
     Returned,
+    Yielded,
 }
 
 /// Why a value with a `then` method cannot be awaited.
@@ -37,7 +38,7 @@ impl Checker {
     }
 
     /// [`Checker::awaited`], with the error of a value that cannot be awaited reported at `at`: TS1062 when its `then`
-    /// gives the value again, TS1320 or TS1058 when it takes no callback.
+    /// gives the value again, TS1320, TS1058 or TS1321 when it takes no callback.
     pub(crate) fn awaited_at(&mut self, ty: TypeId, at: Span, awaiting: Awaiting) -> TypeId {
         let refused = match self.awaited_within(ty, &mut Vec::new()) {
             Ok(value) => return value,
@@ -55,6 +56,10 @@ impl Checker {
             (Refused::NoCallback, Awaiting::Returned) => (
                 1058,
                 "The return type of an async function must either be a valid promise or must not contain a callable 'then' member.",
+            ),
+            (Refused::NoCallback, Awaiting::Yielded) => (
+                1321,
+                "Type of 'yield' operand in an async generator must either be a valid promise or must not contain a callable 'then' member.",
             ),
         };
         self.report_official(official, at, message.to_owned());
