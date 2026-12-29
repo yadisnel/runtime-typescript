@@ -294,6 +294,14 @@ impl Checker {
 }
 
 impl Interner {
+    /// The objects of `A[K]` and `B[K]`, two types that wait for the same index.
+    pub(crate) fn objects_at_one_index(&self, one: TypeId, other: TypeId) -> Option<(TypeId, TypeId)> {
+        match (self.waiting(one), self.waiting(other)) {
+            ((INDEXED, &[object, index]), (INDEXED, &[into, at])) if index == at => Some((object, into)),
+            _ => None,
+        }
+    }
+
     /// The name and the parts of a type that waits for a type parameter.
     fn waiting(&self, ty: TypeId) -> (&str, &[TypeId]) {
         match self.get(ty) {

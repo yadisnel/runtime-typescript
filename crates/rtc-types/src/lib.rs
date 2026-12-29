@@ -34,6 +34,7 @@ mod big_literals;
 mod binder;
 mod build_results;
 mod builtins;
+mod candidates;
 mod check_decl;
 mod check_expr;
 mod circular;
