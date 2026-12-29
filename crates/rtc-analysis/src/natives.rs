@@ -215,6 +215,8 @@ pub const RECORD_OF: &str = "recordOf";
 fn core_function(name: &str) -> Native {
     match name {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
+        // The first array gets the copies of what the second one holds.
+        "cloneList" => native(Arguments::FirstHolds, Returned::Made),
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
         // core. The functions of keys call methods of the program, which may keep their object.
         // A refinement of the program may keep the value that it checks too.
@@ -223,8 +225,16 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        "mathRandom" | "dateNow" | "timerNew" | "timerIsLive" | "timerClear" => REPORTS,
-        "timerWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
+        // The operations of the native modules change files, connections and the tables of the runtime.
+        "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew"
+        | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow"
+        | "callCancel" | "callFailed" | "callNumber" | "callEnd" => REPORTS,
+        "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
+        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
+        "timerWait" | "callStart" | "callBytes" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
+        // Random numbers, and a hash that changes between two calls.
+        "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
+        "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
@@ -233,15 +243,16 @@ fn core_function(name: &str) -> Native {
         "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
-        // may be another value later.
-        "weakCell" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
+        // may be another value later. The core keeps where the work of another thread puts its answer until it ends.
+        "weakCell" | "cryptoStart" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
         "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
         "weakValue" | "weakDeref" => {
             Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
         }
         // The buffer has the bytes from then on.
         "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
-        "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
+        "fromTexts" | "fromValues" | "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
+        "fieldKeys" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
         _ if name == "listOf" || name == "matchList" || name == RECORD_OF || lists_values(name) => {
             Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
         }
@@ -270,7 +281,9 @@ pub const TOLD: &str = "told";
 fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        "dateOffset" | "dateParse" | "intlCompare" => Returned::Scalar,
+        "dateOffset" | "dateParse" | "intlCompare" | "timeDuration" => Returned::Scalar,
+        "timeName" | "zoneName" => Returned::String,
+        _ if name.starts_with("zone") => Returned::Scalar,
         _ if NUMBER_OPERATIONS.split_whitespace().any(|operation| operation == name) => Returned::Scalar,
         "dateZoneName" | "decimalToString" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => {
             Returned::String
@@ -284,11 +297,11 @@ fn reading_function(name: &str) -> Native {
         "bytesToBase64" | "bytesToHex" | "bytesToText" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass"
-        | "textIsWord" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue"
-        | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith"
-        | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith"
-        | "regexTest" => Returned::Scalar,
+        "hashOf" | "hashJoin" | "hashSecret" | "integer" | "integerHash" | "lengthOf" | "listedLength"
+        | "textClass" | "textIsWord" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isPromise"
+        | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt"
+        | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength"
+        | "stringStartsWith" | "regexTest" => Returned::Scalar,
         _ if TEXTS.split_whitespace().any(|function| function == name) => Returned::String,
         "stringSplit" | "textSegments" | "keysOf" | "fieldsOf" | "regexNames" => Returned::Made,
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
@@ -302,6 +315,7 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
+        "fsModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
         "formPairs" | "requestHeaders" => Returned::Made,
         "urlPlaces" => Returned::Fresh,
@@ -320,7 +334,7 @@ fn web_function(name: &str) -> Native {
 pub fn static_member(object: &str, name: &str) -> Native {
     use Arguments::{Read, Result, ResultHolds};
     match (object, name) {
-        ("console", _) | ("Math", "random") | ("Date" | "performance", "now") => REPORTS,
+        ("Math", "random") | ("Date" | "performance", "now") => REPORTS,
         ("Math" | "Number" | "Atomics", _) | ("Array", "isArray") | ("Object", "is" | "isFrozen") => {
             native(Read, Returned::Scalar)
         }

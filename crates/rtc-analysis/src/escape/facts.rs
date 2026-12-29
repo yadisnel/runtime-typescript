@@ -263,6 +263,7 @@ pub fn may_be_text(model: &Model<'_>, ty: Option<TypeId>) -> bool {
                 | Type::Boolean
                 | Type::BooleanLiteral(_)
                 | Type::BigInt
+                | Type::BigIntLiteral(_)
                 | Type::Undefined
                 | Type::Null
         ),
@@ -289,6 +290,7 @@ fn is_bare(ty: &Type) -> bool {
             | Type::Boolean
             | Type::BooleanLiteral(_)
             | Type::BigInt
+            | Type::BigIntLiteral(_)
             | Type::Symbol
             | Type::Undefined
             | Type::Null

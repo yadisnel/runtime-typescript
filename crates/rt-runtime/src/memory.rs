@@ -1,8 +1,9 @@
 //! The memory of compiled code on each core (011 FR-002, FR-006, FR-012): [`use_collector`] ties the heap and the arenas
 //! of `rt-gc` and the state of `rt-abi` to the hooks of the runtime.
 
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, OnceLock};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use rt_abi::rejection::Rejection;
 use rt_abi::request_entry::Failure;
@@ -93,6 +94,18 @@ fn clock() -> i64 {
     LowresSystemClock::now().nanos_since_epoch().div_euclid(NANOS_PER_MILLISECOND)
 }
 
+/// The nanoseconds since the epoch, by the clock of the system. They fit until the year 2262.
+fn now() -> i64 {
+    let nanos = |time: std::time::Duration| i64::try_from(time.as_nanos()).unwrap_or(i64::MAX);
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or_else(|before| -nanos(before.duration()), nanos)
+}
+
+/// The nanoseconds since the first call, by a clock that never goes back and that all the cores share.
+fn monotonic() -> i64 {
+    static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+    i64::try_from(START.elapsed().as_nanos()).unwrap_or(i64::MAX)
+}
+
 /// Ends the request that a rejection that nothing handled belongs to, whose server logs it, or logs it when there is
 /// none that waits for its reply (005 FR-015). The core goes on.
 fn unhandled(rejection: &Rejection) {
@@ -114,9 +127,11 @@ fn unhandled(rejection: &Rejection) {
 pub fn use_collector() {
     rt_abi::fail::set_end(end);
     rt_abi::date_entry::set_clock(clock);
+    rt_abi::time_entry::set_clocks(rt_abi::time_entry::Clocks { now, monotonic });
     rt_abi::rejection::set_report(unhandled);
     rt_abi::preempt::set_yield(crate::turns::leave);
     crate::timers::install();
+    crate::jobs::install();
     on_core_start(start);
     on_task_end(task_ended);
     on_idle(idle);

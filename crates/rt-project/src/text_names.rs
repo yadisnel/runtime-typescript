@@ -101,5 +101,5 @@ pub(crate) fn is_no_number(types: &Interner, ty: TypeId) -> bool {
 pub(crate) fn is_primitive(types: &Interner, ty: TypeId) -> bool {
     is_no_number(types, ty)
         || [well_known::NUMBER, well_known::BIGINT].contains(&ty)
-        || matches!(types.get(ty), Type::NumberLiteral(_))
+        || matches!(types.get(ty), Type::NumberLiteral(_) | Type::BigIntLiteral(_))
 }

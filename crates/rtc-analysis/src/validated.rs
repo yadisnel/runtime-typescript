@@ -17,8 +17,11 @@ use crate::called::chosen;
 use crate::model::Model;
 use crate::subst::{Env, open};
 
-/// The natives of `std/validate/native.ts` that take a type argument to validate.
-pub const NATIVES: [&str; 4] = ["isValid", "issuesOf", "madeOf", "schemaText"];
+/// The native of `std/web/native.ts` that makes an object of values without checking them.
+pub const FROM_VALUES: &str = "fromValues";
+
+/// The natives of `std/validate/native.ts` and of `std/web/native.ts` that take a type argument to validate.
+pub const NATIVES: [&str; 5] = ["fromTexts", "isValid", "issuesOf", "madeOf", "schemaText"];
 
 /// What a value has to be.
 #[derive(Clone, Debug, PartialEq)]
@@ -182,7 +185,7 @@ fn is_brand(name: &str) -> bool {
 }
 
 /// Whether the property `name` is no key that a value of `JSON.parse` may have.
-fn is_no_key(program: &Program, name: &str) -> bool {
+pub(crate) fn is_no_key(program: &Program, name: &str) -> bool {
     matches!(name, NUMBER_INDEX_KEY | STRING_INDEX_KEY | CONSTRUCT_KEY)
         || name.starts_with(['\u{1}', '#'])
         || program.is_symbol_key(name)
@@ -331,6 +334,7 @@ pub fn is_primitive(types: &Interner, ty: TypeId) -> bool {
                         | Type::NumberLiteral(_)
                         | Type::Native(_)
                         | Type::BigInt
+                        | Type::BigIntLiteral(_)
                         | Type::Symbol
                 )
         }

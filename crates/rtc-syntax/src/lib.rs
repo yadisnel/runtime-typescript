@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod codes;
+pub mod docs;
 pub mod ext;
 pub mod imports;
 pub mod json;

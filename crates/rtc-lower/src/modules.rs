@@ -25,19 +25,25 @@ use crate::functions::Source;
 use crate::instances::Instances;
 use crate::matches::REGEXPS;
 use crate::told::Told;
-use crate::{Lowered, Options, functions};
+use crate::unset::Unset;
+use crate::{ComptimeCall, Lowered, Options, functions};
 
 /// The module of `JSON`.
 const JSON: &str = "rt:lang/json.ts";
 
-type Symbols = HashMap<(usize, Span), SymbolId>;
+pub(crate) type Symbols = HashMap<(usize, Span), SymbolId>;
 
 /// Lowers every module of the program of `analysis`.
-pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Options, symbols: &Symbols) -> Lowered {
+pub(crate) fn lower(
+    mut analysis: Analysis<'_>,
+    files: &[File<'_>],
+    (options, comptime): (Options, &[ComptimeCall]),
+    symbols: &Symbols,
+) -> Lowered {
     let program = analysis.model.program;
     let modules: Vec<&ModuleIr> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
     let functions = modules.iter().flat_map(|module| function_ids(&analysis.model, module)).collect::<HashMap<_, _>>();
-    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols)).collect();
+    let (unset, late) = without_value(program, &modules, symbols);
     let mut types = std::mem::take(&mut analysis.mono.types);
     let instances = Instances::new(&analysis, &mut types, &functions.values().copied().collect());
     let model = &analysis.model;
@@ -45,6 +51,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
     let shared = Shared {
         program,
         options,
+        comptime,
         analysis: &analysis,
         model,
         class_at,
@@ -54,36 +61,48 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         written_statics: written_members(model),
         told: Told::of(model),
         late,
+        unset,
         instances,
         parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
+        tuple_lists: RefCell::default(),
         lists: RefCell::default(),
         marks: RefCell::default(),
     };
-    let mut out = Lowered::default();
-    let mut initializers = Vec::new();
+    let (mut out, mut initializers) = (Lowered::default(), Vec::new());
     for module in modules {
         let mut cx = begin(&shared, module, files);
         cx.module(module);
         initializers.push((initializer(&module.name), model.waits_at_top(module.file)));
+        out.evaluated.extend(cx.evaluated.into_iter().map(|(evaluated, _)| evaluated));
         out.program.modules.push(cx.out);
         out.unsupported.extend(cx.unsupported);
     }
     out.unsupported.extend(shared.views.take().unsupported());
+    out.unsupported.extend(shared.tuple_lists.take().unsupported(&shared.types.borrow()));
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();
-    let serves = program.modules.iter().any(|module| module.name == APPLICATION);
-    out.program.handler = serves.then(|| format!("{APPLICATION}#{HANDLE}"));
-    out.program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
-        out.program.modules.push(start(&initializers));
-        Initializers::Waiting(START.to_owned())
-    } else {
-        Initializers::Each(initializers.into_iter().map(|(name, _)| name).collect())
-    };
+    out.program.handler = handler(program);
+    out.program.initializers = started(&mut out.program.modules, initializers);
     out
+}
+
+/// The function that answers a request, when the program serves.
+fn handler(program: &Program) -> Option<String> {
+    let serves = program.modules.iter().any(|module| module.name == APPLICATION);
+    serves.then(|| format!("{APPLICATION}#{HANDLE}"))
+}
+
+/// What runs `initializers`, each with whether it waits: a function added to `modules` when one of them does.
+fn started(modules: &mut Vec<IrModule>, initializers: Vec<(String, bool)>) -> Initializers {
+    if initializers.iter().any(|(_, waits)| *waits) {
+        modules.push(start(&initializers));
+        return Initializers::Waiting(START.to_owned());
+    }
+    Initializers::Each(initializers.into_iter().map(|(name, _)| name).collect())
 }
 
 /// The function that initializes the modules when one of them waits.
@@ -126,7 +145,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         index: LineIndex::new(
             files.get(module.file).map_or_else(|| rtc_types::text_of(&module.name), |file| file.text),
         ),
-        captures: Captures::new(shared.model, module.file, &module.ast, shared.symbols),
+        captures: Captures::new(shared.model, module, shared.symbols, &shared.unset),
         out: rtc_ir::Module {
             name: module.name.clone(),
             files: vec![module.name.clone()],
@@ -141,6 +160,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         adapters: HashMap::new(),
         open_types: Vec::new(),
         holders: HashMap::new(),
+        evaluated: Vec::new(),
     }
 }
 
@@ -215,6 +235,7 @@ impl ModuleCx<'_> {
         if let Err(error) = self.top_level(module) {
             self.unsupported.push(error);
         }
+        self.preparations(module);
     }
 
     /// Lowers a function with each list of type arguments the program gives it.
@@ -266,7 +287,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn item(&mut self, item: &ModuleItem, module: &ModuleIr) -> Lower<()> {
+    pub fn item(&mut self, item: &ModuleItem, module: &ModuleIr) -> Lower<()> {
         match item {
             ModuleItem::Stmt(stmt) => self.stmt(stmt),
             ModuleItem::ModuleDecl(decl) => match decl {
@@ -291,6 +312,14 @@ impl FunctionCx<'_, '_> {
             },
         }
     }
+}
+
+/// The variables of `modules` declared without a value, and the bindings whose reads check that they have one.
+fn without_value(program: &Program, modules: &[&ModuleIr], symbols: &Symbols) -> (Unset, HashSet<SymbolId>) {
+    let unset: Unset = modules.iter().flat_map(|m| crate::unset::unset(program, m, symbols)).collect();
+    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols));
+    let late = late.chain(unset.keys().copied()).collect();
+    (unset, late)
 }
 
 /// The bindings of a module that something may read before their declaration runs: one that a function or another module
@@ -322,7 +351,7 @@ fn late_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> Has
 }
 
 /// The bindings of a module that have no value until `item` runs.
-fn bindings(item: &ModuleItem, module: &ModuleIr, symbols: &Symbols) -> Vec<SymbolId> {
+pub(crate) fn bindings(item: &ModuleItem, module: &ModuleIr, symbols: &Symbols) -> Vec<SymbolId> {
     let idents = match (item, declaration(item)) {
         (_, Some(Decl::Var(vars))) => vars.decls.iter().flat_map(|d| names(&d.name)).collect(),
         (_, Some(Decl::Class(class))) => vec![&class.ident],

@@ -779,6 +779,9 @@ impl Checker {
             Type::Union(members) => self.infer_union(&members, source, params, map),
             Type::Utility { name, args } => self.infer_mapped((&name, &args), source, params, map),
             Type::Template { parts, .. } => self.infer_template((target, &parts), source, params, map),
+            Type::Tuple { shape: TupleShape { ending: Some(_), .. }, .. } => {
+                self.infer_ending(target, source, params, map);
+            }
             Type::Tuple { elements, .. } => self.infer_tuple(&elements, source, params, map),
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } if self.opens(target, source, params) => {
@@ -1112,6 +1115,7 @@ impl Checker {
         let base = |m: TypeId| match self.types.get(m) {
             Type::StringLiteral(_) => Some((well_known::STRING, None)),
             Type::NumberLiteral(_) => Some((well_known::NUMBER, None)),
+            Type::BigIntLiteral(_) => Some((well_known::BIGINT, None)),
             Type::BooleanLiteral(_) => Some((well_known::BOOLEAN, None)),
             // The members of one enum join in it.
             Type::EnumMember { enum_id, .. } => Some((well_known::NEVER, Some(*enum_id))),
@@ -1128,19 +1132,30 @@ impl Checker {
         self.types.union(&kept)
     }
 
-    /// Whether a constraint asks for literal types to be kept: a primitive or a union of them.
+    /// Whether a constraint asks for literal types to be kept, as the official compiler looks for it: something in its
+    /// unions and intersections is a primitive or a `keyof`, whose types are literals.
     pub(crate) fn keeps_literals(&self, constraint: TypeId) -> bool {
-        // `keyof T` is made of literals, as the official compiler's index types are.
-        if matches!(self.types.get(constraint), Type::Utility { name, .. } if name == crate::type_ops::KEYOF) {
-            return true;
+        match self.types.get(constraint) {
+            Type::Union(members) | Type::Intersection(members) => members.iter().any(|m| self.keeps_literals(*m)),
+            Type::Utility { name, .. } => name == crate::type_ops::KEYOF,
+            ty => matches!(
+                ty,
+                Type::String
+                    | Type::Number
+                    | Type::Boolean
+                    | Type::BigInt
+                    | Type::Symbol
+                    | Type::StringLiteral(_)
+                    | Type::Template { .. }
+                    | Type::NumberLiteral(_)
+                    | Type::BigIntLiteral(_)
+                    | Type::BooleanLiteral(_)
+                    | Type::EnumMember { .. }
+                    | Type::Undefined
+                    | Type::Void
+                    | Type::Null
+            ),
         }
-        self.types.members(constraint).iter().all(|m| {
-            matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt | Type::Symbol)
-                || matches!(
-                    self.types.get(*m),
-                    Type::StringLiteral(_) | Type::Template { .. } | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
-                )
-        })
     }
 }
 

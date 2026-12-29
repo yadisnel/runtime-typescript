@@ -1,7 +1,7 @@
 //! Classes (009 FR-009): the struct and the vtable of their objects, and the signatures of their constructors, methods
 //! and accessors, functions whose first parameter is `this`.
 
-use rtc_analysis::called::{chosen, method_arguments};
+use rtc_analysis::called::{chosen, is_of_another, method_arguments};
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, MethodInfo, key_name};
 use rtc_analysis::mono::{extended, given, given_each, outer};
 use rtc_analysis::subst::Env;
@@ -115,6 +115,15 @@ impl<'a> ModuleCx<'a> {
             self.declare(&callable.name, callable.signature.clone());
         }
         callable
+    }
+
+    /// Whether the method `member` of the objects of `key` has no place for the type arguments of its call, which are of
+    /// another instantiation of the class.
+    pub fn takes_other_keys(&self, key: ClassKey, member: Member<'_>) -> bool {
+        let Some(owner) = self.owner(key, member) else { return false };
+        let ClassInstance { class, env, .. } = self.instance(owner);
+        let types = &mut *self.shared.types.borrow_mut();
+        is_of_another(self.shared.model, types, (*class, member.name, env), member.args)
     }
 
     /// The member `member` that the class `key` declares itself.

@@ -8,9 +8,11 @@ use std::path::{Path, PathBuf};
 use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
 use rtc_hints::habits::{Habits, habits};
 use rtc_hints::rewrites::complete;
+use rtc_resolve::boundaries::{Boundaries, check as check_boundaries};
 use rtc_resolve::entries::{Entries, Entry, EntryKind};
 use rtc_resolve::graph::{Graph, GraphModule, build_with};
 use rtc_resolve::hash::interface;
+use rtc_resolve::internal::internal;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind};
 use rtc_types::{Checked, File, Linked, SCRIPT, check_linked};
@@ -20,7 +22,7 @@ use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{comptime_calls, rtx, text_format, text_template, tsconfig, validated_types};
+use crate::{comptime_calls, durations, rtx, text_format, text_template, tsconfig, validated_types};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -55,7 +57,7 @@ pub fn analyse(
     if !paths.is_empty() {
         roots.entries = chosen(project, &roots, paths)?;
     }
-    let mut analysis = built(project, &context, &roots, threads, files, Imported::Whole);
+    let mut analysis = built(project, &context, &roots, threads, files, Imported::Whole)?;
     if !paths.is_empty() {
         let chosen = &analysis.graph.entries;
         analysis.found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
@@ -78,7 +80,7 @@ pub fn analyse_script(
     let context = project.context()?;
     let entries = vec![Entry { path, kind: EntryKind::Script, patterns: Vec::new() }];
     let roots = Entries { entries, ..Entries::default() };
-    let mut analysis = built(project, &context, &roots, threads, &Once::new(files), Imported::Whole);
+    let mut analysis = built(project, &context, &roots, threads, &Once::new(files), Imported::Whole)?;
     analysis.found.retain(|d| d.code != tsconfig::DRIFT);
     Ok(analysis)
 }
@@ -100,8 +102,10 @@ pub(crate) fn built(
     threads: Threads,
     files: &(dyn SourceProvider + Sync),
     imported: Imported,
-) -> Analysis {
+) -> Result<Analysis, ProjectError> {
     let mut graph = build_with(files, context, roots, &threads);
+    // The uses of a namespace are in the bodies, which the interface does not have.
+    let of_packages = of_packages(&graph, &project.boundaries()?);
     if imported == Imported::Interface {
         let Graph { modules, entries, .. } = &mut graph;
         for (_, module) in modules.iter_mut().enumerate().filter(|(id, _)| !entries.contains(id)) {
@@ -111,6 +115,7 @@ pub(crate) fn built(
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
+    found.extend(of_packages);
     let habits = of_project(&graph);
     let (mut checked, typed) = check(&mut graph, &sources);
     found.extend(of_types(&checked, &typed));
@@ -121,7 +126,49 @@ pub(crate) fn built(
         found.extend(drift);
         sources.push(file);
     }
-    Analysis { found: complete(found, &sources), sources, graph, checked, typed }
+    Ok(Analysis { found: complete(found, &sources), sources, graph, checked, typed })
+}
+
+/// The packages of a project and what their imports have against its boundaries, without the types.
+#[derive(Debug)]
+pub struct Packages {
+    /// The problems of the modules and of their imports.
+    pub found: Vec<Diagnostic>,
+    /// The files they point into, one per module, in the order of the graph.
+    pub sources: Vec<Source>,
+    /// The modules and their imports.
+    pub graph: Graph,
+    /// The layers and the rules.
+    pub boundaries: Boundaries,
+}
+
+/// Checks only the imports of the project (`rt check --boundaries`, 059 FR-013).
+///
+/// # Errors
+///
+/// When a manifest is wrong.
+pub fn packages(
+    project: &Project,
+    threads: Threads,
+    files: &(dyn SourceProvider + Sync),
+) -> Result<Packages, ProjectError> {
+    let (context, boundaries, files) = (project.context()?, project.boundaries()?, &Once::new(files));
+    let roots = project.entries(files, &context);
+    let graph = build_with(files, &context, &roots, &threads);
+    let sources = graph.modules.iter().map(source).collect();
+    let mut found = of_packages(&graph, &boundaries);
+    found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
+    Ok(Packages { found, sources, graph, boundaries })
+}
+
+/// The imports that cross a boundary, and the uses of what another package keeps for itself.
+fn of_packages(graph: &Graph, boundaries: &Boundaries) -> Vec<Diagnostic> {
+    let crossed = check_boundaries(graph, boundaries).into_iter().map(|violation| {
+        let found = place(violation.code, &violation.message, (violation.index, violation.start, violation.end), "");
+        violation.notes.into_iter().fold(found, Diagnostic::note)
+    });
+    let used = internal(graph).into_iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), ""));
+    crossed.chain(used).collect()
 }
 
 /// The entry points the paths of the command leave: the files they name and the source files of the folders.
@@ -219,15 +266,20 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     found.map(|d| place(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
 }
 
-/// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, and the
-/// types without a validator.
+/// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, the types
+/// without a validator and the texts that are no duration.
 fn of_calls(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let diagnostic = |misfit: Misfit| {
         let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
         misfit.code.diagnostic(misfit.message).at(at, "")
     };
     let of_format = text_format::misfits(checked);
-    let found = [text_template::misfits(checked), comptime_calls::misfits(checked), validated_types::misfits(checked)];
+    let found = [
+        text_template::misfits(checked),
+        comptime_calls::misfits(checked),
+        validated_types::misfits(checked),
+        durations::misfits(checked),
+    ];
     of_format.into_iter().chain(found.into_iter().flatten()).map(diagnostic).collect()
 }
 

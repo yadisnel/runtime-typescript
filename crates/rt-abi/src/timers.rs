@@ -125,6 +125,12 @@ fn wake_idle() {
     idle.into_iter().for_each(Waker::wake);
 }
 
+/// Whether the core has no timer to wait for.
+#[must_use]
+pub fn is_idle() -> bool {
+    TIMERS.with_borrow(|timers| timers.waiting.is_empty())
+}
+
 /// Ready when the core has no timer to wait for.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Idle;

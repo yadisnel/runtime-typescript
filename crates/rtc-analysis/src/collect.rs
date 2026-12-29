@@ -52,7 +52,9 @@ enum Literal {
 
 /// The model of `program`.
 pub(crate) fn collect(program: &Program) -> Model<'_> {
-    let by_decl = program.symbols.iter().enumerate().map(|(id, s)| (Node::new(s.file, s.decl), id)).collect();
+    // A symbol that no name declares, as that of an `export * as`, stands for itself alone.
+    let declared = program.symbols.iter().enumerate().filter(|(_, symbol)| symbol.decl != rtc_swc::common::DUMMY_SP);
+    let by_decl = declared.map(|(id, symbol)| (Node::new(symbol.file, symbol.decl), id)).collect();
     let class_ids = program.classes.iter().enumerate().map(|(id, c)| (Node::new(c.file, c.decl), id)).collect();
     let model = Model {
         program,

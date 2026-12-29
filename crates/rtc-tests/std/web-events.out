@@ -1,0 +1,39 @@
+first true true true 1
+second true
+false true null 0
+a false true false false true
+other type
+true true
+listeners 2
+after removing 3
+once 4
+passive true false
+not cancelable true false
+object 1
+early
+early
+inner
+inside true
+custom 5
+custom null
+1 b true true
+change true 1
+change true 2
+NotFoundError what NotFoundError: what true true
+Error [] Error: only
+false undefined nothing true
+listener abort true true
+onabort abort true
+last
+true AbortError: This operation was aborted AbortError
+true null RangeError
+true AbortError: This operation was aborted true
+while not aborted
+false false false
+source true true
+either true
+nested
+true true
+true
+false RangeError RangeError
+true TimeoutError: The operation was aborted due to timeout true

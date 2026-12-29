@@ -784,8 +784,9 @@ impl Frame<'_, '_> {
             }
             "rt_string_built" => Data::Text(self.text(args[0])),
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
-            "rt_integer_to_string" => Data::Text(self.int(args[0]).to_string()),
+            "rt_integer_to_string" | "rt_bigint_to_string" => Data::Text(self.int(args[0]).to_string()),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
+            "rt_hash_secret" => Data::Int(0),
             "rt_string_hash" => {
                 let join = |hash: i64, byte: u8| (hash * 31 + i64::from(byte)) & i64::from(i32::MAX);
                 Data::Int(self.text(args[0]).bytes().fold(0, join))
@@ -803,12 +804,6 @@ impl Frame<'_, '_> {
             "rt_string_symbol" => {
                 Data::Text(symbol_at(&self.text(args[0]), self.int(args[1])).expect("a code point").to_string())
             }
-            "rt_bigint_from_string" => Data::Int(self.text(args[0]).parse().expect("an integer of 64 bits")),
-            "rt_bigint_compare_number" => {
-                let (a, b) = (float_of(i128::from(self.int(args[0]))), self.float(args[1]));
-                Data::Float(a.partial_cmp(&b).map_or(f64::NAN, |order| f64::from(order as i8)))
-            }
-            "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
             "rt_tdz_fail" | "rt_property_type_fail" | "rt_cast_fail" => {
                 return Err(failure(function, self.text(args[0])));
             }
@@ -818,8 +813,34 @@ impl Frame<'_, '_> {
             // Nothing of these programs writes into a frozen object.
             "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
             "rt_null_assertion_fail" => return Err(failure(function, String::new())),
+            name if name.starts_with("rt_bigint_") => self.about_bigint(name, args),
             other => self.about_object(other, args),
         })
+    }
+
+    /// The functions of `bigint`, whose values have 64 bits here.
+    fn about_bigint(&self, function: &str, args: &[Value]) -> Data {
+        match function {
+            "rt_bigint_from_string" => Data::Int(self.text(args[0]).parse().expect("an integer of 64 bits")),
+            "rt_bigint_compare_number" => {
+                let (a, b) = (float_of(i128::from(self.int(args[0]))), self.float(args[1]));
+                Data::Float(a.partial_cmp(&b).map_or(f64::NAN, |order| f64::from(order as i8)))
+            }
+            // `-value` or, with a first argument that is not 0, `~value`.
+            "rt_bigint_unary" if self.int(args[0]) == 0 => Data::Int(-self.int(args[2])),
+            "rt_bigint_unary" => Data::Int(!self.int(args[2])),
+            // The programs of the corpus only add (0) and subtract (1).
+            "rt_bigint_binary" => {
+                let (left, right) = (self.int(args[1]), self.int(args[2]));
+                Data::Int(match self.int(args[0]) {
+                    0 => left + right,
+                    1 => left - right,
+                    other => panic!("the operator {other} of rt_bigint_binary"),
+                })
+            }
+            "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
+            other => panic!("{other} is not a function of the corpus"),
+        }
     }
 
     /// The functions that ask an object what it is.

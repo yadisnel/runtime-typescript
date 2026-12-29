@@ -16,6 +16,17 @@ pub enum Error {
 }
 
 impl Error {
+    /// The number of the error in `std/crypto/native.ts`, from 1: 0 is none.
+    #[must_use]
+    pub fn number(&self) -> u8 {
+        match self {
+            Error::Auth => 1,
+            Error::Key(_) => 2,
+            Error::Input(_) => 3,
+            Error::Random => 4,
+        }
+    }
+
     /// The stable code of the error in the program.
     #[must_use]
     pub fn code(&self) -> &'static str {

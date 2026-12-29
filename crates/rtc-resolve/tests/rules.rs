@@ -37,7 +37,8 @@ fn setup() -> (MemoryProvider, Context) {
         ("./gone".to_owned(), "src/gone.ts".to_owned()),
     ]);
     let mut context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
-    context.dependencies.insert("pagos".to_owned(), Dependency { folder: "/d/pagos".to_owned(), exports });
+    let pagos = Dependency { folder: "/d/pagos".to_owned(), exports, ..Dependency::default() };
+    context.dependencies.insert("pagos".to_owned(), pagos);
     context.crates.insert("miniaturas".to_owned());
     (p, context)
 }
@@ -112,8 +113,9 @@ fn packages_name_their_exports_and_rewrites() {
     let e = err("fechas");
     assert_eq!((e.code, e.rewrite.as_deref()), (codes::NOT_DECLARED, Some("rt add fechas")));
     let e = err("pagos/client");
-    assert_eq!(e.code, codes::NO_EXPORT);
-    assert!(e.message.contains("it exports ., ./gone, ./types"), "{}", e.message);
+    assert_eq!(e.code, codes::NOT_EXPORTED);
+    assert_eq!(e.message, "`pagos/client` is not an export of `pagos`, which exports `.`, `./gone`, `./types`");
+    assert!(err("pagos/typos").message.ends_with("; did you mean `pagos/types`?"));
     let t = ok("pagos/types");
     assert_eq!((t.kind, t.path.as_str()), (TargetKind::Declaration, "types/index.d.ts"));
     assert_eq!(ok("pagos").path, "src/mod.ts");
@@ -123,6 +125,42 @@ fn packages_name_their_exports_and_rewrites() {
         assert!(e.code == codes::NOT_FOUND || e.code == codes::NOT_DECLARED, "{bad}: {e:?}");
     }
     assert_eq!(err("/abs/x.ts").code, codes::NOT_FOUND);
+}
+
+#[test]
+fn a_package_imports_only_what_its_own_manifest_names() {
+    let (p, mut c) = setup();
+    let zonas = Dependency { folder: "/d/pagos".to_owned(), ..Dependency::default() };
+    c.dependencies.insert("zonas".to_owned(), zonas);
+    c.hidden.insert("zonas".to_owned());
+    let e = resolve(&p, &c, &main_module(), "zonas", false).expect_err("only pagos needs it");
+    assert_eq!((e.code, e.message.as_str()), (codes::NOT_DECLARED, "`zonas` is not a dependency of rt.toml"));
+    let from = ModuleRef { root: Root::Dependency("pagos".to_owned()), path: "src/mod.ts".to_owned() };
+    let e = resolve(&p, &c, &from, "zonas", false).expect_err("pagos does not say it");
+    assert_eq!(e.message, "`zonas` is not a dependency of the rt.toml of `pagos`");
+    c.dependencies.get_mut("pagos").expect("pagos").needs.insert("zonas".to_owned());
+    assert_eq!(resolve(&p, &c, &from, "zonas", false).expect("named").root, Root::Dependency("zonas".to_owned()));
+}
+
+#[test]
+fn a_package_that_nobody_has_downloaded_says_so() {
+    let (p, mut c) = setup();
+    c.missing.insert("fechas".to_owned());
+    let e = resolve(&p, &c, &main_module(), "fechas", false).expect_err("not here");
+    assert_eq!(e.code, codes::NOT_FOUND);
+    assert_eq!(e.message, "`fechas` is in rt.toml, and this machine does not have it: `rt check` downloads it");
+}
+
+#[test]
+fn a_package_that_needs_the_project_gets_its_modules() {
+    let (p, mut c) = setup();
+    let exports = BTreeMap::from([(".".to_owned(), "src/util.ts".to_owned())]);
+    let app = Dependency { folder: "/p".to_owned(), exports, ..Dependency::default() };
+    c.dependencies.insert("app".to_owned(), app);
+    c.dependencies.get_mut("pagos").expect("pagos").needs.insert("app".to_owned());
+    let from = ModuleRef { root: Root::Dependency("pagos".to_owned()), path: "src/mod.ts".to_owned() };
+    let t = resolve(&p, &c, &from, "app", false).expect("the project");
+    assert_eq!((t.root, t.path.as_str()), (Root::Project, "src/util.ts"));
 }
 
 #[test]

@@ -59,6 +59,8 @@ struct Image<'m> {
     starts: Vec<u32>,
     /// Where each string and each large `bigint` starts, by its bytes.
     texts: HashMap<Vec<u8>, u32>,
+    /// Where each other object starts, and its bytes.
+    written: Vec<(u32, u32)>,
 }
 
 impl ConstantEntry {
@@ -68,16 +70,44 @@ impl ConstantEntry {
     ///
     /// When it is larger than 4 GiB, or has a value that no constant can hold.
     pub fn new(module: &Module, id: u32, constant: &Constant) -> Result<Self, String> {
-        let entry = Self { name: constant_symbol(&module.name, id), ..Self::default() };
-        let mut image = Image { module, entry, starts: Vec::new(), texts: HashMap::new() };
+        Image::new(module, id, constant).map(|image| image.entry)
+    }
+}
+
+/// The map that `rt_constant_copy` takes to make the objects of `constant` again (010 `contracts/api-rt-abi.md`), without
+/// its strings and large `bigint`s.
+///
+/// # Errors
+///
+/// As [`ConstantEntry::new`].
+pub fn copy_map(module: &Module, id: u32, constant: &Constant) -> Result<Vec<u32>, String> {
+    let image = Image::new(module, id, constant)?;
+    let count = small(image.written.len())?;
+    // The object that has the byte `at`, by its number, and how far from its start the byte is.
+    let holder = |at: u32| {
+        let next = image.written.partition_point(|(start, _)| *start <= at);
+        let (start, size) = *image.written.get(next.checked_sub(1)?)?;
+        (at < start + size).then(|| [small(next - 1).unwrap_or(u32::MAX), at - start])
+    };
+    let mut map = vec![count];
+    map.extend(image.written.iter().flat_map(|(start, size)| [*start, *size]));
+    let pointers = image.entry.addresses.iter().filter_map(|(at, target)| Some([holder(*at)?, holder(*target)?]));
+    map.extend(pointers.flatten().flatten());
+    Ok(map)
+}
+
+impl<'m> Image<'m> {
+    fn new(module: &'m Module, id: u32, constant: &Constant) -> Result<Self, String> {
+        let entry = ConstantEntry { name: constant_symbol(&module.name, id), ..ConstantEntry::default() };
+        let mut image = Self { module, entry, starts: Vec::new(), texts: HashMap::new(), written: Vec::new() };
         for object in &constant.objects {
-            let start = image.reserve(size_of_object(module, &object.ty)?)?;
+            let start = image.reserve_written(size_of_object(module, &object.ty)?)?;
             image.starts.push(start);
         }
         for (at, object) in constant.objects.iter().enumerate() {
             image.object(image.starts[at], object)?;
         }
-        Ok(image.entry)
+        Ok(image)
     }
 }
 
@@ -110,6 +140,13 @@ impl Image<'_> {
         let start = self.entry.bytes.len().next_multiple_of(rt_abi::object::OBJECT_ALIGN);
         self.entry.bytes.resize(start + size, 0);
         small(start)
+    }
+
+    /// The same for an object that a program may write.
+    fn reserve_written(&mut self, size: usize) -> Result<u32, String> {
+        let start = self.reserve(size)?;
+        self.written.push((start, small(size)?));
+        Ok(start)
     }
 
     /// An object that is whole as it is, one for all that are equal.
@@ -178,7 +215,7 @@ impl Image<'_> {
         }
         let layout = ValueLayout::of(self.module, element);
         let size = layout.size as usize;
-        let buffer = self.reserve(BUFFER_HEAD + items.len() * size)? as usize;
+        let buffer = self.reserve_written(BUFFER_HEAD + items.len() * size)? as usize;
         self.write(buffer, &Header::immortal(kind::ELEMENTS).bits().to_le_bytes());
         self.write(buffer + 8, &layout.element_kind().to_le_bytes());
         self.write(buffer + 12, &layout.size.to_le_bytes());

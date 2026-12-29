@@ -58,8 +58,15 @@ impl FunctionCx<'_, '_> {
             return self.fail(span, format!("`{name}` with no type"));
         };
         let ty = self.cx.value_type(target, span)?;
-        let args = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
-        match (name, args.as_slice()) {
+        let mut values = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
+        // The others take a `T`, which a narrower integer widens to.
+        if !matches!(name, "fitting" | "wrapped" | "nearest") {
+            let given = if name == "rotated" { 1 } else { values.len() };
+            for value in values.iter_mut().take(given) {
+                *value = self.convert(*value, &ty, span)?;
+            }
+        }
+        match (name, values.as_slice()) {
             ("fitting", [value]) => {
                 let result = self.cx.union(&[ty.clone(), Type::Null]);
                 self.of_each_number(*value, &result, |f, number| f.fitting(number, (&ty, &result), span))
@@ -178,7 +185,7 @@ impl FunctionCx<'_, '_> {
         self.low_integer(integer, ty)
     }
 
-    fn low_integer(&mut self, value: Value, ty: &Type) -> Value {
+    pub fn low_integer(&mut self, value: Value, ty: &Type) -> Value {
         if width(&self.ty(value)) <= width(ty) {
             return self.widened(value, ty);
         }

@@ -15,7 +15,9 @@ io = false
 workspace = true
 
 [dependencies]
+rt-jsnum = { path = "../rt-jsnum" }
 rt-std-text = { path = "../rt-std-text" }
+rt-std-time = { path = "../rt-std-time" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-ir = { path = "../rtc-ir" }
 rtc-swc = { path = "../rtc-swc" }

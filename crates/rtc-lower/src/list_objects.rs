@@ -79,8 +79,11 @@ impl FunctionCx<'_, '_> {
         }
         if name != LENGTH {
             self.refuse_for_lists(format!("the member `{name}` of an object that may be a list"), span);
+            return false;
         }
-        name == LENGTH
+        // No list goes where the length is an `i32` or a text: that of a list is a `number`.
+        let asked = self.property_type(receivers, name, span).ok().flatten();
+        asked.is_none_or(|ty| self.cx.members(&ty).iter().any(|member| self.cx.fits(&Type::F64, member)))
     }
 
     /// The value, of type `result`, that `list` makes of `object` as an array of `unknown` when it is a list, and that

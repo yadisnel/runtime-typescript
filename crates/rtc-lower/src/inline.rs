@@ -8,14 +8,15 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rtc_analysis::inline::Why;
 use rtc_analysis::model::Node;
-use rtc_ir::{Function, Op, Program, Span, Value};
+use rtc_ir::{Function, Op, Program, Span, Value, import};
 
 use crate::context::FunctionCx;
 
 mod environments;
 mod frame;
-pub(crate) mod import;
 mod splice;
+
+pub(crate) use import::shape as share_shape;
 
 pub(crate) use splice::{tidy, values_of};
 

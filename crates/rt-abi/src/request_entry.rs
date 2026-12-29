@@ -12,6 +12,7 @@ use std::future::poll_fn;
 use std::task::{Poll, Waker};
 
 use crate::alloc::region;
+use crate::calls;
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::string_error;
 use crate::string_methods::{list_of, new_string, strings_of};
@@ -148,7 +149,9 @@ impl Exchange {
 
 impl Drop for Exchange {
     fn drop(&mut self) {
-        OPEN.with_borrow_mut(|all| all.remove(&self.0));
+        if let Some(open) = OPEN.with_borrow_mut(|all| all.remove(&self.0)) {
+            calls::end_of(open.owner);
+        }
     }
 }
 

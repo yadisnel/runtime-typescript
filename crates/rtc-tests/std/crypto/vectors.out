@@ -1,0 +1,16 @@
+aes-gcm: 54 ERR_CRYPTO_AUTH, 134 not offered, 128 valid; wrong: none
+chacha20-poly1305: 60 ERR_CRYPTO_AUTH, 9 not offered, 256 valid; wrong: none
+xchacha20-poly1305: 60 ERR_CRYPTO_AUTH, 9 not offered, 246 valid; wrong: none
+ecdsa p256: 310 invalid, 174 valid; wrong: none
+ecdsa p384: 310 invalid, 194 valid; wrong: none
+rsa pkcs1: 250 invalid, 9 valid; wrong: none
+rsa pss: 45 invalid, 63 valid; wrong: none
+ed25519: 64 invalid, 146 valid; wrong: none
+hmac sha256: 108 invalid, 66 valid; wrong: none
+hmac sha384: 108 invalid, 66 valid; wrong: none
+hmac sha512: 108 invalid, 66 valid; wrong: none
+hkdf sha256: 3 ERR_CRYPTO_INPUT, 83 valid; wrong: none
+hkdf sha512: 3 ERR_CRYPTO_INPUT, 80 valid; wrong: none
+x25519: 31 ERR_CRYPTO_KEY, 487 valid; wrong: none
+cavp sha384: 129 valid; wrong: none
+cavp sha512: 129 valid; wrong: none

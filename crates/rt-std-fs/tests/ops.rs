@@ -17,6 +17,11 @@ const ALL: RemoveOptions = RemoveOptions { recursive: true, force: false };
 const TREE: CopyOptions = CopyOptions { recursive: true, overwrite: false };
 const REPLACE: CopyOptions = CopyOptions { recursive: true, overwrite: true };
 
+/// The error of an attempt to remove `path`.
+fn unsafe_remove(path: impl AsRef<Path>) -> Error {
+    Error::UnsafeRemove(path.as_ref().to_string_lossy().into_owned())
+}
+
 /// The code of a failure, with the system call for an error of the system.
 fn failure<T: std::fmt::Debug>(result: Result<T, Error>) -> (&'static str, &'static str) {
     let error = result.expect_err("a failure");
@@ -69,12 +74,12 @@ fn a_file_is_written_and_read() {
 #[test]
 fn reading_and_writing_fail_with_the_error_of_the_system() {
     let folder = Folder::new("write-fail");
-    assert_eq!(failure(ops::read(&folder.at("none"))), ("ENOENT", "read"));
+    assert_eq!(failure(ops::read(&folder.at("none"))), ("ENOENT", "openat"));
     assert_eq!(failure(ops::read(&folder.0)), ("EISDIR", "read"));
     for how in [WriteOptions::default(), APPEND, ATOMIC] {
-        assert_eq!(failure(ops::write(&folder.at("none/a"), b"", how)), ("ENOENT", "open"));
+        assert_eq!(failure(ops::write(&folder.at("none/a"), b"", how)), ("ENOENT", "openat"));
     }
-    assert_eq!(failure(ops::write(&folder.0, b"", WriteOptions::default())), ("EISDIR", "open"));
+    assert_eq!(failure(ops::write(&folder.0, b"", WriteOptions::default())), ("EISDIR", "openat"));
     assert_eq!(failure(ops::write(&folder.0, b"", WriteOptions { append: true, ..ATOMIC })), ("EISDIR", "read"));
     fs::create_dir(folder.at("d")).expect("a folder");
     assert_eq!(failure(ops::write(&folder.at("d"), b"", ATOMIC)), ("EISDIR", "rename"));
@@ -151,7 +156,7 @@ fn times_mode_and_owner_change() {
         assert!(info.changed > 1_600_000_000_000_000_000);
     }
     assert_eq!(failure(ops::set_times(&path, i128::MAX, 0)), ("EINVAL", "utimensat"));
-    assert_eq!(failure(ops::set_times(&folder.at("none"), 0, 0)), ("ENOENT", "open"));
+    assert_eq!(failure(ops::set_times(&folder.at("none"), 0, 0)), ("ENOENT", "openat"));
     ops::set_mode(&path, 0o751).expect("the mode");
     let info = ops::stat(&path).expect("a file");
     assert_eq!(info.mode, 0o751);
@@ -177,7 +182,7 @@ fn a_folder_is_read_in_batches() {
     let kinds: Vec<Kind> = found.iter().map(|entry| entry.kind).collect();
     assert_eq!(kinds[4..], [Kind::Folder, Kind::File, Kind::Folder, Kind::File, Kind::Link]);
     assert_eq!(found[7].name, "6");
-    assert_eq!(failure(Walk::new(&folder.at("none"), false)), ("ENOENT", "opendir"));
+    assert_eq!(failure(Walk::new(&folder.at("none"), false)), ("ENOENT", "openat"));
     // A folder that disappears before its turn.
     let mut walk = Walk::new(&folder.0, true).expect("a folder");
     assert_eq!(walk.next_batch(5).expect("entries").len(), 5);
@@ -221,10 +226,10 @@ fn the_root_and_the_project_are_not_removed() {
     symlink("project", folder.at("link")).expect("a link");
     let project = folder.at("project");
     for path in [Path::new("/"), Path::new("/usr/../")] {
-        assert_eq!(ops::remove(path, RemoveOptions::default(), None), Err(Error::UnsafeRemove), "{path:?}");
+        assert_eq!(ops::remove(path, RemoveOptions::default(), None), Err(unsafe_remove(path)), "{path:?}");
     }
     for path in [project.clone(), folder.at("project/src/.."), folder.0.clone(), folder.at("link/.")] {
-        assert_eq!(ops::remove(&path, RemoveOptions::default(), Some(&project)), Err(Error::UnsafeRemove), "{path:?}");
+        assert_eq!(ops::remove(&path, RemoveOptions::default(), Some(&project)), Err(unsafe_remove(&path)), "{path:?}");
     }
     ops::remove(&folder.at("link"), ALL, Some(&project)).expect("only the link");
     ops::remove(&folder.at("project/src"), ALL, Some(&project)).expect("a folder of the project");
@@ -249,7 +254,7 @@ fn a_file_is_copied_with_its_mode() {
     ops::copy(&a, &b, CopyOptions::default()).expect("copied");
     assert_eq!((ops::read(&b).as_deref(), mode(&b)), (Ok(&b"new"[..]), 0o757));
     fs::write(&b, "older").expect("a file");
-    assert_eq!(failure(ops::copy(&a, &b, CopyOptions::default())), ("EEXIST", "open"));
+    assert_eq!(failure(ops::copy(&a, &b, CopyOptions::default())), ("EEXIST", "openat"));
     ops::copy(&a, &b, REPLACE).expect("copied");
     assert_eq!(ops::read(&b).as_deref(), Ok(&b"new"[..]));
     symlink("a", folder.at("link")).expect("a link");

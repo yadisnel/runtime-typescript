@@ -152,7 +152,7 @@ impl Checker {
     }
 
     /// TS2589 for an alias read with `args` that has no end; what it gives for a type parameter is not known yet.
-    fn report_endless(&mut self, args: &[TypeId], at: Span) {
+    pub(crate) fn report_endless(&mut self, args: &[TypeId], at: Span) {
         if !args.iter().any(|arg| self.types.waits(*arg)) {
             let message = "Type instantiation is excessively deep and possibly infinite.".to_owned();
             self.report_official(2589, at, message);

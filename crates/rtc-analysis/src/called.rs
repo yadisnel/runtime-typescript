@@ -9,7 +9,7 @@ use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Interner, Parameter, Signature, Type, TypeId, well_known};
 
 use crate::matching::matched;
-use crate::model::{FunctionId, Model, Param};
+use crate::model::{ClassId, FunctionId, Model, Param};
 use crate::mono::given;
 use crate::subst::{Env, apply, open};
 
@@ -35,7 +35,10 @@ pub fn chosen(
     let arguments = given(model, types, (file, span), env);
     let map: Vec<(u32, TypeId)> = call.type_params.iter().copied().zip(arguments.iter().copied()).collect();
     let call = Signature { type_params: Vec::new(), ..call.clone() };
-    (map.len() == arguments.len() && !map.is_empty()).then(|| types.substitute_signature(&call, &map))
+    (map.len() == arguments.len() && !map.is_empty()).then(|| {
+        let call = types.substitute_signature(&call, &map);
+        types.worked_out_signature(call)
+    })
 }
 
 /// The type of `function` by itself, when it implements the signatures of other declarations.
@@ -123,6 +126,36 @@ pub fn method_arguments(
     };
     let given: Vec<Option<TypeId>> = info.type_params.iter().map(given).collect();
     given.into_iter().map(|ty| ty.map_or(well_known::UNKNOWN, |ty| open(types, ty))).collect()
+}
+
+/// Whether the constraints of the type parameters of the method `name`, of the class `class` with the type arguments
+/// `env`, have no place for `arguments`: a call of it on another object gave them. A `set<K extends keyof T>` takes the
+/// keys of its own `T` alone.
+pub fn is_of_another(
+    model: &Model<'_>,
+    types: &mut Interner,
+    (class, name, env): (ClassId, &str, &Env),
+    arguments: &[TypeId],
+) -> bool {
+    let instance = open(types, model.program.classes[class].instance);
+    let Type::Object { properties, .. } = types.get(instance) else { return false };
+    let Some(method) = properties.iter().find(|property| property.name == name).map(|property| property.ty) else {
+        return false;
+    };
+    let method = open(types, method);
+    let params = match types.get(method) {
+        Type::Object { calls, .. } if calls.len() == 1 => calls[0].type_params.clone(),
+        _ => return false,
+    };
+    params.iter().zip(arguments).any(|(param, argument)| {
+        let Some(constraint) = types.constraint(*param) else { return false };
+        let constraint = apply(types, constraint, env);
+        let constraint = open(types, constraint);
+        let keys = types.members(constraint);
+        let is_literal = |ty: &TypeId| matches!(types.get(*ty), Type::StringLiteral(_) | Type::NumberLiteral(_));
+        let is_known = constraint == well_known::NEVER || keys.iter().all(is_literal);
+        is_known && types.members(*argument).iter().any(|given| is_literal(given) && !keys.contains(given))
+    })
 }
 
 /// Whether the type written for `param` is the type parameter `name`.

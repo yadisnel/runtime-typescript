@@ -51,6 +51,7 @@ impl Interner {
         match self.get(ty) {
             Type::StringLiteral(text) => Some(text.clone()),
             Type::NumberLiteral(bits) => Some(number_text(f64::from_bits(*bits))),
+            Type::BigIntLiteral(digits) => Some(digits.clone()),
             Type::BooleanLiteral(value) => Some(value.to_string()),
             Type::EnumMember { value, .. } => self.literal_text(*value),
             _ => None,

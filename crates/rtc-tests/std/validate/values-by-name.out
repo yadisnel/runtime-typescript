@@ -1,0 +1,8 @@
+s1 1 hello bo 2 1
+255 0.5 false square 3 x7
+p,q 1970-01-01T00:00:00.000Z null undefined text done 5 true s1
+2 true []
+ann 1 admin,editor []
+x,y user,roles {"user":{"name":"ann","tags":["x","y"]},"roles":["admin","editor"]}
+undefined false [late]
+ERR_BAD_CAST
