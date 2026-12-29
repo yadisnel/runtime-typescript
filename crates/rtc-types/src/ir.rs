@@ -424,6 +424,8 @@ pub struct Program {
     pub enums: Vec<crate::enum_objects::EnumIr>,
     /// The properties that the program gives to its functions.
     pub(crate) function_properties: Vec<crate::function_properties::FunctionProperty>,
+    /// The calls that take the place of each element of JSX, by its file and its place.
+    pub(crate) elements: HashMap<(usize, Span), Expr>,
     /// The interfaces of the library that `std/lang/` has a class for, by their name.
     pub(crate) library_generics: HashMap<String, u32>,
     /// The functions that make promises of the objects with a `then`, in a program that has one.
@@ -463,6 +465,7 @@ impl Program {
             template_texts: None,
             enums: Vec::new(),
             function_properties: Vec::new(),
+            elements: HashMap::new(),
             library_generics: HashMap::new(),
             thenables: None,
             generators: None,

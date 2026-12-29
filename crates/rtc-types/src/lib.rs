@@ -93,6 +93,9 @@ mod intersections;
 pub mod ir;
 mod joined_literals;
 mod jsx;
+mod jsx_calls;
+mod jsx_html;
+mod jsx_tree;
 mod keys;
 mod known_utilities;
 mod lang;
@@ -476,6 +479,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     program.template_texts = template_texts;
     program.enums = checker.enums();
     program.function_properties = function_properties;
+    program.elements = std::mem::take(&mut checker.declared.elements.calls);
     program.library_generics = class_interfaces(checker);
     program
 }

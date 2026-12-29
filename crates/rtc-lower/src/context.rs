@@ -99,6 +99,8 @@ pub(crate) struct ModuleCx<'a> {
     pub open_types: Vec<TypeId>,
     /// The shape that holds a value of each type that names itself.
     pub holders: HashMap<TypeId, u32>,
+    /// The types of those shapes that have no field yet.
+    pub unfilled: Vec<TypeId>,
     /// The functions made so far for the calls of `comptime`, each with the type arguments in force.
     pub evaluated: Vec<(crate::Evaluated, Env)>,
 }

@@ -32,6 +32,9 @@ pub struct Test {
     pub expected: Vec<(String, String)>,
 }
 
+/// The files beside the programs of a module that declare what it does not have yet.
+const DECLARATIONS: [&str; 2] = ["mod.ts", "jsx-runtime.ts"];
+
 const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
 /// The architecture of this machine.
 const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
@@ -120,7 +123,11 @@ fn of_modules(folder: &Path) -> Vec<PathBuf> {
     let is_there = |path: &PathBuf| path.file_name().is_some_and(|name| programs::has_module(&name.to_string_lossy()));
     let mut folders: Vec<PathBuf> = entries.filter(|path| path.is_dir()).filter(is_there).collect();
     folders.sort();
-    folders.iter().flat_map(|folder| files(folder, "ts")).filter(|path| !path.ends_with("mod.ts")).collect()
+    folders
+        .iter()
+        .flat_map(|folder| files(folder, "ts"))
+        .filter(|path| !DECLARATIONS.iter().any(|name| path.ends_with(name)))
+        .collect()
 }
 
 /// The files with an extension in a folder, in the order of their names.
