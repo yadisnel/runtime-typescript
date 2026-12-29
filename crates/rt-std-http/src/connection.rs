@@ -18,7 +18,9 @@ use rt_http_proto::server::{Conn, Incoming, Part, Response};
 use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
 
 use crate::assets::FileBody;
-use crate::fetch_bridge::{Answered, Options, answer};
+use crate::fetch_bridge::{Answered, Apart, Options, answer};
+use crate::sending::{Sending, Taken};
+use crate::upload::{Arrived, BAD_REQUEST, Upload};
 
 /// The requests of a connection that run at once: with more, it reads no more.
 const RUNNING: usize = 100;
@@ -26,8 +28,14 @@ const RUNNING: usize = 100;
 const PIECE: usize = 64 << 10;
 /// The most bytes of a file that go to the socket at once, for the same reason.
 const FILE_PIECE: u64 = 1 << 20;
+/// How long the server reads what a client still sends to a connection that it has closed.
+const DRAIN: Duration = Duration::from_secs(2);
 /// The status of the answer when the program does not give one in time.
 const GATEWAY_TIMEOUT: u16 = 504;
+/// The status of the answer when the client is late with a body that the program takes.
+const REQUEST_TIMEOUT: u16 = 408;
+/// When a request came whose body is still coming: its time does not count.
+const ARRIVING: u64 = u64::MAX;
 
 /// What the connections of a listener share.
 #[derive(Debug)]
@@ -46,8 +54,8 @@ type Answering = Pin<Box<dyn Future<Output = Answered>>>;
 struct Asked {
     /// Its name in the protocol.
     id: u32,
-    /// When it came.
-    since_ms: u64,
+    /// When it came, with the whole body.
+    since_ms: Rc<Cell<u64>>,
     /// The request for the program, once it has it.
     exchange: Rc<OnceCell<Rc<Exchange>>>,
     answer: Answering,
@@ -56,7 +64,9 @@ struct Asked {
 impl Asked {
     /// When the program is late: it gives its request a time, or `limits.request_timeout` does.
     fn late_ms(&self, usual_ms: u64) -> u64 {
-        self.since_ms.saturating_add(self.exchange.get().and_then(|exchange| exchange.limit_ms()).unwrap_or(usual_ms))
+        self.since_ms
+            .get()
+            .saturating_add(self.exchange.get().and_then(|exchange| exchange.limit_ms()).unwrap_or(usual_ms))
     }
 
     /// Tells the program why nobody waits, and lets it go on alone.
@@ -73,8 +83,10 @@ impl Asked {
 /// What the answer to a request takes with it.
 pub(crate) struct Asking {
     pub(crate) running: Running,
-    /// When the request came.
-    pub(crate) since_ms: u64,
+    /// When the request came, with the whole body.
+    pub(crate) since_ms: Rc<Cell<u64>>,
+    /// The body, when it passes its limit.
+    pub(crate) upload: Option<Rc<Upload>>,
     /// Where the connection finds the request for the program.
     pub(crate) exchange: Rc<OnceCell<Rc<Exchange>>>,
 }
@@ -97,12 +109,18 @@ struct Connection {
     answers: RefCell<Vec<Asked>>,
     /// The files with the bodies that are being sent, by their requests.
     files: RefCell<HashMap<u32, FileBody>>,
+    /// The bodies that the programs give in chunks, by their requests.
+    streams: RefCell<HashMap<u32, Rc<Sending>>>,
+    /// The bodies that pass their limit and have not come, by their requests.
+    uploads: RefCell<HashMap<u32, Rc<Upload>>>,
     /// The requests that run, also those whose client has gone.
     running: Rc<Cell<usize>>,
     /// Since when a piece waits for the socket.
     writing_since_ms: Cell<Option<u64>>,
     /// The client sends no more.
     has_all: Cell<bool>,
+    /// The server has closed its side, and what the client still sends is for nobody.
+    is_draining: Cell<bool>,
     /// The connection ends.
     is_over: Cell<bool>,
     /// Something changed, so what waited may go on.
@@ -134,16 +152,16 @@ pub(crate) async fn serve(mut stream: TcpStream, peer: IpAddr, shared: Rc<Shared
         peer,
         answers: RefCell::default(),
         files: RefCell::default(),
+        streams: RefCell::default(),
+        uploads: RefCell::default(),
         running: Rc::default(),
         writing_since_ms: Cell::new(None),
         has_all: Cell::new(false),
+        is_draining: Cell::new(false),
         is_over: Cell::new(false),
         has_moved: Cell::new(false),
     };
     connection.run(&mut stream).await;
-    for asked in connection.answers.take() {
-        asked.go_alone(Left::Client);
-    }
     let _ = stream.close().await;
 }
 
@@ -164,6 +182,8 @@ impl Connection {
                 self.has_moved.set(false);
                 has_read = has_read || reading.as_mut().poll(context).is_ready();
                 self.poll_answers(context);
+                self.poll_uploads(context);
+                self.poll_streams(context);
                 if writing.as_mut().poll(context).is_ready() {
                     return Poll::Ready(());
                 }
@@ -174,6 +194,20 @@ impl Connection {
             }
         })
         .await;
+        self.leave_all();
+        if !has_read && self.protocol.borrow().is_closed() {
+            // Closing with bytes that nobody has read resets the connection, and the client would lose the answer
+            // (RFC 9112, section 9.6).
+            self.is_draining.set(true);
+            stopper.stop_writing();
+            let mut alarm = Alarm::default();
+            alarm.set(DRAIN);
+            poll_fn(|context| {
+                has_read = reading.as_mut().poll(context).is_ready();
+                if has_read { Poll::Ready(()) } else { alarm.poll_rung(context) }
+            })
+            .await;
+        }
         self.is_over.set(true);
         if !has_read {
             // The engine keeps the read that waits, so it ends before its connection does.
@@ -191,7 +225,8 @@ impl Connection {
     async fn read_all(&self, mut reader: Reader<'_>) {
         loop {
             let can_read = self.when(|| {
-                let has_room = self.running.get() < RUNNING && self.protocol.borrow().wants_read();
+                let has_room =
+                    self.is_draining.get() || self.running.get() < RUNNING && self.protocol.borrow().wants_read();
                 self.is_over.get().then_some(false).or(has_room.then_some(true))
             });
             if !can_read.await {
@@ -206,7 +241,9 @@ impl Connection {
                 self.has_moved.set(true);
                 return;
             }
-            self.take(&bytes);
+            if !self.is_draining.get() {
+                self.take(&bytes);
+            }
         }
     }
 
@@ -221,22 +258,91 @@ impl Connection {
         for incoming in found {
             match incoming {
                 Incoming::Request { id, request } => {
-                    let asked = self.asked(id, request);
+                    let asked = self.asked(id, request, None);
                     self.answers.borrow_mut().push(asked);
                 }
+                Incoming::Large { id, request } => {
+                    let upload = Rc::new(Upload::default());
+                    self.uploads.borrow_mut().insert(id, Rc::clone(&upload));
+                    let asked = self.asked(id, request, Some(upload));
+                    self.answers.borrow_mut().push(asked);
+                }
+                Incoming::Body { id, body } => self.end_upload(id, body),
                 Incoming::Cancelled { id } => {
+                    self.end_upload(id, Err(BAD_REQUEST));
                     self.files.borrow_mut().remove(&id);
+                    if let Some(sending) = self.streams.borrow_mut().remove(&id) {
+                        sending.leave();
+                    }
                     self.leave(id, Left::Client);
                 }
             }
         }
     }
 
-    fn asked(&self, id: u32, request: Request) -> Asked {
-        let (exchange, since_ms) = (Rc::default(), self.shared.now_ms());
-        let asking = Asking { running: Running::new(&self.running), since_ms, exchange: Rc::clone(&exchange) };
+    fn asked(&self, id: u32, request: Request, upload: Option<Rc<Upload>>) -> Asked {
+        let (exchange, since_ms) = (Rc::default(), Rc::new(Cell::new(self.shared.now_ms())));
+        let running = Running::new(&self.running);
+        let asking = Asking { running, since_ms: Rc::clone(&since_ms), upload, exchange: Rc::clone(&exchange) };
         let answer = Box::pin(answer(request, self.peer, Rc::clone(&self.shared), asking));
         Asked { id, since_ms, exchange, answer }
+    }
+
+    /// Says from when the time of the request `id` counts.
+    fn count_from(&self, id: u32, since_ms: u64) {
+        if let Some(asked) = self.answers.borrow().iter().find(|asked| asked.id == id) {
+            asked.since_ms.set(since_ms);
+        }
+    }
+
+    /// Gives the program the body of the request `id`, when it waits for one.
+    fn end_upload(&self, id: u32, body: Arrived) {
+        let upload = self.uploads.borrow_mut().remove(&id);
+        if let Some(upload) = upload {
+            self.count_from(id, self.shared.now_ms());
+            upload.give(body);
+            self.has_moved.set(true);
+        }
+    }
+
+    /// Ends with `status` the bodies that have not come of the requests that `is_one` takes.
+    fn refuse_uploads(&self, status: u16, is_one: impl Fn(u32) -> bool) {
+        let ids: Vec<u32> = self.uploads.borrow().keys().copied().filter(|&id| is_one(id)).collect();
+        for id in ids {
+            self.end_upload(id, Err(status));
+        }
+    }
+
+    /// Whether the body of the request `id` is coming.
+    fn is_arriving(&self, id: u32) -> bool {
+        self.answers.borrow().iter().any(|asked| asked.id == id && asked.since_ms.get() == ARRIVING)
+    }
+
+    /// Lets the bodies come that the programs take.
+    fn poll_uploads(&self, context: &Context<'_>) {
+        let is_allowed = |(&id, upload): (&u32, &Rc<Upload>)| match upload.poll_allowed(context) {
+            Poll::Ready(max_body) => Some((id, max_body)),
+            Poll::Pending => None,
+        };
+        let allowed: Vec<(u32, usize)> = self.uploads.borrow().iter().filter_map(is_allowed).collect();
+        for (id, max_body) in allowed {
+            self.count_from(id, ARRIVING);
+            let found = self.protocol.borrow_mut().allow(id, max_body, self.shared.now_ms());
+            self.has_moved.set(true);
+            self.start(found);
+        }
+        if self.has_all.get() {
+            self.refuse_uploads(BAD_REQUEST, |id| self.is_arriving(id));
+        }
+    }
+
+    /// Tells the programs that their client has gone, and lets them go on alone.
+    fn leave_all(&self) {
+        self.refuse_uploads(BAD_REQUEST, |_| true);
+        for asked in self.answers.take() {
+            asked.go_alone(Left::Client);
+        }
+        self.leave_streams();
     }
 
     /// Lets the request `id` go on alone, for its client does not want the answer or has another.
@@ -250,26 +356,79 @@ impl Connection {
     /// Lets the programs go on, and gives the protocol the answers that they made.
     fn poll_answers(&self, context: &mut Context<'_>) {
         let mut answers = self.answers.take();
-        let mut has_answered = false;
+        let mut answered = Vec::new();
         answers.retain_mut(|Asked { id, answer, .. }| {
-            let Poll::Ready(Answered { response, reason, file }) = answer.as_mut().poll(context) else { return true };
+            let Poll::Ready(Answered { response, reason, apart }) = answer.as_mut().poll(context) else { return true };
             let mut protocol = self.protocol.borrow_mut();
-            if let Some(file) = file {
-                protocol.respond_apart(*id, response.status, &response.headers, file.length);
-                self.files.borrow_mut().insert(*id, file);
-            } else {
-                protocol.respond_with_reason(*id, &response, &reason);
+            match apart {
+                Some(Apart::File(file)) => {
+                    protocol.respond_apart(*id, response.status, &response.headers, file.length);
+                    self.files.borrow_mut().insert(*id, file);
+                }
+                Some(Apart::Stream(sending)) => {
+                    protocol.start_stream(*id, response.status, &response.headers);
+                    self.streams.borrow_mut().insert(*id, sending);
+                }
+                None => protocol.respond_with_reason(*id, &response, &reason),
             }
-            has_answered = true;
+            answered.push(*id);
             false
         });
         self.answers.borrow_mut().append(&mut answers);
         if self.has_all.get() {
             self.tell_gone();
+            self.leave_streams();
         }
-        if has_answered {
+        for &id in &answered {
+            // Nobody reads a body that comes after the answer.
+            self.end_upload(id, Err(BAD_REQUEST));
+        }
+        if !answered.is_empty() {
             // The requests over the limit of HTTP/1.1 waited inside.
             self.take(&[]);
+        }
+    }
+
+    /// Gives the protocol the next chunks of the bodies whose client has taken those before.
+    fn poll_streams(&self, context: &Context<'_>) {
+        let mut streams = self.streams.take();
+        let before = streams.len();
+        streams.retain(|&id, sending| {
+            let mut protocol = self.protocol.borrow_mut();
+            match protocol.takes_more(id) {
+                Some(true) => {}
+                Some(false) => return true,
+                None => {
+                    protocol.end_stream(id);
+                    sending.refuse();
+                    return false;
+                }
+            }
+            match sending.poll_take(context) {
+                Poll::Pending => return true,
+                Poll::Ready(Taken::Chunk(chunk)) => {
+                    protocol.stream(id, &chunk);
+                    self.has_moved.set(true);
+                    return true;
+                }
+                Poll::Ready(Taken::End(true)) => protocol.end_stream(id),
+                Poll::Ready(Taken::End(false)) => protocol.cut(id),
+            }
+            false
+        });
+        let has_ended = streams.len() < before;
+        self.streams.replace(streams);
+        if has_ended {
+            // The requests over the limit of HTTP/1.1 waited inside.
+            self.take(&[]);
+        }
+    }
+
+    /// Ends the bodies in chunks, which nobody reads: a client that closes its side in the middle of one has gone.
+    fn leave_streams(&self) {
+        for (id, sending) in self.streams.take() {
+            sending.leave();
+            self.protocol.borrow_mut().cut(id);
         }
     }
 
@@ -355,6 +514,8 @@ impl Connection {
                 self.protocol.borrow_mut().touch(self.shared.now_ms());
             }
             self.writing_since_ms.set(None);
+            // A body in chunks waited for this.
+            self.has_moved.set(true);
         }
     }
 
@@ -367,6 +528,7 @@ impl Connection {
             let mut answer = Response::problem(GATEWAY_TIMEOUT);
             self.shared.options.security.protect(&mut answer, false, None);
             self.protocol.borrow_mut().respond(id, &answer);
+            self.end_upload(id, Err(BAD_REQUEST));
             self.leave(id, Left::Time);
         }
         if !late.is_empty() {
@@ -381,6 +543,13 @@ impl Connection {
         let usual = self.shared.options.limits.request_ms;
         let answers = self.answers.borrow().iter().map(|asked| asked.late_ms(usual)).min().unwrap_or(u64::MAX);
         self.protocol.borrow().deadline_ms().min(writing).min(answers)
+    }
+
+    /// Whether the client waits for the program: for an answer, or for more of a body whose bytes it has taken.
+    fn waits_for_program(&self) -> bool {
+        let protocol = self.protocol.borrow();
+        self.answers.borrow().iter().any(|asked| asked.since_ms.get() != ARRIVING)
+            || self.streams.borrow().keys().any(|&id| protocol.takes_more(id) == Some(true))
     }
 
     /// Ends what the client is late with. The alarm goes with the time when it rings: a later deadline does not move it.
@@ -402,9 +571,12 @@ impl Connection {
             return;
         }
         self.answer_late(now);
+        let waits = self.waits_for_program();
+        if !waits && self.protocol.borrow().deadline_ms() <= now {
+            self.refuse_uploads(REQUEST_TIMEOUT, |id| self.is_arriving(id));
+        }
         let mut protocol = self.protocol.borrow_mut();
-        if !self.answers.borrow().is_empty() {
-            // The client waits for the program.
+        if waits {
             protocol.touch(now);
         }
         let cancelled = protocol.expire(now);

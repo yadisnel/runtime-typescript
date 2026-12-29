@@ -2,12 +2,14 @@
 //! is one, and another that notes every problem. The first stops at the first problem and allocates nothing. The second
 //! runs only when the first said no.
 
+use rtc_analysis::text_forms::asked_of_texts;
 use rtc_analysis::validated::{Asked, FROM_VALUES, Kind, Refinements, asked};
 use rtc_ir::inst::{BinaryOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{BlockId, Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
-use rtc_types::intern::{Property, TypeId, well_known};
+use rtc_types::intern::{Interner, Property, TypeId, well_known};
+use rtc_types::ir::Program;
 
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower, ModuleCx};
@@ -47,8 +49,22 @@ struct Issue<'t> {
 impl ModuleCx<'_> {
     /// What the type `ty` asks of a value.
     pub fn asked(&self, ty: TypeId, span: Span) -> Lower<Asked> {
+        self.asked_by(asked, ty, span)
+    }
+
+    /// The same for an object that is made of texts.
+    pub fn asked_of_texts(&self, ty: TypeId, span: Span) -> Lower<Asked> {
+        self.asked_by(asked_of_texts, ty, span)
+    }
+
+    fn asked_by(
+        &self,
+        find: fn(&Program, &mut Interner, TypeId) -> Result<Asked, TypeId>,
+        ty: TypeId,
+        span: Span,
+    ) -> Lower<Asked> {
         let types = &mut *self.shared.types.borrow_mut();
-        let found = asked(self.program(), types, ty);
+        let found = find(self.program(), types, ty);
         found.or_else(|wrong| self.fail(span, format!("a validator of the type `{}`", types.display(wrong))))
     }
 }

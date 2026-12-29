@@ -4,7 +4,7 @@ use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};
 use rtc_types::ir::Program;
 
 use crate::subst::open;
-use crate::validated::{Asked, Kind, asked, is_no_key};
+use crate::validated::{Asked, Kind, Refinements, asked, is_no_key};
 
 /// How the texts of a name become the value of a property.
 #[derive(Clone, Debug, PartialEq)]
@@ -78,13 +78,32 @@ fn is_scalar(program: &Program, types: &mut Interner, ty: TypeId) -> Result<bool
     if forms.list.is_some() || forms.takes_none { Err(ty) } else { Ok(true) }
 }
 
+/// What `ty`, an object type whose values are made from names with texts, asks. One without properties asks nothing: a
+/// handler that says no parameters has those of the type `object`.
+///
+/// # Errors
+///
+/// The type that no value can be validated against.
+pub fn asked_of_texts(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Asked, TypeId> {
+    let own = open(types, ty);
+    let is_bare = match types.get(own) {
+        Type::NonPrimitive => true,
+        Type::Object { properties, calls } => properties.is_empty() && calls.is_empty(),
+        _ => false,
+    };
+    if is_bare && program.class_of_instance(own).is_none() {
+        return Ok(Asked { ty: own, kind: Kind::Object(Vec::new()), refinements: Refinements::default() });
+    }
+    asked(program, types, ty)
+}
+
 /// The properties of `ty`, an object type whose values are made from names with texts.
 ///
 /// # Errors
 ///
 /// The first property with a type that no text gives, or `ty` itself when it is no object type.
 pub fn text_fields(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Vec<TextField>, NoText> {
-    let whole = asked(program, types, ty).map_err(|ty| NoText { name: String::new(), ty })?;
+    let whole = asked_of_texts(program, types, ty).map_err(|ty| NoText { name: String::new(), ty })?;
     let Kind::Object(properties) = whole.kind else { return Err(NoText { name: String::new(), ty }) };
     let field = |property: Property| match text_forms(program, types, property.ty) {
         Ok(forms) => {

@@ -162,7 +162,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("cache.profiles.*", Kind::Any),
     ("jobs.leader", Kind::Word(&["local", "database", "redis", "nats"])),
     ("jobs.catch_up", Kind::Word(&["none", "latest", "all"])),
-    ("security.native", Kind::Text),
+    ("security.native", Kind::Word(&["allow", "deny", "allow-list"])),
     ("security.native_allow", Kind::Texts),
     ("security.headers", Kind::Switch),
     ("security.csp", Kind::PolicyOrOff),

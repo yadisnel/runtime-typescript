@@ -18,10 +18,10 @@ use crate::natives::{BRANCH_OF, RECORD_OF, TOLD};
 use crate::repr::Repr;
 use crate::rows;
 use crate::subst::{Env, apply, open};
-use crate::text_forms::named_properties;
+use crate::text_forms::{asked_of_texts, named_properties};
 use crate::unset_fields::Fields;
 use crate::uses::CallSite;
-use crate::validated::{self, Kind};
+use crate::validated::{self, Asked, Kind};
 
 /// The index of a shape in [`Shapes::shapes`].
 pub type ShapeId = usize;
@@ -275,7 +275,11 @@ impl Shapes {
                 return self.of_row(model, types, &types_of_row);
             }
             Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
-                given(model, types, (call.node.file, span), env).first().copied()
+                let told = given(model, types, (call.node.file, span), env).first().copied();
+                if name == validated::FROM_TEXTS {
+                    self.of_no_texts(model, types, told);
+                }
+                told
             }
             Some(Named::Native(name)) if name == TOLD => {
                 match given(model, types, (call.node.file, span), env).as_slice() {
@@ -313,6 +317,15 @@ impl Shapes {
             if let Some(id) = self.of_type(types, asked.ty) {
                 self.validated.insert(asked.ty, id);
             }
+        }
+    }
+
+    /// The shape of the object of type `ty` that is made of texts, when it has no properties.
+    fn of_no_texts(&mut self, model: &Model<'_>, types: &mut Interner, ty: Option<TypeId>) {
+        let Some(ty) = ty else { return };
+        let asked = asked_of_texts(model.program, types, ty);
+        if matches!(asked, Ok(Asked { kind: Kind::Object(properties), .. }) if properties.is_empty()) {
+            self.of_values(model, types, ty);
         }
     }
 

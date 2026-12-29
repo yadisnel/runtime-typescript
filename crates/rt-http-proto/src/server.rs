@@ -33,6 +33,21 @@ pub enum Incoming {
         /// The request; `host` holds the `:authority` of an HTTP/2 one.
         request: Request,
     },
+    /// A request whose body passes its limit, without the body: its client waits for [`Conn::allow`] or for an answer.
+    /// It comes only with [`Settings::holds_large`].
+    Large {
+        /// What the answer names.
+        id: u32,
+        /// The request.
+        request: Request,
+    },
+    /// The body of the request `id`, which came as [`Incoming::Large`].
+    Body {
+        /// The request.
+        id: u32,
+        /// The bytes, or the status of the answer that the client gets instead.
+        body: Result<Vec<u8>, u16>,
+    },
     /// The stream of the request `id` was reset (HTTP/2): what runs for it stops.
     Cancelled {
         /// The request.
@@ -76,6 +91,9 @@ pub struct Settings {
     pub http2: http2::Settings,
     /// The times of both.
     pub timeouts: Timeouts,
+    /// Whether the server gets the requests whose body passes its limit, to say how much of it goes on. They get a `413`
+    /// otherwise.
+    pub holds_large: bool,
 }
 
 impl Default for Settings {
@@ -84,6 +102,7 @@ impl Default for Settings {
             http1: SERVER_LIMITS,
             http2: http2::Settings::default(),
             timeouts: Timeouts::default(),
+            holds_large: false,
         }
     }
 }
@@ -184,6 +203,8 @@ struct Http1 {
     slots: BTreeMap<u32, Slot>,
     /// The client waits for a `100 Continue`, which goes after the answers before it.
     owes_continue: bool,
+    /// The last request, when the server has it and its body has not arrived.
+    large: Option<u32>,
 }
 
 impl Http1 {
@@ -207,7 +228,8 @@ impl Http1 {
                 return true;
             }
         }
-        if self.order.is_empty() && std::mem::take(&mut self.owes_continue) {
+        let is_turn = self.order.front().is_none_or(|id| self.large == Some(*id));
+        if is_turn && std::mem::take(&mut self.owes_continue) {
             out.extend_from_slice(b"HTTP/1.1 100 Continue\r\n\r\n");
         }
         false
@@ -216,6 +238,33 @@ impl Http1 {
     /// Whether the fields of a request are arriving.
     fn in_head(&self) -> bool {
         self.order.len() < limits::MAX_PIPELINED && self.reader.in_head()
+    }
+
+    /// Whether what has arrived may go on: the body of the last request, or a new one.
+    fn has_room(&self) -> bool {
+        self.large.is_some() || self.order.len() < limits::MAX_PIPELINED
+    }
+
+    /// Gives the server the body of the request `id`; whether the connection closes after its answer.
+    fn end_large(
+        &mut self,
+        id: u32,
+        body: Result<Vec<u8>, u16>,
+        found: &mut Vec<Incoming>,
+    ) -> bool {
+        self.large = None;
+        self.owes_continue = false;
+        let closes = self.slots.get_mut(&id).is_none_or(|slot| {
+            slot.asked.close |= body.is_err();
+            slot.asked.close
+        });
+        found.push(Incoming::Body { id, body });
+        closes
+    }
+
+    /// The request whose body waits for the server, the first time.
+    fn new_large(&mut self) -> Option<crate::server1::Incoming> {
+        if self.large.is_some() { None } else { self.reader.large() }
     }
 }
 
@@ -266,14 +315,24 @@ impl Conn {
 
     fn start(&mut self, p: Protocol) {
         self.wire = match p {
-            Protocol::Http1 => Wire::Http1(Box::new(Http1 {
-                reader: RequestReader::new(self.settings.http1),
-                order: VecDeque::new(),
-                slots: BTreeMap::new(),
-                owes_continue: false,
-            })),
+            Protocol::Http1 => {
+                let mut reader = RequestReader::new(self.settings.http1);
+                if self.settings.holds_large {
+                    reader.hold_large();
+                }
+                Wire::Http1(Box::new(Http1 {
+                    reader,
+                    order: VecDeque::new(),
+                    slots: BTreeMap::new(),
+                    owes_continue: false,
+                    large: None,
+                }))
+            }
             Protocol::Http2 => {
                 let mut h2 = http2::Connection::new(self.settings.http2);
+                if self.settings.holds_large {
+                    h2.hold_large();
+                }
                 self.out.extend(h2.take_output());
                 Wire::Http2(Box::new(h2))
             }
@@ -326,11 +385,11 @@ impl Conn {
     }
 
     /// Whether the connection takes more bytes: not while too many requests of HTTP/1.1 wait for their
-    /// answer.
+    /// answer, or a body for [`Conn::allow`].
     #[must_use]
     pub fn wants_read(&self) -> bool {
         match &self.wire {
-            Wire::Http1(h1) => !self.closing && h1.order.len() < limits::MAX_PIPELINED,
+            Wire::Http1(h1) => !self.closing && h1.has_room() && h1.reader.large().is_none(),
             Wire::Undecided(_) | Wire::Http2(_) => !self.closing,
         }
     }
@@ -342,6 +401,10 @@ impl Conn {
                 H2Event::Request { stream, request } => {
                     found.push(Incoming::Request { id: stream, request });
                 }
+                H2Event::Large { stream, request } => {
+                    found.push(Incoming::Large { id: stream, request });
+                }
+                H2Event::Body { stream, body } => found.push(Incoming::Body { id: stream, body }),
                 H2Event::Refused { stream, status } => {
                     self.respond(stream, &Response::problem(status));
                 }
@@ -359,9 +422,19 @@ impl Conn {
             return found;
         };
         h1.reader.push(bytes);
-        while !self.closing && h1.order.len() < limits::MAX_PIPELINED {
+        while !self.closing && h1.has_room() {
             let id = self.next_id;
-            let slot = match h1.reader.next_request() {
+            let read = h1.reader.next_request();
+            if let Some(id) = h1.large {
+                let body = read.map(|incoming| incoming.map(|incoming| incoming.request.body));
+                if let Some(body) = body.map_err(|refused| refused.status).transpose() {
+                    self.closing = h1.end_large(id, body, &mut found);
+                    continue;
+                }
+                h1.owes_continue |= h1.reader.wants_continue();
+                break;
+            }
+            let slot = match read {
                 Ok(Some(incoming)) => {
                     h1.owes_continue = false;
                     let asked = Asked::of(&incoming);
@@ -371,8 +444,15 @@ impl Conn {
                     Slot::new(asked)
                 }
                 Ok(None) => {
-                    h1.owes_continue |= h1.reader.wants_continue();
-                    break;
+                    let Some(incoming) = h1.new_large() else {
+                        h1.owes_continue |= h1.reader.wants_continue();
+                        break;
+                    };
+                    h1.owes_continue = false;
+                    h1.large = Some(id);
+                    let asked = Asked::of(&incoming);
+                    found.push(Incoming::Large { id, request: incoming.request });
+                    Slot::new(asked)
                 }
                 Err(refused) => {
                     h1.owes_continue = false;
@@ -390,6 +470,24 @@ impl Conn {
         found
     }
 
+    /// Takes up to `max_body` bytes of the body of the request `id`, which came as [`Incoming::Large`]. Gives it if it is
+    /// here, and [`Conn::feed`] does later.
+    pub fn allow(&mut self, id: u32, max_body: usize, now_ms: u64) -> Vec<Incoming> {
+        self.last_activity_ms = now_ms;
+        match &mut self.wire {
+            Wire::Http1(h1) if h1.large == Some(id) => {
+                h1.reader.allow(max_body);
+                self.take_h1(&[])
+            }
+            Wire::Http2(h2) => {
+                let events = h2.allow(id, max_body);
+                self.out.extend(h2.take_output());
+                self.take_h2(events)
+            }
+            Wire::Http1(_) | Wire::Undecided(_) => Vec::new(),
+        }
+    }
+
     /// Changes the answer of `id` with `change` and writes what may go. An id the connection no longer
     /// has is ignored (its answer was given, or its client went away).
     fn with_slot(&mut self, id: u32, change: impl FnOnce(&mut Slot)) {
@@ -399,6 +497,12 @@ impl Conn {
         let Some(s) = h1.slots.get_mut(&id) else {
             return;
         };
+        if h1.large == Some(id) {
+            // The answer came before the body, which nobody reads.
+            h1.large = None;
+            s.asked.close = true;
+            self.closing = true;
+        }
         change(s);
         self.closing |= h1.flush(&mut self.out);
     }
@@ -450,6 +554,23 @@ impl Conn {
         }
         self.with_h2(|h2| h2.send_data(id, bytes, false));
         self.with_slot(id, |s| s.stream(bytes));
+    }
+
+    /// Whether the stream `id` takes more of its body: not while the client has not taken what it has. Nothing when nobody
+    /// reads it: the answer has no body, or its request is gone.
+    #[must_use]
+    pub fn takes_more(&self, id: u32) -> Option<bool> {
+        match &self.wire {
+            Wire::Undecided(_) => None,
+            Wire::Http1(h1) => {
+                let slot = h1.slots.get(&id)?;
+                let has_body = matches!(slot.progress, Progress::Chunks | Progress::UntilClose);
+                has_body.then_some(slot.bytes.is_empty() && self.out.is_empty())
+            }
+            Wire::Http2(h2) => {
+                h2.takes_body(id).then(|| h2.pending(id) == 0 && self.out.is_empty())
+            }
+        }
     }
 
     /// Ends the stream `id`.
@@ -531,3 +652,7 @@ impl Conn {
 #[cfg(test)]
 #[path = "server_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "server_large_tests.rs"]
+mod large_tests;

@@ -1,5 +1,6 @@
 //! The files that a program answers with (033 FR-009): how one opens, and what each request gets of it.
 
+use std::cell::RefCell;
 use std::fs::{self, File};
 use std::path::PathBuf;
 use std::pin::pin;
@@ -11,10 +12,18 @@ use rt_abi::request_entry::{Exchange, Received, rt_request_taken};
 use rt_abi::turns::Owner;
 use rt_http_proto::server::Response;
 use rt_std_http::files::{Opened, marked, open, select};
-use rt_std_http::request::wait;
+use rt_std_http::request::{now, wait};
+use rt_std_http::sending::{Sending, Taken};
 
 const FILE: i64 = 6;
 const READ: i64 = 7;
+const BYTES: i64 = 8;
+const STREAM: i64 = 9;
+const WRITE: i64 = 10;
+const FINISH: i64 = 11;
+const ENCODE: i64 = 12;
+const SQUEEZE: i64 = 13;
+const LEAVE: i64 = 14;
 const TIME: u64 = 784_111_777;
 const DATE: &str = "Sun, 06 Nov 1994 08:49:37 GMT";
 /// The nanoseconds of [`TIME`] and the length, in hexadecimal.
@@ -141,7 +150,7 @@ fn an_answer_with_another_status_has_the_whole_file() {
 
 #[test]
 fn a_file_that_the_request_does_not_have_is_an_error() {
-    let mut answer = Response { status: 200, headers: vec![pair("x-a", "1"), pair(":file", "x")], body: Vec::new() };
+    let mut answer = Response { status: 200, headers: vec![pair("x-a", "1"), pair(":body", "x")], body: Vec::new() };
     assert_eq!(marked(&mut answer), Some(usize::MAX));
     assert_eq!((answer.headers.len(), marked(&mut answer)), (1, None));
     assert!(select(&mut answer, None, ("GET", &[])).is_none());
@@ -200,4 +209,46 @@ fn a_request_of_no_server_gets_the_bytes() {
     let answer = asked(0, &folder.path("a.txt")).expect("it opens");
     assert_eq!((&answer.numbers[..], bytes(&answer)), (&[0, 10][..], &b"0123456789"[..]));
     assert_eq!(answer.texts[0], TAG);
+}
+
+fn of(operation: i64, numbers: Vec<i64>, bytes: &[u8]) -> Asked {
+    Asked { operation, numbers, bytes: vec![bytes.to_vec()], ..Asked::default() }
+}
+
+#[test]
+fn a_program_leaves_bytes_and_a_body_in_chunks() {
+    let exchange = Exchange::new(Received::default(), Owner::request());
+    exchange.offer();
+    let id = rt_request_taken();
+    assert_eq!(now(of(BYTES, vec![id], b"\xff\0")).expect("a place").numbers, [0]);
+    assert_eq!(exchange.kept::<RefCell<Vec<u8>>>(0).expect("some bytes").take(), b"\xff\0");
+    assert_eq!(now(of(STREAM, vec![id], b"")).expect("a place").numbers, [1]);
+    assert!(exchange.is_streaming());
+    let write = |place| ended(of(WRITE, vec![id, place], b"a")).expect("an answer").numbers;
+    assert_eq!((write(1), write(0), write(9)), (vec![1], vec![0], vec![0]));
+    let sending = exchange.kept::<Sending>(1).expect("a body");
+    let take = || sending.poll_take(&Context::from_waker(Waker::noop()));
+    assert_eq!(take(), Poll::Ready(Taken::Chunk(b"a".to_vec())));
+    now(of(FINISH, vec![id, 9, 1], b"")).expect("nothing");
+    assert!(exchange.is_streaming());
+    now(of(FINISH, vec![id, 1, 1], b"")).expect("nothing");
+    assert_eq!((take(), exchange.is_streaming()), (Poll::Ready(Taken::End(true)), false));
+    drop(exchange);
+    assert!(now(of(BYTES, vec![id], b"a")).is_err() && now(of(STREAM, vec![id], b"")).is_err());
+}
+
+#[test]
+fn a_program_encodes_a_body() {
+    let begin = |name: &str| {
+        let texts = vec![name.to_owned()];
+        now(Asked { operation: ENCODE, numbers: vec![0, 6], texts, ..Asked::default() })
+    };
+    let gzip = begin("gzip").expect("a coding").numbers[0];
+    let answer = now(of(SQUEEZE, vec![0, gzip, 2], b"text")).expect("some bytes");
+    let [Buffer::Outside(bytes)] = &answer.bytes[..] else { panic!("{answer:?}") };
+    assert_eq!(rt_deflate::gzip::decompress(bytes).expect("a member"), b"text");
+    let left = begin("zstd").expect("a coding").numbers[0];
+    now(of(LEAVE, vec![0, left], b"")).expect("nothing");
+    assert_eq!(now(of(SQUEEZE, vec![0, left, 2], b"text")).expect("no bytes").numbers, [0]);
+    assert!(begin("deflate").is_err());
 }

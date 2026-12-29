@@ -1,19 +1,33 @@
 //! The operations that `std/web/served.ts` asks for about a request of the server (010 `contracts/api-rt-abi-calls.md`),
 //! numbered as there. Each one takes the number of the request; one that the server has forgotten changes nothing.
 
+use std::cell::RefCell;
 #[cfg(target_os = "linux")]
 use std::path::Path;
 use std::rc::Rc;
 
 use rt_abi::calls::{Answer, Asked, Buffer, Ended, Module};
-use rt_abi::request_entry::{Left, hold, keep, kept, left, left_now, release, set_limit};
+use rt_abi::request_entry::{Left, hold, keep, kept, left, left_now, read, release, set_limit, take_body};
 use rt_std_assets::media::media_type;
 use rt_std_fs::Error;
 use rt_std_fs::calls::{closed, failed};
 
+use crate::compress::{self, After};
 use crate::date;
+use crate::decode::decoded;
 use crate::files::{Opened, open};
+use crate::limits::BodyLimits;
+use crate::sending::Sending;
+use crate::upload::{self, Upload};
 
+/// The kinds of a body, as `std/web/received_body.ts` has them.
+const NO_BODY: i64 = 0;
+const TEXT: i64 = 1;
+const DATA: i64 = 2;
+/// It is on its way.
+const LARGE: i64 = 3;
+/// It does not come, and its length is the status of the answer.
+const REFUSED: i64 = 4;
 /// The number of a request that the program has made, which no server knows.
 const NO_REQUEST: i64 = 0;
 
@@ -31,7 +45,8 @@ pub enum Operation {
     Release,
     /// Gives 1 when the client has gone, 2 when the program is late, and 0 while somebody waits.
     Left,
-    /// The same, once nobody waits. This one, [`Self::File`] and [`Self::Read`] are the operations that wait.
+    /// The same, once nobody waits. This one, [`Self::File`], [`Self::Read`], [`Self::Write`] and
+    /// [`Self::Allow`] are the operations that wait.
     Watch,
     /// Gives how many cores answer requests. It takes the number of a request as the others do.
     Cores,
@@ -40,11 +55,55 @@ pub enum Operation {
     File,
     /// Gives the bytes of the file at a place of the request from another place on, and none at its end.
     Read,
+    /// Leaves some bytes for the body of the answer. Gives their place.
+    Bytes,
+    /// Begins a body in chunks. Gives its place.
+    Stream,
+    /// Gives the body at a place its next chunk, once the connection has taken the one before. Gives 0 when nobody
+    /// takes it.
+    Write,
+    /// Ends the body at a place; takes also whether it is whole.
+    Finish,
+    /// Begins an encoder of the coding with a name; takes also its level. Gives its number.
+    Encode,
+    /// Gives an encoder a piece, with the number of what goes after it. Gives the bytes that are ready.
+    Squeeze,
+    /// Leaves an encoder.
+    Leave,
+    /// Gives the body of the request, once: its kind, its length and its content.
+    Body,
+    /// Takes the most bytes of a body that is on its way, and gives it as [`Self::Body`] when it comes. It waits.
+    Allow,
+    /// Decodes some bytes of the coding with a name, up to so many: with a number below zero, those of `limits.body`.
+    /// Gives them as [`Self::Body`].
+    Decode,
+    /// Gives the limits of the bodies: the bytes of one, and of a form the parts, the files and the bytes of each part.
+    /// It takes the number of a request as the others do.
+    Sizes,
 }
 
 impl Operation {
-    const ALL: [Self; 8] =
-        [Self::Limit, Self::Hold, Self::Release, Self::Left, Self::Watch, Self::Cores, Self::File, Self::Read];
+    const ALL: [Self; 19] = [
+        Self::Limit,
+        Self::Hold,
+        Self::Release,
+        Self::Left,
+        Self::Watch,
+        Self::Cores,
+        Self::File,
+        Self::Read,
+        Self::Bytes,
+        Self::Stream,
+        Self::Write,
+        Self::Finish,
+        Self::Encode,
+        Self::Squeeze,
+        Self::Leave,
+        Self::Body,
+        Self::Allow,
+        Self::Decode,
+        Self::Sizes,
+    ];
 
     fn of(asked: &Asked) -> Option<Self> {
         usize::try_from(asked.operation).ok().and_then(|at| Self::ALL.get(at).copied())
@@ -126,6 +185,71 @@ async fn chunk(id: i64, place: Option<usize>, first: Option<u64>) -> Ended {
     off_core("", opened.chunk(first)).await.map(Answer::of_bytes).map_err(|error| failed(&error))
 }
 
+/// Runs [`Operation::Write`] for the body at `place` of the request `id`.
+async fn write(id: i64, place: Option<usize>, chunk: Vec<u8>) -> Ended {
+    let is_taken = match place.and_then(|place| kept::<Sending>(id, place)) {
+        Some(sending) => sending.push(chunk).await,
+        None => false,
+    };
+    Ok(Answer::of_numbers(vec![is_taken.into()]))
+}
+
+/// The place of `thing` in the request `id`; an empty answer when nobody waits for the one of the request.
+fn placed(id: i64, thing: Rc<dyn std::any::Any>) -> Ended {
+    let place = keep(id, thing).and_then(|place| i64::try_from(place).ok());
+    place.map(|place| Answer::of_numbers(vec![place])).ok_or_else(Answer::default)
+}
+
+/// The answer with a body: its kind, its length, and its bytes or its text.
+fn body_answer(body: Vec<u8>) -> Answer {
+    let length = i64::try_from(body.len()).unwrap_or(i64::MAX);
+    if body.is_empty() {
+        return Answer::of_numbers(vec![NO_BODY, length]);
+    }
+    match String::from_utf8(body) {
+        Ok(text) => Answer { numbers: vec![TEXT, length], texts: vec![text], ..Answer::default() },
+        Err(error) => {
+            let bytes = vec![Buffer::Outside(error.into_bytes())];
+            Answer { numbers: vec![DATA, length], bytes, ..Answer::default() }
+        }
+    }
+}
+
+/// Runs [`Operation::Body`] for the request `id`.
+fn body(id: i64) -> Answer {
+    if read(id, |received| received.is_large) { Answer::of_numbers(vec![LARGE, 0]) } else { body_answer(take_body(id)) }
+}
+
+/// Runs [`Operation::Allow`] for the request `id`, which takes `max_body` bytes.
+async fn allow(id: i64, max_body: Option<usize>) -> Answer {
+    let arrived = match kept::<Upload>(id, upload::PLACE) {
+        Some(upload) => upload.take(max_body.unwrap_or_default()).await,
+        None => Err(upload::BAD_REQUEST),
+    };
+    arrived_answer(arrived)
+}
+
+/// The answer with a body, or with the status that it has instead.
+fn arrived_answer(arrived: Result<Vec<u8>, u16>) -> Answer {
+    match arrived {
+        Ok(body) => body_answer(body),
+        Err(status) => Answer::of_numbers(vec![REFUSED, status.into()]),
+    }
+}
+
+/// Runs [`Operation::Decode`] for `body`, which is in the coding `name`.
+fn decode(name: &str, body: &[u8], limit: Option<usize>) -> Answer {
+    let limit = limit.unwrap_or_else(|| usize::try_from(BodyLimits::current().body).unwrap_or(usize::MAX));
+    arrived_answer(decoded(name, body, limit))
+}
+
+/// Runs [`Operation::Sizes`].
+fn sizes() -> Answer {
+    let BodyLimits { body, parts, files, part } = BodyLimits::current();
+    let numbers = [body, parts, files, part].map(|limit| i64::try_from(limit).unwrap_or(i64::MAX));
+    Answer::of_numbers(numbers.to_vec())
+}
+
 /// Runs an operation that waits.
 ///
 /// # Errors
@@ -139,6 +263,8 @@ pub async fn wait(asked: Asked) -> Ended {
         Some(Operation::Watch) => Ok(reason(left(id).await)),
         Some(Operation::File) => file(id, given.text()).await,
         Some(Operation::Read) => chunk(id, given.given(), given.given()).await,
+        Some(Operation::Write) => write(id, given.given(), given.data()).await,
+        Some(Operation::Allow) => Ok(allow(id, given.given()).await),
         _ => Err(Answer::default()),
     }
 }
@@ -158,7 +284,33 @@ pub fn now(asked: Asked) -> Ended {
         Some(Operation::Release) => release(id),
         Some(Operation::Left) => return Ok(reason(left_now(id))),
         Some(Operation::Cores) => return Ok(Answer::of_numbers(vec![cores()])),
-        Some(Operation::Watch | Operation::File | Operation::Read) | None => return Err(Answer::default()),
+        Some(Operation::Bytes) => return placed(id, Rc::new(RefCell::new(given.data()))),
+        Some(Operation::Stream) => return placed(id, Rc::new(Sending::new(id))),
+        Some(Operation::Finish) => {
+            let sending = given.given().and_then(|place| kept::<Sending>(id, place));
+            if let Some(sending) = sending {
+                sending.finish(given.flag());
+            }
+        }
+        Some(Operation::Encode) => {
+            let level = given.given().unwrap_or_default();
+            let number = compress::begin(&given.text(), level).ok_or_else(Answer::default)?;
+            return Ok(Answer::of_numbers(vec![number]));
+        }
+        Some(Operation::Squeeze) => {
+            let (encoder, after) = (given.number(), After::of(given.number()));
+            return Ok(Answer::of_bytes(compress::feed(encoder, &given.data(), after)));
+        }
+        Some(Operation::Leave) => compress::leave(given.number()),
+        Some(Operation::Body) => return Ok(body(id)),
+        Some(Operation::Decode) => {
+            let limit = given.given();
+            return Ok(decode(&given.text(), &given.data(), limit));
+        }
+        Some(Operation::Sizes) => return Ok(sizes()),
+        Some(Operation::Watch | Operation::File | Operation::Read | Operation::Write | Operation::Allow) | None => {
+            return Err(Answer::default());
+        }
     }
     Ok(Answer::default())
 }

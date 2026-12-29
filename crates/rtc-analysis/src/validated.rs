@@ -20,8 +20,11 @@ use crate::subst::{Env, open};
 /// The native of `std/web/native.ts` that makes an object of values without checking them.
 pub const FROM_VALUES: &str = "fromValues";
 
+/// The native of `std/web/native.ts` that makes an object of texts.
+pub const FROM_TEXTS: &str = "fromTexts";
+
 /// The natives of `std/validate/native.ts` and of `std/web/native.ts` that take a type argument to validate.
-pub const NATIVES: [&str; 5] = ["fromTexts", "isValid", "issuesOf", "madeOf", "schemaText"];
+pub const NATIVES: [&str; 5] = [FROM_TEXTS, "isValid", "issuesOf", "madeOf", "schemaText"];
 
 /// What a value has to be.
 #[derive(Clone, Debug, PartialEq)]

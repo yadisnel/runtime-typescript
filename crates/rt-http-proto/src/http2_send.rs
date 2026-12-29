@@ -138,6 +138,11 @@ impl Connection {
         self.streams.get(&stream).is_some_and(|s| !s.local_done)
     }
 
+    /// Whether the answer of `stream` has a body that has not ended.
+    pub(crate) fn takes_body(&self, stream: u32) -> bool {
+        self.streams.get(&stream).is_some_and(|s| !s.local_done && !s.bodyless)
+    }
+
     /// Resets `stream`, whose answer the server cannot end.
     pub(crate) fn cut(&mut self, stream: u32) {
         if self.is_sending(stream) {

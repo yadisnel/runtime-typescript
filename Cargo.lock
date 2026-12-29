@@ -514,6 +514,8 @@ name = "rt-std-http"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-brotli",
+ "rt-compress",
  "rt-crypto",
  "rt-deflate",
  "rt-engine",

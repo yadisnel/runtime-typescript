@@ -1,0 +1,23 @@
+'gzip, br' br accept-encoding  : true true 3000
+'gzip' gzip accept-encoding  : true true 3000
+'br;q=0.5, gzip;q=0.8' gzip accept-encoding  : true true 3000
+'zstd, *;q=0' zstd accept-encoding  : true
+'*' br accept-encoding  : true true 3000
+'identity'  accept-encoding  : 3000
+'br;q=0'  accept-encoding  : 3000
+''  accept-encoding  : 3000
+gzip accept-encoding  : true true 3000
+ accept-encoding  : 5
+ accept-encoding  : 7
+   : 3000
+zstd   : false
+   : 3000
+ accept-encoding  : 3000
+   : 0
+br accept-encoding W/"a" : true true 3000
+true
+br accept-encoding  : true true 3000
+br accept-encoding  : true true 3000
+data: one | data: two
+The level 0 is not between 1 and 9
+The level 10 is not between 1 and 9

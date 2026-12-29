@@ -15,8 +15,8 @@ use crate::assets::FileBody;
 use crate::date;
 use crate::stored::{Selection, Stored, selection};
 
-/// The header of the program that says the place of its file among those of the request.
-const MARK: &str = ":file";
+/// The header of the program that says the place of its body among what the request keeps.
+const MARK: &str = ":body";
 const OK: u16 = 200;
 const NOT_MODIFIED: u16 = 304;
 const INTERNAL_SERVER_ERROR: u16 = 500;
@@ -97,11 +97,11 @@ impl Opened {
     }
 }
 
-/// Takes from `response` the header that names a file, and gives the place that it says.
+/// Takes from `response` the header that names a body, and gives the place that it says.
 pub fn marked(response: &mut Response) -> Option<usize> {
     let at = response.headers.iter().position(|(name, _)| name == MARK)?;
     let (_, place) = response.headers.remove(at);
-    // One that is no number is of no file.
+    // One that is no number is of no body.
     Some(place.parse().unwrap_or(usize::MAX))
 }
 

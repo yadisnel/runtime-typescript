@@ -164,7 +164,7 @@ impl FunctionCx<'_, '_> {
 
     /// The call of `fromTexts` for `ty`: the object, or `null` when it noted some issue.
     pub fn object_from(&mut self, ty: TypeId, args: [Value; 5], span: Span) -> Lower<Value> {
-        let asked = self.cx.asked(ty, span)?;
+        let asked = self.cx.asked_of_texts(ty, span)?;
         let Kind::Object(properties) = &asked.kind else {
             return self.fail(span, "a value of texts that is no object");
         };

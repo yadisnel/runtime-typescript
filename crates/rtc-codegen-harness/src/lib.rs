@@ -303,6 +303,7 @@ impl Program {
                 microtasks::run();
                 while run_jobs() || run_timers() {}
             }
+            assert!(!is_pending(promise.object()), "`{name}` waits for what never comes");
             let result = NonNull::new(settled(promise.object().as_ptr())).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")

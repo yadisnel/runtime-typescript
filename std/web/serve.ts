@@ -1,6 +1,6 @@
 // What the server calls for each request of an application: a program whose `src/main.ts` exports by default an object
 // with a `fetch` (014 FR-001).
-import { elementAt } from "../lang/native.ts";
+import { elementAt, retyped } from "../lang/native.ts";
 import { Ctx } from "./context.ts";
 import { HttpError } from "./http_error.ts";
 import {
@@ -12,24 +12,29 @@ import {
   requestTaken,
 } from "./native.ts";
 import { InputError } from "./problem.ts";
+import type { Request as Asked } from "./request.ts";
+import { Response as Answer } from "./response.ts";
 import { Served } from "./served.ts";
 
 /** The parts of a request, by their number in the runtime. */
 const METHOD = 0;
 const URL_TEXT = 1;
-const BODY = 2;
 const ADDRESS = 3;
 /** The methods whose requests have no body: one that comes is not for the program. */
 const WITHOUT_BODY = ["GET", "HEAD"];
 const INTERNAL_ERROR = 500;
+/** The header with the place of a body that the request keeps. No client gets it. */
+const KEPT_BODY = ":body";
 const PROBLEM_TYPE = "application/problem+json";
 
 /** The default export of `src/main.ts`, with the types that a program writes. */
 export interface Application {
+  /** Whether it asks for the bodies that pass `limits.body`, as the router does before each handler. */
+  readonly takesBodies$?: boolean;
   fetch(request: Request, ctx: Ctx): Promise<Response> | Response;
 }
 
-function received(id: number): Request {
+function received(id: number, served: Served): Request {
   const texts = requestHeaders(id);
   const headers: [string, string][] = [];
   for (let place = 0; place + 1 < texts.length; place += 2) {
@@ -38,21 +43,44 @@ function received(id: number): Request {
   const method = requestPart(id, METHOD);
   const url = requestPart(id, URL_TEXT);
   const hasBody = requestHasBody(id) && !WITHOUT_BODY.includes(method);
-  return new Request(url, { method, headers, body: hasBody ? requestPart(id, BODY) : null });
+  const request = new Request(url, { method, headers });
+  if (hasBody) {
+    retyped<Request, Asked>(request).body$ = served.body.open();
+  }
+  return request;
 }
 
-async function answer(id: number, ctx: Ctx, app: Application): Promise<void> {
+async function answer(id: number, ctx: Ctx, served: Served, app: Application): Promise<void> {
+  if (app.takesBodies$ !== true) {
+    await ctx.whole$();
+  }
   const response = await app.fetch(ctx.req, ctx);
   if (response.type === "error") {
     throw new TypeError("The program answered with 'Response.error()'");
   }
-  requestAnswer(
-    id,
-    response.status,
-    response.statusText,
-    texts(ctx.answered(response)),
-    await response.text(),
-  );
+  const headers = texts(ctx.answered(response));
+  const say = (text: string, place?: number): void => {
+    const all = place === undefined ? headers : [...headers, KEPT_BODY, `${place}`];
+    requestAnswer(id, response.status, response.statusText, all, text);
+  };
+  const body = retyped<Response, Answer>(response).body$;
+  const { place } = body;
+  if (place !== undefined) {
+    say("", place);
+  } else if (body.isStream) {
+    const reader = body.reader();
+    const begun = served.begin();
+    say("", Number(begun));
+    await (ctx.method === "HEAD" ? served.skip(begun, reader) : served.send(begun, reader));
+  } else {
+    // It stays in the response, with which the program may answer again.
+    const { content } = body;
+    if (content === null || typeof content === "string") {
+      say(content ?? "");
+    } else {
+      say("", Number(served.leave(content)));
+    }
+  }
 }
 
 /** The names and the values, one after the other. */
@@ -88,9 +116,10 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();
-  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS), new Served(id));
+  const served = new Served(id);
+  const ctx = Ctx.received$(received(id, served), requestPart(id, ADDRESS), served);
   try {
-    await answer(id, ctx, app);
+    await answer(id, ctx, served, app);
   } catch (error) {
     fail(id, ctx, error);
   }

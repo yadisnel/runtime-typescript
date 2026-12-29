@@ -14,6 +14,8 @@ io = true
 [dependencies]
 rt-x509 = { path = "../rt-x509" }
 rt-abi = { path = "../rt-abi" }
+rt-brotli = { path = "../rt-brotli" }
+rt-compress = { path = "../rt-compress" }
 rt-crypto = { path = "../rt-crypto" }
 rt-deflate = { path = "../rt-deflate" }
 rt-http-proto = { path = "../rt-http-proto" }

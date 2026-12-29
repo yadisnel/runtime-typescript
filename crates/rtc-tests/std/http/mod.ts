@@ -29,6 +29,8 @@ export declare function rateLimit(options: { limit: i32; window: Duration; key?:
 
 export declare function bodyLimit(bytes: i64): Middleware;
 
+export declare function decodeBody(codings: readonly ("gzip" | "br" | "zstd")[]): Middleware;
+
 export declare function requestTimeout(d: Duration): Middleware;
 
 export declare function serveDir(dir: string, options?: { index?: string; immutable?: boolean; listing?: boolean }): Handler;

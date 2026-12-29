@@ -164,3 +164,37 @@ fn a_body_that_ends_before_its_length_is_seen_by_the_client() {
     c.cut(1);
     assert_eq!((c.part(), c.is_closed()), (None, true));
 }
+
+#[test]
+fn a_stream_of_http1_takes_more_once_its_bytes_are_written() {
+    let mut c = h1("GET /a|HEAD /b|");
+    c.start_stream(1, 200, &[]);
+    c.start_stream(2, 200, &[]);
+    assert_eq!((c.takes_more(1), c.takes_more(2), c.takes_more(3)), (Some(false), None, None));
+    c.take_output();
+    assert_eq!(c.takes_more(1), Some(true));
+    c.stream(1, b"x");
+    assert_eq!(c.takes_more(1), Some(false));
+    c.take_output();
+    c.end_stream(1);
+    assert_eq!(c.takes_more(1), None);
+}
+
+#[test]
+fn a_stream_of_http2_takes_more_once_the_client_has_room() {
+    let mut c = h2(&["GET", "HEAD"], 10);
+    c.start_stream(1, 200, &[]);
+    c.start_stream(3, 200, &[]);
+    c.take_output();
+    assert_eq!((c.takes_more(1), c.takes_more(3), c.takes_more(5)), (Some(true), None, None));
+    c.stream(1, &[0; 15]);
+    c.take_output();
+    assert_eq!(c.takes_more(1), Some(false));
+    let mut update = Vec::new();
+    frame(&mut update, kind::WINDOW_UPDATE, 0, 1, &5_u32.to_be_bytes());
+    c.feed(&update, 1);
+    c.take_output();
+    assert_eq!(c.takes_more(1), Some(true));
+    c.cut(1);
+    assert_eq!(c.takes_more(1), None);
+}
