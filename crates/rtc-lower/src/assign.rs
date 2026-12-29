@@ -500,6 +500,7 @@ impl FunctionCx<'_, '_> {
     /// right one.
     pub fn keep(&mut self, left: Value, ty: &Type, join: rtc_ir::BlockId, span: Span) -> Lower<()> {
         let from = self.ty(left);
+        // A function goes where one with other parameters is kept, through an adapter.
         if self.cx.members(&from).iter().any(|member| self.cx.fits(member, ty)) {
             let value = self.convert(left, ty, span)?;
             self.body.jump_with(join, value);
