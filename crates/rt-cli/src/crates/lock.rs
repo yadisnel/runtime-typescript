@@ -88,7 +88,7 @@ pub(super) fn listed(cargo: &Cargo) -> Vec<sbom::Crate> {
             name: package.name.clone(),
             version: package.version.clone(),
             checksum: found.checksum.trim_start_matches(CHECKSUM).to_owned(),
-            license: package.license.clone(),
+            license: Some(package.license.clone()).filter(|license| !license.is_empty()),
         })
     };
     public.filter_map(one).collect()

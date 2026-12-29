@@ -80,6 +80,8 @@ PINNED=(
   "lighthouse|13.9.1|aarch64|1d3762485e839cc5dea835db5a0b49bb1c1f8e031ea9987f235f1bffdf6af7a3|https://registry.npmjs.org/lighthouse/-/lighthouse-13.9.1.tgz"
   "axe-core|4.14.1|x86_64|e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745|https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
   "axe-core|4.14.1|aarch64|e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745|https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
+  "commonmark-spec|0.31.2|x86_64|d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20|https://spec.commonmark.org/0.31.2/spec.json"
+  "commonmark-spec|0.31.2|aarch64|d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20|https://spec.commonmark.org/0.31.2/spec.json"
   "tzdata|2026f|x86_64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
   "tzdata|2026f|aarch64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
   "tzcode|2026f|x86_64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"

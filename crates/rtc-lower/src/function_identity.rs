@@ -11,14 +11,20 @@ use crate::functions::emit;
 use crate::types::any_closure;
 
 impl ModuleCx<'_> {
-    /// The environment of the functions that adapt a closure: one shape in the whole program, whose field is the
-    /// closure whatever its type is.
+    /// The environment of the functions that adapt a closure: one shape in the whole program, with the closure whatever
+    /// its type is, and the object of its properties when it goes with one (`function_objects.rs`).
     pub fn adapter_env(&mut self) -> Type {
-        self.shape("@adapter.@env", vec![Field { name: "function".to_owned(), ty: any_closure(), optional: false }])
+        self.shape(
+            "@adapter.@env",
+            vec![
+                Field { name: "function".to_owned(), ty: any_closure(), optional: false },
+                Field { name: "properties".to_owned(), ty: Type::Ptr, optional: false },
+            ],
+        )
     }
 
     /// The function `name` of the module, over values of any function type, whose code `lower` gives the first time.
-    fn over_functions(
+    pub fn over_functions(
         &mut self,
         (name, params, ret): (&str, usize, Type),
         span: Span,

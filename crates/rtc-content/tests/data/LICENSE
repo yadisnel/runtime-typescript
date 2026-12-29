@@ -1,0 +1,11 @@
+The files of this folder have examples of two specifications, each one as a line of JSON.
+
+commonmark-0.31.2.jsonl: the 652 examples of the CommonMark Spec, version 0.31.2, by John MacFarlane, taken from
+https://spec.commonmark.org/0.31.2/spec.json, whose places in the text of the specification are left out.
+
+gfm-0.29.0.13.jsonl: the 50 examples of the extensions of the GitHub Flavored Markdown Spec, by John MacFarlane and
+GitHub, taken from test/spec.txt and test/extensions.txt of https://github.com/github/cmark-gfm at the tag
+0.29.0.gfm.13.
+
+Both specifications have the license Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0), and so
+have these files: https://creativecommons.org/licenses/by-sa/4.0/legalcode

@@ -153,7 +153,11 @@ pub fn resolve(
 }
 
 /// The folder of a root.
-pub(crate) fn root_folder(context: &Context, root: &Root) -> Result<String, ResolveError> {
+///
+/// # Errors
+///
+/// When it is a package that `rt.toml` does not have.
+pub fn root_folder(context: &Context, root: &Root) -> Result<String, ResolveError> {
     match root {
         Root::Project => Ok(context.project.clone()),
         Root::Std => Ok(format!("{}/std", context.toolchain)),

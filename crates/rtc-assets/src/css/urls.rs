@@ -48,7 +48,7 @@ pub fn remote_imports(sheet: &Sheet<'_>) -> Vec<Problem> {
 }
 
 /// Whether `path` leads out of the program: it has a scheme or the name of a host.
-fn is_remote(path: &str) -> bool {
+pub(super) fn is_remote(path: &str) -> bool {
     let scheme = path.split_once(':').map(|(scheme, _)| scheme);
     let is_scheme = |text: &str| {
         text.starts_with(|c: char| c.is_ascii_alphabetic())
@@ -58,7 +58,7 @@ fn is_remote(path: &str) -> bool {
 }
 
 /// The address that a text or a `url(…)` without quotes has.
-fn address(token: &Token<'_>) -> Option<String> {
+pub(super) fn address(token: &Token<'_>) -> Option<String> {
     let text = &*token.text;
     match token.kind {
         Kind::Text => Some(name_of(&without_ends_of_line(&text[1..text.len() - 1]))),

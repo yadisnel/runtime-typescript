@@ -12,6 +12,7 @@ import {
   requestTaken,
 } from "./native.ts";
 import { InputError } from "./problem.ts";
+import { Served } from "./served.ts";
 
 /** The parts of a request, by their number in the runtime. */
 const METHOD = 0;
@@ -87,7 +88,7 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();
-  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS));
+  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS), new Served(id));
   try {
     await answer(id, ctx, app);
   } catch (error) {

@@ -1,0 +1,13 @@
+1:0-3 source.go keyword.var.go
+1:3-4 source.go
+1:4-5 source.go variable.other.assignment.go
+1:5-6 source.go
+1:6-7 source.go punctuation.definition.begin.bracket.square.go
+1:7-8 source.go punctuation.definition.end.bracket.square.go
+1:8-9 source.go punctuation.definition.begin.bracket.square.go
+1:9-10 source.go punctuation.definition.end.bracket.square.go
+1:10-11 source.go keyword.operator.address.go
+1:11-16 source.go entity.name.type.go
+1:16-17 source.go
+1:17-19 source.go comment.line.double-slash.go punctuation.definition.comment.go
+1:19-56 source.go comment.line.double-slash.go

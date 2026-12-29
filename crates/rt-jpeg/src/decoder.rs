@@ -6,6 +6,7 @@ use crate::parser::{
     parse_com, parse_dht, parse_dqt, parse_dri, parse_sof, parse_sos,
 };
 use crate::read_u8;
+use crate::tables::UNZIGZAG;
 use crate::upsampler::Upsampler;
 use crate::worker::{RowData, Worker};
 use std::cmp;
@@ -15,18 +16,6 @@ use std::ops::Range;
 use std::sync::Arc;
 
 pub const MAX_COMPONENTS: usize = 4;
-
-#[rustfmt::skip]
-static UNZIGZAG: [u8; 64] = [
-     0,  1,  8, 16,  9,  2,  3, 10,
-    17, 24, 32, 25, 18, 11,  4,  5,
-    12, 19, 26, 33, 40, 48, 41, 34,
-    27, 20, 13,  6,  7, 14, 21, 28,
-    35, 42, 49, 56, 57, 50, 43, 36,
-    29, 22, 15, 23, 30, 37, 44, 51,
-    58, 59, 52, 45, 38, 31, 39, 46,
-    53, 60, 61, 54, 47, 55, 62, 63,
-];
 
 /// An enumeration over combinations of color spaces and bit depths a pixel can have.
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -2,7 +2,7 @@ module "tree.ts"
 file "tree.ts"
 shape 0 "@recursive.0" { value: array<union<1>> }
 shape 1 "@recursive.1" { value: closure<() -> union<2>> }
-shape 2 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 2 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = struct<0> | struct<1> | f64
 union 1 = struct<0> | closure<() -> union<0>> | f64
 union 2 = struct<1> | array<union<0>> | f64
@@ -613,19 +613,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(22:35)
-    v1 = fneg v0 span(22:34)
-    v2 = fconst.f64 0.0 span(22:39)
-    v3 = fdiv v1, v2 span(22:34)
-    store_global 0, v3 span(22:8)
-    v4 = fconst.f64 0.0 span(23:20)
-    v5 = fconst.f64 0.0 span(23:24)
-    v6 = fdiv v4, v5 span(23:20)
-    store_global 1, v6 span(23:8)
-    v7 = fconst.f64 1.0 span(24:34)
-    v8 = fconst.f64 0.0 span(24:38)
-    v9 = fdiv v7, v8 span(24:34)
-    store_global 2, v9 span(24:8)
+    v0 = fconst.f64 1.0 span(23:35)
+    v1 = fneg v0 span(23:34)
+    v2 = fconst.f64 0.0 span(23:39)
+    v3 = fdiv v1, v2 span(23:34)
+    store_global 0, v3 span(23:8)
+    v4 = fconst.f64 0.0 span(24:20)
+    v5 = fconst.f64 0.0 span(24:24)
+    v6 = fdiv v4, v5 span(24:20)
+    store_global 1, v6 span(24:8)
+    v7 = fconst.f64 1.0 span(25:34)
+    v8 = fconst.f64 0.0 span(25:38)
+    v9 = fdiv v7, v8 span(25:34)
+    store_global 2, v9 span(25:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -723,7 +723,7 @@ file "main.ts"
 shape 0 "@recursive.0" { value: array<union<1>> }
 shape 1 "@recursive.1" { value: closure<() -> union<2>> }
 shape 2 main.ts#run.@arrow.@arrow.@env { tree: union<3> }
-shape 3 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = struct<0> | struct<1> | f64
 union 1 = struct<0> | closure<() -> union<0>> | f64
 union 2 = struct<1> | array<union<0>> | f64

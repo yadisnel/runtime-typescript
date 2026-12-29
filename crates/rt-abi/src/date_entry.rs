@@ -15,7 +15,7 @@ use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::string_error;
 use crate::ffi_entry::ffi_entry_points;
 use crate::string_object::{self, bytes};
-use crate::timers::timer_entry_points;
+use crate::timers::{mocked_time, timer_entry_points};
 use crate::unwind::throwing;
 
 /// The variable of the environment that names the time zone (JD-012).
@@ -39,14 +39,15 @@ pub(crate) fn zone() -> &'static Zone {
     ZONE.get_or_init(|| date::zone(std::env::var(ZONE_VARIABLE).ok().as_deref()))
 }
 
-/// `Date.now()`: the time that the clock of the core had in this turn of the reactor.
+/// `Date.now()`: the time that the clock of the core had in this turn of the reactor, or that of the clock that a test
+/// stopped.
 ///
 /// # Panics
 ///
 /// Without a clock, as in a process that did not start the runtime. It ends the process.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_date_now() -> i64 {
-    CLOCK.get().expect("a clock")()
+    mocked_time().unwrap_or_else(|| CLOCK.get().expect("a clock")())
 }
 
 /// What the clocks of the zone of the process add to UTC at `time`, or when they show `time` with `local`.

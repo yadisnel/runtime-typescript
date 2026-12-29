@@ -206,7 +206,7 @@ shape 7 "@tuple.f64.f64" { 0: f64, 1: f64 }
 shape 8 "@object.4" { keys: array<str>, values: array<f64> }
 shape 9 "@tuple.str.f64" { 0: str, 1: f64 }
 shape 10 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<9>> }
-shape 11 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 11 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 12 "@object.7" { items: struct<4> }
 shape 13 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<7>, "@trace": ptr }
 shape 14 "@error.TypeError" extends 13 vtable 1 { name: str, message: str, cause: union<0>, code: union<7>, "@trace": ptr }

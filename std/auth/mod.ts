@@ -1,5 +1,7 @@
 // `rt:auth` (047): sessions, passwords, signed values, tokens, sign-ins and codes.
 
+export { type Auth, auth, type AuthOptions } from "./auth.ts";
+export * as jwks from "./jwks_remote.ts";
 export { JwksError } from "./jwks.ts";
 export type {
   JwksSource,
@@ -22,6 +24,7 @@ export {
   type SignedIn,
 } from "./oauth.ts";
 export { type IdTokenClaims, OAuthError, type OAuthTokens } from "./oauth_flow.ts";
+export * as oauth from "./oauth_client.ts";
 export * as password from "./password.ts";
 export {
   type CookieJar,

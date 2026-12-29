@@ -361,3 +361,48 @@ fn a_broken_avif_says_why() {
     assert_eq!(avif::size(&[&ftyp, &[0, 0, 0, 1][..], b"meta", &long, inner].concat()), Ok((9, 9)));
     assert_eq!(avif::size(&[&ftyp, &[0; 4][..], b"meta", inner].concat()), Ok((9, 9)));
 }
+
+/// The sizes of some drawings, and the greatest difference that `cjpeg -dct float` and `djpeg` of libjpeg-turbo 3.2.0
+/// leave in each one with the qualities of [`QUALITIES`], the last two with a colour for four pixels.
+const LEFT_BY_LIBJPEG: [((u32, u32), [u8; 4]); 5] = [
+    ((90, 47), [3, 4, 8, 24]),
+    ((33, 64), [3, 4, 9, 16]),
+    ((8, 8), [2, 5, 30, 50]),
+    ((17, 1), [1, 3, 9, 21]),
+    ((1, 1), [1, 1, 1, 0]),
+];
+const QUALITIES: [u8; 4] = [jpeg::BEST, 90, 80, 20];
+
+#[test]
+fn a_jpeg_looks_like_what_was_written() {
+    // Two decoders may round each colour in another way.
+    const ROUNDING: u8 = 2;
+    for ((width, height), left) in LEFT_BY_LIBJPEG {
+        let image = drawing(width, height, true);
+        let mut before = usize::MAX;
+        for (quality, most) in QUALITIES.into_iter().zip(left) {
+            let file = jpeg::encode(&image, quality).expect("a JPEG");
+            assert_eq!(jpeg::size(&file), Ok((width, height)));
+            let read = jpeg::decode(&file, MOST).expect("a JPEG");
+            let found = difference(&read, &image);
+            assert!(found <= most + ROUNDING, "{width}x{height} with {quality}: {found}");
+            // Below 90 four pixels share a colour, and an image of 8 by 8 fills a place of 16 by 16.
+            let is_same_kind = quality != 80;
+            assert!(!is_same_kind || file.len() <= before, "{width}x{height} with {quality}: {}", file.len());
+            before = file.len();
+        }
+    }
+    let long = Image::new(65_536, 1, vec![9; 65_536 * 4]).expect("an image");
+    assert_eq!(jpeg::encode(&long, 80), Err(Error::TooLarge));
+}
+
+#[test]
+fn what_is_clear_is_white_in_a_jpeg() {
+    let clear = Image::new(8, 8, [10, 20, 30, 0].repeat(64)).expect("an image");
+    let half = Image::new(8, 8, [0, 0, 0, 128].repeat(64)).expect("an image");
+    let first = |image: &Image| {
+        let read = jpeg::decode(&jpeg::encode(image, jpeg::BEST).expect("a JPEG"), MOST).expect("a JPEG");
+        read.pixels()[0]
+    };
+    assert_eq!((first(&clear), first(&half)), (255, 127));
+}

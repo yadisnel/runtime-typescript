@@ -4,7 +4,7 @@ use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use rt_project::analysis::{Analysis, Packages, analyse, packages};
+use rt_project::analysis::{Packages, analyse, packages};
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
@@ -46,14 +46,13 @@ pub(super) fn whole(invocation: &Invocation, members: &[Member]) -> Result<Outpu
     let (mut merged, mut modules, mut graphs) = (Merged::of(members), 0, String::new());
     for member in members {
         // A path is written from the folder the command runs in.
-        let Analysis { found, sources, graph, checked, typed } =
-            deep(|| analyse(&member.project, &member.paths, threads, &Disk))?;
-        modules += graph.modules.len();
+        let analysis = deep(|| analyse(&member.project, &member.paths, threads, &Disk))?;
+        modules += analysis.graph.modules.len();
         if invocation.has("--graph") {
             graphs.extend(member.path.iter().map(|path| format!("# {path}\n")));
-            graphs.push_str(&Analysis { found: Vec::new(), sources: Vec::new(), graph, checked, typed }.graph_text());
+            graphs.push_str(&analysis.graph_text());
         }
-        merged.add(member, found, sources);
+        merged.add(member, analysis.found, analysis.sources);
         let (found, sources) = crates::warnings(&member.project)?;
         merged.add(member, found, sources);
     }

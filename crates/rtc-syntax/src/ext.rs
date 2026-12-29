@@ -24,8 +24,9 @@ const TSX: [&str; 1] = [".tsx"];
 /// The extension of JSON modules.
 const JSON: [&str; 1] = [".json"];
 /// The extensions of asset modules (FR-009); `.module.css` ends in `.css`.
-const ASSETS: [&str; 13] =
-    [".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg", ".css", ".woff2", ".ttf", ".otf", ".txt", ".md"];
+const ASSETS: [&str; 14] = [
+    ".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg", ".css", ".woff2", ".woff", ".ttf", ".otf", ".txt", ".md",
+];
 
 /// The kind of module of a path, by its extension, whatever its case.
 #[must_use]

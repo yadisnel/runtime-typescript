@@ -143,8 +143,8 @@ export class Inspector {
       return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString();
     }
     if (value instanceof Error) {
-      const text = value.stack ?? `${value.name}: ${value.message}`;
-      return level === 0 || text.includes("\n") ? text : `[${text}]`;
+      const stack = value.stack ?? `${value.name}: ${value.message}`;
+      return level === 0 || stack.includes("\n") ? stack : `[${stack}]`;
     }
     if (level > this.#depth && !isEmpty(value, this.#hasLengths)) {
       return kindOf(value);

@@ -217,15 +217,20 @@ impl Checker {
                 self.mark_growing(member, false);
                 let object = self.check_expr(&member.obj, None);
                 let defined = self.defined_part(object);
-                let read = self.member_of(member, defined);
+                let there = self.link_facts(&member.obj, chain.optional);
+                let read = self.on_link(&member.obj, there, |c| c.member_of(member, defined));
                 let narrowed = self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol));
                 (object, narrowed.unwrap_or(read))
             }
             OptChainBase::Call(call) => {
                 let callee = self.check_expr(&call.callee, None);
                 let defined = self.non_null(callee);
-                let result = self.call_type(call.span, &call.callee, defined, &call.args);
-                self.grow_by_call(&call.args, &call.callee);
+                let there = self.link_facts(&call.callee, chain.optional);
+                let result = self.on_link(&call.callee, there, |c| {
+                    let result = c.call_type(call.span, &call.callee, defined, &call.args);
+                    c.grow_by_call(&call.args, &call.callee);
+                    result
+                });
                 (callee, result)
             }
         };

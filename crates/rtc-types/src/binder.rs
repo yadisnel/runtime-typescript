@@ -50,6 +50,8 @@ pub(crate) enum Settling {
 /// What declarations being checked give the names they declare.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct DeclaredState {
+    /// The types of the rows of the queries that write none, by the file and the start of each one (`query_rows.rs`).
+    pub query_rows: HashMap<(usize, u32), TsType>,
     /// The scope of the declarations of each file of the library, once a program names one of them (`library.rs`).
     pub library: [Option<Scope>; crate::library::FILES],
     /// The JSX that is being checked (`jsx_calls.rs`).

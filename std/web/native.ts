@@ -15,6 +15,9 @@ export declare function urlOrigin(href: string): string;
 export declare function formPairs(text: string): string[];
 export declare function formText(pairs: readonly string[]): string;
 
+export declare function wholeOf(value: number): i64;
+/** The address of the operations of a request in `crates/rt-std-http`. */
+export declare function requestModule(): i64;
 /** The number of the request that the server has just given. */
 export declare function requestTaken(): number;
 /** A part of a request, by the constants of `serve.ts`. The body is given once. */

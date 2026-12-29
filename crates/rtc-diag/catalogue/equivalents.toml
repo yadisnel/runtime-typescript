@@ -2340,7 +2340,7 @@ rt = "`postgres.connect` of `rt:postgres`"
 notes = "The database of the project needs no call. This one is for another database."
 example = '''
 import { postgres } from "rt:postgres";
-export const reports = postgres.connect("postgres://localhost/reports", { maxConnections: 4 });
+export const reports = postgres.connect("postgres://localhost/reports", { max: 4 });
 '''
 
 [[equivalent]]

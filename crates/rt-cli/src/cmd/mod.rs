@@ -1,16 +1,19 @@
 //! What each command does, one file per command.
 
 pub mod agents;
+pub mod bench;
 pub mod build;
 pub mod check;
 pub mod clean;
 pub mod completions;
 pub mod debug;
 pub mod deps;
+pub mod doc;
 pub mod doctor;
 pub mod explain;
 pub mod fix;
 pub mod fmt;
+pub mod font;
 pub mod help;
 pub mod info;
 pub mod lint;
@@ -24,7 +27,11 @@ pub mod publish;
 pub mod rtx;
 pub mod run;
 mod session;
+pub mod sql;
+mod sql_server;
+pub mod test;
 pub mod tree;
+pub mod upgrade;
 pub mod version;
 
 use rt_project::project::{Project, ProjectError};

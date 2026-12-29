@@ -24,7 +24,21 @@ impl Default for Options {
 
 /// The place of someone who waits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Ticket(u64);
+pub struct Ticket(i64);
+
+impl Ticket {
+    /// The ticket with a number of [`Ticket::number`].
+    #[must_use]
+    pub fn of(number: i64) -> Self {
+        Self(number)
+    }
+
+    /// Its number, which no other ticket of the pool has.
+    #[must_use]
+    pub fn number(self) -> i64 {
+        self.0
+    }
+}
 
 /// What [`Pool::acquire`] gives.
 #[derive(Debug, PartialEq, Eq)]
@@ -71,7 +85,7 @@ pub struct Pool<T> {
     idle: VecDeque<(T, Duration)>,
     used: usize,
     waiters: VecDeque<Ticket>,
-    last_ticket: u64,
+    last_ticket: i64,
     acquired: u64,
     is_closed: bool,
 }

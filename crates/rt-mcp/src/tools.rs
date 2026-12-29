@@ -22,7 +22,7 @@ use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::parse_file;
 
 use crate::docs;
-use crate::project::{Host, why};
+use crate::project::{Asked, Host, why};
 use crate::shape::{Field, Shape};
 
 /// What a call of a tool changes.
@@ -34,6 +34,8 @@ pub enum Effect {
     Makes,
     /// It writes over the files of the project.
     Rewrites,
+    /// It runs the code of the project, which may do anything.
+    Runs,
 }
 
 /// A tool.
@@ -111,6 +113,13 @@ const EQUIVALENT: Shape = Shape::Record(&[
     Field::needed("rt", Shape::Text, "What rt has for it."),
     Field::needed("example", Shape::Text, "A module that uses it."),
     Field::needed("notes", Shape::Text, "What to know about it."),
+]);
+
+const FAILURE: Shape = Shape::Record(&[
+    Field::needed("name", Shape::Text, "The name of the test, with those of its suites."),
+    Field::needed("file", Shape::Text, "Its file."),
+    Field::needed("message", Shape::Text, "Why it fails."),
+    Field::optional("diff", Shape::Text, "What was expected against what was given."),
 ]);
 
 const ROUTE: Shape = Shape::Record(&[
@@ -211,6 +220,21 @@ pub const TOOLS: &[Tool] = &[
         run: routes,
     },
     Tool {
+        name: "rt_test",
+        title: "Run the tests",
+        description: "Compiles the tests of the project and runs them.",
+        input: Shape::Record(&[
+            Field::optional("filter", Shape::Text, "Only the tests whose name this regular expression finds."),
+            Field::optional("paths", TEXTS, "Files or folders of tests; without them, all."),
+        ]),
+        output: Shape::Record(&[
+            Field::needed("passed", Shape::Whole(0), "How many tests passed."),
+            Field::needed("failed", Shape::List(&FAILURE), "Those that fail."),
+        ]),
+        effect: Effect::Runs,
+        run: test,
+    },
+    Tool {
         name: "rt_build",
         title: "Build the executable",
         description: "Builds the executable of the project in `dist/`.",
@@ -232,9 +256,9 @@ impl Tool {
         let annotations = object([
             ("title", self.title.into()),
             ("readOnlyHint", (self.effect == Effect::Reads).into()),
-            ("destructiveHint", (self.effect == Effect::Rewrites).into()),
-            ("idempotentHint", true.into()),
-            ("openWorldHint", false.into()),
+            ("destructiveHint", matches!(self.effect, Effect::Rewrites | Effect::Runs).into()),
+            ("idempotentHint", (self.effect != Effect::Runs).into()),
+            ("openWorldHint", (self.effect == Effect::Runs).into()),
         ]);
         object([
             ("name", self.name.into()),
@@ -413,6 +437,42 @@ fn methods(file: &Path) -> Vec<Value> {
     let names = module.map(|module| exported(&module)).unwrap_or_default();
     let is_exported = |method: &&str| names.iter().any(|(name, is_type)| name == method && !is_type);
     METHODS.into_iter().filter(is_exported).map(Value::from).collect()
+}
+
+/// `rt_test`. Tests that do not compile give no report, and the answer is what the compiler says.
+fn test(host: &Host, arguments: &Object) -> Result<Value, String> {
+    let filter = text(arguments, "filter").map(str::to_owned);
+    let report = (host.test)(&Asked { filter, paths: texts(arguments, "paths") })?;
+    let (mut passed, mut failed) = (0_i64, Vec::new());
+    for file in list(&report, "files") {
+        let path = file.get("path").and_then(Value::as_str).unwrap_or_default();
+        for test in list(file, "tests").iter().chain(list(file, "others")) {
+            let problems = list(test, "problems");
+            if problems.is_empty() {
+                passed += 1;
+            } else {
+                failed.push(failure(path, test, problems));
+            }
+        }
+    }
+    Ok(object([("passed", passed.into()), ("failed", Value::Array(failed))]))
+}
+
+fn list<'a>(value: &'a Value, name: &str) -> &'a [Value] {
+    value.get(name).and_then(Value::as_array).unwrap_or_default()
+}
+
+/// A test that fails: the first line of its first problem is the message, and what follows is the difference.
+fn failure(path: &str, test: &Value, problems: &[Value]) -> Value {
+    let said = |problem: &Value| problem.get("text").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let all: Vec<String> = problems.iter().map(said).collect();
+    let (message, diff) = match all.as_slice() {
+        [one] => one.split_once('\n').map_or((one.clone(), None), |(first, rest)| (first.to_owned(), Some(rest))),
+        _ => (all.join("\n"), None),
+    };
+    let name = test.get("name").and_then(Value::as_str).unwrap_or_default();
+    let fields = [("name", name.into()), ("file", path.into()), ("message", message.into())];
+    object(fields.into_iter().chain(diff.map(|diff| ("diff", diff.into()))))
 }
 
 /// `rt_build`. What is wrong in a manifest is a diagnostic of the build, and without a manifest there is nothing to build.

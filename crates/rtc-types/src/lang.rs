@@ -38,7 +38,7 @@ const GLOBAL: &str = "globalThis";
 pub(crate) const INTL: &str = "Intl";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 29] = [
+const MODULES: [(&str, &str, Option<&str>); 30] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/array_async.ts", include_str!("../../../std/lang/array_async.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
@@ -67,11 +67,12 @@ const MODULES: [(&str, &str, Option<&str>); 29] = [
     ("rt:lang/console_format.ts", include_str!("../../../std/lang/console_format.ts"), None),
     ("rt:lang/console.ts", include_str!("../../../std/lang/console.ts"), Some("console")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
+    ("rt:lang/calls.ts", include_str!("../../../std/lang/calls.ts"), None),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
 
 /// The modules of the web standards (021), which join only a program that writes the name of one of their classes.
-const WEB_MODULES: [(&str, &str); 25] = [
+const WEB_MODULES: [(&str, &str); 27] = [
     ("rt:web/clock.ts", include_str!("../../../std/web/clock.ts")),
     ("rt:web/dom_exception.ts", include_str!("../../../std/web/dom_exception.ts")),
     ("rt:web/events.ts", include_str!("../../../std/web/events.ts")),
@@ -95,7 +96,9 @@ const WEB_MODULES: [(&str, &str); 25] = [
     ("rt:web/problem.ts", include_str!("../../../std/web/problem.ts")),
     ("rt:web/middleware.ts", include_str!("../../../std/web/middleware.ts")),
     ("rt:web/router.ts", include_str!("../../../std/web/router.ts")),
+    ("rt:web/security.ts", include_str!("../../../std/web/security.ts")),
     ("rt:web/serve.ts", include_str!("../../../std/web/serve.ts")),
+    ("rt:web/served.ts", include_str!("../../../std/web/served.ts")),
     ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
 ];
 

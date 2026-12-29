@@ -17,6 +17,7 @@ impl Checker {
     pub(crate) fn tagged_template(&mut self, tagged: &TaggedTpl) -> TypeId {
         self.check_type_arguments(tagged.type_params.as_deref());
         let given: Vec<TypeId> = tagged.type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        let given = if tagged.type_params.is_none() { self.query_row(tagged) } else { given };
         let tag = self.check_expr(&tagged.tag, None);
         let signature = if tag == well_known::ERROR { None } else { self.first_signature(tag) };
         let Some(signature) = signature else {

@@ -68,7 +68,7 @@ pub fn type_definition(asked: Asked<'_>, params: &Value, uri: UriOf<'_>) -> Resu
     let units = Units::of(analysis);
     let places = units.0.get(&asked.source).and_then(|unit| {
         let ty = type_at(analysis, unit, offset)?;
-        Some(Members::of(analysis, &units).declarations(unit, ty))
+        Some(Members::of(analysis, &units).declarations(unit, offset, ty))
     });
     Ok(locations(asked.project, places.unwrap_or_default(), uri))
 }

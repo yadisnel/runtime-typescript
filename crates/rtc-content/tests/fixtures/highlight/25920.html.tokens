@@ -1,0 +1,92 @@
+1:0-1 text.html.basic meta.tag.structure.html.start.html punctuation.definition.tag.begin.html
+1:1-5 text.html.basic meta.tag.structure.html.start.html entity.name.tag.html
+1:5-6 text.html.basic meta.tag.structure.html.start.html punctuation.definition.tag.end.html
+2:0-1 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html punctuation.definition.tag.begin.html
+2:1-7 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html entity.name.tag.html
+2:7-8 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html
+2:8-12 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html entity.other.attribute-name.html
+2:12-13 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html punctuation.separator.key-value.html
+2:13-14 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html punctuation.definition.string.begin.html
+2:14-23 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html
+2:23-24 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html punctuation.definition.string.end.html
+2:24-25 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html punctuation.definition.tag.end.html
+3:0-1 text.html.basic meta.embedded.block.html text.html.basic
+3:1-2 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html punctuation.definition.tag.begin.html
+3:2-5 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html entity.name.tag.html
+3:5-6 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html
+3:6-11 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html entity.other.attribute-name.html
+3:11-12 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html punctuation.separator.key-value.html
+3:12-13 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html string.quoted.single.html punctuation.definition.string.begin.html
+3:13-16 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html string.quoted.single.html
+3:16-17 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html string.quoted.single.html punctuation.definition.string.end.html
+3:17-18 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html punctuation.definition.tag.end.html
+3:18-20 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.end.html punctuation.definition.tag.begin.html
+3:20-23 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.end.html entity.name.tag.html
+3:23-24 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.end.html punctuation.definition.tag.end.html
+4:0-1 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.begin.html text.html.basic
+4:1-2 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.begin.html
+4:2-8 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html entity.name.tag.html
+4:8-9 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.end.html
+5:0-1 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html punctuation.definition.tag.begin.html
+5:1-7 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html entity.name.tag.html
+5:7-8 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html
+5:8-12 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html entity.other.attribute-name.html
+5:12-13 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html punctuation.separator.key-value.html
+5:13-14 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html punctuation.definition.string.begin.html
+5:14-20 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html
+5:20-21 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html punctuation.definition.string.end.html
+5:21-22 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html punctuation.definition.tag.end.html
+6:0-1 text.html.basic meta.embedded.block.html source.js
+6:1-4 text.html.basic meta.embedded.block.html source.js meta.var.expr.tsx storage.type.tsx
+6:4-5 text.html.basic meta.embedded.block.html source.js meta.var.expr.tsx
+6:5-6 text.html.basic meta.embedded.block.html source.js meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+6:6-7 text.html.basic meta.embedded.block.html source.js meta.var.expr.tsx meta.var-single-variable.expr.tsx
+6:7-8 text.html.basic meta.embedded.block.html source.js meta.var.expr.tsx keyword.operator.assignment.tsx
+6:8-9 text.html.basic meta.embedded.block.html source.js meta.var.expr.tsx
+6:9-10 text.html.basic meta.embedded.block.html source.js meta.var.expr.tsx constant.numeric.decimal.tsx
+6:10-11 text.html.basic meta.embedded.block.html source.js punctuation.terminator.statement.tsx
+7:0-1 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.begin.html source.js-ignored-vscode
+7:1-2 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.begin.html
+7:2-8 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html entity.name.tag.html
+7:8-9 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.end.html
+8:0-1 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html punctuation.definition.tag.begin.html
+8:1-7 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html entity.name.tag.html
+8:7-8 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html
+8:8-12 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html entity.other.attribute-name.html
+8:12-13 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html punctuation.separator.key-value.html
+8:13-14 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html punctuation.definition.string.begin.html
+8:14-30 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html
+8:30-31 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html meta.attribute.type.html string.quoted.single.html punctuation.definition.string.end.html
+8:31-32 text.html.basic meta.embedded.block.html meta.tag.metadata.script.start.html punctuation.definition.tag.end.html
+9:0-1 text.html.basic meta.embedded.block.html text.html.basic
+9:1-2 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html punctuation.definition.tag.begin.html
+9:2-5 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html entity.name.tag.html
+9:5-6 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html
+9:6-11 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html entity.other.attribute-name.html
+9:11-12 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html punctuation.separator.key-value.html
+9:12-13 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html string.quoted.single.html punctuation.definition.string.begin.html
+9:13-16 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html string.quoted.single.html
+9:16-17 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html meta.attribute.class.html string.quoted.single.html punctuation.definition.string.end.html
+9:17-18 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.start.html punctuation.definition.tag.end.html
+9:18-20 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.end.html punctuation.definition.tag.begin.html
+9:20-23 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.end.html entity.name.tag.html
+9:23-24 text.html.basic meta.embedded.block.html text.html.basic meta.tag.structure.div.end.html punctuation.definition.tag.end.html
+10:0-1 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.begin.html text.html.basic
+10:1-2 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.begin.html
+10:2-8 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html entity.name.tag.html
+10:8-9 text.html.basic meta.embedded.block.html meta.tag.metadata.script.end.html punctuation.definition.tag.end.html
+11:0-1 text.html.basic meta.tag.structure.body.start.html punctuation.definition.tag.begin.html
+11:1-5 text.html.basic meta.tag.structure.body.start.html entity.name.tag.html
+11:5-6 text.html.basic meta.tag.structure.body.start.html
+11:6-11 text.html.basic meta.tag.structure.body.start.html meta.attribute.class.html entity.other.attribute-name.html
+11:11-12 text.html.basic meta.tag.structure.body.start.html meta.attribute.class.html punctuation.separator.key-value.html
+11:12-13 text.html.basic meta.tag.structure.body.start.html meta.attribute.class.html string.quoted.single.html punctuation.definition.string.begin.html
+11:13-16 text.html.basic meta.tag.structure.body.start.html meta.attribute.class.html string.quoted.single.html
+11:16-17 text.html.basic meta.tag.structure.body.start.html meta.attribute.class.html string.quoted.single.html punctuation.definition.string.end.html
+11:17-18 text.html.basic meta.tag.structure.body.start.html punctuation.definition.tag.end.html
+12:0-2 text.html.basic meta.tag.structure.body.end.html punctuation.definition.tag.begin.html
+12:2-6 text.html.basic meta.tag.structure.body.end.html entity.name.tag.html
+12:6-7 text.html.basic meta.tag.structure.body.end.html punctuation.definition.tag.end.html
+13:0-2 text.html.basic meta.tag.structure.html.end.html punctuation.definition.tag.begin.html
+13:2-6 text.html.basic meta.tag.structure.html.end.html entity.name.tag.html
+13:6-7 text.html.basic meta.tag.structure.html.end.html punctuation.definition.tag.end.html

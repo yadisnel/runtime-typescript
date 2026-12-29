@@ -2,6 +2,8 @@
 export { Ctx } from "../web/context.ts";
 export { cors, type CorsOptions } from "../web/cors.ts";
 export { type Middleware, middleware } from "../web/middleware.ts";
+export { requestTimeout } from "../web/request_timeout.ts";
+export { type SecurityHeaderOptions, securityHeaders } from "../web/security.ts";
 export { HttpError, type HttpErrorOptions } from "../web/http_error.ts";
 export {
   type CookieOptions,

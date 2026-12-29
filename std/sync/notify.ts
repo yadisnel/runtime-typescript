@@ -1,4 +1,5 @@
 import { Line } from "./line.ts";
+import { turn } from "./turn.ts";
 
 export class Notify {
   private readonly line: Line<() => void> = new Line<() => void>();
@@ -20,13 +21,12 @@ export class Notify {
     }
   }
 
-  async wait(): Promise<void> {
+  async wait(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
     if (this.isNotified) {
       this.isNotified = false;
       return;
     }
-    const { promise, resolve } = Promise.withResolvers<void>();
-    this.line.add(() => resolve());
-    await promise;
+    await turn(this.line, (wake) => wake, signal, () => {});
   }
 }

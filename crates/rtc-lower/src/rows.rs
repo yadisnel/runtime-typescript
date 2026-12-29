@@ -32,7 +32,7 @@ struct Cells<'t> {
 impl FunctionCx<'_, '_> {
     /// The call at `span` of `name`, one of the two functions.
     pub fn about_row(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
-        let [row, classes] = self.cx.given(span)[..] else { return self.fail(span, "the row of no type") };
+        let [row, classes, ..] = self.cx.given(span)[..] else { return self.fail(span, "the row of no type") };
         let fields = self.row_fields(row, classes, span)?;
         let args = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
         match (name, args.as_slice()) {
@@ -70,6 +70,10 @@ impl FunctionCx<'_, '_> {
     fn row_of(&mut self, (row, fields): (TypeId, &[(Property, Column)]), cells: Value, of: Cells<'_>) -> Lower<Value> {
         let Type::Array(cell) = self.ty(cells) else { return self.fail(of.span, "the cells of a row") };
         let shape = self.cx.shapes().validated.get(&row).copied();
+        if shape.is_none() && fields.is_empty() {
+            // The statement of a `void` has no columns, so nobody asks for its rows.
+            return Ok(self.undefined());
+        }
         let properties = fields.iter().map(|(property, _)| property.clone()).collect();
         let building = self.build_in(shape.map(|shape| Made { shape, properties }), Decision::Heap, of.span)?;
         for (position, (property, column)) in fields.iter().enumerate() {

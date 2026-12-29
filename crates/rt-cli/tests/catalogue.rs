@@ -18,12 +18,22 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 37] = [
+const ELSEWHERE: [(Code, &str, &str); 52] = [
+    (Code::AssetFont, "crates/rt-project/tests/assets.rs", "Code::AssetFont"),
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
     (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),
     (Code::BuildTargetMissing, "crates/rtc-link/tests/inputs.rs", "Code::BuildTargetMissing.name()"),
     (Code::BuildUnsupported, "crates/rt-cli/tests/build.rs", "build::unsupported"),
+    (Code::ComptimeDeniedClock, "crates/rt-cli/tests/comptime_confined.rs", "comptime::denied-clock"),
+    (Code::ComptimeDeniedNetwork, "crates/rtc-codegen-harness/tests/confine_linux.rs", "Denied::Network"),
+    (Code::ComptimeDeniedProcess, "crates/rtc-codegen-harness/tests/confine_linux.rs", "Denied::Process"),
+    (Code::ComptimeDeniedRead, "crates/rt-cli/tests/comptime_confined.rs", "comptime::denied-read"),
+    (Code::ComptimeDeniedWrite, "crates/rtc-codegen-harness/tests/confine_linux.rs", "Denied::Write"),
+    (Code::ComptimeMemory, "crates/rt-cli/tests/comptime_confined.rs", "comptime::memory"),
+    (Code::ComptimeSandboxUnavailable, "crates/rt-cli/tests/comptime_unconfined.rs", "comptime::sandbox-unavailable"),
+    (Code::ComptimeThrew, "crates/rt-cli/tests/comptime_confined.rs", "comptime::threw"),
+    (Code::ComptimeTimeout, "crates/rt-cli/tests/comptime_confined.rs", "comptime::timeout"),
     (Code::DepArchive, "crates/rt-pkg/tests/packages/prepare.rs", "dep::archive"),
     (Code::DepChecksum, "crates/rt-cli/tests/packages/deps.rs", "dep::checksum"),
     (Code::DepConflict, "crates/rt-cli/tests/packages/deps.rs", "dep::conflict"),
@@ -48,6 +58,11 @@ const ELSEWHERE: [(Code, &str, &str); 37] = [
     (Code::ProjectLock, "crates/rt-pkg/tests/lock.rs", "project::lock"),
     (Code::ProjectManifest, "crates/rt-project/tests/manifest.rs", "project::manifest"),
     (Code::ProjectTsconfigDrift, "crates/rt-cli/tests/check.rs", "project::tsconfig-drift"),
+    (Code::SqlNotPrepared, "crates/rt-cli/tests/sql.rs", "sql::not-prepared"),
+    (Code::SqlParamType, "crates/rt-cli/tests/sql.rs", "sql::param-type"),
+    (Code::SqlRefused, "crates/rt-cli/tests/sql.rs", "sql::refused"),
+    (Code::SqlRowMismatch, "crates/rt-cli/tests/sql.rs", "sql::row-mismatch"),
+    (Code::SqlUnknownColumn, "crates/rt-cli/tests/sql.rs", "sql::unknown-column"),
     (Code::RouteHost, "crates/rtc-resolve/tests/entries.rs", "ROUTE_HOST"),
     (Code::RouteMiddleware, "crates/rt-cli/tests/routes.rs", "route::middleware"),
     (Code::RouteParameter, "crates/rt-cli/tests/routes.rs", "route::parameter"),

@@ -22,6 +22,8 @@ mod intl;
 mod json;
 mod numbers;
 #[cfg(not(miri))]
+mod process;
+#[cfg(not(miri))]
 mod regexes;
 mod requests;
 mod settled;
