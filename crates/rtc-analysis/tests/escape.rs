@@ -517,6 +517,26 @@ fn a_function_of_a_literal_is_not_the_method_of_a_class_with_private_members() {
 }
 
 #[test]
+fn the_error_of_a_promise_lives_as_long_as_the_promise() {
+    let text = concat!(
+        "const KEPT = { n: 0 };\n",
+        "class Refused extends Error {}\n",
+        "async function kept(n: number): Promise<{ n: number }> { if (n > 1) { throw new Refused(\"no\"); } return { n }; }\n",
+        "async function used(n: number): Promise<{ n: number }> { if (n > 1) { throw new Refused(\"no\"); } return { n }; }\n",
+        "async function either(n: number): Promise<{ n: number }> { return n === 0 ? KEPT : kept(n); }\n",
+        "export async function get(): Promise<number> {\n",
+        "  try { return (await either(2)).n + (await used(2)).n; } catch { return 0; }\n",
+        "}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
+    let found = regions(text, &escape);
+    let of_line = |line: &str| -> Vec<&str> { found.iter().filter_map(|region| region.strip_prefix(line)).collect() };
+    assert_eq!(of_line("3 "), ["state arena", "promise heap", "instance heap", "object heap"]);
+    assert_eq!(of_line("4 "), ["state arena", "promise arena", "instance arena", "object arena"]);
+}
+
+#[test]
 fn a_promise_that_fails_calls_no_method_of_the_program() {
     let text = concat!(
         "class Tool { make(size: number): number[] { return [size]; } }\n",
