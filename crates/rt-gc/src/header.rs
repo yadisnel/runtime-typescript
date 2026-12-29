@@ -39,6 +39,8 @@ impl Flags {
     pub const FROZEN: Self = Self(16);
     /// Has a secret: the memory is overwritten when it is freed.
     pub const SECRET: Self = Self(32);
+    /// An array that no write may change: a copy that the program takes for the original. The collector keeps it.
+    pub const LOCKED: Self = Self(64);
 
     /// The flags as the byte of the header.
     #[must_use]

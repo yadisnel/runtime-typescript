@@ -10,6 +10,9 @@ pub mod bigint_entry;
 pub mod byte_search;
 pub mod bytes;
 pub mod bytes_entry;
+pub mod clone_entry;
+pub mod console_entry;
+pub mod constant_entry;
 pub mod date_entry;
 pub mod decimal;
 pub mod decimal_entry;
@@ -64,7 +67,7 @@ pub use rt_gc::{core_ctx, header, object};
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
 /// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
-pub const ABI_VERSION: u32 = 8;
+pub const ABI_VERSION: u32 = 9;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, the unhandled rejections, and the roots they hold.

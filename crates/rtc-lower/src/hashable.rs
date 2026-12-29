@@ -57,19 +57,21 @@ impl<'a> Key<'a> {
 }
 
 impl FunctionCx<'_, '_> {
-    /// The call at `span` of `keyHash` or `isSameKey`: the keys and then the function for an object of `Hashable`.
-    pub fn about_key(&mut self, args: &[&Expr], span: Span) -> Lower<Value> {
+    /// The call at `span` of `keyHash`, with a key, the function for an object of `Hashable` and the secret, or of
+    /// `isSameKey`, with two keys and the function.
+    pub fn about_key(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         let types = self.cx.given(span).first().map(|ty| self.cx.concrete(*ty));
         let Some(types) = types.map(|ty| self.cx.type_members(ty)) else {
             return self.fail(span, "the hash of a key of no type");
         };
-        match *args {
-            [key, own] => {
+        match (name, args) {
+            ("keyHash", [key, own, secret]) => {
                 let key = self.expr(key)?;
-                let hash = self.key_hash(key, &Key::new(types, own, &METHODS, span))?;
+                let secret = self.secret(Some(secret))?;
+                let hash = self.key_hash(key, secret, &Key::new(types, own, &METHODS, span))?;
                 Ok(self.as_number(hash))
             }
-            [one, other, own] => {
+            (_, [one, other, own]) => {
                 let (one, other) = (self.expr(one)?, self.expr(other)?);
                 self.same_key(one, other, &Key::new(types, own, &METHODS, span))
             }
@@ -77,39 +79,42 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn key_hash(&mut self, value: Value, key: &Key<'_>) -> Lower<Value> {
+    fn key_hash(&mut self, value: Value, secret: Value, key: &Key<'_>) -> Lower<Value> {
         match self.ty(value) {
-            Type::Union(_) => self.per_member(value, &Type::I32, |f, inner, _| f.key_hash(inner, key).map(Some)),
+            Type::Union(_) => {
+                self.per_member(value, &Type::I32, |f, inner, _| f.key_hash(inner, secret, key).map(Some))
+            }
             // As a `number` it would lose its last bits.
             Type::I64 | Type::U64 => {
                 let word = self.widened(value, &Type::I64);
-                Ok(self.call_runtime("rt_integer_hash", vec![word]))
+                Ok(self.call_runtime("rt_integer_hash", vec![word, secret]))
             }
             ty if self.cx.is_tuple(&ty) && !key.is_endless() => {
                 let mut hash = self.int(Type::I32, START);
                 for (position, part) in self.positions(value, key.span)?.into_iter().enumerate() {
-                    let part = self.key_hash(part, &key.of(self.key_elements(&key.types, &ty, position)))?;
-                    hash = self.call_runtime("rt_hash_join", vec![hash, part]);
+                    let part = self.key_hash(part, secret, &key.of(self.key_elements(&key.types, &ty, position)))?;
+                    hash = self.call_runtime("rt_hash_join", vec![hash, part, secret]);
                 }
                 Ok(hash)
             }
             Type::Ptr => match self.hashed_parts(key)? {
                 Parts::Own => {
-                    let hash = self.own_key(&[value], key)?;
+                    let secret = self.as_number(secret);
+                    let hash = self.own_key(&[value, secret], key)?;
                     Ok(self.int32_of(hash))
                 }
                 Parts::Properties(names) => {
                     let mut hash = self.int(Type::I32, START);
                     for name in names {
                         let part = self.key_part(value, key, &name)?;
-                        let part = self.key_hash(part, &key.of(self.key_property(&key.types, &name)))?;
-                        hash = self.call_runtime("rt_hash_join", vec![hash, part]);
+                        let part = self.key_hash(part, secret, &key.of(self.key_property(&key.types, &name)))?;
+                        hash = self.call_runtime("rt_hash_join", vec![hash, part, secret]);
                     }
                     Ok(hash)
                 }
             },
             ty if ty.is_object() => self.fail(key.span, format!("a key of type {ty}")),
-            _ => self.hash_of(value, key.span),
+            _ => self.hash_of(value, secret, key.span),
         }
     }
 
@@ -178,9 +183,9 @@ impl FunctionCx<'_, '_> {
         out
     }
 
-    /// The call of the function of the module for the keys `objects`, which have the methods of `Hashable`.
-    pub fn own_key(&mut self, objects: &[Value], key: &Key<'_>) -> Lower<Value> {
-        self.call_module_function(key.own, objects, key.span)
+    /// The call of the function of the module for `args`, whose keys have the methods of `Hashable`.
+    pub fn own_key(&mut self, args: &[Value], key: &Key<'_>) -> Lower<Value> {
+        self.call_module_function(key.own, args, key.span)
     }
 
     /// The call of `function`, a function of the module.

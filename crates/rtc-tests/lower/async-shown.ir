@@ -250,27 +250,27 @@ fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) 
 block0:
     v0 = iconst.i1 1 span(13:1)
     store_global 0, v0
-    v1 = iconst.i1 1 span(184:1)
+    v1 = iconst.i1 1 span(202:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(194:1)
+    v2 = iconst.i1 1 span(212:1)
     store_global 2, v2
-    v3 = iconst.i1 1 span(216:1)
+    v3 = iconst.i1 1 span(234:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(226:1)
+    v4 = iconst.i1 1 span(244:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(232:1)
+    v5 = iconst.i1 1 span(250:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(238:1)
+    v6 = iconst.i1 1 span(256:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(244:1)
+    v7 = iconst.i1 1 span(262:1)
     store_global 7, v7
-    v8 = iconst.i1 1 span(254:1)
+    v8 = iconst.i1 1 span(272:1)
     store_global 8, v8
-    v9 = iconst.i1 1 span(261:1)
+    v9 = iconst.i1 1 span(279:1)
     store_global 9, v9
-    v10 = iconst.i1 1 span(267:8)
+    v10 = iconst.i1 1 span(285:8)
     store_global 10, v10
-    v11 = iconst.i1 1 span(402:8)
+    v11 = iconst.i1 1 span(420:8)
     store_global 11, v11
     return span(4:1)
 }

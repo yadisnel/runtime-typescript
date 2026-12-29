@@ -1,5 +1,4 @@
-// A tuple holds its elements as its type says, so reading one through a wider type throws instead of reading its memory
-// in another way (JD-081).
+// A tuple read through a type with wider elements gives the elements it was made with.
 interface Wide {
   readonly pair: readonly [string | number, string];
   readonly maybe?: readonly [string | number, string] | undefined;

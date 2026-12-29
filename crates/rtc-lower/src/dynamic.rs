@@ -14,6 +14,8 @@ use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
 use crate::objects::{At, Slot};
 
+/// The function of the runtime that gives the elements of any array as `unknown`, in a copy when they are not.
+pub(crate) const UNKNOWN_LIST: &str = "rt_unknown_list";
 /// What `rt_dynamic_find` gives for an object that `JSON.parse` did not make.
 const NOT_DYNAMIC: i64 = -2;
 /// The members that every object has (ECMA-262 §20.1.3).
@@ -290,7 +292,7 @@ impl FunctionCx<'_, '_> {
     pub fn unknown_list(&mut self, object: Value) -> Value {
         self.cx.hold(&Type::Ptr);
         let ty = Type::array(self.cx.unknown());
-        let list = self.call_runtime("rt_unknown_list", vec![object]);
+        let list = self.call_runtime(UNKNOWN_LIST, vec![object]);
         self.cast(list, &ty)
     }
 

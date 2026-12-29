@@ -2,8 +2,12 @@
 //! `exceptions.rs` those that throw, through frames that Miri, which runs no assembly, does not have.
 
 mod bytes;
+#[cfg(not(miri))]
+mod clone;
 #[path = "../common/mod.rs"]
 mod common;
+mod console;
+mod constants;
 mod decimals;
 #[cfg(not(miri))]
 mod exceptions;

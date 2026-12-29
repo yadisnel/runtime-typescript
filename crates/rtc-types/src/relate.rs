@@ -92,7 +92,7 @@ impl Relations {
                 self.apparent_fit(types, source, properties)
             }
             (Type::Object { properties: sp, calls: sc }, Type::Object { properties: tp, calls: tc }) => {
-                self.object_to_object(types, sp, sc, tp, tc)
+                self.object_to_object(types, sp, sc, tp, tc) || self.fits_as_given(types, (source, sp, sc), (tp, tc))
             }
             // An interface that extends an array type is one.
             (Type::Object { properties, .. }, Type::Array { element, readonly }) => {
@@ -190,7 +190,11 @@ impl Relations {
                 (*tr || !*sr) && self.assignable(types, *se, *te)
             }
             (Type::Tuple { elements, readonly: sr, .. }, Type::Array { element, readonly: tr }) => {
-                (*tr || !*sr) && elements.iter().all(|e| self.assignable(types, *e, *element))
+                let fits = (*tr || !*sr) && elements.iter().all(|e| self.assignable(types, *e, *element));
+                if fits && !*tr {
+                    types.note_written_as_list(elements, *element);
+                }
+                fits
             }
             (
                 Type::Tuple { elements: se, readonly: sr, shape: from },
@@ -315,7 +319,7 @@ impl Relations {
         None
     }
 
-    fn object_to_object(
+    pub(crate) fn object_to_object(
         &mut self,
         types: &mut Interner,
         source: &[Property],
@@ -494,7 +498,7 @@ impl Relations {
     }
 
     /// A parameter of type `source` where one of type `target` is expected. The parameters of a method fit either way,
-    /// but a function given to one is compared as a function: its own parameters fit one way only.
+    /// but a function given to one is compared as a function: its own parameters fit one way only, as any other type.
     fn parameter(
         &mut self,
         types: &mut Interner,
@@ -505,12 +509,13 @@ impl Relations {
         if source == target {
             return true;
         }
-        let loose = method && position == Position::Value;
-        if let (Some(given), Some(taken)) = (callback(types, source), callback(types, target))
+        let is_first = position == Position::Value;
+        let loose = method && is_first;
+        if is_first
+            && let (Some(given), Some(taken)) = (callback(types, source), callback(types, target))
             && is_nullish(types, source) == is_nullish(types, target)
         {
-            let position =
-                if method || position != Position::Value { Position::MethodCallback } else { Position::Callback };
+            let position = if method { Position::MethodCallback } else { Position::Callback };
             return self.compare(types, &taken, &given, position);
         }
         self.assignable(types, target, source) || (loose && self.assignable(types, source, target))
@@ -529,7 +534,7 @@ enum Position {
 }
 
 /// The signature of a type that is one function and nothing else, `null` and `undefined` aside.
-fn callback(types: &mut Interner, ty: TypeId) -> Option<Signature> {
+pub(crate) fn callback(types: &mut Interner, ty: TypeId) -> Option<Signature> {
     let core = types.members(ty).into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED);
     let [only] = core.collect::<Vec<_>>()[..] else { return None };
     let expanded = types.expand(only);

@@ -11,13 +11,50 @@ use crate::walk::{Visit, walk_expr, walk_pat, walk_stmt};
 /// A variable a loop assigns, with its name and the type it has before the loop.
 pub(crate) type Entered = (usize, String, TypeId);
 
+/// The most times the test of a loop is asked for what it leaves in a variable that it assigns.
+const MAX_ROUNDS: usize = 8;
+
+/// What runs in each turn of a loop.
+pub(crate) struct Turn<'a> {
+    pub body: &'a Stmt,
+    pub test: Option<&'a Expr>,
+    pub update: Option<&'a Expr>,
+    /// Whether the body runs before the test, as in a `do…while`.
+    pub is_body_first: bool,
+}
+
+impl<'a> Turn<'a> {
+    /// A turn with a body alone.
+    pub(crate) fn of(body: &'a Stmt) -> Self {
+        Self { body, test: None, update: None, is_body_first: false }
+    }
+}
+
 /// The values a loop gives one variable, and the names its body declares.
 struct Values<'a> {
     name: &'a str,
-    given: Vec<&'a Expr>,
+    given: Vec<Given<'a>>,
     declared: Vec<String>,
-    /// Whether it is written in another way: `x++`, `x += 1`, a pattern.
+    /// Whether it is written in another way, as with a pattern.
     is_unknown: bool,
+}
+
+/// What a loop gives a variable.
+#[derive(Clone, Copy)]
+enum Given<'a> {
+    /// `x = value`.
+    Value(&'a Expr),
+    /// `x++`, or `x += value` and the other operations.
+    Computed(Option<&'a Expr>),
+}
+
+impl<'a> Given<'a> {
+    fn value(self) -> Option<&'a Expr> {
+        match self {
+            Self::Value(value) => Some(value),
+            Self::Computed(value) => value,
+        }
+    }
 }
 
 impl<'a> Visit<'a> for Values<'a> {
@@ -43,14 +80,18 @@ impl<'a> Visit<'a> for Values<'a> {
             // The body of a function runs elsewhere.
             Expr::Arrow(_) | Expr::Fn(_) => return,
             Expr::Update(update) => {
-                self.is_unknown |= matches!(&*update.arg, Expr::Ident(ident) if *ident.sym == *self.name);
+                if matches!(crate::flow::without_assertions(&update.arg), Expr::Ident(ident) if *ident.sym == *self.name)
+                {
+                    self.given.push(Given::Computed(None));
+                }
             }
             Expr::Assign(assign) => match &assign.left {
                 AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if *binding.id.sym == *self.name => {
-                    if assign.op == AssignOp::Assign && is_plain(&assign.right) {
-                        self.given.push(&assign.right);
-                    } else {
-                        self.is_unknown = true;
+                    match assign.op {
+                        _ if !is_plain(&assign.right) => self.is_unknown = true,
+                        AssignOp::Assign => self.given.push(Given::Value(&assign.right)),
+                        AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign => self.is_unknown = true,
+                        _ => self.given.push(Given::Computed(Some(&assign.right))),
                     }
                 }
                 AssignTarget::Simple(SimpleAssignTarget::Ident(_) | SimpleAssignTarget::Member(_)) => {}
@@ -94,42 +135,102 @@ fn is_plain(expr: &Expr) -> bool {
 }
 
 impl Checker {
-    /// The type of each of `entered` at the start of any turn of the loop whose `body` assigns it: the one it has before
-    /// the loop and those of the values assigned. A variable whose values cannot be typed apart keeps its declared type,
-    /// the one it has while this is asked.
-    pub(crate) fn loop_facts(&mut self, entered: &[Entered], body: &Stmt) -> Vec<Fact> {
+    /// The type of each of `entered` at the start of any `turn` of the loop that assigns it: the one it has before the
+    /// loop and those of the values assigned. A variable whose values cannot be typed apart keeps its declared type, the
+    /// one it has while this is asked.
+    pub(crate) fn loop_facts(&mut self, entered: &[Entered], turn: &Turn<'_>) -> Vec<Fact> {
+        let mut in_test = Vec::new();
+        turn.test.iter().for_each(|test| crate::flow::assigned_in_expr(test, &mut in_test));
         let mut facts = Vec::new();
         for (index, name, before) in entered {
-            let is_unknown = self.symbols[*index].ty == well_known::ERROR;
-            let mut values = Values { name, given: Vec::new(), declared: Vec::new(), is_unknown };
-            values.stmt(body);
-            let own = |read: &String| values.declared.contains(read);
-            let reads_own =
-                || values.given.iter().any(|given| crate::default_cycles::read_for_type(given).iter().any(own));
-            if values.is_unknown || values.given.is_empty() || own(name) || reads_own() {
-                continue;
-            }
-            if let Some(ty) = self.joined_values(*index, *before, &values.given) {
-                facts.push((*index, ty));
+            let is_tested = in_test.contains(name);
+            let known = self.given_by_turn((*index, name, *before), turn, is_tested);
+            let ty = match turn.test {
+                Some(test) if turn.is_body_first => {
+                    let given = known.or_else(|| self.narrowed(*index));
+                    given.map(|given| self.held_where_true(*index, given, test))
+                }
+                Some(test) if is_tested => known.and_then(|given| self.repeated(*index, given, test)),
+                _ => known,
+            };
+            if let Some(ty) = ty {
+                facts.push((*index, self.types.union(&[*before, ty])));
             }
         }
         facts
     }
 
+    /// `before` with the type of each value that the body and the update of `turn` assign to the variable `index`, whose
+    /// name is `name`. Nothing when they cannot be typed apart, or when none is seen and the test, as `is_tested` says,
+    /// does not assign it either.
+    fn given_by_turn(
+        &mut self,
+        (index, name, before): (usize, &str, TypeId),
+        turn: &Turn<'_>,
+        is_tested: bool,
+    ) -> Option<TypeId> {
+        let is_unknown = self.symbols[index].ty == well_known::ERROR;
+        let mut values = Values { name, given: Vec::new(), declared: Vec::new(), is_unknown };
+        values.stmt(turn.body);
+        // What the body declares is not seen from the update.
+        let is_shadowed = values.declared.iter().any(|declared| declared == name);
+        turn.update.iter().for_each(|update| values.expr(update));
+        let own = |read: &String| values.declared.contains(read);
+        let mut read = values.given.iter().filter_map(|given| given.value());
+        let reads_own = read.any(|value| crate::default_cycles::read_for_type(value).iter().any(own));
+        if values.is_unknown || is_shadowed || reads_own || (values.given.is_empty() && !is_tested) {
+            return None;
+        }
+        self.joined_values(index, before, &values.given)
+    }
+
+    /// The type of the variable `index`, which `test` assigns, at the start of any turn: `given`, and what `test` leaves
+    /// in it when it is true, which may depend on what the variable had.
+    fn repeated(&mut self, index: usize, given: TypeId, test: &Expr) -> Option<TypeId> {
+        let mut held = given;
+        for _ in 0..MAX_ROUNDS {
+            let left = self.held_where_true(index, held, test);
+            let next = self.types.union(&[held, left]);
+            if next == held {
+                return Some(held);
+            }
+            held = next;
+        }
+        None
+    }
+
     /// `before` with what assigning each of `given` leaves in the variable `index`; nothing when one has no known type.
-    fn joined_values(&mut self, index: usize, before: TypeId, given: &[&Expr]) -> Option<TypeId> {
+    fn joined_values(&mut self, index: usize, before: TypeId, given: &[Given<'_>]) -> Option<TypeId> {
         let declared = self.symbols[index].ty;
         let mut held = vec![before];
-        for value in given {
-            // Its errors are reported where the loop is checked.
-            let reported = self.diagnostics.len();
-            let ty = self.check_expr(value, Some(declared));
-            self.diagnostics.drain(reported..);
+        for given in given {
+            let ty = match given {
+                Given::Value(value) => self.type_apart(value, Some(declared)),
+                Given::Computed(value) => self.computed(before, *value)?,
+            };
             if ty == well_known::ERROR {
                 return None;
             }
             held.push(self.held_after(index, ty));
         }
         Some(self.types.union(&held))
+    }
+
+    /// The type of `value`, whose errors are reported where the loop is checked.
+    fn type_apart(&mut self, value: &Expr, expected: Option<TypeId>) -> TypeId {
+        let reported = self.diagnostics.len();
+        let ty = self.check_expr(value, expected);
+        self.diagnostics.drain(reported..);
+        ty
+    }
+
+    /// What an operation with `value`, or `x++`, leaves in a variable that holds a `before`: another number, `bigint` or
+    /// string when both are that. Nothing in the other cases.
+    fn computed(&mut self, before: TypeId, value: Option<&Expr>) -> Option<TypeId> {
+        let value = value.map(|value| self.type_apart(value, None));
+        [well_known::NUMBER, well_known::BIGINT, well_known::STRING].into_iter().find(|kind| {
+            let mut is_kind = |ty| self.types.widen(ty) == *kind;
+            is_kind(before) && value.is_none_or(is_kind)
+        })
     }
 }

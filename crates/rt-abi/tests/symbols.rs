@@ -19,6 +19,7 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-bytes.md",
         "api-rt-abi-hashes.md",
         "api-rt-abi-decimal.md",
+        "api-rt-abi-globals.md",
         "api-rt-abi-numbers.md",
         "api-rt-abi-strings.md",
         "api-rt-abi-symbols.md",
@@ -167,7 +168,7 @@ fn linked_failures() -> [EntryPoint; 18] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 38] {
+fn linked_functions() -> [EntryPoint; 40] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -193,6 +194,8 @@ fn linked_functions() -> [EntryPoint; 38] {
         rt_bigint_to_number,
         rt_value_is_array,
         rt_object_freeze,
+        rt_array_lock,
+        rt_array_write_check,
         rt_object_is_frozen,
         rt_bigint_to_string,
         rt_preempt_yield,
@@ -210,8 +213,11 @@ fn linked_functions() -> [EntryPoint; 38] {
     )
 }
 
-fn linked_dates() -> [EntryPoint; 8] {
+fn linked_dates() -> [EntryPoint; 11] {
     linked!(
+        rt_clone_list,
+        rt_console_time,
+        rt_console_write,
         rt_date_now,
         rt_date_offset,
         rt_date_parse,
@@ -314,8 +320,17 @@ fn linked_regexes() -> [EntryPoint; 11] {
     )
 }
 
-fn linked_hashes() -> [EntryPoint; 6] {
-    linked!(rt_bigint_hash, rt_hash_join, rt_integer_hash, rt_number_hash, rt_object_hash, rt_string_hash)
+fn linked_hashes() -> [EntryPoint; 8] {
+    linked!(
+        rt_bigint_hash,
+        rt_hash_join,
+        rt_hash_secret,
+        rt_constant_copy,
+        rt_integer_hash,
+        rt_number_hash,
+        rt_object_hash,
+        rt_string_hash
+    )
 }
 
 fn linked_symbols() -> [EntryPoint; 3] {

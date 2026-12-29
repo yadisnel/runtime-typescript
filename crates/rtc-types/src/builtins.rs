@@ -232,18 +232,54 @@ fn bigint_function(types: &mut Interner) -> TypeId {
     types.intern(Type::Object { properties, calls })
 }
 
+/// The methods of `console`, in the order of their names.
+fn console_methods(types: &mut Interner) -> Vec<crate::intern::Property> {
+    use crate::intern::Property;
+    use well_known::{BOOLEAN, NULL, NUMBER, STRING, UNKNOWN, VOID};
+    let data = array_of(types, UNKNOWN);
+    let names = array_of(types, STRING);
+    let depth = types.union(&[NUMBER, NULL]);
+    let depth = Property { optional: true, ..Property::new("depth", depth) };
+    let options = types.intern(Type::Object { properties: vec![depth], calls: Vec::new() });
+    let rest = ("data", data, false, true);
+    let label = ("label", STRING, true, false);
+    let any = function(types, &[rest], VOID);
+    let labelled = function(types, &[label], VOID);
+    let assert = function(types, &[("condition", BOOLEAN, true, false), rest], VOID);
+    let dir = function(types, &[("item", UNKNOWN, true, false), ("options", options, true, false)], VOID);
+    let group_end = function(types, &[], VOID);
+    let table = function(types, &[("tabularData", UNKNOWN, true, false), ("properties", names, true, false)], VOID);
+    let time_log = function(types, &[label, rest], VOID);
+    let methods = [
+        ("assert", assert),
+        ("count", labelled),
+        ("countReset", labelled),
+        ("debug", any),
+        ("dir", dir),
+        ("error", any),
+        ("group", any),
+        ("groupEnd", group_end),
+        ("info", any),
+        ("log", any),
+        ("table", table),
+        ("time", labelled),
+        ("timeEnd", labelled),
+        ("timeLog", time_log),
+        ("trace", any),
+        ("warn", any),
+    ];
+    methods.into_iter().map(|(name, ty)| Property::new(name, ty)).collect()
+}
+
 /// The type of the global `name`.
 pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
-    use crate::intern::Property;
     let ty = match name {
         "undefined" => well_known::UNDEFINED,
         "NaN" | "Infinity" => well_known::NUMBER,
         "Symbol" => symbol_constructor(types),
         "BigInt" => bigint_function(types),
         "console" => {
-            let data = array_of(types, well_known::UNKNOWN);
-            let log = function(types, &[("data", data, false, true)], well_known::VOID);
-            let properties = ["error", "info", "log", "warn"].iter().map(|name| Property::new(*name, log)).collect();
+            let properties = console_methods(types);
             types.intern(Type::Object { properties, calls: Vec::new() })
         }
         _ => return None,
