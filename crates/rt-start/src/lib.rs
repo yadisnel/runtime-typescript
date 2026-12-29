@@ -41,6 +41,10 @@ unsafe extern "C" {
     static LOCALES_START: u8;
     #[link_name = "__stop_.rt_locales"]
     static LOCALES_STOP: u8;
+    #[link_name = "__start_.rt_zones"]
+    static ZONES_START: u8;
+    #[link_name = "__stop_.rt_zones"]
+    static ZONES_STOP: u8;
     /// The table of lines (017), which every program has.
     static rt_program_lines: u8;
     /// Defined by the program object: the function that answers a request, in a program that serves.
@@ -178,6 +182,7 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
             manifest: between(&raw const MANIFEST_START, &raw const MANIFEST_STOP),
             types: between(&raw const TYPES_START, &raw const TYPES_STOP),
             locales: between(&raw const LOCALES_START, &raw const LOCALES_STOP),
+            zones: between(&raw const ZONES_START, &raw const ZONES_STOP),
         }
     };
     // SAFETY: a constant of the program object.
