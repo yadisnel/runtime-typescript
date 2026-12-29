@@ -66,7 +66,9 @@ fn shelf(place: &str, version: &str) -> Vec<(String, Vec<u8>)> {
     let name = manifest.archives[0].name.clone();
     let (text, signature) = manifest.signed(&SEED, &key()).expect("a signature");
     let at = |name: &str| format!("{place}/{name}");
-    vec![(at(MANIFEST), text.into_bytes()), (at(SIGNATURE), signature.to_vec()), (at(&name), archive)]
+    // The archive is in the place of its version, also for a channel.
+    let archive = (format!("/download/v{version}/{name}"), archive);
+    vec![(at(MANIFEST), text.into_bytes()), (at(SIGNATURE), signature.to_vec()), archive]
 }
 
 fn upgrade(home: &Home, address: &str, which: &Which) -> Result<Done, Failure> {
@@ -74,8 +76,8 @@ fn upgrade(home: &Home, address: &str, which: &Which) -> Result<Done, Failure> {
     home.upgrade(&mut Client::new().expect("a client"), &Source { address, keys: &keys }, which, HOST)
 }
 
-fn changed(from: &str, to: &str) -> Result<Done, Failure> {
-    Ok(Done::Changed { from: from.to_owned(), to: to.to_owned() })
+fn changed(from: &str, to: &str) -> Done {
+    Done::Changed { from: from.to_owned(), to: to.to_owned() }
 }
 
 fn refused(done: Result<Done, Failure>) -> String {
@@ -242,21 +244,21 @@ fn an_upgrade_installs_the_release_and_a_rollback_goes_back() {
     let (address, asked) = published(shelf("/latest/download", "0.2.0"));
     assert_eq!(home.previous(), None);
     assert_eq!(refused(home.roll_back()), "there is no version to go back to");
-    assert_eq!(upgrade(&home, &address, &Which::Stable), changed("0.1.0", "0.2.0"));
+    assert_eq!(upgrade(&home, &address, &Which::Stable), Ok(changed("0.1.0", "0.2.0")));
     assert_eq!(fs::read_to_string(&link).expect("rt"), "0.2.0");
     let mode = |path: &str| fs::metadata(folder.0.join(path)).expect("a file").permissions().mode() & 0o111;
     assert_eq!((mode("0.2.0/bin/rt"), mode("0.2.0/std/http/mod.ts")), (0o111, 0));
     assert_eq!((home.current(), home.previous()), (Some("0.2.0".to_owned()), Some("0.1.0".to_owned())));
     assert_eq!(upgrade(&home, &address, &Which::Stable), Ok(Done::Same("0.2.0".to_owned())));
-    assert_eq!(home.roll_back(), changed("0.2.0", "0.1.0"));
+    assert_eq!(home.roll_back(), Ok(changed("0.2.0", "0.1.0")));
     assert_eq!(fs::read_to_string(&link).expect("rt"), "0.1.0");
     // The version is here, so only the manifest is asked for.
     asked.lock().expect("the paths").clear();
-    assert_eq!(upgrade(&home, &address, &Which::Stable), changed("0.1.0", "0.2.0"));
+    assert_eq!(upgrade(&home, &address, &Which::Stable), Ok(changed("0.1.0", "0.2.0")));
     let paths = asked.lock().expect("the paths").clone();
     assert_eq!(paths, ["/latest/download/manifest.json", "/latest/download/manifest.json.sig"]);
-    assert_eq!(home.roll_back(), changed("0.2.0", "0.1.0"));
-    assert_eq!(home.roll_back(), changed("0.1.0", "0.2.0"));
+    assert_eq!(home.roll_back(), Ok(changed("0.2.0", "0.1.0")));
+    assert_eq!(home.roll_back(), Ok(changed("0.1.0", "0.2.0")));
 }
 
 #[test]
@@ -267,10 +269,10 @@ fn a_version_and_the_channel_nightly_have_their_own_places() {
     let (address, asked) = published(places.iter().flat_map(|(place, version)| shelf(place, version)).collect());
     let version = |text: &str| Which::Version(text.to_owned());
     // An older version is installed when it is asked for by its number.
-    assert_eq!(upgrade(&home, &address, &version("0.2.0")), changed("0.3.0", "0.2.0"));
-    assert_eq!(upgrade(&home, &address, &Which::Nightly), changed("0.2.0", "0.4.0-nightly.1"));
+    assert_eq!(upgrade(&home, &address, &version("0.2.0")), Ok(changed("0.3.0", "0.2.0")));
+    assert_eq!(upgrade(&home, &address, &Which::Nightly), Ok(changed("0.2.0", "0.4.0-nightly.1")));
     asked.lock().expect("the paths").clear();
-    assert_eq!(upgrade(&home, &address, &version("0.1.0")), changed("0.4.0-nightly.1", "0.1.0"));
+    assert_eq!(upgrade(&home, &address, &version("0.1.0")), Ok(changed("0.4.0-nightly.1", "0.1.0")));
     assert!(asked.lock().expect("the paths").is_empty());
     let why = refused(upgrade(&home, &address, &version("0.9.0")));
     assert_eq!(why, "the release 0.9.0 has the manifest of 0.2.0");

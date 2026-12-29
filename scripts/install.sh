@@ -225,6 +225,8 @@ main() {
   trap 'exit 1' HUP INT TERM
 
   read_manifest
+  # From the place of the version: the one of a channel may have another release by now.
+  place=$RELEASES/download/v$version
   bring "$archive"
   echo "$sum  $work/$archive" | sha256sum -c - >/dev/null 2>&1 || fail 1 "\`$archive\` is not the file of the manifest"
   if [ -n "$provenance" ]; then check_provenance; fi

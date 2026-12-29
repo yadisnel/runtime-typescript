@@ -86,9 +86,11 @@ refuses() {
 }
 
 releases=$work/releases
-publish "$releases/latest/download" 0.2.0
-publish "$releases/download/v0.1.0" 0.1.0
-publish "$releases/download/nightly" 0.3.0-nightly.1
+for version in 0.1.0 0.2.0 0.3.0-nightly.1; do publish "$releases/download/v$version" "$version"; done
+# A channel has the manifest of its last release.
+mkdir -p "$releases/latest/download" "$releases/download/nightly"
+cp "$releases/download/v0.2.0/"manifest.json* "$releases/latest/download/"
+cp "$releases/download/v0.3.0-nightly.1/"manifest.json* "$releases/download/nightly/"
 
 install --version 0.1.0
 [[ $status == 0 && $("$home/.rt/bin/rt") == "rt 0.1.0" ]] || fail "a version: $said"

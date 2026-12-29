@@ -27,7 +27,7 @@ pub fn run(invocation: &Invocation) -> Output {
         Err(error) => return without_project(invocation, error),
     };
     let package = Package::of(&project, invocation.has("--private"));
-    let warnings: String = package.warnings.iter().map(|warning| format!("warning: {warning}\n")).collect();
+    let warnings = package.warnings.iter().map(|warning| format!("warning: {warning}\n")).collect::<Vec<_>>().concat();
     if package.modules.is_empty() {
         let output = Output::error("the project exports nothing to document", exit::FAILURE);
         return Output { err: warnings + &output.err, ..output };

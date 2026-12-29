@@ -106,10 +106,12 @@ impl Source<'_> {
     /// # Errors
     ///
     /// When the release has nothing for the host, or what it has is not what the manifest says.
-    pub fn files(&self, client: &mut Client, which: &Which, manifest: &Manifest, host: &str) -> Result<Files, Failure> {
+    pub fn files(&self, client: &mut Client, manifest: &Manifest, host: &str) -> Result<Files, Failure> {
         let missing = || Failure::Refused(format!("the release {} has nothing for {host}", manifest.version));
         let archive = manifest.archive(host).ok_or_else(missing)?;
-        let bytes = self.get(client, which, &archive.name, MAX_ARCHIVE)?;
+        // From the place of the version: the one of a channel may have another release by now.
+        let which = Which::Version(manifest.version.clone());
+        let bytes = self.get(client, &which, &archive.name, MAX_ARCHIVE)?;
         archive.unpack(&bytes).map_err(Failure::Refused)
     }
 }
@@ -243,7 +245,7 @@ impl Home {
             return Err(Failure::Refused(why));
         }
         if !self.has(&manifest.version) {
-            self.add(&manifest.version, &source.files(client, which, &manifest, host)?)?;
+            self.add(&manifest.version, &source.files(client, &manifest, host)?)?;
         }
         self.changed(from, &manifest.version)
     }

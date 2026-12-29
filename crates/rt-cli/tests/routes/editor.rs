@@ -11,9 +11,11 @@ use rt_json_core::Value;
 use rt_lsp::message::{object, read, write};
 use rt_lsp::overlay;
 use rtc_diag::source_map::LineIndex;
-use support::Project;
 
-mod support;
+use crate::support::Project;
+
+/// The edits of each text, by its path, and the paths of a move.
+type Renamed = (Vec<(String, Vec<Value>)>, (String, String));
 
 const USER: &str = "import type { Ctx } from \"rt:http\";\n\nexport function GET(ctx: Ctx<{ id: string }>): Response {\n  return new Response(ctx.params.id);\n}\n";
 const POSTS: &str = "import type { Ctx } from \"rt:http\";\n\nexport function GET(ctx: Ctx<{ id: string; post: string }>): Response {\n  const { id, post } = ctx.params;\n  return new Response(id + post);\n}\n";
@@ -84,7 +86,9 @@ fn ask(project: &Project, method: &str, (path, text, needle): (&str, &str, &str)
     let mut server = Command::new(project.0.join("toolchain/bin/rt"));
     let mut child = server.arg("lsp").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("the server starts");
     let mut input = Vec::new();
-    messages.iter().for_each(|message| write(&mut input, message).expect("a message"));
+    for message in &messages {
+        write(&mut input, message).expect("a message");
+    }
     child.stdin.take().expect("an input").write_all(&input).expect("the messages");
     let mut output = Cursor::new(child.wait_with_output().expect("the server ends").stdout);
     let next = || read(&mut output).expect("the output").map(|text| rt_json_core::parse(&text).expect("JSON"));
@@ -96,7 +100,7 @@ fn result(answer: &Value) -> &Value {
 }
 
 /// The edit of a rename of the first `needle` of a file: the edits of each text, and the paths that move.
-fn renamed(file: (&str, &str, &str), name: &str) -> (Vec<(String, Vec<Value>)>, (String, String)) {
+fn renamed(file: (&str, &str, &str), name: &str) -> Renamed {
     let project = project();
     let answer = ask(&project, "textDocument/rename", file, &[("newName", name)]);
     let changes = result(&answer).get("documentChanges").and_then(Value::as_array).expect("the changes");

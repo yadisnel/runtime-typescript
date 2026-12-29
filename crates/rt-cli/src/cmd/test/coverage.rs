@@ -35,7 +35,7 @@ pub fn add(counts: &mut Counts, said: &str) {
 #[must_use]
 pub fn starts(program: &Program) -> String {
     let coverage = Coverage::of(program);
-    coverage.modules.iter().map(|module| format!("{} {}\n", module.start, module.name)).collect()
+    coverage.modules.iter().map(|module| format!("{} {}\n", module.start, module.name)).collect::<Vec<_>>().concat()
 }
 
 /// A part of the code and how many of it ran.
@@ -61,7 +61,7 @@ impl Share {
     /// of it.
     #[must_use]
     pub fn percent(self) -> String {
-        let tenths = if self.all == 0 { 1000 } else { self.ran * 1000 / self.all };
+        let tenths = (self.ran * 1000).checked_div(self.all).unwrap_or(1000);
         format!("{}.{}", tenths / 10, tenths % 10)
     }
 }

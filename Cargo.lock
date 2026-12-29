@@ -944,9 +944,13 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "rt-cli",
+ "rt-crypto",
  "rt-hash",
+ "rt-json-core",
  "rt-names",
+ "rt-pkg",
  "rt-project",
+ "rt-random",
  "rt-x509",
  "rtc-syntax",
  "rtc-types",

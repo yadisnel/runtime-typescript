@@ -98,7 +98,9 @@ fn once(invocation: &Invocation) -> Output {
 fn covered(project: &Project, places: &Path, files: &[FileRun]) -> Result<String, String> {
     let starts = std::fs::read_to_string(places).map_err(|error| format!("cannot read the places: {error}"))?;
     let mut counts = coverage::Counts::new();
-    files.iter().for_each(|file| coverage::add(&mut counts, &file.results.cover));
+    for file in files {
+        coverage::add(&mut counts, &file.results.cover);
+    }
     let files = coverage::files(project, &starts, &counts)?;
     let folder = project.folder.join(coverage_report::FOLDER);
     let written = coverage_report::write(&folder, &files);

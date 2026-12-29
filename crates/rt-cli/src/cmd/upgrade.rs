@@ -44,16 +44,16 @@ fn which(invocation: &Invocation) -> Result<Option<Which>, String> {
         (Some(_), Some(_)) => Err("`--version` and `--channel` do not go together".to_owned()),
         (Some(version), None) if Version::parse(version).is_some() => Ok(Some(Which::Version(version.to_owned()))),
         (Some(version), None) => Err(format!("`{version}` is not a version: it is written like `1.2.3`")),
-        (None, None | Some("stable")) => Ok(Some(Which::Stable)),
         (None, Some("nightly")) => Ok(Some(Which::Nightly)),
-        (None, Some(other)) => Err(format!("there is no channel `{other}`: use `stable` or `nightly`")),
+        (None, _) => Ok(Some(Which::Stable)),
     }
 }
 
 fn upgraded(invocation: &Invocation, which: Option<&Which>) -> Result<Done, Failure> {
     let home = Home::of(&toolchain())?;
     let Some(which) = which else { return home.roll_back() };
-    if invocation.offline() {
+    let is_here = matches!(which, Which::Version(version) if home.has(version));
+    if invocation.offline() && !is_here {
         return Err(Failure::Machine("a release is downloaded, and the command runs without a network".to_owned()));
     }
     let place = std::env::var(env_var(PLACE)).unwrap_or_else(|_| RELEASES.to_owned());

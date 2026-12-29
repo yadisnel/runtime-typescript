@@ -144,9 +144,7 @@ impl FunctionCx<'_, '_> {
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
             ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, arguments.span)?,
             ("ffiWait" | "ffiFinish", [job]) => self.about_job(name, job, arguments.span)?,
-            ("terminalWait", [_]) => self.runtime_wait("rt_terminal_wait", &args)?,
-            ("testWait", [_]) => self.runtime_wait("rt_test_wait", &args)?,
-            ("reloadWait", [_]) => self.runtime_wait("rt_reload_wait", &args)?,
+            (name, [_]) if let Some(wait) = wait_named(name) => self.runtime_wait(wait, &args)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
@@ -536,6 +534,16 @@ impl FunctionCx<'_, '_> {
             self.push(array, value);
         }
         Ok(())
+    }
+}
+
+/// The entry point behind a function of a `native.ts` that waits for what comes from outside of the program.
+fn wait_named(name: &str) -> Option<&'static str> {
+    match name {
+        "terminalWait" => Some("rt_terminal_wait"),
+        "testWait" => Some("rt_test_wait"),
+        "reloadWait" => Some("rt_reload_wait"),
+        _ => None,
     }
 }
 
