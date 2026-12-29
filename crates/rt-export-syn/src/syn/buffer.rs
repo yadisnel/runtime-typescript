@@ -1,6 +1,8 @@
 //! A stably addressed token buffer supporting efficient traversal based on a
 //! cheaply copyable cursor.
 
+#![expect(unsafe_code)]
+
 // This module is heavily commented as it contains most of the unsafe code in
 // Syn, and caution should be used when editing it. The public-facing interface
 // is 100% safe but the implementation is fragile internally.
@@ -84,6 +86,7 @@ impl TokenBuffer {
     /// traverse until the end of the buffer.
     pub fn begin(&self) -> Cursor {
         let ptr = self.entries.as_ptr();
+        // SAFETY: the buffer has at least the `End` that `new2` puts last.
         unsafe { Cursor::create(ptr, ptr.add(self.entries.len() - 1)) }
     }
 }
@@ -118,6 +121,7 @@ impl<'a> Cursor<'a> {
         // This wrapper struct allows us to break the rules and put a `Sync`
         // object in global storage.
         struct UnsafeSyncEntry(Entry);
+        // SAFETY: the entry has no `Ident`, the only one with a reference to the data of a thread.
         unsafe impl Sync for UnsafeSyncEntry {}
         static EMPTY_ENTRY: UnsafeSyncEntry = UnsafeSyncEntry(Entry::End(0, 0));
 
@@ -136,10 +140,12 @@ impl<'a> Cursor<'a> {
         // past it, unless `ptr == scope`, which means that we're at the edge of
         // our cursor's scope. We should only have `ptr != scope` at the exit
         // from None-delimited groups entered with `ignore_none`.
+        // SAFETY: the caller gives an entry of the buffer, and the loop stops at `scope`, which is another one.
         while let Entry::End(..) = unsafe { &*ptr } {
             if ptr::eq(ptr, scope) {
                 break;
             }
+            // SAFETY: the entry is an `End` other than `scope`, which comes after it in the same buffer.
             ptr = unsafe { ptr.add(1) };
         }
 
@@ -152,6 +158,7 @@ impl<'a> Cursor<'a> {
 
     /// Get the current entry.
     fn entry(self) -> &'a Entry {
+        // SAFETY: a cursor points at an entry of a buffer that lives for `'a`.
         unsafe { &*self.ptr }
     }
 
@@ -162,6 +169,7 @@ impl<'a> Cursor<'a> {
     /// If the cursor is looking at an `Entry::Group`, the bumped cursor will
     /// point at the first token in the group (with the same scope end).
     unsafe fn bump_ignore_group(self) -> Cursor<'a> {
+        // SAFETY: the caller has a cursor that is not at an `End`, so there is an entry after it.
         unsafe { Cursor::create(self.ptr.add(1), self.scope) }
     }
 
@@ -173,6 +181,7 @@ impl<'a> Cursor<'a> {
     fn ignore_none(&mut self) {
         while let Entry::Group(group, _) = self.entry() {
             if group.delimiter() == Delimiter::None {
+                // SAFETY: the entry is a group, so there is one after it: its `End` at least.
                 unsafe { *self = self.bump_ignore_group() };
             } else {
                 break;
@@ -192,6 +201,7 @@ impl<'a> Cursor<'a> {
     pub fn ident(mut self) -> Option<(Ident, Cursor<'a>)> {
         self.ignore_none();
         match self.entry() {
+            // SAFETY: a buffer ends in an `End`, so there is an entry after this one, which is another thing.
             Entry::Ident(ident) => Some((ident.clone(), unsafe { self.bump_ignore_group() })),
             _ => None,
         }
@@ -211,6 +221,7 @@ impl<'a> Cursor<'a> {
         self.ignore_none();
         match self.entry() {
             Entry::Punct(punct) if punct.as_char() != '\'' => {
+                // SAFETY: a buffer ends in an `End`, so there is an entry after this one, which is another thing.
                 Some((punct.clone(), unsafe { self.bump_ignore_group() }))
             }
             _ => None,
@@ -227,6 +238,7 @@ impl<'a> Cursor<'a> {
                     } else if punct.spacing() != Spacing::Joint {
                         break;
                     }
+                    // SAFETY: a buffer ends in an `End`, so there is an entry after this one, which is another thing.
                     self = unsafe { self.bump_ignore_group() };
                 }
                 _ => break,
@@ -240,6 +252,7 @@ impl<'a> Cursor<'a> {
     pub fn literal(mut self) -> Option<(Literal, Cursor<'a>)> {
         self.ignore_none();
         match self.entry() {
+            // SAFETY: a buffer ends in an `End`, so there is an entry after this one, which is another thing.
             Entry::Literal(literal) => Some((literal.clone(), unsafe { self.bump_ignore_group() })),
             _ => None,
         }
@@ -251,6 +264,7 @@ impl<'a> Cursor<'a> {
         self.ignore_none();
         match self.entry() {
             Entry::Punct(punct) if punct.as_char() == '\'' && punct.spacing() == Spacing::Joint => {
+                // SAFETY: a buffer ends in an `End`, so there is an entry after this one, which is another thing.
                 let next = unsafe { self.bump_ignore_group() };
                 let (ident, rest) = next.ident()?;
                 let lifetime = Lifetime {
@@ -276,8 +290,11 @@ impl<'a> Cursor<'a> {
         if let Entry::Group(group, end_offset) = self.entry() {
             if group.delimiter() == delim {
                 let span = group.delim_span();
+                // SAFETY: the offset of a group leads to its `End`, in the same buffer.
                 let end_of_group = unsafe { self.ptr.add(*end_offset) };
+                // SAFETY: there is at least the `End` of the group after its first entry, and it is the end of the scope.
                 let inside_of_group = unsafe { Cursor::create(self.ptr.add(1), end_of_group) };
+                // SAFETY: the `End` of a group is an entry of the buffer, at or before that of the scope.
                 let after_group = unsafe { Cursor::create(end_of_group, self.scope) };
                 return Some((inside_of_group, span, after_group));
             }
@@ -292,8 +309,11 @@ impl<'a> Cursor<'a> {
         if let Entry::Group(group, end_offset) = self.entry() {
             let delimiter = group.delimiter();
             let span = group.delim_span();
+            // SAFETY: the offset of a group leads to its `End`, in the same buffer.
             let end_of_group = unsafe { self.ptr.add(*end_offset) };
+            // SAFETY: there is at least the `End` of the group after its first entry, and it is the end of the scope.
             let inside_of_group = unsafe { Cursor::create(self.ptr.add(1), end_of_group) };
+            // SAFETY: the `End` of a group is an entry of the buffer, at or before that of the scope.
             let after_group = unsafe { Cursor::create(end_of_group, self.scope) };
             return Some((inside_of_group, delimiter, span, after_group));
         }
@@ -303,7 +323,9 @@ impl<'a> Cursor<'a> {
 
     pub(crate) fn any_group_token(self) -> Option<(Group, Cursor<'a>)> {
         if let Entry::Group(group, end_offset) = self.entry() {
+            // SAFETY: the offset of a group leads to its `End`, in the same buffer.
             let end_of_group = unsafe { self.ptr.add(*end_offset) };
+            // SAFETY: the `End` of a group is an entry of the buffer, at or before that of the scope.
             let after_group = unsafe { Cursor::create(end_of_group, self.scope) };
             return Some((group.clone(), after_group));
         }
@@ -339,6 +361,7 @@ impl<'a> Cursor<'a> {
             Entry::End(..) => return None,
         };
 
+        // SAFETY: the entry is no `End`, and `len` leads to the next one, or to the `End` of the group.
         let rest = unsafe { Cursor::create(self.ptr.add(len), self.scope) };
         Some((tree, rest))
     }
@@ -352,6 +375,7 @@ impl<'a> Cursor<'a> {
             Entry::Ident(ident) => ident.span(),
             Entry::Punct(punct) => punct.span(),
             Entry::End(_, offset) => {
+                // SAFETY: the second offset of an `End` leads to its group, or to itself.
                 self.ptr = unsafe { self.ptr.offset(*offset) };
                 if let Entry::Group(group, _) = self.entry() {
                     group.span_close()
@@ -366,6 +390,7 @@ impl<'a> Cursor<'a> {
     /// this cursor, or of the current token if there is no previous one.
     pub fn prev_span(mut self) -> Span {
         if start_of_buffer(self) < self.ptr {
+            // SAFETY: the entry is not the first one of the buffer.
             self.ptr = unsafe { self.ptr.sub(1) };
         }
         self.span()
@@ -383,6 +408,7 @@ impl<'a> Cursor<'a> {
 
             // Treat lifetimes as a single tt for the purposes of 'skip'.
             Entry::Punct(punct) if punct.as_char() == '\'' && punct.spacing() == Spacing::Joint => {
+                // SAFETY: a buffer ends in an `End`, so there is an entry after this one, which is another thing.
                 match unsafe { &*self.ptr.add(1) } {
                     Entry::Ident(_) => 2,
                     _ => 1,
@@ -393,11 +419,14 @@ impl<'a> Cursor<'a> {
             _ => 1,
         };
 
+        // SAFETY: `len` leads to the entry after the token or the lifetime, or to the `End` of the group.
         Some(unsafe { Cursor::create(self.ptr.add(len), self.scope) })
     }
 
     pub(crate) fn scope_delimiter(self) -> Delimiter {
+        // SAFETY: the scope of a cursor is an entry of its buffer.
         match unsafe { &*self.scope } {
+            // SAFETY: the second offset of an `End` leads to its group, or to itself.
             Entry::End(_, offset) => match unsafe { &*self.scope.offset(*offset) } {
                 Entry::Group(group, _) => group.delimiter(),
                 _ => Delimiter::None,
@@ -442,6 +471,7 @@ pub(crate) fn same_buffer(a: Cursor, b: Cursor) -> bool {
 }
 
 fn start_of_buffer(cursor: Cursor) -> *const Entry {
+    // SAFETY: the scope of a cursor is an `End`, whose first offset leads to the first entry of the buffer.
     unsafe {
         match &*cursor.scope {
             Entry::End(offset, _) => cursor.scope.offset(*offset),
