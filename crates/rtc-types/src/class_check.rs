@@ -1432,7 +1432,11 @@ impl Checker {
         }
         // `this` in a plain function is `strict::free-this`, the official TS2683, reported by the strict rules.
         match self.this_types.last() {
-            Some(ThisContext::Typed(ty)) => self.own_this(*ty),
+            // A test of `this` leaves it narrower, as it does with a name.
+            Some(ThisContext::Typed(ty)) => match self.declared.this_symbols.last() {
+                Some(Some(symbol)) => self.type_here(*symbol),
+                _ => self.own_this(*ty),
+            },
             Some(ThisContext::Implicit) | None => well_known::ERROR,
         }
     }

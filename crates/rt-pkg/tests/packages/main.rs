@@ -7,5 +7,6 @@ mod http;
 mod manifests;
 mod prepare;
 mod registry;
+mod releases;
 mod resolve;
 mod workspaces;

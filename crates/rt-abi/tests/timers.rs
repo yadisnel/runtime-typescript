@@ -75,7 +75,7 @@ mod cases {
 
     pub fn main() {
         if std::env::var_os(CASE_VAR).is_some() {
-            let image = Image { manifest: &[], types: TYPES, locales: &[] };
+            let image = Image { manifest: &[], types: TYPES, locales: &[], zones: &[] };
             let program = Program { initialize, roots: |_| {}, serve: None, settings: Settings::default() };
             std::process::exit(run(image, program));
         }

@@ -1455,11 +1455,12 @@ impl Checker {
                 self.ir.expression(self.file, expr, ty);
                 return ty;
             }
-            (Expr::Object(object), Type::Union(members))
-                if !members.contains(&well_known::NON_PRIMITIVE)
-                    && self.against_union(expr, object, (target, &members), at, argument) =>
-            {
-                return target;
+            (Expr::Object(object), Type::Union(members)) if !members.contains(&well_known::NON_PRIMITIVE) => {
+                let reported = self.diagnostics.len();
+                if let Some(member) = self.against_union(expr, object, (target, &members), at, argument) {
+                    // One that does not fit is of no member.
+                    return if self.diagnostics.len() == reported { member } else { target };
+                }
             }
             // Any object fits `{}`, whatever its properties.
             (Expr::Object(object), Type::Object { properties, calls })
@@ -1516,7 +1517,7 @@ impl Checker {
     }
 
     /// Checks an object literal against the one member of a union it can be: the one its discriminant selects, or the
-    /// only object type among primitives (`Props | number`), its excess properties included; whether there is one.
+    /// only object type among primitives (`Props | number`), its excess properties included. Gives that member.
     fn against_union(
         &mut self,
         expr: &Expr,
@@ -1524,19 +1525,19 @@ impl Checker {
         (target, members): (TypeId, &[TypeId]),
         at: Span,
         argument: bool,
-    ) -> bool {
-        if self.against_discriminated(expr, object, target, at, argument) {
-            return true;
+    ) -> Option<TypeId> {
+        if let Some(member) = self.against_discriminated(expr, object, target, at, argument) {
+            return Some(member);
         }
         let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
         let mut objects = expanded
             .into_iter()
             .filter(|m| matches!(self.types.get(*m), Type::Object { .. }) && !self.is_array_like(*m));
-        let Some(only) = objects.next().filter(|_| objects.next().is_none()) else { return false };
+        let only = objects.next().filter(|_| objects.next().is_none())?;
         self.declared.union_context = Some(target);
         self.check_against(expr, only, at, argument);
         self.declared.union_context = None;
-        true
+        Some(only)
     }
 
     /// The error of a value that does not fit `target`: at each part that explains it, or at `at`.

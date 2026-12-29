@@ -82,7 +82,8 @@ function withProtocols(call: Call, alpn: string[]): Call {
   return call;
 }
 
-function withOptions(call: Call, options: TlsClientOptions): Call {
+/** Adds the options of a client, as `client_options` of `crates/rt-std-net` reads them. */
+export function withOptions(call: Call, options: TlsClientOptions): Call {
   call
     .text(pemOf(options.ca))
     .text(pemOf(options.cert))

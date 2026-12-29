@@ -101,3 +101,13 @@ harness = false
 name = "turns"
 path = "tests/entry/turns.rs"
 harness = false
+
+[[test]]
+name = "signals"
+path = "tests/entry/signals.rs"
+harness = false
+
+[[test]]
+name = "sigquit"
+path = "tests/entry/sigquit.rs"
+harness = false

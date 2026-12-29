@@ -37,6 +37,12 @@ function half(value: number): number {
   return value / 2;
 }
 
+// Its uses as a tag and with a type argument are calls, so its generic property never has to be a value.
+function listed<Item = string>(strings: TemplateStringsArray, ...values: Item[]): string {
+  return strings.join("?") + values.length;
+}
+listed.values = <T extends object>(rows: T[]): number => rows.length;
+
 function markOf(marked: Marked): string {
   return `${marked()}: ${marked.mark ?? "no mark"}`;
 }
@@ -114,5 +120,7 @@ export function run(): string {
   lines.push(`${maybe?.label} ${maybe?.total}`);
   maybe?.reset();
   lines.push(`${maybe?.(4)}`);
+  const rows = new Map<string, number>([["a", 1]]);
+  lines.push(`${listed`a ${1} b`} ${listed<number>`${2}`} ${listed.values([{ a: 1 }])} ${[...rows.values()].join()}`);
   return lines.join("\n");
 }

@@ -7,6 +7,7 @@ mod functions;
 mod module;
 pub mod names;
 mod nodes;
+mod queries;
 mod rules;
 mod words;
 
@@ -16,6 +17,7 @@ use rtc_diag::Diagnostic;
 use rtc_types::ir::Program;
 
 use module::Module;
+pub use queries::{Piece, Query};
 
 /// A file of the project.
 #[derive(Clone, Debug)]
@@ -50,6 +52,13 @@ pub fn lint_alone(program: &Program, files: &[SourceFile<'_>], file: &SourceFile
         }
     }
     found
+}
+
+/// The queries of the files whose text they say whole.
+#[must_use]
+pub fn queries(program: &Program, files: &[SourceFile<'_>]) -> Vec<Query> {
+    let texts = texts(files);
+    files.iter().filter_map(|file| Module::of(program, file, &texts)).flat_map(|one| queries::queries(&one)).collect()
 }
 
 /// What the rules find in the files of a project, in no order.

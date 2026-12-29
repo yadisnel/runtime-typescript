@@ -231,7 +231,7 @@ impl Checker {
             Type::Object { calls, .. } => calls.clone(),
             _ => Vec::new(),
         };
-        self.types.intern(Type::Object { properties, calls })
+        self.types.object_like(plain, Type::Object { properties, calls })
     }
 
     /// `expr!`: the type without `null` and `undefined`, which leave the empty object type of `unknown`

@@ -1,2 +1,3 @@
-.rt/
+.rt/*
+!.rt/sql/
 dist/

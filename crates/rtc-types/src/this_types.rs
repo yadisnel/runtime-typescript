@@ -94,6 +94,11 @@ impl Checker {
     /// of the declaration where the parent names its own.
     pub(crate) fn inherit_this(&mut self, parent: TypeId, map: &[(u32, TypeId)]) -> TypeId {
         let Some(OpenType { param, open }) = self.declared.open_types.get(&parent).copied() else {
+            // An intersection with an array is kept as its members, and each names its own `this`.
+            if let Type::Intersection(members) = self.types.get(parent).clone() {
+                let members: Vec<TypeId> = members.into_iter().map(|m| self.inherit_this(m, map)).collect();
+                return self.types.intersect(&members);
+            }
             return self.types.substitute(parent, map);
         };
         let this = self.declared.this_type.unwrap_or(parent);

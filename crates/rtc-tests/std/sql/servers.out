@@ -1,0 +1,11 @@
+postgres 0 0 0 0
+mysql 0 0 0 0
+options 0 0 0 0
+address ERR_SQL_DATABASE: the address is not one of PostgreSQL
+parameter ERR_SQL_DATABASE: the address of a MySQL database has no parameter "charset"
+listen ERR_SQL_DATABASE: only PostgreSQL has COPY and LISTEN
+copy from ERR_SQL_DATABASE: only PostgreSQL has COPY and LISTEN
+copy to ERR_SQL_DATABASE: only PostgreSQL has COPY and LISTEN
+no columns ERR_SQL_PARAMETER: a copy has a column at least
+name ERR_SQL_IDENTIFIER: "items; select 1" is not a name
+parameters ERR_SQL_PARAMETER: a query of COPY has no parameters

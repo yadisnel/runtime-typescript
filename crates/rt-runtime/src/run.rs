@@ -259,6 +259,9 @@ impl Runtime {
                 let core = CoreId(this_shard_id());
                 name_core_thread(core);
                 crate::hooks::core_started(core);
+                if let Err(e) = crate::sigquit::install() {
+                    log_info!(LOG, "{} does not take SIGQUIT: {:?}", core, e);
+                }
                 let is_pinned = pinned.get(core.0 as usize).copied().unwrap_or(false);
                 let (metrics, registered) = register_pinned_metric(is_pinned);
                 let running = main(core);
@@ -269,6 +272,7 @@ impl Runtime {
                     later().await?;
                     let result = running.await;
                     crate::hooks::core_stopped(core);
+                    crate::sigquit::remove();
                     if result != 0 {
                         let _ = exit_code.compare_exchange(0, result, Ordering::SeqCst, Ordering::SeqCst);
                     }

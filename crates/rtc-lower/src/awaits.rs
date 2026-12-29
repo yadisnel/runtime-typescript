@@ -3,7 +3,7 @@
 
 use rtc_analysis::escape::Region as Decision;
 use rtc_analysis::escape::ops::AllocationKind;
-use rtc_ir::inst::{Region, UnaryOp};
+use rtc_ir::inst::{ConvertOp, Region, UnaryOp};
 use rtc_ir::{Op, Signature, Suspends, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::{Span, Spanned};
@@ -163,15 +163,24 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// The promise that the timer `id` settles in `delay` milliseconds, whole numbers.
-    pub fn timer_wait(&mut self, id: &Expr, delay: &Expr) -> Lower<Value> {
-        let (id, delay) = (self.expr(id)?, self.expr(delay)?);
-        let (id, delay) = (self.whole(id), self.whole(delay));
-        // The core keeps it until its time comes, which no request ends.
+    /// The promise that the runtime settles without a value, as `function`, which takes the promise and then `args`: whole
+    /// numbers and booleans.
+    pub fn runtime_wait(&mut self, function: &str, args: &[&Expr]) -> Lower<Value> {
+        let mut given = Vec::with_capacity(args.len());
+        for arg in args {
+            let value = self.expr(arg)?;
+            given.push(match self.ty(value) {
+                Type::I1 => self.body.emit(Op::Convert { op: ConvertOp::Uext, ty: Type::I8, arg: value }, Type::I8),
+                Type::I64 => value,
+                _ => self.whole(value),
+            });
+        }
+        // The core keeps it until then, which no request ends.
         let op = Op::PromiseNew { region: Region::Heap, ty: Type::Void };
         let promise = self.body.emit(op, Type::promise(Type::Void));
         let object = self.cast(promise, &Type::Ptr);
-        self.call_runtime("rt_timer_wait", vec![object, id, delay]);
+        given.insert(0, object);
+        self.call_runtime(function, given);
         Ok(promise)
     }
 
@@ -179,15 +188,14 @@ impl FunctionCx<'_, '_> {
     /// operation of a native module.
     pub fn outside_work(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         match (name, args) {
-            (_, [id, delay]) => self.timer_wait(id, delay),
-            ("coreWait", _) => self.slow_work("rt_core_wait", args, span),
+            (_, [id, delay]) => self.runtime_wait("rt_timer_wait", &[id, delay]),
             ("callStart", _) => self.slow_work("rt_call_start", args, span),
             _ => self.slow_work("rt_crypto_start", args, span),
         }
     }
 
     /// The promise without a value of the work that `function`, one of the runtime, starts with `args`.
-    fn slow_work(&mut self, function: &str, args: &[&Expr], span: Span) -> Lower<Value> {
+    pub fn slow_work(&mut self, function: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         let mut values = Vec::new();
         for arg in args {
             let value = self.expr(arg)?;

@@ -15,7 +15,8 @@ mod library;
 use library::{checked, declared_folder, modules, root, split};
 
 /// Each contract, with the modules that export what it declares.
-const CONTRACTS: [(&str, &[&str]); 44] = [
+const CONTRACTS: [(&str, &[&str]); 46] = [
+    ("015-comptime/contracts/api-rt-comptime.md", &["comptime"]),
     ("022-rt-num/contracts/api-rt-num.md", &["num"]),
     ("023-rt-collections/contracts/api-rt-collections.md", &["collections"]),
     ("024-rt-bytes/contracts/api-rt-bytes.md", &["bytes"]),
@@ -57,6 +58,7 @@ const CONTRACTS: [(&str, &[&str]); 44] = [
     ("053-observability/contracts/api-observability.md", &["metrics"]),
     ("054-production-lifecycle/contracts/api-lifecycle.md", &["http"]),
     ("055-rt-test-and-bench/contracts/api-rt-test.md", &["test"]),
+    ("060-ffi/contracts/api-rt-ffi.md", &["ffi"]),
     ("066-data-cache-and-partial-prerendering/contracts/api-cache.md", &["cache"]),
     ("067-client-router-and-navigation/contracts/api-router.md", &["ui"]),
     ("068-metadata-seo-and-page-resources/contracts/api-metadata.md", &["ui"]),

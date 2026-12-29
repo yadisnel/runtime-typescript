@@ -137,6 +137,8 @@ pub enum Event {
     StartTls,
     /// The connection takes queries.
     Ready,
+    /// What a query of [`Session::describe`] takes and gives.
+    Described(u64, Rc<Statement>),
     /// The rows of a query come now, with these columns.
     Started(u64, Rc<Statement>),
     /// A row.
@@ -182,6 +184,8 @@ enum Phase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Query,
+    /// A query that the server only describes.
+    Description,
     /// Several statements without parameters, whose rows nobody reads.
     Script,
     Copy,
@@ -345,6 +349,11 @@ impl Session {
         self.add(Kind::Query, text, parameters)
     }
 
+    /// Asks for the types of a query, which does not run.
+    pub fn describe(&mut self, text: &str) -> u64 {
+        self.add(Kind::Description, text, Vec::new())
+    }
+
     /// Runs several statements in a text, as those of a migration.
     pub fn script(&mut self, text: &str) -> u64 {
         self.add(Kind::Script, text, Vec::new())
@@ -431,7 +440,7 @@ impl Session {
             let Some(entry) = self.statements.remove(place) else { return false };
             let statement = Rc::clone(&entry.1);
             self.statements.push_back(entry);
-            return self.bind(at, &statement);
+            return self.use_statement(at, &statement);
         }
         self.last_name += 1;
         let name = format!("s{}", self.last_name);
@@ -449,6 +458,17 @@ impl Session {
         query.step = Step::Describing(name);
         self.sync();
         false
+    }
+
+    /// Runs the query in a place, or says what it is when that is all that it asks for.
+    fn use_statement(&mut self, at: usize, statement: &Rc<Statement>) -> bool {
+        let query = &self.queries[at];
+        if query.kind != Kind::Description {
+            return self.bind(at, statement);
+        }
+        self.events.push_back(Event::Described(query.id, Rc::clone(statement)));
+        self.queries.remove(at);
+        true
     }
 
     /// Runs the query in a place, whose statement is ready. A query that cannot go fails here.
@@ -663,7 +683,7 @@ impl Session {
                 }
                 self.statements.push_back((Rc::clone(&query.text), Rc::clone(&statement)));
                 self.queries.push_front(query);
-                self.bind(0, &statement);
+                self.use_statement(0, &statement);
             }
             (step, Some(error)) => {
                 if self.is_stale(&query, &step, &error) {

@@ -14,7 +14,8 @@
     "paths": {
       "rt:*": ["./.rt/types/rt/*"],
       "rtx:*": ["./.rt/types/rtx/*"],
-      "crate:*": ["./.rt/types/crate/*"]
+      "crate:*": ["./.rt/types/crate/*"],
+      "c:*": ["./.rt/types/c/*"]
     },
     "jsx": "react-jsx",
     "jsxImportSource": "rt:ui",

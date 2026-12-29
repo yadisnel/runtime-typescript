@@ -5,7 +5,7 @@ use std::io;
 use std::path::Path;
 
 use rt_link::Debug;
-use rt_names::Target;
+use rt_names::{NATIVE_PREFIX, Target};
 use rtc_diag::{Code, Diagnostic};
 
 use crate::inputs::{Input, Kind, Libc, Reason, loader};
@@ -118,7 +118,11 @@ impl<'a> Link<'a> {
         let inputs: Vec<rt_link::Input<'_>> = names
             .iter()
             .zip(&self.files)
-            .map(|(name, (_, bytes))| rt_link::Input { name, data: bytes.as_ref().unwrap_or(&sections) })
+            .map(|(name, (input, bytes))| rt_link::Input {
+                name,
+                data: bytes.as_ref().unwrap_or(&sections),
+                exports: (input.reason == Reason::Ffi).then_some(NATIVE_PREFIX),
+            })
             .collect();
         let interpreter = (self.manifest.libc == Libc::Gnu).then(|| loader(target));
         let options = rt_link::Options { interpreter, build_id: &build_id, debug };

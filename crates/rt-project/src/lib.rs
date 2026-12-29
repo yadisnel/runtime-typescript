@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+pub mod assets;
 mod comptime_calls;
 pub mod declarations;
 pub mod disk;
@@ -18,6 +19,7 @@ mod routing;
 pub mod rtx;
 pub mod schema;
 pub mod settings;
+pub mod sql;
 pub mod templates;
 mod text_format;
 mod text_names;

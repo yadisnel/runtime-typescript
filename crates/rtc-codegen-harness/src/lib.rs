@@ -3,6 +3,7 @@
 //!
 //! A process runs one program, because the types of the collector are of the whole process.
 
+pub mod confine;
 pub mod counting;
 pub mod elf;
 mod image;
@@ -12,6 +13,7 @@ mod relocate;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::ptr::NonNull;
+use std::sync::OnceLock;
 
 use rt_abi::header::Region;
 use rt_abi::parcel::Parcel;
@@ -53,6 +55,14 @@ extern "C" fn fs_module() -> i64 {
     rt_std_fs::calls::MODULE.address()
 }
 
+extern "C" fn sql_module() -> i64 {
+    rt_std_sql::calls::MODULE.address()
+}
+
+extern "C" fn storage_module() -> i64 {
+    rt_std_storage::calls::MODULE.address()
+}
+
 extern "C" fn http_client_module() -> i64 {
     rt_std_http::client::calls::MODULE.address()
 }
@@ -65,15 +75,22 @@ extern "C" fn net_module() -> i64 {
     rt_std_net::calls::MODULE.address()
 }
 
+extern "C" fn request_module() -> i64 {
+    rt_std_http::request::MODULE.address()
+}
+
 /// The symbols the program gets from outside: those of `rt-abi`, those the engine defines and the native modules.
 fn external(name: &str) -> Option<u64> {
     let engine = [
         ("rt_need_preempt", need_preempt as *const ()),
         ("__tls_get_addr", need_preempt as *const ()),
         ("rt_fs_module", fs_module as *const ()),
+        ("rt_sql_module", sql_module as *const ()),
+        ("rt_storage_module", storage_module as *const ()),
         ("rt_http_client_module", http_client_module as *const ()),
         ("rt_mail_module", mail_module as *const ()),
         ("rt_net_module", net_module as *const ()),
+        ("rt_request_module", request_module as *const ()),
     ];
     let mut all = rt_abi::entry::entry_points().into_iter().chain(engine);
     all.find(|(known, _)| *known == name).map(|(_, function)| function.expose_provenance() as u64)
@@ -275,6 +292,9 @@ impl Program {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
             while run_cores() || run_jobs() || run_timers() {}
+            while is_pending(promise.object()) && WORLD.get().is_some_and(|happen| happen()) {
+                while run_cores() || run_jobs() || run_timers() {}
+            }
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
                 Heap::end_job();
@@ -295,6 +315,19 @@ impl Program {
 thread_local! {
     /// The time that the timers see, which goes on when nothing else is left to do, and when they asked to be called.
     static TIME: Cell<(i64, Option<i64>)> = const { Cell::new((0, None)) };
+}
+
+/// What gives the program what it waits for once it has nothing else to do.
+static WORLD: OnceLock<fn() -> bool> = OnceLock::new();
+
+/// Sets the function that gives a program that waits what comes from outside of it, as a line of the standard input, and
+/// says whether there was anything. Called once in a process.
+///
+/// # Panics
+///
+/// The second time.
+pub fn set_world(happen: fn() -> bool) {
+    assert!(WORLD.set(happen).is_ok(), "the world is set twice");
 }
 
 /// The nanoseconds of the time that the timers see.

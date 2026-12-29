@@ -1,0 +1,11 @@
+{"name":"first","size":1,"token":"***"}
+first 1 -> second 2
+true
+second 2 -> third 1
+true
+first third
+--- stderr
+The settings stay as they were, because the new ones are wrong:
+APP_SIZE: expected i32, got "big ***"
+warning: sise is no setting of the application
+A function of onConfigReload has failed: no second
