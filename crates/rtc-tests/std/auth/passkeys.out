@@ -1,0 +1,33 @@
+ES256 Credential with No Attestation: ES256, signed in
+ES256 Credential with Self Attestation: ES256, signed in
+ES256 Credential with "crossOrigin": true in clientDataJSON: ERR_PASSKEY_CEREMONY
+ES256 Credential with "topOrigin" in clientDataJSON: ERR_PASSKEY_CEREMONY
+ES256 Credential with very long credential ID: ES256, signed in
+Packed Attestation with ES256 Credential: ES256, signed in
+Packed Attestation with ES384 Credential: ERR_PASSKEY_RESPONSE
+Packed Attestation with ES512 Credential: ERR_PASSKEY_RESPONSE
+Packed Attestation with RS256 Credential: RS256, signed in
+Packed Attestation with Ed25519 Credential: EdDSA, signed in
+Packed Attestation with Ed448 Credential: ERR_PASSKEY_RESPONSE
+TPM Attestation with ES256 Credential: ERR_PASSKEY_RESPONSE
+Android Key Attestation with ES256 Credential: ERR_PASSKEY_RESPONSE
+Apple Anonymous Attestation with ES256 Credential: ERR_PASSKEY_RESPONSE
+FIDO U2F Attestation with ES256 Credential: ERR_PASSKEY_RESPONSE
+another challenge: ERR_PASSKEY_CEREMONY
+another origin: ERR_PASSKEY_CEREMONY
+another site: ERR_PASSKEY_CEREMONY
+no verification: ERR_PASSKEY_CEREMONY
+the type of the other ceremony: ERR_PASSKEY_CEREMONY
+another id: ERR_PASSKEY_RESPONSE
+cut: ERR_PASSKEY_RESPONSE
+something after: ERR_PASSKEY_RESPONSE
+not base64url: ERR_PASSKEY_RESPONSE
+another attestation signature: ERR_PASSKEY_SIGNATURE
+another signature: ERR_PASSKEY_SIGNATURE
+another key: ERR_PASSKEY_SIGNATURE
+a counter that goes on: 9
+a counter that stays: ERR_PASSKEY_COUNTER
+a copy that was not possible: ERR_PASSKEY_RESPONSE
+numbers: 0 23 24 65536 -1 -257
+a map: a 2 3
+bad CBOR: 12 of 12

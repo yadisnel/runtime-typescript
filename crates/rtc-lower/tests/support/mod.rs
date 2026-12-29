@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
 use std::rc::Rc;
 
-use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Overflow, UnaryOp};
+use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Overflow, Region, UnaryOp};
 use rtc_ir::printer::print_inst;
 use rtc_ir::typing::Typing;
 use rtc_ir::{Edge, Function, Initializers, Inst, Module, Op, Program, Shape, Type, Value};
@@ -25,6 +25,8 @@ pub enum Data {
     Array(Rc<RefCell<Vec<Data>>>),
     Closure(String, Option<Box<Data>>),
     Promise(Rc<RefCell<Promise>>),
+    /// A place of a frame, with the last object made there.
+    Space(Rc<RefCell<Option<Rc<Object>>>>),
     /// The error of a runtime function.
     Failure(Box<Thrown>),
 }
@@ -632,6 +634,17 @@ impl Frame<'_, '_> {
         }
     }
 
+    /// A new object of `shape` in `place`. The object that was there is gone: reading one of its fields ends the test.
+    fn placed(&mut self, shape: u32, place: Value) -> Data {
+        let Data::Space(space) = self.get(place) else { panic!("{place} is not a place") };
+        let made = self.object(shape);
+        let Data::Object(new) = &made else { panic!("{made:?} is not an object") };
+        if let Some(gone) = space.replace(Some(Rc::clone(new))) {
+            gone.fields.borrow_mut().clear();
+        }
+        made
+    }
+
     fn memory(&mut self, op: &Op) -> Result<Data, Stop> {
         let module = &self.machine.program.modules[self.module];
         let object = |value: Value| {
@@ -640,6 +653,10 @@ impl Frame<'_, '_> {
         };
         let name = |value: Value, field: u32| self.shape(value).fields[field as usize].name.clone();
         Ok(match op {
+            Op::FrameSpace(_) => Data::Space(Rc::default()),
+            Op::Alloc { region: Region::Place, ty: Type::Struct(shape), capacity: Some(place) } => {
+                self.placed(*shape, *place)
+            }
             Op::Alloc { ty: Type::Struct(shape), .. } => self.object(*shape),
             Op::LoadField { object: value, field } => {
                 let data = object(*value).fields.borrow().get(&name(*value, *field)).cloned();
@@ -670,6 +687,13 @@ impl Frame<'_, '_> {
                     _ => return Err(failure("rt_checked_cast_fail", name.clone())),
                 }
             }
+            op => return self.values(op),
+        })
+    }
+
+    /// What the instructions of unions and closures give.
+    fn values(&mut self, op: &Op) -> Result<Data, Stop> {
+        Ok(match op {
             Op::MakeUnion { member, value, .. } => Data::Union(*member, Box::new(self.get(*value))),
             Op::UnionPayload { value, member } => match self.get(*value) {
                 Data::Union(held, data) if held == *member => *data,

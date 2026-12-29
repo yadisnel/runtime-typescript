@@ -1,7 +1,7 @@
 // The exports of `rt:net` as its contracts declare them, for the programs of the suites until `std/net` exists.
 
 import type { Bytes } from "rt:bytes";
-import type { Duration } from "rt:time";
+import type { Duration, Timestamp } from "rt:time";
 
 export interface SocketAddr { address: string; port: i32; family: 4 | 6 | "unix" }
 
@@ -41,11 +41,17 @@ export declare class UdpSocket {
   close(): void;
 }
 
+export interface TlsClientOptions { ca?: string | Bytes; cert?: string | Bytes; key?: string | Bytes; alpn?: string[]; servername?: string; minVersion?: "1.2" | "1.3"; insecureSkipVerify?: boolean; ocsp?: "stapled" | "required" | "off"; crl?: string | Bytes; timeout?: Duration; }
+
+export interface Certificate { readonly subject: string; readonly issuer: string; readonly validFrom: Timestamp; readonly validTo: Timestamp; readonly subjectAltNames: string[]; readonly raw: Bytes }
+
 export declare class TlsServerConfig {
-  reload(options: { cert: string | Bytes; key: string | Bytes }): void;
+  reload(options: { cert: string | Bytes; key: string | Bytes; ocspResponse?: Bytes }): void;
 }
 
 export declare class TlsStream {
+  readonly localAddr: SocketAddr;
+  readonly remoteAddr: SocketAddr;
   readonly alpnProtocol: string | null;
   readonly peerCertificate: Certificate | null;
   readonly protocolVersion: "TLSv1.2" | "TLSv1.3";
@@ -63,6 +69,7 @@ export declare const udp: {
 export declare const tls: {
   connect(host: string, port: i32, options?: TlsClientOptions): Promise<TlsStream>;
   upgrade(stream: TcpStream, options?: TlsClientOptions): Promise<TlsStream>;
+  accept(stream: TcpStream, config: TlsServerConfig, options?: { timeout?: Duration }): Promise<TlsStream>;
   serverConfig(options: { cert: string | Bytes; key: string | Bytes; alpn?: string[]; clientCa?: string | Bytes; requireClientCert?: boolean; clientCrl?: string | Bytes; ocspResponse?: Bytes; minVersion?: "1.2" | "1.3" }): TlsServerConfig;
 };
 
@@ -91,6 +98,4 @@ export declare const ip: {
 
 // What the contracts name and do not declare.
 
-export interface TlsClientOptions { serverName?: string; ca?: string | Bytes; alpn?: string[]; signal?: AbortSignal }
-export interface Certificate { readonly subject: string; readonly issuer: string }
 export interface IpAddr { readonly address: string; readonly family: 4 | 6 }

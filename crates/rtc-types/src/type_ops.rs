@@ -66,8 +66,14 @@ impl Checker {
                 self.types.union(&members)
             }
             Type::Intersection(members) => {
-                let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
-                self.types.intersect(&members)
+                let settled: Vec<TypeId> = members.iter().map(|m| self.settle_at(*m, next)).collect();
+                // Of `(A & B)[K]` a part without the key says nothing.
+                let has_key = |(member, settled): &(&TypeId, &TypeId)| {
+                    **settled != well_known::ERROR
+                        || !matches!(self.types.get(**member), Type::Utility { name, .. } if name == INDEXED)
+                };
+                let known: Vec<TypeId> = members.iter().zip(&settled).filter(has_key).map(|(_, ty)| *ty).collect();
+                if known.is_empty() { well_known::ERROR } else { self.types.intersect(&known) }
             }
             Type::Instance { generic, args } => {
                 let args = args.into_iter().map(|a| self.settle_at(a, next)).collect();

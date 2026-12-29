@@ -1,0 +1,12 @@
+server/events 0 false
+open 1 true
+message "a\nb" [] server
+other "c" [1] server
+error 0
+open 1 true
+message "d" [1] server
+error 0
+error 2
+error 2
+the only one
+2 SyntaxError

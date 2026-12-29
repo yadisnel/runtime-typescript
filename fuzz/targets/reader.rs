@@ -2,14 +2,16 @@
 //! `Reader` of `rt:bytes` (024 FR-001, FR-004, T010): `fuzz/programs/reader.ts`, compiled once in the process, reads any
 //! bytes with any sequence of its methods, and gives the values, the errors and the positions of the model of this file.
 
+#[path = "../programs/compiled.rs"]
+mod compiled;
+
 use std::fmt::Write as _;
 
+use compiled::compiled;
 use rt_abi::num_format::to_string;
 use rtc_codegen_harness::Program;
 
-#[path = "../programs/native.rs"]
-mod native;
-
+const PROGRAM: &str = include_str!("../programs/reader.ts");
 /// How many methods the program knows.
 const METHODS: u8 = 24;
 /// The most calls of an input: more of them find nothing new.
@@ -119,7 +121,7 @@ fn expected(methods: &[u8], frame: &[u8]) -> String {
 
 thread_local! {
     /// The process has one program, on the thread that fuzzes.
-    static COMPILED: Program = native::compiled(include_str!("../programs/reader.ts"));
+    static COMPILED: Program = compiled(PROGRAM);
 }
 
 /// Checks the input: how many calls there are, two bytes for each one, and the frame.

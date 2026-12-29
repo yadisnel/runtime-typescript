@@ -1,0 +1,23 @@
+keys: true
+not JSON: null
+no set: null
+an empty set: 0
+left out: 0
+RS256: good
+PS256: good
+ES256: good
+ES384: good
+EdDSA: good
+two at once: keys 1, keys 1
+kept: keys 1
+unknown at once: keys 1
+unknown later: keys 2
+unknown again: keys 2
+old: keys 3
+down: keys 4
+down, at once: keys 4
+down, later: keys 5
+down for long: ERR_JWKS_UNAVAILABLE 6
+no set: ERR_JWKS_UNAVAILABLE 7
+back: keys 8
+never: ERR_JWKS_UNAVAILABLE 1

@@ -1,0 +1,31 @@
+[package]
+name = "rt-avif"
+description = "The encoder of AVIF: `rav1e` without assembly, and the container of `avif-serialize`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "BSD-2-Clause AND BSD-3-Clause"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dependencies]
+rt-libm = { path = "../rt-libm" }
+
+[dev-dependencies]
+rt-hash = { path = "../rt-hash" }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_op_in_unsafe_fn = "allow"
+
+# The import keeps the style of its source (D-056).
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+# Its functions of a transform take one argument for each number, and its code goes over several tables with one index.
+enum_variant_names = "allow"
+needless_range_loop = "allow"
+too_many_arguments = "allow"
+upper_case_acronyms = "allow"

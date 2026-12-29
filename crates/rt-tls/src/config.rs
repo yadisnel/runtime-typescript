@@ -68,6 +68,8 @@ pub struct Trust {
     /// SHA-256 of a CA's DER trusted without having it: a certificate of the chain the peer sends
     /// with that hash becomes an anchor, for a peer that knows only the fingerprint of its CA.
     pub pinned: Option<[u8; 32]>,
+    /// Whether any certificate is accepted, whatever its path and its names. The peer still proves that it has the key.
+    pub is_unchecked: bool,
 }
 
 impl Trust {
@@ -80,6 +82,7 @@ impl Trust {
             crls: Vec::new(),
             crl_check: CrlCheck::None,
             pinned: None,
+            is_unchecked: false,
         }
     }
 }
@@ -174,6 +177,8 @@ pub struct ServerConfig {
     pub identity: CertifiedKey,
     /// Other chains and keys, each served to a client whose server name (SNI) is one of its names.
     pub sni: Vec<SniIdentity>,
+    /// Chains and keys for the clients that offer one protocol for one name, before any other.
+    pub proofs: Vec<ProofIdentity>,
     /// Whether client certificates are requested.
     pub client_auth: ClientAuth,
     /// How client certificates are validated.
@@ -207,6 +212,18 @@ pub struct SniIdentity {
     pub identity: CertifiedKey,
 }
 
+/// A chain and key for a client that offers a protocol of its own for one name: the proofs of RFC 8737. The server asks
+/// that client for no certificate.
+#[derive(Clone, Debug)]
+pub struct ProofIdentity {
+    /// The protocol of ALPN.
+    pub protocol: Vec<u8>,
+    /// The name of the server.
+    pub name: String,
+    /// The chain and key.
+    pub identity: CertifiedKey,
+}
+
 /// Whether `pattern` (a host name, or `*.` and a domain) covers the host `name`, ignoring case.
 #[must_use]
 pub fn name_matches(pattern: &str, name: &str) -> bool {
@@ -220,15 +237,32 @@ pub fn name_matches(pattern: &str, name: &str) -> bool {
 }
 
 impl ServerConfig {
-    /// The identity for a client that asked for `server_name`: the first of [`Self::sni`] with a name that covers
-    /// it, or [`Self::identity`].
+    /// The identity for a client that asked for `server_name` with the protocol that was chosen: that of its proof, the
+    /// first of [`Self::sni`] with a name that covers it, or [`Self::identity`].
     #[must_use]
-    pub fn identity_for(&self, server_name: Option<&str>) -> &CertifiedKey {
+    pub fn identity_for(
+        &self,
+        server_name: Option<&str>,
+        protocol: Option<&[u8]>,
+    ) -> &CertifiedKey {
+        if let Some(proof) = protocol.and_then(|protocol| self.proof_for(server_name, protocol)) {
+            return &proof.identity;
+        }
         server_name
             .and_then(|name| {
                 self.sni.iter().find(|s| s.names.iter().any(|p| name_matches(p, name)))
             })
             .map_or(&self.identity, |s| &s.identity)
+    }
+
+    /// The proof of `server_name` for `protocol`.
+    pub(crate) fn proof_for(
+        &self,
+        server_name: Option<&str>,
+        protocol: &[u8],
+    ) -> Option<&ProofIdentity> {
+        let name = server_name?;
+        self.proofs.iter().find(|p| p.protocol == protocol && p.name.eq_ignore_ascii_case(name))
     }
 
     /// TLS 1.3 with every suite and group, no client certificates and no tickets.
@@ -237,6 +271,7 @@ impl ServerConfig {
         ServerConfig {
             identity,
             sni: Vec::new(),
+            proofs: Vec::new(),
             client_auth: ClientAuth::None,
             trust: Trust::anchors(Vec::new()),
             suites: CipherSuite::ALL.to_vec(),

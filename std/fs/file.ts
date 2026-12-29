@@ -51,15 +51,17 @@ export function dataOf(data: Bytes | Uint8Array | string): Bytes | Uint8Array {
 }
 
 /** Runs a call that gives bytes and how many they are. */
-export async function bytesFrom(call: Call): Promise<Bytes> {
-  await answered(call);
+export async function bytesFrom(call: Call, signal?: AbortSignal): Promise<Bytes> {
+  await answered(call, signal);
   const bytes = bytesOver({ bytes: call.bytesAt(0), start: 0, length: call.numberAt(0) });
   call.end();
   return bytes;
 }
 
-export async function readFile(path: string | URL): Promise<Bytes> {
-  return await bytesFrom(pathCall(READ, pathOf(path)));
+export async function readFile(path: string | URL, options: { signal?: AbortSignal } = {}): Promise<
+  Bytes
+> {
+  return await bytesFrom(pathCall(READ, pathOf(path)), options.signal);
 }
 
 export async function readText(path: string | URL): Promise<string> {
@@ -90,7 +92,7 @@ export async function writeText(
 }
 
 export async function appendFile(path: string | URL, data: Bytes | Uint8Array | string): Promise<
-  void,
+  void
 > {
   await writeFile(path, data, { append: true });
 }

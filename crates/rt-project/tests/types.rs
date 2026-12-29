@@ -57,6 +57,9 @@ fn only_what_changes_is_written_and_what_is_gone_is_taken_away() {
     fs::create_dir_all(library.join("one")).expect("a module");
     fs::create_dir_all(library.join("rtx/two")).expect("an experimental module");
     fs::create_dir_all(library.join("lang")).expect("a folder that is no module");
+    fs::create_dir_all(library.join("web")).expect("another one");
+    fs::write(library.join("one/other.ts"), "export { FOUR } from \"../web/four.ts\";\n").expect("a file of a module");
+    fs::write(library.join("web/four.ts"), "export const FOUR = 4;\n").expect("a file that a module names");
     fs::write(&module, "export const ONE = 1;\n").expect("a module");
     fs::write(library.join("rtx/two/mod.ts"), "export const TWO = 2;\n").expect("a module");
     fs::write(library.join("lang/array.ts"), "export const THREE = 3;\n").expect("a file");
@@ -65,7 +68,10 @@ fn only_what_changes_is_written_and_what_is_gone_is_taken_away() {
     files(&project, &mut written);
     written.sort();
     let types = project.join(TYPES);
-    let expected = ["rt/one/mod.d.ts", "rt/one.d.ts", "rtx/two/mod.d.ts", "rtx/two.d.ts"].map(|path| types.join(path));
+    let expected =
+        ["rtx/two/mod.d.ts", "rtx/two.d.ts", "rt/one/mod.d.ts", "rt/one/other.d.ts", "rt/one.d.ts", "rt/web/four.d.ts"];
+    let mut expected = expected.map(|path| types.join(path));
+    expected.sort();
     assert_eq!(written, expected);
 
     let mut permissions = fs::metadata(&written[1]).expect("a file").permissions();
@@ -78,5 +84,5 @@ fn only_what_changes_is_written_and_what_is_gone_is_taken_away() {
 
     fs::remove_dir_all(library.join("rtx/two")).expect("a module that goes");
     deep(|| write(&project, &library)).expect("the declarations of what is left");
-    assert!(!expected[2].exists() && !expected[3].exists());
+    assert!(!expected[4].exists() && !expected[5].exists());
 }

@@ -67,7 +67,7 @@ impl Checker {
         {
             facts.push((symbol, self.chosen(ty, (None, false), own, all)));
         }
-        if let Some(read) = self.alias_of(discriminant, false).filter(|init| property_read(init).is_some()) {
+        if let Some(read) = self.alias_of(discriminant).filter(|init| property_read(init).is_some()) {
             facts.extend(self.clause_fact(&read, own, all));
         }
         facts

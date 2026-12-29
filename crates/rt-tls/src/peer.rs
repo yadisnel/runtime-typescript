@@ -28,6 +28,9 @@ pub(crate) fn verify_path(
     now_ms: i64,
 ) -> Result<Vec<Certificate>, Error> {
     let (leaf, rest) = certs.split_first().ok_or(Error::Local(Alert::DecodeError))?;
+    if trust.is_unchecked {
+        return Ok(certs.to_vec());
+    }
     let opts = VerifyOptions {
         purpose,
         crls: &trust.crls,
@@ -77,8 +80,9 @@ impl Connection {
             .collect::<Result<_, _>>()
             .map_err(|_| Error::Local(Alert::BadCertificate))?;
         let path = verify_path(self.trust(), &certs, purpose, self.now_ms)?;
-        if let (Role::Client(_), Some(name), Some(leaf)) =
+        if let (Role::Client(client), Some(name), Some(leaf)) =
             (&self.role, &self.server_name, certs.first())
+            && !client.trust.is_unchecked
         {
             rt_x509::verify_hostname(leaf, name).map_err(Error::Certificate)?;
         }

@@ -2,10 +2,11 @@
 //! `csv` of `rt:encoding` (027 FR-001, FR-003, T008): `fuzz/programs/csv.ts`, compiled once in the process, gives the rows
 //! that the model of this file finds in any text, and the same ones after it writes them.
 
-use rtc_codegen_harness::Program;
+#[path = "../programs/compiled.rs"]
+mod compiled;
 
-#[path = "../programs/native.rs"]
-mod native;
+use compiled::compiled;
+use rtc_codegen_harness::Program;
 
 const REFUSED: &str = "ERR_CSV";
 /// How many columns the program has.
@@ -97,7 +98,7 @@ fn expected(text: &str, form: Form) -> Result<String, ()> {
 
 thread_local! {
     /// The process has one program, on the thread that fuzzes.
-    static COMPILED: Program = native::compiled(include_str!("../programs/csv.ts"));
+    static COMPILED: Program = compiled(include_str!("../programs/csv.ts"));
 }
 
 /// Checks the input: the delimiter, the quote and the trimming in the first byte, and the text.

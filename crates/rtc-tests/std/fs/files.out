@@ -8,6 +8,8 @@ no path: TypeError ERR_INVALID_PATH
 NUL: TypeError ERR_INVALID_PATH
 no file: FsError ENOENT openat http://a/b true
 a URL: TypeError ERR_INVALID_URL_SCHEME
+a signal: 0
+aborted: FsError ECANCELED read $/a.txt true
 mkdir: FsError EEXIST mkdir $/d true
 tree: e/f:dir e/one:file e:dir link:symlink
 link: e/one

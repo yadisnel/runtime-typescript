@@ -1,0 +1,25 @@
+signed: user.7.Jy44Q4eXSOaizAA7VSsBrtzYv2haDVrJwShLUoK4yMU
+the same: user.7
+rotated: user.7
+another secret: null
+no secret: null
+changed: null
+cut: null
+padded: null
+without a point: null
+empty value: true
+empty secret: ERR_CRYPTO_KEY: the secret is empty
+step 0: 755224
+step 1: 287082
+step 1 of 8 digits: 94287082
+step 2: 359152
+now: true
+now of 8 digits: true
+a far one: false
+short: false
+no digits: false
+window: ERR_CRYPTO_INPUT: the window has from 0 to 10 steps
+period: ERR_CRYPTO_INPUT: a code lasts at least one second
+empty: ERR_CRYPTO_KEY: the secret is empty
+uri: otpauth://totp/My%20shop:ana%40example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=My%20shop&algorithm=SHA1&digits=6&period=30
+uri of 1 byte: otpauth://totp/b:a?secret=MY&issuer=b&algorithm=SHA1&digits=6&period=30

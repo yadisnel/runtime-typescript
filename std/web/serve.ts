@@ -11,14 +11,17 @@ import {
   requestPart,
   requestTaken,
 } from "./native.ts";
+import { InputError } from "./problem.ts";
 
 /** The parts of a request, by their number in the runtime. */
 const METHOD = 0;
 const URL_TEXT = 1;
 const BODY = 2;
+const ADDRESS = 3;
 /** The methods whose requests have no body: one that comes is not for the program. */
 const WITHOUT_BODY = ["GET", "HEAD"];
 const INTERNAL_ERROR = 500;
+const PROBLEM_TYPE = "application/problem+json";
 
 /** The default export of `src/main.ts`, with the types that a program writes. */
 export interface Application {
@@ -37,8 +40,7 @@ function received(id: number): Request {
   return new Request(url, { method, headers, body: hasBody ? requestPart(id, BODY) : null });
 }
 
-async function answer(id: number, app: Application): Promise<void> {
-  const ctx = Ctx.of(received(id), {});
+async function answer(id: number, ctx: Ctx, app: Application): Promise<void> {
   const response = await app.fetch(ctx.req, ctx);
   if (response.type === "error") {
     throw new TypeError("The program answered with 'Response.error()'");
@@ -61,15 +63,22 @@ function texts(headers: Iterable<[string, string]>): string[] {
   return all;
 }
 
-function fail(id: number, error: unknown): void {
+function fail(id: number, ctx: Ctx, error: unknown): void {
   if (!(error instanceof HttpError)) {
     const stack = error instanceof Error ? error.stack ?? error.message : "No error was thrown";
-    requestFail(id, INTERNAL_ERROR, "", [], stack);
+    requestFail(id, INTERNAL_ERROR, "", texts(ctx.refused(new Headers())), stack);
+    return;
+  }
+  if (error instanceof InputError) {
+    const typed = ctx.refused(error.headers);
+    typed.set("content-type", PROBLEM_TYPE);
+    requestAnswer(id, error.status, "", texts(typed), error.document());
     return;
   }
   const status = Number(error.status);
   const logged = status < INTERNAL_ERROR ? "" : error.stack ?? error.message;
-  requestFail(id, status, error.expose ? error.message : "", texts(error.headers), logged);
+  const headers = texts(ctx.refused(error.headers));
+  requestFail(id, status, error.expose ? error.message : "", headers, logged);
 }
 
 /**
@@ -78,9 +87,10 @@ function fail(id: number, error: unknown): void {
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();
+  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS));
   try {
-    await answer(id, app);
+    await answer(id, ctx, app);
   } catch (error) {
-    fail(id, error);
+    fail(id, ctx, error);
   }
 }

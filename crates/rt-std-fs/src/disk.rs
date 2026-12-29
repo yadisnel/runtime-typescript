@@ -8,7 +8,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rt_abi::calls::Asked;
+use rt_abi::calls::{Asked, Table};
 use rt_engine::engine::core::cached_file::CachedFile;
 use rt_engine::engine::core::future::{ExceptionPtr, SystemError};
 use rt_engine::engine::core::reactor::engine_is_ready;
@@ -17,7 +17,6 @@ use rt_runtime::spawn_blocking;
 use crate::calls::{closed, serve};
 use crate::error::Error;
 use crate::ops::{self, WriteOptions, check};
-use crate::table::Table;
 use crate::watch::Event;
 use crate::watching::Watching;
 use crate::write::Writing;

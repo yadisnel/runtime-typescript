@@ -53,10 +53,11 @@ struct Read<'p> {
 }
 
 impl ModuleCx<'_> {
-    fn text_forms(&self, ty: TypeId, span: Span) -> Lower<TextForms> {
+    /// The forms of the texts of a `ty`: none when no text gives one, and then its validator finds every text wrong.
+    fn text_forms(&self, ty: TypeId) -> TextForms {
         let types = &mut *self.shared.types.borrow_mut();
-        let found = text_forms(self.program(), types, ty);
-        found.or_else(|wrong| self.fail(span, format!("a `{}` made from a text", types.display(wrong))))
+        let none = TextForms { scalars: Vec::new(), list: None, takes_none: false };
+        text_forms(self.program(), types, ty).unwrap_or(none)
     }
 }
 
@@ -227,7 +228,7 @@ impl FunctionCx<'_, '_> {
         let unknown = self.cx.unknown();
         let mut read = Vec::new();
         for property in properties {
-            let forms = self.cx.text_forms(property.ty, span)?;
+            let forms = self.cx.text_forms(property.ty);
             let key = self.string(&property.name);
             let raw = self.call_op(Op::CallIndirect { closure: reader.texts, args: vec![key] }, unknown.clone());
             let is_optional = property.optional || forms.takes_none;
@@ -311,7 +312,7 @@ impl FunctionCx<'_, '_> {
         for form in forms.scalars.iter().filter(|form| form.kind != Kind::Text) {
             self.read_scalar((raw, text), &form.kind, (reader, join), span)?;
         }
-        let element = forms.list.map(|element| self.cx.text_forms(element, span)).transpose()?;
+        let element = forms.list.map(|element| self.cx.text_forms(element));
         let kept = match &element {
             Some(element) if !takes_any => {
                 let value = self.read_texts(raw, element, false, reader, span)?;
@@ -470,10 +471,10 @@ impl FunctionCx<'_, '_> {
     /// The `ty` that `value` is, once its validator found it right. An integer of 64 bits comes from `raw`, its texts, with
     /// every digit.
     fn made_of_text(&mut self, raw: Value, value: Value, ty: TypeId, reader: Reader, span: Span) -> Lower<Value> {
-        let forms = self.cx.text_forms(ty, span)?;
+        let forms = self.cx.text_forms(ty);
         let wide: Vec<&Asked> = forms.scalars.iter().filter(|one| is_wide(one)).collect();
         let wide_list = match forms.list {
-            Some(element) => self.cx.text_forms(element, span)?.scalars.iter().any(is_wide).then_some(element),
+            Some(element) => self.cx.text_forms(element).scalars.iter().any(is_wide).then_some(element),
             None => None,
         };
         if wide.is_empty() && wide_list.is_none() {

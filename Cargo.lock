@@ -30,6 +30,14 @@ name = "rt-argon2"
 version = "0.1.0"
 
 [[package]]
+name = "rt-avif"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+ "rt-libm",
+]
+
+[[package]]
 name = "rt-bcrypt"
 version = "0.1.0"
 
@@ -178,6 +186,25 @@ dependencies = [
  "rt-tls",
  "rt-types",
  "rt-x509",
+]
+
+[[package]]
+name = "rt-image"
+version = "0.1.0"
+dependencies = [
+ "rt-avif",
+ "rt-deflate",
+ "rt-hash",
+ "rt-jpeg",
+ "rt-libm",
+ "rt-webp",
+]
+
+[[package]]
+name = "rt-jpeg"
+version = "0.1.0"
+dependencies = [
+ "rt-image",
 ]
 
 [[package]]
@@ -358,7 +385,13 @@ dependencies = [
  "rt-runtime",
  "rt-std-fs",
  "rt-std-http",
+ "rt-std-mail",
+ "rt-std-net",
 ]
+
+[[package]]
+name = "rt-std-assets"
+version = "0.1.0"
 
 [[package]]
 name = "rt-std-bytes"
@@ -406,12 +439,18 @@ name = "rt-std-http"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-crypto",
+ "rt-deflate",
  "rt-engine",
  "rt-gc",
  "rt-http-proto",
  "rt-json-core",
  "rt-runtime",
+ "rt-std-encoding",
+ "rt-std-net",
  "rt-std-web",
+ "rt-tls",
+ "rt-x509",
 ]
 
 [[package]]
@@ -434,11 +473,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-log"
+version = "0.1.0"
+
+[[package]]
 name = "rt-std-mail"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-crypto",
+ "rt-engine",
+ "rt-runtime",
  "rt-std-encoding",
+ "rt-std-net",
  "rt-x509",
 ]
 
@@ -455,14 +502,17 @@ dependencies = [
 name = "rt-std-net"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-crypto",
  "rt-engine",
  "rt-json-core",
  "rt-random",
+ "rt-roots",
  "rt-runtime",
  "rt-std-crypto",
  "rt-std-encoding",
  "rt-std-fs",
+ "rt-tls",
  "rt-x509",
 ]
 
@@ -478,6 +528,7 @@ dependencies = [
  "rt-crypto",
  "rt-sqlite",
  "rt-std-encoding",
+ "rt-std-json",
  "rt-x509",
 ]
 
@@ -548,6 +599,13 @@ name = "rt-tzgen"
 version = "0.1.0"
 
 [[package]]
+name = "rt-webp"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+]
+
+[[package]]
 name = "rt-x509"
 version = "0.1.0"
 dependencies = [
@@ -564,6 +622,16 @@ dependencies = [
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+]
+
+[[package]]
+name = "rtc-assets"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+ "rt-brotli",
+ "rt-deflate",
+ "rt-std-assets",
 ]
 
 [[package]]
@@ -591,6 +659,7 @@ dependencies = [
  "rt-abi",
  "rt-cldr",
  "rt-gc",
+ "rt-std-http",
  "rt-std-lang",
  "rt-tz",
  "rtc-analysis",
@@ -614,6 +683,9 @@ dependencies = [
  "rt-link",
  "rt-object",
  "rt-std-fs",
+ "rt-std-http",
+ "rt-std-mail",
+ "rt-std-net",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",

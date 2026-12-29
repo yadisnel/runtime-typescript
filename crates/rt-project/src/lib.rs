@@ -23,6 +23,7 @@ pub mod templates;
 mod text_format;
 mod text_names;
 mod text_template;
+mod text_types;
 pub mod trace;
 pub mod tsconfig;
 pub mod types;
