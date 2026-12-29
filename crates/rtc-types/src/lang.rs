@@ -751,13 +751,24 @@ impl Calls<'_> {
             (&members.of_values, global, Some(elements))
         };
         let written = self.for_length_alone((global, &name.sym), args).unwrap_or(&name.sym);
+        let long = if global == "Number" && elements.is_some() { self.of_long(&member.obj, written) } else { None };
+        let written = long.map_or(written, |(name, _)| name);
         let of_iterable = if global == "Promise" { self.for_iterable((group, global, written), args) } else { None };
         let of_pattern = if global == "String" { self.with_pattern(written, args) } else { None };
         let of_pattern = of_pattern.and_then(|name| find(group, global, &name, args, takes_function));
         let found = of_iterable.or(of_pattern).or_else(|| find(group, global, written, args, takes_function))?;
         let object = elements.is_some().then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
-        let elements = self.elements_given(elements.unwrap_or_default(), result);
+        let elements = match long {
+            Some((_, integer)) => vec![integer],
+            None => self.elements_given(elements.unwrap_or_default(), result),
+        };
         Some((self.name_of(found, Ident::from(name.clone()), (args, elements), (span, result)), object))
+    }
+
+    /// The function for `name` over `value` when it is an integer of 64 bits, and the type of the integer.
+    fn of_long(&mut self, value: &Expr, name: &str) -> Option<(&'static str, TypeId)> {
+        let ty = self.program.type_of(self.file, value)?;
+        crate::lang_receivers::of_long(&mut self.program.types, ty, name)
     }
 
     /// Whether the last of `args` is a function.
