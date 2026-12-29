@@ -83,6 +83,7 @@ const ENTRIES: &[Entry] = &[
     },
     of_numbers("rt_time_now", &[], Type::I64),
     of_numbers("rt_zone_count", &[], Type::I32),
+    of_numbers("rt_zone_cron", &[Type::I32, Type::Str, Type::I64], Type::I64),
     of_numbers("rt_zone_find", &[Type::Str], Type::I32),
     of_numbers("rt_zone_instant", &[Type::I32, Type::I64], Type::I64),
     Entry { name: "rt_zone_name", params: &[Type::I32, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },

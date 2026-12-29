@@ -242,6 +242,7 @@ fn linked_times() -> [EntryPoint; 11] {
         rt_time_name,
         rt_time_now,
         rt_zone_count,
+        rt_zone_cron,
         rt_zone_find,
         rt_zone_instant,
         rt_zone_name,
