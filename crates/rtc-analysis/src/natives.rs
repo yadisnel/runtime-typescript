@@ -224,8 +224,8 @@ fn core_function(name: &str) -> Native {
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         // The operations of the native modules change files, connections and the tables of the runtime.
-        "mathRandom" | "dateNow" | "timerNew" | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber"
-        | "callPutText" | "callPutBytes" | "callNow" | "callCancel" | "callFailed" | "callNumber" | "callEnd" => {
+        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew" | "timerIsLive" | "timerClear" | "callNew"
+        | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow" | "callCancel" | "callFailed" | "callNumber" | "callEnd" => {
             REPORTS
         }
         "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
@@ -276,7 +276,9 @@ pub const TOLD: &str = "told";
 fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        "dateOffset" | "dateParse" | "intlCompare" => Returned::Scalar,
+        "dateOffset" | "dateParse" | "intlCompare" | "timeDuration" => Returned::Scalar,
+        "timeName" | "zoneName" => Returned::String,
+        _ if name.starts_with("zone") => Returned::Scalar,
         _ if NUMBER_OPERATIONS.split_whitespace().any(|operation| operation == name) => Returned::Scalar,
         "dateZoneName" | "decimalToString" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => {
             Returned::String

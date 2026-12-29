@@ -30,7 +30,7 @@ impl ModuleCx<'_> {
             let field = index(position);
             let ty = self.symbol_type(symbol, ast.span)?;
             let (ty, place) = match self.captures.cells.get(&symbol).copied() {
-                Some(cell) => (self.cell_type(ty, cell.late), Place::CapturedCell { field, late: cell.late }),
+                Some(cell) => (self.cell_type(ty, cell.start), Place::CapturedCell { field, start: cell.start }),
                 None => (ty, Place::Captured(field)),
             };
             fields.push(Field { name: self.symbol_name(symbol), ty, optional: false });

@@ -37,6 +37,8 @@ impl Flags {
     pub const IMMORTAL: Self = Self(8);
     /// Given to `Object.freeze`. The collector keeps it.
     pub const FROZEN: Self = Self(16);
+    /// Has a secret: the memory is overwritten when it is freed.
+    pub const SECRET: Self = Self(32);
 
     /// The flags as the byte of the header.
     #[must_use]

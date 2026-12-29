@@ -2794,7 +2794,7 @@ block0:
 fn @"main.ts#Words.[Symbol.iterator].next"(v0: struct<16>, v1: union<1>) -> ptr span(main.ts:37:7) {
     local words v0, 0, 0
     local at v0, 1, 0
-    local word v14
+    local word v16
 block0:
     v2 = load_field v0, 0 span(38:22)
     v3 = load_field v2, 1
@@ -2804,68 +2804,79 @@ block1:
     call_runtime rt_tdz_fail(v4)
     unreachable
 block2:
-    v5 = load_field v2, 0
-    v6 = load_field v0, 1 span(38:28)
-    v7 = load_field v6, 1
-    branch v7, block4, block3
+    v5 = load_field v0, 0
+    v6 = load_field v5, 0
+    v7 = load_field v0, 1 span(38:28)
+    v8 = load_field v7, 1
+    branch v8, block4, block3
 block3:
-    v8 = strconst "at"
-    call_runtime rt_tdz_fail(v8)
+    v9 = strconst "at"
+    call_runtime rt_tdz_fail(v9)
     unreachable
 block4:
-    v9 = load_field v6, 0
-    v10 = array_len v5 span(38:22)
-    v11 = ftosi.i64 v9
-    v12 = sitof.f64 v11
-    v13 = fcmp.eq v12, v9
-    branch v13, block6, block8
-block5(v14: union<3>):
-    v15 = load_field v0, 1 span(39:9)
-    v16 = load_field v15, 1
-    branch v16, block10, block9
+    v10 = load_field v0, 1
+    v11 = load_field v10, 0
+    v12 = array_len v6 span(38:22)
+    v13 = ftosi.i64 v11
+    v14 = sitof.f64 v13
+    v15 = fcmp.eq v14, v11
+    branch v15, block6, block8
+block5(v16: union<3>):
+    v17 = load_field v0, 1 span(39:9)
+    v18 = load_field v17, 1
+    branch v18, block10, block9
 block6:
-    v17 = icmp.ult v11, v10 span(38:22)
-    branch v17, block7, block8
+    v19 = icmp.ult v13, v12 span(38:22)
+    branch v19, block7, block8
 block7:
-    v18 = load_elem v5, v11
-    v19 = make_union 3, 0, v18
-    jump block5(v19)
-block8:
-    v20 = undefined
-    v21 = make_union 3, 1, v20
+    v20 = load_elem v6, v13
+    v21 = make_union 3, 0, v20
     jump block5(v21)
+block8:
+    v22 = undefined
+    v23 = make_union 3, 1, v22
+    jump block5(v23)
 block9:
-    v22 = strconst "at" span(39:9)
-    call_runtime rt_tdz_fail(v22)
+    v24 = strconst "at" span(39:9)
+    call_runtime rt_tdz_fail(v24)
     unreachable
 block10:
-    v23 = load_field v15, 0
-    v24 = fconst.f64 1.0 span(39:15)
-    v25 = fadd v23, v24 span(39:9)
-    v26 = load_field v0, 1
-    store_field v26, 0, v25
-    v27 = union_tag v14 span(40:16)
-    v28 = iconst.i32 1
-    v29 = icmp.eq v27, v28
-    branch v29, block11, block12
+    v25 = load_field v0, 1
+    v26 = load_field v25, 0
+    v27 = fconst.f64 1.0 span(39:15)
+    v28 = fadd v26, v27 span(39:9)
+    v29 = load_field v0, 1
+    v30 = load_field v29, 1
+    branch v30, block12, block11
 block11:
-    v30 = alloc_heap struct<17> span(40:37)
-    v31 = iconst.i1 1 span(40:45)
-    store_field v30, 0, v31 span(40:37)
-    v32 = undefined span(40:58)
-    store_field v30, 1, v32 span(40:37)
-    v33 = cast.ptr v30
-    jump block13(v33) span(40:16)
+    v31 = strconst "at"
+    call_runtime rt_tdz_fail(v31)
+    unreachable
 block12:
-    v34 = alloc_heap struct<12> span(40:72)
-    v35 = iconst.i1 0 span(40:80)
-    store_field v34, 0, v35 span(40:72)
-    v36 = union_payload v14, 0 span(40:94)
-    store_field.barrier v34, 1, v36 span(40:72)
-    v37 = cast.ptr v34
-    jump block13(v37) span(40:16)
-block13(v38: ptr):
-    return v38 span(40:9)
+    v32 = load_field v0, 1
+    store_field v32, 0, v28
+    v33 = union_tag v16 span(40:16)
+    v34 = iconst.i32 1
+    v35 = icmp.eq v33, v34
+    branch v35, block13, block14
+block13:
+    v36 = alloc_heap struct<17> span(40:37)
+    v37 = iconst.i1 1 span(40:45)
+    store_field v36, 0, v37 span(40:37)
+    v38 = undefined span(40:58)
+    store_field v36, 1, v38 span(40:37)
+    v39 = cast.ptr v36
+    jump block15(v39) span(40:16)
+block14:
+    v40 = alloc_heap struct<12> span(40:72)
+    v41 = iconst.i1 0 span(40:80)
+    store_field v40, 0, v41 span(40:72)
+    v42 = union_payload v16, 0 span(40:94)
+    store_field.barrier v40, 1, v42 span(40:72)
+    v43 = cast.ptr v40
+    jump block15(v43) span(40:16)
+block15(v44: ptr):
+    return v44 span(40:9)
 }
 
 fn @main.ts#Failing.@constructor(v0: struct<5>) -> void span(main.ts:46:1) {

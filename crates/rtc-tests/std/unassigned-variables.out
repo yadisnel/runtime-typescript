@@ -1,0 +1,10 @@
+ERR_TDZ Cannot access 'label' before initialization
+label
+shared
+<3>
+4
+ERR_TDZ Cannot access 'value' before initialization
+assigned
+7
+first+ERR_TDZ Cannot access 'value' before initialization
+ERR_TDZ Cannot access 'count' before initialization 1 written 5

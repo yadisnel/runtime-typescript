@@ -14,6 +14,7 @@ use crate::alloc::REGION_HEAP;
 use crate::assign::Reference;
 use crate::calls::Arguments;
 use crate::context::{FunctionCx, Lower, ModuleCx};
+use crate::ssa::index;
 
 /// What a call with a `?.` does with a function kept in a field.
 type Ready<'c, 'm, 'a> = &'c dyn Fn(&mut FunctionCx<'m, 'a>, Value) -> Lower<Value>;
@@ -101,6 +102,13 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         if matches!(ty, Type::Closure(_)) {
             return self.call_of_function(value, called);
         }
+        if self.cx.tuple_size(&ty).is_some() && !is_change(&called.name) {
+            let elements = self.elements_of_tuple(value, span)?;
+            let ty = self.ty(elements);
+            if let Some(kind) = called.kinds.iter().find(|kind| kind.receiver == ty) {
+                return self.call_of_library(elements, kind, called);
+            }
+        }
         let mut receivers = Vec::new();
         let of = self.checked(&called.member.obj)?;
         for receiver in self.cx.type_members(of) {
@@ -123,6 +131,22 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             },
             |f| f.call_of_object(value, receivers, called),
         )
+    }
+
+    /// A new array with the elements of `tuple`.
+    fn elements_of_tuple(&mut self, tuple: Value, span: Span) -> Lower<Value> {
+        let ty = self.ty(tuple);
+        let size = self.cx.tuple_size(&ty).unwrap_or_default();
+        let fields: Vec<Type> = (0..size).map(|at| self.cx.field_of(&ty, at)).collect();
+        let element = self.cx.union(&fields);
+        let length = self.int(Type::I64, i64::try_from(size).unwrap_or_default());
+        let made = self.new_array(&element, length, Region::Heap);
+        for (at, field) in fields.into_iter().enumerate() {
+            let value = self.load_field(tuple, index(at), field);
+            let value = self.convert(value, &element, span)?;
+            self.push(made, value);
+        }
+        Ok(made)
     }
 
     /// The call when the receiver is `function`: of its `toString`, or of `call`, `apply` or `bind`.
