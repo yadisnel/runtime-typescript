@@ -825,7 +825,9 @@ impl Interner {
             let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args.iter().copied()).collect();
             current = self.substitute(def.body, &map);
             self.record_opened(current, generic, args);
-            if def.name == OWN_RESULT || (map.is_empty() && self.names.contains_key(&current)) {
+            // The name of an interface, unless the program writes a type with its members as it is.
+            let is_named = self.names.contains_key(&current) || self.written.contains(&current);
+            if def.name == OWN_RESULT || (map.is_empty() && is_named) {
                 continue;
             }
             if self.names.get(&current).is_none_or(|n| !n.contains('<')) && !matches!(self.get(current), Type::Param(_))

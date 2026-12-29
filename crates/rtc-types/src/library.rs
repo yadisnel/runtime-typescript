@@ -232,6 +232,13 @@ impl Checker {
         name.starts_with(INTL) && !is_library_file(self.file)
     }
 
+    /// Whether the file being checked is one that comes with rt and that every program has: one of the library, or a
+    /// module of the language core or of the web standards. A program does not see the names that it declares.
+    pub(crate) fn is_own_declaration(&self) -> bool {
+        is_library_file(self.file)
+            || self.modules.get(self.file).is_some_and(|module| crate::lang::is_text_of_core(&module.text))
+    }
+
     /// What the library declares as `name` in the namespace `Intl`.
     pub(crate) fn type_of_intl(&mut self, name: &str) -> NamedType {
         let name = format!("{INTL}{name}");
