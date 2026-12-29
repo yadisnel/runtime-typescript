@@ -1,4 +1,13 @@
-import { elementAt, firstPlaces, hashSecret, keyOf, lengthOf, listWith, putAt, retyped } from "../native.ts";
+import {
+  elementAt,
+  firstPlaces,
+  hashSecret,
+  keyOf,
+  lengthOf,
+  listWith,
+  putAt,
+  retyped,
+} from "../native.ts";
 import { hashOf, isEqual } from "./hashing.ts";
 
 // A Swiss table. Each slot has a control byte: seven bits of the hash of its key, or a mark. A word has the bytes of a

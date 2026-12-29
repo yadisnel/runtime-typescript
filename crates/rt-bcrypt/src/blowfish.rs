@@ -31,8 +31,8 @@ impl Blowfish {
         Self { subkeys: tables::P, boxes: tables::S }
     }
 
-    fn round(&self, x: u32) -> u32 {
-        let [a, b, c, d] = x.to_be_bytes().map(usize::from);
+    fn round(&self, half: u32) -> u32 {
+        let [a, b, c, d] = half.to_be_bytes().map(usize::from);
         (self.boxes[0][a].wrapping_add(self.boxes[1][b]) ^ self.boxes[2][c]).wrapping_add(self.boxes[3][d])
     }
 
