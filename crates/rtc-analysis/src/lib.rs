@@ -30,6 +30,7 @@ pub mod served;
 pub mod shapes;
 pub mod subst;
 pub mod templates;
+pub mod text_forms;
 pub mod unset_fields;
 pub mod uses;
 pub mod validated;

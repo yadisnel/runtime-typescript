@@ -13,6 +13,7 @@ use rtc_syntax::parse::parse_file;
 
 use crate::args::{Invocation, UsageError};
 use crate::cmd::check::{in_folder, printed, without_project};
+use crate::cmd::members::{Member, chosen};
 use crate::cmd::project;
 use crate::commands::{Output, exit};
 
@@ -25,8 +26,8 @@ pub fn run(invocation: &Invocation) -> Output {
         return piped(invocation);
     }
     let targets = if invocation.arguments.is_empty() {
-        match project(invocation) {
-            Ok(project) => of_project(&project.folder),
+        match project(invocation).and_then(|project| chosen(invocation, project)) {
+            Ok(members) => members.iter().flat_map(of_member).collect(),
             Err(error) => return without_project(invocation, error),
         }
     } else {
@@ -63,10 +64,15 @@ struct Target {
     shown: String,
 }
 
-fn of_project(folder: &Path) -> Vec<Target> {
+/// The files of a project; those of a member of a workspace are named from its root.
+fn of_member(member: &Member) -> Vec<Target> {
+    let folder = &member.project.folder;
+    let inside = member.path.as_deref().filter(|path| *path != ".").unwrap_or_default();
     let mut files = Vec::new();
     source_files(folder, Path::new(""), &mut files);
-    files.into_iter().map(|shown| Target { path: folder.join(&shown), shown }).collect()
+    let target =
+        |file: String| Target { path: folder.join(&file), shown: Path::new(inside).join(file).display().to_string() };
+    files.into_iter().map(target).collect()
 }
 
 /// The files of the paths of the command line, each once.

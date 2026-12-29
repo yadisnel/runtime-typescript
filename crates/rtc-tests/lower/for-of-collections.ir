@@ -1502,10 +1502,10 @@ block9:
     jump block3 span(351:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.entries"(v0: struct<17>) -> ptr span("rt:lang/collections.ts":388:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.entries"(v0: struct<17>) -> ptr span("rt:lang/collections.ts":386:3) {
     local this v0
 block0:
-    v1 = load_global 5 span(389:12)
+    v1 = load_global 5 span(387:12)
     branch v1, block2, block1
 block1:
     v2 = strconst "MapEntries"
@@ -1513,71 +1513,71 @@ block1:
     unreachable
 block2:
     v3 = alloc_heap struct<13>
-    v4 = load_field v0, 0 span(389:33)
-    call @"rt:lang/collections.ts#MapEntries<string, number>.@constructor"(v3, v4) span(389:12)
+    v4 = load_field v0, 0 span(387:33)
+    call @"rt:lang/collections.ts#MapEntries<string, number>.@constructor"(v3, v4) span(387:12)
     v5 = cast.ptr v3
-    return v5 span(389:5)
+    return v5 span(387:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v0: struct<17>) -> ptr span("rt:lang/collections.ts":400:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v0: struct<17>) -> ptr span("rt:lang/collections.ts":398:3) {
     local this v0
 block0:
-    v1 = call @"rt:lang/collections.ts#Map<string, number>.entries"(v0) span(401:12)
-    return v1 span(401:5)
+    v1 = call @"rt:lang/collections.ts#Map<string, number>.entries"(v0) span(399:12)
+    return v1 span(399:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.first$"(v0: struct<17>) -> f64 span("rt:lang/collections.ts":404:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.first$"(v0: struct<17>) -> f64 span("rt:lang/collections.ts":402:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(405:12)
-    v2 = fconst.f64 0.0 span(405:35)
-    v3 = cast.struct<2> v1 span(405:12)
+    v1 = load_field v0, 0 span(403:12)
+    v2 = fconst.f64 0.0 span(403:35)
+    v3 = cast.struct<2> v1 span(403:12)
     v4 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v3, v2)
-    return v4 span(405:5)
+    return v4 span(403:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.after$"(v0: struct<17>, v1: f64) -> f64 span("rt:lang/collections.ts":408:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.after$"(v0: struct<17>, v1: f64) -> f64 span("rt:lang/collections.ts":406:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(409:12)
-    v3 = fconst.f64 1.0 span(409:40)
-    v4 = fadd v1, v3 span(409:35)
-    v5 = cast.struct<2> v2 span(409:12)
+    v2 = load_field v0, 0 span(407:12)
+    v3 = fconst.f64 1.0 span(407:40)
+    v4 = fadd v1, v3 span(407:35)
+    v5 = cast.struct<2> v2 span(407:12)
     v6 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v5, v4)
-    return v6 span(409:5)
+    return v6 span(407:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.value$"(v0: struct<17>, v1: f64) -> struct<5> span("rt:lang/collections.ts":412:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.value$"(v0: struct<17>, v1: f64) -> struct<5> span("rt:lang/collections.ts":410:3) {
     local at v1
     local place v4
     local this v0
 block0:
-    v2 = load_field v0, 0 span(413:19)
+    v2 = load_field v0, 0 span(411:19)
     v3 = cast.struct<2> v2
     v4 = call @"rt:lang/collections.ts#Keys<string>.firstFrom"(v3, v1)
-    v5 = alloc_heap struct<5> span(414:12)
-    v6 = load_field v0, 0 span(414:23)
+    v5 = alloc_heap struct<5> span(412:12)
+    v6 = load_field v0, 0 span(412:23)
     v7 = cast.struct<3> v6
     v8 = load_field v7, 0
-    v9 = ftosi.i64 v4 span(414:13)
+    v9 = ftosi.i64 v4 span(412:13)
     v10 = load_elem v8, v9
-    store_field.barrier v5, 0, v10 span(414:12)
-    v11 = load_field v0, 0 span(414:59)
+    store_field.barrier v5, 0, v10 span(412:12)
+    v11 = load_field v0, 0 span(412:59)
     v12 = cast.struct<3> v11
     v13 = load_field v12, 7
-    v14 = ftosi.i64 v4 span(414:49)
+    v14 = ftosi.i64 v4 span(412:49)
     v15 = load_elem v13, v14
-    store_field v5, 1, v15 span(414:12)
-    return v5 span(414:5)
+    store_field v5, 1, v15 span(412:12)
+    return v5 span(412:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.@constructor"(v0: struct<19>, v1: union<10>) -> void span("rt:lang/collections.ts":442:8) {
+fn @"rt:lang/collections.ts#Set<string>.@constructor"(v0: struct<19>, v1: union<10>) -> void span("rt:lang/collections.ts":440:8) {
     local values v1
     local value v47
     local this v0
 block0:
-    v2 = load_global 6 span(443:29)
+    v2 = load_global 6 span(441:29)
     branch v2, block2, block1
 block1:
     v3 = strconst "Keys"
@@ -1590,24 +1590,24 @@ block2:
     store_field.barrier v4, 4, v6
     call @"rt:lang/collections.ts#Keys<string>.@constructor"(v4)
     v7 = cast.ptr v4
-    store_field.barrier v0, 0, v7 span(442:8)
-    v8 = union_tag v1 span(446:9)
+    store_field.barrier v0, 0, v7 span(440:8)
+    v8 = union_tag v1 span(444:9)
     v9 = iconst.i32 2
     v10 = icmp.eq v8, v9
     v11 = bnot v10
-    branch v11, block6, block4 span(446:5)
+    branch v11, block6, block4 span(444:5)
 block3:
-    v12 = union_payload v1, 0 span(447:27)
-    v13 = iconst.i64 0 span(447:7)
+    v12 = union_payload v1, 0 span(445:27)
+    v13 = iconst.i64 0 span(445:7)
     v14 = instance_of v12, struct<24>
     v15 = cast.ptr v12
     branch v14, block13, block12
 block4:
-    jump block5 span(446:5)
+    jump block5 span(444:5)
 block5:
-    return span(442:8)
+    return span(440:8)
 block6:
-    v16 = union_tag v1 span(446:33)
+    v16 = union_tag v1 span(444:33)
     switch v16, block9 [0: block7, 1: block8]
 block7:
     v17 = union_payload v1, 0
@@ -1624,9 +1624,9 @@ block10(v21: union<9>):
     v23 = iconst.i32 1
     v24 = icmp.eq v22, v23
     v25 = bnot v24
-    branch v25, block3, block4 span(446:5)
+    branch v25, block3, block4 span(444:5)
 block11(v26: ptr):
-    jump block27(v13) span(447:7)
+    jump block27(v13) span(445:7)
 block12:
     v27 = instance_of v15, struct<18>
     branch v27, block15, block16
@@ -1678,10 +1678,10 @@ block26:
 block27(v46: i64):
     branch v14, block30, block31
 block28:
-    jump block5 span(446:5)
+    jump block5 span(444:5)
 block29(v47: str, v48: i64):
-    v49 = call @"rt:lang/collections.ts#Set<string>.add"(v0, v47) unwind block44 span(448:9)
-    jump block27(v48) span(447:7)
+    v49 = call @"rt:lang/collections.ts#Set<string>.add"(v0, v47) unwind block44 span(446:9)
+    jump block27(v48) span(445:7)
 block30:
     v50 = cast.struct<24> v26
     v51 = load_field v50, 1
@@ -1768,28 +1768,28 @@ block51:
     jump block49(v94)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.@get.[Symbol.toStringTag]"(v0: struct<19>) -> str span("rt:lang/collections.ts":453:3) {
+fn @"rt:lang/collections.ts#Set<string>.@get.[Symbol.toStringTag]"(v0: struct<19>) -> str span("rt:lang/collections.ts":451:3) {
     local this v0
 block0:
-    v1 = strconst "Set" span(454:12)
-    return v1 span(454:5)
+    v1 = strconst "Set" span(452:12)
+    return v1 span(452:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.add"(v0: struct<19>, v1: str) -> ptr span("rt:lang/collections.ts":465:3) {
+fn @"rt:lang/collections.ts#Set<string>.add"(v0: struct<19>, v1: str) -> ptr span("rt:lang/collections.ts":463:3) {
     local value v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(466:5)
+    v2 = load_field v0, 0 span(464:5)
     v3 = cast.struct<2> v2
     v4 = call @"rt:lang/collections.ts#Keys<string>.add"(v3, v1)
-    v5 = cast.ptr v0 span(467:12)
-    return v5 span(467:5)
+    v5 = cast.ptr v0 span(465:12)
+    return v5 span(465:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.values"(v0: struct<19>) -> ptr span("rt:lang/collections.ts":600:3) {
+fn @"rt:lang/collections.ts#Set<string>.values"(v0: struct<19>) -> ptr span("rt:lang/collections.ts":598:3) {
     local this v0
 block0:
-    v1 = load_global 7 span(601:12)
+    v1 = load_global 7 span(599:12)
     branch v1, block2, block1
 block1:
     v2 = strconst "SetValues"
@@ -1797,54 +1797,54 @@ block1:
     unreachable
 block2:
     v3 = alloc_heap struct<15>
-    v4 = load_field v0, 0 span(601:29)
-    call @"rt:lang/collections.ts#SetValues<string>.@constructor"(v3, v4) span(601:12)
+    v4 = load_field v0, 0 span(599:29)
+    call @"rt:lang/collections.ts#SetValues<string>.@constructor"(v3, v4) span(599:12)
     v5 = cast.ptr v3
-    return v5 span(601:5)
+    return v5 span(599:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v0: struct<19>) -> ptr span("rt:lang/collections.ts":604:3) {
+fn @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v0: struct<19>) -> ptr span("rt:lang/collections.ts":602:3) {
     local this v0
 block0:
-    v1 = call @"rt:lang/collections.ts#Set<string>.values"(v0) span(605:12)
-    return v1 span(605:5)
+    v1 = call @"rt:lang/collections.ts#Set<string>.values"(v0) span(603:12)
+    return v1 span(603:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.first$"(v0: struct<19>) -> f64 span("rt:lang/collections.ts":608:3) {
+fn @"rt:lang/collections.ts#Set<string>.first$"(v0: struct<19>) -> f64 span("rt:lang/collections.ts":606:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(609:12)
-    v2 = fconst.f64 0.0 span(609:34)
-    v3 = cast.struct<2> v1 span(609:12)
+    v1 = load_field v0, 0 span(607:12)
+    v2 = fconst.f64 0.0 span(607:34)
+    v3 = cast.struct<2> v1 span(607:12)
     v4 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v3, v2)
-    return v4 span(609:5)
+    return v4 span(607:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.after$"(v0: struct<19>, v1: f64) -> f64 span("rt:lang/collections.ts":612:3) {
+fn @"rt:lang/collections.ts#Set<string>.after$"(v0: struct<19>, v1: f64) -> f64 span("rt:lang/collections.ts":610:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(613:12)
-    v3 = fconst.f64 1.0 span(613:39)
-    v4 = fadd v1, v3 span(613:34)
-    v5 = cast.struct<2> v2 span(613:12)
+    v2 = load_field v0, 0 span(611:12)
+    v3 = fconst.f64 1.0 span(611:39)
+    v4 = fadd v1, v3 span(611:34)
+    v5 = cast.struct<2> v2 span(611:12)
     v6 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v5, v4)
-    return v6 span(613:5)
+    return v6 span(611:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.value$"(v0: struct<19>, v1: f64) -> str span("rt:lang/collections.ts":616:3) {
+fn @"rt:lang/collections.ts#Set<string>.value$"(v0: struct<19>, v1: f64) -> str span("rt:lang/collections.ts":614:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(617:22)
+    v2 = load_field v0, 0 span(615:22)
     v3 = cast.struct<3> v2
     v4 = load_field v3, 0
-    v5 = load_field v0, 0 span(617:39)
+    v5 = load_field v0, 0 span(615:39)
     v6 = cast.struct<2> v5
     v7 = call @"rt:lang/collections.ts#Keys<string>.firstFrom"(v6, v1)
-    v8 = ftosi.i64 v7 span(617:12)
+    v8 = ftosi.i64 v7 span(615:12)
     v9 = load_elem v4, v8
-    return v9 span(617:5)
+    return v9 span(615:5)
 }
 
 fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
@@ -1886,7 +1886,7 @@ block0:
     store_global 7, v17
     v18 = iconst.i1 1 span(305:8)
     store_global 17, v18
-    v19 = iconst.i1 1 span(442:8)
+    v19 = iconst.i1 1 span(440:8)
     store_global 18, v19
     return span(4:1)
 }

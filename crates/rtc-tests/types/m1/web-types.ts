@@ -77,7 +77,7 @@ export async function digest(data: Uint8Array<ArrayBuffer>): Promise<string> {
 }
 
 const failure = new DOMException("gone", "AbortError");
-export const code: string = failure.code;
+export const code: boolean = failure.code;
 export const started: string = performance.now();
 export const encoded: number = btoa("a");
 

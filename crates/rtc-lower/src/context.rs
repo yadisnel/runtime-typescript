@@ -168,6 +168,10 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The values that a group of a match may be, each with the list it was read from and its place there, if the code
     /// knows them.
     pub groups: HashMap<Value, Option<(Value, Value)>>,
+    /// The objects that a `new` made, with their class: no subclass of it.
+    pub exact: HashMap<Value, ClassKey>,
+    /// The constants that hold one of them.
+    pub exact_vars: HashMap<Var, ClassKey>,
     /// The objects that are no list: those of a literal, and those that a question to the runtime found to be none, in
     /// the code that runs then.
     pub no_lists: HashSet<Value>,
@@ -245,7 +249,10 @@ impl<'a> ModuleCx<'a> {
     pub fn runtime_name(&self, callee: &Expr) -> Option<String> {
         let symbol = self.named(callee).filter(|symbol| self.shared.model.class_of(*symbol).is_none())?;
         let info = &self.program().symbols[symbol];
-        let is_native = info.kind == SymbolKind::ModuleBinding && self.program().declares_natives(info.file);
+        // A variable of those modules may hold a function too, and something declares it.
+        let is_native = info.kind == SymbolKind::ModuleBinding
+            && self.shared.model.owner(symbol).is_none()
+            && self.program().declares_natives(info.file);
         is_native.then(|| info.name.clone())
     }
 
@@ -319,6 +326,8 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             scope: None,
             fresh: HashMap::new(),
             groups: HashMap::new(),
+            exact: HashMap::new(),
+            exact_vars: HashMap::new(),
             no_lists: HashSet::new(),
         }
     }

@@ -304,7 +304,7 @@ block0:
     store_global 12, v12
     v13 = iconst.i1 1 span(305:8)
     store_global 13, v13
-    v14 = iconst.i1 1 span(442:8)
+    v14 = iconst.i1 1 span(440:8)
     store_global 14, v14
     return span(4:1)
 }

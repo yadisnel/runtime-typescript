@@ -195,13 +195,13 @@ block0:
     v12 = make_union 0, 1, v11
     call @main.ts#Puppy.@constructor(v7, v10, v12)
     v13 = cast.ptr v7
-    v14 = cast.struct<1> v6 span(121:16)
-    v15 = call_virtual v14, 2()
+    v14 = cast.struct<0> v6 span(121:16)
+    v15 = call @main.ts#Animal.describe(v14)
     v16 = strconst " " span(121:13)
     v17 = iconst.i8 1
     v18 = call_runtime rt_string_concat(v15, v16, v17)
-    v19 = cast.struct<1> v13 span(121:34)
-    v20 = call_virtual v19, 2()
+    v19 = cast.struct<2> v13 span(121:34)
+    v20 = call @main.ts#Puppy.describe(v19)
     v21 = iconst.i8 1 span(121:13)
     v22 = call_runtime rt_string_concat(v18, v20, v21)
     v23 = strconst " "
@@ -244,7 +244,7 @@ block3(v52: str):
     v55 = strconst " "
     v56 = iconst.i8 1
     v57 = call_runtime rt_string_concat(v54, v55, v56)
-    v58 = cast.struct<1> v13 span(122:59)
+    v58 = cast.struct<2> v13 span(122:59)
     v59 = load_field v58, 5
     v60 = union_tag v59 span(122:10)
     switch v60, block5 [0: block4]
@@ -283,8 +283,8 @@ block6(v63: str):
     v88 = strconst " "
     v89 = iconst.i8 1
     v90 = call_runtime rt_string_concat(v87, v88, v89)
-    v91 = cast.struct<1> v6 span(124:56)
-    v92 = call_virtual v91, 2()
+    v91 = cast.struct<0> v6 span(124:56)
+    v92 = call @main.ts#Animal.describe(v91)
     v93 = iconst.i8 1 span(124:10)
     v94 = call_runtime rt_string_concat(v90, v92, v93)
     v95 = iconst.i8 1 span(124:3)

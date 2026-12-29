@@ -369,3 +369,25 @@ export declare function listedLength(source: Iterable<unknown>): number;
 export declare function listedAt<T>(source: Iterable<T>, place: number): T;
 /** The array or the tuple `Made` with these values, which the caller has proved that they fit. */
 export declare function listOf<T, Made>(values: readonly T[]): Made;
+
+// The calls to the crates of the native modules: `callNew` is `rt_call_new` of 010 `contracts/api-rt-abi-calls.md`. The
+// class `Call` of `std/lang/calls.ts` is the only one that uses them.
+
+/** A new call of an operation of the module at an address. */
+export declare function callNew(module: i64, operation: i64): i64;
+export declare function callPutNumber(id: i64, value: i64): void;
+export declare function callPutText(id: i64, text: string): void;
+/** Adds a copy of the bytes from `start` to `end`. */
+export declare function callPutBytes(id: i64, bytes: Handle, start: i64, end: i64): void;
+/** Starts a call; the promise is settled when its operation ends, well or not. */
+export declare function callStart(id: i64): Promise<void>;
+/** Runs a call whose operation never waits. */
+export declare function callNow(id: i64): void;
+export declare function callCancel(id: i64): void;
+export declare function callFailed(id: i64): boolean;
+export declare function callNumber(id: i64, place: i64): i64;
+export declare function callText(id: i64, place: i64): string;
+export declare function callTexts(id: i64): string[];
+/** The bytes at a place of the answer, which gives them once. */
+export declare function callBytes(id: i64, place: i64): Handle;
+export declare function callEnd(id: i64): void;

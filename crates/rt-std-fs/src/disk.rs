@@ -1,24 +1,91 @@
-//! The operations as futures of a core (FR-002). The bytes of whole files go through the engine when its backend is
+//! The operations as futures of a core (FR-002), on Linux. The bytes of whole files go through the engine when its backend is
 //! `io_uring`; with the others, and for the calls that `io_uring` does not have, a thread of the blocking pool works.
 
+use std::cell::RefCell;
 use std::fs::File;
 use std::io::Read;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use rt_abi::calls::Asked;
 use rt_engine::engine::core::cached_file::CachedFile;
 use rt_engine::engine::core::future::{ExceptionPtr, SystemError};
+use rt_engine::engine::core::reactor::engine_is_ready;
 use rt_runtime::spawn_blocking;
 
+use crate::calls::{closed, serve};
 use crate::error::Error;
 use crate::ops::{self, WriteOptions, check};
+use crate::table::Table;
+use crate::watch::Event;
+use crate::watching::Watching;
 use crate::write::Writing;
 
 /// How many bytes each request to the engine moves.
 const BLOCK: usize = 128 * 1024;
 /// `ENOMEM`.
 const NO_MEMORY: i32 = 12;
+
+thread_local! {
+    /// The watches of the program in this core. One whose next event is awaited is not here.
+    static WATCHES: RefCell<Table<Watching>> = RefCell::default();
+}
+
+/// Runs the operation that a call asks for, in a task of the core.
+pub(crate) fn start(asked: Asked) {
+    rt_runtime::calls::run(asked.id, serve(asked));
+}
+
+/// Ends the watches of the core.
+pub(crate) fn stop() {
+    drop(WATCHES.take());
+}
+
+/// Starts to watch a path and gives the number of the watch.
+pub(crate) async fn watch(path: PathBuf, recursive: bool) -> Result<i64, Error> {
+    let watching = Watching::start(path, recursive).await?;
+    Ok(WATCHES.with_borrow_mut(|watches| watches.add(watching)))
+}
+
+/// The next event of a watch, or nothing when what it watched is gone.
+pub(crate) async fn next_event(id: i64) -> Result<Option<Event>, Error> {
+    let mut watching = WATCHES.with_borrow_mut(|watches| watches.take(id)).ok_or_else(closed)?;
+    let event = watching.next().await.transpose();
+    WATCHES.with_borrow_mut(|watches| watches.put_back(id, watching));
+    event
+}
+
+/// Ends a watch.
+pub(crate) fn unwatch(id: i64) {
+    drop(WATCHES.with_borrow_mut(|watches| watches.take(id)));
+}
+
+/// A regular file that the engine reads and writes at any place; nothing with a backend that would stop the core.
+#[derive(Clone)]
+pub(crate) struct Positioned(CachedFile);
+
+impl Positioned {
+    pub(crate) async fn new(file: &File, path: &Path) -> Result<Option<Self>, Error> {
+        if !engine_is_ready() || !CachedFile::supported() {
+            return Ok(None);
+        }
+        let file = file.try_clone().map_err(Error::of("fcntl", path))?;
+        CachedFile::new(file).await.map(|file| Some(Self(file))).map_err(engine_error("fstat", path))
+    }
+
+    /// Up to `length` bytes from `at` on; fewer at the end of the file.
+    pub(crate) async fn read(&self, at: u64, length: usize, path: &Path) -> Result<Vec<u8>, Error> {
+        let part = self.0.read(at, length).await.map_err(engine_error("pread", path))?;
+        Ok(part.as_slice().to_vec())
+    }
+
+    /// Writes the bytes at `at` and gives how many it wrote.
+    pub(crate) async fn write(&self, at: u64, data: Vec<u8>, path: &Path) -> Result<usize, Error> {
+        let range = 0..data.len();
+        self.0.write(at, &Arc::new(data), range).await.map_err(engine_error("pwrite", path))
+    }
+}
 
 /// Runs `call`, one of the functions of this crate, on the blocking pool.
 ///
@@ -81,7 +148,7 @@ enum Opened {
 
 fn open(path: &Path) -> Result<Opened, Error> {
     check(path)?;
-    let mut file = File::open(path).map_err(Error::of("read", path))?;
+    let mut file = File::open(path).map_err(Error::of("openat", path))?;
     let info = file.metadata().map_err(Error::of("read", path))?;
     if info.is_file() {
         return Ok(Opened::Regular(file, info.size()));
@@ -103,8 +170,8 @@ pub async fn write(path: PathBuf, data: Vec<u8>, how: WriteOptions) -> Result<()
     let name = path.clone();
     let started = blocking(&path, move || {
         let writing = Writing::start(&name, how)?;
-        let file = writing.file.try_clone().map_err(Error::of("open", &name))?;
-        let regular = file.metadata().map_err(Error::of("open", &name))?.is_file();
+        let file = writing.file.try_clone().map_err(Error::of("openat", &name))?;
+        let regular = file.metadata().map_err(Error::of("openat", &name))?.is_file();
         Ok((writing, file, regular))
     });
     let (writing, file, regular) = started.await?;

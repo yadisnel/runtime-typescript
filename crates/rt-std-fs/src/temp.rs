@@ -37,7 +37,7 @@ impl Temporaries {
     ///
     /// As [`Temporaries::folder`].
     pub fn file(&mut self, parent: &Path, prefix: &str, suffix: &str) -> Result<PathBuf, Error> {
-        self.make(parent, prefix, suffix, "open", |path| {
+        self.make(parent, prefix, suffix, "openat", |path| {
             OpenOptions::new().write(true).create_new(true).mode(0o600).open(path).map(drop)
         })
     }
@@ -66,6 +66,16 @@ impl Temporaries {
                 }
             }
         }
+    }
+
+    /// Adds those of `other`.
+    pub(crate) fn join(&mut self, mut other: Self) {
+        self.0.append(&mut other.0);
+    }
+
+    /// Takes `path` out of these, in a set of its own.
+    pub(crate) fn split(&mut self, path: &Path) -> Self {
+        Self(self.0.take(path).into_iter().collect())
     }
 
     /// Removes one of these files or folders with all it has. One that the program already removed or moved is not an

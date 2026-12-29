@@ -65,7 +65,8 @@ fn context_line(context: &mut Context, words: &[&str]) -> bool {
                     (key.to_owned(), file.to_owned())
                 })
                 .collect();
-            let dependency = Dependency { folder: format!("{BASE}/{folder}"), exports };
+            let folder = format!("{BASE}/{folder}");
+            let dependency = Dependency { folder, exports, ..Dependency::default() };
             context.dependencies.insert((*name).to_owned(), dependency);
         }
         _ => return false,

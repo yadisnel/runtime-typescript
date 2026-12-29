@@ -150,7 +150,7 @@ fn write_stats(core: crate::CoreId) {
 static ROOTS: OnceLock<rt_gc::roots::RootSource> = OnceLock::new();
 
 /// Runs the program and gives the exit code of the process. The modules are initialized once on each core, with its heap
-/// ready. Then it answers requests, if it is an application, or goes on until its last timer ends.
+/// ready. Then it answers requests, if it is an application, or goes on until its last timer and its last operation end.
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn run(image: Image, program: Program) -> i32 {
@@ -204,14 +204,16 @@ pub fn run(image: Image, program: Program) -> i32 {
     }
 }
 
-/// Waits until the core has no timer that may still run a callback, and no slow work that something waits for.
+/// Waits until the core has no timer that may still run a callback, no slow work that something waits for and no operation
+/// of a native module.
 #[cfg(target_os = "linux")]
 async fn work_ends() {
-    use rt_abi::{jobs, timers};
-    // What goes on after a timer or after some work may set another one, and so may a callback that yielded.
-    while !timers::is_idle() || !jobs::is_idle() || crate::Owner::CORE.is_parked() {
+    use rt_abi::{calls, jobs, timers};
+    // What goes on after any of them may start another one, and so may a callback that yielded.
+    while !timers::is_idle() || !jobs::is_idle() || !calls::is_idle() || crate::Owner::CORE.is_parked() {
         timers::Idle.await;
         jobs::Idle.await;
+        calls::Idle.await;
         crate::Owner::CORE.free().await;
     }
 }

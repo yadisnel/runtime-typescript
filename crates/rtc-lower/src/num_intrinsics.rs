@@ -185,7 +185,7 @@ impl FunctionCx<'_, '_> {
         self.low_integer(integer, ty)
     }
 
-    fn low_integer(&mut self, value: Value, ty: &Type) -> Value {
+    pub fn low_integer(&mut self, value: Value, ty: &Type) -> Value {
         if width(&self.ty(value)) <= width(ty) {
             return self.widened(value, ty);
         }

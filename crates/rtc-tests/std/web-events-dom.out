@@ -1,0 +1,11 @@
+capture
+bubble
+same round
+again
+first
+-
+late
+InvalidStateError: The event "e" is already being dispatched
+true InvalidStateError
+true
+AbortError gone ERR_DOM_EXCEPTION

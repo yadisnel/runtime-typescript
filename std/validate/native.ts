@@ -1,8 +1,7 @@
 // What `rt:validate` asks of the compiler (048): it makes the code of each function for each type. No program imports this
 // file.
 
-/** Runs the refinement `name` of the program: `null` for a value that it accepts, and a message for another. */
-export type Refine = (name: string, value: unknown) => string | null;
+import type { Refine } from "../web/native.ts";
 
 /** Whether a value is a `T`. It stops at the first problem. */
 export declare function isValid<T>(value: unknown, refine: Refine): boolean;
