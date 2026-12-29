@@ -152,6 +152,7 @@ mod regex_grammar;
 pub mod relate;
 mod spread_tuples;
 mod spreads;
+mod sql_check;
 mod strict_calls;
 mod strict_rules;
 pub mod summary;

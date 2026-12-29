@@ -90,7 +90,7 @@ export async function writeText(
 }
 
 export async function appendFile(path: string | URL, data: Bytes | Uint8Array | string): Promise<
-  void,
+  void
 > {
   await writeFile(path, data, { append: true });
 }

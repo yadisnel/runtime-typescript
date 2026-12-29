@@ -96,6 +96,15 @@ fn a_list_without_a_rule_is_named() {
 }
 
 #[test]
+fn each_decorator_is_named() {
+    let text = "function note(_: unknown, _context: unknown): void {}\n\
+        @note class A { @note n = 1; @note m(): void {} @note accessor a = 1; @note get g(): number { return 1; } }\n\
+        class B { @note #n = 1; @note #m(): void {} }\nexport function f(): void { @note class C {} new C(); }\n";
+    let found: Vec<String> = lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
+    assert_eq!(found.iter().filter(|what| *what == "a decorator").count(), 8, "{found:?}");
+}
+
+#[test]
 fn a_class_without_a_rule_is_named() {
     let cases = [
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),

@@ -77,7 +77,7 @@ function noThrow(): never {
 export function delegated<T, TReturn, TNext>(iterator: Steps<T, TReturn, TNext>): Resume<
   T,
   TReturn,
-  TNext,
+  TNext
 > {
   return (how, sent, given, error) => {
     if (how === NEXT) {
@@ -208,7 +208,7 @@ export class Generator<T, TReturn, TNext> extends Iterator<T, TReturn, TNext> {
 export function generatorOf<T, TReturn, TNext>(resume: Resume<T, TReturn, TNext>): Generator<
   T,
   TReturn,
-  TNext,
+  TNext
 > {
   return new Generator<T, TReturn, TNext>(resume);
 }

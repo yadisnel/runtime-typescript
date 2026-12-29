@@ -75,7 +75,7 @@ export async function lstat(path: string | URL): Promise<FileInfo> {
 }
 
 export async function utimes(path: string | URL, atime: Timestamp, mtime: Timestamp): Promise<
-  void,
+  void
 > {
   const call = pathCall(SET_TIMES, pathOf(path)).number(atime.epochSeconds).number(nanosOf(atime));
   await done(call.number(mtime.epochSeconds).number(nanosOf(mtime)));

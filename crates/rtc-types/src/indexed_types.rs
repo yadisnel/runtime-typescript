@@ -5,7 +5,7 @@ use rtc_swc::ast::TsType;
 use rtc_swc::common::Span;
 
 use crate::binder::Checker;
-use crate::intern::{Interner, Type, TypeId, well_known};
+use crate::intern::{Access, Interner, Type, TypeId, well_known};
 use crate::relate::Relations;
 use crate::type_ops::KEYOF;
 
@@ -100,9 +100,35 @@ impl Checker {
         if each.is_empty() { well_known::ERROR } else { self.types.intersect(&each) }
     }
 
-    /// TS2536 for an index that may be no key of its object, when one of the two waits for a type parameter.
+    /// The name of `index` that is a private or protected member of what `object`, a type that waits, is at least.
+    fn hidden_member(&mut self, object: TypeId, index: TypeId) -> Option<String> {
+        let names = self.literal_keys(index);
+        if names.is_empty() {
+            return None;
+        }
+        let known = self.constraint_of(object);
+        let is_hidden = |checker: &Self, member: TypeId, name: &str| match checker.types.get(member) {
+            Type::Object { properties, .. } => {
+                properties.iter().any(|property| property.name == name && property.access != Access::Public)
+            }
+            _ => false,
+        };
+        let members = self.types.members(known);
+        let members: Vec<TypeId> = members.into_iter().map(|member| self.opened(member)).collect();
+        names.into_iter().find(|name| members.iter().any(|member| is_hidden(self, *member, name)))
+    }
+
+    /// TS2536 for an index that may be no key of its object, when one of the two waits for a type parameter, and TS4105
+    /// for one that names a member that is not public.
     pub(crate) fn check_index_type(&mut self, object: TypeId, index: TypeId, at: Span) {
         if [object, index].contains(&well_known::ERROR) || !(self.types.waits(object) || self.types.waits(index)) {
+            return;
+        }
+        if self.types.waits(object)
+            && let Some(name) = self.hidden_member(object, index)
+        {
+            let message = format!("Private or protected member '{name}' cannot be accessed on a type parameter.");
+            self.report_official(4105, at, message);
             return;
         }
         let keys = self.keys_written(object);
