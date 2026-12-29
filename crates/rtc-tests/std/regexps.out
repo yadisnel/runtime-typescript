@@ -1,0 +1,33 @@
+ 00000000
+gimsy 01111001
+du 10000100
+v 00000010
+/a\/b/g /a\/b\n/ /(?:)/ x /[/]/g
+/a+/gi /a+/m /a+/
+SyntaxError
+SyntaxError
+SyntaxError
+2 4 6 0
+false 0
+true 2
+true 9
+false 0
+\x61\.b\*c\x20\(1\)
+true
+12/2026-23
+a+b+c
+a[X]b[X]
+a<1>b<22>
+bxb
+2
+xxab
+TypeError
+2 -1 -1
+a|b|c
+a|1|b|2|c
+a|b
+a|b|c
+1 0
+a|b|ca-b.c
+|.|.c-.b.c
+true true false

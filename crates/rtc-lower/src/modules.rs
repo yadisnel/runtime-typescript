@@ -23,6 +23,8 @@ use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
+use crate::matches::REGEXPS;
+use crate::told::Told;
 use crate::{Lowered, Options, functions};
 
 /// The module of `JSON`.
@@ -50,9 +52,10 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         symbols,
         functions,
         written_statics: written_members(model),
+        told: Told::of(model),
         late,
         instances,
-        parses: program.modules.iter().any(|module| module.name == JSON),
+        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
@@ -93,10 +96,8 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     let mut declarations = Vec::new();
     for (function, waits) in initializers {
         let ret = if *waits { Type::promise(Type::Void) } else { Type::Void };
-        declarations.push(Declaration {
-            name: function.clone(),
-            signature: rtc_ir::Signature { params: Vec::new(), ret: ret.clone() },
-        });
+        declarations
+            .push(Declaration { name: function.clone(), signature: rtc_ir::Signature::new(Vec::new(), ret.clone()) });
         let call = Op::Call { function: function.clone(), args: Vec::new() };
         if *waits {
             let promise = body.emit(call, ret);
@@ -110,7 +111,7 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     body.end(Op::Return(None));
     let (params, locals, blocks) = body.finish(&[]).expect("a function without variables");
     // The modules are initialized outside requests, where there is no arena.
-    let suspends = Some(Suspends { promise: Region::Heap, state: Region::Heap });
+    let suspends = Some(Suspends { promise: Some(Region::Heap), state: Region::Heap });
     let ret = Type::promise(Type::Void);
     let function =
         rtc_ir::Function { name: START.to_owned(), params, ret, suspends, span, inlined: Vec::new(), locals, blocks };
@@ -223,7 +224,6 @@ impl ModuleCx<'_> {
         let instances = shared.functions.get(&symbol).and_then(|id| shared.instances.functions.get(id));
         let id = shared.functions.get(&symbol).copied();
         for (env, name) in instances.into_iter().flatten() {
-            self.runs_through(&source)?;
             let ty = self.instantiated(self.program().symbols[symbol].ty, env, id);
             self.env.clone_from(env);
             let done = functions::lower(self, name.clone(), &source, ty, None);

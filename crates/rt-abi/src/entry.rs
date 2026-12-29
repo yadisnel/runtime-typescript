@@ -19,7 +19,7 @@ pub use crate::bigint_entry::{
     rt_bigint_from_string, rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
 use crate::bytes_entry::bytes_entry_points;
-use crate::date_entry::date_entry_points;
+use crate::date_entry::time_entry_points;
 use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
@@ -31,12 +31,14 @@ use crate::number_entry::number_entry_points;
 use crate::promise;
 use crate::regex_entry::regex_entry_points;
 pub use crate::regex_entry::{
-    rt_regex_known, rt_regex_matches, rt_regex_names, rt_regex_replace, rt_regex_split, rt_regex_test,
+    rt_group_place, rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
+    rt_regex_replace, rt_regex_source, rt_regex_split, rt_regex_test,
 };
 use crate::request_entry::request_entry_points;
 pub use crate::request_entry::{
     rt_request_answer, rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken,
 };
+use crate::shared_bytes::shared_bytes_entry_points;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_build,
@@ -50,7 +52,8 @@ use crate::string_object::{self, bytes};
 use crate::symbol::symbol_entry_points;
 use crate::text_entry::text_entry_points;
 pub use crate::text_entry::{
-    rt_text_class, rt_text_fold, rt_text_is_word, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width,
+    rt_text_class, rt_text_fold, rt_text_graphemes, rt_text_has_format, rt_text_is_word, rt_text_segments,
+    rt_text_title, rt_text_unescape, rt_text_width,
 };
 use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
@@ -105,6 +108,11 @@ unsafe extern "C" fn array_grow(array: *mut u8, elem_type: u32, elem_size: u32, 
     }
 }
 
+unsafe extern "C" fn array_kept(array: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_array_kept`.
+    or_throw(unsafe { alloc::kept(object(array)) }, memory_error)
+}
+
 throwing! {
     /// Allocates in the core's heap.
     fn rt_alloc_heap(type_id: u32, size: u32) -> *mut u8 = alloc_heap;
@@ -124,6 +132,10 @@ throwing! {
 throwing! {
     /// Makes room in an array for `min_capacity` elements.
     fn rt_array_grow(array: *mut u8, elem_type: u32, elem_size: u32, min_capacity: i64) -> () = array_grow;
+}
+throwing! {
+    /// Gives an array that is in no arena: the same one, or a copy in the heap.
+    fn rt_array_kept(array: *mut u8) -> *mut u8 = array_kept;
 }
 
 /// Runs before a pointer is stored in a heap object; it does not store it.
@@ -293,6 +305,15 @@ unsafe extern "C" fn cast_fail(expected: *mut u8) -> *mut u8 {
     thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &format!("The value is not of the type '{expected}'")))
 }
 
+extern "C" fn group_fail(group: i64) -> *mut u8 {
+    let message = if group < 0 {
+        "A group of the match took no part: `m[i]` and `m.at(i)` give it as `undefined`".to_owned()
+    } else {
+        format!("The group {group} took no part in the match: `m[{group}]` and `m.at({group})` give it as `undefined`")
+    };
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &message))
+}
+
 unsafe extern "C" fn property_type_fail(name: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_property_type_fail`.
     let name = String::from_utf8_lossy(unsafe { bytes(object(name)) });
@@ -339,6 +360,11 @@ throwing! {
 throwing! {
     /// Throws the `TypeError` of a cast to the type that `expected`, a string, writes.
     fn rt_cast_fail(expected: *mut u8) -> ! = cast_fail;
+}
+throwing! {
+    /// Throws the `TypeError` of the group `group` of a match, which took no part in it, where a text is asked for; a
+    /// negative one when the code does not know which it is.
+    fn rt_group_fail(group: i64) -> ! = group_fail;
 }
 throwing! {
     /// Throws the `TypeError` of a property whose value is not of its type, or of an object without a known one when
@@ -522,7 +548,7 @@ macro_rules! named {
 pub(crate) use named;
 
 /// The entry points that throw what a check of compiled code found.
-fn failure_entry_points() -> [EntryPoint; 9] {
+fn failure_entry_points() -> [EntryPoint; 10] {
     named![
         rt_checked_cast_fail,
         rt_null_assertion_fail,
@@ -532,18 +558,20 @@ fn failure_entry_points() -> [EntryPoint; 9] {
         rt_tdz_fail,
         rt_property_type_fail,
         rt_cast_fail,
+        rt_group_fail,
         rt_arena_violation
     ]
 }
 
 /// Those of memory, texts, errors and promises.
-fn core_entry_points() -> [EntryPoint; 32] {
+fn core_entry_points() -> [EntryPoint; 33] {
     named![
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_beside,
         rt_alloc_array,
         rt_array_grow,
+        rt_array_kept,
         rt_write_barrier,
         rt_string_from_utf8,
         rt_string_concat,
@@ -582,10 +610,11 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
+        .chain(shared_bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
-        .chain(date_entry_points())
+        .chain(time_entry_points())
         .chain(decimal_entry_points())
         .chain(intl_entry_points())
         .chain(json_entry_points())

@@ -1,0 +1,5 @@
+ab,a,b | 3 | abab | ab:a,b | ab,a,b | 3 | 3 | 0ab1a2b | 0,1,2 false 2 true
+TypeError | TypeError | TypeError | TypeError | TypeError | TypeError | TypeError | TypeError | 0,1,2 true 0 false
+ab+a+b
+TypeError
+2 2

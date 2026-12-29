@@ -6,6 +6,8 @@ export declare function elementAt<T>(values: readonly T[], place: number): T;
 export declare function integer(value: number): number;
 /** The same value, of a type that the caller has proved: what it cannot be is code that never runs. */
 export declare function retyped<T, U>(value: T): U;
+/** `value`, which a type guard has accepted as an `S`. An `unknown` becomes one, and what is none throws. */
+export declare function told<T, S>(value: T): S;
 /** Appends `value` to `values`, or its elements when it is an array, those of an element too while `depth` allows. */
 export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
 /** The names of the enumerable properties of a value, in order. */
@@ -82,6 +84,43 @@ export declare function stringTrim(text: string, sides: number): string;
 export declare function stringUriDecode(text: string, isComponent: boolean): string;
 export declare function stringUriEncode(text: string, isComponent: boolean): string;
 
+// The functions over a pattern, given as its source and its flags (025 has more of them).
+
+/** `list`, which nobody uses after this, as an `M` with `record` behind. */
+export declare function matchList<M>(list: object, record: object): M;
+/** `RegExp.escape(text)`. */
+export declare function regexEscape(text: string): string;
+/** The ends of the first `most` matches from a UTF-16 unit on and those of their groups; all when it is negative. */
+export declare function regexMatches(
+  source: string,
+  flags: string,
+  text: string,
+  from: number,
+  most: number,
+): number[];
+/** The name of each group of a pattern, empty for one without a name. It throws a `SyntaxError` for a wrong one. */
+export declare function regexNames(source: string, flags: string): string[];
+/** A text with `by` in place of its first match from a unit on, or of all of them. */
+export declare function regexReplace(
+  source: string,
+  flags: string,
+  text: string,
+  by: string,
+  from: number,
+  all: boolean,
+): string;
+/** A pattern as it can be between two slashes. */
+export declare function regexSource(source: string): string;
+/** The ends of the first `limit` pieces of a text; all when it is negative. */
+export declare function regexSplit(
+  source: string,
+  flags: string,
+  text: string,
+  limit: number,
+): number[];
+/** 2 when a pattern matches somewhere in a text, and 1 when it does not. */
+export declare function regexTest(source: string, flags: string, text: string): number;
+
 // The operations on numbers a machine has.
 
 export declare function mathAbs(x: number): number;
@@ -155,6 +194,8 @@ export declare function bytesLength(bytes: Handle): number;
 // The functions of the runtime over them: `bytesCopy` is `rt_bytes_copy`.
 
 export declare function bytesResize(bytes: Handle, length: number): void;
+/** Throws when a `Bytes` of `rt:bytes` shares them. */
+export declare function bytesCheck(bytes: Handle): void;
 export declare function bytesTake(to: Handle, from: Handle): void;
 export declare function bytesCopy(
   to: Handle,
@@ -227,6 +268,15 @@ export declare function dateOffset(time: number, isLocal: boolean): number;
 export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
+
+// The timers of the core, each one with its number: `timerNew` is `rt_timer_new`.
+
+export declare function timerNew(): number;
+/** A promise that is settled in `delay` milliseconds, unless the timer `id` is cleared before. */
+export declare function timerWait(id: number, delay: number): Promise<void>;
+/** Whether nothing has cleared the timer. */
+export declare function timerIsLive(id: number): boolean;
+export declare function timerClear(id: number): void;
 
 // The functions of the runtime over the data of the locales: `intlAsk` is `rt_intl_ask`. A kind is the number of a
 // constructor of `Intl`, and `resolved` what `intlResolve` gave for it.

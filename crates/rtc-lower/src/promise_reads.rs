@@ -98,7 +98,7 @@ fn change_module(module: &mut Module, names: &BTreeMap<Text, String>) {
                 inst.unwind = None;
                 continue;
             };
-            called.insert(name.clone(), Signature { params: vec![promise.clone()], ret: (**value).clone() });
+            called.insert(name.clone(), Signature::new(vec![promise.clone()], (**value).clone()));
             inst.op = Op::Call { function: name.clone(), args: vec![arg] };
         }
     }

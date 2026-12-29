@@ -235,6 +235,28 @@ fn structurally_identical_types_share_a_shape() {
 }
 
 #[test]
+fn a_field_that_may_hold_a_primitive_or_a_function_keeps_its_shape_apart() {
+    let text = concat!(
+        "class K { x = 1; }\ninterface Point { x: number }\nconst text: { v: string; n: number } = { v: \"\", n: 1 };\n",
+        "const point: { v: Point; n: number } = { v: { x: 1 }, n: 1 };\nconst sized: { v: { length: number }; n: number } = { v: \"\", n: 1 };\n",
+        "const both: { v: object & { x: number }; n: number } = { v: { x: 1 }, n: 1 };\n",
+        "const wide: { v: object; n: number } = { v: [], n: 1 };\nconst shown: { v: { toString(): string }; n: number } = { v: 5, n: 1 };\n",
+        "const made: { v: typeof K; n: number } = { v: K, n: 1 };\nconst maker: { v: new () => Point; n: number } = { v: K, n: 1 };\n",
+        "export { text, point, sized, both, wide, shown, made, maker };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, _, shapes) = shapes(&program);
+    let with_both = |id: &&ShapeId| shapes.shapes[**id].properties.iter().any(|p| p.name == "v");
+    let ids: Vec<ShapeId> = shapes.literals.values().filter(with_both).copied().collect();
+    let [text, point, sized, both, apart @ ..] = ids.as_slice() else { panic!("{ids:?}") };
+    assert!([point, sized, both].into_iter().all(|id| id == text), "{ids:?}");
+    let places = |id: &ShapeId| fields(&shapes, *id);
+    assert_eq!(places(text), "v@8 n@16 size 24");
+    let wide: Vec<String> = apart.iter().map(places).collect();
+    assert_eq!(wide, ["v@8 n@32 size 40", "v@8 n@24 size 32", "v@8 n@24 size 32", "v@8 n@24 size 32"]);
+}
+
+#[test]
 fn objects_with_functions_of_different_types_have_different_shapes() {
     let text = concat!(
         "const a = { f: (x: number) => x };\nconst b = { f: (x: number) => x + 1 };\n",
@@ -354,4 +376,44 @@ fn a_private_field_is_of_its_class_only() {
     let (_, types, shapes) = shapes(&program);
     assert!(matches!(shapes.access(&types, type_of(&program, "a"), "v"), FieldAccess::Fixed(_)));
     assert!(matches!(shapes.access(&types, type_of(&program, "anything"), "v"), FieldAccess::ByShape(_)));
+}
+
+#[test]
+fn an_optional_field_has_one_place_in_a_class_and_in_those_that_extend_it() {
+    let text = concat!(
+        "interface Link { next?: Link }\ninterface Sized { size: number; next?: Link }\n",
+        "class Base { flag = true }\nclass Middle extends Base { size = 1 }\nclass Leaf extends Middle { name = \"\" }\n",
+        "class Apart { next = 1 }\nclass Root { flag = 1 }\nclass Walk extends Root { next(): void {} }\nclass Status extends Error { status = 1 }\n",
+        "export function take(link: Link, sized: Sized): void {}\nexport { Leaf, Apart, Status, Walk };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, mut types, mut shapes) = shapes(&program);
+    let shown = |shapes: &Shapes| {
+        ["Base", "Middle", "Leaf", "Apart", "Error", "Root", "Walk", "Status"].map(|name| {
+            let class = program.classes.iter().position(|c| c.name == name).expect("the class");
+            let id = shapes.classes[&(class, Vec::new())];
+            assert_eq!(
+                shapes.shapes[id].properties.iter().filter(|p| p.name == "next" && p.optional).count() == 1,
+                fields(shapes, id).contains(" next@"),
+                "{name}"
+            );
+            fields(shapes, id)
+        })
+    };
+    let before = shown(&shapes);
+    let [link, sized] = ["link", "sized"].map(|name| type_of(&program, name));
+    shapes.add_written(&mut types, sized, "next");
+    let [base, middle, leaf, ..] = shown(&shapes);
+    assert_eq!(base, before[0], "it has no `size`");
+    assert_eq!(middle, "flag@8 size@16 next@24? size 32");
+    assert_eq!(leaf, "flag@8 size@16 next@24? name@32 size 40");
+    // The type that takes every class moves the field to the first one.
+    shapes.add_written(&mut types, link, "next");
+    let [base, middle, leaf, .., status] = shown(&shapes);
+    assert_eq!(base, "flag@8 next@16? size 24");
+    assert_eq!(middle, "flag@8 next@16? size@24 size 32");
+    assert_eq!(leaf, "flag@8 next@16? size@24 name@32 size 40");
+    // One has a field of that name, the runtime makes the errors, and the field would hide a method.
+    assert_eq!(shown(&shapes)[3..7], before[3..7]);
+    assert!(status.ends_with("status@56 next@64? size 72"), "{status}");
 }

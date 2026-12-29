@@ -10,8 +10,8 @@ use rt_abi::array::Array;
 use rt_abi::bigint::{as_inline, inline};
 use rt_abi::date_entry::{rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name, set_clock};
 use rt_abi::entry::{
-    rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary,
-    rt_bigint_compare, rt_bigint_compare_number, rt_bigint_compare_string, rt_bigint_from_number,
+    rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_array_kept, rt_await,
+    rt_bigint_binary, rt_bigint_compare, rt_bigint_compare_number, rt_bigint_compare_string, rt_bigint_from_number,
     rt_bigint_from_string, rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
     rt_microtask_enqueue, rt_number_to_string, rt_object_freeze, rt_object_is_frozen, rt_promise_adopt,
     rt_promise_followers, rt_promise_new, rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat,
@@ -214,6 +214,32 @@ fn an_array_of_an_outer_arena_does_not_grow_into_the_inner_one() {
         drop(message);
         Heap::collect(CollectKind::Major);
         assert_eq!(Heap::stats().live_bytes, 48);
+    }
+}
+
+#[test]
+fn an_array_that_is_kept_leaves_the_arena() {
+    let _core = start();
+    // SAFETY: arrays of `i64` and of strings, with their elements in the heap.
+    unsafe {
+        let old = rt_alloc_array(kind::ARRAY, kind::RAW, 8, 1, HEAP);
+        assert_eq!(rt_array_kept(old), old, "it is in the heap");
+        let request = Arena::enter();
+        let empty = rt_array_kept(rt_alloc_array(kind::ARRAY, kind::POINTER, 8, 0, ARENA));
+        assert_eq!((region(empty), array(empty).length, array(empty).capacity), (Region::Heap, 0, 0));
+        let given = rt_alloc_array(kind::ARRAY, kind::POINTER, 8, 4, ARENA);
+        let list = array(given);
+        let slots = list.elements.cast::<std::ffi::c_void>().cast::<*mut u8>();
+        slots.write(string("first", HEAP));
+        slots.add(1).write(string("second", HEAP));
+        list.length = 2;
+        let kept = rt_array_kept(given);
+        drop(request);
+        let _alive = Heap::root(NonNull::new(kept).expect("an array"));
+        Heap::collect(CollectKind::Major);
+        assert_eq!((region(kept), array(kept).length, array(kept).capacity), (Region::Heap, 2, 2));
+        let slots = array(kept).elements.cast::<std::ffi::c_void>().cast::<*mut u8>();
+        assert_eq!([text(slots.read()), text(slots.add(1).read())], [&b"first"[..], b"second"]);
     }
 }
 

@@ -6,7 +6,7 @@
 //!
 //! let regex = Regex::new(br"(\d+)-(x)?", b"").unwrap();
 //! assert_eq!(regex.matches(b"a 12-", 0, 1, true).unwrap(), [vec![Some(2..5), Some(2..4), None]]);
-//! assert_eq!(regex.replace(b"12-x 3-", b"<$1>", usize::MAX).unwrap(), b"<12> <3>");
+//! assert_eq!(regex.replace(b"12-x 3-", b"<$1>", 0, usize::MAX).unwrap(), b"<12> <3>");
 //! ```
 
 use std::borrow::Cow;
@@ -143,14 +143,14 @@ impl Regex {
         Ok(all)
     }
 
-    /// `text` with `replacement` in place of its first `most` matches. `$1`, `$<name>`, `$&` and the rest are those of
+    /// `text` with `replacement` in place of its first `most` matches from the unit `from` on. `$1`, `$<name>`, `$&` and the rest are those of
     /// `String.prototype.replace`.
     ///
     /// # Errors
     ///
     /// [`Failure`].
-    pub fn replace(&self, text: &[u8], replacement: &[u8], most: usize) -> Result<Vec<u8>, Failure> {
-        let found = self.matches(text, 0, most, replacement.contains(&b'$'))?;
+    pub fn replace(&self, text: &[u8], replacement: &[u8], from: usize, most: usize) -> Result<Vec<u8>, Failure> {
+        let found = self.matches(text, from, most, replacement.contains(&b'$'))?;
         self.engine().replace_found(&Text::new(text), &found, replacement)
     }
 

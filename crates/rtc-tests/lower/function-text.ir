@@ -193,33 +193,33 @@ global 9 @"rt:lang/collections.ts#SetValues.@ready": i1
 global 10 @"rt:lang/collections.ts#Map.@ready": i1
 global 11 @"rt:lang/collections.ts#Set.@ready": i1
 
-fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":3:1) {
+fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
 block0:
-    v0 = iconst.i1 1 span(12:1)
+    v0 = iconst.i1 1 span(13:1)
     store_global 0, v0
-    v1 = iconst.i1 1 span(176:1)
+    v1 = iconst.i1 1 span(184:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(186:1)
+    v2 = iconst.i1 1 span(194:1)
     store_global 2, v2
-    v3 = iconst.i1 1 span(208:1)
+    v3 = iconst.i1 1 span(216:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(218:1)
+    v4 = iconst.i1 1 span(226:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(224:1)
+    v5 = iconst.i1 1 span(232:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(230:1)
+    v6 = iconst.i1 1 span(238:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(236:1)
+    v7 = iconst.i1 1 span(244:1)
     store_global 7, v7
-    v8 = iconst.i1 1 span(246:1)
+    v8 = iconst.i1 1 span(254:1)
     store_global 8, v8
-    v9 = iconst.i1 1 span(253:1)
+    v9 = iconst.i1 1 span(261:1)
     store_global 9, v9
-    v10 = iconst.i1 1 span(259:8)
+    v10 = iconst.i1 1 span(267:8)
     store_global 10, v10
-    v11 = iconst.i1 1 span(381:8)
+    v11 = iconst.i1 1 span(402:8)
     store_global 11, v11
-    return span(3:1)
+    return span(4:1)
 }
 module "rt:lang/intl.ts"
 file "rt:lang/intl.ts"
@@ -261,27 +261,27 @@ file "rt:lang/globals.ts"
 union 0 = closure<() -> void> | str
 declare @"rt:lang/symbol.ts#toString"(symbol) -> str
 
-fn @"rt:lang/globals.ts#String<string | VoidFunction>"(v0: union<0>) -> str span("rt:lang/globals.ts":60:8) {
+fn @"rt:lang/globals.ts#String<string | (() => void)>"(v0: union<0>) -> str span("rt:lang/globals.ts":68:8) {
     local value v0
 block0:
-    v1 = iconst.i1 0 span(61:10)
+    v1 = iconst.i1 0 span(69:10)
     branch v1, block1, block2
 block1:
-    unreachable span(61:49)
+    unreachable span(69:49)
 block2:
-    v2 = union_tag v0 span(61:58)
+    v2 = union_tag v0 span(69:58)
     switch v2, block5 [0: block4]
 block3(v3: str):
-    return v3 span(61:3)
+    return v3 span(69:3)
 block4:
-    v4 = union_payload v0, 0 span(61:58)
+    v4 = union_payload v0, 0 span(69:58)
     v5 = strconst "function () { [native code] }"
     jump block6(v5)
 block5:
     v6 = union_payload v0, 1
     jump block6(v6)
 block6(v7: str):
-    jump block3(v7) span(61:10)
+    jump block3(v7) span(69:10)
 }
 
 fn @"rt:lang/globals.ts#@init"() -> void span("rt:lang/globals.ts":3:1) {
@@ -306,31 +306,31 @@ global 12 @"rt:lang/iterator.ts#Listed.@ready": i1
 
 fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
 block0:
-    v0 = iconst.i1 1 span(15:8)
+    v0 = iconst.i1 1 span(16:8)
     store_global 0, v0
-    v1 = iconst.i1 1 span(180:1)
+    v1 = iconst.i1 1 span(181:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(246:1)
+    v2 = iconst.i1 1 span(247:1)
     store_global 2, v2
-    v3 = iconst.i1 1 span(264:1)
+    v3 = iconst.i1 1 span(265:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(283:1)
+    v4 = iconst.i1 1 span(284:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(343:1)
+    v5 = iconst.i1 1 span(344:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(359:1)
+    v6 = iconst.i1 1 span(360:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(376:1)
+    v7 = iconst.i1 1 span(377:1)
     store_global 7, v7
-    v8 = iconst.i1 1 span(402:8)
+    v8 = iconst.i1 1 span(403:8)
     store_global 8, v8
-    v9 = iconst.i1 1 span(408:8)
+    v9 = iconst.i1 1 span(409:8)
     store_global 9, v9
-    v10 = iconst.i1 1 span(414:8)
+    v10 = iconst.i1 1 span(415:8)
     store_global 10, v10
-    v11 = iconst.i1 1 span(429:1)
+    v11 = iconst.i1 1 span(430:1)
     store_global 11, v11
-    v12 = iconst.i1 1 span(446:1)
+    v12 = iconst.i1 1 span(447:1)
     store_global 12, v12
     return span(3:1)
 }
@@ -405,7 +405,7 @@ union 3 = closure<() -> void> | str
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<2>) -> str
-declare @"rt:lang/globals.ts#String<string | VoidFunction>"(union<3>) -> str
+declare @"rt:lang/globals.ts#String<string | (() => void)>"(union<3>) -> str
 runtime rt_bigint_to_string(bigint, i32, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_value_is_array(ptr) -> i8 nothrow
@@ -621,7 +621,7 @@ block3(v9: union<3>):
     v16 = make_union 0, 1, v15
     v17 = call @main.ts#shown(v16)
     array_push v11, v17 span(11:10)
-    v18 = call @"rt:lang/globals.ts#String<string | VoidFunction>"(v9) span(11:37)
+    v18 = call @"rt:lang/globals.ts#String<string | (() => void)>"(v9) span(11:37)
     array_push v11, v18 span(11:10)
     v19 = strconst "a" span(11:59)
     v20 = make_union 0, 5, v19 span(11:53)

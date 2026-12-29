@@ -12,8 +12,9 @@ use crate::model::{ClassId, FunctionId, FunctionKind, MethodInfo, Model, Node};
 use crate::uses::{MemberUse, MemberUseKind, NameUse, Uses};
 
 /// The members that native code, a statement or an operator calls without naming them: the conversions to a string
-/// and JSON, the iteration and promise protocols, and those of the sources and sinks of streams and of listeners.
-pub(crate) const IMPLICIT_MEMBERS: [&str; 17] = [
+/// and JSON, the iteration and promise protocols, the cursors of the collections of `std` (009
+/// `contracts/cursors.md`), and those of the sources and sinks of streams and of listeners.
+pub(crate) const IMPLICIT_MEMBERS: [&str; 20] = [
     "toString",
     LOCAL_TEXT,
     "valueOf",
@@ -21,6 +22,9 @@ pub(crate) const IMPLICIT_MEMBERS: [&str; 17] = [
     "next",
     "return",
     "throw",
+    "first$",
+    "after$",
+    "value$",
     "then",
     "start",
     "pull",
@@ -139,6 +143,12 @@ impl Walk<'_, '_> {
         if let Some(functions) = &self.model.program.thenables {
             self.symbol(functions.adopted);
             self.symbol(functions.forwarded);
+        }
+        // The code of a generator calls them.
+        if let Some(functions) = &self.model.program.generators {
+            for symbol in [functions.made, functions.made_async, functions.yielded, functions.ended] {
+                self.symbol(symbol);
+            }
         }
         for name in IMPLICIT_MEMBERS.into_iter().filter(|name| *name != LOCAL_TEXT) {
             self.members.insert((name.to_owned(), None, false));

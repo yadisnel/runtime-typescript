@@ -41,6 +41,26 @@ pub fn targets(root: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// The crate that loads machine code of a back end and calls it.
+const MACHINE_CODE: &str = "rtc-codegen-harness";
+
+/// The targets that Miri can run: those that load no machine code, which Miri does not interpret.
+///
+/// # Errors
+///
+/// When a target cannot be read.
+pub fn miri_targets(root: &Path) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    for name in targets(root)? {
+        let target = root.join("fuzz/targets").join(format!("{name}.rs"));
+        let source = ctx(std::fs::read_to_string(&target), target.display())?;
+        if !crates_of(&source).iter().any(|name| name == MACHINE_CODE) {
+            out.push(name);
+        }
+    }
+    Ok(out)
+}
+
 fn crates_of(source: &str) -> Vec<String> {
     let header = source.lines().find_map(|l| l.strip_prefix("//! crates:")).unwrap_or_default();
     header.split(',').map(str::trim).filter(|c| !c.is_empty()).map(str::to_owned).collect()

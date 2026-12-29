@@ -82,6 +82,7 @@ impl FunctionCx<'_, '_> {
             Expr::Fn(function) => self.function_expr(expr, function),
             Expr::TsSatisfies(inner) => self.expr(&inner.expr),
             Expr::TsConstAssertion(inner) => self.expr(&inner.expr),
+            Expr::Yield(yielded) => self.yield_expr(expr, yielded),
             Expr::Await(wait) => self.awaited(expr, &wait.arg),
             Expr::TsAs(cast) => self.cast_expr(expr, &cast.expr),
             Expr::TsTypeAssertion(cast) => self.cast_expr(expr, &cast.expr),
@@ -155,9 +156,10 @@ impl FunctionCx<'_, '_> {
         if self.cx.program().type_of(self.cx.file, expr).is_none_or(|ty| ty == well_known::ERROR) {
             return Ok(value);
         }
+        let checked = self.checked(expr)?;
         // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`. The
         // types may be wrong there: a text is an `Iterable<T>`, and `typeof` leaves nothing of one.
-        if self.checked(expr)? == well_known::NEVER {
+        if checked == well_known::NEVER {
             let ty = self.ty(value);
             self.is_no("never");
             let value = self.never(ty);
@@ -165,6 +167,9 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         let ty = self.type_at(expr)?;
+        if self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr) {
+            self.read_told(expr, value, &ty)?;
+        }
         self.convert(value, &ty, expr.span())
     }
 

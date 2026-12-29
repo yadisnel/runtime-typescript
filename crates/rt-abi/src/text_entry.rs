@@ -1,4 +1,5 @@
-//! The functions of `rt:text` (025) that need the tables of Unicode or of HTML, which `rt-std-text` computes.
+//! The functions of `rt:text` (025) that need the tables of Unicode or of HTML, which `rt-std-text` computes, and the
+//! formats of `rt:validate` (048).
 //!
 //! # Safety
 //!
@@ -91,10 +92,35 @@ pub extern "C" fn rt_text_class(point: i64) -> i64 {
     u32::try_from(point).map_or(0, |point| unicode::class(point) as i64)
 }
 
-pub(crate) fn text_entry_points() -> [EntryPoint; 7] {
+/// How many graphemes `s` has.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_text_graphemes(s: *mut u8) -> i64 {
+    // SAFETY: the contract of the function.
+    i64::try_from(unicode::graphemes(unsafe { bytes(object(s)) })).unwrap_or(i64::MAX)
+}
+
+/// 1 when `s` is of the format `name` of `rt:validate`, and 0 when it is not.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_text_has_format(s: *mut u8, name: *mut u8) -> u8 {
+    // SAFETY: the contract of the function.
+    let (text, name) = unsafe { (bytes(object(s)), bytes(object(name))) };
+    u8::from(rt_std_validate::is_format(text, name))
+}
+
+pub(crate) fn text_entry_points() -> [EntryPoint; 9] {
     named![
         rt_text_class,
         rt_text_fold,
+        rt_text_graphemes,
+        rt_text_has_format,
         rt_text_is_word,
         rt_text_segments,
         rt_text_title,

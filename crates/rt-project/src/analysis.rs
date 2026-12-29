@@ -20,7 +20,7 @@ use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{rtx, text_format, text_template, tsconfig};
+use crate::{comptime_calls, rtx, text_format, text_template, tsconfig, validated_types};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -114,7 +114,7 @@ pub(crate) fn built(
     let habits = of_project(&graph);
     let (mut checked, typed) = check(&mut graph, &sources);
     found.extend(of_types(&checked, &typed));
-    found.extend(of_templates(&mut checked, &typed));
+    found.extend(of_calls(&mut checked, &typed));
     found = with_habits(found, &habits);
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
@@ -219,14 +219,16 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     found.map(|d| place(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
 }
 
-/// The templates of `format` and of `Template` that their calls do not fit.
-fn of_templates(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
+/// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, and the
+/// types without a validator.
+fn of_calls(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let diagnostic = |misfit: Misfit| {
         let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
         misfit.code.diagnostic(misfit.message).at(at, "")
     };
     let of_format = text_format::misfits(checked);
-    of_format.into_iter().chain(text_template::misfits(checked)).map(diagnostic).collect()
+    let found = [text_template::misfits(checked), comptime_calls::misfits(checked), validated_types::misfits(checked)];
+    of_format.into_iter().chain(found.into_iter().flatten()).map(diagnostic).collect()
 }
 
 /// The habits of each source module of the project, with the module they are in.

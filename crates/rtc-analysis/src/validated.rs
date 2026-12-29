@@ -1,0 +1,338 @@
+//! What a type asks of a value that the program knows nothing of (048 FR-002): its kind, the refinements of its brands
+//! and, level by level, the types inside. The validators of `rt:validate` and the calls of a type guard are made from
+//! it, and the objects they make have a shape for each object type found here.
+
+use std::collections::BTreeSet;
+
+use rtc_swc::ast::Expr;
+use rtc_swc::common::Span;
+use rtc_types::intern::{
+    CONSTRUCT_KEY, Interner, NUMBER_INDEX_KEY, Predicate, PredicateTarget, Property, STRING_INDEX_KEY, Type, TypeId,
+    well_known,
+};
+use rtc_types::ir::Program;
+use rtc_types::numeric::Native;
+
+use crate::called::chosen;
+use crate::model::Model;
+use crate::subst::{Env, open};
+
+/// The natives of `std/validate/native.ts` that take a type argument to validate.
+pub const NATIVES: [&str; 4] = ["isValid", "issuesOf", "madeOf", "schemaText"];
+
+/// What a value has to be.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kind {
+    /// Anything.
+    Unknown,
+    /// `null`.
+    Null,
+    /// `undefined`.
+    Undefined,
+    /// `true` or `false`.
+    Boolean,
+    /// Any number.
+    Number,
+    /// A number that a native type holds.
+    Native(Native),
+    /// Any string.
+    Text,
+    /// This string.
+    TextLiteral(String),
+    /// A number, by its bits.
+    NumberLiteral(u64),
+    /// This boolean.
+    BooleanLiteral(bool),
+    /// An array of values of a type.
+    List(TypeId),
+    /// An array with a value of each type.
+    Tuple(Vec<TypeId>),
+    /// An object with these properties.
+    Object(Vec<Property>),
+    /// A value of one of the types.
+    Union(Vec<TypeId>),
+}
+
+impl Kind {
+    /// Whether the type has one value.
+    #[must_use]
+    pub fn is_literal(&self) -> bool {
+        matches!(self, Self::TextLiteral(_) | Self::NumberLiteral(_) | Self::BooleanLiteral(_))
+    }
+
+    /// Whether the value is an object or an array.
+    #[must_use]
+    pub fn is_nested(&self) -> bool {
+        matches!(self, Self::List(_) | Self::Tuple(_) | Self::Object(_))
+    }
+}
+
+/// What the brands of `rt:validate` ask besides.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Refinements {
+    /// The least number.
+    pub min: Option<f64>,
+    /// The greatest number.
+    pub max: Option<f64>,
+    /// The least graphemes or elements.
+    pub min_length: Option<f64>,
+    /// The most graphemes or elements.
+    pub max_length: Option<f64>,
+    /// The regular expressions that match somewhere in the string.
+    pub patterns: Vec<String>,
+    /// The formats of the string, by the name of their brand.
+    pub formats: Vec<String>,
+    /// Whether the string loses the white space at its ends.
+    pub trim: bool,
+    /// Whether the number has no decimals.
+    pub integer: bool,
+    /// The names of the refinements of the program.
+    pub custom: Vec<String>,
+}
+
+/// What a type asks of a value.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asked {
+    /// The type, opened.
+    pub ty: TypeId,
+    /// The kind of value it is.
+    pub kind: Kind,
+    /// What its brands ask.
+    pub refinements: Refinements,
+}
+
+/// What `ty` asks of a value.
+///
+/// # Errors
+///
+/// The type that no value can be validated against.
+pub fn asked(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Asked, TypeId> {
+    let ty = open(types, ty);
+    let mut refinements = Refinements::default();
+    let mut kinds = Vec::new();
+    for part in types.conjuncts(ty) {
+        let part = open(types, part);
+        let kind = kind_of(program, types, part, &mut refinements)?;
+        // What is left of a type of brands alone asks nothing.
+        if !matches!(&kind, Kind::Object(properties) if properties.is_empty()) {
+            kinds.push(kind);
+        }
+    }
+    match kinds.as_slice() {
+        [kind] => Ok(Asked { ty, kind: kind.clone(), refinements }),
+        _ => Err(ty),
+    }
+}
+
+/// The kind of a type that is no intersection; the brands of an object type go to `refinements`.
+fn kind_of(program: &Program, types: &mut Interner, ty: TypeId, refinements: &mut Refinements) -> Result<Kind, TypeId> {
+    Ok(match types.get(ty).clone() {
+        Type::Unknown => Kind::Unknown,
+        Type::Null => Kind::Null,
+        Type::Undefined | Type::Void => Kind::Undefined,
+        Type::Boolean => Kind::Boolean,
+        Type::Number => Kind::Number,
+        Type::Native(native) => Kind::Native(native),
+        Type::String => Kind::Text,
+        Type::StringLiteral(text) => Kind::TextLiteral(text),
+        Type::NumberLiteral(bits) => Kind::NumberLiteral(bits),
+        Type::BooleanLiteral(value) => Kind::BooleanLiteral(value),
+        Type::EnumMember { value, .. } => match types.get(value).clone() {
+            Type::StringLiteral(text) => Kind::TextLiteral(text),
+            Type::NumberLiteral(bits) => Kind::NumberLiteral(bits),
+            _ => return Err(ty),
+        },
+        Type::Array { element, .. } => Kind::List(element),
+        Type::Tuple { elements, shape, .. } if shape.is_fixed() => Kind::Tuple(elements),
+        Type::Union(members) => Kind::Union(types.in_display_order(&members)),
+        Type::Object { properties, calls } if calls.is_empty() && !properties.is_empty() => {
+            if program.class_of_instance(ty).is_some() {
+                return Err(ty);
+            }
+            let (brands, own): (Vec<Property>, Vec<Property>) = types
+                .declared_properties(ty)
+                .into_iter()
+                .partition(|property| property.optional && is_brand(&property.name));
+            for brand in brands {
+                refinements.add(types, &brand).ok_or(ty)?;
+            }
+            if own.iter().any(|property| is_no_key(program, &property.name)) {
+                return Err(ty);
+            }
+            Kind::Object(own)
+        }
+        _ => return Err(ty),
+    })
+}
+
+/// Whether `name` is the property of a brand of `rt:validate`.
+fn is_brand(name: &str) -> bool {
+    matches!(
+        name,
+        "__min"
+            | "__max"
+            | "__minLength"
+            | "__maxLength"
+            | "__pattern"
+            | "__format"
+            | "__trim"
+            | "__integer"
+            | "__custom"
+    )
+}
+
+/// Whether the property `name` is no key that a value of `JSON.parse` may have.
+fn is_no_key(program: &Program, name: &str) -> bool {
+    matches!(name, NUMBER_INDEX_KEY | STRING_INDEX_KEY | CONSTRUCT_KEY)
+        || name.starts_with(['\u{1}', '#'])
+        || program.is_symbol_key(name)
+}
+
+impl Refinements {
+    /// Notes what `brand` asks; none when its type is no literal, nor several.
+    fn add(&mut self, types: &Interner, brand: &Property) -> Option<()> {
+        let values = types.members(brand.ty);
+        let number = || match values.iter().map(|value| types.get(*value)).collect::<Vec<_>>().as_slice() {
+            [Type::NumberLiteral(bits)] => Some(f64::from_bits(*bits)),
+            _ => None,
+        };
+        let texts = || {
+            let text = |value: &TypeId| match types.get(*value) {
+                Type::StringLiteral(text) => Some(text.clone()),
+                _ => None,
+            };
+            values.iter().map(text).collect::<Option<Vec<String>>>()
+        };
+        match brand.name.as_str() {
+            "__min" => self.min = Some(number()?),
+            "__max" => self.max = Some(number()?),
+            "__minLength" => self.min_length = Some(number()?),
+            "__maxLength" => self.max_length = Some(number()?),
+            "__pattern" => self.patterns.extend(texts()?),
+            "__format" => self.formats.extend(texts()?),
+            "__custom" => self.custom.extend(texts()?),
+            "__trim" => self.trim = true,
+            _ => self.integer = true,
+        }
+        Some(())
+    }
+
+    /// Whether they ask nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Everything that `ty` asks: itself first and then each type inside, once.
+///
+/// # Errors
+///
+/// The type that no value can be validated against.
+pub fn reached(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Vec<Asked>, TypeId> {
+    let mut found = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut pending = vec![ty];
+    while let Some(next) = pending.pop() {
+        let next = open(types, next);
+        if !seen.insert(next) {
+            continue;
+        }
+        let asked = asked(program, types, next)?;
+        match &asked.kind {
+            Kind::List(element) => pending.push(*element),
+            Kind::Tuple(inside) | Kind::Union(inside) => pending.extend(inside.iter().rev()),
+            Kind::Object(properties) => pending.extend(properties.iter().rev().map(|property| property.ty)),
+            _ => {}
+        }
+        found.push(asked);
+    }
+    Ok(found)
+}
+
+/// The argument of a call that a type guard tells something of, and the type it tells: `value is T` or
+/// `asserts value is T`. None for a guard whose type leaves its parts as `unknown`, which any code reads as they are.
+#[must_use]
+pub fn guarded(
+    model: &Model<'_>,
+    types: &mut Interner,
+    (file, callee, span): (usize, &Expr, Span),
+    env: &Env,
+) -> Option<(usize, TypeId)> {
+    let (at, _) = guarded_argument(model, file, callee)?;
+    let told = chosen(model, types, (file, callee, span), env)?.predicate?.ty?;
+    let told = open(types, told);
+    (!is_loose(types, told)).then_some((at, told))
+}
+
+/// The same without the type arguments of the code: the argument and the type as they are written.
+#[must_use]
+pub fn guarded_argument(model: &Model<'_>, file: usize, callee: &Expr) -> Option<(usize, TypeId)> {
+    let types = &model.program.types;
+    let (predicate, _) = guard_of(types, model.program.type_of(file, callee)?)?;
+    let PredicateTarget::Param(at) = predicate.target else { return None };
+    let told = predicate.ty?;
+    (!is_loose(types, told)).then_some((at, told))
+}
+
+/// What a call of a function of type `ty` tells, when it is a type guard, and the type of the argument it asks about.
+#[must_use]
+pub fn guard_of(types: &Interner, ty: TypeId) -> Option<(Predicate, Option<TypeId>)> {
+    types.members(ty).into_iter().find_map(|member| {
+        let body = match types.get(member) {
+            Type::Instance { generic, .. } => types.generic_body(*generic),
+            _ => member,
+        };
+        let Type::Object { calls, .. } = types.get(body) else { return None };
+        calls.iter().find_map(|call| {
+            let predicate = call.predicate?;
+            let PredicateTarget::Param(at) = predicate.target else { return Some((predicate, None)) };
+            Some((predicate, call.params.get(at).map(|param| param.ty)))
+        })
+    })
+}
+
+/// Whether a value of type `from` that a type guard accepts as a `told` may have to be made one: nothing says how an
+/// `unknown` holds its data.
+#[must_use]
+pub fn is_made_from(types: &Interner, from: TypeId, told: TypeId) -> bool {
+    types.members(from).contains(&well_known::UNKNOWN) && !is_loose(types, told)
+}
+
+/// Whether `ty` says nothing of the values inside: `unknown`, `object`, `unknown[]`, `{ name: unknown }`.
+fn is_loose(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).into_iter().all(|member| match types.get(member) {
+        Type::Unknown | Type::NonPrimitive => true,
+        Type::Array { element, .. } => *element == well_known::UNKNOWN,
+        Type::Object { properties, calls } => {
+            calls.is_empty() && properties.iter().all(|property| property.ty == well_known::UNKNOWN)
+        }
+        _ => false,
+    })
+}
+
+/// Whether the values of `ty`, no union, are no objects.
+#[must_use]
+pub fn is_primitive(types: &Interner, ty: TypeId) -> bool {
+    match types.get(ty) {
+        Type::EnumMember { .. } => true,
+        Type::Intersection(parts) => parts.iter().any(|part| is_primitive(types, *part)),
+        ty => {
+            ty.is_text()
+                || matches!(
+                    ty,
+                    Type::Null
+                        | Type::Undefined
+                        | Type::Void
+                        | Type::Never
+                        | Type::Boolean
+                        | Type::BooleanLiteral(_)
+                        | Type::Number
+                        | Type::NumberLiteral(_)
+                        | Type::Native(_)
+                        | Type::BigInt
+                        | Type::Symbol
+                )
+        }
+    }
+}

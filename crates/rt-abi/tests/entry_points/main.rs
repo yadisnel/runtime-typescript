@@ -17,8 +17,10 @@ mod numbers;
 mod regexes;
 mod requests;
 mod settled;
+mod shared_bytes;
 mod strings;
 mod symbol_values;
+mod timers;
 mod turns;
 #[cfg(not(miri))]
 mod urls;

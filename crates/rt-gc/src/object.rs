@@ -43,6 +43,9 @@ pub mod kind {
     pub const SYMBOL: u32 = 12;
     /// A weak cell, [`WeakCell`](crate::weak::WeakCell).
     pub const WEAK_CELL: u32 = 13;
+    /// An array of strings, or of pairs of places, with a pointer behind to the object that has its other properties: what
+    /// `RegExp.prototype.exec` gives (019 FR-011).
+    pub const MATCH: u32 = 14;
     /// `Error`; its built-in subclasses follow in the order of `rt_abi::error::ErrorClass`.
     pub const ERROR: u32 = 16;
     /// The first id of a program's types.

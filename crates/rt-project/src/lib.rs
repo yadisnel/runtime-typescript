@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+mod comptime_calls;
 pub mod declarations;
 pub mod disk;
 pub mod fix;
@@ -23,3 +24,4 @@ mod text_template;
 pub mod trace;
 pub mod tsconfig;
 pub mod types;
+mod validated_types;

@@ -123,6 +123,11 @@ fn declarations(module: &Module) -> Vec<VerifyError> {
         let types = item.slots.iter().flat_map(|s| parts(&s.signature)).collect();
         check(format!("vtable {id}"), types, &mut |errors| vtable(module, id, item, errors));
     }
+    for (id, constant) in module.constants.iter().enumerate() {
+        check(format!("constant {id}"), constant.objects.iter().map(|object| &object.ty).collect(), &mut |errors| {
+            constant.check(module).into_iter().for_each(|error| errors.add(error));
+        });
+    }
     for (id, global) in module.globals.iter().enumerate() {
         check(format!("global {id}"), vec![&global.ty], &mut |_| {});
     }
@@ -165,7 +170,7 @@ fn vtable(module: &Module, id: usize, vtable: &Vtable, errors: &mut Errors) {
         errors.require(!slot.signature.params.is_empty(), || format!("the slot {} has no receiver", slot.name));
         let Some(function) = &slot.function else { continue };
         let found = module.signature_of(function);
-        errors.require(found.as_ref() == Some(&slot.signature), || {
+        errors.require(found.as_ref().is_some_and(|found| found.is_held_as(&slot.signature)), || {
             let found = found.map_or_else(|| "not declared".to_owned(), |s| s.to_string());
             format!("the slot {} takes {}, but @{function} is {found}", slot.name, slot.signature)
         });
@@ -187,8 +192,14 @@ fn function(module: &Module, function: &Function) -> Vec<VerifyError> {
     let mut errors = Errors::at(format!("@{}", function.name));
     let signature = function.signature();
     parts(&signature).into_iter().flat_map(|ty| missing_types(module, ty)).for_each(|e| errors.add(e));
-    let async_ret = function.suspends.is_none() || matches!(function.ret, Type::Promise(_));
-    errors.require(async_ret, || format!("an `async` function returns {}, not a promise", function.ret));
+    if let Some(suspends) = function.suspends {
+        let ret = &function.ret;
+        let (kind, gives, fits) = match suspends.promise {
+            Some(_) => ("an `async` function", "a promise", matches!(ret, Type::Promise(_))),
+            None => ("a generator", "a function", matches!(ret, Type::Closure(_))),
+        };
+        errors.require(fits, || format!("{kind} returns {ret}, not {gives}"));
+    }
     for (known, call) in (0..).zip(&function.inlined) {
         for span in [call.span, call.at] {
             errors.require((span.file as usize) < module.files.len(), || {

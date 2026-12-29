@@ -20,9 +20,9 @@ import {
   integer,
   isArrayValue,
   localTextOf,
-  retyped,
   stringJoin,
   textOf,
+  told,
   valuesOf,
 } from "./native.ts";
 
@@ -165,7 +165,7 @@ export function filter<T, S = T>(
   for (let index = 0; index < length && index < self.length; index += 1) {
     const value = elementAt(self, index);
     if (predicate(value, index, self)) {
-      kept.push(retyped<T, S>(value));
+      kept.push(told<T, S>(value));
     }
   }
   return kept;
@@ -179,7 +179,7 @@ export function find<T, S = T>(
   for (let index = 0; index < length && index < self.length; index += 1) {
     const value = elementAt(self, index);
     if (predicate(value, index, self)) {
-      return retyped<T, S>(value);
+      return told<T, S>(value);
     }
   }
   return undefined;
@@ -206,7 +206,7 @@ export function findLast<T, S = T>(
     if (index < self.length) {
       const value = elementAt(self, index);
       if (predicate(value, index, self)) {
-        return retyped<T, S>(value);
+        return told<T, S>(value);
       }
     }
   }

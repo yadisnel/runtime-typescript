@@ -40,6 +40,8 @@ pub mod steer;
 #[cfg(target_os = "linux")]
 mod submit;
 #[cfg(target_os = "linux")]
+mod timers;
+#[cfg(target_os = "linux")]
 mod turns;
 
 #[cfg(target_os = "linux")]

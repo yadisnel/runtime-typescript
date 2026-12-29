@@ -1,5 +1,6 @@
 //! The modules and the functions of the IR (009 FR-001, `contracts/ir-types.md`).
 
+use crate::constant::Constant;
 use crate::inst::{BlockId, Inst, Op, Region, Value};
 use crate::types::{Signature, Type};
 
@@ -58,6 +59,8 @@ pub struct Module {
     pub unions: Vec<Vec<Type>>,
     /// The vtables.
     pub vtables: Vec<Vtable>,
+    /// The objects made before the program runs, by the index `load_constant` names.
+    pub constants: Vec<Constant>,
     /// The module bindings it reads or writes.
     pub globals: Vec<Global>,
     /// The functions of other modules it names.
@@ -188,12 +191,13 @@ pub struct InlinedCall {
     pub at: Span,
 }
 
-/// Where an `async` function puts what lives longer than its call.
+/// Where a function that stops and goes on later puts what lives longer than its call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Suspends {
-    /// The region of its promise, which lives as long as what holds it.
-    pub promise: Region,
-    /// The region of its state, which lives as long as its task.
+    /// The region of the promise of an `async` function, which lives as long as what holds it. The body of a generator
+    /// has none: it gives a function that runs it up to its next `yield`.
+    pub promise: Option<Region>,
+    /// The region of its state, which lives as long as its task or as that function.
     pub state: Region,
 }
 
@@ -223,7 +227,7 @@ impl Function {
     /// Its signature.
     #[must_use]
     pub fn signature(&self) -> Signature {
-        Signature { params: self.params.iter().map(|p| p.ty.clone()).collect(), ret: self.ret.clone() }
+        Signature::new(self.params.iter().map(|p| p.ty.clone()).collect(), self.ret.clone())
     }
 
     /// Its blocks with their numbers.
@@ -265,7 +269,8 @@ impl Module {
             Type::Array(element) => format!("array<{}>", self.identity(element)),
             Type::Promise(value) => format!("promise<{}>", self.identity(value)),
             Type::Closure(signature) => {
-                format!("closure<({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
+                let rest = if signature.rest { "rest" } else { "" };
+                format!("closure<{rest}({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
             }
             ty => ty.to_string(),
         }
@@ -309,6 +314,8 @@ impl Module {
             | Op::ArrayPush { .. }
             | Op::PromiseNew { .. }
             | Op::PromiseWait { .. }
+            | Op::Begin { .. }
+            | Op::Yield { .. }
             | Op::Suspend { .. } => true,
             _ => false,
         }

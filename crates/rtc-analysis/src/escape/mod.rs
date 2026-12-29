@@ -5,6 +5,7 @@
 
 pub mod build;
 pub mod facts;
+mod generators;
 pub mod graph;
 mod lower;
 mod lower_calls;
@@ -88,6 +89,9 @@ pub struct Escape {
     /// The functions that capture nothing but others of them and local classes, which live as long as the core. If the
     /// value of one has an environment, it goes in the heap, and so does the cell of a variable that is one of them.
     pub constant: BTreeSet<Node>,
+    /// The functions whose rest parameter lives as long as the core. What calls one through a type with its rest
+    /// parameter elsewhere makes the array without knowing which function it is for, so the function takes it to the heap.
+    pub kept_rests: BTreeSet<Node>,
     /// Where each function runs.
     pub functions: BTreeMap<FunctionId, Runs>,
 }
@@ -388,6 +392,10 @@ fn decide(
                 (_, true, true) => Region::Both,
             };
             escape.captured.insert(*symbol, region);
+        }
+        let rest = lower_calls::rest_position(model, *id).and_then(|at| built[*id].labels.get(&Label::Param(at)));
+        if rest.is_some_and(|rest| levels[graph.find(*rest)].0 == Level::Core) {
+            escape.kept_rests.insert(model.functions[*id].node);
         }
         let versions = match (depends, model.functions[*id].size < MAX_SIZE_COMPILED_TWICE) {
             (false, _) => Versions::One,

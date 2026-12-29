@@ -56,3 +56,15 @@ fn targets_that_do_not_build_or_have_no_corpus_and_the_miri_replay() {
     assert_eq!(xtask::fuzz::replay_miri(&root, "plain"), Ok(()));
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn miri_replays_the_targets_that_load_no_machine_code() {
+    let root = temp("miri-targets");
+    write(&root, "fuzz/targets/compiled.rs", "//! crates: rt-abi, rtc-codegen-harness\n");
+    write(&root, "fuzz/targets/plain.rs", "//! crates: rt-abi\n");
+    assert_eq!(xtask::fuzz::miri_targets(&root), Ok(vec!["plain".to_owned()]));
+    fs::write(root.join("fuzz/targets/binary.rs"), [0xFF]).expect("write");
+    let error = xtask::fuzz::miri_targets(&root).expect_err("a target is a text");
+    assert!(error.contains("binary.rs"), "{error}");
+    let _ = fs::remove_dir_all(root);
+}

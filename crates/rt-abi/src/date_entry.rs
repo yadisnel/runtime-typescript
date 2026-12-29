@@ -14,6 +14,7 @@ use crate::alloc::region;
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::string_error;
 use crate::string_object::{self, bytes};
+use crate::timers::timer_entry_points;
 use crate::unwind::throwing;
 
 /// The variable of the environment that names the time zone (JD-012).
@@ -75,7 +76,8 @@ throwing! {
     fn rt_date_zone_name(time: i64, region: u8) -> *mut u8 = zone_name;
 }
 
-/// The functions of this module.
-pub(crate) fn date_entry_points() -> [EntryPoint; 4] {
-    named![rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name]
+/// The functions of this module and of [`crate::timers`].
+pub(crate) fn time_entry_points() -> impl Iterator<Item = EntryPoint> {
+    let dates = named![rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name];
+    dates.into_iter().chain(timer_entry_points())
 }

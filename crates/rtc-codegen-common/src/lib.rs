@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod backend;
+pub mod constants;
 pub mod data;
 pub mod dwarf;
 pub mod encode;

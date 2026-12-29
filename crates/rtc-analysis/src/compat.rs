@@ -28,11 +28,20 @@ const MAX_STEPS: usize = 64;
 pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     let Some(parts) = parts(types, ty) else { return Admits::Anything };
     let objects = parts.into_iter().filter_map(|part| match types.get(part) {
+        Type::Object { properties, .. } if types.is_last_step(part) => {
+            Some(properties.iter().map(may_be_none).collect())
+        }
         Type::Object { properties, .. } => Some(properties.clone()),
         Type::NonPrimitive => Some(Vec::new()),
         _ => None,
     });
     Admits::Objects(objects.collect())
+}
+
+/// The property `property` of the last step of an iterator: a generator that never returns has one when it is closed.
+fn may_be_none(property: &Property) -> Property {
+    let ty = if property.ty == well_known::NEVER { well_known::UNDEFINED } else { property.ty };
+    Property { ty, ..property.clone() }
 }
 
 /// Whether a value of type `ty` may be one of the library or of the language core: an array, a string, a number, or
@@ -102,10 +111,12 @@ fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
 
 impl Admits {
     /// Whether an object whose properties only the running program knows may be of the type: it gets there from an
-    /// `unknown` that the program narrowed, so that every property the type asks for is `unknown`.
+    /// `unknown` that the program narrowed, so that every property the type asks for is `unknown`, or it is the one with
+    /// the groups of a match, whose type has an index signature.
     #[must_use]
     pub fn dynamic(&self) -> bool {
-        let is_known = |p: &Property| !p.optional && (p.ty != well_known::UNKNOWN || p.access != Access::Public);
+        let is_named = |p: &Property| p.name != STRING_INDEX_KEY && !p.optional;
+        let is_known = |p: &Property| is_named(p) && (p.ty != well_known::UNKNOWN || p.access != Access::Public);
         match self {
             Admits::Anything => true,
             Admits::Objects(objects) => objects.iter().any(|wanted| !wanted.iter().any(is_known)),

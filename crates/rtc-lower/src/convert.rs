@@ -136,8 +136,11 @@ impl FunctionCx<'_, '_> {
     /// `value`, of a union type, as a `target`.
     fn convert_member(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         let source = self.ty(value);
-        let (shared, others): (Vec<Type>, Vec<Type>) =
-            self.cx.members(&source).into_iter().partition(|m| self.cx.fits(m, target));
+        let (shared, others): (Vec<Type>, Vec<Type>) = self
+            .cx
+            .members(&source)
+            .into_iter()
+            .partition(|m| self.cx.fits(m, target) || self.cx.is_match_as_texts(m, target));
         // TypeScript takes a tuple for an array, and here they are two kinds of object.
         let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
@@ -149,6 +152,14 @@ impl FunctionCx<'_, '_> {
         }
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);
+            if self.cx.narrows_to_list(target) {
+                return self.per_member(value, target, |f, inner, member| {
+                    if *member == Type::Ptr {
+                        return f.known_list(inner, target, span).map(Some);
+                    }
+                    if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
+                });
+            }
         }
         if takes_array && others.iter().any(|m| self.cx.is_open_object(m)) {
             self.refuse_other_list(value, target);

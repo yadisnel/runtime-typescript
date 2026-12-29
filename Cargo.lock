@@ -16,6 +16,7 @@ dependencies = [
  "rt-std-json",
  "rt-std-lang",
  "rt-std-text",
+ "rt-std-validate",
  "rt-std-web",
  "rt-types",
  "rt-tz",
@@ -260,6 +261,7 @@ dependencies = [
  "rt-std-text",
  "rt-toml",
  "rtc-analysis",
+ "rtc-comptime",
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
@@ -305,6 +307,15 @@ dependencies = [
  "rt-gc",
  "rt-runtime",
  "rt-std-http",
+]
+
+[[package]]
+name = "rt-std-bytes"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-engine",
+ "rt-gc",
 ]
 
 [[package]]
@@ -435,6 +446,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-validate"
+version = "0.1.0"
+
+[[package]]
 name = "rt-std-web"
 version = "0.1.0"
 dependencies = [
@@ -485,6 +500,7 @@ dependencies = [
  "rt-abi",
  "rtc-diag",
  "rtc-swc",
+ "rtc-syntax",
  "rtc-types",
 ]
 
@@ -539,6 +555,16 @@ dependencies = [
  "rtc-codegen-cranelift",
  "rtc-ir",
  "rtc-lower",
+ "rtc-types",
+]
+
+[[package]]
+name = "rtc-comptime"
+version = "0.1.0"
+dependencies = [
+ "rtc-analysis",
+ "rtc-swc",
+ "rtc-syntax",
  "rtc-types",
 ]
 

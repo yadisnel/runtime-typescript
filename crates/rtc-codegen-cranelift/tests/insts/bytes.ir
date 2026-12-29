@@ -1,0 +1,144 @@
+; @flip64(1, 0) = 72057594037927936
+; @flip64(-2, 3) = -72057594037927937
+; @flip64(72623859790382856, 24) = 578437695752307201
+; @keep64(-2, 5) = -2
+; @plain64(72623859790382856, 7) = 72623859790382856
+; @flip32(1, 1) = 16777216
+; @flip32(16909060, 2) = 67305985
+; @flip16(258, 9) = 513
+; @flip16(-2, 1) = -257
+; @byte(200, 31) = -56
+; @bits64(1.5, 1) = 4609434218613702656
+; @bits64(-2, 2) = -4611686018427387904
+; @back64(4609434218613702656, 3) = 1.5
+; @keepf(0.1, 11) = 0.1
+; @single(1.5, 5) = 1069547520
+; @widened(1069547520, 6) = 1.5
+; @beside(16909060, 9) = -280366824488961
+module "bytes.ts"
+file "bytes.ts"
+
+fn @room() -> array<i8> span(bytes.ts:1:1) {
+block0:
+    v0 = iconst.i64 32
+    v1 = alloc_heap array<i8>, v0
+    v2 = iconst.i64 0
+    v3 = iconst.i8 0
+    jump block1(v2)
+block1(v4: i64):
+    v5 = icmp.slt v4, v0
+    branch v5, block2, block3
+block2:
+    array_push v1, v3
+    v6 = iconst.i64 1
+    v7 = iadd.wrapping v4, v6
+    jump block1(v7)
+block3:
+    return v1
+}
+
+fn @flip64(v0: i64, v1: i64) -> i64 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    store_bytes.be v2, v1, v0
+    v3 = load_bytes.i64 v2, v1
+    return v3
+}
+
+fn @keep64(v0: i64, v1: i64) -> i64 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    store_bytes.be v2, v1, v0
+    v3 = load_bytes.be.i64 v2, v1
+    return v3
+}
+
+fn @plain64(v0: i64, v1: i64) -> i64 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    store_bytes v2, v1, v0
+    v3 = load_bytes.i64 v2, v1
+    return v3
+}
+
+fn @flip32(v0: i32, v1: i64) -> i32 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    store_bytes v2, v1, v0
+    v3 = load_bytes.be.i32 v2, v1
+    return v3
+}
+
+fn @flip16(v0: i32, v1: i64) -> i32 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    v3 = trunc.i16 v0
+    store_bytes.be v2, v1, v3
+    v4 = load_bytes.i16 v2, v1
+    v5 = sext.i32 v4
+    return v5
+}
+
+fn @byte(v0: i32, v1: i64) -> i32 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    v3 = trunc.i8 v0
+    store_bytes.be v2, v1, v3
+    v4 = load_bytes.i8 v2, v1
+    v5 = sext.i32 v4
+    return v5
+}
+
+fn @bits64(v0: f64, v1: i64) -> i64 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    store_bytes v2, v1, v0
+    v3 = load_bytes.i64 v2, v1
+    return v3
+}
+
+fn @back64(v0: i64, v1: i64) -> f64 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    store_bytes.be v2, v1, v0
+    v3 = load_bytes.be.f64 v2, v1
+    return v3
+}
+
+fn @keepf(v0: f64, v1: i64) -> f64 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    store_bytes.be v2, v1, v0
+    v3 = load_bytes.be.f64 v2, v1
+    return v3
+}
+
+fn @single(v0: f64, v1: i64) -> i32 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    v3 = ftrunc.f32 v0
+    store_bytes.be v2, v1, v3
+    v4 = load_bytes.be.i32 v2, v1
+    return v4
+}
+
+fn @widened(v0: i32, v1: i64) -> f64 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    store_bytes v2, v1, v0
+    v3 = load_bytes.f32 v2, v1
+    v4 = fext.f64 v3
+    return v4
+}
+
+fn @beside(v0: i32, v1: i64) -> i64 span(bytes.ts:1:1) {
+block0:
+    v2 = call @room()
+    v3 = iconst.i64 -1
+    store_bytes v2, v1, v3
+    v4 = iconst.i64 2
+    v5 = iadd.wrapping v1, v4
+    store_bytes.be v2, v5, v0
+    v6 = load_bytes.be.i64 v2, v1
+    return v6
+}
