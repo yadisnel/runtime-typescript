@@ -1,0 +1,421 @@
+//! `rt add`, `rt remove`, `rt update`, `rt outdated`, `rt audit` and `rt vendor` (059 `contracts/api-dependencies.md`).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use rt_json_core::{Object, Value as Json, to_string};
+use rt_names::MANIFEST_FILE;
+use rt_pkg::edit;
+use rt_pkg::lock::{Lock, quoted};
+use rt_pkg::manifest::POLICY;
+use rt_pkg::name::{NAME_RULE, is_name};
+use rt_pkg::prepare::Session;
+use rt_pkg::range::Requirement;
+use rt_pkg::registry::{Advisory, Severity};
+use rt_pkg::resolve::{Update, highest};
+use rt_pkg::version::Version;
+use rt_pkg::wanted::{Origin, Reference, Wanted};
+use rt_pkg::workspace::relative;
+use rt_project::project::{Project, ProjectError};
+
+use crate::args::{Invocation, UsageError};
+use crate::cmd::check::{in_folder, without_project};
+use crate::cmd::project;
+use crate::cmd::session::{lines, open};
+use crate::commands::{Output, exit};
+
+/// The tables with the packages that a project needs.
+const NEEDS: &str = "dependencies";
+const DEV_NEEDS: &str = "dev-dependencies";
+/// The folder of `rt vendor` when nobody names one.
+const VENDOR: &str = "vendor";
+/// What the source of a package of a registry starts with, in `rt.lock`.
+const REGISTRY: &str = "registry+";
+
+/// Why a command did nothing.
+enum Refusal {
+    /// The arguments are not understood.
+    Usage(String),
+    /// The project, a registry or a repository.
+    Project(ProjectError),
+}
+
+impl From<ProjectError> for Refusal {
+    fn from(error: ProjectError) -> Self {
+        Self::Project(error)
+    }
+}
+
+type Done = Result<Output, Refusal>;
+
+fn shown(invocation: &Invocation, done: Done) -> Output {
+    match done {
+        Ok(output) => output,
+        Err(Refusal::Project(error)) => without_project(invocation, error),
+        Err(Refusal::Usage(message)) => Output::usage(&UsageError { message, command: Some(invocation.command.name) }),
+    }
+}
+
+fn usage<T>(message: impl Into<String>) -> Result<T, Refusal> {
+    Err(Refusal::Usage(message.into()))
+}
+
+/// Text for the person, unless it asked for silence.
+fn note(invocation: &Invocation, text: String) -> Output {
+    if invocation.has("--quiet") { Output::default() } else { Output::note(text) }
+}
+
+/// Changes `rt.toml` and makes the lock right; a manifest whose packages cannot be resolved is left as it was.
+fn changed(invocation: &Invocation, project: &Project, new: &str) -> Result<String, ProjectError> {
+    let path = project.folder.join(MANIFEST_FILE);
+    let wrong = |error| ProjectError::Missing(format!("cannot write `{}`: {error}", path.display()));
+    let old = fs::read(&path).map_err(wrong)?;
+    fs::write(&path, new).map_err(wrong)?;
+    // The whole manifest is read again: the schema has more rules than the packages.
+    let made =
+        Project::find(&project.folder, Some(MANIFEST_FILE)).and_then(|project| open(invocation, &project)?.ready());
+    if made.is_err() {
+        fs::write(&path, old).map_err(wrong)?;
+    }
+    made.map(|(_, changes)| lines(&changes))
+}
+
+fn text_of(project: &Project) -> Result<String, ProjectError> {
+    let path = project.folder.join(MANIFEST_FILE);
+    fs::read_to_string(&path)
+        .map_err(|error| ProjectError::Missing(format!("cannot read `{}`: {error}", path.display())))
+}
+
+/// `rt add`.
+pub fn add(invocation: &Invocation) -> Output {
+    shown(invocation, added(invocation))
+}
+
+/// The name and the requirement of `name@^2.1`.
+fn spec(given: &str) -> Result<(String, Option<Requirement>), Refusal> {
+    let at = given.char_indices().skip(1).find(|(_, c)| *c == '@').map(|(at, _)| at);
+    let (name, asked) = at.map_or((given, None), |at| (&given[..at], Some(&given[at + 1..])));
+    if !is_name(name) {
+        return usage(format!("`{name}` cannot name a package; {NAME_RULE}"));
+    }
+    let requirement = asked.map(|text| {
+        let wrong = || Refusal::Usage(format!("`{text}` is no requirement; one is like `^2.1` or `1.4.0`"));
+        Requirement::parse(text).ok_or_else(wrong)
+    });
+    Ok((name.to_owned(), requirement.transpose()?))
+}
+
+/// Where the packages come from, when the command says it.
+fn place(invocation: &Invocation, project: &Project) -> Result<Option<Origin>, Refusal> {
+    let references = ["--tag", "--rev", "--branch"].map(|name| invocation.value(name).map(str::to_owned));
+    let reference = match references {
+        [None, None, None] => Reference::Head,
+        [Some(tag), None, None] => Reference::Tag(tag),
+        [None, Some(revision), None] => Reference::Revision(revision),
+        [None, None, Some(branch)] => Reference::Branch(branch),
+        _ => return usage("`--tag`, `--rev` and `--branch` do not go together"),
+    };
+    let origins = ["--path", "--git", "--registry", "--crate"].iter().filter(|name| invocation.has(name)).count();
+    if origins > 1 {
+        return usage("a package comes from one place: `--path`, `--git`, `--registry` or `--crate`");
+    }
+    if reference != Reference::Head && !invocation.has("--git") {
+        return usage("`--tag`, `--rev` and `--branch` go with `--git`");
+    }
+    if let Some(path) = invocation.value("--path") {
+        let folder = in_folder(invocation, path).canonicalize();
+        let missing = |error| ProjectError::Missing(format!("cannot open the folder `{path}`: {error}"));
+        let from_here = relative(&project.folder, &folder.map_err(missing)?);
+        return Ok(from_here.map(Origin::Path));
+    }
+    if let Some(address) = invocation.value("--git") {
+        return Ok(Some(Origin::Git(address.to_owned(), reference)));
+    }
+    if invocation.has("--crate") {
+        return Ok(Some(Origin::Crate));
+    }
+    Ok(invocation.value("--registry").map(|name| Origin::Registry(Some(name.to_owned()))))
+}
+
+/// What `rt.toml` gets for a package that the command names.
+fn wanted(
+    session: &mut Session,
+    origin: Option<&Origin>,
+    name: &str,
+    asked: Option<Requirement>,
+) -> Result<Wanted, Refusal> {
+    let workspace = session.place.workspace.as_ref();
+    let is_shared = workspace.is_some_and(|all| all.member(name).is_some() || all.shared(name).is_some());
+    if origin.is_none() && asked.is_none() && is_shared {
+        return Ok(Wanted { origin: Origin::Workspace, requirement: Requirement::any() });
+    }
+    let origin = origin.cloned().unwrap_or(Origin::Registry(None));
+    let requirement = match (&origin, asked) {
+        (_, Some(asked)) => asked,
+        (Origin::Registry(registry), None) => {
+            let unknown =
+                || Refusal::Usage(format!("`[registries]` has no `{}`", registry.as_deref().unwrap_or_default()));
+            let address = session.place.registries().registry(registry.as_deref()).ok_or_else(unknown)?.to_owned();
+            Requirement::compatible(&highest(&mut session.registries, &address, name)?)
+        }
+        (Origin::Crate, None) => return usage(format!("`--crate` needs the version of `{name}`, as in `{name}@0.5`")),
+        _ => Requirement::any(),
+    };
+    Ok(Wanted { origin, requirement })
+}
+
+fn added(invocation: &Invocation) -> Done {
+    let project = project(invocation)?;
+    let origin = place(invocation, &project)?;
+    let mut session = open(invocation, &project)?;
+    let mut asked = invocation.arguments.iter().map(|given| spec(given)).collect::<Result<Vec<_>, _>>()?;
+    if let Some(origin @ (Origin::Path(_) | Origin::Git(..))) = &origin {
+        if asked.len() > 1 {
+            return usage("`--path` and `--git` have one package");
+        }
+        if asked.is_empty() {
+            let wanted = Wanted { origin: origin.clone(), requirement: Requirement::any() };
+            asked.push((session.name_at(&wanted, &project.folder)?, None));
+        }
+    }
+    if asked.is_empty() {
+        return usage("`rt add` needs the name of a package");
+    }
+    let (table, other) = if invocation.has("--dev") { (DEV_NEEDS, NEEDS) } else { (NEEDS, DEV_NEEDS) };
+    let (mut text, mut said) = (text_of(&project)?, String::new());
+    for (name, requirement) in asked {
+        let wanted = wanted(&mut session, origin.as_ref(), &name, requirement)?;
+        // A package is in one of the two tables.
+        let new =
+            edit::unset(&text, &[other], &name).and_then(|text| edit::set(&text, &[table], &name, &wanted.to_string()));
+        text = new.map_err(ProjectError::Missing)?;
+        // Writing to a string cannot fail.
+        let _ = writeln!(said, "[{table}] {} = {wanted}", edit::key(&name));
+    }
+    said.push_str(&changed(invocation, &project, &text)?);
+    Ok(note(invocation, said))
+}
+
+/// `rt remove`.
+pub fn remove(invocation: &Invocation) -> Output {
+    shown(invocation, removed(invocation))
+}
+
+fn removed(invocation: &Invocation) -> Done {
+    let project = project(invocation)?;
+    if invocation.arguments.is_empty() {
+        return usage("`rt remove` needs the name of a package");
+    }
+    let packages = &project.manifest.packages;
+    let has = |name: &String| packages.needs.iter().chain(&packages.dev_needs).any(|(need, _)| need == name);
+    if let Some(name) = invocation.arguments.iter().find(|name| !has(name)) {
+        return usage(format!("`rt.toml` has no dependency `{name}`"));
+    }
+    let mut text = text_of(&project)?;
+    for name in &invocation.arguments {
+        let new = edit::unset(&text, &[NEEDS], name).and_then(|text| edit::unset(&text, &[DEV_NEEDS], name));
+        text = new.map_err(ProjectError::Missing)?;
+    }
+    let said = changed(invocation, &project, &text)?;
+    Ok(note(invocation, said))
+}
+
+/// `rt update`.
+pub fn update(invocation: &Invocation) -> Output {
+    shown(invocation, updated(invocation))
+}
+
+fn updated(invocation: &Invocation) -> Done {
+    let project = project(invocation)?;
+    let mut session = open(invocation, &project)?;
+    let lock = session.lock()?;
+    let names = &invocation.arguments;
+    let is_locked = |name: &&String| lock.packages.iter().any(|package| package.name == **name);
+    if let Some(name) = names.iter().find(|name| !is_locked(name)) {
+        return usage(format!("`rt.lock` has no package `{name}`"));
+    }
+    let update = match (invocation.value("--precise"), names.as_slice()) {
+        (Some(text), [name]) => match Version::parse(text) {
+            Some(version) => Update::Precise(name.clone(), version),
+            None => return usage(format!("`{text}` is no version; one has three numbers, as in `1.0.0`")),
+        },
+        (Some(_), _) => return usage("`--precise` takes one package"),
+        (None, []) => Update::All,
+        (None, names) => Update::Only(names.iter().cloned().collect()),
+    };
+    let (_, changes) = session.update(&update)?;
+    if changes.is_empty() {
+        return Ok(note(invocation, "every package is at the highest version that fits\n".to_owned()));
+    }
+    Ok(note(invocation, lines(&changes)))
+}
+
+/// A package with newer versions.
+struct Outdated {
+    name: String,
+    locked: String,
+    /// The highest version that the manifests take.
+    fits: String,
+    /// The highest version of all.
+    latest: String,
+}
+
+/// `rt outdated`.
+pub fn outdated(invocation: &Invocation) -> Output {
+    shown(invocation, newer(invocation))
+}
+
+fn newer(invocation: &Invocation) -> Done {
+    let project = project(invocation)?;
+    let mut session = open(invocation, &project)?;
+    let (lock, _) = session.ready()?;
+    let fitting = session.resolved(&Update::All)?;
+    let mut found = Vec::new();
+    for package in &lock.packages {
+        let Some(registry) = package.source.strip_prefix(REGISTRY) else { continue };
+        let latest = highest(&mut session.registries, registry, &package.name)?.to_string();
+        let fits = fitting.packages.iter().find(|one| one.name == package.name);
+        let fits = fits.map_or_else(|| package.version.clone(), |one| one.version.clone());
+        if fits != package.version || latest != package.version {
+            found.push(Outdated { name: package.name.clone(), locked: package.version.clone(), fits, latest });
+        }
+    }
+    if invocation.has("--json") {
+        let one = |one: &Outdated| {
+            let pairs =
+                [("name", &one.name), ("locked", &one.locked), ("compatible", &one.fits), ("latest", &one.latest)];
+            object(pairs.map(|(key, text)| (key, Json::from(text.as_str()))))
+        };
+        return Ok(json(&Json::Array(found.iter().map(one).collect())));
+    }
+    if found.is_empty() {
+        return Ok(note(invocation, "every package is at its latest version\n".to_owned()));
+    }
+    let title = Outdated {
+        name: "package".to_owned(),
+        locked: "locked".to_owned(),
+        fits: "compatible".to_owned(),
+        latest: "latest".to_owned(),
+    };
+    let rows: Vec<&Outdated> = [&title].into_iter().chain(&found).collect();
+    let width = |cell: fn(&Outdated) -> &str| rows.iter().map(|row| cell(row).len()).max().unwrap_or(0);
+    let (a, b, c) = (width(|row| &row.name), width(|row| &row.locked), width(|row| &row.fits));
+    let line = |row: &&Outdated| format!("{:a$}  {:b$}  {:c$}  {}\n", row.name, row.locked, row.fits, row.latest);
+    Ok(Output::text(rows.iter().map(line).collect()))
+}
+
+/// An object of JSON.
+pub(super) fn object<const N: usize>(pairs: [(&str, Json); N]) -> Json {
+    let mut out = Object::default();
+    for (key, value) in pairs {
+        out.insert(key, value);
+    }
+    Json::Object(out)
+}
+
+/// A value of JSON on a line of the standard output.
+pub(super) fn json(value: &Json) -> Output {
+    Output::text(format!("{}\n", to_string(value).unwrap_or_default()))
+}
+
+/// `rt audit`.
+pub fn audit(invocation: &Invocation) -> Output {
+    shown(invocation, audited(invocation))
+}
+
+/// The advisories of the versions of a lock, the most serious first, each with the version that has it.
+fn affecting(session: &mut Session, lock: &Lock) -> Result<Vec<(String, Advisory)>, ProjectError> {
+    let mut by_registry: BTreeMap<&str, Vec<(&str, Version)>> = BTreeMap::new();
+    for package in &lock.packages {
+        if let (Some(registry), Some(version)) =
+            (package.source.strip_prefix(REGISTRY), Version::parse(&package.version))
+        {
+            by_registry.entry(registry).or_default().push((&package.name, version));
+        }
+    }
+    let mut found = Vec::new();
+    for (registry, packages) in by_registry {
+        for advisory in session.registries.advisories(registry)? {
+            let has = |(name, version): &&(&str, Version)| {
+                *name == advisory.package && advisory.affected.range.contains(version)
+            };
+            if let Some((_, version)) = packages.iter().find(has) {
+                found.push((version.to_string(), advisory));
+            }
+        }
+    }
+    found.sort_by(|(_, a), (_, b)| (b.severity, &a.package, &a.id).cmp(&(a.severity, &b.package, &b.id)));
+    Ok(found)
+}
+
+fn audited(invocation: &Invocation) -> Done {
+    let project = project(invocation)?;
+    let mut session = open(invocation, &project)?;
+    let (lock, _) = session.ready()?;
+    let found = affecting(&mut session, &lock)?;
+    // The values that it does not take are refused when the arguments are read.
+    let limit = invocation.value("--deny").and_then(Severity::from_name).unwrap_or(Severity::High);
+    let mut output = if invocation.has("--json") {
+        let one = |(version, advisory): &(String, Advisory)| {
+            let fixed = advisory.fixed.as_ref().map_or(Json::Null, |fixed| Json::from(fixed.to_string().as_str()));
+            object([
+                ("id", Json::from(advisory.id.as_str())),
+                ("package", Json::from(advisory.package.as_str())),
+                ("version", Json::from(version.as_str())),
+                ("severity", Json::from(advisory.severity.name())),
+                ("affected", Json::from(advisory.affected.text.as_str())),
+                ("fixed", fixed),
+                ("description", Json::from(advisory.description.as_str())),
+            ])
+        };
+        json(&Json::Array(found.iter().map(one).collect()))
+    } else {
+        Output::text(found.iter().map(told).collect())
+    };
+    if !invocation.has("--quiet") {
+        let count = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let (advisories, packages) = (count(found.len(), "advisory", "advisories"), lock.packages.len());
+        output.err = format!("{advisories} in {}\n", count(packages, "package", "packages"));
+    }
+    if found.iter().any(|(_, advisory)| advisory.severity >= limit) {
+        output.code = exit::FAILURE;
+    }
+    Ok(output)
+}
+
+fn told((version, advisory): &(String, Advisory)) -> String {
+    let Advisory { id, package, affected, fixed, severity, description } = advisory;
+    let fixed =
+        fixed.as_ref().map_or_else(|| "no version corrects it".to_owned(), |fixed| format!("corrected in {fixed}"));
+    format!("{id} {}: `{package}` {version}: {description}\n  affects {affected}; {fixed}\n", severity.name())
+}
+
+/// `rt vendor`.
+pub fn vendor(invocation: &Invocation) -> Output {
+    shown(invocation, vendored(invocation))
+}
+
+fn vendored(invocation: &Invocation) -> Done {
+    let project = project(invocation)?;
+    let given = invocation.arguments.first().map_or(VENDOR, String::as_str);
+    let folder: PathBuf = Path::new(given).components().filter(|part| *part != Component::CurDir).collect();
+    let is_inside = folder.components().all(|part| matches!(part, Component::Normal(_)));
+    if !is_inside || folder.as_os_str().is_empty() {
+        return usage(format!("`{given}` is not a folder inside the project"));
+    }
+    let mut session = open(invocation, &project)?;
+    let root = session.place.root.clone();
+    let names: BTreeSet<String> = session.vendor(&root.join(&folder))?.into_iter().collect();
+    let path = root.join(MANIFEST_FILE);
+    let failed = |error| ProjectError::Missing(format!("cannot write `{}`: {error}", path.display()));
+    let text = fs::read_to_string(&path).map_err(failed)?;
+    let shown = folder.display().to_string();
+    let new = edit::set(&text, &[NEEDS, POLICY], VENDOR, &quoted(&shown)).map_err(ProjectError::Missing)?;
+    if new != text {
+        fs::write(&path, new).map_err(failed)?;
+    }
+    let noun = if names.len() == 1 { "package" } else { "packages" };
+    Ok(note(invocation, format!("copied {} {noun} to `{shown}`\n", names.len())))
+}

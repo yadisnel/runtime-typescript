@@ -151,6 +151,12 @@ unsafe fn arguments(count: c_int, values: *const *const c_char) -> Vec<OsString>
         .collect()
 }
 
+/// The operations of `rt:fs` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_fs_module() -> i64 {
+    rt_std_fs::calls::MODULE.address()
+}
+
 /// The function that `_start` of the C library calls.
 ///
 /// # Safety

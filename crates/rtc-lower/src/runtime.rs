@@ -343,6 +343,20 @@ const ENTRIES: &[Entry] = &[
         safepoint: false,
         nothrow: true,
     },
+    of_numbers("rt_fs_module", &[], Type::I64),
+    of_numbers("rt_call_new", &[Type::I64, Type::I64], Type::I64),
+    of_numbers("rt_call_put_number", &[Type::I64, Type::I64], Type::Void),
+    of_numbers("rt_call_put_text", &[Type::I64, Type::Str], Type::Void),
+    of_numbers("rt_call_put_bytes", &[Type::I64, Type::Ptr, Type::I64, Type::I64], Type::Void),
+    of_numbers("rt_call_start", &[Type::Ptr, Type::I64], Type::Void),
+    of_numbers("rt_call_now", &[Type::I64], Type::Void),
+    of_numbers("rt_call_cancel", &[Type::I64], Type::Void),
+    of_numbers("rt_call_failed", &[Type::I64], Type::I8),
+    of_numbers("rt_call_number", &[Type::I64, Type::I64], Type::I64),
+    of_numbers("rt_call_end", &[Type::I64], Type::Void),
+    throwing("rt_call_text", &[Type::I64, Type::I64, Type::I8], Type::Str),
+    throwing("rt_call_texts", &[Type::I64, Type::I8], Type::Ptr),
+    throwing("rt_call_bytes", &[Type::I64, Type::I64, Type::I8], Type::Ptr),
     throwing("rt_form_pairs", &[Type::Str, Type::I8], Type::Ptr),
     throwing("rt_form_text", &[Type::Ptr, Type::I8], Type::Str),
     Entry { name: "rt_text_is_word", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
@@ -512,6 +526,11 @@ const ENTRIES: &[Entry] = &[
     of_bytes("rt_bytes_put_text", &[Type::Ptr, Type::I64, Type::Str], Type::Void),
     of_bytes("rt_bytes_same", &[Type::Ptr, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::I8),
     throwing("rt_bytes_to_text", &[Type::Ptr, Type::I64, Type::I64, Type::I8, Type::I8], Type::Str),
+    throwing("rt_crypto_run", &[Type::I32, Type::Ptr, Type::Ptr, Type::Ptr], Type::Void),
+    of_bytes("rt_crypto_start", &[Type::Ptr, Type::I32, Type::Ptr, Type::Ptr, Type::Ptr], Type::Void),
+    throwing("rt_crypto_hasher_new", &[Type::I32], Type::Ptr),
+    of_bytes("rt_crypto_hasher_update", &[Type::Ptr, Type::Ptr, Type::I64, Type::I64], Type::Void),
+    throwing("rt_crypto_hasher_digest", &[Type::Ptr, Type::Ptr], Type::Void),
     Entry {
         name: "rt_constant_copy",
         params: &[Type::Ptr, Type::Ptr],
@@ -692,8 +711,9 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 /// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
 pub(crate) fn gives_integers(name: &str) -> bool {
     let of_bytes = ["rt_bytes_compare", "rt_bytes_in_text", "rt_bytes_index_of", "rt_bytes_index_of_byte"];
+    let of_calls = ["rt_call_new", "rt_call_number", "rt_fs_module", "rt_bigint_low"];
     let of_module = ["rt_decimal_", "rt_time_", "rt_zone_"].iter().any(|module| name.starts_with(module));
-    name == "rt_bigint_low" || of_module || of_bytes.contains(&name)
+    of_module || of_calls.contains(&name) || of_bytes.contains(&name)
 }
 
 /// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
@@ -726,9 +746,12 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 12] = [
+        const CONTRACTS: [&str; 15] = [
+            include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-calls.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-crypto.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-globals.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-hashes.md"),

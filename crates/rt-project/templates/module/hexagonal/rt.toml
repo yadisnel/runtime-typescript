@@ -1,0 +1,19 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+
+[package.exports]
+"." = "src/mod.ts"
+"./testing" = "src/testing.ts"
+
+[boundaries]
+layers = [
+  { name = "domain", path = "src/domain/**" },
+  { name = "application", path = "src/application/**" },
+  { name = "infrastructure", path = "src/infrastructure/**" },
+]
+rules = [
+  { from = "domain", allow = ["domain", "rt:collections", "rt:num", "rt:result", "rt:time"] },
+  { from = "application", allow = ["domain", "application", "rt:collections", "rt:num", "rt:result", "rt:time"] },
+  { from = "infrastructure", deny = ["rt:ui"] },
+]

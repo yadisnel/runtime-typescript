@@ -91,7 +91,7 @@ interface AddEventListenerOptions extends EventListenerOptions {
   signal?: AbortSignal;
 }
 interface DOMException extends Error {
-  readonly code: number;
+  readonly code: string;
   readonly message: string;
   readonly name: string;
 }

@@ -168,6 +168,10 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The values that a group of a match may be, each with the list it was read from and its place there, if the code
     /// knows them.
     pub groups: HashMap<Value, Option<(Value, Value)>>,
+    /// The objects that a `new` made, with their class: no subclass of it.
+    pub exact: HashMap<Value, ClassKey>,
+    /// The constants that hold one of them.
+    pub exact_vars: HashMap<Var, ClassKey>,
     /// The objects that are no list: those of a literal, and those that a question to the runtime found to be none, in
     /// the code that runs then.
     pub no_lists: HashSet<Value>,
@@ -195,8 +199,8 @@ pub(crate) fn named(program: &Program, file: usize, expr: &Expr) -> Option<Symbo
     match expr {
         Expr::Ident(ident) => referred(program, file, ident),
         Expr::Member(member) => {
-            let Expr::Ident(module) = &*member.obj else { return None };
-            let module = program.symbols[referred(program, file, module)?].namespace?;
+            // The object may be a member too: a module exports another one with `export * as`.
+            let module = program.symbols[named(program, file, &member.obj)?].namespace?;
             let name = written_name(&member.prop)?;
             let exports = &program.module(module)?.export_symbols;
             exports.iter().find(|(n, _)| *n == name).map(|(_, symbol)| resolved(program, *symbol))
@@ -322,6 +326,8 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             scope: None,
             fresh: HashMap::new(),
             groups: HashMap::new(),
+            exact: HashMap::new(),
+            exact_vars: HashMap::new(),
             no_lists: HashSet::new(),
         }
     }

@@ -73,11 +73,11 @@ pub fn repeat(invocation: &Invocation, check: impl Fn() -> Output) -> Output {
     }
 }
 
-/// The folder of the project and those of the dependencies given by their path. With a wrong manifest, only the
-/// first: it is where the manifest is put right.
+/// The folder of the project and the others that a check reads. With a wrong manifest, only the first: it is where the
+/// manifest is put right.
 fn folders(invocation: &Invocation) -> Result<Vec<PathBuf>, ProjectError> {
     match project(invocation) {
-        Ok(project) => Ok([project.folder.clone()].into_iter().chain(project.dependency_folders()).collect()),
+        Ok(project) => Ok(project.folders()),
         Err(ProjectError::Wrong(..)) => Ok(Project::path(invocation.folder(), invocation.value("--manifest-path"))?
             .parent()
             .map(Path::to_path_buf)

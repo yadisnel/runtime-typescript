@@ -204,7 +204,10 @@ impl FunctionCx<'_, '_> {
         accessor: &str,
     ) -> Lower<(Vec<(Type, Placed)>, bool)> {
         let shapes = self.cx.shapes();
-        let ty = self.ty(object);
+        let ty = match self.exact.get(&object).copied() {
+            Some(key) => self.cx.class_type(key, span)?,
+            None => self.ty(object),
+        };
         if let Some(key) = self.cx.class_of(&ty) {
             let shape = self.cx.shared.instances.classes[key].shape;
             let placed = shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone()));

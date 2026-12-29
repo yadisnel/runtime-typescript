@@ -33,6 +33,10 @@ impl FunctionCx<'_, '_> {
     pub fn holders(&self, object: Value, receivers: &[TypeId], member: Member<'_>) -> Holders {
         let instances = &self.cx.shared.instances;
         let extends = |key: ClassKey, all: &[ClassKey]| instances.ancestry(key)[1..].iter().any(|k| all.contains(k));
+        if let Some(class) = self.exact.get(&object).copied() {
+            let classes: Vec<ClassKey> = self.cx.owner(class, member).map(|_| class).into_iter().collect();
+            return Holders { others: classes.is_empty(), classes };
+        }
         if let Some(class) = self.cx.class_of(self.body.type_of(object)) {
             if self.cx.owner(class, member).is_some() {
                 return Holders { classes: vec![class], others: false };
@@ -106,7 +110,8 @@ impl FunctionCx<'_, '_> {
         values: &[Value],
         (result, span): (&Type, Span),
     ) -> Lower<Value> {
-        let overriding = self.overriding(key, member);
+        let is_exact = self.exact.contains_key(&object);
+        let overriding = if is_exact { Vec::new() } else { self.overriding(key, member) };
         let slot = if overriding.is_empty() { None } else { self.slot_of(key, member) };
         let ty = self.cx.class_type(key, span)?;
         let slot = slot.map(|slot| (slot, self.slot_signature(&ty, slot)));

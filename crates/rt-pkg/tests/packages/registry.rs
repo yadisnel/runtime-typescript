@@ -1,0 +1,89 @@
+//! The client of a registry: versions, archives and advisories, with the network and without it.
+
+use rt_pkg::prepare::Options;
+use rt_pkg::registry::{Registries, Severity};
+use rt_pkg::version::Version;
+
+use rt_pkg_test::{Folder, Registry, serve, told};
+
+fn registries(folder: &Folder, is_offline: bool) -> Registries {
+    let Options { cache, .. } = folder.options();
+    Registries::new(cache, is_offline)
+}
+
+#[test]
+fn a_registry_says_the_versions_of_a_package() {
+    let (folder, registry) = (Folder::new(&[]), Registry::new());
+    registry.publish("dates", "1.0.0", "");
+    registry.publish_with("@acme/dates", "2.0.0", "dates = \"^1\"", ",\"rt\":\">=0.0\",\"yanked\":true");
+    let mut open = registries(&folder, false);
+    let found = open.releases(&registry.address, "@acme/dates").expect("an answer").expect("a package");
+    assert_eq!(registry.asked(), ["/api/v1/packages/acme/dates"]);
+    assert_eq!((found.len(), found[0].version.to_string().as_str(), found[0].is_yanked), (1, "2.0.0", true));
+    assert_eq!((found[0].rt.text.as_str(), found[0].needs[0].0.as_str()), (">=0.0", "dates"));
+    assert!(open.releases(&registry.address, "none").expect("an answer").is_none());
+    let plain = open.releases(&registry.address, "dates").expect("an answer").expect("a package");
+    assert!(!plain[0].is_yanked && plain[0].rt.range.contains(&Version::new([9; 3])));
+    assert!(registry.asked().contains(&"/api/v1/packages/_/dates".to_owned()));
+
+    // What it said stays for the time without a network.
+    let mut offline = registries(&folder, true);
+    assert_eq!(offline.releases(&registry.address, "dates").expect("the cache"), Some(plain));
+    let missing = offline.releases(&registry.address, "none").expect_err("not in the cache");
+    let wanted =
+        format!("dep::source: `none` of `{}` is not in the cache, and `--offline` was given", registry.address);
+    assert_eq!(told(&missing), wanted);
+    assert!(offline.archive(&registry.address, "dates", "1.0.0", "sha256:0").is_err());
+    assert_eq!(registry.asked(), Vec::<String>::new());
+}
+
+#[test]
+fn an_archive_is_the_one_of_its_checksum() {
+    let (folder, registry) = (Folder::new(&[]), Registry::new());
+    registry.publish("dates", "1.0.0", "");
+    let mut open = registries(&folder, false);
+    let found = open.releases(&registry.address, "dates").expect("an answer").expect("a package");
+    let sum = &found[0].checksum;
+    assert!(open.archive(&registry.address, "dates", "1.0.0", sum).is_ok());
+    registry.spoil("dates", "1.0.0");
+    let spoiled = told(&open.archive(&registry.address, "dates", "1.0.0", sum).expect_err("another"));
+    assert!(spoiled.starts_with("dep::checksum: the archive of `dates` 1.0.0 from"), "{spoiled}");
+    assert!(spoiled.contains(&format!("\n  expected {sum}\n  received sha256:")), "{spoiled}");
+    let gone = told(&open.archive(&registry.address, "dates", "2.0.0", sum).expect_err("none"));
+    assert!(gone.starts_with("dep::not-found: "), "{gone}");
+}
+
+#[test]
+fn an_answer_that_is_not_of_a_registry_says_so() {
+    let folder = Folder::new(&[]);
+    let mut open = registries(&folder, false);
+    let mut asked = |address: &str| told(&open.releases(address, "dates").expect_err("no registry"));
+    for body in
+        ["", "{}", "{\"name\":\"other\",\"versions\":[]}", "{\"name\":\"dates\",\"versions\":[{\"version\":\"1\"}]}"]
+    {
+        let address = serve(move |_| (200, Vec::new(), body.as_bytes().to_vec()));
+        assert!(asked(&address).contains("is not what a registry says"), "{body}");
+    }
+    let busy = serve(|_| (503, Vec::new(), Vec::new()));
+    assert!(asked(&busy).contains("it answers with the status 503"));
+    assert!(asked("registry.example").contains("not an address that starts with https://"));
+}
+
+#[test]
+fn a_registry_gives_its_advisories() {
+    let (folder, registry) = (Folder::new(&[]), Registry::new());
+    let one =
+        r#"{"id":"A-1","package":"dates","affected":"<2","fixed":"2.0.0","severity":"high","description":"Bad."}"#;
+    let two = r#"{"id":"A-2","package":"dates","affected":"*","severity":"low","description":"Odd."}"#;
+    registry.warn(&format!("{one},{two}"));
+    let found = registries(&folder, false).advisories(&registry.address).expect("the advisories");
+    assert_eq!((found[0].severity, found[0].fixed.clone()), (Severity::High, Some(Version::new([2, 0, 0]))));
+    assert_eq!((found[1].severity, found[1].fixed.clone()), (Severity::Low, None));
+    assert_eq!(registries(&folder, true).advisories(&registry.address).expect("the cache"), found);
+    registry.warn(r#"{"id":"A-3"}"#);
+    assert!(registries(&folder, false).advisories(&registry.address).is_err());
+    let none = serve(|_| (404, Vec::new(), Vec::new()));
+    assert_eq!(registries(&folder, false).advisories(&none).expect("none"), []);
+    assert!(Severity::ALL.into_iter().all(|one| Severity::from_name(one.name()) == Some(one)));
+    assert!(Severity::from_name("x").is_none() && Severity::Low < Severity::Critical);
+}
