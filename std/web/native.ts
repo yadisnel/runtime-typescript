@@ -61,8 +61,6 @@ export declare function fromTexts<T>(
   parts: string[],
   refine: Refine,
 ): T | null;
-/** The names of the properties of `T`. */
-export declare function fieldKeys<T>(): string[];
 /** The names of the properties of `T` that are neither optional nor `undefined`. */
 export declare function requiredKeys<T>(): string[];
 
