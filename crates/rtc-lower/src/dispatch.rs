@@ -18,7 +18,6 @@ use crate::instances::ClassKey;
 use crate::integers::is_number;
 use crate::iterators::ITERATOR;
 use crate::ssa::index;
-use crate::statics::uses_this;
 
 /// The classes whose instances have a member, without those that extend another of them, and whether the receiver may be
 /// something else.
@@ -368,9 +367,10 @@ impl FunctionCx<'_, '_> {
         let Some(ty) = self.cx.callable(ty) else { return self.fail(callee.span(), "a call of this value") };
         let given = self.cx.given(span);
         let ty = self.cx.called_with(ty, &given, span);
-        let signature = self.cx.signature_of(ty, span)?;
+        let whole = self.cx.signature_of(ty, span)?;
+        let signature = whole.without_receiver();
         let result = if signature.ret == Type::Void { Type::Undefined } else { signature.ret.clone() };
-        let closure = Type::Closure(Box::new(signature.clone()));
+        let closure = Type::Closure(Box::new(whole.clone()));
         // The function in the field is read before the arguments run.
         let held = if holders.others {
             let maybe = self.cx.union(&[closure.clone(), Type::Undefined]);
@@ -410,7 +410,8 @@ impl FunctionCx<'_, '_> {
             |f| {
                 let Some(held) = held else { return Ok(f.never(result.clone())) };
                 let held = f.convert(held, &closure, span)?;
-                Ok(f.call_op(Op::CallIndirect { closure: held, args: values.clone() }, signature.ret.clone()))
+                let args = f.after_receiver(Some(object), &whole, values.clone(), span)?;
+                Ok(f.call_op(Op::CallIndirect { closure: held, args }, signature.ret.clone()))
             },
         )
     }
@@ -518,7 +519,7 @@ impl FunctionCx<'_, '_> {
         let method = self.cx.member(key, Member::method(name), span)?;
         let class = self.cx.instance(key).class;
         let info = self.cx.shared.model.method(class, name, rtc_analysis::model::FunctionKind::Method, false);
-        let throws = info.and_then(|m| m.function).is_some_and(|id| uses_this(self.cx.shared.model, id));
+        let throws = info.and_then(|m| m.function).is_some_and(|id| self.cx.shared.model.uses_this(id));
         let signature =
             Signature::new(method.own_params().to_vec(), method.signature.ret.clone()).with_rest(method.rest);
         if !method.is_live {

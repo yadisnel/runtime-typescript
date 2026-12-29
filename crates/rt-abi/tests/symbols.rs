@@ -444,6 +444,10 @@ fn linked_calls() -> [EntryPoint; 13] {
     )
 }
 
+fn linked_lifecycle() -> [EntryPoint; 1] {
+    linked!(rt_lifecycle_module)
+}
+
 fn linked_process() -> [EntryPoint; 12] {
     linked!(
         rt_process_arguments,
@@ -563,6 +567,7 @@ fn compiled_code_links_with_each_name() {
         &linked_requests(),
         &linked_byte_texts(),
         &linked_calls(),
+        &linked_lifecycle(),
         &linked_process(),
         &linked_tests(),
     ];

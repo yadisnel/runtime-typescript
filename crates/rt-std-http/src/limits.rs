@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 
+use rt_abi::lifecycle::DRAIN;
 use rt_http_proto::http1;
 use rt_http_proto::http2::{self, Rates};
 use rt_http_proto::limits::Timeouts;
@@ -64,6 +65,8 @@ pub struct Limits {
     pub bodies: BodyLimits,
     /// The milliseconds that the program has to answer a request.
     pub request_ms: u64,
+    /// The milliseconds that the connections have to finish when the server ends.
+    pub drain_ms: u64,
 }
 
 impl Default for Limits {
@@ -71,7 +74,7 @@ impl Default for Limits {
         // A folder may take longer bodies.
         let connections = Settings { holds_large: true, ..Settings::default() };
         let bodies = BodyLimits::of(|_| None, connections.http1.max_body);
-        Self { connections, bodies, request_ms: REQUEST_MS }
+        Self { connections, bodies, request_ms: REQUEST_MS, drain_ms: DRAIN.as_secs() * 1_000 }
     }
 }
 
@@ -113,6 +116,7 @@ impl Limits {
             holds_large,
         };
         let bodies = BodyLimits::of(&value, connections.http1.max_body);
-        Self { connections, bodies, request_ms: time("limits.request_timeout", usual.request_ms) }
+        let request_ms = time("limits.request_timeout", usual.request_ms);
+        Self { connections, bodies, request_ms, drain_ms: time("shutdown.drain", usual.drain_ms) }
     }
 }

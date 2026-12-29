@@ -8,19 +8,22 @@
 mod process;
 
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int, c_void};
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::os::unix::ffi::OsStrExt as _;
+use std::path::PathBuf;
 use std::ptr::NonNull;
 
 use rt_abi::fail::end_uncaught;
 use rt_abi::settled::Settled;
 use rt_gc::roots::Roots;
+use rt_runtime::app;
 use rt_runtime::settings::Settings;
 use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
 use rt_std_http::assets::ServedAssets;
+use rt_std_http::dev::{self, Dev};
 use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
-use rt_std_http::probes::Probes;
+use rt_std_http::health::Health;
 use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
@@ -33,6 +36,8 @@ rt_runtime::use_engine_allocator!();
 const CONFIGURATION_EXIT_CODE: i32 = 78;
 /// The variable with the levels of the log (038 FR-005).
 const LEVELS_VARIABLE: &str = "RT_LOG";
+/// The option that checks the configuration and starts nothing (054 FR-001).
+const CHECK: &str = "--check-config";
 /// `SIGPIPE` of `<signal.h>`.
 const SIGPIPE: c_int = 13;
 /// `SIG_IGN` of `<signal.h>`.
@@ -103,15 +108,19 @@ fn settings() -> Settings {
     Settings(text.to_str().unwrap_or_default())
 }
 
-/// Whether it is a development build.
+/// Where the project says that the server listens, or `rt dev` with `--host`.
+fn configured(settings: Settings, asked: Option<IpAddr>) -> SocketAddr {
+    let host = asked.or_else(|| settings.value("server.hostname")).unwrap_or(address::DEFAULT.ip());
+    SocketAddr::new(host, settings.value("server.port").unwrap_or(address::DEFAULT.port()))
+}
+
 fn is_development(settings: Settings) -> bool {
     settings.text("build.mode") == Some("development")
 }
 
-/// Where the project says that the server listens.
-fn configured(settings: Settings) -> SocketAddr {
-    let host = settings.value("server.hostname").unwrap_or(address::DEFAULT.ip());
-    SocketAddr::new(host, settings.value("server.port").unwrap_or(address::DEFAULT.port()))
+/// A variable of `rt dev`, which an executable for production does not look at.
+fn variable_of_dev(settings: Settings, name: &str) -> Option<String> {
+    if is_development(settings) { std::env::var(name).ok() } else { None }
 }
 
 /// The files that the program serves. Those that are not in the executable are in the folder with its name.
@@ -128,8 +137,11 @@ fn serve() -> Serving {
         let settings = settings();
         let limits = Limits::of(|key| settings.value(key));
         let routing = Routing::of(|key| settings.text(key));
-        let shows_errors = is_development(settings);
+        let is_development = is_development(settings);
+        let asked = variable_of_dev(settings, dev::HOST_VARIABLE).and_then(|host| host.parse().ok());
+        let dev = Dev::of(|name| variable_of_dev(settings, name));
         let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
+        let health = Health::of(|key| settings.text(key));
         let protocol = Some(Protocol::Http1);
         let security = Security::of(|key| settings.text(key));
         for key in security.disabled() {
@@ -143,16 +155,17 @@ fn serve() -> Serving {
             handler: handle,
             protocol,
             limits,
-            shows_errors,
+            shows_errors: is_development,
             assets: assets(),
             routing,
             proxies,
+            health,
+            dev,
             security,
             log: RequestLog::of(|key| settings.text(key), Some(&levels)),
-            probes: Probes::of(|key| settings.text(key)),
         };
         let variable = std::env::var(address::PORT_VARIABLE).ok();
-        let error = match address::choose(configured(settings), variable.as_deref()) {
+        let error = match address::choose(configured(settings, asked), variable.as_deref()) {
             Ok(address) => match fetch_bridge::serve(address, options).await {
                 Ok(()) => return 0,
                 Err(error) => format!("the server cannot listen on {address}: {error}"),
@@ -202,6 +215,41 @@ unsafe fn arguments(count: c_int, values: *const *const c_char) -> Vec<OsString>
             OsStr::from_bytes(text.to_bytes()).to_owned()
         })
         .collect()
+}
+
+/// Says what is wrong in what the project and the environment set, all of it, and starts nothing.
+fn check(settings: Settings, serves: bool) -> c_int {
+    let port = || address::choose(configured(settings, None), std::env::var(address::PORT_VARIABLE).ok().as_deref());
+    let wrong = [
+        settings.heap().err().map(|error| error.to_string()),
+        settings.runtime(rt_runtime::Runtime::builder()).build().err().map(|error| error.to_string()),
+        serves.then(port).and_then(|port| port.err().map(|error| error.to_string())),
+    ];
+    let wrong: Vec<String> = wrong.into_iter().flatten().collect();
+    for error in &wrong {
+        eprintln!("error: {error}");
+    }
+    if wrong.is_empty() {
+        println!("the configuration is right");
+        return 0;
+    }
+    CONFIGURATION_EXIT_CODE
+}
+
+/// Keeps the arguments of the process. One that serves takes with `--handover` the listeners of the process before (054
+/// FR-007), and one of `rt dev` those that its variable says (041); for another program the option is one more of its
+/// arguments.
+fn place(given: Vec<OsString>, serves: bool) -> Result<(), String> {
+    if !serves {
+        start::set_arguments(given);
+        return Ok(());
+    }
+    let (own, path) = app::handover_of(given).map_err(|error| error.to_string())?;
+    start::set_arguments(own);
+    let of_dev = || variable_of_dev(settings(), dev::HANDOVER_VARIABLE).map(PathBuf::from);
+    let Some(path) = path.or_else(of_dev) else { return Ok(()) };
+    let place = path.display().to_string();
+    app::take_listeners(path).map_err(|error| format!("the listeners at `{place}` cannot be taken: {error}"))
 }
 
 /// The operations of `rt:fs` (010 `contracts/api-native-modules.md`).
@@ -271,8 +319,17 @@ pub extern "C" fn rt_redis_module() -> i64 {
 /// Only the C library calls it, once, with the arguments of the process.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_int {
+    // SAFETY: a constant of the program object.
+    let serves = unsafe { rt_program_handler }.is_some();
     // SAFETY: C gives `main` the arguments of the process.
-    start::set_arguments(unsafe { arguments(count, values) });
+    let given = unsafe { arguments(count, values) };
+    if given.get(1).is_some_and(|first| first == CHECK) {
+        return check(settings(), serves);
+    }
+    if let Err(error) = place(given, serves) {
+        eprintln!("error: {error}");
+        return CONFIGURATION_EXIT_CODE;
+    }
     // The `main` that Rust writes does this for its programs: a write to a closed peer fails with `EPIPE`.
     // SAFETY: no other thread exists yet, and ignoring a signal runs no code.
     unsafe { signal(SIGPIPE, SIG_IGN) };
@@ -289,8 +346,6 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
         }
     };
     process::install(settings());
-    // SAFETY: a constant of the program object.
-    let serves = unsafe { rt_program_handler }.is_some();
     let settings = settings();
     if let Some(steps) = settings.value("limits.regex_max_steps") {
         regexp::limit_steps(steps);

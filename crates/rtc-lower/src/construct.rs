@@ -16,6 +16,7 @@ use crate::classes::Callable;
 use crate::context::{FunctionCx, Lower, Receiver};
 use crate::exprs::bare;
 use crate::instances::ClassKey;
+use crate::types::generic_class;
 
 /// The object whose `constructor` the expression reads.
 fn constructed(expr: &Expr) -> Option<&Expr> {
@@ -40,8 +41,11 @@ impl FunctionCx<'_, '_> {
         let arguments =
             Arguments { args: new.args.as_deref().unwrap_or_default(), span: new.span, by_native: false, texts: None };
         let Some(of) = self.class_value(&new.callee)? else {
-            if self.cx.named(&new.callee).is_none() && !matches!(bare(&new.callee), Expr::Ident(_)) {
+            if self.cx.named(&new.callee).is_none() && !matches!(bare(&new.callee), Expr::Ident(_) | Expr::This(_)) {
                 return self.fail(new.span, "a `new` of this value");
+            }
+            if self.cx.is_generic_class(self.checked(&new.callee)?) {
+                return self.fail(new.span, "a `new` of a generic class that is a value");
             }
             let constructor = self.expr(&new.callee)?;
             return self.call_value(constructor, &new.callee, &arguments);
@@ -257,9 +261,7 @@ impl FunctionCx<'_, '_> {
 
     /// A class as a value: a function that makes an object of it.
     pub fn constructor_value(&mut self, of: ClassRef, span: Span) -> Lower<Value> {
-        let Some(key) = self.cx.key_at(of.class, span) else {
-            return self.fail(span, "a class as a value that the analysis did not find");
-        };
+        let Some(key) = self.cx.key_at(of.class, span) else { return self.generic_class_value(of, span) };
         let params = self.cx.constructor(key, span)?.own_params().to_vec();
         let name = format!("{}.@new", self.cx.instance(key).name);
         let is_local = of.environment.is_some();
@@ -270,6 +272,19 @@ impl FunctionCx<'_, '_> {
             f.construct(object, constructor, environment, params.to_vec());
             let object = f.cast(object, &Type::Ptr);
             f.return_value(object, span)
+        })
+    }
+
+    /// A generic class as a value of its own type, which has its static members and makes no objects.
+    fn generic_class_value(&mut self, of: ClassRef, span: Span) -> Lower<Value> {
+        let class = &self.cx.program().classes[of.class];
+        let (value, name) = (class.value, format!("{}.@generic", class.name));
+        if !self.cx.is_generic_class(value) {
+            return self.fail(span, "a class as a value that the analysis did not find");
+        }
+        self.closure_of(name, (generic_class(), of.environment), span, |f, _| {
+            f.fail_cast(value, &Type::Null);
+            Ok(())
         })
     }
 }

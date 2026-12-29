@@ -401,6 +401,10 @@ pub struct Interner {
     generics: Vec<GenericDef>,
     /// The tuples that fitted an array that can be written: the types of their elements, and that of the array's.
     written_as_lists: HashSet<(Vec<TypeId>, TypeId)>,
+    /// The tuples given to a type parameter whose constraint is such an array, with the parameter.
+    lists_of_params: HashSet<(u32, Vec<TypeId>, TypeId)>,
+    /// The type parameters whose values fitted such an array.
+    params_as_lists: HashSet<u32>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
     /// The library's `Array`, `ReadonlyArray` and `String`, whose members the values of the language have.
@@ -474,6 +478,8 @@ impl Default for Interner {
             opened: HashMap::new(),
             generics: Vec::new(),
             written_as_lists: HashSet::new(),
+            lists_of_params: HashSet::new(),
+            params_as_lists: HashSet::new(),
             iterable: None,
             values: ValueTypes::default(),
             promises: Vec::new(),
@@ -619,9 +625,23 @@ impl Interner {
         self.written_as_lists.insert((elements.to_vec(), element));
     }
 
+    /// Notes that `param`, whose constraint is an array of `element` that can be written, is a tuple of `elements`
+    /// somewhere: the code that has values of `param` writes in one only as such an array.
+    pub(crate) fn note_list_of_param(&mut self, param: u32, elements: Vec<TypeId>, element: TypeId) {
+        self.lists_of_params.insert((param, elements, element));
+    }
+
+    /// Notes that a value of `param` fits an array that can be written.
+    pub(crate) fn note_param_as_list(&mut self, param: u32) {
+        self.params_as_lists.insert(param);
+    }
+
     /// The elements of each tuple that was found to fit an array that can be written, with the element of the array.
     pub fn written_as_lists(&self) -> impl Iterator<Item = (&[TypeId], TypeId)> {
-        self.written_as_lists.iter().map(|(elements, element)| (elements.as_slice(), *element))
+        let given = self.lists_of_params.iter().filter(|(param, ..)| self.params_as_lists.contains(param));
+        let given = given.map(|(_, elements, element)| (elements, element));
+        let noted = self.written_as_lists.iter().map(|(elements, element)| (elements, element));
+        noted.chain(given).map(|(elements, element)| (elements.as_slice(), *element))
     }
 
     /// The members of `id`: its members when it is a union, itself otherwise.
@@ -685,7 +705,11 @@ impl Interner {
             Type::Object { properties, calls } => {
                 pending.extend(properties.iter().flat_map(Property::types));
                 let told = |c: &Signature| c.predicate.as_ref().and_then(|p| p.ty);
-                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]).chain(told(c))));
+                pending.extend(
+                    calls
+                        .iter()
+                        .flat_map(|c| c.params.iter().map(|p| p.ty).chain(c.this).chain([c.ret]).chain(told(c))),
+                );
             }
             Type::Instance { args, .. } | Type::Utility { args, .. } | Type::Template { parts: args, .. } => {
                 pending.extend(args);
@@ -780,7 +804,9 @@ impl Interner {
             | Type::Instance { args: types, .. } => types.iter().any(holds),
             Type::Object { properties, calls } => {
                 properties.iter().flat_map(Property::types).any(|ty| holds(&ty))
-                    || calls.iter().any(|call| holds(&call.ret) || call.params.iter().any(|p| holds(&p.ty)))
+                    || calls.iter().any(|call| {
+                        holds(&call.ret) || call.this.iter().any(holds) || call.params.iter().any(|p| holds(&p.ty))
+                    })
             }
             _ => false,
         }

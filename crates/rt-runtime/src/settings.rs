@@ -4,6 +4,7 @@ use std::fmt;
 use std::str::FromStr;
 use std::time::Duration;
 
+use rt_abi::lifecycle::DRAIN;
 use rt_gc::GcParams;
 
 use crate::Builder;
@@ -36,6 +37,12 @@ impl Settings {
     #[must_use]
     pub fn time(self, key: &str) -> Option<Duration> {
         self.value(key).map(Duration::from_micros)
+    }
+
+    /// `shutdown.drain`: how long the requests have to end when the process does, and then its hooks.
+    #[must_use]
+    pub fn drain(self) -> Duration {
+        self.time("shutdown.drain").unwrap_or(DRAIN)
     }
 
     /// `builder` with the tables `server` and `blocking`.

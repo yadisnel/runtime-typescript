@@ -16,15 +16,18 @@ use rt_gc::{Arena, TaskKind};
 use rt_http_proto::http1::Request;
 pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
-use rt_runtime::{Alarm, ListenOptions, Owner, listen, requests, signals, spawn, turn};
+use rt_runtime::{Alarm, ListenOptions, Owner, app, core_id, listen, requests, spawn, turn};
 
 use crate::assets::{FileBody, ServedAssets};
 use crate::connection::{self, Asking, Shared};
+use crate::dev::{self, Dev};
+use crate::dev_link;
+use crate::drain::Drain;
 use crate::error_page;
 use crate::files::{Opened, marked, select};
+use crate::health::{self, Health, SCRAPE, Told};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
-use crate::probes::{Probes, SCRAPE, Told};
 use crate::request_log::RequestLog;
 use crate::routing::Routing;
 use crate::security::Security;
@@ -58,15 +61,18 @@ pub struct Options {
     pub routing: Routing,
     /// The proxies that say who their clients are.
     pub proxies: Proxies,
+    /// The paths that say how the process is.
+    pub health: Health,
+    /// The `rt dev` that started the program, in a development build (041).
+    pub dev: Option<Dev>,
     /// The headers that protect who reads the answers.
     pub security: Security,
     /// The lines that the requests leave in the log.
     pub log: RequestLog,
-    /// The paths that say how the server is.
-    pub probes: Probes,
 }
 
-/// Serves the connections of this core on `address`, until the server stops accepting them.
+/// Serves the connections of this core on `address`, until the server stops accepting them and those that are open
+/// finish, or their time does.
 ///
 /// # Errors
 ///
@@ -74,21 +80,58 @@ pub struct Options {
 pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
     let listener = listen(address, ListenOptions::default())?;
     options.limits.bodies.enter();
+    let is_replacing = app::is_replacing();
+    let starts = async {
+        app::start_hooks().await;
+        app::core_is_ready();
+    };
+    if is_replacing {
+        // The process before answers until this one is ready.
+        starts.await;
+        app::ready().await;
+    } else {
+        spawn(starts);
+    }
+    if core_id().0 == 0
+        && let Some(dev) = &options.dev
+    {
+        dev_link::follow(dev.socket.clone());
+    }
+    let longest = if options.dev.is_some() { dev::DRAIN_MS } else { u64::MAX };
+    let limit = Duration::from_millis(options.limits.drain_ms.min(longest));
+    let drain = Rc::new(Drain::default());
     let log = RefCell::new(options.log.clone());
     let shared = Rc::new(Shared { options, log, host: address.to_string().into(), start: Instant::now() });
     loop {
         match listener.accept().await {
-            Ok((stream, peer)) => spawn(connection::serve(stream, peer.ip(), Rc::clone(&shared))),
+            Ok((stream, peer)) => spawn(connection::serve(stream, (peer.ip(), drain.enter()), Rc::clone(&shared))),
             // The client left before the server took its connection.
             Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
             // A handover ends the listener, and other errors are of this one connection or pass when others close.
-            Err(error) if error.kind() == io::ErrorKind::ConnectionAborted => return Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::ConnectionAborted => break,
             Err(error) => {
                 eprintln!("error: a connection was not accepted: {error}");
                 // Without descriptors, the next one would fail at once.
                 let _ = sleep_steady(ACCEPT_PAUSE).await;
             }
         }
+    }
+    drain.start();
+    finish(&drain, limit).await;
+    Ok(())
+}
+
+/// Waits for the connections that are open, and no more than `limit`.
+async fn finish(drain: &Drain, limit: Duration) {
+    let mut finished = pin!(drain.finished());
+    let mut alarm = Alarm::default();
+    alarm.set(limit);
+    poll_fn(
+        |context| if finished.as_mut().poll(context).is_ready() { Poll::Ready(()) } else { alarm.poll_rung(context) },
+    )
+    .await;
+    if drain.open() > 0 {
+        eprintln!("warning: {} connections did not finish in {limit:?}", drain.open());
     }
 }
 
@@ -113,15 +156,19 @@ pub(crate) struct Answered {
 pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared>, asking: Asking) -> Answered {
     let client = shared.options.proxies.client(peer, &request);
     let is_tls = client.scheme == Some(HTTPS);
-    let is_ready = !signals::is_shutting_down();
-    let Options { assets, routing, security, probes, .. } = &shared.options;
-    match probes.answer(&request, client.address, is_ready) {
-        Some(Told::Answer(mut response)) => {
-            security.protect(&mut response, is_tls, None);
-            return Answered { response, reason: String::new(), apart: None };
+    let Options { assets, routing, security, health, .. } = &shared.options;
+    let own = match health.answer(&request, client.address, app::phase()) {
+        Some(Told::Answer(answer)) => Some(answer),
+        told => {
+            if told.is_some() {
+                SCRAPE.clone_into(&mut request.method);
+            }
+            (!app::is_ready()).then(health::starting)
         }
-        Some(Told::Metrics) => SCRAPE.clone_into(&mut request.method),
-        None => {}
+    };
+    if let Some(mut response) = own {
+        security.protect(&mut response, is_tls, None);
+        return Answered { response, reason: String::new(), apart: None };
     }
     // The end of the path of an asset is its own, and no rule of the project takes it.
     let of_assets = routing.without_base(&request.target).filter(|_| request.method != SCRAPE);
@@ -194,14 +241,21 @@ async fn made(
     });
     let ended = ended.await;
     let nonce = exchange.nonce();
+    let of_browser = |answer| options.dev.as_ref().map_or_else(|| answer, |dev| dev.with_client(answer));
     match ended {
-        Ok(reply) => (replied(reply, &exchange), nonce),
+        Ok(reply) => {
+            let mut answered = replied(reply, &exchange);
+            if answered.apart.is_none() {
+                answered.response = of_browser(answered.response);
+            }
+            (answered, nonce)
+        }
         Err(failure) => {
             if !failure.stack.is_empty() {
                 eprintln!("error: {} failed: {}", under_way.name(), failure.stack);
             }
             let answer = if options.shows_errors {
-                error_page::answer(failure, &accept.unwrap_or_default())
+                of_browser(error_page::answer(failure, &accept.unwrap_or_default()))
             } else {
                 problem(failure)
             };

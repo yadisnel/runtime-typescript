@@ -607,6 +607,7 @@ impl FunctionCx<'_, '_> {
                         f.wrong_property(name);
                         return Ok(Some(f.undefined()));
                     };
+                    let value = f.fresh_as(value, &slot.ty, span)?.unwrap_or(value);
                     // A literal has no room for a property that only the one beside it has, and an object may be here
                     // because it lacks an optional property that its shape has with another type.
                     // A list or a promise is held as the object was made with it.

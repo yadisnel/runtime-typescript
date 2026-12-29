@@ -444,10 +444,24 @@ pub struct Program {
     pub application: Option<usize>,
     /// The text of the router, in a program with route files (033).
     pub router: Option<String>,
+    /// The modules that were written with decorators, by their file: the rest of the program is of these texts.
+    pub rewritten: std::collections::BTreeMap<usize, crate::decorated::Rewritten>,
+    /// Why the program still has its decorators, when it has.
+    pub refused: Option<String>,
     tables: Tables,
 }
 
 impl Program {
+    /// The program with the names that the modules of `other`, the same program, have by now.
+    pub(crate) fn named_as(mut self: Box<Self>, other: &Self) -> Self {
+        for module in &mut self.modules {
+            if let Some(same) = other.modules.iter().find(|one| one.file == module.file) {
+                module.name.clone_from(&same.name);
+            }
+        }
+        *self
+    }
+
     /// Whether the `Record` or the mapped type at `span` in `file` has keys that name no property.
     pub(crate) fn is_open_record(&self, file: usize, span: Span) -> bool {
         self.tables.open_records.contains(&(file, span))
@@ -477,6 +491,8 @@ impl Program {
             thenables: None,
             generators: None,
             router: None,
+            rewritten: std::collections::BTreeMap::new(),
+            refused: None,
             application: None,
             tables,
         };

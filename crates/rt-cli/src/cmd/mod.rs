@@ -9,6 +9,7 @@ pub mod clean;
 pub mod completions;
 pub mod debug;
 pub mod deps;
+pub mod dev;
 pub mod doc;
 pub mod doctor;
 pub mod explain;

@@ -27,8 +27,9 @@ use rt_http_proto::limits::Timeouts;
 use rt_http_proto::server::Settings;
 use rt_runtime::Alarm;
 use rt_std_http::assets::ServedAssets;
+use rt_std_http::dev::Dev;
 use rt_std_http::fetch_bridge::{Limits, Options, serve};
-use rt_std_http::probes::Probes;
+use rt_std_http::health::Health;
 use rt_std_http::request::{now, wait};
 use rt_std_http::request_log::RequestLog;
 use rt_std_http::routing::Routing;
@@ -270,14 +271,15 @@ fn run_server(port: u16) -> i32 {
         let options = Options {
             handler: fetch,
             protocol: None,
-            limits: Limits { connections, request_ms },
+            limits: Limits { connections, request_ms, ..Limits::default() },
             shows_errors: false,
             assets: assets(),
             routing: Routing::default(),
             proxies: Proxies::read("127.0.0.0/8"),
+            health: Health::default(),
+            dev: Dev::of(|name| std::env::var(name).ok()),
             security: Security::default(),
             log: RequestLog::default(),
-            probes: Probes::default(),
         };
         match serve(SocketAddr::from(([127, 0, 0, 1], port)), options).await {
             Ok(()) => 0,

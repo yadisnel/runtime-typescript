@@ -84,7 +84,7 @@ impl Conn {
     /// The part of a body that goes next, once the server has written the [`output`](Self::take_output).
     pub fn part(&mut self) -> Option<Part> {
         match &self.wire {
-            Wire::Undecided(_) => None,
+            Wire::Undecided(_) | Wire::Switched(_) => None,
             Wire::Http1(h1) => {
                 let id = *h1.order.front().filter(|_| self.out.is_empty())?;
                 match h1.slots.get(&id)?.progress {

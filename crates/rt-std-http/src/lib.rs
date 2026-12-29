@@ -12,14 +12,18 @@ pub mod compress;
 mod connection;
 pub mod date;
 pub mod decode;
+pub mod dev;
+#[cfg(target_os = "linux")]
+mod dev_link;
+pub mod drain;
 pub mod error_page;
 #[cfg(target_os = "linux")]
 pub mod fetch_bridge;
 pub mod figures;
 pub mod files;
+pub mod health;
 pub mod limits;
 pub mod message;
-pub mod probes;
 #[cfg(target_os = "linux")]
 mod record;
 pub mod request;

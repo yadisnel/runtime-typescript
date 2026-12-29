@@ -99,7 +99,11 @@ impl FunctionCx<'_, '_> {
         let value = if self.scope.is_some_and(|scope| scope.is_static) {
             self.class_value(expr)?.map(|of| self.constructor_value(of, span)).transpose()?
         } else {
-            self.this_object().map(|object| self.cast(object, &Type::Ptr))
+            match self.this_object() {
+                Some(object) if self.ty(object).is_object() => Some(self.cast(object, &Type::Ptr)),
+                Some(value) => Some(self.narrowed(expr, value)?),
+                None => None,
+            }
         };
         value.map_or_else(|| self.fail(span, "`this` here"), Ok)
     }

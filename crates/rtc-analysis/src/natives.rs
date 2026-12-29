@@ -377,9 +377,9 @@ fn json_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`, `std/cli/native.ts` or `std/test/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "mailModule"
-        | "natsModule" | "netModule" | "redisModule" | "requestModule" | "sqlModule" | "storageModule"
-        | "telemetryModule" => Returned::Scalar,
+        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "lifecycleModule"
+        | "mailModule" | "natsModule" | "netModule" | "redisModule" | "requestModule" | "sqlModule"
+        | "storageModule" | "telemetryModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
         | "encodingName" | "encodingDecode" => Returned::String,
         "formPairs" | "formParts" | "urlPattern" | "urlPatternInput" | "requestHeaders" | "processArguments"

@@ -1,0 +1,103 @@
+//! The paths where a balancer asks how the process is (D-037, 054 FR-012).
+
+use std::net::{IpAddr, Ipv4Addr};
+
+use rt_abi::lifecycle::Phase;
+use rt_http_proto::http1::Request;
+use rt_http_proto::server::Response;
+use rt_std_http::health::{Health, Told, starting};
+
+const PEER: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 7));
+
+fn asked(method: &str, target: &str) -> Request {
+    Request::new(method, target)
+}
+
+/// The answer of the server itself.
+fn answered(health: &Health, request: &Request, client: IpAddr, phase: Phase) -> Option<Response> {
+    match health.answer(request, client, phase)? {
+        Told::Answer(answer) => Some(answer),
+        Told::Metrics => panic!("the program has the metrics"),
+    }
+}
+
+fn status(health: &Health, method: &str, target: &str, phase: Phase) -> Option<(u16, String)> {
+    let answer = answered(health, &asked(method, target), PEER, phase)?;
+    Some((answer.status, String::from_utf8(answer.body).expect("a text")))
+}
+
+fn with(setting: &'static str, value: &'static str) -> Health {
+    Health::of(|key| (key == setting).then_some(value))
+}
+
+#[test]
+fn a_process_is_ready_between_its_start_and_its_end() {
+    let health = Health::default();
+    let phases = [
+        (Phase::Starting, 503, "starting\n"),
+        (Phase::Ready, 200, "ready\n"),
+        (Phase::Draining, 503, "stopping\n"),
+        (Phase::Stopping, 503, "stopping\n"),
+    ];
+    for (phase, expected, text) in phases {
+        assert_eq!(status(&health, "GET", "/_rt/health?x=1", phase), Some((expected, text.to_owned())));
+        assert_eq!(status(&health, "HEAD", "/_rt/live", phase), Some((200, "alive\n".to_owned())));
+    }
+}
+
+#[test]
+fn other_paths_are_of_the_program() {
+    let health = Health::default();
+    for path in ["/", "/_rt/healthy", "/_rt/health/", "/_rt/metrics/"] {
+        assert_eq!(status(&health, "GET", path, Phase::Ready), None, "{path}");
+    }
+}
+
+#[test]
+fn the_project_moves_a_path_or_turns_it_off() {
+    let moved = with("observability.health", "/up");
+    assert_eq!(status(&moved, "GET", "/up", Phase::Ready).map(|(status, _)| status), Some(200));
+    assert_eq!(status(&moved, "GET", "/_rt/health", Phase::Ready), None);
+    let off = with("observability.live", "false");
+    assert_eq!(status(&off, "GET", "/_rt/live", Phase::Ready), None);
+    assert_eq!(status(&off, "GET", "false", Phase::Ready), None);
+    assert!(status(&off, "GET", "/_rt/health", Phase::Ready).is_some());
+}
+
+#[test]
+fn only_the_addresses_of_the_project_may_ask() {
+    let near = with("observability.allow", "10.0.0.0/8,::1/128");
+    assert_eq!(status(&near, "GET", "/_rt/health", Phase::Ready).map(|(status, _)| status), Some(200));
+    let far = with("observability.allow", "192.168.0.0/16");
+    assert_eq!(status(&far, "GET", "/_rt/health", Phase::Ready).map(|(status, _)| status), Some(403));
+    let mapped = IpAddr::V6(Ipv4Addr::new(10, 0, 0, 7).to_ipv6_mapped());
+    let answer = answered(&near, &asked("GET", "/_rt/live"), mapped, Phase::Ready).expect("an answer");
+    assert_eq!(answer.status, 200);
+}
+
+#[test]
+fn the_metrics_are_those_of_the_program() {
+    let told = |own: &Health, method: &str| own.answer(&asked(method, "/_rt/metrics"), PEER, Phase::Draining);
+    assert_eq!(told(&Health::default(), "GET"), Some(Told::Metrics));
+    let refused = |told| match told {
+        Some(Told::Answer(answer)) => Some(answer.status),
+        _ => None,
+    };
+    assert_eq!(refused(told(&Health::default(), "POST")), Some(405));
+    assert_eq!(refused(told(&with("observability.allow", "192.168.0.0/16"), "GET")), Some(403));
+    assert_eq!(told(&with("observability.metrics", "false"), "GET"), None);
+}
+
+#[test]
+fn only_reads_have_an_answer() {
+    let answer = answered(&Health::default(), &asked("POST", "/_rt/health"), PEER, Phase::Ready).expect("an answer");
+    assert_eq!(answer.status, 405);
+    assert!(answer.headers.contains(&("Allow".to_owned(), "GET, HEAD".to_owned())));
+}
+
+#[test]
+fn a_request_that_comes_too_soon_may_come_again() {
+    let answer = starting();
+    assert_eq!(answer.status, 503);
+    assert!(answer.headers.contains(&("Retry-After".to_owned(), "1".to_owned())));
+}

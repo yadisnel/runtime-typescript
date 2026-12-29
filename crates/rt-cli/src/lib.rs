@@ -10,6 +10,7 @@ pub mod cmd;
 pub mod commands;
 pub mod comptime;
 pub mod crates;
+pub mod dev;
 pub mod record;
 pub mod sandbox;
 pub mod toolchain;

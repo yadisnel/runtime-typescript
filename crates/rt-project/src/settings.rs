@@ -10,11 +10,12 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 12] = [
+const TABLES: [&str; 13] = [
     "server.",
     "limits.",
     "gc.",
     "blocking.",
+    "shutdown.",
     "jobs.",
     "log.",
     "observability.",
@@ -101,6 +102,13 @@ mod tests {
     fn the_names_of_a_list_are_separated_by_commas() {
         let text = "[log]\nlevel = \"warn,rt:sql=debug\"\nredact = [\"pin\", \"iban\"]\nrequests = false";
         let expected = "log.level=warn,rt:sql=debug\nlog.redact=pin,iban\nlog.requests=false\n";
+        assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn the_end_of_the_process_goes_to_the_runtime() {
+        let text = "[shutdown]\ndelay = \"5s\"\ndrain = \"1m\"";
+        let expected = "shutdown.delay=5000000\nshutdown.drain=60000000\n";
         assert_eq!(settings(text), expected);
     }
 

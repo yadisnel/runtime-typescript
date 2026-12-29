@@ -39,6 +39,7 @@ use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::hash_entry::hash_entry_points;
 use crate::intl_entry::intl_entry_points;
 use crate::json_entry::json_entry_points;
+use crate::lifecycle::lifecycle_entry_points;
 use crate::log_entry::log_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
@@ -693,6 +694,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(compression_entry_points())
         .chain(request_entry_points())
         .chain(call_entry_points())
+        .chain(lifecycle_entry_points())
         .chain(process_entry_points())
         .chain(test_entry_points())
         .chain(hash_entry_points())

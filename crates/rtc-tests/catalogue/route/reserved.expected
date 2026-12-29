@@ -1,0 +1,9 @@
+error[route::reserved]: the addresses under `/_rt/` are of the runtime; rename the folder
+ --> src/routes/_rt/health.ts:1:1
+  |
+1 | export const GET = (): Response => new Response("well");
+  | ^
+  |
+  = help: Rename the folder: `/_rt/` and `/_a/` are of the runtime.
+
+1 error

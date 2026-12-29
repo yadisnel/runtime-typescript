@@ -428,6 +428,21 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::debug::run,
     },
     CommandSpec {
+        name: "dev",
+        usage: "[-- args…]",
+        summary: "Run the project, and build and start it again after each change.",
+        options: &[
+            OptionSpec { name: "--port", value: Some("n"), help: "the port, in place of `server.port`" },
+            OptionSpec { name: "--host", value: Some("h"), help: "the address to listen on, also for other machines" },
+            OptionSpec { name: "--cores", value: Some("n"), help: "how many cores the program uses" },
+            OptionSpec { name: "--open", value: None, help: "open the page in the browser" },
+            OptionSpec { name: "--no-reload", value: None, help: "leave the pages of the browser as they are" },
+            OptionSpec { name: "--inspect", value: None, help: "wait for gdb before the program starts" },
+        ],
+        max_arguments: 0,
+        run: cmd::dev::run,
+    },
+    CommandSpec {
         name: "fix",
         usage: "[paths…]",
         summary: "Make the rewrites that the diagnostics of the project propose.",

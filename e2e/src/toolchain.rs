@@ -47,7 +47,12 @@ fn copy(from: &Path, to: &Path) {
     fs::copy(from, to).unwrap_or_else(|error| panic!("{} -> {}: {error}", from.display(), to.display()));
 }
 
-fn copy_folder(from: &Path, to: &Path) {
+/// Copies the folder `from`, with what it has, to `to`.
+///
+/// # Panics
+///
+/// When a file cannot be copied.
+pub fn copy_folder(from: &Path, to: &Path) {
     for entry in fs::read_dir(from).unwrap_or_else(|error| panic!("{}: {error}", from.display())) {
         let path = entry.expect("an entry").path();
         let name = to.join(path.file_name().expect("a name"));

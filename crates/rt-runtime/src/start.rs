@@ -10,6 +10,8 @@ use std::sync::OnceLock;
 
 use rt_abi::settled::Settled;
 
+#[cfg(target_os = "linux")]
+use crate::app;
 use crate::settings::Settings;
 
 /// What the linker puts in every executable (`contracts/sections.md` of 013).
@@ -129,6 +131,10 @@ const OUTPUT_EXIT_CODE: i32 = 74;
 #[cfg(target_os = "linux")]
 const CONFIGURATION_EXIT_CODE: i32 = 78;
 
+/// The exit code of a process whose hooks of the end failed (054 FR-005).
+#[cfg(target_os = "linux")]
+const HOOK_EXIT_CODE: i32 = 1;
+
 /// The variable that asks for the figures of the heap of each core when it ends (011 FR-017).
 #[cfg(target_os = "linux")]
 const STATS_VARIABLE: &str = "RT_GC_STATS";
@@ -187,6 +193,8 @@ pub fn run(image: Image, program: Program) -> i32 {
             rt_gc::Heap::add_root_source(roots);
         }
     });
+    crate::signals::set_delay(program.settings.time("shutdown.delay").unwrap_or_default());
+    app::follow_reloads();
     let code = match program.settings.runtime(crate::Runtime::builder()).build() {
         Ok(runtime) => runtime.run(move |core| on_core(core, program)),
         Err(error) => {
@@ -198,7 +206,7 @@ pub fn run(image: Image, program: Program) -> i32 {
     code
 }
 
-/// What each core does with the program, and its exit code.
+/// What each core does with the program, from the initialization of its modules to the hooks of its end, and its exit code.
 #[cfg(target_os = "linux")]
 async fn on_core(core: crate::CoreId, program: Program) -> i32 {
     match crate::turn(crate::Owner::CORE, program.initialize).await {
@@ -210,16 +218,18 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
         Ok(None) => {}
         Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
     }
-    let status = if let Some(serve) = program.serve {
+    let code = if let Some(serve) = program.serve {
         serve().await
     } else {
+        app::start_hooks().await;
         work_ends().await;
         0
     };
+    let went_well = app::stop_hooks(program.settings.drain()).await;
     if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
         write_stats(core);
     }
-    status
+    if code == 0 && !went_well { HOOK_EXIT_CODE } else { code }
 }
 
 /// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation

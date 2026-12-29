@@ -179,7 +179,7 @@ pub fn with_results(mut program: Program, evaluations: &[Evaluation]) -> Program
         }
     }
     let name = "rt:comptime".to_owned();
-    let signature = Signature { params: Vec::new(), ret: Type::Ptr, rest: false };
+    let signature = Signature::new(Vec::new(), Type::Ptr);
     let initialize = RuntimeFunction { name: INITIALIZE.to_owned(), signature, safepoint: true, nothrow: false };
     let mut start = Module { files: vec![name.clone()], name, runtime: vec![initialize], ..Module::default() };
     let call = Op::CallRuntime { function: INITIALIZE.to_owned(), args: Vec::new() };

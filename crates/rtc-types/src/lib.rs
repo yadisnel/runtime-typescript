@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rtc_syntax::parse::{FileKind, parse_file};
 
@@ -52,6 +52,7 @@ mod constructor_fields;
 mod contexts;
 mod control_flow;
 pub mod declarations;
+pub mod decorated;
 mod decorators;
 mod default_cycles;
 mod default_specifiers;
@@ -228,6 +229,8 @@ pub struct Checked {
     pub diagnostics: Vec<Diagnostic>,
     /// The typed IR of the program (`contracts/typed-ir.md`).
     pub program: ir::Program,
+    /// The same of the program without decorators, when it has them: what the passes of the compiler read.
+    plain: Option<Box<ir::Program>>,
 }
 
 impl Checked {
@@ -237,6 +240,9 @@ impl Checked {
     #[must_use]
     pub fn link(mut self) -> Self {
         if self.diagnostics.is_empty() {
+            if let Some(plain) = self.plain.take() {
+                self.program = plain.named_as(&self.program);
+            }
             lang::link(&mut self.program);
         }
         self
@@ -402,13 +408,58 @@ fn join_toolchain<'r>(
     application
 }
 
-/// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
-/// that may name one.
-fn check_with_links<'r>(
+/// Checks the modules of a program whose imports lead where `links` says, and again without its decorators when it has
+/// them.
+fn check_with_links(
+    files: &[File<'_>],
+    modules: Vec<Option<rtc_swc::ast::Module>>,
+    links: Links,
+    around: (Option<(&str, &QueryRows)>, Option<&Router>),
+) -> Checked {
+    let mut read = files.iter().zip(&modules).filter(|(file, _)| file.text.contains('@'));
+    if !read.any(|(_, module)| module.as_ref().is_some_and(decorated::has_decorators)) {
+        return check_texts(files, modules, links, around, true);
+    }
+    let mut checked = check_texts(files, modules, links.clone(), around, true);
+    if !checked.diagnostics.is_empty() {
+        return checked;
+    }
+    let texts: Vec<&str> = files.iter().map(|file| file.text).collect();
+    let rewritten = decorated::rewrite(&mut checked.program, &texts);
+    let mut plain = files.to_vec();
+    for (index, file) in plain.iter_mut().enumerate() {
+        file.text = rewritten.get(&index).map_or(file.text, |one| one.text.as_str());
+    }
+    let modules = plain.iter().map(parse).collect();
+    let rows = around.0.map_or_else(QueryRows::new, |(_, rows)| moved(rows, &rewritten));
+    let around = (around.0.map(|(environment, _)| (environment, &rows)), around.1);
+    let mut again = check_texts(&plain, modules, links, around, false);
+    if let Some(wrong) = again.diagnostics.first() {
+        // The lowering names the decorators of a program that still has them, with this.
+        checked.program.refused = Some(wrong.message.clone());
+        return checked;
+    }
+    again.program.rewritten = rewritten;
+    checked.plain = Some(Box::new(again.program));
+    checked
+}
+
+/// `rows` with the place of each query in the texts of `rewritten`.
+fn moved(rows: &QueryRows, rewritten: &BTreeMap<usize, decorated::Rewritten>) -> QueryRows {
+    let place = |(file, start): (usize, u32)| {
+        rewritten.get(&file).map_or(Some((file, start)), |text| text.after(start).map(|start| (file, start)))
+    };
+    rows.iter().filter_map(|(at, row)| Some((place(*at)?, row.clone()))).collect()
+}
+
+/// Checks the modules of a program, with the strict-mode rules if `is_strict`. The module of the error classes joins
+/// those that may name one.
+fn check_texts<'r>(
     files: &[File<'r>],
     mut modules: Vec<Option<rtc_swc::ast::Module>>,
     links: Links,
     (environment, router): (Option<(&str, &QueryRows)>, Option<&'r Router>),
+    is_strict: bool,
 ) -> Checked {
     let mut checker = binder::Checker::new(0);
     checker.links = links;
@@ -451,11 +502,13 @@ fn check_with_links<'r>(
     diagnostics.extend(unused);
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
-    let strict = strict_rules::check(&program, &texts, &diagnostics);
-    diagnostics.extend(strict);
+    if is_strict {
+        let strict = strict_rules::check(&program, &texts, &diagnostics);
+        diagnostics.extend(strict);
+    }
     diagnostics.retain(|d| d.file < written);
     close(&mut program, checker);
-    Checked { diagnostics, program }
+    Checked { diagnostics, program, plain: None }
 }
 
 /// Leaves `program` as the passes after `checker` read it.

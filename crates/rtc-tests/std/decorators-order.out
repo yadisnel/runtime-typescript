@@ -1,0 +1,41 @@
+eval sf
+eval f1
+eval m
+eval fx
+eval sm
+eval g
+eval st
+eval ac
+eval pm
+eval pf
+apply sm method sm function true false
+apply m method m function false false
+apply g getter g function false false
+apply st setter h function false false
+apply ac accessor q object false false
+apply pm method #p function false true
+apply sf field s undefined true false
+apply f1 field a undefined false false
+apply fx field b undefined false false
+apply pf field #f undefined false true
+class class C
+later sm
+static s
+later sf
+class later
+later m
+later g
+later st
+later pm
+plain
+field a
+later f1
+field b
+later fx
+acc q
+later ac
+private f
+later pf
+ctor 3 7
+m 1
+11 1 sm 3 0

@@ -107,15 +107,27 @@ fn run(path: &Path, build: Build) -> usize {
     let files: Vec<&[u8]> = own.iter().map(|object| &*object.bytes).collect();
     let program = Program::load(&files);
     rt_abi::stack::use_thread_stack();
-    if matches!(test.program.initializers, Initializers::Waiting(_)) {
-        program.start();
-    }
+    let is_program = test.program.modules.iter().any(|module| module.signature_of("main.ts#run").is_some());
+    let failed = match test.program.initializers {
+        Initializers::Waiting(_) => {
+            program.start();
+            String::new()
+        }
+        Initializers::Each(_) if is_program => program.initialize(cases::START),
+        Initializers::Each(_) => String::new(),
+    };
     let mut wrong = Vec::new();
     for (at, (what, expected)) in test.expected.iter().enumerate() {
         let settled = format!("case.{at}.settled");
         let is_async = test.program.modules.iter().any(|module| module.signature_of(&settled).is_some());
         let case = format!("case.{at}");
-        let given = if is_async { program.call_async(&case, &settled) } else { program.call(&case) };
+        let given = if !failed.is_empty() {
+            failed.clone()
+        } else if is_async {
+            program.call_async(&case, &settled)
+        } else {
+            program.call(&case)
+        };
         let given = given + &WRITTEN.take() + &covered::counted(&test.places);
         if given != *expected {
             wrong.push(format!("{what} gives {given:?}, expected {expected:?}"));

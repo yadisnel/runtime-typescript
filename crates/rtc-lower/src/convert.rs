@@ -131,7 +131,7 @@ impl FunctionCx<'_, '_> {
 
     /// The value of a literal `[…]` as an array type of `target`, where the literal had no type but its own. Nothing
     /// else has the literal yet, so a new array is the same one for the program.
-    fn fresh_as(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
+    pub fn fresh_as(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let Some(region) = self.fresh.get(&value).copied() else { return Ok(None) };
         // The frame takes tuples and no arrays.
         let region = if region == Region::Stack { Region::Arena } else { region };

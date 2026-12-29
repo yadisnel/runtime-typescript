@@ -18,6 +18,9 @@ use rt_http_proto::server::{Conn, Incoming, Part, Protocol, Response};
 use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
 
 use crate::assets::FileBody;
+use crate::dev::Answer;
+use crate::dev_link;
+use crate::drain::Entered;
 use crate::fetch_bridge::{Answered, Apart, Options, answer};
 use crate::record::Record;
 use crate::request_log::RequestLog;
@@ -39,6 +42,8 @@ const GATEWAY_TIMEOUT: u16 = 504;
 const REQUEST_TIMEOUT: u16 = 408;
 /// When a request came whose body is still coming: its time does not count.
 const ARRIVING: u64 = u64::MAX;
+/// How long a connection without requests waits for one that its client may be sending when the server ends.
+const LINGER_MS: u64 = 1_000;
 
 /// What the connections of a listener share.
 #[derive(Debug)]
@@ -108,11 +113,14 @@ enum Next {
     End,
 }
 
-struct Connection {
+pub(crate) struct Connection {
     shared: Rc<Shared>,
     /// The address of its other side.
     peer: IpAddr,
-    protocol: RefCell<Conn>,
+    entered: Entered,
+    /// When the server told it to finish.
+    ends_since_ms: Cell<Option<u64>>,
+    pub(crate) protocol: RefCell<Conn>,
     /// Its place in the metrics, since its protocol is known.
     open: OnceCell<Open>,
     answers: RefCell<Vec<Asked>>,
@@ -131,9 +139,9 @@ struct Connection {
     /// The server has closed its side, and what the client still sends is for nobody.
     is_draining: Cell<bool>,
     /// The connection ends.
-    is_over: Cell<bool>,
+    pub(crate) is_over: Cell<bool>,
     /// Something changed, so what waited may go on.
-    has_moved: Cell<bool>,
+    pub(crate) has_moved: Cell<bool>,
 }
 
 /// One of the requests that run, until the program has nothing more to do for it.
@@ -153,13 +161,15 @@ impl Drop for Running {
 }
 
 /// Serves a connection until one of the sides ends it. An error of the socket ends it: there is nobody to tell.
-pub(crate) async fn serve(mut stream: TcpStream, peer: IpAddr, shared: Rc<Shared>) {
+pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Entered), shared: Rc<Shared>) {
     let (kind, settings) = (shared.options.protocol, shared.options.limits.connections);
     let connection = Connection {
         protocol: RefCell::new(Conn::new(kind, settings, shared.now_ms())),
         shared,
         peer,
         open: OnceCell::new(),
+        entered,
+        ends_since_ms: Cell::new(None),
         answers: RefCell::default(),
         files: RefCell::default(),
         streams: RefCell::default(),
@@ -173,6 +183,7 @@ pub(crate) async fn serve(mut stream: TcpStream, peer: IpAddr, shared: Rc<Shared
     };
     connection.run(&mut stream).await;
     let _ = stream.close().await;
+    drop(connection);
 }
 
 impl Shared {
@@ -185,12 +196,15 @@ impl Connection {
     async fn run(&self, stream: &mut TcpStream) {
         let (reader, writer, stopper) = stream.split();
         let (mut reading, mut writing) = (pin!(self.read_all(reader)), pin!(self.write_all(writer)));
+        let (mut linking, mut has_linked) = (pin!(self.link()), false);
         let mut alarm = (Alarm::default(), u64::MAX);
         let mut has_read = false;
         poll_fn(|context| {
             loop {
                 self.has_moved.set(false);
+                self.poll_end(context);
                 has_read = has_read || reading.as_mut().poll(context).is_ready();
+                has_linked = has_linked || linking.as_mut().poll(context).is_ready();
                 self.poll_answers(context);
                 self.poll_uploads(context);
                 self.poll_streams(context);
@@ -219,6 +233,9 @@ impl Connection {
             .await;
         }
         self.is_over.set(true);
+        if !has_linked {
+            linking.await;
+        }
         if !has_read {
             // The engine keeps the read that waits, so it ends before its connection does.
             stopper.stop_reading();
@@ -226,9 +243,39 @@ impl Connection {
         }
     }
 
+    /// Finishes when the server ends.
+    fn poll_end(&self, context: &Context<'_>) {
+        if self.ends_since_ms.get().is_some() || !self.entered.has_to_finish(context.waker()) {
+            return;
+        }
+        self.ends_since_ms.set(Some(self.shared.now_ms()));
+        let mut protocol = self.protocol.borrow_mut();
+        if protocol.is_switched() {
+            protocol.close();
+        } else {
+            protocol.drain();
+        }
+    }
+
+    /// Passes a WebSocket of the browser on to `rt dev`, once the connection is one (041).
+    async fn link(&self) {
+        let is_linked = self.when(|| {
+            let is_linked = self.protocol.borrow().is_switched();
+            (is_linked || self.is_over.get()).then_some(is_linked)
+        });
+        if !is_linked.await {
+            return;
+        }
+        if let Some(dev) = &self.shared.options.dev {
+            dev_link::pass(self, &dev.socket).await;
+        }
+        self.protocol.borrow_mut().close();
+        self.has_moved.set(true);
+    }
+
     /// The first value that `ready` gives. What it looks at changes only in this task, which asks again after each
     /// change.
-    async fn when<T>(&self, mut ready: impl FnMut() -> Option<T>) -> T {
+    pub(crate) async fn when<T>(&self, mut ready: impl FnMut() -> Option<T>) -> T {
         poll_fn(|_| ready().map_or(Poll::Pending, Poll::Ready)).await
     }
 
@@ -270,6 +317,7 @@ impl Connection {
     fn start(&self, found: Vec<Incoming>) {
         for incoming in found {
             match incoming {
+                Incoming::Request { id, request } if self.answer_of_dev(id, &request) => {}
                 Incoming::Request { id, request } => {
                     let asked = self.asked(id, request, None);
                     self.answers.borrow_mut().push(asked);
@@ -293,6 +341,23 @@ impl Connection {
                 }
             }
         }
+    }
+
+    /// Answers a request that is for `rt dev`; whether it was.
+    fn answer_of_dev(&self, id: u32, request: &Request) -> bool {
+        let Some(answer) = self.shared.options.dev.as_ref().and_then(|dev| dev.answer(request, self.peer)) else {
+            return false;
+        };
+        let mut protocol = self.protocol.borrow_mut();
+        match answer {
+            Answer::Whole(answer) => protocol.respond(id, &answer),
+            Answer::Socket(fields) => {
+                if !protocol.switch(id, &fields) {
+                    protocol.respond(id, &Response::problem(BAD_REQUEST));
+                }
+            }
+        }
+        true
     }
 
     fn asked(&self, id: u32, request: Request, upload: Option<Rc<Upload>>) -> Asked {
@@ -598,7 +663,14 @@ impl Connection {
         let writing = self.writing_since_ms.get().map_or(u64::MAX, |since| since.saturating_add(idle_ms));
         let usual = self.shared.options.limits.request_ms;
         let answers = self.answers.borrow().iter().map(|asked| asked.late_ms(usual)).min().unwrap_or(u64::MAX);
-        self.protocol.borrow().deadline_ms().min(writing).min(answers)
+        let ends = self.idle_end_ms().unwrap_or(u64::MAX);
+        self.protocol.borrow().deadline_ms().min(writing).min(answers).min(ends)
+    }
+
+    /// When a connection without requests ends, once the server does.
+    fn idle_end_ms(&self) -> Option<u64> {
+        let since = self.ends_since_ms.get()?;
+        self.protocol.borrow().is_idle().then(|| since.saturating_add(LINGER_MS))
     }
 
     /// Whether the client waits for the program: for an answer, or for more of a body whose bytes it has taken.
@@ -627,6 +699,10 @@ impl Connection {
             return;
         }
         self.answer_late(now);
+        if self.idle_end_ms().is_some_and(|end| end <= now) {
+            self.protocol.borrow_mut().close();
+            return;
+        }
         let waits = self.waits_for_program();
         if !waits && self.protocol.borrow().deadline_ms() <= now {
             self.refuse_uploads(REQUEST_TIMEOUT, |id| self.is_arriving(id));
