@@ -1,4 +1,5 @@
-//! The `module::` codes of `contracts/resolution.md` (006 FR-005 to FR-009).
+//! The `module::` codes of `contracts/resolution.md` (006 FR-005 to FR-009) and of `contracts/api-workspaces.md` (059), and
+//! the `route::` codes of the router.
 
 /// A module of the toolchain's `std/` that does not exist.
 pub const UNKNOWN_STD: &str = "module::unknown-std";
@@ -14,8 +15,14 @@ pub const AMBIGUOUS: &str = "module::ambiguous";
 pub const CASE_MISMATCH: &str = "module::case-mismatch";
 /// A file outside the root of the importing module.
 pub const OUTSIDE_PROJECT: &str = "module::outside-project";
-/// A path a package does not export.
-pub const NO_EXPORT: &str = "module::no-export";
+/// A path a package does not export (059 FR-012).
+pub const NOT_EXPORTED: &str = "module::not-exported";
+/// An export marked `@internal` used outside its package (059 FR-012).
+pub const INTERNAL: &str = "module::internal";
+/// An import against a rule of `[boundaries]` or `[workspace.boundaries]` (059 FR-013).
+pub const BOUNDARY: &str = "module::boundary";
+/// Packages of a workspace that import each other (059 FR-014).
+pub const PACKAGE_CYCLE: &str = "module::package-cycle";
 /// A scheme rt does not resolve.
 pub const UNSUPPORTED_SCHEME: &str = "module::unsupported-scheme";
 /// An extension rt does not import (006 FR-002).
@@ -24,3 +31,9 @@ pub const UNSUPPORTED_EXTENSION: &str = rtc_syntax::ext::UNSUPPORTED_EXTENSION;
 pub const SERVER_IN_CLIENT: &str = "module::server-in-client";
 /// A certain read of a binding before the module that declares it has run.
 pub const TDZ_CERTAIN: &str = "module::tdz-certain";
+/// A route file that exports no function for a method (033).
+pub const ROUTE_EMPTY: &str = "route::empty";
+/// A `middleware.ts` that exports nothing by default.
+pub const ROUTE_MIDDLEWARE: &str = "route::middleware";
+/// A folder of a host that is out of its place, or whose host the project does not have.
+pub const ROUTE_HOST: &str = "route::host";

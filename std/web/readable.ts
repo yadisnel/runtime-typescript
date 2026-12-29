@@ -156,7 +156,7 @@ export class ReadableStream<R = unknown> implements ControlledStream<R> {
       const parts = teeBytes(retyped<ReadableStream<R>, ReadableStream<Uint8Array>>(this));
       return retyped<
         [ReadableStream<Uint8Array>, ReadableStream<Uint8Array>],
-        [ReadableStream<R>, ReadableStream<R>],
+        [ReadableStream<R>, ReadableStream<R>]
       >(parts);
     }
     return teeChunks(this);
@@ -576,7 +576,7 @@ export class ReadableStreamAsyncIterator<R> {
   }
 
   async #finish(last: Promise<unknown> | undefined, value: undefined): Promise<
-    IteratorResult<R, undefined>,
+    IteratorResult<R, undefined>
   > {
     if (last !== undefined) {
       await endsWell(last);

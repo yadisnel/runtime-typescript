@@ -153,6 +153,18 @@ impl<'a> Source<'a> {
         format!("declare {kind} {};", all.join(", "))
     }
 
+    /// The type that is written, or the one of the literal that the declaration starts with.
+    fn type_or_kind(self, written: Option<&TsTypeAnn>, value: Option<&Expr>) -> String {
+        let kind = match value {
+            Some(Expr::Lit(Lit::Str(_)) | Expr::Tpl(_)) => ": string",
+            Some(Expr::Lit(Lit::Num(_))) => ": number",
+            Some(Expr::Lit(Lit::Bool(_))) => ": boolean",
+            Some(Expr::Lit(Lit::BigInt(_))) => ": bigint",
+            _ => "",
+        };
+        if written.is_none() { kind.to_owned() } else { self.annotation(written) }
+    }
+
     /// The type that is written, or the literal that says it.
     fn type_or_literal(self, written: Option<&TsTypeAnn>, value: Option<&Expr>) -> String {
         match (written, value) {
@@ -195,7 +207,7 @@ impl<'a> Source<'a> {
                     Pat::Array(array) => (format!("arg{place}"), array.type_ann.as_deref()),
                     _ => (format!("arg{place}"), None),
                 };
-                format!("{name}?{}", self.annotation(written))
+                format!("{name}?{}", self.type_or_kind(written, Some(&assign.right)))
             }
             Pat::Object(object) => format!("arg{place}{}", self.annotation(object.type_ann.as_deref())),
             Pat::Array(array) => format!("arg{place}{}", self.annotation(array.type_ann.as_deref())),
@@ -272,8 +284,12 @@ impl<'a> Source<'a> {
                 if prop.accessibility == Some(Accessibility::Private) {
                     return Some(format!("private {head};"));
                 }
-                let value = prop.value.as_deref().filter(|_| prop.readonly);
-                let written = self.type_or_literal(prop.type_ann.as_deref(), value);
+                let (written, value) = (prop.type_ann.as_deref(), prop.value.as_deref());
+                let written = if prop.readonly {
+                    self.type_or_literal(written, value)
+                } else {
+                    self.type_or_kind(written, value)
+                };
                 let is_abstract = word(prop.is_abstract, "abstract ");
                 let optional = word(prop.is_optional, "?");
                 Some(format!("{}{is_abstract}{head}{optional}{written};", keyword(prop.accessibility)))
@@ -383,6 +399,18 @@ mod tests {
         assert_gives(
             "export abstract class A<T> extends B<T> implements C, D {\n  readonly ok = true;\n  count: i32 = 0;\n  private items: T[] = [];\n  #x = 1;\n  #y(): void {}\n  static {\n    start();\n  }\n\n  /** Makes one. */\n  constructor(readonly name: string, other: T, private readonly size: i32 = 1) {\n    super();\n  }\n\n  get length(): i32 {\n    return 0;\n  }\n\n  private get p(): i32 {\n    return 0;\n  }\n\n  private set p(v: i32) {}\n\n  protected static async load(): Promise<void> {}\n\n  abstract next(): T;\n\n  [Symbol.iterator](): Iterator<T> {\n    return this;\n  }\n}",
             "export declare abstract class A<T> extends B<T> implements C, D {\n  readonly ok = true;\n  count: i32;\n  private items;\n  #private;\n\n  /** Makes one. */\n  constructor(name: string, other: T, size?: i32);\n  readonly name: string;\n  private readonly size;\n\n  get length(): i32;\n\n  private p;\n\n  protected static load(): Promise<void>;\n\n  abstract next(): T;\n\n  [Symbol.iterator](): Iterator<T>;\n}",
+        );
+    }
+
+    #[test]
+    fn a_literal_gives_its_type_to_what_starts_with_it() {
+        assert_gives(
+            "export function f(a = 1, b = true, c = \"c\", d = 1n, e: i32 = 2): void {}",
+            "export declare function f(a?: number, b?: boolean, c?: string, d?: bigint, e?: i32): void;",
+        );
+        assert_gives(
+            "export class A {\n  state = 0;\n  static open = false;\n  readonly one = 1;\n}",
+            "export declare class A {\n  state: number;\n  static open: boolean;\n  readonly one = 1;\n}",
         );
     }
 

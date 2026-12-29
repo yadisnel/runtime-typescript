@@ -127,10 +127,11 @@ pub fn text_of(name: &str) -> &'static str {
     texts.find(|(module, _)| *module == name).map_or(crate::ERRORS, |(_, text)| text)
 }
 
-/// The modules that join a program of `files`: none when it writes no name of a member. One that the program reaches by
-/// its imports, as `rt:http` does with some of the web standards, is already there.
-pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
-    let web = web_standards::written(|name| files.iter().any(|file| is_written(file.text, name)));
+/// The modules that join a program of `files`: none when it writes no name of a member and has no router. One that the
+/// program reaches by its imports, as `rt:http` does with some of the web standards, is already there.
+pub(crate) fn modules_for(files: &[File<'_>], has_router: bool) -> Vec<File<'static>> {
+    let is_written_in_one = |name: &str| files.iter().any(|file| is_written(file.text, name));
+    let web = web_standards::written(is_written_in_one, has_router);
     let is_used = files.iter().any(|file| {
         member_names().iter().any(|name| file.text.contains(name.as_str()))
             || lang_thenables::is_written(file.text)

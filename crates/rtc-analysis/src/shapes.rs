@@ -14,9 +14,11 @@ use crate::compat::admits;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
 use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Named, Node, key_name};
 use crate::mono::given;
-use crate::natives::{RECORD_OF, TOLD};
+use crate::natives::{BRANCH_OF, RECORD_OF, TOLD};
 use crate::repr::Repr;
+use crate::rows;
 use crate::subst::{Env, apply, open};
+use crate::text_forms::named_properties;
 use crate::unset_fields::Fields;
 use crate::uses::CallSite;
 use crate::validated::{self, Kind};
@@ -69,6 +71,9 @@ pub enum FieldAccess {
     None,
 }
 
+/// The members of a union, each with its shape.
+pub type Branches = Vec<(TypeId, ShapeId)>;
+
 /// The shapes of a program.
 #[derive(Clone, Debug, Default)]
 pub struct Shapes {
@@ -82,6 +87,8 @@ pub struct Shapes {
     pub rests: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
     /// The shape of what each call of [`RECORD_OF`] makes.
     pub records: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
+    /// The members of the union that each call of [`BRANCH_OF`] makes one of, each with its shape.
+    pub branches: BTreeMap<(Node, Vec<TypeId>), Branches>,
     /// The shape of the objects that a validator or the call of a type guard makes of each object type.
     pub validated: BTreeMap<TypeId, ShapeId>,
     by_fields: HashMap<ShapeKey, ShapeId>,
@@ -228,17 +235,27 @@ impl Shapes {
         }
     }
 
-    /// The shape of the object that `call` makes, when it is one of [`RECORD_OF`]: the one of its type argument.
+    /// The shape of the object that `call` makes, when it is one of [`RECORD_OF`]: the one of its type argument. One of
+    /// [`BRANCH_OF`] makes an object of a member of its own.
     pub fn of_record(&mut self, model: &Model<'_>, types: &mut Interner, call: &CallSite<'_>, env: &Env) {
         let named = call.callee().and_then(|callee| model.named(call.node.file, callee));
-        if !matches!(named, Some(Named::Native(name)) if name == RECORD_OF) {
+        let Some(Named::Native(name)) = named else { return };
+        if name != RECORD_OF && name != BRANCH_OF {
             return;
         }
         let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
-        let made = given(model, types, (call.node.file, span), env).first().copied();
-        if let Some(id) = made.and_then(|ty| self.of_type(types, ty)) {
-            self.records.insert((call.node, env.iter().map(|(_, ty)| *ty).collect()), id);
+        let Some(made) = given(model, types, (call.node.file, span), env).first().copied() else { return };
+        let key = (call.node, env.iter().map(|(_, ty)| *ty).collect());
+        if name == RECORD_OF {
+            if let Some(id) = self.of_type(types, made) {
+                self.records.insert(key, id);
+            }
+            return;
         }
+        let made = open(types, made);
+        let members = if let Type::Union(members) = types.get(made) { members.clone() } else { vec![made] };
+        let shaped = members.into_iter().filter_map(|member| Some((member, self.of_type(types, member)?))).collect();
+        self.branches.insert(key, shaped);
     }
 
     /// The shapes of what `call` makes when it validates a value: a type guard, a native of `rt:validate`, or
@@ -247,6 +264,16 @@ impl Shapes {
         let Some(callee) = call.callee() else { return };
         let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
         let told = match model.named(call.node.file, callee) {
+            Some(Named::Native(name)) if name == validated::FROM_VALUES => {
+                for ty in given(model, types, (call.node.file, span), env) {
+                    self.of_values(model, types, ty);
+                }
+                None
+            }
+            Some(Named::Native(name)) if rows::NATIVES.contains(&name.as_str()) => {
+                let types_of_row = given(model, types, (call.node.file, span), env);
+                return self.of_row(model, types, &types_of_row);
+            }
             Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
                 given(model, types, (call.node.file, span), env).first().copied()
             }
@@ -258,12 +285,44 @@ impl Shapes {
             }
             _ => validated::guarded(model, types, (call.node.file, callee, span), env).map(|(_, ty)| ty),
         };
-        let Some(Ok(inside)) = told.map(|ty| validated::reached(model.program, types, ty)) else { return };
+        if let Some(ty) = told {
+            self.of_reached(model, types, ty);
+        }
+    }
+
+    /// The shape of a row of `rt:sql`, whose type and the type of the classes of the database are `given`, and those of
+    /// the objects inside that come as JSON.
+    fn of_row(&mut self, model: &Model<'_>, types: &mut Interner, given: &[TypeId]) {
+        let [row, classes] = given else { return };
+        if let Some(id) = self.of_type(types, *row) {
+            self.validated.insert(*row, id);
+        }
+        for property in types.declared_properties(*row) {
+            if let Ok(column) = rows::column(model.program, types, property.ty, *classes)
+                && column.held == rows::Held::Json
+            {
+                self.of_reached(model, types, column.ty);
+            }
+        }
+    }
+
+    /// The shapes of the objects that a validated value of type `ty` has.
+    fn of_reached(&mut self, model: &Model<'_>, types: &mut Interner, ty: TypeId) {
+        let Ok(inside) = validated::reached(model.program, types, ty) else { return };
         for asked in inside.iter().filter(|asked| matches!(asked.kind, Kind::Object(_))) {
             if let Some(id) = self.of_type(types, asked.ty) {
                 self.validated.insert(asked.ty, id);
             }
         }
+    }
+
+    /// The shape of the `ty` that is made of values of any type.
+    fn of_values(&mut self, model: &Model<'_>, types: &mut Interner, ty: TypeId) {
+        let ty = open(types, ty);
+        let properties = named_properties(model.program, types, ty);
+        let level = properties.iter().map(|p| field(types, &p.name, p.ty, p.optional)).collect();
+        let id = self.add(types, None, false, vec![level], properties);
+        self.validated.insert(ty, id);
     }
 
     /// The shape of the instances of `class` with the type arguments `env` gives its parameters.

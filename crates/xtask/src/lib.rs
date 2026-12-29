@@ -8,6 +8,7 @@ pub mod check_pinned;
 pub mod check_rtx;
 pub mod ci;
 pub mod coverage;
+pub mod differential;
 pub mod engine_compare;
 pub mod fuzz;
 pub mod gates;
@@ -138,6 +139,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "engine-compare" => run_engine_compare(root, rest),
         "strict-suite" => run_strict_suite(root, shell, rest),
         "tsc-agree" => run_tsc_agree(root, rest),
+        "differential" => run_differential(root, rest),
         "test262" => run_test262(root, rest),
         "wpt" => run_wpt(root, rest),
         name => run_suite_or_pending(root, shell, name),
@@ -224,6 +226,34 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
         }
         Err(text) => Err(Error::Failed(text)),
     }
+}
+
+/// `differential` (020): runs the corpora, or the programs it generates, with the compiler of `RT_COMPILER`
+/// (`target/debug/rt` by default), the official compiler of `RT_TSC` and the reference engine of `RT_NODE`, the pinned
+/// ones by default. What `rt` builds runs in Linux only, so another host runs the command there.
+fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
+    let options = differential::options(args).map_err(Error::Usage)?;
+    if !root.join(differential::FOLDER).is_dir() {
+        println!("differential: no suite yet (020 adds it in `{}`)", differential::FOLDER);
+        return Ok(());
+    }
+    let named = |variable: &str| std::env::var_os(variable).map(PathBuf::from);
+    let (rt, tsc, node) = (named("RT_COMPILER"), named("RT_TSC"), named("RT_NODE"));
+    if !cfg!(target_os = "linux") && (rt.is_none() || tsc.is_none() || node.is_none()) {
+        let mut command = vec!["differential".to_owned()];
+        command.extend(args.iter().cloned());
+        return in_linux(root, &command);
+    }
+    let tools = differential::Tools {
+        rt: rt.unwrap_or_else(|| root.join("target/debug/rt")),
+        tsc: tsc.map_or_else(|| strict_suite::pinned_tsc(root), Ok).map_err(Error::Failed)?,
+        node: node.map_or_else(|| strict_suite::pinned_node(root), Ok).map_err(Error::Failed)?,
+    };
+    let limit = std::env::var("RT_WORKERS").ok();
+    let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+    let report = differential::command(root, &options, tools, tsc_agree::workers(limit.as_deref(), cores));
+    print!("{}", report.map_err(Error::Failed)?);
+    Ok(())
 }
 
 /// `test262 [--release] [--filter <text>]` (019 FR-002): builds the selected tests with the compiler of `RT_COMPILER`

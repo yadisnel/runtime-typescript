@@ -1,0 +1,9 @@
+error[route::two-applications]: the files of `src/routes/` are already the application of this program
+ --> src/main.ts:1:16
+  |
+1 | export default { fetch: (): Response => new Response("main") };
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Keep one of them: the `fetch` of `src/main.ts` or the files of `src/routes/`.
+
+1 error

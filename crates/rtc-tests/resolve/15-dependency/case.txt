@@ -5,6 +5,6 @@ from project src/main.ts
 import fechas -> source dependency:fechas src/mod.ts
 import pagos -> source dependency:pagos src/index.ts
 import pagos/client -> source dependency:pagos src/client.ts
-import pagos/other -> error module::no-export
-import fechas/sub -> error module::no-export
+import pagos/other -> error module::not-exported
+import fechas/sub -> error module::not-exported
 import @acme/ui -> source dependency:@acme/ui src/mod.ts

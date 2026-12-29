@@ -1,14 +1,16 @@
 //! Shapes (008 T001, FR-001; 010 `contracts/layouts.md`): the order of the fields, inheritance, presence bits, the
 //! ids structurally identical types share, and how a member is reached through a type.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use rtc_analysis::layout::{Absence, FieldSpec, Layout};
 use rtc_analysis::model::Model;
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::{FieldAccess, ShapeId, Shapes};
+use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::intern::{Interner, Type, TypeId, well_known};
 use rtc_types::ir::Program;
+use rtc_types::{File, Linked, check_linked};
 
 mod support;
 
@@ -385,6 +387,29 @@ fn an_optional_field_written_through_a_wider_type_gets_a_place() {
     assert!(matches!(shapes.access(&types, item, "weight"), FieldAccess::Fixed(_)));
     shapes.add_optional(&mut types, item, "weight", well_known::NUMBER);
     assert_eq!(shapes.shapes[small].layout.fields.len(), 2);
+}
+
+/// The program of `text`, which names the native types.
+fn native_program(text: &str) -> Program {
+    const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
+    let module = parse_file(text.as_bytes(), FileKind::Ts).program;
+    let file = File { name: "main.ts", text };
+    let checked = check_linked(vec![Linked { file, module, imports: HashMap::new() }], ENVIRONMENT).link();
+    assert_eq!(checked.diagnostics, [], "the program has type errors");
+    checked.program
+}
+
+#[test]
+fn an_object_has_the_property_asked_for_when_its_number_fits() {
+    let text = concat!(
+        "class Long { length: i64 = 1; id = 1 }\nclass Short { name = \"\"; length: i32 = 1 }\n",
+        "interface OfShort { length: i32 }\ninterface OfLong { length: i64 }\ninterface OfAny { length: number }\n",
+        "export function take(short: OfShort, long: OfLong, any: OfAny): void {}\nexport { Long, Short };\n",
+    );
+    let program = native_program(text);
+    let (_, types, shapes) = shapes(&program);
+    let places = |name| shapes.places(&types, &[type_of(&program, name)], &["length"]).0.len();
+    assert_eq!(["short", "long", "any"].map(places), [1, 2, 1]);
 }
 
 #[test]

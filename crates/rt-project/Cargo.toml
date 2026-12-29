@@ -19,8 +19,10 @@ rt-blake3 = { path = "../rt-blake3" }
 rt-json-core = { path = "../rt-json-core" }
 rt-lint = { path = "../rt-lint" }
 rt-names = { path = "../rt-names" }
+rt-pkg = { path = "../rt-pkg" }
 rt-std-text = { path = "../rt-std-text" }
 rt-std-time = { path = "../rt-std-time" }
+rt-tz = { path = "../rt-tz" }
 rt-toml = { path = "../rt-toml" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-comptime = { path = "../rtc-comptime" }

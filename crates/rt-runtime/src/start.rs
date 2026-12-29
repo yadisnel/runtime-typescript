@@ -21,6 +21,8 @@ pub struct Image {
     pub types: &'static [u32],
     /// `.rt_locales`, empty in a program that does not use `Intl`.
     pub locales: &'static [u8],
+    /// `.rt_zones`, empty in a program without time zones.
+    pub zones: &'static [u8],
 }
 
 /// What the program object defines (`contracts/program-object.md` of 012).
@@ -150,7 +152,7 @@ fn write_stats(core: crate::CoreId) {
 static ROOTS: OnceLock<rt_gc::roots::RootSource> = OnceLock::new();
 
 /// Runs the program and gives the exit code of the process. The modules are initialized once on each core, with its heap
-/// ready. Then it answers requests, if it is an application, or goes on until its last timer ends.
+/// ready. Then it answers requests, if it is an application, or goes on until its last timer and its last operation end.
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn run(image: Image, program: Program) -> i32 {
@@ -160,6 +162,9 @@ pub fn run(image: Image, program: Program) -> i32 {
     rt_gc::TypeInfo::register_table(image.types);
     if !image.locales.is_empty() {
         rt_abi::intl_entry::set_section(image.locales);
+    }
+    if !image.zones.is_empty() {
+        rt_abi::time_entry::set_zones(image.zones);
     }
     let _ = ROOTS.set(program.roots);
     match program.settings.heap() {
@@ -189,7 +194,7 @@ pub fn run(image: Image, program: Program) -> i32 {
             let code = if let Some(serve) = program.serve {
                 serve().await
             } else {
-                timers_end().await;
+                work_ends().await;
                 0
             };
             if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
@@ -204,14 +209,17 @@ pub fn run(image: Image, program: Program) -> i32 {
     }
 }
 
-/// Waits until the core has no timer that may still run a callback.
+/// Waits until the core has no timer that may still run a callback, no slow work that something waits for and no operation
+/// of a native module.
 #[cfg(target_os = "linux")]
-async fn timers_end() {
-    rt_abi::timers::Idle.await;
-    // A callback that yielded goes on, and it may set another timer.
-    while crate::Owner::CORE.is_parked() {
+async fn work_ends() {
+    use rt_abi::{calls, jobs, timers};
+    // What goes on after any of them may start another one, and so may a callback that yielded.
+    while !timers::is_idle() || !jobs::is_idle() || !calls::is_idle() || crate::Owner::CORE.is_parked() {
+        timers::Idle.await;
+        jobs::Idle.await;
+        calls::Idle.await;
         crate::Owner::CORE.free().await;
-        rt_abi::timers::Idle.await;
     }
 }
 

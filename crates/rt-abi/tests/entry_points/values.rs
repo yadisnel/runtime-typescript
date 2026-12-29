@@ -31,7 +31,7 @@ use rt_abi::string::{FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, JsStrin
 use rt_abi::string_object::{Literal, StringObject, bytes};
 use rt_abi::time_entry::{
     Clocks, rt_time_duration, rt_time_monotonic, rt_time_name, rt_time_now, rt_zone_count, rt_zone_find,
-    rt_zone_instant, rt_zone_name, rt_zone_next, rt_zone_offset, rt_zone_system, set_clocks,
+    rt_zone_instant, rt_zone_name, rt_zone_next, rt_zone_offset, rt_zone_system, set_clocks, set_zones,
 };
 use rt_abi::uri_entry::{rt_string_uri_decode, rt_string_uri_encode};
 use rt_gc::{Arena, CollectKind, GcParams, Heap, TaskKind, TypeInfo};
@@ -867,6 +867,8 @@ fn a_date_has_the_clock_and_the_zone_of_the_process() {
 fn rt_time_has_two_clocks_and_the_zones_by_their_place() {
     let _core = start();
     set_clocks(Clocks { now: || 1_797_961_506_123_456_789, monotonic: || 5 });
+    let every: Vec<&str> = rt_tz::names().collect();
+    set_zones(rt_tz::pack(&every).expect("the zones of the database").leak());
     assert_eq!((rt_time_now(), rt_time_monotonic()), (1_797_961_506_123_456_789, 5));
     // SAFETY: live strings.
     let string = |text: &str| unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), HEAP) };

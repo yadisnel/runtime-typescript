@@ -2,13 +2,21 @@
 
 import { err, ok, type Result } from "rt:result";
 
-import { refine } from "./custom.ts";
-import { errorOf, type ValidationError } from "./errors.ts";
-import { issuesOf, isValid, madeOf, schemaText } from "./native.ts";
+import { isValid, madeOf } from "../web/native.ts";
+import { failure, validate } from "../web/validated.ts";
+import { refine } from "../web/validation_custom.ts";
+import type { ValidationError } from "../web/validation_errors.ts";
+import { schemaText } from "./native.ts";
 
-export { custom, type Refinement } from "./custom.ts";
-export { ValidationError, type ValidationIssue } from "./errors.ts";
-export { followLocale, type IssueCode, messages, type ValidationParams } from "./messages/table.ts";
+export { validate } from "../web/validated.ts";
+export { custom, type Refinement } from "../web/validation_custom.ts";
+export { ValidationError, type ValidationIssue } from "../web/validation_errors.ts";
+export {
+  followLocale,
+  type IssueCode,
+  messages,
+  type ValidationParams,
+} from "../web/validation_messages.ts";
 export type {
   Custom,
   Email,
@@ -28,20 +36,6 @@ export type {
 export interface Validator<T> {
   validate(value: unknown): T;
   tryValidate(value: unknown): Result<T, ValidationError>;
-}
-
-/** The error of a value that is no `T`. */
-function failure<T>(value: unknown): ValidationError {
-  const parts: string[] = [];
-  issuesOf<T>(value, parts, refine);
-  return errorOf(parts);
-}
-
-export function validate<T>(value: unknown): T {
-  if (isValid<T>(value, refine)) {
-    return madeOf<T>(value, refine);
-  }
-  throw failure<T>(value);
 }
 
 export function tryValidate<T>(value: unknown): Result<T, ValidationError> {

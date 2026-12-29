@@ -54,6 +54,12 @@ impl FunctionCx<'_, '_> {
     pub fn memory(&mut self, op: &Op, ty: &Type) -> Codegen<Parts> {
         match op {
             Op::Alloc { region, ty, capacity } => self.alloc(*region, ty, *capacity).map(|object| vec![object]),
+            Op::FrameSpace(types) => {
+                let size =
+                    |ty: &Type| if let Type::Struct(shape) = ty { self.cx.shapes[*shape as usize].size } else { 0 };
+                let size = types.iter().map(size).max().unwrap_or_default();
+                Ok(vec![self.slot(size)])
+            }
             Op::LoadField { object, field } => {
                 let (object, field) = (self.one(*object), self.field(*object, *field)?);
                 Ok(self.load_value(&field.value, object, field.offset))
@@ -254,7 +260,15 @@ impl FunctionCx<'_, '_> {
         let (key, size) = (self.cx.shapes[shape].key.clone(), self.cx.shapes[shape].size);
         let id = self.type_id(&key)?;
         let object = match region {
-            Region::Stack => self.stack_object(id, size),
+            Region::Stack => {
+                let place = self.slot(size);
+                self.frame_object(place, id, size)
+            }
+            Region::Place => {
+                let place = capacity.ok_or_else(|| self.error("`alloc_place` without a place"))?;
+                let place = self.one(place);
+                self.frame_object(place, id, size)
+            }
             Region::Arena | Region::Heap => {
                 let size = self.int(types::I32, i64::from(size));
                 let function = if region == Region::Arena { Runtime::AllocArena } else { Runtime::AllocHeap };
@@ -275,9 +289,8 @@ impl FunctionCx<'_, '_> {
         Ok(object)
     }
 
-    /// An object in the frame: its header says that no collector manages it, and its fields are zero.
-    fn stack_object(&mut self, id: ir::Value, size: u32) -> ir::Value {
-        let object = self.slot(size);
+    /// An object at `object`, in a frame: its header says that no collector manages it, and its fields are zero.
+    fn frame_object(&mut self, object: ir::Value, id: ir::Value, size: u32) -> ir::Value {
         let id = self.b.ins().uextend(types::I64, id);
         let header = self.b.ins().bor_imm_s(id, frame_header().cast_signed());
         self.b.ins().store(MemFlagsData::trusted(), header, object, 0);

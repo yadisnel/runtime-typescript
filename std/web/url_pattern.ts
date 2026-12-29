@@ -110,8 +110,7 @@ class Part {
       return null;
     }
     const groups = named<string, PatternGroups>(this.#names, found);
-    const none: PatternGroups = {};
-    return { input: text, groups: groups ?? none };
+    return { input: text, groups: groups ?? {} };
   }
 }
 

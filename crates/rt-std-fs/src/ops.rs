@@ -1,7 +1,7 @@
 //! The operations on paths and whole files. Each one is a call that may block.
 
 use std::fs::{self, DirBuilder, File, FileTimes, Metadata, OpenOptions, Permissions};
-use std::io;
+use std::io::{self, Read as _};
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
@@ -125,7 +125,10 @@ fn system_time(nanoseconds: Nanoseconds) -> Option<SystemTime> {
 /// The error of the system, `EISDIR` for a folder.
 pub fn read(path: &Path) -> Result<Vec<u8>, Error> {
     check(path)?;
-    fs::read(path).map_err(Error::of("read", path))
+    let mut data = Vec::new();
+    let mut file = File::open(path).map_err(Error::of("openat", path))?;
+    file.read_to_end(&mut data).map_err(Error::of("read", path))?;
+    Ok(data)
 }
 
 /// How [`write`] writes.
@@ -208,7 +211,7 @@ impl Walk {
     /// The error of the system.
     pub fn new(path: &Path, recursive: bool) -> Result<Self, Error> {
         check(path)?;
-        let open = fs::read_dir(path).map_err(Error::of("opendir", path))?;
+        let open = fs::read_dir(path).map_err(Error::of("openat", path))?;
         Ok(Self { recursive, open: Some((path.to_path_buf(), open)), waiting: Vec::new() })
     }
 
@@ -240,7 +243,7 @@ impl Walk {
         while let Some(folder) = self.waiting.pop() {
             match fs::read_dir(&folder) {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => return Err(Error::of("opendir", &folder)(e)),
+                Err(e) => return Err(Error::of("openat", &folder)(e)),
                 Ok(entries) => return Ok(Some((folder, entries))),
             }
         }
@@ -286,7 +289,7 @@ pub fn remove(path: &Path, how: RemoveOptions, project: Option<&Path>) -> Result
     let real = fs::canonicalize(path).map_err(Error::of("realpath", path))?;
     let project = project.map(|project| fs::canonicalize(project).unwrap_or_else(|_| project.to_path_buf()));
     if real.parent().is_none() || project.is_some_and(|project| project.starts_with(&real)) {
-        return Err(Error::UnsafeRemove);
+        return Err(Error::UnsafeRemove(path.to_string_lossy().into_owned()));
     }
     let removed = if how.recursive { fs::remove_dir_all(path) } else { fs::remove_dir(path) };
     removed.map_err(Error::of("rmdir", path))
@@ -359,11 +362,11 @@ fn copy_file(from: &Path, to: &Path, overwrite: bool) -> Result<(), Error> {
         }
         return fs::copy(from, to).map(drop).map_err(Error::of("copy_file_range", from));
     }
-    let mut source = File::open(from).map_err(Error::of("open", from))?;
+    let mut source = File::open(from).map_err(Error::of("openat", from))?;
     let info = source.metadata().map_err(Error::of("fstat", from))?;
     let mode = info.permissions().mode();
     let opened = OpenOptions::new().write(true).create_new(true).mode(mode).open(to);
-    let mut target = opened.map_err(Error::of("open", to))?;
+    let mut target = opened.map_err(Error::of("openat", to))?;
     io::copy(&mut source, &mut target).map_err(Error::of("copy_file_range", from))?;
     // The mask of the process took bits from the permissions of the new file.
     target.set_permissions(Permissions::from_mode(mode)).map_err(Error::of("fchmod", to))
@@ -376,7 +379,7 @@ fn copy_folder(from: &Path, to: &Path, overwrite: bool) -> Result<(), Error> {
     while let Some((from, to)) = waiting.pop() {
         make_folder(&to, true, None)?;
         let info = fs::metadata(&from).map_err(Error::of("stat", &from))?;
-        for entry in fs::read_dir(&from).map_err(Error::of("opendir", &from))? {
+        for entry in fs::read_dir(&from).map_err(Error::of("openat", &from))? {
             let entry = entry.map_err(Error::of("readdir", &from))?;
             let (source, target) = (entry.path(), to.join(entry.file_name()));
             let kind = entry.file_type().map_err(Error::of("lstat", &source))?;
@@ -466,7 +469,7 @@ pub fn set_times(path: &Path, accessed: Nanoseconds, modified: Nanoseconds) -> R
     check(path)?;
     let times = system_time(accessed).zip(system_time(modified));
     let (accessed, modified) = times.ok_or_else(|| refused(EINVAL, "utimensat", path))?;
-    let file = File::open(path).map_err(Error::of("open", path))?;
+    let file = File::open(path).map_err(Error::of("openat", path))?;
     let times = FileTimes::new().set_accessed(accessed).set_modified(modified);
     file.set_times(times).map_err(Error::of("utimensat", path))
 }

@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod aead;
+pub mod call;
 mod error;
 pub mod hash;
 pub mod hmac;
@@ -24,6 +25,7 @@ pub mod keys;
 pub mod random;
 pub mod secret;
 pub mod sign;
+pub mod subtle;
 pub mod x25519;
 
 pub use error::Error;

@@ -50,7 +50,9 @@ impl FunctionCx<'_, '_> {
         let (object, constructor) = self.empty_object(key, region, arguments.span)?;
         let args = self.args(arguments, constructor.rest, constructor.own_params())?;
         self.construct(object, constructor, of.environment, args);
-        Ok(self.cast(object, &Type::Ptr))
+        let object = self.cast(object, &Type::Ptr);
+        self.exact.insert(object, key);
+        Ok(object)
     }
 
     /// An object of the class `key` whose constructor has not run, and the constructor.
@@ -131,10 +133,10 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// `value instanceof C`.
-    pub fn instance_of(&mut self, value: Value, class: &Expr) -> Lower<Value> {
+    /// `left instanceof C`, where `value` is the one of `left`.
+    pub fn instance_of(&mut self, value: Value, left: &Expr, class: &Expr) -> Lower<Value> {
         let Some(of) = self.class_value(class)? else {
-            return self.fail(class.span(), "an `instanceof` of this value");
+            return self.instance_of_library(value, left, class);
         };
         let classes = &self.cx.shared.instances.classes;
         // The program may make no object of the class, or of several instantiations of it.

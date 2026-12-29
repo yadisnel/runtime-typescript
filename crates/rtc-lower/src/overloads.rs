@@ -105,7 +105,8 @@ impl ModuleCx<'_> {
         } else {
             erased(types, &call.type_params)
         };
-        types.substitute_signature(&Signature { type_params: Vec::new(), ..call.clone() }, &map)
+        let call = types.substitute_signature(&Signature { type_params: Vec::new(), ..call.clone() }, &map);
+        types.worked_out_signature(call)
     }
 
     /// The signature of the function at `span` by itself, when it implements overloads, with the type arguments in force.
@@ -133,6 +134,7 @@ impl ModuleCx<'_> {
             let (first, given) = params.split_at(before);
             let values = f.for_implementation(given, call, own, span)?;
             let args = f.env.into_iter().chain(first.iter().copied()).chain(values).collect();
+            f.mark_only_call(&code);
             let value = f.call_op(Op::Call { function: code, args }, ret);
             f.answer(value, own.ret, call.ret, span)
         })

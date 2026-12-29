@@ -27,17 +27,36 @@ pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thr
 /// Crates allowed to use `unsafe` (constitution, Engineering standards); every other crate forbids it at its root.
 pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
-/// Crates that may use `unsafe` in one folder or file of their sources only (D-067, D-070, D-076 to D-078, D-082), with that path.
+/// Crates that may use `unsafe` in some folders or files of their sources only (D-067, D-070, D-076 to D-078, D-082, D-083),
+/// with a row for each path.
 pub const UNSAFE_MODULES: &[(&str, &str)] = &[
+    ("rt-avif", "src/rav1e"),
     ("rt-blake3", "src/arch"),
     ("rt-crypto", "src/arch"),
+    ("rt-export-syn", "src/proc_macro2/fallback.rs"),
+    ("rt-export-syn", "src/proc_macro2/mod.rs"),
+    ("rt-export-syn", "src/proc_macro2/wrapper.rs"),
+    ("rt-export-syn", "src/syn/buffer.rs"),
+    ("rt-export-syn", "src/syn/discouraged.rs"),
+    ("rt-export-syn", "src/syn/parse.rs"),
+    ("rt-export-syn", "src/syn/thread.rs"),
+    ("rt-export-syn", "src/syn/token.rs"),
+    ("rt-export-syn", "src/unicode_ident/mod.rs"),
     ("rt-hash", "src/arch"),
+    ("rt-native", "src/shim"),
     ("rt-random", "src/sys.rs"),
     ("rt-sqlite", "src/ffi.rs"),
     ("rt-std-bytes", "src/shared.rs"),
     ("rt-std-encoding", "src/arch"),
     ("rt-std-json", "src/arch"),
 ];
+
+/// Packages that take part only in the build of a native crate (D-083), with the only ones that may depend on them.
+pub const NATIVE_ONLY: &[(&str, &[&str])] =
+    &[("rt", &["rt-export"]), ("rt-export", &["rt"]), ("rt-export-syn", &["rt-export"])];
+
+/// The crate whose code runs in the Rust compiler and is linked into no program (D-083).
+const MACRO: &str = "rt-export";
 
 /// Directories that hold the product, where npm must not appear.
 pub const PRODUCT_DIRS: &[&str] = &["crates", "std", "registry", "examples", "editors", "e2e"];
@@ -72,6 +91,10 @@ pub enum Finding {
     /// A crate outside [`UNSAFE_ALLOWED`] does not forbid `unsafe` at its root, or one of [`UNSAFE_MODULES`] lifts the
     /// lint outside its path.
     UnsafeNotForbidden(String),
+    /// A package depends on one of [`NATIVE_ONLY`] and is not one that may.
+    NativeOnlyDependency(String, String),
+    /// `rt-export` is not a procedural macro, so programs would link it.
+    MacroIsLinked,
 }
 
 impl Finding {
@@ -89,6 +112,8 @@ impl Finding {
             Self::IoInPureCrate(..) => "io-in-pure-crate",
             Self::NpmReference(_) => "npm-reference",
             Self::UnsafeNotForbidden(_) => "unsafe-not-forbidden",
+            Self::NativeOnlyDependency(..) => "native-only-dependency",
+            Self::MacroIsLinked => "macro-is-linked",
         }
     }
 }
@@ -110,6 +135,10 @@ impl fmt::Display for Finding {
             Self::UnsafeNotForbidden(path) => {
                 write!(f, "{path}: lacks #![forbid(unsafe_code)] or lifts it where no decision allows `unsafe`")
             }
+            Self::NativeOnlyDependency(name, needed) => {
+                write!(f, "Cargo.lock: `{name}` depends on `{needed}`, which is only for native crates (D-083)")
+            }
+            Self::MacroIsLinked => write!(f, "crates/{MACRO}/Cargo.toml: lacks `proc-macro = true` (D-083)"),
         }
     }
 }
@@ -120,20 +149,27 @@ impl fmt::Display for Finding {
 ///
 /// An I/O error when `Cargo.lock` or `docs/origin.md` cannot be read.
 pub fn check(root: &Path) -> std::io::Result<Vec<Finding>> {
-    let mut findings = foreign_packages(&std::fs::read_to_string(root.join("Cargo.lock"))?);
+    let lock = std::fs::read_to_string(root.join("Cargo.lock"))?;
+    let mut findings = foreign_packages(&lock);
+    findings.extend(native_only(&lock));
     let origin = origin_doc::parse(&std::fs::read_to_string(root.join("docs/origin.md"))?);
     for (name, dir) in crates(root)? {
         let toml = manifest::entries(&std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default());
         if name == "rt-engine" && manifest::has_section_entries(&toml, "dependencies") {
             findings.push(Finding::EngineDependency);
         }
+        if name == MACRO && manifest::get(&toml, "lib", "proc-macro") != Some("true") {
+            findings.push(Finding::MacroIsLinked);
+        }
         let imported = origin.imported.contains(&name);
         if imported || origin.copied.contains(&name) {
             findings.extend(inventory(root, &dir, &origin)?);
             findings.extend(license(&name, &dir, &toml, imported));
         }
-        if let Some((_, module)) = UNSAFE_MODULES.iter().find(|(allowed, _)| *allowed == name) {
-            findings.extend(unsafe_outside(root, &dir, module)?);
+        let modules: Vec<PathBuf> =
+            UNSAFE_MODULES.iter().filter(|(allowed, _)| *allowed == name).map(|(_, module)| dir.join(module)).collect();
+        if !modules.is_empty() {
+            findings.extend(unsafe_outside(root, &dir, &modules)?);
         } else if !UNSAFE_ALLOWED.contains(&name.as_str()) {
             findings.extend(unsafe_roots(root, &dir));
         }
@@ -155,6 +191,25 @@ fn foreign_packages(lock: &str) -> Vec<Finding> {
         })
         .map(|name| Finding::ForeignPackage(name.value.clone()))
         .collect()
+}
+
+/// The dependencies on the packages of [`NATIVE_ONLY`] that nobody allows. The lock has those of every kind and target,
+/// with the names of the packages.
+fn native_only(lock: &str) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for package in lock.split("[[package]]").skip(1) {
+        let entries = manifest::entries(package);
+        let name = manifest::get(&entries, "", "name").unwrap_or_default();
+        // ` "name",` or ` "name 1.0.0",` for each one.
+        let needed = package.lines().filter_map(|line| line.strip_prefix(" \"")?.split(['"', ' ']).next());
+        for needed in needed {
+            let known = NATIVE_ONLY.iter().find(|(only, _)| *only == needed);
+            if known.is_some_and(|(_, allowed)| !allowed.contains(&name)) {
+                findings.push(Finding::NativeOnlyDependency(name.to_owned(), needed.to_owned()));
+            }
+        }
+    }
+    findings
 }
 
 fn crates(root: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
@@ -235,13 +290,13 @@ fn unsafe_roots(root: &Path, dir: &Path) -> Vec<Finding> {
         .collect()
 }
 
-/// The root of a crate of [`UNSAFE_MODULES`] when it does not deny `unsafe`, and its files outside `module` that lift
-/// that lint.
-fn unsafe_outside(root: &Path, dir: &Path, module: &str) -> std::io::Result<Vec<Finding>> {
+/// The root of a crate of [`UNSAFE_MODULES`] when it does not deny `unsafe`, and its files outside `modules` that
+/// lift that lint.
+fn unsafe_outside(root: &Path, dir: &Path, modules: &[PathBuf]) -> std::io::Result<Vec<Finding>> {
     let lib = dir.join("src/lib.rs");
     let mut findings = Vec::new();
     for file in files(&dir.join("src"))? {
-        if file.starts_with(dir.join(module)) || file.extension().is_none_or(|ext| ext != "rs") {
+        if modules.iter().any(|module| file.starts_with(module)) || file.extension().is_none_or(|ext| ext != "rs") {
             continue;
         }
         let text = std::fs::read_to_string(&file)?;

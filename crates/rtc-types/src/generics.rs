@@ -227,6 +227,7 @@ impl Checker {
             map.push((*param, ty));
         }
         self.check_constraints(&map, spans);
+        self.check_written_option(generic, args.first().copied(), spans.first().copied().unwrap_or(at));
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
         if self.building_types || params.is_empty() {
             return instance;
@@ -244,6 +245,7 @@ impl Checker {
         return_context: Option<TypeId>,
     ) -> Vec<(u32, TypeId)> {
         let outer = std::mem::take(&mut self.declared.told_by_mapped);
+        let taken = std::mem::take(&mut self.declared.found);
         // A type parameter that types a parameter of a function keeps what it was then.
         let mut map = self.declared.fixed.clone();
         let open: Vec<u32> =
@@ -281,6 +283,7 @@ impl Checker {
         }
         self.declared.fixed.clear();
         self.declared.told_by_mapped = outer;
+        self.declared.found = taken;
         map
     }
 
@@ -288,7 +291,9 @@ impl Checker {
     fn told_by_return(&mut self, signature: &Signature, return_context: Option<TypeId>) -> Vec<(u32, TypeId)> {
         let mut told = Vec::new();
         if let Some(expected) = return_context {
+            let around = std::mem::take(&mut self.declared.found);
             self.infer(signature.ret, expected, &signature.type_params, &mut told);
+            self.declared.found = around;
         }
         // What breaks the constraint of a parameter is a result that no call gives.
         told.retain(|(param, ty)| {
@@ -754,18 +759,11 @@ impl Checker {
             return;
         }
         let source = self.source_of(source, target);
-        if let Some(arguments) = self.same_generic(target, source) {
-            for (argument, from) in arguments {
-                self.infer(argument, from, params, map);
-            }
-            return;
+        if let Some((generic, arguments)) = self.same_generic(target, source) {
+            return self.infer_arguments(generic, arguments, params, map);
         }
         match self.types.get(target).clone() {
-            Type::Intersection(members) => {
-                for member in members {
-                    self.infer(member, source, params, map);
-                }
-            }
+            Type::Intersection(members) => self.infer_intersection(&members, source, params, map),
             Type::Param(param) if params.contains(&param) => self.add_candidate(param, source, map),
             Type::Array { element, .. } => match self.types.get(source).clone() {
                 Type::Array { element: from, .. } => self.infer(element, from, params, map),
@@ -792,21 +790,64 @@ impl Checker {
         }
     }
 
-    /// The type arguments of two references to one generic, one beside the other; none for any other pair.
-    fn same_generic(&self, one: TypeId, other: TypeId) -> Option<Vec<(TypeId, TypeId)>> {
+    /// The generic that two references name and their type arguments, one beside the other; none for any other pair.
+    fn same_generic(&self, one: TypeId, other: TypeId) -> Option<(u32, Vec<(TypeId, TypeId)>)> {
         let (generic, arguments) = self.types.reference_of(one)?;
         let (from, given) = self.types.reference_of(other)?;
-        (generic == from).then(|| arguments.into_iter().zip(given).collect())
+        (generic == from).then(|| (generic, arguments.into_iter().zip(given).collect()))
+    }
+
+    /// Inference into the type arguments of a reference to `generic` from those of another: each in the direction the
+    /// generic uses it.
+    fn infer_arguments(
+        &mut self,
+        generic: u32,
+        arguments: Vec<(TypeId, TypeId)>,
+        params: &[u32],
+        map: &mut Vec<(u32, TypeId)>,
+    ) {
+        for (index, (argument, from)) in arguments.into_iter().enumerate() {
+            if !self.types.mentions_any(argument, params) {
+                continue;
+            }
+            if self.relations.only_takes(&mut self.types, generic, index) {
+                self.of_parameters(|c| c.infer(argument, from, params, map));
+            } else {
+                self.infer(argument, from, params, map);
+            }
+        }
     }
 
     /// What inference reads of an intersection for a `target` that has a structure: what is known of its parts, together.
     fn source_of(&mut self, source: TypeId, target: TypeId) -> TypeId {
         match self.types.get(source).clone() {
-            Type::Intersection(members) if !matches!(self.types.get(target), Type::Param(_)) => {
+            Type::Intersection(members)
+                if !matches!(self.types.get(target), Type::Param(_) | Type::Intersection(_)) =>
+            {
                 let known = self.types.constrained(&members);
                 self.put_together(known)
             }
             _ => source,
+        }
+    }
+
+    /// Inference into an intersection: a part that both sides have tells nothing, and each part left takes what is left of
+    /// the source, whole. Of two type parameters none is told which part is its own.
+    fn infer_intersection(&mut self, members: &[TypeId], source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        let given = self.types.conjuncts(source);
+        let left: Vec<TypeId> = given.iter().copied().filter(|part| !members.contains(part)).collect();
+        if left.is_empty() {
+            return;
+        }
+        let source = if left.len() == given.len() { source } else { self.types.intersect(&left) };
+        let is_open = |ty: &TypeId| matches!(self.types.get(*ty), Type::Param(param) if params.contains(param));
+        let (open, mut wanted): (Vec<TypeId>, Vec<TypeId>) =
+            members.iter().filter(|member| !given.contains(member)).partition(|member| is_open(member));
+        if let [only] = open[..] {
+            wanted.push(only);
+        }
+        for member in &wanted {
+            self.infer(*member, source, params, map);
         }
     }
 
@@ -869,7 +910,9 @@ impl Checker {
             return self.infer_signature(call, &from, params, map);
         }
         let mut told = Vec::new();
+        let candidates = self.declared.found.candidates.clone();
         self.infer_signature(call, from, params, &mut told);
+        self.declared.found.candidates = candidates;
         for (param, ty) in told {
             if !self.types.mentions_any(ty, &from.type_params) && map.iter().all(|(known, _)| *known != param) {
                 self.add_candidate(param, ty, map);
@@ -880,7 +923,11 @@ impl Checker {
     fn infer_signature(&mut self, call: &Signature, from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         // The function's own type parameters are not the ones to infer, though one has the name of another.
         let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
+        // The parameters of a method fit either way.
+        let either_way = self.declared.found.either_way;
+        self.declared.found.either_way |= call.method;
         self.of_parameters(|c| c.infer_params(&call.params, from, params, map));
+        self.declared.found.either_way = either_way;
         self.infer(call.ret, from.ret, params, map);
         let told = [call, from].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
         if let [Some(asked), Some(told)] = told {
@@ -1073,81 +1120,36 @@ impl Checker {
         }
     }
 
-    /// A candidate for type parameter `param`: widened unless the parameter is `const` or its constraint keeps
-    /// literals; a later candidate that the first fits is wider and replaces it, one that fits neither way is left.
-    fn add_candidate(&mut self, param: u32, source: TypeId, map: &mut Vec<(u32, TypeId)>) {
-        if self.type_param(param).is_infer {
-            return self.add_found(param, source, map);
-        }
-        // What a mapped type told gives way to an argument that tells of the parameter itself.
-        if let Some(place) = self.declared.told_by_mapped.iter().position(|told| *told == param) {
-            self.declared.told_by_mapped.swap_remove(place);
-            map.retain(|(known, _)| *known != param);
-        }
-        let candidate = source;
-        match map.iter().position(|(p, _)| *p == param) {
-            None => map.push((param, candidate)),
-            Some(i) => {
-                // The candidates are compared without `null` and `undefined`, which the result keeps from either.
-                // A later candidate that the first fits is the wider one, and replaces it. Without a common
-                // supertype the first stays, and the argument that gave the other one does not fit.
-                let first = map[i].1;
-                let nullish = [well_known::NULL, well_known::UNDEFINED];
-                let (first_core, candidate_core) = (self.without(first, &nullish), self.without(candidate, &nullish));
-                // Literals of one primitive join in a union, as the official compiler's common supertype does.
-                let chosen = if self.literals_of_one_primitive(&[first_core, candidate_core]) {
-                    self.types.union(&[first_core, candidate_core])
-                } else {
-                    self.common_candidate(first_core, candidate_core)
-                };
-                let mut members = vec![chosen];
-                for both in [first, candidate] {
-                    members.extend(self.types.members(both).into_iter().filter(|m| nullish.contains(m)));
-                }
-                map[i].1 = self.types.union(&members);
-            }
-        }
-    }
-
-    /// Whether every member of `types` is a literal and all are literals of one primitive or members of one enum.
-    fn literals_of_one_primitive(&self, types: &[TypeId]) -> bool {
-        let base = |m: TypeId| match self.types.get(m) {
-            Type::StringLiteral(_) => Some((well_known::STRING, None)),
-            Type::NumberLiteral(_) => Some((well_known::NUMBER, None)),
-            Type::BigIntLiteral(_) => Some((well_known::BIGINT, None)),
-            Type::BooleanLiteral(_) => Some((well_known::BOOLEAN, None)),
-            // The members of one enum join in it.
-            Type::EnumMember { enum_id, .. } => Some((well_known::NEVER, Some(*enum_id))),
-            _ => None,
-        };
-        let members: Vec<TypeId> = types.iter().flat_map(|t| self.types.members(*t)).collect();
-        let bases: Vec<Option<(TypeId, Option<u32>)>> = members.into_iter().map(base).collect();
-        bases.first().copied().flatten().is_some_and(|first| bases.iter().all(|b| *b == Some(first)))
-    }
-
     /// `ty` without the members `left_out`.
     pub(crate) fn without(&mut self, ty: TypeId, left_out: &[TypeId]) -> TypeId {
         let kept: Vec<TypeId> = self.types.members(ty).into_iter().filter(|m| !left_out.contains(m)).collect();
         self.types.union(&kept)
     }
 
-    /// Whether a constraint asks for literal types to be kept: a primitive or a union of them.
+    /// Whether a constraint asks for literal types to be kept, as the official compiler looks for it: something in its
+    /// unions and intersections is a primitive or a `keyof`, whose types are literals.
     pub(crate) fn keeps_literals(&self, constraint: TypeId) -> bool {
-        // `keyof T` is made of literals, as the official compiler's index types are.
-        if matches!(self.types.get(constraint), Type::Utility { name, .. } if name == crate::type_ops::KEYOF) {
-            return true;
+        match self.types.get(constraint) {
+            Type::Union(members) | Type::Intersection(members) => members.iter().any(|m| self.keeps_literals(*m)),
+            Type::Utility { name, .. } => name == crate::type_ops::KEYOF,
+            ty => matches!(
+                ty,
+                Type::String
+                    | Type::Number
+                    | Type::Boolean
+                    | Type::BigInt
+                    | Type::Symbol
+                    | Type::StringLiteral(_)
+                    | Type::Template { .. }
+                    | Type::NumberLiteral(_)
+                    | Type::BigIntLiteral(_)
+                    | Type::BooleanLiteral(_)
+                    | Type::EnumMember { .. }
+                    | Type::Undefined
+                    | Type::Void
+                    | Type::Null
+            ),
         }
-        self.types.members(constraint).iter().all(|m| {
-            matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt | Type::Symbol)
-                || matches!(
-                    self.types.get(*m),
-                    Type::StringLiteral(_)
-                        | Type::Template { .. }
-                        | Type::NumberLiteral(_)
-                        | Type::BigIntLiteral(_)
-                        | Type::BooleanLiteral(_)
-                )
-        })
     }
 }
 

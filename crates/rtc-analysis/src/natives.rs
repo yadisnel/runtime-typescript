@@ -210,6 +210,8 @@ const KEEPS: Native = Native { calls_none: true, ..native(Arguments::Kept, Retur
 
 /// The function of a `native.ts` that makes an object of its type argument with the values of a list.
 pub const RECORD_OF: &str = "recordOf";
+/// The function of `std/sync/native.ts` that makes the object of a union whose `key` is a name.
+pub const BRANCH_OF: &str = "branchOf";
 
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
@@ -225,9 +227,16 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
+        // The operations of the native modules change files, connections and the tables of the runtime.
         "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew"
-        | "timerIsLive" | "timerClear" => REPORTS,
-        "timerWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
+        | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow"
+        | "callCancel" | "callFailed" | "callNumber" | "callEnd" => REPORTS,
+        "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
+        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
+        "timerWait" | "callStart" | "callBytes" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
+        // Random numbers, and a hash that changes between two calls.
+        "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
+        "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
@@ -236,16 +245,25 @@ fn core_function(name: &str) -> Native {
         "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
-        // may be another value later.
-        "weakCell" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
+        // may be another value later. The core keeps where the work of another thread puts its answer until it ends.
+        "weakCell" | "cryptoStart" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
         "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
         "weakValue" | "weakDeref" => {
             Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }
         }
         // The buffer has the bytes from then on.
         "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
-        "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
-        _ if name == "listOf" || name == "matchList" || name == RECORD_OF || lists_values(name) => {
+        // A row holds the values of its cells, and the function that refuses one of them throws.
+        "fromTexts" | "fromValues" | "madeOf" | "rowOf" => {
+            Native { pure: false, ..native(Arguments::Kept, Returned::Argument) }
+        }
+        "fieldKeys" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
+        _ if name == "listOf"
+            || name == "matchList"
+            || name == RECORD_OF
+            || name == BRANCH_OF
+            || lists_values(name) =>
+        {
             Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
         }
         // A method of the program may keep the locales and the options.
@@ -261,7 +279,7 @@ remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
 
 /// The functions that make a string of what they read.
 const TEXTS: &str = "\
-jsonIndent regexEscape regexReplace regexSource schemaText stringCharAt stringFromCodePoint stringJoin \
+jsonIndent regexEscape regexReplace regexSource rowFields schemaText stringCharAt stringFromCodePoint stringJoin \
 stringNormalize stringPad \
 stringRepeat stringReplace stringSlice stringSubstring stringToLocaleCase stringToLowerCase stringToUpperCase \
 stringToWellFormed stringTrim stringUriDecode stringUriEncode textFold textOf textTitle textUnescape toJsonText";
@@ -307,6 +325,7 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
+        "fsModule" | "httpClientModule" | "mailModule" | "netModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
         | "encodingName" | "encodingDecode" => Returned::String,
         "formPairs" | "formParts" | "requestHeaders" | "urlPattern" | "urlPatternInput" => Returned::Made,

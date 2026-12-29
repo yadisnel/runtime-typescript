@@ -241,3 +241,52 @@ fn a_static_method_called_with_an_unknown_has_its_instantiation() {
     let named = mono.instances.iter().filter(|instance| model.functions[instance.function].name == "size");
     assert_eq!(named.map(|instance| instance.is_asked).collect::<Vec<_>>(), [true]);
 }
+
+#[test]
+fn a_method_takes_the_keys_of_its_own_class_alone() {
+    let text = concat!(
+        "class Held<A extends object> {\n  held: unknown = 0;\n",
+        "  holdAt<K extends keyof A & string>(key: K, value: A[K]): void { this.held = `${key} ${value}`; }\n}\n",
+        "const one = new Held<{ a: number; b: string }>();\none.holdAt(\"a\", 1);\none.holdAt(\"b\", \"x\");\n",
+        "const other = new Held<{ c: boolean }>();\nother.holdAt(\"c\", true);\n",
+        "const none = new Held<object>();\nconsole.log(one.held, other.held, none.held);\n",
+    );
+    // The library has no method of this name, whose calls would be of this one too.
+    let made = instances(text, "holdAt");
+    let mut found: Vec<&str> = made.iter().map(|s| s.split(" =").next().expect("the arguments")).collect();
+    // `console` calls the `set` of its maps, whose class has `K` and `V`.
+    found.retain(|arguments| *arguments != "K=string V=number");
+    found.sort_unstable();
+    let expected =
+        ["A={ a: number; b: string; } K=\"a\"", "A={ a: number; b: string; } K=\"b\"", "A={ c: boolean; } K=\"c\""];
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_method_takes_no_types_from_a_call_on_an_object_of_another_kind() {
+    let text = concat!(
+        "class Box {\n  held: unknown = 0;\n  put<T>(value: T): void { this.held = value; }\n}\n",
+        "class Pile {\n  size: number = 0;\n  put(value: string): void { this.size += value.length; }\n}\n",
+        "interface Taker { put(value: boolean): void }\n",
+        "const pile = new Pile();\npile.put(\"a\");\nconst box = new Box();\nbox.put(1);\n",
+        "const takers: Taker[] = [box];\nfor (const taker of takers) taker.put(true);\nconsole.log(pile.size, box.held);\n",
+    );
+    let made = instances(text, "put");
+    let mut found: Vec<&str> = made.iter().map(|s| s.split(" =").next().expect("the arguments")).collect();
+    found.sort_unstable();
+    // The first one, without arguments, is the method of `Pile`.
+    assert_eq!(found, ["=0", "T=boolean", "T=number"]);
+}
+
+#[test]
+fn a_method_takes_the_types_of_the_calls_on_a_class_that_extends_its_own() {
+    let text = concat!(
+        "class Box {\n  held: unknown = 0;\n  put<T>(value: T): void { this.held = value; }\n}\n",
+        "class Full extends Box {\n  more: number = 1;\n  fill(): void { this.put(\"a\"); }\n}\n",
+        "const full = new Full();\nfull.put(true);\nfull.fill();\nconsole.log(full.held, full.more);\n",
+    );
+    let made = instances(text, "put");
+    let mut found: Vec<&str> = made.iter().map(|s| s.split(" =").next().expect("the arguments")).collect();
+    found.sort_unstable();
+    assert_eq!(found, ["T=boolean", "T=string"]);
+}

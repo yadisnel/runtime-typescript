@@ -20,8 +20,20 @@
 /users/%zz 400 -
 /users/%ff 400 -
 0 1 2 3 4 - - -
+/ 0
+/nothing 6
+/users/new/2/first 4
+/users/new/x 4
+/es/about/us -1
+/files/ 5
+//about 0
 GET HEAD undefined
 GET undefined
 204 GET, HEAD, POST, OPTIONS
 405 PUT, DELETE, OPTIONS
 405 HEAD, OPTIONS
+http://api.test:81/a GET 2
+http://a.test/a GET 0
+http://api.test/b GET 1
+http://api.test/c 404 - in 9
+http://a.test/c 404 - in 8

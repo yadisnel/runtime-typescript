@@ -1,4 +1,5 @@
-// What the web standards ask of the runtime (021). No program imports this file.
+// What the web standards ask of the runtime (021), and what the validators that the router and `rt:validate` share ask of the
+// compiler (048). No program imports this file.
 
 import type { Handle } from "../lang/native.ts";
 
@@ -74,7 +75,7 @@ export declare function compressionClose(id: number): void;
 
 /** The number of the request that the server has just given. */
 export declare function requestTaken(): number;
-/** The method, the URL or the body of a request, by the constants of `serve.ts`. The body is given once. */
+/** A part of a request, by the constants of `serve.ts`. The body is given once. */
 export declare function requestPart(id: number, part: number): string;
 /** The names and the values of the headers of a request, one after the other. */
 export declare function requestHeaders(id: number): string[];
@@ -98,3 +99,53 @@ export declare function requestFail(
   headers: readonly string[],
   stack: string,
 ): void;
+
+/** Runs the refinement `name` of the program: `null` for a value that it accepts, and a message for another. */
+export type Refine = (name: string, value: unknown) => string | null;
+
+/** Whether a value is a `T`. It stops at the first problem. */
+export declare function isValid<T>(value: unknown, refine: Refine): boolean;
+/** Adds to `parts` five texts for each problem: path, code, what was expected, the kind of the value and a message. */
+export declare function issuesOf<T>(value: unknown, parts: string[], refine: Refine): void;
+/** The `T` that a value is, once `isValid` said yes. */
+export declare function madeOf<T>(value: unknown, refine: Refine): T;
+/**
+ * The `T` that some texts are, or `null` after adding its problems to `parts` as `issuesOf` does. `texts` gives the text of
+ * a name, or an array when it has several; `number`, the number of a text; and `whole`, its integer of so many bits, which
+ * are negative for a type without a sign.
+ */
+export declare function fromTexts<T>(
+  texts: (name: string) => unknown,
+  number: (text: string) => number | null,
+  whole: (text: string, bits: i32) => i64 | null,
+  parts: string[],
+  refine: Refine,
+): T | null;
+/** The names of the properties of `T` that are neither optional nor `undefined`. */
+export declare function requiredKeys<T>(): string[];
+
+/** The `T` whose properties have what `value` gives for their names, as it is. */
+export declare function fromValues<T>(value: (name: string) => unknown): T;
+
+export declare function addOrNull<T>(a: T, b: T): T | null;
+export declare function subOrNull<T>(a: T, b: T): T | null;
+export declare function mulOrNull<T>(a: T, b: T): T | null;
+/** The low bits of an integer as another integer. */
+export declare function wrapped<S, T>(value: S): T;
+
+/** Runs an operation of `rt:crypto`. `places` has the two ends of each part of `parts`, and then the numbers. */
+export declare function cryptoRun(
+  operation: i32,
+  parts: readonly Handle[],
+  places: readonly i64[],
+  out: Handle,
+): void;
+/** The same on another thread: `out` has the answer when the promise is settled. */
+export declare function cryptoStart(
+  operation: i32,
+  parts: readonly Handle[],
+  places: readonly i64[],
+  out: Handle,
+): Promise<void>;
+/** A number without decimals, as an `i64`. */
+export declare function wholeOf(number: number): i64;

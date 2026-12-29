@@ -1,0 +1,14 @@
+10 5
+first 1 true
+first,large 0
+first,large,small 2
+3
+0 false
+2
+Error inside 2
+ERR_PERMITS ERR_PERMITS
+RangeError ERR_PERMITS RangeError ERR_PERMITS
+true true
+50 false
+true true
+with true false

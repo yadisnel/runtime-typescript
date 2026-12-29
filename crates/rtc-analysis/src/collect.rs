@@ -36,7 +36,7 @@ struct Collector<'p> {
     statements: u32,
     class_ids: HashMap<Node, ClassId>,
     /// The functions declared without a body so far, by the function they are in and their name: overloads.
-    overloads: HashMap<(FunctionId, String), SymbolId>,
+    overloads: HashMap<(FunctionId, String), Vec<SymbolId>>,
     /// The functions, classes and objects a binding is declared with.
     literals: Vec<(SymbolId, Literal)>,
 }
@@ -52,7 +52,9 @@ enum Literal {
 
 /// The model of `program`.
 pub(crate) fn collect(program: &Program) -> Model<'_> {
-    let by_decl = program.symbols.iter().enumerate().map(|(id, s)| (Node::new(s.file, s.decl), id)).collect();
+    // A symbol that no name declares, as that of an `export * as`, stands for itself alone.
+    let declared = program.symbols.iter().enumerate().filter(|(_, symbol)| symbol.decl != rtc_swc::common::DUMMY_SP);
+    let by_decl = declared.map(|(id, symbol)| (Node::new(symbol.file, symbol.decl), id)).collect();
     let class_ids = program.classes.iter().enumerate().map(|(id, c)| (Node::new(c.file, c.decl), id)).collect();
     let model = Model {
         program,
@@ -474,12 +476,10 @@ impl<'p> Collector<'p> {
         let own = self.model.declared(self.file, ident);
         let key = (self.function, name.clone());
         if f.body.is_none() {
-            if let Some(symbol) = own {
-                self.overloads.insert(key, symbol);
-            }
+            self.overloads.entry(key).or_default().extend(own);
             return;
         }
-        let symbols: Vec<SymbolId> = own.into_iter().chain(self.overloads.remove(&key)).collect();
+        let symbols: Vec<SymbolId> = own.into_iter().chain(self.overloads.remove(&key).unwrap_or_default()).collect();
         for symbol in &symbols {
             self.model.owners.insert(*symbol, self.function);
         }

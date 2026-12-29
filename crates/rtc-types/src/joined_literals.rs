@@ -62,11 +62,39 @@ impl Checker {
     /// context gives the object literals their type.
     pub(crate) fn join_types(&mut self, values: &[(&Expr, TypeId)], expected: Option<TypeId>) -> Vec<TypeId> {
         let types = self.join_empties(values);
-        if expected.is_some() {
-            return types;
+        if let Some(expected) = expected {
+            return self.expect_empty(values, types, expected);
         }
         let values: Vec<(&Expr, TypeId)> = values.iter().zip(types).map(|((expr, _), ty)| (*expr, ty)).collect();
         self.join_literals(&values)
+    }
+
+    /// `types`, those of `values`, with the object that `expected` asks for in place of the type of each `{}`: every
+    /// value but `null` and `undefined` is a `{}`, and a literal is an object without properties.
+    fn expect_empty(&mut self, values: &[(&Expr, TypeId)], types: Vec<TypeId>, expected: TypeId) -> Vec<TypeId> {
+        let empty = self.empty_object();
+        let has_literal = |expr: &Expr| {
+            let mut found = Vec::new();
+            literals(expr, &mut found);
+            found.into_iter().any(|expr| matches!(expr, Expr::Object(object) if object.props.is_empty()))
+        };
+        let is_other = |(expr, ty): &(&Expr, TypeId)| *ty == empty && !has_literal(expr);
+        if !values.iter().any(|(expr, _)| has_literal(expr)) || values.iter().any(is_other) {
+            return types;
+        }
+        let members = self.types.members(expected);
+        let asked = members.into_iter().find(|member| {
+            let opened = self.types.expand(*member);
+            opened != empty
+                && matches!(self.types.get(opened), Type::Object { .. })
+                && self.assignable(empty, *member)
+        });
+        let Some(asked) = asked else { return types };
+        let changed = [(empty, asked)];
+        for (expr, _) in values {
+            self.retype(expr, &changed);
+        }
+        types.into_iter().map(|ty| self.replaced(ty, &changed)).collect()
     }
 
     /// The types of `values`, which end up in one type, with the object literals among them joined.

@@ -1,0 +1,23 @@
+a b 255 -2147483648 4294967295 -9223372036854775808 18446744073709551615 -150 0.5 true 3 true true
+/small type [u8] [string]; /on type [boolean] [string]; /colour enum ["blue" | "red"] [string]
+/name type [string] [array]; /small required [u8] [undefined]; /int type [i32] [string]; /count type [u32] [string]; /id type [i64] [string]; /ratio type [number] [string]; /on type [boolean] [string]; /state enum ["closed" | "open" | 3] [string]; /colour required ["blue" | "red"] [undefined]; /level enum [2 | 1] [string]
+2:a,b 9007199254740993 text x true,-4 18446744073709551615
+0: 1,9223372036854775807,-3 list 1,2 none none
+/ids/1 type [i64] [string]; /some/1 type [u8] [string]; /marks/0 type [i32 | boolean] [string]; /late type [u64 | undefined] [string]
+0: none list  none none
+9 whole 9007199254740993 auto ab 2 false -
+- text all 12 - - 12 -
+/page min [1] [number]; /size type [i64 | "auto"] [string]; /code pattern [^[a-z]+$] [string]; /few minLength [2] [array]; /a~1b type [i32 | boolean] [string]
+/page max [9] [number]; /key required [string | i64] [undefined]
+- text  - - - - 1e+21
+/far enum [0.5 | 1e+21] [string]
+1-2
+ custom [range] [object]
+/from type [i64] [string]
+user,log,session,none|zone,done|user,done,log,session,none,zone
+|id,close|id,close
+|b,a|b,a
+1100000000000100 1110000000000111 1110000000000111
+1010000000000 1100100000000
+1111111010000 1100111100100
+1111100000000000 1111100000000000

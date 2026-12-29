@@ -5,6 +5,8 @@
 
 rt_runtime::use_engine_allocator!();
 
+#[path = "calls/mod.rs"]
+mod checks;
 #[path = "dns/server.rs"]
 mod server;
 
@@ -67,12 +69,39 @@ async fn check() {
     assert!(local.iter().all(IpAddr::is_loopback) && !local.is_empty());
 }
 
+/// The calls of the program, on the sockets of the engine.
+async fn check_calls() {
+    let folder = std::env::temp_dir().join(format!("rt-net-{}", std::process::id()));
+    std::fs::create_dir(&folder).expect("a new folder");
+    checks::check_tcp().await;
+    checks::check_unix(&folder).await;
+    checks::check_udp().await;
+    checks::check_names().await;
+    let parties = checks::secured::Parties::new();
+    let (port, given) = std::sync::mpsc::channel();
+    let mut served = std::pin::pin!(checks::secured::serve_side(&parties, port));
+    // The server listens before it waits for the first time.
+    let first = std::future::poll_fn(|context| std::task::Poll::Ready(served.as_mut().poll(context))).await;
+    assert!(first.is_pending(), "nobody has connected yet");
+    let mut asking = std::pin::pin!(checks::secured::ask_side(&parties, given.recv().expect("a port")));
+    let mut done = (false, false);
+    std::future::poll_fn(|context| {
+        done.0 = done.0 || served.as_mut().poll(context).is_ready();
+        done.1 = done.1 || asking.as_mut().poll(context).is_ready();
+        if done == (true, true) { std::task::Poll::Ready(()) } else { std::task::Poll::Pending }
+    })
+    .await;
+    std::fs::remove_dir(&folder).expect("an empty folder");
+}
+
 fn run_case(name: &str) -> i32 {
     let backend = Backend::ALL.into_iter().find(|backend| backend.name() == name).expect("a backend");
     let runtime =
         Runtime::builder().cores(1).memory_per_core(256 << 20).reactor_backend(backend).build().expect("build");
     runtime.run(|_: CoreId| async {
         check().await;
+        Box::pin(check_calls()).await;
+        checks::secured::check_options(&checks::secured::Parties::new()).await;
         0
     })
 }

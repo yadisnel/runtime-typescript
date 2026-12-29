@@ -68,11 +68,11 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
     let mut file = Bytes(file);
     let screen = screen(&mut file)?;
     let area = checked_area(screen.width.into(), screen.height.into(), most)?;
-    let (frame, clear) = next_frame(&mut file)?.ok_or(Error::Invalid("a GIF without frames"))?;
-    let palette = frame.palette.or(screen.palette).ok_or(Error::Invalid("a GIF without colours"))?;
+    let (frame, clear) = next_frame(&mut file)?.ok_or(Error::invalid("a GIF without frames"))?;
+    let palette = frame.palette.or(screen.palette).ok_or(Error::invalid("a GIF without colours"))?;
     let (across, down) = (usize::from(screen.width), usize::from(screen.height));
     if frame.left + frame.width > across || frame.top + frame.height > down {
-        return Err(Error::Invalid("a GIF with a frame out of its screen"));
+        return Err(Error::invalid("a GIF with a frame out of its screen"));
     }
     let colours = unpacked(&frame)?;
     let mut pixels = vec![0; area * CHANNELS];
@@ -92,7 +92,7 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
 
 fn screen<'a>(file: &mut Bytes<'a>) -> Result<Screen<'a>, Error> {
     if !SIGNATURES.contains(&file.array()?) {
-        return Err(Error::Invalid("this is no GIF"));
+        return Err(Error::invalid("this is no GIF"));
     }
     let (width, height) = (u16::from_le_bytes(file.array()?), u16::from_le_bytes(file.array()?));
     let [flags, _, _] = file.array()?;
@@ -120,7 +120,7 @@ fn next_frame<'a>(file: &mut Bytes<'a>) -> Result<Option<(Frame<'a>, Option<u8>)
                     clear = (flags & 1 == 1).then_some(colour);
                 }
             }
-            _ => return Err(Error::Invalid("a GIF with an unknown block")),
+            _ => return Err(Error::invalid("a GIF with an unknown block")),
         }
     }
 }
@@ -132,7 +132,7 @@ fn frame<'a>(file: &mut Bytes<'a>) -> Result<Frame<'a>, Error> {
     let palette = palette(file, flags)?;
     let bits = file.byte()?;
     if width == 0 || height == 0 || !(1..=8).contains(&bits) {
-        return Err(Error::Invalid("a GIF with a wrong frame"));
+        return Err(Error::invalid("a GIF with a wrong frame"));
     }
     Ok(Frame { left, top, width, height, palette, is_interlaced: flags & 0x40 != 0, bits, data: blocks(file)? })
 }
@@ -184,7 +184,7 @@ fn unpacked(frame: &Frame<'_>) -> Result<Vec<u8>, Error> {
         if code < reset {
             out.push(u8::try_from(code).unwrap_or_default());
         } else {
-            let (place, count) = *known.get(code - reset - 2).ok_or(Error::Invalid("a GIF whose data is not right"))?;
+            let (place, count) = *known.get(code - reset - 2).ok_or(Error::invalid("a GIF whose data is not right"))?;
             for at in place..place + count {
                 out.push(out[at]);
             }

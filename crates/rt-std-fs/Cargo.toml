@@ -12,6 +12,7 @@ publish.workspace = true
 io = true
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rt-random = { path = "../rt-random" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -25,4 +26,10 @@ workspace = true
 [[test]]
 name = "linux"
 path = "tests/entry/linux.rs"
+harness = false
+
+# It runs itself again as the process to kill.
+[[test]]
+name = "killed"
+path = "tests/entry/killed.rs"
 harness = false

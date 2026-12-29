@@ -1,0 +1,37 @@
+text: "ñandú\n!\n"
+bytes: efbbbfc3b1616e64c3ba0a210a
+atomic: new
+empty: 0
+missing: FsError ENOENT openat $/none true
+folder: FsError EISDIR read $ true
+no path: TypeError ERR_INVALID_PATH
+NUL: TypeError ERR_INVALID_PATH
+no file: FsError ENOENT openat http://a/b true
+a URL: TypeError ERR_INVALID_URL_SCHEME
+a signal: 0
+aborted: FsError ECANCELED read $/a.txt true
+mkdir: FsError EEXIST mkdir $/d true
+tree: e/f:dir e/one:file e:dir link:symlink
+link: e/one
+real: $/d/e/one
+copy: e/f:dir e/one:file e:dir link:symlink
+copy again: FsError EEXIST openat $/c/e/one true
+rename: g/f:dir g/one:file g:dir link:symlink
+exists: true false
+remove: FsError ENOTEMPTY rmdir $/c true
+removed: FsError ENOENT lstat $/c true
+forced: undefined
+the root: FsError ERR_FS_UNSAFE_REMOVE  / false
+a file as a folder: FsError ENOTDIR openat $/d/e/one true
+open: FsError ENOENT openat $/h true
+write: 11 1
+read at: 5 [0,119,111,114,108,100,0,0]
+read at the end: 0
+read past the end: 0
+rest: [72,101] llo
+not to write: FsError EBADF write $/h true
+closed: FsError EBADF fcntl  true
+new: FsError EEXIST openat $/h true
+temporary: true true .txt 19
+after: false false
+a prefix: TypeError ERR_INVALID_PATH

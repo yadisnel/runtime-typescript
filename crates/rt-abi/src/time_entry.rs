@@ -8,7 +8,8 @@
 use std::sync::OnceLock;
 
 use rt_std_time::duration::{self, DurationError};
-use rt_std_time::{names, zones};
+use rt_std_time::names;
+use rt_std_time::zones::Zones;
 
 use crate::alloc::region;
 use crate::date_entry::zone;
@@ -39,6 +40,27 @@ static CLOCKS: OnceLock<Clocks> = OnceLock::new();
 /// When they are set already.
 pub fn set_clocks(clocks: Clocks) {
     assert!(CLOCKS.set(clocks).is_ok(), "the clocks are set twice");
+}
+
+/// The section `.rt_zones` of the program.
+static SECTION: OnceLock<&'static [u8]> = OnceLock::new();
+/// Its zones, which are read the first time that the program asks for one.
+static ZONES: OnceLock<Zones> = OnceLock::new();
+
+/// Sets the time zones of the program, the bytes of `rt_tz::pack`, before the cores start.
+///
+/// # Panics
+///
+/// When they are set already.
+pub fn set_zones(section: &'static [u8]) {
+    assert!(SECTION.set(section).is_ok(), "the time zones are set twice");
+}
+
+fn zones() -> &'static Zones {
+    ZONES.get_or_init(|| {
+        let section = SECTION.get().expect("the time zones of the program");
+        Zones::open(section).expect("the section of the time zones is that of rt")
+    })
 }
 
 /// The nanoseconds since the epoch.
@@ -97,7 +119,7 @@ unsafe extern "C" fn time_name(tag: *mut u8, place: i32, to: u8) -> *mut u8 {
 }
 
 unsafe extern "C" fn zone_name(place: i32, to: u8) -> *mut u8 {
-    string(zones::name(at(place)), to)
+    string(zones().name(at(place)), to)
 }
 
 throwing! {
@@ -127,41 +149,41 @@ fn place(at: usize) -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rt_zone_find(name: *mut u8) -> i32 {
     // SAFETY: the contract of this function.
-    zones::find(unsafe { text(name) }).map_or(-1, place)
+    zones().find(unsafe { text(name) }).map_or(-1, place)
 }
 
 /// The place of the zone of the process.
 ///
 /// # Panics
 ///
-/// When the database does not have it, which `rt_date_offset` would have found first.
+/// When the program does not have it: the compiler gives every zone to one that asks for this.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_zone_system() -> i32 {
-    place(zones::find(zone().name()).expect("a zone of the database"))
+    place(zones().find(zone().name()).expect("a zone of the database"))
 }
 
-/// How many zones the database has.
+/// How many zones the program has.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_zone_count() -> i32 {
-    place(zones::count())
+    place(zones().count())
 }
 
 /// The seconds east of UTC of a zone at a second since the epoch.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_zone_offset(place: i32, second: i64) -> i32 {
-    zones::offset(at(place), second)
+    zones().offset(at(place), second)
 }
 
 /// The second at which the clocks of a zone show `local`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_zone_instant(place: i32, local: i64) -> i64 {
-    zones::instant(at(place), local)
+    zones().instant(at(place), local)
 }
 
 /// The first change of the clocks of a zone after a second, or the greatest number.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_zone_next(place: i32, second: i64) -> i64 {
-    zones::next(at(place), second)
+    zones().next(at(place), second)
 }
 
 /// The functions of this module.

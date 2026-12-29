@@ -222,7 +222,7 @@ block0:
     store_global 12, v12
     v13 = iconst.i1 1 span(305:8)
     store_global 13, v13
-    v14 = iconst.i1 1 span(440:8)
+    v14 = iconst.i1 1 span(442:8)
     store_global 14, v14
     return span(4:1)
 }
@@ -551,9 +551,8 @@ block0:
     v5 = fconst.f64 2.0 span(32:26)
     v6 = make_union 1, 2, v4 span(32:11)
     v7 = make_union 2, 0, v5
-    v8 = instance_of v1, struct<2>
-    branch v8, block2, block3
-block1(v9: str):
+    v8 = cast.struct<1> v1
+    v9 = call @main.ts#Wide.read(v8, v6, v7)
     array_push v3, v9 span(32:10)
     v10 = alloc_stack struct<0> span(32:34)
     call @main.ts#Plain.@constructor(v10)
@@ -569,55 +568,6 @@ block1(v9: str):
     v17 = make_union 4, 0, v16 span(32:10)
     v18 = call @"rt:lang/array.ts#join<string>"(v3, v17)
     return v18 span(32:3)
-block2:
-    v19 = cast.struct<2> v1 span(32:11)
-    v20 = union_tag v7
-    switch v20, block5 [0: block4]
-block3:
-    v21 = instance_of v1, struct<1>
-    branch v21, block7, block8
-block4:
-    v22 = union_payload v7, 0
-    v23 = make_union 3, 2, v22
-    jump block6(v23)
-block5:
-    v24 = undefined
-    v25 = make_union 3, 8, v24
-    jump block6(v25)
-block6(v26: union<3>):
-    v27 = call @main.ts#Deep.read(v19, v6, v26)
-    jump block1(v27)
-block7:
-    v28 = cast.struct<1> v1
-    v29 = call @main.ts#Wide.read(v28, v6, v7)
-    jump block1(v29)
-block8:
-    v30 = cast.struct<0> v1
-    v31 = union_tag v6
-    v32 = iconst.i32 1
-    v33 = icmp.eq v31, v32
-    branch v33, block9, block10
-block9:
-    v34 = strconst "number | string"
-    call_runtime rt_cast_fail(v34)
-    unreachable
-block10:
-    v35 = union_tag v6
-    switch v35, block13 [0: block11, 1: block12]
-block11:
-    v36 = union_payload v6, 0
-    v37 = make_union 0, 0, v36
-    jump block14(v37)
-block12:
-    v38 = union_payload v6, 1
-    unreachable
-block13:
-    v39 = union_payload v6, 2
-    v40 = make_union 0, 1, v39
-    jump block14(v40)
-block14(v41: union<0>):
-    v42 = call @main.ts#Plain.read(v30, v41)
-    jump block1(v42)
 }
 
 fn @main.ts#Plain.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {

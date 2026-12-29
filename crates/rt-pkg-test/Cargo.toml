@@ -1,0 +1,19 @@
+[package]
+name = "rt-pkg-test"
+description = "What the tests of the dependencies (059) share: a folder for each test and a registry of this machine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-pkg = { path = "../rt-pkg" }
+rtc-diag = { path = "../rtc-diag" }
