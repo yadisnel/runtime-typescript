@@ -816,6 +816,9 @@ impl Interner {
             let def = self.generics[generic as usize].clone();
             let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args.iter().copied()).collect();
             current = self.substitute(def.body, &map);
+            if self.is_unfinished(current, def.body, &map) {
+                continue;
+            }
             self.record_opened(current, generic, args);
             // The name of an interface, unless the program writes a type with its members as it is.
             let is_named = self.names.contains_key(&current) || self.written.contains(&current);
@@ -829,6 +832,14 @@ impl Interner {
             }
         }
         well_known::ERROR
+    }
+
+    /// Whether `ty` is `body` with its type parameters still there, which is what a type that meets itself while `map` is
+    /// put in it gives. It is no instance of the generic with those types.
+    fn is_unfinished(&self, ty: TypeId, body: TypeId, map: &[(u32, TypeId)]) -> bool {
+        let is_itself = |param: u32, given: TypeId| matches!(self.get(given), Type::Param(own) if *own == param);
+        let changes = |(param, given): &(u32, TypeId)| !is_itself(*param, *given) && self.mentions_any(body, &[*param]);
+        ty == body && map.iter().any(changes)
     }
 
     /// Keeps the instance the object `ty` comes from; two different ones leave it without any.

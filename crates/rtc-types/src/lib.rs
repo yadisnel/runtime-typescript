@@ -157,6 +157,7 @@ mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
+mod sendable;
 mod spread_tuples;
 mod spreads;
 mod sql_check;
@@ -353,7 +354,8 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
     }
     let order: Vec<usize> = groups.concat();
     // Every import is bound before the first module is checked, and each module comes after those it imports.
-    for pass in [binder::Checker::bind_other_imports, binder::Checker::check_module] {
+    for pass in [binder::Checker::bind_other_imports, binder::Checker::check_module, binder::Checker::check_sent_values]
+    {
         for index in order.iter().copied() {
             checker.enter_module(index);
             if let Some(module) = &modules[index] {
@@ -504,13 +506,16 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     program.enums = checker.enums();
     program.function_properties = function_properties;
     program.elements = std::mem::take(&mut checker.declared.elements.calls);
-    program.library_generics = class_interfaces(checker);
+    program.library_generics = interfaces_of(checker, lang_classes::interfaces());
     program
 }
 
 /// The interner's index of the generic type of each interface of the library that `std/lang/` has a class for.
-fn class_interfaces(checker: &binder::Checker) -> HashMap<String, u32> {
-    let generics = lang_classes::interfaces().filter_map(|name| {
+pub(crate) fn interfaces_of<'n>(
+    checker: &binder::Checker,
+    names: impl Iterator<Item = &'n str>,
+) -> HashMap<String, u32> {
+    let generics = names.filter_map(|name| {
         let scope = checker.library_scope_of(name)?;
         let generic = scope.generic_of(name).map(|(_, generic)| generic).or_else(|| {
             // An interface without parameters is an instance of a generic of its own.

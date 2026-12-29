@@ -180,19 +180,22 @@ pub fn run(image: Image, program: Program) -> i32 {
             return CONFIGURATION_EXIT_CODE;
         }
     }
+    crate::log::set_settings(program.settings);
     crate::use_collector();
     crate::on_core_start(|_| {
         if let Some(&roots) = ROOTS.get() {
             rt_gc::Heap::add_root_source(roots);
         }
     });
-    match program.settings.runtime(crate::Runtime::builder()).build() {
+    let code = match program.settings.runtime(crate::Runtime::builder()).build() {
         Ok(runtime) => runtime.run(move |core| on_core(core, program)),
         Err(error) => {
             eprintln!("error: {error}");
             CONFIGURATION_EXIT_CODE
         }
-    }
+    };
+    crate::log::flush();
+    code
 }
 
 /// What each core does with the program, and its exit code.
@@ -219,18 +222,20 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
     status
 }
 
-/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation of a
-/// native module and no job of a crate.
+/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation
+/// of a native module, no job of a crate and no answer to come from another core.
 #[cfg(target_os = "linux")]
 async fn work_ends() {
-    use rt_abi::{calls, ffi_entry, jobs, timers};
-    let is_idle = || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle();
+    use rt_abi::{calls, ffi_entry, jobs, smp_entry, timers};
+    let is_idle =
+        || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle() && smp_entry::is_idle();
     // What goes on after any of them may start another one, and so may a callback that yielded.
     while !is_idle() || crate::Owner::CORE.is_parked() {
         timers::Idle.await;
         jobs::Idle.await;
         calls::Idle.await;
         ffi_entry::Idle.await;
+        smp_entry::Idle.await;
         crate::Owner::CORE.free().await;
     }
 }

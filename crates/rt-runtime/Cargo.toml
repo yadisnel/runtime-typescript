@@ -16,6 +16,7 @@ rt-abi = { path = "../rt-abi" }
 rt-engine = { path = "../rt-engine" }
 rt-gc = { path = "../rt-gc" }
 rt-names = { path = "../rt-names" }
+rt-std-log = { path = "../rt-std-log" }
 
 [lints]
 workspace = true

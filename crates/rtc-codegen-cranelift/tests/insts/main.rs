@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use rt_abi::log_entry;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, ObjectFile, Target};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::Program;
@@ -146,6 +147,22 @@ fn files(dir: &Path, extension: &str) -> Vec<PathBuf> {
     out
 }
 
+/// The log goes with what `console` writes. A file in a folder that is not there does not open, and `fatal` does not end
+/// the test.
+const LOG: log_entry::Host =
+    log_entry::Host { write: keep_line, open: open_log, end: keep_line, setting: |_| None, dropped: || 0 };
+
+fn keep_line(line: &str) {
+    keep_written(line, false);
+}
+
+fn open_log(to: log_entry::Destination) -> Result<(), String> {
+    match to {
+        log_entry::Destination::File { path, .. } if path.starts_with("/none/") => Err("no such folder".to_owned()),
+        _ => Ok(()),
+    }
+}
+
 fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     if Path::new(&argument).is_file() {
@@ -153,8 +170,10 @@ fn main() {
         rt_abi::time_entry::set_clocks(CLOCKS);
         let zones: Vec<&str> = rt_tz::names().collect();
         rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
+        log_entry::set_host(LOG);
         rtc_codegen_harness::use_timers();
         rtc_codegen_harness::use_jobs();
+        rtc_codegen_harness::use_cores();
         rt_abi::intl_entry::set_data(LOCALES);
         let named = std::env::args().nth(2).unwrap_or_default();
         let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");

@@ -31,6 +31,8 @@ mod jobs;
 #[cfg(target_os = "linux")]
 mod listen;
 #[cfg(target_os = "linux")]
+mod log;
+#[cfg(target_os = "linux")]
 mod memory;
 #[cfg(target_os = "linux")]
 mod native;
@@ -44,6 +46,8 @@ pub mod settings;
 pub mod signals;
 #[cfg(target_os = "linux")]
 mod sigquit;
+#[cfg(target_os = "linux")]
+mod smp;
 pub mod start;
 pub mod steer;
 #[cfg(target_os = "linux")]

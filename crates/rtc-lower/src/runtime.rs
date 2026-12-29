@@ -634,6 +634,31 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry { name: "rt_clone_list", params: &[Type::Ptr, Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
+    of_numbers("rt_core_id", &[], Type::I32),
+    of_numbers("rt_core_count", &[], Type::I32),
+    of_numbers("rt_core_kind", &[Type::Ptr], Type::I32),
+    of_numbers("rt_core_next", &[], Type::I32),
+    of_numbers("rt_core_asked", &[Type::I32], Type::Void),
+    of_numbers("rt_core_wait", &[Type::Ptr], Type::Void),
+    Entry { name: "rt_core_send", params: &[Type::Ptr, Type::I32], ret: Type::Ptr, safepoint: true, nothrow: false },
+    Entry { name: "rt_core_take", params: &[Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
+    of_numbers("rt_log_write", &[Type::Str], Type::Void),
+    of_numbers("rt_log_dropped", &[], Type::I64),
+    of_numbers("rt_log_fatal", &[Type::Str], Type::Void),
+    Entry {
+        name: "rt_log_open",
+        params: &[Type::Str, Type::I8, Type::I64, Type::I32, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_program_setting",
+        params: &[Type::Str, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     of_numbers("rt_console_write", &[Type::Str, Type::I8], Type::Void),
     of_numbers("rt_console_time", &[], Type::F64),
     of_numbers("rt_timer_new", &[], Type::I64),
@@ -795,7 +820,7 @@ pub(crate) fn gives_integers(name: &str) -> bool {
         "rt_storage_module",
     ];
     let of_calls = ["rt_call_new", "rt_call_number", "rt_bigint_low"];
-    let of_module = ["rt_decimal_", "rt_time_", "rt_zone_"].iter().any(|module| name.starts_with(module));
+    let of_module = ["rt_core_", "rt_decimal_", "rt_time_", "rt_zone_"].iter().any(|module| name.starts_with(module));
     of_module || of_modules.contains(&name) || of_calls.contains(&name) || of_bytes.contains(&name)
 }
 
@@ -829,15 +854,17 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 19] = [
+        const CONTRACTS: [&str; 21] = [
             include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-calls.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-cores.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-crypto.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-globals.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-hashes.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-logs.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-numbers.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-strings.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md"),

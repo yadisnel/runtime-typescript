@@ -19,9 +19,11 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-bytes.md",
         "api-rt-abi-calls.md",
         "api-rt-abi-hashes.md",
+        "api-rt-abi-cores.md",
         "api-rt-abi-crypto.md",
         "api-rt-abi-decimal.md",
         "api-rt-abi-globals.md",
+        "api-rt-abi-logs.md",
         "api-rt-abi-numbers.md",
         "api-rt-abi-strings.md",
         "api-rt-abi-symbols.md",
@@ -220,6 +222,23 @@ fn linked_functions() -> [EntryPoint; 40] {
         rt_number_power,
         rt_number_to_int32
     )
+}
+
+fn linked_cores() -> [EntryPoint; 8] {
+    linked!(
+        rt_core_asked,
+        rt_core_count,
+        rt_core_id,
+        rt_core_kind,
+        rt_core_next,
+        rt_core_send,
+        rt_core_take,
+        rt_core_wait
+    )
+}
+
+fn linked_logs() -> [EntryPoint; 5] {
+    linked!(rt_log_dropped, rt_log_fatal, rt_log_open, rt_log_write, rt_program_setting)
 }
 
 fn linked_dates() -> [EntryPoint; 11] {
@@ -493,7 +512,9 @@ fn linked_cells() -> [EntryPoint; 3] {
 fn compiled_code_links_with_each_name() {
     let values = [
         &linked_string_methods()[..],
+        &linked_cores(),
         &linked_dates(),
+        &linked_logs(),
         &linked_ffi(),
         &linked_times(),
         &linked_intl(),

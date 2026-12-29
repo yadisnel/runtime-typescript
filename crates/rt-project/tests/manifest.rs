@@ -139,6 +139,11 @@ fn a_value_of_another_kind_says_what_the_key_takes() {
         ("server", "pin = 1", "`server.pin` is true or false, and this is an integer"),
         ("server", "hostname = true", "`server.hostname` is an IP address, or \"localhost\", and this is a boolean"),
         ("server", "hostname = \"web\"", "`server.hostname` is \"web\"; it is an IP address or \"localhost\""),
+        (
+            "log",
+            "level = \"info,rt:sql=x\"",
+            "`log.level` has \"x\"; a level is one of \"trace\", \"debug\", \"info\", \"warn\", \"error\", \"fatal\", \"off\"",
+        ),
         ("server", "steer = \"x\"", "`server.steer` is \"x\"; it is one of \"hash\", \"cpu\""),
         ("server", "steer = 1", "`server.steer` is one of \"hash\", \"cpu\", and this is an integer"),
         ("limits", "body = \"8 MB\"", "`limits.body` is \"8 MB\"; a size is a number with B, KiB, MiB or GiB"),

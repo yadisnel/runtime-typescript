@@ -26,6 +26,7 @@ static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 pub fn exit(code: i32) -> ! {
     // A closed output loses it.
     let _ = std::io::stdout().flush();
+    crate::log::flush();
     exit_immediately(code)
 }
 

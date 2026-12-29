@@ -35,12 +35,14 @@ pub mod jobs;
 pub mod json_entry;
 pub mod json_write;
 pub mod layouts;
+pub mod log_entry;
 mod lsda;
 pub mod math_entry;
 pub mod microtasks;
 pub mod num_format;
 pub mod num_parse;
 pub mod number_entry;
+pub mod parcel;
 pub mod preempt;
 pub mod process_entry;
 pub mod promise;
@@ -50,6 +52,7 @@ pub mod request_entry;
 #[cfg(not(miri))]
 pub mod settled;
 pub mod shared_bytes;
+pub mod smp_entry;
 pub mod stack;
 pub mod string;
 mod string_entry;
@@ -79,7 +82,7 @@ pub use rt_gc::{core_ctx, header, object};
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
 /// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
-pub const ABI_VERSION: u32 = 22;
+pub const ABI_VERSION: u32 = 23;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, the unhandled rejections, and the roots they hold.
@@ -93,6 +96,7 @@ pub fn start_core() {
     rt_gc::Heap::add_root_source(rejection::roots);
     rt_gc::Heap::add_root_source(timers::roots);
     rt_gc::Heap::add_root_source(jobs::roots);
+    rt_gc::Heap::add_root_source(smp_entry::roots);
     rt_gc::Heap::add_root_source(ffi_entry::roots);
     rt_gc::Heap::add_root_source(process_entry::roots);
     unwind::start();
@@ -105,6 +109,7 @@ pub fn stop_core() {
     timers::stop();
     calls::stop();
     jobs::stop();
+    smp_entry::stop();
     ffi_entry::stop();
     process_entry::stop();
 }

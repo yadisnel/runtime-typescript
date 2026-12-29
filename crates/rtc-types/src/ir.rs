@@ -245,6 +245,11 @@ impl Tables {
         self.keep(before.map(|symbol| Replaced::Reference(key, symbol)));
     }
 
+    /// The symbol that the name at `span` in `file` resolves to.
+    pub(crate) fn reference_at(&self, file: usize, span: Span) -> Option<SymbolId> {
+        self.references.get(&(file, span)).copied()
+    }
+
     /// Records the name as a key of the symbol that the constant `symbol` holds.
     pub(crate) fn record_unique_key(&mut self, symbol: SymbolId, key: String) {
         self.unique_keys.insert(symbol, key);

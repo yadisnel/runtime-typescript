@@ -10,12 +10,13 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 9] = [
+const TABLES: [&str; 10] = [
     "server.",
     "limits.",
     "gc.",
     "blocking.",
     "jobs.",
+    "log.",
     "security.headers",
     "security.csp",
     "security.hsts",
@@ -33,6 +34,9 @@ fn text(kind: Kind, value: &Value) -> Option<String> {
         (_, Value::Integer(number)) => Some(number.to_string()),
         (_, Value::Float(number)) => Some(number.to_string()),
         (_, Value::Boolean(is_on)) => Some(is_on.to_string()),
+        (Kind::Texts, Value::Array(texts)) => {
+            Some(texts.iter().filter_map(|item| text(Kind::Text, &item.value)).collect::<Vec<_>>().join(","))
+        }
         _ => None,
     }
 }
@@ -85,6 +89,12 @@ mod tests {
                         limits.body=2097152\nlimits.headers=4096\nlimits.h2.hpack_table=0\ngc.heap_growth=1.5\n\
                         blocking.threads=3\n";
         assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn the_names_of_a_list_are_separated_by_commas() {
+        let text = "[log]\nlevel = \"warn,rt:sql=debug\"\nredact = [\"pin\", \"iban\"]";
+        assert_eq!(settings(text), "log.level=warn,rt:sql=debug\nlog.redact=pin,iban\n");
     }
 
     #[test]

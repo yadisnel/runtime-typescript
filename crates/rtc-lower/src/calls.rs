@@ -151,6 +151,7 @@ impl FunctionCx<'_, '_> {
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, span)?,
             ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, span)?,
             ("ffiWait" | "ffiFinish", [job]) => self.about_job(name, job, span)?,
+            ("coreWait", []) => self.runtime_wait("rt_core_wait", &[])?,
             (name, [_]) if let Some(wait) = wait_named(name) => self.runtime_wait(wait, &args)?,
             ("textOf", [value]) => self.text_of_expr(value, span)?,
             ("localTextOf", args) => self.local_text(args, span)?,

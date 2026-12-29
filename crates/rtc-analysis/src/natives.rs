@@ -227,12 +227,16 @@ fn core_function(name: &str) -> Native {
         // The operations of the native modules change files, connections and the tables of the runtime.
         "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew"
         | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow"
-        | "callCancel" | "callFailed" | "callNumber" | "callEnd" => REPORTS,
-        "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
-        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
-        "timerWait" | "terminalWait" | "reloadWait" | "testWait" | "callStart" | "callBytes" | "ffiWait" => {
-            Native { pure: false, ..native(Arguments::Read, Returned::Fresh) }
+        | "callCancel" | "callFailed" | "callNumber" | "callEnd" | "coreNext" | "coreAsked" | "logWrite"
+        | "logFatal" | "logDropped" => REPORTS,
+        "coreId" | "coreCount" | "coreKind" => native(Arguments::Read, Returned::Scalar),
+        "coreTake" => Native { pure: false, ..native(Arguments::FirstHolds, Returned::Made) },
+        "callText" | "logOpen" | "programSetting" => {
+            Native { pure: false, ..native(Arguments::Read, Returned::String) }
         }
+        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
+        "timerWait" | "coreWait" | "terminalWait" | "reloadWait" | "testWait" | "callStart" | "callBytes"
+        | "ffiWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // Random numbers, and a hash that changes between two calls.
         "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
         "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
@@ -245,7 +249,8 @@ fn core_function(name: &str) -> Native {
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
         "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => KEEPS,
         // The `then` of an object of the program runs later: such an object is in the heap from the start.
-        "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
+        // What goes to another core is a copy, and the list that comes back is the one that was given.
+        "promiseOf" | "coreSend" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
         // may be another value later. The core keeps where the work of another thread puts its answer until it ends.
