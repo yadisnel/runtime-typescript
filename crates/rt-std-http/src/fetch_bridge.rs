@@ -6,7 +6,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use rt_abi::request_entry::Exchange;
+use rt_abi::request_entry::{Exchange, Failure, Reply};
 use rt_engine::engine::core::sleep::sleep_steady;
 use rt_gc::{Arena, TaskKind};
 use rt_http_proto::http1::Request;
@@ -19,9 +19,11 @@ use crate::error_page;
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::routing::Routing;
-use crate::sender::Proxies;
+use crate::security::Security;
+use crate::sender::{Client, Proxies};
 
 const UNAVAILABLE: u16 = 503;
+const HTTPS: &str = "https";
 const ACCEPT: &str = "accept";
 /// How long a core waits after an error of the system before it accepts again.
 const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
@@ -45,6 +47,8 @@ pub struct Options {
     pub routing: Routing,
     /// The proxies that say who their clients are.
     pub proxies: Proxies,
+    /// The headers that protect who reads the answers.
+    pub security: Security,
 }
 
 /// Serves the connections of this core on `address`, until the server stops accepting them.
@@ -72,17 +76,25 @@ pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
 }
 
 /// What the server answers to `request`, which came from `peer`.
-pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: &Shared) -> (Response, String) {
+pub(crate) async fn answer(request: Request, peer: IpAddr, shared: &Shared) -> (Response, String) {
+    let client = shared.options.proxies.client(peer, &request);
+    let is_tls = client.scheme == Some(HTTPS);
+    let (mut response, reason, nonce) = made(request, &client, shared).await;
+    shared.options.security.protect(&mut response, is_tls, nonce.as_deref());
+    (response, reason)
+}
+
+/// The answer to the request of `client`, the text of its status and the nonce of its scripts.
+async fn made(mut request: Request, client: &Client, shared: &Shared) -> (Response, String, Option<String>) {
     let Shared { options, host, .. } = shared;
     if let Some(found) = options.routing.apply(&mut request) {
-        return (found, String::new());
+        return (found, String::new(), None);
     }
     let accept = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(ACCEPT));
     let accept = accept.map(|(_, value)| value.clone()).filter(|_| options.shows_errors);
-    let client = options.proxies.client(peer, &request);
-    let received = match received(request, &client, host) {
+    let received = match received(request, client, host) {
         Ok(received) => received,
-        Err(status) => return (Response::problem(status), String::new()),
+        Err(status) => return (Response::problem(status), String::new(), None),
     };
     // What the log says of a request that fails: its query may have what is not for a log.
     let path = received.url.split(['?', '#']).next().unwrap_or_default();
@@ -90,9 +102,13 @@ pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: &Shared) 
     let owner = Owner::request();
     let exchange = Rc::new(Exchange::new(received, owner));
     let ended = Arena::run(TaskKind::Request, run(exchange, owner, options.handler)).await;
+    let Some((ended, nonce)) = ended else { return (Response::problem(UNAVAILABLE), String::new(), None) };
     match ended {
-        Some(Ok(reply)) => response(reply),
-        Some(Err(failure)) => {
+        Ok(reply) => {
+            let (response, reason) = response(reply);
+            (response, reason, nonce)
+        }
+        Err(failure) => {
             if !failure.stack.is_empty() {
                 eprintln!("error: {name} failed: {}", failure.stack);
             }
@@ -101,13 +117,13 @@ pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: &Shared) 
             } else {
                 problem(failure)
             };
-            (answer, String::new())
+            (answer, String::new(), nonce)
         }
-        None => (Response::problem(UNAVAILABLE), String::new()),
     }
 }
 
-type Ended = Option<Result<rt_abi::request_entry::Reply, rt_abi::request_entry::Failure>>;
+/// What the program gave for a request, with its nonce.
+type Ended = Option<(Result<Reply, Failure>, Option<String>)>;
 
 /// Runs the program for a request, in the arena of the task; nothing when there is no memory for its stack. Its arena
 /// ends with the task, so the task ends after the code of the request.
@@ -119,8 +135,9 @@ async fn run(exchange: Rc<Exchange>, owner: Owner, handler: Handler) -> Ended {
     });
     started.await.ok()?;
     let reply = exchange.reply().await;
+    let nonce = exchange.nonce();
     while owner.is_parked() {
         owner.free().await;
     }
-    Some(reply)
+    Some((reply, nonce))
 }

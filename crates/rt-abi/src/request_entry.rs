@@ -13,6 +13,7 @@ use std::task::{Poll, Waker};
 
 use crate::alloc::region;
 use crate::calls;
+use crate::crypto_entry::token;
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::string_error;
 use crate::string_methods::{list_of, new_string, strings_of};
@@ -24,6 +25,9 @@ use crate::url_entry::text;
 const METHOD: i64 = 0;
 const URL: i64 = 1;
 const ADDRESS: i64 = 3;
+const NONCE: i64 = 4;
+/// The random bytes of a nonce.
+const NONCE_BYTES: usize = 16;
 const INTERNAL_ERROR: u16 = 500;
 
 /// A request as the server read it.
@@ -81,6 +85,8 @@ struct Open {
     received: Received,
     /// Whose turns run its code.
     owner: Owner,
+    /// The nonce of its scripts, once the program has asked for it.
+    nonce: Option<String>,
     reply: Option<Result<Reply, Failure>>,
     /// Whether it has had its reply, which the server may have taken already.
     is_ended: bool,
@@ -129,6 +135,12 @@ impl Exchange {
     /// Makes this request the one that the program takes. The call of the program comes right after.
     pub fn offer(&self) {
         NEXT.set(self.0);
+    }
+
+    /// The nonce of the scripts of the answer (056 FR-003), when the program has asked for it.
+    #[must_use]
+    pub fn nonce(&self) -> Option<String> {
+        with_request(self.0, |open| open.nonce.clone())
     }
 
     /// The reply, when the program gives it, or the error that ended its `fetch`. It is given once.
@@ -193,6 +205,8 @@ unsafe extern "C" fn text_part(id: i64, part: i64, to: u8) -> *mut u8 {
         METHOD => open.received.method.clone(),
         URL => open.received.url.clone(),
         ADDRESS => open.received.address.clone(),
+        // Without random bytes it is empty, and no browser runs a script for an empty nonce.
+        NONCE => open.nonce.get_or_insert_with(|| token(NONCE_BYTES).unwrap_or_default()).clone(),
         // The body goes to the program once.
         _ => match String::from_utf8(std::mem::take(&mut open.received.body)) {
             Ok(body) => body,
@@ -262,7 +276,8 @@ pub unsafe extern "C" fn rt_request_fail(id: i64, status: i64, detail: *mut u8, 
 }
 
 throwing! {
-    /// The part `part` of the request `id`: its method, its URL, its body or the address of its client.
+    /// The part `part` of the request `id`: its method, its URL, its body, the address of its client or the
+    /// nonce of its scripts.
     fn rt_request_part(id: i64, part: i64, region: u8) -> *mut u8 = text_part;
 }
 throwing! {

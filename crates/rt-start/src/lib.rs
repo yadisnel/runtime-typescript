@@ -16,9 +16,10 @@ use rt_gc::roots::Roots;
 use rt_runtime::settings::Settings;
 use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
-use rt_std_http::client::Proxies;
+use rt_std_http::sender::Proxies;
 use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
 use rt_std_http::routing::Routing;
+use rt_std_http::security::Security;
 
 rt_runtime::use_engine_allocator!();
 
@@ -104,7 +105,11 @@ fn serve() -> Serving {
         let shows_errors = settings.text("build.mode") == Some("development");
         let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
         let protocol = Some(Protocol::Http1);
-        let options = Options { handler: handle, protocol, limits, shows_errors, routing, proxies };
+        let security = Security::of(|key| settings.text(key));
+        for key in security.disabled() {
+            eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
+        }
+        let options = Options { handler: handle, protocol, limits, shows_errors, routing, proxies, security };
         let variable = std::env::var(address::PORT_VARIABLE).ok();
         let error = match address::choose(configured(settings), variable.as_deref()) {
             Ok(address) => match fetch_bridge::serve(address, options).await {

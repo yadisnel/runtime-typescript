@@ -22,6 +22,7 @@ use rt_http_proto::server::Settings;
 use rt_runtime::Alarm;
 use rt_std_http::fetch_bridge::{Limits, Options, serve};
 use rt_std_http::routing::Routing;
+use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
 
 const PORT_VARIABLE: &str = "RT_FETCH_BRIDGE_PORT";
@@ -83,6 +84,7 @@ fn run_server(port: u16) -> i32 {
             shows_errors: false,
             routing: Routing::default(),
             proxies: Proxies::read("127.0.0.0/8"),
+            security: Security::default(),
         };
         match serve(SocketAddr::from(([127, 0, 0, 1], port)), options).await {
             Ok(()) => 0,
@@ -160,7 +162,23 @@ fn the_client_of_a_request(server: &Server) {
     assert_eq!(answer(&mut connection).2, "127.0.0.1 http://a/client");
     let behind = "X-Forwarded-For: 192.0.2.1\r\nX-Forwarded-Proto: https\r\n";
     send(&mut connection, format!("GET /client HTTP/1.1\r\nHost: a\r\n{behind}\r\n").as_bytes());
-    assert_eq!(answer(&mut connection).2, "192.0.2.1 https://a/client");
+    let (_, headers, body) = answer(&mut connection);
+    assert_eq!(body, "192.0.2.1 https://a/client");
+    assert!(headers.contains(&"strict-transport-security: max-age=31536000".to_owned()), "{headers:?}");
+}
+
+/// Also the answers that no program sees are protected (033 FR-010).
+fn the_headers_that_protect(server: &Server) {
+    let mut connection = connect(server);
+    for target in ["/client", "/fail"] {
+        send(&mut connection, format!("GET {target} HTTP/1.1\r\nHost: a\r\n\r\n").as_bytes());
+        let (_, headers, _) = answer(&mut connection);
+        for expected in ["x-content-type-options: nosniff", "x-frame-options: SAMEORIGIN"] {
+            assert!(headers.iter().any(|header| header == expected), "{target}: {headers:?}");
+        }
+        assert!(headers.iter().any(|header| header.starts_with("content-security-policy: default-src 'self'")));
+        assert!(!headers.iter().any(|header| header.starts_with("strict-transport-security")), "it is no TLS");
+    }
 }
 
 fn requests_that_come_together(server: &Server) {
@@ -333,6 +351,7 @@ pub fn main() {
     let server = start();
     requests_of_one_connection(&server);
     the_client_of_a_request(&server);
+    the_headers_that_protect(&server);
     requests_that_come_together(&server);
     requests_without_program(&server);
     a_program_that_fails(&server);

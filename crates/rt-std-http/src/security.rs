@@ -1,0 +1,151 @@
+//! The headers of an answer that protect its reader (033 `securityHeaders`, 056 `[security]`). The server adds the ones
+//! that the program has not written, also to its own answers.
+
+use rt_http_proto::server::Response;
+
+const FRAME: &str = "x-frame-options";
+const POLICY: &str = "content-security-policy";
+const HSTS: &str = "strict-transport-security";
+/// What stands in a policy for the nonce of the request, and the source that has it.
+const NONCE: &str = "{nonce}";
+const NONCE_SOURCE: &str = " 'nonce-{nonce}'";
+/// The policy of an answer without another, before its `frame-ancestors`.
+const USUAL_POLICY: &str = "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'nonce-{nonce}'; \
+                            img-src 'self' data:; object-src 'none'; base-uri 'self'";
+const USUAL_FRAME: &str = "SAMEORIGIN";
+/// A year, in microseconds.
+const USUAL_HSTS: u64 = 365 * 24 * 3_600 * 1_000_000;
+/// Those that `rt.toml` does not change one by one.
+const FIXED: [(&str, &str); 3] = [
+    ("x-content-type-options", "nosniff"),
+    ("referrer-policy", "strict-origin-when-cross-origin"),
+    ("cross-origin-opener-policy", "same-origin"),
+];
+/// How a setting says that its protection is off.
+const OFF: &str = "false";
+
+/// The policy of the answers that have none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Policy {
+    Off,
+    /// The one of this file.
+    Usual,
+    /// The one of the project.
+    Own(String),
+}
+
+/// What a server adds to its answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Security {
+    is_on: bool,
+    policy: Policy,
+    frame: Option<String>,
+    /// The seconds that a browser asks for the site only through TLS.
+    hsts: Option<u64>,
+}
+
+impl Default for Security {
+    fn default() -> Self {
+        Self::of(|_| None)
+    }
+}
+
+impl Security {
+    /// What the keys `security.*` of `rt.toml` set, whose values `text` gives, over the usual ones.
+    pub fn of<'t>(text: impl Fn(&str) -> Option<&'t str>) -> Self {
+        let is_off = |key| text(key) == Some(OFF);
+        let policy = match text("security.csp") {
+            None => Policy::Usual,
+            Some(OFF) => Policy::Off,
+            Some(own) => Policy::Own(own.to_owned()),
+        };
+        let frame = text("security.frame").map_or(USUAL_FRAME.to_owned(), str::to_ascii_uppercase);
+        let hsts = text("security.hsts").and_then(|time| time.parse().ok()).unwrap_or(USUAL_HSTS);
+        Self {
+            is_on: !is_off("security.headers"),
+            policy,
+            frame: Some(frame).filter(|_| !is_off("security.frame")),
+            hsts: Some(hsts / 1_000_000).filter(|_| !is_off("security.hsts")),
+        }
+    }
+
+    /// The keys of `rt.toml` that turn a protection off.
+    #[must_use]
+    pub fn disabled(&self) -> Vec<&'static str> {
+        if !self.is_on {
+            return vec!["security.headers"];
+        }
+        let all = [
+            (self.policy == Policy::Off, "security.csp"),
+            (self.frame.is_none(), "security.frame"),
+            (self.hsts.is_none(), "security.hsts"),
+        ];
+        all.into_iter().filter(|(is_off, _)| *is_off).map(|(_, key)| key).collect()
+    }
+
+    /// Adds to `answer` the headers that it does not have. One that the program gives without a value is one that it does
+    /// not want. `nonce` is that of the request, when its program has asked for it, and `is_tls` says whether the client
+    /// came through TLS.
+    pub fn protect(&self, answer: &mut Response, is_tls: bool, nonce: Option<&str>) {
+        if self.is_on {
+            self.add(answer, is_tls);
+        }
+        answer.headers.retain(|(name, value)| !is_unwanted(name, value, is_tls));
+        for (name, value) in &mut answer.headers {
+            if name.eq_ignore_ascii_case(POLICY) && value.contains(NONCE) {
+                *value = match nonce {
+                    Some(nonce) => value.replace(NONCE, nonce),
+                    None => value.replace(NONCE_SOURCE, ""),
+                };
+            }
+        }
+    }
+
+    fn add(&self, answer: &mut Response, is_tls: bool) {
+        for (name, value) in FIXED {
+            put(answer, name, || value.to_owned());
+        }
+        if let Some(frame) = &self.frame {
+            put(answer, FRAME, || frame.clone());
+        }
+        if let Some(seconds) = self.hsts.filter(|_| is_tls) {
+            put(answer, HSTS, || format!("max-age={seconds}"));
+        }
+        let ancestors = ancestors(value_of(answer, FRAME));
+        match &self.policy {
+            Policy::Off => {}
+            Policy::Usual => put(answer, POLICY, || format!("{USUAL_POLICY}{ancestors}")),
+            Policy::Own(own) => put(answer, POLICY, || own.clone()),
+        }
+    }
+}
+
+fn is_protection(name: &str) -> bool {
+    [FRAME, POLICY, HSTS].into_iter().chain(FIXED.map(|(own, _)| own)).any(|own| own.eq_ignore_ascii_case(name))
+}
+
+/// Whether a header is not for the client: one without a value, or the one of TLS on a connection without it (RFC 6797,
+/// section 7.2).
+fn is_unwanted(name: &str, value: &str, is_tls: bool) -> bool {
+    is_protection(name) && value.is_empty() || !is_tls && name.eq_ignore_ascii_case(HSTS)
+}
+
+fn value_of<'a>(answer: &'a Response, name: &str) -> Option<&'a str> {
+    answer.headers.iter().find(|(own, _)| own.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str())
+}
+
+/// Adds a header, unless `answer` has it.
+fn put(answer: &mut Response, name: &str, value: impl FnOnce() -> String) {
+    if value_of(answer, name).is_none() {
+        answer.headers.push((name.to_owned(), value()));
+    }
+}
+
+/// The part of the policy that says what `X-Frame-Options` does. The browsers that know it ignore the header.
+fn ancestors(frame: Option<&str>) -> &'static str {
+    match frame {
+        Some(frame) if frame.eq_ignore_ascii_case("DENY") => "; frame-ancestors 'none'",
+        Some(frame) if frame.eq_ignore_ascii_case(USUAL_FRAME) => "; frame-ancestors 'self'",
+        _ => "",
+    }
+}

@@ -80,6 +80,10 @@ function kindOf(type: string): string {
 class Shared {
   /** The headers that go with the answer besides its own. */
   readonly added = new Headers();
+  /** The headers of the answer when it has no others with their names. */
+  readonly defaults = new Headers();
+  /** What makes the nonce of the request; empty outside the server. */
+  readonly nonce: () => string;
   /** The names of the state, and the value of each one in the same place. */
   readonly names: string[] = [];
   readonly values: unknown[] = [];
@@ -88,8 +92,9 @@ class Shared {
   url: URL | undefined;
   cookies: Cookies | undefined;
 
-  constructor(ip: string) {
+  constructor(ip: string, nonce: () => string) {
     this.ip = ip;
+    this.nonce = nonce;
   }
 }
 
@@ -109,12 +114,12 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   static of<P extends object>(req: Request, params: P): Ctx<P> {
-    return new Ctx(req, params, new Shared(""));
+    return new Ctx(req, params, new Shared("", () => ""));
   }
 
-  /** The context of a request that the server has received from the address `ip`. */
-  static received$(req: Request, ip: string): Ctx {
-    return new Ctx(req, {}, new Shared(ip));
+  /** The context of a request that the server has received from the address `ip`, with what makes its nonce. */
+  static received$(req: Request, ip: string, nonce: () => string): Ctx {
+    return new Ctx(req, {}, new Shared(ip, nonce));
   }
 
   /** The context of the same request with the parameters of its route, which the router reads. */
@@ -187,6 +192,14 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     return this.#shared.ip;
   }
 
+  /**
+   * The nonce that the policy of the answer has for its scripts and its styles. A page that uses it is of this request alone:
+   * nothing may keep it for another.
+   */
+  get cspNonce(): string {
+    return this.#shared.nonce();
+  }
+
   get cookies(): Cookies {
     this.#shared.cookies ??= Cookies.of(this.req.headers, this.#shared.added);
     return this.#shared.cookies;
@@ -248,6 +261,11 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     }
   }
 
+  /** Gives the answer the header `name`, unless a handler writes it. The last call for a name counts. */
+  default$(name: string, value: string): void {
+    this.#shared.defaults.set(name, value);
+  }
+
   /**
    * The headers of `response` with those of `header` and the cookies. `response` stays as it is: a program may
    * answer many requests with the same one.
@@ -268,6 +286,11 @@ export class Ctx<P extends object = object, S extends object = object, A extends
         headers.set(name, value);
       } else if (!skipped.includes(name)) {
         headers.append(name, value);
+      }
+    }
+    for (const [name, value] of this.#shared.defaults) {
+      if (!headers.has(name)) {
+        headers.set(name, value);
       }
     }
     return headers;

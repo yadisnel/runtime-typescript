@@ -18,6 +18,7 @@ const METHOD = 0;
 const URL_TEXT = 1;
 const BODY = 2;
 const ADDRESS = 3;
+const NONCE = 4;
 /** The methods whose requests have no body: one that comes is not for the program. */
 const WITHOUT_BODY = ["GET", "HEAD"];
 const INTERNAL_ERROR = 500;
@@ -87,7 +88,8 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();
-  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS));
+  const nonce = () => requestPart(id, NONCE);
+  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS), nonce);
   try {
     await answer(id, ctx, app);
   } catch (error) {

@@ -33,6 +33,12 @@ pub enum Kind {
     Word(&'static [&'static str]),
     /// A path that starts with `/`, or `false` to turn it off.
     PathOrOff,
+    /// A policy for the content of a page, in one line, or `false` to turn it off.
+    PolicyOrOff,
+    /// A duration, or `false` to turn it off.
+    DurationOrOff,
+    /// One of these words, or `false` to turn it off.
+    WordOrOff(&'static [&'static str]),
     /// A list of texts.
     Texts,
     /// A list of address blocks: `"10.0.0.0/8"`.
@@ -155,9 +161,10 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("jobs.catch_up", Kind::Word(&["none", "latest", "all"])),
     ("security.native", Kind::Text),
     ("security.native_allow", Kind::Texts),
-    ("security.headers", Kind::Any),
-    ("security.csp", Kind::Any),
-    ("security.frame", Kind::Any),
+    ("security.headers", Kind::Switch),
+    ("security.csp", Kind::PolicyOrOff),
+    ("security.hsts", Kind::DurationOrOff),
+    ("security.frame", Kind::WordOrOff(&["deny", "sameorigin"])),
     ("storage.inline_types", Kind::Texts),
     ("content.allow_html", Kind::Switch),
     ("workspace.members", Kind::Texts),
@@ -188,6 +195,9 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("jobs.leader", "\"local\""),
     ("jobs.catch_up", "\"none\""),
     ("security.native", "\"allow\""),
+    ("security.headers", "true"),
+    ("security.hsts", "\"8760h\""),
+    ("security.frame", "\"sameorigin\""),
     ("content.allow_html", "false"),
 ];
 
@@ -239,6 +249,9 @@ impl Kind {
             Self::Duration => "a duration such as \"30s\"".to_owned(),
             Self::Word(words) => format!("one of {}", quoted(words)),
             Self::PathOrOff => "a path, or false to turn it off".to_owned(),
+            Self::PolicyOrOff => "a policy, or false to turn it off".to_owned(),
+            Self::DurationOrOff => "a duration such as \"30s\", or false to turn it off".to_owned(),
+            Self::WordOrOff(words) => format!("one of {}, or false to turn it off", quoted(words)),
             Self::Texts => "a list of texts".to_owned(),
             Self::Blocks => "a list of address blocks such as \"10.0.0.0/8\"".to_owned(),
             Self::Rules(_) => "a list of tables".to_owned(),
@@ -259,7 +272,10 @@ impl Kind {
             (Self::Any, _)
             | (Self::Text, Value::String(_))
             | (Self::Switch, Value::Boolean(_))
-            | (Self::PathOrOff, Value::Boolean(false)) => Ok(()),
+            | (
+                Self::PathOrOff | Self::PolicyOrOff | Self::DurationOrOff | Self::WordOrOff(_),
+                Value::Boolean(false),
+            ) => Ok(()),
             (Self::Factor, Value::Integer(n)) => reason(*n > 0, || format!("is {n}; it is above 0")),
             (Self::Factor, Value::Float(n)) => reason(*n > 0.0 && n.is_finite(), || format!("is {n}; it is above 0")),
             (Self::Name, Value::String(text)) => reason(is_name(text), || format!("is \"{text}\"; {NAME_RULE}")),
@@ -276,10 +292,14 @@ impl Kind {
             (Self::Size, Value::String(text)) => {
                 reason(size(text).is_some(), || format!("is \"{text}\"; a size is a number with B, KiB, MiB or GiB"))
             }
-            (Self::Duration, Value::String(text)) => reason(duration(text).is_some(), || {
+            (Self::Duration | Self::DurationOrOff, Value::String(text)) => reason(duration(text).is_some(), || {
                 format!("is \"{text}\"; a duration is a number with us, ms, s, m or h")
             }),
-            (Self::Word(words), Value::String(text)) => {
+            (Self::PolicyOrOff, Value::String(text)) => {
+                let is_policy = !text.is_empty() && text.bytes().all(|byte| matches!(byte, b' '..=b'~'));
+                reason(is_policy, || format!("is {text:?}; a policy is one line of ASCII"))
+            }
+            (Self::Word(words) | Self::WordOrOff(words), Value::String(text)) => {
                 reason(words.contains(&text.as_str()), || format!("is \"{text}\"; it is one of {}", quoted(words)))
             }
             (Self::PathOrOff, Value::String(text)) => {

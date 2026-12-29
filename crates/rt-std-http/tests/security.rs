@@ -1,0 +1,96 @@
+//! The headers that the server adds to protect who reads an answer (033, 056 FR-003).
+
+use rt_http_proto::server::Response;
+use rt_std_http::security::Security;
+
+const POLICY: &str = "content-security-policy";
+
+fn set(settings: &'static [(&'static str, &'static str)]) -> Security {
+    Security::of(|key| settings.iter().find(|(own, _)| *own == key).map(|(_, value)| *value))
+}
+
+/// The headers of an answer with `own` once it is protected.
+fn protected(security: &Security, own: &[(&str, &str)], is_tls: bool, nonce: Option<&str>) -> Vec<(String, String)> {
+    let headers = own.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+    let mut answer = Response { status: 200, headers, body: Vec::new() };
+    security.protect(&mut answer, is_tls, nonce);
+    answer.headers
+}
+
+fn value(headers: &[(String, String)], name: &str) -> Option<String> {
+    headers.iter().find(|(own, _)| own == name).map(|(_, value)| value.clone())
+}
+
+#[test]
+fn an_answer_has_the_usual_ones() {
+    let headers = protected(&Security::default(), &[], true, None);
+    let expected = [
+        ("x-content-type-options", "nosniff"),
+        ("referrer-policy", "strict-origin-when-cross-origin"),
+        ("cross-origin-opener-policy", "same-origin"),
+        ("x-frame-options", "SAMEORIGIN"),
+        ("strict-transport-security", "max-age=31536000"),
+        (
+            POLICY,
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; \
+             base-uri 'self'; frame-ancestors 'self'",
+        ),
+    ];
+    assert_eq!(headers, expected.map(|(name, value)| (name.to_owned(), value.to_owned())));
+}
+
+#[test]
+fn the_one_of_tls_goes_only_through_tls() {
+    let own = [("Strict-Transport-Security", "max-age=1")];
+    assert_eq!(value(&protected(&Security::default(), &own, true, None), "Strict-Transport-Security").as_deref(), Some("max-age=1"));
+    for own in [&own[..], &[]] {
+        let headers = protected(&Security::default(), own, false, None);
+        assert!(!headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("strict-transport-security")), "{headers:?}");
+    }
+}
+
+#[test]
+fn the_nonce_is_there_when_the_program_has_asked_for_it() {
+    let policy = value(&protected(&Security::default(), &[], false, Some("Zm9v")), POLICY).expect("a policy");
+    assert!(policy.contains("script-src 'self' 'nonce-Zm9v'; style-src 'self' 'nonce-Zm9v';"), "{policy}");
+    let own = [(POLICY, "script-src 'nonce-{nonce}' 'strict-dynamic'")];
+    let of = |nonce| value(&protected(&Security::default(), &own, false, nonce), POLICY);
+    assert_eq!(of(Some("Zm9v")).as_deref(), Some("script-src 'nonce-Zm9v' 'strict-dynamic'"));
+    assert_eq!(of(None).as_deref(), Some("script-src 'strict-dynamic'"), "nobody knows a nonce");
+}
+
+#[test]
+fn what_the_program_writes_stays() {
+    let own = [("Referrer-Policy", "no-referrer"), ("X-Frame-Options", "DENY"), ("cross-origin-opener-policy", "")];
+    let headers = protected(&Security::default(), &own, false, None);
+    assert_eq!(headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case("referrer-policy")).count(), 1);
+    assert_eq!(value(&headers, "cross-origin-opener-policy"), None, "without a value it is not wanted");
+    assert!(value(&headers, POLICY).expect("a policy").ends_with("; frame-ancestors 'none'"));
+}
+
+#[test]
+fn a_project_changes_them_one_by_one() {
+    let security = set(&[("security.csp", "default-src 'none'"), ("security.frame", "deny"), ("security.hsts", "3600000000")]);
+    let headers = protected(&security, &[], true, None);
+    assert_eq!(value(&headers, POLICY).as_deref(), Some("default-src 'none'"));
+    assert_eq!(value(&headers, "x-frame-options").as_deref(), Some("DENY"));
+    assert_eq!(value(&headers, "strict-transport-security").as_deref(), Some("max-age=3600"));
+    assert_eq!(security.disabled(), Vec::<&str>::new());
+}
+
+#[test]
+fn a_project_turns_them_off() {
+    let frame = set(&[("security.frame", "false")]);
+    let headers = protected(&frame, &[], false, None);
+    assert_eq!(value(&headers, "x-frame-options"), None);
+    assert!(value(&headers, POLICY).expect("a policy").ends_with("base-uri 'self'"));
+    assert_eq!(frame.disabled(), ["security.frame"]);
+    let two = set(&[("security.csp", "false"), ("security.hsts", "false")]);
+    let headers = protected(&two, &[], true, None);
+    assert_eq!((value(&headers, POLICY), value(&headers, "strict-transport-security")), (None, None));
+    assert_eq!(two.disabled(), ["security.csp", "security.hsts"]);
+    let none = set(&[("security.headers", "false")]);
+    let own = [(POLICY, "script-src 'nonce-{nonce}'")];
+    assert_eq!(protected(&none, &own, true, Some("a")), [(POLICY.to_owned(), "script-src 'nonce-a'".to_owned())]);
+    assert_eq!(none.disabled(), ["security.headers"]);
+}

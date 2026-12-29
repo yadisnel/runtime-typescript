@@ -20,6 +20,7 @@ const METHOD: i64 = 0;
 const URL: i64 = 1;
 const ADDRESS: i64 = 3;
 const BODY: i64 = 2;
+const NONCE: i64 = 4;
 
 /// Counts how many times it is woken.
 #[derive(Default)]
@@ -95,6 +96,21 @@ fn the_program_reads_the_request_it_was_given() {
     assert_eq!(text(joined), "host|a");
     assert_eq!(part(b, BODY), "\u{fffd}hi");
     assert_eq!(part(b, BODY), "", "the body is given once");
+}
+
+#[test]
+fn a_request_has_a_nonce_when_the_program_asks_for_it() {
+    let _core = Core::start();
+    let (first, a) = exchange("http://a/1", b"");
+    let (second, b) = exchange("http://a/2", b"");
+    let nonce = part(a, NONCE);
+    assert_eq!(nonce.len(), 22, "16 bytes in base64: {nonce}");
+    assert_eq!(part(a, NONCE), nonce, "it is of the request");
+    assert_ne!(part(b, NONCE), nonce);
+    assert_eq!(first.nonce(), Some(nonce));
+    drop(second);
+    assert_eq!(part(b, NONCE), "", "the request has ended");
+    assert_eq!(exchange("http://a/3", b"").0.nonce(), None);
 }
 
 #[test]

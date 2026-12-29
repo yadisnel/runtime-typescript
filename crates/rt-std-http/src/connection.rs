@@ -253,7 +253,9 @@ impl Connection {
         let is_late = |asked: &Asked| (asked.late_ms <= now).then_some(asked.id);
         let late: Vec<u32> = self.answers.borrow().iter().filter_map(is_late).collect();
         for &id in &late {
-            self.protocol.borrow_mut().respond(id, &Response::problem(GATEWAY_TIMEOUT));
+            let mut answer = Response::problem(GATEWAY_TIMEOUT);
+            self.shared.options.security.protect(&mut answer, false, None);
+            self.protocol.borrow_mut().respond(id, &answer);
             self.leave(id);
         }
         if !late.is_empty() {
