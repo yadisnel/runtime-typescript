@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [package.metadata.rt]
-io = false
+io = true
 
 # The import keeps the lints of its sources, which are those of Clippy by default without the ones that they turn off
 # (D-056). The names of types in lower case and of functions in upper case are of their public interface, and an elided
@@ -24,6 +24,7 @@ unused_variables = "allow"
 
 [lints.clippy]
 all = { level = "allow", priority = -1 }
+undocumented_unsafe_blocks = "deny"
 
 [lib]
 doctest = false
