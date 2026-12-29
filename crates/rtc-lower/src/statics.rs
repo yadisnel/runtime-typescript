@@ -204,7 +204,7 @@ impl FunctionCx<'_, '_> {
         }
         let ready = self.class_flag(symbol);
         let ready = self.body.emit(Op::LoadGlobal(ready), Type::I1);
-        self.check_ready(ready, symbol);
+        self.check_ready(ready, &self.cx.symbol_name(symbol));
     }
 
     fn class_flag(&mut self, symbol: SymbolId) -> u32 {

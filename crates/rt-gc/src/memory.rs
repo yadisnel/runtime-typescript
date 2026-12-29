@@ -19,6 +19,12 @@ impl Memory {
         Self { limit, used: Cell::new(0) }
     }
 
+    /// The bytes that it may take.
+    #[must_use]
+    pub fn limit(&self) -> usize {
+        self.limit
+    }
+
     /// The bytes taken.
     #[must_use]
     pub fn used(&self) -> usize {

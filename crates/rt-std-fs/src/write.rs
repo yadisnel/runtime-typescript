@@ -51,7 +51,7 @@ impl Writing {
         } else {
             options.write(true).truncate(true)
         };
-        let file = options.open(path).map_err(Error::of("open", path))?;
+        let file = options.open(path).map_err(Error::of("openat", path))?;
         Ok(Writing { file, path: path.to_path_buf(), sync: how.sync, replacement: None })
     }
 
@@ -64,7 +64,7 @@ impl Writing {
             _ => PathBuf::from("."),
         };
         let (temporary, mut file) =
-            create_beside(&folder, how.mode.unwrap_or(NEW_FILE)).map_err(Error::of("open", path))?;
+            create_beside(&folder, how.mode.unwrap_or(NEW_FILE)).map_err(Error::of("openat", path))?;
         let replacement = Replacement { temporary, target, folder };
         // The new file is the old content and the addition.
         if how.append {
@@ -97,7 +97,7 @@ impl Writing {
 fn copy_old(target: &Path, file: &mut File, path: &Path) -> Result<(), Error> {
     match File::open(target) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(Error::of("open", path)(e)),
+        Err(e) => Err(Error::of("openat", path)(e)),
         Ok(mut old) => io::copy(&mut old, file).map(drop).map_err(Error::of("read", path)),
     }
 }

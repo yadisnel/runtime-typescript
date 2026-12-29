@@ -51,7 +51,7 @@ pub struct TypeEntry {
     pub size: u32,
     /// The offsets of its pointers, as the collector takes them.
     pub pointers: Vec<u32>,
-    /// For a list, what it has in each place, as the runtime reads it.
+    /// What it has in each place, as the runtime reads it; empty for a promise.
     pub places: Vec<u32>,
     /// The functions of its vtable, when it has one; none for an abstract method.
     pub vtable: Option<Vec<Option<String>>>,
@@ -80,7 +80,7 @@ impl TypeFragment {
                 extends: shape.extends.map(|parent| ShapeLayout::of(module, parent).key),
                 size: layout.size,
                 pointers: layout.pointers(),
-                places: tuple_places(&layout),
+                places: field_places(&layout),
                 vtable: slots.map(|slots| slots.iter().map(|slot| slot.function.clone()).collect()),
                 key: layout.key,
             }
@@ -110,16 +110,14 @@ impl TypeFragment {
     }
 }
 
-/// The places of a tuple, as the runtime reads them; none for another shape.
-fn tuple_places(layout: &ShapeLayout) -> Vec<u32> {
-    if !is_list(&layout.key) {
-        return Vec::new();
-    }
+/// The places of the fields of a shape, as the runtime reads them.
+fn field_places(layout: &ShapeLayout) -> Vec<u32> {
     [0].into_iter().chain(layout.fields.iter().flat_map(|field| [field.offset, field.value.held()])).collect()
 }
 
 /// The types of the objects without a shape that a module makes or tells apart in a union.
-fn objects(module: &Module) -> Vec<Type> {
+#[must_use]
+pub fn objects(module: &Module) -> Vec<Type> {
     let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
     let made = insts.filter_map(|inst| match &inst.op {
         Op::Alloc { ty, .. } => Some(ty.clone()),
@@ -218,12 +216,12 @@ impl TypeTable {
         let mut types: Vec<&NumberedType> = self.types.values().collect();
         types.sort_by_key(|ty| ty.id);
         let words = types.iter().flat_map(|ty| {
-            let TypeEntry { key, pointers, places, .. } = &ty.entry;
-            let places = is_list(key).then(|| [count(places.len())].into_iter().chain(places.iter().copied()));
-            [ty.id, ty.entry.size | size_marks(&ty.entry.key), count(pointers.len())]
+            let TypeEntry { key, size, pointers, places, .. } = &ty.entry;
+            [ty.id, size | size_marks(key), count(pointers.len())]
                 .into_iter()
                 .chain(pointers.iter().copied())
-                .chain(places.into_iter().flatten())
+                .chain([count(places.len())])
+                .chain(places.iter().copied())
         });
         [count(types.len())].into_iter().chain(words).flat_map(u32::to_le_bytes).collect()
     }
@@ -272,7 +270,7 @@ mod tests {
         let table = TypeTable::join([&fragment("shape 0 cell { value: str }\nshape 1 box { n: f64 }\n")]);
         let bytes = table.expect("a table").encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-        assert_eq!(words, [2, 256, 16, 0, 257, 16, 1, 8]);
+        assert_eq!(words, [2, 256, 16, 0, 3, 0, 8, 256, 257, 16, 1, 8, 3, 0, 8, 512]);
     }
 
     #[test]
@@ -307,7 +305,8 @@ mod tests {
         let bytes = table.encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
         assert_eq!(words[words.len() - 14..], [259, 16 | LIST, 0, 3, 0, 8, 256, 260, 32 | LIST, 1, 25, 2, 8, 256]);
-        assert_eq!(words[..8], [5, 256, 16, 0, 257, 16, 0, 258]);
+        assert_eq!(words[..8], [5, 256, 16, 0, 3, 0, 8, 256]);
+        assert_eq!(words[15..22], [258, 40, 2, 16, 24, 0, 259], "a promise has no places");
     }
 
     #[test]

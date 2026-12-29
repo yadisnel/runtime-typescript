@@ -109,8 +109,7 @@ impl Checker {
             }
             Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) | Expr::SuperProp(_) => {
                 // A `const` that holds a condition tells what the condition tells, and its own truthiness.
-                let mut facts =
-                    self.alias_of(test, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default();
+                let mut facts = self.condition_facts(test, truthy);
                 if truthy {
                     facts.extend(self.chain_facts(test));
                 }
@@ -149,7 +148,11 @@ impl Checker {
     /// `left || right` when `truthy` is true, `left && right` falsy otherwise: one side has that value, or the left
     /// one the other value and the right one this value. A name either side narrows holds the union of the two.
     fn either(&mut self, left: &Expr, right: &Expr, truthy: bool) -> Vec<Fact> {
-        let first = self.facts(left, truthy);
+        let mut first = self.facts(left, truthy);
+        // The right side was checked, and what it assigned is in force: where it does not run, the variable has another
+        // type.
+        let skipped = self.declared.skipped_operands.get(&self.operand_place(right));
+        first.extend(skipped.into_iter().flatten().copied());
         let otherwise = self.facts(left, !truthy);
         self.push_facts(otherwise);
         let second = self.facts(right, truthy);
@@ -189,7 +192,7 @@ impl Checker {
         let mut facts = Vec::new();
         for (member, other) in [(left, right), (right, left)] {
             facts.extend(if equal { self.constructor_test(member, other) } else { None });
-            let aliased = self.alias_of(member, false).filter(|init| property_read(init).is_some());
+            let aliased = self.alias_of(member).filter(|init| property_read(init).is_some());
             let read = aliased.as_ref().unwrap_or(member);
             if property_read(read).is_some()
                 && let Some(value) = self.unit_value(other)
@@ -213,9 +216,7 @@ impl Checker {
     fn tested_against(&mut self, test: &Expr, truthy: bool) -> Vec<Fact> {
         match unparenthesized(test) {
             Expr::Member(_) | Expr::OptChain(_) => Vec::new(),
-            name @ Expr::Ident(_) => {
-                self.alias_of(name, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default()
-            }
+            name @ Expr::Ident(_) => self.condition_facts(name, truthy),
             condition => self.facts(condition, truthy),
         }
     }
@@ -273,7 +274,7 @@ impl Checker {
     /// What is left of `ty` when it does not equal `value`.
     fn other_than(&mut self, ty: TypeId, value: TypeId, loose: bool) -> TypeId {
         if value != well_known::NULL && value != well_known::UNDEFINED {
-            // A `bigint` literal has the type of every other one: what differs from it may still be a `bigint`.
+            // A regular expression has the type of every other one: what differs from it may still be one.
             return if self.is_unit(value) { self.filter(ty, |_, m| m != value) } else { ty };
         }
         let ty = self.spelled_out(ty);
@@ -325,6 +326,7 @@ impl Checker {
             self.types.get(ty),
             Type::StringLiteral(_)
                 | Type::NumberLiteral(_)
+                | Type::BigIntLiteral(_)
                 | Type::BooleanLiteral(_)
                 | Type::EnumMember { .. }
                 | Type::Null
@@ -902,7 +904,7 @@ impl Checker {
             Lit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
             Lit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
             Lit::Null(_) => well_known::NULL,
-            Lit::BigInt(_) => well_known::BIGINT,
+            Lit::BigInt(n) => self.types.big_literal(n, false),
             Lit::Regex(_) => self.library_type("RegExp").unwrap_or(well_known::ERROR),
             Lit::JSXText(_) => well_known::ERROR,
         }
@@ -955,6 +957,7 @@ pub(crate) fn truthiness(types: &crate::intern::Interner, id: TypeId) -> Option<
         Type::Undefined | Type::Null | Type::Void => Some(false),
         Type::BooleanLiteral(value) => Some(*value),
         Type::NumberLiteral(bits) => Some(f64::from_bits(*bits) != 0.0 && !f64::from_bits(*bits).is_nan()),
+        Type::BigIntLiteral(digits) => Some(digits != "0"),
         Type::StringLiteral(text) => Some(!text.is_empty()),
         Type::Object { .. } | Type::NonPrimitive | Type::Array { .. } | Type::Tuple { .. } => Some(true),
         _ => None,
@@ -1024,7 +1027,7 @@ fn typeof_tag(ty: &Type) -> &'static str {
         Type::String | Type::Template { .. } | Type::StringLiteral(_) => "string",
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => "number",
         Type::Boolean | Type::BooleanLiteral(_) => "boolean",
-        Type::BigInt => "bigint",
+        Type::BigInt | Type::BigIntLiteral(_) => "bigint",
         Type::Symbol => "symbol",
         Type::Undefined | Type::Void => "undefined",
         Type::Object { calls, .. } if !calls.is_empty() => "function",
@@ -1206,11 +1209,12 @@ pub(crate) fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
 }
 
 impl Checker {
-    /// At the head of a loop, a name its body assigns may hold, on a later turn, any value of its declared type: its
-    /// narrowing from before the loop is dropped inside it.
-    pub(crate) fn widen_loop_assignments(&mut self, body: &rtc_swc::ast::Stmt) {
+    /// At the head of a loop, a name that a turn assigns may hold any value of its declared type: its narrowing from
+    /// before the loop is dropped inside it.
+    pub(crate) fn widen_loop_assignments(&mut self, turn: &crate::loop_types::Turn<'_>) {
         let mut names = Vec::new();
-        assigned_in(body, &mut names);
+        assigned_in(turn.body, &mut names);
+        turn.test.iter().chain(&turn.update).for_each(|expr| assigned_in_expr(expr, &mut names));
         let mut facts: Vec<Fact> = Vec::new();
         let mut entered: Vec<crate::loop_types::Entered> = Vec::new();
         for index in self.assigned_symbols(&names) {
@@ -1226,11 +1230,11 @@ impl Checker {
         if !facts.is_empty() {
             self.push_facts(facts);
         }
-        let known = self.loop_facts(&entered, body);
+        let known = self.loop_facts(&entered, turn);
         if !known.is_empty() {
             self.push_facts(known);
         }
-        self.enter_growing_loop(body);
+        self.enter_growing_loop(turn.body);
     }
 }
 

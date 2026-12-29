@@ -11,7 +11,7 @@ async function audit(row: Row): Promise<void> {
   await write(line);
 }
 async function write(line: { row: Row }): Promise<void> {
-  console.log(line.row.id);
+  show(line.row.id);
 }
 // The server calls it for each request.
 export function fetch(): number {

@@ -38,7 +38,7 @@ const GLOBAL: &str = "globalThis";
 pub(crate) const INTL: &str = "Intl";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 26] = [
+const MODULES: [(&str, &str, Option<&str>); 29] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/array_async.ts", include_str!("../../../std/lang/array_async.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
@@ -63,12 +63,19 @@ const MODULES: [(&str, &str, Option<&str>); 26] = [
     ("rt:lang/regexp.ts", include_str!("../../../std/lang/regexp.ts"), None),
     ("rt:lang/intl.ts", include_str!("../../../std/lang/intl.ts"), Some(INTL)),
     ("rt:lang/json.ts", include_str!("../../../std/lang/json.ts"), Some("JSON")),
+    ("rt:lang/inspect.ts", include_str!("../../../std/lang/inspect.ts"), None),
+    ("rt:lang/console_format.ts", include_str!("../../../std/lang/console_format.ts"), None),
+    ("rt:lang/console.ts", include_str!("../../../std/lang/console.ts"), Some("console")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
 
 /// The modules of the web standards (021), which join only a program that writes the name of one of their classes.
-const WEB_MODULES: [(&str, &str); 11] = [
+const WEB_MODULES: [(&str, &str); 15] = [
+    ("rt:web/clock.ts", include_str!("../../../std/web/clock.ts")),
+    ("rt:web/dom_exception.ts", include_str!("../../../std/web/dom_exception.ts")),
+    ("rt:web/events.ts", include_str!("../../../std/web/events.ts")),
+    ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
     ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
     ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
     ("rt:web/body.ts", include_str!("../../../std/web/body.ts")),
@@ -141,7 +148,7 @@ pub fn text_of(name: &str) -> &'static str {
 /// The modules that join a program of `files`: none when it writes no name of a member. One that the program reaches by
 /// its imports, as `rt:http` does with some of the web standards, is already there.
 pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
-    let is_web = files.iter().any(|file| web_names().any(|name| file.text.contains(name)));
+    let is_web = files.iter().any(|file| web_names().any(|name| is_written(file.text, name)));
     let is_used = files.iter().any(|file| {
         member_names().iter().any(|name| file.text.contains(name.as_str()))
             || lang_thenables::is_written(file.text)
@@ -152,6 +159,13 @@ pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
     let is_there = |name: &str| files.iter().any(|file| file.name == name);
     let modules = texts().filter(|(name, _)| (is_web || (is_used && !name.starts_with(WEB))) && !is_there(name));
     modules.map(|(name, text)| File { name, text }).collect()
+}
+
+/// Whether `text` has the word `name`: it may be in a comment or in a text, and then the modules join for nothing.
+fn is_written(text: &str, name: &str) -> bool {
+    let is_part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
+    text.match_indices(name)
+        .any(|(at, _)| !text[..at].ends_with(is_part) && !text[at + name.len()..].starts_with(is_part))
 }
 
 /// `.at`, `.map`…: the members as a program writes them.
@@ -551,7 +565,15 @@ impl Calls<'_> {
     /// the one that the class of `std/lang/` has for `count` arguments, in the call at `span` that gives a `result`.
     fn choose_method(&mut self, callee: &mut Expr, count: Option<usize>, (span, result): (Span, Option<TypeId>)) {
         let Some(ty) = self.program.type_of(self.file, callee) else { return };
-        let Expr::Member(member) = callee else { return };
+        let ty = self.program.types.without_undefined(ty);
+        let member = match callee {
+            Expr::Member(member) => member,
+            Expr::OptChain(OptChainExpr { base, .. }) => match &mut **base {
+                OptChainBase::Member(member) => member,
+                OptChainBase::Call(_) => return,
+            },
+            _ => return,
+        };
         let MemberProp::Ident(name) = &mut member.prop else { return };
         let Type::Object { calls, .. } = self.program.types.get(ty) else { return };
         let is_many = calls.len() > 1;
@@ -560,6 +582,9 @@ impl Calls<'_> {
             of_class
         } else {
             let object = self.program.type_of(self.file, &member.obj);
+            // What is missing goes to the end of a `?.`.
+            let present = object.map(|object| crate::lang_receivers::present(&self.program.types, object));
+            let object = present.map(|members| self.program.types.union(&members));
             object.and_then(|object| self.program.types.object_properties(object))
         };
         let Some(properties) = properties else { return };
@@ -667,6 +692,9 @@ impl Calls<'_> {
     /// `a?.m(b)` keeps its `?.` in a call of the function whose first argument is what may be missing.
     fn chain(&mut self, chain: &mut OptChainExpr, given: Option<TypeId>) {
         let OptChainBase::Call(call) = &mut *chain.base else { return };
+        let is_plain = call.args.iter().all(|arg| arg.spread.is_none());
+        let result = given.map(|given| self.program.types.without_undefined(given));
+        self.choose_method(&mut call.callee, is_plain.then_some(call.args.len()), (call.span, result));
         // `a.m?.(b)` on a member that is always there is `a.m(b)`.
         let (member, optional) = match unparenthesized(&call.callee) {
             Expr::Member(member) => (member, false),

@@ -2,12 +2,11 @@
 
 use rt_project::fix::{Check, Fixed};
 use rt_project::pool::{Threads, deep};
-use rt_project::project::Project;
 use rtc_diag::Report;
 
 use crate::args::Invocation;
-use crate::cmd::check::{paths, printed, without_project};
-use crate::cmd::project;
+use crate::cmd::check::{printed, without_project};
+use crate::cmd::members::{Member, members};
 use crate::commands::{Output, exit};
 
 /// How the codes of the rules start.
@@ -15,10 +14,27 @@ const RULES: &str = "lint::";
 
 /// Makes the rewrites of the project and prints what is left.
 pub fn run(invocation: &Invocation) -> Output {
-    match project(invocation) {
-        Ok(project) => made(invocation, project, &Shown { rules: false, deny_warnings: false }),
+    match members(invocation) {
+        Ok(members) => all(invocation, members, &Shown { rules: false, deny_warnings: false }),
         Err(error) => without_project(invocation, error),
     }
+}
+
+/// Makes the rewrites of several projects, one after another. A machine reads the report of one.
+pub(super) fn all(invocation: &Invocation, members: Vec<Member>, shown: &Shown) -> Output {
+    let mut output = Output::default();
+    let several = members.len() > 1;
+    for member in members {
+        let name = member.project.manifest.text("package.name").to_owned();
+        let one = made(invocation, member, shown);
+        output.out.push_str(&one.out);
+        if several && !invocation.has("--quiet") {
+            output.err.extend([name.as_str(), ": "]);
+        }
+        output.err.push_str(&one.err);
+        output.code = output.code.max(one.code);
+    }
+    output
 }
 
 /// What a command prints of what is left.
@@ -30,8 +46,8 @@ pub(super) struct Shown {
 }
 
 /// Makes the rewrites of a project and prints what is left.
-pub(super) fn made(invocation: &Invocation, project: Project, shown: &Shown) -> Output {
-    let check = Check::new(project, paths(invocation), Threads::of(invocation.value("--jobs")));
+fn made(invocation: &Invocation, member: Member, shown: &Shown) -> Output {
+    let check = Check::new(member.project, member.paths, Threads::of(invocation.value("--jobs")));
     let fixed = match deep(|| check.fixed()) {
         Ok(fixed) => fixed,
         Err(error) => return without_project(invocation, error),

@@ -163,6 +163,7 @@ impl Interner {
                 | Type::Boolean
                 | Type::BooleanLiteral(_)
                 | Type::BigInt
+                | Type::BigIntLiteral(_)
                 | Type::Symbol
                 | Type::Null
                 | Type::Undefined
@@ -192,6 +193,7 @@ impl Interner {
         let narrower = |one: TypeId, other: TypeId| match (self.get(one), self.get(other)) {
             (Type::StringLiteral(_) | Type::Template { .. }, Type::String)
             | (Type::NumberLiteral(_), Type::Number)
+            | (Type::BigIntLiteral(_), Type::BigInt)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::Undefined, Type::Void) => true,
             (Type::EnumMember { value, .. }, wide) => *value == other || self.widened(*value) == Some(wide),
@@ -275,6 +277,7 @@ impl Interner {
                 self.get(m),
                 Type::StringLiteral(_)
                     | Type::NumberLiteral(_)
+                    | Type::BigIntLiteral(_)
                     | Type::BooleanLiteral(_)
                     | Type::Boolean
                     | Type::EnumMember { .. }
@@ -291,6 +294,23 @@ impl Interner {
             Type::Intersection(members) => members.clone(),
             _ => vec![id],
         }
+    }
+
+    /// Whether the intersection `ty` has a type of the program by its name, whose members nobody reads from there.
+    #[must_use]
+    pub fn names_in_intersection(&self, ty: TypeId) -> bool {
+        let Type::Intersection(members) = self.get(ty) else { return false };
+        members.iter().any(|member| matches!(self.get(*member), Type::Instance { .. }))
+    }
+
+    /// An intersection with the types that it names replaced by what they stand for: `C & Claims` with an interface for
+    /// `C` is one object type, as when the program writes that interface there.
+    pub fn with_opened_parts(&mut self, ty: TypeId) -> TypeId {
+        if !self.names_in_intersection(ty) {
+            return ty;
+        }
+        let opened: Vec<TypeId> = self.conjuncts(ty).into_iter().map(|member| self.expand(member)).collect();
+        self.intersect(&opened)
     }
 
     /// What the type parameters of an intersection leave known of it: each of them is what its constraint is.

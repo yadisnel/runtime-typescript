@@ -1,0 +1,46 @@
+string {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string"}
+nnnnnnnnnnnnnnnnnnnyyyyyyyyyyyyyyyyyyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+number {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"number"}
+nnnyyyyyyyyyyyyyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+boolean {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"boolean"}
+nyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+null {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"null"}
+ynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+i32 {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"integer","minimum":-2147483648,"maximum":2147483647}
+nnnyyyynyyyyyyynyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+u8 {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"integer","minimum":0,"maximum":255}
+nnnyyynnyyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+whole {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"integer"}
+nnnyyyynyyyyyyyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+range {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"number","minimum":0,"maximum":100}
+nnnyyynyyyyynnnnnnynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+literal {"$schema":"https://json-schema.org/draft/2020-12/schema","enum":["off","on",1,null]}
+ynnnnynnnnnnnnnnnnnnnnyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+length {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string","minLength":2,"maxLength":5}
+nnnnnnnnnnnnnnnnnnnnnyyyynyyynnynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+pattern {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string","pattern":"^\\d{5}$"}
+nnnnnnnnnnnnnnnnnnnnnnnnynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+email {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string","format":"email"}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+url {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string","format":"uri"}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+uuid {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string","format":"uuid"}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+date {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string","format":"date-time"}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+either {"$schema":"https://json-schema.org/draft/2020-12/schema","anyOf":[{"type":"string"},{"type":"number"}]}
+nnnyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+texts {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"array","items":{"type":"string"}}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnn
+some {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"array","items":{"type":"number"},"minItems":1,"maxItems":2}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnynnnnnnnnnnnnnnnnnnnnnnnn
+pair {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"array","prefixItems":[{"type":"string"},{"type":"boolean"}],"minItems":2,"maxItems":2}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnynnnnnnnnnnnnnnnnnnnnnnnnnnn
+partial {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"a":{"type":"number"},"b":{"type":"number"}}}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynyyyyyyyyyyyyyyyyyyy
+person {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"name":{"type":"string","minLength":2,"maxLength":5},"age":{"type":"integer","minimum":18,"maximum":99},"tags":{"type":"array","items":{"type":"string"},"maxItems":2},"address":{"anyOf":[{"type":"object","properties":{"street":{"type":"string","minLength":1},"code":{"type":"string","pattern":"^\\d{5}$"}},"required":["street","code"]},{"type":"null"}]}},"required":["name","tags","address"]}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyyynnnnnnnnnnnnnnnn
+tree {"$schema":"https://json-schema.org/draft/2020-12/schema","$ref":"#/$defs/type1","$defs":{"type1":{"type":"object","properties":{"value":{"type":"number"},"children":{"type":"array","items":{"$ref":"#/$defs/type1"}}},"required":["value","children"]}}}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnyynnnnn
+shape {"$schema":"https://json-schema.org/draft/2020-12/schema","anyOf":[{"type":"object","properties":{"kind":{"const":"circle"},"radius":{"type":"number"}},"required":["kind","radius"]},{"type":"object","properties":{"kind":{"const":"square"},"side":{"type":"number"}},"required":["kind","side"]}]}
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnynyn

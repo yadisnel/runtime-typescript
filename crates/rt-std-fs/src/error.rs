@@ -9,8 +9,8 @@ use std::path::Path;
 pub enum Error {
     /// A path with a NUL byte or without bytes: a `TypeError`.
     InvalidPath,
-    /// An attempt to remove the root of the file system, or the folder of the project.
-    UnsafeRemove,
+    /// An attempt to remove the root of the file system, the working folder or one above it: an `FsError` with this path.
+    UnsafeRemove(String),
     /// An error of the system: an `FsError`.
     System(SystemError),
 }
@@ -32,7 +32,7 @@ impl Error {
     pub fn code(&self) -> &'static str {
         match self {
             Error::InvalidPath => "ERR_INVALID_PATH",
-            Error::UnsafeRemove => "ERR_FS_UNSAFE_REMOVE",
+            Error::UnsafeRemove(_) => "ERR_FS_UNSAFE_REMOVE",
             Error::System(e) => name(e.errno),
         }
     }
@@ -58,7 +58,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::InvalidPath => f.write_str("a path is empty or has a NUL byte"),
-            Error::UnsafeRemove => f.write_str("the root and the folder of the project are not removed"),
+            Error::UnsafeRemove(path) => write!(f, "the root and the working folder are not removed: {path}"),
             Error::System(e) => write!(f, "{}: {} {}", name(e.errno), e.syscall, e.path),
         }
     }
@@ -122,7 +122,8 @@ mod tests {
         assert_eq!(error.code(), "EIO");
         assert_eq!(Error::InvalidPath.code(), "ERR_INVALID_PATH");
         assert_eq!(Error::InvalidPath.to_string(), "a path is empty or has a NUL byte");
-        assert_eq!(Error::UnsafeRemove.code(), "ERR_FS_UNSAFE_REMOVE");
-        assert_eq!(Error::UnsafeRemove.to_string(), "the root and the folder of the project are not removed");
+        let error = Error::UnsafeRemove("/".to_owned());
+        assert_eq!(error.code(), "ERR_FS_UNSAFE_REMOVE");
+        assert_eq!(error.to_string(), "the root and the working folder are not removed: /");
     }
 }

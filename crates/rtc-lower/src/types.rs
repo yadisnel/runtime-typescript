@@ -44,7 +44,9 @@ impl ModuleCx<'_> {
         // What a generic alias expands to may be a union of instances of other generics.
         loop {
             let members = types.members(id);
-            if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
+            let is_named =
+                |m: &TypeId| matches!(types.get(*m), Checked::Instance { .. }) || types.names_in_intersection(*m);
+            if !members.iter().any(is_named) {
                 return id;
             }
             let members: Vec<TypeId> = members.into_iter().map(|m| open(types, m)).collect();
@@ -150,7 +152,7 @@ impl ModuleCx<'_> {
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
             Checked::Native(native) => ir_type(native),
             Checked::String | Checked::Template { .. } | Checked::StringLiteral(_) => Type::Str,
-            Checked::BigInt => Type::BigInt,
+            Checked::BigInt | Checked::BigIntLiteral(_) => Type::BigInt,
             Checked::Symbol => Type::Symbol,
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.
             Checked::Unknown | Checked::Error => self.unknown(),
@@ -188,6 +190,7 @@ impl ModuleCx<'_> {
                 return self.fail(span, "a tuple with optional or rest elements");
             }
             Checked::Tuple { elements, .. } => self.naming_itself(id, span, |cx| cx.tuple(&elements, span))?,
+            Checked::Utility { .. } if self.shared.types.borrow().is_of_no_property(id) => self.unknown(),
             _ => {
                 let shown = self.shared.types.borrow().display(id);
                 return self.fail(span, format!("a value of type `{shown}`"));
@@ -378,6 +381,8 @@ impl ModuleCx<'_> {
             || (matches!(member, Type::Closure(_)) && self.takes_any_object(target))
             || self.shows(member, target)
             || self.array_in(member, target).is_some()
+            || self.tuple_in(member, target).is_some()
+            || self.list_of_tuple(member, target).is_some()
             || self.fits_held(member, target)
             || self.adopts(member, target)
             || self.fits_view(member, target)

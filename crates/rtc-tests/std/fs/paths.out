@@ -1,0 +1,262 @@
+/
+"" "." "." "" "" "" "" "" "" "" false
+""
+"/w"
+"/z"
+file:///w/x
+"/" "/" "/" "" "" "/" "/" "" "" "" true
+"/"
+"/"
+"/z"
+file:///w/x/
+"//" "/" "/" "" "" "/" "/" "" "" "" true
+"/"
+"/"
+"/z"
+file:///w/x/
+"///" "/" "/" "" "" "/" "/" "" "" "" true
+"/"
+"/"
+"/z"
+file:///w/x/
+"." "." "." "." "" "" "" "." "" "." false
+"."
+"/w"
+"/z"
+file:///w/x
+".." ".." "." ".." "" "" "" ".." "" ".." false
+".."
+"/"
+"/z"
+file:///w
+"./" "./" "." "." "" "" "" "." "" "." false
+"."
+"/w"
+"/z"
+file:///w/x/
+"../" "../" "." ".." "" "" "" ".." "" ".." false
+".."
+"/"
+"/z"
+file:///w/
+"/." "/" "/" "." "" "/" "/" "." "" "." true
+"/."
+"/"
+"/z"
+file:///w/x
+"/./" "/" "/" "." "" "/" "/" "." "" "." true
+"/."
+"/"
+"/z"
+file:///w/x/
+"a" "a" "." "a" "" "" "" "a" "" "a" false
+"a"
+"/w/a"
+"/w/z"
+file:///w/x/a
+"a/" "a/" "." "a" "" "" "" "a" "" "a" false
+"a"
+"/w/a"
+"/w/z"
+file:///w/x/a/
+"/a" "/a" "/" "a" "" "/" "/" "a" "" "a" true
+"/a"
+"/a"
+"/w/z"
+file:///w/x/a
+"/a/" "/a/" "/" "a" "" "/" "/" "a" "" "a" true
+"/a"
+"/a"
+"/w/z"
+file:///w/x/a/
+"//a" "/a" "//" "a" "" "/" "/" "a" "" "a" true
+"/a"
+"/a"
+"/w/z"
+file:///w/x/a
+"///a//" "/a/" "//" "a" "" "/" "//" "a" "" "a" true
+"///a"
+"/a"
+"/w/z"
+file:///w/x/a/
+"a/b" "a/b" "a" "b" "" "" "a" "b" "" "b" false
+"a/b"
+"/w/a/b"
+"/w/a/z"
+file:///w/x/a/b
+"a//b" "a/b" "a/" "b" "" "" "a/" "b" "" "b" false
+"a//b"
+"/w/a/b"
+"/w/a/z"
+file:///w/x/a/b
+"/a/b/" "/a/b/" "/a" "b" "" "/" "/a" "b" "" "b" true
+"/a/b"
+"/a/b"
+"/w/a/z"
+file:///w/x/a/b/
+"/a//b//" "/a/b/" "/a/" "b" "" "/" "/a/" "b" "" "b" true
+"/a//b"
+"/a/b"
+"/w/a/z"
+file:///w/x/a/b/
+"./a" "a" "." "a" "" "" "." "a" "" "a" false
+"./a"
+"/w/a"
+"/w/z"
+file:///w/x/a
+"../a" "../a" ".." "a" "" "" ".." "a" "" "a" false
+"../a"
+"/a"
+"/z"
+file:///w/a
+"../../a/.." "../.." "../../a" ".." "" "" "../../a" ".." "" ".." false
+"../../a/.."
+"/"
+"/z"
+file:///
+"/../a" "/a" "/.." "a" "" "/" "/.." "a" "" "a" true
+"/../a"
+"/a"
+"/z"
+file:///w/a
+"a/../.." ".." "a/.." ".." "" "" "a/.." ".." "" ".." false
+"a/../.."
+"/"
+"/z"
+file:///w
+"a/./b/../c.txt" "a/c.txt" "a/./b/.." "c.txt" ".txt" "" "a/./b/.." "c.txt" ".txt" "c" false
+"a/./b/../c.txt"
+"/w/a/c.txt"
+"/w/a/z"
+file:///w/x/a/c.txt
+".a" ".a" "." ".a" "" "" "" ".a" "" ".a" false
+".a"
+"/w/.a"
+"/w/z"
+file:///w/x/.a
+"a." "a." "." "a." "." "" "" "a." "." "a" false
+"a."
+"/w/a."
+"/w/z"
+file:///w/x/a.
+"a.." "a.." "." "a.." "." "" "" "a.." "." "a." false
+"a.."
+"/w/a.."
+"/w/z"
+file:///w/x/a..
+"..." "..." "." "..." "." "" "" "..." "." ".." false
+"..."
+"/w/..."
+"/w/z"
+file:///w/x/...
+"..a" "..a" "." "..a" ".a" "" "" "..a" ".a" "." false
+"..a"
+"/w/..a"
+"/w/z"
+file:///w/x/..a
+".a.b" ".a.b" "." ".a.b" ".b" "" "" ".a.b" ".b" ".a" false
+".a.b"
+"/w/.a.b"
+"/w/z"
+file:///w/x/.a.b
+"a.b.c" "a.b.c" "." "a.b.c" ".c" "" "" "a.b.c" ".c" "a.b" false
+"a.b.c"
+"/w/a.b.c"
+"/w/z"
+file:///w/x/a.b.c
+"a.b/c" "a.b/c" "a.b" "c" "" "" "a.b" "c" "" "c" false
+"a.b/c"
+"/w/a.b/c"
+"/w/a.b/z"
+file:///w/x/a.b/c
+"a/.b" "a/.b" "a" ".b" "" "" "a" ".b" "" ".b" false
+"a/.b"
+"/w/a/.b"
+"/w/a/z"
+file:///w/x/a/.b
+"a/b.c/" "a/b.c/" "a" "b.c" ".c" "" "a" "b.c" ".c" "b" false
+"a/b.c"
+"/w/a/b.c"
+"/w/a/z"
+file:///w/x/a/b.c/
+"/x/a.tar.gz" "/x/a.tar.gz" "/x" "a.tar.gz" ".gz" "/" "/x" "a.tar.gz" ".gz" "a.tar" true
+"/x/a.tar.gz"
+"/x/a.tar.gz"
+"/w/x/z"
+file:///w/x/x/a.tar.gz
+"ñ/ü.é" "ñ/ü.é" "ñ" "ü.é" ".é" "" "ñ" "ü.é" ".é" "ü" false
+"ñ/ü.é"
+"/w/ñ/ü.é"
+"/w/ñ/z"
+file:///w/x/%C3%B1/%C3%BC.%C3%A9
+"a b/c d.e f" "a b/c d.e f" "a b" "c d.e f" ".e f" "" "a b" "c d.e f" ".e f" "c d" false
+"a b/c d.e f"
+"/w/a b/c d.e f"
+"/w/a b/z"
+file:///w/x/a%20b/c%20d.e%20f
+"\\a\\b.c" "\\a\\b.c" "." "\\a\\b.c" ".c" "" "" "\\a\\b.c" ".c" "\\a\\b" false
+"\\a\\b.c"
+"/w/\\a\\b.c"
+"/w/z"
+file:///w/x/%5Ca%5Cb.c
+"a%2fb?c#d" "a%2fb?c#d" "." "a%2fb?c#d" "" "" "" "a%2fb?c#d" "" "a%2fb?c#d" false
+"a%2fb?c#d"
+"/w/a%2fb?c#d"
+"/w/z"
+file:///w/x/a%252fb%3Fc%23d
+"😀/😀.😀" "😀/😀.😀" "😀" "😀.😀" ".😀" "" "😀" "😀.😀" ".😀" "😀" false
+"😀/😀.😀"
+"/w/😀/😀.😀"
+"/w/😀/z"
+file:///w/x/%F0%9F%98%80/%F0%9F%98%80.%F0%9F%98%80
+"/a/b" "/a/b" ""
+"/a/b" "/a/c" "../c"
+"/a/b" "/a" ".."
+"/a" "/a/b/c" "b/c"
+"/" "/a" "a"
+"/a" "/" ".."
+"/ab" "/a" "../a"
+"/a/" "/a/b/" "b"
+"/a/b/../c" "/a/c/d" "d"
+"a" "b" "../b"
+"a/b" "" "../.."
+"" "../x" "../x"
+"/ñ/a" "/ñ/b" "../b"
+"a.txt" ".txt" "a"
+"a.txt" "txt" "a."
+"a.txt" "a.txt" ""
+"/b/a.txt/" ".txt" "a"
+"a" "a" ""
+"a/b" "a/b" ""
+"b/" "ab" "b/"
+"/a" "/a" ""
+"aa" "a" "a"
+"a.txt" "" "a.txt"
+"a.txt" "very long" "a.txt"
+"ñ.é" ".é" "ñ"
+.
+.
+a/b
+/b/d
+true true
+a.b
+/a
+/x/
+
+//a
+file:///a/b /a/b
+file:///a%20b/%C3%B1 /a b/ñ
+file:/a /a
+http://a/b TypeError ERR_INVALID_URL_SCHEME
+file://host/a TypeError ERR_INVALID_FILE_URL_HOST
+file:///a%2Fb TypeError ERR_INVALID_FILE_URL_PATH
+no URL TypeError ERR_INVALID_URL
+file:///%zz another error
+/x/z
+file:///a%20b "/a b"
+file:///a%3Fb%23c "/a?b#c"
+file:///a%2520 "/a%20"
+file:///a%5Cb "/a\\b"
+file:///a%09b%0A%0D "/a\tb\n\r"
+file:///a/ "/a/"
+file:///%C3%B1%F0%9F%98%80 "/ñ😀"

@@ -25,10 +25,13 @@ pub mod parallel;
 pub mod purity;
 pub mod reach;
 pub mod repr;
+pub mod rows;
 pub mod served;
 pub mod shapes;
 pub mod subst;
 pub mod templates;
+pub mod text_forms;
+pub mod unset_fields;
 pub mod uses;
 pub mod validated;
 
@@ -101,7 +104,7 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
         reads_by_name: live.reads_by_name,
     };
     let mut mono = mono::monomorphize(&model, &live_reach);
-    let shapes = shapes_of(&model, &mut mono);
+    let shapes = shapes_of(&model, &mut mono, &live.instantiated);
     let exports: BTreeSet<FunctionId> =
         handlers.iter().filter_map(|(file, name)| model.function_of(model.export(*file, name)?)).collect();
     let inlining = inline::decide(&model, &live_reach, &targets, &exports);
@@ -115,8 +118,10 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
 
 /// The shapes of the classes and the object literals of every instantiation, with a place for each optional field
 /// the program assigns.
-fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono) -> Shapes {
+fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono, made: &BTreeSet<model::ClassId>) -> Shapes {
+    let unset = unset_fields::unset_fields(model, made.iter().copied());
     let mut shapes = Shapes::default();
+    shapes.unset = unset;
     for (class, env) in mono.classes.clone() {
         shapes.of_class(model, &mut mono.types, class, &env);
     }

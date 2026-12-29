@@ -40,7 +40,7 @@ impl Checker {
             return args[1];
         }
         if let Some(ty) = self.mapped_at(object, index) {
-            return ty;
+            return if self.gives_each_apart(object, index) { self.waiting_index(object, index, ty) } else { ty };
         }
         if let Type::Intersection(parts) = self.types.get(object).clone()
             && self.types.waits(object)
@@ -57,6 +57,26 @@ impl Checker {
             self.types.set_bounds(ty, Bounds { read: well_known::ERROR, write: well_known::ERROR });
             let bounds = self.bounds_of(object, index);
             self.types.set_bounds(ty, bounds);
+        }
+        ty
+    }
+
+    /// Whether `object`, a mapped type that waits, may give for `index` a union with a member for each key, which its
+    /// template with all the keys at once is not: `{ [K in keyof T]: { key: K } }[keyof T]`.
+    fn gives_each_apart(&self, object: TypeId, index: TypeId) -> bool {
+        let Some(template) = self.types.template(object) else { return false };
+        let is_property = matches!(self.types.get(template.value), Type::Utility { name, args }
+            if name == INDEXED && !self.types.mentions_any(args[0], &[template.key]));
+        let is_key = *self.types.get(template.value) == Type::Param(template.key);
+        self.types.waits(index) && !is_property && !is_key && self.types.mentions_any(template.value, &[template.key])
+    }
+
+    /// `object[index]` as a type that waits, known to be `known`.
+    fn waiting_index(&mut self, object: TypeId, index: TypeId, known: TypeId) -> TypeId {
+        let ty = self.types.intern(Type::Utility { name: INDEXED.to_owned(), args: vec![object, index] });
+        // With keys that `as` names, `known` is this type already.
+        if ty != known {
+            self.types.set_bounds(ty, Bounds { read: known, write: known });
         }
         ty
     }
@@ -294,6 +314,14 @@ impl Checker {
 }
 
 impl Interner {
+    /// The objects of `A[K]` and `B[K]`, two types that wait for the same index.
+    pub(crate) fn objects_at_one_index(&self, one: TypeId, other: TypeId) -> Option<(TypeId, TypeId)> {
+        match (self.waiting(one), self.waiting(other)) {
+            ((INDEXED, &[object, index]), (INDEXED, &[into, at])) if index == at => Some((object, into)),
+            _ => None,
+        }
+    }
+
     /// The name and the parts of a type that waits for a type parameter.
     fn waiting(&self, ty: TypeId) -> (&str, &[TypeId]) {
         match self.get(ty) {

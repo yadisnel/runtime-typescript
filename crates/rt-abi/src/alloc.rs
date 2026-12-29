@@ -4,8 +4,8 @@ use std::ptr::NonNull;
 
 use rt_gc::generations::write_barrier;
 use rt_gc::header::Region;
-use rt_gc::object::{Elements, header, kind};
-use rt_gc::{Arena, Heap, OutOfMemory};
+use rt_gc::object::{Elements, header, is_object, kind};
+use rt_gc::{Arena, Heap, OutOfMemory, core_ctx};
 
 use crate::array::{Array, ELEMENTS_OFFSET, buffer_size, grown_capacity};
 
@@ -37,8 +37,18 @@ pub unsafe fn region_beside(owner: NonNull<u8>) -> Region {
     if in_arena && Arena::current_holds(owner.as_ptr()) { Region::Arena } else { Region::Heap }
 }
 
+/// The region for an object that will hold `held`, any word: the current arena when it is the address of something in an
+/// arena or in the frame of a function, whose fields may point to one, and else the heap.
+#[must_use]
+pub fn region_to_hold(held: *const u8) -> Region {
+    let here = 0_u8;
+    let frames = (&raw const here).addr()..core_ctx::with(core_ctx::CoreContext::stack_base).addr();
+    let in_frame = is_object(held.addr()) && frames.contains(&held.addr());
+    if in_frame || Arena::contains(held) { Region::Arena } else { Region::Heap }
+}
+
 /// An empty buffer for `capacity` elements.
-fn new_buffer(
+pub(crate) fn new_buffer(
     (elem_type, elem_size): (u32, u32),
     capacity: i64,
     region: Region,

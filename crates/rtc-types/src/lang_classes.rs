@@ -23,11 +23,19 @@ const WEAK: &str = "rt:lang/weak.ts";
 const INTL_CLASSES: &str = "rt:lang/intl.ts";
 
 /// The modules of the web standards.
+const EVENTS: &str = "rt:web/events.ts";
+const ABORTS: &str = "rt:web/abort.ts";
 const URLS: &str = "rt:web/url.ts";
 const HEADERS: &str = "rt:web/headers.ts";
 
 /// The classes of the web standards, as [`CLASSES`].
-const WEB_CLASSES: [(&str, &str, &str); 7] = [
+const WEB_CLASSES: [(&str, &str, &str); 13] = [
+    ("Event", "Event", EVENTS),
+    ("CustomEvent", "CustomEvent", EVENTS),
+    ("EventTarget", "EventTarget", EVENTS),
+    ("AbortSignal", "AbortSignal", ABORTS),
+    ("AbortController", "AbortController", ABORTS),
+    ("DOMException", "DOMException", "rt:web/dom_exception.ts"),
     ("URL", "URL", URLS),
     ("URLSearchParams", "URLSearchParams", URLS),
     ("URLSearchParamsIterator", "Iterator", "rt:lang/iterator.ts"),

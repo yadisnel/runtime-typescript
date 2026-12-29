@@ -66,8 +66,14 @@ impl Checker {
                 self.types.union(&members)
             }
             Type::Intersection(members) => {
-                let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
-                self.types.intersect(&members)
+                let settled: Vec<TypeId> = members.iter().map(|m| self.settle_at(*m, next)).collect();
+                // Of `(A & B)[K]` a part without the key says nothing.
+                let has_key = |(member, settled): &(&TypeId, &TypeId)| {
+                    **settled != well_known::ERROR
+                        || !matches!(self.types.get(**member), Type::Utility { name, .. } if name == INDEXED)
+                };
+                let known: Vec<TypeId> = members.iter().zip(&settled).filter(has_key).map(|(_, ty)| *ty).collect();
+                if known.is_empty() { well_known::ERROR } else { self.types.intersect(&known) }
             }
             Type::Instance { generic, args } => {
                 let args = args.into_iter().map(|a| self.settle_at(a, next)).collect();
@@ -83,6 +89,7 @@ impl Checker {
             }
             Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.settle_at(e, next)).collect();
+                let shape = shape.with_ending(|types| self.settle_at(types, next));
                 self.types.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Object { properties, calls } => {
@@ -126,6 +133,9 @@ impl Checker {
             (KEYOF, [object]) => return Some(self.keyof(*object)),
             (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
             _ if waits_at_place(name) => return Some(self.read_again(name, args)),
+            _ if crate::spread_tuples::spread_kinds(name).is_some() => {
+                return Some(self.spread_tuple_again(name, args));
+            }
             _ => {}
         }
         if args.contains(&well_known::ERROR) {

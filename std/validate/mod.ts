@@ -2,13 +2,18 @@
 
 import { err, ok, type Result } from "rt:result";
 
-import { refine } from "./custom.ts";
-import { errorOf, type ValidationError } from "./errors.ts";
+import { refine } from "../web/validation_custom.ts";
+import { errorOf, type ValidationError } from "../web/validation_errors.ts";
 import { issuesOf, isValid, madeOf, schemaText } from "./native.ts";
 
-export { custom, type Refinement } from "./custom.ts";
-export { ValidationError, type ValidationIssue } from "./errors.ts";
-export { followLocale, type IssueCode, messages, type ValidationParams } from "./messages/table.ts";
+export { custom, type Refinement } from "../web/validation_custom.ts";
+export { ValidationError, type ValidationIssue } from "../web/validation_errors.ts";
+export {
+  followLocale,
+  type IssueCode,
+  messages,
+  type ValidationParams,
+} from "../web/validation_messages.ts";
 export type {
   Custom,
   Email,

@@ -62,7 +62,8 @@ impl FunctionCx<'_, '_> {
 
     /// Whether `object`, of one of the types `receivers`, may be an array or a tuple.
     pub fn may_be_list(&self, object: Value, receivers: &[TypeId]) -> bool {
-        if *self.body.type_of(object) != Type::Ptr || self.no_lists.contains(&object) {
+        let is_known = self.no_lists.contains(&object) || self.exact.contains_key(&object);
+        if is_known || *self.body.type_of(object) != Type::Ptr {
             return false;
         }
         let (mut types, mut lists) = (self.cx.shared.types.borrow_mut(), self.cx.shared.lists.borrow_mut());
@@ -78,8 +79,11 @@ impl FunctionCx<'_, '_> {
         }
         if name != LENGTH {
             self.refuse_for_lists(format!("the member `{name}` of an object that may be a list"), span);
+            return false;
         }
-        name == LENGTH
+        // No list goes where the length is an `i32` or a text: that of a list is a `number`.
+        let asked = self.property_type(receivers, name, span).ok().flatten();
+        asked.is_none_or(|ty| self.cx.members(&ty).iter().any(|member| self.cx.fits(&Type::F64, member)))
     }
 
     /// The value, of type `result`, that `list` makes of `object` as an array of `unknown` when it is a list, and that

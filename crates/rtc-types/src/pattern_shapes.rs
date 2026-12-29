@@ -37,7 +37,7 @@ impl Checker {
         let elements =
             array.elems.iter().map(|pat| pat.as_ref().map_or(well_known::ERROR, |pat| self.pattern_shape(pat)));
         let elements = elements.collect();
-        self.types.tuple(elements, false, TupleShape { optional: named - needed, rest })
+        self.types.tuple(elements, false, TupleShape { optional: named - needed, rest, ending: None })
     }
 
     /// A pattern with a rest or with a computed key takes any object.

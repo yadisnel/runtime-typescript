@@ -4,6 +4,7 @@
 //! types of `rt-env.d.ts`.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use rtc_analysis::analyze;
@@ -40,6 +41,16 @@ fn message(thrown: &str) -> String {
         None if thrown == "ERR_INT_OVERFLOW" => "The result does not fit in its integer type".to_owned(),
         _ => format!("Cannot access '{thrown}' before initialization"),
     }
+}
+
+/// The module `<name>.ts` of each line `// @data: <name> <path>`: its constant `text` is the file at that path of the
+/// repository, which programs do not read by themselves.
+fn data(text: &str) -> impl Iterator<Item = (String, String)> {
+    text.lines().filter_map(|line| line.strip_prefix("// @data: ")).map(|asked| {
+        let (name, path) = asked.split_once(' ').expect("a name and a path");
+        let text = std::fs::read_to_string(root().join(path)).expect("a file of data");
+        (format!("{name}.ts"), format!("export const text = {text:?};\n"))
+    })
 }
 
 /// The files of a program: one per `// @filename: <name>` line, or the whole text as `main.ts`.
@@ -126,15 +137,34 @@ fn insert(files: &mut MemoryProvider, folder: &Path, to: &str) {
     }
 }
 
-/// The modules that `main.ts` reaches, those of the standard library included, resolved as `rt build` does.
-fn with_library(parts: &[(String, String)]) -> Vec<GraphModule> {
+/// The files of `std/` that no module of it exports and a program tests: `// @std: auth/jwks` makes `rt:auth/jwks` of
+/// `std/auth/jwks.ts`.
+fn inner(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().filter_map(|line| line.strip_prefix("// @std: "))
+}
+
+/// The modules that `main.ts` reaches, those of the standard library included, resolved as `rt build` does. A part
+/// called `rt:<name>/mod.ts` is a module more of the library, and so is each file of `inner`.
+fn with_library<'a>(parts: &[(String, String)], inner: impl Iterator<Item = &'a str>) -> Vec<GraphModule> {
     let mut files = MemoryProvider::default();
     insert(&mut files, &root().join("std"), "/toolchain/std");
     // A program cannot name a module of `web`; with this file, its tests can.
     files.insert_file("/toolchain/std/web/mod.ts", Vec::new());
-    for (name, text) in parts {
-        files.insert_file(&format!("/project/{name}"), text.as_bytes().to_vec());
+    let mut manifest = std::fs::read_to_string(root().join("std/rt.toml")).expect("the manifest of the library");
+    for file in inner {
+        writeln!(manifest, "\"./{file}\" = \"{file}.ts\"").expect("a text");
     }
+    for (name, text) in parts {
+        let path = if let Some(path) = name.strip_prefix("rt:") {
+            let module = path.strip_suffix("/mod.ts").expect("the main file of a module");
+            writeln!(manifest, "\"./{module}\" = \"{path}\"").expect("a text");
+            format!("/toolchain/std/{path}")
+        } else {
+            format!("/project/{name}")
+        };
+        files.insert_file(&path, text.as_bytes().to_vec());
+    }
+    files.insert_file("/toolchain/std/rt.toml", manifest.into_bytes());
     let context = Context { project: "/project".to_owned(), toolchain: "/toolchain".to_owned(), ..Default::default() };
     let main = Entry { path: "main.ts".to_owned(), kind: EntryKind::Main, patterns: Vec::new() };
     let graph = build(&files, &context, &Entries { entries: vec![main], ..Default::default() });
@@ -153,11 +183,11 @@ fn check_modules(modules: Vec<GraphModule>, inputs: &[File<'_>]) -> Checked {
 
 /// The files of a program and the modules they are, when it imports the standard library.
 fn parts(text: &str) -> (Vec<(String, String)>, Option<Vec<GraphModule>>) {
-    let own = files(text);
+    let own: Vec<_> = files(text).into_iter().chain(data(text)).collect();
     if !text.contains("from \"rt:") {
         return (own, None);
     }
-    let modules = with_library(&own);
+    let modules = with_library(&own, inner(text));
     let all = modules.iter().map(|module| {
         let name = if module.root == Root::Std { format!("rt:{}", module.path) } else { module.path.clone() };
         (name, String::from_utf8(module.source.clone()).expect("a text"))

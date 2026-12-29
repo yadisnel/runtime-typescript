@@ -37,3 +37,40 @@ fn a_check_that_only_tells_whether_a_value_is_right_makes_no_object() {
     let names: Vec<&str> = called.iter().map(String::as_str).collect();
     assert_eq!(names, ["rt_unknown_list", "rt_value_is_array"]);
 }
+
+const NATIVES: &str = "export declare function fromTexts<T>(
+  texts: (name: string) => unknown,
+  number: (text: string) => number | null,
+  whole: (text: string, bits: number) => number | null,
+  parts: string[],
+  refine: (name: string, value: unknown) => string | null,
+): T | null;
+";
+
+/// What the lowering says of a call that makes a `ty` from texts.
+fn from_texts(ty: &str) -> Vec<String> {
+    let text = format!(
+        "import {{ fromTexts }} from \"./native.ts\";\ninterface Point {{ x: number }}\n\
+         export function run(parts: string[]): boolean {{\n  const none = (): null => null;\n  \
+         return fromTexts<{ty}>(none, none, none, parts, none) === null;\n}}\n"
+    );
+    let files = [File { name: "rt:texts/mod.ts", text: &text }, File { name: "rt:texts/native.ts", text: NATIVES }];
+    let checked = check(&files).link();
+    assert_eq!(checked.diagnostics, []);
+    let handlers = vec![(0, "run".to_owned())];
+    let analysis = analyze(&checked.program, &Options { handlers, ..Default::default() }, &Here);
+    let lowered = rtc_lower::lower(analysis, &files, rtc_lower::Options::default());
+    lowered.unsupported.into_iter().map(|one| one.what).collect()
+}
+
+#[test]
+fn a_type_that_no_text_gives_does_not_compile() {
+    let cases = [
+        ("{ at: Point }", "a `Point` made from a text"),
+        ("{ rows: string[][] }", "a `string[]` made from a text"),
+        ("string", "a value of texts that is no object"),
+    ];
+    for (ty, expected) in cases {
+        assert_eq!(from_texts(ty), [expected], "{ty}");
+    }
+}

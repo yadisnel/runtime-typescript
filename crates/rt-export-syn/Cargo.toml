@@ -1,0 +1,33 @@
+[package]
+name = "rt-export-syn"
+description = "syn 3.0.12, quote 1.0.47, proc-macro2 1.0.113 and unicode-ident 1.0.27 for the attribute rt::export, without third-party dependencies (060, D-051)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "(MIT OR Apache-2.0) AND Unicode-3.0"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The import keeps the lints of its sources, which are those of Clippy by default without the ones that they turn off
+# (D-056). The names of types in lower case and of functions in upper case are of their public interface, and an elided
+# lifetime is not repeated in it.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+non_camel_case_types = "allow"
+non_snake_case = "allow"
+mismatched_lifetime_syntaxes = "allow"
+dead_code = "allow"
+unused_variables = "allow"
+
+[lints.clippy]
+all = { level = "allow", priority = -1 }
+
+[lib]
+doctest = false
+
+[[test]]
+name = "original"
+path = "tests/original/main.rs"

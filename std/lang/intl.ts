@@ -732,6 +732,16 @@ export function numberText(
     : intlAsk(NUMBER, resolved, `f${digitsOf(value)}`);
 }
 
+/** The same of the number that `digits` is, with every digit: what `String` gives for a `decimal`. */
+export function digitsText(
+  digits: string,
+  locales: Intl.LocalesArgument,
+  options: object | undefined,
+): string {
+  const resolved = intlResolve(NUMBER, tagsOf(locales), given(options, NUMBER_OPTIONS));
+  return intlAsk(NUMBER, resolved, `f${digits}`);
+}
+
 /** The text of an instant that is not `NaN`. `kind` says the fields that it has when no option asks for one. */
 export function instantText(
   kind: number,

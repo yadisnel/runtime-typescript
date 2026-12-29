@@ -12,6 +12,7 @@ publish.workspace = true
 io = true
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rt-random = { path = "../rt-random" }
 
 [target.'cfg(target_os = "linux")'.dependencies]

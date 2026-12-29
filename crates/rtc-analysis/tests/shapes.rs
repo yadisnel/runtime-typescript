@@ -1,14 +1,16 @@
 //! Shapes (008 T001, FR-001; 010 `contracts/layouts.md`): the order of the fields, inheritance, presence bits, the
 //! ids structurally identical types share, and how a member is reached through a type.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use rtc_analysis::layout::{Absence, FieldSpec, Layout};
 use rtc_analysis::model::Model;
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::{FieldAccess, ShapeId, Shapes};
+use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::intern::{Interner, Type, TypeId, well_known};
 use rtc_types::ir::Program;
+use rtc_types::{File, Linked, check_linked};
 
 mod support;
 
@@ -188,10 +190,11 @@ fn a_class_lays_its_fields_after_those_of_its_base() {
         "class Leaf extends Middle { override flag = false; accessor level = 1; \"quoted\" = 2 }\nexport { Leaf };\n",
     );
     assert_eq!(class_fields(text, "Base"), "flag@8 #secret@16 size 24");
-    assert_eq!(class_fields(text, "Middle"), "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@56 size 64");
+    // The constructor writes `undefined` in `size` when the call leaves it out, so the field has room for its tag.
+    assert_eq!(class_fields(text, "Middle"), "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@64 size 72");
     assert_eq!(
         class_fields(text, "Leaf"),
-        "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@56 level@64 quoted@72 size 80"
+        "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@64 level@72 quoted@80 size 88"
     );
 }
 
@@ -219,16 +222,16 @@ fn a_tree_with_an_overridden_method_has_vtable_pointers_in_every_class() {
 #[test]
 fn structurally_identical_types_share_a_shape() {
     let text = concat!(
-        "interface A { x: number; s: string }\ninterface B { x: number; s: number[] }\ninterface C { s: string; x: number }\n",
+        "interface A { x: number; s: string }\ninterface B { x: number; s: { n: number } }\ninterface C { s: string; x: number }\n",
         "class K { x = 1; s = \"\" }\n",
-        "const a: A = { s: \"\", x: 1 };\nconst b: B = { x: 1, s: [] };\nconst c: { s: string; y: number } = { s: \"\", y: 1 };\n",
+        "const a: A = { s: \"\", x: 1 };\nconst b: B = { x: 1, s: { n: 1 } };\nconst c: { s: string; y: number } = { s: \"\", y: 1 };\n",
         "export { a, b, c, K };\n",
     );
     let program = program(&[("main.ts", text)]);
     let (_, _, shapes) = shapes(&program);
     let ids: Vec<ShapeId> = shapes.literals.values().copied().collect();
     assert_eq!(ids[0], ids[1], "pointers are held the same way");
-    assert_ne!(ids[0], ids[2]);
+    assert_ne!(ids[0], ids[3]);
     let class = *shapes.classes.values().next().expect("the class");
     assert!(!ids.contains(&class), "a class has a shape of its own");
     assert_eq!(fields(&shapes, ids[0]), "x@8 s@16 size 24");
@@ -291,10 +294,30 @@ fn a_function_that_does_not_take_every_argument_is_of_another_type() {
 }
 
 #[test]
+fn objects_that_hold_lists_tuples_or_promises_of_two_types_have_two_shapes() {
+    for (one, other) in [
+        ("number[] = []", "string[] = []"),
+        ("[number, string] = [1, \"a\"]", "[string, number] = [\"a\", 1]"),
+        ("Promise<number> = Promise.resolve(1)", "Promise<string> = Promise.resolve(\"a\")"),
+        ("Iterable<number> = [1]", "Iterable<string> = [\"a\"]"),
+    ] {
+        let text = format!(
+            "const a: {one};\nconst b: {other};\nconst c: {one};\nexport const all = [{{ v: a }}, {{ v: b }}, {{ v: c }}];\n"
+        );
+        let program = program(&[("main.ts", &text)]);
+        let (_, _, shapes) = shapes(&program);
+        let of_program = shapes.literals.iter().filter(|((node, _), _)| node.file == 0);
+        let ids: Vec<ShapeId> = of_program.map(|(_, id)| *id).collect();
+        assert_ne!(ids[0], ids[1], "{one} and {other}");
+        assert_eq!(ids[0], ids[2], "{one}");
+    }
+}
+
+#[test]
 fn a_shared_shape_has_the_types_of_all_its_objects() {
     let text = concat!(
         "const end: { done: boolean; value: undefined } = { done: true, value: undefined };\n",
-        "const step: { done: boolean; value: number[] } = { done: false, value: [1] };\nexport { end, step };\n",
+        "class Kept { n = 1 }\nconst step: { done: boolean; value: Kept } = { done: false, value: new Kept() };\nexport { end, step };\n",
     );
     let program = program(&[("main.ts", text)]);
     let (_, types, shapes) = shapes(&program);
@@ -364,6 +387,29 @@ fn an_optional_field_written_through_a_wider_type_gets_a_place() {
     assert!(matches!(shapes.access(&types, item, "weight"), FieldAccess::Fixed(_)));
     shapes.add_optional(&mut types, item, "weight", well_known::NUMBER);
     assert_eq!(shapes.shapes[small].layout.fields.len(), 2);
+}
+
+/// The program of `text`, which names the native types.
+fn native_program(text: &str) -> Program {
+    const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
+    let module = parse_file(text.as_bytes(), FileKind::Ts).program;
+    let file = File { name: "main.ts", text };
+    let checked = check_linked(vec![Linked { file, module, imports: HashMap::new() }], ENVIRONMENT).link();
+    assert_eq!(checked.diagnostics, [], "the program has type errors");
+    checked.program
+}
+
+#[test]
+fn an_object_has_the_property_asked_for_when_its_number_fits() {
+    let text = concat!(
+        "class Long { length: i64 = 1; id = 1 }\nclass Short { name = \"\"; length: i32 = 1 }\n",
+        "interface OfShort { length: i32 }\ninterface OfLong { length: i64 }\ninterface OfAny { length: number }\n",
+        "export function take(short: OfShort, long: OfLong, any: OfAny): void {}\nexport { Long, Short };\n",
+    );
+    let program = native_program(text);
+    let (_, types, shapes) = shapes(&program);
+    let places = |name| shapes.places(&types, &[type_of(&program, name)], &["length"]).0.len();
+    assert_eq!(["short", "long", "any"].map(places), [1, 2, 1]);
 }
 
 #[test]

@@ -1,0 +1,97 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" vtable 0 { side: f64 }
+shape 1 "@object.1" extends 0 vtable 1 { side: f64 }
+vtable 0 { area(struct<0>) -> f64 = @main.ts#Shape.area }
+vtable 1 extends 0 { area(struct<1>) -> f64 = @main.ts#Tall.area }
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#constant() -> f64 span(main.ts:16:1) {
+    local shape v1
+block0:
+    v0 = alloc_stack struct<0> span(17:17)
+    call @main.ts#Shape.@constructor(v0)
+    v1 = cast.ptr v0
+    v2 = fconst.f64 3.0 span(18:16)
+    v3 = cast.struct<0> v1 span(18:3)
+    store_field v3, 0, v2
+    v4 = cast.struct<0> v1 span(19:10)
+    v5 = call @main.ts#Shape.area(v4)
+    v6 = cast.struct<0> v1 span(19:25)
+    v7 = load_field v6, 0
+    v8 = fadd v5, v7 span(19:10)
+    return v8 span(19:3)
+}
+
+fn @main.ts#changing() -> f64 span(main.ts:22:1) {
+    local shape v1
+    local shape v3
+block0:
+    v0 = alloc_stack struct<0> span(23:15)
+    call @main.ts#Shape.@constructor(v0)
+    v1 = cast.ptr v0
+    v2 = alloc_stack struct<1> span(24:11)
+    call @main.ts#Tall.@constructor(v2)
+    v3 = cast.ptr v2
+    v4 = cast.struct<0> v3 span(25:10)
+    v5 = call_virtual v4, 0()
+    return v5 span(25:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:28:8) {
+block0:
+    v0 = call @main.ts#constant() span(29:13)
+    v1 = iconst.i32 10 span(29:10)
+    v2 = iconst.i8 1
+    v3 = call_runtime rt_number_to_string(v0, v1, v2)
+    v4 = strconst " "
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_string_concat(v3, v4, v5)
+    v7 = call @main.ts#changing() span(29:27)
+    v8 = iconst.i32 10 span(29:10)
+    v9 = iconst.i8 1
+    v10 = call_runtime rt_number_to_string(v7, v8, v9)
+    v11 = iconst.i8 1
+    v12 = call_runtime rt_string_concat(v6, v10, v11)
+    return v12 span(29:3)
+}
+
+fn @main.ts#Shape.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {
+    local this v0
+block0:
+    v1 = fconst.f64 2.0 span(3:10)
+    store_field v0, 0, v1 span(2:1)
+    return
+}
+
+fn @main.ts#Shape.area(v0: struct<0>) -> f64 span(main.ts:5:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(6:12)
+    v2 = load_field v0, 0 span(6:24)
+    v3 = fmul v1, v2 span(6:12)
+    return v3 span(6:5)
+}
+
+fn @main.ts#Tall.@constructor(v0: struct<1>) -> void span(main.ts:10:1) {
+    local this v0
+block0:
+    v1 = cast.struct<0> v0
+    call @main.ts#Shape.@constructor(v1)
+    return
+}
+
+fn @main.ts#Tall.area(v0: struct<1>) -> f64 span(main.ts:11:3) {
+    local this v0
+block0:
+    v1 = load_field v0, 0 span(12:12)
+    v2 = fconst.f64 10.0 span(12:24)
+    v3 = fmul v1, v2 span(12:12)
+    return v3 span(12:5)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}
