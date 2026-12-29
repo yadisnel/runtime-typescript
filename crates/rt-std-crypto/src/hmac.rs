@@ -31,3 +31,9 @@ pub fn sign(algorithm: Algorithm, key: &[u8], data: &[u8]) -> Vec<u8> {
 pub fn verify(algorithm: Algorithm, key: &[u8], data: &[u8], mac: &[u8]) -> bool {
     constant_time_equal(&sign(algorithm, key, data), mac)
 }
+
+/// The HMAC-SHA1 of `data`, for the codes of authenticator apps (RFC 6238). `rt:crypto` does not have it.
+#[must_use]
+pub fn sha1(key: &[u8], data: &[u8]) -> Vec<u8> {
+    HashAlgorithm::Sha1.hmac(key, data).as_ref().to_vec()
+}

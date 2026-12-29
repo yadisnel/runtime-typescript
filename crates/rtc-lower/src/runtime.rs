@@ -526,6 +526,11 @@ const ENTRIES: &[Entry] = &[
     of_bytes("rt_bytes_put_text", &[Type::Ptr, Type::I64, Type::Str], Type::Void),
     of_bytes("rt_bytes_same", &[Type::Ptr, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::I8),
     throwing("rt_bytes_to_text", &[Type::Ptr, Type::I64, Type::I64, Type::I8, Type::I8], Type::Str),
+    throwing("rt_crypto_run", &[Type::I32, Type::Ptr, Type::Ptr, Type::Ptr], Type::Void),
+    of_bytes("rt_crypto_start", &[Type::Ptr, Type::I32, Type::Ptr, Type::Ptr, Type::Ptr], Type::Void),
+    throwing("rt_crypto_hasher_new", &[Type::I32], Type::Ptr),
+    of_bytes("rt_crypto_hasher_update", &[Type::Ptr, Type::Ptr, Type::I64, Type::I64], Type::Void),
+    throwing("rt_crypto_hasher_digest", &[Type::Ptr, Type::Ptr], Type::Void),
     Entry {
         name: "rt_constant_copy",
         params: &[Type::Ptr, Type::Ptr],
@@ -741,11 +746,12 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 14] = [
+        const CONTRACTS: [&str; 15] = [
             include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-calls.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-crypto.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-globals.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-hashes.md"),

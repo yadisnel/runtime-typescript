@@ -232,6 +232,9 @@ fn core_function(name: &str) -> Native {
         "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
         "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
         "timerWait" | "callStart" | "callBytes" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
+        // Random numbers, and a hash that changes between two calls.
+        "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
+        "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
@@ -240,8 +243,8 @@ fn core_function(name: &str) -> Native {
         "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
-        // may be another value later.
-        "weakCell" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
+        // may be another value later. The core keeps where the work of another thread puts its answer until it ends.
+        "weakCell" | "cryptoStart" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
         "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
         "weakValue" | "weakDeref" => {
             Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Anything) }

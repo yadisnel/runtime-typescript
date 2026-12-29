@@ -128,6 +128,31 @@ pub unsafe fn resize(bytes: NonNull<u8>, length: i64) {
     }
 }
 
+/// Makes the bytes of `bytes` those of `parts`, one after the other.
+///
+/// # Errors
+///
+/// [`OutOfMemory`] when the core has no room; the array is as before.
+///
+/// # Safety
+///
+/// As in [`bytes_of`]; the caller keeps the array alive, and none of the parts is of it.
+pub unsafe fn fill(bytes: NonNull<u8>, parts: &[&[u8]]) -> Result<(), OutOfMemory> {
+    let length = i64::try_from(parts.iter().map(|part| part.len()).sum::<usize>()).unwrap_or(i64::MAX);
+    // SAFETY: the caller's contract; the array has room for the parts from `grow` on.
+    unsafe {
+        grow(bytes, BYTE, length)?;
+        resize(bytes, length);
+        let mut rest = bytes_of(bytes);
+        for part in parts {
+            let (start, after) = rest.split_at_mut(part.len());
+            start.copy_from_slice(part);
+            rest = after;
+        }
+    }
+    Ok(())
+}
+
 /// Gives the bytes of `from` to `to`, which has none, and leaves `from` without them.
 ///
 /// # Errors

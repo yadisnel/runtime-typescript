@@ -9,6 +9,7 @@ mod clone;
 mod common;
 mod console;
 mod constants;
+mod crypto;
 mod decimals;
 #[cfg(not(miri))]
 mod exceptions;

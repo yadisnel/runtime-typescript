@@ -26,6 +26,7 @@ pub use crate::calls::{
 use crate::clone_entry::clone_entry_points;
 use crate::console_entry::console_entry_points;
 use crate::constant_entry::constant_entry_points;
+use crate::crypto_entry::crypto_entry_points;
 use crate::date_entry::date_entry_points;
 use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
@@ -645,6 +646,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
+        .chain(crypto_entry_points())
         .chain(shared_bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())

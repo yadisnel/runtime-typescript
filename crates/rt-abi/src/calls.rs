@@ -265,6 +265,12 @@ impl Future for Cancelled {
     }
 }
 
+/// Whether no operation of the core is running.
+#[must_use]
+pub fn is_idle() -> bool {
+    CALLS.with_borrow(|calls| calls.started == 0)
+}
+
 /// Ready when no operation of the core is running.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Idle;

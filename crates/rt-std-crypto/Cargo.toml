@@ -13,9 +13,11 @@ io = true
 
 [dependencies]
 rt-argon2 = { path = "../rt-argon2" }
+rt-bcrypt = { path = "../rt-bcrypt" }
 rt-blake3 = { path = "../rt-blake3" }
 rt-crypto = { path = "../rt-crypto" }
 rt-random = { path = "../rt-random" }
+rt-scrypt = { path = "../rt-scrypt" }
 rt-std-encoding = { path = "../rt-std-encoding" }
 rt-x509 = { path = "../rt-x509" }
 
