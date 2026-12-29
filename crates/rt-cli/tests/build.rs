@@ -157,6 +157,14 @@ fn explain_prints_the_decisions_of_a_place() {
 }
 
 #[test]
+fn the_server_of_a_program_compiles_with_what_answers_a_wrong_request() {
+    let project = Project::app(&[("src/main.ts", "export default { fetch: () => new Response(\"\") };\n")]);
+    install_module(&project, "web");
+    let ran = project.rt("build --emit clif --target linux-arm64");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+}
+
+#[test]
 fn what_a_request_makes_is_in_its_arena() {
     let bodies =
         ["fetch: () => new Response(`${[1].length}`)", "async fetch() { return new Response(`${[1].length}`); }"];
