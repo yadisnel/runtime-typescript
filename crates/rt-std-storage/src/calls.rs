@@ -48,10 +48,15 @@ fn options(given: &mut Arguments) -> Options {
     }
 }
 
-fn transformed(asked: Asked) -> Ended {
+/// The part that may run in another thread, which has no heap of the program.
+fn transformed(asked: Asked) -> Result<Vec<u8>, Error> {
     let mut given = asked.arguments();
     let options = options(&mut given);
-    let file = transform(&given.data(), &options, MOST_PIXELS).map_err(refused)?;
+    transform(&given.data(), &options, MOST_PIXELS)
+}
+
+fn answered(made: Result<Vec<u8>, Error>) -> Ended {
+    let file = made.map_err(refused)?;
     let length = i64::try_from(file.len()).unwrap_or(i64::MAX);
     Ok(Answer { numbers: vec![length], ..Answer::of_bytes(file) })
 }
@@ -75,10 +80,10 @@ pub async fn serve(asked: Asked) -> Ended {
     }
     #[cfg(target_os = "linux")]
     if engine_is_ready() {
-        let ended = rt_runtime::spawn_blocking(move || transformed(asked)).await;
-        return ended.unwrap_or_else(|error| Err(failed("ERR_STORAGE_CALL", error.to_string())));
+        let made = rt_runtime::spawn_blocking(move || transformed(asked)).await;
+        return answered(made.map_err(|error| failed("ERR_STORAGE_CALL", error.to_string()))?);
     }
-    std::future::ready(transformed(asked)).await
+    std::future::ready(answered(transformed(asked))).await
 }
 
 /// Runs an operation that never waits.
