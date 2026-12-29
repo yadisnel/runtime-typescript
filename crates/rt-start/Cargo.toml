@@ -26,6 +26,7 @@ rt-std-sql = { path = "../rt-std-sql" }
 rt-std-mail = { path = "../rt-std-mail" }
 rt-std-net = { path = "../rt-std-net" }
 rt-std-http = { path = "../rt-std-http" }
+rt-std-storage = { path = "../rt-std-storage" }
 
 [lints.rust]
 unsafe_code = "allow"

@@ -16,9 +16,9 @@ use rt_gc::roots::Roots;
 use rt_runtime::settings::Settings;
 use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
-use rt_std_http::sender::Proxies;
 use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
 use rt_std_http::routing::Routing;
+use rt_std_http::sender::Proxies;
 
 rt_runtime::use_engine_allocator!();
 
@@ -168,6 +168,12 @@ pub extern "C" fn rt_fs_module() -> i64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_sql_module() -> i64 {
     rt_std_sql::calls::MODULE.address()
+}
+
+/// The operations of `rt:storage` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_storage_module() -> i64 {
+    rt_std_storage::calls::MODULE.address()
 }
 
 /// The operations of the client of `rt:http` (010 `contracts/api-native-modules.md`).
