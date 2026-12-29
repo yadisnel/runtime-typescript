@@ -1,6 +1,8 @@
 // `Logger` (038): a level that is off costs the comparison of two numbers.
 
+import { current } from "../trace/span.ts";
 import { state } from "./config.ts";
+import { countDropped } from "./dropped.ts";
 import { type Entry, formatted } from "./format.ts";
 import {
   DEBUG,
@@ -139,6 +141,7 @@ export class Logger {
       message,
       module: this.#module,
       core: coreId(),
+      span: current()?.context,
       source: state.hasSource ? callSite() : undefined,
       names: [...all.keys()],
       values: [...all.values()],
@@ -152,3 +155,5 @@ export function logger(module: string): Logger {
 }
 
 export const log: Logger = logger(ROOT);
+
+countDropped();

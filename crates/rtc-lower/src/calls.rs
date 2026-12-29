@@ -14,6 +14,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::alloc::REGION_HEAP;
 use crate::assign::{Reference, written_name};
+use crate::awaits::OUTSIDE;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
@@ -150,9 +151,8 @@ impl FunctionCx<'_, '_> {
         let value = match (name, args.as_slice()) {
             ("integer", [value]) => self.without_fraction(value)?,
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, span)?,
-            ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, span)?,
+            (name, args) if OUTSIDE.contains(&name) => self.outside_work(name, args, span)?,
             ("ffiWait" | "ffiFinish", [job]) => self.about_job(name, job, span)?,
-            ("coreWait", []) => self.runtime_wait("rt_core_wait", &[])?,
             (name, [_]) if let Some(wait) = wait_named(name) => self.runtime_wait(wait, &args)?,
             ("textOf", [value]) => self.text_of_expr(value, span)?,
             ("localTextOf", args) => self.local_text(args, span)?,

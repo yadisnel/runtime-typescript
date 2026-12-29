@@ -252,6 +252,7 @@ fn core_function(name: &str) -> Native {
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         _ if REPORTING.contains(&name) => REPORTS,
+        "taskContext" | "taskContextSet" => Native { pure: false, ..native(Arguments::Read, Returned::Scalar) },
         "coreId" | "coreCount" | "coreKind" => native(Arguments::Read, Returned::Scalar),
         "coreTake" => Native { pure: false, ..native(Arguments::FirstHolds, Returned::Made) },
         "callText" | "logOpen" | "programSetting" => {
@@ -376,7 +377,8 @@ fn json_function(name: &str) -> Native {
 fn web_function(name: &str) -> Native {
     let result = match name {
         "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "mailModule"
-        | "netModule" | "requestModule" | "sqlModule" | "storageModule" => Returned::Scalar,
+        | "natsModule" | "netModule" | "redisModule" | "requestModule" | "sqlModule" | "storageModule"
+        | "telemetryModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
         | "encodingName" | "encodingDecode" => Returned::String,
         "formPairs" | "formParts" | "urlPattern" | "urlPatternInput" | "requestHeaders" | "processArguments"

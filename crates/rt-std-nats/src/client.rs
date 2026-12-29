@@ -305,6 +305,11 @@ impl<W> Client<W> {
         self.requests.remove(&request)
     }
 
+    /// Those that wait for the reply to a request, which will not come.
+    pub fn take_requests(&mut self) -> Vec<W> {
+        std::mem::take(&mut self.requests).into_values().collect()
+    }
+
     /// Asks the server to say when it has read all that came before.
     ///
     /// # Errors

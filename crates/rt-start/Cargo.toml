@@ -25,7 +25,10 @@ rt-std-cli = { path = "../rt-std-cli" }
 rt-std-fs = { path = "../rt-std-fs" }
 rt-std-sql = { path = "../rt-std-sql" }
 rt-std-mail = { path = "../rt-std-mail" }
+rt-std-nats = { path = "../rt-std-nats" }
 rt-std-net = { path = "../rt-std-net" }
+rt-std-telemetry = { path = "../rt-std-telemetry" }
+rt-std-redis = { path = "../rt-std-redis" }
 rt-std-http = { path = "../rt-std-http" }
 rt-std-storage = { path = "../rt-std-storage" }
 rt-std-lang = { path = "../rt-std-lang" }

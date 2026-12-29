@@ -1,0 +1,4 @@
+NatsError ERR_NATS_CONFIG: "http://localhost" is not a server of NATS
+NatsError ERR_NATS_CONFIG: there is no server to connect to
+NatsError ERR_NATS_CONFIG: `token`, `user`, `nkey` and `creds` do not go together
+NatsError ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:1

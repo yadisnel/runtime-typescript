@@ -216,6 +216,18 @@ pub extern "C" fn rt_mail_module() -> i64 {
     rt_std_mail::calls::MODULE.address()
 }
 
+/// The operations of `rt:nats` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_nats_module() -> i64 {
+    rt_std_nats::calls::MODULE.address()
+}
+
+/// The operations of `rt:trace` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_telemetry_module() -> i64 {
+    rt_std_telemetry::calls::MODULE.address()
+}
+
 /// The operations of `rt:net` (010 `contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_net_module() -> i64 {
@@ -226,6 +238,12 @@ pub extern "C" fn rt_net_module() -> i64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_request_module() -> i64 {
     rt_std_http::request::MODULE.address()
+}
+
+/// The operations of `rt:redis` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_redis_module() -> i64 {
+    rt_std_redis::calls::MODULE.address()
 }
 
 /// The function that `_start` of the C library calls.

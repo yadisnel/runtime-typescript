@@ -4,6 +4,7 @@ map a 3 5 xyz 2
 class true 5 false
 cycle true second false
 mixed 0.5 text ñ 3 1208925819614629174706176 true null undefined undefined
+fields 2.5 true 7 false
 rest 1970-01-02T00:00:00.000Z 2 3 251
 error NotFound no k k
 no core RangeError ERR_OUT_OF_RANGE

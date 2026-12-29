@@ -17,6 +17,7 @@ const TABLES: [&str; 10] = [
     "blocking.",
     "jobs.",
     "log.",
+    "telemetry.",
     "security.headers",
     "security.csp",
     "security.hsts",

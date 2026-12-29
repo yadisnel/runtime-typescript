@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::future::poll_fn;
 use std::net::IpAddr;
+use std::path::Path;
 use std::pin::pin;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
@@ -36,6 +37,15 @@ pub struct Link {
 /// When the kernel has none.
 pub fn random<const N: usize>() -> Result<[u8; N], NetError> {
     crate::tls::random()
+}
+
+/// Whether this thread is a core, whose tasks wait for one another. Elsewhere every operation waits for the system.
+#[must_use]
+pub fn has_core() -> bool {
+    #[cfg(target_os = "linux")]
+    return engine_is_ready();
+    #[cfg(not(target_os = "linux"))]
+    false
 }
 
 /// Goes on with `operation` when nobody waits for it: in a task of the core, or at once where there is no core.
@@ -132,6 +142,17 @@ impl Link {
     pub async fn connect(host: &str, port: u16, limit: Limit, check: Option<Check>) -> Result<Self, NetError> {
         let stream = Target::new(host, port, limit.left(), check).connect().await?;
         Ok(Self { stream, protocol: None })
+    }
+
+    /// Connects to a socket of this machine.
+    ///
+    /// # Errors
+    ///
+    /// The [`NetError`] of the connection or of the limit.
+    pub async fn connect_unix(path: &Path, limit: Limit) -> Result<Self, NetError> {
+        let place = path.to_string_lossy();
+        let connected = async { Stream::connect_unix(path).await.map_err(NetError::of("connect", &place)) };
+        Ok(Self { stream: limit.on("connect", connected).await?, protocol: None })
     }
 
     /// Speaks TLS over the connection with the server `name`, and closes it when that fails.
