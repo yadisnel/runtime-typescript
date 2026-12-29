@@ -72,7 +72,7 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
   if (error instanceof InputError) {
     const typed = ctx.refused(error.headers);
     typed.set("content-type", PROBLEM_TYPE);
-    requestAnswer(id, error.status, "", texts(typed), error.document());
+    requestAnswer(id, Number(error.status), "", texts(typed), error.document());
     return;
   }
   const status = Number(error.status);
