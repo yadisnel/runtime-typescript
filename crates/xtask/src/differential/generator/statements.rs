@@ -20,7 +20,6 @@ impl Writer {
     fn statement(&mut self) {
         let has_room = self.indent < MAX_BLOCKS;
         match self.random.below(16) {
-            0..=4 => self.declaration(),
             5 | 6 => self.assignment(),
             7 | 8 => self.printing(),
             9 if has_room => self.choice(),
@@ -65,7 +64,7 @@ impl Writer {
     fn printing(&mut self) {
         let kind = self.kind();
         let value = self.expression(kind, 1);
-        let text = self.text_of(&value, kind);
+        let text = Self::text_of(&value, kind);
         self.line(&format!("print({text});"));
     }
 

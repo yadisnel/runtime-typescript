@@ -25,7 +25,7 @@ async function follow<Result, Value>(
 }
 
 export function select<T extends { [K in keyof T]: Promise<unknown> }>(branches: T): Promise<
-  SelectResult<T>,
+  SelectResult<T>
 > {
   const { promise, resolve, reject } = Promise.withResolvers<SelectResult<T>>();
   const first: First<SelectResult<T>> = { resolve, reject };

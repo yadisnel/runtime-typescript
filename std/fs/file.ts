@@ -59,7 +59,7 @@ export async function bytesFrom(call: Call, signal?: AbortSignal): Promise<Bytes
 }
 
 export async function readFile(path: string | URL, options: { signal?: AbortSignal } = {}): Promise<
-  Bytes,
+  Bytes
 > {
   return await bytesFrom(pathCall(READ, pathOf(path)), options.signal);
 }
