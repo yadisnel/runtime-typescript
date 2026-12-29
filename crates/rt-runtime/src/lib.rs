@@ -25,6 +25,8 @@ mod hooks;
 #[cfg(target_os = "linux")]
 mod inherit;
 #[cfg(target_os = "linux")]
+mod jobs;
+#[cfg(target_os = "linux")]
 mod listen;
 #[cfg(target_os = "linux")]
 mod memory;

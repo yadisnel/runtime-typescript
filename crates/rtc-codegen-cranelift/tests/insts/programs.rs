@@ -42,6 +42,16 @@ fn message(thrown: &str) -> String {
     }
 }
 
+/// The module `<name>.ts` of each line `// @data: <name> <path>`: its constant `text` is the file at that path of the
+/// repository, which programs do not read by themselves.
+fn data(text: &str) -> impl Iterator<Item = (String, String)> {
+    text.lines().filter_map(|line| line.strip_prefix("// @data: ")).map(|asked| {
+        let (name, path) = asked.split_once(' ').expect("a name and a path");
+        let text = std::fs::read_to_string(root().join(path)).expect("a file of data");
+        (format!("{name}.ts"), format!("export const text = {text:?};\n"))
+    })
+}
+
 /// The files of a program: one per `// @filename: <name>` line, or the whole text as `main.ts`.
 fn files(text: &str) -> Vec<(String, String)> {
     let named = |part: &str| part.split_once('\n').map(|(name, text)| (name.trim().to_owned(), text.to_owned()));
@@ -151,7 +161,7 @@ fn check_modules(modules: Vec<GraphModule>, inputs: &[File<'_>]) -> Checked {
 
 /// The files of a program and the modules they are, when it imports the standard library.
 fn parts(text: &str) -> (Vec<(String, String)>, Option<Vec<GraphModule>>) {
-    let own = files(text);
+    let own: Vec<_> = files(text).into_iter().chain(data(text)).collect();
     if !text.contains("from \"rt:") {
         return (own, None);
     }

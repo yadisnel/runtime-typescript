@@ -19,6 +19,7 @@ pub use crate::bigint_entry::{
     rt_bigint_from_string, rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
 use crate::bytes_entry::bytes_entry_points;
+use crate::crypto_entry::crypto_entry_points;
 use crate::date_entry::time_entry_points;
 use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
@@ -610,6 +611,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
+        .chain(crypto_entry_points())
         .chain(shared_bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())

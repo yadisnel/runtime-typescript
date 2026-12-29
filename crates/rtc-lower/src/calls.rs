@@ -130,7 +130,7 @@ impl FunctionCx<'_, '_> {
                 self.as_number(whole)
             }
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
-            ("timerWait", [id, delay]) => self.timer_wait(id, delay)?,
+            ("timerWait" | "cryptoStart", args) => self.outside_work(args, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,

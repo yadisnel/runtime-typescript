@@ -40,6 +40,16 @@ pub fn ed25519_generate(random: &mut Pool) -> Result<KeyPair, Error> {
     Ok(KeyPair { public: Ed25519KeyPair::from_seed(&secret).public_key(), secret: secret.to_vec().into() })
 }
 
+/// The public key of the secret one `secret`.
+///
+/// # Errors
+///
+/// [`Error::Key`] for a key of another length.
+pub fn ed25519_public(secret: &[u8]) -> Result<[u8; 32], Error> {
+    let seed = secret.try_into().map_err(|_| ED25519_LENGTH)?;
+    Ok(Ed25519KeyPair::from_seed(seed).public_key())
+}
+
 /// Signs `message` with Ed25519.
 ///
 /// # Errors

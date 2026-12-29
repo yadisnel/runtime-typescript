@@ -189,7 +189,7 @@ pub fn run(image: Image, program: Program) -> i32 {
             let code = if let Some(serve) = program.serve {
                 serve().await
             } else {
-                timers_end().await;
+                work_ends().await;
                 0
             };
             if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
@@ -204,14 +204,15 @@ pub fn run(image: Image, program: Program) -> i32 {
     }
 }
 
-/// Waits until the core has no timer that may still run a callback.
+/// Waits until the core has no timer that may still run a callback, and no slow work that something waits for.
 #[cfg(target_os = "linux")]
-async fn timers_end() {
-    rt_abi::timers::Idle.await;
-    // A callback that yielded goes on, and it may set another timer.
-    while crate::Owner::CORE.is_parked() {
+async fn work_ends() {
+    use rt_abi::{jobs, timers};
+    // What goes on after a timer or after some work may set another one, and so may a callback that yielded.
+    while !timers::is_idle() || !jobs::is_idle() || crate::Owner::CORE.is_parked() {
+        timers::Idle.await;
+        jobs::Idle.await;
         crate::Owner::CORE.free().await;
-        rt_abi::timers::Idle.await;
     }
 }
 

@@ -1,0 +1,14 @@
+rt-bcrypt
+
+This crate holds code of two projects:
+
+- https://github.com/Keats/rust-bcrypt at commit
+  d8c4bb38823d8c79198323f69e7283255a1dbcbc, by Vincent Prouillet, under the MIT
+  license (see LICENSE): the bcrypt function and its test vectors.
+- https://github.com/RustCrypto/block-ciphers at commit
+  f57bf6f1b94f67350def429296b7e0d47d386507, the blowfish crate, by the RustCrypto
+  developers, under the MIT license or the Apache License 2.0 (see LICENSE-MIT
+  and LICENSE-APACHE): the Blowfish cipher and its tables.
+
+The rt project changed these files: every change is listed in the inventory of
+docs/origin.md, under crates/rt-bcrypt.

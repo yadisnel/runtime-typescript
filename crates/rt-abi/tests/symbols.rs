@@ -18,6 +18,7 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi.md",
         "api-rt-abi-bytes.md",
         "api-rt-abi-hashes.md",
+        "api-rt-abi-crypto.md",
         "api-rt-abi-decimal.md",
         "api-rt-abi-numbers.md",
         "api-rt-abi-strings.md",
@@ -318,6 +319,10 @@ fn linked_shared_bytes() -> [EntryPoint; 8] {
     )
 }
 
+fn linked_crypto() -> [EntryPoint; 5] {
+    linked!(rt_crypto_hasher_digest, rt_crypto_hasher_new, rt_crypto_hasher_update, rt_crypto_run, rt_crypto_start)
+}
+
 fn linked_requests() -> [EntryPoint; 6] {
     linked!(
         rt_request_answer,
@@ -367,6 +372,7 @@ fn compiled_code_links_with_each_name() {
         &linked_math(),
         &linked_bytes(),
         &linked_shared_bytes(),
+        &linked_crypto(),
     ]
     .concat();
     let groups = [

@@ -108,6 +108,7 @@ fn main() {
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
         rtc_codegen_harness::use_timers();
+        rtc_codegen_harness::use_jobs();
         rt_abi::intl_entry::set_data(LOCALES);
         let named = std::env::args().nth(2).unwrap_or_default();
         let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");

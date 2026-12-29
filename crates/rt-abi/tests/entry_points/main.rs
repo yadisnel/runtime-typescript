@@ -4,6 +4,7 @@
 mod bytes;
 #[path = "../common/mod.rs"]
 mod common;
+mod crypto;
 mod decimals;
 #[cfg(not(miri))]
 mod exceptions;

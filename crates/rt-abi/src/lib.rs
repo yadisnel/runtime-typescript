@@ -10,6 +10,7 @@ pub mod bigint_entry;
 pub mod byte_search;
 pub mod bytes;
 pub mod bytes_entry;
+pub mod crypto_entry;
 pub mod date_entry;
 pub mod decimal;
 pub mod decimal_entry;
@@ -21,6 +22,7 @@ pub mod fail;
 pub mod hash_entry;
 pub mod image;
 pub mod intl_entry;
+pub mod jobs;
 pub mod json_entry;
 pub mod json_write;
 pub mod layouts;
@@ -76,6 +78,7 @@ pub fn start_core() {
     microtasks::start();
     rt_gc::Heap::add_root_source(rejection::roots);
     rt_gc::Heap::add_root_source(timers::roots);
+    rt_gc::Heap::add_root_source(jobs::roots);
     unwind::start();
 }
 
@@ -84,4 +87,5 @@ pub fn stop_core() {
     microtasks::stop();
     rejection::stop();
     timers::stop();
+    jobs::stop();
 }

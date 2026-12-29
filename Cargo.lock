@@ -12,6 +12,7 @@ dependencies = [
  "rt-jsnum",
  "rt-libm",
  "rt-runtime",
+ "rt-std-crypto",
  "rt-std-encoding",
  "rt-std-json",
  "rt-std-lang",
@@ -25,6 +26,10 @@ dependencies = [
 
 [[package]]
 name = "rt-argon2"
+version = "0.1.0"
+
+[[package]]
+name = "rt-bcrypt"
 version = "0.1.0"
 
 [[package]]
@@ -296,6 +301,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-scrypt"
+version = "0.1.0"
+dependencies = [
+ "rt-crypto",
+]
+
+[[package]]
 name = "rt-sqlite"
 version = "0.1.0"
 
@@ -323,10 +335,12 @@ name = "rt-std-crypto"
 version = "0.1.0"
 dependencies = [
  "rt-argon2",
+ "rt-bcrypt",
  "rt-blake3",
  "rt-crypto",
  "rt-json-core",
  "rt-random",
+ "rt-scrypt",
  "rt-std-encoding",
  "rt-x509",
 ]

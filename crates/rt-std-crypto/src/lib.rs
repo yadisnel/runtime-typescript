@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod aead;
+pub mod call;
 mod error;
 pub mod hash;
 pub mod hmac;
