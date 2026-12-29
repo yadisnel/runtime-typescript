@@ -140,7 +140,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let fields: Vec<Type> = (0..size).map(|at| self.cx.field_of(&ty, at)).collect();
         let element = self.cx.union(&fields);
         let length = self.int(Type::I64, i64::try_from(size).unwrap_or_default());
-        let made = self.new_array(&element, length, Region::Heap);
+        let made = self.new_array(&element, length, REGION_HEAP);
         for (at, field) in fields.into_iter().enumerate() {
             let value = self.load_field(tuple, index(at), field);
             let value = self.convert(value, &element, span)?;
