@@ -1,5 +1,6 @@
 import { badPermits } from "./errors.ts";
 import { Line } from "./line.ts";
+import { turn } from "./turn.ts";
 
 /** An `acquire` that waits. */
 interface Asked {
@@ -57,12 +58,12 @@ export class Semaphore {
     return this.free;
   }
 
-  async acquire(n: i32 = 1): Promise<Permit> {
+  async acquire(n: i32 = 1, signal?: AbortSignal): Promise<Permit> {
     this.check(n);
+    signal?.throwIfAborted();
     if (!this.take(n)) {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      this.line.add({ permits: n, give: () => resolve() });
-      await promise;
+      // The one that leaves may have been the first, with others behind that ask for less.
+      await turn(this.line, (give): Asked => ({ permits: n, give }), signal, () => this.serve());
     }
     return made(n, this.giveBack);
   }
