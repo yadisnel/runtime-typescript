@@ -31,7 +31,7 @@ fn each_route_has_its_requests_times_and_bytes() {
     let has = |line: &str| assert!(text.lines().any(|own| own == line), "no line is {line}: {text}");
     has(&format!(r#"rt_http_requests_total{{{USERS},status="2xx"}} {}"#, 2 * asked));
     has(&format!(r#"rt_http_requests_total{{route="",method="GET",status="4xx"}} {asked}"#));
-    has(&format!(r#"rt_http_request_duration_seconds_count{{{USERS}}} {}"#, 2 * asked));
+    has(&format!(r"rt_http_request_duration_seconds_count{{{USERS}}} {}", 2 * asked));
     has(&format!(r#"rt_http_request_duration_seconds_bucket{{{USERS},le="+Inf"}} {}"#, 2 * asked));
     has(&format!(r#"rt_http_response_bytes_total{{route="/users/:id"}} {}"#, 5 * asked));
     has(&format!(r#"rt_http_connections_open{{protocol="http/1.1"}} {asked}"#));

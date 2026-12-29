@@ -373,18 +373,7 @@ impl FunctionCx<'_, '_> {
         let closure = Type::Closure(Box::new(whole.clone()));
         // The function in the field is read before the arguments run.
         let held = if holders.others {
-            let maybe = self.cx.union(&[closure.clone(), Type::Undefined]);
-            let absent = |f: &mut Self, _| {
-                let undefined = f.undefined();
-                f.convert(undefined, &maybe, span)
-            };
-            Some(self.by_class(object, holders, (&maybe, span), absent, |f| {
-                let property = f.property_type(receivers, name, span)?.unwrap_or_else(|| closure.clone());
-                let value = f.read_field(object, receivers, name, (&property, span))?;
-                let value = ready(f, value)?;
-                let value = f.present(value, span)?;
-                f.convert(value, &maybe, span)
-            })?)
+            Some(self.held_function((object, receivers, name), holders, (&closure, span), ready)?)
         } else {
             None
         };
@@ -414,6 +403,28 @@ impl FunctionCx<'_, '_> {
                 Ok(f.call_op(Op::CallIndirect { closure: held, args }, signature.ret.clone()))
             },
         )
+    }
+
+    /// The function, of the type `closure`, in the field `name` of `object`; `undefined` when its class has the method.
+    fn held_function(
+        &mut self,
+        (object, receivers, name): (Value, &[TypeId], &str),
+        holders: &Holders,
+        (closure, span): (&Type, Span),
+        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let maybe = self.cx.union(&[closure.clone(), Type::Undefined]);
+        let absent = |f: &mut Self, _| {
+            let undefined = f.undefined();
+            f.convert(undefined, &maybe, span)
+        };
+        self.by_class(object, holders, (&maybe, span), absent, |f| {
+            let property = f.property_type(receivers, name, span)?.unwrap_or_else(|| closure.clone());
+            let value = f.read_field(object, receivers, name, (&property, span))?;
+            let value = ready(f, value)?;
+            let value = f.present(value, span)?;
+            f.convert(value, &maybe, span)
+        })
     }
 
     /// The type of the member `name` of the types `receivers` in the call of `callee` at `span`: its own when it is one,

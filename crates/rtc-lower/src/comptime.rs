@@ -206,7 +206,7 @@ impl FunctionCx<'_, '_> {
     /// Makes the function that gives the text `source`.
     fn schema_evaluation(&mut self, node: Node, source: &Expr, span: Span) -> Lower<String> {
         let name = self.cx.unique_name(format!("{}{EVALUATE}", self.cx.out.name));
-        let signature = Signature { params: Vec::new(), ret: Type::Str, rest: false };
+        let signature = Signature::new(Vec::new(), Type::Str);
         emit(self.cx, name.clone(), span, &signature, None, |function, _| {
             if let Some(symbol) = function.cx.named(source).filter(|symbol| function.is_local(*symbol)) {
                 function.define_result(symbol, span)?;

@@ -498,7 +498,7 @@ impl Conn {
                 self.out.extend(h2.take_output());
                 self.take_h2(events)
             }
-            Wire::Http1(_) | Wire::Undecided(_) => Vec::new(),
+            Wire::Http1(_) | Wire::Undecided(_) | Wire::Switched(_) => Vec::new(),
         }
     }
 
@@ -575,7 +575,7 @@ impl Conn {
     #[must_use]
     pub fn takes_more(&self, id: u32) -> Option<bool> {
         match &self.wire {
-            Wire::Undecided(_) => None,
+            Wire::Undecided(_) | Wire::Switched(_) => None,
             Wire::Http1(h1) => {
                 let slot = h1.slots.get(&id)?;
                 let has_body = matches!(slot.progress, Progress::Chunks | Progress::UntilClose);

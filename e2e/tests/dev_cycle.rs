@@ -122,7 +122,7 @@ fn load(address: SocketAddr, keeps: bool, ends: &AtomicBool) -> usize {
         let answer = client.get("/");
         assert_eq!(answer.status, 200, "{answer:?}");
         answered += 1;
-        kept = Some(client).filter(|_| keeps && answer.header("connection") != Some("close"));
+        kept = (keeps && answer.header("connection") != Some("close")).then_some(client);
         thread::sleep(REQUEST_PERIOD * 2);
     }
     answered

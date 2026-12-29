@@ -203,6 +203,11 @@ fn replied(reply: Reply, exchange: &Exchange) -> Answered {
     Answered { response, reason, apart }
 }
 
+/// An answer that the program does not give.
+fn without_program(response: Response) -> Answered {
+    Answered { response, reason: String::new(), apart: None }
+}
+
 /// The answer to the request of `client`, and the nonce of its scripts.
 async fn made(
     mut request: Request,
@@ -210,7 +215,6 @@ async fn made(
     shared: &Rc<Shared>,
     asking: Asking,
 ) -> (Answered, Option<String>) {
-    let without_program = |response| Answered { response, reason: String::new(), apart: None };
     let Shared { options, host, .. } = &**shared;
     if request.method != SCRAPE
         && let Some(found) = options.routing.apply(&mut request)
@@ -240,27 +244,32 @@ async fn made(
         program.await;
     });
     let ended = ended.await;
-    let nonce = exchange.nonce();
-    let of_browser = |answer| options.dev.as_ref().map_or_else(|| answer, |dev| dev.with_client(answer));
+    if let Err(Failure { stack, .. }) = &ended
+        && !stack.is_empty()
+    {
+        eprintln!("error: {} failed: {stack}", under_way.name());
+    }
+    (ended_with(ended, &exchange, options, accept.as_deref()), exchange.nonce())
+}
+
+/// The answer to a request that ended so, whose client takes the types `accept`.
+fn ended_with(ended: Result<Reply, Failure>, exchange: &Exchange, options: &Options, accept: Option<&str>) -> Answered {
+    let of_browser = |answer| match &options.dev {
+        Some(dev) => dev.with_client(answer),
+        None => answer,
+    };
     match ended {
         Ok(reply) => {
             let mut answered = replied(reply, &exchange);
             if answered.apart.is_none() {
                 answered.response = of_browser(answered.response);
             }
-            (answered, nonce)
+            answered
         }
-        Err(failure) => {
-            if !failure.stack.is_empty() {
-                eprintln!("error: {} failed: {}", under_way.name(), failure.stack);
-            }
-            let answer = if options.shows_errors {
-                of_browser(error_page::answer(failure, &accept.unwrap_or_default()))
-            } else {
-                problem(failure)
-            };
-            (without_program(answer), nonce)
+        Err(failure) if options.shows_errors => {
+            without_program(of_browser(error_page::answer(failure, accept.unwrap_or_default())))
         }
+        Err(failure) => without_program(problem(failure)),
     }
 }
 

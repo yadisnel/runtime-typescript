@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 
 use rt_abi::request_entry::{Exchange, Left};
 use rt_http_proto::http1::Request;
-use rt_http_proto::server::{Conn, Incoming, Part, Protocol, Response};
+use rt_http_proto::http2::Protocol;
+use rt_http_proto::server::{Conn, Incoming, Part, Response};
 use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
 
 use crate::assets::FileBody;

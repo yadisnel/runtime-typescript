@@ -37,18 +37,18 @@ fn no_request_fails_while_a_process_takes_the_place_of_another() {
         thread::sleep(PERIOD);
     }
     let ends = AtomicBool::new(false);
+    let ask = |keeps: bool| {
+        let mut kept: Option<Client> = None;
+        while !ends.load(Ordering::Relaxed) {
+            let begin = Instant::now();
+            let mut client = kept.take().unwrap_or_else(|| Client::connect(address));
+            let answer = client.get("/");
+            assert_eq!(answer.status, 200, "{answer:?}");
+            kept = (keeps && answer.header("connection") != Some("close")).then_some(client);
+            thread::sleep(PERIOD.saturating_sub(begin.elapsed()));
+        }
+    };
     thread::scope(|scope| {
-        let ask = |keeps: bool| {
-            let mut kept: Option<Client> = None;
-            while !ends.load(Ordering::Relaxed) {
-                let begin = Instant::now();
-                let mut client = kept.take().unwrap_or_else(|| Client::connect(address));
-                let answer = client.get("/");
-                assert_eq!(answer.status, 200, "{answer:?}");
-                kept = Some(client).filter(|_| keeps && answer.header("connection") != Some("close"));
-                thread::sleep(PERIOD.saturating_sub(begin.elapsed()));
-            }
-        };
         let clients: Vec<_> = (0..CLIENTS)
             .map(|at| {
                 scope.spawn({

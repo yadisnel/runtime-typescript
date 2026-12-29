@@ -218,7 +218,7 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
         Ok(None) => {}
         Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
     }
-    let code = if let Some(serve) = program.serve {
+    let status = if let Some(serve) = program.serve {
         serve().await
     } else {
         app::start_hooks().await;
@@ -229,7 +229,7 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
     if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
         write_stats(core);
     }
-    if code == 0 && !went_well { HOOK_EXIT_CODE } else { code }
+    if status == 0 && !went_well { HOOK_EXIT_CODE } else { status }
 }
 
 /// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation
