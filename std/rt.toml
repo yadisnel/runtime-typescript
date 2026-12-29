@@ -5,6 +5,7 @@ version = "0.1.0"
 [package.exports]
 "./auth" = "auth/mod.ts"
 "./bytes" = "bytes/mod.ts"
+"./cache" = "cache/mod.ts"
 "./cli" = "cli/mod.ts"
 "./collections" = "collections/mod.ts"
 "./comptime" = "comptime/mod.ts"
