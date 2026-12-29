@@ -532,11 +532,19 @@ fn report(gate: &str, result: Result<Vec<String>, String>) -> Result<(), Error> 
     }
 }
 
-/// Root of the repository: two levels above this crate.
+/// Root of the repository: the nearest folder with `rust-toolchain.toml`, from the current one up.
+///
+/// It is looked up when `xtask` runs, because the build cache shares this library between worktrees.
 #[must_use]
 pub fn repository_root() -> PathBuf {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    path.canonicalize().unwrap_or(path)
+    let current = std::env::current_dir().unwrap_or_default();
+    root_above(&current).unwrap_or(&current).to_path_buf()
+}
+
+/// The nearest folder with `rust-toolchain.toml`, from `folder` up.
+#[must_use]
+pub fn root_above(folder: &Path) -> Option<&Path> {
+    folder.ancestors().find(|folder| folder.join("rust-toolchain.toml").is_file())
 }
 
 /// Runs `check-deps` on `root`, printing one line per finding.
