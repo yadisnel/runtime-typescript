@@ -28,8 +28,8 @@ pub struct Facts {
     /// The names of the accessors of object literals, which hold them as functions.
     held_accessors: BTreeSet<String>,
     instantiated: BTreeSet<usize>,
-    /// The `fetch` that only the server calls.
-    pub served: Option<Served>,
+    /// The `fetch` functions that only the server calls.
+    pub served: Vec<Served>,
     /// The native functions declared not to keep their arguments.
     pub nocapture: BTreeSet<String>,
 }

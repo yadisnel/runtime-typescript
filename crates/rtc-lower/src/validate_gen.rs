@@ -62,7 +62,12 @@ impl FunctionCx<'_, '_> {
     /// The call at `span` of `name`, one of the natives of `std/validate/native.ts` and of `std/web/native.ts`.
     pub fn about_validation(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         let Some(ty) = self.cx.given(span).first().copied() else { return self.fail(span, "a validator of no type") };
-        let values = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
+        let mut values = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
+        if let ("isValid" | "issuesOf" | "madeOf", Some(value)) = (name, values.first_mut()) {
+            // A value written in the call, such as `undefined`, has a type of its own.
+            let unknown = self.cx.unknown();
+            *value = self.convert(*value, &unknown, span)?;
+        }
         let depth = self.int(Type::I64, 0);
         match (name, values.as_slice()) {
             ("schemaText", []) => {
@@ -241,7 +246,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Adds `issue` with the function that does it, unless there are too many.
-    fn note(&mut self, (issues, path): (Value, Value), issue: Issue<'_>, message: Value) -> Lower<()> {
+    pub(crate) fn note(&mut self, (issues, path): (Value, Value), issue: Issue<'_>, message: Value) -> Lower<()> {
         let name = format!("{}#@issue", self.cx.out.name);
         let (code, expected) = (self.string(issue.code), self.string(issue.expected));
         let args = vec![issues, path, code, expected, issue.value, message];

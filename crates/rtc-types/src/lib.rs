@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use rtc_syntax::parse::{FileKind, parse_file};
 
 pub use application::{APPLICATION, HANDLE, Origin, Router};
+pub use functions::{ANSWERS, FUNCTIONS};
 pub use lang::text_of;
 use library::ERRORS;
 use links::Links;
@@ -76,6 +77,7 @@ mod flow;
 mod function_members;
 mod function_objects;
 mod function_properties;
+mod functions;
 mod generic_values;
 mod generics;
 mod given_parameters;
@@ -154,6 +156,7 @@ mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
+mod signature;
 mod spread_tuples;
 mod spreads;
 mod sql_check;
@@ -333,8 +336,8 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
     check_with_links(files, modules, links, (None, None))
 }
 
-/// Hoists and checks the modules; each comes after those it imports.
-fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>]) {
+/// Hoists and checks the modules, except those of `late`; each comes after those it imports.
+fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>], late: &[usize]) {
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
     // its signatures name what they import.
     checker.check_alias_cycles(modules);
@@ -345,8 +348,18 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
         groups.retain(|group| *group != [errors]);
         groups.insert(0, vec![errors]);
     }
-    for group in &groups {
-        checker.hoist_group(group, modules, &mut hoisted);
+    groups.retain(|group| !group.iter().any(|index| late.contains(index)));
+    check_groups(checker, modules, &groups, &mut hoisted);
+}
+
+fn check_groups(
+    checker: &mut binder::Checker,
+    modules: &[Option<rtc_swc::ast::Module>],
+    groups: &[Vec<usize>],
+    hoisted: &mut [bool],
+) {
+    for group in groups {
+        checker.hoist_group(group, modules, hoisted);
     }
     let order: Vec<usize> = groups.concat();
     // Every import is bound before the first module is checked, and each module comes after those it imports.
@@ -361,6 +374,27 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
     }
 }
 
+/// Writes the module of the server functions, whose place is `late.functions`, and checks it and the application, which
+/// calls it: the types of what the other modules export say what is in it.
+fn check_functions<'t>(
+    checker: &mut binder::Checker,
+    files: &mut [File<'t>],
+    modules: &mut [Option<rtc_swc::ast::Module>],
+    late: [usize; 2],
+    text: &'t std::cell::OnceCell<String>,
+) -> ir::ServerFunctions {
+    let [functions, _] = late;
+    let all = functions::find(checker, files);
+    let text = text.get_or_init(|| functions::text(&all));
+    files[functions].text = text;
+    checker.modules[functions].text.clone_from(text);
+    modules[functions] = parse(&files[functions]);
+    // Every other module is hoisted by now.
+    let mut hoisted: Vec<bool> = (0..modules.len()).map(|index| !late.contains(&index)).collect();
+    check_groups(checker, modules, &late.map(|index| vec![index]), &mut hoisted);
+    ir::ServerFunctions { text: text.clone(), all }
+}
+
 /// The module of `file`, with nothing known of it yet.
 fn module_info(file: &File<'_>) -> modules::ModuleInfo {
     modules::ModuleInfo { name: file.name.replace('\\', "/"), text: file.text.to_owned(), ..Default::default() }
@@ -373,7 +407,7 @@ fn join_toolchain<'r>(
     files: &mut Vec<File<'r>>,
     modules: &mut Vec<Option<rtc_swc::ast::Module>>,
     router: Option<&'r Router>,
-) -> Option<application::Application<'r>> {
+) -> (Option<application::Application<'r>>, Option<usize>) {
     let joining = lang::modules_for(files, router.is_some());
     let places = files.iter().chain(&joining).enumerate().map(|(at, file)| (file.name, at)).collect();
     for file in joining {
@@ -381,10 +415,20 @@ fn join_toolchain<'r>(
         modules.push(parse(&file));
         files.push(file);
     }
-    let application = application::find(files, modules, files.len(), router);
+    // Only the module graph knows where each import of the application leads.
+    let has_functions = functions::may_have(files) && !checker.links.reports_missing();
+    let functions = has_functions.then_some(files.len());
+    let place = files.len() + usize::from(has_functions);
+    let application = application::find(files, modules, place, router);
+    let functions = functions.filter(|_| application.is_some());
+    if functions.is_some() {
+        checker.links.push(FUNCTIONS, functions::imports(files));
+        modules.push(None);
+        files.push(File { name: FUNCTIONS, text: "" });
+    }
     if let Some(application) = application {
         let file = File { name: APPLICATION, text: application.text() };
-        checker.links.push(APPLICATION, application.imports(files));
+        checker.links.push(APPLICATION, application.imports(files, functions));
         modules.push(parse(&file));
         files.push(file);
     }
@@ -394,7 +438,7 @@ fn join_toolchain<'r>(
         files.push(File { name: library::ERRORS_NAME, text: ERRORS });
         modules.extend(files.last().map(parse));
     }
-    application
+    (application, functions)
 }
 
 /// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
@@ -407,16 +451,19 @@ fn check_with_links<'r>(
 ) -> Checked {
     let mut checker = binder::Checker::new(0);
     checker.links = links;
+    let text_of_functions = std::cell::OnceCell::new();
     let mut files = files.to_vec();
     let written = files.len();
-    let application = join_toolchain(&mut checker, &mut files, &mut modules, router);
+    let (application, functions) = join_toolchain(&mut checker, &mut files, &mut modules, router);
     checker.modules = files.iter().map(module_info).collect();
     if let Some((text, rows)) = environment {
         checker.declare_environment(text);
         checker.declare_query_rows(rows);
     }
     checker.record_value_types();
-    check_modules(&mut checker, &modules);
+    let late = application.zip(functions).map(|(application, functions)| [functions, application.file]);
+    check_modules(&mut checker, &modules, late.as_ref().map_or(&[], |late| late));
+    let functions = late.map(|late| check_functions(&mut checker, &mut files, &mut modules, late, &text_of_functions));
     checker.report_deferred_reads();
     let errors = checker.declared.errors;
     if errors.is_some_and(|errors| checker.modules.iter().all(|module| !module.imports.contains(&errors))) {
@@ -428,10 +475,14 @@ fn check_with_links<'r>(
         served.report(&mut diagnostics);
     } else if let Some(application) = application {
         modules[application.file] = None;
+        if let Some([functions, _]) = late {
+            modules[functions] = None;
+        }
     }
     let mut program = typed_ir(&mut checker, modules);
     program.application = served.and_then(|application| application.main());
     program.router = router.map(|router| router.text.clone());
+    program.functions = functions.filter(|_| served.is_some());
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
     // as the official compiler does; the order of the errors at one place stays that of the checks.

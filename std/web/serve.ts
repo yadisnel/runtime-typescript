@@ -27,6 +27,8 @@ const PROBLEM_TYPE = "application/problem+json";
 /** The default export of `src/main.ts`, with the types that a program writes. */
 export interface Application {
   fetch(request: Request, ctx: Ctx): Promise<Response> | Response;
+  /** Calls `inner` inside the middleware around all the routes. */
+  around?: (ctx: Ctx, inner: () => Promise<Response>) => Promise<Response>;
 }
 
 function received(id: number): Request {

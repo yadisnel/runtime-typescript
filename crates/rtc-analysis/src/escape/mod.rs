@@ -210,7 +210,7 @@ impl Down<'_, '_> {
                 self.join(*id, &Context { outside: true, ..Context::default() });
             }
             for leaked in &self.built[*id].leaked {
-                if facts.served.is_none_or(|served| served.function != *leaked) {
+                if facts.served.iter().all(|served| served.function != *leaked) {
                     self.any_caller(*leaked);
                 }
             }

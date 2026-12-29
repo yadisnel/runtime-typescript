@@ -20,7 +20,7 @@ use rtc_comptime::find::find;
 use rtc_ir::printer::print;
 use rtc_lower::{ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, preempt, stack_check};
 use rtc_types::File;
-use rtc_types::ir::Program;
+use rtc_types::ir::{Program, ServerFunction};
 
 use crate::timings::{ModuleTime, Stage, Timings};
 use crate::workers::Threads;
@@ -73,8 +73,22 @@ pub struct Lowered {
     pub evaluated: Vec<Evaluated>,
     /// The time zones that it can name, or nothing when it can name any ([`crate::zones`]).
     pub zones: Option<BTreeSet<String>>,
+    /// The section with its server functions ([`functions`]).
+    pub functions: String,
     /// How long it took.
     pub timings: Timings,
+}
+
+/// `.rt_fn` (044): a line for each server function with its name in the URL, its kind, its file and its export, with tabs
+/// between them. Empty without any.
+#[must_use]
+pub fn functions(program: &Program) -> String {
+    let all = program.functions.iter().flat_map(|functions| &functions.all);
+    let line = |ServerFunction { file, export, name, kind, .. }: &ServerFunction| {
+        let module = program.module(*file).map_or("", |module| &module.name);
+        format!("{name}\t{}\t{module}\t{export}\n", kind.name())
+    };
+    all.map(line).collect()
 }
 
 /// Why a program has no objects.
@@ -144,7 +158,13 @@ impl Driver<'_> {
         if !lowered.unsupported.is_empty() {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }
-        Ok(Lowered { program: lowered.program, evaluated: lowered.evaluated, zones: None, timings })
+        Ok(Lowered {
+            program: lowered.program,
+            evaluated: lowered.evaluated,
+            zones: None,
+            functions: functions(program),
+            timings,
+        })
     }
 
     /// Compiles a program, or takes its objects from the cache.

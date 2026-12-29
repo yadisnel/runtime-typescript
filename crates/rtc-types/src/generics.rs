@@ -1126,6 +1126,13 @@ impl Checker {
             let yielded = self.element_of(last);
             return self.infer(*element, yielded, params, map);
         }
+        // And `AsyncIterable<T>` from what a `for await` gets of it.
+        if let Some(element) = self.library_argument(target, &["AsyncIterable"], 0)
+            && self.iterates_async_alone(source)
+            && let Some(yielded) = self.iterated(source)
+        {
+            return self.infer(element, yielded, params, map);
+        }
         let expanded = self.types.expand(target);
         if expanded != target {
             self.infer(expanded, source, params, map);

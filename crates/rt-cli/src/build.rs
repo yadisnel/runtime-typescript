@@ -203,6 +203,7 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
     let zones = rtc_driver::zones::section(&lowered.program, lowered.zones.as_ref()).map_err(Failure::Other)?;
     let parts = bill::parts(project)?;
     let shared = settings.user_cache.as_ref().map_or_else(Vec::new, |folder| shared(folder, &parts));
+    let functions = std::mem::take(&mut lowered.functions);
     let version = record::version();
     let driver = Driver { store: Some(&store), shared: &shared, ..driver(settings, &version) };
     let (built, served) = thread::scope(|scope| {
@@ -228,13 +229,21 @@ pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings:
     };
     let Settings { debug, out, native, .. } = settings;
     let (out, served_as) = (out.display(), served.described());
-    let described = format!("{manifest:?} {parts:?} {debug:?} {out} {locales:?} {zones:?} {native:?} {served_as}");
+    let described =
+        format!("{manifest:?} {parts:?} {debug:?} {out} {locales:?} {zones:?} {functions:?} {native:?} {served_as}");
     let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
     if let Some(files) = record.unchanged() {
         return done(files);
     }
-    let made =
-        Made { built: &built, parts: &parts, served: &served, manifest: &manifest, locales: &locales, zones: &zones };
+    let made = Made {
+        built: &built,
+        parts: &parts,
+        served: &served,
+        manifest: &manifest,
+        functions: &functions,
+        locales: &locales,
+        zones: &zones,
+    };
     let files = link(settings, &made, (&store, &dist))?;
     record.keep(&files);
     done(files)
@@ -246,6 +255,7 @@ struct Made<'a> {
     parts: &'a Parts,
     served: &'a Files,
     manifest: &'a Manifest,
+    functions: &'a str,
     locales: &'a [u8],
     zones: &'a [u8],
 }
@@ -266,6 +276,7 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
         assets: &assets,
         sbom: &bill,
         licenses: &licenses,
+        functions: made.functions.as_bytes(),
         locales: made.locales,
         zones: made.zones,
         ..Sections::default()
