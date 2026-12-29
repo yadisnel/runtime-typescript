@@ -79,8 +79,8 @@ export declare const path: {
   extname(p: string): string;
   relative(from: string, to: string): string;
   isAbsolute(p: string): boolean;
-  parse(p: string): { root: string; dir: string; base: string; name: string; ext: string };
-  format(p: { dir?: string; base?: string; name?: string; ext?: string }): string;
+  parse(p: string): { root: string; dir: string; base: string; ext: string; name: string };
+  format(p: { root?: string; dir?: string; base?: string; name?: string; ext?: string }): string;
   readonly sep: "/";
   fromFileUrl(u: string | URL): string;
   toFileUrl(p: string): URL;
