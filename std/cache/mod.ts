@@ -6,4 +6,5 @@ export { type DraftMode, draftMode } from "./draft.ts";
 export { type CacheLife } from "./life.ts";
 export { LruCache, type LruOptions, type LruStats } from "./lru.ts";
 export * as cache from "./per_core.ts";
+export { RemoteCache, type RemoteOptions } from "./remote.ts";
 export { cacheTag, revalidateTag, updateTag } from "./tags.ts";

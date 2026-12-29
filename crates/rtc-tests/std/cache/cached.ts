@@ -35,7 +35,7 @@ async function keys(): Promise<void> {
   });
   const total = cached((all: HashMap<string, number>) => {
     count += 1;
-    return all.size;
+    return `${all.size}`;
   });
   const lower = cached(
     (text: string) => {

@@ -1,5 +1,5 @@
 // `subscribe` and `psubscribe` (037 FR-001).
-import { bytesOver } from "../bytes/bytes.ts";
+import { Bytes, bytesOver } from "../bytes/bytes.ts";
 import type { Call } from "../lang/calls.ts";
 import { answered, answeredNow, NEXT, redisCall, SUBSCRIBE, UNSUBSCRIBE } from "./calls.ts";
 import { RedisError } from "./errors.ts";
@@ -7,12 +7,12 @@ import { RedisError } from "./errors.ts";
 interface Heard {
   channel: string;
   pattern: string;
-  message: string;
+  message: Bytes;
 }
 
-function messageOf(call: Call): string {
+function messageOf(call: Call): Bytes {
   const length = call.numberAt(1);
-  return length === 0 ? "" : bytesOver({ bytes: call.bytesAt(0), start: 0, length }).toText();
+  return length === 0 ? Bytes.empty() : bytesOver({ bytes: call.bytesAt(0), start: 0, length });
 }
 
 /** The messages of some names, until the program stops the loop or the connection is lost. */
@@ -47,12 +47,21 @@ export async function* heard(client: i64, channels: string[]): AsyncIterable<
   { channel: string; message: string }
 > {
   for await (const { channel, message } of messages(client, channels, false)) {
-    yield { channel, message };
+    yield { channel, message: message.toText() };
   }
 }
 
 export async function* heardByPattern(client: i64, patterns: string[]): AsyncIterable<
   { channel: string; pattern: string; message: string }
 > {
-  yield* messages(client, patterns, true);
+  for await (const { channel, pattern, message } of messages(client, patterns, true)) {
+    yield { channel, pattern, message: message.toText() };
+  }
+}
+
+/** The messages of a channel that are no text. */
+export async function* heardData(client: i64, channel: string): AsyncIterable<Bytes> {
+  for await (const { message } of messages(client, [channel], false)) {
+    yield message;
+  }
 }

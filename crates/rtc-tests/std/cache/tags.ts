@@ -21,7 +21,7 @@ async function failure(f: () => Promise<unknown>): Promise<string> {
 let version = 1;
 const item = cached(async (id: number) => {
   cacheTag("items", `item ${id}`);
-  await sleep(Duration.milliseconds(1));
+  await sleep(Duration.millis(1));
   return `${id} v${version}`;
 });
 const page = cached(async (id: number) => `page of ${await item(id)}`, { tags: ["pages"] });
@@ -32,7 +32,7 @@ async function changes(): Promise<void> {
   await revalidateTag("item 1");
   // The old one is given once, and only the one with the tag changes.
   seen.push(await item(1));
-  await sleep(Duration.milliseconds(5));
+  await sleep(Duration.millis(5));
   seen.push(await item(1), await item(2));
   version = 3;
   await inAction.run(true, () => updateTag("items"));
@@ -69,7 +69,7 @@ async function meanwhile(): Promise<void> {
     { tags: () => ["slow"] },
   );
   const asked = slow();
-  await sleep(Duration.milliseconds(500));
+  await sleep(Duration.millis(500));
   version = 6;
   await revalidateTag("slow");
   // What it read may be the old one, so it is made again before anyone gets it.
@@ -94,7 +94,7 @@ async function profiles(): Promise<void> {
   seen.push(await news());
   // Somebody gets the old one for the time of the profile at most.
   await revalidateTag("news", { expire: Duration.seconds(1) });
-  await sleep(Duration.milliseconds(1500));
+  await sleep(Duration.millis(1500));
   seen.push(await news());
   lines.push(`profile: ${seen.join(" ")}`);
 }

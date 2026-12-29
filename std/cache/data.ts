@@ -187,7 +187,7 @@ export function cached<A extends Sendable[], R extends Serializable>(
     // An editor gets what is there now, and nobody else gets what the editor sees.
     return isDrafting()
       ? await made(new Making(source.tags()), source.make)
-      : await results.read(key === undefined ? valueKey(args) : key(...args), source);
+      : await results.read(key === undefined ? valueKey([args]) : key(...args), source);
   };
 }
 

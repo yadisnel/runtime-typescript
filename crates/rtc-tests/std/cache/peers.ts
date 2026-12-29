@@ -1,24 +1,24 @@
 // The tags that change in another process (066 FR-004), with a channel that the test holds.
 // @std: cache/peers
 import { cached, revalidateTag } from "rt:cache";
-import { join } from "rt:cache/peers";
+import { type Change, join } from "rt:cache/peers";
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";
 
 const lines: string[] = [];
-const sent: string[] = [];
-const given: string[] = [];
+const sent: Change[] = [];
+const given: Change[] = [];
 let isLost = false;
 let isDown = false;
 let times = 0;
 
 /** The messages of the channel, until the test loses the connection. */
-async function* channel(): AsyncIterable<string> {
+async function* channel(): AsyncIterable<Change> {
   times += 1;
   while (!isLost) {
     const next = given.shift();
     if (next === undefined) {
-      await sleep(Duration.milliseconds(10));
+      await sleep(Duration.millis(10));
     } else {
       yield next;
     }
@@ -32,7 +32,7 @@ const item = cached(async () => version, { tags: ["item"] });
 /** What the reads give, the second one after the first has had the result made again. */
 async function reads(): Promise<string> {
   const first = await item();
-  await sleep(Duration.milliseconds(1));
+  await sleep(Duration.millis(1));
   return `${first} ${await item()}`;
 }
 
@@ -50,17 +50,19 @@ export async function run(): Promise<string> {
 
   version = 2;
   await revalidateTag("item");
-  const [own = ""] = sent;
+  const [own] = sent;
   lines.push(`own ${await reads()}, ${sent.length} said`);
 
   // A process gets what it says too, and that changes nothing.
   version = 3;
-  given.push(own);
-  await sleep(Duration.milliseconds(50));
+  if (own !== undefined) {
+    given.push(own);
+  }
+  await sleep(Duration.millis(50));
   lines.push(`back ${await reads()}`);
 
-  given.push(JSON.stringify({ from: "another", tag: "item", window: "0" }));
-  await sleep(Duration.milliseconds(50));
+  given.push({ from: "another", tag: "item", window: 0 });
+  await sleep(Duration.millis(50));
   lines.push(`another ${await reads()}`);
 
   // What changed while nobody listened is not known, so everything is asked for again.

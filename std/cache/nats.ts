@@ -1,15 +1,20 @@
 // The tags of `rt:cache` between the processes that share a server of NATS (066 FR-004): `[cache] backend = "nats"`.
 import { get as variable } from "../config/env.ts";
-import { nats, type NatsClient } from "../nats/mod.ts";
-import { CHANNEL, join } from "./peers.ts";
+import type { ChannelBackend } from "../core/backend.ts";
+import { channels, connect } from "../nats/connect.ts";
+import { type Change, join } from "./peers.ts";
 
 const DEFAULT_URL = "nats://127.0.0.1:4222";
 
-let joined: Promise<NatsClient> | undefined;
+let joined: Promise<ChannelBackend<Change>> | undefined;
 
-/** The client of this core. One that could not connect is tried again the next time. */
-async function client(): Promise<NatsClient> {
-  joined ??= nats.connect((variable("NATS_URL") ?? DEFAULT_URL).split(","));
+async function connected(): Promise<ChannelBackend<Change>> {
+  return channels<Change>(await connect((variable("NATS_URL") ?? DEFAULT_URL).split(",")));
+}
+
+/** The server of this core. One that did not answer is tried again the next time. */
+async function server(): Promise<ChannelBackend<Change>> {
+  joined ??= connected();
   try {
     return await joined;
   } catch (error) {
@@ -18,17 +23,9 @@ async function client(): Promise<NatsClient> {
   }
 }
 
-async function* messages(from: NatsClient): AsyncIterable<string> {
-  for await (const { data } of from.subscribe(CHANNEL)) {
-    yield data.toText();
-  }
-}
-
-join(
-  async (text) => {
-    const to = await client();
-    to.publish(CHANNEL, text);
-    await to.flush();
+join({
+  publish: async (channel, message) => await (await server()).publish(channel, message),
+  messages: async function* (channel): AsyncIterable<Change> {
+    yield* (await server()).messages(channel);
   },
-  async () => messages(await client()),
-);
+});

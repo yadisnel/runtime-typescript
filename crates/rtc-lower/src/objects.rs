@@ -609,13 +609,12 @@ impl FunctionCx<'_, '_> {
                     };
                     let value = f.fresh_as(value, &slot.ty, span)?.unwrap_or(value);
                     // A literal has no room for a property that only the one beside it has, and an object may be here
-                    // because it lacks an optional property that its shape has with another type.
+                    // because it lacks an optional property that its shape has with another type, or has `undefined`.
                     // A list or a promise is held as the object was made with it.
-                    let holds_told = |ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_));
+                    let holds_other = |ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_) | Type::Undefined);
                     let is_checked = is_open
-                        || slot.ty == Type::Undefined
                         || !matches!(slot.absence, Absence::Never | Absence::Unset)
-                        || f.cx.members(&slot.ty).iter().any(holds_told);
+                        || f.cx.members(&slot.ty).iter().any(holds_other);
                     let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
                     f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))
