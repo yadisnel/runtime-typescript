@@ -13,6 +13,7 @@ use rtc_types::ir::{Generators, SymbolId};
 use crate::awaits::place;
 use crate::body::{Var, to};
 use crate::context::{FunctionCx, Lower};
+use crate::coverage::Kind;
 use crate::exceptions::Exit;
 use crate::functions::{Code, Source, emit};
 
@@ -103,6 +104,7 @@ impl FunctionCx<'_, '_> {
     /// Lowers the code, which begins at the first call of `next`.
     fn body_of_generator(&mut self, source: &Source<'_>) -> Lower<()> {
         let Code::Statements(stmts) = source.code else { return self.fail(source.span, "a generator arrow") };
+        self.covered(Kind::Function, source.span);
         self.block(stmts)?;
         self.end_of_code(source.span)
     }

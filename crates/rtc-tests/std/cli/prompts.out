@@ -1,0 +1,20 @@
+Ana,ES,12,secret word,true,false,medium,large,medium
+ERR_NOT_INTERACTIVE: "More" needs an answer and the standard input is not a terminal
+--- stderr
+Name: Country (ES): Age: Too short.
+Age: Password: 
+Sure? (y/n): Answer y or n.
+Sure? (y/n): Again? (y/N): Size
+  1. small
+  2. medium
+  3. large
+Number: Answer a number from 1 to 3.
+Number: Size
+  1. small
+  2. medium
+  3. large
+Number: Size
+  1. small
+  2. medium
+  3. large
+Number (2): More: 

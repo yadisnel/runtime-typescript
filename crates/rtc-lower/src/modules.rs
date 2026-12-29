@@ -54,6 +54,7 @@ pub(crate) fn lower(
     let shared = Shared {
         program,
         options,
+        coverage: options.coverage.then(|| crate::coverage::Coverage::of(program)),
         comptime,
         analysis: &analysis,
         model,

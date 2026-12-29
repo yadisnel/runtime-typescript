@@ -1,13 +1,22 @@
 //! Each type in the binary format, with the examples of the documentation.
 
-use rt_std_sql::mysql::types::{decode, encode, kind};
-use rt_std_sql::mysql::wire::Column;
+use rt_std_sql::mysql::types::{decode, encode, kind, name_of};
+use rt_std_sql::mysql::wire::{Column, Values};
 use rt_std_sql::value::{Mismatch, Value};
 
 const DAY: i64 = 86_400_000_000;
 
 fn column(kind: u8) -> Column {
-    Column { name: "a".into(), table: String::new(), kind, is_unsigned: false, is_binary: false }
+    Column {
+        name: "a".into(),
+        table: String::new(),
+        kind,
+        length: 0,
+        is_nullable: true,
+        values: Values::Any,
+        is_unsigned: false,
+        is_binary: false,
+    }
 }
 
 fn text(text: &str) -> Value {
@@ -127,4 +136,19 @@ fn damaged_bytes_are_of_no_type() {
     ] {
         assert_eq!(decode(Some(bytes), &column(kind)), Err(Mismatch), "{kind} {bytes:?}");
     }
+}
+
+#[test]
+fn a_column_has_the_name_of_its_type() {
+    let named = |kind, change: fn(Column) -> Column| name_of(&change(column(kind)));
+    assert_eq!(named(kind::TINY, |one| Column { length: 1, ..one }), "tinyint(1)");
+    assert_eq!(named(kind::TINY, |one| Column { length: 4, ..one }), "tinyint");
+    assert_eq!(named(kind::LONGLONG, |one| Column { is_unsigned: true, ..one }), "bigint unsigned");
+    assert_eq!(named(kind::YEAR, |one| Column { is_unsigned: true, ..one }), "year");
+    assert_eq!(named(kind::VAR_STRING, |one| one), "varchar");
+    assert_eq!(named(kind::BLOB, |one| Column { is_binary: true, ..one }), "blob");
+    assert_eq!(named(kind::BLOB, |one| one), "text");
+    assert_eq!(named(kind::STRING, |one| Column { values: Values::Enum, ..one }), "enum");
+    assert_eq!(named(kind::STRING, |one| Column { values: Values::Set, ..one }), "set");
+    assert_eq!(named(kind::GEOMETRY, |one| Column { is_unsigned: true, ..one }), "");
 }

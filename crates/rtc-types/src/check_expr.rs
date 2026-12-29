@@ -218,15 +218,20 @@ impl Checker {
                 self.mark_growing(member, false);
                 let object = self.check_expr(&member.obj, None);
                 let defined = self.defined_part(object);
-                let read = self.member_of(member, defined);
+                let there = self.link_facts(&member.obj, chain.optional);
+                let read = self.on_link(&member.obj, there, |c| c.member_of(member, defined));
                 let narrowed = self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol));
                 (object, narrowed.unwrap_or(read))
             }
             OptChainBase::Call(call) => {
                 let callee = self.check_expr(&call.callee, None);
                 let defined = self.non_null(callee);
-                let result = self.call_type(call.span, &call.callee, defined, &call.args);
-                self.grow_by_call(&call.args, &call.callee);
+                let there = self.link_facts(&call.callee, chain.optional);
+                let result = self.on_link(&call.callee, there, |c| {
+                    let result = c.call_type(call.span, &call.callee, defined, &call.args);
+                    c.grow_by_call(&call.args, &call.callee);
+                    result
+                });
                 (callee, result)
             }
         };
@@ -1450,11 +1455,12 @@ impl Checker {
                 self.ir.expression(self.file, expr, ty);
                 return ty;
             }
-            (Expr::Object(object), Type::Union(members))
-                if !members.contains(&well_known::NON_PRIMITIVE)
-                    && self.against_union(expr, object, (target, &members), at, argument) =>
-            {
-                return target;
+            (Expr::Object(object), Type::Union(members)) if !members.contains(&well_known::NON_PRIMITIVE) => {
+                let reported = self.diagnostics.len();
+                if let Some(member) = self.against_union(expr, object, (target, &members), at, argument) {
+                    // One that does not fit is of no member.
+                    return if self.diagnostics.len() == reported { member } else { target };
+                }
             }
             // Any object fits `{}`, whatever its properties.
             (Expr::Object(object), Type::Object { properties, calls })
@@ -1511,7 +1517,7 @@ impl Checker {
     }
 
     /// Checks an object literal against the one member of a union it can be: the one its discriminant selects, or the
-    /// only object type among primitives (`Props | number`), its excess properties included; whether there is one.
+    /// only object type among primitives (`Props | number`), its excess properties included. Gives that member.
     fn against_union(
         &mut self,
         expr: &Expr,
@@ -1519,19 +1525,19 @@ impl Checker {
         (target, members): (TypeId, &[TypeId]),
         at: Span,
         argument: bool,
-    ) -> bool {
-        if self.against_discriminated(expr, object, target, at, argument) {
-            return true;
+    ) -> Option<TypeId> {
+        if let Some(member) = self.against_discriminated(expr, object, target, at, argument) {
+            return Some(member);
         }
         let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
         let mut objects = expanded
             .into_iter()
             .filter(|m| matches!(self.types.get(*m), Type::Object { .. }) && !self.is_array_like(*m));
-        let Some(only) = objects.next().filter(|_| objects.next().is_none()) else { return false };
+        let only = objects.next().filter(|_| objects.next().is_none())?;
         self.declared.union_context = Some(target);
         self.check_against(expr, only, at, argument);
         self.declared.union_context = None;
-        true
+        Some(only)
     }
 
     /// The error of a value that does not fit `target`: at each part that explains it, or at `at`.

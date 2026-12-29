@@ -1,0 +1,20 @@
+the drawing: png 8x4
+avif: avif 4x2
+webp: webp 4x2
+jpeg: jpeg 4x2
+png: png 4x2
+by its height: png 16x8
+as it is: png 8x4
+cover: png 4x4
+contain: png 4x4
+inside: png 4x2
+two at once: png 1x1
+two at once: jpeg 100x50
+a text: none
+nothing: none
+no image: ERR_IMAGE_INPUT the bytes are not an image that can be read
+cut: ERR_IMAGE_INPUT the bytes are not an image that can be read
+no width: ERR_IMAGE_OPTIONS a side is 1 at least, and the quality goes from 1 to 100
+below zero: ERR_IMAGE_OPTIONS a side is 1 at least, and the quality goes from 1 to 100
+quality: ERR_IMAGE_OPTIONS a side is 1 at least, and the quality goes from 1 to 100
+too large: ERR_IMAGE_TOO_LARGE the image has too many pixels

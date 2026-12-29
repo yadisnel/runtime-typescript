@@ -3,11 +3,11 @@
 
 use std::collections::HashMap;
 
+use rt_doc::declared::{Declared, line, whole};
 use rt_lsp::handlers::bytes_of;
+use rt_lsp::outline::What;
 use rtc_swc::ast::{Decl, Expr, Module, ModuleItem, Pat, Stmt, TsEntityName, TsInterfaceDecl, TsType, TsTypeElement};
 use rtc_syntax::parse::{FileKind, parse_file};
-
-use crate::declared::{Declared, line, whole};
 
 /// The declarations of the checker (007 FR-008).
 const TEXTS: [&str; 3] = [
@@ -27,10 +27,10 @@ pub(crate) fn symbols() -> Vec<Declared> {
 struct Found(Vec<Declared>);
 
 impl Found {
-    fn add(&mut self, name: String, signature: String) {
+    fn add(&mut self, name: String, what: What, signature: String) {
         match self.0.iter_mut().find(|known| known.name == name) {
             Some(known) => known.signature = format!("{}\n{signature}", known.signature),
-            None => self.0.push(Declared::plain(name, signature)),
+            None => self.0.push(Declared::plain(name, what, signature)),
         }
     }
 
@@ -42,12 +42,14 @@ impl Found {
             match member {
                 TsTypeElement::TsConstructSignatureDecl(_) => {
                     let rest = signature.strip_prefix("new").unwrap_or(&signature).trim_start();
-                    self.add(object.to_owned(), format!("new {object}{rest}"));
+                    self.add(object.to_owned(), What::Const, format!("new {object}{rest}"));
                 }
-                TsTypeElement::TsCallSignatureDecl(_) => self.add(object.to_owned(), format!("{object}{signature}")),
+                TsTypeElement::TsCallSignatureDecl(_) => {
+                    self.add(object.to_owned(), What::Const, format!("{object}{signature}"));
+                }
                 _ => {
                     if let Some(name) = key(member).filter(|name| *name != "prototype") {
-                        self.add(format!("{owner}.{name}"), signature);
+                        self.add(format!("{owner}.{name}"), What::Property, signature);
                     }
                 }
             }
@@ -112,7 +114,7 @@ fn of_file(text: &str, module: &Module) -> Vec<Declared> {
             let Pat::Ident(ident) = &declarator.name else { continue };
             let (name, Some(ty)) = (&*ident.id.sym, &ident.type_ann) else { continue };
             let Some((members, of)) = object(name, &ty.type_ann, &interfaces) else {
-                found.add(name.to_owned(), format!("const {}", line(text, bytes_of(declarator))));
+                found.add(name.to_owned(), What::Const, format!("const {}", line(text, bytes_of(declarator))));
                 continue;
             };
             found.members(text, name, name, members);
@@ -124,10 +126,10 @@ fn of_file(text: &str, module: &Module) -> Vec<Declared> {
     }
     for decl in &decls {
         match decl {
-            Decl::Fn(function) => found.add(function.ident.sym.to_string(), whole(text, decl)),
-            Decl::TsTypeAlias(alias) => found.add(alias.id.sym.to_string(), whole(text, decl)),
+            Decl::Fn(function) => found.add(function.ident.sym.to_string(), What::Function, whole(text, decl)),
+            Decl::TsTypeAlias(alias) => found.add(alias.id.sym.to_string(), What::Alias, whole(text, decl)),
             Decl::TsInterface(interface) if !shown.contains(&&*interface.id.sym) => {
-                found.add(interface.id.sym.to_string(), whole(text, decl));
+                found.add(interface.id.sym.to_string(), What::Interface, whole(text, decl));
             }
             _ => {}
         }

@@ -1,0 +1,37 @@
+A tool.
+
+Usage: tool [command] [options] [file]
+
+Commands:
+  add   Adds packages to the project and writes the lock file, without touching
+        those that are already there.
+  list  Lists the packages.
+
+Arguments:
+  [file]
+
+Options:
+  -h, --help     Show this help.
+      --version  Show the version.
+---
+Adds packages to the project and writes the lock file, without touching those
+that are already there.
+
+Usage: tool add [options] <packages...>
+
+Arguments:
+  <packages...>  The packages, with their versions if they matter. (required)
+
+Options:
+  -D, --dev                         For the tests alone.
+      --registry <text>             Where the packages are read from, when it is
+                                    not the registry of the project. (default:
+                                    https://registry.example/packages,
+                                    environment: TOOL_REGISTRY)
+      --a-name-that-is-longer-than-the-column <low|high>
+                                    A long name.
+  -h, --hidden <number>
+      --help                        Show this help.
+      --version                     Show the version.
+---
+ERR_CLI_USAGE tool has no command remove

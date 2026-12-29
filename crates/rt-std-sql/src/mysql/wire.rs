@@ -42,6 +42,18 @@ impl fmt::Display for ServerError {
 
 impl std::error::Error for ServerError {}
 
+/// What the type of a column says of its texts. The protocol has them as `char`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Values {
+    /// Any of them.
+    #[default]
+    Any,
+    /// One of a list.
+    Enum,
+    /// Some of a list.
+    Set,
+}
+
 /// A column of a result.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Column {
@@ -51,6 +63,12 @@ pub struct Column {
     pub table: String,
     /// The number of its type.
     pub kind: u8,
+    /// How many bytes its values have at most, or how many digits the type says.
+    pub length: u32,
+    /// Whether it can be `NULL`.
+    pub is_nullable: bool,
+    /// What the type says of its values.
+    pub values: Values,
     /// Whether it has no negative numbers.
     pub is_unsigned: bool,
     /// Whether its texts are bytes.
@@ -149,7 +167,10 @@ pub(crate) fn read_finish(body: &[u8]) -> Result<Finish, Malformed> {
 
 /// The number of the character set of bytes.
 const BINARY: u16 = 63;
+const NOT_NULL: u16 = 1;
 const UNSIGNED: u16 = 32;
+const ENUM: u16 = 256;
+const SET: u16 = 2048;
 
 pub(crate) fn read_column(body: &[u8]) -> Result<Column, Malformed> {
     let mut body = Reader(body);
@@ -163,9 +184,23 @@ pub(crate) fn read_column(body: &[u8]) -> Result<Column, Malformed> {
         return Err(Malformed);
     }
     let charset = body.u16()?;
-    body.u32()?;
+    let length = body.u32()?;
     let (kind, flags) = (body.u8()?, body.u16()?);
-    Ok(Column { name, table, kind, is_unsigned: flags & UNSIGNED != 0, is_binary: charset == BINARY })
+    let values = match flags & (ENUM | SET) {
+        0 => Values::Any,
+        SET => Values::Set,
+        _ => Values::Enum,
+    };
+    Ok(Column {
+        name,
+        table,
+        kind,
+        length,
+        is_nullable: flags & NOT_NULL == 0,
+        values,
+        is_unsigned: flags & UNSIGNED != 0,
+        is_binary: charset == BINARY,
+    })
 }
 
 /// Reads a row of a prepared statement: which values are `NULL`, and the others one after another.

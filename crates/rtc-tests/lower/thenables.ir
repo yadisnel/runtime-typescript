@@ -183,19 +183,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(22:35)
-    v1 = fneg v0 span(22:34)
-    v2 = fconst.f64 0.0 span(22:39)
-    v3 = fdiv v1, v2 span(22:34)
-    store_global 0, v3 span(22:8)
-    v4 = fconst.f64 0.0 span(23:20)
-    v5 = fconst.f64 0.0 span(23:24)
-    v6 = fdiv v4, v5 span(23:20)
-    store_global 1, v6 span(23:8)
-    v7 = fconst.f64 1.0 span(24:34)
-    v8 = fconst.f64 0.0 span(24:38)
-    v9 = fdiv v7, v8 span(24:34)
-    store_global 2, v9 span(24:8)
+    v0 = fconst.f64 1.0 span(23:35)
+    v1 = fneg v0 span(23:34)
+    v2 = fconst.f64 0.0 span(23:39)
+    v3 = fdiv v1, v2 span(23:34)
+    store_global 0, v3 span(23:8)
+    v4 = fconst.f64 0.0 span(24:20)
+    v5 = fconst.f64 0.0 span(24:24)
+    v6 = fdiv v4, v5 span(24:20)
+    store_global 1, v6 span(24:8)
+    v7 = fconst.f64 1.0 span(25:34)
+    v8 = fconst.f64 0.0 span(25:38)
+    v9 = fdiv v7, v8 span(25:34)
+    store_global 2, v9 span(25:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -326,7 +326,7 @@ shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code
 shape 1 "@object.3" { resolve: closure<(union<0>) -> void>, reject: closure<(union<0>) -> void> }
 shape 2 "@object.2" { value: str }
 shape 3 "@object.4" { then: closure<(closure<(str) -> void>) -> void> }
-shape 4 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 5 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 6 "rt:lang/promise.ts#settleAll.@arrow.@env" { made: promise<union<0>>, followers: array<ptr> }
 shape 7 "rt:lang/promise.ts#settleAll.@arrow@2.@env" { made: promise<union<0>>, followers: array<ptr> }
@@ -860,7 +860,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.2" { value: str }
 shape 1 "@object.4" { then: closure<(closure<(str) -> void>) -> void> }
-shape 2 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 2 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 global 0 @main.ts#literal: ptr
 declare @"rt:lang/promise.ts#forwarded"(promise<union<0>>, closure<(union<0>) -> void>, closure<(union<0>) -> void>) -> i1

@@ -120,7 +120,7 @@ impl Gen {
     }
 
     fn item(&mut self) -> Item {
-        match self.rng.below(10) {
+        match self.rng.below(11) {
             0 => Item::Absent,
             1 => Item::Null,
             2 => Item::Undefined,
@@ -130,6 +130,7 @@ impl Gen {
             6 => Item::Str(self.string()),
             7 => Item::BigInt("-12".to_owned()),
             8 => Item::Object(self.small()),
+            9 => Item::Decimal(u128::from(self.rng.next_u64()) << 64 | u128::from(self.rng.next_u64())),
             _ => Item::Member(self.small(), Box::new(self.item())),
         }
     }

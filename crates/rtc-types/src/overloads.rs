@@ -220,6 +220,7 @@ impl Checker {
             types[i] = self.check_expr(&arg.expr, context);
         }
         let first = instantiate(self, &types);
+        self.convert_literals(given.args, &mut types, &first);
         if let Some(misfit) = self.type_misfit(&first, &types) {
             self.diagnostics.truncate(reported);
             return Err(misfit);
@@ -237,6 +238,7 @@ impl Checker {
             types[i] = self.check_expr(&arg.expr, context);
         }
         let whole = instantiate(self, &types);
+        self.convert_literals(given.args, &mut types, &whole);
         let misfit = self.type_misfit(&whole, &types);
         match misfit.or_else(|| self.excess_misfit(given.args, &types, &whole)) {
             None => {
@@ -246,6 +248,22 @@ impl Checker {
             Some(misfit) => {
                 self.diagnostics.truncate(reported);
                 Err(misfit)
+            }
+        }
+    }
+
+    /// Gives the literals of `args` the types of their parameters where the values in them become what is asked for with the
+    /// conversions of rt: `{ length: count }`, with an `i32`, where a `number` is.
+    fn convert_literals(&mut self, args: &[ExprOrSpread], types: &mut [TypeId], signature: &Signature) {
+        if !self.types.has_native() {
+            return;
+        }
+        for (i, arg) in args.iter().enumerate().filter(|(_, arg)| arg.spread.is_none() && is_literal(&arg.expr)) {
+            let Some(wanted) = self.overload_parameter(signature, i) else { continue };
+            let is_settled =
+                types[i] == well_known::ERROR || self.relations.assignable(&mut self.types, types[i], wanted);
+            if !is_settled && self.settle_literal(&arg.expr, wanted) {
+                types[i] = wanted;
             }
         }
     }

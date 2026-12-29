@@ -231,3 +231,40 @@ fn the_shell_tests_of_scripts_run_after_the_test_executables() {
     assert_eq!(shell.lines[2..], ["bash scripts/tests/a_test.sh", "bash scripts/tests/b_test.sh"], "{:?}", shell.lines);
     std::fs::remove_dir_all(root).expect("cleanup");
 }
+
+#[test]
+fn a_toolchain_and_a_release_take_the_version_of_the_workspace() {
+    let root = temp("toolchain");
+    let own = env!("CARGO_PKG_VERSION");
+    let mut shell = Recorder::default();
+    let toolchain = "toolchain takes --version <v> and --host linux-x64 or linux-arm64";
+    let wrong: [(&[&str], &str); 7] = [
+        (&["toolchain"], toolchain),
+        (&["toolchain", "--version", own, "--host", "darwin-arm64"], toolchain),
+        (&["toolchain", "--host", own, "--host", own], toolchain),
+        (&["release"], "release takes --version <v>"),
+        (&["release", "--host", own], "release takes --version <v>"),
+        (&["release-key", "one"], "release-key takes a name, a first day and a last day"),
+        (&["release-key"], "release-key takes a name, a first day and a last day"),
+    ];
+    for (command, usage) in wrong {
+        let done = run(&root, &mut shell, command);
+        assert!(matches!(&done, Err(Error::Usage(why)) if why == usage), "{command:?}: {done:?}");
+    }
+    let other = format!("the workspace has the version {own}, not 99.0.0");
+    let commands: [&[&str]; 3] = [
+        &["toolchain", "--version", "99.0.0", "--host", "linux-x64"],
+        &["toolchain", "--host", "linux-arm64", "--version", "99.0.0"],
+        &["release", "--version", "99.0.0"],
+    ];
+    for command in commands {
+        let done = run(&root, &mut shell, command);
+        assert!(matches!(&done, Err(Error::Failed(why)) if *why == other), "{command:?}: {done:?}");
+    }
+    // Nothing starts before it is known where the key is.
+    for command in [&["release", "--version", own][..], &["release-key", "one", "2026-01-01", "2026-12-31"]] {
+        let done = run(&root, &mut shell, command);
+        assert!(matches!(&done, Err(Error::Failed(why)) if why.starts_with("`RT_RELEASE_KEY` has to say")), "{done:?}");
+    }
+    assert_eq!(shell.lines, [] as [String; 0]);
+}

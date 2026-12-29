@@ -1,0 +1,47 @@
+1:0-8 source.ts meta.function.ts storage.type.function.ts
+1:8-9 source.ts meta.function.ts
+1:9-12 source.ts meta.function.ts meta.definition.function.ts entity.name.function.ts
+1:12-13 source.ts meta.function.ts meta.parameters.ts punctuation.definition.parameters.begin.ts
+1:13-18 source.ts meta.function.ts meta.parameters.ts variable.parameter.ts
+1:18-19 source.ts meta.function.ts meta.parameters.ts punctuation.separator.parameter.ts
+1:19-20 source.ts meta.function.ts meta.parameters.ts
+1:20-29 source.ts meta.function.ts meta.parameters.ts variable.parameter.ts
+1:29-30 source.ts meta.function.ts meta.parameters.ts punctuation.separator.parameter.ts
+1:30-31 source.ts meta.function.ts meta.parameters.ts
+1:31-38 source.ts meta.function.ts meta.parameters.ts variable.parameter.ts
+1:38-39 source.ts meta.function.ts meta.parameters.ts punctuation.definition.parameters.end.ts
+1:39-40 source.ts meta.function.ts
+1:40-41 source.ts meta.function.ts meta.block.ts punctuation.definition.block.ts
+2:0-1 source.ts meta.function.ts meta.block.ts
+2:1-6 source.ts meta.function.ts meta.block.ts meta.var.expr.ts storage.type.ts
+2:6-7 source.ts meta.function.ts meta.block.ts meta.var.expr.ts
+2:7-16 source.ts meta.function.ts meta.block.ts meta.var.expr.ts meta.var-single-variable.expr.ts meta.definition.variable.ts variable.other.constant.ts
+2:16-17 source.ts meta.function.ts meta.block.ts meta.var.expr.ts meta.var-single-variable.expr.ts
+2:17-18 source.ts meta.function.ts meta.block.ts meta.var.expr.ts keyword.operator.assignment.ts
+2:18-19 source.ts meta.function.ts meta.block.ts meta.var.expr.ts
+2:19-24 source.ts meta.function.ts meta.block.ts meta.var.expr.ts variable.other.readwrite.ts
+2:24-25 source.ts meta.function.ts meta.block.ts meta.var.expr.ts
+2:25-26 source.ts meta.function.ts meta.block.ts meta.var.expr.ts keyword.operator.ternary.ts
+2:26-27 source.ts meta.function.ts meta.block.ts meta.var.expr.ts
+2:27-28 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.quoted.single.ts punctuation.definition.string.begin.ts
+2:28-40 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.quoted.single.ts
+2:40-41 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.quoted.single.ts punctuation.definition.string.end.ts
+2:41-42 source.ts meta.function.ts meta.block.ts meta.var.expr.ts
+2:42-43 source.ts meta.function.ts meta.block.ts meta.var.expr.ts keyword.operator.ternary.ts
+2:43-44 source.ts meta.function.ts meta.block.ts meta.var.expr.ts
+2:44-45 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts punctuation.definition.string.template.begin.ts
+2:45-47 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts meta.template.expression.ts punctuation.definition.template-expression.begin.ts
+2:47-56 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts meta.template.expression.ts meta.embedded.line.ts variable.other.readwrite.ts
+2:56-57 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts meta.template.expression.ts punctuation.definition.template-expression.end.ts
+2:57-60 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts
+2:60-62 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts meta.template.expression.ts punctuation.definition.template-expression.begin.ts
+2:62-69 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts meta.template.expression.ts meta.embedded.line.ts variable.other.readwrite.ts
+2:69-70 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts meta.template.expression.ts punctuation.definition.template-expression.end.ts
+2:70-71 source.ts meta.function.ts meta.block.ts meta.var.expr.ts string.template.ts punctuation.definition.string.template.end.ts
+2:71-72 source.ts meta.function.ts meta.block.ts punctuation.terminator.statement.ts
+3:0-1 source.ts meta.function.ts meta.block.ts
+3:1-7 source.ts meta.function.ts meta.block.ts keyword.control.flow.ts
+3:7-8 source.ts meta.function.ts meta.block.ts
+3:8-12 source.ts meta.function.ts meta.block.ts constant.language.boolean.true.ts
+3:12-13 source.ts meta.function.ts meta.block.ts punctuation.terminator.statement.ts
+4:0-1 source.ts meta.function.ts meta.block.ts punctuation.definition.block.ts

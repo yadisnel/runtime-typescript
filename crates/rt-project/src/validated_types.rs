@@ -8,7 +8,7 @@ use rtc_swc::ast::{CallExpr, Callee, Expr};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk::{Visit, walk_expr, walk_module};
 use rtc_types::Checked;
-use rtc_types::intern::{Type, TypeId};
+use rtc_types::intern::{Interner, Type, TypeId};
 use rtc_types::ir::Program;
 
 use crate::text_names::{Misfit, Names};
@@ -39,12 +39,12 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
     for Asked { file, span, ty, classes } in asked(program) {
         let mut report = |code: Code, message: String| out.push(Misfit { message, ..Misfit::at(code, file, span) });
         let inside = reached_with(program, &mut types, ty, classes).and_then(|inside| {
-            let other = inside.iter().find(|one| matches!(one.kind, Kind::Instance(ty) if !is_given(program, ty)));
+            let other = inside.iter().find(|one| matches!(one.kind, Kind::Instance(ty) if !is_packed(program, ty)));
             other.map_or(Ok(()), |other| Err(other.ty)).map(|()| inside)
         });
         match inside {
             // The code that calls the generic function gives the type.
-            Err(wrong) if matches!(types.get(wrong), Type::Param(_)) => {}
+            Err(wrong) if is_given(&types, wrong) => {}
             Err(wrong) => {
                 report(Code::ValidateType, format!("no value can be validated as a `{}`", types.display(wrong)));
             }
@@ -61,13 +61,18 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
 }
 
 /// Whether `MessagePack` gives objects of the type `ty`: data and instants.
-pub(crate) fn is_given(program: &Program, ty: TypeId) -> bool {
+pub(crate) fn is_packed(program: &Program, ty: TypeId) -> bool {
     let Some(class) = program.class_of_instance(ty) else {
         return program.library_interface(ty).is_some_and(|(name, _)| name == DATE);
     };
     let class = &program.classes[class];
     let module = program.module(class.file).map(|module| module.name.as_str());
     module == Some(BYTES.0) && class.name == BYTES.1
+}
+
+/// Whether the type arguments of a generic function decide what `ty` is: its parameter, or a type computed from it.
+fn is_given(types: &Interner, ty: TypeId) -> bool {
+    !matches!(types.get(ty), Type::Object { .. } | Type::Tuple { .. }) && types.mentions_param(ty)
 }
 
 fn asked(program: &Program) -> Vec<Asked> {

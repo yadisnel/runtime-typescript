@@ -35,6 +35,8 @@ pub(crate) type Lower<T> = Result<T, Unsupported>;
 pub(crate) struct Shared<'a> {
     pub program: &'a Program,
     pub options: Options,
+    /// The places that the build counts, when it counts them.
+    pub coverage: Option<crate::coverage::Coverage>,
     /// Its calls of `comptime`.
     pub comptime: &'a [crate::ComptimeCall],
     /// What 008 says of it.

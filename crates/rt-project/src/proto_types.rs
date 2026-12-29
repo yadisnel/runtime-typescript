@@ -16,7 +16,7 @@ use rtc_types::intern::{Interner, TypeId};
 use rtc_types::ir::Program;
 
 use crate::text_names::{Misfit, Names};
-use crate::validated_types::is_given;
+use crate::validated_types::is_packed;
 
 /// A call of `protobuf.schema`.
 struct Call {
@@ -151,7 +151,7 @@ impl Matcher<'_> {
                 self.message(*place, ty)?;
                 true
             }
-            (Proto::Bytes, Kind::Instance(ty)) => is_given(self.program, ty) && self.types.display(ty) == "Bytes",
+            (Proto::Bytes, Kind::Instance(ty)) => is_packed(self.program, ty) && self.types.display(ty) == "Bytes",
             (Proto::String, Kind::Text | Kind::TextLiteral(_))
             | (Proto::Bool, Kind::Boolean | Kind::BooleanLiteral(_))
             | (Proto::Double | Proto::Float, Kind::Number) => true,

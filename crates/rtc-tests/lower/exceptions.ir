@@ -129,7 +129,7 @@ shape 1 "@error.RangeError" extends 0 vtable 1 { name: str, message: str, cause:
 shape 2 "@object.3" extends 0 vtable 2 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, key: str }
 shape 3 "@error.TypeError" extends 0 vtable 3 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 shape 4 main.ts#captured.@arrow.@env { error: union<2> }
-shape 5 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 5 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = ptr | undefined
 union 1 = str | undefined
 union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined

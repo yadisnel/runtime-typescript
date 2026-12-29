@@ -1,0 +1,41 @@
+1:0-3 source.tsx meta.var.expr.tsx storage.type.tsx
+1:3-4 source.tsx meta.var.expr.tsx
+1:4-5 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+1:5-6 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+1:6-7 source.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+1:7-8 source.tsx meta.var.expr.tsx
+1:8-13 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+1:13-14 source.tsx meta.var.expr.tsx meta.type.parameters.tsx punctuation.definition.typeparameters.begin.tsx
+1:14-20 source.tsx meta.var.expr.tsx meta.type.parameters.tsx support.type.primitive.tsx
+1:20-21 source.tsx meta.var.expr.tsx meta.type.parameters.tsx punctuation.definition.typeparameters.end.tsx
+1:21-22 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+1:22-23 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+1:23-24 source.tsx punctuation.terminator.statement.tsx
+1:24-27 source.tsx
+1:27-29 source.tsx comment.line.double-slash.tsx punctuation.definition.comment.tsx
+1:29-47 source.tsx comment.line.double-slash.tsx
+3:0-9 source.tsx meta.interface.tsx storage.type.interface.tsx
+3:9-10 source.tsx meta.interface.tsx
+3:10-27 source.tsx meta.interface.tsx entity.name.type.interface.tsx
+3:27-28 source.tsx meta.interface.tsx
+3:28-29 source.tsx meta.interface.tsx punctuation.definition.block.tsx
+4:0-3 source.tsx meta.interface.tsx meta.field.declaration.tsx
+4:3-4 source.tsx meta.interface.tsx meta.field.declaration.tsx meta.definition.property.tsx variable.object.property.tsx
+4:4-5 source.tsx meta.interface.tsx meta.field.declaration.tsx meta.type.annotation.tsx keyword.operator.type.annotation.tsx
+4:5-6 source.tsx meta.interface.tsx meta.field.declaration.tsx meta.type.annotation.tsx
+4:6-11 source.tsx meta.interface.tsx meta.field.declaration.tsx meta.type.annotation.tsx entity.name.type.tsx
+4:11-12 source.tsx meta.interface.tsx meta.field.declaration.tsx meta.type.annotation.tsx meta.type.parameters.tsx punctuation.definition.typeparameters.begin.tsx
+4:12-18 source.tsx meta.interface.tsx meta.field.declaration.tsx meta.type.annotation.tsx meta.type.parameters.tsx support.type.primitive.tsx
+4:18-19 source.tsx meta.interface.tsx meta.field.declaration.tsx meta.type.annotation.tsx meta.type.parameters.tsx punctuation.definition.typeparameters.end.tsx
+4:19-20 source.tsx meta.interface.tsx punctuation.terminator.statement.tsx
+5:0-1 source.tsx meta.interface.tsx punctuation.definition.block.tsx
+6:0-3 source.tsx meta.var.expr.tsx storage.type.tsx
+6:3-4 source.tsx meta.var.expr.tsx
+6:4-5 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+6:5-6 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+6:6-7 source.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+6:7-8 source.tsx meta.var.expr.tsx
+6:8-9 source.tsx meta.var.expr.tsx string.quoted.double.tsx punctuation.definition.string.begin.tsx
+6:9-36 source.tsx meta.var.expr.tsx string.quoted.double.tsx
+6:36-37 source.tsx meta.var.expr.tsx string.quoted.double.tsx punctuation.definition.string.end.tsx
+6:37-38 source.tsx punctuation.terminator.statement.tsx

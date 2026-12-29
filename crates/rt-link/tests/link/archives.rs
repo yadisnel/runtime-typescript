@@ -1,6 +1,6 @@
 //! Members of archives: only the ones that define something that is missing are linked.
 
-use rt_link::Options;
+use rt_link::{Input, Options};
 use rt_object::elf;
 
 use crate::fixture::{Unit, X86, archive, start, try_link};
@@ -82,6 +82,54 @@ fn weak_uses() {
     let image = link(&[("a.o", &unit.finish()), ("one.a", &library)]).expect("a link");
     assert_eq!(image.try_symbol("one"), None);
     assert_eq!(image.long(image.entry()), 0);
+}
+
+/// Two archives that keep their symbols define the same one, and so does the program. Each one calls its own, sees what
+/// it does not define, and shows only its exports.
+#[test]
+fn archives_that_keep_their_symbols() {
+    let library = |export: &str, code: u8| {
+        archive(&[
+            ("a.o", &[export], member(export, code, &["same", "shared"])),
+            ("b.o", &["same"], member("same", code + 1, &[])),
+        ])
+    };
+    let (first, second) = (library("out_one", 1), library("out_two", 3));
+    let program = program(&["out_one", "out_two", "same"]);
+    let (own, shared) = (member("same", 9, &[]), member("shared", 8, &[]));
+    let input = |name, data, exports| Input {
+        name,
+        data,
+        exports,
+    };
+    let inputs = [
+        input("a.o", &program[..], None),
+        input("first.a", &first, Some("out_")),
+        input("second.a", &second, Some("out_")),
+        input("same.o", &own, None),
+        input("shared.o", &shared, None),
+    ];
+    let output = rt_link::link(&Options::default(), &inputs).expect("a link");
+    let image = Image::new(output.executable);
+    // The code of the function that a call reaches: its place is relative to the end of the four bytes.
+    let called = |from: u64, call: u64| {
+        let place = from + 4 * call;
+        let offset = image.memory(place, 4);
+        let offset = i32::from_le_bytes(offset.try_into().expect("four bytes"));
+        image.memory((place + 4).wrapping_add_signed(offset.into()), 1)[0]
+    };
+    let start = image.entry();
+    assert_eq!([0, 1, 2].map(|call| called(start, call)), [1, 3, 9]);
+    let (one, two) = (image.symbol("out_one"), image.symbol("out_two"));
+    assert_eq!([1, 2].map(|call| called(one, call)), [2, 8]);
+    assert_eq!([1, 2].map(|call| called(two, call)), [4, 8]);
+
+    let missing = rt_link::link(
+        &Options::default(),
+        &[inputs[0], inputs[1], inputs[2], inputs[4]],
+    );
+    let error = missing.expect_err("an error").to_string();
+    assert_eq!(error, "a.o: same is not defined");
 }
 
 #[test]

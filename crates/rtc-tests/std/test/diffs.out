@@ -1,0 +1,82 @@
+[ERR_EXPECTATION] expected the value to be:
+expected: 2
+received: 1
+---
+[ERR_EXPECTATION] expected the value not to be:
+"a"
+---
+[ERR_EXPECTATION] expected the value to be:
+[
+  1,
+]
+The value is another one with the same inside; `toEqual` compares it.
+---
+[ERR_EXPECTATION] expected the value to equal:
+- expected
++ received
+
+  ...
+    name: "Ana",
+    roles: [
+      "admin",
++     "editor",
+    ],
+    address: {
+-     city: "Vigo",
++     city: "Lugo",
+      "post-code": 27001,
+    },
+  }
+---
+[ERR_EXPECTATION] expected the value to equal:
+- expected
++ received
+
+  ...
+    8,
+    9,
+    10,
+-   12,
++   11,
+  ]
+---
+[ERR_EXPECTATION] expected the value to equal:
+- expected
++ received
+
+  Map {
+-   "a" => 2,
++   "a" => 1,
+  }
+---
+[ERR_EXPECTATION] expected the value to equal:
+- expected
++ received
+
+  {
+-   a: 0,
++   a: -0,
+    b: 5n,
+    c: null,
+  }
+---
+[ERR_EXPECTATION] expected the value to be:
+expected: null
+received: "a"
+---
+[ERR_EXPECTATION] expected 3, to be greater than 5
+---
+[ERR_EXPECTATION] expected "three", whose length is 5, to have the length 3
+---
+[ERR_EXPECTATION] expected [
+  1,
+  2,
+], to contain 3
+---
+[ERR_EXPECTATION] expected "word", to match /^x/
+---
+[ERR_EXPECTATION] expected an error, and nothing was thrown
+---
+[ERR_EXPECTATION] expected nothing to be thrown, and it threw: no luck
+---
+[ERR_EXPECTATION] expected an error with the code ERR_A, and its code is missing: no luck

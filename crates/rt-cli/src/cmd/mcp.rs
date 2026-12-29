@@ -3,9 +3,9 @@
 use std::io::{self, Write as _};
 use std::net::{SocketAddr, TcpListener};
 
-use rt_json_core::parse;
+use rt_json_core::{Value, parse};
 use rt_mcp::http::{self, PATH, is_local};
-use rt_mcp::project::{Built, Host};
+use rt_mcp::project::{Asked, Built, Host};
 use rt_mcp::server::{Server, serve};
 use rt_project::project::toolchain;
 
@@ -49,10 +49,24 @@ fn over_http(address: SocketAddr, server: &Server) -> Output {
 fn host(invocation: &Invocation) -> Host {
     let manifest = invocation.value("--manifest-path").map(str::to_owned);
     let folder = invocation.folder().to_owned();
-    let mut build = vec!["build".to_owned(), "--format".to_owned(), "json".to_owned()];
-    build.extend(["-C".to_owned(), folder.to_string_lossy().into_owned()]);
-    build.extend(manifest.iter().flat_map(|path| ["--manifest-path".to_owned(), path.clone()]));
-    Host { folder, manifest, toolchain: toolchain(), build: Box::new(move || built(&build)) }
+    let command = |words: &[&str]| -> Vec<String> {
+        let manifest = manifest.iter().flat_map(|path| ["--manifest-path", path]);
+        let place = ["-C", &folder.to_string_lossy()].map(str::to_owned);
+        words.iter().copied().chain(manifest).map(str::to_owned).chain(place).collect()
+    };
+    let (build, test) = (command(&["build", "--format", "json"]), command(&["test", "--json"]));
+    let (build, test) = (Box::new(move || built(&build)), Box::new(move |asked: &Asked| tested(&test, asked)));
+    Host { folder, manifest, toolchain: toolchain(), build, test }
+}
+
+/// The report of `rt test`, run in this process; without one, what the command says.
+fn tested(command: &[String], asked: &Asked) -> Result<Value, String> {
+    let filter = asked.filter.iter().flat_map(|filter| ["--filter".to_owned(), filter.clone()]);
+    // A path is never an option, whatever it starts with.
+    let paths = asked.paths.iter().map(|path| if path.starts_with('-') { format!("./{path}") } else { path.clone() });
+    let output = commands::run(&command.iter().cloned().chain(filter).chain(paths).collect::<Vec<_>>());
+    let report = parse(output.out.as_bytes()).ok().filter(|report| report.get("files").is_some());
+    report.ok_or_else(|| (output.out + &output.err).trim().to_owned())
 }
 
 /// What `rt build` gives, run in this process.

@@ -35,10 +35,11 @@ pub struct Package {
     pub name: String,
     /// Its exact version.
     pub version: String,
-    /// The address it came from.
+    /// Where it came from, as the lock file writes it: `registry+<address>`, `git+<address>#<commit>` or
+    /// `path+<folder>`.
     pub source: String,
-    /// Its SHA-256, in hexadecimal.
-    pub checksum: String,
+    /// Its SHA-256, in hexadecimal; none for a folder of the machine that builds.
+    pub checksum: Option<String>,
     /// The license it declares.
     pub license: Option<String>,
 }
@@ -52,8 +53,8 @@ pub struct Crate {
     pub version: String,
     /// Its SHA-256, in hexadecimal.
     pub checksum: String,
-    /// The license it declares.
-    pub license: String,
+    /// The license it declares, when the build knows it.
+    pub license: Option<String>,
 }
 
 /// What the bill lists.
@@ -148,11 +149,18 @@ fn licenses(expression: &str) -> Value {
 
 fn package(found: &Package) -> Value {
     let mut out = component("library", "package", &found.name, &found.version);
-    out.insert("hashes", hashes(&found.checksum));
+    if let Some(checksum) = &found.checksum {
+        out.insert("hashes", hashes(checksum));
+    }
     if let Some(license) = &found.license {
         out.insert("licenses", licenses(license));
     }
-    let source = object([("type", text("distribution")), ("url", text(&*found.source))]);
+    let (kind, address) = match found.source.split_once('+') {
+        Some(("git", address)) => ("vcs", address),
+        Some((_, address)) => ("distribution", address),
+        None => ("distribution", &*found.source),
+    };
+    let source = object([("type", text(kind)), ("url", text(address))]);
     out.insert("externalReferences", Value::Array(vec![source]));
     Value::Object(out)
 }
@@ -160,7 +168,9 @@ fn package(found: &Package) -> Value {
 fn rust_crate(found: &Crate) -> Value {
     let mut out = component("library", "crate", &found.name, &found.version);
     out.insert("hashes", hashes(&found.checksum));
-    out.insert("licenses", licenses(&found.license));
+    if let Some(license) = &found.license {
+        out.insert("licenses", licenses(license));
+    }
     out.insert("purl", text(format!("pkg:cargo/{}@{}", found.name, found.version)));
     Value::Object(out)
 }

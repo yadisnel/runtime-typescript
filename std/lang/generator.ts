@@ -1,7 +1,7 @@
 // The objects that the functions with a `*` give (009 FR-006). The compiler makes of the body of such a function one
 // that goes on from the `yield` where it stopped, and calls `generatorOf` with it, or `asyncGeneratorOf`. The body makes
 // what it gives with `yielded` and `ended`.
-import { Iterator } from "./iterator.ts";
+import { Iterator, iteratorOf } from "./iterator.ts";
 import { retyped } from "./native.ts";
 
 /** How the body goes on: `sent` is the value of its `yield`, it returns `given`, or it throws `error`. */
@@ -133,6 +133,20 @@ export function delegatedSync<T, TReturn, TNext>(
       throw reason;
     }
   };
+}
+
+/** The same over `items` that may have an iterator of either kind. */
+export function delegatedEither<T, TReturn, TNext>(
+  items: AsyncIterable<T> | Iterable<T | PromiseLike<T>>,
+): Delegate<T, TReturn, TNext> {
+  type Plain = Steps<T | PromiseLike<T>, TReturn | PromiseLike<TReturn>, TNext>;
+  const given: unknown = items;
+  if (typeof given !== "string" && Symbol.asyncIterator in items) {
+    const iterator = items[Symbol.asyncIterator]();
+    return delegatedAsync(retyped<typeof iterator, AsyncSteps<T, TReturn, TNext>>(iterator));
+  }
+  const iterator = iteratorOf(retyped<typeof items, Iterable<T | PromiseLike<T>>>(items));
+  return delegatedSync<T, TReturn, TNext>(retyped<typeof iterator, Plain>(iterator));
 }
 
 /** Closes `iterator` because of an error, which hides the one that closing it throws. */

@@ -228,6 +228,9 @@ impl Checker {
     /// `export * as name from "m"`: `name` is a value, the object of `m`'s exported values, beside a type of the
     /// same name the module may export.
     fn collect_namespace_export(&mut self, index: usize, name: String, module: usize, type_only: bool) {
+        if !self.modules[index].imports.contains(&module) {
+            self.modules[index].imports.push(module);
+        }
         let symbol = self.default_symbol();
         self.declared.namespace_exports.insert(symbol, module);
         if type_only {

@@ -99,13 +99,16 @@ impl Wanted {
         if table.get("registry").is_some() && !matches!(origin, Origin::Registry(_)) {
             return Err("has `registry` and another place, and a package comes from one".to_owned());
         }
-        let version = match origin {
-            Origin::Crate => {
-                text(table, "crate")?;
-                None
+        if origin == Origin::Crate {
+            if table.get("version").is_some() {
+                return Err("has `version`, and that of a crate goes in `crate`".to_owned());
             }
-            _ => text(table, "version")?,
-        };
+            let asked = text(table, "crate")?.unwrap_or_default();
+            // Cargo separates the comparisons with commas.
+            let Requirement { range, .. } = requirement(&asked.replace(',', " "))?;
+            return Ok(Self { origin, requirement: Requirement { text: asked, range } });
+        }
+        let version = text(table, "version")?;
         let requirement = match version {
             Some(version) => requirement(&version)?,
             None if matches!(origin, Origin::Registry(_)) => return Err("has no `version`".to_owned()),

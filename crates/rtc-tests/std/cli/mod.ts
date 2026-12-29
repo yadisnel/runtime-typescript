@@ -1,4 +1,4 @@
-// The exports of `rt:cli` as its contracts declare them, for the programs of the suites until `std/cli` exists.
+// The exports of `rt:cli` as its contract declares them, for the programs of the suites that have no `std`.
 
 import type { Result } from "rt:result";
 
@@ -10,6 +10,8 @@ export declare function args(): string[];
 
 export declare function exit(code?: i32): never;
 
+export declare class CliError extends Error { readonly code: "ERR_CLI_USAGE"; readonly problems: readonly string[]; }
+
 export declare class ProgressBar {
   update(done: i64, label?: string): void;
   finish(message?: string): void;
@@ -20,11 +22,11 @@ export declare class Spinner {
 }
 
 export declare const cli: {
-  command<A extends ArgSpec<A>, O extends OptionSpec<O>>(def: { name: string; description: string; version?: string; args?: A; options?: O; subcommands?: Command[]; run?: (input: { args: Parsed<A>; options: Parsed<O> }) => void | Promise<void> }): Command;
-  run(cmd: Command, argv?: string[]): Promise<never>;
-  parse<A, O>(cmd: Command, argv: string[]): Result<{ args: Parsed<A>; options: Parsed<O>; path: string[] }, CliError>;
-  help(cmd: Command, path?: string[]): string;
-  completions(cmd: Command, shell: "bash" | "zsh" | "fish"): string;
+  command<const A extends ArgSpec<A> = None, const O extends OptionSpec<O> = None>(definition: { name: string; description: string; version?: string; args?: A; options?: O; subcommands?: readonly AnyCommand[]; run?: (input: { args: Parsed<A>; options: Parsed<O> }) => void | Promise<void> }): Command<A, O>;
+  run(cmd: AnyCommand, argv?: readonly string[]): Promise<never>;
+  parse<A, O>(cmd: Command<A, O>, argv: readonly string[]): Result<{ args: Parsed<A>; options: Parsed<O> }, CliError>;
+  help(cmd: AnyCommand, path?: readonly string[]): string;
+  completions(cmd: AnyCommand, shell: "bash" | "zsh" | "fish"): string;
 };
 
 export declare const prompt: {
@@ -39,13 +41,15 @@ export declare const progress: {
   spinner(label: string): Spinner;
 };
 
-// What the contracts name and do not declare.
+// What the contract names and does not declare.
 
-export interface ArgField { type?: "string" | "number" | "boolean"; description?: string; required?: boolean; default?: string | number | boolean }
-export type ArgSpec<A> = { readonly [K in keyof A]: ArgField };
-export interface OptionField extends ArgField { short?: string; env?: string }
-export type OptionSpec<O> = { readonly [K in keyof O]: OptionField };
-export interface Command { readonly name: string; readonly description: string }
-type Value<F> = F extends { type: "number" } ? number : F extends { type: "boolean" } ? boolean : string;
+export type FieldType = "string" | "i32" | "i64" | "f64" | "boolean" | "string[]" | readonly string[];
+export interface Field { readonly type: FieldType; readonly default?: string | number | boolean | readonly string[]; readonly required?: boolean; readonly short?: string; readonly env?: string; readonly description?: string }
+export interface None { readonly none?: { readonly type: "boolean" } }
+export type ArgSpec<A> = { readonly [K in keyof A]: Field };
+export type OptionSpec<O> = { readonly [K in keyof O]: Field };
+type Named<T> = T extends "string" ? string : T extends "i32" ? i32 : T extends "i64" ? i64 : T extends "f64" ? f64 : T extends "boolean" ? boolean : T extends "string[]" ? string[] : T extends readonly (infer Text)[] ? Text : never;
+type Value<F> = F extends { type: infer T } ? T extends "boolean" | "string[]" ? Named<T> : F extends { default: unknown } | { required: true } ? Named<T> : Named<T> | undefined : never;
 export type Parsed<S> = { readonly [K in keyof S]: Value<S[K]> };
-export interface CliError extends Error { readonly code: string }
+export interface AnyCommand { readonly name: string; readonly description: string }
+export interface Command<A, O> extends AnyCommand { readonly read: (json: string) => { readonly args: Parsed<A>; readonly options: Parsed<O> } }

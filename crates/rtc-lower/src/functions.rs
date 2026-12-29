@@ -14,6 +14,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
+use crate::coverage::Kind;
 use crate::destructure::Mode;
 use crate::exceptions::Exit;
 use crate::overloads::{Entry, implementation_name};
@@ -159,6 +160,7 @@ impl FunctionCx<'_, '_> {
             self.begin_async(source.span)?;
         }
         self.parameters((&source.params, keeps_rest), params, types)?;
+        self.covered(Kind::Function, source.span);
         match source.code {
             Code::Statements(stmts) => {
                 self.block(stmts)?;

@@ -372,3 +372,24 @@ fn the_answers_come_in_pieces_of_any_length() {
         assert_eq!(ends(&found), ["started 1", "row 1", "done 1 1"]);
     }
 }
+
+#[test]
+fn a_query_that_is_described_does_not_run() {
+    let mut session = open();
+    let id = session.describe("select id from t where id = $1");
+    assert_eq!(tags(&session.take_output()), "PDS");
+    let got = events(&mut session, &described(&[kind::INT4], ONE));
+    let [Event::Described(one, statement)] = got.as_slice() else { panic!("{got:?}") };
+    assert_eq!((*one, statement.parameters.as_slice(), statement.columns.len()), (id, &[kind::INT4][..], 1));
+    assert_eq!(tags(&session.take_output()), "");
+    // The server has it ready, and the second time it says nothing.
+    let again = session.describe("select id from t where id = $1");
+    assert_eq!(tags(&session.take_output()), "");
+    let got = events(&mut session, &[]);
+    assert!(matches!(got.as_slice(), [Event::Described(one, _)] if *one == again), "{got:?}");
+    let refused = session.describe("selec");
+    session.take_output();
+    let got = events(&mut session, &[error("42601", &[]), ready(b'I')].concat());
+    assert!(matches!(got.as_slice(), [Event::Failed(one, _)] if *one == refused), "{got:?}");
+    assert_eq!(session.pending(), 0);
+}

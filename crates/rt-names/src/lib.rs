@@ -13,12 +13,17 @@ pub const STD_MODULE_PREFIX: &str = "rt:";
 pub const EXPERIMENTAL_MODULE_PREFIX: &str = "rtx:";
 /// Prefix of imports of Rust crates through FFI: `crate:image`.
 pub const CRATE_MODULE_PREFIX: &str = "crate:";
+/// Prefix of the symbols that join native code to a program (060): the functions of a crate, and those of the runtime
+/// that they call.
+pub const NATIVE_PREFIX: &str = "rt_ffi_";
 /// Manifest file of a project.
 pub const MANIFEST_FILE: &str = "rt.toml";
 /// Lock file of a project.
 pub const LOCK_FILE: &str = "rt.lock";
 /// Address of the default package registry (D-014).
 pub const DEFAULT_REGISTRY: &str = "https://registry.rt.invalid";
+/// Address of the releases of rt (D-030).
+pub const RELEASES: &str = "https://github.com/yadisnel/runtime-typescript/releases";
 /// URL prefix reserved for the runtime's own endpoints.
 pub const RESERVED_URL_PREFIX: &str = "/_rt/";
 /// URL prefix of hashed assets.
