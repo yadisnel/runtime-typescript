@@ -5,10 +5,8 @@ use std::fs::File;
 #[cfg(not(target_os = "linux"))]
 use std::future::{Ready, ready};
 use std::path::Path;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
-use rt_abi::calls::{Answer, Asked, finish};
+use rt_abi::calls::{Asked, finish_now};
 
 use crate::calls::{closed, serve};
 use crate::error::Error;
@@ -16,10 +14,7 @@ use crate::watch::Event;
 
 /// Runs the operation that a call asks for, and ends the call.
 pub(crate) fn start(asked: Asked) {
-    let id = asked.id;
-    let ended = pin!(serve(asked)).poll(&mut Context::from_waker(Waker::noop()));
-    // Nothing here waits.
-    finish(id, if let Poll::Ready(ended) = ended { ended } else { Err(Answer::default()) });
+    finish_now(asked.id, serve(asked));
 }
 
 /// Runs `call`, which could go to another thread as on a core.

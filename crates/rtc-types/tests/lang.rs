@@ -1,11 +1,14 @@
 //! The modules of `std/lang/` (019 FR-017): they have no errors, join the programs that use a member of theirs, and take
 //! the place of each call of it.
 
+use std::collections::HashMap;
+
 use rtc_swc::ast::{CallExpr, Callee, Expr, OptChainBase};
+use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::intern::{Type, well_known};
 use rtc_types::ir::Program;
 use rtc_types::walk::{Visit, walk_expr, walk_module};
-use rtc_types::{File, check, text_of};
+use rtc_types::{File, Linked, check, check_linked, text_of};
 
 const ARRAY: &str = "rt:lang/array.ts";
 
@@ -74,7 +77,13 @@ fn call(name: &str, args: usize, given: usize) -> (String, usize, usize) {
 #[test]
 fn the_modules_have_no_errors() {
     let files = [ARRAY, "rt:lang/string.ts", "rt:lang/native.ts"].map(|name| File { name, text: text_of(name) });
-    assert_eq!(check(&files).diagnostics, []);
+    let linked = files.map(|file| {
+        let module = parse_file(file.text.as_bytes(), FileKind::Ts).program;
+        Linked { file, module, imports: HashMap::from([("./native.ts".to_owned(), 2)]) }
+    });
+    // The numeric types of `native.ts` are names of the environment.
+    let found = check_linked(Vec::from(linked), include_str!("../../rt-project/templates/new/rt-env.d.ts"));
+    assert_eq!(found.diagnostics, []);
 }
 
 #[test]

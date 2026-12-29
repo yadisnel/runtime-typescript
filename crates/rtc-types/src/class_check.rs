@@ -1203,7 +1203,9 @@ impl Checker {
         }
         self.check_constructor_access(id, new.span);
         let given: Vec<TypeId> = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
-        self.new_of_class(new, info, &given, expected)
+        let instance = self.new_of_class(new, info, &given, expected);
+        self.check_option_result(instance, new.span);
+        instance
     }
 
     /// `new C(…)` of the class `info`, with the type arguments `given`.

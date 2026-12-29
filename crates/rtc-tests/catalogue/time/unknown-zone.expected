@@ -1,0 +1,9 @@
+error[time::unknown-zone]: `Europe/Madird` is not a time zone of the IANA database
+ --> src/main.ts:4:21
+  |
+4 |   return at.toZoned("Europe/Madird");
+  |                     ^^^^^^^^^^^^^^^
+  |
+  = help: Write a name of the IANA database, as in `Europe/Madrid` or `UTC`.
+
+1 error

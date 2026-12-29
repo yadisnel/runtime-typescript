@@ -412,6 +412,9 @@ impl<'a> Rules<'a> {
             Type::Instance { generic, .. } => Some(*generic),
             _ => None,
         };
+        if self.program.library_interface(ty).is_some_and(|(name, _)| name == "DOMException") {
+            return true;
+        }
         let classes = &self.program.classes;
         let own =
             |class: &ClassIr| class.instance == ty || (generic(ty).is_some() && generic(class.instance) == generic(ty));

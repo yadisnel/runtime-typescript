@@ -4,9 +4,9 @@
 use rtc_syntax::ext::{ModuleKind, classify as classify_file};
 use rtc_syntax::parse::FileKind;
 
-use crate::codes::NOT_FOUND;
+use crate::codes::{NOT_FOUND, ROUTE_HOST};
 use crate::provider::SourceProvider;
-use crate::routes::{Route, folder_pattern, order, patterns};
+use crate::routes::{Route, folder_pattern, host, order, patterns, problem_of_host};
 
 /// What an entry point is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -66,16 +66,28 @@ pub struct Entries {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// The folder of the routes.
+const ROUTES: &str = "src/routes/";
+
 /// The entry points of the project in `project`.
 #[must_use]
 pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
     let mut found = Entries::default();
     for path in files(provider, project, "src") {
         if let Some(entry) = classify(&path) {
+            let own = path.strip_prefix(ROUTES).unwrap_or_default();
+            if let Some(message) = problem_of_host(own) {
+                found.diagnostics.push(Diagnostic { code: ROUTE_HOST, message, file: path.clone() });
+            }
             if matches!(entry.kind, EntryKind::Page | EntryKind::Endpoint) {
-                for pattern in &entry.patterns {
-                    found.routes.push(Route { pattern: pattern.clone(), file: path.clone(), kind: entry.kind });
-                }
+                let host = host(own).map(str::to_owned);
+                let route = |pattern: &String| Route {
+                    pattern: pattern.clone(),
+                    host: host.clone(),
+                    file: path.clone(),
+                    kind: entry.kind,
+                };
+                found.routes.extend(entry.patterns.iter().map(route));
             }
             found.entries.push(entry);
         }
@@ -90,6 +102,16 @@ pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
 }
 
 impl Entries {
+    /// Reports the folders of hosts that are not among `hosts`, the ones of the project.
+    pub fn check_hosts(&mut self, hosts: &[&str]) {
+        let known = |route: &Route| route.host.as_deref().is_none_or(|host| hosts.contains(&host));
+        for route in self.routes.iter().filter(|route| !known(route)) {
+            let host = route.host.as_deref().unwrap_or_default();
+            let message = format!("`{host}` is not in `routing.hosts` of `rt.toml`");
+            self.diagnostics.push(Diagnostic { code: ROUTE_HOST, message, file: route.file.clone() });
+        }
+    }
+
     /// Adds the files a package exports, `exports` of its manifest: `src/mod.ts`, if it is there, when it has none.
     /// One that is an entry point already stays as it is.
     pub fn add_exports(&mut self, provider: &dyn SourceProvider, project: &str, exports: &[String]) {

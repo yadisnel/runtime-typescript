@@ -1,0 +1,191 @@
+//! A connection for the crates of the library that speak a protocol over it: the clients of HTTP, of WebSocket and of mail.
+
+use std::cell::{Cell, RefCell};
+use std::future::poll_fn;
+use std::net::IpAddr;
+use std::pin::pin;
+use std::rc::Rc;
+use std::task::{Context, Poll, Waker};
+use std::time::{Duration, Instant};
+
+#[cfg(target_os = "linux")]
+use rt_engine::engine::core::reactor::engine_is_ready;
+
+use crate::error::NetError;
+use crate::socket::{Secured, Stream};
+pub use crate::streams::sleep;
+use crate::streams::{Target, limited};
+use crate::tls::options::{Client, ClientOptions};
+
+/// Says why an address may not be used.
+pub type Check = Rc<dyn Fn(IpAddr) -> Result<(), String>>;
+
+/// A connection, with TLS or without it. Its copies are the same connection.
+#[derive(Clone)]
+pub struct Link {
+    stream: Stream,
+    protocol: Option<Vec<u8>>,
+}
+
+/// Random bytes, from the buffer of the core.
+///
+/// # Errors
+///
+/// When the kernel has none.
+pub fn random<const N: usize>() -> Result<[u8; N], NetError> {
+    crate::tls::random()
+}
+
+/// Goes on with `operation` when nobody waits for it: in a task of the core, or at once where there is no core.
+pub fn detach(operation: impl Future<Output = ()> + 'static) {
+    #[cfg(target_os = "linux")]
+    if engine_is_ready() {
+        return rt_runtime::spawn(operation);
+    }
+    // Without a core every operation ends the first time that it is polled.
+    let _ = pin!(operation).poll(&mut Context::from_waker(Waker::noop()));
+}
+
+/// Something that a core does again and again until this is dropped.
+#[derive(Debug, Default)]
+pub struct Every(Rc<Repeated>);
+
+#[derive(Debug, Default)]
+struct Repeated {
+    is_over: Cell<bool>,
+    waits: RefCell<Option<Waker>>,
+}
+
+impl Every {
+    /// Runs `action` after each `time`, while it says that there will be more to do. Without a core it never runs.
+    #[must_use]
+    pub fn new(time: Duration, mut action: impl FnMut() -> bool + 'static) -> Self {
+        let every = Self::default();
+        let repeated = Rc::clone(&every.0);
+        detach(async move {
+            loop {
+                let mut rings = pin!(sleep(time));
+                let is_over = poll_fn(|context| {
+                    if repeated.is_over.get() {
+                        return Poll::Ready(true);
+                    }
+                    repeated.waits.replace(Some(context.waker().clone()));
+                    rings.as_mut().poll(context).map(|()| false)
+                });
+                if is_over.await || !action() {
+                    return;
+                }
+            }
+        });
+        every
+    }
+}
+
+impl Drop for Every {
+    fn drop(&mut self) {
+        self.0.is_over.set(true);
+        if let Some(waker) = self.0.waits.take() {
+            waker.wake();
+        }
+    }
+}
+
+/// The time that is left of a limit.
+#[derive(Clone, Copy, Debug)]
+pub struct Limit(Option<Instant>);
+
+impl Limit {
+    /// A limit from now, or none.
+    #[must_use]
+    pub fn after(wait: Option<Duration>) -> Self {
+        // A time that no clock reaches is no limit.
+        Self(wait.and_then(|wait| Instant::now().checked_add(wait)))
+    }
+
+    /// What `operation` gives, or the error of `syscall` when the limit comes before.
+    ///
+    /// # Errors
+    ///
+    /// The one of `operation`, or `ETIMEDOUT`.
+    pub async fn on<T>(
+        self,
+        syscall: &'static str,
+        operation: impl Future<Output = Result<T, NetError>>,
+    ) -> Result<T, NetError> {
+        limited(self.left(), operation).await.unwrap_or_else(|| Err(NetError::late(syscall, "")))
+    }
+
+    fn left(self) -> Option<Duration> {
+        self.0.map(|end| end.saturating_duration_since(Instant::now()))
+    }
+}
+
+impl Link {
+    /// Connects to the first address of a host that answers, of those that `check` accepts.
+    ///
+    /// # Errors
+    ///
+    /// The [`NetError`] of the name, of the connection or of the limit, and `ERR_DESTINATION_BLOCKED` when `check` accepts
+    /// no address of the host.
+    pub async fn connect(host: &str, port: u16, limit: Limit, check: Option<Check>) -> Result<Self, NetError> {
+        let stream = Target::new(host, port, limit.left(), check).connect().await?;
+        Ok(Self { stream, protocol: None })
+    }
+
+    /// Speaks TLS over the connection with the server `name`, and closes it when that fails.
+    ///
+    /// # Errors
+    ///
+    /// The [`NetError`] of the options, of the handshake or of the limit.
+    pub async fn secure(self, name: &str, options: ClientOptions, limit: Limit) -> Result<Self, NetError> {
+        let client = match Client::of(options) {
+            Ok(client) => client,
+            Err(error) => {
+                self.close().await;
+                return Err(error);
+            }
+        };
+        let under = self.stream.clone();
+        let handshake = async { Secured::connect(under, client, name).await.map_err(NetError::of("tls", "")) };
+        match limited(limit.left(), handshake).await.unwrap_or_else(|| Err(NetError::late("tls", ""))) {
+            Ok(secured) => {
+                let protocol = secured.agreed(|state| state.alpn_protocol().map(<[u8]>::to_vec));
+                Ok(Self { stream: Stream::Secured(Rc::new(secured)), protocol })
+            }
+            Err(error) => {
+                self.close().await;
+                Err(error)
+            }
+        }
+    }
+
+    /// The protocol that ALPN chose.
+    #[must_use]
+    pub fn protocol(&self) -> Option<&[u8]> {
+        self.protocol.as_deref()
+    }
+
+    /// The next bytes, none at the end.
+    ///
+    /// # Errors
+    ///
+    /// The [`NetError`] of the connection.
+    pub async fn read(&self) -> Result<Vec<u8>, NetError> {
+        self.stream.read().await.map_err(NetError::of("read", ""))
+    }
+
+    /// Writes the bytes, after those of the calls before.
+    ///
+    /// # Errors
+    ///
+    /// The [`NetError`] of the connection.
+    pub async fn write(&self, data: Vec<u8>) -> Result<(), NetError> {
+        self.stream.write(data).await.map_err(NetError::of("write", ""))
+    }
+
+    /// Closes the connection after what it is writing. A read that waits ends.
+    pub async fn close(&self) {
+        // Whoever closes has read all that it wanted, so an error here says nothing.
+        let _ = self.stream.close().await;
+    }
+}

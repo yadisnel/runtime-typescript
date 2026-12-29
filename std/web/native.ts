@@ -17,7 +17,7 @@ export declare function formText(pairs: readonly string[]): string;
 
 /** The number of the request that the server has just given. */
 export declare function requestTaken(): number;
-/** The method, the URL or the body of a request, by the constants of `serve.ts`. The body is given once. */
+/** A part of a request, by the constants of `serve.ts`. The body is given once. */
 export declare function requestPart(id: number, part: number): string;
 /** The names and the values of the headers of a request, one after the other. */
 export declare function requestHeaders(id: number): string[];
@@ -47,6 +47,8 @@ export type Refine = (name: string, value: unknown) => string | null;
 
 /** Whether a value is a `T`. It stops at the first problem. */
 export declare function isValid<T>(value: unknown, refine: Refine): boolean;
+/** Adds to `parts` five texts for each problem: path, code, what was expected, the kind of the value and a message. */
+export declare function issuesOf<T>(value: unknown, parts: string[], refine: Refine): void;
 /** The `T` that a value is, once `isValid` said yes. */
 export declare function madeOf<T>(value: unknown, refine: Refine): T;
 /**

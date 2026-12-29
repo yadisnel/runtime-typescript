@@ -1,6 +1,7 @@
 // The calls of `rt:fs` to `crates/rt-std-fs`, whose `calls.rs` has the same numbers and says what each one takes.
 
 import { Call } from "../lang/calls.ts";
+import { startUnless } from "../net/aborts.ts";
 import { errorOf, invalidPath } from "./errors.ts";
 import { fsModule } from "./native.ts";
 
@@ -69,9 +70,9 @@ function succeed(call: Call): void {
   }
 }
 
-/** Runs a call whose answer the caller reads and ends. */
-export async function answered(call: Call): Promise<Call> {
-  await call.start();
+/** Runs a call whose answer the caller reads and ends, unless `signal` stops it. */
+export async function answered(call: Call, signal?: AbortSignal): Promise<Call> {
+  await startUnless(call, signal);
   succeed(call);
   return call;
 }

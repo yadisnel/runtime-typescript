@@ -1,11 +1,19 @@
-//! The OCSP response that the server staples (032 FR-011): when to ask for it, and which one to keep.
+//! TLS (032 FR-004). The configurations are in `options` and `shared`, and the connections in `crate::socket`. Here is the
+//! OCSP response that the server staples (FR-011): when to ask for it, and which one to keep.
 //!
 //! Every time is in seconds since 1970.
 
+pub(crate) mod options;
+pub(crate) mod shared;
+
+use std::cell::RefCell;
 use std::fmt;
 
+use rt_std_crypto::random::Pool;
 use rt_x509::Certificate;
 use rt_x509::ocsp::{CertId, Checked, Status, check, request, responder_urls};
+
+use crate::NetError;
 
 const HOUR: i64 = 3600;
 /// The time from one response to the request for the next one.
@@ -14,6 +22,16 @@ const REFRESH: i64 = 12 * HOUR;
 const RETRY: i64 = HOUR;
 /// The shortest time between two requests.
 const SHORTEST: i64 = 60;
+
+/// Random bytes, from the buffer of the core.
+pub(crate) fn random<const N: usize>() -> Result<[u8; N], NetError> {
+    thread_local! {
+        static POOL: RefCell<Pool> = RefCell::new(Pool::new());
+    }
+    let wrong =
+        |e| NetError { code: "ERR_TLS_CONFIG", syscall: "getrandom", message: format!("tls ERR_TLS_CONFIG: {e}") };
+    POOL.with_borrow_mut(Pool::array).map_err(wrong)
+}
 
 /// Why there is no new response.
 #[derive(Clone, Debug, PartialEq, Eq)]

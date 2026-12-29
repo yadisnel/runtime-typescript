@@ -1,0 +1,193 @@
+//! The thread that writes the entries of every core (FR-002). It sleeps while there are none, and it writes at most once
+//! in each [`PAUSE`], so many entries go in one write.
+
+use std::io;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread::{self, JoinHandle, Thread};
+use std::time::Duration;
+
+use crate::output::Output;
+use crate::ring::{Batch, Consumer, Producer, ring};
+
+/// The time between two writes.
+pub const PAUSE: Duration = Duration::from_millis(10);
+/// The bytes of the buffer of a core, unless the program says others.
+pub const BUFFER: usize = 4 << 20;
+
+#[derive(Debug)]
+struct State {
+    buffers: Vec<Consumer>,
+    output: Output,
+    /// How many flushes were asked for, and how many of them are done.
+    asked: u64,
+    done: u64,
+    is_ending: bool,
+}
+
+#[derive(Debug)]
+struct Shared {
+    state: Mutex<State>,
+    flushed: Condvar,
+    /// Whether the thread waits until somebody wakes it.
+    is_asleep: AtomicBool,
+    /// The entries lost because the output did not take them.
+    failed: AtomicU64,
+}
+
+impl Shared {
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The thread, which ends when this is dropped, once it has written what there is.
+#[derive(Debug)]
+pub struct Flusher {
+    shared: Arc<Shared>,
+    thread: Option<JoinHandle<()>>,
+}
+
+/// The buffer of a core, whose entries the thread writes.
+#[derive(Debug)]
+pub struct CoreLog {
+    producer: Producer,
+    shared: Arc<Shared>,
+    thread: Thread,
+}
+
+impl CoreLog {
+    /// Gives an entry to the thread. `false` when the buffer is full: then the entry is dropped and counted.
+    pub fn write(&mut self, entry: &[u8]) -> bool {
+        let is_taken = self.producer.push(entry);
+        if self.shared.is_asleep.load(Ordering::SeqCst) && self.shared.is_asleep.swap(false, Ordering::SeqCst) {
+            self.thread.unpark();
+        }
+        is_taken
+    }
+}
+
+impl Flusher {
+    /// Starts the thread, which writes to `output`.
+    ///
+    /// # Errors
+    ///
+    /// When the system gives no thread.
+    pub fn start(output: Output) -> io::Result<Self> {
+        let state = State { buffers: Vec::new(), output, asked: 0, done: 0, is_ending: false };
+        let shared = Arc::new(Shared {
+            state: Mutex::new(state),
+            flushed: Condvar::new(),
+            is_asleep: AtomicBool::new(false),
+            failed: AtomicU64::new(0),
+        });
+        let of_thread = Arc::clone(&shared);
+        let thread = thread::Builder::new().name("rt-log".to_owned()).spawn(move || run(&of_thread))?;
+        Ok(Self { shared, thread: Some(thread) })
+    }
+
+    /// A buffer of `bytes` bytes for a core.
+    ///
+    /// # Panics
+    ///
+    /// Never: the thread is there until this is dropped.
+    #[must_use]
+    pub fn core(&self, bytes: usize) -> CoreLog {
+        let (producer, consumer) = ring(bytes);
+        self.shared.state().buffers.push(consumer);
+        let thread = self.thread.as_ref().expect("the thread of the logs").thread().clone();
+        CoreLog { producer, shared: Arc::clone(&self.shared), thread }
+    }
+
+    /// Writes the entries of now to the output they were for, and the next ones to `output`.
+    pub fn set_output(&self, output: Output) {
+        self.flush();
+        self.shared.state().output = output;
+    }
+
+    /// Returns when every entry of now is written.
+    pub fn flush(&self) {
+        let mut state = self.shared.state();
+        state.asked += 1;
+        let asked = state.asked;
+        self.wake();
+        while state.done < asked {
+            state = self.shared.flushed.wait(state).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// How many entries were dropped because the buffer of their core was full.
+    #[must_use]
+    pub fn dropped(&self) -> u64 {
+        self.shared.state().buffers.iter().map(Consumer::dropped).sum()
+    }
+
+    /// How many entries were lost because the output did not take them.
+    #[must_use]
+    pub fn failed(&self) -> u64 {
+        self.shared.failed.load(Ordering::Relaxed)
+    }
+
+    fn wake(&self) {
+        if let Some(thread) = &self.thread {
+            thread.thread().unpark();
+        }
+    }
+}
+
+impl Drop for Flusher {
+    fn drop(&mut self) {
+        self.shared.state().is_ending = true;
+        self.wake();
+        if let Some(thread) = self.thread.take() {
+            // A panic of the thread was already reported.
+            let _ = thread.join();
+        }
+    }
+}
+
+fn run(shared: &Shared) {
+    let mut batch = Batch::default();
+    loop {
+        let (is_ending, is_idle) = turn(shared, &mut batch);
+        if is_ending {
+            return;
+        }
+        if is_idle {
+            sleep(shared);
+        } else {
+            thread::park_timeout(PAUSE);
+        }
+    }
+}
+
+/// Writes what the buffers have. Gives whether the thread ends and whether there was nothing.
+fn turn(shared: &Shared, batch: &mut Batch) -> (bool, bool) {
+    let mut state = shared.state();
+    batch.clear();
+    let state = &mut *state;
+    for buffer in &mut state.buffers {
+        buffer.drain(batch);
+    }
+    let is_idle = batch.ends.is_empty();
+    if !is_idle && state.output.write(batch).is_err() {
+        shared.failed.fetch_add(batch.ends.len() as u64, Ordering::Relaxed);
+    }
+    if state.done < state.asked {
+        state.done = state.asked;
+        shared.flushed.notify_all();
+    }
+    (state.is_ending, is_idle)
+}
+
+/// Sleeps until a core or a flush wakes the thread, unless something came before it said that it sleeps.
+fn sleep(shared: &Shared) {
+    shared.is_asleep.store(true, Ordering::SeqCst);
+    let state = shared.state();
+    let has_work = state.is_ending || state.done < state.asked || state.buffers.iter().any(|buffer| !buffer.is_empty());
+    drop(state);
+    if !has_work {
+        thread::park();
+    }
+    shared.is_asleep.store(false, Ordering::SeqCst);
+}

@@ -101,7 +101,8 @@ pub fn lower(analysis: &Analysis, settings: &Settings) -> Result<Lowered, Failur
     let names = analysis.names();
     let files = analysis.files(&names);
     let lowered = driver(settings, "").lower(&analysis.checked.program, &files, Vec::new());
-    lowered.map_err(|error| refused(error, &analysis.typed))
+    let lowered = lowered.map_err(|error| refused(error, &analysis.typed))?;
+    Ok(Lowered { zones: rt_project::zones::named(&analysis.checked), ..lowered })
 }
 
 /// What the build refuses, at its place.
@@ -148,6 +149,7 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
     let locales =
         Locales { all: &project.manifest.names("i18n.locales"), usual: project.manifest.text("i18n.default") };
     let locales = rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)?;
+    let zones = rtc_driver::zones::section(&lowered.program, lowered.zones.as_ref()).map_err(Failure::Other)?;
     let shared = settings.user_cache.as_ref().map(|folder| Store::new(folder.join(STANDARD)));
     let version = record::version();
     let driver = Driver { store: Some(&store), shared: shared.as_ref(), ..driver(settings, &version) };
@@ -168,7 +170,7 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
         Ok(Done { executable, size, timings, warnings: warnings(&built), files })
     };
     let Settings { debug, out, native, .. } = settings;
-    let described = format!("{manifest:?} {debug:?} {} {locales:?} {native:?}", out.display());
+    let described = format!("{manifest:?} {debug:?} {} {locales:?} {zones:?} {native:?}", out.display());
     let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
     if let Some(files) = record.unchanged() {
         return done(files);
@@ -182,7 +184,8 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
     files.push(record::program());
     let bill = bill(&manifest, &program, &packages(project)?, &native.crates);
     let licenses = licenses::text(&program.std_crates, settings.libc);
-    let sections = Sections { sbom: &bill, licenses: &licenses, locales: &locales, ..Sections::default() };
+    let sections =
+        Sections { sbom: &bill, licenses: &licenses, locales: &locales, zones: &zones, ..Sections::default() };
     let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
     let linked = link.run(debug.option(&dist.debug_name())).map_err(Failure::Found)?;
     dist.write(&linked, &bill).map_err(|error| Failure::Other(error.to_string()))?;

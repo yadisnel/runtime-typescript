@@ -1,0 +1,16 @@
+protocol chat
+text héllo
+bytes 00ff
+bytes 
+text end
+protocol ""
+a code: ERR_WS_ARGUMENT
+then two
+late: ERR_WS_CLOSED
+then last
+lost: ECONNRESET
+no WebSocket: ERR_WS_HANDSHAKE
+a scheme: SyntaxError
+a fragment: SyntaxError
+a protocol twice: SyntaxError
+a protocol: SyntaxError

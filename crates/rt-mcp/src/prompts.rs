@@ -109,7 +109,7 @@ fn route(host: &Host, path: &str) -> Result<String, String> {
         format!("`{path}` is not the path of a route: it starts with `/` and its parameters are `:id`, or `*rest` at the end")
     })?;
     let (_, routes) = host.routes()?;
-    if let Some(taken) = routes.iter().find(|route| unnamed(&route.pattern) == unnamed(path)) {
+    if let Some(taken) = routes.iter().find(|route| route.host.is_none() && unnamed(&route.pattern) == unnamed(path)) {
         return Err(format!("`{}` serves `{}` already", taken.file, taken.pattern));
     }
     let given = parameters(path).into_iter().map(|name| format!("{name}: string")).collect::<Vec<_>>().join("; ");

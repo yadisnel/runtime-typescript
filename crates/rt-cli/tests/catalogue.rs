@@ -46,6 +46,11 @@ const ELSEWHERE: [(Code, &str, &str); 30] = [
     (Code::ProjectLock, "crates/rt-pkg/tests/lock.rs", "project::lock"),
     (Code::ProjectManifest, "crates/rt-project/tests/manifest.rs", "project::manifest"),
     (Code::ProjectTsconfigDrift, "crates/rt-cli/tests/check.rs", "project::tsconfig-drift"),
+    (Code::RouteHost, "crates/rtc-resolve/tests/entries.rs", "ROUTE_HOST"),
+    (Code::RouteMiddleware, "crates/rt-cli/tests/routes.rs", "route::middleware"),
+    (Code::RouteParameter, "crates/rt-cli/tests/routes.rs", "route::parameter"),
+    (Code::SqlConcatenation, "crates/rtc-tests/sql/rejected/concatenation.expected", "sql::concatenation"),
+    (Code::SqlQuotedParameter, "crates/rtc-tests/sql/rejected/quotes.expected", "sql::quoted-parameter"),
     (Code::SyntaxInvalidUtf8, "crates/rtc-tests/syntax/211-invalid-utf8-lone-continuation.expected", "invalid-utf8"),
     (Code::SyntaxTooDeep, "crates/rtc-tests/syntax/214-too-deep-parentheses.expected", "too-deep"),
     (

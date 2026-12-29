@@ -230,6 +230,8 @@ named! {
         Heap = "alloc_heap",
         /// The arena when a value it will hold is in one, and else the heap.
         Beside = "alloc_beside",
+        /// A place that the caller of the function gives.
+        Place = "alloc_place",
     }
 }
 
@@ -354,15 +356,19 @@ pub enum Op {
         /// The arguments.
         args: [Value; 2],
     },
-    /// An allocation, with its capacity for an array and, for `alloc_beside`, the value it will hold.
+    /// An allocation, with its capacity for an array, the value it will hold for `alloc_beside` and the place for
+    /// `alloc_place`.
     Alloc {
         /// Where it goes.
         region: Region,
         /// The type of the result.
         ty: Type,
-        /// The capacity of an array, or the value the object of an `alloc_beside` will hold.
+        /// The capacity of an array, the value the object of an `alloc_beside` will hold, or the place of an
+        /// `alloc_place`.
         capacity: Option<Value>,
     },
+    /// A place in the frame for an object of any of these shapes, which a function that is called makes there.
+    FrameSpace(Vec<Type>),
     /// The value of a field.
     LoadField {
         /// The object.
