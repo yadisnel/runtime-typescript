@@ -3,6 +3,7 @@
 // or leaves it without bytes, is seen by each view.
 
 import {
+  bytesCheck,
   bytesCopy,
   bytesLength,
   bytesNew,
@@ -136,6 +137,7 @@ export class ArrayBuffer {
     if (size > this.#room) {
       throw outOfRange(`Invalid array buffer length: ${length}`);
     }
+    bytesCheck(this.#bytes);
     bytesResize(this.#bytes, size);
   }
 
@@ -154,6 +156,8 @@ export class ArrayBuffer {
     if (size > room) {
       throw outOfRange("Invalid array buffer length");
     }
+    // Before the bytes go to the new buffer, in every build: a Bytes would be left without them.
+    bytesCheck(this.#bytes);
     const made = new ArrayBuffer(0);
     if (room <= this.#room) {
       bytesTake(made.#bytes, this.#bytes);

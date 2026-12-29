@@ -122,7 +122,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The Cranelift type of a type with one scalar.
-    fn scalar(&self, ty: &Type) -> ir::Type {
+    pub fn scalar(&self, ty: &Type) -> ir::Type {
         self.layout(ty).parts.first().map_or(types::I64, |part| clif(part.scalar))
     }
 
@@ -131,7 +131,7 @@ impl FunctionCx<'_, '_> {
         Ok(self.address(id))
     }
 
-    fn type_of(&self, value: ir::Value) -> ir::Type {
+    pub fn type_of(&self, value: ir::Value) -> ir::Type {
         self.b.func.dfg.value_type(value)
     }
 

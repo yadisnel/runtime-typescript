@@ -1,0 +1,136 @@
+//! What a client of HTTP/2 may make the server do for nothing (033 FR-015): a budget for each second of the frames that
+//! cost the server more than the client, and the time that an answer waits for a client that does not read it.
+
+use super::{Connection, Event, code};
+
+const MS_PER_SECOND: u64 = 1_000;
+/// The updates of the windows that a client may send for each frame of data: one for the stream and one for the
+/// connection.
+const UPDATES_PER_DATA: u32 = 2;
+
+/// How many frames of each kind a client may send in a second.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rates {
+    /// Streams that end with a reset, of the client or for an error of it (CVE-2023-44487, CVE-2025-8671).
+    pub resets: u32,
+    /// PING.
+    pub pings: u32,
+    /// SETTINGS.
+    pub settings: u32,
+    /// `WINDOW_UPDATE`, besides two for each frame of data that the server sent.
+    pub window_updates: u32,
+    /// Those that change nothing: PRIORITY, `PRIORITY_UPDATE`, unknown types and DATA without data or end.
+    pub others: u32,
+}
+
+impl Default for Rates {
+    fn default() -> Rates {
+        Rates { resets: 100, pings: 10, settings: 10, window_updates: 1_000, others: 100 }
+    }
+}
+
+/// Why the server ended a connection with `ENHANCE_YOUR_CALM`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Abuse {
+    /// More resets than [`Rates::resets`].
+    Resets,
+    /// More than [`Rates::pings`].
+    Pings,
+    /// More than [`Rates::settings`].
+    Settings,
+    /// More than [`Rates::window_updates`].
+    WindowUpdates,
+    /// More than [`Rates::others`].
+    Others,
+    /// A list of fields that goes on past its limit in CONTINUATION frames.
+    Continuations,
+}
+
+/// The frames that a client may still send: a second of them, which comes back as the time passes.
+#[derive(Debug)]
+pub(super) struct Budget {
+    rates: [u64; 5],
+    /// What is left of each one, in thousandths of a frame.
+    left: [u64; 5],
+    now_ms: u64,
+    /// The updates of windows that the data sent gives.
+    updates: u32,
+    /// The abuse that ended the connection.
+    pub(super) abuse: Option<Abuse>,
+}
+
+impl Budget {
+    pub(super) fn new(rates: Rates) -> Budget {
+        let Rates { resets, pings, settings, window_updates, others } = rates;
+        let rates = [resets, pings, settings, window_updates, others].map(u64::from);
+        Budget {
+            rates,
+            left: rates.map(|rate| rate * MS_PER_SECOND),
+            now_ms: 0,
+            updates: 0,
+            abuse: None,
+        }
+    }
+
+    /// Takes one of `kind`, or notes the abuse when none is left.
+    pub(super) fn spend(&mut self, kind: Abuse) {
+        if kind == Abuse::WindowUpdates && self.updates > 0 {
+            self.updates -= 1;
+            return;
+        }
+        let left = self.left.get_mut(kind as usize);
+        match left.and_then(|left| left.checked_sub(MS_PER_SECOND).map(|after| *left = after)) {
+            Some(()) => {}
+            None => self.abuse = self.abuse.or(Some(kind)),
+        }
+    }
+
+    /// Notes a frame of data that the server sent.
+    pub(super) fn sent_data(&mut self) {
+        self.updates = self.updates.saturating_add(UPDATES_PER_DATA);
+    }
+}
+
+impl Connection {
+    /// Tells the connection the time, before the bytes that came at it.
+    pub fn set_time(&mut self, now_ms: u64) {
+        let budget = &mut self.budget;
+        let passed = now_ms.saturating_sub(budget.now_ms);
+        budget.now_ms = budget.now_ms.max(now_ms);
+        for (left, rate) in budget.left.iter_mut().zip(budget.rates) {
+            *left = left.saturating_add(rate.saturating_mul(passed)).min(rate * MS_PER_SECOND);
+        }
+    }
+
+    pub(super) fn now_ms(&self) -> u64 {
+        self.budget.now_ms
+    }
+
+    /// The abuse for which the server ended the connection, if that was why.
+    #[must_use]
+    pub fn abuse(&self) -> Option<Abuse> {
+        self.budget.abuse
+    }
+
+    /// Since when an answer waits for a client that does not open its window; the oldest one.
+    #[must_use]
+    pub fn stalled_since_ms(&self) -> Option<u64> {
+        self.streams.values().filter_map(|stream| stream.stalled_since_ms).min()
+    }
+
+    /// Resets the streams whose answers wait for the client since `since_ms` or before.
+    pub fn reset_stalled(&mut self, since_ms: u64) -> Vec<Event> {
+        let is_old = |at: Option<u64>| at.is_some_and(|at| at <= since_ms);
+        let old: Vec<u32> = self
+            .streams
+            .iter()
+            .filter(|(_, stream)| is_old(stream.stalled_since_ms))
+            .map(|(id, _)| *id)
+            .collect();
+        let mut events = Vec::new();
+        for stream in old {
+            self.end_with(stream, code::CANCEL, &mut events);
+        }
+        events
+    }
+}

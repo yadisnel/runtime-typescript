@@ -218,7 +218,7 @@ impl FunctionCx<'_, '_> {
         self.convert(value, &view, span)
     }
 
-    /// `value` as a `target`, when one of the two is an `Iterable`.
+    /// `value` as a `target`, when one of the two is an `Iterable` or it is a match as a list of texts.
     pub fn as_view(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let source = self.ty(value);
         if let Some(view) = self.cx.view_in(&source, target) {
@@ -237,6 +237,9 @@ impl FunctionCx<'_, '_> {
             let takes_texts = self.cx.members(target).contains(&Type::Str);
             let whole = if takes_texts { self.seen_through(value) } else { self.whole_object(value)? };
             return self.convert(whole, target, span).map(Some);
+        }
+        if self.cx.is_match_as_texts(&source, target) {
+            return self.texts_of_match(value, target, span).map(Some);
         }
         Ok(None)
     }
@@ -294,14 +297,14 @@ impl FunctionCx<'_, '_> {
     /// The functions that give the length of a list of type `list` and its element at a position, as a `value`.
     fn list_functions(&mut self, list: &Type, value: &Type, span: Span) -> Lower<[Value; 2]> {
         let of = self.cx.identity(list);
-        let signature = Signature { params: vec![Type::Ptr], ret: Type::I64 };
+        let signature = Signature::new(vec![Type::Ptr], Type::I64);
         let length = self.closure_of(format!("@length.{of}"), (signature, None), span, |f, params| {
             let held = f.cast(params[0], list);
             let length = f.length_of(held);
             f.body.end(Op::Return(Some(length)));
             Ok(())
         })?;
-        let signature = Signature { params: vec![Type::Ptr, Type::I64], ret: value.clone() };
+        let signature = Signature::new(vec![Type::Ptr, Type::I64], value.clone());
         let name = format!("@element.{of}.{}", self.cx.identity(value));
         let element = self.closure_of(name, (signature, None), span, |f, params| {
             let held = f.cast(params[0], list);

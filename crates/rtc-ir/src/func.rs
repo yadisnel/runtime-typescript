@@ -24,6 +24,11 @@ pub struct Program {
     pub modules: Vec<Module>,
     /// What initializes the modules, once on each core (FR-015).
     pub initializers: Initializers,
+    /// The function that answers a request, which the server calls, in a program that serves (014 FR-001): it takes
+    /// nothing and gives a promise.
+    pub handler: Option<String>,
+    /// What the project sets for the program when it runs, as `012/contracts/program-object.md` writes it.
+    pub settings: String,
 }
 
 /// The functions that run the top level of the modules.
@@ -222,7 +227,7 @@ impl Function {
     /// Its signature.
     #[must_use]
     pub fn signature(&self) -> Signature {
-        Signature { params: self.params.iter().map(|p| p.ty.clone()).collect(), ret: self.ret.clone() }
+        Signature::new(self.params.iter().map(|p| p.ty.clone()).collect(), self.ret.clone())
     }
 
     /// Its blocks with their numbers.
@@ -264,7 +269,8 @@ impl Module {
             Type::Array(element) => format!("array<{}>", self.identity(element)),
             Type::Promise(value) => format!("promise<{}>", self.identity(value)),
             Type::Closure(signature) => {
-                format!("closure<({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
+                let rest = if signature.rest { "rest" } else { "" };
+                format!("closure<{rest}({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
             }
             ty => ty.to_string(),
         }

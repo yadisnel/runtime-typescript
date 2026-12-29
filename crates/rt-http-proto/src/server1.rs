@@ -379,7 +379,8 @@ impl Asked {
 
 /// The status line and fields of `answer`; `chunked` when its body goes in chunks.
 pub(crate) fn encode_head(answer: &Answer, asked: Asked, chunked: bool) -> Vec<u8> {
-    let mut out = format!("HTTP/1.1 {} {}\r\n", answer.status, reason_phrase(answer.status));
+    let reason = answer.reason.as_deref().unwrap_or_else(|| reason_phrase(answer.status));
+    let mut out = format!("HTTP/1.1 {} {reason}\r\n", answer.status);
     let connection = match asked {
         Asked { close: true, .. } => Some(CLOSE),
         Asked { http10: true, .. } => Some(KEEP_ALIVE),

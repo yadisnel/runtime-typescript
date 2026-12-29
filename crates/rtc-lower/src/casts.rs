@@ -49,6 +49,15 @@ impl ModuleCx<'_> {
                 parts.push(target);
             }
         }
+        // Neither type takes the other, as those of `Readonly<Date>` and `Date` when a class of the core has other names
+        // for the members with several signatures: the object says of what class it is.
+        if parts.is_empty() {
+            let is_object = |ty: &TypeId| match types.get(*ty) {
+                Checked::Object { calls, .. } => calls.is_empty(),
+                other => matches!(other, Checked::Instance { .. }),
+            };
+            parts.extend(types.members(to).into_iter().filter(is_object));
+        }
         Some(parts)
     }
 
@@ -104,7 +113,8 @@ impl FunctionCx<'_, '_> {
     /// `value`, given for a parameter of type `ty`: it throws when it holds a value of a kind that `ty` does not have.
     /// A list is one when `takes_lists` says that no object type of the parameter admits it.
     pub fn taken(&mut self, value: Value, ty: &Type, takes_lists: bool) -> Value {
-        let members = self.cx.members(&self.ty(value));
+        let source = self.ty(value);
+        let members = self.cx.members(&source);
         let targets = self.cx.members(ty);
         let wrong = self.wrong_kinds(&members, ty, takes_lists);
         if wrong.is_empty() || self.body.is_dead() {
@@ -120,7 +130,10 @@ impl FunctionCx<'_, '_> {
         let is_refused = self.holds(value, |member| wrong.contains(member));
         self.body.branch(is_refused, refused, next);
         self.body.go_to(refused);
-        self.is_no(&shown);
+        match self.groups.get(&value).copied() {
+            Some(at) if self.cx.is_group_as_text(&source, ty) => self.is_no_group(at),
+            _ => self.is_no(&shown),
+        }
         self.body.go_to(next);
         value
     }

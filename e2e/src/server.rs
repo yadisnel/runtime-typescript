@@ -1,0 +1,114 @@
+//! A server that `rt` built, running as a process of its own.
+
+use std::io::Read as _;
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+/// How long a server may take to listen or to stop.
+const PATIENCE: Duration = Duration::from_secs(10);
+const STEP: Duration = Duration::from_millis(10);
+
+/// A server that runs until it is stopped or dropped.
+#[derive(Debug)]
+pub struct Server {
+    process: Child,
+    /// Reads what it writes for the errors while it runs, so that a full pipe never stops it.
+    errors: Option<JoinHandle<String>>,
+    /// Where it listens.
+    pub address: SocketAddr,
+}
+
+/// How a server ended.
+#[derive(Debug)]
+pub struct Ended {
+    /// Its exit code; none when a signal ended it.
+    pub code: Option<i32>,
+    /// What it wrote for the errors.
+    pub errors: String,
+}
+
+/// A port that nothing listens on.
+///
+/// # Panics
+///
+/// When the machine has none.
+#[must_use]
+pub fn free_port() -> u16 {
+    let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a free port");
+    taken.local_addr().expect("the address of a listener").port()
+}
+
+impl Server {
+    /// Starts `executable` with `variables` on a free port, and waits until it listens.
+    ///
+    /// # Panics
+    ///
+    /// When it does not start or does not listen.
+    #[must_use]
+    pub fn start(executable: &Path, variables: &[(&str, &str)]) -> Self {
+        Self::run(&mut Command::new(executable), variables)
+    }
+
+    /// Starts `command`, which becomes a server, as [`Self::start`] does.
+    ///
+    /// # Panics
+    ///
+    /// When it does not start or does not listen.
+    #[must_use]
+    pub fn run(command: &mut Command, variables: &[(&str, &str)]) -> Self {
+        let port = free_port();
+        command.env_clear().env("PORT", port.to_string()).envs(variables.iter().copied());
+        let process = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn();
+        let mut process = process.unwrap_or_else(|error| panic!("{command:?}: {error}"));
+        let errors = process.stderr.take().map(|mut errors| {
+            thread::spawn(move || {
+                let mut text = String::new();
+                errors.read_to_string(&mut text).expect("the errors are a text");
+                text
+            })
+        });
+        let mut server = Self { process, errors, address: SocketAddr::from((Ipv4Addr::LOCALHOST, port)) };
+        let start = Instant::now();
+        while TcpStream::connect(server.address).is_err() {
+            let ended = server.process.try_wait().expect("the state of the server");
+            assert!(ended.is_none() && start.elapsed() < PATIENCE, "it does not listen: {ended:?} {}", server.errors());
+            thread::sleep(STEP);
+        }
+        server
+    }
+
+    /// Asks the server to stop, as an orchestrator does, and gives how it ended.
+    ///
+    /// # Panics
+    ///
+    /// When it goes on.
+    #[must_use]
+    pub fn stop(mut self) -> Ended {
+        super::toolchain::done(Command::new("kill").args(["-TERM", &self.process.id().to_string()]));
+        let start = Instant::now();
+        let status = loop {
+            if let Some(status) = self.process.try_wait().expect("the state of the server") {
+                break status;
+            }
+            assert!(start.elapsed() < PATIENCE, "the server goes on after SIGTERM");
+            thread::sleep(STEP);
+        };
+        Ended { code: status.code(), errors: self.errors() }
+    }
+
+    /// What a server that ended wrote for the errors.
+    fn errors(&mut self) -> String {
+        let _ = self.process.kill();
+        self.errors.take().map_or_else(String::new, |errors| errors.join().expect("the errors are a text"))
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}

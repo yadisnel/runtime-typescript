@@ -7,6 +7,7 @@ pub mod array;
 pub mod backtrace;
 pub mod bigint;
 pub mod bigint_entry;
+pub mod byte_search;
 pub mod bytes;
 pub mod bytes_entry;
 pub mod constant_entry;
@@ -34,8 +35,10 @@ pub mod preempt;
 pub mod promise;
 pub mod regex_entry;
 pub mod rejection;
+pub mod request_entry;
 #[cfg(not(miri))]
 pub mod settled;
+pub mod shared_bytes;
 pub mod stack;
 pub mod string;
 mod string_entry;
@@ -45,11 +48,13 @@ pub mod symbol;
 pub mod symbolize;
 mod text;
 pub mod text_entry;
+pub mod timers;
 pub mod trace;
 pub mod turns;
 pub mod unicode_entry;
 mod unwind;
 pub mod uri_entry;
+pub mod url_entry;
 pub mod weak_entry;
 mod wide;
 
@@ -59,7 +64,7 @@ pub use rt_gc::{core_ctx, header, object};
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
 /// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
-pub const ABI_VERSION: u32 = 5;
+pub const ABI_VERSION: u32 = 7;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, the unhandled rejections, and the roots they hold.
@@ -71,6 +76,7 @@ pub fn start_core() {
     error::register_types();
     microtasks::start();
     rt_gc::Heap::add_root_source(rejection::roots);
+    rt_gc::Heap::add_root_source(timers::roots);
     unwind::start();
 }
 
@@ -78,4 +84,5 @@ pub fn start_core() {
 pub fn stop_core() {
     microtasks::stop();
     rejection::stop();
+    timers::stop();
 }

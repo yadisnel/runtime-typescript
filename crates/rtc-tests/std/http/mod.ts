@@ -35,7 +35,7 @@ export declare function serveDir(dir: string, options?: { index?: string; immuta
 
 export declare function requestLog(options?: { level?: LogLevel; skip?: (ctx: Ctx) => boolean }): Middleware;
 
-export declare class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: Error }); status: i32; expose: boolean; }
+export declare class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: Error }); status: i32; expose: boolean; headers: Headers; }
 
 export declare function httpClient(options?: ClientOptions): HttpClient;
 
@@ -76,6 +76,7 @@ export declare class Server {
 
 export declare class Ctx<P extends object = object, S extends object = object> {
   private constructor();
+  static of<P extends object>(req: Request, params: P): Ctx<P>;
   readonly req: Request;
   readonly url: URL;
   readonly method: string;
@@ -99,11 +100,13 @@ export declare class Ctx<P extends object = object, S extends object = object> {
   stream(source: ReadableStream<Uint8Array> | AsyncIterable<string | Bytes>, init?: ResponseInit): Response;
   file(path: string, options?: { contentType?: string; download?: string }): Promise<Response>;
   header(name: string, value: string): void;
+  answered(response: Response): Headers;
   waitUntil(p: Promise<unknown>): void;
 }
 
 export declare class Cookies {
   private constructor();
+  static of(request: Headers, answer: Headers): Cookies;
   get(name: string): string | undefined;
   getAll(): [string, string][];
   set(name: string, value: string, options?: CookieOptions): void;
@@ -161,7 +164,7 @@ export interface Router { readonly routes: RouteDef<object>[] }
 export interface Middleware<In extends object = object, Out extends object = object> { readonly takes?: In; readonly adds?: Out }
 export interface Stream<I, O> { readonly takes?: I; readonly gives?: O }
 export interface Cookie { name: string; value: string }
-export interface CookieOptions { maxAge?: Duration; expires?: Timestamp; path?: string; domain?: string; secure?: boolean; httpOnly?: boolean; sameSite?: "Strict" | "Lax" | "None" }
+export interface CookieOptions { domain?: string; path?: string; expires?: Date; maxAge?: Duration; secure?: boolean; httpOnly?: boolean; sameSite?: "strict" | "lax" | "none"; partitioned?: boolean; }
 export interface SecurityHeaderOptions { contentSecurityPolicy?: string; referrerPolicy?: string }
 export interface ClientOptions { baseUrl?: string; headers?: HeadersInit; timeout?: Duration; connectTimeout?: Duration; retries?: i32; allowPrivate?: boolean }
 export interface OutboundPolicy { readonly allowPrivate: boolean }

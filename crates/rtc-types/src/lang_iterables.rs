@@ -50,7 +50,8 @@ impl Calls<'_> {
         } else {
             return None;
         };
-        let element = self.yielded(object)?;
+        let elements = self.yielded(object).map(|element| vec![element])?;
+        let elements = self.elements_given(elements, result);
         let kinds = self.kinds_of(present)?;
         let members = self.members;
         // The module of the function calls the method of the objects that are no lists.
@@ -59,7 +60,7 @@ impl Calls<'_> {
         callee.sym = name.into();
         // The iterator of each kind of list gives the elements of that list.
         self.program.set_receivers(self.file, span, kinds);
-        let name = self.name_of(found, callee, (args, vec![element]), (span, result));
+        let name = self.name_of(found, callee, (args, elements), (span, result));
         Some((name, Some(ExprOrSpread { spread: None, expr: member.obj.clone() })))
     }
 

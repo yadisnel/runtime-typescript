@@ -193,7 +193,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     fn is_thenable(&mut self, object: Value, shapes: &[ShapeId], span: Span) -> Lower<Value> {
         let name = format!("{}#@thenable", self.cx.out.name);
         if self.cx.made.insert(name.clone()) {
-            let signature = Signature { params: vec![Type::Ptr], ret: Type::I1 };
+            let signature = Signature::new(vec![Type::Ptr], Type::I1);
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 f.per_shape_of(params[0], shapes, span, |f, ty, id| {
                     let has =

@@ -42,11 +42,6 @@ fn a_construct_without_a_rule_is_named() {
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
         ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),
         (
-            "g: ((...a: string[]) => void) | ((a: string, b: string) => void)",
-            "g(\"a\", \"b\");",
-            "a union of functions with a rest parameter",
-        ),
-        (
             "a: number[]",
             "const g = (x: number) => x; g(...a);",
             "a spread of any length where each value has its place",
@@ -59,7 +54,6 @@ fn a_construct_without_a_rule_is_named() {
             "a class without this static method as its receiver",
         ),
         ("n: number", "enum E { A = 0 / 0 } E[n];", "the names of an enum with a `NaN`"),
-        ("", "/a/;", "this kind of literal"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function as a value"),
         ("", "const o = { m<T>(t: T): T { return t; } }; o.m(1);", "a generic function as a value"),
@@ -126,7 +120,7 @@ fn a_function_that_nothing_uses_is_left_out() {
 
 #[test]
 fn only_the_function_with_the_construct_is_left_out() {
-    let text = "export function bad(): void {\n  const inner = () => 1;\n  inner();\n  /a/;\n}\nexport function good(): number {\n  return 1;\n}\n";
+    let text = "export function bad(): void {\n  const inner = () => 1;\n  inner();\n  new SharedArrayBuffer(8);\n}\nexport function good(): number {\n  return 1;\n}\n";
     let lowered = lowered(text, Options::default());
     let module = &lowered.program.modules[0];
     let names: Vec<&str> = module.functions.iter().map(|f| f.name.as_str()).collect();

@@ -20,7 +20,7 @@ fn ensure(condition: bool, message: impl FnOnce() -> String) -> Typed<()> {
 }
 
 fn same(found: &Type, expected: &Type, what: &str) -> Typed<()> {
-    ensure(found == expected, || format!("{what} is {found}, expected {expected}"))
+    ensure(found.is_held_as(expected), || format!("{what} is {found}, expected {expected}"))
 }
 
 impl<'a> Typing<'a> {
@@ -185,6 +185,14 @@ impl<'a> Typing<'a> {
                 same(self.of(*value)?, self.element(*array)?, "the value")?;
                 Ok(Type::Void)
             }
+            Op::LoadBytes { ty, array, at, .. } => {
+                self.number_in_bytes(ty, [*array, *at])?;
+                Ok(ty.clone())
+            }
+            Op::StoreBytes { array, at, value, .. } => {
+                self.number_in_bytes(self.of(*value)?, [*array, *at])?;
+                Ok(Type::Void)
+            }
             Op::ArrayPush { array, value, .. } => {
                 same(self.of(*value)?, self.element(*array)?, "the value")?;
                 Ok(Type::Void)
@@ -209,14 +217,14 @@ impl<'a> Typing<'a> {
 
     fn alloc(&self, region: Region, ty: &Type, capacity: Option<Value>) -> Typed<Type> {
         match (ty, capacity) {
-            (Type::Struct(_), Some(held)) if region == Region::Beside => {
+            (Type::Struct(_) | Type::Array(_), Some(held)) if region == Region::Beside => {
                 self.of(held)?;
             }
-            (Type::Struct(_), None) if region == Region::Beside => {
+            (Type::Struct(_) | Type::Array(_), None) if region == Region::Beside => {
                 return Err("`alloc_beside` needs the value the object will hold".to_owned());
             }
             (Type::Struct(_), None) => {}
-            (Type::Array(_), Some(capacity)) if !matches!(region, Region::Stack | Region::Beside) => {
+            (Type::Array(_), Some(capacity)) if region != Region::Stack => {
                 same(self.of(capacity)?, &Type::I64, "the capacity")?;
             }
             (Type::Struct(_), Some(_)) => return Err("only an array has a capacity".to_owned()),
@@ -245,6 +253,15 @@ impl<'a> Typing<'a> {
             Type::Array(element) => Ok(element),
             other => Err(format!("{array} is {other}, not an array")),
         }
+    }
+
+    /// Checks an access to the bytes of a number of type `ty` in an array of bytes.
+    fn number_in_bytes(&self, ty: &Type, [array, at]: [Value; 2]) -> Typed<()> {
+        same(self.element(array)?, &Type::I8, "the element")?;
+        same(self.of(at)?, &Type::I64, "the place")?;
+        ensure(ty.is_float() || ty.int_bits().is_some_and(|bits| bits > 1), || {
+            format!("{ty} has no bytes to read or write")
+        })
     }
 
     fn global(&self, global: u32) -> Typed<&'a Type> {
@@ -312,7 +329,7 @@ impl<'a> Typing<'a> {
     }
 
     fn closure(&self, function: &str, env: Option<Value>) -> Typed<Type> {
-        let Signature { params, ret } = self.signature_of(function)?;
+        let Signature { params, ret, .. } = self.signature_of(function)?;
         let Some((first, rest)) = params.split_first() else {
             return Err(format!("@{function} has no parameter for its environment"));
         };
@@ -373,7 +390,7 @@ impl<'a> Typing<'a> {
             }
             Op::PromiseWait { promise, state, resume } => {
                 self.promised(*promise)?;
-                let expected = Signature { params: vec![self.of(*state)?.clone()], ret: Type::Void };
+                let expected = Signature::new(vec![self.of(*state)?.clone()], Type::Void);
                 let found = self.module.signature_of(resume).ok_or_else(|| format!("@{resume} does not exist"))?;
                 ensure(found == expected, || format!("@{resume} does not take the state alone"))?;
             }
@@ -422,7 +439,7 @@ impl<'a> Typing<'a> {
     /// `value`, which a call that goes on with the generator gives, or which it calls `tell` with.
     fn yielded(&self, value: Value, tell: Option<Value>, signature: &Signature) -> Typed<()> {
         let Some(tell) = tell else { return self.optional(Some(value), &signature.ret) };
-        let told = Signature { params: vec![self.of(value)?.clone()], ret: Type::Void };
+        let told = Signature::new(vec![self.of(value)?.clone()], Type::Void);
         same(self.of(tell)?, &Type::Closure(Box::new(told)), "the function that gets the value")?;
         same(&signature.ret, &Type::Void, "what the generator gives")
     }

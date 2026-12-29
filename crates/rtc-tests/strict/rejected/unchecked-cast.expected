@@ -4,5 +4,6 @@ error[strict::unchecked-cast]: a cast that rt cannot check at run time
 3 | const n = value as number;
   |           ^^^^^^^^^^^^^^^ cast from 'unknown' to 'number'
   |
-  = help: narrow with a guard instead of casting
-  |   const n = typeof value === "number" ? value : 0;
+  = help: Narrow the value with a guard.
+
+1 error

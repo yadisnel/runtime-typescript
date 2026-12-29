@@ -74,7 +74,11 @@ function noThrow(): never {
 }
 
 /** The function that a `yield*` over `iterator` calls for each step. */
-export function delegated<T, TReturn, TNext>(iterator: Steps<T, TReturn, TNext>): Resume<T, TReturn, TNext> {
+export function delegated<T, TReturn, TNext>(iterator: Steps<T, TReturn, TNext>): Resume<
+  T,
+  TReturn,
+  TNext,
+> {
   return (how, sent, given, error) => {
     if (how === NEXT) {
       return iterator.next(sent);
@@ -156,7 +160,9 @@ export class Generator<T, TReturn, TNext> extends Iterator<T, TReturn, TNext> {
   }
 
   override next(value?: TNext): IteratorResult<T, TReturn> {
-    return this.stage === "done" ? ended<T, TReturn>(undefined) : this.run(NEXT, value, undefined, undefined);
+    return this.stage === "done"
+      ? ended<T, TReturn>(undefined)
+      : this.run(NEXT, value, undefined, undefined);
   }
 
   override return(value?: TReturn): IteratorResult<T, TReturn> {
@@ -199,7 +205,11 @@ export class Generator<T, TReturn, TNext> extends Iterator<T, TReturn, TNext> {
   }
 }
 
-export function generatorOf<T, TReturn, TNext>(resume: Resume<T, TReturn, TNext>): Generator<T, TReturn, TNext> {
+export function generatorOf<T, TReturn, TNext>(resume: Resume<T, TReturn, TNext>): Generator<
+  T,
+  TReturn,
+  TNext,
+> {
   return new Generator<T, TReturn, TNext>(resume);
 }
 
@@ -268,7 +278,14 @@ export class AsyncGenerator<T, TReturn, TNext> {
       if (this.stage !== "done") {
         this.stage = "running";
         const { how, sent, given, error } = request;
-        this.resume(how, sent, given, error, (step) => this.tell(step), (reason) => this.fail(reason));
+        this.resume(
+          how,
+          sent,
+          given,
+          error,
+          (step) => this.tell(step),
+          (reason) => this.fail(reason),
+        );
       } else if (request.how === NEXT) {
         this.answer().settle(ended<T, TReturn>(undefined));
       } else if (request.how === THROW) {

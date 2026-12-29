@@ -117,3 +117,36 @@ pub unsafe fn grow(array: NonNull<u8>, elem: (u32, u32), needed: i64) -> Result<
     unsafe { set_buffer(object, buffer, capacity) };
     Ok(())
 }
+
+/// `array` when it is in the heap, and else a copy of it there.
+///
+/// # Errors
+///
+/// [`OutOfMemory`] when the core has no room.
+///
+/// # Safety
+///
+/// `array` is a live array whose elements are not in an arena, and the caller keeps it alive.
+pub unsafe fn kept(array: NonNull<u8>) -> Result<NonNull<u8>, OutOfMemory> {
+    // SAFETY: the caller's contract.
+    let (of_array, list) = unsafe { (header(array), array.cast::<Array>().as_ref()) };
+    if of_array.region() != Region::Arena {
+        return Ok(array);
+    }
+    let elem = list.buffer().map_or((kind::RAW, 0), |buffer| {
+        // SAFETY: the buffer of a live array.
+        unsafe { (buffer.as_ref().elem_type, buffer.as_ref().elem_size) }
+    });
+    let copy = new_array(of_array.type_id(), elem, list.length, Region::Heap)?;
+    // The buffer holds `length` elements, so their bytes fit in memory.
+    let bytes = usize::try_from(list.length).unwrap_or(0) * elem.1 as usize;
+    // SAFETY: the copy is a new array with room for the elements in use.
+    unsafe {
+        let made = copy.cast::<Array>().as_ptr();
+        if bytes != 0 {
+            (*made).elements.copy_from_nonoverlapping(list.elements, bytes);
+        }
+        (*made).length = list.length;
+    }
+    Ok(copy)
+}

@@ -4,5 +4,7 @@ error[strict::throw-non-error]: 'throw' of a value that is not an Error loses it
 3 |   throw "failed";
   |   ^^^^^^^^^^^^^^^ throws a string
   |
-  = help: throw an Error or a subclass
-  |   throw new Error("failed");
+  = help: Throw `new Error(message)`, or an instance of a class that extends it.
+  |     throw new Error("failed");
+
+1 error

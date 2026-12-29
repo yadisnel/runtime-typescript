@@ -13,9 +13,9 @@ use rtc_ir::{Declaration, Initializers, Module as IrModule, Op, Suspends, Type};
 use rtc_swc::ast::{Class, Constructor, Decl, DefaultDecl, Expr, Function, Ident, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
-use rtc_types::File;
 use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
+use rtc_types::{APPLICATION, File, HANDLE};
 
 use crate::body::{Body, to};
 use crate::captures::{Captures, names};
@@ -23,6 +23,8 @@ use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
+use crate::matches::REGEXPS;
+use crate::told::Told;
 use crate::{ComptimeCall, Lowered, Options, functions};
 
 /// The module of `JSON`.
@@ -56,17 +58,17 @@ pub(crate) fn lower(
         symbols,
         functions,
         written_statics: written_members(model),
+        told: Told::of(model),
         late,
         instances,
-        parses: program.modules.iter().any(|module| module.name == JSON),
+        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
         lists: RefCell::default(),
         marks: RefCell::default(),
     };
-    let mut out = Lowered::default();
-    let mut initializers = Vec::new();
+    let (mut out, mut initializers) = (Lowered::default(), Vec::new());
     for module in modules {
         let mut cx = begin(&shared, module, files);
         cx.module(module);
@@ -79,6 +81,7 @@ pub(crate) fn lower(
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();
+    out.program.handler = handler(program);
     out.program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
         out.program.modules.push(start(&initializers));
         Initializers::Waiting(START.to_owned())
@@ -86,6 +89,12 @@ pub(crate) fn lower(
         Initializers::Each(initializers.into_iter().map(|(name, _)| name).collect())
     };
     out
+}
+
+/// The function that answers a request, when the program serves.
+fn handler(program: &Program) -> Option<String> {
+    let serves = program.modules.iter().any(|module| module.name == APPLICATION);
+    serves.then(|| format!("{APPLICATION}#{HANDLE}"))
 }
 
 /// The function that initializes the modules when one of them waits.
@@ -98,10 +107,8 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     let mut declarations = Vec::new();
     for (function, waits) in initializers {
         let ret = if *waits { Type::promise(Type::Void) } else { Type::Void };
-        declarations.push(Declaration {
-            name: function.clone(),
-            signature: rtc_ir::Signature { params: Vec::new(), ret: ret.clone() },
-        });
+        declarations
+            .push(Declaration { name: function.clone(), signature: rtc_ir::Signature::new(Vec::new(), ret.clone()) });
         let call = Op::Call { function: function.clone(), args: Vec::new() };
         if *waits {
             let promise = body.emit(call, ret);

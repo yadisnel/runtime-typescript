@@ -9,6 +9,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::context::{FunctionCx, Lower};
 use crate::functions::Source;
+use crate::strings::joined_literals;
 use crate::types::is_unit;
 
 /// `expr` without the parentheses around it.
@@ -155,9 +156,10 @@ impl FunctionCx<'_, '_> {
         if self.cx.program().type_of(self.cx.file, expr).is_none_or(|ty| ty == well_known::ERROR) {
             return Ok(value);
         }
+        let checked = self.checked(expr)?;
         // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`. The
         // types may be wrong there: a text is an `Iterable<T>`, and `typeof` leaves nothing of one.
-        if self.checked(expr)? == well_known::NEVER {
+        if checked == well_known::NEVER {
             let ty = self.ty(value);
             self.is_no("never");
             let value = self.never(ty);
@@ -165,6 +167,9 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         let ty = self.type_at(expr)?;
+        if self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr) {
+            self.read_told(expr, value, &ty)?;
+        }
         self.convert(value, &ty, expr.span())
     }
 
@@ -251,6 +256,9 @@ impl FunctionCx<'_, '_> {
             let ty = self.type_at(expr)?;
             let left = self.expr(&bin.left)?;
             return self.logical(bin.op, left, &bin.right, &ty);
+        }
+        if let Some(text) = joined_literals(expr) {
+            return Ok(self.body.emit(Op::Strconst(text.into_iter().collect()), Type::Str));
         }
         if let Some(value) = self.typeof_test(bin)? {
             return Ok(value);

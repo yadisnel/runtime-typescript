@@ -4,6 +4,6 @@ error[strict::arguments]: 'arguments' is an array-like object of the call
 3 |   return arguments.length;
   |          ^^^^^^^^^ 'arguments'
   |
-  = help: use rest parameters
-  |   function count(...values: number[]): number {
-  |     return values.length;
+  = help: Use a rest parameter: `...values: T[]`.
+
+1 error

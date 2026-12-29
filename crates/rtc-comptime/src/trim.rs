@@ -99,7 +99,7 @@ pub fn trim(program: &Program, functions: &[&str], prepare: &str) -> Trimmed {
         preparations: Preparations::new(program, prepare),
         vtables: vec![0; modules.len()],
         out: Trimmed {
-            program: Program { modules, initializers: Initializers::Each(Vec::new()) },
+            program: Program { modules, initializers: Initializers::Each(Vec::new()), ..Program::default() },
             unknown: BTreeSet::new(),
             removable: BTreeSet::new(),
         },

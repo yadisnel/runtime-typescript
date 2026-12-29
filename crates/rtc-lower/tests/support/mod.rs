@@ -1,6 +1,8 @@
 //! An interpreter of the IR for the tests: it runs what the lowering gives, so a program is checked by its result and
 //! not only by its text.
 
+mod bytes;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::hash::BuildHasher;
@@ -614,6 +616,8 @@ impl Frame<'_, '_> {
                 items(*array).borrow_mut()[at(*index)] = self.get(*value);
                 Data::Unit
             }
+            Op::LoadBytes { ty, big, array, at } => self.load_bytes(ty, *big, (*array, *at)),
+            Op::StoreBytes { big, array, at, value } => self.store_bytes(*big, (*array, *at), *value),
             Op::ArrayPush { array, value, .. } => {
                 items(*array).borrow_mut().push(self.get(*value));
                 Data::Unit
@@ -810,6 +814,8 @@ impl Frame<'_, '_> {
                 let [name, message] = ["name", "message"].map(|field| text_in(&fields[field]));
                 Data::Text(if message.is_empty() { name } else { format!("{name}: {message}") })
             }
+            // There is only one place for the objects here.
+            "rt_array_kept" => self.get(args[0]),
             "rt_list_length" => Data::Int(match self.get(args[0]) {
                 Data::Array(items) => int_of(items.borrow().len()),
                 Data::Object(object) if object.shapes.iter().any(|shape| shape.starts_with("@tuple.")) => {

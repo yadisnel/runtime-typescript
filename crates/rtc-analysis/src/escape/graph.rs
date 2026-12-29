@@ -81,6 +81,8 @@ pub enum Label {
     CallbackArgument(Holder, usize),
     /// The result of those calls.
     CallbackReturn(Holder),
+    /// What it throws.
+    CallbackThrow(Holder),
 }
 
 /// Where a function value its callers give is.
@@ -137,6 +139,8 @@ struct NodeData {
     content: Option<Var>,
     /// The nodes whose values hold this one's.
     holders: Vec<Var>,
+    /// Whether its values hold nothing.
+    is_bare: bool,
     targets: BTreeSet<Target>,
 }
 
@@ -178,6 +182,12 @@ impl Graph {
         content
     }
 
+    /// Says that the values of `var` hold nothing, before anything flows to it or from it.
+    pub fn set_bare(&mut self, var: Var) {
+        let var = self.find(var);
+        self.nodes[var].is_bare = true;
+    }
+
     /// Adds the flow `from -> to`; whether the graph changed.
     pub fn flow(&mut self, from: Var, to: Var) -> bool {
         let (from, to) = (self.find(from), self.find(to));
@@ -185,9 +195,19 @@ impl Graph {
             return false;
         }
         self.nodes[from].flows.push(to);
+        if self.nodes[from].is_bare || self.nodes[to].is_bare {
+            return true;
+        }
         let (a, b) = (self.content(from), self.content(to));
         self.merge(a, b);
         true
+    }
+
+    /// Adds the flow `from -> to` of values that hold nothing; whether the graph changed.
+    pub fn flow_bare(&mut self, from: Var, to: Var) -> bool {
+        let through = self.node();
+        self.set_bare(through);
+        self.flow(from, through) | self.flow(through, to)
     }
 
     /// Makes the values of `held` live as long as those of `holder`; whether the graph changed.
@@ -214,6 +234,7 @@ impl Graph {
         node.flows.extend(data.flows);
         node.held_by.extend(data.held_by);
         node.holders.extend(data.holders);
+        node.is_bare &= data.is_bare;
         node.targets.extend(data.targets);
         true
     }

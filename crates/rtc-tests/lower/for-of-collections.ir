@@ -144,10 +144,10 @@ block4:
 block5:
     v9 = load_field v0, 0 span(36:49)
     v10 = strconst ": " span(36:46)
-    v11 = iconst.i8 0
+    v11 = iconst.i8 1
     v12 = call_runtime rt_string_concat(v9, v10, v11)
     v13 = load_field v0, 1 span(36:63)
-    v14 = iconst.i8 0 span(36:46)
+    v14 = iconst.i8 1 span(36:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(36:12)
 block6(v16: str):
@@ -170,99 +170,114 @@ block0:
 }
 module "rt:lang/collections.ts"
 file "rt:lang/collections.ts"
-shape 0 "@object.7" { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64 }
-shape 1 "@tuple.str.f64" { 0: str, 1: f64 }
-shape 2 "@object.9" vtable 0 {  }
-shape 3 "@object.8" extends 2 vtable 1 { from: f64, keys: ptr, name: str, read: closure<(f64) -> struct<1>> }
-shape 4 "@object.13" { value: undefined, done: i1 }
-shape 5 "@object.13" { value: struct<1>, done: i1 }
-shape 6 "@object.11" vtable 2 {  }
-shape 7 "@object.10" extends 6 vtable 3 { from: f64, keys: ptr, name: str, read: closure<(f64) -> str> }
-shape 8 "@object.13" { value: str, done: i1 }
-shape 9 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<1>> }
-shape 10 "@object.3" { #names: ptr, #held: array<f64> }
-shape 11 "@object.2" { from: f64 }
-shape 12 "@object.4" { #kept: ptr }
-shape 13 "@object.6" vtable 4 {  }
-shape 14 "@object.12" { value: f64, done: i1 }
-shape 15 "@object.13" { value: union<7>, done: i1 }
-shape 16 "@object.5" extends 13 vtable 5 { stage: str, resume: closure<(f64, union<2>, undefined, union<2>) -> ptr> }
-shape 17 "rt:lang/collections.ts#Map<string, number>.entries.@arrow.@env" { this: struct<10> }
-shape 18 "@iterable.str" { object: union<8>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> str> }
-shape 19 "rt:lang/collections.ts#Set<string>.values.@arrow.@env" { this: struct<12> }
+shape 0 "@object.8" { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64 }
+shape 1 "@object.7" extends 0 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64, held: array<f64> }
+shape 2 "@object.12" vtable 0 {  }
+shape 3 "@tuple.str.f64" { 0: str, 1: f64 }
+shape 4 "@object.11" extends 2 vtable 1 { from: f64, keys: ptr }
+shape 5 "@object.18" { value: undefined, done: i1 }
+shape 6 "@object.18" { value: struct<3>, done: i1 }
+shape 7 "@object.16" vtable 2 {  }
+shape 8 "@object.15" extends 7 vtable 3 { from: f64, keys: ptr }
+shape 9 "@object.18" { value: str, done: i1 }
+shape 10 "@object.10" extends 4 vtable 4 { from: f64, keys: ptr, pairs: ptr }
+shape 11 "@object.9" extends 10 vtable 5 { from: f64, keys: ptr, pairs: ptr }
+shape 12 "@object.14" extends 8 vtable 6 { from: f64, keys: ptr, kept: ptr }
+shape 13 "@object.13" extends 12 vtable 7 { from: f64, keys: ptr, kept: ptr }
+shape 14 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<3>> }
+shape 15 "@object.3" { #names: ptr }
+shape 16 "@object.2" { from: f64 }
+shape 17 "@object.4" { #kept: ptr }
+shape 18 "@object.6" vtable 8 {  }
+shape 19 "@object.17" { value: f64, done: i1 }
+shape 20 "@object.18" { value: union<7>, done: i1 }
+shape 21 "@object.5" extends 18 vtable 9 { stage: str, resume: closure<(f64, union<2>, undefined, union<2>) -> ptr> }
+shape 22 "@iterable.str" { object: union<8>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> str> }
 union 0 = array<f64> | undefined
 union 1 = f64 | undefined
 union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
-union 3 = struct<9> | null
-union 4 = struct<9> | null | undefined
+union 3 = struct<14> | null
+union 4 = struct<14> | null | undefined
 union 5 = ptr | undefined
 union 6 = i1 | undefined
-union 7 = struct<1> | str | undefined
+union 7 = struct<3> | str | undefined
 union 8 = ptr | str
-union 9 = struct<18> | null
-union 10 = struct<18> | null | undefined
-vtable 0 { next(struct<2>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<2>) -> str = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<2>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<2>) -> void = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]", take(struct<2>, f64) -> ptr = abstract, drop(struct<2>, f64) -> ptr = abstract, reduce$1(struct<2>, closure<(struct<1>, struct<1>, f64) -> struct<1>>) -> struct<1> = abstract, toArray(struct<2>) -> array<struct<1>> = abstract, forEach(struct<2>, closure<(struct<1>, f64) -> void>) -> void = abstract, some(struct<2>, closure<(struct<1>, f64) -> union<2>>) -> i1 = abstract, every(struct<2>, closure<(struct<1>, f64) -> union<2>>) -> i1 = abstract }
-vtable 1 extends 0 { next(struct<3>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, number]>.next.@as.Iterator<[string, number], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<3>) -> str = @"rt:lang/collections.ts#Entries<string, [string, number]>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<2>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<2>) -> void = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]", take(struct<2>, f64) -> ptr = abstract, drop(struct<2>, f64) -> ptr = abstract, reduce$1(struct<2>, closure<(struct<1>, struct<1>, f64) -> struct<1>>) -> struct<1> = abstract, toArray(struct<2>) -> array<struct<1>> = abstract, forEach(struct<2>, closure<(struct<1>, f64) -> void>) -> void = abstract, some(struct<2>, closure<(struct<1>, f64) -> union<2>>) -> i1 = abstract, every(struct<2>, closure<(struct<1>, f64) -> union<2>>) -> i1 = abstract }
-vtable 2 { next(struct<6>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<6>) -> str = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<6>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<6>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<6>, f64) -> ptr = abstract, drop(struct<6>, f64) -> ptr = abstract, reduce$1(struct<6>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<6>) -> array<str> = abstract, forEach(struct<6>, closure<(str, f64) -> void>) -> void = abstract, some(struct<6>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<6>, closure<(str, f64) -> union<2>>) -> i1 = abstract }
-vtable 3 extends 2 { next(struct<7>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<7>) -> str = @"rt:lang/collections.ts#Entries<string, string>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<6>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<6>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<6>, f64) -> ptr = abstract, drop(struct<6>, f64) -> ptr = abstract, reduce$1(struct<6>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<6>) -> array<str> = abstract, forEach(struct<6>, closure<(str, f64) -> void>) -> void = abstract, some(struct<6>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<6>, closure<(str, f64) -> union<2>>) -> i1 = abstract }
-vtable 4 { next(struct<13>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<13>) -> str = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<13>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<13>) -> void = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]", take(struct<13>, f64) -> ptr = abstract, drop(struct<13>, f64) -> ptr = abstract, reduce$1(struct<13>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<13>) -> array<f64> = abstract, forEach(struct<13>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<13>, closure<(f64, f64) -> union<2>>) -> i1 = abstract, every(struct<13>, closure<(f64, f64) -> union<2>>) -> i1 = abstract }
-vtable 5 extends 4 { next(struct<16>, union<2>) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.next", "@get.[Symbol.toStringTag]"(struct<16>) -> str = @"rt:lang/generator.ts#Generator<number, void, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<16>) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<13>) -> void = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]", take(struct<13>, f64) -> ptr = abstract, drop(struct<13>, f64) -> ptr = abstract, reduce$1(struct<13>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<13>) -> array<f64> = abstract, forEach(struct<13>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<13>, closure<(f64, f64) -> union<2>>) -> i1 = abstract, every(struct<13>, closure<(f64, f64) -> union<2>>) -> i1 = abstract, return(struct<16>, undefined) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.return", throw(struct<16>, union<2>) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.throw", isOver(struct<16>) -> i1 = @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver", run(struct<16>, f64, union<2>, undefined, union<2>) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.run" }
+union 9 = struct<22> | null
+union 10 = struct<22> | null | undefined
+vtable 0 { next(struct<2>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<2>) -> str = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<2>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<2>) -> void = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]", take(struct<2>, f64) -> ptr = abstract, drop(struct<2>, f64) -> ptr = abstract, reduce$1(struct<2>, closure<(struct<3>, struct<3>, f64) -> struct<3>>) -> struct<3> = abstract, toArray(struct<2>) -> array<struct<3>> = abstract, forEach(struct<2>, closure<(struct<3>, f64) -> void>) -> void = abstract, some(struct<2>, closure<(struct<3>, f64) -> union<2>>) -> i1 = abstract, every(struct<2>, closure<(struct<3>, f64) -> union<2>>) -> i1 = abstract }
+vtable 1 extends 0 { next(struct<4>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, number]>.next.@as.Iterator<[string, number], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<2>) -> str = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<2>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<2>) -> void = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]", take(struct<2>, f64) -> ptr = abstract, drop(struct<2>, f64) -> ptr = abstract, reduce$1(struct<2>, closure<(struct<3>, struct<3>, f64) -> struct<3>>) -> struct<3> = abstract, toArray(struct<2>) -> array<struct<3>> = abstract, forEach(struct<2>, closure<(struct<3>, f64) -> void>) -> void = abstract, some(struct<2>, closure<(struct<3>, f64) -> union<2>>) -> i1 = abstract, every(struct<2>, closure<(struct<3>, f64) -> union<2>>) -> i1 = abstract, read(struct<4>, f64) -> struct<3> = abstract }
+vtable 2 { next(struct<7>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<7>) -> str = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<7>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<7>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<7>, f64) -> ptr = abstract, drop(struct<7>, f64) -> ptr = abstract, reduce$1(struct<7>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<7>) -> array<str> = abstract, forEach(struct<7>, closure<(str, f64) -> void>) -> void = abstract, some(struct<7>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<7>, closure<(str, f64) -> union<2>>) -> i1 = abstract }
+vtable 3 extends 2 { next(struct<8>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<7>) -> str = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<7>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<7>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<7>, f64) -> ptr = abstract, drop(struct<7>, f64) -> ptr = abstract, reduce$1(struct<7>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<7>) -> array<str> = abstract, forEach(struct<7>, closure<(str, f64) -> void>) -> void = abstract, some(struct<7>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<7>, closure<(str, f64) -> union<2>>) -> i1 = abstract, read(struct<8>, f64) -> str = abstract }
+vtable 4 extends 1 { next(struct<4>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, number]>.next.@as.Iterator<[string, number], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<10>) -> str = @"rt:lang/collections.ts#MapIterator<string, number, [string, number]>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<2>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<2>) -> void = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]", take(struct<2>, f64) -> ptr = abstract, drop(struct<2>, f64) -> ptr = abstract, reduce$1(struct<2>, closure<(struct<3>, struct<3>, f64) -> struct<3>>) -> struct<3> = abstract, toArray(struct<2>) -> array<struct<3>> = abstract, forEach(struct<2>, closure<(struct<3>, f64) -> void>) -> void = abstract, some(struct<2>, closure<(struct<3>, f64) -> union<2>>) -> i1 = abstract, every(struct<2>, closure<(struct<3>, f64) -> union<2>>) -> i1 = abstract, read(struct<4>, f64) -> struct<3> = abstract }
+vtable 5 extends 4 { next(struct<4>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, number]>.next.@as.Iterator<[string, number], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<10>) -> str = @"rt:lang/collections.ts#MapIterator<string, number, [string, number]>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<2>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<2>) -> void = @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]", take(struct<2>, f64) -> ptr = abstract, drop(struct<2>, f64) -> ptr = abstract, reduce$1(struct<2>, closure<(struct<3>, struct<3>, f64) -> struct<3>>) -> struct<3> = abstract, toArray(struct<2>) -> array<struct<3>> = abstract, forEach(struct<2>, closure<(struct<3>, f64) -> void>) -> void = abstract, some(struct<2>, closure<(struct<3>, f64) -> union<2>>) -> i1 = abstract, every(struct<2>, closure<(struct<3>, f64) -> union<2>>) -> i1 = abstract, read(struct<11>, f64) -> struct<3> = @"rt:lang/collections.ts#MapEntries<string, number>.read" }
+vtable 6 extends 3 { next(struct<8>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<12>) -> str = @"rt:lang/collections.ts#SetIterator<string, string>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<7>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<7>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<7>, f64) -> ptr = abstract, drop(struct<7>, f64) -> ptr = abstract, reduce$1(struct<7>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<7>) -> array<str> = abstract, forEach(struct<7>, closure<(str, f64) -> void>) -> void = abstract, some(struct<7>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<7>, closure<(str, f64) -> union<2>>) -> i1 = abstract, read(struct<8>, f64) -> str = abstract }
+vtable 7 extends 6 { next(struct<8>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<12>) -> str = @"rt:lang/collections.ts#SetIterator<string, string>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<7>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<7>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<7>, f64) -> ptr = abstract, drop(struct<7>, f64) -> ptr = abstract, reduce$1(struct<7>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<7>) -> array<str> = abstract, forEach(struct<7>, closure<(str, f64) -> void>) -> void = abstract, some(struct<7>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<7>, closure<(str, f64) -> union<2>>) -> i1 = abstract, read(struct<13>, f64) -> str = @"rt:lang/collections.ts#SetValues<string>.read" }
+vtable 8 { next(struct<18>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<18>) -> str = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<18>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<18>) -> void = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]", take(struct<18>, f64) -> ptr = abstract, drop(struct<18>, f64) -> ptr = abstract, reduce$1(struct<18>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<18>) -> array<f64> = abstract, forEach(struct<18>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<18>, closure<(f64, f64) -> union<2>>) -> i1 = abstract, every(struct<18>, closure<(f64, f64) -> union<2>>) -> i1 = abstract }
+vtable 9 extends 8 { next(struct<21>, union<2>) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.next", "@get.[Symbol.toStringTag]"(struct<21>) -> str = @"rt:lang/generator.ts#Generator<number, void, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<21>) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<18>) -> void = @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]", take(struct<18>, f64) -> ptr = abstract, drop(struct<18>, f64) -> ptr = abstract, reduce$1(struct<18>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<18>) -> array<f64> = abstract, forEach(struct<18>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<18>, closure<(f64, f64) -> union<2>>) -> i1 = abstract, every(struct<18>, closure<(f64, f64) -> union<2>>) -> i1 = abstract, return(struct<21>, undefined) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.return", throw(struct<21>, union<2>) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.throw", isOver(struct<21>) -> i1 = @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver", run(struct<21>, f64, union<2>, undefined, union<2>) -> ptr = @"rt:lang/generator.ts#Generator<number, void, unknown>.run" }
 global 0 @"rt:lang/collections.ts#FEW": f64
 global 1 @"rt:lang/collections.ts#FEW.@ready": i1
 global 2 @"rt:lang/collections.ts#REMOVED": f64
 global 3 @"rt:lang/collections.ts#REMOVED.@ready": i1
-global 4 @"rt:lang/collections.ts#Keys.@ready": i1
-global 5 @"rt:lang/collections.ts#Entries.@ready": i1
-global 6 @"rt:lang/collections.ts#Map.@ready": i1
-global 7 @"rt:lang/collections.ts#Set.@ready": i1
+global 4 @"rt:lang/collections.ts#Pairs.@ready": i1
+global 5 @"rt:lang/collections.ts#MapEntries.@ready": i1
+global 6 @"rt:lang/collections.ts#Keys.@ready": i1
+global 7 @"rt:lang/collections.ts#SetValues.@ready": i1
+global 8 @"rt:lang/collections.ts#Entries.@ready": i1
+global 9 @"rt:lang/collections.ts#MapIterator.@ready": i1
+global 10 @"rt:lang/collections.ts#MapKeys.@ready": i1
+global 11 @"rt:lang/collections.ts#MapValues.@ready": i1
+global 12 @"rt:lang/collections.ts#SetIterator.@ready": i1
+global 13 @"rt:lang/collections.ts#SetEntries.@ready": i1
+global 14 @"rt:lang/collections.ts#Map.@ready": i1
+global 15 @"rt:lang/collections.ts#Set.@ready": i1
 declare @"rt:lang/math.ts#floor"(f64) -> f64
 declare @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@get.[Symbol.toStringTag]"(struct<2>) -> str
 declare @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]"(struct<2>) -> ptr
 declare @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]"(struct<2>) -> void
 declare @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@constructor"(struct<2>) -> void
-declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]"(struct<6>) -> str
-declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]"(struct<6>) -> ptr
-declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]"(struct<6>) -> void
-declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@constructor"(struct<6>) -> void
-declare @"main.ts#Countdown.[Symbol.iterator]"(struct<11>) -> ptr
-declare @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@get.[Symbol.toStringTag]"(struct<13>) -> str
-declare @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.iterator]"(struct<13>) -> ptr
-declare @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]"(struct<13>) -> void
-declare @"rt:lang/generator.ts#Generator<number, void, unknown>.next"(struct<16>, union<2>) -> ptr
-declare @"rt:lang/generator.ts#Generator<number, void, unknown>.@get.[Symbol.toStringTag]"(struct<16>) -> str
-declare @"rt:lang/generator.ts#Generator<number, void, unknown>.[Symbol.iterator]"(struct<16>) -> ptr
-declare @"rt:lang/generator.ts#Generator<number, void, unknown>.return"(struct<16>, undefined) -> ptr
-declare @"rt:lang/generator.ts#Generator<number, void, unknown>.throw"(struct<16>, union<2>) -> ptr
-declare @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(struct<16>) -> i1
-declare @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(struct<16>, f64, union<2>, undefined, union<2>) -> ptr
+declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]"(struct<7>) -> str
+declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]"(struct<7>) -> ptr
+declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]"(struct<7>) -> void
+declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@constructor"(struct<7>) -> void
+declare @"main.ts#Countdown.[Symbol.iterator]"(struct<16>) -> ptr
+declare @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@get.[Symbol.toStringTag]"(struct<18>) -> str
+declare @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.iterator]"(struct<18>) -> ptr
+declare @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]"(struct<18>) -> void
+declare @"rt:lang/generator.ts#Generator<number, void, unknown>.next"(struct<21>, union<2>) -> ptr
+declare @"rt:lang/generator.ts#Generator<number, void, unknown>.@get.[Symbol.toStringTag]"(struct<21>) -> str
+declare @"rt:lang/generator.ts#Generator<number, void, unknown>.[Symbol.iterator]"(struct<21>) -> ptr
+declare @"rt:lang/generator.ts#Generator<number, void, unknown>.return"(struct<21>, undefined) -> ptr
+declare @"rt:lang/generator.ts#Generator<number, void, unknown>.throw"(struct<21>, union<2>) -> ptr
+declare @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(struct<21>) -> i1
+declare @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(struct<21>, f64, union<2>, undefined, union<2>) -> ptr
 runtime rt_hash_secret() -> i32 nothrow
 runtime rt_string_hash(str, i32) -> i32 nothrow
 runtime rt_tdz_fail(str) -> void safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 runtime rt_property_type_fail(str) -> void safepoint
 
-fn @"rt:lang/collections.ts#isSame<string, string>"(v0: str, v1: str) -> i1 span("rt:lang/collections.ts":202:1) {
+fn @"rt:lang/collections.ts#isSame<string, string>"(v0: str, v1: str) -> i1 span("rt:lang/collections.ts":207:1) {
     local one v0
     local other v1
 block0:
-    v2 = streq v0, v1 span(203:10)
+    v2 = streq v0, v1 span(208:10)
     branch v2, block2, block1
 block1:
-    v3 = streq v0, v0 span(203:28)
+    v3 = streq v0, v0 span(208:28)
     v4 = bnot v3
     branch v4, block4, block5
 block2:
-    jump block3(v2) span(203:10)
+    jump block3(v2) span(208:10)
 block3(v5: i1):
-    return v5 span(203:3)
+    return v5 span(208:3)
 block4:
-    v6 = streq v1, v1 span(203:43)
+    v6 = streq v1, v1 span(208:43)
     v7 = bnot v6
-    jump block6(v7) span(203:28)
+    jump block6(v7) span(208:28)
 block5:
     jump block6(v4)
 block6(v8: i1):
-    jump block3(v8) span(203:10)
+    jump block3(v8) span(208:10)
 }
 
 fn @"rt:lang/collections.ts#Keys<string>.@constructor"(v0: struct<0>) -> void span("rt:lang/collections.ts":13:1) {
@@ -946,30 +961,30 @@ block9:
     return span(191:3)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, [string, number]>.@constructor"(v0: struct<3>, v1: ptr, v2: str, v3: closure<(f64) -> struct<1>>) -> void span("rt:lang/collections.ts":207:1) {
+fn @"rt:lang/collections.ts#Pairs<string, number>.@constructor"(v0: struct<1>) -> void span("rt:lang/collections.ts":202:1) {
+    local this v0
+block0:
+    v1 = cast.struct<0> v0
+    call @"rt:lang/collections.ts#Keys<string>.@constructor"(v1)
+    v2 = iconst.i64 0 span(203:15)
+    v3 = alloc_heap array<f64>, v2
+    store_field.barrier v0, 7, v3 span(202:1)
+    return
+}
+
+fn @"rt:lang/collections.ts#Entries<string, [string, number]>.@constructor"(v0: struct<4>, v1: ptr) -> void span("rt:lang/collections.ts":212:1) {
     local keys v1
-    local name v2
-    local read v3
     local this v0
 block0:
-    v4 = cast.struct<2> v0 span(216:5)
-    call @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@constructor"(v4)
-    v5 = fconst.f64 0.0 span(209:18)
-    store_field v0, 0, v5 span(216:5)
+    v2 = cast.struct<2> v0 span(217:5)
+    call @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@constructor"(v2)
+    v3 = fconst.f64 0.0 span(214:18)
+    store_field v0, 0, v3 span(217:5)
     store_field.barrier v0, 1, v1
-    store_field.barrier v0, 2, v2
-    store_field.barrier v0, 3, v3
-    return span(207:1)
+    return span(212:1)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, [string, number]>.@get.[Symbol.toStringTag]"(v0: struct<3>) -> str span("rt:lang/collections.ts":219:3) {
-    local this v0
-block0:
-    v1 = load_field v0, 2 span(220:12)
-    return v1 span(220:5)
-}
-
-fn @"rt:lang/collections.ts#Entries<string, [string, number]>.next"(v0: struct<3>) -> ptr span("rt:lang/collections.ts":223:3) {
+fn @"rt:lang/collections.ts#Entries<string, [string, number]>.next"(v0: struct<4>) -> ptr span("rt:lang/collections.ts":223:3) {
     local place v10
     local this v0
 block0:
@@ -995,7 +1010,7 @@ block4:
     v13 = fconst.f64 1.0 span(226:20)
     v14 = fneg v13 span(226:19)
     store_field v0, 0, v14 span(226:7)
-    v15 = alloc_heap struct<4> span(227:14)
+    v15 = alloc_arena struct<5> span(227:14)
     v16 = undefined span(227:23)
     store_field v15, 0, v16 span(227:14)
     v17 = iconst.i1 1 span(227:40)
@@ -1011,46 +1026,34 @@ block6:
     v22 = fconst.f64 1.0 span(229:45)
     v23 = fadd v21, v22 span(229:17)
     store_field v0, 0, v23 span(229:5)
-    v24 = alloc_heap struct<5> span(230:12)
-    v25 = load_field v0, 3 span(230:21)
-    v26 = call_indirect v25(v10)
-    store_field.barrier v24, 0, v26 span(230:12)
-    v27 = iconst.i1 0 span(230:45)
-    store_field v24, 1, v27 span(230:12)
-    v28 = cast.ptr v24
-    return v28 span(230:5)
+    v24 = alloc_arena struct<6> span(230:12)
+    v25 = call_virtual v0, 11(v10) span(230:21)
+    store_field v24, 0, v25 span(230:12)
+    v26 = iconst.i1 0 span(230:45)
+    store_field v24, 1, v26 span(230:12)
+    v27 = cast.ptr v24
+    return v27 span(230:5)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, [string, number]>.next.@as.Iterator<[string, number], undefined, unknown>"(v0: struct<3>, v1: union<2>) -> ptr span("rt:lang/collections.ts":207:1) {
+fn @"rt:lang/collections.ts#Entries<string, [string, number]>.next.@as.Iterator<[string, number], undefined, unknown>"(v0: struct<4>, v1: union<2>) -> ptr span("rt:lang/collections.ts":212:1) {
 block0:
     v2 = call @"rt:lang/collections.ts#Entries<string, [string, number]>.next"(v0)
     return v2
 }
 
-fn @"rt:lang/collections.ts#Entries<string, string>.@constructor"(v0: struct<7>, v1: ptr, v2: str, v3: closure<(f64) -> str>) -> void span("rt:lang/collections.ts":207:1) {
+fn @"rt:lang/collections.ts#Entries<string, string>.@constructor"(v0: struct<8>, v1: ptr) -> void span("rt:lang/collections.ts":212:1) {
     local keys v1
-    local name v2
-    local read v3
     local this v0
 block0:
-    v4 = cast.struct<6> v0 span(216:5)
-    call @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@constructor"(v4)
-    v5 = fconst.f64 0.0 span(209:18)
-    store_field v0, 0, v5 span(216:5)
+    v2 = cast.struct<7> v0 span(217:5)
+    call @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@constructor"(v2)
+    v3 = fconst.f64 0.0 span(214:18)
+    store_field v0, 0, v3 span(217:5)
     store_field.barrier v0, 1, v1
-    store_field.barrier v0, 2, v2
-    store_field.barrier v0, 3, v3
-    return span(207:1)
+    return span(212:1)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, string>.@get.[Symbol.toStringTag]"(v0: struct<7>) -> str span("rt:lang/collections.ts":219:3) {
-    local this v0
-block0:
-    v1 = load_field v0, 2 span(220:12)
-    return v1 span(220:5)
-}
-
-fn @"rt:lang/collections.ts#Entries<string, string>.next"(v0: struct<7>) -> ptr span("rt:lang/collections.ts":223:3) {
+fn @"rt:lang/collections.ts#Entries<string, string>.next"(v0: struct<8>) -> ptr span("rt:lang/collections.ts":223:3) {
     local place v10
     local this v0
 block0:
@@ -1076,7 +1079,7 @@ block4:
     v13 = fconst.f64 1.0 span(226:20)
     v14 = fneg v13 span(226:19)
     store_field v0, 0, v14 span(226:7)
-    v15 = alloc_heap struct<4> span(227:14)
+    v15 = alloc_arena struct<5> span(227:14)
     v16 = undefined span(227:23)
     store_field v15, 0, v16 span(227:14)
     v17 = iconst.i1 1 span(227:40)
@@ -1092,388 +1095,448 @@ block6:
     v22 = fconst.f64 1.0 span(229:45)
     v23 = fadd v21, v22 span(229:17)
     store_field v0, 0, v23 span(229:5)
-    v24 = alloc_heap struct<8> span(230:12)
-    v25 = load_field v0, 3 span(230:21)
-    v26 = call_indirect v25(v10)
-    store_field.barrier v24, 0, v26 span(230:12)
-    v27 = iconst.i1 0 span(230:45)
-    store_field v24, 1, v27 span(230:12)
-    v28 = cast.ptr v24
-    return v28 span(230:5)
+    v24 = alloc_arena struct<9> span(230:12)
+    v25 = call_virtual v0, 11(v10) span(230:21)
+    store_field v24, 0, v25 span(230:12)
+    v26 = iconst.i1 0 span(230:45)
+    store_field v24, 1, v26 span(230:12)
+    v27 = cast.ptr v24
+    return v27 span(230:5)
 }
 
-fn @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>"(v0: struct<7>, v1: union<2>) -> ptr span("rt:lang/collections.ts":207:1) {
+fn @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>"(v0: struct<8>, v1: union<2>) -> ptr span("rt:lang/collections.ts":212:1) {
 block0:
     v2 = call @"rt:lang/collections.ts#Entries<string, string>.next"(v0)
     return v2
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.@constructor"(v0: struct<10>, v1: union<4>) -> void span("rt:lang/collections.ts":234:8) {
-    local entries v1
-    local key v51
-    local value v52
+fn @"rt:lang/collections.ts#MapIterator<string, number, [string, number]>.@constructor"(v0: struct<10>, v1: ptr) -> void span("rt:lang/collections.ts":234:1) {
+    local pairs v1
     local this v0
 block0:
-    v2 = load_global 4 span(235:30)
+    v2 = cast.struct<4> v0 span(236:5)
+    call @"rt:lang/collections.ts#Entries<string, [string, number]>.@constructor"(v2, v1)
+    store_field.barrier v0, 2, v1
+    return span(234:1)
+}
+
+fn @"rt:lang/collections.ts#MapIterator<string, number, [string, number]>.@get.[Symbol.toStringTag]"(v0: struct<10>) -> str span("rt:lang/collections.ts":239:3) {
+    local this v0
+block0:
+    v1 = strconst "Map Iterator" span(240:12)
+    return v1 span(240:5)
+}
+
+fn @"rt:lang/collections.ts#MapEntries<string, number>.@constructor"(v0: struct<11>, v1: ptr) -> void span("rt:lang/collections.ts":244:1) {
+    local this v0
+block0:
+    v2 = cast.struct<10> v0
+    call @"rt:lang/collections.ts#MapIterator<string, number, [string, number]>.@constructor"(v2, v1)
+    return
+}
+
+fn @"rt:lang/collections.ts#MapEntries<string, number>.read"(v0: struct<11>, v1: f64) -> struct<3> span("rt:lang/collections.ts":245:3) {
+    local place v1
+    local this v0
+block0:
+    v2 = alloc_heap struct<3> span(246:12)
+    v3 = load_field v0, 2 span(246:23)
+    v4 = cast.struct<1> v3
+    v5 = load_field v4, 0
+    v6 = ftosi.i64 v1 span(246:13)
+    v7 = load_elem v5, v6
+    store_field.barrier v2, 0, v7 span(246:12)
+    v8 = load_field v0, 2 span(246:58)
+    v9 = cast.struct<1> v8
+    v10 = load_field v9, 7
+    v11 = ftosi.i64 v1 span(246:48)
+    v12 = load_elem v10, v11
+    store_field v2, 1, v12 span(246:12)
+    return v2 span(246:5)
+}
+
+fn @"rt:lang/collections.ts#SetIterator<string, string>.@constructor"(v0: struct<12>, v1: ptr) -> void span("rt:lang/collections.ts":262:1) {
+    local kept v1
+    local this v0
+block0:
+    v2 = cast.struct<8> v0 span(264:5)
+    call @"rt:lang/collections.ts#Entries<string, string>.@constructor"(v2, v1)
+    store_field.barrier v0, 2, v1
+    return span(262:1)
+}
+
+fn @"rt:lang/collections.ts#SetIterator<string, string>.@get.[Symbol.toStringTag]"(v0: struct<12>) -> str span("rt:lang/collections.ts":267:3) {
+    local this v0
+block0:
+    v1 = strconst "Set Iterator" span(268:12)
+    return v1 span(268:5)
+}
+
+fn @"rt:lang/collections.ts#SetValues<string>.@constructor"(v0: struct<13>, v1: ptr) -> void span("rt:lang/collections.ts":279:1) {
+    local this v0
+block0:
+    v2 = cast.struct<12> v0
+    call @"rt:lang/collections.ts#SetIterator<string, string>.@constructor"(v2, v1)
+    return
+}
+
+fn @"rt:lang/collections.ts#SetValues<string>.read"(v0: struct<13>, v1: f64) -> str span("rt:lang/collections.ts":280:3) {
+    local place v1
+    local this v0
+block0:
+    v2 = load_field v0, 2 span(281:22)
+    v3 = cast.struct<1> v2
+    v4 = load_field v3, 0
+    v5 = ftosi.i64 v1 span(281:12)
+    v6 = load_elem v4, v5
+    return v6 span(281:5)
+}
+
+fn @"rt:lang/collections.ts#Map<string, number>.@constructor"(v0: struct<15>, v1: union<4>) -> void span("rt:lang/collections.ts":285:8) {
+    local entries v1
+    local key v49
+    local value v50
+    local this v0
+block0:
+    v2 = load_global 4 span(286:34)
     branch v2, block2, block1
 block1:
-    v3 = strconst "Keys"
+    v3 = strconst "Pairs"
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = alloc_heap struct<0>
+    v4 = alloc_heap struct<1>
     v5 = undefined
     v6 = make_union 0, 1, v5
     store_field.barrier v4, 4, v6
-    call @"rt:lang/collections.ts#Keys<string>.@constructor"(v4)
+    call @"rt:lang/collections.ts#Pairs<string, number>.@constructor"(v4)
     v7 = cast.ptr v4
-    store_field.barrier v0, 0, v7 span(234:8)
-    v8 = iconst.i64 0 span(236:16)
-    v9 = alloc_heap array<f64>, v8
-    store_field.barrier v0, 1, v9 span(234:8)
-    v10 = union_tag v1 span(239:9)
-    v11 = iconst.i32 2
-    v12 = icmp.eq v10, v11
-    v13 = bnot v12
-    branch v13, block6, block4 span(239:5)
+    store_field.barrier v0, 0, v7 span(285:8)
+    v8 = union_tag v1 span(289:9)
+    v9 = iconst.i32 2
+    v10 = icmp.eq v8, v9
+    v11 = bnot v10
+    branch v11, block6, block4 span(289:5)
 block3:
-    v14 = union_payload v1, 0 span(240:34)
-    v15 = iconst.i64 0 span(240:7)
-    v16 = instance_of v14, struct<9>
-    v17 = cast.ptr v14
-    branch v16, block13, block12
+    v12 = union_payload v1, 0 span(290:34)
+    v13 = iconst.i64 0 span(290:7)
+    v14 = instance_of v12, struct<14>
+    v15 = cast.ptr v12
+    branch v14, block13, block12
 block4:
-    jump block5 span(239:5)
+    jump block5 span(289:5)
 block5:
-    return span(234:8)
+    return span(285:8)
 block6:
-    v18 = union_tag v1 span(239:34)
-    switch v18, block9 [0: block7, 1: block8]
+    v16 = union_tag v1 span(289:34)
+    switch v16, block9 [0: block7, 1: block8]
 block7:
-    v19 = union_payload v1, 0
-    v20 = make_union 3, 0, v19
-    jump block10(v20)
+    v17 = union_payload v1, 0
+    v18 = make_union 3, 0, v17
+    jump block10(v18)
 block8:
-    v21 = null
-    v22 = make_union 3, 1, v21
-    jump block10(v22)
+    v19 = null
+    v20 = make_union 3, 1, v19
+    jump block10(v20)
 block9:
     unreachable
-block10(v23: union<3>):
-    v24 = union_tag v23
-    v25 = iconst.i32 1
-    v26 = icmp.eq v24, v25
-    v27 = bnot v26
-    branch v27, block3, block4 span(239:5)
-block11(v28: ptr):
-    jump block27(v15) span(240:7)
+block10(v21: union<3>):
+    v22 = union_tag v21
+    v23 = iconst.i32 1
+    v24 = icmp.eq v22, v23
+    v25 = bnot v24
+    branch v25, block3, block4 span(289:5)
+block11(v26: ptr):
+    jump block27(v13) span(290:7)
 block12:
-    v29 = instance_of v17, struct<11>
-    branch v29, block15, block16
+    v27 = instance_of v15, struct<16>
+    branch v27, block15, block16
 block13:
-    jump block11(v17)
-block14(v30: ptr):
-    jump block11(v30)
+    jump block11(v15)
+block14(v28: ptr):
+    jump block11(v28)
 block15:
-    v31 = cast.struct<11> v17
-    v32 = call @"main.ts#Countdown.[Symbol.iterator]"(v31)
-    jump block14(v32)
+    v29 = cast.struct<16> v15
+    v30 = call @"main.ts#Countdown.[Symbol.iterator]"(v29)
+    jump block14(v30)
 block16:
-    v33 = instance_of v17, struct<10>
-    branch v33, block17, block18
+    v31 = instance_of v15, struct<15>
+    branch v31, block17, block18
 block17:
-    v34 = cast.struct<10> v17
-    v35 = call @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v34)
-    jump block14(v35)
+    v32 = cast.struct<15> v15
+    v33 = call @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v32)
+    jump block14(v33)
 block18:
-    v36 = instance_of v17, struct<12>
-    branch v36, block19, block20
+    v34 = instance_of v15, struct<17>
+    branch v34, block19, block20
 block19:
-    v37 = cast.struct<12> v17
-    v38 = call @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v37)
-    jump block14(v38)
+    v35 = cast.struct<17> v15
+    v36 = call @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v35)
+    jump block14(v36)
 block20:
-    v39 = instance_of v17, struct<13>
-    branch v39, block21, block22
+    v37 = instance_of v15, struct<18>
+    branch v37, block21, block22
 block21:
-    v40 = cast.struct<13> v17
-    v41 = call_virtual v40, 2()
-    jump block14(v41)
+    v38 = cast.struct<18> v15
+    v39 = call_virtual v38, 2()
+    jump block14(v39)
 block22:
-    v42 = instance_of v17, struct<2>
-    branch v42, block23, block24
+    v40 = instance_of v15, struct<2>
+    branch v40, block23, block24
 block23:
-    v43 = cast.struct<2> v17
-    v44 = call @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]"(v43)
-    jump block14(v44)
+    v41 = cast.struct<2> v15
+    v42 = call @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]"(v41)
+    jump block14(v42)
 block24:
-    v45 = instance_of v17, struct<6>
-    branch v45, block25, block26
+    v43 = instance_of v15, struct<7>
+    branch v43, block25, block26
 block25:
-    v46 = cast.struct<6> v17
-    v47 = call @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]"(v46)
-    jump block14(v47)
+    v44 = cast.struct<7> v15
+    v45 = call @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]"(v44)
+    jump block14(v45)
 block26:
     unreachable
-block27(v48: i64):
-    branch v16, block30, block31
+block27(v46: i64):
+    branch v14, block30, block31
 block28:
-    jump block5 span(239:5)
-block29(v49: struct<1>, v50: i64):
-    v51 = load_field v49, 0 span(240:7)
-    v52 = load_field v49, 1
-    v53 = call @"rt:lang/collections.ts#Map<string, number>.set"(v0, v51, v52) unwind block46 span(241:9)
-    jump block27(v50) span(240:7)
+    jump block5 span(289:5)
+block29(v47: struct<3>, v48: i64):
+    v49 = load_field v47, 0 span(290:7)
+    v50 = load_field v47, 1
+    v51 = call @"rt:lang/collections.ts#Map<string, number>.set"(v0, v49, v50) unwind block46 span(291:9)
+    jump block27(v48) span(290:7)
 block30:
-    v54 = cast.struct<9> v28
-    v55 = load_field v54, 1
-    v56 = load_field v54, 1
-    v57 = load_field v54, 2
-    v58 = call_indirect v57(v56)
-    v59 = icmp.slt v48, v58
-    branch v59, block32, block28
+    v52 = cast.struct<14> v26
+    v53 = load_field v52, 1
+    v54 = load_field v52, 1
+    v55 = load_field v52, 2
+    v56 = call_indirect v55(v54)
+    v57 = icmp.slt v46, v56
+    branch v57, block32, block28
 block31:
-    v60 = instance_of v28, struct<13>
-    branch v60, block34, block35
+    v58 = instance_of v26, struct<18>
+    branch v58, block34, block35
 block32:
-    v61 = iconst.i64 1
-    v62 = iadd.wrapping v48, v61
-    v63 = load_field v54, 3
-    v64 = call_indirect v63(v55, v48)
-    jump block29(v64, v62)
-block33(v65: ptr):
-    v66 = cast.struct<14> v65
-    v67 = load_field v66, 1
-    v68 = make_union 6, 0, v67
-    v69 = union_tag v68
-    switch v69, block41 [0: block40]
+    v59 = iconst.i64 1
+    v60 = iadd.wrapping v46, v59
+    v61 = load_field v52, 3
+    v62 = call_indirect v61(v53, v46)
+    jump block29(v62, v60)
+block33(v63: ptr):
+    v64 = cast.struct<19> v63
+    v65 = load_field v64, 1
+    v66 = make_union 6, 0, v65
+    v67 = union_tag v66
+    switch v67, block41 [0: block40]
 block34:
-    v70 = cast.struct<13> v28
-    v71 = undefined
-    v72 = make_union 2, 8, v71
-    v73 = call_virtual v70, 0(v72)
-    jump block33(v73)
+    v68 = cast.struct<18> v26
+    v69 = undefined
+    v70 = make_union 2, 8, v69
+    v71 = call_virtual v68, 0(v70)
+    jump block33(v71)
 block35:
-    v74 = instance_of v28, struct<2>
-    branch v74, block36, block37
+    v72 = instance_of v26, struct<2>
+    branch v72, block36, block37
 block36:
-    v75 = cast.struct<2> v28
-    v76 = undefined
-    v77 = make_union 2, 8, v76
-    v78 = call_virtual v75, 0(v77)
-    jump block33(v78)
+    v73 = cast.struct<2> v26
+    v74 = undefined
+    v75 = make_union 2, 8, v74
+    v76 = call_virtual v73, 0(v75)
+    jump block33(v76)
 block37:
-    v79 = instance_of v28, struct<6>
-    branch v79, block38, block39
+    v77 = instance_of v26, struct<7>
+    branch v77, block38, block39
 block38:
-    v80 = cast.struct<6> v28
-    v81 = undefined
-    v82 = make_union 2, 8, v81
-    v83 = call_virtual v80, 0(v82)
-    jump block33(v83)
+    v78 = cast.struct<7> v26
+    v79 = undefined
+    v80 = make_union 2, 8, v79
+    v81 = call_virtual v78, 0(v80)
+    jump block33(v81)
 block39:
     unreachable
 block40:
-    v84 = union_payload v68, 0
-    jump block42(v84)
+    v82 = union_payload v66, 0
+    jump block42(v82)
 block41:
-    v85 = iconst.i1 0
-    jump block42(v85)
-block42(v86: i1):
-    branch v86, block28, block43
+    v83 = iconst.i1 0
+    jump block42(v83)
+block42(v84: i1):
+    branch v84, block28, block43
 block43:
-    v87 = cast.struct<5> v65
-    v88 = load_field v87, 0
-    v89 = cast.ptr v88
-    v90 = instance_of v89, struct<1>
-    branch v90, block44, block45
+    v85 = cast.struct<6> v63
+    v86 = load_field v85, 0
+    v87 = cast.ptr v86
+    v88 = instance_of v87, struct<3>
+    branch v88, block44, block45
 block44:
-    jump block29(v88, v48)
+    jump block29(v86, v46)
 block45:
-    v91 = strconst "value"
-    call_runtime rt_property_type_fail(v91)
+    v89 = strconst "value"
+    call_runtime rt_property_type_fail(v89)
     unreachable
-block46(v92: ptr):
-    branch v16, block50, block49
-block47(v93: ptr):
-    throw v92
+block46(v90: ptr):
+    branch v14, block50, block49
+block47(v91: ptr):
+    throw v90
 block48:
-    throw v92
+    throw v90
 block49:
-    v94 = instance_of v28, struct<16>
-    branch v94, block52, block53
+    v92 = instance_of v26, struct<21>
+    branch v92, block52, block53
 block50:
     jump block48
-block51(v95: union<5>):
+block51(v93: union<5>):
     jump block50
 block52:
-    v96 = cast.struct<16> v28
-    v97 = undefined
-    v98 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.return"(v96, v97) unwind block47
-    v99 = make_union 5, 0, v98
-    jump block51(v99)
+    v94 = cast.struct<21> v26
+    v95 = undefined
+    v96 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.return"(v94, v95) unwind block47
+    v97 = make_union 5, 0, v96
+    jump block51(v97)
 block53:
-    v100 = undefined
-    v101 = make_union 5, 1, v100
-    jump block51(v101)
+    v98 = undefined
+    v99 = make_union 5, 1, v98
+    jump block51(v99)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.@get.[Symbol.toStringTag]"(v0: struct<10>) -> str span("rt:lang/collections.ts":262:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.@get.[Symbol.toStringTag]"(v0: struct<15>) -> str span("rt:lang/collections.ts":312:3) {
     local this v0
 block0:
-    v1 = strconst "Map" span(263:12)
-    return v1 span(263:5)
+    v1 = strconst "Map" span(313:12)
+    return v1 span(313:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.set"(v0: struct<10>, v1: str, v2: f64) -> ptr span("rt:lang/collections.ts":279:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.set"(v0: struct<15>, v1: str, v2: f64) -> ptr span("rt:lang/collections.ts":329:3) {
     local key v1
     local value v2
     local place v5
     local this v0
 block0:
-    v3 = load_field v0, 0 span(280:19)
+    v3 = load_field v0, 0 span(330:19)
     v4 = cast.struct<0> v3
     v5 = call @"rt:lang/collections.ts#Keys<string>.add"(v4, v1)
-    v6 = load_field v0, 1 span(281:19)
-    v7 = array_len v6
-    v8 = sitof.f64 v7
-    v9 = fcmp.eq v5, v8 span(281:9)
-    branch v9, block1, block2 span(281:5)
+    v6 = load_field v0, 0 span(331:19)
+    v7 = cast.struct<1> v6
+    v8 = load_field v7, 7
+    v9 = array_len v8
+    v10 = sitof.f64 v9
+    v11 = fcmp.eq v5, v10 span(331:9)
+    branch v11, block1, block2 span(331:5)
 block1:
-    v10 = load_field v0, 1 span(282:7)
-    array_push v10, v2
-    v11 = array_len v10
-    v12 = sitof.f64 v11
-    jump block3 span(281:5)
+    v12 = load_field v0, 0 span(332:7)
+    v13 = cast.struct<1> v12
+    v14 = load_field v13, 7
+    array_push v14, v2
+    v15 = array_len v14
+    v16 = sitof.f64 v15
+    jump block3 span(331:5)
 block2:
-    v13 = load_field v0, 1 span(284:7)
-    v14 = ftosi.i64 v5
-    v15 = sitof.f64 v14
-    v16 = fcmp.eq v15, v5
-    v17 = array_len v13
-    branch v16, block4, block8
+    v17 = load_field v0, 0 span(334:7)
+    v18 = cast.struct<1> v17
+    v19 = load_field v18, 7
+    v20 = ftosi.i64 v5
+    v21 = sitof.f64 v20
+    v22 = fcmp.eq v21, v5
+    v23 = array_len v19
+    branch v22, block4, block8
 block3:
-    v18 = cast.ptr v0 span(286:12)
-    return v18 span(286:5)
+    v24 = cast.ptr v0 span(336:12)
+    return v24 span(336:5)
 block4:
-    v19 = icmp.ult v14, v17 span(284:7)
-    branch v19, block5, block6
+    v25 = icmp.ult v20, v23 span(334:7)
+    branch v25, block5, block6
 block5:
-    store_elem v13, v14, v2
+    store_elem v19, v20, v2
     jump block9
 block6:
-    v20 = icmp.eq v14, v17
-    branch v20, block7, block8
+    v26 = icmp.eq v20, v23
+    branch v26, block7, block8
 block7:
-    array_push v13, v2
+    array_push v19, v2
     jump block9
 block8:
-    call_runtime rt_index_gap_fail(v14, v17)
+    call_runtime rt_index_gap_fail(v20, v23)
     unreachable
 block9:
-    jump block3 span(281:5)
+    jump block3 span(331:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.entries"(v0: struct<10>) -> ptr span("rt:lang/collections.ts":316:3) {
-    local read v2
+fn @"rt:lang/collections.ts#Map<string, number>.entries"(v0: struct<15>) -> ptr span("rt:lang/collections.ts":366:3) {
     local this v0
 block0:
-    v1 = alloc_heap struct<17> span(317:18)
-    store_field.barrier v1, 0, v0
-    v2 = make_closure @"rt:lang/collections.ts#Map<string, number>.entries.@arrow", v1
-    v3 = load_global 5 span(321:12)
-    branch v3, block2, block1
+    v1 = load_global 5 span(367:12)
+    branch v1, block2, block1
 block1:
-    v4 = strconst "Entries"
-    call_runtime rt_tdz_fail(v4)
+    v2 = strconst "MapEntries"
+    call_runtime rt_tdz_fail(v2)
     unreachable
 block2:
-    v5 = alloc_heap struct<3>
-    v6 = load_field v0, 0 span(321:35)
-    v7 = strconst "Map Iterator" span(321:48)
-    call @"rt:lang/collections.ts#Entries<string, [string, number]>.@constructor"(v5, v6, v7, v2) span(321:12)
-    v8 = cast.ptr v5
-    return v8 span(321:5)
+    v3 = alloc_heap struct<11>
+    v4 = load_field v0, 0 span(367:33)
+    call @"rt:lang/collections.ts#MapEntries<string, number>.@constructor"(v3, v4) span(367:12)
+    v5 = cast.ptr v3
+    return v5 span(367:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.entries.@arrow"(v0: struct<17>, v1: f64) -> struct<1> span("rt:lang/collections.ts":317:18) {
-    local place v1
-    local this v0, 0
-block0:
-    v2 = alloc_heap struct<1> span(317:45)
-    v3 = load_field v0, 0 span(318:17)
-    v4 = load_field v0, 0
-    v5 = load_field v4, 0
-    v6 = cast.struct<0> v5
-    v7 = load_field v6, 0
-    v8 = ftosi.i64 v1 span(318:7)
-    v9 = load_elem v7, v8
-    store_field.barrier v2, 0, v9 span(317:45)
-    v10 = load_field v0, 0 span(319:17)
-    v11 = load_field v10, 1
-    v12 = ftosi.i64 v1 span(319:7)
-    v13 = load_elem v11, v12
-    store_field v2, 1, v13 span(317:45)
-    return v2 span(317:18)
-}
-
-fn @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v0: struct<10>) -> ptr span("rt:lang/collections.ts":333:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v0: struct<15>) -> ptr span("rt:lang/collections.ts":378:3) {
     local this v0
 block0:
-    v1 = call @"rt:lang/collections.ts#Map<string, number>.entries"(v0) span(334:12)
-    return v1 span(334:5)
+    v1 = call @"rt:lang/collections.ts#Map<string, number>.entries"(v0) span(379:12)
+    return v1 span(379:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.first$"(v0: struct<10>) -> f64 span("rt:lang/collections.ts":337:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.first$"(v0: struct<15>) -> f64 span("rt:lang/collections.ts":382:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(338:12)
-    v2 = fconst.f64 0.0 span(338:35)
-    v3 = cast.struct<0> v1 span(338:12)
+    v1 = load_field v0, 0 span(383:12)
+    v2 = fconst.f64 0.0 span(383:35)
+    v3 = cast.struct<0> v1 span(383:12)
     v4 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v3, v2)
-    return v4 span(338:5)
+    return v4 span(383:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.after$"(v0: struct<10>, v1: f64) -> f64 span("rt:lang/collections.ts":341:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.after$"(v0: struct<15>, v1: f64) -> f64 span("rt:lang/collections.ts":386:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(342:12)
-    v3 = fconst.f64 1.0 span(342:40)
-    v4 = fadd v1, v3 span(342:35)
-    v5 = cast.struct<0> v2 span(342:12)
+    v2 = load_field v0, 0 span(387:12)
+    v3 = fconst.f64 1.0 span(387:40)
+    v4 = fadd v1, v3 span(387:35)
+    v5 = cast.struct<0> v2 span(387:12)
     v6 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v5, v4)
-    return v6 span(342:5)
+    return v6 span(387:5)
 }
 
-fn @"rt:lang/collections.ts#Map<string, number>.value$"(v0: struct<10>, v1: f64) -> struct<1> span("rt:lang/collections.ts":345:3) {
+fn @"rt:lang/collections.ts#Map<string, number>.value$"(v0: struct<15>, v1: f64) -> struct<3> span("rt:lang/collections.ts":390:3) {
     local at v1
     local place v4
     local this v0
 block0:
-    v2 = load_field v0, 0 span(346:19)
+    v2 = load_field v0, 0 span(391:19)
     v3 = cast.struct<0> v2
     v4 = call @"rt:lang/collections.ts#Keys<string>.firstFrom"(v3, v1)
-    v5 = alloc_heap struct<1> span(347:12)
-    v6 = load_field v0, 0 span(347:23)
-    v7 = cast.struct<0> v6
+    v5 = alloc_heap struct<3> span(392:12)
+    v6 = load_field v0, 0 span(392:23)
+    v7 = cast.struct<1> v6
     v8 = load_field v7, 0
-    v9 = ftosi.i64 v4 span(347:13)
+    v9 = ftosi.i64 v4 span(392:13)
     v10 = load_elem v8, v9
-    store_field.barrier v5, 0, v10 span(347:12)
-    v11 = load_field v0, 1 span(347:59)
-    v12 = ftosi.i64 v4 span(347:49)
-    v13 = load_elem v11, v12
-    store_field v5, 1, v13 span(347:12)
-    return v5 span(347:5)
+    store_field.barrier v5, 0, v10 span(392:12)
+    v11 = load_field v0, 0 span(392:59)
+    v12 = cast.struct<1> v11
+    v13 = load_field v12, 7
+    v14 = ftosi.i64 v4 span(392:49)
+    v15 = load_elem v13, v14
+    store_field v5, 1, v15 span(392:12)
+    return v5 span(392:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.@constructor"(v0: struct<12>, v1: union<10>) -> void span("rt:lang/collections.ts":375:8) {
+fn @"rt:lang/collections.ts#Set<string>.@constructor"(v0: struct<17>, v1: union<10>) -> void span("rt:lang/collections.ts":420:8) {
     local values v1
     local value v47
     local this v0
 block0:
-    v2 = load_global 4 span(376:29)
+    v2 = load_global 6 span(421:29)
     branch v2, block2, block1
 block1:
     v3 = strconst "Keys"
@@ -1486,24 +1549,24 @@ block2:
     store_field.barrier v4, 4, v6
     call @"rt:lang/collections.ts#Keys<string>.@constructor"(v4)
     v7 = cast.ptr v4
-    store_field.barrier v0, 0, v7 span(375:8)
-    v8 = union_tag v1 span(379:9)
+    store_field.barrier v0, 0, v7 span(420:8)
+    v8 = union_tag v1 span(424:9)
     v9 = iconst.i32 2
     v10 = icmp.eq v8, v9
     v11 = bnot v10
-    branch v11, block6, block4 span(379:5)
+    branch v11, block6, block4 span(424:5)
 block3:
-    v12 = union_payload v1, 0 span(380:27)
-    v13 = iconst.i64 0 span(380:7)
-    v14 = instance_of v12, struct<18>
+    v12 = union_payload v1, 0 span(425:27)
+    v13 = iconst.i64 0 span(425:7)
+    v14 = instance_of v12, struct<22>
     v15 = cast.ptr v12
     branch v14, block13, block12
 block4:
-    jump block5 span(379:5)
+    jump block5 span(424:5)
 block5:
-    return span(375:8)
+    return span(420:8)
 block6:
-    v16 = union_tag v1 span(379:33)
+    v16 = union_tag v1 span(424:33)
     switch v16, block9 [0: block7, 1: block8]
 block7:
     v17 = union_payload v1, 0
@@ -1520,39 +1583,39 @@ block10(v21: union<9>):
     v23 = iconst.i32 1
     v24 = icmp.eq v22, v23
     v25 = bnot v24
-    branch v25, block3, block4 span(379:5)
+    branch v25, block3, block4 span(424:5)
 block11(v26: ptr):
-    jump block27(v13) span(380:7)
+    jump block27(v13) span(425:7)
 block12:
-    v27 = instance_of v15, struct<11>
+    v27 = instance_of v15, struct<16>
     branch v27, block15, block16
 block13:
     jump block11(v15)
 block14(v28: ptr):
     jump block11(v28)
 block15:
-    v29 = cast.struct<11> v15
+    v29 = cast.struct<16> v15
     v30 = call @"main.ts#Countdown.[Symbol.iterator]"(v29)
     jump block14(v30)
 block16:
-    v31 = instance_of v15, struct<10>
+    v31 = instance_of v15, struct<15>
     branch v31, block17, block18
 block17:
-    v32 = cast.struct<10> v15
+    v32 = cast.struct<15> v15
     v33 = call @"rt:lang/collections.ts#Map<string, number>.[Symbol.iterator]"(v32)
     jump block14(v33)
 block18:
-    v34 = instance_of v15, struct<12>
+    v34 = instance_of v15, struct<17>
     branch v34, block19, block20
 block19:
-    v35 = cast.struct<12> v15
+    v35 = cast.struct<17> v15
     v36 = call @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v35)
     jump block14(v36)
 block20:
-    v37 = instance_of v15, struct<13>
+    v37 = instance_of v15, struct<18>
     branch v37, block21, block22
 block21:
-    v38 = cast.struct<13> v15
+    v38 = cast.struct<18> v15
     v39 = call_virtual v38, 2()
     jump block14(v39)
 block22:
@@ -1563,10 +1626,10 @@ block23:
     v42 = call @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]"(v41)
     jump block14(v42)
 block24:
-    v43 = instance_of v15, struct<6>
+    v43 = instance_of v15, struct<7>
     branch v43, block25, block26
 block25:
-    v44 = cast.struct<6> v15
+    v44 = cast.struct<7> v15
     v45 = call @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]"(v44)
     jump block14(v45)
 block26:
@@ -1574,12 +1637,12 @@ block26:
 block27(v46: i64):
     branch v14, block30, block31
 block28:
-    jump block5 span(379:5)
+    jump block5 span(424:5)
 block29(v47: str, v48: i64):
-    v49 = call @"rt:lang/collections.ts#Set<string>.add"(v0, v47) unwind block44 span(381:9)
-    jump block27(v48) span(380:7)
+    v49 = call @"rt:lang/collections.ts#Set<string>.add"(v0, v47) unwind block44 span(426:9)
+    jump block27(v48) span(425:7)
 block30:
-    v50 = cast.struct<18> v26
+    v50 = cast.struct<22> v26
     v51 = load_field v50, 1
     v52 = load_field v50, 1
     v53 = load_field v50, 2
@@ -1587,7 +1650,7 @@ block30:
     v55 = icmp.slt v46, v54
     branch v55, block32, block28
 block31:
-    v56 = instance_of v26, struct<13>
+    v56 = instance_of v26, struct<18>
     branch v56, block34, block35
 block32:
     v57 = iconst.i64 1
@@ -1596,13 +1659,13 @@ block32:
     v60 = call_indirect v59(v51, v46)
     jump block29(v60, v58)
 block33(v61: ptr):
-    v62 = cast.struct<14> v61
+    v62 = cast.struct<19> v61
     v63 = load_field v62, 1
     v64 = make_union 6, 0, v63
     v65 = union_tag v64
     switch v65, block41 [0: block40]
 block34:
-    v66 = cast.struct<13> v26
+    v66 = cast.struct<18> v26
     v67 = undefined
     v68 = make_union 2, 8, v67
     v69 = call_virtual v66, 0(v68)
@@ -1617,10 +1680,10 @@ block36:
     v74 = call_virtual v71, 0(v73)
     jump block33(v74)
 block37:
-    v75 = instance_of v26, struct<6>
+    v75 = instance_of v26, struct<7>
     branch v75, block38, block39
 block38:
-    v76 = cast.struct<6> v26
+    v76 = cast.struct<7> v26
     v77 = undefined
     v78 = make_union 2, 8, v77
     v79 = call_virtual v76, 0(v78)
@@ -1636,7 +1699,7 @@ block41:
 block42(v82: i1):
     branch v82, block28, block43
 block43:
-    v83 = cast.struct<8> v61
+    v83 = cast.struct<9> v61
     v84 = load_field v83, 0
     jump block29(v84, v46)
 block44(v85: ptr):
@@ -1646,14 +1709,14 @@ block45(v86: ptr):
 block46:
     throw v85
 block47:
-    v87 = instance_of v26, struct<16>
+    v87 = instance_of v26, struct<21>
     branch v87, block50, block51
 block48:
     jump block46
 block49(v88: union<5>):
     jump block48
 block50:
-    v89 = cast.struct<16> v26
+    v89 = cast.struct<21> v26
     v90 = undefined
     v91 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.return"(v89, v90) unwind block45
     v92 = make_union 5, 0, v91
@@ -1664,101 +1727,83 @@ block51:
     jump block49(v94)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.@get.[Symbol.toStringTag]"(v0: struct<12>) -> str span("rt:lang/collections.ts":386:3) {
+fn @"rt:lang/collections.ts#Set<string>.@get.[Symbol.toStringTag]"(v0: struct<17>) -> str span("rt:lang/collections.ts":431:3) {
     local this v0
 block0:
-    v1 = strconst "Set" span(387:12)
-    return v1 span(387:5)
+    v1 = strconst "Set" span(432:12)
+    return v1 span(432:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.add"(v0: struct<12>, v1: str) -> ptr span("rt:lang/collections.ts":398:3) {
+fn @"rt:lang/collections.ts#Set<string>.add"(v0: struct<17>, v1: str) -> ptr span("rt:lang/collections.ts":443:3) {
     local value v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(399:5)
+    v2 = load_field v0, 0 span(444:5)
     v3 = cast.struct<0> v2
     v4 = call @"rt:lang/collections.ts#Keys<string>.add"(v3, v1)
-    v5 = cast.ptr v0 span(400:12)
-    return v5 span(400:5)
+    v5 = cast.ptr v0 span(445:12)
+    return v5 span(445:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.values"(v0: struct<12>) -> ptr span("rt:lang/collections.ts":537:3) {
+fn @"rt:lang/collections.ts#Set<string>.values"(v0: struct<17>) -> ptr span("rt:lang/collections.ts":578:3) {
     local this v0
 block0:
-    v1 = load_global 5 span(538:12)
+    v1 = load_global 7 span(579:12)
     branch v1, block2, block1
 block1:
-    v2 = strconst "Entries"
+    v2 = strconst "SetValues"
     call_runtime rt_tdz_fail(v2)
     unreachable
 block2:
-    v3 = alloc_heap struct<7>
-    v4 = load_field v0, 0 span(538:30)
-    v5 = strconst "Set Iterator" span(538:42)
-    v6 = alloc_heap struct<19> span(538:58)
-    store_field.barrier v6, 0, v0
-    v7 = make_closure @"rt:lang/collections.ts#Set<string>.values.@arrow", v6
-    call @"rt:lang/collections.ts#Entries<string, string>.@constructor"(v3, v4, v5, v7) span(538:12)
-    v8 = cast.ptr v3
-    return v8 span(538:5)
+    v3 = alloc_heap struct<13>
+    v4 = load_field v0, 0 span(579:29)
+    call @"rt:lang/collections.ts#SetValues<string>.@constructor"(v3, v4) span(579:12)
+    v5 = cast.ptr v3
+    return v5 span(579:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.values.@arrow"(v0: struct<19>, v1: f64) -> str span("rt:lang/collections.ts":538:58) {
-    local place v1
-    local this v0, 0
-block0:
-    v2 = load_field v0, 0 span(539:17)
-    v3 = load_field v0, 0
-    v4 = load_field v3, 0
-    v5 = cast.struct<0> v4
-    v6 = load_field v5, 0
-    v7 = ftosi.i64 v1 span(539:7)
-    v8 = load_elem v6, v7
-    return v8 span(538:58)
-}
-
-fn @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v0: struct<12>) -> ptr span("rt:lang/collections.ts":542:3) {
+fn @"rt:lang/collections.ts#Set<string>.[Symbol.iterator]"(v0: struct<17>) -> ptr span("rt:lang/collections.ts":582:3) {
     local this v0
 block0:
-    v1 = call @"rt:lang/collections.ts#Set<string>.values"(v0) span(543:12)
-    return v1 span(543:5)
+    v1 = call @"rt:lang/collections.ts#Set<string>.values"(v0) span(583:12)
+    return v1 span(583:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.first$"(v0: struct<12>) -> f64 span("rt:lang/collections.ts":546:3) {
+fn @"rt:lang/collections.ts#Set<string>.first$"(v0: struct<17>) -> f64 span("rt:lang/collections.ts":586:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(547:12)
-    v2 = fconst.f64 0.0 span(547:34)
-    v3 = cast.struct<0> v1 span(547:12)
+    v1 = load_field v0, 0 span(587:12)
+    v2 = fconst.f64 0.0 span(587:34)
+    v3 = cast.struct<0> v1 span(587:12)
     v4 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v3, v2)
-    return v4 span(547:5)
+    return v4 span(587:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.after$"(v0: struct<12>, v1: f64) -> f64 span("rt:lang/collections.ts":550:3) {
+fn @"rt:lang/collections.ts#Set<string>.after$"(v0: struct<17>, v1: f64) -> f64 span("rt:lang/collections.ts":590:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(551:12)
-    v3 = fconst.f64 1.0 span(551:39)
-    v4 = fadd v1, v3 span(551:34)
-    v5 = cast.struct<0> v2 span(551:12)
+    v2 = load_field v0, 0 span(591:12)
+    v3 = fconst.f64 1.0 span(591:39)
+    v4 = fadd v1, v3 span(591:34)
+    v5 = cast.struct<0> v2 span(591:12)
     v6 = call @"rt:lang/collections.ts#Keys<string>.numberFrom"(v5, v4)
-    return v6 span(551:5)
+    return v6 span(591:5)
 }
 
-fn @"rt:lang/collections.ts#Set<string>.value$"(v0: struct<12>, v1: f64) -> str span("rt:lang/collections.ts":554:3) {
+fn @"rt:lang/collections.ts#Set<string>.value$"(v0: struct<17>, v1: f64) -> str span("rt:lang/collections.ts":594:3) {
     local at v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(555:22)
-    v3 = cast.struct<0> v2
+    v2 = load_field v0, 0 span(595:22)
+    v3 = cast.struct<1> v2
     v4 = load_field v3, 0
-    v5 = load_field v0, 0 span(555:39)
+    v5 = load_field v0, 0 span(595:39)
     v6 = cast.struct<0> v5
     v7 = call @"rt:lang/collections.ts#Keys<string>.firstFrom"(v6, v1)
-    v8 = ftosi.i64 v7 span(555:12)
+    v8 = ftosi.i64 v7 span(595:12)
     v9 = load_elem v4, v8
-    return v9 span(555:5)
+    return v9 span(595:5)
 }
 
 fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
@@ -1773,13 +1818,29 @@ block0:
     v4 = iconst.i1 1
     store_global 3, v4
     v5 = iconst.i1 1 span(13:1)
-    store_global 4, v5
-    v6 = iconst.i1 1 span(207:1)
-    store_global 5, v6
-    v7 = iconst.i1 1 span(234:8)
-    store_global 6, v7
-    v8 = iconst.i1 1 span(375:8)
-    store_global 7, v8
+    store_global 6, v5
+    v6 = iconst.i1 1 span(202:1)
+    store_global 4, v6
+    v7 = iconst.i1 1 span(212:1)
+    store_global 8, v7
+    v8 = iconst.i1 1 span(234:1)
+    store_global 9, v8
+    v9 = iconst.i1 1 span(244:1)
+    store_global 5, v9
+    v10 = iconst.i1 1 span(250:1)
+    store_global 10, v10
+    v11 = iconst.i1 1 span(256:1)
+    store_global 11, v11
+    v12 = iconst.i1 1 span(262:1)
+    store_global 12, v12
+    v13 = iconst.i1 1 span(272:1)
+    store_global 13, v13
+    v14 = iconst.i1 1 span(279:1)
+    store_global 7, v14
+    v15 = iconst.i1 1 span(285:8)
+    store_global 14, v15
+    v16 = iconst.i1 1 span(420:8)
+    store_global 15, v16
     return span(4:1)
 }
 module "rt:lang/intl.ts"
@@ -1790,40 +1851,21 @@ global 2 @"rt:lang/intl.ts#DATE_OPTIONS": str
 global 3 @"rt:lang/intl.ts#DATE_OPTIONS.@ready": i1
 global 4 @"rt:lang/intl.ts#Resolved.@ready": i1
 global 5 @"rt:lang/intl.ts#Segments.@ready": i1
-runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @"rt:lang/intl.ts#@init"() -> void span("rt:lang/intl.ts":4:1) {
 block0:
-    v0 = strconst "localeMatcher style currency currencyDisplay currencySign unit unitDisplay notation " span(66:3)
-    v1 = strconst "compactDisplay numberingSystem useGrouping signDisplay minimumIntegerDigits " span(67:3)
-    v2 = iconst.i8 0 span(66:3)
-    v3 = call_runtime rt_string_concat(v0, v1, v2)
-    v4 = strconst "minimumFractionDigits maximumFractionDigits minimumSignificantDigits " span(68:3)
-    v5 = iconst.i8 0 span(66:3)
-    v6 = call_runtime rt_string_concat(v3, v4, v5)
-    v7 = strconst "maximumSignificantDigits roundingIncrement roundingMode roundingPriority " span(69:3)
-    v8 = iconst.i8 0 span(66:3)
-    v9 = call_runtime rt_string_concat(v6, v7, v8)
-    v10 = strconst "trailingZeroDisplay" span(70:3)
-    v11 = iconst.i8 0 span(66:3)
-    v12 = call_runtime rt_string_concat(v9, v10, v11)
-    store_global 0, v12 span(65:1)
-    v13 = iconst.i1 1
-    store_global 1, v13
-    v14 = strconst "localeMatcher calendar numberingSystem hour12 hourCycle timeZone weekday era year month " span(72:3)
-    v15 = strconst "day dayPeriod hour minute second fractionalSecondDigits timeZoneName formatMatcher " span(73:3)
-    v16 = iconst.i8 0 span(72:3)
-    v17 = call_runtime rt_string_concat(v14, v15, v16)
-    v18 = strconst "dateStyle timeStyle" span(74:3)
-    v19 = iconst.i8 0 span(72:3)
-    v20 = call_runtime rt_string_concat(v17, v18, v19)
-    store_global 2, v20 span(71:1)
-    v21 = iconst.i1 1
-    store_global 3, v21
-    v22 = iconst.i1 1 span(149:1)
-    store_global 4, v22
-    v23 = iconst.i1 1 span(640:8)
-    store_global 5, v23
+    v0 = strconst "localeMatcher style currency currencyDisplay currencySign unit unitDisplay notation compactDisplay numberingSystem useGrouping signDisplay minimumIntegerDigits minimumFractionDigits maximumFractionDigits minimumSignificantDigits maximumSignificantDigits roundingIncrement roundingMode roundingPriority trailingZeroDisplay" span(66:3)
+    store_global 0, v0 span(65:1)
+    v1 = iconst.i1 1
+    store_global 1, v1
+    v2 = strconst "localeMatcher calendar numberingSystem hour12 hourCycle timeZone weekday era year month day dayPeriod hour minute second fractionalSecondDigits timeZoneName formatMatcher dateStyle timeStyle" span(72:3)
+    store_global 2, v2 span(71:1)
+    v3 = iconst.i1 1
+    store_global 3, v3
+    v4 = iconst.i1 1 span(149:1)
+    store_global 4, v4
+    v5 = iconst.i1 1 span(640:8)
+    store_global 5, v5
     return span(4:1)
 }
 module "rt:lang/date.ts"
@@ -1847,9 +1889,9 @@ module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
 shape 0 "@object.6" vtable 0 {  }
 shape 1 "@object.5" extends 0 vtable 1 { stage: str, resume: closure<(f64, union<0>, undefined, union<0>) -> ptr> }
-shape 2 "@object.9" vtable 2 {  }
+shape 2 "@object.12" vtable 2 {  }
 shape 3 "@tuple.str.f64" { 0: str, 1: f64 }
-shape 4 "@object.11" vtable 3 {  }
+shape 4 "@object.16" vtable 3 {  }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 1 = ptr | undefined
 union 2 = closure<(undefined) -> ptr> | undefined
@@ -1865,8 +1907,11 @@ global 4 @"rt:lang/iterator.ts#FlatMapped.@ready": i1
 global 5 @"rt:lang/iterator.ts#Taken.@ready": i1
 global 6 @"rt:lang/iterator.ts#Dropped.@ready": i1
 global 7 @"rt:lang/iterator.ts#ListIterator.@ready": i1
-global 8 @"rt:lang/iterator.ts#Wrapped.@ready": i1
-global 9 @"rt:lang/iterator.ts#Listed.@ready": i1
+global 8 @"rt:lang/iterator.ts#ListEntries.@ready": i1
+global 9 @"rt:lang/iterator.ts#ListKeys.@ready": i1
+global 10 @"rt:lang/iterator.ts#ListValues.@ready": i1
+global 11 @"rt:lang/iterator.ts#Wrapped.@ready": i1
+global 12 @"rt:lang/iterator.ts#Listed.@ready": i1
 declare @"rt:lang/generator.ts#Generator<number, void, unknown>.next"(struct<1>, union<0>) -> ptr
 declare @"rt:lang/generator.ts#Generator<number, void, unknown>.@get.[Symbol.toStringTag]"(struct<1>) -> str
 declare @"rt:lang/generator.ts#Generator<number, void, unknown>.[Symbol.iterator]"(struct<1>) -> ptr
@@ -1875,36 +1920,36 @@ declare @"rt:lang/generator.ts#Generator<number, void, unknown>.throw"(struct<1>
 declare @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(struct<1>) -> i1
 declare @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(struct<1>, f64, union<0>, undefined, union<0>) -> ptr
 
-fn @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@constructor"(v0: struct<0>) -> void span("rt:lang/iterator.ts":15:8) {
+fn @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@constructor"(v0: struct<0>) -> void span("rt:lang/iterator.ts":16:8) {
     local this v0
 block0:
     return
 }
 
-fn @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@get.[Symbol.toStringTag]"(v0: struct<0>) -> str span("rt:lang/iterator.ts":29:3) {
+fn @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@get.[Symbol.toStringTag]"(v0: struct<0>) -> str span("rt:lang/iterator.ts":30:3) {
     local this v0
 block0:
-    v1 = strconst "Iterator" span(30:12)
-    return v1 span(30:5)
+    v1 = strconst "Iterator" span(31:12)
+    return v1 span(31:5)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.iterator]"(v0: struct<0>) -> ptr span("rt:lang/iterator.ts":33:3) {
+fn @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.iterator]"(v0: struct<0>) -> ptr span("rt:lang/iterator.ts":34:3) {
     local this v0
 block0:
-    v1 = cast.ptr v0 span(34:12)
-    return v1 span(34:5)
+    v1 = cast.ptr v0 span(35:12)
+    return v1 span(35:5)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]"(v0: struct<0>) -> void span("rt:lang/iterator.ts":37:3) {
+fn @"rt:lang/iterator.ts#Iterator<number, void, unknown>.[Symbol.dispose]"(v0: struct<0>) -> void span("rt:lang/iterator.ts":38:3) {
     local this v0
 block0:
-    v1 = cast.ptr v0 span(38:5)
+    v1 = cast.ptr v0 span(39:5)
     v2 = instance_of v1, struct<1>
     branch v2, block4, block5
 block1(v3: union<1>):
-    return span(37:3)
+    return span(38:3)
 block2:
-    v4 = undefined span(38:5)
+    v4 = undefined span(39:5)
     v5 = make_union 1, 1, v4
     jump block1(v5)
 block3(v6: union<2>):
@@ -1939,30 +1984,30 @@ block9:
     jump block7(v23)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@constructor"(v0: struct<2>) -> void span("rt:lang/iterator.ts":15:8) {
+fn @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@constructor"(v0: struct<2>) -> void span("rt:lang/iterator.ts":16:8) {
     local this v0
 block0:
     return
 }
 
-fn @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@get.[Symbol.toStringTag]"(v0: struct<2>) -> str span("rt:lang/iterator.ts":29:3) {
+fn @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.@get.[Symbol.toStringTag]"(v0: struct<2>) -> str span("rt:lang/iterator.ts":30:3) {
     local this v0
 block0:
-    v1 = strconst "Iterator" span(30:12)
-    return v1 span(30:5)
+    v1 = strconst "Iterator" span(31:12)
+    return v1 span(31:5)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]"(v0: struct<2>) -> ptr span("rt:lang/iterator.ts":33:3) {
+fn @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.iterator]"(v0: struct<2>) -> ptr span("rt:lang/iterator.ts":34:3) {
     local this v0
 block0:
-    v1 = cast.ptr v0 span(34:12)
-    return v1 span(34:5)
+    v1 = cast.ptr v0 span(35:12)
+    return v1 span(35:5)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]"(v0: struct<2>) -> void span("rt:lang/iterator.ts":37:3) {
+fn @"rt:lang/iterator.ts#Iterator<[string, number], undefined, unknown>.[Symbol.dispose]"(v0: struct<2>) -> void span("rt:lang/iterator.ts":38:3) {
     local this v0
 block0:
-    v1 = cast.ptr v0 span(38:5)
+    v1 = cast.ptr v0 span(39:5)
     v2 = undefined
     v3 = make_union 2, 1, v2
     v4 = union_tag v3
@@ -1970,9 +2015,9 @@ block0:
     v6 = icmp.eq v4, v5
     branch v6, block2, block3
 block1(v7: union<1>):
-    return span(37:3)
+    return span(38:3)
 block2:
-    v8 = undefined span(38:5)
+    v8 = undefined span(39:5)
     v9 = make_union 1, 1, v8
     jump block1(v9)
 block3:
@@ -1983,30 +2028,30 @@ block3:
     jump block1(v13)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@constructor"(v0: struct<4>) -> void span("rt:lang/iterator.ts":15:8) {
+fn @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@constructor"(v0: struct<4>) -> void span("rt:lang/iterator.ts":16:8) {
     local this v0
 block0:
     return
 }
 
-fn @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]"(v0: struct<4>) -> str span("rt:lang/iterator.ts":29:3) {
+fn @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]"(v0: struct<4>) -> str span("rt:lang/iterator.ts":30:3) {
     local this v0
 block0:
-    v1 = strconst "Iterator" span(30:12)
-    return v1 span(30:5)
+    v1 = strconst "Iterator" span(31:12)
+    return v1 span(31:5)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]"(v0: struct<4>) -> ptr span("rt:lang/iterator.ts":33:3) {
+fn @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]"(v0: struct<4>) -> ptr span("rt:lang/iterator.ts":34:3) {
     local this v0
 block0:
-    v1 = cast.ptr v0 span(34:12)
-    return v1 span(34:5)
+    v1 = cast.ptr v0 span(35:12)
+    return v1 span(35:5)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]"(v0: struct<4>) -> void span("rt:lang/iterator.ts":37:3) {
+fn @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]"(v0: struct<4>) -> void span("rt:lang/iterator.ts":38:3) {
     local this v0
 block0:
-    v1 = cast.ptr v0 span(38:5)
+    v1 = cast.ptr v0 span(39:5)
     v2 = undefined
     v3 = make_union 2, 1, v2
     v4 = union_tag v3
@@ -2014,9 +2059,9 @@ block0:
     v6 = icmp.eq v4, v5
     branch v6, block2, block3
 block1(v7: union<1>):
-    return span(37:3)
+    return span(38:3)
 block2:
-    v8 = undefined span(38:5)
+    v8 = undefined span(39:5)
     v9 = make_union 1, 1, v8
     jump block1(v9)
 block3:
@@ -2029,26 +2074,32 @@ block3:
 
 fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
 block0:
-    v0 = iconst.i1 1 span(15:8)
+    v0 = iconst.i1 1 span(16:8)
     store_global 0, v0
-    v1 = iconst.i1 1 span(180:1)
+    v1 = iconst.i1 1 span(181:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(246:1)
+    v2 = iconst.i1 1 span(247:1)
     store_global 2, v2
-    v3 = iconst.i1 1 span(264:1)
+    v3 = iconst.i1 1 span(265:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(283:1)
+    v4 = iconst.i1 1 span(284:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(343:1)
+    v5 = iconst.i1 1 span(344:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(359:1)
+    v6 = iconst.i1 1 span(360:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(376:8)
+    v7 = iconst.i1 1 span(377:1)
     store_global 7, v7
-    v8 = iconst.i1 1 span(411:1)
+    v8 = iconst.i1 1 span(403:8)
     store_global 8, v8
-    v9 = iconst.i1 1 span(428:1)
+    v9 = iconst.i1 1 span(409:8)
     store_global 9, v9
+    v10 = iconst.i1 1 span(415:8)
+    store_global 10, v10
+    v11 = iconst.i1 1 span(430:1)
+    store_global 11, v11
+    v12 = iconst.i1 1 span(447:1)
+    store_global 12, v12
     return span(3:1)
 }
 module "rt:lang/array.ts"
@@ -2058,51 +2109,51 @@ union 1 = f64 | str
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#position"(v0: f64, v1: f64) -> f64 span("rt:lang/array.ts":23:1) {
+fn @"rt:lang/array.ts#position"(v0: f64, v1: f64) -> f64 span("rt:lang/array.ts":30:1) {
     local index v0
     local length v1
     local whole v3
 block0:
-    v2 = ftosi.i64 v0 span(24:17)
+    v2 = ftosi.i64 v0 span(31:17)
     v3 = sitof.f64 v2
-    v4 = fconst.f64 0.0 span(25:15)
-    v5 = fcmp.lt v3, v4 span(25:7)
-    branch v5, block1, block2 span(25:3)
+    v4 = fconst.f64 0.0 span(32:15)
+    v5 = fcmp.lt v3, v4 span(32:7)
+    branch v5, block1, block2 span(32:3)
 block1:
-    v6 = fadd v1, v3 span(26:12)
-    v7 = fconst.f64 0.0 span(26:29)
-    v8 = fcmp.gt v6, v7 span(26:12)
+    v6 = fadd v1, v3 span(33:12)
+    v7 = fconst.f64 0.0 span(33:29)
+    v8 = fcmp.gt v6, v7 span(33:12)
     branch v8, block4, block5
 block2:
-    jump block3 span(25:3)
+    jump block3 span(32:3)
 block3:
-    v9 = fcmp.lt v3, v1 span(28:10)
+    v9 = fcmp.lt v3, v1 span(35:10)
     branch v9, block7, block8
 block4:
-    v10 = fadd v1, v3 span(26:33)
-    jump block6(v10) span(26:12)
+    v10 = fadd v1, v3 span(33:33)
+    jump block6(v10) span(33:12)
 block5:
-    v11 = fconst.f64 0.0 span(26:50)
-    jump block6(v11) span(26:12)
+    v11 = fconst.f64 0.0 span(33:50)
+    jump block6(v11) span(33:12)
 block6(v12: f64):
-    return v12 span(26:5)
+    return v12 span(33:5)
 block7:
-    jump block9(v3) span(28:10)
+    jump block9(v3) span(35:10)
 block8:
     jump block9(v1)
 block9(v13: f64):
-    return v13 span(28:3)
+    return v13 span(35:3)
 }
 
-fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":271:8) {
+fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":278:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(272:27)
+    v2 = iconst.i64 0 span(279:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(273:3)
+    v4 = iconst.i64 0 span(280:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -2110,52 +2161,51 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(274:16)
+    v9 = iconst.i1 0 span(281:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(273:3)
+    v10 = iconst.i64 1 span(280:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(276:10)
-    v13 = union_tag v1 span(276:28)
+    v12 = cast.ptr v3 span(283:10)
+    v13 = union_tag v1 span(283:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block9, block10
 block5:
-    v16 = strconst "" span(274:56)
-    unreachable
+    unreachable span(281:56)
 block6:
-    jump block7(v8) span(274:16)
-block7(v17: str):
-    array_push.barrier v3, v17 span(274:5)
-    v18 = array_len v3
-    v19 = sitof.f64 v18
-    jump block3 span(273:3)
+    jump block7(v8) span(281:16)
+block7(v16: str):
+    array_push.barrier v3, v16 span(281:5)
+    v17 = array_len v3
+    v18 = sitof.f64 v17
+    jump block3 span(280:3)
 block8:
-    v20 = iconst.i1 0 span(274:39)
-    branch v20, block5, block6 span(274:16)
+    v19 = iconst.i1 0 span(281:39)
+    branch v19, block5, block6 span(281:16)
 block9:
-    v21 = strconst "," span(276:54)
-    jump block11(v21) span(276:28)
+    v20 = strconst "," span(283:54)
+    jump block11(v20) span(283:28)
 block10:
-    v22 = union_payload v1, 0 span(276:60)
-    jump block11(v22) span(276:28)
-block11(v23: str):
-    v24 = iconst.i8 0 span(276:10)
-    v25 = call_runtime rt_string_join(v12, v23, v24)
-    return v25 span(276:3)
+    v21 = union_payload v1, 0 span(283:60)
+    jump block11(v21) span(283:28)
+block11(v22: str):
+    v23 = iconst.i8 1 span(283:10)
+    v24 = call_runtime rt_string_join(v12, v22, v23)
+    return v24 span(283:3)
 }
 
-fn @"rt:lang/array.ts#join<string | number>"(v0: array<union<1>>, v1: union<0>) -> str span("rt:lang/array.ts":271:8) {
+fn @"rt:lang/array.ts#join<string | number>"(v0: array<union<1>>, v1: union<0>) -> str span("rt:lang/array.ts":278:8) {
     local self v0
     local separator v1
     local parts v3
     local value v8
 block0:
-    v2 = iconst.i64 0 span(272:27)
+    v2 = iconst.i64 0 span(279:27)
     v3 = alloc_arena array<str>, v2
-    v4 = iconst.i64 0 span(273:3)
+    v4 = iconst.i64 0 span(280:3)
     jump block1(v4)
 block1(v5: i64):
     v6 = array_len v0
@@ -2163,53 +2213,52 @@ block1(v5: i64):
     branch v7, block2, block4
 block2:
     v8 = load_elem v0, v5
-    v9 = iconst.i1 0 span(274:16)
+    v9 = iconst.i1 0 span(281:16)
     branch v9, block5, block8
 block3:
-    v10 = iconst.i64 1 span(273:3)
+    v10 = iconst.i64 1 span(280:3)
     v11 = iadd.wrapping v5, v10
     jump block1(v11)
 block4:
-    v12 = cast.ptr v3 span(276:10)
-    v13 = union_tag v1 span(276:28)
+    v12 = cast.ptr v3 span(283:10)
+    v13 = union_tag v1 span(283:28)
     v14 = iconst.i32 1
     v15 = icmp.eq v13, v14
     branch v15, block12, block13
 block5:
-    v16 = strconst "" span(274:56)
-    unreachable
+    unreachable span(281:56)
 block6:
-    v17 = union_tag v8 span(274:61)
-    switch v17, block10 [0: block9]
-block7(v18: str):
-    array_push.barrier v3, v18 span(274:5)
-    v19 = array_len v3
-    v20 = sitof.f64 v19
-    jump block3 span(273:3)
+    v16 = union_tag v8 span(281:61)
+    switch v16, block10 [0: block9]
+block7(v17: str):
+    array_push.barrier v3, v17 span(281:5)
+    v18 = array_len v3
+    v19 = sitof.f64 v18
+    jump block3 span(280:3)
 block8:
-    v21 = iconst.i1 0 span(274:39)
-    branch v21, block5, block6 span(274:16)
+    v20 = iconst.i1 0 span(281:39)
+    branch v20, block5, block6 span(281:16)
 block9:
-    v22 = union_payload v8, 0 span(274:61)
-    v23 = iconst.i32 10
-    v24 = iconst.i8 0
-    v25 = call_runtime rt_number_to_string(v22, v23, v24)
-    jump block11(v25)
+    v21 = union_payload v8, 0 span(281:61)
+    v22 = iconst.i32 10
+    v23 = iconst.i8 1
+    v24 = call_runtime rt_number_to_string(v21, v22, v23)
+    jump block11(v24)
 block10:
-    v26 = union_payload v8, 1
-    jump block11(v26)
-block11(v27: str):
-    jump block7(v27) span(274:16)
+    v25 = union_payload v8, 1
+    jump block11(v25)
+block11(v26: str):
+    jump block7(v26) span(281:16)
 block12:
-    v28 = strconst "," span(276:54)
-    jump block14(v28) span(276:28)
+    v27 = strconst "," span(283:54)
+    jump block14(v27) span(283:28)
 block13:
-    v29 = union_payload v1, 0 span(276:60)
-    jump block14(v29) span(276:28)
-block14(v30: str):
-    v31 = iconst.i8 0 span(276:10)
-    v32 = call_runtime rt_string_join(v12, v30, v31)
-    return v32 span(276:3)
+    v28 = union_payload v1, 0 span(283:60)
+    jump block14(v28) span(283:28)
+block14(v29: str):
+    v30 = iconst.i8 1 span(283:10)
+    v31 = call_runtime rt_string_join(v12, v29, v30)
+    return v31 span(283:3)
 }
 
 fn @"rt:lang/array.ts#@init"() -> void span("rt:lang/array.ts":8:1) {
@@ -2228,14 +2277,14 @@ block0:
 }
 module "rt:lang/generator.ts"
 file "rt:lang/generator.ts"
-shape 0 "@object.12" { value: f64, done: i1 }
-shape 1 "@object.13" { value: undefined, done: i1 }
+shape 0 "@object.17" { value: f64, done: i1 }
+shape 1 "@object.18" { value: undefined, done: i1 }
 shape 2 "@object.6" vtable 0 {  }
 shape 3 "@object.5" extends 2 vtable 1 { stage: str, resume: closure<(f64, union<0>, undefined, union<0>) -> ptr> }
 shape 4 "@error.Error" vtable 2 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 5 "@error.TypeError" extends 4 vtable 3 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 6 "@tuple.str.f64" { 0: str, 1: f64 }
-shape 7 "@object.13" { value: union<4>, done: i1 }
+shape 7 "@object.18" { value: union<4>, done: i1 }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 1 = ptr | undefined
 union 2 = str | undefined
@@ -2277,105 +2326,105 @@ block0:
     return v3 span(46:3)
 }
 
-fn @"rt:lang/generator.ts#generatorOf<number, void, unknown>"(v0: closure<(f64, union<0>, undefined, union<0>) -> ptr>) -> ptr span("rt:lang/generator.ts":202:8) {
+fn @"rt:lang/generator.ts#generatorOf<number, void, unknown>"(v0: closure<(f64, union<0>, undefined, union<0>) -> ptr>) -> ptr span("rt:lang/generator.ts":208:8) {
     local resume v0
 block0:
-    v1 = alloc_heap struct<3> span(203:10)
+    v1 = alloc_heap struct<3> span(213:10)
     call @"rt:lang/generator.ts#Generator<number, void, unknown>.@constructor"(v1, v0)
     v2 = cast.ptr v1
-    return v2 span(203:3)
+    return v2 span(213:3)
 }
 
-fn @"rt:lang/generator.ts#Generator<number, void, unknown>.@constructor"(v0: struct<3>, v1: closure<(f64, union<0>, undefined, union<0>) -> ptr>) -> void span("rt:lang/generator.ts":143:8) {
+fn @"rt:lang/generator.ts#Generator<number, void, unknown>.@constructor"(v0: struct<3>, v1: closure<(f64, union<0>, undefined, union<0>) -> ptr>) -> void span("rt:lang/generator.ts":147:8) {
     local resume v1
     local this v0
 block0:
-    v2 = cast.struct<2> v0 span(147:5)
+    v2 = cast.struct<2> v0 span(151:5)
     call @"rt:lang/iterator.ts#Iterator<number, void, unknown>.@constructor"(v2)
-    v3 = strconst "fresh" span(144:26)
-    store_field.barrier v0, 0, v3 span(147:5)
+    v3 = strconst "fresh" span(148:26)
+    store_field.barrier v0, 0, v3 span(151:5)
     store_field.barrier v0, 1, v1
-    return span(143:8)
+    return span(147:8)
 }
 
-fn @"rt:lang/generator.ts#Generator<number, void, unknown>.@get.[Symbol.toStringTag]"(v0: struct<3>) -> str span("rt:lang/generator.ts":150:3) {
+fn @"rt:lang/generator.ts#Generator<number, void, unknown>.@get.[Symbol.toStringTag]"(v0: struct<3>) -> str span("rt:lang/generator.ts":154:3) {
     local this v0
 block0:
-    v1 = strconst "Generator" span(151:12)
-    return v1 span(151:5)
-}
-
-fn @"rt:lang/generator.ts#Generator<number, void, unknown>.[Symbol.iterator]"(v0: struct<3>) -> ptr span("rt:lang/generator.ts":154:3) {
-    local this v0
-block0:
-    v1 = cast.ptr v0 span(155:12)
+    v1 = strconst "Generator" span(155:12)
     return v1 span(155:5)
 }
 
-fn @"rt:lang/generator.ts#Generator<number, void, unknown>.next"(v0: struct<3>, v1: union<0>) -> ptr span("rt:lang/generator.ts":158:3) {
+fn @"rt:lang/generator.ts#Generator<number, void, unknown>.[Symbol.iterator]"(v0: struct<3>) -> ptr span("rt:lang/generator.ts":158:3) {
+    local this v0
+block0:
+    v1 = cast.ptr v0 span(159:12)
+    return v1 span(159:5)
+}
+
+fn @"rt:lang/generator.ts#Generator<number, void, unknown>.next"(v0: struct<3>, v1: union<0>) -> ptr span("rt:lang/generator.ts":162:3) {
     local value v1
     local this v0
 block0:
-    v2 = load_field v0, 0 span(159:12)
-    v3 = strconst "done" span(159:27)
-    v4 = streq v2, v3 span(159:12)
+    v2 = load_field v0, 0 span(163:12)
+    v3 = strconst "done" span(163:27)
+    v4 = streq v2, v3 span(163:12)
     branch v4, block1, block2
 block1:
-    v5 = undefined span(159:54)
-    v6 = call @"rt:lang/generator.ts#ended<number, void>"(v5) span(159:36)
-    jump block3(v6) span(159:12)
+    v5 = undefined span(164:27)
+    v6 = call @"rt:lang/generator.ts#ended<number, void>"(v5) span(164:9)
+    jump block3(v6) span(163:12)
 block2:
-    v7 = load_global 0 span(159:76)
-    v8 = undefined span(159:89)
-    v9 = undefined span(159:100)
-    v10 = make_union 0, 8, v9 span(159:67)
+    v7 = load_global 0 span(165:18)
+    v8 = undefined span(165:31)
+    v9 = undefined span(165:42)
+    v10 = make_union 0, 8, v9 span(165:9)
     v11 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0, v7, v1, v8, v10)
-    jump block3(v11) span(159:12)
+    jump block3(v11) span(163:12)
 block3(v12: ptr):
-    return v12 span(159:5)
+    return v12 span(163:5)
 }
 
-fn @"rt:lang/generator.ts#Generator<number, void, unknown>.return"(v0: struct<3>, v1: undefined) -> ptr span("rt:lang/generator.ts":162:3) {
+fn @"rt:lang/generator.ts#Generator<number, void, unknown>.return"(v0: struct<3>, v1: undefined) -> ptr span("rt:lang/generator.ts":168:3) {
     local value v1
     local this v0
 block0:
-    v2 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(v0) span(163:12)
+    v2 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(v0) span(169:12)
     branch v2, block1, block2
 block1:
-    v3 = call @"rt:lang/generator.ts#ended<number, void>"(v1) span(163:28)
-    jump block3(v3) span(163:12)
+    v3 = call @"rt:lang/generator.ts#ended<number, void>"(v1) span(169:28)
+    jump block3(v3) span(169:12)
 block2:
-    v4 = load_global 1 span(163:64)
-    v5 = undefined span(163:72)
-    v6 = undefined span(163:90)
-    v7 = make_union 0, 8, v5 span(163:55)
+    v4 = load_global 1 span(169:64)
+    v5 = undefined span(169:72)
+    v6 = undefined span(169:90)
+    v7 = make_union 0, 8, v5 span(169:55)
     v8 = make_union 0, 8, v6
     v9 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0, v4, v7, v1, v8)
-    jump block3(v9) span(163:12)
+    jump block3(v9) span(169:12)
 block3(v10: ptr):
-    return v10 span(163:5)
+    return v10 span(169:5)
 }
 
-fn @"rt:lang/generator.ts#Generator<number, void, unknown>.throw"(v0: struct<3>, v1: union<0>) -> ptr span("rt:lang/generator.ts":166:3) {
+fn @"rt:lang/generator.ts#Generator<number, void, unknown>.throw"(v0: struct<3>, v1: union<0>) -> ptr span("rt:lang/generator.ts":172:3) {
     local error v1
     local this v0
 block0:
-    v2 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(v0) span(167:9)
-    branch v2, block1, block2 span(167:5)
+    v2 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(v0) span(173:9)
+    branch v2, block1, block2 span(173:5)
 block1:
-    v3 = union_tag v1 span(168:7)
+    v3 = union_tag v1 span(174:7)
     switch v3, block12 [0: block4, 1: block5, 2: block6, 3: block7, 4: block8, 5: block9, 6: block10, 7: block11]
 block2:
-    jump block3 span(167:5)
+    jump block3 span(173:5)
 block3:
-    v4 = load_global 2 span(170:21)
-    v5 = undefined span(170:28)
-    v6 = undefined span(170:39)
-    v7 = make_union 0, 8, v5 span(170:12)
+    v4 = load_global 2 span(176:21)
+    v5 = undefined span(176:28)
+    v6 = undefined span(176:39)
+    v7 = make_union 0, 8, v5 span(176:12)
     v8 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0, v4, v7, v6, v1)
-    return v8 span(170:5)
+    return v8 span(176:5)
 block4:
-    v9 = union_payload v1, 0 span(168:7)
+    v9 = union_payload v1, 0 span(174:7)
     v10 = undefined
     v11 = cast.ptr v10
     jump block13(v11)
@@ -2420,27 +2469,27 @@ block13(v31: ptr):
     throw v33
 }
 
-fn @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(v0: struct<3>) -> i1 span("rt:lang/generator.ts":174:3) {
+fn @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(v0: struct<3>) -> i1 span("rt:lang/generator.ts":180:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(175:9)
-    v2 = strconst "fresh" span(175:24)
-    v3 = streq v1, v2 span(175:9)
-    branch v3, block1, block2 span(175:5)
+    v1 = load_field v0, 0 span(181:9)
+    v2 = strconst "fresh" span(181:24)
+    v3 = streq v1, v2 span(181:9)
+    branch v3, block1, block2 span(181:5)
 block1:
-    v4 = strconst "done" span(176:20)
-    store_field.barrier v0, 0, v4 span(176:7)
-    jump block3 span(175:5)
+    v4 = strconst "done" span(182:20)
+    store_field.barrier v0, 0, v4 span(182:7)
+    jump block3 span(181:5)
 block2:
     jump block3
 block3:
-    v5 = load_field v0, 0 span(178:12)
-    v6 = strconst "done" span(178:27)
-    v7 = streq v5, v6 span(178:12)
-    return v7 span(178:5)
+    v5 = load_field v0, 0 span(184:12)
+    v6 = strconst "done" span(184:27)
+    v7 = streq v5, v6 span(184:12)
+    return v7 span(184:5)
 }
 
-fn @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0: struct<3>, v1: f64, v2: union<0>, v3: undefined, v4: union<0>) -> ptr span("rt:lang/generator.ts":181:3) {
+fn @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0: struct<3>, v1: f64, v2: union<0>, v3: undefined, v4: union<0>) -> ptr span("rt:lang/generator.ts":187:3) {
     local how v1
     local sent v2
     local given v3
@@ -2450,70 +2499,70 @@ fn @"rt:lang/generator.ts#Generator<number, void, unknown>.run"(v0: struct<3>, v
     local step v21
     local this v0
 block0:
-    v5 = load_field v0, 0 span(187:9)
-    v6 = strconst "running" span(187:24)
-    v7 = streq v5, v6 span(187:9)
-    branch v7, block1, block2 span(187:5)
+    v5 = load_field v0, 0 span(193:9)
+    v6 = strconst "running" span(193:24)
+    v7 = streq v5, v6 span(193:9)
+    branch v7, block1, block2 span(193:5)
 block1:
-    v8 = alloc_heap struct<5> span(188:13)
+    v8 = alloc_heap struct<5> span(194:13)
     v9 = undefined
     v10 = make_union 1, 1, v9
     store_field.barrier v8, 2, v10
     v11 = undefined
     v12 = make_union 2, 1, v11
     store_field.barrier v8, 3, v12
-    v13 = strconst "Generator is already running" span(188:27)
-    v14 = undefined span(188:13)
+    v13 = strconst "Generator is already running" span(194:27)
+    v14 = undefined span(194:13)
     v15 = make_union 2, 0, v13
     v16 = make_union 1, 1, v14
     call @"rt:errors.ts#TypeError.@constructor"(v8, v15, v16)
     v17 = cast.ptr v8
-    throw v17 span(188:7)
+    throw v17 span(194:7)
 block2:
-    jump block3 span(187:5)
+    jump block3 span(193:5)
 block3:
-    v18 = strconst "running" span(190:18)
-    store_field.barrier v0, 0, v18 span(190:5)
-    v19 = iconst.i1 1 span(191:18)
-    v20 = load_field v0, 1 span(193:20)
+    v18 = strconst "running" span(196:18)
+    store_field.barrier v0, 0, v18 span(196:5)
+    v19 = iconst.i1 1 span(197:18)
+    v20 = load_field v0, 1 span(199:20)
     v21 = call_indirect v20(v1, v2, v3, v4) unwind block4
-    v22 = cast.struct<0> v21 span(194:16)
+    v22 = cast.struct<0> v21 span(200:16)
     v23 = load_field v22, 1
     v24 = make_union 3, 0, v23
-    v25 = iconst.i1 1 span(194:30)
-    v26 = union_tag v24 span(194:16)
+    v25 = iconst.i1 1 span(200:30)
+    v26 = union_tag v24 span(200:16)
     switch v26, block6 [0: block5]
 block4(v27: ptr):
-    branch v19, block9, block10 span(197:20)
+    branch v19, block9, block10 span(203:20)
 block5:
-    v28 = union_payload v24, 0 span(194:16)
+    v28 = union_payload v24, 0 span(200:16)
     v29 = icmp.eq v28, v25
     jump block7(v29)
 block6:
     v30 = iconst.i1 0
     jump block7(v30)
 block7(v31: i1):
-    jump block8 span(195:7)
+    jump block8 span(201:7)
 block8:
-    branch v31, block12, block13 span(197:20)
+    branch v31, block12, block13 span(203:20)
 block9:
-    v32 = strconst "done" span(197:29)
-    jump block11(v32) span(197:20)
+    v32 = strconst "done" span(203:29)
+    jump block11(v32) span(203:20)
 block10:
-    v33 = strconst "paused" span(197:38)
-    jump block11(v33) span(197:20)
+    v33 = strconst "paused" span(203:38)
+    jump block11(v33) span(203:20)
 block11(v34: str):
-    store_field.barrier v0, 0, v34 span(197:7)
-    throw v27 span(192:5)
+    store_field.barrier v0, 0, v34 span(203:7)
+    throw v27 span(198:5)
 block12:
-    v35 = strconst "done" span(197:29)
-    jump block14(v35) span(197:20)
+    v35 = strconst "done" span(203:29)
+    jump block14(v35) span(203:20)
 block13:
-    v36 = strconst "paused" span(197:38)
-    jump block14(v36) span(197:20)
+    v36 = strconst "paused" span(203:38)
+    jump block14(v36) span(203:20)
 block14(v37: str):
-    store_field.barrier v0, 0, v37 span(197:7)
-    return v21 span(192:5)
+    store_field.barrier v0, 0, v37 span(203:7)
+    return v21 span(198:5)
 }
 
 fn @"rt:lang/generator.ts#@init"() -> void span("rt:lang/generator.ts":4:1) {
@@ -2529,13 +2578,13 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@object.4" { #kept: ptr }
-shape 1 "@object.3" { #names: ptr, #held: array<f64> }
+shape 1 "@object.3" { #names: ptr }
 shape 2 "@tuple.str.f64" { 0: str, 1: f64 }
 shape 3 "@object.2" { from: f64 }
 shape 4 "@object.6" vtable 0 {  }
 shape 5 "@object.5" extends 4 vtable 1 { stage: str, resume: closure<(f64, union<1>, undefined, union<1>) -> ptr> }
-shape 6 "@object.12" { value: f64, done: i1 }
-shape 7 "@object.13" { value: union<3>, done: i1 }
+shape 6 "@object.17" { value: f64, done: i1 }
+shape 7 "@object.18" { value: union<3>, done: i1 }
 shape 8 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<2>> }
 shape 9 "@iterable.str" { object: union<7>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> str> }
 shape 10 "@error.Error" vtable 2 { name: str, message: str, cause: union<0>, code: union<10>, "@trace": ptr }
@@ -2597,7 +2646,7 @@ block0:
     v4 = call @"rt:lang/collections.ts#Set<string>.first$"(v3) unwind block2
     jump block3(v2, v4)
 block1:
-    v5 = iconst.i8 0
+    v5 = iconst.i8 1
     v6 = call_runtime rt_string_built(v8, v5)
     return v6 span(11:3)
 block2(v7: ptr):
@@ -2623,7 +2672,7 @@ block7:
 block8:
     jump block9 span(6:5)
 block9:
-    v19 = iconst.i8 0 span(9:5)
+    v19 = iconst.i8 1 span(9:5)
     v20 = call_runtime rt_string_build(v8, v13, v19) unwind block2
     jump block5(v20) span(5:3)
 }
@@ -2762,7 +2811,7 @@ block1:
     call_runtime rt_tdz_fail(v1)
     unreachable
 block2:
-    v2 = alloc_heap struct<1>
+    v2 = alloc_stack struct<1>
     v3 = iconst.i64 4 span(48:24)
     v4 = alloc_heap array<struct<2>>, v3
     v5 = alloc_heap struct<2> span(48:25)
@@ -2810,7 +2859,7 @@ block3:
     call_runtime rt_tdz_fail(v27)
     unreachable
 block4:
-    v28 = alloc_heap struct<0>
+    v28 = alloc_stack struct<0>
     v29 = iconst.i64 3 span(49:32)
     v30 = alloc_heap array<str>, v29
     v31 = strconst "a" span(49:33)
@@ -2845,7 +2894,7 @@ block5:
     call_runtime rt_tdz_fail(v47)
     unreachable
 block6:
-    v48 = alloc_heap struct<0>
+    v48 = alloc_stack struct<0>
     v49 = iconst.i64 2 span(49:77)
     v50 = alloc_heap array<str>, v49
     v51 = strconst "d" span(49:78)

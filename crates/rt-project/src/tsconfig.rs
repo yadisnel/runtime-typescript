@@ -8,6 +8,9 @@ use rtc_diag::{Code, Diagnostic, Source, Span};
 use crate::jsonc::{self, Node, Value};
 use crate::templates::TSCONFIG;
 
+/// The code of a `tsconfig.json` that says something else than rt.
+pub(crate) const DRIFT: &str = "project::tsconfig-drift";
+
 /// The name of the file.
 const FILE: &str = "tsconfig.json";
 /// The table of the options.
@@ -32,8 +35,8 @@ pub fn drift(folder: &Path, index: usize) -> Option<(Vec<Diagnostic>, Source)> {
 
 fn warning(message: String, file: usize, at: std::ops::Range<usize>) -> Diagnostic {
     let byte = |at: usize| u32::try_from(at).unwrap_or(u32::MAX);
-    let base = Code::from_name("project::tsconfig-drift").map(|code| code.diagnostic(message.clone()));
-    base.unwrap_or_else(|| Diagnostic::error("project::tsconfig-drift", message))
+    let base = Code::from_name(DRIFT).map(|code| code.diagnostic(message.clone()));
+    base.unwrap_or_else(|| Diagnostic::error(DRIFT, message))
         .at(Span { file, start: byte(at.start), end: byte(at.end) }, "")
 }
 

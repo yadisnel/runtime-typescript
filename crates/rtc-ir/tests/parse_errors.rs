@@ -28,6 +28,8 @@ fn a_module_names_what_is_wrong_in_its_declarations() {
         ("module m\nconstant 1 { }", "line 2: expected the index 0, found 1"),
         ("module m\nconstant 0 { array<f64>(1.5) }", "line 2: `1.5` is not a part of a constant"),
         ("module m\ndeclare f() -> i1", "line 2: expected `@`, found `f`"),
+        ("module m\ndeclare @f(rest str) -> i1", "line 2: the rest parameter is not an array"),
+        ("module m\ndeclare @f(rest array<str>, str) -> i1", "line 2: the rest parameter is the last one"),
         ("module m\ndeclare @f() i1", "line 2: expected `->`, found `i1`"),
         ("module m\nfn @f() -> void span(m.ts:1:1) { }", "line 2: the file `m.ts` is not declared"),
     ];
@@ -46,6 +48,9 @@ fn an_instruction_names_what_is_wrong_in_it() {
         ("icmp.lt v1, v2", "`icmp.lt` is not an instruction"),
         ("fcmp.slt v1, v2", "`fcmp.slt` is not an instruction"),
         ("store_field.fast v1, 0, v2", "`store_field.fast` is not an instruction"),
+        ("load_bytes v1, v2", "`` is not a type"),
+        ("load_bytes.i32.le v1, v2", "`i32.le` is not a type"),
+        ("store_bytes.le v1, v2, v3", "`store_bytes.le` is not an instruction"),
         ("iconst.int 1", "`int` is not a type"),
         ("iconst.i64 9223372036854775808", "`9223372036854775808` is not a number in range"),
         ("fconst.f64 one", "`one` is not a float"),

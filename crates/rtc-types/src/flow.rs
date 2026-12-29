@@ -573,8 +573,8 @@ impl Checker {
         }
     }
 
-    /// `Array.isArray(name)` when it is true: the array members of a union, the readonly ones included. `None` for a
-    /// type without them, which the predicate of the library tells.
+    /// `Array.isArray(name)` when it is true: the array members of a union, the readonly ones included. `None` for a type
+    /// without them, or with another member that takes any array, as `object`: the predicate of the library tells it.
     fn is_array_test(&mut self, call: &rtc_swc::ast::CallExpr) -> Option<Fact> {
         let rtc_swc::ast::Callee::Expr(callee) = &call.callee else { return None };
         let Expr::Member(member) = callee.as_ref() else { return None };
@@ -589,6 +589,11 @@ impl Checker {
             matches!(types.get(m), Type::Array { .. } | Type::Tuple { .. })
         };
         let opened = self.opened_arrays(ty);
+        let any_array = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+        let others = self.filter(opened, |types, member| !array(types, member));
+        if self.types.members(others).into_iter().any(|member| self.is_wider(member, any_array)) {
+            return None;
+        }
         let kept = self.filter(opened, array);
         (kept != well_known::NEVER).then_some((symbol, kept))
     }
