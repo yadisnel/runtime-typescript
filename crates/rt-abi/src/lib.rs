@@ -37,6 +37,7 @@ pub mod num_format;
 pub mod num_parse;
 pub mod number_entry;
 pub mod preempt;
+pub mod process_entry;
 pub mod promise;
 pub mod regex_entry;
 pub mod rejection;
@@ -51,6 +52,8 @@ mod string_methods;
 pub mod string_object;
 pub mod symbol;
 pub mod symbolize;
+pub mod terminal;
+pub mod test_entry;
 mod text;
 pub mod text_entry;
 pub mod time_entry;
@@ -84,6 +87,7 @@ pub fn start_core() {
     rt_gc::Heap::add_root_source(rejection::roots);
     rt_gc::Heap::add_root_source(timers::roots);
     rt_gc::Heap::add_root_source(jobs::roots);
+    rt_gc::Heap::add_root_source(process_entry::roots);
     unwind::start();
 }
 
@@ -94,4 +98,5 @@ pub fn stop_core() {
     timers::stop();
     calls::stop();
     jobs::stop();
+    process_entry::stop();
 }

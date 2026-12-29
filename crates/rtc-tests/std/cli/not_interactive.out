@@ -1,0 +1,18 @@
+ERR_NOT_INTERACTIVE
+ERR_NOT_INTERACTIVE
+ERR_NOT_INTERACTIVE
+ERR_NOT_INTERACTIVE
+false false plain
+--- stderr
+Copy 10% 4/40
+Copy 20% 8/40
+Copy 30% 12/40
+Copy 40% 16/40
+Copy 50% 20/40
+Copy 60% 24/40
+Copy 70% 28/40
+Copy 80% 32/40
+Copy 90% 36/40
+Copy 100% 40/40
+Wait
+Ready

@@ -64,12 +64,21 @@ fn made(invocation: &Invocation, script: &Path) -> Result<(PathBuf, Output), Out
     let id = id.first_chunk().map_or(0, |half| u128::from_be_bytes(*half));
     let out = cache.join(EXECUTABLES).join(format!("{id:032x}"));
     let settings = Settings { out, cache, ..settings(invocation, &project) };
-    let missing = |error: ProjectError| without_project(invocation, error);
-    let records = Records::new(&project, &settings).map_err(missing)?;
+    executable_of(invocation, &project, script, &settings)
+}
+
+/// The executable of `script`, a file of `project`, compiled when something has changed since the last time.
+pub(super) fn executable_of(
+    invocation: &Invocation,
+    project: &Project,
+    script: &Path,
+    settings: &Settings,
+) -> Result<(PathBuf, Output), Output> {
+    let records = Records::new(project, settings).map_err(|error| without_project(invocation, error))?;
     if let Some((executable, _)) = records.unchanged() {
         return Ok((executable, Output::default()));
     }
-    deep(|| compiled(invocation, &project, script, &settings, &records))
+    deep(|| compiled(invocation, project, script, settings, &records))
 }
 
 /// The project that the script is in, with the folder of its cache.

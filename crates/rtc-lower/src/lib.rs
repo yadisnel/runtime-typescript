@@ -38,6 +38,7 @@ mod comptime;
 mod construct;
 mod context;
 mod convert;
+pub mod coverage;
 mod cursors;
 mod delegates;
 mod destructure;
@@ -126,6 +127,8 @@ mod wholes;
 pub struct Options {
     /// Whether it is a release build, which has no `debugger` traps and whose integers wrap.
     pub release: bool,
+    /// Whether the code tells the runtime the places that it goes through (055 FR-007).
+    pub coverage: bool,
 }
 
 /// A construct the lowering has no rule for.

@@ -79,6 +79,7 @@ impl Checker {
         let value = match self.library_argument(member, &["Promise", "PromiseLike"], 0) {
             Some(value) => value,
             None => match self.then_of(member) {
+                Then::Plain if self.may_be_awaited(member) => return Ok(self.utility("Awaited", &[member])),
                 Then::Plain => return Ok(member),
                 Then::Gives(value) => value,
                 Then::NoCallback => return Err(Refused::NoCallback),
@@ -91,6 +92,19 @@ impl Checker {
         let awaited = self.awaited_within(value, open);
         open.pop();
         awaited
+    }
+
+    /// Whether `ty` is a type parameter that may be a promise: what awaiting it gives is known with its argument.
+    fn may_be_awaited(&mut self, ty: TypeId) -> bool {
+        if !self.is_bare_parameter(ty) {
+            return false;
+        }
+        let known = self.constraint_of(ty);
+        self.types.members(known).into_iter().any(|member| {
+            self.is_bare(member)
+                || self.library_argument(member, &["Promise", "PromiseLike"], 0).is_some()
+                || self.is_thenable(member)
+        })
     }
 
     /// Whether `ty` has a `then` method that gives a value to its first callback.

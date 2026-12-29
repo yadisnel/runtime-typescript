@@ -26,6 +26,11 @@ const fn of_bytes(name: &'static str, params: &'static [Type], ret: Type) -> Ent
     Entry { name, params, ret, safepoint: false, nothrow: true }
 }
 
+/// A function of the process, of its terminal or of its tests that throws nothing and makes no object.
+const fn of_process(name: &'static str, params: &'static [Type], ret: Type) -> Entry {
+    Entry { name, params, ret, safepoint: false, nothrow: true }
+}
+
 /// A function that may throw an error, which it makes in the heap.
 const fn throwing(name: &'static str, params: &'static [Type], ret: Type) -> Entry {
     Entry { name, params, ret, safepoint: true, nothrow: false }
@@ -325,6 +330,28 @@ const ENTRIES: &[Entry] = &[
     throwing("rt_url_places", &[Type::Str, Type::I8], Type::Ptr),
     throwing("rt_url_set", &[Type::Str, Type::I64, Type::Str, Type::I8], Type::Str),
     throwing("rt_url_origin", &[Type::Str, Type::I8], Type::Str),
+    throwing("rt_process_arguments", &[Type::I8], Type::Ptr),
+    of_process("rt_process_exit", &[Type::I32], Type::Void),
+    throwing("rt_process_folder", &[Type::I8], Type::Str),
+    throwing("rt_process_variables", &[Type::I8], Type::Ptr),
+    of_process("rt_reload_count", &[], Type::I64),
+    of_process("rt_reload_wait", &[Type::Ptr, Type::I64], Type::Void),
+    throwing("rt_settings_read", &[Type::Str, Type::I64, Type::I8], Type::Str),
+    of_process("rt_terminal_columns", &[Type::I64], Type::I64),
+    of_process("rt_terminal_is", &[Type::I64], Type::I8),
+    throwing("rt_terminal_line", &[Type::I8], Type::Str),
+    of_process("rt_terminal_wait", &[Type::Ptr, Type::I8], Type::Void),
+    of_process("rt_terminal_write", &[Type::I64, Type::Str], Type::Void),
+    of_process("rt_test_clock_pending", &[], Type::I64),
+    of_process("rt_test_clock_start", &[Type::I64], Type::Void),
+    of_process("rt_test_clock_step", &[Type::I64], Type::I8),
+    of_process("rt_test_clock_stop", &[], Type::Void),
+    of_process("rt_test_cover", &[Type::I32], Type::Void),
+    throwing("rt_test_covered", &[Type::I8], Type::Str),
+    of_process("rt_test_seed", &[Type::I64], Type::Void),
+    of_process("rt_test_time", &[], Type::I64),
+    throwing("rt_test_timers", &[Type::I8], Type::Ptr),
+    of_process("rt_test_wait", &[Type::Ptr, Type::I64], Type::Void),
     Entry { name: "rt_request_taken", params: &[], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_request_has_body", params: &[Type::I64], ret: Type::I8, safepoint: false, nothrow: true },
     throwing("rt_request_part", &[Type::I64, Type::I64, Type::I8], Type::Str),
@@ -746,7 +773,7 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 15] = [
+        const CONTRACTS: [&str; 17] = [
             include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
@@ -762,6 +789,8 @@ mod tests {
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-time.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md"),
+            include_str!("../../../specs/039-rt-cli-config/contracts/api-process.md"),
+            include_str!("../../../specs/055-rt-test-and-bench/contracts/api-test-process.md"),
         ];
         for entry in ENTRIES {
             let mut lines = CONTRACTS.iter().flat_map(|contract| contract.lines());

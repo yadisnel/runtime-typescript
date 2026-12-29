@@ -36,6 +36,11 @@ use crate::intl_entry::intl_entry_points;
 use crate::json_entry::json_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
+use crate::process_entry::process_entry_points;
+pub use crate::process_entry::{
+    rt_process_arguments, rt_process_exit, rt_process_folder, rt_process_variables, rt_reload_count, rt_reload_wait,
+    rt_settings_read, rt_terminal_columns, rt_terminal_is, rt_terminal_line, rt_terminal_wait, rt_terminal_write,
+};
 use crate::promise;
 use crate::regex_entry::regex_entry_points;
 pub use crate::regex_entry::{
@@ -58,6 +63,11 @@ pub use crate::string_entry::{
 };
 use crate::string_object::{self, bytes};
 use crate::symbol::symbol_entry_points;
+use crate::test_entry::test_entry_points;
+pub use crate::test_entry::{
+    rt_test_clock_pending, rt_test_clock_start, rt_test_clock_step, rt_test_clock_stop, rt_test_cover, rt_test_covered,
+    rt_test_seed, rt_test_time, rt_test_timers, rt_test_wait,
+};
 use crate::text_entry::text_entry_points;
 pub use crate::text_entry::{
     rt_text_class, rt_text_fold, rt_text_graphemes, rt_text_has_format, rt_text_is_word, rt_text_segments,
@@ -666,6 +676,8 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(url_entry_points())
         .chain(request_entry_points())
         .chain(call_entry_points())
+        .chain(process_entry_points())
+        .chain(test_entry_points())
         .chain(hash_entry_points())
         .chain(weak_entry_points())
         .chain(symbol_entry_points())

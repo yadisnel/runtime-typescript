@@ -5,6 +5,8 @@
 
 #![cfg(target_os = "linux")]
 
+mod process;
+
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int, c_void};
 use std::net::SocketAddr;
 use std::os::unix::ffi::OsStrExt as _;
@@ -180,6 +182,7 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
             locales: between(&raw const LOCALES_START, &raw const LOCALES_STOP),
         }
     };
+    process::install(settings());
     // SAFETY: a constant of the program object.
     let serves = unsafe { rt_program_handler }.is_some();
     start::run(image, Program { initialize, roots: bindings, serve: serves.then_some(serve), settings: settings() })

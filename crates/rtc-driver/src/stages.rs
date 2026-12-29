@@ -40,6 +40,8 @@ pub struct Driver<'a> {
     pub options: &'a CodegenOptions,
     /// The version of the toolchain.
     pub toolchain: &'a str,
+    /// Whether the program counts the places that it goes through (055 FR-007).
+    pub coverage: bool,
 }
 
 /// The objects of a program.
@@ -113,7 +115,8 @@ impl Driver<'_> {
         let options = rtc_analysis::Options { handlers, ..Default::default() };
         let analysis = timings.stage(Stage::Analysis, || analyze(program, &options, &workers));
         let release = self.options.mode == BuildMode::Release;
-        let mut lowered = timings.stage(Stage::Lowering, || lower(analysis, files, rtc_lower::Options { release }));
+        let mut lowered = timings
+            .stage(Stage::Lowering, || lower(analysis, files, rtc_lower::Options { release, coverage: self.coverage }));
         if !lowered.unsupported.is_empty() {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }

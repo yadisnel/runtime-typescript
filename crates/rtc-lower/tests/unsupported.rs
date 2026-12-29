@@ -137,7 +137,7 @@ fn only_the_function_with_the_construct_is_left_out() {
 fn debugger_traps_only_in_development() {
     let text = "export function f(): void {\n  debugger;\n}\n";
     for (release, traps) in [(false, true), (true, false)] {
-        let lowered = lowered(text, Options { release });
+        let lowered = lowered(text, Options { release, ..Options::default() });
         let printed = rtc_ir::printer::print(&lowered.program.modules[0]);
         assert_eq!(printed.contains("breakpoint"), traps, "{printed}");
     }

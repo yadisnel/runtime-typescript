@@ -112,7 +112,7 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     let out = invocation.value("--out").map_or(project.folder.join("dist"), |out| invocation.folder().join(out));
     let debug = DebugInfo::of(invocation.has("--strip"), invocation.has("--split-debuginfo"));
     let cache = project.root().join(PROJECT_CACHE);
-    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code }
+    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code, runtime: "", places: None }
 }
 
 /// A build that is under way.

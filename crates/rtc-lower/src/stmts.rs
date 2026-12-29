@@ -11,6 +11,7 @@ use rtc_types::ir::SymbolId;
 
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower, Target};
+use crate::coverage::Kind;
 use crate::destructure::Mode;
 use crate::disposal::Waits;
 use crate::exceptions::Exit;
@@ -82,7 +83,13 @@ impl FunctionCx<'_, '_> {
     }
 
     pub fn stmt(&mut self, stmt: &Stmt) -> Lower<()> {
-        self.at(stmt.span(), |f| f.stmt_here(stmt))
+        self.at(stmt.span(), |f| {
+            // A declaration of variables counts itself, also the one of an `export`.
+            if !matches!(stmt, Stmt::Decl(_)) {
+                f.covered(Kind::Code, stmt.span());
+            }
+            f.stmt_here(stmt)
+        })
     }
 
     fn stmt_here(&mut self, stmt: &Stmt) -> Lower<()> {
@@ -140,8 +147,9 @@ impl FunctionCx<'_, '_> {
         self.stmt(&stmt.cons)?;
         self.body.jump(next);
         self.body.go_to(otherwise);
-        if let Some(alt) = &stmt.alt {
-            self.stmt(alt)?;
+        match &stmt.alt {
+            Some(alt) => self.stmt(alt)?,
+            None => self.covered(Kind::Otherwise, stmt.span),
         }
         self.body.jump(next);
         self.body.go_to(next);
@@ -269,6 +277,9 @@ impl FunctionCx<'_, '_> {
             self.body.branch(equal, block, next);
             self.body.go_to(next);
         }
+        if default == exit {
+            self.covered(Kind::Otherwise, stmt.span);
+        }
         self.body.jump(default);
         let target = Target { labels, break_to: exit, continue_to: None, plain: true };
         self.within(target, |f| {
@@ -277,6 +288,7 @@ impl FunctionCx<'_, '_> {
             }
             for (position, case) in stmt.cases.iter().enumerate() {
                 f.body.go_to(blocks[position]);
+                f.covered(Kind::Code, case.span);
                 case.cons.iter().try_for_each(|stmt| f.stmt(stmt))?;
                 f.body.jump(blocks.get(position + 1).copied().unwrap_or(exit));
             }
@@ -298,6 +310,7 @@ impl FunctionCx<'_, '_> {
     }
 
     fn variables(&mut self, vars: &VarDecl) -> Lower<()> {
+        self.covered(Kind::Code, vars.span);
         for declarator in &vars.decls {
             if self.cx.is_unused(&declarator.name) {
                 continue;

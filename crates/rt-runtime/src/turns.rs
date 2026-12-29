@@ -62,7 +62,7 @@ pub async fn turn<R: 'static>(owner: Owner, f: impl FnOnce() -> R + 'static) -> 
 
 /// Runs the microtasks that can run, and reports the rejections that nothing handles. Inside a turn it leaves them for
 /// the end of that turn.
-pub(crate) fn run_microtasks() {
+pub fn run_microtasks() {
     if turns::is_running() {
         return;
     }

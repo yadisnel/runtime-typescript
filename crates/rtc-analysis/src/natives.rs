@@ -231,7 +231,9 @@ fn core_function(name: &str) -> Native {
         | "callCancel" | "callFailed" | "callNumber" | "callEnd" => REPORTS,
         "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
         "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
-        "timerWait" | "callStart" | "callBytes" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
+        "timerWait" | "terminalWait" | "reloadWait" | "testWait" | "callStart" | "callBytes" => {
+            Native { pure: false, ..native(Arguments::Read, Returned::Fresh) }
+        }
         // Random numbers, and a hash that changes between two calls.
         "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
         "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
@@ -312,21 +314,24 @@ fn reading_function(name: &str) -> Native {
     Native { calls_none: true, ..native(Arguments::Read, result) }
 }
 
-/// The same for a function of `std/web/native.ts`.
+/// The same for a function of `std/web/native.ts`, `std/cli/native.ts` or `std/test/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
         "fsModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
-        "formPairs" | "requestHeaders" => Returned::Made,
+        "formPairs" | "requestHeaders" | "processArguments" | "processVariables" | "testTimers" => Returned::Made,
         "urlPlaces" => Returned::Fresh,
-        // The server changes between two calls, and an answer that nobody reads is still given. It copies its texts.
-        "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" => {
-            return Native { calls_none: true, ..REPORTS };
+        // They change with the server or the process between two calls, or change it. They copy the texts that they take.
+        "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" | "processExit" | "reloadCount"
+        | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending" | "testClockStart"
+        | "testClockStep" | "testClockStop" | "testSeed" | "testTime" => return Native { calls_none: true, ..REPORTS },
+        "processFolder" | "settingsRead" | "terminalLine" | "testCovered" => {
+            return Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::String) };
         }
         _ => return OPAQUE,
     };
-    // The server gives the body of a request once.
-    Native { calls_none: true, pure: name != "requestPart", ..native(Arguments::Read, result) }
+    // The server gives the body of a request once, and the core the timers that a test left.
+    Native { calls_none: true, pure: !matches!(name, "requestPart" | "testTimers"), ..native(Arguments::Read, result) }
 }
 
 /// The member `name` of the global object `object`: `Math.max`, `Object.keys`.
