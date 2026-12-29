@@ -3,6 +3,7 @@ import { retyped } from "../lang/native.ts";
 import type { ContentEncoding } from "./coding.ts";
 import { Cookies } from "./cookies.ts";
 import { HttpError } from "./http_error.ts";
+import type { HandlerKind } from "./insights.ts";
 import { InputError } from "./problem.ts";
 import { Response as Answer } from "./response.ts";
 import { Served } from "./served.ts";
@@ -137,6 +138,9 @@ class Shared {
   rest: readonly string[] | undefined;
   url: URL | undefined;
   cookies: Cookies | undefined;
+  /** The pattern of its route, and what runs now. */
+  pattern = "";
+  kind: HandlerKind = "endpoint";
 
   constructor(ip: string, served: Served) {
     this.ip = ip;
@@ -286,9 +290,23 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     this.#shared.served.log(level);
   }
 
-  /** Says the pattern of the route of the request to the log. */
+  /** The pattern of the route of the request, which goes to the log too. */
+  get pattern$(): string {
+    return this.#shared.pattern;
+  }
+
   route$(pattern: string): void {
+    this.#shared.pattern = pattern;
     this.#shared.served.route(pattern);
+  }
+
+  /** What runs now for the request, for whoever is told of its error. */
+  get kind$(): HandlerKind {
+    return this.#shared.kind;
+  }
+
+  set kind$(kind: HandlerKind) {
+    this.#shared.kind = kind;
   }
 
   /** Gives the request so many milliseconds from when it came. */

@@ -183,6 +183,7 @@ export function routed(
   return {
     takesBodies$: true,
     async fetch(req: Request, ctx: Ctx): Promise<Response> {
+      ctx.kind$ = "middleware";
       const segments = segmentsOf(ctx.url.pathname);
       const root = hosts.find(({ name }) => name === ctx.url.hostname)?.root ?? 0;
       const own = find(tree, segments, root);
@@ -224,7 +225,11 @@ export async function called<P extends object, S extends object>(
   if (arriving !== undefined) {
     await arriving;
   }
-  return await handler(ctx.with$(params));
+  ctx.kind$ = "endpoint";
+  const response = await handler(ctx.with$(params));
+  // An error that comes now is of the middleware around it.
+  ctx.kind$ = "middleware";
+  return response;
 }
 
 /** A text that is no value of its type is an address that does not exist. */

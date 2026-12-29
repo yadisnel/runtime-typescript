@@ -463,6 +463,19 @@ pub fn end_of(owner: Owner, failure: Failure) -> bool {
     })
 }
 
+/// What is known of the request of `owner`: its method, its URL, the address of its client, the pattern of its route and
+/// its trace. They are empty when there is none.
+pub(crate) fn facts_of(owner: Owner) -> [String; 5] {
+    OPEN.with_borrow_mut(|all| {
+        let open = all.values_mut().find(|open| owner != Owner::CORE && open.owner == owner);
+        open.map(|open| {
+            let Received { method, url, address, .. } = open.received.clone();
+            [method, url, address, open.note.route.clone().unwrap_or_default(), open.trace()]
+        })
+        .unwrap_or_default()
+    })
+}
+
 /// The number of the request that the server has just given.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_request_taken() -> i64 {

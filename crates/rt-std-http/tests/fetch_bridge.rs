@@ -28,7 +28,7 @@ use rt_http_proto::server::Settings;
 use rt_runtime::Alarm;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::dev::Dev;
-use rt_std_http::fetch_bridge::{Limits, Options, serve};
+use rt_std_http::fetch_bridge::{Inspectors, Limits, Options, serve};
 use rt_std_http::health::Health;
 use rt_std_http::request::{now, wait};
 use rt_std_http::request_log::RequestLog;
@@ -277,6 +277,10 @@ fn run_server(port: u16) -> i32 {
             routing: Routing::default(),
             proxies: Proxies::read("127.0.0.0/8"),
             health: Health::default(),
+            inspectors: Inspectors {
+                profile: |_| Box::pin(std::future::ready(Ok(Vec::new()))),
+                heap: || Box::pin(std::future::ready(Vec::new())),
+            },
             dev: Dev::of(|name| std::env::var(name).ok()),
             security: Security::default(),
             log: RequestLog::default(),

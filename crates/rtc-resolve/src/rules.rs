@@ -18,6 +18,8 @@ pub struct Context {
     pub toolchain: String,
     /// Whether an application answers at the path of `observability.metrics` (053 FR-007).
     pub metrics: bool,
+    /// Whether an application sends its errors to `observability.errors.endpoint` (053 FR-009).
+    pub reports: bool,
     /// `[features] rtx`.
     pub rtx: bool,
     /// The packages by name: the dependencies of `rt.toml` and what they need (059).

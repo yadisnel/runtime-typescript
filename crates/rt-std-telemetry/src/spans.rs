@@ -60,32 +60,39 @@ pub struct Span {
 /// The most spans that wait in a core.
 pub const MOST: usize = 2048;
 
-/// The spans of a core. Only the thread that exports them takes the lock besides the core, for as long as moving the list
-/// takes.
-#[derive(Debug, Default)]
-pub struct Buffer {
-    spans: Mutex<Vec<Span>>,
+/// The spans of a core, or its reports. Only the thread that exports them takes the lock besides the core, for as long as
+/// moving the list takes.
+#[derive(Debug)]
+pub struct Buffer<T> {
+    items: Mutex<Vec<T>>,
+    most: usize,
     dropped: AtomicU64,
 }
 
-impl Buffer {
-    /// Leaves a span for the thread, and gives how many wait. A full buffer drops the span and counts it.
-    pub fn push(&self, span: Span) -> usize {
-        let mut spans = self.spans.lock().unwrap_or_else(PoisonError::into_inner);
-        if spans.len() < MOST {
-            spans.push(span);
+impl<T> Buffer<T> {
+    /// A buffer for `most` items.
+    #[must_use]
+    pub const fn new(most: usize) -> Self {
+        Self { items: Mutex::new(Vec::new()), most, dropped: AtomicU64::new(0) }
+    }
+
+    /// Leaves an item for the thread, and gives how many wait. A full buffer drops the item and counts it.
+    pub fn push(&self, item: T) -> usize {
+        let mut items = self.items.lock().unwrap_or_else(PoisonError::into_inner);
+        if items.len() < self.most {
+            items.push(item);
         } else {
             self.dropped.fetch_add(1, Ordering::Relaxed);
         }
-        spans.len()
+        items.len()
     }
 
-    /// Takes the spans that wait.
-    pub fn take(&self) -> Vec<Span> {
-        std::mem::take(&mut *self.spans.lock().unwrap_or_else(PoisonError::into_inner))
+    /// Takes the items that wait.
+    pub fn take(&self) -> Vec<T> {
+        std::mem::take(&mut *self.items.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// How many spans found the buffer full.
+    /// How many items found the buffer full.
     #[must_use]
     pub fn dropped(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
@@ -128,7 +135,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_full_buffer_drops_the_new_spans_and_counts_them() {
-        let buffer = Buffer::default();
+        let buffer = Buffer::new(MOST);
         for _ in 0..MOST + 3 {
             buffer.push(span("a"));
         }

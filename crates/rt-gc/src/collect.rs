@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 
+use crate::census::{self, Census};
 use crate::core_ctx;
 use crate::finalize::Finalizers;
 use crate::generations::DirtyCards;
@@ -164,6 +165,23 @@ impl Collector {
         cell.threshold.set(growth.max(params.min_threshold));
         self.stats.allocated_bytes += cell.allocated.replace(0) as u64;
         self.space.begin_sweep(kind);
+    }
+
+    /// Runs a whole major collection and counts what it leaves, with the `most` objects that keep the most alive.
+    pub(crate) fn census(&mut self, cell: &HeapCell, most: usize) -> Census {
+        let start = Instant::now();
+        if self.marking {
+            self.finish_slices(cell);
+        }
+        self.begin(cell, CollectKind::Major);
+        let roots: Vec<_> = self.marker.waiting().collect();
+        self.finish(cell);
+        self.space.sweep_all(&cell.memory);
+        // Half of what the core may still take, so that the program goes on meanwhile.
+        let room = cell.memory.limit().saturating_sub(cell.memory.used()) / 2;
+        let census = census::take(self, &roots, most, room);
+        self.paused(start);
+        census
     }
 
     /// One step of the work of an idle core; `true` when more remains.

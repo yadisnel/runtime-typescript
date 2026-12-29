@@ -1,4 +1,5 @@
 import { channel, coreCount, coreId, cores, local, mapCores, submitTo } from "rt:core";
+import { metrics } from "rt:metrics";
 
 // The tests run on one core that says it is two: what goes to the core 1 is copied and comes back to the same core.
 const OTHER = 1;
@@ -121,7 +122,8 @@ async function messages(): Promise<void> {
   for await (const message of loop) {
     read.push(message.text);
   }
-  lines.push(`read ${read.join(" ")} | ${heard.join(" ")}`);
+  const lost = (await metrics.collect()).split("\n").filter((line) => line.startsWith("rt_channel_dropped_total"));
+  lines.push(`read ${read.join(" ")} | ${heard.join(" ")} | ${lost.join(" ")}`);
   for (const wrong of [() => news.subscribe(() => {}), () => channel<number>("news"), () => channel<number>("n", { capacity: 0 })]) {
     try {
       wrong();

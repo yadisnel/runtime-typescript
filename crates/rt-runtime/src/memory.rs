@@ -39,6 +39,7 @@ fn start(core: CoreId) {
     Heap::init_core_with(core.0, LIMIT.get().copied().unwrap_or(usize::MAX), params);
     rt_abi::start_core();
     rt_abi::stack::use_thread_stack();
+    crate::profile::enter(core);
 }
 
 /// What follows each task: the microtasks it queued and those they queue, before any other task runs.
@@ -111,6 +112,7 @@ fn monotonic() -> i64 {
 /// none that waits for its reply (005 FR-015). The core goes on.
 fn unhandled(rejection: &Rejection) {
     let text = rejection.text();
+    rt_abi::stray::tell(rejection.owner(), &text);
     if rt_abi::request_entry::end_of(rejection.owner(), Failure::of_program(text.clone())) {
         return;
     }

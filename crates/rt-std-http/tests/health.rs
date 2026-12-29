@@ -1,11 +1,12 @@
 //! The paths where a balancer asks how the process is (D-037, 054 FR-012).
 
 use std::net::{IpAddr, Ipv4Addr};
+use std::time::Duration;
 
 use rt_abi::lifecycle::Phase;
 use rt_http_proto::http1::Request;
 use rt_http_proto::server::Response;
-use rt_std_http::health::{Health, Told, starting};
+use rt_std_http::health::{Health, NoProfile, Told, counted, profiled, starting};
 
 const PEER: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 7));
 
@@ -17,7 +18,7 @@ fn asked(method: &str, target: &str) -> Request {
 fn answered(health: &Health, request: &Request, client: IpAddr, phase: Phase) -> Option<Response> {
     match health.answer(request, client, phase)? {
         Told::Answer(answer) => Some(answer),
-        Told::Metrics => panic!("the program has the metrics"),
+        other => panic!("{other:?} is no answer of the server itself"),
     }
 }
 
@@ -100,4 +101,37 @@ fn a_request_that_comes_too_soon_may_come_again() {
     let answer = starting();
     assert_eq!(answer.status, 503);
     assert!(answer.headers.contains(&("Retry-After".to_owned(), "1".to_owned())));
+}
+
+#[test]
+fn a_program_that_says_so_gives_a_profile() {
+    let health = with("observability.profiling", "true");
+    for (target, seconds) in
+        [("/_rt/debug/profile", 30), ("/_rt/debug/profile?seconds=1", 1), ("/_rt/debug/profile?a=b&seconds=300", 300)]
+    {
+        let told = health.answer(&asked("GET", target), PEER, Phase::Ready);
+        assert_eq!(told, Some(Told::Profile(Duration::from_secs(seconds))), "{target}");
+    }
+    let told = health.answer(&asked("GET", "/_rt/debug/heap"), PEER, Phase::Ready);
+    assert_eq!(told, Some(Told::Heap));
+    for wrong in ["0", "301", "-1", "a", ""] {
+        let answer = status(&health, "GET", &format!("/_rt/debug/profile?seconds={wrong}"), Phase::Ready);
+        assert_eq!(answer, Some((400, "seconds goes from 1 to 300\n".to_owned())), "{wrong}");
+    }
+    assert_eq!(status(&health, "POST", "/_rt/debug/profile", Phase::Ready).map(|(status, _)| status), Some(405));
+    for off in [Health::default(), with("observability.profiling", "false")] {
+        assert_eq!(status(&off, "GET", "/_rt/debug/profile", Phase::Ready), None);
+        assert_eq!(status(&off, "GET", "/_rt/debug/heap", Phase::Ready), None);
+    }
+}
+
+#[test]
+fn who_asks_for_a_profile_reads_why_there_is_none() {
+    let read = |answer: Response| (answer.status, String::from_utf8(answer.body).expect("a text"));
+    assert_eq!(read(profiled(Err(NoProfile::Another))), (409, "another profile is being taken\n".to_owned()));
+    assert_eq!(read(profiled(Err(NoProfile::Refused("no".to_owned())))), (503, "no\n".to_owned()));
+    let heap = counted(b"{}".to_vec());
+    assert_eq!((heap.status, heap.headers[0].1.as_str(), heap.body.as_slice()), (200, "application/json", &b"{}"[..]));
+    let whole = profiled(Ok(b"gz".to_vec()));
+    assert_eq!((whole.status, whole.body.as_slice()), (200, b"gz".as_slice()));
 }

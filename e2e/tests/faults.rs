@@ -18,7 +18,7 @@ fn program() -> &'static Path {
     })
 }
 
-// covers 054/FR-009 054/SC-003
+// covers 054/FR-009, 054/SC-003
 #[test]
 fn a_core_without_memory_outside_a_request_ends_the_process() {
     let server = Server::start(program(), &[("RT_CORES", "2")]);

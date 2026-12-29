@@ -94,6 +94,8 @@ PINNED=(
   "ajv-dist|8.21.0|aarch64|0c6688233c05095f7d8f05fe12f53e03ca96ecdd104c900f169b8b7282e8f1d5|https://registry.npmjs.org/ajv-dist/-/ajv-dist-8.21.0.tgz"
   "ajv-formats|3.0.1|x86_64|f4d6980fd367381fd29199066911e863db8d97496613b6c2c5b91563a150acc5|https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz"
   "ajv-formats|3.0.1|aarch64|f4d6980fd367381fd29199066911e863db8d97496613b6c2c5b91563a150acc5|https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz"
+  "observatory|1.7.2|x86_64|538d00277f2a6a807d7bf9b22424702b669ddbd47ce6adc92a9b6ea236c73867|https://registry.npmjs.org/@mdn/mdn-http-observatory/-/mdn-http-observatory-1.7.2.tgz"
+  "observatory|1.7.2|aarch64|538d00277f2a6a807d7bf9b22424702b669ddbd47ce6adc92a9b6ea236c73867|https://registry.npmjs.org/@mdn/mdn-http-observatory/-/mdn-http-observatory-1.7.2.tgz"
 )
 
 usage() {

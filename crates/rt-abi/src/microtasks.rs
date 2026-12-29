@@ -148,10 +148,15 @@ pub fn enqueue_function(f: extern "C-unwind" fn(*mut u8)) {
 /// When the core has no queue.
 pub fn run() -> usize {
     let mut count = 0;
-    while let Some(Microtask { f, env, arena, is_state, owner, context }) = with_queue(VecDeque::pop_front) {
-        let state = if is_state { env } else { std::ptr::null_mut() };
-        count += usize::from(turns::owned(owner, context, state, || Arena::resume(arena, || f(env))).is_some());
+    loop {
+        while let Some(Microtask { f, env, arena, is_state, owner, context }) = with_queue(VecDeque::pop_front) {
+            let state = if is_state { env } else { std::ptr::null_mut() };
+            count += usize::from(turns::owned(owner, context, state, || Arena::resume(arena, || f(env))).is_some());
+        }
+        // A program may be told of a rejection, and then its code goes on.
+        crate::rejection::check();
+        if !is_pending() {
+            return count;
+        }
     }
-    crate::rejection::check();
-    count
 }

@@ -7,6 +7,7 @@ use std::ptr::NonNull;
 use std::time::Duration;
 
 use crate::arena::Arena;
+use crate::census::Census;
 use crate::collect::Collector;
 use crate::core_ctx;
 use crate::finalize::Finalizer;
@@ -159,6 +160,15 @@ impl Heap {
     pub fn collect(kind: CollectKind) {
         with_cell(|cell| cell.collector.borrow_mut().collect(cell, kind));
         Self::run_finalizers();
+    }
+
+    /// Collects, and counts the live objects of each type and the `most` objects that keep the most alive. The core does
+    /// nothing else meanwhile, which takes a time in proportion to its heap.
+    #[must_use]
+    pub fn census(most: usize) -> Census {
+        let census = with_cell(|cell| cell.collector.borrow_mut().census(cell, most));
+        Self::run_finalizers();
+        census
     }
 
     /// Works on the collection while the core is idle, for `budget` at most: marking, sweeping and finalizers. `true`

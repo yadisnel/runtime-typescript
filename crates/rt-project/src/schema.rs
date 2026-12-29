@@ -132,8 +132,9 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("observability.metrics", Kind::PathOrOff),
     ("observability.allow", Kind::Blocks),
     ("observability.rum", Kind::Any),
-    ("observability.errors", Kind::Any),
-    ("observability.profiling", Kind::Any),
+    ("observability.errors.endpoint", Kind::Text),
+    ("observability.errors.format", Kind::Word(&["sentry", "otlp"])),
+    ("observability.profiling", Kind::Switch),
     ("telemetry.service_name", Kind::Text),
     ("telemetry.otlp_endpoint", Kind::Text),
     ("telemetry.protocol", Kind::Word(PROTOCOLS)),
@@ -249,7 +250,10 @@ pub fn rules_of(path: &[&str]) -> Vec<(&'static str, Kind)> {
 #[must_use]
 pub fn is_secret(path: &str) -> bool {
     let is_database = path.starts_with("database.") && path.ends_with("url");
-    is_database || matches!(path, "tls.storage_key" | "tls.ca_account_key") || path.starts_with("telemetry.")
+    is_database
+        || matches!(path, "tls.storage_key" | "tls.ca_account_key")
+        || path.starts_with("telemetry.")
+        || path.starts_with("observability.errors.")
 }
 
 impl Kind {

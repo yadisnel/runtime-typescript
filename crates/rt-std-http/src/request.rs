@@ -49,8 +49,8 @@ pub enum Operation {
     Release,
     /// Gives 1 when the client has gone, 2 when the program is late, and 0 while somebody waits.
     Left,
-    /// The same, once nobody waits. This one, [`Self::File`], [`Self::Read`], [`Self::Write`] and
-    /// [`Self::Allow`] are the operations that wait.
+    /// The same, once nobody waits. This one, [`Self::File`], [`Self::Read`], [`Self::Write`],
+    /// [`Self::Allow`] and [`Self::Stray`] are the operations that wait.
     Watch,
     /// Gives how many cores answer requests. It takes the number of a request as the others do.
     Cores,
@@ -94,10 +94,12 @@ pub enum Operation {
     /// Gives the numbers of the heap and of the engine of this core, as [`figures::answer`] has them. It takes the number of a
     /// request as the others do.
     Figures,
+    /// Waits for the next error of a promise that nobody awaits, as [`rt_abi::stray::listen`] gives it.
+    Stray,
 }
 
 impl Operation {
-    const ALL: [Self; 23] = [
+    const ALL: [Self; 24] = [
         Self::Limit,
         Self::Hold,
         Self::Release,
@@ -121,6 +123,7 @@ impl Operation {
         Self::Route,
         Self::Traffic,
         Self::Figures,
+        Self::Stray,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -129,6 +132,9 @@ impl Operation {
 }
 
 fn start(asked: Asked) {
+    if Operation::of(&asked) == Some(Operation::Stray) {
+        return rt_abi::stray::listen(asked.id);
+    }
     #[cfg(target_os = "linux")]
     if rt_engine::engine::core::reactor::engine_is_ready() {
         return rt_runtime::calls::run(asked.id, wait(asked));
@@ -332,7 +338,15 @@ pub fn now(asked: Asked) -> Ended {
         Some(Operation::Figures) => return Ok(figures::current()),
         Some(Operation::Log) => set_logged(id, given.given().map_or(Logged::Never, Logged::At)),
         Some(Operation::Route) => set_route(id, given.text()),
-        Some(Operation::Watch | Operation::File | Operation::Read | Operation::Write | Operation::Allow) | None => {
+        Some(
+            Operation::Watch
+            | Operation::File
+            | Operation::Read
+            | Operation::Write
+            | Operation::Allow
+            | Operation::Stray,
+        )
+        | None => {
             return Err(Answer::default());
         }
     }

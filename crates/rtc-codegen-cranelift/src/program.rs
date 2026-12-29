@@ -28,6 +28,9 @@ const SLOT_SIZE: u32 = 8;
 /// The alignment of the tables.
 const TABLE_ALIGN: u64 = 8;
 
+/// The setting of a program that shows its heap, which needs the names of its types (053 FR-013).
+const PROFILES: &str = "observability.profiling=true";
+
 struct Program {
     object: ObjectModule,
 }
@@ -66,9 +69,12 @@ impl Program {
         self.initializers(&compiled.initializers)?;
         self.handler(compiled.handler.as_deref())?;
         // The runtime reads it as a C string, empty when the project says nothing.
-        let mut settings = compiled.settings.clone().into_bytes();
-        settings.push(0);
-        self.data("rt_program_settings", &constant(&settings))?;
+        let mut settings = compiled.settings.clone();
+        if settings.lines().any(|line| line == PROFILES) {
+            settings.extend(table.types().map(|ty| format!("type.{}={}\n", ty.id, ty.entry.key)));
+        }
+        settings.push('\0');
+        self.data("rt_program_settings", &constant(settings.as_bytes()))?;
         self.roots(globals)
     }
 

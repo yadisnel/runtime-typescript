@@ -47,7 +47,7 @@ fn ended_after(path: &str) -> (Ended, Duration) {
     (server.stop(), begin.elapsed())
 }
 
-// covers 054/FR-004 054/FR-005 054/SC-002
+// covers 054/FR-004, 054/FR-005, 054/SC-002
 #[test]
 fn the_accepted_requests_end_before_the_process() {
     let server = started("2");

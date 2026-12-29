@@ -37,6 +37,7 @@ pub mod circular_buffer;
 pub mod circular_buffer_fixed_capacity;
 pub mod condition_variable;
 pub mod coroutine;
+pub mod cpu_samples;
 pub mod deleter;
 pub mod distributed;
 pub mod do_with;

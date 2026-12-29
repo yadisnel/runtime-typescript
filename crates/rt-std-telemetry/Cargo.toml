@@ -13,6 +13,8 @@ io = true
 
 [dependencies]
 rt-abi = { path = "../rt-abi" }
+rt-deflate = { path = "../rt-deflate" }
+rt-gc = { path = "../rt-gc" }
 rt-json-core = { path = "../rt-json-core" }
 rt-std-http = { path = "../rt-std-http" }
 rt-std-net = { path = "../rt-std-net" }

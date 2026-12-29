@@ -17,6 +17,7 @@ io = true
 path = "src/lib.rs"
 
 [dependencies]
+rt-deflate = { path = "../crates/rt-deflate" }
 rt-names = { path = "../crates/rt-names" }
 
 [features]
@@ -122,6 +123,14 @@ path = "tests/logs.rs"
 [[test]]
 name = "metrics"
 path = "tests/metrics.rs"
+
+[[test]]
+name = "profile"
+path = "tests/profile.rs"
+
+[[test]]
+name = "reports"
+path = "tests/reports.rs"
 
 [[test]]
 name = "commands"

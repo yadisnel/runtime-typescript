@@ -1,3 +1,4 @@
+import { declared } from "../metrics/registry.ts";
 import { Notify } from "../sync/notify.ts";
 import { channelClosed, otherType } from "./errors.ts";
 import { coreKind, detached, retyped } from "./native.ts";
@@ -6,6 +7,16 @@ import { mapCores } from "./smp.ts";
 
 /** How many messages a reader of `messages()` may leave unread before it loses the oldest one. */
 const CAPACITY: i32 = 1024;
+
+/** `rt_channel_dropped_total` (053 `contracts/builtin-metrics.md`). */
+const lost = declared({
+  name: "rt_channel_dropped_total",
+  help: "Messages of channels that a slow reader lost",
+  kind: "counter",
+  labels: [],
+  aggregate: "sum",
+  buckets: [],
+}).of(undefined);
 
 interface ChannelOptions {
   /** Where the messages go: `"local"`, every core of this process. */
@@ -105,6 +116,7 @@ export class BroadcastChannel<T> {
     const taker = (message: T): void => {
       if (waiting.length >= this.capacity) {
         waiting.shift();
+        lost.total += 1;
       }
       waiting.push(message);
       arrived.notifyOne();

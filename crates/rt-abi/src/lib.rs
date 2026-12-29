@@ -59,6 +59,7 @@ pub mod settled;
 pub mod shared_bytes;
 pub mod smp_entry;
 pub mod stack;
+pub mod stray;
 pub mod string;
 mod string_entry;
 mod string_methods;
@@ -112,6 +113,7 @@ pub fn start_core() {
 pub fn stop_core() {
     microtasks::stop();
     rejection::stop();
+    stray::stop();
     timers::stop();
     calls::stop();
     jobs::stop();

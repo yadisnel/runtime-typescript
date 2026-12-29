@@ -71,6 +71,8 @@ export declare function onStop(f: (core: CoreId) => void | Promise<void>): void;
 
 export declare function onReload(f: () => void | Promise<void>): void;
 
+export declare function onRequestError(f: (error: Error, request: { method: string; path: string; route: string; traceId: string }, ctx: { kind: "page" | "endpoint" | "function" | "middleware" }) => void | Promise<void>): void;
+
 export declare class Server {
   readonly port: i32;
   stop(options?: { drain?: Duration }): Promise<void>;

@@ -55,15 +55,6 @@ async function opened(call: Call): Promise<Call> {
   return call;
 }
 
-/** Tells the source of `reader` that nobody reads it. */
-async function stop(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
-  try {
-    await reader.cancel();
-  } catch (error) {
-    report(error);
-  }
-}
-
 /** A file that is the body of an answer, and what the headers say of it. */
 interface ServedFile {
   readonly body: Body;
@@ -87,6 +78,8 @@ export class Served {
   readonly body: ReceivedBody;
   /** What goes on by itself. None of them fails. */
   readonly #works: Promise<void>[] = [];
+  /** Who is told of the errors that come after the answer has begun, besides the log. */
+  onFailure: ((error: unknown) => void) | undefined;
 
   constructor(id: number) {
     this.#id = id;
@@ -134,12 +127,17 @@ export class Served {
     this.#works.push(this.#hold(work));
   }
 
+  #failed(error: unknown): void {
+    report(error);
+    this.onFailure?.(error);
+  }
+
   async #hold(work: Promise<unknown>): Promise<void> {
     done(this.#call(HOLD));
     try {
       await work;
     } catch (error) {
-      report(error);
+      this.#failed(error);
     } finally {
       done(this.#call(RELEASE));
     }
@@ -210,7 +208,7 @@ export class Served {
     const signal = retyped<AbortSignal, Signal>(this.signal());
     // A source may wait for long, as one of events does: it knows at once that the client has left.
     const forget = signal.onAbort$(() => {
-      this.#works.push(stop(reader));
+      this.#works.push(this.#stop(reader));
     });
     let isWhole = false;
     try {
@@ -220,19 +218,28 @@ export class Served {
       }
       isWhole = result.done;
     } catch (error) {
-      report(error);
+      this.#failed(error);
     }
     forget();
     if (!isWhole) {
-      await stop(reader);
+      await this.#stop(reader);
     }
     this.#finish(place, isWhole);
   }
 
   /** Ends the body of an answer that has none, as that of a `HEAD`, without reading its source. */
   async skip(place: i64, reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
-    await stop(reader);
+    await this.#stop(reader);
     this.#finish(place, true);
+  }
+
+  /** Tells the source of `reader` that nobody reads it. */
+  async #stop(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+    try {
+      await reader.cancel();
+    } catch (error) {
+      this.#failed(error);
+    }
   }
 
   #finish(place: i64, isWhole: boolean): void {

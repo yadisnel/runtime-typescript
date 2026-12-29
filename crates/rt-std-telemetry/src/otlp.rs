@@ -1,4 +1,5 @@
-//! The body of an `ExportTraceServiceRequest` of OTLP 1.3, in protobuf and in JSON.
+//! The body of an `ExportTraceServiceRequest` of OTLP 1.3, in protobuf and in JSON, and what the one of the reports has the
+//! same.
 
 use std::fmt::{self, Write as _};
 
@@ -6,7 +7,7 @@ use rt_json_core::go::{write_f64, write_string};
 
 use crate::spans::{Attributes, Event, Span, Value};
 
-/// The library that made the spans, as the collector shows it.
+/// The library that made the spans and the reports, as the collector shows it.
 const SCOPE: &str = "rt:trace";
 /// `STATUS_CODE_ERROR`.
 const ERROR: u8 = 2;
@@ -42,7 +43,7 @@ impl Encoding {
 
 /// The fields of a message of protobuf. An empty text, a 0 and a `false` are the defaults, which are not written.
 #[derive(Default)]
-struct Fields(Vec<u8>);
+pub(crate) struct Fields(pub(crate) Vec<u8>);
 
 /// The types of a field on the wire.
 const VARINT: u32 = 0;
@@ -63,35 +64,35 @@ impl Fields {
     }
 
     /// A message or an alternative of a `oneof`, which are written though they are empty.
-    fn always(&mut self, field: u32, bytes: &[u8]) {
+    pub(crate) fn always(&mut self, field: u32, bytes: &[u8]) {
         self.tag(field, LENGTH);
         self.varint(bytes.len() as u64);
         self.0.extend_from_slice(bytes);
     }
 
-    fn bytes(&mut self, field: u32, bytes: &[u8]) {
+    pub(crate) fn bytes(&mut self, field: u32, bytes: &[u8]) {
         if !bytes.is_empty() {
             self.always(field, bytes);
         }
     }
 
-    fn message(&mut self, field: u32, write: impl FnOnce(&mut Self)) {
+    pub(crate) fn message(&mut self, field: u32, write: impl FnOnce(&mut Self)) {
         let mut inner = Self::default();
         write(&mut inner);
         self.always(field, &inner.0);
     }
 
-    fn number(&mut self, field: u32, number: u64) {
+    pub(crate) fn number(&mut self, field: u32, number: u64) {
         self.tag(field, VARINT);
         self.varint(number);
     }
 
-    fn fixed(&mut self, field: u32, bits: u64) {
+    pub(crate) fn fixed(&mut self, field: u32, bits: u64) {
         self.tag(field, FIXED64);
         self.0.extend_from_slice(&bits.to_le_bytes());
     }
 
-    fn attributes(&mut self, field: u32, attributes: &Attributes) {
+    pub(crate) fn attributes(&mut self, field: u32, attributes: &Attributes) {
         for (key, value) in attributes {
             self.message(field, |pair| {
                 pair.bytes(1, key.as_bytes());
@@ -134,13 +135,19 @@ impl Fields {
 }
 
 fn protobuf(resource: &Attributes, spans: &[Span]) -> Vec<u8> {
+    protobuf_of(resource, spans, Fields::span)
+}
+
+/// The request for `items`, each of which `write` writes. That of the spans and that of the lines of a log have the same
+/// numbers.
+pub(crate) fn protobuf_of<T>(resource: &Attributes, items: &[T], write: impl Fn(&mut Fields, &T)) -> Vec<u8> {
     let mut request = Fields::default();
     request.message(1, |of_resource| {
         of_resource.message(1, |fields| fields.attributes(1, resource));
         of_resource.message(2, |of_scope| {
             of_scope.message(1, |scope| scope.bytes(1, SCOPE.as_bytes()));
-            for span in spans {
-                of_scope.message(2, |fields| fields.span(span));
+            for item in items {
+                of_scope.message(2, |fields| write(fields, item));
             }
         });
     });
@@ -148,7 +155,7 @@ fn protobuf(resource: &Attributes, spans: &[Span]) -> Vec<u8> {
 }
 
 /// Writes the items of a list in brackets.
-fn list<T>(out: &mut String, items: &[T], write: impl Fn(&mut String, &T)) {
+pub(crate) fn list<T>(out: &mut String, items: &[T], write: impl Fn(&mut String, &T)) {
     out.push('[');
     for (at, item) in items.iter().enumerate() {
         if at > 0 {
@@ -160,7 +167,7 @@ fn list<T>(out: &mut String, items: &[T], write: impl Fn(&mut String, &T)) {
 }
 
 /// Adds a formatted text.
-fn put(out: &mut String, text: fmt::Arguments<'_>) {
+pub(crate) fn put(out: &mut String, text: fmt::Arguments<'_>) {
     // A write into a string does not fail.
     let _ = out.write_fmt(text);
 }
@@ -176,7 +183,7 @@ fn json_float(out: &mut String, number: f64) {
     }
 }
 
-fn json_attributes(out: &mut String, attributes: &Attributes) {
+pub(crate) fn json_attributes(out: &mut String, attributes: &Attributes) {
     list(out, attributes, |out, (key, value)| {
         out.push_str("{\"key\":");
         write_string(key, out);
@@ -206,7 +213,7 @@ fn json_event(out: &mut String, event: &Event) {
 }
 
 /// The identifiers of spans are of hexadecimal digits, and not of base64 as other bytes in the JSON of protobuf.
-fn hex(id: &[u8]) -> String {
+pub(crate) fn hex(id: &[u8]) -> String {
     id.iter().fold(String::new(), |mut out, byte| {
         put(&mut out, format_args!("{byte:02x}"));
         out
@@ -239,10 +246,20 @@ fn json_span(out: &mut String, span: &Span) {
 }
 
 fn json(resource: &Attributes, spans: &[Span]) -> String {
-    let mut out = String::from("{\"resourceSpans\":[{\"resource\":{\"attributes\":");
+    json_of(resource, ["resourceSpans", "scopeSpans", "spans"], spans, json_span)
+}
+
+/// The request for `items`, each of which `write` writes, with the names of the three lists that are one in another.
+pub(crate) fn json_of<T>(
+    resource: &Attributes,
+    [of_resources, of_scopes, own]: [&str; 3],
+    items: &[T],
+    write: impl Fn(&mut String, &T),
+) -> String {
+    let mut out = format!("{{\"{of_resources}\":[{{\"resource\":{{\"attributes\":");
     json_attributes(&mut out, resource);
-    put(&mut out, format_args!("}},\"scopeSpans\":[{{\"scope\":{{\"name\":\"{SCOPE}\"}},\"spans\":"));
-    list(&mut out, spans, json_span);
+    put(&mut out, format_args!("}},\"{of_scopes}\":[{{\"scope\":{{\"name\":\"{SCOPE}\"}},\"{own}\":"));
+    list(&mut out, items, write);
     out.push_str("}]}]}");
     out
 }

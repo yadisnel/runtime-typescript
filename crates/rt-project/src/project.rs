@@ -154,6 +154,7 @@ impl Project {
         Ok(Context {
             project: disk::text(&self.folder).unwrap_or_default(),
             toolchain: disk::text(&self.toolchain()).unwrap_or_default(),
+            reports: !self.is_library() && self.manifest.get("observability.errors.endpoint").is_some(),
             metrics: !self.is_library() && self.manifest.get("observability.metrics") != Some(&Value::Boolean(false)),
             rtx: self.manifest.on("features.rtx"),
             dependencies,

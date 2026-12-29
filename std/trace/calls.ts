@@ -3,13 +3,16 @@
 import { Call } from "../lang/calls.ts";
 import { wrapped } from "../net/native.ts";
 import { fitting } from "../time/native.ts";
+import type { Failure } from "../web/insights.ts";
 import { badTelemetry } from "./errors.ts";
-import { telemetryModule } from "./native.ts";
+import { telemetryModule, timeNow } from "./native.ts";
 import type { AttributeValue, EndedSpan, SpanKind } from "./span.ts";
 
 const CONFIGURE: i64 = 0;
 const EXPORT: i64 = 1;
 const DROPPED: i64 = 2;
+const CONFIGURE_REPORTS: i64 = 3;
+const REPORT: i64 = 4;
 
 /** The kinds of the values of the attributes. */
 const TEXT: i64 = 0;
@@ -26,10 +29,15 @@ const KINDS: Readonly<Record<SpanKind, i64>> = {
   consumer: 5,
 };
 
-/** Where the spans go, and how. */
+/** How a body is written; `sentry` is for the reports alone. */
+export type Encoding = "protobuf" | "json" | "sentry";
+
+const ENCODINGS: Readonly<Record<Encoding, i64>> = { protobuf: 0, json: 1, sentry: 2 };
+
+/** Where the spans or the reports go, and how. */
 interface Destination {
   readonly url: URL;
-  readonly isJson: boolean;
+  readonly encoding: Encoding;
   /** Nanoseconds. */
   readonly interval: i64;
   readonly headers: ReadonlyMap<string, string>;
@@ -64,14 +72,14 @@ function putAttributes(call: Call, attributes: ReadonlyMap<string, AttributeValu
   }
 }
 
-export function configure(to: Destination): void {
+function configured(operation: i64, to: Destination): void {
   const { url, headers, resource } = to;
   const isTls = url.protocol === "https:";
   const port = url.port === "" ? (isTls ? 443 : 80) : Number.parseInt(url.port, 10);
-  const call = new Call(telemetryModule(), CONFIGURE)
+  const call = new Call(telemetryModule(), operation)
     .flag(isTls)
     .number(wrapped<number, i64>(port))
-    .flag(to.isJson)
+    .number(ENCODINGS[to.encoding])
     .number(to.interval)
     .text(url.hostname)
     .text(`${url.pathname}${url.search}`)
@@ -84,8 +92,31 @@ export function configure(to: Destination): void {
   const problem = call.hasFailed ? call.textAt(0) : "";
   call.end();
   if (problem !== "") {
-    throw badTelemetry("The exporter of the traces", `able to start: ${problem}`);
+    throw badTelemetry("The exporter", `able to start: ${problem}`);
   }
+}
+
+export function configure(to: Destination): void {
+  configured(CONFIGURE, to);
+}
+
+export function configureReports(to: Destination): void {
+  configured(CONFIGURE_REPORTS, to);
+}
+
+/** Leaves an error for the thread that sends them. */
+export function report({ error, request, kind, ip }: Failure): void {
+  const call = new Call(telemetryModule(), REPORT)
+    .number(timeNow())
+    .text(error.stack)
+    .text(kind)
+    .text(request.method)
+    .text(request.path)
+    .text(request.route)
+    .text(request.traceId)
+    .text(ip);
+  call.now();
+  call.end();
 }
 
 export function send(span: EndedSpan): void {
@@ -111,11 +142,11 @@ export function send(span: EndedSpan): void {
   call.end();
 }
 
-/** How many spans of the program never got to a collector. */
-export function dropped(): i64 {
+/** How many spans of the program never got to a collector, and how many reports. */
+export function dropped(): { spans: i64; reports: i64 } {
   const call = new Call(telemetryModule(), DROPPED);
   call.now();
-  const count = call.numberAt(0);
+  const lost = { spans: call.numberAt(0), reports: call.numberAt(1) };
   call.end();
-  return count;
+  return lost;
 }

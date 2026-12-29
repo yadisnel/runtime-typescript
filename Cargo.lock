@@ -179,6 +179,7 @@ version = "0.1.0"
 name = "rt-e2e"
 version = "0.1.0"
 dependencies = [
+ "rt-deflate",
  "rt-names",
 ]
 
@@ -660,6 +661,8 @@ name = "rt-std-telemetry"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-deflate",
+ "rt-gc",
  "rt-json-core",
  "rt-std-http",
  "rt-std-net",

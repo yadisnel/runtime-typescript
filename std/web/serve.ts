@@ -3,6 +3,7 @@
 import { elementAt, retyped } from "../lang/native.ts";
 import { Ctx } from "./context.ts";
 import { HttpError } from "./http_error.ts";
+import { tell } from "./insights.ts";
 import {
   requestAnswer,
   requestFail,
@@ -61,6 +62,8 @@ async function answer(id: number, ctx: Ctx, served: Served, app: Application): P
     await ctx.whole$();
   }
   const response = await app.fetch(ctx.req, ctx);
+  // What comes now is of the answer: its body, or what goes on after it.
+  ctx.kind$ = "endpoint";
   if (response.type === "error") {
     throw new TypeError("The program answered with 'Response.error()'");
   }
@@ -102,6 +105,7 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
   if (!(error instanceof HttpError)) {
     const stack = error instanceof Error ? error.stack ?? error.message : "No error was thrown";
     requestFail(id, INTERNAL_ERROR, "", texts(ctx.refused(new Headers())), stack);
+    tell(ctx, error);
     return;
   }
   if (error instanceof InputError) {
@@ -114,6 +118,9 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
   const logged = status < INTERNAL_ERROR ? "" : error.stack ?? error.message;
   const headers = texts(ctx.refused(error.headers));
   requestFail(id, status, error.expose ? error.message : "", headers, logged);
+  if (status >= INTERNAL_ERROR) {
+    tell(ctx, error);
+  }
 }
 
 /** Answers with the metrics of the program. */
@@ -143,6 +150,7 @@ export async function serve(app: Application): Promise<void> {
   }
   const served = new Served(id);
   const ctx = Ctx.received$(received(id, served), requestPart(id, ADDRESS), served);
+  served.onFailure = (error): void => tell(ctx, error);
   try {
     await answer(id, ctx, served, app);
   } catch (error) {

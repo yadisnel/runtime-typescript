@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::future::poll_fn;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
-use std::pin::pin;
+use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::task::Poll;
 use std::time::{Duration, Instant};
@@ -25,7 +25,7 @@ use crate::dev_link;
 use crate::drain::Drain;
 use crate::error_page;
 use crate::files::{Opened, marked, select};
-use crate::health::{self, Health, SCRAPE, Told};
+use crate::health::{self, Health, NoProfile, SCRAPE, Told};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::request_log::RequestLog;
@@ -43,6 +43,21 @@ const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
 /// The compiled function that answers the request that [`Exchange::offer`] has just given: it starts the `fetch`, which
 /// may go on later.
 pub type Handler = fn();
+
+/// What samples the cores for a time and gives the profile, in the format of `pprof`.
+pub type Profiler = fn(Duration) -> Later<Result<Vec<u8>, NoProfile>>;
+
+/// What an inspector gives when it ends.
+pub type Later<T> = Pin<Box<dyn Future<Output = T>>>;
+
+/// What looks into the cores for who asks for it.
+#[derive(Clone, Copy, Debug)]
+pub struct Inspectors {
+    /// What makes a profile of the cores.
+    pub profile: Profiler,
+    /// What gives what their heaps hold, in JSON.
+    pub heap: fn() -> Later<Vec<u8>>,
+}
 
 /// How the connections of a server are served.
 #[derive(Clone, Debug)]
@@ -63,6 +78,8 @@ pub struct Options {
     pub proxies: Proxies,
     /// The paths that say how the process is.
     pub health: Health,
+    /// What looks into the cores.
+    pub inspectors: Inspectors,
     /// The `rt dev` that started the program, in a development build (041).
     pub dev: Option<Dev>,
     /// The headers that protect who reads the answers.
@@ -156,9 +173,11 @@ pub(crate) struct Answered {
 pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared>, asking: Asking) -> Answered {
     let client = shared.options.proxies.client(peer, &request);
     let is_tls = client.scheme == Some(HTTPS);
-    let Options { assets, routing, security, health, .. } = &shared.options;
+    let Options { assets, routing, security, health, inspectors, .. } = &shared.options;
     let own = match health.answer(&request, client.address, app::phase()) {
         Some(Told::Answer(answer)) => Some(answer),
+        Some(Told::Profile(time)) => Some(health::profiled((inspectors.profile)(time).await)),
+        Some(Told::Heap) => Some(health::counted((inspectors.heap)().await)),
         told => {
             if told.is_some() {
                 SCRAPE.clone_into(&mut request.method);
@@ -260,7 +279,7 @@ fn ended_with(ended: Result<Reply, Failure>, exchange: &Exchange, options: &Opti
     };
     match ended {
         Ok(reply) => {
-            let mut answered = replied(reply, &exchange);
+            let mut answered = replied(reply, exchange);
             if answered.apart.is_none() {
                 answered.response = of_browser(answered.response);
             }

@@ -3,12 +3,15 @@
 
 use std::cell::RefCell;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::thread::LocalKey;
 use std::time::Duration;
 
 use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module, finish_now};
+use rt_std_net::link::random;
 
-use crate::exporter::{CoreSpans, Exporter, Options};
+use crate::exporter::{Exporter, Item, Options, Outbox};
 use crate::otlp::Encoding;
+use crate::report::{Format, Report, network};
 use crate::spans::{Attributes, Event, Span, Value, id};
 
 /// The module that `rt_telemetry_module` gives.
@@ -17,7 +20,7 @@ pub static MODULE: Module = Module { start, now, stop };
 /// An operation; its number is its place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
-    /// Takes whether the collector speaks TLS, its port, whether the body is JSON and the nanoseconds between two
+    /// Takes whether the collector speaks TLS, its port, how the body is written and the nanoseconds between two
     /// requests; its host and its path; how many headers there are, each one with its name and its value; and the
     /// attributes of the program.
     Configure,
@@ -25,47 +28,102 @@ pub enum Operation {
     /// that of its parent, its `tracestate`, its name and the message of the error; its attributes; and how many events
     /// it has, each one with its time, its name and its attributes.
     Export,
-    /// Gives how many spans of the program were lost.
+    /// Gives how many spans of the program were lost, and how many reports.
     Dropped,
+    /// Takes the same as `Configure`, for the reports.
+    ConfigureReports,
+    /// Takes an error that nobody caught: its time; its stack, its kind, the method, the path, the route and the trace of
+    /// its request, and the address of its client.
+    Report,
 }
 
 impl Operation {
-    const ALL: [Self; 3] = [Self::Configure, Self::Export, Self::Dropped];
+    const ALL: [Self; 5] = [Self::Configure, Self::Export, Self::Dropped, Self::ConfigureReports, Self::Report];
 }
 
-/// The thread of the program, and how many cores leave spans for it.
-struct Program {
-    exporter: Exporter,
-    options: Options,
+/// A thread of the program, and how many cores leave items for it.
+struct Program<T: Item> {
+    exporter: Exporter<T>,
+    options: Options<T::Encoding>,
     cores: usize,
 }
 
-static PROGRAM: Mutex<Option<Program>> = Mutex::new(None);
-
-thread_local! {
-    static SPANS: RefCell<Option<CoreSpans>> = const { RefCell::new(None) };
+/// What the program sends of a kind: the thread, which the first core starts, and what the current core leaves for it.
+struct Signal<T: Item> {
+    program: Mutex<Option<Program<T>>>,
+    outbox: &'static LocalKey<RefCell<Option<Outbox<T>>>>,
 }
 
-fn program() -> MutexGuard<'static, Option<Program>> {
-    PROGRAM.lock().unwrap_or_else(PoisonError::into_inner)
+thread_local! {
+    static OWN_SPANS: RefCell<Option<Outbox<Span>>> = const { RefCell::new(None) };
+    static OWN_REPORTS: RefCell<Option<Outbox<Report>>> = const { RefCell::new(None) };
+}
+
+static SPANS: Signal<Span> = Signal { program: Mutex::new(None), outbox: &OWN_SPANS };
+static REPORTS: Signal<Report> = Signal { program: Mutex::new(None), outbox: &OWN_REPORTS };
+
+impl<T: Item> Signal<T> {
+    fn program(&self) -> MutexGuard<'_, Option<Program<T>>> {
+        self.program.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Sets the exporter of the program, which the first core starts. The others say the same options.
+    fn configure(&self, options: Options<T::Encoding>) -> Ended {
+        let mut program = self.program();
+        let own = if let Some(own) = program.as_mut() {
+            if own.options != options {
+                own.exporter.set_options(options.clone());
+                own.options = options;
+            }
+            own
+        } else {
+            let exporter = Exporter::start(options.clone()).map_err(|error| failed(&error, "EAGAIN"))?;
+            program.insert(Program { exporter, options, cores: 0 })
+        };
+        self.outbox.with_borrow_mut(|outbox| {
+            if outbox.is_none() {
+                own.cores += 1;
+                *outbox = Some(own.exporter.core());
+            }
+        });
+        Ok(Answer::default())
+    }
+
+    /// Leaves an item for the thread, when there is one.
+    fn push(&self, item: T) {
+        self.outbox.with_borrow(|outbox| outbox.as_ref().map(|outbox| outbox.push(item)));
+    }
+
+    fn dropped(&self) -> i64 {
+        self.program().as_ref().map_or(0, |program| program.exporter.dropped().cast_signed())
+    }
+
+    /// The core ends. The last one waits until its items have gone.
+    fn leave(&self) {
+        if self.outbox.take().is_none() {
+            return;
+        }
+        let mut program = self.program();
+        if let Some(own) = program.as_mut() {
+            own.cores -= 1;
+            if own.cores == 0 {
+                drop(program.take());
+            }
+        }
+    }
+}
+
+fn failed(error: &dyn ToString, code: &str) -> Answer {
+    Answer::of_texts(vec![error.to_string(), code.to_owned()])
 }
 
 fn start(asked: Asked) {
     finish_now(asked.id, async { now(asked) });
 }
 
-/// The core ends. The last one waits until its spans have gone.
 fn stop() {
-    if SPANS.take().is_none() {
-        return;
-    }
-    let mut program = program();
-    if let Some(own) = program.as_mut() {
-        own.cores -= 1;
-        if own.cores == 0 {
-            drop(program.take());
-        }
-    }
+    SPANS.leave();
+    REPORTS.leave();
 }
 
 /// Runs an operation.
@@ -77,49 +135,36 @@ pub fn now(asked: Asked) -> Ended {
     let operation = usize::try_from(asked.operation).ok().and_then(|at| Operation::ALL.get(at).copied());
     let mut given = asked.arguments();
     match operation {
-        Some(Operation::Configure) => configure(options(&mut given)),
+        Some(Operation::Configure) => {
+            SPANS.configure(options(&mut given, |json| if json == 1 { Encoding::Json } else { Encoding::Protobuf }))
+        }
         Some(Operation::Export) => {
             if let Some(span) = span(&mut given) {
-                SPANS.with_borrow(|spans| spans.as_ref().map(|spans| spans.push(span)));
+                SPANS.push(span);
             }
             Ok(Answer::default())
         }
-        Some(Operation::Dropped) => {
-            let dropped = program().as_ref().map_or(0, |program| program.exporter.dropped());
-            Ok(Answer::of_numbers(vec![dropped.cast_signed()]))
+        Some(Operation::Dropped) => Ok(Answer::of_numbers(vec![SPANS.dropped(), REPORTS.dropped()])),
+        Some(Operation::ConfigureReports) => REPORTS.configure(options(&mut given, |format| match format {
+            0 => Format::Otlp(Encoding::Protobuf),
+            1 => Format::Otlp(Encoding::Json),
+            _ => Format::Sentry,
+        })),
+        Some(Operation::Report) => {
+            let id = random().map_err(|error| failed(&error, "EIO"))?;
+            REPORTS.push(report(id, &mut given));
+            Ok(Answer::default())
         }
         None => Err(Answer::of_texts(vec!["there is no such operation".to_owned(), "EINVAL".to_owned()])),
     }
 }
 
-/// Sets the exporter of the program, which the first core starts. The others say the same options.
-fn configure(options: Options) -> Ended {
-    let mut program = program();
-    let own = if let Some(own) = program.as_mut() {
-        if own.options != options {
-            own.exporter.set_options(options.clone());
-            own.options = options;
-        }
-        own
-    } else {
-        let exporter = Exporter::start(options.clone())
-            .map_err(|error| Answer::of_texts(vec![error.to_string(), "EAGAIN".to_owned()]))?;
-        program.insert(Program { exporter, options, cores: 0 })
-    };
-    SPANS.with_borrow_mut(|spans| {
-        if spans.is_none() {
-            own.cores += 1;
-            *spans = Some(own.exporter.core());
-        }
-    });
-    Ok(Answer::default())
-}
-
-fn options(given: &mut Arguments) -> Options {
+/// Reads where a kind of items goes; `encoding` gives how a number says that they are written.
+fn options<E>(given: &mut Arguments, encoding: impl Fn(i64) -> E) -> Options<E> {
     Options {
         is_tls: given.flag(),
         port: given.given().unwrap_or_default(),
-        encoding: if given.flag() { Encoding::Json } else { Encoding::Protobuf },
+        encoding: encoding(given.number()),
         interval: Duration::from_nanos(given.given().unwrap_or(1)),
         host: given.text(),
         path: given.text(),
@@ -171,4 +216,18 @@ fn span(given: &mut Arguments) -> Option<Span> {
         events: (0..count).map(|_| event(given)).collect(),
         failure: has_failed.then_some(failure),
     })
+}
+
+fn report(id_of_report: [u8; 16], given: &mut Arguments) -> Report {
+    Report {
+        id: id_of_report,
+        time: given.given().unwrap_or_default(),
+        stack: given.text(),
+        kind: given.text(),
+        method: given.text(),
+        path: given.text(),
+        route: given.text(),
+        trace_id: id(&given.text()),
+        client: network(&given.text()),
+    }
 }

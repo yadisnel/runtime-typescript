@@ -41,6 +41,8 @@ mod log;
 mod memory;
 #[cfg(target_os = "linux")]
 mod native;
+#[cfg(target_os = "linux")]
+pub mod profile;
 pub mod requests;
 #[cfg(target_os = "linux")]
 mod run;

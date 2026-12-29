@@ -5,7 +5,9 @@
 
 #![cfg(target_os = "linux")]
 
+mod heap;
 mod process;
+mod profile;
 
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int, c_void};
 use std::net::{IpAddr, SocketAddr};
@@ -22,7 +24,7 @@ use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::dev::{self, Dev};
-use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
+use rt_std_http::fetch_bridge::{self, Inspectors, Later, Limits, Options, Protocol};
 use rt_std_http::health::Health;
 use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
@@ -108,6 +110,11 @@ fn settings() -> Settings {
     Settings(text.to_str().unwrap_or_default())
 }
 
+/// What the heaps of the cores hold.
+fn heaps() -> Later<Vec<u8>> {
+    heap::heaps(settings())
+}
+
 /// Where the project says that the server listens, or `rt dev` with `--host`.
 fn configured(settings: Settings, asked: Option<IpAddr>) -> SocketAddr {
     let host = asked.or_else(|| settings.value("server.hostname")).unwrap_or(address::DEFAULT.ip());
@@ -160,6 +167,7 @@ fn serve() -> Serving {
             routing,
             proxies,
             health,
+            inspectors: Inspectors { profile: profile::profile, heap: heaps },
             dev,
             security,
             log: RequestLog::of(|key| settings.text(key), Some(&levels)),

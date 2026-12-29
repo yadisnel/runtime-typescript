@@ -13,7 +13,7 @@ use crate::merge::{Merged, Pieces};
 use crate::resolve::{Boundary, Definition, Program, SymbolId};
 use crate::scan::{GotValue, Needs, is_absolute};
 use crate::sections::{self, Group};
-use crate::{Debug, Options, Result};
+use crate::{Debug, Options, Result, Sizes, text};
 
 const HEADER_SIZE: u64 = size_of::<FileHeader>() as u64;
 const SEGMENT_SIZE: u64 = size_of::<ProgramHeader>() as u64;
@@ -406,6 +406,31 @@ pub(crate) fn is_relocated(program: &Program<'_>, (id, value): (SymbolId, GotVal
 
 impl<'data> Layout<'data, '_> {
     /// An output section.
+    /// The bytes of each section and those that each object has in the memory of the program.
+    pub(crate) fn sizes(&self, program: &Program<'_>) -> Sizes {
+        let loaded = || {
+            self.sections
+                .iter()
+                .filter(|section| section.is_alloc() && section.has_bytes())
+        };
+        let mut objects: Vec<(String, u64)> = program
+            .objects
+            .iter()
+            .map(|object| (object.name.clone(), 0))
+            .collect();
+        for chunk in loaded().flat_map(|section| &section.chunks) {
+            if let Content::Input { object, .. } = chunk.content {
+                objects[object].1 += chunk.size;
+            }
+        }
+        objects.retain(|object| object.1 > 0);
+        let sections = loaded().map(|section| (text(section.name).into_owned(), section.size));
+        Sizes {
+            sections: sections.collect(),
+            objects,
+        }
+    }
+
     pub(crate) fn section(&self, name: &[u8]) -> Option<&OutputSection<'data>> {
         self.names.get(name).map(|&index| &self.sections[index])
     }

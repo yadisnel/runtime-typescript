@@ -1,6 +1,7 @@
 //! From a checked project to its executable (040 FR-008): its objects, which the cache keeps (018), the link and the
 //! files of `dist/` (013).
 
+use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
@@ -22,11 +23,12 @@ use rtc_driver::{BuildError, Built, Driver, Lowered, Shared, Stage, Timings};
 use rtc_link::dist::{DebugInfo, Dist};
 use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::licenses;
-use rtc_link::link::Link;
+use rtc_link::link::{Link, Linked};
 use rtc_link::manifest::{Backend, Manifest, Mode};
 use rtc_link::sbom::{self, Contents, Package};
 use rtc_link::sections::Sections;
 
+use crate::analyze::{History, Kind, Sizes};
 use crate::assets::Files;
 use crate::bill::{self, Parts};
 use crate::cmd::test::coverage;
@@ -279,7 +281,32 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
     let written = dist.write(&linked, &bill).and_then(|()| made.served.write(dist));
     files.extend(written.map_err(|error| Failure::Other(error.to_string()))?);
     files.extend(dist.written());
+    let sizes = sizes(made, &linked, &folder);
+    History::new(&folder).keep(&sizes).map_err(|error| Failure::io(&folder, &error))?;
     Ok(files)
+}
+
+/// What takes the room of the executable (053 FR-014).
+fn sizes(made: &Made<'_>, linked: &Linked, folder: &Path) -> Sizes {
+    let mut sizes = Sizes::default();
+    sizes.add(Kind::Executable, &made.manifest.name, linked.executable.len() as u64);
+    for (name, bytes) in &linked.sizes.sections {
+        sizes.add(Kind::Section, name, *bytes);
+    }
+    for (name, bytes) in &linked.sizes.objects {
+        // An object of the program has its place as its name, and one of a library that of the library before its own.
+        let place = Path::new(name).strip_prefix(folder).ok().and_then(Path::file_stem).and_then(OsStr::to_str);
+        if let Some(object) = place.and_then(|place| made.built.objects.get(place.parse::<usize>().ok()?)) {
+            sizes.add(Kind::Module, &object.name, *bytes);
+        } else {
+            let library = name.split('(').next().unwrap_or(name);
+            sizes.add(Kind::Library, library.rsplit('/').next().unwrap_or(library), *bytes);
+        }
+    }
+    for (name, bytes) in made.served.sizes() {
+        sizes.add(Kind::Asset, name, bytes);
+    }
+    sizes
 }
 
 /// The name of the files of a build: that of the package, without its scope.
