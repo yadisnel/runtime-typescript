@@ -1,4 +1,4 @@
-//! crates: rt-abi, rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
+//! crates: rt-abi, rt-tz, rtc-analysis, rtc-codegen-common, rtc-codegen-cranelift, rtc-codegen-harness, rtc-ir, rtc-lower, rtc-resolve, rtc-types
 //! `Set-Cookie` of `rt:http` (034 FR-005): `fuzz/programs/set_cookie.ts`, compiled once in the process, gives any line to a
 //! `CookieJar`, which keeps one cookie at most, of the host that sent it, and the same one after `toJSON` and `fromJSON`.
 

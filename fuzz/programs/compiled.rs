@@ -77,8 +77,10 @@ fn lowered(source: &str) -> rtc_ir::Program {
     program
 }
 
-/// The program whose text is `source`.
+/// The program whose text is `source`, with every time zone. A process has one.
 pub fn compiled(source: &str) -> Program {
+    let zones: Vec<&str> = rt_tz::names().collect();
+    rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
     let options = CodegenOptions::new(HOST, BuildMode::Development);
     let objects = Cranelift.compile_program(&lowered(source), &options).expect("the program compiles");
     let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();
