@@ -30,6 +30,7 @@ fn a_module_names_what_is_wrong_in_its_declarations() {
         ("module m\ndeclare f() -> i1", "line 2: expected `@`, found `f`"),
         ("module m\ndeclare @f(rest str) -> i1", "line 2: the rest parameter is not an array"),
         ("module m\ndeclare @f(rest array<str>, str) -> i1", "line 2: the rest parameter is the last one"),
+        ("module m\ndeclare @f(str, this ptr) -> i1", "line 2: the parameter `this` is the first one"),
         ("module m\ndeclare @f() i1", "line 2: expected `->`, found `i1`"),
         ("module m\nfn @f() -> void span(m.ts:1:1) { }", "line 2: the file `m.ts` is not declared"),
     ];

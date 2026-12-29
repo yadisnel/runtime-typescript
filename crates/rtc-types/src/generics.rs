@@ -407,7 +407,8 @@ impl Checker {
                 full.iter().chain(map.iter().filter(|(p, _)| full.iter().all(|(f, _)| f != p))).copied().collect();
             let constraint = self.constraint_with(*param, &known);
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
-            let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
+            let inferred = inferred
+                .filter(|ty| constraint.is_none_or(|c| given.len() > i || self.keeps_constraint(*param, *ty, c)));
             // A default may name the parameters before it.
             let default = self.types.type_default(*param).map(|ty| self.types.substitute(ty, &full));
             let ty = inferred.or(default).or(constraint).unwrap_or(well_known::UNKNOWN);
@@ -453,9 +454,25 @@ impl Checker {
     fn check_type_argument(&mut self, param: u32, given: TypeId, before: &[(u32, TypeId)], position: usize) {
         let Some(constraint) = self.constraint_with(param, &[before, &[(param, given)]].concat()) else { return };
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
-        if !self.assignable(given, constraint) {
+        if !self.keeps_constraint(param, given, constraint) {
             self.report_unsatisfied(given, constraint, span);
         }
+    }
+
+    /// Whether `given` fits `constraint`, that of `param`. A tuple given for an array that can be written is one only
+    /// where the code with the type parameter uses it so.
+    fn keeps_constraint(&mut self, param: u32, given: TypeId, constraint: TypeId) -> bool {
+        let given_type = self.types.get(given).clone();
+        let (Type::Tuple { elements, readonly: false, .. }, Type::Array { element, readonly: false }) =
+            (given_type, self.types.get(constraint).clone())
+        else {
+            return self.assignable(given, constraint);
+        };
+        let fits = elements.iter().all(|one| self.assignable(*one, element));
+        if fits {
+            self.types.note_list_of_param(param, elements, element);
+        }
+        fits
     }
 
     /// Checks the type arguments `map` gives the parameters of a type, those written at `spans`, against the
@@ -926,7 +943,12 @@ impl Checker {
         // The parameters of a method fit either way.
         let either_way = self.declared.found.either_way;
         self.declared.found.either_way |= call.method;
-        self.of_parameters(|c| c.infer_params(&call.params, from, params, map));
+        self.of_parameters(|c| {
+            if let (Some(asked), Some(own)) = (call.this, from.this) {
+                c.infer(asked, own, params, map);
+            }
+            c.infer_params(&call.params, from, params, map);
+        });
         self.declared.found.either_way = either_way;
         self.infer(call.ret, from.ret, params, map);
         let told = [call, from].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));

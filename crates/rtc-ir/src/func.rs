@@ -270,7 +270,8 @@ impl Module {
             Type::Promise(value) => format!("promise<{}>", self.identity(value)),
             Type::Closure(signature) => {
                 let rest = if signature.rest { "rest" } else { "" };
-                format!("closure<{rest}({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
+                let this = if signature.receiver { "this" } else { "" };
+                format!("closure<{this}{rest}({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
             }
             ty => ty.to_string(),
         }

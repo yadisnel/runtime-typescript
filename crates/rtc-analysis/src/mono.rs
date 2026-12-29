@@ -276,6 +276,12 @@ impl Maker<'_, '_> {
                 }
             }
             for (symbol, span) in &uses.values {
+                if let Some(class) = model.class_of(*symbol) {
+                    let arguments = given(model, &mut self.mono.types, (file, *span), &env);
+                    let made = if arguments.is_empty() { None } else { self.new_class(class, &arguments, &env) };
+                    self.edges[id].extend(made);
+                    continue;
+                }
                 let Some(target) = model.function_of(*symbol).filter(|target| self.is_generic(*target)) else {
                     continue;
                 };

@@ -58,6 +58,7 @@ pub(crate) fn lower(model: &Model<'_>, facts: &Facts, id: FunctionId) -> Flow {
     lower.push(Op::Unknown(global));
     lower.this = if info.kind == FunctionKind::Module { global } else { lower.label(Label::This) };
     lower.thrown = lower.label(Label::Throw);
+    lower.receiver();
     lower.frame();
     lower.parameters();
     lower.body();
@@ -83,6 +84,16 @@ impl<'p> Lower<'_, 'p> {
         self.labels.insert(label, var);
         self.flow.labels.push((label, var));
         var
+    }
+
+    /// The `this` of a function that is no method of a class: `call` gives it one that this analysis does not see, so
+    /// what the function keeps there goes to the heap.
+    fn receiver(&mut self) {
+        let info = &self.model.functions[self.id];
+        let is_own = matches!(info.kind, FunctionKind::Function | FunctionKind::Method) && info.class.is_none();
+        if is_own && self.model.uses_this(self.id) {
+            self.push(Op::Raise(self.this, Level::Core, Reason::UnknownCaller, true));
+        }
     }
 
     /// The state of a function that suspends: its task holds that of an `async` one, its generator object that of a
@@ -665,10 +676,11 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
-    /// The array an array literal makes; one checked as a tuple has a fixed size.
+    /// The array an array literal makes; one checked as a tuple of a fixed size is an object.
     fn array_site(&mut self, expr: &Expr) -> Var {
         let types = &self.model.program.types;
-        let tuple = self.type_of(expr).is_some_and(|ty| matches!(types.get(ty), Type::Tuple { .. }));
+        let tuple =
+            self.type_of(expr).is_some_and(|ty| matches!(types.get(ty), Type::Tuple { shape, .. } if shape.is_fixed()));
         let kind = if tuple { AllocationKind::Object } else { AllocationKind::Array };
         self.site(self.node(expr), kind)
     }

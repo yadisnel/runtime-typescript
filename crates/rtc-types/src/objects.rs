@@ -412,9 +412,16 @@ impl Checker {
                 is_generator: function.is_generator,
                 is_expression: true,
             };
+            let this = c.declared_this(function).or_else(|| c.contextual_this(function, contextual.as_ref()));
+            // Without one of its own it is the object, which is there already.
+            if let Some(this) = this {
+                c.push_this(crate::binder::ThisContext::Typed(this));
+            }
             let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual.as_ref());
+            if this.is_some() {
+                c.pop_this();
+            }
             c.record_generator(function, ty);
-            let this = c.declared_this(function);
             c.with_receiver(ty, this)
         });
         let ids = self.type_param_list(function.type_params.as_deref());

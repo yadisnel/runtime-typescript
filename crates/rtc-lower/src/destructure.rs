@@ -166,16 +166,8 @@ impl FunctionCx<'_, '_> {
             let Some(item) = item else { continue };
             match (&ty, size) {
                 (Type::Array(element), _) if matches!(item, Pat::Rest(_)) => {
-                    let none = self.int(Type::I64, 0);
-                    let region = self.cx.region_of(AllocationKind::Array, item.span())?;
-                    let rest = self.new_array(element, none, region);
-                    let (from, element) = (i64::from(index(position)), element.clone());
-                    self.each_index(value, from, |f, at, _, _| {
-                        let left = f.element(value, at, &element);
-                        f.push(rest, left);
-                        Ok(())
-                    })?;
-                    self.bind(item, rest, types, mode)?;
+                    let (rest, types) = self.list_rest(value, (element, types), position, item.span())?;
+                    self.bind(item, rest, &types, mode)?;
                 }
                 (Type::Array(element), _) => self.part(item, mode, |f| {
                     let at = f.number(f64::from(index(position)));
@@ -195,6 +187,28 @@ impl FunctionCx<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// The array of the elements of `list` from the position `from` on. Those of a tuple of any length may be of fewer
+    /// types than all its elements.
+    fn list_rest(&mut self, list: Value, (element, types): (&Type, &[TypeId]), from: usize, span: Span) -> Lower<Part> {
+        let members: Vec<TypeId> = types.iter().flat_map(|ty| self.cx.type_members(*ty)).collect();
+        let types: Vec<TypeId> = members.into_iter().map(|ty| self.cx.tuple_from(ty, from)).collect();
+        let held: Lower<Vec<Type>> = types.iter().map(|ty| self.cx.value_type(*ty, span)).collect();
+        let kept = match self.cx.union(&held?) {
+            Type::Array(kept) => *kept,
+            _ => element.clone(),
+        };
+        let none = self.int(Type::I64, 0);
+        let region = self.cx.region_of(AllocationKind::Array, span)?;
+        let rest = self.new_array(&kept, none, region);
+        self.each_index(list, i64::from(index(from)), |f, at, _, _| {
+            let left = f.element(list, at, element);
+            let left = f.convert(left, &kept, span)?;
+            f.push(rest, left);
+            Ok(())
+        })?;
+        Ok((rest, types))
     }
 
     /// The tuple of the elements of `tuple` from the position `from` on.

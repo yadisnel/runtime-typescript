@@ -87,7 +87,7 @@ impl<'a> ModuleCx<'a> {
     }
 
     fn method_code(&mut self, source: &Source<'_>, callable: Callable, scope: Scope) -> Lower<()> {
-        let own = self.implemented_at(source.span).and_then(|own| self.call_of(own));
+        let own = self.implemented_at(source.span).and_then(|own| self.call_of(self.without_receiver(own)));
         self.class_function(callable, own, source.span, |f, before, values, types| {
             f.enter_class(scope, before.first().copied(), source.span)?;
             f.code(source, values, types)

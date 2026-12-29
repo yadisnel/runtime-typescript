@@ -39,12 +39,11 @@ fn a_construct_without_a_rule_is_named() {
         ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
         ("a: { n: number }[]", "for (using o of a) { o.n; }", "a `using` of a value without `[Symbol.dispose]`"),
         ("a: symbol, b: object", "a in b;", "a symbol that only runs tell on the left of `in`"),
-        ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
         ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),
         (
-            "a: number[]",
-            "const g = (x: number) => x; g(...a);",
-            "a spread of any length where each value has its place",
+            "",
+            "class Box<T> { of?: T } const box: typeof Box = Box; new box<string>();",
+            "a `new` of a generic class that is a value",
         ),
         ("g: (n: number) => void", "g.name;", "the `name` of a function that is not named here"),
         ("g: (n: number) => void", "g.length;", "the `length` of a function that is not named here"),
@@ -96,12 +95,20 @@ fn a_list_without_a_rule_is_named() {
 }
 
 #[test]
-fn each_decorator_is_named() {
+fn every_place_of_a_decorator_is_lowered() {
     let text = "function note(_: unknown, _context: unknown): void {}\n\
         @note class A { @note n = 1; @note m(): void {} @note accessor a = 1; @note get g(): number { return 1; } }\n\
         class B { @note #n = 1; @note #m(): void {} }\nexport function f(): void { @note class C {} new C(); }\n";
     let found: Vec<String> = lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
-    assert_eq!(found.iter().filter(|what| *what == "a decorator").count(), 8, "{found:?}");
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn a_generic_decorator_that_a_variable_holds_is_named() {
+    let text = "const made = (label: string) => <T>(value: T, _context: unknown): void => { label.concat(typeof value); };\n\
+        const held = made(\"x\");\n@held class A {}\nexport function f(): A { return new A(); }\n";
+    let found: Vec<String> = lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
+    assert!(found.iter().any(|what| what == "a generic function as a value"), "{found:?}");
 }
 
 #[test]
@@ -155,15 +162,16 @@ fn debugger_traps_only_in_development() {
 #[test]
 fn a_class_with_a_method_without_a_rule_is_told_wherever_it_is_used() {
     let text = "
-class Base { first(): number { return 1; } second(pair: [number, string?]): number { return pair[0]; } }
+type Two = (...all: [number] | [string, string]) => void;
+class Base { first(): number { return 1; } second(two?: Two): number { return two === undefined ? 1 : 2; } }
 class Other extends Base { override first(): number { return 2; } override second(): number { return 3; } }
 export function f(n: number): Base { return n > 0 ? new Base() : new Other(); }
-export function bad(base: Base): number { return base.first() + base.second([1]); }
+export function bad(base: Base): number { return base.first() + base.second(); }
 export function good(base: Base): number { return base.first(); }
 ";
     let reasons: Vec<String> = lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
     assert!(!reasons.is_empty());
-    assert!(reasons.iter().all(|what| what == "a tuple with optional or rest elements"), "{reasons:?}");
+    assert!(reasons.iter().all(|what| what == "this type of a rest parameter"), "{reasons:?}");
 }
 
 /// What has no rule in the program `text`.

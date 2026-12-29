@@ -109,6 +109,17 @@ fn register(start: u64, size: usize) {
     }
 }
 
+/// Runs `body`, which calls functions of the program, with the frames below this one as the stack of the core.
+fn on_this_stack<R>(body: impl FnOnce() -> R) -> R {
+    let base = 0_u128;
+    // SAFETY: the frames of the program are below this one, which waits for them.
+    let before = unsafe { Heap::set_stack((&raw const base).wrapping_add(1).cast()) };
+    let result = body();
+    // SAFETY: the stack that was in use.
+    unsafe { Heap::set_stack(before) };
+    result
+}
+
 impl Program {
     /// Loads the objects of a program in this process, whose thread becomes its core.
     ///
@@ -166,13 +177,7 @@ impl Program {
     /// functions give stay where they are until `body` ends or calls another function that allocates.
     pub fn run<R>(&self, body: impl FnOnce() -> R) -> R {
         let _arena = Arena::enter();
-        let base = 0_u128;
-        // SAFETY: the frames of the program are below this one, which waits for them.
-        let before = unsafe { Heap::set_stack((&raw const base).wrapping_add(1).cast()) };
-        let result = body();
-        // SAFETY: the stack that was in use.
-        unsafe { Heap::set_stack(before) };
-        result
+        on_this_stack(body)
     }
 
     /// Calls `name`, a function that takes and gives nothing, inside [`Program::run`].
@@ -209,6 +214,23 @@ impl Program {
         let function =
             unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
         self.run(|| {
+            let result = NonNull::new(function()).expect("a string");
+            // SAFETY: the string the function gave; nothing has collected since.
+            String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
+        })
+    }
+
+    /// Calls `name`, a function that initializes modules and gives a string, outside any arena as the runtime does.
+    ///
+    /// # Panics
+    ///
+    /// When there is no such function or its result is not a string.
+    #[must_use]
+    pub fn initialize(&self, name: &str) -> String {
+        // SAFETY: the caller names a function of this type.
+        let function =
+            unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
+        on_this_stack(|| {
             let result = NonNull::new(function()).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
             String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")

@@ -12,16 +12,19 @@ use crate::ssa::index;
 
 impl FunctionCx<'_, '_> {
     /// The arguments of the call of a closure held with the signature `held`. The one that the checker chose for a union of
-    /// functions may have its rest parameter at another place: they are made as it says and then moved.
+    /// functions may have its rest parameter at another place: they are made as it says and then moved. `this` is not one
+    /// of them.
     pub fn args_of_closure(&mut self, arguments: &Arguments<'_>, held: &Signature) -> Lower<Vec<Value>> {
+        let held = &held.without_receiver();
         let span = arguments.span;
         let joined = self.cx.program().union_signature(self.cx.file, span);
         let is_apart = |ty: &rtc_types::intern::TypeId| {
-            let plain = self.cx.parameter_types(*ty).len() - usize::from(self.cx.has_rest(*ty));
+            let others = usize::from(self.cx.has_rest(*ty)) + usize::from(self.cx.takes_receiver(*ty));
+            let plain = self.cx.parameter_types(*ty).len() - others;
             self.cx.has_rest(*ty) != held.rest || (held.rest && plain != held.plain())
         };
         let Some(joined) = joined.filter(is_apart) else { return self.args(arguments, held.rest, &held.params) };
-        let chosen = self.cx.signature_of(joined, span)?;
+        let chosen = self.cx.signature_of(joined, span)?.without_receiver();
         let values = self.args(arguments, chosen.rest, &chosen.params)?;
         let values = self.rearranged(&values, (&chosen, held), span)?;
         self.passed(&values, &held.params, span)
@@ -34,7 +37,10 @@ impl FunctionCx<'_, '_> {
         (given, own): (&Signature, &Signature),
         span: Span,
     ) -> Lower<Vec<Value>> {
-        if given.rest == own.rest && (!own.rest || given.plain() == own.plain()) {
+        let is_same = |(from, to): (&Type, &Type)| self.cx.fits(from, to);
+        // The array of a rest parameter whose elements are held in another way is made again.
+        let holds = !own.rest || given.params.last().zip(own.params.last()).is_none_or(is_same);
+        if given.rest == own.rest && holds && (!own.rest || given.plain() == own.plain()) {
             return Ok(values.to_vec());
         }
         let (first, list) = values.split_at(given.plain());
@@ -60,7 +66,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The element of `list` at the place `at`, or `undefined` when it has fewer.
-    fn element_or_none(&mut self, list: Value, at: u32, span: Span) -> Lower<Value> {
+    pub fn element_or_none(&mut self, list: Value, at: u32, span: Span) -> Lower<Value> {
         let Type::Array(element) = self.ty(list) else { return self.fail(span, "this type of a rest parameter") };
         let ty = self.cx.union(&[(*element).clone(), Type::Undefined]);
         let (at, length) = (self.int(Type::I64, i64::from(at)), self.length(list));
@@ -92,8 +98,22 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         let none = self.int(Type::I64, 0);
         let out = self.new_array(element, none, Region::Both);
+        self.gather(out, (first, list), (from, 0), span)
+    }
+
+    /// Adds to the array `out` the arguments of `first` from the place `from` on, of which a call always passes the first
+    /// `required`, and those of `list`.
+    pub fn gather(
+        &mut self,
+        out: Value,
+        (first, list): (&[Value], &[Value]),
+        (from, required): (usize, usize),
+        span: Span,
+    ) -> Lower<Value> {
+        let Type::Array(element) = self.ty(out) else { return self.fail(span, "this type of a rest parameter") };
+        let element = &*element;
         let own = first.get(from..).unwrap_or_default();
-        let passed = self.passed_among((own, 0), list);
+        let passed = self.passed_among((own, required), list);
         for (value, is_there) in own.iter().zip(passed) {
             let (add, next) = (self.body.block(), self.body.block());
             self.body.branch(is_there, add, next);
@@ -141,7 +161,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Appends `value` to `list`, an array of `element`; it throws when it is none.
-    fn append_taken(&mut self, list: Value, value: Value, element: &Type, span: Span) -> Lower<()> {
+    pub fn append_taken(&mut self, list: Value, value: Value, element: &Type, span: Span) -> Lower<()> {
         let value = self.taken(value, element, true);
         let value = self.convert(value, element, span)?;
         self.push(list, value);

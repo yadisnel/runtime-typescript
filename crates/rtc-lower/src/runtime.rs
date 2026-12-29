@@ -345,6 +345,7 @@ const ENTRIES: &[Entry] = &[
     },
     of_numbers("rt_fs_module", &[], Type::I64),
     of_numbers("rt_http_client_module", &[], Type::I64),
+    of_numbers("rt_lifecycle_module", &[], Type::I64),
     of_numbers("rt_mail_module", &[], Type::I64),
     of_numbers("rt_net_module", &[], Type::I64),
     of_numbers("rt_call_new", &[Type::I64, Type::I64], Type::I64),
@@ -714,7 +715,8 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 /// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
 pub(crate) fn gives_integers(name: &str) -> bool {
     let of_bytes = ["rt_bytes_compare", "rt_bytes_in_text", "rt_bytes_index_of", "rt_bytes_index_of_byte"];
-    let of_modules = ["rt_fs_module", "rt_http_client_module", "rt_mail_module", "rt_net_module"];
+    let of_modules =
+        ["rt_fs_module", "rt_http_client_module", "rt_lifecycle_module", "rt_mail_module", "rt_net_module"];
     let of_calls = ["rt_call_new", "rt_call_number", "rt_bigint_low"];
     let of_module = ["rt_decimal_", "rt_time_", "rt_zone_"].iter().any(|module| name.starts_with(module));
     of_module || of_modules.contains(&name) || of_calls.contains(&name) || of_bytes.contains(&name)

@@ -130,7 +130,7 @@ impl FunctionCx<'_, '_> {
         match expr {
             Expr::Paren(inner) => self.reference(&inner.expr),
             Expr::Member(member) => {
-                if let Some(class) = self.class_value(&member.obj)? {
+                if let Some(class) = self.class_with_statics(&member.obj)? {
                     return self.keyed(member, |_, name| Ok(Reference::Static { class, name }));
                 }
                 let object = self.receiver(&member.obj)?;
@@ -144,7 +144,7 @@ impl FunctionCx<'_, '_> {
     /// need no search among the shapes of its type.
     pub fn receiver(&mut self, expr: &Expr) -> Lower<Value> {
         match (bare(expr), self.this_object()) {
-            (Expr::This(_), Some(this)) => Ok(this),
+            (Expr::This(_), Some(this)) if self.ty(this).is_object() => Ok(this),
             (Expr::Ident(name), _) => {
                 let value = self.expr(expr)?;
                 let model = self.cx.shared.model;
