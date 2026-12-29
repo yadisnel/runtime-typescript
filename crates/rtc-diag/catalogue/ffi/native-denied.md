@@ -4,7 +4,7 @@ summary = "The project has native code that its `[security]` does not allow."
 help = "Remove the dependency, or add its name to `security.native_allow` with `native = \"allow-list\"`."
 +++
 
-The code of a crate and of a C library runs without the checks of rt: an error in it can break the memory of the program.
+The code of a crate and of a C library runs without the checks of rt. An error in it can break the memory of the program.
 A project says in `rt.toml` which ones it accepts:
 
 ```toml

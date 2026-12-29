@@ -76,6 +76,26 @@ name = "request_life"
 path = "tests/request_life.rs"
 
 [[test]]
+name = "testing"
+path = "tests/testing.rs"
+
+[[test]]
+name = "routes"
+path = "tests/routes.rs"
+
+[[test]]
+name = "new_project_tsc"
+path = "tests/new_project_tsc.rs"
+
+[[test]]
+name = "smp"
+path = "tests/smp.rs"
+
+[[test]]
+name = "logs"
+path = "tests/logs.rs"
+
+[[test]]
 name = "commands"
 path = "cli/commands.rs"
 
