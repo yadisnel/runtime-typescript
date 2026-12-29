@@ -1,0 +1,4 @@
+https://o1.ingest.example/api/42/envelope/ Sentry sentry_version=7, sentry_client=rt, sentry_key=abc
+http://tracker.example:8080/under/a/path/api/7/envelope/ Sentry sentry_version=7, sentry_client=rt, sentry_key=abc
+ERR_TELEMETRY `observability.errors.endpoint` is not the DSN of a project of Sentry
+ERR_TELEMETRY `observability.errors.endpoint` is not the DSN of a project of Sentry
