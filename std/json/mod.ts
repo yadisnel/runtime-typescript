@@ -7,6 +7,7 @@ import { ValidationError } from "../web/validation_errors.ts";
 import { Codec, type CodecOptions } from "./codec.ts";
 import { parsed, textOf } from "./decode.ts";
 import { type StringifyOptions, written } from "./encode.ts";
+import { linesOf, valuesOf } from "./lines.ts";
 import { areEqual, type JsonValue, merged, pointed, valueOf } from "./value.ts";
 
 export { Codec, type CodecOptions } from "./codec.ts";
@@ -34,6 +35,16 @@ export const json = class {
 
   static stringifyBytes<T>(value: T): Bytes {
     return Bytes.from(JSON.stringify(value));
+  }
+
+  static parseLines<T>(source: ReadableStream<Uint8Array> | AsyncIterable<string>): AsyncIterable<
+    T
+  > {
+    return valuesOf<T>(source);
+  }
+
+  static stringifyLines<T>(items: AsyncIterable<T> | Iterable<T>): ReadableStream<Uint8Array> {
+    return ReadableStream.from(linesOf(items));
   }
 
   static codec<T>(options: CodecOptions<T>): Codec<T> {
