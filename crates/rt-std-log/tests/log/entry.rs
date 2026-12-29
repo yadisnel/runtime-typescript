@@ -58,7 +58,7 @@ fn a_hidden_field_does_not_show_its_value() {
     let line = entry(INFO, "").line(Format::Json, &hidden);
     assert!(line.contains(r#""method":"[redacted]","route":"/a \"b\"","status":"[redacted]""#), "{line}");
     let line = entry(INFO, "").line(Format::Text, &hidden);
-    assert!(line.contains(r#" method=[redacted] "#) && line.contains(r#" status="[redacted]" "#), "{line}");
+    assert!(line.contains(" method=[redacted] ") && line.contains(r#" status="[redacted]" "#), "{line}");
 }
 
 #[test]

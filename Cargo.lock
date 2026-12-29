@@ -456,9 +456,12 @@ dependencies = [
  "rt-std-http",
  "rt-std-lang",
  "rt-std-mail",
+ "rt-std-nats",
  "rt-std-net",
+ "rt-std-redis",
  "rt-std-sql",
  "rt-std-storage",
+ "rt-std-telemetry",
 ]
 
 [[package]]
@@ -583,9 +586,13 @@ dependencies = [
 name = "rt-std-nats"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-crypto",
+ "rt-engine",
  "rt-json-core",
+ "rt-runtime",
  "rt-std-encoding",
+ "rt-std-net",
 ]
 
 [[package]]
@@ -609,6 +616,13 @@ dependencies = [
 [[package]]
 name = "rt-std-redis"
 version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-engine",
+ "rt-hash",
+ "rt-runtime",
+ "rt-std-net",
+]
 
 [[package]]
 name = "rt-std-sql"
@@ -638,6 +652,16 @@ dependencies = [
  "rt-runtime",
  "rt-std-encoding",
  "rt-x509",
+]
+
+[[package]]
+name = "rt-std-telemetry"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-json-core",
+ "rt-std-http",
+ "rt-std-net",
 ]
 
 [[package]]
@@ -792,9 +816,12 @@ dependencies = [
  "rt-std-fs",
  "rt-std-http",
  "rt-std-mail",
+ "rt-std-nats",
  "rt-std-net",
+ "rt-std-redis",
  "rt-std-sql",
  "rt-std-storage",
+ "rt-std-telemetry",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
