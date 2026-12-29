@@ -45,9 +45,17 @@ extern "C" fn need_preempt() -> bool {
     true
 }
 
-/// The symbols the program gets from outside: those of `rt-abi` and those the engine defines.
+extern "C" fn fs_module() -> i64 {
+    rt_std_fs::calls::MODULE.address()
+}
+
+/// The symbols the program gets from outside: those of `rt-abi`, those the engine defines and the native modules.
 fn external(name: &str) -> Option<u64> {
-    let engine = [("rt_need_preempt", need_preempt as *const ()), ("__tls_get_addr", need_preempt as *const ())];
+    let engine = [
+        ("rt_need_preempt", need_preempt as *const ()),
+        ("__tls_get_addr", need_preempt as *const ()),
+        ("rt_fs_module", fs_module as *const ()),
+    ];
     let mut all = rt_abi::entry::entry_points().into_iter().chain(engine);
     all.find(|(known, _)| *known == name).map(|(_, function)| function.expose_provenance() as u64)
 }

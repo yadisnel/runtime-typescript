@@ -19,6 +19,11 @@ pub use crate::bigint_entry::{
     rt_bigint_from_string, rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
 use crate::bytes_entry::bytes_entry_points;
+use crate::calls::call_entry_points;
+pub use crate::calls::{
+    rt_call_bytes, rt_call_cancel, rt_call_end, rt_call_failed, rt_call_new, rt_call_now, rt_call_number,
+    rt_call_put_bytes, rt_call_put_number, rt_call_put_text, rt_call_start, rt_call_text, rt_call_texts,
+};
 use crate::date_entry::time_entry_points;
 use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
@@ -624,6 +629,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(uri_entry_points())
         .chain(url_entry_points())
         .chain(request_entry_points())
+        .chain(call_entry_points())
         .chain(hash_entry_points())
         .chain(weak_entry_points())
         .chain(symbol_entry_points())

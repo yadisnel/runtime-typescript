@@ -326,6 +326,20 @@ const ENTRIES: &[Entry] = &[
         safepoint: false,
         nothrow: true,
     },
+    of_numbers("rt_fs_module", &[], Type::I64),
+    of_numbers("rt_call_new", &[Type::I64, Type::I64], Type::I64),
+    of_numbers("rt_call_put_number", &[Type::I64, Type::I64], Type::Void),
+    of_numbers("rt_call_put_text", &[Type::I64, Type::Str], Type::Void),
+    of_numbers("rt_call_put_bytes", &[Type::I64, Type::Ptr, Type::I64, Type::I64], Type::Void),
+    of_numbers("rt_call_start", &[Type::Ptr, Type::I64], Type::Void),
+    of_numbers("rt_call_now", &[Type::I64], Type::Void),
+    of_numbers("rt_call_cancel", &[Type::I64], Type::Void),
+    of_numbers("rt_call_failed", &[Type::I64], Type::I8),
+    of_numbers("rt_call_number", &[Type::I64, Type::I64], Type::I64),
+    of_numbers("rt_call_end", &[Type::I64], Type::Void),
+    throwing("rt_call_text", &[Type::I64, Type::I64, Type::I8], Type::Str),
+    throwing("rt_call_texts", &[Type::I64, Type::I8], Type::Ptr),
+    throwing("rt_call_bytes", &[Type::I64, Type::I64, Type::I8], Type::Ptr),
     throwing("rt_form_pairs", &[Type::Str, Type::I8], Type::Ptr),
     throwing("rt_form_text", &[Type::Ptr, Type::I8], Type::Str),
     Entry { name: "rt_text_is_word", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
@@ -650,7 +664,8 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 /// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
 pub(crate) fn gives_integers(name: &str) -> bool {
     let of_bytes = ["rt_bytes_compare", "rt_bytes_in_text", "rt_bytes_index_of", "rt_bytes_index_of_byte"];
-    name == "rt_bigint_low" || name.starts_with("rt_decimal_") || of_bytes.contains(&name)
+    let of_calls = ["rt_call_new", "rt_call_number", "rt_fs_module"];
+    of_calls.contains(&name) || name == "rt_bigint_low" || name.starts_with("rt_decimal_") || of_bytes.contains(&name)
 }
 
 /// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
@@ -683,9 +698,11 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 10] = [
+        const CONTRACTS: [&str; 12] = [
+            include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-calls.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-hashes.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-numbers.md"),

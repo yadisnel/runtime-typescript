@@ -17,6 +17,7 @@ fn contract() -> BTreeSet<String> {
     let files = [
         "api-rt-abi.md",
         "api-rt-abi-bytes.md",
+        "api-rt-abi-calls.md",
         "api-rt-abi-hashes.md",
         "api-rt-abi-decimal.md",
         "api-rt-abi-numbers.md",
@@ -329,6 +330,24 @@ fn linked_requests() -> [EntryPoint; 6] {
     )
 }
 
+fn linked_calls() -> [EntryPoint; 13] {
+    linked!(
+        rt_call_bytes,
+        rt_call_cancel,
+        rt_call_end,
+        rt_call_failed,
+        rt_call_new,
+        rt_call_now,
+        rt_call_number,
+        rt_call_put_bytes,
+        rt_call_put_number,
+        rt_call_put_text,
+        rt_call_start,
+        rt_call_text,
+        rt_call_texts
+    )
+}
+
 fn linked_urls() -> [EntryPoint; 6] {
     linked!(rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set)
 }
@@ -379,6 +398,7 @@ fn compiled_code_links_with_each_name() {
         &linked_decimals(),
         &linked_urls(),
         &linked_requests(),
+        &linked_calls(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();

@@ -175,6 +175,17 @@ impl FunctionCx<'_, '_> {
         Ok(promise)
     }
 
+    /// The promise that settles when the native call `id` ends.
+    pub fn call_start(&mut self, id: &Expr) -> Lower<Value> {
+        let id = self.expr(id)?;
+        // The core keeps it while the operation runs.
+        let op = Op::PromiseNew { region: Region::Heap, ty: Type::Void };
+        let promise = self.body.emit(op, Type::promise(Type::Void));
+        let object = self.cast(promise, &Type::Ptr);
+        self.call_runtime("rt_call_start", vec![object, id]);
+        Ok(promise)
+    }
+
     /// Goes on in the next microtask.
     pub fn next_microtask(&mut self) {
         let region = self.suspends.map_or(Region::Heap, |suspends| suspends.state);

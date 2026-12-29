@@ -1,0 +1,262 @@
+//! The operations of a native module, with a module that answers when the test says (010, `api-rt-abi-calls.md`).
+
+use std::cell::{Cell, RefCell};
+use std::pin::pin;
+use std::ptr::NonNull;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::{Context, Poll, Wake, Waker};
+
+use rt_abi::array::Array;
+use rt_abi::bytes_entry::rt_bytes_resize;
+use rt_abi::calls::{
+    self, Answer, Asked, Buffer, Cancelled, Ended, Idle, Module, rt_call_bytes, rt_call_cancel, rt_call_end,
+    rt_call_failed, rt_call_new, rt_call_now, rt_call_number, rt_call_put_bytes, rt_call_put_number, rt_call_put_text,
+    rt_call_start, rt_call_text, rt_call_texts,
+};
+use rt_abi::entry::{rt_alloc_array, rt_await, rt_promise_new, rt_string_from_utf8};
+use rt_abi::microtasks;
+use rt_abi::object::kind;
+use rt_abi::string_object;
+use rt_abi::turns::{self, Owner};
+use rt_gc::{CollectKind, Heap, RootHandle, TypeInfo};
+
+use crate::common::Core;
+
+const HEAP: u8 = 0;
+/// The type of a promise without a value.
+const VOID_PROMISE: u32 = 311;
+const OPERATION: i64 = 7;
+/// The stack of a turn.
+const ROOM: usize = 256 << 10;
+
+static MODULE: Module = Module { start, now, stop };
+
+thread_local! {
+    static ASKED: RefCell<Vec<Asked>> = const { RefCell::new(Vec::new()) };
+    static ENDED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    static STOPS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn start(asked: Asked) {
+    ASKED.with_borrow_mut(|all| all.push(asked));
+}
+
+/// Gives back its arguments; it fails without any.
+fn now(asked: Asked) -> Ended {
+    let answer = Answer {
+        numbers: asked.numbers,
+        texts: asked.texts,
+        bytes: asked.bytes.into_iter().map(Buffer::Outside).collect(),
+    };
+    if answer.numbers.is_empty() { Err(answer) } else { Ok(answer) }
+}
+
+fn stop() {
+    STOPS.set(STOPS.get() + 1);
+}
+
+/// Counts how many times it is woken.
+#[derive(Default)]
+struct Count(AtomicUsize);
+
+impl Wake for Count {
+    fn wake(self: Arc<Self>) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+fn start_calls() -> Core {
+    let core = Core::start();
+    TypeInfo::register(VOID_PROMISE, 32, &[16, 24]);
+    core
+}
+
+fn live(pointer: *mut u8) -> NonNull<u8> {
+    NonNull::new(pointer).expect("an object")
+}
+
+fn string(text: &str) -> *mut u8 {
+    // SAFETY: the bytes of a text.
+    unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), HEAP) }
+}
+
+fn array(data: &[u8]) -> *mut u8 {
+    let length = i64::try_from(data.len()).expect("a length");
+    // SAFETY: a type of the runtime, and a live array with that room.
+    unsafe {
+        let made = rt_alloc_array(kind::ARRAY, kind::RAW, 1, length, HEAP);
+        rt_bytes_resize(made, length);
+        rt_abi::bytes::bytes_of(live(made)).copy_from_slice(data);
+        made
+    }
+}
+
+fn new_call() -> i64 {
+    // SAFETY: the address of the module.
+    unsafe { rt_call_new(MODULE.address(), OPERATION) }
+}
+
+/// Notes the end of the call that settles the promise `promise`.
+extern "C-unwind" fn ended(promise: *mut u8) {
+    ENDED.with_borrow_mut(|ended| ended.push(promise.addr()));
+}
+
+/// Starts the call `id`, whose promise the table alone keeps, and gives its address.
+fn started(id: i64) -> usize {
+    // SAFETY: a promise without a value, which waits for itself; nothing collects before the table has it.
+    unsafe {
+        let promise = rt_promise_new(VOID_PROMISE, HEAP);
+        let _root: RootHandle = Heap::root(live(promise));
+        rt_await(promise, promise, ended);
+        rt_call_start(promise, id);
+        promise.addr()
+    }
+}
+
+/// The promises that settled since the last time.
+fn take_ended() -> Vec<usize> {
+    microtasks::run();
+    ENDED.with_borrow_mut(std::mem::take)
+}
+
+fn text_at(id: i64, place: i64) -> String {
+    // SAFETY: any number is a call, and the string is live.
+    let text = unsafe { string_object::bytes(live(rt_call_text(id, place, HEAP))) };
+    String::from_utf8(text.to_vec()).expect("a text")
+}
+
+fn bytes_at(id: i64, place: i64) -> Vec<u8> {
+    // SAFETY: any number is a call, and the array is live.
+    unsafe { rt_abi::bytes::bytes_of(live(rt_call_bytes(id, place, HEAP))) }.to_vec()
+}
+
+fn text_count(id: i64) -> i64 {
+    // SAFETY: any number is a call, and the array is live.
+    unsafe { live(rt_call_texts(id, HEAP)).cast::<Array>().as_ref() }.length
+}
+
+#[test]
+fn an_operation_gets_its_arguments_in_order() {
+    let _core = start_calls();
+    let id = new_call();
+    rt_call_put_number(id, 3);
+    rt_call_put_number(id, -1);
+    // SAFETY: live strings and a live array.
+    unsafe {
+        rt_call_put_text(id, string("é"));
+        rt_call_put_text(id, string(""));
+        rt_call_put_bytes(id, array(b"abcdef"), 1, 4);
+    }
+    started(id);
+    let asked = ASKED.take().pop().expect("an operation");
+    assert_eq!((asked.id, asked.operation), (id, OPERATION));
+    let mut given = asked.arguments();
+    assert_eq!((given.number(), given.given::<u32>(), given.number(), given.flag()), (3, None, 0, false));
+    assert_eq!((given.text(), given.texts(), given.text()), ("é".to_owned(), vec![String::new()], String::new()));
+    assert_eq!((given.data(), given.data()), (b"bcd".to_vec(), Vec::new()));
+}
+
+#[test]
+fn the_program_reads_the_answer_after_its_promise() {
+    let _core = start_calls();
+    let id = new_call();
+    let promise = started(id);
+    Heap::collect(CollectKind::Major);
+    assert_eq!(take_ended(), []);
+    let answer = Answer {
+        numbers: vec![4, 5],
+        texts: vec!["a".to_owned(), "b".to_owned()],
+        bytes: vec![Buffer::Outside(b"xyz".to_vec()), Buffer::Array(Heap::root(live(array(b"in the heap"))))],
+    };
+    assert!(calls::finish(id, Ok(answer)));
+    Heap::collect(CollectKind::Major);
+    assert_eq!(take_ended(), [promise]);
+    assert_eq!((rt_call_failed(id), rt_call_number(id, 0), rt_call_number(id, 1)), (0, 4, 5));
+    assert_eq!((rt_call_number(id, 2), rt_call_number(id, -1)), (0, 0));
+    assert_eq!(
+        (text_at(id, 0), text_at(id, 1), text_at(id, 2), text_count(id)),
+        ("a".into(), "b".into(), "".into(), 2)
+    );
+    assert_eq!((bytes_at(id, 0), bytes_at(id, 1), bytes_at(id, 2)), (b"xyz".to_vec(), b"in the heap".to_vec(), vec![]));
+    assert_eq!((bytes_at(id, 0), bytes_at(id, 1)), (vec![], vec![]), "bytes are given once");
+    rt_call_end(id);
+    assert_eq!((rt_call_number(id, 0), text_at(id, 0), text_count(id)), (0, String::new(), 0));
+}
+
+#[test]
+fn an_operation_that_never_waits_answers_at_once() {
+    let _core = start_calls();
+    let id = new_call();
+    rt_call_put_number(id, 9);
+    rt_call_now(id);
+    assert_eq!((rt_call_failed(id), rt_call_number(id, 0)), (0, 9));
+    rt_call_end(id);
+    let id = new_call();
+    // SAFETY: a live string.
+    unsafe { rt_call_put_text(id, string("why")) };
+    rt_call_now(id);
+    assert_eq!((rt_call_failed(id), text_at(id, 0)), (1, "why".to_owned()));
+}
+
+#[test]
+fn a_cancelled_call_fails_and_its_operation_stops() {
+    let _core = start_calls();
+    let id = new_call();
+    let promise = started(id);
+    let count = Arc::new(Count::default());
+    let waker = Waker::from(Arc::clone(&count));
+    let mut cancelled = pin!(Cancelled(id));
+    assert_eq!(cancelled.as_mut().poll(&mut Context::from_waker(&waker)), Poll::Pending);
+    rt_call_cancel(id);
+    assert_eq!(count.0.load(Ordering::Relaxed), 1);
+    assert_eq!(cancelled.poll(&mut Context::from_waker(&waker)), Poll::Ready(()));
+    assert_eq!((take_ended(), rt_call_failed(id), text_count(id)), (vec![promise], 1, 0));
+    assert!(!calls::finish(id, Ok(Answer::default())), "a late answer");
+    rt_call_cancel(id);
+    assert_eq!(take_ended(), [], "the promise settles once");
+}
+
+#[test]
+fn the_calls_of_a_request_end_with_it() {
+    let _core = start_calls();
+    let request = Owner::request();
+    let kept = new_call();
+    let promise = started(kept);
+    let gone = turns::run(request, ROOM, || {
+        let gone = new_call();
+        started(gone);
+        gone
+    });
+    calls::end_of(request);
+    assert!(!calls::finish(gone, Ok(Answer::default())));
+    assert!(calls::finish(kept, Ok(Answer::default())));
+    assert_eq!(take_ended(), [promise]);
+}
+
+#[test]
+fn a_core_is_idle_without_operations() {
+    let _core = start_calls();
+    let mut context = Context::from_waker(Waker::noop());
+    let mut idle = pin!(Idle);
+    let (one, other) = (new_call(), new_call());
+    assert_eq!(idle.as_mut().poll(&mut context), Poll::Ready(()), "calls that have not started");
+    started(one);
+    started(other);
+    assert_eq!(idle.as_mut().poll(&mut context), Poll::Pending);
+    calls::finish(one, Ok(Answer::default()));
+    assert_eq!(idle.as_mut().poll(&mut context), Poll::Pending);
+    rt_call_end(other);
+    assert_eq!(idle.as_mut().poll(&mut context), Poll::Ready(()));
+}
+
+#[test]
+fn a_module_stops_with_its_core() {
+    let core = start_calls();
+    let id = new_call();
+    started(id);
+    new_call();
+    drop(core);
+    assert_eq!(STOPS.get(), 1);
+    assert!(!calls::finish(id, Ok(Answer::default())));
+}

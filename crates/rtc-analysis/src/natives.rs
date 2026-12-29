@@ -223,8 +223,14 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        "mathRandom" | "dateNow" | "timerNew" | "timerIsLive" | "timerClear" => REPORTS,
-        "timerWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
+        // The operations of the native modules change files, connections and the tables of the runtime.
+        "mathRandom" | "dateNow" | "timerNew" | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber"
+        | "callPutText" | "callPutBytes" | "callNow" | "callCancel" | "callFailed" | "callNumber" | "callEnd" => {
+            REPORTS
+        }
+        "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
+        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
+        "timerWait" | "callStart" | "callBytes" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
@@ -302,6 +308,7 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
+        "fsModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
         "formPairs" | "requestHeaders" => Returned::Made,
         "urlPlaces" => Returned::Fresh,

@@ -10,6 +10,7 @@ pub mod bigint_entry;
 pub mod byte_search;
 pub mod bytes;
 pub mod bytes_entry;
+pub mod calls;
 pub mod date_entry;
 pub mod decimal;
 pub mod decimal_entry;
@@ -84,4 +85,5 @@ pub fn stop_core() {
     microtasks::stop();
     rejection::stop();
     timers::stop();
+    calls::stop();
 }

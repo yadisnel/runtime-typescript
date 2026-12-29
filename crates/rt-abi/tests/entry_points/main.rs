@@ -2,6 +2,7 @@
 //! `exceptions.rs` those that throw, through frames that Miri, which runs no assembly, does not have.
 
 mod bytes;
+mod calls;
 #[path = "../common/mod.rs"]
 mod common;
 mod decimals;
