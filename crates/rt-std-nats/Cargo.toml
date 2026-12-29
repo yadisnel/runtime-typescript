@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-nats"
-description = "The native part of rt:nats (037): the protocol of NATS, JetStream and its key-value buckets, without sockets."
+description = "The native part of rt:nats (037): the protocol of NATS, JetStream and its key-value buckets."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,12 +9,22 @@ repository.workspace = true
 publish.workspace = true
 
 [package.metadata.rt]
-io = false
+io = true
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rt-crypto = { path = "../rt-crypto" }
 rt-json-core = { path = "../rt-json-core" }
 rt-std-encoding = { path = "../rt-std-encoding" }
+rt-std-net = { path = "../rt-std-net" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rt-engine = { path = "../rt-engine" }
+rt-runtime = { path = "../rt-runtime" }
+
+[[test]]
+name = "client"
+path = "tests/client/main.rs"
 
 [[test]]
 name = "protocol"

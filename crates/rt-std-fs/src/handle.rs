@@ -1,5 +1,5 @@
 //! The files that a program opens (FR-001). A read or a write with a position goes through the engine when it can, and one
-//! without it moves the cursor of the file, in the blocking pool.
+//! without it moves the cursor of the file, in the blocking pool. Those of a file with direct I/O go all through the pool.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
@@ -7,12 +7,20 @@ use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::buffer::{self, Buffer};
 use crate::error::Error;
 use crate::ops::{Info, check};
 use crate::way::{Positioned, blocking};
 
 /// The permissions of a new file, before the mask of the process.
 const NEW_FILE: u32 = 0o666;
+/// The flag of direct I/O. The other systems, where only the tests run, have none.
+#[cfg(target_os = "linux")]
+const DIRECT_FLAG: Option<i32> = Some(rt_engine::engine::core::internal::linux_abi::O_DIRECT);
+#[cfg(not(target_os = "linux"))]
+const DIRECT_FLAG: Option<i32> = None;
+/// The error of a file system without direct I/O.
+const EINVAL: i32 = 22;
 /// The most bytes that a read asks the system for: a program may give a buffer larger than the file.
 const MOST: usize = 1 << 30;
 
@@ -27,6 +35,7 @@ impl OpenHow {
     const CREATE: i64 = 8;
     const EMPTY: i64 = 16;
     const NEW: i64 = 32;
+    const DIRECT: i64 = 64;
 
     pub(crate) fn from_bits(bits: i64) -> Self {
         Self(bits)
@@ -48,6 +57,14 @@ impl OpenHow {
             .mode(mode.unwrap_or(NEW_FILE));
         options
     }
+
+    fn open(self, path: &Path, mode: Option<u32>) -> std::io::Result<File> {
+        let mut options = self.options(mode);
+        if self.has(Self::DIRECT) {
+            options.custom_flags(DIRECT_FLAG.ok_or_else(|| std::io::Error::from_raw_os_error(EINVAL))?);
+        }
+        options.open(path)
+    }
 }
 
 /// An open file. The operations that run keep it open after the program closes it.
@@ -56,6 +73,8 @@ pub(crate) struct Handle {
     file: Arc<File>,
     path: Arc<Path>,
     positioned: Option<Positioned>,
+    /// Whether the memory of its reads and writes must be aligned.
+    is_direct: bool,
 }
 
 impl Handle {
@@ -63,13 +82,14 @@ impl Handle {
         let name = path.clone();
         let (file, is_regular) = blocking(&path, move || {
             check(&name)?;
-            let file = how.options(mode).open(&name).map_err(Error::of("openat", &name))?;
+            let file = how.open(&name, mode).map_err(Error::of("openat", &name))?;
             let is_regular = file.metadata().map_err(Error::of("fstat", &name))?.is_file();
             Ok((file, is_regular))
         })
         .await?;
-        let positioned = if is_regular { Positioned::new(&file, &path).await? } else { None };
-        Ok(Self { file: Arc::new(file), path: path.into(), positioned })
+        let is_direct = how.has(OpenHow::DIRECT);
+        let positioned = if is_regular && !is_direct { Positioned::new(&file, &path).await? } else { None };
+        Ok(Self { file: Arc::new(file), path: path.into(), positioned, is_direct })
     }
 
     /// Runs `call` with the file where it may block.
@@ -88,14 +108,14 @@ impl Handle {
         if let (Some(file), Some(at)) = (&self.positioned, at) {
             return file.read(at, length, &self.path).await;
         }
+        let is_direct = self.is_direct;
         let read = move |mut file: &File| {
-            let mut data = vec![0; length];
+            let mut data = Buffer::new(length, is_direct);
             let count = match at {
-                Some(at) => file.read_at(&mut data, at),
-                None => file.read(&mut data),
+                Some(at) => file.read_at(data.as_mut_slice(), at),
+                None => file.read(data.as_mut_slice()),
             }?;
-            data.truncate(count);
-            Ok(data)
+            Ok(data.into_vec(count))
         };
         self.with(if at.is_some() { "pread" } else { "read" }, read).await
     }
@@ -114,15 +134,19 @@ impl Handle {
             }
             return Ok(length);
         }
+        let data = if self.is_direct { Buffer::aligned_copy(&data) } else { Buffer::from(data) };
         let write = move |mut file: &File| match at {
-            Some(at) => file.write_all_at(&data, at),
-            None => file.write_all(&data),
+            Some(at) => file.write_all_at(data.as_slice(), at),
+            None => file.write_all(data.as_slice()),
         };
         self.with(if at.is_some() { "pwrite" } else { "write" }, write).await.map(|()| length)
     }
 
     /// The bytes from the cursor to the end.
     pub(crate) async fn read_all(&self) -> Result<Vec<u8>, Error> {
+        if self.is_direct {
+            return self.with("read", |file| buffer::read_direct(file)).await;
+        }
         let read = |mut file: &File| {
             let mut data = Vec::new();
             file.read_to_end(&mut data).map(|_| data)
@@ -143,3 +167,7 @@ impl Handle {
         self.with("fdatasync", File::sync_data).await
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[path = "handle_linux_tests.rs"]
+mod linux_tests;

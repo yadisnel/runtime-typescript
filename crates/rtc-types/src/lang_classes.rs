@@ -12,6 +12,7 @@ use crate::ir::{ClassIr, ModuleIr, Program, SymbolId};
 use crate::lang::INTL;
 use crate::lang_regexps::REGEXP;
 use crate::lib_types::{ASYNC_ITERATOR, ITERATOR};
+use crate::web_standards;
 
 /// The module of the twelve classes of typed arrays.
 const TYPED_ARRAYS: &str = "rt:lang/typed_arrays.ts";
@@ -21,32 +22,6 @@ const WEAK: &str = "rt:lang/weak.ts";
 
 /// The module of the classes of `Intl`.
 const INTL_CLASSES: &str = "rt:lang/intl.ts";
-
-/// The modules of the web standards.
-const EVENTS: &str = "rt:web/events.ts";
-const SOCKET_EVENTS: &str = "rt:web/socket_events.ts";
-const ABORTS: &str = "rt:web/abort.ts";
-const URLS: &str = "rt:web/url.ts";
-const HEADERS: &str = "rt:web/headers.ts";
-
-/// The classes of the web standards, as [`CLASSES`].
-const WEB_CLASSES: [(&str, &str, &str); 15] = [
-    ("Event", "Event", EVENTS),
-    ("CustomEvent", "CustomEvent", EVENTS),
-    ("EventTarget", "EventTarget", EVENTS),
-    ("MessageEvent", "MessageEvent", SOCKET_EVENTS),
-    ("CloseEvent", "CloseEvent", SOCKET_EVENTS),
-    ("AbortSignal", "AbortSignal", ABORTS),
-    ("AbortController", "AbortController", ABORTS),
-    ("DOMException", "DOMException", "rt:web/dom_exception.ts"),
-    ("URL", "URL", URLS),
-    ("URLSearchParams", "URLSearchParams", URLS),
-    ("URLSearchParamsIterator", "Iterator", "rt:lang/iterator.ts"),
-    ("Headers", "Headers", HEADERS),
-    ("HeadersIterator", "Iterator", "rt:lang/iterator.ts"),
-    ("Request", "Request", "rt:web/request.ts"),
-    ("Response", "Response", "rt:web/response.ts"),
-];
 
 /// The name of each interface, that of its class, and the module that declares it.
 const CLASSES: [(&str, &str, &str); 40] = [
@@ -111,11 +86,6 @@ pub(crate) fn names() -> impl Iterator<Item = &'static str> {
     CLASSES.iter().map(|(_, class, module)| if *module == INTL_CLASSES { INTL } else { *class })
 }
 
-/// The names that a program writes when it uses one of the classes of the web standards.
-pub(crate) fn web_names() -> impl Iterator<Item = &'static str> {
-    WEB_CLASSES.iter().map(|(interface, ..)| *interface)
-}
-
 /// The name that linking gives to `member` when it is one of the classes of the namespace `Intl`.
 pub(crate) fn name_in_intl(member: &str) -> Option<&'static str> {
     let is_it = |(_, class, module): &&(&str, &str, &str)| *module == INTL_CLASSES && *class == member;
@@ -129,7 +99,7 @@ pub(crate) fn is_of_intl(name: &str) -> bool {
 
 /// The names of the interfaces.
 pub(crate) fn interfaces() -> impl Iterator<Item = &'static str> {
-    CLASSES.iter().chain(&WEB_CLASSES).map(|(interface, ..)| *interface)
+    CLASSES.iter().chain(&web_standards::CLASSES).map(|(interface, ..)| *interface)
 }
 
 /// The classes that a program may use.
@@ -145,7 +115,7 @@ impl Classes {
     /// Finds the classes in `modules` and makes each interface another name of its class.
     pub(crate) fn of(program: &mut Program, modules: &mut [ModuleIr]) -> Self {
         let (mut out, mut bases) = (Self::default(), HashMap::new());
-        for (interface, class, module) in CLASSES.into_iter().chain(WEB_CLASSES) {
+        for (interface, class, module) in CLASSES.into_iter().chain(web_standards::CLASSES) {
             let Some(module) = modules.iter().find(|m| m.name == module) else { continue };
             let exported = module.export_symbols.iter().find(|(name, _)| name == class);
             let Some((_, symbol)) = exported else { continue };
@@ -160,6 +130,12 @@ impl Classes {
                 program.types.rename_as(*generic, instance);
                 out.interfaces.push(*generic);
             }
+        }
+        for (name, module) in web_standards::OBJECTS {
+            let Some(module) = modules.iter().find(|m| m.name == module) else { continue };
+            let Some((_, symbol)) = module.export_symbols.iter().find(|(own, _)| own == name) else { continue };
+            let symbol = program.target_of(*symbol);
+            out.by_name.insert(name, (symbol, program.symbols[symbol].ty, module.file));
         }
         crate::lang_bases::extend(program, modules, &bases);
         out
@@ -245,8 +221,11 @@ impl Classes {
             && let Some((_, value, class_file)) = self.by_name.get(&*object.sym)
             && program.symbol_of(file, object).is_none()
         {
-            let class = program.classes.iter().find(|class| class.file == *class_file && class.value == *value)?;
-            return class.statics.iter().find(is_it).map(|property| property.ty);
+            let class = program.classes.iter().find(|class| class.file == *class_file && class.value == *value);
+            // The others are objects.
+            if let Some(class) = class {
+                return class.statics.iter().find(is_it).map(|property| property.ty);
+            }
         }
         let object = program.type_of(file, &member.obj)?;
         let object = program.types.without_undefined(object);

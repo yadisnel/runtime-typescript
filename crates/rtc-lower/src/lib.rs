@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use rtc_analysis::Analysis;
-use rtc_swc::common::Span;
+use rtc_swc::common::{BytePos, Span};
 use rtc_types::File;
 use rtc_types::ir::SymbolId;
 
@@ -70,6 +70,7 @@ mod iterable_views;
 mod iterators;
 pub mod js_lowering;
 mod json_codegen;
+mod json_decode;
 mod keys;
 mod kinds;
 mod library_tests;
@@ -84,11 +85,14 @@ mod objects;
 mod operators;
 mod overflow;
 mod overloads;
+mod pack_codegen;
 mod places;
 pub mod preempt;
 mod primitives;
 mod promise_reads;
 mod promises;
+mod proto_schema;
+mod receivers;
 mod records;
 mod recursive;
 mod rests;
@@ -124,6 +128,7 @@ mod validate_gen;
 mod validate_make;
 mod validate_schema;
 mod validate_texts;
+mod validate_wide;
 mod views;
 mod weak;
 mod wholes;
@@ -182,5 +187,12 @@ pub fn lower_with(analysis: Analysis<'_>, files: &[File<'_>], options: Options, 
     let program = analysis.model.program;
     let declared = program.symbols.iter().enumerate();
     let symbols: HashMap<(usize, Span), SymbolId> = declared.map(|(id, s)| ((s.file, s.decl), id)).collect();
-    modules::lower(analysis, files, (options, calls), &symbols)
+    let mut lowered = modules::lower(analysis, files, (options, calls), &symbols);
+    for one in &mut lowered.unsupported {
+        if let Some(text) = program.rewritten.get(&one.file) {
+            let before = |at: BytePos| BytePos(text.before(at.0.saturating_sub(1)) + 1);
+            one.span = Span { lo: before(one.span.lo), hi: before(one.span.hi).max(before(one.span.lo)) };
+        }
+    }
+    lowered
 }

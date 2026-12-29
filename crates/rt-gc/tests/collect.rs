@@ -190,7 +190,7 @@ fn an_idle_core_marks_and_sweeps_in_slices() {
     assert_eq!(after.major_collections, before.major_collections + 1);
     assert_eq!((after.live_bytes, after.heap_bytes), (16 * nodes, 16 * nodes));
     assert!(slices > nodes / 32, "{slices} slices");
-    assert!(after.pauses.count() > nodes as u64 / 32, "each slice is a pause");
+    assert!(after.major_pauses.count() > nodes as u64 / 32, "each slice is a pause");
 }
 
 #[test]

@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+message Order {
+  int64 id = 1;
+  repeated Line lines = 2;
+  optional string note = 3;
+}
+
+message Line {
+  string name = 1;
+  double unit_price = 2;
+}

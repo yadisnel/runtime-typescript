@@ -62,6 +62,37 @@ fn an_http_error_is_the_answer() {
     assert!(errors.contains("GET http://localhost/closed failed: HttpError: The store is closed\n"), "{errors}");
 }
 
+// covers 053/FR-009
+#[test]
+fn a_program_is_told_of_the_errors_that_nobody_catches() {
+    let server = Server::start(&program("uncaught"), &[("RT_CORES", "1")]);
+    // Each one stays open: a client that leaves would end its request.
+    let mut clients = Vec::new();
+    for path in ["/throws?key=secret", "/refused", "/closed", "/rejects", "/answers", "/later", "/cut"] {
+        let mut client = Client::connect(server.address);
+        client.send(format!("GET {path} HTTP/1.1\r\nhost: a\r\n\r\n").as_bytes());
+        clients.push(client);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let ended = server.stop();
+    assert_eq!(ended.code, Some(0), "{}", ended.errors);
+    let told: Vec<&str> = ended.errors.lines().filter(|line| line.starts_with("told: ")).collect();
+    assert_eq!(
+        told,
+        [
+            "told: endpoint GET /throws 32 TypeError: thrown by the handler",
+            "told: endpoint GET /closed 32 HttpError: The store is closed",
+            "told: endpoint GET /rejects 32 RangeError: before the answer",
+            "told: endpoint GET /answers 32 RangeError: beside the answer",
+            "told: endpoint GET /later 32 RangeError: after the answer",
+            "told: endpoint GET /cut 32 RangeError: inside the answer",
+        ],
+        "{}",
+        ended.errors
+    );
+    assert_eq!(ended.errors.matches("the observer fails").count(), 1, "{}", ended.errors);
+}
+
 // covers 005/FR-014
 #[test]
 fn a_module_that_fails_at_the_start_ends_the_process() {

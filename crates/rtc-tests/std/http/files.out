@@ -1,0 +1,63 @@
+200
+content-type: text/css; charset=utf-8
+last-modified: Sun, 06 Nov 1994 08:49:37 GMT
+etag: "ae1b981bc490a00-3"
+a{} true
+content-type: text/plain
+content-disposition: attachment; filename*=UTF-8''a%C3%B1o%20%221%22%28%27%2A%29.css
+a{} false a{}
+[]
+FsError ENOENT 2
+FsError EISDIR 21
+A path is empty or has a NUL byte
+GET / 200
+cache-control: no-cache
+content-type: text/html; charset=utf-8
+<p>home</p>
+GET /a.css 200
+cache-control: public, max-age=31536000, immutable
+content-type: text/css; charset=utf-8
+a{}
+HEAD /a.css 200
+cache-control: no-cache
+content-type: text/css; charset=utf-8
+a{}
+POST /a.css 405 GET, HEAD
+GET /docs/one%20%26%20two.txt 200
+cache-control: no-cache
+content-type: text/plain; charset=utf-8
+12
+GET /docs 404 null
+GET /docs 200
+cache-control: no-cache
+content-type: text/html; charset=utf-8
+<!doctype html>
+<meta charset="utf-8">
+<title>/docs</title>
+<h1>/docs</h1>
+<ul>
+<li><a href="/docs/empty/">empty/</a></li>
+<li><a href="/docs/one%20%26%20two.txt">one &amp; two.txt</a></li>
+</ul>
+GET /docs/ 200
+cache-control: no-cache
+content-type: text/html; charset=utf-8
+<!doctype html>
+<meta charset="utf-8">
+<title>/docs/</title>
+<h1>/docs/</h1>
+<ul>
+<li><a href="/docs/empty/">empty/</a></li>
+<li><a href="/docs/one%20%26%20two.txt">one &amp; two.txt</a></li>
+</ul>
+GET / 200
+cache-control: no-cache
+content-type: text/css; charset=utf-8
+a{}
+GET /a.css/ 404 null
+GET /none 404 null
+GET /.env 404 null
+GET /docs%2f..%2f.env 404 null
+GET /docs//a 404 null
+GET /a%00.css 404 null
+GET /docs%5ca 404 null

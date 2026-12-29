@@ -39,17 +39,21 @@ impl Error {
         }
     }
 
-    pub(crate) fn of(syscall: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Error {
+    /// What makes the error of `syscall` on `path` from the one of the system.
+    pub fn of(syscall: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Error {
         move |e| Error::system(e.raw_os_error().unwrap_or(0), syscall, path)
     }
 
-    pub(crate) fn system(errno: i32, syscall: &'static str, path: &Path) -> Error {
+    /// The error `errno` of `syscall` on `path`.
+    #[must_use]
+    pub fn system(errno: i32, syscall: &'static str, path: &Path) -> Error {
         Error::System(SystemError { errno, syscall, path: path.to_string_lossy().into_owned() })
     }
 
     /// A call that the blocking pool did not take, or did not end.
     #[cfg(target_os = "linux")]
-    pub(crate) fn of_pool(error: &rt_runtime::BlockingError, path: &Path) -> Error {
+    #[must_use]
+    pub fn of_pool(error: &rt_runtime::BlockingError, path: &Path) -> Error {
         const EAGAIN: i32 = 11;
         let errno = if *error == rt_runtime::BlockingError::QueueFull { EAGAIN } else { 0 };
         Error::system(errno, "clone", path)

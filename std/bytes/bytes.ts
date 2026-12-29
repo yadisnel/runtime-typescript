@@ -211,7 +211,7 @@ export class Bytes {
   }
 
   /** A copy of the bytes. */
-  toUint8Array(): Uint8Array {
+  toUint8Array(): Uint8Array<ArrayBuffer> {
     const out = new Uint8Array(numberOf(this.#length));
     bytesCopy(bytesOf(out), 0, this.#bytes, this.#start, this.#length);
     return out;

@@ -17,7 +17,25 @@ pub enum Admits {
     /// Any object: the type says nothing of it.
     Anything,
     /// The objects that have the required properties of one of these object types.
-    Objects(Vec<Vec<Property>>),
+    Objects(Vec<Wanted>),
+}
+
+/// The properties of an object type, as an object is asked for them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wanted {
+    /// The index signatures.
+    indexed: Vec<Property>,
+    /// The others. Those that only the objects of a class have come first, since they tell the most.
+    named: Vec<Property>,
+}
+
+impl Wanted {
+    fn new(properties: impl IntoIterator<Item = Property>) -> Self {
+        let is_index = |p: &Property| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&p.name.as_str());
+        let (indexed, mut named): (Vec<_>, Vec<_>) = properties.into_iter().partition(is_index);
+        named.sort_by_key(|p| p.access == Access::Public);
+        Self { indexed, named }
+    }
 }
 
 /// How deep type parameters and generic types are followed to their object types.
@@ -29,13 +47,25 @@ pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     let Some(parts) = parts(types, ty) else { return Admits::Anything };
     let objects = parts.into_iter().filter_map(|part| match types.get(part) {
         Type::Object { properties, .. } if types.is_last_step(part) => {
-            Some(properties.iter().map(may_be_none).collect())
+            Some(Wanted::new(properties.iter().map(may_be_none)))
         }
-        Type::Object { properties, .. } => Some(properties.clone()),
-        Type::NonPrimitive => Some(Vec::new()),
+        Type::Object { properties, .. } => Some(Wanted::new(properties.iter().cloned())),
+        Type::NonPrimitive => Some(Wanted::new([])),
         _ => None,
     });
     Admits::Objects(objects.collect())
+}
+
+/// Whether every value of `ty` is a function, `undefined` or `null`: no instance of a class can be called.
+#[must_use]
+pub fn is_function(types: &Interner, ty: TypeId) -> bool {
+    parts(types, ty).is_some_and(|parts| {
+        parts.into_iter().all(|part| match types.get(part) {
+            Type::Object { properties, calls } => properties.is_empty() && !calls.is_empty(),
+            Type::Undefined | Type::Null => true,
+            _ => false,
+        })
+    })
 }
 
 /// The property `property` of the last step of an iterator: a generator that never returns has one when it is closed.
@@ -119,7 +149,9 @@ impl Admits {
         let is_known = |p: &Property| is_named(p) && (p.ty != well_known::UNKNOWN || p.access != Access::Public);
         match self {
             Admits::Anything => true,
-            Admits::Objects(objects) => objects.iter().any(|wanted| !wanted.iter().any(is_known)),
+            Admits::Objects(objects) => {
+                objects.iter().any(|wanted| !wanted.indexed.iter().chain(&wanted.named).any(is_known))
+            }
         }
     }
 
@@ -135,18 +167,18 @@ impl Admits {
 
 /// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes. An
 /// index signature asks for no property: it says what each one is, or each one with a number for a name.
-fn has_all(types: &Interner, has: &[Property], wanted: &[Property]) -> bool {
-    let is_index = |w: &&Property| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&w.name.as_str());
-    let (indexed, wanted): (Vec<&Property>, Vec<&Property>) = wanted.iter().partition(is_index);
-    let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
-    if indexed.iter().any(|w| has.iter().any(|p| is_indexed(p, w) && !may_fit(types, p, w))) {
-        return false;
-    }
-    wanted.iter().all(|w| match has.iter().find(|p| p.name == w.name) {
-        Some(p) => may_be_same(p.access, w.access) && may_fit(types, p, w),
+fn has_all(types: &Interner, has: &[Property], Wanted { indexed, named }: &Wanted) -> bool {
+    let held = |w: &Property| has.iter().find(|p| p.name == w.name);
+    let is_there = |w: &Property| match held(w) {
+        Some(p) => may_be_same(p.access, w.access),
         // Every object inherits the common members, as a class that does not declare `toLocaleString`.
         None => w.optional || COMMON_MEMBERS.split_whitespace().any(|name| name == w.name),
-    })
+    };
+    let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
+    // Most objects lack some name, and what a property holds takes longer to compare.
+    named.iter().all(is_there)
+        && indexed.iter().all(|w| has.iter().all(|p| !is_indexed(p, w) || may_fit(types, p, w)))
+        && named.iter().all(|w| held(w).is_none_or(|p| may_fit(types, p, w)))
 }
 
 /// Whether a member of access `has` may be the one of access `wanted`. A private one is the same only when the same class
@@ -196,6 +228,27 @@ fn number_fits(types: &Interner, given: TypeId, taken: TypeId) -> bool {
     }
 }
 
+/// Whether a number of type `one` and one of type `other` may be the same argument. No literal tells the type of a
+/// parameter, so a `number` and an `i64` are not: neither holds all the values of the other.
+fn may_be_one_number(types: &Interner, one: TypeId, other: TypeId) -> bool {
+    match (types.get(one), types.get(other)) {
+        (Type::Native(one), Type::Native(other)) => one.widens_to(*other) || other.widens_to(*one),
+        (Type::Native(native), Type::Number) | (Type::Number, Type::Native(native)) => native.widens_to_number(),
+        _ => true,
+    }
+}
+
+fn is_taken(types: &Interner, (given, taken): (TypeId, TypeId), depth: usize) -> bool {
+    parts_overlap(types, (given, taken), depth) && may_be_one_number(types, given, taken)
+}
+
+/// Whether some kind of value that `given` has may be the argument of a parameter of type `taken`.
+fn takes_some(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
+    let (Some(givens), Some(takens)) = (parts(types, given), parts(types, taken)) else { return true };
+    overlap(types, given, taken, depth)
+        && givens.iter().any(|a| takens.iter().any(|b| is_taken(types, (*a, *b), depth)))
+}
+
 fn overlap(types: &Interner, one: TypeId, other: TypeId, depth: usize) -> bool {
     if depth > 0
         && let (Some(one), Some(other)) = (types.promised(one), types.promised(other))
@@ -231,7 +284,7 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
 /// Whether each kind of value that `given` has may be one of the type `taken`.
 fn takes(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
     let (Some(given), Some(taken)) = (parts(types, given), parts(types, taken)) else { return true };
-    given.iter().all(|a| taken.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
+    given.iter().all(|a| taken.iter().any(|b| is_taken(types, (*a, *b), depth)))
 }
 
 /// Whether a function with the signature `has` may be used as one with `wanted`: it asks for no more arguments, and
@@ -252,7 +305,7 @@ fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), dept
     // An optional parameter also takes `undefined`, which its type may not say.
     let is_strict = !has.method && !wanted.method;
     let fits = |a: &Parameter, b: &Parameter| {
-        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { overlap(types, b.ty, a.ty, depth) }
+        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { takes_some(types, b.ty, a.ty, depth) }
     };
     params.all(|(a, b)| (a.optional && b.optional) || fits(a, b))
         && (is_unread(has) || is_unread(wanted) || overlap(types, has.ret, wanted.ret, depth))

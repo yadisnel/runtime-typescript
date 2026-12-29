@@ -1,0 +1,19 @@
+utf-8  | 97,195,177,240,159,152,128 | 239,191,189
+1 2 0,195,177,0,0,0,0
+4 7 195,177,240,159,152,128,98
+utf-8 false false
+windows-1252 shift_jis utf-16le
+"a�b"
+"﻿a"
+"€á" "аб"
+"テスｱ" "テ"
+"你" "我"
+"한" "a�"
+0
+😀 0
+0 "�"
+buffer iew
+RangeError
+TypeError
+ YQ== YWL/ "ab" ab
+InvalidCharacterError InvalidCharacterError InvalidCharacterError

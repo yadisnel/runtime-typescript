@@ -70,6 +70,46 @@ fn a_foreign_package_in_the_lock_fails() {
 }
 
 #[test]
+fn a_system_test_that_no_manifest_declares_fails() {
+    let fixture = Fixture::new();
+    let test = "#[test]\nfn runs() {}\n";
+    let manifest = "[package]\nname = \"rt-e2e\"\nautotests = false\n\n\
+                    [[test]]\nname = \"a\"\npath = \"tests/a.rs\"\n";
+    fixture.write("e2e/Cargo.toml", manifest);
+    fixture.write("e2e/src/lib.rs", test);
+    fixture.write("e2e/tests/a.rs", test);
+    fixture.write("e2e/tests/common/mod.rs", "pub fn shared() {}\n");
+    assert_eq!(check(fixture.root()).expect("check runs"), Vec::new());
+    fixture.write("e2e/tests/b.rs", test);
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["undeclared-test"]);
+    assert!(findings[0].to_string().starts_with("e2e/tests/b.rs: "), "{}", findings[0]);
+}
+
+/// The applications that rt is compared with (057 FR-002) have packages of the registry, in lock files of their own.
+#[test]
+fn the_applications_of_the_benchmarks_are_out_of_the_workspace() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |path: &str| fs::read_to_string(root.join(path)).expect(path);
+    let fixture = Fixture::new();
+    for name in ["axum", "reqwest"] {
+        let folder = format!("bench/apps/{name}");
+        assert!(read("Cargo.toml").contains(&format!("\"{folder}\"")), "{folder} is in `exclude`");
+        for file in ["Cargo.toml", "Cargo.lock", "src/main.rs"] {
+            let path = format!("{folder}/{file}");
+            fixture.write(&path, &read(&path));
+        }
+        assert!(read(&format!("{folder}/Cargo.lock")).contains("registry+https"));
+    }
+    for path in ["node/package.json", "node/package-lock.json", "node/server.mjs", "bun/server.ts"] {
+        let path = format!("bench/apps/{path}");
+        fixture.write(&path, &read(&path));
+    }
+    assert_eq!(check(fixture.root()).expect("check runs"), Vec::new());
+    assert!(!read("Cargo.lock").contains("registry+"));
+}
+
+#[test]
 fn a_copied_crate_file_without_an_origin_row_fails() {
     let fixture = Fixture::new();
     fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");

@@ -134,9 +134,12 @@ fn written(graph: &Graph, files: &[File], served: &[Served<'_>]) -> Router {
     write_tree(&mut router.text, &tree, &places);
     write_hosts(&mut router.text, &tree);
     line(&mut router.text, format_args!("const ROUTES: readonly Route[] = ["));
-    for Served { file, .. } in served {
+    for Served { pattern, file, .. } in served {
         let methods = list(files[*file].methods.iter().map(|(method, _)| *method));
-        line(&mut router.text, format_args!("  {{ methods: {methods}, scope: {} }},", number(own[*file])));
+        line(
+            &mut router.text,
+            format_args!("  {{ pattern: {pattern:?}, methods: {methods}, scope: {} }},", number(own[*file])),
+        );
     }
     line(&mut router.text, format_args!("];"));
     router.text.push_str(WITHIN);

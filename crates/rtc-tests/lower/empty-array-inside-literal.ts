@@ -1,4 +1,5 @@
-// An `[]` inside an object literal that has the type of a value beside it, or of the variable it is assigned to.
+// An `[]` inside an object literal that has the type of a value beside it, or of the variable it is assigned to, and one
+// that a function gives where an array of a type is asked for.
 interface User {
   name: string;
   tags: string[];
@@ -31,6 +32,34 @@ function assigned(given: User | null): string {
   return `${user.name}${user.tags.length}`;
 }
 
+/** An `[]` in the place of a property that a spread gives. */
+function emptied(given: User): string {
+  const user: User = { ...given, tags: [] };
+  user.tags.push("new");
+  return `${user.tags} ${given.tags}`;
+}
+
+function made<T>(make: () => T): T {
+  return make();
+}
+
+function filled(texts: string[]): string[] {
+  const all = new Map<string, string[]>();
+  const listOf = (key: string, make: () => string[]): string[] => {
+    const known = all.get(key) ?? make();
+    all.set(key, known);
+    return known;
+  };
+  for (const text of texts) {
+    listOf(text === "b" ? "b" : "a", () => []).push(text);
+  }
+  const block = made<string[]>(() => {
+    return [];
+  });
+  block.push("block");
+  return [...all].map(([key, own]) => `${key}:${own}`).concat(block);
+}
+
 export function run(): string {
   const ana: User = { name: "ana", tags: ["t"] };
   return [
@@ -42,5 +71,7 @@ export function run(): string {
     chosen(null),
     assigned(ana),
     assigned(null),
+    emptied({ name: "eva", tags: ["old"] }),
+    filled(["ab", "b", "ac"]).join(" "),
   ].join(" ");
 }

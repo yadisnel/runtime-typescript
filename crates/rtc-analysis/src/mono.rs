@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Interner, Signature, Type, TypeId, well_known};
+use rtc_types::ir::SymbolId;
 use rtc_types::lang_kinds::KindCall;
 use rtc_types::relate::Relations;
 
@@ -276,21 +277,7 @@ impl Maker<'_, '_> {
                     self.value(id, target, &env);
                 }
             }
-            for (symbol, span) in &uses.values {
-                let Some(target) = model.function_of(*symbol).filter(|target| self.is_generic(*target)) else {
-                    continue;
-                };
-                let arguments = given(model, &mut self.mono.types, (file, *span), &env);
-                if !arguments.is_empty() {
-                    let info = &model.functions[target];
-                    let around = outer(model, info.parent, &env);
-                    let types = &mut self.mono.types;
-                    let arguments = function_arguments(model, types, (target, &around), (&arguments, None));
-                    let to = extended(around, &info.type_params, &arguments);
-                    let made = self.instance(target, to);
-                    self.edges[id].push(made);
-                }
-            }
+            self.named_values(id, file, &uses.values, &env);
             for literal in &uses.functions {
                 let named = model.by_symbol.values().any(|f| f == literal);
                 if !named || !self.is_generic(*literal) {
@@ -301,6 +288,34 @@ impl Maker<'_, '_> {
                 if self.reach.instantiated.contains(class) {
                     self.class_value(*class, &env);
                 }
+            }
+        }
+    }
+
+    /// The generic functions and classes that the code of `id` reads as values, with the type arguments that each place
+    /// gives them.
+    fn named_values(&mut self, id: InstanceId, file: usize, values: &[(SymbolId, Span)], env: &Env) {
+        let model = self.model;
+        for (symbol, span) in values {
+            let class = model.class_of(*symbol);
+            let function = model.function_of(*symbol).filter(|target| self.is_generic(*target));
+            if class.is_none() && function.is_none() {
+                continue;
+            }
+            let arguments = given(model, &mut self.mono.types, (file, *span), env);
+            if arguments.is_empty() {
+                continue;
+            }
+            if let Some(class) = class {
+                let made = self.new_class(class, &arguments, env);
+                self.edges[id].extend(made);
+            } else if let Some(target) = function {
+                let info = &model.functions[target];
+                let around = outer(model, info.parent, env);
+                let types = &mut self.mono.types;
+                let arguments = function_arguments(model, types, (target, &around), (&arguments, None));
+                let made = self.instance(target, extended(around, &info.type_params, &arguments));
+                self.edges[id].push(made);
             }
         }
     }

@@ -1,0 +1,7 @@
+[package]
+name = "faults"
+version = "0.1.0"
+
+[server]
+memory_per_core = "128MiB"
+stall_threshold = "50ms"

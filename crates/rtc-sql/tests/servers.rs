@@ -132,7 +132,8 @@ fn postgres_gives_what_its_database_has() {
 
 #[test]
 fn mysql_gives_the_statements_of_its_database() {
-    let made = "CREATE DEFINER=`root`@`%` FUNCTION `f`() RETURNS int RETURN 1";
+    // The server keeps the `;` that followed it.
+    let made = "CREATE DEFINER=`root`@`%` FUNCTION `f`() RETURNS int RETURN 1;";
     let script = Script {
         rows: vec![
             rows(&[&["8.4.3"]]),

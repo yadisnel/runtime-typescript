@@ -82,6 +82,10 @@ PINNED=(
   "axe-core|4.14.1|aarch64|e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745|https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
   "commonmark-spec|0.31.2|x86_64|d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20|https://spec.commonmark.org/0.31.2/spec.json"
   "commonmark-spec|0.31.2|aarch64|d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20|https://spec.commonmark.org/0.31.2/spec.json"
+  "oha|1.17.0|x86_64|85c6eb98066b8c8bd513b2dd96fafd8f9863249ea653606bae1ca2e3a75c43d2|https://github.com/hatoo/oha/releases/download/v1.17.0/oha-linux-amd64"
+  "oha|1.17.0|aarch64|0b360c858f6277a5fca691d38adbd2dbc8c344d049ddf1a12fee8a762351ea24|https://github.com/hatoo/oha/releases/download/v1.17.0/oha-linux-arm64"
+  "bun|1.5.0|x86_64|a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e|https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64.zip"
+  "bun|1.5.0|aarch64|24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159|https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-aarch64.zip"
   "tzdata|2026f|x86_64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
   "tzdata|2026f|aarch64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
   "tzcode|2026f|x86_64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"
@@ -90,6 +94,8 @@ PINNED=(
   "ajv-dist|8.21.0|aarch64|0c6688233c05095f7d8f05fe12f53e03ca96ecdd104c900f169b8b7282e8f1d5|https://registry.npmjs.org/ajv-dist/-/ajv-dist-8.21.0.tgz"
   "ajv-formats|3.0.1|x86_64|f4d6980fd367381fd29199066911e863db8d97496613b6c2c5b91563a150acc5|https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz"
   "ajv-formats|3.0.1|aarch64|f4d6980fd367381fd29199066911e863db8d97496613b6c2c5b91563a150acc5|https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz"
+  "observatory|1.7.2|x86_64|538d00277f2a6a807d7bf9b22424702b669ddbd47ce6adc92a9b6ea236c73867|https://registry.npmjs.org/@mdn/mdn-http-observatory/-/mdn-http-observatory-1.7.2.tgz"
+  "observatory|1.7.2|aarch64|538d00277f2a6a807d7bf9b22424702b669ddbd47ce6adc92a9b6ea236c73867|https://registry.npmjs.org/@mdn/mdn-http-observatory/-/mdn-http-observatory-1.7.2.tgz"
 )
 
 usage() {

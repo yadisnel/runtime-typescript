@@ -2,7 +2,8 @@
 //! `fuzz/corpus/<target>/` and minimized crashes kept in `fuzz/regressions/<target>/`.
 //!
 //! A target is a file with `pub fn fuzz(data: &[u8])` and a first line `//! crates: <crate>, …` naming the
-//! workspace crates it calls. `xtask` wraps it in a generated crate under `target/fuzz/` (outside the workspace, the
+//! workspace crates it calls. One that compiles a program first does it in `pub fn prepare()`, which runs before
+//! the time of the inputs counts. `xtask` wraps it in a generated crate under `target/fuzz/` (outside the workspace, the
 //! one place the `LLVMFuzzerTestOneInput` entry point and its pointer read live), built on the stable compiler with
 //! the `SanitizerCoverage` passes and linked with libFuzzer.
 
@@ -80,14 +81,17 @@ fn generate(root: &Path, name: &str, replay: bool) -> Result<PathBuf, String> {
     for krate in crates_of(&source) {
         let _ = writeln!(manifest, "{krate} = {{ path = \"{}\" }}", root.join("crates").join(&krate).display());
     }
+    let is_prepared = source.contains(PREPARE);
+    let prepare = if is_prepared { "    target::prepare();\n" } else { "" };
+    let initialize = if is_prepared { INITIALIZE } else { "" };
     let main = if replay {
         format!(
-            "#[path = \"{}\"]\nmod target;\n\nfn main() {{\n    let limit = std::env::var(\"{LIMIT_ENV}\").ok().and_then(|s| s.parse::<u64>().ok());\n    for path in std::env::args().skip(1) {{\n        let data = std::fs::read(&path).expect(\"input\");\n        eprintln!(\"replay {{path}}\");\n        let start = std::time::Instant::now();\n        target::fuzz(&data);\n        if let Some(limit) = limit {{\n            assert!(start.elapsed().as_secs() < limit, \"replay {{path}} took more than {{limit}} s\");\n        }}\n    }}\n}}\n",
+            "#[path = \"{}\"]\nmod target;\n\nfn main() {{\n    let limit = std::env::var(\"{LIMIT_ENV}\").ok().and_then(|s| s.parse::<u64>().ok());\n{prepare}    for path in std::env::args().skip(1) {{\n        let data = std::fs::read(&path).expect(\"input\");\n        eprintln!(\"replay {{path}}\");\n        let start = std::time::Instant::now();\n        target::fuzz(&data);\n        if let Some(limit) = limit {{\n            assert!(start.elapsed().as_secs() < limit, \"replay {{path}} took more than {{limit}} s\");\n        }}\n    }}\n}}\n",
             target.display()
         )
     } else {
         format!(
-            "#![no_main]\n\n#[path = \"{}\"]\nmod target;\n\n#[unsafe(no_mangle)]\npub extern \"C\" fn LLVMFuzzerTestOneInput(data: *const u8, size: usize) -> i32 {{\n    let input = if size == 0 {{ &[][..] }} else {{ unsafe {{ std::slice::from_raw_parts(data, size) }} }};\n    target::fuzz(input);\n    0\n}}\n",
+            "#![no_main]\n\n#[path = \"{}\"]\nmod target;\n\n#[unsafe(no_mangle)]\npub extern \"C\" fn LLVMFuzzerTestOneInput(data: *const u8, size: usize) -> i32 {{\n    let input = if size == 0 {{ &[][..] }} else {{ unsafe {{ std::slice::from_raw_parts(data, size) }} }};\n    target::fuzz(input);\n    0\n}}\n{initialize}",
             target.display()
         )
     };
@@ -140,6 +144,11 @@ fn inputs(root: &Path, name: &str) -> Result<Vec<PathBuf>, String> {
 pub const TIMEOUT_SECONDS: u32 = 10;
 /// The environment variable that gives the replay its time limit; Miri's replay runs without one.
 const LIMIT_ENV: &str = "RT_FUZZ_REPLAY_LIMIT";
+/// How a target declares what it does once before its first input.
+const PREPARE: &str = "\npub fn prepare() {";
+/// What libFuzzer calls before its clock starts. On macOS it looks the function up by its name, so nothing in the program
+/// refers to it and the linker would leave it out.
+const INITIALIZE: &str = "\n#[unsafe(no_mangle)]\npub extern \"C\" fn LLVMFuzzerInitialize(_: *mut i32, _: *mut *mut *mut u8) -> i32 {\n    target::prepare();\n    0\n}\n\n#[used]\nstatic KEPT: extern \"C\" fn(*mut i32, *mut *mut *mut u8) -> i32 = LLVMFuzzerInitialize;\n";
 
 /// Fuzzes `name` for `seconds` with the time limit [`TIMEOUT_SECONDS`]; see [`run_limited`].
 ///

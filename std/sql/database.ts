@@ -4,7 +4,7 @@ import { Connections, type PoolStats } from "./connections.ts";
 import { SqlError } from "./errors.ts";
 import { SqlFragment, type SqlValue } from "./fragment.ts";
 import { SqlQuery } from "./query.ts";
-import { setRunner } from "./runner.ts";
+import { runnerOf, setRunner } from "./runner.ts";
 import { transact, type Transaction, type TransactionOptions } from "./transaction.ts";
 
 /** The name of `[database]` of `rt.toml`. */
@@ -43,7 +43,13 @@ const databases = new Map<string, Database>();
 
 /** Makes `db` the database of `sql`, or the one that `database(name)` gives. */
 export function useDatabase(db: Database, name?: string): void {
+  runnerOf(db).database = name ?? DEFAULT;
   databases.set(name ?? DEFAULT, db);
+}
+
+/** Whether `sql` has a database. */
+export function hasDatabase(): boolean {
+  return databases.has(DEFAULT);
 }
 
 export function database(name?: string): Database {

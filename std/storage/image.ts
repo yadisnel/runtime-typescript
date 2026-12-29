@@ -2,16 +2,14 @@
 
 import { type Bytes, bytesOver, partOfAny } from "../bytes/bytes.ts";
 import { i32, i64 } from "../num/convert.ts";
-import { answered, PROBE, storageCall, TRANSFORM } from "./calls.ts";
+import { answered, NONE, PROBE, storageCall, TRANSFORM } from "./calls.ts";
 
-type Fit = "cover" | "contain" | "inside";
-type Format = "avif" | "webp" | "jpeg" | "png";
+export type Fit = "cover" | "contain" | "inside";
+export type Format = "avif" | "webp" | "jpeg" | "png";
 
 /** The number of each one is its place, as in `crates/rt-std-storage/src/image.rs`. */
 const FITS: readonly Fit[] = ["cover", "contain", "inside"];
 const FORMATS: readonly Format[] = ["avif", "webp", "jpeg", "png"];
-/** What the operation takes for an option that nobody gave. */
-const NONE: i64 = -1;
 
 export interface TransformOptions {
   width?: i32;

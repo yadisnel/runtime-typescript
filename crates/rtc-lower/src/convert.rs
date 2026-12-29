@@ -80,6 +80,14 @@ impl FunctionCx<'_, '_> {
             let whole = self.convert(whole, &unknown, span)?;
             return self.convert(whole, target, span);
         }
+        if self.cx.is_view(&source) && self.cx.members(target).contains(&Type::Str) {
+            // An `Iterable` that the program knows to be a text, when the type is one that a text can have.
+            let whole = self.seen_through(value);
+            if self.cx.members(&self.ty(whole)).contains(&Type::Str) {
+                let text = self.payload(whole, &Type::Str);
+                return self.convert(text, target, span);
+            }
+        }
         if self.cx.is_tuple(&source) && self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_))) {
             return self.fail(span, "a tuple as an array");
         }
@@ -123,7 +131,7 @@ impl FunctionCx<'_, '_> {
 
     /// The value of a literal `[…]` as an array type of `target`, where the literal had no type but its own. Nothing
     /// else has the literal yet, so a new array is the same one for the program.
-    fn fresh_as(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
+    pub fn fresh_as(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let Some(region) = self.fresh.get(&value).copied() else { return Ok(None) };
         // The frame takes tuples and no arrays.
         let region = if region == Region::Stack { Region::Arena } else { region };

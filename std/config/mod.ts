@@ -4,10 +4,11 @@ import type { Result } from "rt:result";
 import type { ValidationError } from "rt:validate";
 
 import { terminalWrite } from "../cli/native.ts";
-import { exit } from "../cli/process.ts";
+import { args, exit } from "../cli/process.ts";
+import { beforeListening } from "../http/lifecycle.ts";
 import { retyped } from "../lang/native.ts";
 import { type ConfigSources, load, type Loaded } from "./load.ts";
-import { reloadCount, reloadWait } from "./native.ts";
+import { reloadCount, reloadWait, settingsTell } from "./native.ts";
 import { masked, shown } from "./secrets.ts";
 import { type ConfigSpec, type Group, settingsOf } from "./spec.ts";
 
@@ -15,7 +16,10 @@ export * as env from "./env.ts";
 export type { ConfigSources } from "./load.ts";
 export type { ConfigField, ConfigSpec } from "./spec.ts";
 
+const STDOUT: i64 = 1;
 const STDERR: i64 = 2;
+/** The argument that asks for the settings to be read and for nothing else (054). */
+const CHECK = "--check-config";
 /** `EX_CONFIG` of `sysexits.h`. */
 const CONFIGURATION_EXIT_CODE = 78;
 
@@ -51,7 +55,10 @@ let current: Current | null = null;
 let following: Promise<void> | null = null;
 const listeners: Listener[] = [];
 
-/** Says what settings the application has. Those defined last are the ones that `config` gives. */
+/**
+ * Says what settings the application has. Those defined last are the ones that `config` gives. With `--check-config` the
+ * process says what is wrong with them and ends here, before the modules that use them.
+ */
 export function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T> {
   const settings = settingsOf<T>(spec);
   defined = {
@@ -61,6 +68,11 @@ export function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T> {
       }),
   };
   current = null;
+  if (args()[0] === CHECK) {
+    loadedOnce(definedOnce());
+    terminalWrite(STDOUT, "the configuration is right\n");
+    exit();
+  }
   return { load: (sources, reloads) => load<T>(settings, sources, reloads), settings };
 }
 
@@ -72,8 +84,15 @@ export function loadConfig<T>(def: ConfigDef<T>, sources: ConfigSources = {}): R
   return def.load(sources, reloadCount()).map((loaded) => loaded.value);
 }
 
-function write(lines: readonly string[]): void {
-  terminalWrite(STDERR, lines.map((line) => `${masked(line)}\n`).join(""));
+function shownLines(lines: readonly string[]): string {
+  return lines.map((line) => `${masked(line)}\n`).join("");
+}
+
+/** Says what a person has to know of the settings that every core reads. */
+function say(lines: readonly string[], reloads: i64, code: i32 = 0): void {
+  if (lines.length > 0) {
+    settingsTell(shownLines(lines), reloads, code);
+  }
 }
 
 /** Calls a function of `onConfigReload`. One that fails leaves the others and the next reloads as they are. */
@@ -82,7 +101,7 @@ function tell(listener: Listener, next: Settings, previous: Settings): void {
     listener(next, previous);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    write([`A function of onConfigReload has failed: ${message}`]);
+    terminalWrite(STDERR, shownLines([`A function of onConfigReload has failed: ${message}`]));
   }
 }
 
@@ -97,14 +116,14 @@ async function followReloads(): Promise<void> {
       continue;
     }
     if (loaded.isErr()) {
-      write([
-        "The settings stay as they were, because the new ones are wrong:",
-        loaded.error.message,
-      ]);
+      say(
+        ["The settings stay as they were, because the new ones are wrong:", loaded.error.message],
+        seen,
+      );
       continue;
     }
     const next = loaded.value;
-    write(next.warnings.map((warning) => `warning: ${warning}`));
+    say(next.warnings.map((warning) => `warning: ${warning}`), seen);
     current = next;
     for (const listener of listeners) {
       tell(listener, next.value, previous.value);
@@ -117,13 +136,14 @@ function loadedOnce(def: Defined): Current {
   if (current !== null) {
     return current;
   }
-  const loaded = def.load(reloadCount());
+  const reloads = reloadCount();
+  const loaded = def.load(reloads);
   if (loaded.isErr()) {
-    write([loaded.error.message]);
+    say([loaded.error.message], reloads, CONFIGURATION_EXIT_CODE);
     return exit(CONFIGURATION_EXIT_CODE);
   }
   const first = loaded.value;
-  write(first.warnings.map((warning) => `warning: ${warning}`));
+  say(first.warnings.map((warning) => `warning: ${warning}`), reloads);
   current = first;
   if (following === null) {
     following = followReloads();
@@ -154,3 +174,13 @@ export function configJson(): string {
   const def = definedOnce();
   return shown(def.settings, loadedOnce(def).json);
 }
+
+// A server does not listen with wrong settings.
+beforeListening(
+  () => {
+    if (defined !== null) {
+      loadedOnce(defined);
+    }
+  },
+  true,
+);

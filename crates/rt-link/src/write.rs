@@ -52,6 +52,7 @@ pub(crate) fn write(
     Ok(Output {
         executable: executable.finish()?,
         debug: debug_file,
+        sizes: layout.sizes(program),
     })
 }
 

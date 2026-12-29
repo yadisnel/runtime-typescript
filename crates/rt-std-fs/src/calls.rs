@@ -167,7 +167,8 @@ fn time(given: &mut Arguments) -> Nanoseconds {
 }
 
 /// The answer of a call that failed: the number of the error; its message, its code, the path and the system call.
-fn failed(error: &Error) -> Answer {
+#[must_use]
+pub fn failed(error: &Error) -> Answer {
     let (path, syscall, errno) = match error {
         Error::System(e) => (e.path.clone(), e.syscall, e.errno),
         Error::UnsafeRemove(path) => (path.clone(), "", 0),
@@ -178,7 +179,8 @@ fn failed(error: &Error) -> Answer {
 }
 
 /// A call that this crate does not know, or of something that is closed.
-pub(crate) fn closed() -> Error {
+#[must_use]
+pub fn closed() -> Error {
     const EBADF: i32 = 9;
     Error::system(EBADF, "fcntl", Path::new(""))
 }

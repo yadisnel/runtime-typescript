@@ -17,6 +17,7 @@ use crate::class_code::written_constructor;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::function_members::Method;
 use crate::functions::{Environment, emit};
+use crate::receivers::{has_receiver, received, receiver};
 use crate::types::is_unit;
 
 /// What the name of the function that answers for the overloads has after the one of their implementation.
@@ -68,9 +69,11 @@ impl ModuleCx<'_> {
     /// The signature that answers for all of `calls`: each parameter takes what any of them does, and `undefined` where
     /// one of them has none; from the first rest parameter on, all go in one. The result is one of any of them.
     pub fn joined(&self, calls: &[Signature]) -> Signature {
-        if let [only] = calls {
+        let calls = received(calls);
+        if let [only] = calls.as_slice() {
             return only.clone();
         }
+        let takes_this = calls.iter().any(has_receiver);
         let calls: Vec<Signature> = calls.iter().map(|call| self.with_arguments(call, &[])).collect();
         let result = self.union_of(&calls.iter().map(|call| call.ret).collect::<Vec<_>>());
         let calls: Vec<Vec<Parameter>> = calls.iter().map(|call| self.taken(&call.params)).collect();
@@ -91,7 +94,12 @@ impl ModuleCx<'_> {
             let list = self.shared.types.borrow_mut().intern(Checked::Array { element, readonly: false });
             params.push(parameter(rest, list, true));
         }
-        Signature::new(params, result)
+        let mut whole = Signature::new(params, result);
+        if let Some(this) = whole.params.first_mut().filter(|_| takes_this) {
+            whole.this = Some(this.ty);
+            *this = receiver(this.ty);
+        }
+        whole
     }
 
     /// `call` with the types `arguments` for its type parameters, when they are as many, or what stands for each one.

@@ -1,0 +1,11 @@
+# Over `compose.yaml`: no database and no provider takes a port of the machine, so several checkouts can run their tests
+# at once.
+services:
+  postgres:
+    ports: !reset []
+  mysql:
+    ports: !reset []
+  mariadb:
+    ports: !reset []
+  dex:
+    ports: !reset []

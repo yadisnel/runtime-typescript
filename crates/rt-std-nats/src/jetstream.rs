@@ -40,6 +40,12 @@ pub fn consumer(stream: &str, name: &str, config: Object) -> (String, String) {
     (subject, json(content))
 }
 
+/// Where a request for what a consumer is goes.
+#[must_use]
+pub fn consumer_info(stream: &str, name: &str) -> String {
+    format!("{API}.CONSUMER.INFO.{stream}.{name}")
+}
+
 /// Where a request for the next messages of a consumer goes.
 #[must_use]
 pub fn next(stream: &str, consumer: &str) -> String {

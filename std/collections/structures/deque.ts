@@ -54,6 +54,11 @@ export class Deque<T> {
     this.back = [];
   }
 
+  /** The elements, in the order of a walk, for `JSON.stringify` and `rt:json`. */
+  toJSON(): T[] {
+    return [...this];
+  }
+
   [Symbol.iterator](): Iterator<T> {
     return new Walk((at) => at < this.length, (at) => this.present(at));
   }

@@ -1,0 +1,27 @@
+b
+c
+a
+a,b,c
+fast
+slow
+fast
+bad
+good
+good
+y
+x
+all: x+y
+kept
+lost
+lost
+yes
+no
+yes,no
+step 0
+step 1
+step 2
+closed
+finally
+microtask
+resolved
+end

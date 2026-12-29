@@ -1,0 +1,108 @@
+SHA-1 a890a8036880f8a3d657ee497f08e660eb11d812
+sha-256 c9946a075fd077dde6476a4669e543ca6bcd59064ccc1173477f7b4c9d005825
+SHA-384 ac6f4058ba3f234a9bb1ca9028300c8813b699c94f7d21835b581f90c8fe6cefe589746d3ab56786f913ce21580b6d03
+SHA-512 aa5cb6172c278419de99f503a05145aa52e94ea978a370f129856726a63a7509c7efe50b0e79671a042ecef2988b61ce247e1c3e35733338d4562d1584ad2209
+f1308241eb02418033bca0183ceda2f65c40923e3b3210b87b057b492a3d1fbf
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+NotSupportedError
+secret true HMAC sign,verify
+a562bc61d1c9dd0f0751c9017482806dc6d50b033a1692c7507b10a0f1e4c4ef
+true
+false
+oct a2V5 HS256 sign,verify true
+secret false HMAC verify true
+InvalidAccessError
+true
+DataError
+SyntaxError
+SyntaxError
+128
+b046668f622ac59c76ba38b22df6fa0ce1f5d267bc223547d0602b the message
+OperationError
+b046668f622ac59c76ba380edd19d39c24d836cb34732a the message
+OperationError
+OperationError
+InvalidAccessError
+551f495eb7f5ba75bdb16a702ec044e7 746865206d657373616765
+OperationError
+3c441f32ce07822364d7a2990e50bb130eb80c5a254156bb0468c2775a00447c76414946ae401144
+3c441f32ce07822364d7a2990e50bb1325d4e948bd5e1296afc0bf87095a724826f577083a172c86
+3c441f32ce07822364d7a2990e50bb13c6a13b37878f5b826f4f8162a1c8d8797346139595c0b41e
+OperationError
+OperationError
+935a3eb101c34add025e170b46ff0db23e5c2fae8c8f8370
+secret true AES-CBC encrypt 000102030405060708090a0b0c0d0e0f
+secret true AES-CBC decrypt 000102030405060708090a0b0c0d0e0f
+DataError
+OperationError
+secret true AES-GCM encrypt,decrypt,wrapKey,unwrapKey 32
+d9cc898942c295a64e49d05669b409d3c0535b6d818503baa48241ae5b5a1e85
+OperationError
+OperationError
+57714def4eec7445abd6a61d63661864
+secret true AES-GCM encrypt 57714def4eec7445abd6a61d6366186453373470766889f6
+SyntaxError
+private true Ed25519 sign public true Ed25519 verify
+64 true
+false
+true
+OKP Ed25519 Ed25519 sign 7
+true
+InvalidAccessError
+true
+DataError
+private true ECDSA sign public true ECDSA verify
+64 true
+false
+true
+EC P-256  sign 7
+true
+InvalidAccessError
+true
+DataError
+private true ECDSA sign public true ECDSA verify
+96 true
+false
+true
+EC P-384  sign 7
+true
+InvalidAccessError
+true
+DataError
+private true RSASSA-PKCS1-v1_5 sign public true RSASSA-PKCS1-v1_5 verify
+256 true
+false
+true
+RSA  RS256 sign 12
+true
+InvalidAccessError
+true
+DataError
+private true RSA-PSS sign public true RSA-PSS verify
+256 true
+false
+true
+RSA  PS256 sign 12
+true
+InvalidAccessError
+true
+DataError
+public true ECDH  true 16
+65 public true ECDH 
+DataError
+public true ECDH  true 16
+97 public true ECDH 
+DataError
+4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
+4a50
+302e020100300506032b656e0422042077076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a
+302a300506032b656e032100de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f
+private true RSA-OAEP decrypt public true RSA-OAEP encrypt,wrapKey
+256 the message
+OperationError
+OperationError
+true true
+true
+false
+QuotaExceededError
+TypeMismatchError

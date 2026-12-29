@@ -1,0 +1,6 @@
+there is no database for [database]
+0001_users=false 0002_names=false
+0001_users=true 0002_names=true
+--- stderr
+migrated 0001_users
+migrated 0002_names

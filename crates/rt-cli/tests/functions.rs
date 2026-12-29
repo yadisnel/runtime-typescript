@@ -1,0 +1,99 @@
+//! A project with server functions, checked and lowered with `rt:http` as it is in `std/` (044 FR-001, FR-002).
+
+mod support;
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+
+use rt_project::analysis::{Analysis, analyse};
+use rt_project::pool::Threads;
+use rt_project::{manifest, project};
+use rtc_resolve::provider::MemoryProvider;
+use support::{Project, Ran};
+
+const SERVER: &str = "import { action, query, type Ctx } from \"rt:http\";
+interface Person { name: string; age: i32 }
+const people: Person[] = [];
+export const list = query((_: Ctx, from: i32): Person[] => people.slice(from));
+export const add = action((_, person: Person) => { people.push(person); return people.length; }, { invalidates: [list] });
+export const total = (): number => people.length;
+";
+const MAIN: &str = "import { total } from \"./people.server.ts\";
+export default { fetch: () => new Response(`${[total()].length}`) };
+";
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Adds the files of `folder` to `provider`, in the folder `at`.
+fn add_files(provider: &mut MemoryProvider, folder: &Path, at: &Path) {
+    for entry in fs::read_dir(folder).expect("a folder") {
+        let entry = entry.expect("an entry");
+        let (path, at) = (entry.path(), at.join(entry.file_name()));
+        if path.is_dir() {
+            add_files(provider, &path, &at);
+        } else {
+            provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file"));
+        }
+    }
+}
+
+/// Checks a project with the standard library of the repository.
+fn check(files: &[(&str, &str)]) -> Analysis {
+    let mut provider = MemoryProvider::default();
+    for (path, text) in files {
+        provider.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
+    }
+    add_files(&mut provider, &root().join("std"), &project::toolchain().join("std"));
+    let manifest = manifest::read("[package]\nname = \"p\"\nversion = \"0.1.0\"\n", 0).expect("a right manifest");
+    let project = project::Project { folder: "/p".into(), manifest };
+    analyse(&project, &[], Threads(1), &provider).expect("a project")
+}
+
+/// A project with a toolchain that has the standard library of the repository.
+fn on_disk(files: &[(&str, &str)]) -> Project {
+    let project = Project::app(files);
+    project.write("toolchain/bin/keep", b"");
+    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    symlink(root().join("std"), project.0.join("toolchain/std")).expect("the library");
+    project
+}
+
+#[test]
+fn the_executable_says_its_functions() {
+    let analysis = check(&[("src/main.ts", MAIN), ("src/people.server.ts", SERVER)]);
+    assert_eq!(analysis.checked.diagnostics, []);
+    let section = rtc_driver::functions(&analysis.checked.program);
+    let lines: Vec<Vec<&str>> = section.lines().map(|line| line.split('\t').collect()).collect();
+    let shown: Vec<&[&str]> = lines.iter().map(|line| &line[1..]).collect();
+    let file = "src/people.server.ts";
+    assert_eq!(shown, [["action", file, "add"], ["query", file, "list"]]);
+    assert!(lines.iter().all(|line| line[0].len() == 13), "{section}");
+}
+
+#[test]
+fn a_program_with_functions_is_lowered() {
+    let route = "import { total } from \"../people.server.ts\";\n\
+        export const GET = (): Response => new Response(`${total()}`);\n";
+    let served = [("src/main.ts", MAIN), ("src/people.server.ts", SERVER)];
+    let routed = [("src/routes/index.ts", route), ("src/people.server.ts", SERVER)];
+    for files in [&served[..], &routed[..]] {
+        let project = on_disk(files);
+        assert_eq!(project.rt("check --quiet"), Ran::new(0, "", ""));
+        let ran = project.rt("build --emit ir");
+        assert_eq!((ran.code, &*ran.err), (0, ""));
+        let written = ran.out.lines().find(|path| path.contains("functions")).expect("the module of the functions");
+        let text = fs::read_to_string(project.0.join(written)).expect("the module");
+        assert!(text.contains("withFunctions"), "{text}");
+    }
+}
+
+/// The functions are between the server and the application, whose `fetch` still has the arena of its request.
+#[test]
+fn what_a_request_of_the_application_makes_is_in_its_arena() {
+    let ran = on_disk(&[("src/main.ts", MAIN), ("src/people.server.ts", SERVER)]).rt("build --explain src/main.ts:2");
+    let array = ran.out.lines().find(|line| line.contains(": array ")).unwrap_or_default();
+    assert!(array.contains(" in the arena: "), "{}{}", ran.out, ran.err);
+}

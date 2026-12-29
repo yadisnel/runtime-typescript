@@ -107,8 +107,7 @@ fn from_texts(ty: &str) -> Vec<String> {
 /// has to finish: its validator finds every text wrong.
 #[test]
 fn a_type_that_no_text_gives_is_left_to_the_check_of_the_project() {
-    for ty in ["{ at: Point }", "{ rows: string[][] }"] {
+    for ty in ["{ at: Point }", "{ rows: string[][] }", "string", "Point | null", "object"] {
         assert_eq!(from_texts(ty), [""; 0], "{ty}");
     }
-    assert_eq!(from_texts("string"), ["a value of texts that is no object"]);
 }

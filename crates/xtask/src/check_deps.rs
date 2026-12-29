@@ -58,6 +58,9 @@ pub const NATIVE_ONLY: &[(&str, &[&str])] =
 /// The crate whose code runs in the Rust compiler and is linked into no program (D-083).
 const MACRO: &str = "rt-export";
 
+/// The package of the system tests (065).
+const SYSTEM_TESTS: &str = "e2e";
+
 /// Directories that hold the product, where npm must not appear.
 pub const PRODUCT_DIRS: &[&str] = &["crates", "std", "registry", "examples", "editors", "e2e"];
 
@@ -95,6 +98,8 @@ pub enum Finding {
     NativeOnlyDependency(String, String),
     /// `rt-export` is not a procedural macro, so programs would link it.
     MacroIsLinked,
+    /// A file of the system tests has tests that Cargo does not build, because its manifest does not declare it.
+    UndeclaredTest(String),
 }
 
 impl Finding {
@@ -114,6 +119,7 @@ impl Finding {
             Self::UnsafeNotForbidden(_) => "unsafe-not-forbidden",
             Self::NativeOnlyDependency(..) => "native-only-dependency",
             Self::MacroIsLinked => "macro-is-linked",
+            Self::UndeclaredTest(_) => "undeclared-test",
         }
     }
 }
@@ -139,6 +145,9 @@ impl fmt::Display for Finding {
                 write!(f, "Cargo.lock: `{name}` depends on `{needed}`, which is only for native crates (D-083)")
             }
             Self::MacroIsLinked => write!(f, "crates/{MACRO}/Cargo.toml: lacks `proc-macro = true` (D-083)"),
+            Self::UndeclaredTest(path) => {
+                write!(f, "{path}: its tests never run, because no `[[test]]` of its `Cargo.toml` has it")
+            }
         }
     }
 }
@@ -177,6 +186,7 @@ pub fn check(root: &Path) -> std::io::Result<Vec<Finding>> {
             findings.extend(pure_io(root, &dir)?);
         }
     }
+    findings.extend(undeclared_tests(root)?);
     findings.extend(npm(root)?);
     Ok(findings)
 }
@@ -324,6 +334,26 @@ fn pure_io(root: &Path, dir: &Path) -> std::io::Result<Vec<Finding>> {
             if let Some(module) = IO_PATHS.iter().find(|module| names_path(&text, module)) {
                 findings.push(Finding::IoInPureCrate(relative(root, &file), module));
             }
+        }
+    }
+    Ok(findings)
+}
+
+/// The files with tests of the package of the system tests that its manifest does not name. Cargo finds none by itself,
+/// for they are in several folders.
+fn undeclared_tests(root: &Path) -> std::io::Result<Vec<Finding>> {
+    let dir = root.join(SYSTEM_TESTS);
+    let toml = manifest::entries(&std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default());
+    let declared: Vec<PathBuf> =
+        toml.iter().filter(|entry| entry.key == "path").map(|entry| dir.join(&entry.value)).collect();
+    let mut findings = Vec::new();
+    for file in files(&dir)? {
+        let is_rust = file.extension().is_some_and(|ext| ext == "rs");
+        if !is_rust || file.starts_with(dir.join("src")) || declared.contains(&file) {
+            continue;
+        }
+        if std::fs::read_to_string(&file)?.contains("#[test]") {
+            findings.push(Finding::UndeclaredTest(relative(root, &file)));
         }
     }
     Ok(findings)

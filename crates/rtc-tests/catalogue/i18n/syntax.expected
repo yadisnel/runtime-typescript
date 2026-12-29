@@ -1,0 +1,9 @@
+error[i18n::syntax]: the placeholder at 0 has no case `other`
+ --> src/main.ts:3:46
+  |
+3 | export const texts = defineMessages({ items: "{count, plural, one {# item}}" }, {});
+  |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Close every brace, give an `other` case to each `plural` and `select`, and write a brace of the text between apostrophes, as in `'{'`.
+
+1 error

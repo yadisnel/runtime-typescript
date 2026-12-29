@@ -61,9 +61,10 @@ impl Checker {
                 let args: Vec<TypeId> = args.into_iter().map(|a| self.settle_at(a, next)).collect();
                 self.utility(&name, &args)
             }
-            Type::Union(members) => {
+            Type::Union(_) => {
+                let members = self.types.members_in_order(ty);
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
-                self.types.union(&members)
+                self.types.union_in_order(&members)
             }
             Type::Intersection(members) => {
                 let settled: Vec<TypeId> = members.iter().map(|m| self.settle_at(*m, next)).collect();
@@ -195,9 +196,9 @@ impl Checker {
         match (name, args.as_slice()) {
             ("Exclude" | "Extract", [ty, other]) => {
                 let keep = name == "Extract";
-                let kept: Vec<TypeId> =
-                    self.types.members(*ty).into_iter().filter(|m| self.assignable(*m, *other) == keep).collect();
-                self.types.union(&kept)
+                let members = self.types.members_in_order(*ty).into_iter();
+                let kept: Vec<TypeId> = members.filter(|m| self.assignable(*m, *other) == keep).collect();
+                self.types.union_in_order(&kept)
             }
             (_, [ty]) => self.distributed_utility(name, *ty),
             _ => well_known::ERROR,
@@ -308,7 +309,7 @@ impl Checker {
         }
         let names: Vec<TypeId> =
             properties.into_iter().filter(public).map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
-        self.types.union(&names)
+        self.types.union_in_order(&names)
     }
 
     /// `typeof name` in a type: the type of the value, or of its property for `typeof name.key`; the error type for

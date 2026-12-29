@@ -1,0 +1,10 @@
+{"id":1,"firstName":"Ana","homeUrlPath":"/a","_isActive":true,"secret":"x"} /a
+{"id":1,"first_name":"Ana","home_url_path":"/a","_is_active":true,"secret":"x"} /a
+{"id":1,"first-name":"Ana","home-url-path":"/a","_is-active":true,"secret":"x"} /a
+{"Id":1,"FirstName":"Ana","HomeUrlPath":"/a","_IsActive":true,"Secret":"x"} /a
+{"user/id":1,"first_name":"Ana","home_url_path":"/a","_is_active":true}
+7 nobody false undefined
+Eva
+/id unknownField, /home_url_path type, /other unknownField, /user~1id required
+JSON at line 2, column 7: unexpected character
+ERR_JSON_CODEC Two fields of the codec have the name "firstName"

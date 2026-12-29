@@ -3,16 +3,15 @@
 use rtc_analysis::called::{implementing, standing};
 use rtc_analysis::model::FunctionId;
 use rtc_analysis::subst::{Env, apply, open};
+use rtc_analysis::validated::DIGITS_KEY;
 use rtc_ir::Type;
 use rtc_swc::common::Span;
 use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as Checked, TypeId, well_known};
 
 use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
+use crate::receivers::has_receiver;
 use crate::ssa::index;
-
-/// The only property of the type that `std/num/native.ts` gives to the bits of a `decimal`.
-const DIGITS_KEY: &str = "digits$";
 
 /// The last `own` type arguments of `env`.
 fn own_arguments(env: &Env, own: usize) -> Vec<TypeId> {
@@ -186,8 +185,8 @@ impl ModuleCx<'_> {
             Checked::Array { element, .. } => {
                 self.naming_itself(id, span, |cx| Ok(Type::array(cx.value_type(element, span)?)))?
             }
-            Checked::Tuple { shape, .. } if !shape.is_fixed() => {
-                return self.fail(span, "a tuple with optional or rest elements");
+            Checked::Tuple { elements, shape, .. } if !shape.is_fixed() => {
+                self.naming_itself(id, span, |cx| cx.open_tuple(&elements, shape.optional > 0, span))?
             }
             Checked::Tuple { elements, .. } => self.naming_itself(id, span, |cx| cx.tuple(&elements, span))?,
             Checked::Utility { .. } if self.shared.types.borrow().is_of_no_property(id) => self.unknown(),
@@ -196,6 +195,14 @@ impl ModuleCx<'_> {
                 return self.fail(span, format!("a value of type `{shown}`"));
             }
         })
+    }
+
+    /// The type of the values of a tuple with any number of `elements`, which is that of an array: each one is of any of
+    /// their types, or `undefined` when one `is_optional`.
+    fn open_tuple(&mut self, elements: &[TypeId], is_optional: bool, span: Span) -> Lower<Type> {
+        let held: Lower<Vec<Type>> = elements.iter().map(|one| self.value_type(*one, span)).collect();
+        let held: Vec<Type> = held?.into_iter().chain(is_optional.then_some(Type::Undefined)).collect();
+        Ok(Type::array(self.union(&held)))
     }
 
     /// The type of the values of the object type `id`: an object, or one of the primitives that have its members.
@@ -218,6 +225,9 @@ impl ModuleCx<'_> {
         let Some(class) = class else { return self.fail(span, "a class of the library as a value") };
         let construct =
             if class.overloads.is_empty() { class.construct.clone() } else { self.joined(&class.overloads) };
+        if !construct.type_params.is_empty() {
+            return Ok(Type::Closure(Box::new(generic_class())));
+        }
         Ok(Type::Closure(Box::new(self.signature(&construct, span)?)))
     }
 
@@ -232,6 +242,13 @@ impl ModuleCx<'_> {
     /// The signature that answers for all of `signatures`: each parameter takes what any of them does, and may be absent
     /// where one of them has fewer; from the first rest parameter on, all go in one. The result is one of any of them.
     fn one_signature(&mut self, signatures: &[rtc_ir::Signature]) -> rtc_ir::Signature {
+        if signatures.iter().any(|s| s.receiver) {
+            let this: Vec<Type> = signatures.iter().map(|s| s.this().cloned().unwrap_or(Type::Undefined)).collect();
+            let plain: Vec<rtc_ir::Signature> = signatures.iter().map(rtc_ir::Signature::without_receiver).collect();
+            let mut whole = self.one_signature(&plain);
+            whole.params.insert(0, self.union(&this));
+            return whole.with_receiver(true);
+        }
         let rest = signatures.iter().filter(|s| s.rest).map(rtc_ir::Signature::plain).min();
         let plain = rest.unwrap_or_else(|| signatures.iter().map(|s| s.params.len()).max().unwrap_or_default());
         let mut params = Vec::new();
@@ -264,14 +281,19 @@ impl ModuleCx<'_> {
         let taken = self.taken(&signature.params);
         let mut params = Vec::new();
         for param in &taken {
-            let ty = self.value_type(param.ty, span)?;
-            if param.rest && !matches!(ty, Type::Array(_)) {
-                return self.fail(span, "this type of a rest parameter");
-            }
+            let ty = match self.value_type(param.ty, span)? {
+                // `...args: any` takes a list of anything.
+                ty if param.rest && self.is_unknown(&ty) => Type::array(ty),
+                ty if param.rest && !matches!(ty, Type::Array(_)) => {
+                    return self.fail(span, "this type of a rest parameter");
+                }
+                ty => ty,
+            };
             params.push(if param.optional { self.union(&[ty, Type::Undefined]) } else { ty });
         }
         let rest = taken.last().is_some_and(|param| param.rest);
-        Ok(rtc_ir::Signature::new(params, self.return_type(signature.ret, span)?).with_rest(rest))
+        let signature_of = rtc_ir::Signature::new(params, self.return_type(signature.ret, span)?).with_rest(rest);
+        Ok(signature_of.with_receiver(has_receiver(signature)))
     }
 
     /// The signature of a function whose checker's type is `id`, which has one.
@@ -335,7 +357,9 @@ impl ModuleCx<'_> {
         let members = types.iter().flat_map(|ty| self.type_members(*ty));
         let elements = members.filter_map(|member| match self.structure(member) {
             Checked::Array { element, .. } => Some(element),
-            Checked::Tuple { elements, .. } => elements.get(position).copied(),
+            Checked::Tuple { elements, shape, .. } => {
+                shape.position(elements.len(), position).map(|position| elements[position])
+            }
             _ => None,
         });
         elements.map(|ty| self.concrete(ty)).collect()
@@ -430,10 +454,15 @@ impl ModuleCx<'_> {
         let meets = |from: &Type, to: &Type| {
             (has_open(from) && has_open(to)) || self.members(from).iter().any(|m| !is_open(m) && self.fits(m, to))
         };
-        let is_given = |place: usize| match (own.argument(place), asked.argument(place)) {
+        let is_taken = |own: Option<&Type>, given: Option<&Type>| match (own, given) {
             (Some(own), Some(given)) => *given == Type::Undefined || meets(given, own),
             _ => true,
         };
+        if !is_taken(own.this(), asked.this()) {
+            return false;
+        }
+        let (own, asked) = (own.without_receiver(), asked.without_receiver());
+        let is_given = |place: usize| is_taken(own.argument(place), asked.argument(place));
         let places = own.params.len().max(asked.params.len());
         let is_read = own.ret != Type::Void && asked.ret != Type::Void;
         (0..places).all(is_given) && (!is_read || meets(&own.ret, &asked.ret))
@@ -536,4 +565,10 @@ fn promised_values(types: &[Type]) -> Vec<Type> {
 /// Whether the type has a single value.
 pub(crate) fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::Null | Type::Undefined)
+}
+
+/// The signature of a generic class held as a value without its type arguments. It makes no objects, since which ones they
+/// would be is not known: its result is that of no constructor, so nothing takes it for one.
+pub(crate) fn generic_class() -> rtc_ir::Signature {
+    rtc_ir::Signature::new(Vec::new(), Type::Null)
 }

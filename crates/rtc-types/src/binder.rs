@@ -956,7 +956,7 @@ impl Checker {
             TsType::TsParenthesizedType(inner) => self.resolve(&inner.type_ann),
             TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsUnionType(union)) => {
                 let members: Vec<TypeId> = union.types.iter().map(|t| self.resolve(t)).collect();
-                self.types.union(&members)
+                self.types.union_in_order(&members)
             }
             TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsIntersectionType(intersection)) => {
                 let members: Vec<TypeId> = intersection.types.iter().map(|t| self.resolve(t)).collect();
@@ -1130,7 +1130,7 @@ impl Checker {
         self.declared.type_literal_depth += 1;
         let ty = self.object_type(&literal.members, false);
         self.declared.type_literal_depth -= 1;
-        if !crate::library::is_library_file(self.file) {
+        if !self.is_own_declaration() {
             self.types.set_written(ty);
         }
         ty

@@ -1,0 +1,154 @@
+//! The messages of the channels, which the subscribers of a core share on one connection.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use rt_abi::calls::Table;
+use rt_std_net::wait::Waiters;
+
+use crate::connection::Pushes;
+use crate::error::Error;
+use crate::resp3::Value;
+
+/// The bytes of messages that a subscriber may leave without reading.
+const MOST_BYTES: usize = 64 * 1024 * 1024;
+
+/// A message of a channel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    /// The channel.
+    pub channel: String,
+    /// The pattern that the channel fits, for a subscription to patterns.
+    pub pattern: Option<String>,
+    /// The message.
+    pub data: Vec<u8>,
+}
+
+/// A channel, or a pattern with `true`.
+pub type Topic = (bool, String);
+
+#[derive(Debug, Default)]
+struct Subscriber {
+    topics: BTreeSet<Topic>,
+    messages: VecDeque<Message>,
+    bytes: usize,
+    ended: Option<Error>,
+}
+
+#[derive(Debug, Default)]
+struct State {
+    subscribers: Table<Subscriber>,
+    /// Who hears each topic.
+    listeners: BTreeMap<Topic, BTreeSet<i64>>,
+}
+
+/// The subscribers of a client.
+#[derive(Debug, Default)]
+pub struct Subscriptions {
+    state: RefCell<State>,
+    changes: Waiters,
+}
+
+/// The message in what the server pushed, and its topic.
+fn message(items: &[Value]) -> Option<(Topic, Message)> {
+    let text = |value: &Value| value.as_bytes().map(|bytes| String::from_utf8_lossy(bytes).into_owned());
+    let (pattern, channel, data) = match (items.first()?.as_bytes()?, &items[1..]) {
+        (b"message", [channel, data]) => (None, text(channel)?, data),
+        (b"pmessage", [pattern, channel, data]) => (Some(text(pattern)?), text(channel)?, data),
+        _ => return None,
+    };
+    let topic = pattern.clone().map_or_else(|| (false, channel.clone()), |pattern| (true, pattern));
+    Some((topic, Message { channel, pattern, data: data.as_bytes()?.to_vec() }))
+}
+
+impl Subscriptions {
+    /// Adds a subscriber, and gives its number and the topics that nobody heard before.
+    pub fn add(&self, topics: BTreeSet<Topic>) -> (i64, Vec<Topic>) {
+        let State { subscribers, listeners } = &mut *self.state.borrow_mut();
+        let id = subscribers.add(Subscriber { topics: topics.clone(), ..Subscriber::default() });
+        let mut new = Vec::new();
+        for topic in topics {
+            let ids = listeners.entry(topic.clone()).or_default();
+            if ids.is_empty() {
+                new.push(topic);
+            }
+            ids.insert(id);
+        }
+        (id, new)
+    }
+
+    /// Takes a subscriber away, and gives the topics that nobody hears now.
+    pub fn remove(&self, id: i64) -> Vec<Topic> {
+        let State { subscribers, listeners } = &mut *self.state.borrow_mut();
+        let Some(subscriber) = subscribers.take(id) else { return Vec::new() };
+        let mut left = Vec::new();
+        for topic in subscriber.topics {
+            let is_left = listeners.get_mut(&topic).is_some_and(|ids| ids.remove(&id) && ids.is_empty());
+            if is_left {
+                listeners.remove(&topic);
+                left.push(topic);
+            }
+        }
+        self.changes.wake();
+        left
+    }
+
+    /// The next message of a subscriber, or nothing after [`Subscriptions::remove`].
+    ///
+    /// # Errors
+    ///
+    /// The [`Error`] that ended the subscription, after the messages that came before.
+    pub async fn next(&self, id: i64) -> Result<Option<Message>, Error> {
+        self.changes.until(|| self.state.borrow_mut().take(id)).await
+    }
+}
+
+impl State {
+    /// What a subscriber gets now, if anything.
+    fn take(&mut self, id: i64) -> Option<Result<Option<Message>, Error>> {
+        let Some(mut subscriber) = self.subscribers.take(id) else { return Some(Ok(None)) };
+        let found = match subscriber.messages.pop_front() {
+            Some(message) => {
+                subscriber.bytes -= message.data.len();
+                Some(Ok(Some(message)))
+            }
+            None => subscriber.ended.clone().map(Err),
+        };
+        self.subscribers.put_back(id, subscriber);
+        found
+    }
+
+    fn give(&mut self, topic: &Topic, message: &Message) {
+        for id in self.listeners.get(topic).into_iter().flatten() {
+            let Some(mut subscriber) = self.subscribers.take(*id) else { continue };
+            if subscriber.ended.is_none() {
+                subscriber.bytes += message.data.len();
+                subscriber.messages.push_back(message.clone());
+                if subscriber.bytes > MOST_BYTES {
+                    subscriber.ended = Some(Error::Slow);
+                }
+            }
+            self.subscribers.put_back(*id, subscriber);
+        }
+    }
+}
+
+impl Pushes for Subscriptions {
+    fn push(&self, items: Vec<Value>) {
+        if let Some((topic, message)) = message(&items) {
+            self.state.borrow_mut().give(&topic, &message);
+            self.changes.wake();
+        }
+    }
+
+    fn end(&self, error: &Error) {
+        let State { subscribers, listeners } = &mut *self.state.borrow_mut();
+        for id in std::mem::take(listeners).into_values().flatten() {
+            if let Some(mut subscriber) = subscribers.take(id) {
+                subscriber.ended.get_or_insert_with(|| error.clone());
+                subscribers.put_back(id, subscriber);
+            }
+        }
+        self.changes.wake();
+    }
+}

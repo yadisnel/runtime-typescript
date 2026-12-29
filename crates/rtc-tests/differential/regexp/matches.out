@@ -1,0 +1,29 @@
+/(\d+)-(\d+)?/: 4 12-|12|- {}
+/(?<year>\d{4})-(?<month>\d\d)/: 3 2026-12|2026|12 {"year":"2026","month":"12"}
+/(a+)+b/: none
+/^\s*(.*?)\s*$/: 0   trim me  |trim me {}
+/(?<=\$)\d+(\.\d\d)?/: 6 12.50|.50 {}
+/(?<!\$)\b\d+/: 3 22 {}
+/\bfoo(?!bar)/i: 7 FOO {}
+/([ab])\1/: 1 bb|b {}
+/^.$/u: 0 😀 {}
+/^.$/: none
+/\p{Lu}\p{Ll}+/u: 3 Ñandú {}
+/a.c/s: 0 a
+c {}
+/^b$/m: 2 b {}
+/[^\W_]+/: 2 x9 {}
+/(?:a|ab)(?:c|bcd)(d*)/: 0 abcd| {}
+/(z)((a+)?(b+)?(c))*/: 0 zaacbbbcac|z|ac|a|-|c {}
+/[\p{L}--[a-z]]/v: 3 É {}
+2,4,7
+false,0,true,true,false
+01,222,5
+Smith, John [John Smith] [] [] $ $3
+12/2026-29
+A0BC2
+a|b|c|
+a|1|b|2
+a|b|c
+2 2 null
+/a\/b\n/gimsuy gimsuy a\/b\n -a-a-a- --

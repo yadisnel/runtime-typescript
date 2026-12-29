@@ -21,6 +21,7 @@
 pub use crate::api::*;
 pub use crate::redos::backtracks_exponentially;
 pub use crate::shape::{Assertion, Shape, shape};
+pub use crate::unicode::is_name_character;
 
 #[macro_use]
 mod util;

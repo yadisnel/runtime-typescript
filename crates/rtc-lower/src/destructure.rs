@@ -6,7 +6,7 @@ use rtc_analysis::model::peel;
 use rtc_ir::{Type, Value};
 use rtc_swc::ast::{ArrayPat, Expr, ObjectPat, ObjectPatProp, Pat};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{TypeId, well_known};
 
 use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
@@ -84,7 +84,12 @@ impl FunctionCx<'_, '_> {
         let named = peel(default);
         let is_read = matches!(named, Expr::Ident(_) | Expr::Member(_));
         if !is_read || self.cx.given(named.span()).is_empty() {
-            members.push(self.type_at(default)?);
+            let made = self.type_at(default)?;
+            // `[]` has no type but its own: it is an empty list of what the other member has.
+            let is_list = |member: &Type| matches!(member, Type::Array(_));
+            if made != Type::array(Type::Undefined) || !members.iter().any(is_list) {
+                members.push(made);
+            }
         }
         let ty = self.cx.union(&members);
         let (join, out) = self.join(ty.clone());
@@ -166,16 +171,8 @@ impl FunctionCx<'_, '_> {
             let Some(item) = item else { continue };
             match (&ty, size) {
                 (Type::Array(element), _) if matches!(item, Pat::Rest(_)) => {
-                    let none = self.int(Type::I64, 0);
-                    let region = self.cx.region_of(AllocationKind::Array, item.span())?;
-                    let rest = self.new_array(element, none, region);
-                    let (from, element) = (i64::from(index(position)), element.clone());
-                    self.each_index(value, from, |f, at, _, _| {
-                        let left = f.element(value, at, &element);
-                        f.push(rest, left);
-                        Ok(())
-                    })?;
-                    self.bind(item, rest, types, mode)?;
+                    let (rest, types) = self.list_rest(value, (element, types), position, item.span())?;
+                    self.bind(item, rest, &types, mode)?;
                 }
                 (Type::Array(element), _) => self.part(item, mode, |f| {
                     let at = f.number(f64::from(index(position)));
@@ -191,15 +188,40 @@ impl FunctionCx<'_, '_> {
                     let (rest, types) = self.tuple_rest(value, types, position, item.span())?;
                     self.bind(item, rest, &types, mode)?;
                 }
+                // A tuple has nothing after its last element.
+                (_, Some(_)) => self.part(item, mode, |f| Ok((f.undefined(), vec![well_known::UNDEFINED])))?,
                 _ => return self.fail(item.span(), "an array pattern on this value"),
             }
         }
         Ok(())
     }
 
+    /// The array of the elements of `list` from the position `from` on. Those of a tuple of any length may be of fewer
+    /// types than all its elements.
+    fn list_rest(&mut self, list: Value, (element, types): (&Type, &[TypeId]), from: usize, span: Span) -> Lower<Part> {
+        let members: Vec<TypeId> = types.iter().flat_map(|ty| self.cx.type_members(*ty)).collect();
+        let types: Vec<TypeId> = members.into_iter().map(|ty| self.cx.tuple_from(ty, from)).collect();
+        let held: Lower<Vec<Type>> = types.iter().map(|ty| self.cx.value_type(*ty, span)).collect();
+        let kept = match self.cx.union(&held?) {
+            Type::Array(kept) => *kept,
+            _ => element.clone(),
+        };
+        let none = self.int(Type::I64, 0);
+        let region = self.cx.region_of(AllocationKind::Array, span)?;
+        let rest = self.new_array(&kept, none, region);
+        self.each_index(list, i64::from(index(from)), |f, at, _, _| {
+            let left = f.element(list, at, element);
+            let left = f.convert(left, &kept, span)?;
+            f.push(rest, left);
+            Ok(())
+        })?;
+        Ok((rest, types))
+    }
+
     /// The tuple of the elements of `tuple` from the position `from` on.
     fn tuple_rest(&mut self, tuple: Value, types: &[TypeId], from: usize, span: Span) -> Lower<Part> {
-        let left = self.positions(tuple, span)?.split_off(from);
+        let mut left = self.positions(tuple, span)?;
+        let left = left.split_off(from.min(left.len()));
         let elements: Vec<Type> = left.iter().map(|value| self.ty(*value)).collect();
         let region = self.cx.region_of(AllocationKind::Array, span)?;
         let ty = self.cx.tuple_of(elements);

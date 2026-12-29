@@ -316,7 +316,7 @@ impl Checker {
         }
         if self.names_type(item, ty) {
             let shown = self.shown_name(name);
-            if crate::library::is_library_file(self.file) {
+            if self.is_own_declaration() {
                 self.types.set_library_name(ty, shown);
             } else {
                 self.types.set_name(ty, shown);
@@ -1105,6 +1105,8 @@ impl Checker {
             DefaultDecl::Fn(function) => {
                 let f = &function.function;
                 let ty = self.check_function_value(f, None, false);
+                let ids = self.type_param_list(f.type_params.as_deref());
+                let ty = self.generic_signature(ty, ids);
                 let named = function.ident.as_ref().and_then(|ident| self.lookup_local(&ident.sym));
                 let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
                 let unnamed = match default {
@@ -1114,8 +1116,6 @@ impl Checker {
                 let Some(symbol) = named.or(unnamed) else { return };
                 let is_overload = f.body.is_none();
                 if self.overloaded.contains(&symbol) && !is_overload {
-                    let ids = self.type_param_list(f.type_params.as_deref());
-                    let ty = self.generic_signature(ty, ids);
                     self.ir.implementation(self.file, f.span, ty);
                 } else if self.overloaded.contains(&symbol) {
                     self.add_overload(symbol, f);
@@ -1160,7 +1160,7 @@ impl Checker {
             let ty = c.check_function(&f.params, body, f.return_type.as_deref(), contextual);
             c.pop_this();
             c.record_generator(f, ty);
-            c.with_receiver(ty, this)
+            c.with_receiver(ty, given)
         })
     }
 

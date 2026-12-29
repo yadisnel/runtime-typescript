@@ -2038,3 +2038,5 @@ export function run(): string {
     single("~", inverted, (value) => ~value),
   ].join("\n");
 }
+
+console.log(run());

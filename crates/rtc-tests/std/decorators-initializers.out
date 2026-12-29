@@ -1,0 +1,3 @@
+changed changed text=first true|other=second true
+Cannot add initializers after decoration has completed
+inner1 inner2

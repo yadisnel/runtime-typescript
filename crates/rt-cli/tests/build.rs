@@ -288,3 +288,30 @@ fn what_is_not_compiled_yet_is_shown_at_its_place() {
         );
     }
 }
+
+#[test]
+fn the_report_of_the_sizes_compares_with_the_build_before() {
+    let project = app();
+    install(&project);
+    let read = || std::fs::read_to_string(project.0.join("dist/analyze.html")).expect("the report");
+    let ran = project.rt("build --target linux-arm64");
+    assert!(ran.code == 0 && !project.0.join("dist/analyze.html").exists(), "{}", ran.err);
+    let ran = project.rt("build --target linux-arm64 --analyze");
+    assert!(ran.code == 0 && ran.err.contains("its sizes are in `dist/analyze.html`"), "{}", ran.err);
+    let first = read();
+    for name in ["src/main.ts", "src/total.ts", ".text", "nothing is compared"] {
+        assert!(first.contains(name), "no {name} in {first}");
+    }
+
+    let longer = TOTAL.replace("return sum;", "console.log(\"a text that takes some room\", n);\n  return sum;");
+    project.write("src/total.ts", longer.as_bytes());
+    let ran = project.rt("build --target linux-arm64 --analyze --quiet");
+    assert!(ran.code == 0 && ran.err.is_empty(), "{}", ran.err);
+    let change = |name: &str| {
+        let page = read();
+        let row = page.lines().find(|line| line.starts_with(&format!("<tr><td>{name}<"))).expect("its row").to_owned();
+        row.rsplit("<td>").next().expect("a change").to_owned()
+    };
+    assert_eq!(change("src/main.ts"), "0");
+    assert!(change("src/total.ts").starts_with('+'), "{}", read());
+}

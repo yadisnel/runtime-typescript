@@ -33,6 +33,12 @@ pub struct Index {
 }
 
 impl Index {
+    /// Where each token starts.
+    #[must_use]
+    pub fn marks(&self) -> &[u32] {
+        &self.marks
+    }
+
     /// Indexes a string of the program.
     ///
     /// # Errors

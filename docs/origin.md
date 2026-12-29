@@ -101,10 +101,13 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 | test262 at `022c08cb` (the pinned commit of `contracts/pinned-tools.md` of 001): the 282 files that reach code of `rtc-swc` that SWC's fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/test262/` (fixtures of the reference test, with `tests/data/test262.LICENSE`) | BSD-3-Clause | 006 |
 | test262 at `022c08cb`: the functions of the files of its harness that a test kept by `cargo xtask test262 --select` uses, with types | `crates/rt-std-lang/test262/harness.ts` (with `test262.LICENSE`) | BSD-3-Clause | 019 |
 | test262 at `022c08cb`: the receivers and the arguments of the calls of `test/{built-ins,intl402,staging}/Temporal/` that `rt:time` also has, one time each | `crates/rtc-tests/std/time/temporal.ts` (with `temporal.LICENSE`) | BSD-3-Clause | 028 |
+| The Web Platform Tests at `cd9b3c15`: the functions of `resources/testharness.js` and of the helpers of its folders that a test kept by `cargo xtask wpt --select` uses, with types | `crates/rt-std-web/wpt/harness.ts` (with `wpt.LICENSE`) | BSD-3-Clause | 021 |
 | The test cases of TypeScript (`tests/cases` of `microsoft/TypeScript` at v7.0.2, `1e4744d6`, pinned as `fetch:typescript-tests`): the 176 files that reach code of `rtc-swc` that the other fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/typescript/` (fixtures of the reference test, with `tests/data/typescript.LICENSE`) | Apache-2.0 | 006 |
 | The JavaScript and TypeScript inputs of the other crates' tests of the pinned SWC (`da79677`): the 97 files that reach code of `rtc-swc` that the other fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/swc/` (fixtures of the reference test, under the crate's `LICENSE`) | Apache-2.0 | 006 |
 | The 500 most downloaded npm packages (`wooorm/npm-high-impact` commit `caacc114`, the first 500 names of `lib/top-download.js`) | `crates/rtc-resolve/data/npm-top.txt` (data, with `npm-top.LICENSE`) | MIT | 006 |
 | The test vectors of Web Authentication Level 3 (`https://www.w3.org/TR/2026/REC-webauthn-3-20260825/`, SHA-256 `157030c980d44a3ce4b1ec5bcfaa16790c7dfefac20709af6ed2b11c7120970b`): the registrations and sign-ins of its section of test vectors, with the bytes in base64url | `crates/rtc-tests/std/auth/webauthn.json` (with `webauthn.LICENSE`) | W3C Software and Document License (2023) | 047 |
+| The cases of `kawanet/msgpack-test-suite` (`e04f6ede`): each value with its forms in hexadecimal | `crates/rtc-tests/std/encoding/msgpack-suite.ts` (with `msgpack-suite.LICENSE`) | MIT | 027 |
+| The conformance suite of Protocol Buffers (`conformance/binary_json_conformance_suite.cc` of `protocolbuffers/protobuf` at `a79f2d2e`): the bytes and the names of its cases for proto3 about scalars and lists, about unknown fields and about bytes that are no message | `crates/rtc-tests/std/encoding/protobuf-conformance.ts` (with `protobuf-conformance.LICENSE`) | BSD-3-Clause | 027 |
 | The declarations of the standard library of TypeScript (`lib.*.d.ts` of `microsoft/TypeScript` at v7.0.2): the signatures of the names the checker reads | `crates/rtc-types/data/lib.d.ts`, `globals.d.ts` and `web.d.ts` (data, with `typescript-lib.LICENSE`) | Apache-2.0 | 007 |
 | The JSON schemas of CycloneDX 1.6 (`CycloneDX/specification` at 1.6.1, `8a27bfd1`): `bom-1.6`, `spdx` and `jsf-0.82` | `crates/rtc-link/tests/data/` (data of the test that validates the bill of materials) | Apache-2.0 | 013 |
 | The license of musl 1.2.5 (`COPYRIGHT` of the tag `v1.2.5` of `git.musl-libc.org`) | `crates/rtc-link/licenses/musl.txt` (text that `<app> --rt-licenses` prints) | MIT | 013 |
@@ -117,12 +120,14 @@ The tests of `rt-image` have the PNG files of PngSuite (Willem van Schaik, the v
 `crates/rt-image/tests/pngsuite/`, with its license beside them. `expected.txt` there and `crates/rt-image/tests/vectors/`
 were written for rt.
 
-The tests of `rt-std-web` have five files of `url/resources/` of the Web Platform Tests at the pinned commit `cd9b3c15`
-(BSD-3-Clause) in `crates/rt-std-web/tests/data/wpt/`, byte for byte and with their license: `urltestdata.json`,
-`setters_tests.json`, `percent-encoding.json`, `toascii.json` and `IdnaTestV2.json`.
+The tests of `rt-std-web` have five files of `url/resources/` and one of `urlpattern/resources/` of the Web Platform
+Tests at the pinned commit `cd9b3c15` (BSD-3-Clause) in `crates/rt-std-web/tests/data/wpt/`, byte for byte and with
+their license: `urltestdata.json`, `setters_tests.json`, `percent-encoding.json`, `toascii.json`, `IdnaTestV2.json` and
+`urlpatterntestdata.json`.
 
 The tests of `rtc-content` have the 652 examples of the CommonMark Spec 0.31.2 (`spec.json` of
-`spec.commonmark.org/0.31.2`, SHA-256 `d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20`) and 50 of the
+`spec.commonmark.org/0.31.2`, SHA-256 `d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20`, pinned as
+`fetch:commonmark-spec`), one in each line of `commonmark-0.31.2.jsonl`, and 50 of the
 extensions of GitHub (`test/spec.txt` and `test/extensions.txt` of `github/cmark-gfm` at `0.29.0.gfm.13`), all
 CC-BY-SA-4.0, in `crates/rtc-content/tests/data/`, with their license beside them. The seeds
 of `fuzz/corpus/markdown/` are the same texts, one file for each section.
@@ -510,6 +515,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/zstd/huffman.rs` | `crates/rt-compress/src/zstd/huffman.rs` | `a4ad3d1bc8da295769fb069b1f31cbde6c2afeaee49ec119ab535421b6dcaf2f` | kept | |
 | `src/zstd/mod.rs` | `crates/rt-compress/src/zstd/mod.rs` | `6fc2104c8ef8edeff486a3d854aca1addd02f3091e4c41eafa378154ba0b91ce` | adapted | without the raw content dictionaries and their training; XXH64 is private |
 | `src/zstd/sequences.rs` | `crates/rt-compress/src/zstd/sequences.rs` | `7c943a1fa1d2a3362a6994f5c3963b987c06bad8e0b81e33b50fd1d9b3ec56a8` | kept | |
+| — | `crates/rt-compress/src/zstd/stream.rs` | — | new | |
 | `src/zstd/xxhash.rs` | `crates/rt-compress/src/zstd/xxhash.rs` | `4801c97a8bdaa3227b57b4f07ce7d11e1caa886bb9a8b89076d7a2a3fdc46a33` | kept | |
 | `tests/data/empty.3.zst` | `crates/rt-compress/tests/data/empty.3.zst` | `f96deff1816083fdff8bc3e46c3fe6ca46a6bb49f4d5a00627616c13237a512c` | kept | |
 | `tests/data/hello.3.zst` | `crates/rt-compress/tests/data/hello.3.zst` | `2d23129a9f4a11490c477177ae476c7a194a2b30a247dc96165a1e0f74d888c5` | kept | |
@@ -527,6 +533,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `tests/data/text.nocheck.zst` | `crates/rt-compress/tests/data/text.nocheck.zst` | `16ef8308c945e3f1da8a83917fc1e212c5c8a88a63f03f0b79c5be5a0277376c` | kept | |
 | `tests/data/text.stream.zst` | `crates/rt-compress/tests/data/text.stream.zst` | `782cb62d9de599935ad6eb457d49457eec0cd073fc8839fb044b0889b97c039b` | kept | |
 | `tests/data/zeros.3.zst` | `crates/rt-compress/tests/data/zeros.3.zst` | `fa9a65baaeba20dbc2e58188f9e9ead85de9c81a3c8091ef7e057e6d13fb9821` | kept | |
+| — | `crates/rt-compress/tests/stream.rs` | — | new | |
 | — | `crates/rt-compress/tests/window.rs` | — | new | |
 | `tests/zstd.rs` | `crates/rt-compress/tests/zstd.rs` | `2a0e138f573ec5dcbb1688ca15624fa0fe820f8291f7ef8832b0e14fa76cb3aa` | adapted | the crate paths `upstream_compress` and `upstream_types` renamed `rt_compress` and `rt_types`; without the tests of the dictionaries |
 
@@ -569,6 +576,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/rand.rs` | `crates/rt-crypto/src/rand.rs` | `9c93e1007e1837dab70e2134c98db6b410b62f08422f83d7b5ec6dd949e7d52c` | adapted | the crate path `upstream_hash` renamed `rt_hash` |
 | `src/rsa.rs` | `crates/rt-crypto/src/rsa.rs` | `37d146ea04bd7b7df35166c4f7d1bec41bab72dc18121977ba1574894d2b4744` | adapted | the exponent of a long modulus has at most 64 bits (fix log); the module of new keys |
 | — | `crates/rt-crypto/src/rsa/generate.rs` | — | new | |
+| — | `crates/rt-crypto/src/rsa/oaep.rs` | — | new | |
 | `src/sha224.rs` | `crates/rt-crypto/src/sha224.rs` | `a06d0dc7fbc69c55bac4da999e0d9f343e72fbf7d6ff9224899a449330bbc56e` | adapted | the crate path `upstream_hash` renamed `rt_hash` |
 | `src/sha512.rs` | `crates/rt-crypto/src/sha512.rs` | `27b0eda3b6ea8ae45e457dad5f4ee9bfedc6f97608b1af14cc1c31fd35f5b34e` | kept | |
 | `tests/accel.rs` | `crates/rt-crypto/tests/accel.rs` | `47ca4b2ad7460976dae8e8bdecfcae901d29994d4b386c676f83e9ad4c884063` | adapted | the crate path `upstream_crypto` renamed `rt_crypto` |
@@ -611,6 +619,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `tests/data/wycheproof/LICENSE` | `crates/rt-crypto/tests/data/wycheproof/LICENSE` | `58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd` | kept | |
 | `tests/data/wycheproof/aes_cbc_pkcs5_test.json` | `crates/rt-crypto/tests/data/wycheproof/aes_cbc_pkcs5_test.json` | `e45234427e10cf91f27324e52afe8c00906f294dbae061535e2ae13dd300a46a` | kept | |
 | `tests/data/wycheproof/aes_gcm_test.json` | `crates/rt-crypto/tests/data/wycheproof/aes_gcm_test.json` | `985e5ecc172e181eaf49e89508b9470dcf478002eb7e8559c707eb42dc97dfe7` | kept | |
+| — | `crates/rt-crypto/tests/data/wycheproof/aes_wrap_test.json` | — | new | |
 | `tests/data/wycheproof/chacha20_poly1305_test.json` | `crates/rt-crypto/tests/data/wycheproof/chacha20_poly1305_test.json` | `fe61d25f90e1bde4461d00eafe61049e5f29bd999f36b766df9cda90906ad53d` | kept | |
 | `tests/data/wycheproof/ecdh_secp256r1_ecpoint_test.json` | `crates/rt-crypto/tests/data/wycheproof/ecdh_secp256r1_ecpoint_test.json` | `648f16d077caf2400d02331ca51f44744c72c799830c8d0595d0b18b6dd9f886` | kept | |
 | `tests/data/wycheproof/ecdh_secp384r1_ecpoint_test.json` | `crates/rt-crypto/tests/data/wycheproof/ecdh_secp384r1_ecpoint_test.json` | `ffa7835fe1de359dff762c8f1272b98acebd5578e2f855d969051ff956c6dca3` | kept | |
@@ -630,6 +639,8 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `tests/data/wycheproof/pbkdf2_hmacsha256_test.json` | `crates/rt-crypto/tests/data/wycheproof/pbkdf2_hmacsha256_test.json` | `1bf37af2cefe40c829ee9ecebb3505bb6424be8824bc97aa3e1c2076e860d192` | kept | |
 | `tests/data/wycheproof/pbkdf2_hmacsha512_test.json` | `crates/rt-crypto/tests/data/wycheproof/pbkdf2_hmacsha512_test.json` | `6a764a448b7a283478340d58f5dc20455524e8589a935fb0d66fb851e997b1c8` | kept | |
 | — | `crates/rt-crypto/tests/data/wycheproof/primality_test.json` | — | new | |
+| — | `crates/rt-crypto/tests/data/wycheproof/rsa_oaep_2048_sha256_mgf1sha256_test.json` | — | new | |
+| — | `crates/rt-crypto/tests/data/wycheproof/rsa_oaep_misc_test.json` | — | new | |
 | `tests/data/wycheproof/rsa_pkcs1_2048_sig_gen_test.json` | `crates/rt-crypto/tests/data/wycheproof/rsa_pkcs1_2048_sig_gen_test.json` | `587b3d27d3429f2118cb02818da4d08eb3f36f50c747939eb550fae4337ccbf0` | kept | |
 | `tests/data/wycheproof/rsa_pss_2048_sha256_mgf1_32_test.json` | `crates/rt-crypto/tests/data/wycheproof/rsa_pss_2048_sha256_mgf1_32_test.json` | `7f6efafc160f4816b96cbf1c12188a31051d7e3f001e27505d9edb5f2a0e325c` | kept | |
 | `tests/data/wycheproof/rsa_signature_2048_sha256_test.json` | `crates/rt-crypto/tests/data/wycheproof/rsa_signature_2048_sha256_test.json` | `94a917b01ff50fb874cfc05bf29b4af44868d944a6558201cf18380da93fb393` | kept | |
@@ -658,7 +669,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `Cargo.toml` | `crates/rt-deflate/Cargo.toml` | `032ee00fe7d6a8c802dfaaba0ddd31024042b9ffed8d6e56e56f135f6e379e2e` | adapted | the package fields of the workspace, `io = false` and the renamed path dependencies |
 | — | `crates/rt-deflate/clippy.toml` | — | new | |
 | — | `crates/rt-deflate/rustfmt.toml` | — | new | |
-| `src/deflate.rs` | `crates/rt-deflate/src/deflate.rs` | `56722369f09519117ea2db9df715978d0c7962f140eaadfb2858c0bcf0906e01` | kept | |
+| `src/deflate.rs` | `crates/rt-deflate/src/deflate.rs` | `56722369f09519117ea2db9df715978d0c7962f140eaadfb2858c0bcf0906e01` | adapted | `flush` added for the answers in streams |
 | `src/gzip.rs` | `crates/rt-deflate/src/gzip.rs` | `c1cc538b29c31ed1bba48cce4304bfdb1ac8463fc624149a11a2776ffd676636` | adapted | the crate path `upstream_hash` renamed `rt_hash`; the header is read by `src/gzip_header.rs` |
 | — | `crates/rt-deflate/src/gzip_header.rs` | — | new | |
 | `src/huffman.rs` | `crates/rt-deflate/src/huffman.rs` | `8fa311581d3a57473bfc38bbffa950672b26249830a850f64583fc1c1d500192` | kept | |
@@ -785,6 +796,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/engine/core/circular_buffer_fixed_capacity.rs` | `crates/rt-engine/src/engine/core/circular_buffer_fixed_capacity.rs` | `6774e7d3784146f9628bd9fba765458087f43fdc8fffb93ef2a365b1536c437d` | kept | |
 | `src/engine/core/condition_variable.rs` | `crates/rt-engine/src/engine/core/condition_variable.rs` | `97dbdb877b2e9823cfab18144b5c09bb0d1a9dd7592e675124a821122505a0ed` | kept | |
 | `src/engine/core/coroutine.rs` | `crates/rt-engine/src/engine/core/coroutine.rs` | `a74fac1c556e7989337a5b57caed1ae505ad5bad9b3cbb86d6824908e5285c88` | kept | |
+| — | `crates/rt-engine/src/engine/core/cpu_samples.rs` | — | new | |
 | `src/engine/core/deleter.rs` | `crates/rt-engine/src/engine/core/deleter.rs` | `e3b7bede7858a5219feadb51968b0398a943ddff51210c52d26c0367257eabd3` | adapted | `Drop` of `Deleter` walks the chain in a loop instead of recursing (fix log) |
 | `src/engine/core/distributed.rs` | `crates/rt-engine/src/engine/core/distributed.rs` | `247c34076dfd3776e5d3dfccca4c3a67d4a180cd9d28a8bcd8e2a0742c8e2520` | kept | |
 | `src/engine/core/do_with.rs` | `crates/rt-engine/src/engine/core/do_with.rs` | `e087df37f4eb791ce090a9021c59c324cec574f9f1b3bf7f70ad9c35a843d8b8` | kept | |
@@ -843,7 +855,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/engine/core/parser_support.rs` | `crates/rt-engine/src/engine/core/parser_support.rs` | `fa84686dfe7c0dc85202d08e7192e7ae4dc77855e9a7240cc2bfe3f52d331fbb` | kept | |
 | `src/engine/core/pipe.rs` | `crates/rt-engine/src/engine/core/pipe.rs` | `966cad968c6976863819399e7fc65f09f8383032f341251bf1f39913ea5def7d` | kept | |
 | `src/engine/core/polymorphic_temporary_buffer.rs` | `crates/rt-engine/src/engine/core/polymorphic_temporary_buffer.rs` | `d6400791243cec06da4dfe0f813bb8acdfb3772b3077941f3fb2d1c06e51a192` | kept | |
-| `src/engine/core/posix.rs` | `crates/rt-engine/src/engine/core/posix.rs` | `ff60d9fff526d55ba596615f52edf0ed001704cadcab4d195be464c7b95ea1fa` | adapted | uses no function that only glibc has, so it links into a static musl executable (002 FR-004); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); `FileDesc::bind_address`, which binds to an address of the engine without `unsafe` in the caller (002 T038) |
+| `src/engine/core/posix.rs` | `crates/rt-engine/src/engine/core/posix.rs` | `ff60d9fff526d55ba596615f52edf0ed001704cadcab4d195be464c7b95ea1fa` | adapted | uses no function that only glibc has, so it links into a static musl executable (002 FR-004); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); `FileDesc::bind_address`, which binds to an address of the engine without `unsafe` in the caller (002 T038); `FileDesc::inotify_add_watch`, for a program without cores (041 FR-002) |
 | `src/engine/core/preempt.rs` | `crates/rt-engine/src/engine/core/preempt.rs` | `54bbc679a6b943615a6033807afad82e2ce962ebb3455c62413136deda74be18` | adapted | the C symbol `rt_need_preempt` for compiled code (002 FR-019, D-057) |
 | `src/engine/core/prefault.rs` | `crates/rt-engine/src/engine/core/prefault.rs` | `b03e10a011b89799177f9a823616ac2881487ca87754a4a455c8fcc9c29f1245` | kept | |
 | `src/engine/core/prefetch.rs` | `crates/rt-engine/src/engine/core/prefetch.rs` | `956e57694be90aebc41efc2d7203b71da4d550de8743302bcdbc62c4fc309ed7` | kept | |
@@ -877,7 +889,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/engine/core/simple_stream.rs` | `crates/rt-engine/src/engine/core/simple_stream.rs` | `b2b77958b72be392ead1a850eec153eb8ede87ca48414c08783e9d6eb391600a` | kept | |
 | `src/engine/core/slab.rs` | `crates/rt-engine/src/engine/core/slab.rs` | `123de581dbd02428b8150970d12b84c2180596c84f755e216e00845e453062c9` | kept | |
 | `src/engine/core/sleep.rs` | `crates/rt-engine/src/engine/core/sleep.rs` | `e5fe942e0aa9cc8a7f55798393b1501398701bfdbe7054c805e65bc6f1b9c340` | kept | |
-| `src/engine/core/smp.rs` | `crates/rt-engine/src/engine/core/smp.rs` | `92f2e9c9f532837aac7bf7e74ea37425debb98771e4f050f292088da09b4d77d` | kept | |
+| `src/engine/core/smp.rs` | `crates/rt-engine/src/engine/core/smp.rs` | `92f2e9c9f532837aac7bf7e74ea37425debb98771e4f050f292088da09b4d77d` | adapted | the stack of every thread has its guard page (fix log) |
 | `src/engine/core/smp_options.rs` | `crates/rt-engine/src/engine/core/smp_options.rs` | `5eeab13770108829ebc9ed716119170aeadf48bc1d7b495e642d1e7c58feaa89` | adapted | code of the features tls, dns, dpdk, hwloc, tcp_debug and gnutls_legacy removed (002 FR-003); native stack, DPDK, virtio, RPC, LZ4 and scollectd removed; the POSIX stack is the only network stack (002 FR-003) |
 | `src/engine/core/sstring.rs` | `crates/rt-engine/src/engine/core/sstring.rs` | `3c3c3f8a25960bd06950020ed78bd18dfbb5bb64ebed202a3d0600ca7aa5e290` | kept | |
 | `src/engine/core/stall_sampler.rs` | `crates/rt-engine/src/engine/core/stall_sampler.rs` | `61747a492009f698ac21fd0b3d79194b61172133acef7aec4ba76358a0a2ce4d` | kept | |
@@ -1270,6 +1282,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `tests/defect_tcp_half_open_reset.rs` | `crates/rt-engine/tests/defect_tcp_half_open_reset.rs` | `942477015fca308e6a1caf32e5c20b366d8a33d47ff6e5e451e5219c136de979` | removed | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); crate documentation moved above `#![cfg(target_os = "linux")]` so the empty crate on other hosts keeps its documentation (D-056) |
 | `tests/defect_tcp_mss_and_simultaneous_open.rs` | `crates/rt-engine/tests/defect_tcp_mss_and_simultaneous_open.rs` | `488f6f72e34557f54d47f9296b999334a428ab5607049d73863446d474677de4` | removed | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); crate documentation moved above `#![cfg(target_os = "linux")]` so the empty crate on other hosts keeps its documentation (D-056) |
 | `tests/defect_thread_panic.rs` | `crates/rt-engine/tests/defect_thread_panic.rs` | `55f1bf26c0604a4da89db869ad043a09924d67c5fac8e1c7e824021a92039d22` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); crate documentation moved above `#![cfg(target_os = "linux")]` so the empty crate on other hosts keeps its documentation (D-056); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
+| — | `crates/rt-engine/tests/defect_thread_stack_guard.rs` | — | new | |
 | `tests/defect_timer_set_adjacent_deadline.rs` | `crates/rt-engine/tests/defect_timer_set_adjacent_deadline.rs` | `7787cbab13fab98524dc6b4c0629c92afb4abdad84b8793586bb8b84ad20920f` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); crate documentation moved above `#![cfg(target_os = "linux")]` so the empty crate on other hosts keeps its documentation (D-056); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
 | `tests/defect_tls_handshake_output_pending.rs` | `crates/rt-engine/tests/defect_tls_handshake_output_pending.rs` | `5ed096b0568dc78cfdfc723d5b71860465fa191526045187e4b85ddcc2c16f32` | removed | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); crate documentation moved above its `#![cfg(...)]` so the empty crate on other hosts keeps its documentation (D-056) |
 | `tests/defect_url_decode_hex.rs` | `crates/rt-engine/tests/defect_url_decode_hex.rs` | `cda7c9f268b1205f055cc40a963bc3c2677d709203ac847e443b97ef7491479a` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); crate documentation moved above `#![cfg(target_os = "linux")]` so the empty crate on other hosts keeps its documentation (D-056); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
@@ -1550,6 +1563,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | — | `crates/rt-http-proto/src/http2_client_tests.rs` | — | new | |
 | — | `crates/rt-http-proto/src/http2_control.rs` | — | new | |
 | `src/http2_frames.rs` | `crates/rt-http-proto/src/http2_frames.rs` | `d1f8e0b1ebef4fbbad2215ea83624dfba7af589073ff4a5ee24f23c5f324d496` | adapted | the fix of the fix log; what the server and the client of 034 share, from `src/http2.rs`; the answers with their body apart |
+| — | `crates/rt-http-proto/src/http2_large.rs` | — | new | |
 | — | `crates/rt-http-proto/src/http2_priority.rs` | — | new | |
 | — | `crates/rt-http-proto/src/http2_send.rs` | — | new | the answers, taken out of `src/http2.rs` with the fix of the fix log |
 | `src/http2_tests.rs` | `crates/rt-http-proto/src/http2_tests.rs` | `1cae62f5aebe55873347e39097bcea41fa169ec8fcb4ed584199e3444f754159` | adapted | the answers RFC 9113 gives |
@@ -1561,6 +1575,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/server1.rs` | `crates/rt-http-proto/src/server1.rs` | `0e4b147d90f92447c9f15fa0e7b2279674b6d63e31d0f33c934ea64f483ef1ae` | adapted | the limits of D-035 and the reasons of the registry of IANA; the fix of the fix log |
 | — | `crates/rt-http-proto/src/server_apart.rs` | — | new | the answers whose body the server has in a file |
 | — | `crates/rt-http-proto/src/server_apart_tests.rs` | — | new | the tests of `src/server_apart.rs` |
+| — | `crates/rt-http-proto/src/server_large_tests.rs` | — | new | |
 | `src/server_tests.rs` | `crates/rt-http-proto/src/server_tests.rs` | `42b70df89f61d1203c5146b8b960a92277fe766dc36a5825ebbabff5afd624c4` | adapted | the answers are lent |
 | `src/sse.rs` | `crates/rt-http-proto/src/sse.rs` | `9765e05349f5ec0f377b6746d9ccc4c51a71ca1f098f7e33b20eca0c4b5a19fb` | adapted | the fix of the fix log |
 | `tests/alpn.rs` | `crates/rt-http-proto/tests/alpn.rs` | `740f337ee27a87f373ce1d054a9775ced5d1c35ed4fc396a83d9cd9015257a3b` | adapted | the crate paths renamed |
@@ -8960,3 +8975,4 @@ made to a copied file.
 | `crates/rt-http-proto/src/chunked.rs` | `dd02ef2c` | A chunk line over the limit was refused with 431 when it came in pieces and with 400 when it came whole. The limit goes first; test `a_chunk_line_over_the_limit_gives_the_same_status_whole_or_in_pieces`. | yes |
 | `crates/rt-http-proto/src/http2.rs`, `src/http2_send.rs` | `dd02ef2c` | A client could make the server work with frames that cost it nothing: resets (CVE-2023-44487), PING, SETTINGS, `WINDOW_UPDATE`, PRIORITY and empty DATA had no limit for each second. An answer that its client did not read waited for ever. The answers went by the number of their stream, so a large one held the ones after it. | yes |
 | `crates/rtc-swc/src/parser/grammar/typescript.rs` | `9fd05a58` | A comma after the last type argument, `A<string,>`, was taken without an error. It is TS1009, as in TypeScript; `tests/defect_type_argument_comma.rs`. | not checked |
+| `crates/rt-engine/build.rs`, `src/engine/core/thread.rs`, `src/engine/core/smp.rs` | `672d5131` | The guard page of the stack of a thread depended on `DEBUG`, the debugging information of the build, so a release build without it wrote an overflow in the heap of the core. Every stack has its guard. The thread that brings the memory in at the start (`--lock-memory`) wrote a byte in each page, which a guard refuses: it asks the kernel for them with `madvise`; `tests/defect_thread_stack_guard.rs`. | not checked |

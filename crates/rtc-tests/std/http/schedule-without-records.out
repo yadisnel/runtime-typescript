@@ -1,0 +1,2 @@
+one 2026-12-22T17:46:00Z{"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"The records of the job cannot be read","module":"jobs","core":0,"job":"one","error":"FsError: ENOTDIR: mkdir /dev/null/jobs"}
+{"time":"2026-12-22T17:46:00.000456Z","level":"error","msg":"A run of the job cannot be recorded","module":"jobs","core":0,"job":"one","error":"FsError: ENOTDIR: openat /dev/null/jobs/one.jsonl"}

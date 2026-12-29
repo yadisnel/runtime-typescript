@@ -2,9 +2,11 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use rtc_analysis::Analysis;
 use rtc_analysis::model::{ClassId, FunctionId, Model};
+use rtc_analysis::shapes::ShapeId;
 use rtc_analysis::subst::Env;
 use rtc_ir::{Function, Module, Op, Type, Value};
 use rtc_swc::ast::{Expr, Ident};
@@ -63,7 +65,7 @@ pub(crate) struct Shared<'a> {
     pub unset: Unset,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
-    /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
+    /// Whether the program has a module that makes objects of any keys, as `JSON.parse` does.
     pub parses: bool,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,
@@ -75,6 +77,8 @@ pub(crate) struct Shared<'a> {
     pub lists: RefCell<Lists>,
     /// The calls that are inlined.
     pub marks: RefCell<Marks>,
+    /// The shapes that the values of each type asked about may have.
+    pub admitted: RefCell<HashMap<TypeId, Rc<[ShapeId]>>>,
 }
 
 /// The state of a module.
@@ -218,9 +222,14 @@ impl<'a> ModuleCx<'a> {
         self.shared.program
     }
 
+    /// The offset in the text that was written of the byte at `offset` of the one that is compiled.
+    fn written_at(&self, offset: u32) -> u32 {
+        self.program().rewritten.get(&self.file).map_or(offset, |text| text.before(offset))
+    }
+
     /// The place of `span` in the source; the positions of the parser start at 1.
     pub fn span(&self, span: Span) -> rtc_ir::Span {
-        let position = self.index.position(span.lo.0.saturating_sub(1));
+        let position = self.index.position(self.written_at(span.lo.0.saturating_sub(1)));
         rtc_ir::Span { file: 0, line: position.line, column: position.column, call: 0 }
     }
 

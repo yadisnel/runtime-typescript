@@ -24,6 +24,7 @@ use crate::cmd::clean::user_cache;
 use crate::cmd::session::ready;
 use crate::commands::{Output, exit};
 use crate::comptime;
+use crate::config_file;
 use crate::record::Records;
 
 /// The folder of the executables of scripts, in the cache that their modules use.
@@ -38,13 +39,16 @@ const EXTENSIONS: [&str; 3] = ["ts", "tsx", "mts"];
 /// Compiles the script when it has changed, and leaves the process to it.
 pub fn run(invocation: &Invocation) -> Output {
     let made = script(invocation).and_then(|script| made(invocation, &script));
-    let (executable, warnings) = match made {
+    let (executable, warnings, project) = match made {
         Ok(made) => made,
         Err(output) => return output,
     };
     // What follows is of the program, so what rt has to say goes first. A reader that is gone reads neither.
     let _ = warnings.print();
-    let error = Command::new(&executable).args(&invocation.rest).current_dir(invocation.folder()).exec();
+    let mut command = Command::new(&executable);
+    command.args(&invocation.rest).current_dir(invocation.folder());
+    config_file::tell(&mut command, &project, config_file::given().as_deref());
+    let error = command.exec();
     Output::error(&format!("cannot run `{}`: {error}", executable.display()), exit::ENVIRONMENT)
 }
 
@@ -60,15 +64,16 @@ fn script(invocation: &Invocation) -> Result<PathBuf, Output> {
     path.canonicalize().map_err(|error| wrong(format!("cannot read `{given}`: {error}")))
 }
 
-/// The executable of the script, and what the compiler warns of it.
-fn made(invocation: &Invocation, script: &Path) -> Result<(PathBuf, Output), Output> {
+/// The executable of the script, what the compiler warns of it and the folder of its project.
+fn made(invocation: &Invocation, script: &Path) -> Result<(PathBuf, Output, PathBuf), Output> {
     let (project, cache) = project_of(invocation, script)?;
     let id = rt_blake3::hash(script.as_os_str().as_encoded_bytes());
     // Half of the hash tells the scripts of a cache apart.
     let id = id.first_chunk().map_or(0, |half| u128::from_be_bytes(*half));
     let out = cache.join(EXECUTABLES).join(format!("{id:032x}"));
     let settings = Settings { out, cache, cdn: None, ..settings(invocation, &project) };
-    executable_of(invocation, &project, script, settings)
+    let (executable, warnings) = executable_of(invocation, &project, script, settings)?;
+    Ok((executable, warnings, project.folder))
 }
 
 /// The executable of `script`, a file of `project`, compiled when something has changed since the last time.

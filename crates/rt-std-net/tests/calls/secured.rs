@@ -226,4 +226,6 @@ pub async fn check_options(parties: &Parties) {
     assert_eq!(config(&[0, 1, 0], &[&cert, &key, "", ""]), wrong, "it asks for certificates of nobody");
     let insecure = Wants { name: NAME, is_insecure: true, ..Wants::default() };
     assert_eq!(failure(connect(1, &insecure).await), wrong, "the environment does not allow it");
+    rt_std_net::allow_unchecked();
+    assert_ne!(failure(connect(1, &insecure).await), wrong, "a development build does");
 }

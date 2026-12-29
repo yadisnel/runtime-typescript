@@ -209,7 +209,12 @@ export class BTreeMap<K, V> {
   private entriesHeld: i64 = 0;
   private changes: i64 = 0;
 
-  constructor(private readonly compare: (a: K, b: K) => i32 = orderOf) {}
+  /** Without `order`, the natural one: a copy of `structuredClone` cannot take a function. */
+  constructor(private readonly order?: (a: K, b: K) => i32) {}
+
+  private compare(a: K, b: K): i32 {
+    return this.order === undefined ? orderOf(a, b) : this.order(a, b);
+  }
 
   get size(): i64 {
     return this.entriesHeld;
@@ -359,6 +364,11 @@ export class BTreeMap<K, V> {
     this.root = new Node<K, V>([], [], []);
     this.entriesHeld = 0;
     this.changes += 1;
+  }
+
+  /** The entries, in the order of the keys, for `JSON.stringify` and `rt:json`. */
+  toJSON(): [K, V][] {
+    return [...this];
   }
 
   [Symbol.iterator](): Iterator<[K, V]> {

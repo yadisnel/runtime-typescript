@@ -30,7 +30,7 @@ use rt_abi::promise::{FLAG_ADOPTED, FLAG_HANDLED, Promise, PromiseState, VALUE_O
 use rt_abi::string::{FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, JsString};
 use rt_abi::string_object::{Literal, StringObject, bytes};
 use rt_abi::time_entry::{
-    Clocks, rt_time_duration, rt_time_monotonic, rt_time_name, rt_time_now, rt_zone_count, rt_zone_find,
+    Clocks, rt_time_duration, rt_time_monotonic, rt_time_name, rt_time_now, rt_zone_count, rt_zone_cron, rt_zone_find,
     rt_zone_instant, rt_zone_name, rt_zone_next, rt_zone_offset, rt_zone_system, set_clocks, set_zones,
 };
 use rt_abi::uri_entry::{rt_string_uri_decode, rt_string_uri_encode};
@@ -889,6 +889,14 @@ fn rt_time_has_two_clocks_and_the_zones_by_their_place() {
     let change = 1_774_746_000;
     assert_eq!((rt_zone_offset(madrid, change), rt_zone_next(madrid, change - 1)), (7200, change));
     assert_eq!(rt_zone_instant(madrid, change + 7200), change);
+    // From midnight of the night when the clocks of Madrid go from 02:00 to 03:00.
+    let next = |schedule: &str| {
+        let schedule = string(schedule);
+        // SAFETY: a live string.
+        unsafe { rt_zone_cron(madrid, schedule, change - 7200) }
+    };
+    let runs = ["0 3 * * *", "30 2 * * *", "0 0 30 2 *", "0 25 * * *"].map(next);
+    assert_eq!(runs, [change, change, i64::MAX, i64::MIN]);
     let zone = rt_std_lang::date::zone(std::env::var("TZ").ok().as_deref());
     assert_eq!(zone_name(rt_zone_system()), zone.name().as_bytes());
 }

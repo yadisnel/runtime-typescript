@@ -52,7 +52,7 @@ impl Checker {
                 self.note_open_record(keys, mapped.span);
             }
             self.check_known_template(mapped, keys);
-            let keys = self.types.members(keys).into_iter().map(|key| (key, None)).collect();
+            let keys = self.types.members_in_order(keys).into_iter().map(|key| (key, None)).collect();
             return self.mapped_object(mapped, keys);
         };
         let known = self.keyof(source.ty);

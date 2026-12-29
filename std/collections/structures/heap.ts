@@ -8,7 +8,12 @@ import { Walk } from "./walk.ts";
 export class BinaryHeap<T> {
   private readonly items: T[] = [];
 
-  constructor(private readonly compare: (a: T, b: T) => i32 = orderOf) {}
+  /** Without `order`, the natural one: a copy of `structuredClone` cannot take a function. */
+  constructor(private readonly order?: (a: T, b: T) => i32) {}
+
+  private compare(a: T, b: T): i32 {
+    return this.order === undefined ? orderOf(a, b) : this.order(a, b);
+  }
 
   get length(): i64 {
     return lengthOf(this.items);
@@ -38,7 +43,7 @@ export class BinaryHeap<T> {
     const top = elementAt(this.items, 0);
     putAt(this.items, elementAt(this.items, last), 0);
     firstPlaces(this.items, last);
-    sink(this.items, 0, [0, last], this.compare);
+    sink(this.items, 0, [0, last], (a, b) => this.compare(a, b));
     return top;
   }
 
@@ -54,9 +59,14 @@ export class BinaryHeap<T> {
   intoSortedVec(): Vec<T> {
     const out = new Vec<T>(this.length);
     out.extend(this);
-    out.sortUnstable(this.compare);
+    out.sortUnstable((a, b) => this.compare(a, b));
     this.clear();
     return out;
+  }
+
+  /** The elements, in the order of a walk, for `JSON.stringify` and `rt:json`. */
+  toJSON(): T[] {
+    return [...this];
   }
 
   /** The elements in the order of the heap. */

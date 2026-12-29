@@ -70,3 +70,5 @@ export function run(): string {
   }
   return lines.join("\n");
 }
+
+console.log(run());

@@ -1,0 +1,315 @@
+"""Tests of the whole path of `bench/run.sh`, with a small server and load generators that write known numbers."""
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import pathlib
+import socket
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+LIB = pathlib.Path(__file__).resolve().parents[1] / "lib"
+sys.path.insert(0, str(LIB))
+
+import loads  # noqa: E402
+import machine  # noqa: E402
+import options  # noqa: E402
+import report  # noqa: E402
+import scenarios  # noqa: E402
+import servers  # noqa: E402
+
+SPEC = importlib.util.spec_from_file_location("bench_main", LIB / "__main__.py")
+bench = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(bench)
+
+SERVER = """
+import http.server, os
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = {"/plaintext": b"Hello, World!", "/json": b'{"message":"Hello, World!"}'}.get(self.path, b"")
+        self.send_response(200)
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *_): pass
+http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forever()
+"""
+STUBS = {
+    "taskset": '#!/bin/sh\nshift 2\nexec "$@"\n',
+    "wrk": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\necho "Requests/sec: 1000.0"\n',
+    "oha": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\ncat "$BENCH_OHA"\n',
+}
+OHA = {
+    "summary": {"requestsPerSec": 500.0},
+    "latencyPercentiles": {"p50": 0.001, "p99": 0.002, "p99.9": 0.003, "p99.99": 0.004},
+    "statusCodeDistribution": {"200": 5},
+    "errorDistribution": {},
+}
+
+
+def free_port() -> int:
+    with socket.socket() as own:
+        own.bind(("127.0.0.1", 0))
+        return own.getsockname()[1]
+
+
+class Harness(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+        for name, text in STUBS.items():
+            file = self.folder / name
+            file.write_text(text, encoding="utf-8")
+            file.chmod(0o755)
+        (self.folder / "server.py").write_text(SERVER, encoding="utf-8")
+        (self.folder / "oha.json").write_text(json.dumps(OHA), encoding="utf-8")
+        (self.folder / "cpuinfo").write_text("processor : 0\nmodel name : Known CPU\n", encoding="utf-8")
+        self.calls = self.folder / "calls"
+        self.baselines = self.folder / "baselines"
+        self.made = {}
+        self.prepare([sys.executable, str(self.folder / "server.py")])
+        variables = {
+            "PATH": f"{self.folder}:{os.environ['PATH']}",
+            "BENCH_CALLS": str(self.calls),
+            "BENCH_OHA": str(self.folder / "oha.json"),
+        }
+        patches = [
+            mock.patch.dict(os.environ, variables),
+            mock.patch.object(os, "sched_getaffinity", lambda _: {0, 1, 2, 3}, create=True),
+            mock.patch.object(servers, "PORT", free_port()),
+            mock.patch.object(machine, "INFO", self.folder / "cpuinfo"),
+            mock.patch.object(bench, "LOG", self.folder / "servers.log"),
+            mock.patch.object(bench.prepare, "make", lambda _, names: {name: self.made[name] for name in names}),
+            mock.patch.object(bench, "BASELINES", self.baselines),
+            mock.patch.object(bench, "ROOT", self.folder),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def prepare(self, command: list[str]) -> None:
+        self.made = {name: {"command": command, "version": "1"} for name in options.TARGETS}
+        self.made["oha"] = {"command": [str(self.folder / "oha")], "version": "1.17.0"}
+
+    def run_bench(self, *given: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = bench.run([*given, "--out", str(self.folder / "results")])
+        return code, out.getvalue()
+
+    def result(self) -> dict:
+        (file,) = (self.folder / "results").glob("*.json")
+        return json.loads(file.read_text(encoding="utf-8"))
+
+    def test_a_run_writes_its_numbers_and_the_machine(self):
+        code, out = self.run_bench("json", "--rounds", "2", "--targets", "rt,node", "--cores", "1")
+        self.assertEqual(code, 0, out)
+        result = self.result()
+        self.assertEqual(result["targets"]["node"]["metrics"]["json requests_per_second"]["rounds"], [1000.0, 1000.0])
+        self.assertEqual((result["machine"]["cpu"], result["machine"]["cores"]), ("Known CPU", 4))
+        self.assertEqual((result["machine"]["server_cores"], result["machine"]["client_cores"]), (1, 3))
+        self.assertIn("| json requests_per_second | 1,000 ± 0.0 % | 1,000 ± 0.0 % |", out)
+        # A warm-up and a measure for each round of each application.
+        self.assertEqual(len(self.calls.read_text(encoding="utf-8").splitlines()), 8)
+
+    def test_the_plaintext_goes_in_groups_of_sixteen(self):
+        self.assertEqual(self.run_bench("plaintext", "--rounds", "1", "--targets", "rt")[0], 0)
+        calls = self.calls.read_text(encoding="utf-8").splitlines()
+        self.assertTrue(all("pipeline.lua" in call and call.endswith("-- 16") for call in calls), calls)
+        self.assertIn("-c 16384", calls[-1])
+
+    def test_the_latency_is_at_two_parts_of_the_maximum(self):
+        self.assertEqual(self.run_bench("latency", "--rounds", "1", "--targets", "rt")[0], 0)
+        metrics = self.result()["targets"]["rt"]["metrics"]
+        self.assertEqual(metrics["json at 80 % p99.9_ms"]["mean"], 3.0)
+        calls = self.calls.read_text(encoding="utf-8")
+        self.assertIn("-q 500 --latency-correction", calls)
+        self.assertIn("-q 800 --latency-correction", calls)
+
+    def test_an_application_that_does_not_start_says_why_and_the_others_go_on(self):
+        self.made["bun"] = {"command": ["false"], "version": "1"}
+        code, out = self.run_bench("startup", "--targets", "bun,rt")
+        self.assertEqual(code, 0, out)
+        targets = self.result()["targets"]
+        self.assertIn("before its first answer", targets["bun"]["reason"])
+        self.assertEqual(len(targets["rt"]["metrics"]["startup_ms"]["rounds"]), 3)
+
+    def test_an_application_with_another_answer_is_not_measured(self):
+        server = self.folder / "server.py"
+        server.write_text(SERVER.replace("Hello, World!", "Hello"), encoding="utf-8")
+        code, out = self.run_bench("json", "--targets", "rt")
+        self.assertEqual(code, 0, out)
+        self.assertIn("/json answers", self.result()["targets"]["rt"]["reason"])
+        self.assertFalse(self.calls.exists())
+
+    def test_the_database_scenario_asks_for_its_address(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("DATABASE_URL", None)
+            code, out = self.run_bench("db")
+        self.assertEqual(code, 2)
+        self.assertIn("DATABASE_URL", out)
+
+    def test_the_reference_compares_with_the_baseline_of_its_machine(self):
+        code, out = self.run_bench("reference", "--rounds", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("no baseline", out)
+        baseline = self.result()
+        self.baselines.mkdir()
+        file = self.baselines / f"{baseline['machine']['arch']}.json"
+        metrics = baseline["targets"]["rt"]["metrics"]
+        metrics["startup_ms"] = {"mean": 60_000.0, "spread": 0.0, "rounds": [60_000.0]}
+        file.write_text(json.dumps(baseline), encoding="utf-8")
+        self.assertEqual(self.run_bench("reference", "--rounds", "1")[0], 0)
+        metrics["json requests_per_second"]["mean"] = 1200.0
+        file.write_text(json.dumps(baseline), encoding="utf-8")
+        code, out = self.run_bench("reference", "--rounds", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("16.7 % worse", out)
+        baseline["machine"]["cpu"] = "Another CPU"
+        file.write_text(json.dumps(baseline), encoding="utf-8")
+        self.assertIn("another machine", self.run_bench("reference", "--rounds", "1")[1])
+
+    def test_the_gate_fails_when_the_program_does_not_answer(self):
+        self.assertEqual(self.run_bench("reference", "--rounds", "1")[0], 1)
+        baseline = self.result()
+        self.baselines.mkdir()
+        (self.baselines / f"{baseline['machine']['arch']}.json").write_text(json.dumps(baseline), encoding="utf-8")
+        self.prepare(["false"])
+        code, out = self.run_bench("reference", "--rounds", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("before its first answer", out)
+
+    def test_the_clients_ask_the_same_upstream(self):
+        code = "import os; print(float(os.environ['SECONDS']) if '/json' in os.environ['UPSTREAM'] else 0)"
+        self.made["rt client"] = {"command": [sys.executable, "-c", code], "version": "1"}
+        self.made["reqwest"] = {"command": ["sh", "-c", "echo broken >&2; exit 3"], "version": "1"}
+        self.assertEqual(self.run_bench("client", "--rounds", "1")[0], 0)
+        targets = self.result()["targets"]
+        self.assertEqual(targets["rt client"]["metrics"]["requests_per_second"]["mean"], 15.0)
+        self.assertEqual(targets["reqwest"]["reason"], "the client ended with 3: broken")
+
+    def test_the_size_is_the_one_of_the_file(self):
+        file = self.folder / "fullstack"
+        file.write_bytes(b"a" * 2_500_000)
+        self.made["fullstack"] = {"command": [str(file)], "version": "1"}
+        self.assertEqual(self.run_bench("size", "--rounds", "1")[0], 0)
+        self.assertEqual(self.result()["targets"]["fullstack"]["metrics"]["executable MB"]["mean"], 2.5)
+
+    def test_the_slow_clients_are_of_the_server_that_runs(self):
+        with mock.patch.object(bench.special, "slow_clients", return_value={"bytes for each request": 4096.0}) as slow:
+            self.assertEqual(self.run_bench("slow-clients", "--rounds", "1", "--targets", "rt")[0], 0)
+        self.assertEqual(slow.call_args.args[1], servers.PORT)
+
+    def test_what_cannot_be_made_ends_the_run(self):
+        with mock.patch.object(bench.prepare, "make", side_effect=bench.prepare.NotReady("no toolchain")):
+            code, out = self.run_bench("json")
+        self.assertEqual((code, out), (2, "bench: no toolchain\n"))
+        self.assertIn("leaves none", self.run_bench("json", "--cores", "4")[1])
+
+    def test_another_server_at_the_port_is_an_error(self):
+        target = servers.Target("rt", (sys.executable, str(self.folder / "server.py")), "/")
+        log = self.folder / "log"
+        with servers.running(target, [0], log), self.assertRaisesRegex(servers.NoServer, "something else"):
+            with servers.running(target, [0], log):
+                self.fail("a second server at the same port")
+
+    def test_a_server_that_never_answers_is_stopped(self):
+        target = servers.Target("rt", ("sh", "-c", "trap '' TERM; while :; do sleep 0.05; done"), "/")
+        with mock.patch.object(servers, "READY_SECONDS", 0.3), mock.patch.object(servers, "STOP_SECONDS", 0.2):
+            with self.assertRaisesRegex(servers.NoServer, "no answer"):
+                with servers.running(target, [0], self.folder / "log"):
+                    self.fail("it never answers")
+
+    def test_a_generator_that_fails_is_no_measure(self):
+        client = scenarios.Client([1], "false")
+        with self.assertRaisesRegex(loads.FailedLoad, "false ended with 1"):
+            client.steady(scenarios.JSON, 10, 1)
+
+    def test_a_round_with_heat_is_measured_again(self):
+        with mock.patch.object(machine, "throttles", side_effect=[0, 1, 1, 1]):
+            self.assertEqual(bench.cool_round(iter([{"a": 1.0}, {"a": 2.0}]).__next__), {"a": 2.0})
+        with mock.patch.object(machine, "throttles", side_effect=range(6)), self.assertRaises(bench.TooHot):
+            bench.cool_round(dict)
+
+
+class Machine(unittest.TestCase):
+    def test_the_cores_are_apart(self):
+        self.assertEqual(machine.split([0, 1, 2, 3], None), ([0, 1], [2, 3]))
+        self.assertEqual(machine.split([0, 1, 2, 3], 3), ([0, 1, 2], [3]))
+        for cpus, wanted in [([0], None), ([0, 1], 2)]:
+            with self.assertRaises(machine.TooSmall):
+                machine.split(cpus, wanted)
+
+    def test_the_model_is_of_the_first_core(self):
+        self.assertEqual(machine.model("model name\t: One\nflags: a\n\nmodel name\t: Two\n"), "One")
+        self.assertEqual(machine.model("CPU part\t: 0xd40\n"), "0xd40")
+        self.assertEqual(machine.model(""), "unknown")
+
+    def test_the_heat_is_counted_over_all_the_cores(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            self.assertIsNone(machine.throttles(folder))
+            for cpu in (0, 1):
+                (folder / f"cpu{cpu}" / "thermal_throttle").mkdir(parents=True)
+                (folder / f"cpu{cpu}" / "thermal_throttle" / "core_throttle_count").write_text("2\n", encoding="ascii")
+            self.assertEqual(machine.throttles(folder), 4)
+
+    def test_without_git_the_image_says_the_commit(self):
+        with tempfile.TemporaryDirectory() as name, mock.patch.dict(os.environ, {"RT_BENCH_COMMIT": "abc"}):
+            self.assertEqual(machine.commit(pathlib.Path(name)), "abc")
+
+    def test_the_memory_is_the_resident_one(self):
+        self.assertEqual(servers.resident_bytes("VmPeak:\t 9 kB\nVmRSS:\t  2048 kB\n"), 2 << 20)
+
+
+class Options(unittest.TestCase):
+    def test_the_usual_run_has_every_application_and_three_rounds(self):
+        asked = options.read(["json"])
+        self.assertEqual((asked.targets, asked.rounds, asked.cores), (options.TARGETS, 3, None))
+
+    def test_wrong_arguments_are_refused(self):
+        for given in ("nothing", "json --targets deno", "json --targets rt,rt", "json --rounds 0"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                options.read(given.split())
+
+
+class Page(unittest.TestCase):
+    def result(self, day: str, mean: float) -> dict:
+        metric = {"mean": mean, "spread": 0.02, "rounds": [mean]}
+        bun = {"reason": "no driver", "metrics": {}}
+        targets = {"rt": {"metrics": {"json": metric}}, "bun": bun, "node": {"metrics": {}}}
+        where = {"arch": "x86_64", "cpu": "Known CPU", "cores": 4, "kernel": "6.1"}
+        return {"scenario": "json", "day": day, "commit": "f" * 40, "machine": where, "targets": targets}
+
+    def test_the_page_has_the_last_result_of_each_scenario(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            for day, mean in (("2026-12-30", 2000.0), ("2026-12-29", 1.5)):
+                report.write(folder, day, self.result(day, mean))
+            (folder / "2026-12-30-micro-json.json").write_text("{}", encoding="utf-8")
+            readme = folder / "README.md"
+            readme.write_text(f"before\n{report.BEGIN}\nold\n{report.END}\nafter\n", encoding="utf-8")
+            report.update(readme, folder)
+            text = readme.read_text(encoding="utf-8")
+            report.update(readme, folder)
+            self.assertEqual(readme.read_text(encoding="utf-8"), text)
+        self.assertIn("| json | 2,000 ± 1.0 % | no driver | not run |", text)
+        self.assertNotIn("old", text)
+        self.assertNotIn("1.5", text)
+        self.assertTrue(text.startswith("before\n") and text.endswith("\nafter\n"))
+
+    def test_a_page_without_marks_is_an_error(self):
+        with tempfile.TemporaryDirectory() as name:
+            readme = pathlib.Path(name) / "README.md"
+            readme.write_text("nothing", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no marks"):
+                report.update(readme, readme.parent)
+
+
+if __name__ == "__main__":
+    unittest.main()

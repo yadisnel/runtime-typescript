@@ -8,7 +8,40 @@ use crate::intern::{Type, TypeId, well_known};
 impl Checker {
     /// The literal type of what `expr` gives, widened when `expr` writes the literal itself.
     pub(crate) fn widen_value(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
-        if self.widens(expr) { self.types.widen(ty) } else { ty }
+        if !self.widens(expr) {
+            return ty;
+        }
+        let mut declared = Vec::new();
+        self.declared_literals(expr, &mut declared);
+        let members = self.types.members(ty);
+        let widened: Vec<TypeId> = members
+            .into_iter()
+            .map(|member| if declared.contains(&member) { member } else { self.types.widen(member) })
+            .collect();
+        self.types.union(&widened)
+    }
+
+    /// Adds to `declared` the types of the branches of `expr` that do not widen: a literal among them stays, also when
+    /// another branch writes it.
+    fn declared_literals(&mut self, expr: &Expr, declared: &mut Vec<TypeId>) {
+        match expr {
+            Expr::Paren(paren) => self.declared_literals(&paren.expr, declared),
+            Expr::Cond(cond) => {
+                self.declared_literals(&cond.cons, declared);
+                self.declared_literals(&cond.alt, declared);
+            }
+            Expr::Bin(bin)
+                if matches!(bin.op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing) =>
+            {
+                self.declared_literals(&bin.left, declared);
+                self.declared_literals(&bin.right, declared);
+            }
+            _ if !self.widens(expr) => {
+                let ty = self.ir.type_of(self.file, expr);
+                declared.extend(ty.into_iter().flat_map(|ty| self.types.members(ty)));
+            }
+            _ => {}
+        }
     }
 
     /// Keeps whether variable `index` holds the literal `true` or `false` its value writes: what is inferred from the

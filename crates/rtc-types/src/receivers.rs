@@ -15,7 +15,8 @@ impl Checker {
 
     /// The type of `this` in a function expression that declares none, from the function type expected where it is.
     pub(crate) fn contextual_this(&mut self, function: &Function, contextual: Option<&Signature>) -> Option<TypeId> {
-        let this = contextual?.this?;
+        // The official compiler gives a generic function nothing from its context.
+        let this = contextual.filter(|_| function.type_params.is_none())?.this?;
         self.ir.contextual_this.insert((self.file, function.span));
         Some(this)
     }

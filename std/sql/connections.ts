@@ -17,6 +17,7 @@ import {
 import { SqlError } from "./errors.ts";
 import type { Dialect } from "./fragment.ts";
 import type { Runner, Session } from "./runner.ts";
+import { countFree, waited } from "./telemetry.ts";
 
 /** What `ACQUIRE` gives first: a connection, the place for another one, or a ticket. */
 const HAS_ONE: i64 = 0;
@@ -50,6 +51,7 @@ function closedError(): SqlError {
 
 export class Connections implements Runner {
   readonly dialect: Dialect;
+  database = "";
   readonly #id: i64;
   readonly #waiters = new Map<i64, Waiter>();
 
@@ -74,9 +76,11 @@ export class Connections implements Runner {
     const [kind, value] = [call.numberAt(0), call.numberAt(1)];
     call.end();
     if (kind === HAS_ONE) {
+      countFree(this.database);
       return value;
     }
-    return kind === OPENS ? await this.#connect() : await this.#waited(value);
+    return await waited(this.database, async () =>
+      kind === OPENS ? await this.#connect() : await this.#waited(value));
   }
 
   release(connection: i64): void {

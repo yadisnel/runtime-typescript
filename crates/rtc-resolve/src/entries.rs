@@ -4,9 +4,9 @@
 use rtc_syntax::ext::{ModuleKind, classify as classify_file};
 use rtc_syntax::parse::FileKind;
 
-use crate::codes::{NOT_FOUND, ROUTE_HOST};
+use crate::codes::{NOT_FOUND, ROUTE_HOST, ROUTE_RESERVED};
 use crate::provider::SourceProvider;
-use crate::routes::{Route, folder_pattern, host, order, patterns, problem_of_host};
+use crate::routes::{Route, folder_pattern, host, order, patterns, problem_of_host, reserved};
 
 /// What an entry point is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -87,6 +87,10 @@ pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
                     file: path.clone(),
                     kind: entry.kind,
                 };
+                if let Some(prefix) = entry.patterns.iter().find_map(|pattern| reserved(pattern)) {
+                    let message = format!("the addresses under `{prefix}` are of the runtime; rename the folder");
+                    found.diagnostics.push(Diagnostic { code: ROUTE_RESERVED, message, file: path.clone() });
+                }
                 found.routes.extend(entry.patterns.iter().map(route));
             }
             found.entries.push(entry);

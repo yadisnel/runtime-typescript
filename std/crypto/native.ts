@@ -34,6 +34,9 @@ export const GENERATE_RSA: i32 = 26;
 export const HMAC_SHA1: i32 = 27;
 export const BCRYPT: i32 = 28;
 export const SCRYPT: i32 = 29;
+// 30 is that of `crypto.subtle`, in `std/web/crypto_call.ts`.
+/** The random key of the process, the same on every core. */
+export const PROCESS_KEY: i32 = 31;
 
 /** How many bytes an array has. */
 export declare function bytesLength(bytes: Handle): number;

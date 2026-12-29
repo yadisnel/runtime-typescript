@@ -186,7 +186,7 @@ impl Runner<'_> {
             let folder = work.join(side);
             std::fs::create_dir_all(&folder).map_err(at(&folder))?;
             let found = match self.compiler.build(&program.path, &folder, release) {
-                Ok(exe) => compared(program, text, engine, &exe)?,
+                Ok(exe) => compared(&program.path, (text, release), engine, &exe)?,
                 Err(errors) if divergence.is_some() && is_refused_as_said(program, &errors) => None,
                 Err(errors) => Some((Failure::Compilation, errors)),
             };
@@ -213,8 +213,13 @@ impl Runner<'_> {
     }
 }
 
-/// What is wrong in what `exe`, the build of `program`, does; none when it is as it must be.
-fn compared(program: &Program, text: &str, engine: &Ran, exe: &Path) -> Result<Option<(Failure, String)>, String> {
+/// What is wrong in what `exe`, a build of the program at `path`, does; none when it is as it must be.
+fn compared(
+    path: &Path,
+    (text, release): (&str, bool),
+    engine: &Ran,
+    exe: &Path,
+) -> Result<Option<(Failure, String)>, String> {
     let ran = execute(exe)?;
     if let Some(why) = difference(&ran, &execute(exe)?, false) {
         return Ok(Some((Failure::Program, format!("a second run is another: {why}"))));
@@ -223,11 +228,17 @@ fn compared(program: &Program, text: &str, engine: &Ran, exe: &Path) -> Result<O
         let is_tolerant = stated(text, TOLERANCE).is_some();
         return Ok(difference(engine, &ran, is_tolerant).map(|why| (Failure::Output, why)));
     };
-    if let Some(why) = departs(&ran, &program.path.with_extension("rt.out")) {
+    if let Some(why) = departs(&ran, &printed_by_rt(path, release)) {
         return Ok(Some((Failure::Output, why)));
     }
     let is_hidden = ran == *engine;
     Ok(is_hidden.then(|| (Failure::Program, format!("{id} does not show: both sides do the same"))))
+}
+
+/// The file with what rt prints for a program that shows a divergence. A release build may have one of its own.
+fn printed_by_rt(path: &Path, release: bool) -> PathBuf {
+    let own = path.with_extension("release.out");
+    if release && own.is_file() { own } else { path.with_extension("rt.out") }
 }
 
 /// Whether the file of what rt prints for `program` has instead the codes of the errors of its compilation, one in each

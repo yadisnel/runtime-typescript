@@ -58,16 +58,24 @@ export class DataView extends View {
     return "DataView";
   }
 
-  get buffer(): ArrayBuffer {
+  override width$(): number {
+    return 1;
+  }
+
+  override over$(buffer: ArrayBuffer, byteOffset: number, byteLength: number): View {
+    return new DataView(buffer, byteOffset, byteLength);
+  }
+
+  override get buffer(): ArrayBuffer {
     return this.#buffer;
   }
 
-  get byteOffset(): number {
+  override get byteOffset(): number {
     this.#length();
     return this.#start;
   }
 
-  get byteLength(): number {
+  override get byteLength(): number {
     return this.#length();
   }
 

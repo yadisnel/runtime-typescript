@@ -1,0 +1,11 @@
+seen accessor total
+seen getter count
+seen method two words
+seen method 3
+seen method computed
+seen method delete
+seen field #count
+1 3 4 6 5 deleted
+10
+seen method delete
+deleted! 3
