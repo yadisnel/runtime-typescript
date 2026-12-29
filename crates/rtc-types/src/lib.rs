@@ -496,6 +496,20 @@ fn moved(rows: &QueryRows, rewritten: &BTreeMap<usize, decorated::Rewritten>) ->
     rows.iter().filter_map(|(at, row)| Some((place(*at)?, row.clone()))).collect()
 }
 
+/// Leaves in `diagnostics` what the official compiler reports, in its order; `of_the_text` has the places of the errors of
+/// the texts.
+fn tidy(diagnostics: &mut Vec<Diagnostic>, of_the_text: &std::collections::HashSet<(usize, u32, u32)>) {
+    diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
+    // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
+    // as the official compiler does; the order of the errors at one place stays that of the checks.
+    let mut seen = std::collections::HashSet::new();
+    diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
+    // An error of the text of a module hides every other one, as in the official compiler.
+    if !of_the_text.is_empty() {
+        diagnostics.retain(|d| of_the_text.contains(&(d.file, d.start, d.official)));
+    }
+}
+
 /// Checks the modules of a program, with the strict-mode rules if `is_strict`. The module of the error classes joins
 /// those that may name one.
 fn check_texts<'r>(
@@ -539,16 +553,7 @@ fn check_texts<'r>(
     program.application = served.and_then(|application| application.main());
     program.router = router.map(|router| router.text.clone());
     program.functions = functions.filter(|_| served.is_some());
-    diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
-    // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
-    // as the official compiler does; the order of the errors at one place stays that of the checks.
-    let mut seen = std::collections::HashSet::new();
-    diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
-    // An error of the text of a module hides every other one, as in the official compiler.
-    let of_the_text = std::mem::take(&mut checker.declared.parse_errors);
-    if !of_the_text.is_empty() {
-        diagnostics.retain(|d| of_the_text.contains(&(d.file, d.start, d.official)));
-    }
+    tidy(&mut diagnostics, &std::mem::take(&mut checker.declared.parse_errors));
     let unused = unused_directives(&files[..written], &diagnostics);
     diagnostics.extend(unused);
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
