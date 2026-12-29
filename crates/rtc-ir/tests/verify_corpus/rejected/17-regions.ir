@@ -127,3 +127,15 @@ block0:
     return v3
 }
 
+fn @made(v0: rawptr) -> struct<0> span(m.ts:1:1) {
+block0:
+    v1 = alloc_place struct<0>, v0
+    return v1
+}
+
+fn @placed() -> struct<0> span(m.ts:1:1) {
+block0:
+    v0 = frame_space struct<0>
+    v1 = call @made(v0)
+    return v1
+}

@@ -26,6 +26,11 @@ pub(super) fn function(from: &Module, to: &mut Module, mut function: Function) -
     function
 }
 
+/// `ty`, a type of `from`, with the numbers of `to`.
+pub(crate) fn ty(from: &Module, to: &mut Module, ty: &Type) -> Type {
+    Import { from, to, shapes: HashMap::new(), unions: HashMap::new(), vtables: HashMap::new() }.ty(ty)
+}
+
 /// The numbers that `to` gives to what `from` declares.
 struct Import<'m> {
     from: &'m Module,
@@ -166,6 +171,7 @@ impl Import<'_> {
     fn op(&mut self, op: &mut Op) {
         match op {
             Op::Convert { ty, .. } | Op::Alloc { ty, .. } | Op::PromiseNew { ty, .. } => *ty = self.ty(ty),
+            Op::FrameSpace(types) => *types = types.iter().map(|ty| self.ty(ty)).collect(),
             Op::MakeUnion { union, .. } | Op::IntOrNull { union, .. } => *union = self.union(*union),
             Op::InstanceOf { shape, .. } | Op::CheckedCast { shape, .. } => *shape = self.shape(*shape),
             Op::LoadGlobal(global) | Op::StoreGlobal { global, .. } => *global = self.global(*global),

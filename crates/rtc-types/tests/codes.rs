@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use rtc_types::codes::{
-    CODES, JSX, NO_OVERLOAD, NOT_ASSIGNABLE, NOT_HASHABLE, OTHER, STRICT, STRICT_OFFICIAL, TOO_COMPLEX, for_official,
+    CODES, JSX, NO_OVERLOAD, NOT_ASSIGNABLE, NOT_HASHABLE, OPTION_UNDEFINED, OTHER, STRICT, STRICT_OFFICIAL,
+    TOO_COMPLEX, for_official,
 };
 use rtc_types::{File, check};
 
@@ -27,7 +28,7 @@ fn the_codes_are_the_rows_of_the_contract() {
         let listed: Vec<String> = code.official.iter().map(u32::to_string).collect();
         let expected = match code.name {
             OTHER => "any other".to_owned(),
-            NOT_HASHABLE => "none".to_owned(),
+            NOT_HASHABLE | OPTION_UNDEFINED => "none".to_owned(),
             _ => listed.join(", "),
         };
         assert_eq!(numbers, &expected, "{name}");

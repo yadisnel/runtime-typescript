@@ -61,6 +61,8 @@ pub const FALLTHROUGH: &str = "type::fallthrough";
 pub const AWAIT_NON_PROMISE: &str = "type::await-non-promise";
 /// `type::not-hashable`: A key whose type does not say when two are the same.
 pub const NOT_HASHABLE: &str = "type::not-hashable";
+/// `type::option-undefined`: An `Option` whose value could only be `undefined`.
+pub const OPTION_UNDEFINED: &str = "type::option-undefined";
 /// `type::jsx`: Invalid JSX element or props.
 pub const JSX: &str = "type::jsx";
 /// `type::other`: The official message, for rare errors.
@@ -116,6 +118,11 @@ pub const CODES: &[Code] = &[
         name: NOT_HASHABLE,
         official: &[],
         meaning: "A key of `HashMap` or `HashSet` whose type does not say when two are the same; an error of rt",
+    },
+    Code {
+        name: OPTION_UNDEFINED,
+        official: &[],
+        meaning: "An `Option` of `rt:result` whose value could only be `undefined`; an error of rt",
     },
     Code { name: OTHER, official: &[], meaning: "The official message, for rare errors" },
 ];

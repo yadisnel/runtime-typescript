@@ -36,7 +36,7 @@ struct Collector<'p> {
     statements: u32,
     class_ids: HashMap<Node, ClassId>,
     /// The functions declared without a body so far, by the function they are in and their name: overloads.
-    overloads: HashMap<(FunctionId, String), SymbolId>,
+    overloads: HashMap<(FunctionId, String), Vec<SymbolId>>,
     /// The functions, classes and objects a binding is declared with.
     literals: Vec<(SymbolId, Literal)>,
 }
@@ -474,12 +474,10 @@ impl<'p> Collector<'p> {
         let own = self.model.declared(self.file, ident);
         let key = (self.function, name.clone());
         if f.body.is_none() {
-            if let Some(symbol) = own {
-                self.overloads.insert(key, symbol);
-            }
+            self.overloads.entry(key).or_default().extend(own);
             return;
         }
-        let symbols: Vec<SymbolId> = own.into_iter().chain(self.overloads.remove(&key)).collect();
+        let symbols: Vec<SymbolId> = own.into_iter().chain(self.overloads.remove(&key).unwrap_or_default()).collect();
         for symbol in &symbols {
             self.model.owners.insert(*symbol, self.function);
         }

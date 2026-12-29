@@ -16,7 +16,7 @@ use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
 use rtc_codegen_common::rt_lines;
 use rtc_ir::printer::print;
-use rtc_lower::{Unsupported, async_sm, inline, lower, preempt, stack_check};
+use rtc_lower::{Unsupported, async_sm, frames, inline, lower, preempt, stack_check};
 use rtc_types::File;
 use rtc_types::ir::Program;
 
@@ -118,6 +118,7 @@ impl Driver<'_> {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }
         inline::run(&mut lowered.program, &lowered.inlined);
+        frames::run(&mut lowered.program);
         async_sm::split(&mut lowered.program);
         preempt::add(&mut lowered.program);
         stack_check::add(&mut lowered.program);

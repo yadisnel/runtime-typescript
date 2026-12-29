@@ -585,6 +585,7 @@ impl Checker {
         self.call_expected = expected;
         self.give_type_arguments(given, call.type_args.as_deref());
         let ty = self.call_type(call.span, callee, callee_type, &call.args);
+        self.check_option_result(ty, call.span);
         self.grow_by_call(&call.args, callee);
         self.call_type_args.clear();
         self.call_type_args_span = None;

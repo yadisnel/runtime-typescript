@@ -133,6 +133,7 @@ impl ModuleCx<'_> {
             let (first, given) = params.split_at(before);
             let values = f.for_implementation(given, call, own, span)?;
             let args = f.env.into_iter().chain(first.iter().copied()).chain(values).collect();
+            f.mark_only_call(&code);
             let value = f.call_op(Op::Call { function: code, args }, ret);
             f.answer(value, own.ret, call.ret, span)
         })
