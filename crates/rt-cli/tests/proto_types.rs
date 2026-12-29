@@ -82,3 +82,16 @@ fn a_text_that_is_not_known_is_reported() {
     assert_eq!(codes, ["encoding::proto"], "{shown}");
     assert!(shown.contains("the text of the schema is not known when the program is checked"), "{shown}");
 }
+
+#[test]
+fn a_text_that_the_build_reads_is_not_reported() {
+    let texts = ["comptime(() => `syntax = ${1}`)", "text"];
+    for text in texts {
+        let source = format!(
+            "{START}const text = comptime(() => `syntax = ${{1}}`);\n\
+             export const orders = protobuf.schema<Order>({text});\nexport const shown = text;\n"
+        );
+        let (codes, shown) = checked(&[("src/main.ts".to_owned(), source)]);
+        assert!(codes.is_empty(), "{text}\n{shown}");
+    }
+}

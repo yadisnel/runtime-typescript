@@ -1,11 +1,14 @@
 //! `encoding::proto` (027 FR-005): a text of `protobuf.schema` of `rt:encoding` that is no schema of proto3 or that is
-//! not known when the program is checked, and a type of a message that has not its fields.
+//! not known when the program is checked, and a type of a message that has not its fields. The build reads the text that
+//! `comptime` gives, so `rt check` says nothing of it.
 
 use std::collections::BTreeSet;
 
+use rtc_analysis::model::{Model, Node};
 use rtc_analysis::proto::{self, Field, Label, Schema, calls::is_schema, parse};
 use rtc_analysis::templates::known_text;
 use rtc_analysis::validated::{Classes, Kind, asked_with};
+use rtc_comptime::find::{Site, find};
 use rtc_diag::Code;
 use rtc_swc::ast::{CallExpr, Callee, Expr, Lit};
 use rtc_swc::common::{Span, Spanned};
@@ -13,13 +16,14 @@ use rtc_syntax::walk::{Visit, walk_expr, walk_module};
 use rtc_types::Checked;
 use rtc_types::intern::well_known::UNDEFINED;
 use rtc_types::intern::{Interner, TypeId};
-use rtc_types::ir::Program;
+use rtc_types::ir::{Program, SymbolId};
 
 use crate::text_names::{Misfit, Names};
 use crate::validated_types::is_packed;
 
 /// A call of `protobuf.schema`.
 struct Call {
+    node: Node,
     file: usize,
     /// Where its type argument is, or the function when it has none.
     of_type: Span,
@@ -28,7 +32,41 @@ struct Call {
     is_written: bool,
     /// The text of the schema, when it is known.
     text: Option<String>,
+    /// The constant that holds it, or the call that gives it.
+    source: Source,
     ty: TypeId,
+}
+
+/// Where a text that is not known comes from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Named(Option<SymbolId>),
+    Given(Node),
+}
+
+/// The fields of the message of the call `node` of `protobuf.schema`, whose file is `text`, as the program has them.
+///
+/// # Errors
+///
+/// What is wrong in the text or in the type of the message.
+pub fn described(program: &Program, node: Node, text: &str) -> Result<String, String> {
+    let Some(call) = calls(program).into_iter().find(|call| call.node == node) else {
+        return Err("the type of the message is not known".to_owned());
+    };
+    let schema = parse(text).map_err(|error| {
+        let line = text.as_bytes().iter().take(error.at).filter(|byte| **byte == b'\n').count() + 1;
+        format!("{} (line {line} of the schema)", error.message)
+    })?;
+    let message = fitted(program, &mut program.types.clone(), &schema, call.ty)?;
+    Ok(schema.described(message))
+}
+
+/// The message of `schema` that the type `ty` is.
+fn fitted(program: &Program, types: &mut Interner, schema: &Schema, ty: TypeId) -> Result<usize, String> {
+    let name = types.display(ty);
+    let message = schema.message_of(&name).ok_or_else(|| format!("the schema has no message `{name}`"))?;
+    Matcher { program, types, schema, seen: BTreeSet::new() }.message(message, ty)?;
+    Ok(message)
 }
 
 /// The schemas that are wrong, in the order of the program.
@@ -36,7 +74,12 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
     let program = &checked.program;
     let mut types = program.types.clone();
     let mut out = Vec::new();
-    for call in calls(program) {
+    let calls = calls(program);
+    let sites = if calls.iter().any(|call| call.text.is_none()) { built(program) } else { Vec::new() };
+    for call in calls {
+        if call.text.is_none() && sites.contains(&call.source) {
+            continue;
+        }
         let of_text = Misfit::at(Code::EncodingProto, call.file, call.of_text);
         let Some(text) = &call.text else {
             let message = "the text of the schema is not known when the program is checked".to_owned();
@@ -53,17 +96,18 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
             }
         };
         let of_type = Misfit::at(Code::EncodingProto, call.file, call.of_type);
-        let name = types.display(call.ty);
-        let Some(message) = schema.message_of(&name) else {
-            out.push(Misfit { message: format!("the schema has no message `{name}`"), ..of_type });
-            continue;
-        };
-        let mut matcher = Matcher { program, types: &mut types, schema: &schema, seen: BTreeSet::new() };
-        if let Err(message) = matcher.message(message, call.ty) {
+        if let Err(message) = fitted(program, &mut types, &schema, call.ty) {
             out.push(Misfit { message, ..of_type });
         }
     }
     out
+}
+
+/// The calls of `comptime` and the constants that hold what they give.
+fn built(program: &Program) -> Vec<Source> {
+    let sites = find(&Model::new(program));
+    let named = |site: &Site<'_>| site.constant.map(|constant| Source::Named(Some(constant)));
+    sites.iter().flat_map(|site| [Some(Source::Given(site.node)), named(site)]).flatten().collect()
 }
 
 /// Compares the messages of a schema with the types of a program. The errors are what a report says.
@@ -208,8 +252,14 @@ impl Finder<'_, '_> {
             Expr::Tpl(template) => !template.quasis.iter().any(|part| part.raw.contains('\\')),
             _ => false,
         };
+        let from = match &*source.expr {
+            Expr::Call(given) => Source::Given(Node::new(file, given.span)),
+            other => Source::Named(self.names.named(other)),
+        };
         Some(Call {
+            node: Node::new(file, call.span),
             file,
+            source: from,
             of_type: call.type_args.as_ref().map_or_else(|| callee.span(), |written| written.span),
             of_text: source.expr.span(),
             is_written,
