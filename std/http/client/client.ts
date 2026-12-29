@@ -17,6 +17,7 @@ import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { bodyOf, open, type Opened, type Outgoing } from "./exchange.ts";
 import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
+import { replacement } from "./replaced.ts";
 import { Attempts } from "./retry.ts";
 
 export interface ClientRequestInit {
@@ -291,6 +292,11 @@ export function httpClient(options: ClientOptions = {}): HttpClient {
 }
 
 /** The answer to a GET whose body the caller reads, for as long as it comes. */
-export function openedFrom(client: HttpClient, url: URL, init: ClientRequestInit): Promise<Final> {
+export async function openedFrom(client: HttpClient, url: URL, init: ClientRequestInit): Promise<
+  Final
+> {
+  if (replacement() !== null) {
+    throw new Error(`the test answers its requests, and none is a stream of events: ${url.href}`);
+  }
   return openedBy(client, url, init);
 }

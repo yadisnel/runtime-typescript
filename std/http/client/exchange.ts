@@ -4,6 +4,7 @@ import type { Call } from "../../lang/calls.ts";
 import { answered } from "../../net/calls.ts";
 import { wholeOf, wrapped } from "../../net/native.ts";
 import { clientCall, LEAVE, READ, SEND } from "./calls.ts";
+import { openReplaced, replacement, takeReplaced } from "./replaced.ts";
 
 /** What goes to a server. */
 export interface Outgoing {
@@ -63,6 +64,10 @@ async function partOf(id: i64, signal: AbortSignal | undefined): Promise<Bytes> 
 
 /** Lets a body go, which nobody will read. */
 export function leave(id: i64): void {
+  if (id < 0) {
+    takeReplaced(id);
+    return;
+  }
   const call = clientCall(LEAVE).number(id);
   call.now();
   call.end();
@@ -70,6 +75,9 @@ export function leave(id: i64): void {
 
 /** Reads the rest of a body, which leaves its connection for another request. */
 export async function bodyOf(id: i64, signal: AbortSignal | undefined): Promise<string> {
+  if (id < 0) {
+    return takeReplaced(id);
+  }
   const parts: Bytes[] = [];
   try {
     while (true) {
@@ -90,6 +98,10 @@ export async function bodyOf(id: i64, signal: AbortSignal | undefined): Promise<
 export async function open(id: i64, request: Outgoing, signal: AbortSignal | undefined): Promise<
   Opened
 > {
+  const instead = replacement();
+  if (instead !== null) {
+    return openReplaced(instead, request, signal);
+  }
   const { url } = request;
   const headers = [...request.headers.entries()];
   const call = clientCall(SEND)
