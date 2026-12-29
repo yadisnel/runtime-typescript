@@ -455,7 +455,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 1 "@object.1" { items: union<0> }
 shape 2 "@object.2" { value: undefined, done: i1, items: union<0> }
 union 0 = array<f64> | undefined

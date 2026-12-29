@@ -403,7 +403,7 @@ shape 0 "@object.1" { name: union<1>, size?: f64 }
 shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<2>, code: union<1>, "@trace": ptr }
 shape 2 "@object.2" { id: f64, note: union<1> }
 shape 3 "@object.3" { note: str }
-shape 4 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = ptr | null
 union 1 = str | undefined
 union 2 = ptr | undefined

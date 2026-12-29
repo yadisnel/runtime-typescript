@@ -291,7 +291,7 @@ block0:
 }
 module "rt:lang/array.ts"
 file "rt:lang/array.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = closure<(rawptr) -> void> | ptr
 union 1 = f64 | undefined
 runtime rt_value_is_array(ptr) -> i8 nothrow
@@ -483,7 +483,7 @@ shape 1 "@object.3" { length: f64 }
 shape 2 "@object.4" { length: f64, label: union<2> }
 shape 3 "@tuple.f64.str" { 0: f64, 1: str }
 shape 4 "@object.2" { a: f64 }
-shape 5 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 5 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = ptr | str
 union 1 = closure<(rawptr) -> void> | ptr
 union 2 = str | undefined

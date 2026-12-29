@@ -1058,7 +1058,7 @@ shape 8 "@object.5" vtable 3 {  }
 shape 9 "@object.6" { stage: str, requests: array<ptr>, resume: closure<(f64, union<3>, union<4>, union<3>, closure<(ptr) -> void>, closure<(union<3>) -> void>) -> void> }
 shape 10 "@object.2" extends 7 vtable 4 { stage: str, resume: closure<(f64, union<2>, union<0>, union<3>) -> ptr> }
 shape 11 "@object.4" extends 8 vtable 5 { stage: str, resume: closure<(f64, union<2>, undefined, union<3>) -> ptr> }
-shape 12 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 12 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 13 "rt:lang/generator.ts#delegatedAsync<string, void, unknown>.@arrow.@env" { iterator: ptr }
 shape 14 "rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask.@arrow.@env" { how: f64, sent: union<3>, given: union<4>, error: union<3>, this: struct<9> }
 shape 15 "@object.9" { how: f64, sent: union<3>, given: union<4>, error: union<3>, settle: closure<(ptr) -> void>, reject: closure<(union<3>) -> void> }

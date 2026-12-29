@@ -531,7 +531,7 @@ shape 2 "@object.4" { next: closure<(union<0>) -> ptr>, return?: closure<(union<
 shape 3 "@object.5" { done: i1, value: undefined }
 shape 4 "@object.6" { value: f64, done: i1 }
 shape 5 "@object.1" {  }
-shape 6 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 6 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 1 = closure<(union<0>) -> ptr> | undefined
 union 2 = i1 | undefined

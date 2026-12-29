@@ -456,7 +456,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 1 "@object.1" { from: f64, to: f64 }
 shape 2 "@object.2" extends 1 { from: f64, to: f64, name: str }
 shape 3 "@object.3" extends 1 { from: f64, to: f64, label: str }

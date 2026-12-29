@@ -57,6 +57,7 @@ impl FunctionCx<'_, '_> {
             Expr::Cond(cond) => self.conditional(expr, cond),
             Expr::Assign(assign) => self.assign(expr, assign),
             Expr::Update(update) => self.update(update),
+            Expr::Seq(seq) if self.cx.program().is_function_object(self.cx.file, seq.span) => self.function_object(seq),
             Expr::Seq(seq) => {
                 let mut value = self.undefined();
                 for expr in &seq.exprs {

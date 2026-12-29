@@ -352,7 +352,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 1 "@object.1" vtable 0 {  }
 shape 2 "@object.2" extends 1 vtable 1 {  }
 union 0 = f64 | undefined
