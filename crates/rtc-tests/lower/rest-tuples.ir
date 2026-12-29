@@ -400,17 +400,18 @@ file "main.ts"
 shape 0 "@tuple.f64.str" { 0: f64, 1: str }
 shape 1 "@tuple.f64" { 0: f64 }
 shape 2 "@tuple." {  }
-shape 3 "@adapter.@env" { function: closure<(rawptr) -> void> }
-shape 4 "@tuple.f64.f64" { 0: f64, 1: f64 }
-shape 5 "@tuple.f64.ptr" { 0: f64, 1: ptr }
-shape 6 "@object.1" { kept: struct<5> }
-shape 7 "@object.2" { name: str }
-shape 8 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
+shape 3 "@tuple.f64.f64.f64" { 0: f64, 1: f64, 2: f64 }
+shape 4 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 5 "@tuple.f64.f64" { 0: f64, 1: f64 }
+shape 6 "@tuple.f64.ptr" { 0: f64, 1: ptr }
+shape 7 "@object.1" { kept: struct<6> }
+shape 8 "@object.2" { name: str }
+shape 9 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 union 0 = ptr | undefined
 union 1 = str | undefined
-vtable 0 { "@get.stack"(struct<8>) -> str = abstract, toString(struct<8>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 0 { "@get.stack"(struct<9>) -> str = abstract, toString(struct<9>) -> str = @"rt:errors.ts#Error.toString" }
 declare @"rt:lang/array.ts#reduce<number, number>"(array<f64>, closure<(f64, f64, f64, array<f64>) -> f64>, f64) -> f64
-declare @"rt:errors.ts#Error.toString"(struct<8>) -> str
+declare @"rt:errors.ts#Error.toString"(struct<9>) -> str
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<1>) -> str
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
@@ -448,29 +449,19 @@ block0:
     return v2 span(3:3)
 }
 
-fn @"main.ts#applied<number[], number>"(v0: closure<(rest array<f64>) -> f64>, v1: array<f64>) -> f64 span(main.ts:2:1) {
+fn @"main.ts#applied<[number, number, number], number>"(v0: closure<(f64, f64, f64) -> f64>, v1: f64, v2: f64, v3: f64) -> f64 span(main.ts:2:1) {
     local f v0
-    local args v1
+    local args v4
 block0:
-    v2 = iconst.i64 1 span(3:10)
-    v3 = alloc_arena array<f64>, v2
-    v4 = iconst.i64 0
-    jump block1(v4)
-block1(v5: i64):
-    v6 = array_len v1
-    v7 = icmp.slt v5, v6
-    branch v7, block2, block4
-block2:
-    v8 = load_elem v1, v5
-    array_push v3, v8
-    jump block3
-block3:
-    v9 = iconst.i64 1
-    v10 = iadd.wrapping v5, v9
-    jump block1(v10)
-block4:
-    v11 = call_indirect v0(v3)
-    return v11 span(3:3)
+    v4 = alloc_arena struct<3>
+    store_field v4, 0, v1
+    store_field v4, 1, v2
+    store_field v4, 2, v3
+    v5 = load_field v4, 0 span(3:10)
+    v6 = load_field v4, 1
+    v7 = load_field v4, 2
+    v8 = call_indirect v0(v5, v6, v7)
+    return v8 span(3:3)
 }
 
 fn @main.ts#pair(v0: f64, v1: str) -> str span(main.ts:6:1) {
@@ -503,7 +494,7 @@ block0:
     v1 = make_closure @main.ts#all.@arrow span(24:24)
     v2 = fconst.f64 0.0 span(24:53)
     v3 = cast.closure<(rawptr) -> void> v1 span(24:10)
-    v4 = alloc_beside struct<3>, v1
+    v4 = alloc_beside struct<4>, v1
     store_field.barrier v4, 0, v3
     v5 = make_closure @main.ts#@adapter.0, v4
     v6 = call @"rt:lang/array.ts#reduce<number, number>"(v0, v5, v2)
@@ -518,7 +509,7 @@ block0:
     return v3 span(24:24)
 }
 
-fn @main.ts#@adapter.0(v0: struct<3>, v1: f64, v2: f64, v3: f64, v4: array<f64>) -> f64 span(main.ts:24:10) {
+fn @main.ts#@adapter.0(v0: struct<4>, v1: f64, v2: f64, v3: f64, v4: array<f64>) -> f64 span(main.ts:24:10) {
 block0:
     v5 = load_field v0, 0
     v6 = cast.closure<(f64, f64) -> f64> v5
@@ -528,10 +519,10 @@ block0:
 
 fn @main.ts#run() -> str span(main.ts:27:8) {
     local out v1
-    local both v40
-    local wanted v54
-    local list v63
-    local point v74
+    local both v41
+    local wanted v55
+    local list v64
+    local point v75
 block0:
     v0 = iconst.i64 0 span(28:25)
     v1 = alloc_arena array<str>, v0
@@ -560,103 +551,102 @@ block0:
     v21 = array_len v1
     v22 = sitof.f64 v21
     v23 = make_closure @main.ts#all.@value span(32:23)
-    v24 = iconst.i64 3 span(32:15)
-    v25 = alloc_arena array<f64>, v24
-    v26 = fconst.f64 1.0 span(32:28)
-    array_push v25, v26 span(32:15)
-    v27 = fconst.f64 2.0 span(32:31)
-    array_push v25, v27 span(32:15)
-    v28 = fconst.f64 3.0 span(32:34)
-    array_push v25, v28 span(32:15)
-    v29 = call @"main.ts#applied<number[], number>"(v23, v25)
-    v30 = iconst.i32 10 span(32:12)
-    v31 = iconst.i8 1
-    v32 = call_runtime rt_number_to_string(v29, v30, v31)
-    array_push.barrier v1, v32 span(32:3)
-    v33 = array_len v1
-    v34 = sitof.f64 v33
-    v35 = fconst.f64 2.0 span(33:17)
-    v36 = strconst "y" span(33:20)
-    v37 = call @main.ts#pair(v35, v36) span(33:12)
-    array_push.barrier v1, v37 span(33:3)
-    v38 = array_len v1
-    v39 = sitof.f64 v38
-    v40 = alloc_stack struct<0> span(34:34)
-    v41 = fconst.f64 3.0 span(34:35)
-    store_field v40, 0, v41 span(34:34)
-    v42 = strconst "z" span(34:38)
-    store_field v40, 1, v42 span(34:34)
-    v43 = load_field v40, 0 span(35:12)
-    v44 = load_field v40, 1
-    v45 = call @main.ts#pair(v43, v44)
-    array_push.barrier v1, v45 span(35:3)
-    v46 = array_len v1
-    v47 = sitof.f64 v46
-    v48 = make_closure @main.ts#pair.@value span(36:20)
-    v49 = fconst.f64 4.0 span(36:26)
-    v50 = strconst "w" span(36:29)
-    v51 = call @"main.ts#applied<[number, string], string>"(v48, v49, v50) span(36:12)
-    array_push.barrier v1, v51 span(36:3)
-    v52 = array_len v1
-    v53 = sitof.f64 v52
-    v54 = make_closure @main.ts#run.@arrow@4 span(37:57)
-    v55 = fconst.f64 5.0 span(38:22)
-    v56 = fconst.f64 3.0 span(38:25)
-    v57 = call_indirect v54(v55, v56) span(38:15)
-    v58 = iconst.i32 10 span(38:12)
-    v59 = iconst.i8 1
-    v60 = call_runtime rt_number_to_string(v57, v58, v59)
-    array_push.barrier v1, v60 span(38:3)
-    v61 = array_len v1
-    v62 = sitof.f64 v61
-    v63 = make_closure @main.ts#run.@arrow@5 span(39:16)
-    v64 = fconst.f64 6.0 span(40:17)
-    v65 = fconst.f64 7.0 span(40:20)
-    v66 = call_indirect v63(v64, v65) span(40:12)
-    array_push.barrier v1, v66 span(40:3)
-    v67 = array_len v1
-    v68 = sitof.f64 v67
-    v69 = alloc_stack struct<6> span(41:17)
-    v70 = fconst.f64 8.0 span(41:27)
-    v71 = alloc_arena struct<7> span(41:30)
-    v72 = strconst "p" span(41:38)
-    store_field v71, 0, v72 span(41:30)
-    v73 = cast.ptr v71
-    call @main.ts#Point.@constructor(v69, v70, v73) span(41:17)
-    v74 = cast.ptr v69
-    v75 = cast.struct<6> v74 span(42:15)
-    v76 = load_field v75, 0
-    v77 = load_field v76, 1
-    v78 = instance_of v77, struct<8>
-    branch v78, block2, block3
-block1(v79: str):
-    v80 = fconst.f64 2.0 span(42:48)
-    v81 = fconst.f64 3.0 span(42:51)
-    v82 = cast.struct<6> v74 span(42:36)
-    v83 = call @main.ts#Point.moved(v82, v80, v81)
-    v84 = iconst.i32 10 span(42:12)
-    v85 = iconst.i8 1
-    v86 = call_runtime rt_number_to_string(v83, v84, v85)
-    v87 = iconst.i8 1
-    v88 = call_runtime rt_string_concat(v79, v86, v87)
-    array_push.barrier v1, v88 span(42:3)
-    v89 = array_len v1
-    v90 = sitof.f64 v89
-    v91 = strconst " " span(43:19)
-    v92 = make_union 1, 0, v91 span(43:10)
-    v93 = call @"rt:lang/array.ts#join<string>"(v1, v92)
-    return v93 span(43:3)
+    v24 = fconst.f64 1.0 span(32:28)
+    v25 = fconst.f64 2.0 span(32:31)
+    v26 = fconst.f64 3.0 span(32:34)
+    v27 = cast.closure<(rawptr) -> void> v23 span(32:15)
+    v28 = alloc_beside struct<4>, v23
+    store_field.barrier v28, 0, v27
+    v29 = make_closure @main.ts#@adapter.1, v28
+    v30 = call @"main.ts#applied<[number, number, number], number>"(v29, v24, v25, v26)
+    v31 = iconst.i32 10 span(32:12)
+    v32 = iconst.i8 1
+    v33 = call_runtime rt_number_to_string(v30, v31, v32)
+    array_push.barrier v1, v33 span(32:3)
+    v34 = array_len v1
+    v35 = sitof.f64 v34
+    v36 = fconst.f64 2.0 span(33:17)
+    v37 = strconst "y" span(33:20)
+    v38 = call @main.ts#pair(v36, v37) span(33:12)
+    array_push.barrier v1, v38 span(33:3)
+    v39 = array_len v1
+    v40 = sitof.f64 v39
+    v41 = alloc_stack struct<0> span(34:34)
+    v42 = fconst.f64 3.0 span(34:35)
+    store_field v41, 0, v42 span(34:34)
+    v43 = strconst "z" span(34:38)
+    store_field v41, 1, v43 span(34:34)
+    v44 = load_field v41, 0 span(35:12)
+    v45 = load_field v41, 1
+    v46 = call @main.ts#pair(v44, v45)
+    array_push.barrier v1, v46 span(35:3)
+    v47 = array_len v1
+    v48 = sitof.f64 v47
+    v49 = make_closure @main.ts#pair.@value span(36:20)
+    v50 = fconst.f64 4.0 span(36:26)
+    v51 = strconst "w" span(36:29)
+    v52 = call @"main.ts#applied<[number, string], string>"(v49, v50, v51) span(36:12)
+    array_push.barrier v1, v52 span(36:3)
+    v53 = array_len v1
+    v54 = sitof.f64 v53
+    v55 = make_closure @main.ts#run.@arrow@4 span(37:57)
+    v56 = fconst.f64 5.0 span(38:22)
+    v57 = fconst.f64 3.0 span(38:25)
+    v58 = call_indirect v55(v56, v57) span(38:15)
+    v59 = iconst.i32 10 span(38:12)
+    v60 = iconst.i8 1
+    v61 = call_runtime rt_number_to_string(v58, v59, v60)
+    array_push.barrier v1, v61 span(38:3)
+    v62 = array_len v1
+    v63 = sitof.f64 v62
+    v64 = make_closure @main.ts#run.@arrow@5 span(39:16)
+    v65 = fconst.f64 6.0 span(40:17)
+    v66 = fconst.f64 7.0 span(40:20)
+    v67 = call_indirect v64(v65, v66) span(40:12)
+    array_push.barrier v1, v67 span(40:3)
+    v68 = array_len v1
+    v69 = sitof.f64 v68
+    v70 = alloc_stack struct<7> span(41:17)
+    v71 = fconst.f64 8.0 span(41:27)
+    v72 = alloc_arena struct<8> span(41:30)
+    v73 = strconst "p" span(41:38)
+    store_field v72, 0, v73 span(41:30)
+    v74 = cast.ptr v72
+    call @main.ts#Point.@constructor(v70, v71, v74) span(41:17)
+    v75 = cast.ptr v70
+    v76 = cast.struct<7> v75 span(42:15)
+    v77 = load_field v76, 0
+    v78 = load_field v77, 1
+    v79 = instance_of v78, struct<9>
+    branch v79, block2, block3
+block1(v80: str):
+    v81 = fconst.f64 2.0 span(42:48)
+    v82 = fconst.f64 3.0 span(42:51)
+    v83 = cast.struct<7> v75 span(42:36)
+    v84 = call @main.ts#Point.moved(v83, v81, v82)
+    v85 = iconst.i32 10 span(42:12)
+    v86 = iconst.i8 1
+    v87 = call_runtime rt_number_to_string(v84, v85, v86)
+    v88 = iconst.i8 1
+    v89 = call_runtime rt_string_concat(v80, v87, v88)
+    array_push.barrier v1, v89 span(42:3)
+    v90 = array_len v1
+    v91 = sitof.f64 v90
+    v92 = strconst " " span(43:19)
+    v93 = make_union 1, 0, v92 span(43:10)
+    v94 = call @"rt:lang/array.ts#join<string>"(v1, v93)
+    return v94 span(43:3)
 block2:
-    v94 = cast.struct<8> v77 span(42:15)
-    v95 = load_field v94, 0
-    jump block1(v95)
+    v95 = cast.struct<9> v78 span(42:15)
+    v96 = load_field v95, 0
+    jump block1(v96)
 block3:
-    v96 = instance_of v77, struct<7>
-    branch v96, block4, block5
+    v97 = instance_of v78, struct<8>
+    branch v97, block4, block5
 block4:
-    v97 = cast.struct<7> v77
-    v98 = load_field v97, 0
-    jump block1(v98)
+    v98 = cast.struct<8> v78
+    v99 = load_field v98, 0
+    jump block1(v99)
 block5:
     unreachable
 }
@@ -693,6 +683,41 @@ block0:
     return v2
 }
 
+fn @main.ts#@adapter.1(v0: struct<4>, v1: f64, v2: f64, v3: f64) -> f64 span(main.ts:32:15) {
+block0:
+    v4 = load_field v0, 0
+    v5 = cast.closure<(rest array<f64>) -> f64> v4
+    v6 = iconst.i64 0
+    v7 = alloc_arena array<f64>, v6
+    v8 = iconst.i1 0
+    v9 = iconst.i1 0
+    v10 = bnot v9
+    v11 = bor v10, v8
+    v12 = iconst.i1 0
+    v13 = bnot v12
+    v14 = bor v13, v11
+    v15 = iconst.i1 0
+    v16 = bnot v15
+    v17 = bor v16, v14
+    branch v17, block1, block2
+block1:
+    array_push v7, v1
+    jump block2
+block2:
+    branch v14, block3, block4
+block3:
+    array_push v7, v2
+    jump block4
+block4:
+    branch v11, block5, block6
+block5:
+    array_push v7, v3
+    jump block6
+block6:
+    v18 = call_indirect v5(v7)
+    return v18
+}
+
 fn @main.ts#pair.@value(v0: ptr, v1: f64, v2: str) -> str span(main.ts:36:20) {
 block0:
     v3 = call @main.ts#pair(v1, v2)
@@ -710,7 +735,7 @@ block0:
 fn @main.ts#run.@arrow@5(v0: ptr, v1: f64, v2: f64) -> str span(main.ts:39:16) {
     local args v3
 block0:
-    v3 = alloc_arena struct<4>
+    v3 = alloc_arena struct<5>
     store_field v3, 0, v1
     store_field v3, 1, v2
     v4 = load_field v3, 0 span(39:58)
@@ -729,22 +754,22 @@ block0:
     return v16 span(39:16)
 }
 
-fn @main.ts#Point.@constructor(v0: struct<6>, v1: f64, v2: ptr) -> void span(main.ts:11:1) {
+fn @main.ts#Point.@constructor(v0: struct<7>, v1: f64, v2: ptr) -> void span(main.ts:11:1) {
     local values v3
     local this v0
 block0:
-    v3 = alloc_arena struct<5>
+    v3 = alloc_arena struct<6>
     store_field v3, 0, v1
     store_field v3, 1, v2
     store_field.barrier v0, 0, v3 span(15:5)
     return span(11:1)
 }
 
-fn @main.ts#Point.moved(v0: struct<6>, v1: f64, v2: f64) -> f64 span(main.ts:18:3) {
+fn @main.ts#Point.moved(v0: struct<7>, v1: f64, v2: f64) -> f64 span(main.ts:18:3) {
     local by v3
     local this v0
 block0:
-    v3 = alloc_arena struct<4>
+    v3 = alloc_arena struct<5>
     store_field v3, 0, v1
     store_field v3, 1, v2
     v4 = load_field v0, 0 span(19:12)

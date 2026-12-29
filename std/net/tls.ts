@@ -95,7 +95,7 @@ function withOptions(call: Call, options: TlsClientOptions): Call {
 }
 
 export async function connect(host: string, port: i32, options: TlsClientOptions = {}): Promise<
-  TlsStream,
+  TlsStream
 > {
   const call = netCall(CONNECT_TLS)
     .text(host)
@@ -109,7 +109,7 @@ export async function connect(host: string, port: i32, options: TlsClientOptions
 }
 
 export async function upgrade(stream: TcpStream, options: TlsClientOptions = {}): Promise<
-  TlsStream,
+  TlsStream
 > {
   const call = netCall(UPGRADE)
     .number(takenFrom(stream))

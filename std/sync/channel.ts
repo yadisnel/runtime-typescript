@@ -23,7 +23,7 @@ export class Channel<T> {
   /** There are senders only when the channel is full, and receivers only when it is empty. */
   private readonly senders: Line<Sender<T>> = new Line<Sender<T>>();
   private readonly receivers: Line<(received: Received<T>) => void> = new Line<
-    (received: Received<T>) => void,
+    (received: Received<T>) => void
   >();
   private isClosed = false;
 

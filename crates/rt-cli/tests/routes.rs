@@ -6,7 +6,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use support::Project;
+use support::{Project, Ran};
 
 /// Checks a project with `rt` in a toolchain that has the standard library of the repository, and gives the first line
 /// of each diagnostic with its place.
@@ -16,12 +16,16 @@ fn found(files: &[(&str, &str)]) -> Vec<String> {
     fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
     let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
     symlink(library, project.0.join("toolchain/std")).expect("the library");
-    let ran = project.rt("check");
+    let ran = project.rt("check --quiet");
     let lines: Vec<&str> = ran.err.lines().collect();
     let places = lines.windows(2).filter(|pair| pair[1].trim_start().starts_with("--> "));
     let found: Vec<String> =
         places.map(|pair| format!("{} {}", pair[0], pair[1].trim_start().trim_start_matches("--> "))).collect();
-    assert_eq!(ran.code, i32::from(!found.is_empty()), "{}", ran.err);
+    if found.is_empty() {
+        assert_eq!(ran, Ran::new(0, "", ""));
+    } else {
+        assert_eq!(ran.code, 1, "{}", ran.err);
+    }
     found
 }
 

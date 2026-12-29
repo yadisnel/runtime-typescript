@@ -186,7 +186,7 @@ function isSource(keys: JwtKey | JwtKey[] | JwksSource): keys is JwksSource {
 }
 
 async function keysFor(keys: JwtKey | JwtKey[] | JwksSource, kid: string | undefined): Promise<
-  JwtKey[],
+  JwtKey[]
 > {
   if (isSource(keys)) {
     return keys.find(kid);
