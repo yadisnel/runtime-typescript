@@ -18,7 +18,7 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 39] = [
+const ELSEWHERE: [(Code, &str, &str); 44] = [
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
     (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),
@@ -40,6 +40,11 @@ const ELSEWHERE: [(Code, &str, &str); 39] = [
     (Code::DepNotFound, "crates/rt-cli/tests/packages/deps.rs", "dep::not-found"),
     (Code::DepNpm, "crates/rt-cli/tests/packages/deps.rs", "dep::npm"),
     (Code::DepSource, "crates/rt-cli/tests/packages/deps.rs", "dep::source"),
+    (Code::FfiAbiMismatch, "crates/rt-cli/tests/crates.rs", "ffi::abi-mismatch"),
+    (Code::FfiBuild, "crates/rt-cli/tests/crates.rs", "ffi::build"),
+    (Code::FfiDeclaration, "crates/rt-cli/tests/crates.rs", "ffi::declaration"),
+    (Code::FfiStaticMut, "crates/rt-cli/tests/crates.rs", "ffi::static-mut"),
+    (Code::FfiUnsupportedType, "crates/rt-cli/tests/crates.rs", "ffi::unsupported-type"),
     (Code::ModuleBoundary, "crates/rt-cli/tests/packages/workspaces.rs", "module::boundary"),
     (Code::ModuleInternal, "crates/rt-cli/tests/packages/workspaces.rs", "module::internal"),
     (Code::ModuleNotExported, "crates/rt-cli/tests/packages/workspaces.rs", "module::not-exported"),

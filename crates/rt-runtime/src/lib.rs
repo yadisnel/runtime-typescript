@@ -34,6 +34,8 @@ mod listen;
 mod memory;
 pub mod requests;
 #[cfg(target_os = "linux")]
+mod native;
+#[cfg(target_os = "linux")]
 mod run;
 #[cfg(target_os = "linux")]
 mod sendfile;

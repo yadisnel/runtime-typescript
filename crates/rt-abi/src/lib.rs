@@ -24,6 +24,7 @@ pub mod dynamic;
 pub mod entry;
 pub mod error;
 pub mod fail;
+pub mod ffi_entry;
 pub mod hash_entry;
 pub mod image;
 pub mod intl_entry;
@@ -72,7 +73,7 @@ pub use rt_gc::{core_ctx, header, object};
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
 /// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
-pub const ABI_VERSION: u32 = 15;
+pub const ABI_VERSION: u32 = 16;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, the unhandled rejections, and the roots they hold.
@@ -86,6 +87,7 @@ pub fn start_core() {
     rt_gc::Heap::add_root_source(rejection::roots);
     rt_gc::Heap::add_root_source(timers::roots);
     rt_gc::Heap::add_root_source(jobs::roots);
+    rt_gc::Heap::add_root_source(ffi_entry::roots);
     unwind::start();
 }
 
@@ -96,4 +98,5 @@ pub fn stop_core() {
     timers::stop();
     calls::stop();
     jobs::stop();
+    ffi_entry::stop();
 }

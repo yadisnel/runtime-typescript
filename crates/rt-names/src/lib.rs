@@ -13,6 +13,9 @@ pub const STD_MODULE_PREFIX: &str = "rt:";
 pub const EXPERIMENTAL_MODULE_PREFIX: &str = "rtx:";
 /// Prefix of imports of Rust crates through FFI: `crate:image`.
 pub const CRATE_MODULE_PREFIX: &str = "crate:";
+/// Prefix of the symbols that join native code to a program (060): the functions of a crate, and those of the runtime
+/// that they call.
+pub const NATIVE_PREFIX: &str = "rt_ffi_";
 /// Manifest file of a project.
 pub const MANIFEST_FILE: &str = "rt.toml";
 /// Lock file of a project.

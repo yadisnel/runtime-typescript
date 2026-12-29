@@ -186,7 +186,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The promise without a value of the work that `function`, one of the runtime, starts with `args`.
-    fn slow_work(&mut self, function: &str, args: &[&Expr], span: Span) -> Lower<Value> {
+    pub fn slow_work(&mut self, function: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         let mut values = Vec::new();
         for arg in args {
             let value = self.expr(arg)?;

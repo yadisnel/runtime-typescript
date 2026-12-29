@@ -129,12 +129,12 @@ export function Clicks() {
 from = ["useReducer", "React.useReducer"]
 framework = "React"
 rt = "`store` of `rt:ui`"
-notes = "Write each change as a function that calls the setter."
+notes = "Write each change as a function that calls the setter, which writes the fields of the state it is given."
 example = '''
 import { store } from "rt:ui";
 export function Cart() {
   const [cart, setCart] = store({ items: 0, open: false });
-  const add = (): void => setCart((previous) => ({ items: previous.items + 1 }));
+  const add = (): void => setCart((state) => { state.items += 1; });
   return <button onClick={add}>{cart.items}</button>;
 }
 '''
@@ -430,11 +430,11 @@ export const name = resource(id, async (n: number) => `user ${n}`);
 from = ["createStore"]
 framework = "Solid"
 rt = "`store` of `rt:ui`"
-notes = "The setter takes the fields that change, or a function that gives them."
+notes = "The setter takes a function that writes the fields that change."
 example = '''
 import { store } from "rt:ui";
 const [user, setUser] = store({ name: "Ada", admin: false });
-export const promote = (): void => setUser({ admin: true });
+export const promote = (): void => setUser((state) => { state.admin = true; });
 export { user };
 '''
 
@@ -570,8 +570,8 @@ import { query } from "rt:http";
 import { useQuery } from "rt:ui";
 const user = query((_ctx, id: number) => ({ id, name: "Ada" }));
 export function User() {
-  const data = useQuery(user, () => 1);
-  return <p>{data()?.name}</p>;
+  const [data] = useQuery(user, () => 1);
+  return <p>{data().name}</p>;
 }
 '''
 
@@ -611,7 +611,7 @@ import { query } from "rt:http";
 import { useQuery } from "rt:ui";
 const total = query((_ctx, _input: null) => 3);
 export function Total() {
-  const data = useQuery(total, () => null);
+  const [data] = useQuery(total, () => null);
   return <p>{data()}</p>;
 }
 '''
@@ -624,7 +624,7 @@ notes = "A store of a module is shared by every component that imports it."
 example = '''
 import { store } from "rt:ui";
 const [cart, setCart] = store({ items: 0 });
-export const add = (): void => setCart((previous) => ({ items: previous.items + 1 }));
+export const add = (): void => setCart((state) => { state.items += 1; });
 export const Count = () => <p>{cart.items}</p>;
 '''
 
@@ -636,7 +636,7 @@ notes = "Export the values to read and the functions that change them."
 example = '''
 import { store } from "rt:ui";
 const [session, setSession] = store({ name: "" });
-export const enter = (name: string): void => setSession({ name });
+export const enter = (name: string): void => setSession((state) => { state.name = name; });
 export { session };
 '''
 

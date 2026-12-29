@@ -58,6 +58,7 @@ const CONTRACTS: [(&str, &[&str]); 45] = [
     ("053-observability/contracts/api-observability.md", &["metrics"]),
     ("054-production-lifecycle/contracts/api-lifecycle.md", &["http"]),
     ("055-rt-test-and-bench/contracts/api-rt-test.md", &["test"]),
+    ("060-ffi/contracts/api-rt-ffi.md", &["ffi"]),
     ("066-data-cache-and-partial-prerendering/contracts/api-cache.md", &["cache"]),
     ("067-client-router-and-navigation/contracts/api-router.md", &["ui"]),
     ("068-metadata-seo-and-page-resources/contracts/api-metadata.md", &["ui"]),

@@ -9,7 +9,7 @@ use rt_names::{LINUX_ARM64, LINUX_X64, Target};
 use rt_project::analysis::{Analysis, analyse};
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
-use rt_project::project::Project;
+use rt_project::project::{Project, ProjectError};
 use rt_project::trace::Traced;
 use rt_project::tsconfig;
 use rtc_analysis::parallel::Here;
@@ -23,8 +23,10 @@ use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, t
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
 use crate::cmd::members::{Member, members};
+use crate::cmd::session::network;
 use crate::commands::{Output, exit};
 use crate::comptime;
+use crate::crates::{Native, native};
 use crate::record::Records;
 
 /// Builds the project, or writes or explains what the compiler makes of it. Of several members of a workspace, those
@@ -67,7 +69,10 @@ fn only_checked(invocation: &Invocation, member: &Member) -> Output {
 /// Builds one project.
 fn built(invocation: &Invocation, project: &Project) -> Output {
     let start = Instant::now();
-    let settings = settings(invocation, project);
+    let settings = match with_crates(invocation, project, settings(invocation, project)) {
+        Ok(settings) => settings,
+        Err(error) => return without_project(invocation, error),
+    };
     let records = match Records::new(project, &settings) {
         Ok(records) => records,
         Err(error) => return without_project(invocation, error),
@@ -120,7 +125,17 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     let out = invocation.value("--out").map_or(project.folder.join("dist"), |out| invocation.folder().join(out));
     let debug = DebugInfo::of(invocation.has("--strip"), invocation.has("--split-debuginfo"));
     let cache = project.root().join(PROJECT_CACHE);
-    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code }
+    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code, native: Native::default() }
+}
+
+/// The settings with the crates of the project, built for its target.
+pub(super) fn with_crates(
+    invocation: &Invocation,
+    project: &Project,
+    settings: Settings,
+) -> Result<Settings, ProjectError> {
+    let native = native(project, network(invocation), settings.target, settings.libc)?;
+    Ok(Settings { native, ..settings })
 }
 
 /// A build that is under way.

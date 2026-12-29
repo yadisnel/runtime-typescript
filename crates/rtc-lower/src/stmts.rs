@@ -293,6 +293,8 @@ impl FunctionCx<'_, '_> {
             // constants where they are read.
             Decl::Class(class) => self.class_declaration(class),
             Decl::Fn(_) | Decl::TsInterface(_) | Decl::TsTypeAlias(_) => Ok(()),
+            // A namespace that is only declared holds types.
+            Decl::TsModule(namespace) if namespace.declare => Ok(()),
             _ => self.fail(decl.span(), "this kind of declaration"),
         }
     }

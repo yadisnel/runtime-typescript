@@ -215,16 +215,18 @@ pub fn run(image: Image, program: Program) -> i32 {
     }
 }
 
-/// Waits until the core has no timer that may still run a callback, no slow work that something waits for and no operation
-/// of a native module.
+/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation of a
+/// native module and no job of a crate.
 #[cfg(target_os = "linux")]
 async fn work_ends() {
-    use rt_abi::{calls, jobs, timers};
+    use rt_abi::{calls, ffi_entry, jobs, timers};
+    let is_idle = || timers::is_idle() && jobs::is_idle() && calls::is_idle() && ffi_entry::is_idle();
     // What goes on after any of them may start another one, and so may a callback that yielded.
-    while !timers::is_idle() || !jobs::is_idle() || !calls::is_idle() || crate::Owner::CORE.is_parked() {
+    while !is_idle() || crate::Owner::CORE.is_parked() {
         timers::Idle.await;
         jobs::Idle.await;
         calls::Idle.await;
+        ffi_entry::Idle.await;
         crate::Owner::CORE.free().await;
     }
 }

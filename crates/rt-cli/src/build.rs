@@ -26,6 +26,7 @@ use rtc_link::sbom::{self, Contents, Package};
 use rtc_link::sections::Sections;
 
 use crate::bill::{self, Parts};
+use crate::crates::Native;
 use crate::record::{self, LinkRecord};
 
 /// What the command line and the manifest say of a build.
@@ -45,6 +46,8 @@ pub struct Settings {
     pub user_cache: Option<PathBuf>,
     /// The options of the code generator.
     pub code: CodegenOptions,
+    /// The Rust crates of the project.
+    pub native: Native,
 }
 
 /// Why a build has no executable.
@@ -113,8 +116,12 @@ fn refused(error: BuildError, typed: &[usize]) -> Failure {
             all.into_iter()
                 .map(|one| {
                     let (start, end) = one.place();
-                    let span = Span { file: typed[one.file], start, end };
-                    Code::BuildUnsupported.diagnostic(format!("rt does not compile {} yet", one.what)).at(span, "")
+                    let found = Code::BuildUnsupported.diagnostic(format!("rt does not compile {} yet", one.what));
+                    // The files after those of the project are the ones of the language, which it does not read.
+                    match typed.get(one.file) {
+                        Some(&file) => found.at(Span { file, start, end }, ""),
+                        None => found.note(format!("this is in the byte {start} of a file of rt")),
+                    }
                 })
                 .collect(),
         ),
@@ -192,25 +199,25 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
         timings.stages.push((Stage::Link, start.elapsed()));
         Ok(Done { executable, size, timings, warnings: warnings(&built), files })
     };
-    let described =
-        format!("{manifest:?} {parts:?} {:?} {} {locales:?} {zones:?}", settings.debug, settings.out.display());
+    let Settings { debug, out, native, .. } = settings;
+    let described = format!("{manifest:?} {parts:?} {debug:?} {} {locales:?} {zones:?} {native:?}", out.display());
     let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
     if let Some(files) = record.unchanged() {
         return done(files);
     }
     let folder = store.link_folder(settings.target.name, settings.code.mode.name());
-    let program = Program { application: objects(&folder, &built)?, ..Program::default() };
+    let program = Program { application: objects(&folder, &built)?, ..native.program() };
     let inputs = inputs(&Toolchain::new(toolchain()), settings.target, settings.libc, &program, Path::new("/"))
         .map_err(Failure::Found)?;
     let mut files: Vec<PathBuf> = inputs.iter().map(|input| input.path.clone()).collect();
     files.retain(|path| !path.starts_with(&folder) && path.is_file());
     files.push(record::program());
-    let bill = bill(&manifest, &program, &parts);
+    let bill = bill(&manifest, &program, &parts.packages, &native.crates);
     let licenses = licenses::text(&program.std_crates, settings.libc);
     let sections =
         Sections { sbom: &bill, licenses: &licenses, locales: &locales, zones: &zones, ..Sections::default() };
     let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
-    let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
+    let linked = link.run(debug.option(&dist.debug_name())).map_err(Failure::Found)?;
     dist.write(&linked, &bill).map_err(|error| Failure::Other(error.to_string()))?;
     files.extend(dist.written());
     record.keep(&files);
@@ -224,14 +231,14 @@ pub(crate) fn file_name(project: &Project) -> &str {
 }
 
 /// The bill of materials of the executable.
-fn bill(manifest: &Manifest, program: &Program, parts: &Parts) -> String {
+fn bill(manifest: &Manifest, program: &Program, packages: &[Package], crates: &[sbom::Crate]) -> String {
     sbom::json_of(&Contents {
         name: &manifest.name,
         version: &manifest.version,
         rt: &manifest.rt,
         source_date: manifest.source_date,
-        packages: &parts.packages,
-        crates: &parts.crates,
+        packages,
+        crates,
         std_crates: &program.std_crates,
         libc: manifest.libc,
     })

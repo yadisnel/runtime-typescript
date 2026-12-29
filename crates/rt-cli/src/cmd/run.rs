@@ -15,7 +15,7 @@ use rtc_diag::Report;
 
 use crate::args::{Invocation, UsageError};
 use crate::build::{Failure, Settings, build, lower};
-use crate::cmd::build::settings;
+use crate::cmd::build::{settings, with_crates};
 use crate::cmd::check::{in_folder, printed, without_project};
 use crate::cmd::clean::user_cache;
 use crate::cmd::session::ready;
@@ -66,6 +66,7 @@ fn made(invocation: &Invocation, script: &Path) -> Result<(PathBuf, Output), Out
     let out = cache.join(EXECUTABLES).join(format!("{id:032x}"));
     let settings = Settings { out, cache, ..settings(invocation, &project) };
     let missing = |error: ProjectError| without_project(invocation, error);
+    let settings = with_crates(invocation, &project, settings).map_err(missing)?;
     let records = Records::new(&project, &settings).map_err(missing)?;
     if let Some((executable, _)) = records.unchanged() {
         return Ok((executable, Output::default()));
