@@ -11,7 +11,7 @@ use rt_json_core::Value;
 use rt_lsp::message::{object, read, write};
 use rt_lsp::overlay;
 use rtc_diag::source_map::LineIndex;
-use support::Project;
+use support::{Project, Ran};
 
 mod support;
 
@@ -151,6 +151,7 @@ fn a_parameter_takes_no_path_that_another_route_has() {
 
 #[test]
 fn a_redirect_gives_the_paths_of_the_routes() {
+    assert_eq!(project().rt("check --quiet"), Ran::new(0, "", ""), "the routes are right");
     let of = |marked: &str| {
         let text = marked.replace('|', "");
         let needle = &marked[marked.find('|').expect("a mark") + 1..];
