@@ -872,7 +872,7 @@ block45:
     array_push v314, v315 span(110:41)
     call @main.ts#Derived.@constructor(v312, v314)
     v316 = cast.ptr v312
-    v317 = cast.struct<13> v316
+    v317 = cast.struct<14> v316
     v318 = load_field v317, 0
     v319 = iconst.i8 1 span(110:10)
     v320 = call_runtime rt_string_concat(v311, v318, v319)
