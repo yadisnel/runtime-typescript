@@ -410,7 +410,7 @@ fn value_object(ty: &Type) -> Option<&'static str> {
     match ty {
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some("Number"),
         Type::Boolean | Type::BooleanLiteral(_) => Some("Boolean"),
-        Type::BigInt => Some("BigInt"),
+        Type::BigInt | Type::BigIntLiteral(_) => Some("BigInt"),
         Type::Symbol => Some("Symbol"),
         _ => None,
     }

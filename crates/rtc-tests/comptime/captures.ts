@@ -21,3 +21,17 @@ export const named = comptime(build);
 export function given(f: () => number): number {
   return comptime(f); // @error: capture ``
 }
+
+class Size {
+  width = 2;
+  double(): number {
+    return comptime(() => this.width * 2); // @error: capture `this`
+  }
+  inner(): number {
+    return comptime(() => [1].map((n) => n * this.width).length); // @error: capture `this`
+  }
+  own(): number {
+    return comptime(() => new Size().width);
+  }
+}
+export const sizes = [new Size().double(), new Size().inner(), new Size().own()];

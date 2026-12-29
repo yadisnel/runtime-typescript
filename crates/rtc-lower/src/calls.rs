@@ -40,6 +40,9 @@ impl FunctionCx<'_, '_> {
             Callee::Import(_) => return self.fail(call.span, "this kind of call"),
         };
         let callee = bare(callee);
+        if let Some(value) = self.comptime(expr, call)? {
+            return Ok(value);
+        }
         if let Some(class) = self.class_value(callee)? {
             return self.object_of(class, &arguments);
         }
@@ -125,11 +128,7 @@ impl FunctionCx<'_, '_> {
         }
         let args = arguments.args.iter().map(|arg| &*arg.expr).collect::<Vec<_>>();
         let value = match (name, args.as_slice()) {
-            ("integer", [value]) => {
-                let value = self.expr(value)?;
-                let whole = self.whole(value);
-                self.as_number(whole)
-            }
+            ("integer", [value]) => self.integer_of(value)?,
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
             ("timerWait", [id, delay]) => self.timer_wait(id, delay)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
@@ -142,11 +141,12 @@ impl FunctionCx<'_, '_> {
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             (name, args) if RECORDS.contains(&name) => self.about_record(name, args, arguments.span)?,
             (name, args) if NATIVES.contains(&name) => self.about_validation(name, args, arguments.span)?,
-            ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
+            ("hashOf", [value, secret @ ..]) => self.hash_call(value, secret.first().copied(), arguments.span)?,
+            ("keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
                 self.listed_part(source, args.get(1).copied(), arguments.span)?
             }
-            ("keyHash" | "isSameKey", args) => self.about_key(args, arguments.span)?,
+            ("keyHash" | "isSameKey", args) => self.about_key(name, args, arguments.span)?,
             ("naturalOrder", args) => self.natural_order(args, arguments.span)?,
             ("flatInto", [target, value, depth]) => self.flattened([target, value, depth], arguments.span)?,
             (
@@ -172,6 +172,13 @@ impl FunctionCx<'_, '_> {
         Ok(Some(value))
     }
 
+    /// The call `integer(value)`: the whole part of a number.
+    fn integer_of(&mut self, value: &Expr) -> Lower<Value> {
+        let value = self.expr(value)?;
+        let whole = self.whole(value);
+        Ok(self.as_number(whole))
+    }
+
     /// The call `flatInto(target, value, depth)` at `span`.
     fn flattened(&mut self, [target, value, depth]: [&Expr; 3], span: Span) -> Lower<Value> {
         let target = self.expr(target)?;
@@ -182,15 +189,11 @@ impl FunctionCx<'_, '_> {
         Ok(self.undefined())
     }
 
-    /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
+    /// The call `name(value)` at `span` of a function that gives the number or the key of a value.
     fn converted_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let types = self.cx.given(span);
         let value = self.expr(value)?;
         match name {
-            "hashOf" => {
-                let hash = self.hash_of(value, span)?;
-                Ok(self.as_number(hash))
-            }
             "keyOf" => self.map_key(value, span),
             _ => self.number_of(value, &types, span),
         }
@@ -279,6 +282,9 @@ impl FunctionCx<'_, '_> {
         if let Some(class) = self.class_value(&member.obj)? {
             let through = self.cx.chosen(callee, arguments.span);
             return self.per_name(member, |f, name| {
+                if let Some(value) = f.known_duration(class, name, arguments)? {
+                    return Ok(value);
+                }
                 let method = Member { called: through.as_ref(), ..Member::method(name) };
                 if let Some(value) = f.call_static(class, class.class, method, arguments)? {
                     return Ok(value);

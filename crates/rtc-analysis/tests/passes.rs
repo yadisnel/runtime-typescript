@@ -38,7 +38,7 @@ fn functions_of_their_arguments_are_pure() {
         "export function f(a: number, b: number): number { ({ n: a } = { n: b }); return a - b; }\n",
         "export function f([a, b]: [number, number], { c } = { c: 1 }): number { return a + b + c; }\n",
         "export async function f(p: Promise<number>): Promise<number> { return (await p) + 1; }\n",
-        "class A { get n(): number { console.log(1); return 1; } }\nexport function f(o: { n: number }): number { return o.n; }\nexport type Unused = A;\n",
+        "class A { get n(): number { show(1); return 1; } }\nexport function f(o: { n: number }): number { return o.n; }\nexport type Unused = A;\n",
         "class A { toString(): string { return \"\"; } }\nexport function f(xs: number[], t: [string, number]): string { return `${xs} ${t}` + 1; }\nexport const a = new A();\n",
         "export function f(): unknown { class A { static n = 1; m(): void {} } function g(): void {} void A; return g; }\n",
         "export function f(o: { a?: number }): unknown { return { ...o }; }\n",
@@ -73,7 +73,7 @@ fn functions_that_read_what_may_change_only_read() {
 fn functions_that_change_the_outside_are_impure() {
     for text in [
         "let count = 0;\nexport function f(): void { count++; }\n",
-        "export function f(): void { console.log(1); }\n",
+        "export function f(): void { show(1); }\n",
         "const cache = [1];\nexport function f(): void { cache.push(1); }\n",
         "const cache = { n: 1 };\nexport function f(): void { cache.n = 2; }\n",
         "const cache = { n: 1 };\nexport function f(): void { const own = cache; own.n = 2; }\n",
@@ -85,34 +85,34 @@ fn functions_that_change_the_outside_are_impure() {
         "declare function send(n: number): void;\nexport function f(): void { send(1); }\n",
         "let n = 0;\nfunction g(): void { n = 1; }\nexport function f(): void { g(); }\n",
         "let n = 0;\nclass A { get v(): number { n++; return n; } }\nexport function f(a: A): number { return a.v; }\nexport const a = new A();\n",
-        "class A { toString(): string { console.log(1); return \"\"; } }\nexport function f(a: A): string { return `${a}`; }\nexport const a = new A();\n",
+        "class A { toString(): string { show(1); return \"\"; } }\nexport function f(a: A): string { return `${a}`; }\nexport const a = new A();\n",
         "const o = { n: 1 };\nexport function f(b: { n: number }): void { [o.n, b.n] = [b.n, o.n]; }\n",
         "const cache = { n: 1 };\nfunction g(o: { c: { n: number } }): void { o.c.n = 1; }\nexport function f(): void { g({ c: cache }); }\n",
         "const cache = { n: 1 };\nclass W { constructor(o: { n: number }) { o.n = 2; } }\nexport function f(): W { return new W(cache); }\n",
-        "class A { toString(): string { console.log(1); return \"\"; } }\nexport function f(xs: A[]): string { return xs.join(); }\nexport const a = [new A()];\n",
-        "class A { valueOf(): number { console.log(1); return 1; } }\nexport function f(a: A, b: A): boolean { return a < b; }\nexport const a = new A();\n",
-        "class E extends Error { override get message(): string { console.log(1); return \"\"; } }\nexport function f(e: Error): string { return `${e}`; }\nexport const e = new E();\n",
-        "class A { valueOf(): number { console.log(1); return 1; } }\nexport function f(a: A): number { return +a; }\nexport const a = new A();\n",
-        "class A { toString(): string { console.log(1); return \"\"; } }\nexport function f(a: A, s: string): string { s += a; return s; }\nexport const a = new A();\n",
-        "function* g(): Generator<number, void, unknown> { console.log(1); yield 1; }\nexport function f(): number { let n = 0; for (const x of g()) { n += x; } return n; }\n",
-        "function* g(): Generator<number, void, unknown> { console.log(1); yield 1; }\nexport function f(xs: number[]): number { const [a] = xs; return a ?? g.length; }\n",
+        "class A { toString(): string { show(1); return \"\"; } }\nexport function f(xs: A[]): string { return xs.join(); }\nexport const a = [new A()];\n",
+        "class A { valueOf(): number { show(1); return 1; } }\nexport function f(a: A, b: A): boolean { return a < b; }\nexport const a = new A();\n",
+        "class E extends Error { override get message(): string { show(1); return \"\"; } }\nexport function f(e: Error): string { return `${e}`; }\nexport const e = new E();\n",
+        "class A { valueOf(): number { show(1); return 1; } }\nexport function f(a: A): number { return +a; }\nexport const a = new A();\n",
+        "class A { toString(): string { show(1); return \"\"; } }\nexport function f(a: A, s: string): string { s += a; return s; }\nexport const a = new A();\n",
+        "function* g(): Generator<number, void, unknown> { show(1); yield 1; }\nexport function f(): number { let n = 0; for (const x of g()) { n += x; } return n; }\n",
+        "function* g(): Generator<number, void, unknown> { show(1); yield 1; }\nexport function f(xs: number[]): number { const [a] = xs; return a ?? g.length; }\n",
         "const cache = { n: 1 };\nexport function f(): void { (cache as { n: number }).n = 2; }\n",
         "const cache = { n: 1 };\nexport function f(): void { (cache.n) = 2; cache!.n = 3; }\n",
         "const cache = { n: 1 };\nexport function f(a = (cache.n = 3)): number { return a; }\n",
-        "class A { constructor(readonly n: number, m = console.log(1)) { void m; } }\nexport function f(): A { return new A(1); }\n",
-        "export function f(): unknown { class A { static { console.log(1); } } void A; return 1; }\n",
+        "class A { constructor(readonly n: number, m = show(1)) { void m; } }\nexport function f(): A { return new A(1); }\n",
+        "export function f(): unknown { class A { static { show(1); } } void A; return 1; }\n",
         "const cache = { n: 1 };\nexport function f(): void { void class { static n = (cache.n = 2); static #m = (cache.n = 3); }; }\n",
         "const cache = [2, 1];\nexport function f(): number[] { return cache.sort(); }\n",
         "const cache = [2, 1];\nexport function f(): void { Object.freeze(cache); }\n",
-        "const held = { get n(): number { console.log(1); return 1; } };\nexport function f(o: { n: number }): unknown { return { ...o }; }\nf(held);\n",
-        "const held = { get n(): number { console.log(1); return 1; } };\nexport function f(o: { n: number }): unknown { return Object.values(o); }\nf(held);\n",
-        "const held = { get n(): number { console.log(1); return 1; } };\nexport function f(o: { n: number }): string { return JSON.stringify(o); }\nf(held);\n",
-        "const own = { then(done: (n: number) => void): void { console.log(1); done(1); } };\nexport async function f(x: { then(done: (n: number) => void): void }): Promise<unknown> { return await x; }\nvoid f(own);\n",
+        "const held = { get n(): number { show(1); return 1; } };\nexport function f(o: { n: number }): unknown { return { ...o }; }\nf(held);\n",
+        "const held = { get n(): number { show(1); return 1; } };\nexport function f(o: { n: number }): unknown { return Object.values(o); }\nf(held);\n",
+        "const held = { get n(): number { show(1); return 1; } };\nexport function f(o: { n: number }): string { return JSON.stringify(o); }\nf(held);\n",
+        "const own = { then(done: (n: number) => void): void { show(1); done(1); } };\nexport async function f(x: { then(done: (n: number) => void): void }): Promise<unknown> { return await x; }\nvoid f(own);\n",
         "class L { then(ok: (n: number) => void): void { ok(1); } }\nexport function f(): L { return new L(); }\n",
         "export function f(): unknown { return { then(ok: (n: number) => void): void { ok(1); } }; }\n",
-        "class D { [Symbol.dispose](): void { console.log(1); } }\nexport function f(): void { using d = new D(); void d; }\n",
-        "class D { [Symbol.dispose](): void { console.log(1); } }\nexport function f(): void { for (using d = new D(); ; ) { void d; break; } }\n",
-        "function Row(p: { n: number }): unknown { console.log(p.n); return <b>{p.n}</b>; }\nexport function f(): unknown { return <Row n={1} />; }\n",
+        "class D { [Symbol.dispose](): void { show(1); } }\nexport function f(): void { using d = new D(); void d; }\n",
+        "class D { [Symbol.dispose](): void { show(1); } }\nexport function f(): void { for (using d = new D(); ; ) { void d; break; } }\n",
+        "function Row(p: { n: number }): unknown { show(p.n); return <b>{p.n}</b>; }\nexport function f(): unknown { return <Row n={1} />; }\n",
         "function Row(p: { n: number }): unknown { return <b>{p.n}</b>; }\nconst all = { Row };\nexport function f(): unknown { return <all.Row n={1} />; }\n",
         "export function f(Row: (p: { n: number }) => unknown): unknown { return <Row n={1} />; }\n",
         "export function f(): void { setTimeout(() => {}, 1); }\n",
@@ -125,7 +125,7 @@ fn functions_that_change_the_outside_are_impure() {
 fn a_method_is_as_pure_as_every_method_it_may_call() {
     let text = concat!(
         "abstract class S { abstract m(): number }\nclass A extends S { m(): number { return 1; } }\n",
-        "class B extends S { m(): number { console.log(1); return 2; } }\nexport function f(s: S): number { return s.m(); }\nexport const s: S[] = [new A(), new B()];\nconsole.log(s.map((x) => f(x)));\n",
+        "class B extends S { m(): number { show(1); return 2; } }\nexport function f(s: S): number { return s.m(); }\nexport const s: S[] = [new A(), new B()];\nshow(s.map((x) => f(x)));\n",
     );
     assert_eq!(of(text), Purity::Impure);
     assert_eq!(of(&text.replace("new A(), new B()", "new A()")), Purity::Pure);
@@ -160,17 +160,17 @@ fn a_loop_that_only_appends_builds_in_a_buffer() {
 #[test]
 fn a_string_the_loop_reads_is_not_built_in_a_buffer() {
     for body in [
-        "let s = \"\"; for (const x of xs) { s += x; console.log(s); } return s;",
+        "let s = \"\"; for (const x of xs) { s += x; show(s); } return s;",
         "let s = \"\"; for (const x of xs) { s += x + s; } return s;",
         "let s = \"\"; for (const x of xs) { s = x + s; } return s;",
         "let s = \"\"; for (const x of xs) { s = \"\"; s += x; } return s;",
-        "let s = \"\"; for (const x of xs) { const t = (s += x); console.log(t); } return s;",
+        "let s = \"\"; for (const x of xs) { const t = (s += x); show(t); } return s;",
         "let s = \"\"; const g = () => s; for (const x of xs) { s += x; g(); } return s;",
         "let k = 0; for (const x of xs) { k += x.length; } return String(k);",
-        "for (const x of xs) { let s = \"\"; s += x; console.log(s); } return \"\";",
+        "for (const x of xs) { let s = \"\"; s += x; show(s); } return \"\";",
         "let s = \"\"; for (const x of xs) { s = s.concat(x); } return s;",
         "let s = \"\"; for (const x of xs) { s = \"a\"; } return s;",
-        "let s = \"\"; for (const x of xs) { s += x; const o = { s }; console.log(o); } return s;",
+        "let s = \"\"; for (const x of xs) { s += x; const o = { s }; show(o); } return s;",
         "let s = \"\"; for (const x of xs) { s = s; } return s;",
         "let s: string | null = null; for (const x of xs) { s ??= x; } return s ?? \"\";",
         "let s = \"\"; [s] = [\"a\"]; return String(s);",
@@ -185,7 +185,7 @@ fn code_only_a_call_of_another_class_kept_is_gone() {
         "class A { run(): string { return \"kept text\"; } idle(): void {} }\n",
         "class B { run(): string { return helper(); } other = 1 }\nfunction helper(): string { return \"lost text\"; }\n",
         "const unused = { text: \"unused text\" };\nconst used = { text: \"used text\" };\nfunction dead(): number { return 1; }\nclass Dead { run(): void {} }\n",
-        "const a = new A();\nconsole.log(a.run(), new B().other, used.text);\nexport { unused, dead, Dead };\n",
+        "const a = new A();\nshow(a.run(), new B().other, used.text);\nexport { unused, dead, Dead };\n",
     );
     let program = program(&[("main.ts", text)]);
     let model = Model::new(&program);
@@ -208,5 +208,5 @@ fn code_only_a_call_of_another_class_kept_is_gone() {
         |ids: &BTreeSet<usize>| ids.iter().map(|c| program.classes[*c].name.as_str()).collect::<Vec<_>>().join(" ");
     assert_eq!((named(&live.classes), named(&live.instantiated)), ("A B".to_owned(), "A B".to_owned()));
     let bindings: BTreeSet<&str> = live.bindings.iter().map(|b| program.symbols[*b].name.as_str()).collect();
-    assert_eq!(bindings, BTreeSet::from(["A", "B", "a", "used"]));
+    assert_eq!(bindings, BTreeSet::from(["A", "B", "a", "show", "used"]));
 }

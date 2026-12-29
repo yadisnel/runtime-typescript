@@ -109,7 +109,7 @@ fn functions_objects_hold_are_values() {
     assert_eq!(decision(text, "g[0]!()"), ("value".to_owned(), Why::Held));
     assert_eq!(decision(text, "new Holder().run()"), ("value".to_owned(), Why::Held));
     assert_eq!(decision(text, "k()"), ("value".to_owned(), Why::Held));
-    assert_eq!(decision(text, "console.log(f"), ("native".to_owned(), Why::Library));
+    assert_eq!(decision(text, "console.log(f"), ("direct log".to_owned(), Why::Named));
 }
 
 #[test]

@@ -27,6 +27,7 @@ mod parked;
 mod pool;
 pub mod roots;
 mod run;
+mod secret;
 pub mod size_class;
 mod space;
 pub mod stats;

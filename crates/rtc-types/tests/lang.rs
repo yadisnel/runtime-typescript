@@ -80,8 +80,9 @@ fn the_modules_have_no_errors() {
 #[test]
 fn a_program_has_the_modules_of_the_members_it_calls() {
     let program = checked("export const last = [1, 2].at(-1);\n");
-    let kinds = ["native", "math", "symbol", "number"].map(|name| format!("rt:lang/{name}.ts"));
-    let last = ["collections", "intl", "date", "globals", "iterator"].map(|name| format!("rt:lang/{name}.ts"));
+    let kinds = ["native", "math", "symbol"].map(|name| format!("rt:lang/{name}.ts"));
+    let last =
+        ["intl", "number", "collections", "date", "globals", "iterator"].map(|name| format!("rt:lang/{name}.ts"));
     let own = ["rt:errors.ts".to_owned()];
     let expected = [&kinds[..], &own, &last, &[ARRAY.to_owned(), "main.ts".to_owned()]].concat();
     assert_eq!(names(&program), expected);

@@ -10,6 +10,7 @@ use rt_abi::entry::{
     rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_string_buffer_append, rt_string_buffer_finish,
     rt_string_buffer_new, rt_string_from_utf8,
 };
+use rt_abi::entry::{rt_array_write_check, rt_object_is_frozen};
 use rt_abi::error::ErrorObject;
 use rt_abi::json_entry::{
     rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_object, rt_json_parse, rt_list_length, rt_unknown_list,
@@ -259,6 +260,7 @@ fn an_array_of_unknown_values_is_its_own_list() {
     // SAFETY: live objects.
     unsafe {
         assert_eq!(rt_unknown_list(array), array);
+        assert_eq!(rt_array_write_check(array), array);
         assert_eq!(rt_list_length(array), 2);
         assert!(rt_dynamic_keys(array).is_null() && rt_dynamic_values(array).is_null());
         assert_eq!(rt_dynamic_find(array, string(b"length")), -2);
@@ -282,6 +284,9 @@ fn the_elements_of_any_list_are_read_by_how_it_holds_them() {
         assert_eq!(rt_list_length(numbers), 2);
         let copy = rt_unknown_list(numbers);
         assert_eq!(shown(Unknown::object(NonNull::new_unchecked(copy))), "[1.5,-2]");
+        assert_eq!(rt_array_write_check(numbers), numbers);
+        assert!(caught(|| _ = rt_array_write_check(copy)).is_some());
+        assert_eq!(rt_object_is_frozen(copy), 0);
 
         let tuple = NonNull::new_unchecked(rt_alloc_heap(TUPLE, TUPLE_SIZE));
         tuple.add(8).write(1);

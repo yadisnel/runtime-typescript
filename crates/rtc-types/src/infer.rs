@@ -285,7 +285,8 @@ impl Checker {
             Type::Boolean => return Some(well_known::FALSE),
             Type::Number => Type::NumberLiteral(0.0_f64.to_bits()),
             Type::String => Type::StringLiteral(String::new()),
-            Type::BigInt | Type::Native(_) | Type::Error | Type::Unknown => return Some(member),
+            Type::BigInt => Type::BigIntLiteral("0".to_owned()),
+            Type::Native(_) | Type::Error | Type::Unknown => return Some(member),
             _ => return Some(member).filter(|m| self.is_falsy(*m)),
         };
         Some(self.types.intern(part))
@@ -307,6 +308,7 @@ impl Checker {
             Type::Undefined | Type::Null | Type::Void => true,
             Type::BooleanLiteral(value) => !value,
             Type::NumberLiteral(bits) => f64::from_bits(*bits) == 0.0,
+            Type::BigIntLiteral(digits) => digits == "0",
             Type::StringLiteral(text) => text.is_empty(),
             _ => false,
         }

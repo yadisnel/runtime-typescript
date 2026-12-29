@@ -299,18 +299,23 @@ impl JsString {
     /// The string as UTF-8 for leaving the process: each lone surrogate becomes U+FFFD (FR-014).
     #[must_use]
     pub fn to_utf8(&self) -> Cow<'_, str> {
-        if let Ok(text) = std::str::from_utf8(&self.bytes) {
-            return Cow::Borrowed(text);
-        }
-        let mut out = String::with_capacity(self.bytes.len());
-        let mut at = 0;
-        while at < self.bytes.len() {
-            let (code_point, width) = decode(&self.bytes, at);
-            out.push(char::from_u32(code_point).unwrap_or(REPLACEMENT));
-            at += width;
-        }
-        Cow::Owned(out)
+        utf8_of(&self.bytes)
     }
+}
+
+/// [`JsString::to_utf8`] for the bytes of a string.
+pub(crate) fn utf8_of(bytes: &[u8]) -> Cow<'_, str> {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let (code_point, width) = decode(bytes, at);
+        out.push(char::from_u32(code_point).unwrap_or(REPLACEMENT));
+        at += width;
+    }
+    Cow::Owned(out)
 }
 
 impl FromStr for JsString {

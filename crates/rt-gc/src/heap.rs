@@ -215,6 +215,16 @@ impl Heap {
         RootHandle { object, at, core: PhantomData }
     }
 
+    /// The memory that the core may take.
+    ///
+    /// # Panics
+    ///
+    /// When the core has no heap.
+    #[must_use]
+    pub fn limit() -> usize {
+        with_cell(|cell| cell.memory.limit())
+    }
+
     /// The figures of the core.
     #[must_use]
     pub fn stats() -> HeapStats {

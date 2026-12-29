@@ -999,10 +999,14 @@ impl<I: Tokens> Parser<I> {
         let cur = self.input().cur();
         let id = if cur == Token::Str {
             TsEnumMemberId::Str(self.parse_str_lit())
-        } else if cur == Token::Num {
+        } else if cur == Token::Num || cur == Token::BigInt {
+            // rt: a `bigint` literal is no name either.
             let token_span = self.input.cur_span();
-            let value = self.input_mut().expect_number_token_value();
-            self.bump();
+            let value = match self.parse_lit()? {
+                Lit::BigInt(number) => number.value.to_string(),
+                Lit::Num(number) => number.value.to_string(),
+                _ => String::new(),
+            };
 
             let raw = self.input.iter.read_string(token_span);
             let mut new_raw = String::with_capacity(raw.len() + 2);
@@ -1017,7 +1021,7 @@ impl<I: Tokens> Parser<I> {
 
             TsEnumMemberId::Str(Str {
                 span,
-                value: value.to_string().into(),
+                value: value.into(),
                 raw: Some(new_raw.into()),
             })
         } else if cur == Token::LBracket {
@@ -1561,27 +1565,7 @@ impl<I: Tokens> Parser<I> {
             )?
         };
 
-        // No required elements may follow optional elements. Named elements
-        // store their optional/rest markers on the label instead of the
-        // type.
-        let mut seen_optional_element = false;
-
-        for elem in elems.iter() {
-            if matches!(&elem.label, Some(Pat::Rest(..)))
-                || matches!(*elem.ty, TsType::TsRestType(..))
-            {
-                continue;
-            }
-
-            let is_optional = matches!(&elem.label, Some(Pat::Ident(ident)) if ident.id.optional)
-                || matches!(*elem.ty, TsType::TsOptionalType(..));
-            if is_optional {
-                seen_optional_element = true;
-            } else if seen_optional_element {
-                syntax_error!(self, self.span(start), SyntaxError::TsRequiredAfterOptional)
-            }
-        }
-
+        // rt: the order of the elements is checked with their types (TS1257, TS1265, TS1266), as in TypeScript.
         Ok(TsTupleType {
             span: self.span(start),
             elem_types: elems,
@@ -2017,7 +2001,8 @@ impl<I: Tokens> Parser<I> {
             // it.
             let cur = self.input().cur();
 
-            let key = if cur == Token::Num || cur == Token::Str {
+            // rt: a `bigint` literal is read as a name too, which the checker refuses (TS1539).
+            let key = if matches!(cur, Token::Num | Token::Str | Token::BigInt) {
                 self.parse_new_expr()
             } else if cur == Token::Error {
                 let err = self.input_mut().expect_error_token_and_bump();
