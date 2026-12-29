@@ -33,9 +33,11 @@ export function run(key: "hello", count: string): string[] {
 fn a_message_that_does_not_fit_is_reported_where_it_is_written() {
     let (mut codes, shown) = checked(&[("src/main.ts".to_owned(), SOURCE.to_owned())]);
     codes.sort_unstable();
+    // The call without variables lacks the placeholders of both locales.
     let expected = [
         "i18n::missing-key",
         "i18n::missing-key",
+        "i18n::placeholder",
         "i18n::placeholder",
         "i18n::placeholder",
         "i18n::placeholder",
