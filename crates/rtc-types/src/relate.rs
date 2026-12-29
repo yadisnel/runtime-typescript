@@ -790,7 +790,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     }
     // The declarations of a string have its members of Annex B, which only their use reports.
     if types.get(source).is_text() && crate::annex_b::is_of_string(name) {
-        return Some(well_known::ERROR);
+        return Some(member_of_pages(types));
     }
     match types.get(source) {
         text if text.is_text() && matches!(name, "toString" | "valueOf") => {
@@ -826,6 +826,14 @@ fn bigint_member(types: &mut Interner, name: &str) -> Option<TypeId> {
         return Some(types.intern(Type::StringLiteral("BigInt".to_owned())));
     }
     crate::builtins::bigint_member(types, name)
+}
+
+/// The type of a member of Annex B of a string, which is a function that gives a string. What each one takes does not matter
+/// here: rt lets nobody call it.
+fn member_of_pages(types: &mut Interner) -> TypeId {
+    let ty = types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+    let rest = Parameter { name: "args".to_owned(), ty, optional: false, rest: true };
+    types.object(Vec::new(), vec![Signature::new(vec![rest], well_known::STRING)])
 }
 
 /// The type of a function without parameters that returns `result`.

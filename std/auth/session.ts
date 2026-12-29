@@ -4,6 +4,7 @@ import * as hash from "../crypto/hash.ts";
 import { token as randomToken } from "../crypto/random.ts";
 import { Duration } from "../time/duration.ts";
 import { is } from "../validate/mod.ts";
+import { type Middleware, middleware } from "../web/middleware.ts";
 import { Sealer } from "./sealed.ts";
 import type { Secret } from "./signed.ts";
 
@@ -131,6 +132,14 @@ export class SessionManager<S> {
       await this.#keep(ctx, { ...found.record, id: randomToken() });
       await this.#store?.remove(nameOf(found.record.id));
     }
+  }
+
+  /** Puts the session of the request in the state of its context. */
+  middleware(): Middleware<object, { session: S | null }> {
+    return middleware<object, { session: S | null }>(async (ctx, next) => {
+      ctx.set("session", await this.read(ctx));
+      return await next();
+    });
   }
 
   /** The session of the cookie when it has not ended, and whether it is of an old secret. */

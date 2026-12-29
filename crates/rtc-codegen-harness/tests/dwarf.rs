@@ -132,7 +132,8 @@ fn objects(target: Target) -> Vec<ObjectFile> {
 }
 
 fn linked(objects: &[ObjectFile]) -> Vec<u8> {
-    let inputs: Vec<_> = objects.iter().map(|object| Input { name: &object.name, data: &object.bytes }).collect();
+    let inputs: Vec<_> =
+        objects.iter().map(|object| Input { name: &object.name, data: &object.bytes, exports: None }).collect();
     let options = Options { debug: Debug::Keep, ..Options::default() };
     link(&options, &inputs).unwrap_or_else(|error| panic!("{error}")).executable
 }

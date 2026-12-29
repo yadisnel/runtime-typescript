@@ -1,7 +1,7 @@
 //! The calls of `comptime` in a program (015 FR-001).
 
 use rtc_analysis::model::{FunctionId, Model, Named, Node, peel};
-use rtc_analysis::uses::{CallSite, Uses};
+use rtc_analysis::uses::CallSite;
 use rtc_swc::ast::{Decl, Expr, Pat};
 use rtc_swc::common::Spanned;
 use rtc_types::intern::{Type, TypeId};
@@ -81,6 +81,13 @@ fn function_of(model: &Model<'_>, file: usize, expr: &Expr) -> Option<FunctionId
 /// The calls of `comptime`, in the order of the files and of their places.
 #[must_use]
 pub fn find<'p>(model: &Model<'p>) -> Vec<Site<'p>> {
+    let uses = || model.uses.iter().chain(model.binding_uses.values());
+    let mut calls: Vec<&CallSite<'p>> = uses().flat_map(|uses| &uses.calls).filter(|c| is_comptime(model, c)).collect();
+    if calls.is_empty() {
+        return Vec::new();
+    }
+    calls.sort_by_key(|call| call.node);
+    calls.dedup_by_key(|call| call.node);
     let constants = constants(model);
     let site = |call: &CallSite<'p>| {
         let argument = call.arguments().first().copied();
@@ -93,12 +100,7 @@ pub fn find<'p>(model: &Model<'p>) -> Vec<Site<'p>> {
             constant: constants.iter().find(|(node, _)| *node == call.node).map(|(_, symbol)| *symbol),
         }
     };
-    let calls = |uses: &Uses<'p>| uses.calls.iter().filter(|call| is_comptime(model, call)).map(site).collect();
-    let all: Vec<Vec<Site<'p>>> = model.uses.iter().chain(model.binding_uses.values()).map(calls).collect();
-    let mut found: Vec<Site<'p>> = all.into_iter().flatten().collect();
-    found.sort_by_key(|site| site.node);
-    found.dedup_by_key(|site| site.node);
-    found
+    calls.into_iter().map(site).collect()
 }
 
 /// What a function of the type `ty` returns.

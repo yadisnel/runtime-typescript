@@ -50,7 +50,8 @@ fn code(files: &[File<'_>], imports: &HashMap<String, usize>, build: (bool, Buil
     assert_eq!(checked.diagnostics, []);
     let options =
         rtc_analysis::Options { handlers: vec![(0, "run".to_owned()), (0, name.to_owned())], ..Default::default() };
-    let mut lowered = lower(analyze(&checked.program, &options, &Here), files, Options { release: build.0 });
+    let mut lowered =
+        lower(analyze(&checked.program, &options, &Here), files, Options { release: build.0, ..Options::default() });
     assert_eq!(lowered.unsupported, []);
     inline::run(&mut lowered.program, &lowered.inlined);
     let of_target = |target| {

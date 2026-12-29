@@ -7,6 +7,7 @@ use rt_pkg::wanted::Origin;
 use rt_project::project::{Project, ProjectError};
 
 use crate::args::Invocation;
+use crate::crates::{Network, declare};
 
 /// The dependencies of a project, as the options of the command line let them change.
 pub(super) fn open(invocation: &Invocation, project: &Project) -> Result<Session, ProjectError> {
@@ -23,11 +24,17 @@ fn has_packages(place: &Place) -> bool {
         || place.root.join(rt_names::LOCK_FILE).is_file()
 }
 
-/// A project with its packages on this machine and its lock right.
+/// What the options of the command line let cargo do.
+pub(super) fn network(invocation: &Invocation) -> Network {
+    Network { is_offline: invocation.offline(), is_locked: invocation.locked() }
+}
+
+/// A project with its packages on this machine, its lock right and the modules of its crates written.
 pub(super) fn ready(invocation: &Invocation, project: Project) -> Result<Project, ProjectError> {
     if has_packages(&project.place()?) {
         open(invocation, &project)?.ready()?;
     }
+    declare(&project, network(invocation))?;
     Ok(project)
 }
 

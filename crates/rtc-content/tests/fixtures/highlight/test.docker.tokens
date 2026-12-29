@@ -1,0 +1,44 @@
+1:0-4 source.dockerfile keyword.other.special-method.dockerfile
+1:4-5 source.dockerfile
+1:5-48 source.dockerfile
+2:0-10 source.dockerfile keyword.other.special-method.dockerfile
+2:10-11 source.dockerfile
+2:11-20 source.dockerfile
+4:0-3 source.dockerfile keyword.other.special-method.dockerfile
+4:3-4 source.dockerfile
+4:4-56 source.dockerfile
+5:0-3 source.dockerfile keyword.other.special-method.dockerfile
+5:3-4 source.dockerfile
+5:4-44 source.dockerfile
+6:0-3 source.dockerfile keyword.other.special-method.dockerfile
+6:3-4 source.dockerfile
+6:4-9 source.dockerfile
+6:9-10 source.dockerfile string.quoted.double.dockerfile
+6:10-67 source.dockerfile string.quoted.double.dockerfile
+6:67-68 source.dockerfile string.quoted.double.dockerfile
+6:68-93 source.dockerfile
+7:0-3 source.dockerfile keyword.other.special-method.dockerfile
+7:3-4 source.dockerfile
+7:4-18 source.dockerfile
+8:0-3 source.dockerfile keyword.other.special-method.dockerfile
+8:3-4 source.dockerfile
+8:4-29 source.dockerfile
+9:0-1 source.dockerfile comment.line.number-sign.dockerfile punctuation.definition.comment.dockerfile
+9:1-52 source.dockerfile comment.line.number-sign.dockerfile
+10:0-3 source.dockerfile keyword.other.special-method.dockerfile
+10:3-4 source.dockerfile
+10:4-18 source.dockerfile
+12:0-3 source.dockerfile keyword.other.special-method.dockerfile
+12:3-4 source.dockerfile
+12:4-26 source.dockerfile
+14:0-3 source.dockerfile keyword.other.special-method.dockerfile
+14:3-4 source.dockerfile
+14:4-5 source.dockerfile
+14:5-6 source.dockerfile string.quoted.double.dockerfile
+14:6-19 source.dockerfile string.quoted.double.dockerfile
+14:19-20 source.dockerfile string.quoted.double.dockerfile
+14:20-22 source.dockerfile
+14:22-23 source.dockerfile string.quoted.double.dockerfile
+14:23-38 source.dockerfile string.quoted.double.dockerfile
+14:38-39 source.dockerfile string.quoted.double.dockerfile
+14:39-40 source.dockerfile

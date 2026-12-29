@@ -13,12 +13,16 @@ mod crypto;
 mod decimals;
 #[cfg(not(miri))]
 mod exceptions;
+#[cfg(not(miri))]
+mod ffi;
 #[cfg_attr(miri, path = "frames_miri.rs")]
 mod frames;
 mod hashes;
 mod intl;
 mod json;
 mod numbers;
+#[cfg(not(miri))]
+mod process;
 #[cfg(not(miri))]
 mod regexes;
 mod requests;

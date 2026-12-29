@@ -128,6 +128,14 @@ impl Project {
         Ok(self.place()?.boundaries(&self.local()))
     }
 
+    /// The names of the Rust crates that the project imports: those of `[crates]` and the dependencies with `crate`.
+    fn crates(&self) -> BTreeSet<String> {
+        let packages = &self.manifest.packages;
+        let needs = packages.needs.iter().chain(&packages.dev_needs);
+        let public = needs.filter(|(_, wanted)| wanted.origin == Origin::Crate).map(|(name, _)| name.clone());
+        public.chain(self.manifest.names("crates").into_iter().map(str::to_owned)).collect()
+    }
+
     /// What the module graph needs to know of the project.
     ///
     /// # Errors
@@ -150,7 +158,7 @@ impl Project {
             dependencies,
             hidden,
             missing: reached.missing,
-            crates: self.manifest.names("crates").into_iter().map(str::to_owned).collect(),
+            crates: self.crates(),
         })
     }
 
@@ -164,6 +172,12 @@ impl Project {
     #[must_use]
     pub fn is_library(&self) -> bool {
         self.folder.ends_with("std") && exports(&self.manifest).contains_key(LIBRARY_ONLY)
+    }
+
+    /// The files that the project exports as a package, by the name another one imports each with: `.` or `./<path>`.
+    #[must_use]
+    pub fn exports(&self) -> BTreeMap<String, String> {
+        exports(&self.manifest)
     }
 
     /// The entry points of the project, the files it exports as a package among them.

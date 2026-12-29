@@ -8,6 +8,7 @@ use rtc_types::intern::well_known;
 use rtc_types::ir::SymbolId;
 
 use crate::context::{FunctionCx, Lower};
+use crate::coverage::Kind;
 use crate::functions::Source;
 use crate::strings::joined_literals;
 use crate::types::is_unit;
@@ -24,6 +25,7 @@ impl FunctionCx<'_, '_> {
     /// The value of `expr`.
     pub fn expr(&mut self, expr: &Expr) -> Lower<Value> {
         self.at(expr.span(), |f| {
+            f.covered(Kind::Code, expr.span());
             let value = f.expr_here(expr);
             // Nothing reaches what uses a value there is none of, whatever it is.
             if f.body.is_dead() {
@@ -57,6 +59,7 @@ impl FunctionCx<'_, '_> {
             Expr::Cond(cond) => self.conditional(expr, cond),
             Expr::Assign(assign) => self.assign(expr, assign),
             Expr::Update(update) => self.update(update),
+            Expr::Seq(seq) if self.cx.program().is_function_object(self.cx.file, seq.span) => self.function_object(seq),
             Expr::Seq(seq) => {
                 let mut value = self.undefined();
                 for expr in &seq.exprs {
@@ -230,7 +233,10 @@ impl FunctionCx<'_, '_> {
     /// Goes to `then` when `expr` is true and to `otherwise` when it is not, evaluating only what it needs.
     pub fn condition(&mut self, expr: &Expr, then: BlockId, otherwise: BlockId) -> Lower<()> {
         match bare(expr) {
-            Expr::Unary(unary) if unary.op == UnaryOp::Bang => self.condition(&unary.arg, otherwise, then),
+            Expr::Unary(unary) if unary.op == UnaryOp::Bang => {
+                self.covered(Kind::Code, unary.span);
+                self.condition(&unary.arg, otherwise, then)
+            }
             Expr::Bin(BinExpr { op: BinaryOp::LogicalAnd, left, right, .. }) => {
                 let next = self.body.block();
                 self.condition(left, next, otherwise)?;

@@ -39,7 +39,7 @@ pub(crate) const GLOBAL: &str = "globalThis";
 pub(crate) const INTL: &str = "Intl";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 29] = [
+const MODULES: [(&str, &str, Option<&str>); 30] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/array_async.ts", include_str!("../../../std/lang/array_async.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
@@ -68,6 +68,7 @@ const MODULES: [(&str, &str, Option<&str>); 29] = [
     ("rt:lang/console_format.ts", include_str!("../../../std/lang/console_format.ts"), None),
     ("rt:lang/console.ts", include_str!("../../../std/lang/console.ts"), Some("console")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
+    ("rt:lang/calls.ts", include_str!("../../../std/lang/calls.ts"), None),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
 

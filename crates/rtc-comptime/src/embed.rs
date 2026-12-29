@@ -7,21 +7,19 @@ use rtc_ir::{Function, Inst, Module, Op, Program, Value, import};
 
 use crate::trim::{named, ops};
 
-/// Puts `results` in the place of the functions of their names, and removes those of `removable` that nothing else
-/// names, but not those that code outside the program calls, `kept`.
-pub fn embed(program: &mut Program, results: &[Module], removable: &BTreeSet<String>, kept: &BTreeSet<String>) {
+/// Puts `results` in the place of the functions of their names and of the calls of these.
+pub fn place(program: &mut Program, results: &[Module]) {
     for result in results {
         let Some(function) = result.functions.first() else { continue };
         let home = program.modules.iter_mut().find(|m| m.functions.iter().any(|f| f.name == function.name));
         if let Some(home) = home {
-            place(home, result, function);
+            place_one(home, result, function);
         }
     }
-    remove(program, removable, kept);
 }
 
 /// Puts the code of `function`, of the module `result`, in the place of the function of its name and of its calls.
-fn place(home: &mut Module, result: &Module, function: &Function) {
+fn place_one(home: &mut Module, result: &Module, function: &Function) {
     let code = import::function(result, home, function.clone());
     for caller in &mut home.functions {
         if caller.name == code.name {
@@ -77,8 +75,9 @@ fn instead(call: &Inst, code: &Function, next: &mut u32) -> Vec<Inst> {
     moved.collect()
 }
 
-/// Removes the functions of `removable` that nothing else names.
-fn remove(program: &mut Program, removable: &BTreeSet<String>, kept: &BTreeSet<String>) {
+/// Removes the functions of `removable` that nothing else names, but not those that code outside the program calls,
+/// `kept`.
+pub fn remove(program: &mut Program, removable: &BTreeSet<String>, kept: &BTreeSet<String>) {
     let functions = || program.modules.iter().flat_map(|module| &module.functions);
     let by_name: HashMap<&str, &Function> = functions().map(|function| (&*function.name, function)).collect();
     let is_out = |name: &str| removable.contains(name) && !kept.contains(name);

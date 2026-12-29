@@ -39,6 +39,7 @@ pub const DEFAULT: Template = Template {
         (MANIFEST_FILE, include_str!("../templates/minimal/rt.toml")),
         (".gitignore", include_str!("../templates/minimal/gitignore")),
         ("README.md", include_str!("../templates/minimal/README.md")),
+        ("Dockerfile", include_str!("../templates/minimal/Dockerfile")),
     ],
     example: &[
         ("src/main.ts", include_str!("../templates/minimal/main.ts")),

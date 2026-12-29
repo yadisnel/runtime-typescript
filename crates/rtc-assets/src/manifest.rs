@@ -2,15 +2,14 @@
 
 use std::fmt::Write as _;
 
+use rt_std_assets::serve::FOLDER;
+
 use crate::output::Output;
 
-/// The path that the program serves its assets under.
-pub const FOLDER: &str = "/_a/";
-
-/// The address of the asset `name`: under `cdn` when there is one.
+/// The address of the asset `name` under `base`: the address of a CDN, or the path of the application, empty for none.
 #[must_use]
-pub fn address(name: &str, cdn: Option<&str>) -> String {
-    format!("{}{FOLDER}{name}", cdn.unwrap_or_default().trim_end_matches('/'))
+pub fn address(name: &str, base: &str) -> String {
+    format!("{}{FOLDER}{name}", base.trim_end_matches('/'))
 }
 
 /// The manifest of `outputs` for the CDN `cdn`, in the order of the names.
@@ -23,7 +22,7 @@ pub fn manifest(outputs: &[Output], cdn: &str) -> String {
     for (place, output) in sorted.iter().enumerate() {
         let comma = if place == 0 { "" } else { "," };
         // Neither a name nor a type has a character that JSON escapes; the address of the CDN may.
-        let url = escaped(&address(&output.name, Some(cdn)));
+        let url = escaped(&address(&output.name, cdn));
         let _ = write!(
             out,
             "{comma}\n    {{ \"file\": \"{}\", \"url\": \"{url}\", \"type\": \"{}\", \"size\": {} }}",

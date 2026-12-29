@@ -1,0 +1,43 @@
+import { monotonicNanos } from "../time/clock.ts";
+import { Duration } from "../time/duration.ts";
+import { addOrNull, mulOrNull, nearest } from "../time/native.ts";
+
+const NANOS_PER_MILLI: i64 = 1_000_000;
+/** The longest delay of `setTimeout`: a longer one goes in several. */
+const MAX_DELAY = 2_147_483_647;
+/** The end of a wait that does not fit in the clock, 292 years after its start. */
+const NEVER: i64 = 9_223_372_036_854_775_807;
+
+/** The nanoseconds of `d`, a number of milliseconds when it is one; 0 for a negative one. */
+export function nanosOf(d: Duration | i64): i64 {
+  const nanos = d instanceof Duration
+    ? d.totalNanos
+    : (mulOrNull<i64>(d, NANOS_PER_MILLI) ?? NEVER);
+  return nanos < 0 ? 0 : nanos;
+}
+
+/** The time of the clock in `nanos`. */
+export function timeIn(nanos: i64): i64 {
+  return addOrNull<i64>(monotonicNanos(), nanos) ?? NEVER;
+}
+
+/** Runs `f` when the clock is at `time`. What it gives takes it away, and frees the timer at once. */
+export function runAt(time: i64, f: () => void): () => void {
+  let id = 0;
+  const wait = (): void => {
+    // To the next millisecond, so that it never ends before its time.
+    const left = Math.ceil(nearest<i64, f64>(time - monotonicNanos()) / 1e6);
+    id = setTimeout(
+      () => {
+        if (monotonicNanos() < time) {
+          wait();
+        } else {
+          f();
+        }
+      },
+      Math.min(Math.max(left, 0), MAX_DELAY),
+    );
+  };
+  wait();
+  return () => clearTimeout(id);
+}

@@ -4,9 +4,10 @@
 //! that type, so that `options || {}` has the type of `options`. An `[]` has the type of an array beside it: `never[]`
 //! is a subtype of any of them.
 
-use rtc_swc::ast::{BinaryOp, Expr, PropOrSpread};
+use rtc_swc::ast::{BinaryOp, Expr, Prop, PropOrSpread};
 
 use crate::binder::Checker;
+use crate::classes::prop_name;
 use crate::intern::{Property, Type, TypeId, well_known};
 
 /// An object literal among the values that end up in one type.
@@ -35,6 +36,18 @@ fn literals<'a>(expr: &'a Expr, found: &mut Vec<&'a Expr>) {
     }
 }
 
+/// Whether the object literal `expr` has an `[]` in a property, or in one of an object literal inside.
+fn has_empty(expr: &Expr) -> bool {
+    let Expr::Object(object) = expr else { return false };
+    object.props.iter().any(|prop| {
+        let PropOrSpread::Prop(prop) = prop else { return false };
+        let Prop::KeyValue(pair) = &**prop else { return false };
+        let mut found = Vec::new();
+        literals(&pair.value, &mut found);
+        found.into_iter().any(|part| matches!(part, Expr::Array(_)) || has_empty(part))
+    })
+}
+
 impl Checker {
     /// The types of `values`, which end up in one type, with that of an array among them for each `[]`.
     fn join_empties(&mut self, values: &[(&Expr, TypeId)]) -> Vec<TypeId> {
@@ -59,10 +72,11 @@ impl Checker {
     }
 
     /// The types of `values`, which end up in one type in the context `expected`, with their literals joined. The
-    /// context gives the object literals their type.
+    /// context gives the object literals their type, also to each `[]` inside.
     pub(crate) fn join_types(&mut self, values: &[(&Expr, TypeId)], expected: Option<TypeId>) -> Vec<TypeId> {
         let types = self.join_empties(values);
         if let Some(expected) = expected {
+            let types = self.fill_empties(values, types, expected);
             return self.expect_empty(values, types, expected);
         }
         let values: Vec<(&Expr, TypeId)> = values.iter().zip(types).map(|((expr, _), ty)| (*expr, ty)).collect();
@@ -95,6 +109,32 @@ impl Checker {
         types.into_iter().map(|ty| self.replaced(ty, &changed)).collect()
     }
 
+    /// The `types` of `values` in the context `expected`, with that of the context for each object literal with an `[]`
+    /// inside.
+    fn fill_empties(&mut self, values: &[(&Expr, TypeId)], types: Vec<TypeId>, expected: TypeId) -> Vec<TypeId> {
+        let mut found = Vec::new();
+        for (expr, _) in values {
+            literals(expr, &mut found);
+        }
+        found.retain(|expr| has_empty(expr));
+        let known: Vec<Literal<'_>> = found.into_iter().filter_map(|expr| self.literal_of_join(expr)).collect();
+        if known.is_empty() {
+            return types;
+        }
+        let others = self.types_beside(&[expected], &known);
+        let mut changed = Vec::new();
+        for literal in &known {
+            if let Some(whole) = others.iter().copied().find(|other| self.assignable(literal.ty, *other)) {
+                self.retype_parts(literal.expr, whole);
+                changed.push((literal.ty, whole));
+            }
+        }
+        for (expr, _) in values {
+            self.retype(expr, &changed);
+        }
+        types.into_iter().map(|ty| self.replaced(ty, &changed)).collect()
+    }
+
     /// The types of `values`, which end up in one type, with the object literals among them joined.
     fn join_literals(&mut self, values: &[(&Expr, TypeId)]) -> Vec<TypeId> {
         let types: Vec<TypeId> = values.iter().map(|(_, ty)| *ty).collect();
@@ -111,6 +151,11 @@ impl Checker {
             literals.iter().map(|literal| (literal.ty, self.joined_literal(literal, &literals, &others))).collect();
         if changed.iter().all(|(before, after)| before == after) {
             return types;
+        }
+        for (literal, (before, after)) in literals.iter().zip(&changed) {
+            if before != after && others.contains(after) {
+                self.retype_parts(literal.expr, *after);
+            }
         }
         for (expr, _) in values {
             self.retype(expr, &changed);
@@ -207,6 +252,44 @@ impl Checker {
         let after = |member: TypeId| changed.iter().find(|(before, _)| *before == member).map_or(member, |(_, ty)| *ty);
         let members: Vec<TypeId> = self.types.members(ty).into_iter().map(after).collect();
         self.types.union(&members)
+    }
+
+    /// Records the types that each `[]` and each object literal inside `literal` have in a value of type `whole`.
+    fn retype_parts(&mut self, literal: &Expr, whole: TypeId) {
+        let Expr::Object(object) = literal else { return };
+        let opened = self.types.expand(whole);
+        let properties = self.types.declared_properties(opened);
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let Prop::KeyValue(pair) = &**prop else { continue };
+            let Some(name) = prop_name(&pair.key) else { continue };
+            let Some(property) = properties.iter().find(|property| property.name == name) else { continue };
+            let mut parts = Vec::new();
+            literals(&pair.value, &mut parts);
+            for part in parts {
+                self.retype_part(part, property.ty);
+            }
+        }
+    }
+
+    /// Records for `part`, an `[]` or an object literal, the member of `kept` that it is.
+    fn retype_part(&mut self, part: &Expr, kept: TypeId) {
+        let Some(own) = self.ir.type_of(self.file, part) else { return };
+        let is_list = matches!(part, Expr::Array(_));
+        let members = self.types.members(kept);
+        let member = members.into_iter().find(|member| {
+            let opened = self.types.expand(*member);
+            let is_kind = match self.types.get(opened) {
+                Type::Array { .. } => is_list,
+                Type::Object { .. } => !is_list,
+                _ => false,
+            };
+            is_kind && self.assignable(own, *member)
+        });
+        if let Some(member) = member {
+            self.ir.expression(self.file, part, member);
+            self.retype_parts(part, member);
+        }
     }
 
     /// Records the types the literals in `expr`, and what holds them, have now.

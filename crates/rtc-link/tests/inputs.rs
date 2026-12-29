@@ -150,7 +150,7 @@ fn a_glibc_executable_needs_the_libraries_of_the_system() {
         "crtn.o",
     ];
     assert_eq!(names(&found), expected);
-    assert_eq!((found[3].kind, found[3].reason), (Kind::Shared, Reason::Ffi));
+    assert_eq!((found[3].kind, found[3].reason), (Kind::Shared, Reason::FfiLibrary));
 
     let program = Program { ffi_libraries: vec!["pq".to_owned()], ..Program::default() };
     std::fs::remove_file(system.join("usr/lib/x86_64-linux-gnu/libc.so.6")).expect("the file");

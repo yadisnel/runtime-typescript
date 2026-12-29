@@ -15,7 +15,7 @@ use support::Machine;
 
 /// What the program gives, or the code it throws.
 fn given(text: &str, release: bool) -> Result<String, String> {
-    let mut lowered = lowered(text, Options { release });
+    let mut lowered = lowered(text, Options { release, ..Options::default() });
     assert_eq!(lowered.unsupported, []);
     // The interpreter checks that a `number` has every value marked so.
     js_lowering::mark(&mut lowered.program);

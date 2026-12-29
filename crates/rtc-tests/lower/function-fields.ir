@@ -3,7 +3,7 @@ file "main.ts"
 shape 0 "@object.2" { make: closure<() -> f64> }
 shape 1 "@object.3" { make: closure<(f64) -> f64>, name: str }
 shape 2 "@object.4" { make: closure<(f64, union<0>) -> str> }
-shape 3 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 4 "@object.1" { read?: closure<(f64) -> str> }
 shape 5 main.ts#swapped.@arrow.@env { before: closure<(f64) -> f64> }
 shape 6 cell { value: str }
