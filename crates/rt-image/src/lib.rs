@@ -4,11 +4,14 @@
 
 mod bytes;
 pub mod gif;
+pub mod jpeg;
 pub mod png;
 mod resize;
+pub mod webp;
 
 pub use resize::resized;
 
+use std::borrow::Cow;
 use std::fmt;
 
 /// The bytes of a pixel: red, green, blue and alpha, which does not multiply the others.
@@ -57,14 +60,21 @@ impl Image {
 }
 
 /// Why a file gives no image.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
     /// It ends before the image does.
     Truncated,
     /// It breaks a rule of its format, which the text names.
-    Invalid(&'static str),
+    Invalid(Cow<'static, str>),
     /// It has more pixels than the program takes.
     TooLarge,
+}
+
+impl Error {
+    /// The file breaks the rule that `what` names.
+    pub(crate) const fn invalid(what: &'static str) -> Self {
+        Self::Invalid(Cow::Borrowed(what))
+    }
 }
 
 impl fmt::Display for Error {
@@ -87,7 +97,7 @@ fn area(width: u32, height: u32) -> Option<usize> {
 /// The pixels of an image of `width` by `height`, when they are at least one and at most `most`.
 fn checked_area(width: u32, height: u32, most: usize) -> Result<usize, Error> {
     match area(width, height) {
-        Some(0) => Err(Error::Invalid("an image without pixels")),
+        Some(0) => Err(Error::invalid("an image without pixels")),
         Some(pixels) if pixels <= most => Ok(pixels),
         _ => Err(Error::TooLarge),
     }

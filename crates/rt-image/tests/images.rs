@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rt_image::{Error, Image, gif, png, resized};
+use rt_image::{Error, Image, gif, jpeg, png, resized, webp};
 
 const MOST: usize = 1 << 20;
 
@@ -144,11 +144,11 @@ fn a_wrong_png_says_what_is_wrong() {
     }
     let palette = header(8, 3, [0; 3]);
     let beyond = decode(&[(b"IHDR", &palette), (b"PLTE", b"abc"), (b"IDAT", &data(&[0, 1])), (b"IEND", b"")]);
-    assert_eq!(beyond, Err(Error::Invalid("a PNG with a colour that its palette has not")));
+    assert_eq!(beyond, Err(Error::Invalid("a PNG with a colour that its palette has not".into())));
     assert_eq!(decode(&[(b"IHDR", &grey), (b"IDAT", &data(&[0])), (b"IEND", b"")]), Err(Error::Truncated));
     let none = [&[0; 8][..], &[8, 0, 0, 0, 0]].concat();
-    assert_eq!(decode(&[(b"IHDR", &none)]), Err(Error::Invalid("an image without pixels")));
-    assert_eq!(png::size(b"not an image"), Err(Error::Invalid("this is no PNG")));
+    assert_eq!(decode(&[(b"IHDR", &none)]), Err(Error::Invalid("an image without pixels".into())));
+    assert_eq!(png::size(b"not an image"), Err(Error::Invalid("this is no PNG".into())));
 }
 
 #[test]
@@ -179,15 +179,15 @@ fn a_wrong_gif_says_what_is_wrong() {
         (b",\x01\0\0\0\x01\0\x01\0\x80\0\0\0\0\0\0\x02\0", "a GIF with a frame out of its screen"),
     ];
     for (rest, message) in cases {
-        assert_eq!(gif::decode(&screen(rest), MOST), Err(Error::Invalid(message)));
+        assert_eq!(gif::decode(&screen(rest), MOST), Err(Error::Invalid(message.into())));
     }
     // The first code after the reset has no text yet.
     let early = b",\0\0\0\0\x01\0\x01\0\x80\0\0\0\0\0\0\x02\x01\x34\0";
-    assert_eq!(gif::decode(&screen(early), MOST), Err(Error::Invalid("a GIF whose data is not right")));
+    assert_eq!(gif::decode(&screen(early), MOST), Err(Error::Invalid("a GIF whose data is not right".into())));
     // What is missing is the first colour.
     let short = b",\0\0\0\0\x01\0\x01\0\x80\x05\x06\x07\0\0\0\x02\0";
     assert_eq!(gif::decode(&screen(short), MOST).expect("a right image").pixels(), [5, 6, 7, 255]);
-    assert_eq!(gif::size(b"GIF88a"), Err(Error::Invalid("this is no GIF")));
+    assert_eq!(gif::size(b"GIF88a"), Err(Error::Invalid("this is no GIF".into())));
     assert_eq!(gif::size(b"GIF"), Err(Error::Truncated));
 }
 
@@ -195,4 +195,102 @@ fn a_wrong_gif_says_what_is_wrong() {
 fn an_error_says_what_happened() {
     let texts = [Error::Truncated, Error::TooLarge].map(|error| error.to_string());
     assert_eq!(texts, ["the file ends before the image does", "the image has too many pixels"]);
+}
+
+/// The most that a colour of `image` differs from the one of `other`, which has the same size.
+fn difference(image: &Image, other: &Image) -> u8 {
+    assert_eq!((image.width(), image.height()), (other.width(), other.height()));
+    image.pixels().iter().zip(other.pixels()).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or_default()
+}
+
+#[test]
+fn a_jpeg_is_turned_as_its_exif_says() {
+    for orientation in 0..10 {
+        let bytes = file(&format!("vectors/turned-{orientation}.jpg"));
+        let seen = png::decode(&file(&format!("vectors/turned-{orientation}.png")), MOST).expect("a PNG");
+        let image = jpeg::decode(&bytes, MOST).expect("a JPEG");
+        assert!(difference(&image, &seen) <= 3, "{orientation}");
+        assert_eq!(jpeg::size(&bytes), Ok((seen.width(), seen.height())), "{orientation}");
+    }
+}
+
+#[test]
+fn an_exif_of_the_other_order_of_bytes_or_that_is_cut_is_read_too() {
+    let bytes = file("vectors/turned-6.jpg");
+    let start = bytes.windows(4).position(|part| part == b"MM\0*").expect("an Exif from Pillow");
+    // Any byte of the Exif may be wrong: the image is there, turned or not.
+    for place in start..start + 40 {
+        let mut other = bytes.clone();
+        other[place] = 0xff;
+        let (width, height) = jpeg::size(&other).expect("a JPEG");
+        assert!([(17, 29), (29, 17)].contains(&(width, height)), "{place}");
+    }
+    let mut little = bytes.clone();
+    // A directory of one entry: the orientation 6, as a number of two bytes.
+    let exif = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0";
+    little[start..start + exif.len()].copy_from_slice(exif);
+    assert_eq!(jpeg::decode(&little, MOST), jpeg::decode(&bytes, MOST));
+}
+
+#[test]
+fn a_jpeg_of_greys_and_one_of_inks_give_colours() {
+    for name in ["grey", "cmyk"] {
+        let bytes = file(&format!("../../rt-jpeg/tests/images/{name}.jpg"));
+        let seen = png::decode(&file(&format!("../../rt-jpeg/tests/images/{name}.png")), MOST).expect("a PNG");
+        assert!(difference(&jpeg::decode(&bytes, MOST).expect("a JPEG"), &seen) <= 3, "{name}");
+    }
+}
+
+/// An image with every kind of edge: a slope of colours with a clear corner when `is_opaque` is false.
+fn drawing(width: u32, height: u32, is_opaque: bool) -> Image {
+    let pixels = (0..height).flat_map(|y| {
+        (0..width).flat_map(move |x| {
+            let alpha = if is_opaque || x + y > 20 { 255 } else { x * 12 };
+            [x * 255 / width, y * 255 / height, 128, alpha].map(|value| value.to_le_bytes()[0])
+        })
+    });
+    Image::new(width, height, pixels.collect()).expect("an image")
+}
+
+#[test]
+fn a_webp_gives_back_what_was_written() {
+    for (width, height, is_opaque) in [(90, 47, true), (90, 47, false), (33, 64, true), (1, 1, true), (17, 1, false)] {
+        let image = drawing(width, height, is_opaque);
+        let exact = webp::encode(&image).expect("a WebP");
+        assert_eq!(webp::decode(&exact, MOST), Ok(image.clone()));
+        assert_eq!(webp::size(&exact), Ok((width, height)));
+        assert_eq!(webp::is_animated(&exact), Ok(false));
+
+        let near = webp::encode_with_loss(&image, 90).expect("a WebP");
+        let read = webp::decode(&near, MOST).expect("a WebP");
+        assert!(difference(&read, &image) <= 24, "{width}x{height}: {}", difference(&read, &image));
+        let alphas = |image: &Image| image.pixels().iter().skip(3).step_by(4).copied().collect::<Vec<u8>>();
+        assert_eq!(alphas(&read), alphas(&image));
+        assert!(webp::encode_with_loss(&image, 5).expect("a WebP").len() <= near.len());
+        // More than the best is the best.
+        assert_eq!(webp::encode_with_loss(&image, 255), webp::encode_with_loss(&image, webp::BEST));
+    }
+    let long = Image::new(16_385, 1, vec![9; 16_385 * 4]).expect("an image");
+    assert_eq!(webp::encode(&long), Err(Error::TooLarge));
+    assert_eq!(webp::encode_with_loss(&long, 50), Err(Error::TooLarge));
+}
+
+#[test]
+fn a_webp_that_moves_says_so() {
+    let bytes = file("../../rt-webp/tests/images/animated/random_lossy.webp");
+    assert_eq!(webp::is_animated(&bytes), Ok(true));
+    let (width, height) = webp::size(&bytes).expect("a WebP");
+    let first = webp::decode(&bytes, MOST).expect("a WebP");
+    assert_eq!((first.width(), first.height()), (width, height));
+}
+
+#[test]
+fn a_file_with_too_many_pixels_or_that_is_cut_is_refused() {
+    let (photo, drawn) = (file("vectors/turned-1.jpg"), webp::encode(&drawing(29, 17, true)).expect("a WebP"));
+    for (decode, bytes) in [(jpeg::decode as fn(&[u8], usize) -> _, photo), (webp::decode, drawn)] {
+        assert_eq!(decode(&bytes, 29 * 17 - 1), Err(Error::TooLarge));
+        assert!(decode(&bytes, 29 * 17).is_ok());
+        assert_eq!(decode(&bytes[..12], MOST), Err(Error::Truncated));
+        assert!(matches!(decode(b"what is this file, that is no image?", MOST), Err(Error::Invalid(_))));
+    }
 }

@@ -174,7 +174,16 @@ version = "0.1.0"
 dependencies = [
  "rt-deflate",
  "rt-hash",
+ "rt-jpeg",
  "rt-libm",
+ "rt-webp",
+]
+
+[[package]]
+name = "rt-jpeg"
+version = "0.1.0"
+dependencies = [
+ "rt-image",
 ]
 
 [[package]]
@@ -497,6 +506,13 @@ version = "0.1.0"
 [[package]]
 name = "rt-tzgen"
 version = "0.1.0"
+
+[[package]]
+name = "rt-webp"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+]
 
 [[package]]
 name = "rt-x509"
