@@ -56,13 +56,13 @@ unsafe extern "C" {
 /// `deep` calls itself without end, and has a path that keeps [`KEPT`] numbers in its frame.
 fn source() -> String {
     let mut text = "module \"m.ts\"\nfile \"m.ts\"\n\n\
-        fn @next(v0: i64) -> i64 span(m.ts:1:1) {\nblock0:\n    return v0\n}\n\n\
-        fn @deep(v0: i64) -> i64 span(m.ts:3:1) {\nblock0:\n    v1 = iconst.i64 0\n    v2 = icmp.eq v0, v1\n    \
+        fn @m.ts#next(v0: i64) -> i64 span(m.ts:1:1) {\nblock0:\n    return v0\n}\n\n\
+        fn @m.ts#deep(v0: i64) -> i64 span(m.ts:3:1) {\nblock0:\n    v1 = iconst.i64 0\n    v2 = icmp.eq v0, v1\n    \
         branch v2, block1, block2\nblock1:\n"
         .to_owned();
     let first = 3;
     for value in first..first + KEPT {
-        let _ = writeln!(text, "    v{value} = call @next(v0)");
+        let _ = writeln!(text, "    v{value} = call @m.ts#next(v0)");
     }
     let mut sum = first;
     for value in first + 1..first + KEPT {
@@ -74,7 +74,7 @@ fn source() -> String {
     let _ = write!(
         text,
         "    return v{sum}\nblock2:\n    v{one} = iconst.i64 1\n    v{less} = isub.wrapping v0, v{one}\n    \
-         v{given} = call @deep(v{less})\n    return v{given}\n}}\n"
+         v{given} = call @m.ts#deep(v{less})\n    return v{given}\n}}\n"
     );
     text
 }
@@ -121,7 +121,11 @@ fn an_overflow_does_not_jump_over_the_guard_page() {
     let path = std::env::temp_dir().join(format!("rt-big-frames-{}", std::process::id()));
     File::create(&path).and_then(|file| file.set_len(BELOW as u64)).expect("a file");
     let program = std::env::current_exe().expect("this program");
-    let output = Command::new(program).args([TEST, "--exact"]).env(FILE_VARIABLE, &path).output().expect("the child");
+    let output = Command::new(program)
+        .args([TEST, "--exact", "--nocapture"])
+        .env(FILE_VARIABLE, &path)
+        .output()
+        .expect("the child");
     let below = std::fs::read(&path).expect("the file");
     std::fs::remove_file(&path).expect("the file goes");
     let errors = String::from_utf8_lossy(&output.stderr);

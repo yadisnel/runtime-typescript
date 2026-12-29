@@ -85,9 +85,8 @@ fn reads(program: &Program) -> Vec<Read> {
 
 fn of_uses(program: &Program, uses: &Uses<'_>) -> Vec<Read> {
     let members = uses.members.iter().filter(|member| READS.contains(&member.name.as_str()));
-    let members = members.filter_map(|member| {
-        Some(Read { node: member.node, member: Some((member.name.clone(), member.receiver?)) })
-    });
+    let members = members
+        .filter_map(|member| Some(Read { node: member.node, member: Some((member.name.clone(), member.receiver?)) }));
     let calls = uses.calls.iter().filter(|call| cache_export(program, call) == Some(CONNECTION));
     members.chain(calls.map(|call| Read { node: call.node, member: None })).collect()
 }

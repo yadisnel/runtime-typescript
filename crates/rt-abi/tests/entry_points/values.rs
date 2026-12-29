@@ -30,8 +30,8 @@ use rt_abi::promise::{FLAG_ADOPTED, FLAG_HANDLED, Promise, PromiseState, VALUE_O
 use rt_abi::string::{FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, JsString};
 use rt_abi::string_object::{Literal, StringObject, bytes};
 use rt_abi::time_entry::{
-    Clocks, rt_time_duration, rt_time_monotonic, rt_time_name, rt_time_now, rt_zone_count, rt_zone_find,
-    rt_zone_cron, rt_zone_instant, rt_zone_name, rt_zone_next, rt_zone_offset, rt_zone_system, set_clocks, set_zones,
+    Clocks, rt_time_duration, rt_time_monotonic, rt_time_name, rt_time_now, rt_zone_count, rt_zone_cron, rt_zone_find,
+    rt_zone_instant, rt_zone_name, rt_zone_next, rt_zone_offset, rt_zone_system, set_clocks, set_zones,
 };
 use rt_abi::uri_entry::{rt_string_uri_decode, rt_string_uri_encode};
 use rt_gc::{Arena, CollectKind, GcParams, Heap, TaskKind, TypeInfo};

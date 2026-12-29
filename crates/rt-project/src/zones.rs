@@ -55,7 +55,8 @@ struct Found {
 fn search(checked: &Checked) -> Found {
     let program = &checked.program;
     let mut found = Found::default();
-    for module in program.modules.iter().filter(|module| !LIBRARY.iter().any(|folder| module.name.starts_with(folder))) {
+    for module in program.modules.iter().filter(|module| !LIBRARY.iter().any(|folder| module.name.starts_with(folder)))
+    {
         let is_own = !module.name.starts_with("rt:");
         let mut finder = Finder { names: Names { program, file: module.file }, is_own, found: &mut found };
         walk_module(&mut finder, &module.ast);

@@ -98,7 +98,7 @@ fn keeps(count: usize) -> String {
     let mut sum = 0;
     for value in 1..count {
         let to = count + value;
-        let _ = writeln!(text, "    v{to} = iadd v{sum}, v{value}");
+        let _ = writeln!(text, "    v{to} = iadd.wrapping v{sum}, v{value}");
         sum = to;
     }
     let _ = writeln!(text, "    return v{sum}\n}}");

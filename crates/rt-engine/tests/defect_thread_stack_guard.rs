@@ -29,7 +29,10 @@ engine_test_case!(the_page_under_the_stack_cannot_be_written, {
         let here = 0_u8;
         let here = (&raw const *black_box(&here)).addr();
         let ranges = ranges();
-        let stack = ranges.iter().position(|(start, end, _)| (*start..*end).contains(&here)).expect("the stack");
+        let stack = ranges
+            .iter()
+            .position(|(start, end, _)| (*start..*end).contains(&here))
+            .expect("the stack");
         let (start, end, permissions) = &ranges[stack - 1];
         assert_eq!(*end, ranges[stack].0, "the guard is next to the stack");
         assert_eq!(permissions, "r--p");

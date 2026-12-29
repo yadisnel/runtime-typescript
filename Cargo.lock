@@ -371,6 +371,7 @@ name = "rt-project"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-cron",
  "rt-font",
  "rt-json-core",
  "rt-lint",
@@ -628,6 +629,7 @@ name = "rt-std-time"
 version = "0.1.0"
 dependencies = [
  "rt-cldr",
+ "rt-cron",
  "rt-tz",
 ]
 

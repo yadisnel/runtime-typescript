@@ -27,7 +27,8 @@ use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
 use crate::{
-    comptime_calls, durations, request_data, rtx, schedules, sql, text_format, text_template, text_types, tsconfig, validated_types, zones,
+    comptime_calls, durations, request_data, rtx, schedules, sql, text_format, text_template, text_types, tsconfig,
+    validated_types, zones,
 };
 
 /// How long the parts of an analysis took.

@@ -10,8 +10,17 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 9] =
-    ["server.", "limits.", "gc.", "blocking.", "jobs.", "security.headers", "security.csp", "security.hsts", "security.frame"];
+const TABLES: [&str; 9] = [
+    "server.",
+    "limits.",
+    "gc.",
+    "blocking.",
+    "jobs.",
+    "security.headers",
+    "security.csp",
+    "security.hsts",
+    "security.frame",
+];
 
 /// The value as the runtime reads it. The manifest has checked it against the schema.
 fn text(kind: Kind, value: &Value) -> Option<String> {
