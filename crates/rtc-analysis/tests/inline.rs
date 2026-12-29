@@ -86,6 +86,28 @@ fn a_caller_grows_to_four_times_its_size() {
 }
 
 #[test]
+fn a_function_counts_with_the_code_that_it_took_in() {
+    let mut text = "function f0(n: number): number { return n + 1; }\n".to_owned();
+    for i in 1..5 {
+        let before = i - 1;
+        text += &format!("function f{i}(n: number): number {{ return f{before}(n) + f{before}(n + 1); }}\n");
+    }
+    text += "show(f4(1), f4(2));\n";
+    assert_eq!(of(&text, "f0", &[]), [(true, Why::Small); 2]);
+    // Its code is small, and it has two copies of a function with two more.
+    assert_eq!(of(&text, "f2", &[]), [(false, Why::Growth); 2]);
+}
+
+#[test]
+fn a_function_as_short_as_its_call_is_always_inlined() {
+    let calls = "is(1); ".repeat(40);
+    let text = format!(
+        "function is(n: number): boolean {{ return true; }}\nfunction caller(): void {{ {calls} }}\ncaller();\ncaller();\n"
+    );
+    assert_eq!(of(&text, "is", &[]), [(true, Why::Small); 40]);
+}
+
+#[test]
 fn a_closure_written_for_a_function_of_the_library_is_inlined() {
     let text = concat!(
         "const xs = [1, 2];\nconst named = function each(x: number): number { return x; };\n",

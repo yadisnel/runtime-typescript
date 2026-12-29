@@ -1,6 +1,8 @@
 //! The inlined calls (009 T024, FR-010): which go, which stay, and what each function keeps of them. `corpus.rs` runs
 //! every program with and without them.
 
+use std::fmt::Write as _;
+
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::Here;
 use rtc_ir::{Function, Op, Program};
@@ -40,6 +42,31 @@ fn named(function: &Function) -> Vec<&str> {
         _ => None,
     });
     names.collect()
+}
+
+/// The instructions of a chain of `depth` functions, each with two calls of the one before it: those of the largest one,
+/// and those of all.
+fn chain(depth: usize) -> (usize, usize) {
+    let mut text = "function f0(n: number): number { return n + 1; }\n".to_owned();
+    for i in 1..depth {
+        let before = i - 1;
+        writeln!(text, "function f{i}(n: number): number {{ return f{before}(n) + f{before}(n + 1); }}").expect("text");
+    }
+    let last = depth - 1;
+    writeln!(text, "export function run(): number {{ return f{last}(1) + f{last}(2); }}").expect("text");
+    let program = inlined(&[("main.ts", &text)]);
+    let size = |name: &str| function(&program, name).blocks.iter().map(|block| block.insts.len()).sum::<usize>();
+    let sizes: Vec<usize> = names(&program).into_iter().map(size).collect();
+    (sizes.iter().copied().max().unwrap_or_default(), sizes.iter().sum())
+}
+
+#[test]
+fn the_code_of_a_chain_of_calls_grows_with_its_length_alone() {
+    let ((_, short), (middle_largest, middle), (long_largest, long)) = (chain(16), chain(32), chain(64));
+    assert_eq!(middle_largest, long_largest, "no function takes in more because the chain is longer");
+    // Twice as many functions more is twice as much code more, up to where the copies stop.
+    let (first, second) = (middle - short, long - middle);
+    assert!(second <= 2 * first + long_largest, "{short}, {middle} and {long} instructions");
 }
 
 #[test]
