@@ -127,7 +127,7 @@ fn the_methods_that_the_class_of_the_receiver_tells_are_inlined_together() {
         "class A { readonly is = \"a\"; read(by: { a: (n: number) => string }): string { return by.a(1); } }\n",
         "class B { readonly is = \"b\"; read(by: { a: (n: number) => string }): string { return by.a(2); } }\n",
         "function of(n: number): A | B { return n > 1 ? new A() : new B(); }\n",
-        "console.log(of(1).read({ a: (n) => `${n}` }), of(2).read({ a: (n) => `${n + 1}` }));\n",
+        "show(of(1).read({ a: (n) => `${n}` }), of(2).read({ a: (n) => `${n + 1}` }));\n",
     );
     let program = program(&[("main.ts", text)]);
     let model = Model::new(&program);
@@ -147,7 +147,7 @@ fn a_function_with_several_overloads_is_inlined() {
     let text = concat!(
         "function size(): number;\nfunction size(of: string): number;\nfunction size(of: string, by: number): number;\n",
         "function size(of = \"\", by = 1): number { return of.length * by; }\n",
-        "console.log(size(), size(\"a\"), size(\"a\", 2));\n",
+        "show(size(), size(\"a\"), size(\"a\", 2));\n",
     );
     assert_eq!(of(text, "size", &[]), [(true, Why::Small); 3]);
 }
@@ -159,7 +159,7 @@ fn a_generic_function_with_overloads_of_another_file_is_inlined() {
         "export function box(): Box<undefined>;\nexport function box<T>(value: T): Box<T>;\n",
         "export function box<T>(value?: T): Box<T | undefined> { return new Box(value); }\n",
     );
-    let text = "import { box } from \"./box.ts\";\nconsole.log(box().value, box(1).value);\n";
+    let text = "import { box } from \"./box.ts\";\nshow(box().value, box(1).value);\n";
     let program = program(&[("main.ts", text), ("box.ts", library)]);
     let model = Model::new(&program);
     let found = reach(&model, &[], Receivers::Types);
@@ -172,7 +172,7 @@ fn a_generic_function_with_overloads_of_another_file_is_inlined() {
 fn a_closure_given_to_an_inlined_function_is_inlined_with_it() {
     let text = concat!(
         "function twice(f: (n: number) => number): number { return f(1) + 1; }\n",
-        "console.log(twice((n) => n * 2), twice(function (n) { return n * 3; }));\n",
+        "show(twice((n) => n * 2), twice(function (n) { return n * 3; }));\n",
     );
     let program = program(&[("main.ts", text)]);
     let model = Model::new(&program);

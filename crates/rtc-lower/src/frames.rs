@@ -12,12 +12,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_ir::inst::Region;
-use rtc_ir::{Declaration, Function, Inst, Module, Op, Param, Program, Type, Value};
+use rtc_ir::{Declaration, Function, Inst, Module, Op, Param, Program, Type, Value, import};
 
 mod life;
 mod names;
 
-use crate::inline::{import, tidy, values_of};
+use crate::inline::{tidy, values_of};
 use life::Life;
 use names::{Object, Place, Reads, Uses, called, insts};
 
