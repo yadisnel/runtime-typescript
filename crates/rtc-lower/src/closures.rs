@@ -75,8 +75,8 @@ impl FunctionCx<'_, '_> {
             let value = self.capture(symbol, span)?;
             let field = index(position);
             let place = match self.places.get(&symbol) {
-                Some(Place::Cell { late, .. } | Place::CapturedCell { late, .. }) => {
-                    Place::CapturedCell { field, late: *late }
+                Some(Place::Cell { start, .. } | Place::CapturedCell { start, .. }) => {
+                    Place::CapturedCell { field, start: *start }
                 }
                 _ => Place::Captured(field),
             };

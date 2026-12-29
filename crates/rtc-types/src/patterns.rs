@@ -405,6 +405,10 @@ impl Checker {
     /// computed key is an index: a literal names a property (TS2339 when there is none), any other string or number
     /// needs an index signature (TS2537), and a value of another type is no index (TS2538).
     fn destructured_key(&mut self, ty: TypeId, key: &PropName) -> (TypeId, Option<String>) {
+        if let PropName::BigInt(name) = key {
+            self.report_no_index("bigint", name.span);
+            return (well_known::ERROR, None);
+        }
         let PropName::Computed(computed) = key else {
             let name = crate::classes::prop_name(key).unwrap_or_default();
             return (self.destructured(ty, &name, key.span()), Some(name));
@@ -447,7 +451,7 @@ impl Checker {
         };
         if failed || !members.iter().all(usable) {
             let shown = self.types.display(index);
-            self.report_official(2538, at, format!("Type '{shown}' cannot be used as an index type."));
+            self.report_no_index(&shown, at);
             return well_known::ERROR;
         }
         let expanded = self.types.expand(object);

@@ -83,6 +83,7 @@ impl Checker {
             }
             Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.settle_at(e, next)).collect();
+                let shape = shape.with_ending(|types| self.settle_at(types, next));
                 self.types.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Object { properties, calls } => {
@@ -126,6 +127,9 @@ impl Checker {
             (KEYOF, [object]) => return Some(self.keyof(*object)),
             (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
             _ if waits_at_place(name) => return Some(self.read_again(name, args)),
+            _ if crate::spread_tuples::spread_kinds(name).is_some() => {
+                return Some(self.spread_tuple_again(name, args));
+            }
             _ => {}
         }
         if args.contains(&well_known::ERROR) {

@@ -19,21 +19,21 @@ use crate::context::{FunctionCx, Lower, ModuleCx};
 type Ready<'c, 'm, 'a> = &'c dyn Fn(&mut FunctionCx<'m, 'a>, Value) -> Lower<Value>;
 
 /// What the call runs when its receiver is of one type.
-struct Kind {
+pub(crate) struct Kind {
     receiver: Type,
-    symbol: Option<SymbolId>,
-    given: Vec<TypeId>,
+    pub symbol: Option<SymbolId>,
+    pub given: Vec<TypeId>,
 }
 
 /// A call of a member.
-struct Called<'c, 'm, 'a> {
+pub(crate) struct Called<'c, 'm, 'a> {
     member: &'c MemberExpr,
-    name: String,
+    pub name: String,
     callee: &'c Expr,
-    arguments: &'c Arguments<'c>,
+    pub arguments: &'c Arguments<'c>,
     ready: Ready<'c, 'm, 'a>,
     kinds: Vec<Kind>,
-    result: Type,
+    pub result: Type,
 }
 
 impl ModuleCx<'_> {
@@ -140,6 +140,9 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// The call of the function of `kind` with `value` as its first argument.
     fn call_of_library(&mut self, value: Value, kind: &Kind, called: &Called<'_, 'm, 'a>) -> Lower<Value> {
         let span = called.arguments.span;
+        if self.cx.is_tuple(&self.ty(value)) {
+            return self.call_of_tuple(value, kind, called);
+        }
         let Some(symbol) = kind.symbol else {
             let Type::Array(element) = &kind.receiver else { return self.fail(span, "a call of this value") };
             let given = self.array_method(value, element, &called.name, called.arguments)?;
@@ -156,7 +159,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
 
     /// `value`, what a function of the library gives, as a `result`. A list of `unknown` that some list seen as an object
     /// gave has the elements that the type of the object says.
-    fn of_library_as(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
+    pub fn of_library_as(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
         let ty = self.ty(value);
         let lists = Type::array(self.cx.unknown());
         let wanted = self.cx.members(result).into_iter().find(|member| matches!(member, Type::Array(_)));

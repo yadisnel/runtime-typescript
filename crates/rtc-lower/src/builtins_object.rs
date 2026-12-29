@@ -3,6 +3,7 @@
 use rtc_analysis::compat::may_be_library;
 use rtc_analysis::escape::Region as Decision;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::layout::Absence;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
@@ -12,6 +13,7 @@ use rtc_types::intern::TypeId;
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
+use crate::objects::Slot;
 use crate::ssa::index;
 use crate::text::TUPLE;
 
@@ -228,6 +230,9 @@ impl FunctionCx<'_, '_> {
     /// The same for the object `value` of a shape of the program.
     fn append_known(&mut self, out: Value, value: Value, part: Part, (types, span): (&[TypeId], Span)) -> Lower<()> {
         self.each_property(value, types, span, |f, name, slot| {
+            if part == Part::Shown && slot.absence == Absence::Unset {
+                return f.append_shown_unset(out, (name, slot), span);
+            }
             if part != Part::Key {
                 let held = f.present_in(slot, span)?;
                 return f.push_held(out, (name, held), part, span);
@@ -235,6 +240,23 @@ impl FunctionCx<'_, '_> {
             let key = f.string(name);
             f.push_fitting(out, key, span)
         })
+    }
+
+    /// Adds what the property `name` in `slot` shows, which is `undefined` until it has a value.
+    fn append_shown_unset(&mut self, out: Value, (name, slot): (&str, &Slot), span: Span) -> Lower<()> {
+        let set = self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
+        let (held, missing, next) = (self.body.block(), self.body.block(), self.body.block());
+        self.body.branch(set, held, missing);
+        self.body.go_to(held);
+        let value = self.load_field(slot.object, slot.field, slot.ty.clone());
+        self.push_held(out, (name, value), Part::Shown, span)?;
+        self.body.jump(next);
+        self.body.go_to(missing);
+        let undefined = self.undefined();
+        self.push_held(out, (name, undefined), Part::Shown, span)?;
+        self.body.jump(next);
+        self.body.go_to(next);
+        Ok(())
     }
 
     /// Whether `value`, of one of the types `types`, is an array, a tuple or, when `with_text`, a string.

@@ -3,12 +3,22 @@
 
 use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::bigint;
 use crate::entry::{EntryPoint, named, object};
 use crate::string_object::bytes;
 
 static SECRET: OnceLock<Secret> = OnceLock::new();
+static KNOWN: OnceLock<Secret> = OnceLock::new();
+static IS_BUILD: AtomicBool = AtomicBool::new(false);
+
+/// The secret of the process, as compiled code names it.
+pub const OWN_SECRET: i32 = 0;
+/// The secret that every process knows: that of the tables a build writes in the executable (015 FR-006). Only the keys
+/// of the program are in one of them, so nobody can fill it.
+pub const KNOWN_SECRET: i32 = 1;
+const KNOWN_SEED: u64 = 0x7274;
 
 /// What the hashes of a process start from: a SipHash-1-3 that has read 128 bits.
 #[derive(Clone, Debug)]
@@ -51,8 +61,24 @@ pub fn set_hash_seed(seed: u64) {
     assert!(SECRET.set(Secret::of_seed(seed)).is_ok(), "the process has the secret of its hashes already");
 }
 
-fn hash(key: impl Hash) -> i32 {
-    SECRET.get_or_init(Secret::random).hash(key)
+/// Makes the tables of this process start with [`KNOWN_SECRET`]: it is a program that a build runs, and other processes
+/// will read them.
+pub fn use_known_secret() {
+    IS_BUILD.store(true, Ordering::Relaxed);
+}
+
+fn hash(secret: i32, key: impl Hash) -> i32 {
+    if secret == KNOWN_SECRET {
+        KNOWN.get_or_init(|| Secret::of_seed(KNOWN_SEED)).hash(key)
+    } else {
+        SECRET.get_or_init(Secret::random).hash(key)
+    }
+}
+
+/// The secret for the hashes of a new table: [`OWN_SECRET`], or [`KNOWN_SECRET`] in a program that a build runs.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_hash_secret() -> i32 {
+    if IS_BUILD.load(Ordering::Relaxed) { KNOWN_SECRET } else { OWN_SECRET }
 }
 
 /// The hash of a string, by its text.
@@ -61,28 +87,28 @@ fn hash(key: impl Hash) -> i32 {
 ///
 /// `text` is a live string.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rt_string_hash(text: *mut u8) -> i32 {
+pub unsafe extern "C" fn rt_string_hash(text: *mut u8, secret: i32) -> i32 {
     // SAFETY: the contract of this function.
-    hash(unsafe { bytes(object(text)) })
+    hash(secret, unsafe { bytes(object(text)) })
 }
 
 /// The hash of a number: one for 0 and −0, and one for every `NaN`.
 #[unsafe(no_mangle)]
-pub extern "C" fn rt_number_hash(number: f64) -> i32 {
+pub extern "C" fn rt_number_hash(number: f64, secret: i32) -> i32 {
     let number = if number.is_nan() { f64::NAN } else { number + 0.0 };
-    hash(number.to_bits())
+    hash(secret, number.to_bits())
 }
 
 /// The hash of a whole number of 64 bits.
 #[unsafe(no_mangle)]
-pub extern "C" fn rt_integer_hash(number: i64) -> i32 {
-    hash(number)
+pub extern "C" fn rt_integer_hash(number: i64, secret: i32) -> i32 {
+    hash(secret, number)
 }
 
 /// The hash of a key of several parts: `before`, that of the ones already read, and `part`, that of the next one.
 #[unsafe(no_mangle)]
-pub extern "C" fn rt_hash_join(before: i32, part: i32) -> i32 {
-    hash([before, part])
+pub extern "C" fn rt_hash_join(before: i32, part: i32, secret: i32) -> i32 {
+    hash(secret, [before, part])
 }
 
 /// The hash of a `bigint`, by its value.
@@ -91,20 +117,29 @@ pub extern "C" fn rt_hash_join(before: i32, part: i32) -> i32 {
 ///
 /// `value` is a live `bigint`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rt_bigint_hash(value: u64) -> i32 {
+pub unsafe extern "C" fn rt_bigint_hash(value: u64, secret: i32) -> i32 {
     match bigint::as_inline(value) {
-        Some(value) => hash(value),
+        Some(value) => hash(secret, value),
         // SAFETY: the contract of this function.
-        None => hash(unsafe { bigint::large(value) }),
+        None => hash(secret, unsafe { bigint::large(value) }),
     }
 }
 
-/// The hash of an object, by its identity: the collector does not move it.
+/// The hash of an object, by its identity: the collector does not move it. Another process has it at another address, so
+/// it is always of the secret of this one.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_object_hash(object: *mut u8) -> i32 {
-    hash(object.addr())
+    hash(OWN_SECRET, object.addr())
 }
 
-pub(crate) fn hash_entry_points() -> [EntryPoint; 6] {
-    named![rt_string_hash, rt_number_hash, rt_integer_hash, rt_hash_join, rt_bigint_hash, rt_object_hash]
+pub(crate) fn hash_entry_points() -> [EntryPoint; 7] {
+    named![
+        rt_hash_secret,
+        rt_string_hash,
+        rt_number_hash,
+        rt_integer_hash,
+        rt_hash_join,
+        rt_bigint_hash,
+        rt_object_hash
+    ]
 }

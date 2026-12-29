@@ -14,7 +14,7 @@ export function fetch(): number {
   const token = { n: 5 };
   const ref = new WeakRef<Item>(target);
   const registry = new FinalizationRegistry<Item>((held) => {
-    console.log(held.n);
+    show(held.n);
   });
   registry.register(target, { n: 6 }, token);
   const asked = { n: 7 };

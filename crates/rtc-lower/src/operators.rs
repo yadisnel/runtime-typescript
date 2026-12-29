@@ -63,22 +63,40 @@ impl FunctionCx<'_, '_> {
                 let types = [self.checked(&unary.arg)?];
                 self.number_of(value, &types, unary.span)
             }
-            UnaryOp::Minus if self.ty(value) == Type::F64 => {
-                Ok(self.body.emit(Op::Unary { op: Un::Fneg, arg: value }, Type::F64))
+            _ => self.signed(unary.op, value, unary.span),
+        }
+    }
+
+    /// `-value` or `~value`: of a union, the one of the member it holds.
+    fn signed(&mut self, op: UnaryOp, value: Value, span: Span) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Union(_) if self.may_be_big(value) => {
+                let out = self.cx.union(&[Type::F64, Type::BigInt]);
+                self.per_member(value, &out, |f, inner, _| {
+                    let signed = f.signed(op, inner, span)?;
+                    f.convert(signed, &out, span).map(Some)
+                })
             }
-            UnaryOp::Minus | UnaryOp::Tilde if self.ty(value) == Type::BigInt => {
-                let op = self.int(Type::I32, i64::from(unary.op == UnaryOp::Tilde));
+            Type::F64 if op == UnaryOp::Minus => Ok(self.body.emit(Op::Unary { op: Un::Fneg, arg: value }, Type::F64)),
+            Type::BigInt => {
+                let op = self.int(Type::I32, i64::from(op == UnaryOp::Tilde));
                 let (bits, region) = (self.int(Type::I64, 0), self.int(Type::I8, REGION_HEAP));
                 Ok(self.call_runtime("rt_bigint_unary", vec![op, bits, value, region]))
             }
-            UnaryOp::Tilde if matches!(self.ty(value), Type::F32 | Type::F64) => {
+            Type::F32 | Type::F64 if op == UnaryOp::Tilde => {
                 let value = self.as_float(value);
                 let int = self.int32_of(value);
                 let not = self.body.emit(Op::Unary { op: Un::Bnot, arg: int }, Type::I32);
                 Ok(self.body.emit(Op::Convert { op: ConvertOp::Sitof, ty: Type::F64, arg: not }, Type::F64))
             }
-            _ => self.fail(unary.span, format!("`{}` on this value", unary.op.as_str())),
+            _ => self.fail(span, format!("`{}` on this value", op.as_str())),
         }
+    }
+
+    /// Whether `value` is a union that may hold a `bigint`.
+    pub fn may_be_big(&self, value: Value) -> bool {
+        let ty = self.ty(value);
+        matches!(ty, Type::Union(_)) && self.cx.members(&ty).contains(&Type::BigInt)
     }
 
     /// `typeof value`.

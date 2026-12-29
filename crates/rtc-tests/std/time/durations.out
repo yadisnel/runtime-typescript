@@ -1,0 +1,30 @@
+90s 1m30s PT1M30S 90000000000
+1h30m 1h30m PT1H30M 5400000000000
+250ms 250ms PT0.25S 250000000
+1.5h 1h30m PT1H30M 5400000000000
+36h 1d12h PT36H 129600000000000
+1.5s 1.5s PT1.5S 1500000000
+1500us 1.5ms PT0.0015S 1500000
+999ns 999ns PT0.000000999S 999
+0s 0s PT0S 0
+-10m -10m -PT10M -600000000000
+PT1H30M 1h30m PT1H30M 5400000000000
+P1DT12H 1d12h PT36H 129600000000000
+PT0.25S 250ms PT0.25S 250000000
+SyntaxError ERR_TIME_PARSE: "" is not a duration
+SyntaxError ERR_TIME_PARSE: "10" is not a duration
+SyntaxError ERR_TIME_PARSE: "1x" is not a duration
+SyntaxError ERR_TIME_PARSE: "P1Y" is not a duration
+RangeError ERR_TIME_RANGE: The duration does not fit in 64 bits of nanoseconds
+1ns 1us 1ms 1s 1m 1h 1d 1.5s -1ns 3ns
+9007199254740993 9007199254740000
+RangeError ERR_TIME_RANGE: The duration does not fit in 64 bits of nanoseconds
+RangeError ERR_TIME_RANGE: The duration does not fit in 64 bits of nanoseconds
+RangeError ERR_TIME_RANGE: The duration does not fit in 64 bits of nanoseconds
+2h15m 45m -45m 3h 45m 22m30s 45m 1h30m
+5400000 5400 1 -1 0
+true false false true
+RangeError ERR_TIME_RANGE: The duration does not fit in 64 bits of nanoseconds
+-106751d23h47m16.854775807s
+RangeError ERR_TIME_RANGE: The duration does not fit in 64 bits of nanoseconds
+{"a":"PT1H30M"}

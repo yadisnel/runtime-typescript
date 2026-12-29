@@ -35,6 +35,12 @@ impl Checker {
     /// The value of a computed key without a name held against the index signatures among `properties`, those of
     /// `target`: a misfit is of the whole literal, at `at`. Whether the key may still name a property of `target`.
     pub(crate) fn elaborate_index(&mut self, prop: &Prop, properties: &[Property], target: TypeId, at: Span) -> bool {
+        let is_open = self.elaborate_indexed(prop, properties, target, at);
+        self.check_literal_name(prop);
+        is_open
+    }
+
+    fn elaborate_indexed(&mut self, prop: &Prop, properties: &[Property], target: TypeId, at: Span) -> bool {
         let Prop::KeyValue(pair) = prop else { return true };
         let Err(key) = self.literal_key(&pair.key, true) else { return true };
         let wanted: Vec<Property> = properties.iter().filter(|p| is_index_key(&p.name)).cloned().collect();

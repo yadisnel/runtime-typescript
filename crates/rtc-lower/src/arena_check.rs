@@ -4,6 +4,7 @@
 
 use rtc_ir::{Op, Type, Value};
 
+use crate::array_views::may_show;
 use crate::context::FunctionCx;
 
 impl FunctionCx<'_, '_> {
@@ -11,6 +12,13 @@ impl FunctionCx<'_, '_> {
     pub fn store_field(&mut self, object: Value, field: u32, value: Value) {
         let barrier = self.needs_barrier(object, value);
         self.body.effect(Op::StoreField { object, field, value, barrier });
+    }
+
+    /// Stores `value` in the element `field` of `tuple`, which may be shown as one of wider elements.
+    pub fn store_position(&mut self, tuple: Value, field: u32, value: Value) {
+        let barrier = self.needs_barrier(tuple, value);
+        let op = Op::StoreField { object: tuple, field, value, barrier };
+        if may_show(self.body.type_of(value)) { self.body.checked_store(op) } else { self.body.effect(op) }
     }
 
     /// Stores `value` at `index`, inside `array`.

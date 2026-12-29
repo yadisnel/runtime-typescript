@@ -22,7 +22,7 @@ use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{comptime_calls, rtx, text_format, text_template, tsconfig, validated_types};
+use crate::{comptime_calls, durations, rtx, text_format, text_template, tsconfig, validated_types};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -266,15 +266,20 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     found.map(|d| place(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
 }
 
-/// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, and the
-/// types without a validator.
+/// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, the types
+/// without a validator and the texts that are no duration.
 fn of_calls(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let diagnostic = |misfit: Misfit| {
         let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
         misfit.code.diagnostic(misfit.message).at(at, "")
     };
     let of_format = text_format::misfits(checked);
-    let found = [text_template::misfits(checked), comptime_calls::misfits(checked), validated_types::misfits(checked)];
+    let found = [
+        text_template::misfits(checked),
+        comptime_calls::misfits(checked),
+        validated_types::misfits(checked),
+        durations::misfits(checked),
+    ];
     of_format.into_iter().chain(found.into_iter().flatten()).map(diagnostic).collect()
 }
 

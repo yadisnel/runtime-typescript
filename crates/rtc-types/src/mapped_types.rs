@@ -104,7 +104,7 @@ impl Checker {
                 let keys: Vec<TypeId> = keys.collect();
                 let values = keys.into_iter().map(|key| self.template_at(mapped, key)).collect();
                 let readonly = modifier(mapped.readonly, readonly);
-                Some(self.mapped_tuple(values, (readonly, shape), mapped.optional))
+                Some(self.mapped_tuple(values, (readonly, shape), (mapped, name)))
             }
             Type::Object { .. } | Type::Unknown | Type::NonPrimitive | Type::Class(_) => None,
             _ => Some(source),
@@ -306,27 +306,40 @@ impl Checker {
         }
     }
 
-    /// The tuple of `values`, what a mapped type gives for each element of a tuple of the shape `shape`.
+    /// The tuple of `values`, what the mapped type `mapped` over the keys of `name` gives for each element of a tuple of
+    /// the shape `shape`.
     fn mapped_tuple(
         &mut self,
-        values: Vec<TypeId>,
+        mut values: Vec<TypeId>,
         (readonly, shape): (bool, TupleShape),
-        written: Option<TruePlusMinus>,
+        (mapped, name): (&TsMappedType, &str),
     ) -> TypeId {
         let named = values.len() - usize::from(shape.rest);
+        let written = mapped.optional;
+        let is_partial = matches!(written, Some(TruePlusMinus::True | TruePlusMinus::Plus));
         let optional = match written {
             Some(TruePlusMinus::True | TruePlusMinus::Plus) => named,
             Some(TruePlusMinus::Minus) => 0,
             None => shape.optional,
         };
-        let mapped = values.into_iter().enumerate().map(|(place, value)| match written {
-            _ if place >= named => value,
-            None if place < named - optional => value,
-            None => self.types.union(&[value, well_known::UNDEFINED]),
-            written => self.with_modifier(value, written),
-        });
-        let mapped = mapped.collect();
-        self.types.tuple(mapped, readonly, TupleShape { optional, ..shape })
+        for (place, value) in values.iter_mut().enumerate().take(named) {
+            *value = match written {
+                None if place < named - optional => *value,
+                None => self.types.union(&[*value, well_known::UNDEFINED]),
+                written => self.with_modifier(*value, written),
+            };
+        }
+        if is_partial && shape.rest {
+            values[named] = self.types.union(&[values[named], well_known::UNDEFINED]);
+        }
+        let Some(ending) = shape.ending.filter(|_| !is_partial) else {
+            let shape = TupleShape { ending: None, ..shape };
+            return self.types.tuple(values, readonly, TupleShape { optional, ..shape });
+        };
+        let ending = self.with_named_type(name, ending.types, |c| c.mapped(mapped));
+        let Type::Tuple { elements, .. } = self.types.get(ending).clone() else { return well_known::ERROR };
+        values.truncate(named);
+        self.types.tuple_with_ending((values, readonly), TupleShape { optional, ..shape }, elements)
     }
 
     /// What `source`, given for the mapped type `target` that waits under `name` with the types `args`, tells of `params`:
@@ -367,8 +380,10 @@ impl Checker {
                 self.types.intern(Type::Array { element, readonly })
             }
             Type::Tuple { elements, readonly, shape } => {
+                let ending = self.types.ending(shape).into_iter().map(|ty| self.reversed(&inside, None, ty)).collect();
+                let ending = self.types.tuple(ending, false, TupleShape::default());
                 let elements = elements.into_iter().map(|element| self.reversed(&inside, None, element)).collect();
-                self.types.intern(Type::Tuple { elements, readonly, shape })
+                self.types.intern(Type::Tuple { elements, readonly, shape: shape.with_ending(|_| ending) })
             }
             Type::Object { .. } => {
                 let mut found = Vec::new();

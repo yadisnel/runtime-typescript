@@ -297,7 +297,7 @@ fn levels(module: &Module, extends: Option<u32>, mut fields: Vec<FieldSpec>) -> 
 }
 
 fn field_text(field: &FieldSpec) -> String {
-    let mark = if field.absence == Absence::Bit { "?" } else { "" };
+    let mark = if field.absence.has_bit() { "?" } else { "" };
     format!("{}{mark}", repr_text(&field.repr))
 }
 

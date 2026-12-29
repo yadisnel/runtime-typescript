@@ -7,6 +7,7 @@ use crate::intern::{
     Access, Interner, NUMBER_INDEX_KEY, Parameter, Place, Predicate, Property, STRING_INDEX_KEY, Signature, Type,
     TypeId, well_known,
 };
+use crate::tuple_relations::first_by_place;
 use crate::tuples::TupleShape;
 
 /// Assignability with its cache.
@@ -91,7 +92,7 @@ impl Relations {
                 self.apparent_fit(types, source, properties)
             }
             (Type::Object { properties: sp, calls: sc }, Type::Object { properties: tp, calls: tc }) => {
-                self.object_to_object(types, sp, sc, tp, tc)
+                self.object_to_object(types, sp, sc, tp, tc) || self.fits_as_given(types, (source, sp, sc), (tp, tc))
             }
             // An interface that extends an array type is one.
             (Type::Object { properties, .. }, Type::Array { element, readonly }) => {
@@ -189,14 +190,18 @@ impl Relations {
                 (*tr || !*sr) && self.assignable(types, *se, *te)
             }
             (Type::Tuple { elements, readonly: sr, .. }, Type::Array { element, readonly: tr }) => {
-                (*tr || !*sr) && elements.iter().all(|e| self.assignable(types, *e, *element))
+                let fits = (*tr || !*sr) && elements.iter().all(|e| self.assignable(types, *e, *element));
+                if fits && !*tr {
+                    types.note_written_as_list(elements, *element);
+                }
+                fits
             }
             (
                 Type::Tuple { elements: se, readonly: sr, shape: from },
                 Type::Tuple { elements: te, readonly: tr, shape: to },
             ) => (*tr || !*sr) && self.tuples(types, (se, *from), (te, *to)),
             (Type::Array { element, readonly: sr }, Type::Tuple { elements: te, readonly: tr, shape: to }) => {
-                let from = TupleShape { optional: 0, rest: true };
+                let from = TupleShape { rest: true, ..TupleShape::default() };
                 (*tr || !*sr) && self.tuples(types, (&[*element], from), (te, *to))
             }
             _ => false,
@@ -213,6 +218,13 @@ impl Relations {
     ) -> bool {
         let ((least, most), (needed, taken)) = (from_shape.lengths(from.len()), to_shape.lengths(to.len()));
         if least < needed || taken.is_some_and(|taken| most.is_none_or(|most| most > taken)) {
+            return false;
+        }
+        // One that every value of the target starts with is none of the rest of the other.
+        if from_shape.rest && to_shape.required(to.len()) >= from.len() {
+            return false;
+        }
+        if to_shape.ending.is_some() && !self.ends_as(types, (from, from_shape), (to, to_shape)) {
             return false;
         }
         (0..from.len().max(to.len())).all(|i| {
@@ -307,7 +319,7 @@ impl Relations {
         None
     }
 
-    fn object_to_object(
+    pub(crate) fn object_to_object(
         &mut self,
         types: &mut Interner,
         source: &[Property],
@@ -430,7 +442,11 @@ impl Relations {
         if target.max_args().is_some_and(|max| types.least_arguments(source) > max) {
             return false;
         }
-        let params_fit = source.params.iter().enumerate().all(|(i, s)| {
+        let together = first_by_place(types, source).into_iter().chain(first_by_place(types, target)).min();
+        if together.is_some_and(|from| !self.passes_by_place(types, source, target, from)) {
+            return false;
+        }
+        let params_fit = source.params.iter().enumerate().take(together.unwrap_or(usize::MAX)).all(|(i, s)| {
             // A rest parameter of the source takes the target's rest parameter at the same position, if any.
             if s.rest {
                 let opened = types.expand(s.ty);
@@ -482,7 +498,7 @@ impl Relations {
     }
 
     /// A parameter of type `source` where one of type `target` is expected. The parameters of a method fit either way,
-    /// but a function given to one is compared as a function: its own parameters fit one way only.
+    /// but a function given to one is compared as a function: its own parameters fit one way only, as any other type.
     fn parameter(
         &mut self,
         types: &mut Interner,
@@ -493,12 +509,13 @@ impl Relations {
         if source == target {
             return true;
         }
-        let loose = method && position == Position::Value;
-        if let (Some(given), Some(taken)) = (callback(types, source), callback(types, target))
+        let is_first = position == Position::Value;
+        let loose = method && is_first;
+        if is_first
+            && let (Some(given), Some(taken)) = (callback(types, source), callback(types, target))
             && is_nullish(types, source) == is_nullish(types, target)
         {
-            let position =
-                if method || position != Position::Value { Position::MethodCallback } else { Position::Callback };
+            let position = if method { Position::MethodCallback } else { Position::Callback };
             return self.compare(types, &taken, &given, position);
         }
         self.assignable(types, target, source) || (loose && self.assignable(types, source, target))
@@ -517,7 +534,7 @@ enum Position {
 }
 
 /// The signature of a type that is one function and nothing else, `null` and `undefined` aside.
-fn callback(types: &mut Interner, ty: TypeId) -> Option<Signature> {
+pub(crate) fn callback(types: &mut Interner, ty: TypeId) -> Option<Signature> {
     let core = types.members(ty).into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED);
     let [only] = core.collect::<Vec<_>>()[..] else { return None };
     let expanded = types.expand(only);
@@ -727,7 +744,7 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
 
 /// The type of the place `name` of a tuple: only those that every value has are its properties.
 fn sure_place(elements: &[TypeId], shape: TupleShape, name: &str) -> Option<TypeId> {
-    let (present, _) = shape.lengths(elements.len());
+    let present = shape.required(elements.len());
     let position = name.parse::<usize>().ok().filter(|position| *position < present);
     position.map(|position| elements[position])
 }
@@ -767,8 +784,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         }
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => return crate::builtins::number_member(types, name),
         Type::Boolean | Type::BooleanLiteral(_) => return crate::builtins::boolean_member(types, name),
-        Type::BigInt if name != "[Symbol.toStringTag]" => return crate::builtins::bigint_member(types, name),
-        Type::BigInt => return Some(types.intern(Type::StringLiteral("BigInt".to_owned()))),
+        Type::BigInt | Type::BigIntLiteral(_) => return bigint_member(types, name),
         Type::Symbol => return symbol_member(types, name),
         _ => {}
     }
@@ -788,6 +804,14 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
     }
     // Every value has the members of `Object`.
     crate::builtins::object_member(types, name)
+}
+
+/// The type of the member `name` of a `bigint`.
+fn bigint_member(types: &mut Interner, name: &str) -> Option<TypeId> {
+    if name == "[Symbol.toStringTag]" {
+        return Some(types.intern(Type::StringLiteral("BigInt".to_owned())));
+    }
+    crate::builtins::bigint_member(types, name)
 }
 
 /// The type of a function without parameters that returns `result`.
@@ -826,6 +850,7 @@ fn fits_by_kind(from: &Type, to: &Type) -> bool {
             | (Type::Undefined, Type::Void)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::NumberLiteral(_), Type::Number)
+            | (Type::BigIntLiteral(_), Type::BigInt)
             | (Type::StringLiteral(_) | Type::Template { .. }, Type::String)
             | (Type::Object { .. } | Type::Array { .. } | Type::Tuple { .. } | Type::Class(_), Type::NonPrimitive)
     )
@@ -844,6 +869,7 @@ fn has_apparent_members(ty: &Type) -> bool {
             | Type::Boolean
             | Type::BooleanLiteral(_)
             | Type::BigInt
+            | Type::BigIntLiteral(_)
             | Type::Symbol
             | Type::Array { .. }
             | Type::Tuple { .. }

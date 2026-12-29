@@ -6,6 +6,5 @@ export function fetch(): number {
   const printed = { n: 2 };
   const counted = { n: 3 };
   register(given);
-  console.log(printed);
   return JSON.stringify(printed).length + Object.keys(counted).length;
 }

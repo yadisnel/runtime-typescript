@@ -1,0 +1,110 @@
+
+a 1 true null undefined 5n -0 NaN
+x is 5.5 of 5, 2.5 rest [ 1 ]
+% {"a":[1]} { b: { c: { d: {} } } } [ 1, [length]: 1 ] |
+{ a: [Object] } %s
+100% %s Symbol(s)
+info
+debug x
+!warn
+!error { code: 1 }
+[ "it's", 'say "x"', 'a\nb', '\x07' ]
+{
+  a: 1,
+  'b-c': [ 1, [ 2, [Array] ] ],
+  d: { e: { f: [Object] } },
+  h: undefined
+}
+Map(2) { 'a' => 1, 'b' => { c: [] } } Set(2) { 1, 2 } Map(0) {} Set(0) {}
+[ 1970-01-01T00:00:00.000Z ] 1970-01-01T00:00:00.000Z [ [], {} ]
+[
+    0,   3,   6,   9,  12,  15,  18,  21,  24,  27,  30,  33,
+   36,  39,  42,  45,  48,  51,  54,  57,  60,  63,  66,  69,
+   72,  75,  78,  81,  84,  87,  90,  93,  96,  99, 102, 105,
+  108, 111, 114, 117, 120, 123, 126, 129, 132, 135, 138, 141,
+  144, 147, 150, 153, 156, 159, 162, 165, 168, 171, 174, 177,
+  180, 183, 186, 189, 192, 195, 198, 201, 204, 207, 210, 213,
+  216, 219, 222, 225, 228, 231, 234, 237, 240, 243, 246, 249,
+  252, 255, 258, 261, 264, 267, 270, 273, 276, 279, 282, 285,
+  288, 291, 294, 297,
+  ... 20 more items
+]
+[
+  '',       'x',      'xx',     'xxx',
+  'xxxx',   'xxxxx',  'xxxxxx', '',
+  'x',      'xx',     'xxx',    'xxxx',
+  'xxxxx',  'xxxxxx', '',       'x',
+  'xx',     'xxx',    'xxxx',   'xxxxx',
+  'xxxxxx', '',       'x',      'xx',
+  'xxx',    'xxxx',   'xxxxx'
+]
+{
+  long: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+  other: 'yyyyyyyyyyyyyyyyyyyy'
+}
+<ref *1> { name: 'own', next: [Circular *1] } [ <ref *1> { name: 'own', next: [Circular *1] } ]
+default: 1
+x: 1
+default: 2
+default: 1
+!Count for 'none' does not exist
+!Assertion failed
+!Assertion failed: it is wrong
+!Assertion failed { a: 1 }
+first 1
+  in
+  side
+!    { a: 1 }
+  back
+out
+┌─────────┬───┬─────┬──────┐
+│ (index) │ a │ b   │ c    │
+├─────────┼───┼─────┼──────┤
+│ 0       │ 1 │ 'x' │      │
+│ 1       │ 2 │     │ true │
+└─────────┴───┴─────┴──────┘
+┌─────────┬───┬────────┐
+│ (index) │ z │ Values │
+├─────────┼───┼────────┤
+│ 0       │   │ 1      │
+│ 1       │   │ 'a'    │
+│ 2       │ 1 │        │
+└─────────┴───┴────────┘
+┌─────────┬───┐
+│ (index) │ v │
+├─────────┼───┤
+│ x       │ 1 │
+│ y       │ 2 │
+└─────────┴───┘
+┌─────────┬───┐
+│ (index) │ b │
+├─────────┼───┤
+│ 0       │ 2 │
+└─────────┴───┘
+┌───────────────────┬─────┬────────┐
+│ (iteration index) │ Key │ Values │
+├───────────────────┼─────┼────────┤
+│ 0                 │ 'k' │ 1      │
+│ 1                 │ 'l' │ 2      │
+└───────────────────┴─────┴────────┘
+┌───────────────────┬────────┐
+│ (iteration index) │ Values │
+├───────────────────┼────────┤
+│ 0                 │ 1      │
+│ 1                 │ 2      │
+└───────────────────┴────────┘
+5
+{ a: [Object] }
+{
+  a: {
+    b: { c: { d: { e: 1 } } }
+  }
+}
+'text'
+!Label 'default' already exists for console.time()
+default: <time>
+default: <time> and { a: 1 }
+default: <time>
+!No such label 'default' for console.timeEnd()
+!No such label 'none' for console.timeLog()
+!Trace: here 1

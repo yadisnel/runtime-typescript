@@ -1,0 +1,30 @@
+10:30:00
+23:59:59
+00:00:00.5
+12:34:56.123456789
+ERR_TIME_PARSE: "24:00" is not a time as in ISO 8601
+ERR_TIME_PARSE: "1:00" is not a time as in ISO 8601
+ERR_TIME_PARSE: "10:60" is not a time as in ISO 8601
+ERR_TIME_PARSE: "10:00:" is not a time as in ISO 8601
+ERR_TIME_PARSE: "10:00:00.1234567890" is not a time as in ISO 8601
+ERR_TIME_PARSE: "10:00:00." is not a time as in ISO 8601
+23 30 15 500000000 00:00:00
+00:15:15.5 23:59:59.9 23:30:15.5
+1 -1 0
+23:30:15.500
+ERR_TIME_RANGE: The hour 24 is not one from 0 to 23
+ERR_TIME_RANGE: The minute 60 is not one from 0 to 59
+ERR_TIME_RANGE: The second 60 is not one from 0 to 59
+ERR_TIME_RANGE: The nanosecond -1 is not one from 0 to 999999999
+ERR_FORMAT: The pattern has `yyyy`, which is no field of the value
+2024-02-28T23:59:59
+2024-02-28T10:00:00
+2024-02-28T00:00:00
+ERR_TIME_PARSE: "2024-02-28T" is not a date and a time as in ISO 8601
+ERR_TIME_PARSE: "2024-02-28T10:00Z" is not a date and a time as in ISO 8601
+ERR_TIME_RANGE: The calendar has no day 30 of the month 2 of the year 2024
+2024-01-31 23:30:15.5 2024-03-01T00:00:15.5 2024-01-30T00:00:15.5
+-1 1 0
+Wed 31/01/2024 23:30
+{"at":"2024-01-31T23:30:15.5","t":"23:30:15.5"}
+ERR_FORMAT: The pattern has `XXX`, which is no field of the value
