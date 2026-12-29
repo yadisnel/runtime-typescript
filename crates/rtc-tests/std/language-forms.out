@@ -11,6 +11,7 @@ z,z  0
 undefined undefined none
 3 1/2 false
 6 t! true 4 6/1
+4 1,undefined 1,undefined 1,undefined 1,undefined 1,undefined 1
 a|\n|c~a|
 |c~1,btrue
 false,true

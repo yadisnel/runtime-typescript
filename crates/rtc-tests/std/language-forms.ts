@@ -41,6 +41,15 @@ class Amount {
   valueOf(): number { return 7; }
   toString(): string { return "seven"; }
 }
+interface Size {
+  width?: number;
+  height?: number;
+}
+
+function sized(size: Size): Size {
+  return { height: 1, ...size };
+}
+
 export function run(): string {
   const out: string[] = [];
   out.push(params({ x: 1, label: "p" }, [3, 4, 5, 6, 7]));
@@ -84,6 +93,9 @@ export function run(): string {
   box(b1).twice ||= 3;
   b1.list[b1.list.length] ??= 4;
   out.push(`${b1.value} ${b1.text} ${b1.flag} ${b1.list} ${b1.read(undefined, 1)}`);
+  // Spreads of an interface that any value fits.
+  const behind: {}[] = [{ width: 4 }, "text", 5, true, Symbol("s"), 6n];
+  out.push(behind.map((given) => `${sized(given).width} ${sized(given).height}`).join());
   // Templates.
   out.push(tag`a${1}\n${"b"}c`);
   const twice = [0, 1].map(() => same`fixed`.toString());
