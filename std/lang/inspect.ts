@@ -18,7 +18,8 @@ const SEPARATOR = 2;
 function isPlainName(name: string): boolean {
   for (let at = 0; at < name.length; at += 1) {
     const letter = name.charAt(at);
-    const isLetter = (letter >= "a" && letter <= "z") || (letter >= "A" && letter <= "Z") || letter === "_";
+    const isLetter =
+      (letter >= "a" && letter <= "z") || (letter >= "A" && letter <= "Z") || letter === "_";
     if (!isLetter && (at === 0 || letter < "0" || letter > "9")) {
       return false;
     }
@@ -30,8 +31,8 @@ function isPlainName(name: string): boolean {
 function quoted(text: string): string {
   let quote = "'";
   if (text.includes("'")) {
-    if (!text.includes('"')) {
-      quote = '"';
+    if (!text.includes("\"")) {
+      quote = "\"";
     } else if (!text.includes("`") && !text.includes("${")) {
       quote = "`";
     }
@@ -200,7 +201,9 @@ export class Inspector {
 
   #map(map: ReadonlyMap<unknown, unknown>, level: number): string {
     const values = [...map.values()];
-    const parts = [...map.keys()].map((key, at) => `${this.#held(key, level)} => ${this.#held(values[at], level)}`);
+    const parts = [...map.keys()].map(
+      (key, at) => `${this.#held(key, level)} => ${this.#held(values[at], level)}`,
+    );
     return this.#braced(parts, `Map(${map.size}) {`, level);
   }
 
@@ -215,8 +218,11 @@ export class Inspector {
   #fields(value: object, level: number): string {
     const names = Object.keys(value);
     const values: unknown[] = Object.values(value);
-    const parts = names.map((name, index) =>
-      `${isPlainName(name) ? name : quoted(name)}: ${this.#held(values[index], level)}`
+    const parts = names.map(
+      (
+        name,
+        index,
+      ) => `${isPlainName(name) ? name : quoted(name)}: ${this.#held(values[index], level)}`,
     );
     return this.#braced(parts, "{", level);
   }
@@ -277,15 +283,13 @@ export class Inspector {
     for (let first = 0; first < count; first += columns) {
       const row = parts.slice(first, Math.min(first + columns, count));
       const last = row.length - 1;
-      rows.push(
-        row.map((part, at) => {
-          const width = room[at] ?? 0;
-          if (at === last) {
-            return isAtRight ? part.padStart(width - SEPARATOR) : part;
-          }
-          return isAtRight ? `${part}, `.padStart(width) : `${part}, `.padEnd(width);
-        }).join(""),
-      );
+      rows.push(row.map((part, at) => {
+            const width = room[at] ?? 0;
+            if (at === last) {
+              return isAtRight ? part.padStart(width - SEPARATOR) : part;
+            }
+            return isAtRight ? `${part}, `.padStart(width) : `${part}, `.padEnd(width);
+          }).join(""));
     }
     return rows.concat(parts.slice(count));
   }
