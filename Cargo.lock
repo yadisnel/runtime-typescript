@@ -86,6 +86,7 @@ dependencies = [
  "rt-runtime",
  "rt-toml",
  "rtc-analysis",
+ "rtc-assets",
  "rtc-cache",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
@@ -94,7 +95,9 @@ dependencies = [
  "rtc-hints",
  "rtc-ir",
  "rtc-link",
+ "rtc-lower",
  "rtc-resolve",
+ "rtc-swc",
  "rtc-syntax",
  "rtc-types",
 ]
@@ -330,6 +333,7 @@ name = "rt-project"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-font",
  "rt-json-core",
  "rt-lint",
  "rt-names",
@@ -339,6 +343,7 @@ dependencies = [
  "rt-toml",
  "rt-tz",
  "rtc-analysis",
+ "rtc-assets",
  "rtc-comptime",
  "rtc-diag",
  "rtc-hints",
@@ -454,11 +459,13 @@ dependencies = [
  "rt-http-proto",
  "rt-json-core",
  "rt-runtime",
+ "rt-std-assets",
  "rt-std-encoding",
  "rt-std-net",
  "rt-std-web",
  "rt-tls",
  "rt-x509",
+ "rtc-assets",
 ]
 
 [[package]]
@@ -639,7 +646,9 @@ dependencies = [
  "rt-blake3",
  "rt-brotli",
  "rt-deflate",
+ "rt-encoding-core",
  "rt-font",
+ "rt-image",
  "rt-std-assets",
 ]
 

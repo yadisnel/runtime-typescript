@@ -18,7 +18,8 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 30] = [
+const ELSEWHERE: [(Code, &str, &str); 31] = [
+    (Code::AssetFont, "crates/rt-project/tests/assets.rs", "Code::AssetFont"),
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
     (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),

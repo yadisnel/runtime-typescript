@@ -72,6 +72,8 @@ pub mod code {
     pub const NO_ERROR: u32 = 0x0;
     /// `PROTOCOL_ERROR`.
     pub const PROTOCOL_ERROR: u32 = 0x1;
+    /// `INTERNAL_ERROR`.
+    pub const INTERNAL_ERROR: u32 = 0x2;
     /// `FLOW_CONTROL_ERROR`.
     pub const FLOW_CONTROL_ERROR: u32 = 0x3;
     /// `STREAM_CLOSED`.

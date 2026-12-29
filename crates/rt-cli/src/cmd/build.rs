@@ -6,19 +6,22 @@ use std::path::Path;
 use std::time::Instant;
 
 use rt_names::{LINUX_ARM64, LINUX_X64, Target};
-use rt_project::analysis::{Analysis, analyse};
+use rt_project::analysis::{Analysis, analyse, analyse_with};
+use rt_project::assets::Making;
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::Project;
 use rt_project::trace::Traced;
 use rt_project::tsconfig;
 use rtc_analysis::parallel::Here;
+use rtc_cache::Store;
 use rtc_codegen_common::backend::{BuildMode, CodegenOptions};
 use rtc_diag::Report;
 use rtc_link::dist::DebugInfo;
 use rtc_link::inputs::Libc;
 
 use crate::args::Invocation;
+use crate::assets::KeptImages;
 use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, table};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
@@ -67,6 +70,10 @@ fn only_checked(invocation: &Invocation, member: &Member) -> Output {
 fn built(invocation: &Invocation, project: &Project) -> Output {
     let start = Instant::now();
     let settings = settings(invocation, project);
+    if let Some(cdn) = settings.cdn.as_ref().filter(|cdn| !is_address(cdn)) {
+        let message = format!("`{cdn}` is not the address of a CDN: write it whole, as in `https://cdn.example.com`");
+        return Output::error(&message, exit::USAGE);
+    }
     let records = match Records::new(project, &settings) {
         Ok(records) => records,
         Err(error) => return without_project(invocation, error),
@@ -78,7 +85,11 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
     }
     deep(|| {
         let files = Traced::new(&Disk, &records.written);
-        let analysis = match analyse(project, &[], Threads::of(invocation.value("--jobs")), &files) {
+        let store = Store::new(settings.cache.clone());
+        let kept = KeptImages(&store);
+        let making = if is_whole { Making::Files { kept: &kept, cdn: settings.cdn.as_deref() } } else { Making::Types };
+        let making = (Threads::of(invocation.value("--jobs")), making);
+        let analysis = match analyse_with(project, &[], making, &files) {
             Ok(analysis) => analysis,
             Err(error) => return without_project(invocation, error),
         };
@@ -86,6 +97,13 @@ fn built(invocation: &Invocation, project: &Project) -> Output {
         let keep = |done: &Done| records.keep(&trace, &done.files);
         checked(invocation, project, analysis, &Asked { settings: &settings, start, keep: &keep })
     })
+}
+
+/// Whether the assets can have `cdn` before their paths, in a page and in a style sheet.
+fn is_address(cdn: &str) -> bool {
+    let host = cdn.strip_prefix("https://").or_else(|| cdn.strip_prefix("http://"));
+    let is_part = |c: char| c.is_ascii_alphanumeric() || "-._~:/[]%".contains(c);
+    host.is_some_and(|host| host.starts_with(|c: char| c != '/') && host.chars().all(is_part))
 }
 
 fn up_to_date(invocation: &Invocation, path: &str, bytes: u64) -> Output {
@@ -112,7 +130,9 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     let out = invocation.value("--out").map_or(project.folder.join("dist"), |out| invocation.folder().join(out));
     let debug = DebugInfo::of(invocation.has("--strip"), invocation.has("--split-debuginfo"));
     let cache = project.root().join(PROJECT_CACHE);
-    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code }
+    let cdn = invocation.value("--cdn").unwrap_or_else(|| project.manifest.text("build.assets.cdn"));
+    let cdn = (!cdn.is_empty()).then(|| cdn.to_owned());
+    Settings { target, libc, debug, out, cache, user_cache: user_cache(), cdn, code }
 }
 
 /// A build that is under way.
@@ -145,7 +165,7 @@ fn checked(invocation: &Invocation, project: &Project, mut analysis: Analysis, a
             let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
             Output::text(paths.collect())
         }),
-        None => build(project, lowered, settings).map(|done| {
+        None => build(project, lowered, &analysis.assets, settings).map(|done| {
             if is_silent && done.warnings.is_empty() {
                 (asked.keep)(&done);
             }

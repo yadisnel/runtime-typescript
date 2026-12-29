@@ -181,32 +181,36 @@ pub fn run(image: Image, program: Program) -> i32 {
         }
     });
     match program.settings.runtime(crate::Runtime::builder()).build() {
-        Ok(runtime) => runtime.run(move |core| async move {
-            match crate::turn(crate::Owner::CORE, program.initialize).await {
-                Ok(Some(started)) => {
-                    if let Err(rejection) = started.await {
-                        rt_abi::fail::end_uncaught(&rejection.text());
-                    }
-                }
-                Ok(None) => {}
-                Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
-            }
-            let code = if let Some(serve) = program.serve {
-                serve().await
-            } else {
-                work_ends().await;
-                0
-            };
-            if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
-                write_stats(core);
-            }
-            code
-        }),
+        Ok(runtime) => runtime.run(move |core| on_core(core, program)),
         Err(error) => {
             eprintln!("error: {error}");
             CONFIGURATION_EXIT_CODE
         }
     }
+}
+
+/// What each core does with the program, and its exit code.
+#[cfg(target_os = "linux")]
+async fn on_core(core: crate::CoreId, program: Program) -> i32 {
+    match crate::turn(crate::Owner::CORE, program.initialize).await {
+        Ok(Some(started)) => {
+            if let Err(rejection) = started.await {
+                rt_abi::fail::end_uncaught(&rejection.text());
+            }
+        }
+        Ok(None) => {}
+        Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
+    }
+    let status = if let Some(serve) = program.serve {
+        serve().await
+    } else {
+        work_ends().await;
+        0
+    };
+    if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
+        write_stats(core);
+    }
+    status
 }
 
 /// Waits until the core has no timer that may still run a callback, no slow work that something waits for and no operation

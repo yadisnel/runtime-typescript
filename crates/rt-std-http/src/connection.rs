@@ -1,24 +1,31 @@
 //! One connection of the server (014 FR-002, 033 FR-003, FR-004): one task reads its requests, runs them and writes their
 //! answers, all at the same time.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::HashMap;
 use std::future::{Future, poll_fn};
+use std::io;
 use std::net::IpAddr;
+use std::os::unix::fs::FileExt as _;
 use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
+use rt_abi::request_entry::{Exchange, Left};
 use rt_http_proto::http1::Request;
-use rt_http_proto::server::{Conn, Incoming, Response};
-use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn};
+use rt_http_proto::server::{Conn, Incoming, Part, Response};
+use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
 
-use crate::fetch_bridge::{Options, answer};
+use crate::assets::FileBody;
+use crate::fetch_bridge::{Answered, Options, answer};
 
 /// The requests of a connection that run at once: with more, it reads no more.
 const RUNNING: usize = 100;
 /// The most bytes that go to the socket at once, whose client has the idle time to take them.
 const PIECE: usize = 64 << 10;
+/// The most bytes of a file that go to the socket at once, for the same reason.
+const FILE_PIECE: u64 = 1 << 20;
 /// The status of the answer when the program does not give one in time.
 const GATEWAY_TIMEOUT: u16 = 504;
 
@@ -33,15 +40,53 @@ pub(crate) struct Shared {
 }
 
 /// What makes an answer: it owns all it needs, so that it goes on when its client has left.
-type Answering = Pin<Box<dyn Future<Output = (Response, String)>>>;
+type Answering = Pin<Box<dyn Future<Output = Answered>>>;
 
 /// A request that runs.
 struct Asked {
     /// Its name in the protocol.
     id: u32,
-    /// When its program is late (`limits.request_timeout`).
-    late_ms: u64,
+    /// When it came.
+    since_ms: u64,
+    /// The request for the program, once it has it.
+    exchange: Rc<OnceCell<Rc<Exchange>>>,
     answer: Answering,
+}
+
+impl Asked {
+    /// When the program is late: it gives its request a time, or `limits.request_timeout` does.
+    fn late_ms(&self, usual_ms: u64) -> u64 {
+        self.since_ms.saturating_add(self.exchange.get().and_then(|exchange| exchange.limit_ms()).unwrap_or(usual_ms))
+    }
+
+    /// Tells the program why nobody waits, and lets it go on alone.
+    fn go_alone(self, left: Left) {
+        if let Some(exchange) = self.exchange.get() {
+            exchange.leave(left);
+        }
+        spawn(async move {
+            self.answer.await;
+        });
+    }
+}
+
+/// What the answer to a request takes with it.
+pub(crate) struct Asking {
+    pub(crate) running: Running,
+    /// When the request came.
+    pub(crate) since_ms: u64,
+    /// Where the connection finds the request for the program.
+    pub(crate) exchange: Rc<OnceCell<Rc<Exchange>>>,
+}
+
+/// What goes to the socket.
+enum Next {
+    /// What the protocol wrote.
+    Bytes(Vec<u8>),
+    /// A part of a file.
+    Part(Part),
+    /// Nothing more.
+    End,
 }
 
 struct Connection {
@@ -50,6 +95,8 @@ struct Connection {
     peer: IpAddr,
     protocol: RefCell<Conn>,
     answers: RefCell<Vec<Asked>>,
+    /// The files with the bodies that are being sent, by their requests.
+    files: RefCell<HashMap<u32, FileBody>>,
     /// The requests that run, also those whose client has gone.
     running: Rc<Cell<usize>>,
     /// Since when a piece waits for the socket.
@@ -62,8 +109,8 @@ struct Connection {
     has_moved: Cell<bool>,
 }
 
-/// One of the requests that run.
-struct Running(Rc<Cell<usize>>);
+/// One of the requests that run, until the program has nothing more to do for it.
+pub(crate) struct Running(Rc<Cell<usize>>);
 
 impl Running {
     fn new(count: &Rc<Cell<usize>>) -> Self {
@@ -86,6 +133,7 @@ pub(crate) async fn serve(mut stream: TcpStream, peer: IpAddr, shared: Rc<Shared
         shared,
         peer,
         answers: RefCell::default(),
+        files: RefCell::default(),
         running: Rc::default(),
         writing_since_ms: Cell::new(None),
         has_all: Cell::new(false),
@@ -93,20 +141,14 @@ pub(crate) async fn serve(mut stream: TcpStream, peer: IpAddr, shared: Rc<Shared
         has_moved: Cell::new(false),
     };
     connection.run(&mut stream).await;
-    let rest = connection.answers.take();
-    if !rest.is_empty() {
-        // Their programs go on, and nobody gets the answers.
-        spawn(async move {
-            for asked in rest {
-                asked.answer.await;
-            }
-        });
+    for asked in connection.answers.take() {
+        asked.go_alone(Left::Client);
     }
     let _ = stream.close().await;
 }
 
 impl Shared {
-    fn now_ms(&self) -> u64 {
+    pub(crate) fn now_ms(&self) -> u64 {
         u64::try_from(self.start.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 }
@@ -179,30 +221,29 @@ impl Connection {
         for incoming in found {
             match incoming {
                 Incoming::Request { id, request } => {
-                    let late_ms = self.shared.now_ms().saturating_add(self.shared.options.limits.request_ms);
-                    self.answers.borrow_mut().push(Asked { id, late_ms, answer: self.answering(request) });
+                    let asked = self.asked(id, request);
+                    self.answers.borrow_mut().push(asked);
                 }
-                Incoming::Cancelled { id } => self.leave(id),
+                Incoming::Cancelled { id } => {
+                    self.files.borrow_mut().remove(&id);
+                    self.leave(id, Left::Client);
+                }
             }
         }
     }
 
-    fn answering(&self, request: Request) -> Answering {
-        let (shared, peer, running) = (Rc::clone(&self.shared), self.peer, Running::new(&self.running));
-        Box::pin(async move {
-            let _running = running;
-            answer(request, peer, &shared).await
-        })
+    fn asked(&self, id: u32, request: Request) -> Asked {
+        let (exchange, since_ms) = (Rc::default(), self.shared.now_ms());
+        let asking = Asking { running: Running::new(&self.running), since_ms, exchange: Rc::clone(&exchange) };
+        let answer = Box::pin(answer(request, self.peer, Rc::clone(&self.shared), asking));
+        Asked { id, since_ms, exchange, answer }
     }
 
     /// Lets the request `id` go on alone, for its client does not want the answer or has another.
-    fn leave(&self, id: u32) {
+    fn leave(&self, id: u32, left: Left) {
         let mut answers = self.answers.borrow_mut();
         if let Some(at) = answers.iter().position(|asked| asked.id == id) {
-            let Asked { answer, .. } = answers.swap_remove(at);
-            spawn(async move {
-                answer.await;
-            });
+            answers.swap_remove(at).go_alone(left);
         }
     }
 
@@ -211,31 +252,100 @@ impl Connection {
         let mut answers = self.answers.take();
         let mut has_answered = false;
         answers.retain_mut(|Asked { id, answer, .. }| {
-            let Poll::Ready((response, reason)) = answer.as_mut().poll(context) else { return true };
-            self.protocol.borrow_mut().respond_with_reason(*id, &response, &reason);
+            let Poll::Ready(Answered { response, reason, file }) = answer.as_mut().poll(context) else { return true };
+            let mut protocol = self.protocol.borrow_mut();
+            if let Some(file) = file {
+                protocol.respond_apart(*id, response.status, &response.headers, file.length);
+                self.files.borrow_mut().insert(*id, file);
+            } else {
+                protocol.respond_with_reason(*id, &response, &reason);
+            }
             has_answered = true;
             false
         });
         self.answers.borrow_mut().append(&mut answers);
+        if self.has_all.get() {
+            self.tell_gone();
+        }
         if has_answered {
             // The requests over the limit of HTTP/1.1 waited inside.
             self.take(&[]);
         }
     }
 
+    /// Tells the programs that their client has closed its side. It has left, as far as anybody can know, and one that
+    /// still reads gets its answers.
+    fn tell_gone(&self) {
+        for asked in self.answers.borrow().iter() {
+            if let Some(exchange) = asked.exchange.get() {
+                exchange.leave(Left::Client);
+            }
+        }
+    }
+
+    /// What the client gets next, when there is something.
+    fn next(&self) -> Option<Next> {
+        let mut protocol = self.protocol.borrow_mut();
+        let output = protocol.take_output();
+        if !output.is_empty() {
+            return Some(Next::Bytes(output));
+        }
+        if let Some(part) = protocol.part() {
+            return Some(Next::Part(part));
+        }
+        let is_done = protocol.is_closed() || self.has_all.get() && self.answers.borrow().is_empty();
+        is_done.then_some(Next::End)
+    }
+
+    /// Sends a part of a file. One that cannot be read ends its answer, and an error is of the socket.
+    async fn send(&self, part: Part, writer: &mut Writer<'_>) -> io::Result<()> {
+        let Part { id, offset, length, is_raw } = part;
+        let file = self.files.borrow().get(&id).cloned();
+        let Some(FileBody { file, first, length: whole }) = file else {
+            self.protocol.borrow_mut().cut(id);
+            return Ok(());
+        };
+        let sent = if is_raw {
+            let sent = writer.send_file(&file, first + offset, length.min(FILE_PIECE)).await?;
+            self.protocol.borrow_mut().written(id, sent);
+            sent
+        } else {
+            let read = spawn_blocking(move || {
+                let mut bytes = vec![0; usize::try_from(length).unwrap_or(0)];
+                file.read_exact_at(&mut bytes, first + offset).map(|()| bytes)
+            });
+            let bytes = read.await.ok().and_then(Result::ok).unwrap_or_default();
+            self.protocol.borrow_mut().give(id, &bytes);
+            length.min(bytes.len() as u64)
+        };
+        if sent == 0 {
+            eprintln!("error: a file was shorter than when the program was built");
+            self.protocol.borrow_mut().cut(id);
+        }
+        if sent == 0 || offset + sent == whole {
+            self.files.borrow_mut().remove(&id);
+        }
+        Ok(())
+    }
+
     /// Writes what there is until the connection ends.
     async fn write_all(&self, mut writer: Writer<'_>) {
         loop {
-            let output = self.when(|| {
-                let output = self.protocol.borrow_mut().take_output();
-                let is_done =
-                    self.protocol.borrow().is_closed() || self.has_all.get() && self.answers.borrow().is_empty();
-                (is_done || !output.is_empty()).then_some(output)
-            });
-            let output = output.await;
-            if output.is_empty() {
-                return;
-            }
+            let output = match self.when(|| self.next()).await {
+                Next::End => return,
+                Next::Bytes(output) => output,
+                Next::Part(part) => {
+                    self.writing_since_ms.set(Some(self.shared.now_ms()));
+                    self.has_moved.set(true);
+                    if self.send(part, &mut writer).await.is_err() {
+                        return;
+                    }
+                    self.writing_since_ms.set(None);
+                    self.has_moved.set(true);
+                    self.protocol.borrow_mut().touch(self.shared.now_ms());
+                    continue;
+                }
+            };
             for piece in output.chunks(PIECE) {
                 self.writing_since_ms.set(Some(self.shared.now_ms()));
                 self.has_moved.set(true);
@@ -250,13 +360,14 @@ impl Connection {
 
     /// Answers the requests whose program is late, which goes on alone.
     fn answer_late(&self, now: u64) {
-        let is_late = |asked: &Asked| (asked.late_ms <= now).then_some(asked.id);
+        let usual = self.shared.options.limits.request_ms;
+        let is_late = |asked: &Asked| (asked.late_ms(usual) <= now).then_some(asked.id);
         let late: Vec<u32> = self.answers.borrow().iter().filter_map(is_late).collect();
         for &id in &late {
             let mut answer = Response::problem(GATEWAY_TIMEOUT);
             self.shared.options.security.protect(&mut answer, false, None);
             self.protocol.borrow_mut().respond(id, &answer);
-            self.leave(id);
+            self.leave(id, Left::Time);
         }
         if !late.is_empty() {
             self.take(&[]);
@@ -267,7 +378,8 @@ impl Connection {
     fn deadline_ms(&self) -> u64 {
         let idle_ms = self.shared.options.limits.connections.timeouts.idle_ms;
         let writing = self.writing_since_ms.get().map_or(u64::MAX, |since| since.saturating_add(idle_ms));
-        let answers = self.answers.borrow().iter().map(|asked| asked.late_ms).min().unwrap_or(u64::MAX);
+        let usual = self.shared.options.limits.request_ms;
+        let answers = self.answers.borrow().iter().map(|asked| asked.late_ms(usual)).min().unwrap_or(u64::MAX);
         self.protocol.borrow().deadline_ms().min(writing).min(answers)
     }
 

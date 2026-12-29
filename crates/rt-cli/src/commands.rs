@@ -121,6 +121,7 @@ const BUILD: &[OptionSpec] = &[
     OptionSpec { name: "--strip", value: None, help: "leave out the symbols and the debugging information" },
     OptionSpec { name: "--split-debuginfo", value: None, help: "put the debugging information in its own file" },
     OptionSpec { name: "--out", value: Some("dir"), help: "the folder of the results, instead of `dist`" },
+    OptionSpec { name: "--cdn", value: Some("url"), help: "where the assets are served from, instead of the program" },
     OptionSpec { name: "--emit", value: Some("ir|clif"), help: "write that form of each module to `.rt`, and stop" },
     OptionSpec { name: "--explain", value: Some("file:line"), help: "print what the compiler decides there, and stop" },
     OptionSpec { name: "--timings", value: None, help: "print the time of each stage and of each module" },

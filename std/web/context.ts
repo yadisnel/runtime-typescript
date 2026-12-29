@@ -2,6 +2,7 @@
 import { Cookies } from "./cookies.ts";
 import { HttpError } from "./http_error.ts";
 import { InputError } from "./problem.ts";
+import { Served } from "./served.ts";
 import { madeOfTexts, madeOfValues, ValidationError } from "./texts.ts";
 import { validate } from "./validated.ts";
 
@@ -82,8 +83,8 @@ class Shared {
   readonly added = new Headers();
   /** The headers of the answer when it has no others with their names. */
   readonly defaults = new Headers();
-  /** What makes the nonce of the request; empty outside the server. */
-  readonly nonce: () => string;
+  /** The request in the server. */
+  readonly served: Served;
   /** The names of the state, and the value of each one in the same place. */
   readonly names: string[] = [];
   readonly values: unknown[] = [];
@@ -92,9 +93,9 @@ class Shared {
   url: URL | undefined;
   cookies: Cookies | undefined;
 
-  constructor(ip: string, nonce: () => string) {
+  constructor(ip: string, served: Served) {
     this.ip = ip;
-    this.nonce = nonce;
+    this.served = served;
   }
 }
 
@@ -114,12 +115,12 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   static of<P extends object>(req: Request, params: P): Ctx<P> {
-    return new Ctx(req, params, new Shared("", () => ""));
+    return new Ctx(req, params, new Shared("", new Served(0)));
   }
 
-  /** The context of a request that the server has received from the address `ip`, with what makes its nonce. */
-  static received$(req: Request, ip: string, nonce: () => string): Ctx {
-    return new Ctx(req, {}, new Shared(ip, nonce));
+  /** The context of a request that the server has received from the address `ip`. */
+  static received$(req: Request, ip: string, served: Served): Ctx {
+    return new Ctx(req, {}, new Shared(ip, served));
   }
 
   /** The context of the same request with the parameters of its route, which the router reads. */
@@ -197,7 +198,28 @@ export class Ctx<P extends object = object, S extends object = object, A extends
    * nothing may keep it for another.
    */
   get cspNonce(): string {
-    return this.#shared.nonce();
+    return this.#shared.served.nonce();
+  }
+
+  /**
+   * Aborted when the client leaves before its answer, with an `AbortError`, and when the program is late, with a
+   * `TimeoutError`.
+   */
+  get signal(): AbortSignal {
+    return this.#shared.served.signal();
+  }
+
+  /**
+   * Keeps the request alive until `p` ends, after its answer has gone, inside its time limit. An error of `p` goes to the
+   * log.
+   */
+  waitUntil(p: Promise<unknown>): void {
+    this.#shared.served.keep(p);
+  }
+
+  /** Gives the request so many milliseconds from when it came. */
+  limit$(millis: i64): void {
+    this.#shared.served.limit(millis);
   }
 
   get cookies(): Cookies {

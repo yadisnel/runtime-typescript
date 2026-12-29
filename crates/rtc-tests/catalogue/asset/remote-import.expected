@@ -1,0 +1,9 @@
+error[asset::remote-import]: `https://fonts.example.com/inter.css` is in another site; copy the sheet into the project
+ --> src/global.css:1:9
+  |
+1 | @import "https://fonts.example.com/inter.css";
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Copy the sheet into the project and import it by its path.
+
+1 error

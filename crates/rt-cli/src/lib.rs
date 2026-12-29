@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod args;
+mod assets;
 pub mod build;
 pub mod cmd;
 pub mod commands;

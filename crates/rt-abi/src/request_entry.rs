@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::poll_fn;
-use std::task::{Poll, Waker};
+use std::task::{Context, Poll, Waker};
 
 use crate::alloc::region;
 use crate::calls;
@@ -90,8 +90,25 @@ struct Open {
     reply: Option<Result<Reply, Failure>>,
     /// Whether it has had its reply, which the server may have taken already.
     is_ended: bool,
-    /// Who waits for the reply.
-    waits: Option<Waker>,
+    /// The milliseconds that it has, when the program says so.
+    limit_ms: Option<u64>,
+    /// The work of the program that goes on after the reply.
+    works: usize,
+    /// Why nobody waits for its reply.
+    left: Option<Left>,
+    /// How many wait to know it.
+    watches: usize,
+    /// Who waits for a change.
+    waits: Vec<Waker>,
+}
+
+/// Why nobody waits for a reply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Left {
+    /// The client has gone.
+    Client,
+    /// The program is late.
+    Time,
 }
 
 impl Open {
@@ -101,10 +118,19 @@ impl Open {
         if is_first {
             self.reply = Some(reply);
         }
-        if let Some(waker) = self.waits.take() {
-            waker.wake();
-        }
+        self.wake();
         is_first
+    }
+
+    fn wake(&mut self) {
+        self.waits.drain(..).for_each(Waker::wake);
+    }
+
+    /// Wakes the task of `context` at the next change.
+    fn wait(&mut self, context: &Context<'_>) {
+        if !self.waits.iter().any(|waker| waker.will_wake(context.waker())) {
+            self.waits.push(context.waker().clone());
+        }
     }
 }
 
@@ -152,13 +178,69 @@ impl Exchange {
         poll_fn(|context| {
             let given = with_request(self.0, |open| {
                 if open.reply.is_none() {
-                    open.waits = Some(context.waker().clone());
+                    open.wait(context);
                 }
                 open.reply.take()
             });
             given.map_or(Poll::Pending, Poll::Ready)
         })
         .await
+    }
+
+    /// Waits until the request has its reply, which stays for [`Self::reply`].
+    pub async fn answered(&self) {
+        self.once(|open| open.is_ended).await;
+    }
+
+    /// Waits until the request has its reply, which stays for [`Self::reply`], and no work of the program is left.
+    pub async fn over(&self) {
+        self.once(|open| open.is_ended && open.works == 0).await;
+    }
+
+    /// The milliseconds that the program has given to the request.
+    #[must_use]
+    pub fn limit_ms(&self) -> Option<u64> {
+        with_request(self.0, |open| open.limit_ms)
+    }
+
+    /// Ends the request with an error of the server.
+    pub fn refuse(&self, status: u16) {
+        end(self.0, Err(Failure { status, ..Failure::of_program(String::new()) }));
+    }
+
+    /// Says that nobody waits for the reply, or for the work after it. The first reason counts.
+    pub fn leave(&self, left: Left) {
+        with_request(self.0, |open| {
+            if open.left.is_none() {
+                open.left = Some(left);
+                open.wake();
+            }
+        });
+    }
+
+    /// Waits until the code that asked with [`left`] knows the reason.
+    pub async fn told(&self) {
+        self.once(|open| open.watches == 0).await;
+    }
+
+    /// Stops the operations of the program for the request, which has ended. Its reply stays.
+    pub fn close(&self) {
+        calls::end_of(with_request(self.0, |open| open.owner));
+    }
+
+    /// Ready when `is_so` holds for the request.
+    async fn once(&self, is_so: fn(&Open) -> bool) {
+        poll_fn(|context| {
+            let holds = with_request(self.0, |open| {
+                let holds = is_so(open);
+                if !holds {
+                    open.wait(context);
+                }
+                holds
+            });
+            if holds { Poll::Ready(()) } else { Poll::Pending }
+        })
+        .await;
     }
 }
 
@@ -183,6 +265,69 @@ pub fn read<R: Default>(id: i64, read: impl FnOnce(&Received) -> R) -> R {
 /// Ends the request `id` with the reply of the program or with its error. Only the first one counts.
 pub fn end(id: i64, reply: Result<Reply, Failure>) {
     with_request(id, |open| open.end(reply));
+}
+
+/// Gives the request `id` so many milliseconds from its start.
+pub fn set_limit(id: i64, limit_ms: u64) {
+    with_request(id, |open| {
+        open.limit_ms = Some(limit_ms);
+        open.wake();
+    });
+}
+
+/// Keeps the request `id` after its reply until [`release`].
+pub fn hold(id: i64) {
+    with_request(id, |open| open.works += 1);
+}
+
+/// Ends what [`hold`] keeps.
+pub fn release(id: i64) {
+    with_request(id, |open| {
+        open.works = open.works.saturating_sub(1);
+        open.wake();
+    });
+}
+
+/// Why nobody waits for the request `id`, once that is so; nothing when the server has forgotten the request.
+pub async fn left(id: i64) -> Option<Left> {
+    let mut watch = Watch { id, is_counted: false };
+    poll_fn(|context| {
+        OPEN.with_borrow_mut(|all| {
+            let Some(open) = all.get_mut(&id) else { return Poll::Ready(None) };
+            if open.left.is_none() {
+                open.wait(context);
+                if !std::mem::replace(&mut watch.is_counted, true) {
+                    open.watches += 1;
+                }
+                return Poll::Pending;
+            }
+            Poll::Ready(open.left)
+        })
+    })
+    .await
+}
+
+/// Why nobody waits for the request `id` now, when that is so.
+#[must_use]
+pub fn left_now(id: i64) -> Option<Left> {
+    with_request(id, |open| open.left)
+}
+
+/// One that waits in [`left`].
+struct Watch {
+    id: i64,
+    is_counted: bool,
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        if self.is_counted {
+            with_request(self.id, |open| {
+                open.watches -= 1;
+                open.wake();
+            });
+        }
+    }
 }
 
 /// Ends the request of `owner` with an error that its code threw where nothing waits for it (005 FR-015). `false` when

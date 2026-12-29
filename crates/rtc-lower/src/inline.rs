@@ -186,8 +186,7 @@ impl Pass<'_> {
             });
             if let Some((position, place, args)) = found {
                 let code = self.imported(place, module);
-                let can_throw = |inst: &_| self.program.modules[module].can_throw(inst);
-                pending.extend(splice.call((block, position), code, &args, can_throw));
+                pending.extend(splice.call((block, position), code, &args, &self.program.modules[module]));
             }
         }
         splice.finish()
@@ -227,8 +226,7 @@ impl Pass<'_> {
             code.locals.retain(|local| local.value != env);
         }
         let mut splice = Splice::new(caller);
-        let can_throw = |inst: &_| self.program.modules[module].can_throw(inst);
-        splice.call(at, code, &args, can_throw);
+        splice.call(at, code, &args, &self.program.modules[module]);
         splice.finish()
     }
 

@@ -12,13 +12,13 @@ import {
   requestTaken,
 } from "./native.ts";
 import { InputError } from "./problem.ts";
+import { Served } from "./served.ts";
 
 /** The parts of a request, by their number in the runtime. */
 const METHOD = 0;
 const URL_TEXT = 1;
 const BODY = 2;
 const ADDRESS = 3;
-const NONCE = 4;
 /** The methods whose requests have no body: one that comes is not for the program. */
 const WITHOUT_BODY = ["GET", "HEAD"];
 const INTERNAL_ERROR = 500;
@@ -88,8 +88,7 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();
-  const nonce = () => requestPart(id, NONCE);
-  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS), nonce);
+  const ctx = Ctx.received$(received(id), requestPart(id, ADDRESS), new Served(id));
   try {
     await answer(id, ctx, app);
   } catch (error) {

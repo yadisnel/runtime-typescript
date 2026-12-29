@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+pub mod assets;
 mod comptime_calls;
 pub mod declarations;
 pub mod disk;

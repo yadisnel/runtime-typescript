@@ -67,14 +67,14 @@ fn equivalent(fields: &Table) -> Result<String, String> {
     Ok(out + " },\n")
 }
 
-/// The names in a folder, sorted.
+/// The names in a folder, in the order of the codes: `css.md` goes before `css-class.md`.
 fn names(folder: &Path) -> Result<Vec<String>, String> {
     let wrong = |error: std::io::Error| format!("{}: {error}", folder.display());
     let mut out = Vec::new();
     for entry in std::fs::read_dir(folder).map_err(wrong)? {
         out.push(entry.map_err(wrong)?.file_name().to_string_lossy().into_owned());
     }
-    out.sort_unstable();
+    out.sort_unstable_by(|a, b| a.trim_end_matches(".md").cmp(b.trim_end_matches(".md")));
     Ok(out)
 }
 

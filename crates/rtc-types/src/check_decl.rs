@@ -1367,12 +1367,17 @@ impl Checker {
     }
 
     /// The type of an initializer as the shape of its pattern asks: a tuple for an array literal under an array
-    /// pattern, also inside the literal's own parts.
+    /// pattern, also inside the literal's own parts and in each branch of `c ? a : b`.
     fn pattern_literal(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
         let pattern = match pattern {
             Pat::Assign(assign) => assign.left.as_ref(),
             other => other,
         };
+        if let (Pat::Array(_), rtc_swc::ast::Expr::Cond(cond)) = (pattern, crate::flow::unparenthesized(init)) {
+            let ty = self.each_branch(cond, |c, branch| c.pattern_literal(pattern, branch));
+            self.ir.expression(self.file, init, ty);
+            return ty;
+        }
         let (Pat::Array(pattern), rtc_swc::ast::Expr::Array(array)) = (pattern, init) else {
             return self.check_expr(init, None);
         };

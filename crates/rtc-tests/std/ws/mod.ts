@@ -2,6 +2,7 @@
 
 import type { Bytes } from "rt:bytes";
 import type { Ctx } from "rt:http";
+import type { TlsClientOptions } from "rt:net";
 import type { Duration } from "rt:time";
 
 export declare class ServerSocket<D = unknown> {
@@ -30,6 +31,6 @@ export declare class WebSocket {
 
 export declare const ws: {
   upgrade(ctx: Ctx, handlers: { open?: (s: ServerSocket) => void; message?: (s: ServerSocket, data: string | Bytes) => void | Promise<void>; close?: (s: ServerSocket, code: i32, reason: string) => void; error?: (s: ServerSocket, e: Error) => void }, options?: { protocols?: string[]; maxMessage?: i64; idleTimeout?: Duration; compress?: boolean }): Response;
-  connect(url: string | URL, options?: { protocols?: string[]; headers?: HeadersInit; signal?: AbortSignal }): Promise<ClientSocket>;
+  connect(url: string | URL, options?: { protocols?: string[]; headers?: HeadersInit; timeout?: Duration; maxMessage?: i64; compress?: boolean; tls?: Pick<TlsClientOptions, "ca" | "cert" | "crl" | "key">; signal?: AbortSignal }): Promise<ClientSocket>;
   publish(topic: string, data: string | Bytes): Promise<void>;
 };

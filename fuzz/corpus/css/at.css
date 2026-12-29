@@ -1,0 +1,6 @@
+@charset "utf-8";
+@import "a.css" layer(base) screen;
+@media (min-width: 40rem) and (width <= 60rem) { :root { --gap: { a: b }; } }
+@font-face { src: url(a.woff2) format("woff2"), url("b.woff") }
+@keyframes in { from { opacity: 0 } 50.5% { opacity: .5 } }
+@supports not (display: grid) { a::before { content: "\201C" } }

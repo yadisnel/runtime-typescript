@@ -34,6 +34,15 @@ impl Characters {
     }
 }
 
+/// The family of a font, or nothing when the font has no name.
+///
+/// # Errors
+///
+/// What is wrong with the font.
+pub fn family(bytes: &[u8]) -> Result<Option<String>, FontError> {
+    Ok(Font::read(bytes)?.family())
+}
+
 /// Makes the file of a font from the one of the project.
 ///
 /// # Errors

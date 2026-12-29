@@ -23,7 +23,7 @@ export declare function cors(options?: { origin?: string | string[] | ((o: strin
 
 export declare function compress(options?: { encodings?: ("br" | "gzip" | "zstd")[]; minSize?: i64; level?: i32 }): Middleware;
 
-export declare function securityHeaders(options?: SecurityHeaderOptions): Middleware;
+export declare function securityHeaders(options: SecurityHeaderOptions): Middleware;
 
 export declare function rateLimit(options: { limit: i32; window: Duration; key?: (ctx: Ctx) => string; backend?: "core" | RedisBackend }): Middleware;
 
@@ -87,6 +87,7 @@ export declare class Ctx<P extends object = object, S extends object = object, A
   readonly cookies: Cookies;
   readonly ip: string;
   readonly traceId: string;
+  readonly cspNonce: string;
   readonly signal: AbortSignal;
   set<K extends keyof A & string>(key: K, value: A[K]): void;
   get<K extends keyof S>(key: K): S[K];
@@ -137,7 +138,7 @@ export declare class CookieJar {
   get(url: string | URL): Cookie[];
   set(url: string | URL, setCookie: string): void;
   clear(): void;
-  toJSON(): object;
+  toJSON(): CookieJarData;
   static fromJSON(data: CookieJarData): CookieJar;
 }
 
@@ -167,11 +168,12 @@ export interface RouteDef<P extends object> { readonly pattern: string; readonly
 export interface Router { readonly routes: RouteDef<object>[] }
 export interface Middleware<In extends object = object, Out extends object = object> { readonly step: (ctx: Ctx<object, In, Out>, next: () => Promise<Response>) => Promise<Response> | Response; readonly adds: readonly string[] }
 export interface Stream<I, O> { readonly takes?: I; readonly gives?: O }
-export interface Cookie { name: string; value: string }
+export interface Cookie { readonly name: string; readonly value: string; readonly domain: string; readonly hostOnly: boolean; readonly path: string; readonly secure: boolean; readonly httpOnly: boolean; readonly expires?: number }
+export interface CookieJarData { readonly cookies: readonly Cookie[] }
 export interface CookieOptions { domain?: string; path?: string; expires?: Date; maxAge?: Duration; secure?: boolean; httpOnly?: boolean; sameSite?: "strict" | "lax" | "none"; partitioned?: boolean; }
-export interface SecurityHeaderOptions { contentSecurityPolicy?: string; referrerPolicy?: string }
+export interface SecurityHeaderOptions { csp?: string | false; hsts?: Duration | false; frame?: "deny" | "sameorigin" | false; referrerPolicy?: string | false; openerPolicy?: string | false; }
 export interface ClientOptions { baseUrl?: string; headers?: HeadersInit; timeout?: Duration; connectTimeout?: Duration; retries?: i32; allowPrivate?: boolean }
-export interface OutboundPolicy { readonly allowPrivate: boolean }
+export interface OutboundPolicy { readonly allowPrivate: boolean; readonly allow: readonly string[]; readonly deny: readonly string[]; readonly strict: boolean }
 export interface ActionOptions { invalidates?: Query<unknown, unknown>[] | "page"; csrf?: boolean; bodyLimit?: i64 }
 export interface RedisBackend { readonly kind: "redis" }
 export interface NatsBackend { readonly kind: "nats" }

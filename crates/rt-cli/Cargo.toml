@@ -30,6 +30,7 @@ rt-names = { path = "../rt-names" }
 rt-pkg = { path = "../rt-pkg" }
 rt-project = { path = "../rt-project" }
 rt-toml = { path = "../rt-toml" }
+rtc-assets = { path = "../rtc-assets" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }
 rtc-codegen-common = { path = "../rtc-codegen-common" }
@@ -50,3 +51,5 @@ rt-runtime = { path = "../rt-runtime" }
 [dev-dependencies]
 rt-object = { path = "../rt-object" }
 rt-pkg-test = { path = "../rt-pkg-test" }
+rtc-lower = { path = "../rtc-lower" }
+rtc-swc = { path = "../rtc-swc" }

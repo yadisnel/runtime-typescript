@@ -1,12 +1,17 @@
 //! The functions that check a value against a type (048 FR-002): the one that only says whether it is right makes no
 //! object.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use rtc_analysis::parallel::Here;
 use rtc_analysis::{Options, analyze};
-use rtc_ir::Op;
-use rtc_types::{File, check};
+use rtc_ir::inst::ConvertOp;
+use rtc_ir::{Op, Type};
+use rtc_syntax::parse::{FileKind, parse_file};
+use rtc_types::{File, Linked, check, check_linked};
+
+/// The native types.
+const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
 
 #[test]
 fn a_check_that_only_tells_whether_a_value_is_right_makes_no_object() {
@@ -47,6 +52,41 @@ const NATIVES: &str = "export declare function fromTexts<T>(
 ): T | null;
 ";
 
+/// The functions of the runtime take the whole part of a `number`, and an integer of fewer bits goes as it is.
+#[test]
+fn a_function_of_the_runtime_takes_a_native_integer_for_a_number() {
+    let native = "export declare function requestAnswer(
+  id: number, status: number, type: string, headers: string[], body: string,
+): void;
+";
+    let text = "import { requestAnswer } from \"./native.ts\";
+export function run(status: i32, small: u8): void {
+  requestAnswer(1, status, \"\", [], \"\");
+  requestAnswer(1, small, \"\", [], \"\");
+}
+";
+    let files = [File { name: "main.ts", text }, File { name: "rt:web/native.ts", text: native }];
+    let imports = [HashMap::from([("./native.ts".to_owned(), 1)]), HashMap::new()];
+    let linked = files.into_iter().zip(imports).map(|(file, imports)| {
+        let module = parse_file(file.text.as_bytes(), FileKind::Ts).program;
+        Linked { file, module, imports }
+    });
+    let checked = check_linked(linked.collect(), ENVIRONMENT).link();
+    assert_eq!(checked.diagnostics, []);
+    let handlers = vec![(0, "run".to_owned())];
+    let analysis = analyze(&checked.program, &Options { handlers, ..Default::default() }, &Here);
+    let lowered = rtc_lower::lower(analysis, &files, rtc_lower::Options::default());
+    assert_eq!(lowered.unsupported.into_iter().map(|one| one.what).collect::<Vec<_>>(), [""; 0]);
+    let functions = lowered.program.modules.iter().flat_map(|module| &module.functions);
+    let insts = functions.flat_map(|function| &function.blocks).flat_map(|block| &block.insts);
+    let ops: Vec<&Op> = insts.map(|inst| &inst.op).collect();
+    let calls =
+        ops.iter().filter(|op| matches!(op, Op::CallRuntime { function, .. } if function == "rt_request_answer"));
+    assert_eq!(calls.count(), 2, "{ops:?}");
+    let widened = |wanted| ops.iter().any(|op| matches!(op, Op::Convert { op, ty: Type::I64, .. } if *op == wanted));
+    assert!(widened(ConvertOp::Sext) && widened(ConvertOp::Uext), "{ops:?}");
+}
+
 /// What the lowering says of a call that makes a `ty` from texts.
 fn from_texts(ty: &str) -> Vec<String> {
     let text = format!(
@@ -63,14 +103,12 @@ fn from_texts(ty: &str) -> Vec<String> {
     lowered.unsupported.into_iter().map(|one| one.what).collect()
 }
 
+/// The check of the project names the type and where it is asked for (`text_types` of `rt-project`), so the lowering only
+/// has to finish: its validator finds every text wrong.
 #[test]
-fn a_type_that_no_text_gives_does_not_compile() {
-    let cases = [
-        ("{ at: Point }", "a `Point` made from a text"),
-        ("{ rows: string[][] }", "a `string[]` made from a text"),
-        ("string", "a value of texts that is no object"),
-    ];
-    for (ty, expected) in cases {
-        assert_eq!(from_texts(ty), [expected], "{ty}");
+fn a_type_that_no_text_gives_is_left_to_the_check_of_the_project() {
+    for ty in ["{ at: Point }", "{ rows: string[][] }"] {
+        assert_eq!(from_texts(ty), [""; 0], "{ty}");
     }
+    assert_eq!(from_texts("string"), ["a value of texts that is no object"]);
 }
