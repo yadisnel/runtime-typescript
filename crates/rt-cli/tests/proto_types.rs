@@ -69,7 +69,8 @@ fn an_error_of_the_text_is_at_its_place() {
 
 #[test]
 fn a_message_is_the_one_with_the_name_of_its_type() {
-    let (codes, shown) = found("{ name: string; count: i32 }", FIELDS, OTHERS);
+    let others = format!("{OTHERS} message Other {{ string note = 1; }}");
+    let (codes, shown) = found("{ label: string }", FIELDS, &others);
     assert_eq!(codes, ["encoding::proto"], "{shown}");
     assert!(shown.contains("the schema has no message"), "{shown}");
 }

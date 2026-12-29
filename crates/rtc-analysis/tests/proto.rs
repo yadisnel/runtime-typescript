@@ -177,7 +177,7 @@ fn a_file_says_that_it_is_proto3() {
 #[test]
 fn messages_inside_messages_have_a_limit() {
     let deep = |levels: usize| {
-        let open: String = (0..levels).map(|at| format!("message M{at} {{ ")).collect();
+        let open: String = "message M { ".repeat(levels);
         format!("syntax = \"proto3\"; {open}{}", "}".repeat(levels))
     };
     assert_eq!(parse(&deep(32)).expect("a schema").messages.len(), 32);

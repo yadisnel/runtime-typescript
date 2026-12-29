@@ -710,7 +710,13 @@ impl Program {
     /// arguments. Linking makes it that class, so this is for the program as it was written.
     #[must_use]
     pub fn library_interface(&self, ty: TypeId) -> Option<(&str, Vec<TypeId>)> {
-        self.types.interface_among(&self.library_generics, ty)
+        self.library_interface_in(&self.types, ty)
+    }
+
+    /// The same for a type of `types`, which holds the types of the program and the ones that an analysis made.
+    #[must_use]
+    pub fn library_interface_in(&self, types: &Interner, ty: TypeId) -> Option<(&str, Vec<TypeId>)> {
+        types.interface_among(&self.library_generics, ty)
     }
 
     /// Whether the instances of class `class` are instances of class `ancestor`: the same class or a subclass.

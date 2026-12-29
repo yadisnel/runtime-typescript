@@ -137,10 +137,11 @@ pub fn asked_with(program: &Program, types: &mut Interner, ty: TypeId, classes: 
     let mut refinements = Refinements::default();
     let mut kinds = Vec::new();
     // Before the program is linked, a `Date` is an interface.
-    let is_instance = |ty| {
-        program.class_of_instance(ty).is_some() || program.library_interface(ty).is_some_and(|(name, _)| name == DATE)
+    let is_instance = |types: &Interner| {
+        program.class_of_instance(ty).is_some()
+            || program.library_interface_in(types, ty).is_some_and(|(name, _)| name == DATE)
     };
-    if classes == Classes::Taken && is_instance(ty) {
+    if classes == Classes::Taken && is_instance(types) {
         return Ok(Asked { ty, kind: Kind::Instance(ty), refinements });
     }
     for part in types.conjuncts(ty) {

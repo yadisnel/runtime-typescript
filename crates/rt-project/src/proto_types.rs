@@ -11,6 +11,7 @@ use rtc_swc::ast::{CallExpr, Callee, Expr, Lit};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk::{Visit, walk_expr, walk_module};
 use rtc_types::Checked;
+use rtc_types::intern::well_known::UNDEFINED;
 use rtc_types::intern::{Interner, TypeId};
 use rtc_types::ir::Program;
 
@@ -91,7 +92,7 @@ impl Matcher<'_> {
             let Some(property) = properties.iter().find(|property| property.name == field.json_name) else {
                 return Err(format!("`{shown}` has no property for the field `{}` of `{}`", field.name, message.name));
             };
-            let may_be_none = property.optional || self.types.members(property.ty).iter().any(|ty| self.is_none(*ty));
+            let may_be_none = property.optional || self.types.members(property.ty).contains(&UNDEFINED);
             if has_presence(field) && !may_be_none {
                 return Err(format!(
                     "`{}` of `{shown}` is not optional, and the field may have no value",
@@ -108,10 +109,6 @@ impl Matcher<'_> {
 
     fn kind(&mut self, ty: TypeId) -> Result<Kind, TypeId> {
         asked_with(self.program, self.types, ty, Classes::Taken).map(|asked| asked.kind)
-    }
-
-    fn is_none(&self, ty: TypeId) -> bool {
-        ty == rtc_types::intern::well_known::UNDEFINED
     }
 
     fn field(&mut self, field: &Field, ty: TypeId) -> Result<bool, String> {
@@ -144,7 +141,7 @@ impl Matcher<'_> {
         Ok(match (kind, found) {
             (_, Kind::Union(members)) => {
                 for member in members {
-                    if !self.is_none(member) && !self.value(kind, member)? {
+                    if member != UNDEFINED && !self.value(kind, member)? {
                         return Ok(false);
                     }
                 }
@@ -156,8 +153,8 @@ impl Matcher<'_> {
             }
             (Proto::Bytes, Kind::Instance(ty)) => is_given(self.program, ty) && self.types.display(ty) == "Bytes",
             (Proto::String, Kind::Text | Kind::TextLiteral(_))
-            | (Proto::Bool, Kind::Boolean | Kind::BooleanLiteral(_)) => true,
-            (Proto::Double | Proto::Float, Kind::Number) => true,
+            | (Proto::Bool, Kind::Boolean | Kind::BooleanLiteral(_))
+            | (Proto::Double | Proto::Float, Kind::Number) => true,
             (Proto::Double | Proto::Float, Kind::Native(native)) => !native.is_integer(),
             (Proto::String | Proto::Bool | Proto::Bytes | Proto::Message(_) | Proto::Double | Proto::Float, _) => false,
             (_, Kind::Number | Kind::NumberLiteral(_)) => true,

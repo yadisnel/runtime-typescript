@@ -1,6 +1,7 @@
 //! The messages of `rt:i18n` (049 FR-002): `i18n::syntax` for a text that is no message, `i18n::missing-key` for a text that
 //! a translation lacks, and `i18n::placeholder` for a placeholder that the base locale or a call does not have.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rt_std_text::message::{Placeholder, Takes, placeholders};
@@ -174,7 +175,7 @@ impl<'p> Finder<'p, '_> {
                     match (name, value) {
                         (Some(name), Some(value)) => {
                             let path = if path.is_empty() { name } else { format!("{path}.{name}") };
-                            self.add(tree, &path, (file, value));
+                            self.add(tree, &path, (file, &value));
                         }
                         _ => tree.is_open = true,
                     }
@@ -200,7 +201,7 @@ impl<'p> Finder<'p, '_> {
             for (locale, tree) in properties(object) {
                 let (Some(locale), Some(tree)) = (locale, tree) else { continue };
                 let place = Misfit::at(Code::I18nMissingKey, file, tree.span());
-                found.push((locale, place, self.tree(file, tree)));
+                found.push((locale, place, self.tree(file, &tree)));
             }
         }
         Some((base, found))
@@ -292,7 +293,7 @@ fn plain(expr: &Expr) -> &Expr {
 }
 
 /// The names and the values of an object literal; none for what is not known.
-fn properties(object: &ObjectLit) -> impl Iterator<Item = (Option<String>, Option<&Expr>)> {
+fn properties(object: &ObjectLit) -> impl Iterator<Item = (Option<String>, Option<Cow<'_, Expr>>)> {
     object.props.iter().map(|property| match property {
         PropOrSpread::Prop(property) => match &**property {
             Prop::KeyValue(pair) => {
@@ -301,8 +302,9 @@ fn properties(object: &ObjectLit) -> impl Iterator<Item = (Option<String>, Optio
                     PropName::Str(name) => name.value.as_str().map(str::to_owned),
                     _ => None,
                 };
-                (name, Some(&*pair.value))
+                (name, Some(Cow::Borrowed(&*pair.value)))
             }
+            Prop::Shorthand(name) => (Some(name.sym.to_string()), Some(Cow::Owned(Expr::Ident(name.clone())))),
             _ => (None, None),
         },
         PropOrSpread::Spread(_) => (None, None),

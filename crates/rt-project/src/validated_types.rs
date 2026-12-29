@@ -17,9 +17,9 @@ use crate::text_names::{Misfit, Names};
 const MODULE: &str = "rt:validate/mod.ts";
 /// Its functions that make a validator of their type argument.
 const FUNCTIONS: [&str; 5] = ["validate", "tryValidate", "is", "validator", "jsonSchema"];
-/// The module and the function that read MessagePack.
+/// The module and the function that read `MessagePack`.
 const MSGPACK: (&str, &str) = ("rt:encoding/msgpack.ts", "decode");
-/// The class of the bytes that MessagePack gives.
+/// The class of the bytes that `MessagePack` gives.
 const BYTES: (&str, &str) = ("rt:bytes/bytes.ts", "Bytes");
 
 /// A type that a call asks a validator of.
@@ -27,7 +27,7 @@ struct Asked {
     file: usize,
     span: Span,
     ty: TypeId,
-    /// Whether the value may have the objects that MessagePack gives.
+    /// Whether the value may have the objects that `MessagePack` gives.
     classes: Classes,
 }
 
@@ -60,7 +60,7 @@ pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
     out
 }
 
-/// Whether MessagePack gives objects of the type `ty`: data and instants.
+/// Whether `MessagePack` gives objects of the type `ty`: data and instants.
 pub(crate) fn is_given(program: &Program, ty: TypeId) -> bool {
     let Some(class) = program.class_of_instance(ty) else {
         return program.library_interface(ty).is_some_and(|(name, _)| name == DATE);
