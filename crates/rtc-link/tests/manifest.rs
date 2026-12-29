@@ -209,6 +209,7 @@ fn the_licenses_are_the_ones_of_what_the_program_links() {
             "rt-libm",
             "rt-regex",
             "rt-regex",
+            "rt-roots",
             "rt-scrypt",
             "rt-scrypt",
             "rt-scrypt",
