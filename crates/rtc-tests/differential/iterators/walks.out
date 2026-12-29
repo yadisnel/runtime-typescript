@@ -1,0 +1,18 @@
+0 next0,return
+012undefined next0,next1,next2,next3
+0 1,2 next0,next1,next2,next3
+next0,next1,return
+Error: at 0 next0,return
+2 6 next0,next1,next2,next3,next0,next1,next2,next3,next0,next1,next2,next3
+
+2
+next0,next1,return
+true
+next1,next2,next3,return
+24
+next1,next2,next3,next4,next5
+a|ñ|😀
+k,1
+0,x;1,y
+pfalse,qfalse,undefinedtrue,undefinedtrue
+2

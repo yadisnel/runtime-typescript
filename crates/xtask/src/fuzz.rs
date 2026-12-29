@@ -66,6 +66,10 @@ fn crates_of(source: &str) -> Vec<String> {
     header.split(',').map(str::trim).filter(|c| !c.is_empty()).map(str::to_owned).collect()
 }
 
+/// What a target that makes something once, as the program that it compiles, declares to make it before the clock of
+/// the first input starts.
+const PREPARE: &str = "pub fn prepare()";
+
 /// Writes the wrapper crate of `name` (`replay` builds a plain binary that runs the target on files) and returns its
 /// manifest path.
 fn generate(root: &Path, name: &str, replay: bool) -> Result<PathBuf, String> {
@@ -80,14 +84,16 @@ fn generate(root: &Path, name: &str, replay: bool) -> Result<PathBuf, String> {
     for krate in crates_of(&source) {
         let _ = writeln!(manifest, "{krate} = {{ path = \"{}\" }}", root.join("crates").join(&krate).display());
     }
+    let prepares = source.lines().any(|line| line.starts_with(PREPARE));
+    let prepare = if prepares { "target::prepare();" } else { "" };
     let main = if replay {
         format!(
-            "#[path = \"{}\"]\nmod target;\n\nfn main() {{\n    let limit = std::env::var(\"{LIMIT_ENV}\").ok().and_then(|s| s.parse::<u64>().ok());\n    for path in std::env::args().skip(1) {{\n        let data = std::fs::read(&path).expect(\"input\");\n        eprintln!(\"replay {{path}}\");\n        let start = std::time::Instant::now();\n        target::fuzz(&data);\n        if let Some(limit) = limit {{\n            assert!(start.elapsed().as_secs() < limit, \"replay {{path}} took more than {{limit}} s\");\n        }}\n    }}\n}}\n",
+            "#[path = \"{}\"]\nmod target;\n\nfn main() {{\n    let limit = std::env::var(\"{LIMIT_ENV}\").ok().and_then(|s| s.parse::<u64>().ok());\n    {prepare}\n    for path in std::env::args().skip(1) {{\n        let data = std::fs::read(&path).expect(\"input\");\n        eprintln!(\"replay {{path}}\");\n        let start = std::time::Instant::now();\n        target::fuzz(&data);\n        if let Some(limit) = limit {{\n            assert!(start.elapsed().as_secs() < limit, \"replay {{path}} took more than {{limit}} s\");\n        }}\n    }}\n}}\n",
             target.display()
         )
     } else {
         format!(
-            "#![no_main]\n\n#[path = \"{}\"]\nmod target;\n\n#[unsafe(no_mangle)]\npub extern \"C\" fn LLVMFuzzerTestOneInput(data: *const u8, size: usize) -> i32 {{\n    let input = if size == 0 {{ &[][..] }} else {{ unsafe {{ std::slice::from_raw_parts(data, size) }} }};\n    target::fuzz(input);\n    0\n}}\n",
+            "#![no_main]\n\n#[path = \"{}\"]\nmod target;\n\n#[unsafe(no_mangle)]\npub extern \"C\" fn LLVMFuzzerInitialize(_: *mut i32, _: *mut *mut *mut u8) -> i32 {{\n    {prepare}\n    0\n}}\n\n#[unsafe(no_mangle)]\npub extern \"C\" fn LLVMFuzzerTestOneInput(data: *const u8, size: usize) -> i32 {{\n    let input = if size == 0 {{ &[][..] }} else {{ unsafe {{ std::slice::from_raw_parts(data, size) }} }};\n    target::fuzz(input);\n    0\n}}\n",
             target.display()
         )
     };
