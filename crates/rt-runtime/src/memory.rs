@@ -136,6 +136,7 @@ pub fn use_collector() {
     crate::smp::install();
     crate::log::install();
     crate::native::install();
+    crate::figures::install();
     on_core_start(start);
     on_task_end(task_ended);
     on_idle(idle);

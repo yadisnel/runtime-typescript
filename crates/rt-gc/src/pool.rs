@@ -35,6 +35,8 @@ pub(crate) struct Pool {
     last_name: u64,
     /// The bytes of each finished arena.
     pub(crate) finished: Histogram,
+    /// The bytes and the objects of the heap of each finished request.
+    pub(crate) requests: (Histogram, Histogram),
 }
 
 fn chunk_layout() -> Layout {
@@ -55,6 +57,7 @@ impl Pool {
             named: BTreeMap::new(),
             last_name: 0,
             finished: Histogram::default(),
+            requests: Default::default(),
         }
     }
 

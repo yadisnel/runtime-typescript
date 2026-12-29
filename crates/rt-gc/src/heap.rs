@@ -6,6 +6,7 @@ use std::marker::PhantomData;
 use std::ptr::NonNull;
 use std::time::Duration;
 
+use crate::arena::Arena;
 use crate::collect::Collector;
 use crate::core_ctx;
 use crate::finalize::Finalizer;
@@ -235,6 +236,8 @@ impl Heap {
                 allocated_bytes: collector.stats.allocated_bytes + cell.allocated.get() as u64,
                 reserved_bytes: cell.memory.used(),
                 arena_bytes: pool.finished,
+                request_arena_bytes: pool.requests.0,
+                request_objects: pool.requests.1,
                 arenas: pool.arenas().len(),
                 ..collector.stats
             }
@@ -259,6 +262,7 @@ impl HeapCell {
         }
         let (object, cell) = self.with_pressure(|| self.collector.borrow_mut().space.take(size, &self.memory))?;
         self.allocated.set(self.allocated.get() + cell);
+        Arena::count_heap_object();
         // The collector's bits say the size class, from 1; 0 is a large object. There are 56 classes.
         let class = if size <= SMALL_MAX { u16::try_from(class_of(size) + 1).unwrap_or(0) } else { 0 };
         // SAFETY: a new cell of `cell` bytes, which nothing uses.

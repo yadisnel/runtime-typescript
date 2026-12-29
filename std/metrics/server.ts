@@ -4,6 +4,7 @@
 import { HashMap } from "../collections/mod.ts";
 import { Call } from "../lang/calls.ts";
 import { requestModule } from "../web/native.ts";
+import { Reader } from "./reader.ts";
 import { type Metric, beforeExport, declared } from "./registry.ts";
 
 const TRAFFIC: i64 = 21;
@@ -13,29 +14,6 @@ const CLASSES: readonly string[] = ["1xx", "2xx", "3xx", "4xx", "5xx"];
 const PROTOCOLS: readonly string[] = ["http/1.1", "h2"];
 /** After the limits of the buckets: the connections of each protocol, the streams and the rows. */
 const AFTER_LIMITS: readonly i64[] = [1, 2, 3, 4];
-
-/** Reads the numbers and the texts of an answer one after another. */
-class Reader {
-  readonly #call: Call;
-  #number: i64 = 0;
-  #text: i64 = 0;
-
-  constructor(call: Call) {
-    this.#call = call;
-  }
-
-  number(): f64 {
-    const read = this.#call.numberAt(this.#number);
-    this.#number += 1;
-    return Number(read);
-  }
-
-  text(): string {
-    const read = this.#call.textAt(this.#text);
-    this.#text += 1;
-    return read;
-  }
-}
 
 function counter(name: string, help: string, labels: readonly string[]): Metric {
   return declared({ name, help, kind: "counter", labels, aggregate: "sum", buckets: [] });

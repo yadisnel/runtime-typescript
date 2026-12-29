@@ -29,6 +29,7 @@ pub mod entry;
 pub mod error;
 pub mod fail;
 pub mod ffi_entry;
+pub mod figures;
 pub mod hash_entry;
 pub mod image;
 pub mod intl_entry;

@@ -1,0 +1,15 @@
+# TYPE rt_arena_bytes_per_request histogram
+# TYPE rt_blocking_queue_length gauge
+# TYPE rt_core_pinned gauge
+# TYPE rt_gc_collections_total counter
+# TYPE rt_gc_pause_seconds histogram
+# TYPE rt_heap_allocations_per_request histogram
+# TYPE rt_heap_bytes gauge
+# TYPE rt_heap_live_bytes gauge
+# TYPE rt_reactor_stalls_total counter
+# TYPE rt_reactor_tasks_total counter
+the heap has bytes: true
+rt_gc_collections_total{kind="minor",core="0"}
+rt_gc_collections_total{kind="major",core="0"}
+22 buckets
+rt_gc_pause_seconds_bucket{kind="minor",le="0.000007"}

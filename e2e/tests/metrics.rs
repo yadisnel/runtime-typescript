@@ -38,7 +38,17 @@ fn each_route_has_its_requests_times_and_bytes() {
     has(r#"rt_http_connections_open{protocol="h2"} 0"#);
     has("rt_http_streams_open 0");
     // No client chooses a label: neither the paths nor the parameters are there.
-    assert!(!text.contains("/none") && !text.contains("345"), "{text}");
+    let of_requests: Vec<&str> = text.lines().filter(|line| line.starts_with("rt_http_")).collect();
+    assert!(!of_requests.iter().any(|line| line.contains("/none") || line.contains("345")), "{text}");
+    // The two cores, and what each request took.
+    for core in [0, 1] {
+        let tasks = format!(r#"rt_reactor_tasks_total{{core="{core}"}} "#);
+        let count = text.lines().find_map(|line| line.strip_prefix(&tasks)).expect("the tasks of the core");
+        assert_ne!(count, "0");
+    }
+    has(&format!("rt_arena_bytes_per_request_count {}", 3 * asked));
+    has(&format!("rt_heap_allocations_per_request_count {}", 3 * asked));
+    assert!(text.contains(r#"rt_build_info{version=""#), "{text}");
     // The request that collected them had not ended.
     let own = r#"rt_http_requests_total{route="",method="GET",status="2xx"}"#;
     assert!(!text.contains(own), "{text}");

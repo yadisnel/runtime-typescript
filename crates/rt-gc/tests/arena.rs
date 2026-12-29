@@ -66,6 +66,31 @@ fn without_an_arena_objects_go_to_the_heap() {
 }
 
 #[test]
+fn a_request_has_the_bytes_and_the_heap_objects_of_its_code() {
+    let _core = Core::start(64 << 20, common::verified());
+    let run = |task_kind| {
+        let mut task = pin!(Arena::run(task_kind, async {
+            let _ = Arena::alloc(kind::RAW, 32);
+            let _ = Heap::alloc(kind::RAW, 32);
+            turn().await;
+            let _message = Arena::enter();
+            let _ = Arena::alloc(kind::RAW, 16);
+            let _ = Heap::alloc(kind::RAW, 16);
+        }));
+        assert!(poll(task.as_mut()).is_pending());
+        // This one is of the code around.
+        let _ = Heap::alloc(kind::RAW, 16);
+        assert!(poll(task).is_ready());
+    };
+    run(TaskKind::Task);
+    assert_eq!(Heap::stats().request_objects.count(), 0, "a task is no request");
+    run(TaskKind::Request);
+    let stats = Heap::stats();
+    assert_eq!((stats.request_arena_bytes.count(), stats.request_arena_bytes.sum), (1, 48));
+    assert_eq!((stats.request_objects.count(), stats.request_objects.sum), (1, 2));
+}
+
+#[test]
 fn a_full_block_is_followed_by_another() {
     let _core = Core::start(64 << 20, common::verified());
     let arena = Arena::enter();

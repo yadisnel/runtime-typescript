@@ -58,6 +58,8 @@ export async function run(): Promise<string> {
     throw new TypeError("no");
   }).catch((error: Error) => error.name);
   const text = await metrics.collect();
-  const lines = text.split("\n").filter((line) => !line.startsWith("times_seconds_sum") && !line.startsWith("times_seconds_bucket"));
+  // The metrics that every program has are in `core.ts`.
+  const own = text.split("\n").filter((line) => !line.includes("rt_"));
+  const lines = own.filter((line) => !line.startsWith("times_seconds_sum") && !line.startsWith("times_seconds_bucket"));
   return [given, failed, ...wrong(), ...lines].join("\n");
 }

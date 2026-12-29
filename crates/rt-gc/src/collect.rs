@@ -58,6 +58,15 @@ impl Collector {
         if cell.params.generational && !grown { CollectKind::Minor } else { CollectKind::Major }
     }
 
+    /// Counts a pause of the mark under way, or of the one that has just ended.
+    fn paused(&mut self, start: Instant) {
+        let pauses = match self.marker.kind() {
+            CollectKind::Minor => &mut self.stats.minor_pauses,
+            CollectKind::Major => &mut self.stats.major_pauses,
+        };
+        pauses.add_time(start.elapsed());
+    }
+
     /// Runs a collection to its end. A mark under way ends as the major one it is.
     pub(crate) fn collect(&mut self, cell: &HeapCell, kind: CollectKind) {
         let start = Instant::now();
@@ -67,7 +76,7 @@ impl Collector {
             self.begin(cell, kind);
             self.finish(cell);
         }
-        self.stats.pauses.add_time(start.elapsed());
+        self.paused(start);
     }
 
     /// Starts a mark with the roots.
@@ -165,7 +174,7 @@ impl Collector {
             if self.marker.drain(&self.space, &self.types, Some(until)) {
                 self.finish_slices(cell);
             }
-            self.stats.pauses.add_time(start.elapsed());
+            self.paused(start);
             return true;
         }
         while self.space.sweep_one(&cell.memory) {
@@ -179,7 +188,7 @@ impl Collector {
             return false;
         }
         self.begin(cell, CollectKind::Major);
-        self.stats.pauses.add_time(start.elapsed());
+        self.paused(start);
         true
     }
 }

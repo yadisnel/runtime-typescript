@@ -6,6 +6,7 @@ import { scrape } from "../web/scrape.ts";
 import { goesDown } from "./errors.ts";
 import { exposition, merged } from "./export.ts";
 import { type Aggregate, type Metric, declared, families } from "./registry.ts";
+import { countCore } from "./core.ts";
 import { countRequests } from "./server.ts";
 
 /** The limits of the buckets for a time in seconds. */
@@ -123,6 +124,7 @@ function histogram(
   );
 }
 
+countCore();
 countRequests();
 
 async function collect(): Promise<string> {

@@ -17,6 +17,7 @@ use rt_std_fs::calls::{closed, failed};
 use crate::compress::{self, After};
 use crate::date;
 use crate::decode::decoded;
+use crate::figures;
 use crate::files::{Opened, open};
 use crate::limits::BodyLimits;
 use crate::sending::Sending;
@@ -90,10 +91,13 @@ pub enum Operation {
     /// Gives the numbers of the requests of this core, as [`traffic::Traffic::answer`] has them. It takes the number of a
     /// request as the others do.
     Traffic,
+    /// Gives the numbers of the heap and of the engine of this core, as [`figures::answer`] has them. It takes the number of a
+    /// request as the others do.
+    Figures,
 }
 
 impl Operation {
-    const ALL: [Self; 22] = [
+    const ALL: [Self; 23] = [
         Self::Limit,
         Self::Hold,
         Self::Release,
@@ -116,6 +120,7 @@ impl Operation {
         Self::Log,
         Self::Route,
         Self::Traffic,
+        Self::Figures,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -324,6 +329,7 @@ pub fn now(asked: Asked) -> Ended {
         }
         Some(Operation::Sizes) => return Ok(sizes()),
         Some(Operation::Traffic) => return Ok(traffic::current()),
+        Some(Operation::Figures) => return Ok(figures::current()),
         Some(Operation::Log) => set_logged(id, given.given().map_or(Logged::Never, Logged::At)),
         Some(Operation::Route) => set_route(id, given.text()),
         Some(Operation::Watch | Operation::File | Operation::Read | Operation::Write | Operation::Allow) | None => {

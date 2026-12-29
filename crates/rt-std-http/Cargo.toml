@@ -18,6 +18,7 @@ rt-brotli = { path = "../rt-brotli" }
 rt-compress = { path = "../rt-compress" }
 rt-crypto = { path = "../rt-crypto" }
 rt-deflate = { path = "../rt-deflate" }
+rt-gc = { path = "../rt-gc" }
 rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }
 rt-std-assets = { path = "../rt-std-assets" }
@@ -36,7 +37,6 @@ workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rt-engine = { path = "../rt-engine" }
-rt-gc = { path = "../rt-gc" }
 rt-runtime = { path = "../rt-runtime" }
 
 # It starts its own engine (`harness = false`).

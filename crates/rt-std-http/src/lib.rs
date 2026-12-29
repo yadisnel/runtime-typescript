@@ -15,6 +15,7 @@ pub mod decode;
 pub mod error_page;
 #[cfg(target_os = "linux")]
 pub mod fetch_bridge;
+pub mod figures;
 pub mod files;
 pub mod limits;
 pub mod message;

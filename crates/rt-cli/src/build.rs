@@ -176,8 +176,12 @@ fn trim(project: &Project, settings: &Settings) {
 /// What the executable knows of its project when it runs (012 `contracts/program-object.md`).
 fn settings_of(project: &Project, settings: &Settings) -> String {
     let mode = if settings.code.mode == BuildMode::Development { "build.mode=development\n" } else { "" };
+    let version = project.manifest.text("package.version");
+    let (rt, target) = (env!("CARGO_PKG_VERSION"), settings.target.name);
+    // For the metric `rt_build_info` (053).
+    let build = format!("package.version={version}\nbuild.rt={rt}\nbuild.target={target}\n");
     // The runtime takes the first line of each key.
-    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode
+    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + &build
 }
 
 /// The section `.rt_locales` of the program.
