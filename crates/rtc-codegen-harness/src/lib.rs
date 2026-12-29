@@ -323,6 +323,12 @@ pub fn set_world(happen: fn() -> bool) {
     assert!(WORLD.set(happen).is_ok(), "the world is set twice");
 }
 
+/// The nanoseconds of the time that the timers see.
+#[must_use]
+pub fn timer_time() -> i64 {
+    TIME.get().0
+}
+
 /// Gives the program timers whose clock goes to the time of the next one at once. Called once in a process.
 ///
 /// # Panics

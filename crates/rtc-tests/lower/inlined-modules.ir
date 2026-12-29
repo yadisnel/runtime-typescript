@@ -598,7 +598,7 @@ file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 1 "@object.3" { name: str, next: union<1> }
 shape 2 "@object.0" vtable 1 { id: f64 }
-shape 3 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 4 "@object.1" extends 2 vtable 2 { id: f64 }
 union 0 = f64 | ptr | str
 union 1 = ptr | undefined

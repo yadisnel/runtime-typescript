@@ -74,6 +74,7 @@ mod field_types;
 mod field_values;
 mod flow;
 mod function_members;
+mod function_objects;
 mod function_properties;
 mod generic_values;
 mod generics;

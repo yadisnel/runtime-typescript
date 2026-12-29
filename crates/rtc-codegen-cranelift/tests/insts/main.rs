@@ -61,9 +61,12 @@ fn clock() -> i64 {
     i64::try_from(since.as_millis()).expect("milliseconds")
 }
 
-/// The clocks of `rt:time` stand still at 2026-12-22T17:45:06.123456789Z.
-const CLOCKS: rt_abi::time_entry::Clocks =
-    rt_abi::time_entry::Clocks { now: || 1_797_961_506_123_456_789, monotonic: || 1_000_000_000 };
+/// The clock of `rt:time` stands still at 2026-12-22T17:45:06.123456789Z, and the one that never goes back goes with the
+/// timers.
+const CLOCKS: rt_abi::time_entry::Clocks = rt_abi::time_entry::Clocks {
+    now: || 1_797_961_506_123_456_789,
+    monotonic: || 1_000_000_000 + rtc_codegen_harness::timer_time(),
+};
 thread_local! {
     /// What the program wrote with `console`.
     static WRITTEN: RefCell<String> = const { RefCell::new(String::new()) };

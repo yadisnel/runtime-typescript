@@ -57,25 +57,34 @@ impl FunctionCx<'_, '_> {
         self.keyed(member, |_, name| Ok(place(Part::Named(name))))
     }
 
+    /// The place of `part` in `object`, an object of one of the types `receivers`.
+    fn place_in_object(&mut self, object: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Reference> {
+        let mut objects = Vec::new();
+        for receiver in receivers {
+            let ty = self.cx.value_type(*receiver, span)?;
+            if self.cx.members(&ty).contains(&Type::Ptr) {
+                objects.push(*receiver);
+            }
+        }
+        match part {
+            Part::Named(name) => Ok(Reference::Property { object, receivers: objects, name: name.clone() }),
+            Part::Any(name) => Ok(Reference::Named { object, receivers: objects, name: *name }),
+            Part::At(at) if self.has_number_index(&objects) => {
+                Ok(Reference::Indexed { object, receivers: objects, at: *at })
+            }
+            Part::At(_) => self.fail(span, "a member whose name is not known"),
+        }
+    }
+
     /// The place of `part` in `object`, one of the ways to hold a value of the types `receivers`.
     fn place_in(&mut self, object: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Reference> {
         let ty = self.ty(object);
         if ty == Type::Ptr {
-            let mut objects = Vec::new();
-            for receiver in receivers {
-                let ty = self.cx.value_type(*receiver, span)?;
-                if self.cx.members(&ty).contains(&Type::Ptr) {
-                    objects.push(*receiver);
-                }
-            }
-            return match part {
-                Part::Named(name) => Ok(Reference::Property { object, receivers: objects, name: name.clone() }),
-                Part::Any(name) => Ok(Reference::Named { object, receivers: objects, name: *name }),
-                Part::At(at) if self.has_number_index(&objects) => {
-                    Ok(Reference::Indexed { object, receivers: objects, at: *at })
-                }
-                Part::At(_) => self.fail(span, "a member whose name is not known"),
-            };
+            return self.place_in_object(object, receivers, part, span);
+        }
+        if let (Type::Closure(_), Part::Named(name)) = (&ty, part) {
+            let receivers = receivers.iter().flat_map(|receiver| self.cx.functions_among(*receiver)).collect();
+            return Ok(Reference::OfFunction { function: object, receivers, name: name.clone() });
         }
         let size = self.cx.tuple_size(&ty);
         let at = match (part, &ty, size) {

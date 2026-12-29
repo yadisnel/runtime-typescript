@@ -693,7 +693,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 1 "@object.6" { key: str, value: f64 }
 shape 2 "@object.7" { key: f64, value: i1 }
 shape 3 "@tuple.f64.str" { 0: f64, 1: str }

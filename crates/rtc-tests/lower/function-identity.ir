@@ -431,7 +431,7 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@tuple.closure<()->f64>.closure<()->f64>" { 0: closure<() -> f64>, 1: closure<() -> f64> }
-shape 1 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 1 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 2 "@object.0" {  }
 shape 3 main.ts#@init.@arrow@3.@arrow.@env { count: f64 }
 union 0 = closure<(str) -> void> | str

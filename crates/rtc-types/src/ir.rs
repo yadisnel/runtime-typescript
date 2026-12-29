@@ -179,6 +179,8 @@ pub(crate) struct Tables {
     pub contextual_this: HashSet<(usize, Span)>,
     /// The calls of `comptime` whose result is a copy of the constant.
     pub copied_results: HashSet<(usize, Span)>,
+    /// The functions that are values with an object of their properties, by the sequence of the two.
+    pub function_objects: HashSet<(usize, Span)>,
     /// The `Record` and the mapped types written with keys that name no property: `string`, `number` or a template.
     pub open_records: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
@@ -553,6 +555,18 @@ impl Program {
     pub(crate) fn set_reference(&mut self, file: usize, name: &Ident, (symbol, ty): (SymbolId, TypeId)) {
         self.tables.expression(file, &Expr::Ident(name.clone()), ty);
         self.tables.reference(file, name, symbol);
+    }
+
+    /// Notes that the sequence at `span` in the module of `file` is a function with the object of its properties.
+    pub(crate) fn set_function_object(&mut self, file: usize, span: Span) {
+        self.tables.function_objects.insert((file, span));
+    }
+
+    /// Whether the sequence at `span` in the module of `file` is a function, its last part, with the object of its
+    /// properties, the first one.
+    #[must_use]
+    pub fn is_function_object(&self, file: usize, span: Span) -> bool {
+        self.tables.function_objects.contains(&(file, span))
     }
 
     /// Whether the module of `file` has a generator.

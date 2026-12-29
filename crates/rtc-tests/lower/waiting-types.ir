@@ -404,7 +404,7 @@ shape 1 "@object.1" { text: str }
 shape 2 "@object.2" { other: f64 }
 shape 3 "@object.3" { value: f64 }
 shape 4 "@object.4" { value: str }
-shape 5 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 5 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = str | undefined
 union 1 = f64 | undefined
 union 2 = ptr | undefined

@@ -53,6 +53,7 @@ mod ffi;
 pub mod frames;
 mod function_identity;
 mod function_members;
+mod function_objects;
 mod functions;
 mod fused;
 mod generators;

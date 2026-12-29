@@ -696,7 +696,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 shape 1 "@object.2" extends 0 vtable 1 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, level: f64 }
-shape 2 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 2 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 3 "@object.3" { some: i1, value: f64 }
 shape 4 "@object.4" { some: i1 }
 shape 5 "@error.TypeError" extends 0 vtable 2 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }

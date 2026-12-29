@@ -405,7 +405,7 @@ shape 2 "@object.2" { x: f64, y?: f64, name: str }
 shape 3 "@object.4" { x: f64, y?: f64 }
 shape 4 "@tuple.str.ptr" { 0: str, 1: ptr }
 shape 5 "@object.3" { first: ptr, second: str }
-shape 6 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 6 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 7 "@error.Error" vtable 0 { name: str, message: str, cause: union<5>, code: union<4>, "@trace": ptr }
 shape 8 "@object.1" { total: f64, step: f64 }
 union 0 = f64 | promise<f64>
