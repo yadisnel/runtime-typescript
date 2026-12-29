@@ -8,10 +8,9 @@ class Tagged {
   }
 }
 
-export default {
-  fetch(request: Request): number {
-    const tagged = new Tagged();
-    const text = `${tagged}`;
-    return text.length + request.url.length;
-  },
-};
+// The server calls it for each request.
+export function fetch(request: Request): number {
+  const tagged = new Tagged();
+  const text = `${tagged}`;
+  return text.length + request.url.length;
+}

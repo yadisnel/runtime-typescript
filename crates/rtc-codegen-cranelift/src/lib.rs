@@ -21,7 +21,7 @@ use std::thread;
 use rtc_codegen_common::backend::{Backend, CodegenError, CodegenOptions, ObjectFile};
 use rtc_codegen_common::rt_lines;
 use rtc_codegen_common::type_tables::TypeFragment;
-use rtc_ir::{Initializers, Module, Program};
+use rtc_ir::{Module, Program};
 
 pub use crate::clif::{Clif, clif, write_clif};
 use crate::object::ModuleCx;
@@ -40,10 +40,10 @@ impl Backend for Cranelift {
     fn compile_program_object(
         &self,
         types: &[&TypeFragment],
-        initializers: &Initializers,
+        program: &Program,
         options: &CodegenOptions,
     ) -> Result<ObjectFile, CodegenError> {
-        program::compile(types, initializers, options)
+        program::compile(types, program, options)
     }
 
     fn compile_program(&self, program: &Program, options: &CodegenOptions) -> Result<Vec<ObjectFile>, CodegenError> {
@@ -51,10 +51,8 @@ impl Backend for Cranelift {
         let mut objects = compiled.into_iter().collect::<Result<Vec<_>, _>>()?;
         let fragments: Vec<_> = objects.iter().map(|object| &object.types).collect();
         let lines: Vec<_> = objects.iter().map(|object| &object.lines).collect();
-        let last = [
-            self.compile_program_object(&fragments, &program.initializers, options)?,
-            rt_lines::object(&lines, options.target)?,
-        ];
+        let last =
+            [self.compile_program_object(&fragments, program, options)?, rt_lines::object(&lines, options.target)?];
         objects.extend(last);
         Ok(objects)
     }

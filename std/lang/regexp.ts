@@ -227,8 +227,9 @@ export class RegExp {
   /** `String.prototype.matchAll`. */
   allMatches(text: string): Iterator<RegExpExecArray> {
     const from = integer(this.#next);
-    const ends =
-      from > text.length ? [] : regexMatches(this.#pattern, this.#flags, text, from, ALL);
+    const ends = from > text.length
+      ? []
+      : regexMatches(this.#pattern, this.#flags, text, from, ALL);
     return new Matches(this, text, ends, regexNames(this.#pattern, this.#flags));
   }
 
@@ -239,7 +240,9 @@ export class RegExp {
       return regexReplace(this.#pattern, this.#flags, text, by, 0, true);
     }
     const start = this.#moves ? this.next(text)[0] : 0;
-    return start === undefined ? text : regexReplace(this.#pattern, this.#flags, text, by, start, false);
+    return start === undefined
+      ? text
+      : regexReplace(this.#pattern, this.#flags, text, by, start, false);
   }
 
   /** `String.prototype.replace` with what `by` gives for each match. */

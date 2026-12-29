@@ -121,6 +121,10 @@ export class HashMap<K, V> extends Table<K> {
     return this.walk();
   }
 
+  protected value$(at: i64): [K, V] {
+    return [elementAt(this.items, at), elementAt(this.held, at)];
+  }
+
   private walk(): FromLast<[K, V]> {
     return new FromLast(
       () => this.size,

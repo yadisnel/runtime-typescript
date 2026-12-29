@@ -1,7 +1,6 @@
 //! The calls of a member of a value that may be an array, a string or another value of the library, or any other object
 //! (019 FR-017): the code asks what the value is, and each kind runs its own function.
 
-use rtc_analysis::escape::Region;
 use rtc_analysis::mono::kinds;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Type, Value};
@@ -184,7 +183,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// A new array of `element` with the elements of `list`, each one checked.
     fn copied_as(&mut self, list: Value, element: &Type, span: Span) -> Lower<Value> {
         let length = self.length(list);
-        let made = self.new_array(element, length, Region::Heap);
+        let made = self.alloc_beside(Type::array(element.clone()), list);
         let zero = self.int(Type::I64, 0);
         let (head, step, end) = (self.body.block(), self.body.block(), self.body.block());
         let at = self.body.block_param(head, Type::I64);

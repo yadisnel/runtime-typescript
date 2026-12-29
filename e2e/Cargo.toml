@@ -1,0 +1,50 @@
+[package]
+name = "rt-e2e"
+description = "The system tests (065): the real rt and the executables it builds, driven from outside the process."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+autotests = false
+
+[package.metadata.rt]
+io = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rt-names = { path = "../crates/rt-names" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "m0_hello"
+path = "tests/m0_hello.rs"
+
+[[test]]
+name = "uncaught"
+path = "tests/uncaught.rs"
+
+[[test]]
+name = "stacks"
+path = "tests/stacks.rs"
+
+[[test]]
+name = "errors_under_load"
+path = "tests/errors_under_load.rs"
+
+[[test]]
+name = "cores"
+path = "tests/cores.rs"
+
+[[test]]
+name = "settings"
+path = "tests/settings.rs"
+
+[[test]]
+name = "static_binary"
+path = "tests/static_binary.rs"

@@ -2,15 +2,14 @@
 function apply(f: () => number): number {
   return f();
 }
-export default {
-  fetch(): number {
-    const near = { n: 1 };
-    const far = { n: 2 };
-    let count = 0;
-    const local = (): number => near.n;
-    setTimeout(() => {
-      count += far.n;
-    }, 10);
-    return apply(local) + count;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  const near = { n: 1 };
+  const far = { n: 2 };
+  let count = 0;
+  const local = (): number => near.n;
+  setTimeout(() => {
+    count += far.n;
+  }, 10);
+  return apply(local) + count;
+}

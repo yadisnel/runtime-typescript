@@ -15,11 +15,11 @@ use rt_gc::header::{Flags, Region};
 use crate::alloc::{self, allocate, region};
 use crate::bigint_entry::bigint_entry_points;
 pub use crate::bigint_entry::{
-    rt_bigint_binary, rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string,
-    rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
+    rt_bigint_binary, rt_bigint_compare, rt_bigint_compare_number, rt_bigint_compare_string, rt_bigint_from_number,
+    rt_bigint_from_string, rt_bigint_low, rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
 use crate::bytes_entry::bytes_entry_points;
-use crate::date_entry::date_entry_points;
+use crate::date_entry::time_entry_points;
 use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
@@ -34,6 +34,11 @@ pub use crate::regex_entry::{
     rt_group_place, rt_match_list, rt_match_record, rt_regex_escape, rt_regex_known, rt_regex_matches, rt_regex_names,
     rt_regex_replace, rt_regex_source, rt_regex_split, rt_regex_test,
 };
+use crate::request_entry::request_entry_points;
+pub use crate::request_entry::{
+    rt_request_answer, rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken,
+};
+use crate::shared_bytes::shared_bytes_entry_points;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_build,
@@ -47,12 +52,15 @@ use crate::string_object::{self, bytes};
 use crate::symbol::symbol_entry_points;
 use crate::text_entry::text_entry_points;
 pub use crate::text_entry::{
-    rt_text_class, rt_text_fold, rt_text_is_word, rt_text_segments, rt_text_title, rt_text_unescape, rt_text_width,
+    rt_text_class, rt_text_fold, rt_text_graphemes, rt_text_has_format, rt_text_is_word, rt_text_segments,
+    rt_text_title, rt_text_unescape, rt_text_width,
 };
 use crate::unicode_entry::unicode_entry_points;
 pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
 use crate::unwind::{self, throw, throwing};
 use crate::uri_entry::uri_entry_points;
+use crate::url_entry::url_entry_points;
+pub use crate::url_entry::{rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set};
 use crate::weak_entry::weak_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
@@ -100,6 +108,11 @@ unsafe extern "C" fn array_grow(array: *mut u8, elem_type: u32, elem_size: u32, 
     }
 }
 
+unsafe extern "C" fn array_kept(array: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_array_kept`.
+    or_throw(unsafe { alloc::kept(object(array)) }, memory_error)
+}
+
 throwing! {
     /// Allocates in the core's heap.
     fn rt_alloc_heap(type_id: u32, size: u32) -> *mut u8 = alloc_heap;
@@ -119,6 +132,10 @@ throwing! {
 throwing! {
     /// Makes room in an array for `min_capacity` elements.
     fn rt_array_grow(array: *mut u8, elem_type: u32, elem_size: u32, min_capacity: i64) -> () = array_grow;
+}
+throwing! {
+    /// Gives an array that is in no arena: the same one, or a copy in the heap.
+    fn rt_array_kept(array: *mut u8) -> *mut u8 = array_kept;
 }
 
 /// Runs before a pointer is stored in a heap object; it does not store it.
@@ -442,8 +459,10 @@ extern "C" fn promise_new(type_id: u32, to: u8) -> *mut u8 {
 }
 
 unsafe extern "C" fn await_promise(state: *mut u8, promise: *mut u8, resume: extern "C-unwind" fn(*mut u8)) -> usize {
+    // This function returns to `rt_await`, which returns to the code that waits.
+    let place = trace::outer(trace::frame_pointer!());
     // SAFETY: the contract of `rt_await`.
-    match unsafe { promise::wait(state, object(promise), resume) } {
+    match unsafe { promise::wait(state, object(promise), resume, place) } {
         Ok(()) => DONE,
         Err(failure) => thrown(memory_error(failure)).addr(),
     }
@@ -545,13 +564,14 @@ fn failure_entry_points() -> [EntryPoint; 10] {
 }
 
 /// Those of memory, texts, errors and promises.
-fn core_entry_points() -> [EntryPoint; 32] {
+fn core_entry_points() -> [EntryPoint; 33] {
     named![
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_beside,
         rt_alloc_array,
         rt_array_grow,
+        rt_array_kept,
         rt_write_barrier,
         rt_string_from_utf8,
         rt_string_concat,
@@ -590,10 +610,11 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
+        .chain(shared_bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
-        .chain(date_entry_points())
+        .chain(time_entry_points())
         .chain(decimal_entry_points())
         .chain(intl_entry_points())
         .chain(json_entry_points())
@@ -601,6 +622,8 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(text_entry_points())
         .chain(regex_entry_points())
         .chain(uri_entry_points())
+        .chain(url_entry_points())
+        .chain(request_entry_points())
         .chain(hash_entry_points())
         .chain(weak_entry_points())
         .chain(symbol_entry_points())

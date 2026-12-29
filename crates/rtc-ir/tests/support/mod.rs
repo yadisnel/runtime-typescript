@@ -6,17 +6,19 @@ use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Ove
 use rtc_ir::text::Wtf8;
 use rtc_ir::types::SIMPLE_TYPES;
 use rtc_ir::{
-    Block, BlockId, Declaration, Edge, Field, Function, Global, InlinedCall, Inst, Local, Module, Op, Param,
-    RuntimeFunction, Shape, Signature, Slot, Span, Suspends, Type, Value, Vtable,
+    Block, BlockId, Constant, ConstantObject, Declaration, Edge, Field, Function, Global, InlinedCall, Inst, Item,
+    Local, Module, Op, Param, RuntimeFunction, Shape, Signature, Slot, Span, Suspends, Type, Value, Vtable,
 };
 
 /// The names the generator draws: plain ones, one with each kind of character that needs quotes, and an empty one.
 const NAMES: &[&str] = &["f", "src/a-b.ts#g", "a b", "\"q\\", "[Symbol.iterator]", "ñ", "line\nend", "-x", "7", ""];
 
 /// The number of variants of [`Op`] that [`Gen::op`] draws from.
-pub const OPS: usize = 44;
+pub const OPS: usize = 47;
 /// The number of the instruction of constant bytes.
 const BYTES: usize = 43;
+/// The number of the instruction of a constant object.
+const CONSTANT: usize = 46;
 
 /// The generator.
 pub struct Gen {
@@ -117,6 +119,21 @@ impl Gen {
         self.many(|g| g.pick(&points)).into_iter().collect()
     }
 
+    fn item(&mut self) -> Item {
+        match self.rng.below(10) {
+            0 => Item::Absent,
+            1 => Item::Null,
+            2 => Item::Undefined,
+            3 => Item::Int(self.rng.next_u64().cast_signed()),
+            4 => Item::F32(u32::try_from(self.single_bits()).expect("32 bits")),
+            5 => Item::F64(self.float_bits()),
+            6 => Item::Str(self.string()),
+            7 => Item::BigInt("-12".to_owned()),
+            8 => Item::Object(self.small()),
+            _ => Item::Member(self.small(), Box::new(self.item())),
+        }
+    }
+
     /// The instruction of number `which`, below [`OPS`].
     pub fn op(&mut self, which: usize) -> Op {
         match which {
@@ -146,6 +163,7 @@ impl Gen {
             12 => Op::Fcmp { cond: self.pick(FloatCond::ALL), args: self.pair() },
             13 => Op::Alloc { region: self.pick(Region::ALL), ty: self.ty(), capacity: self.maybe(Self::value) },
             BYTES => Op::Bytesconst(self.many(|g| g.rng.next_u32().to_le_bytes()[0])),
+            CONSTANT => Op::LoadConstant(self.small()),
             _ => self.memory_op(which),
         }
     }
@@ -157,6 +175,8 @@ impl Gen {
             14 => Op::LoadField { object, field },
             15 => Op::StoreField { object, field, value, barrier },
             16 => Op::HasField { object, field },
+            17 if self.flag() => Op::LoadBytes { ty: self.ty(), big: barrier, array: object, at: value },
+            18 if self.flag() => Op::StoreBytes { big: barrier, array: object, at: self.value(), value },
             17 => Op::LoadElem { array: object, index: value },
             18 => Op::StoreElem { array: object, index: self.value(), value, barrier },
             19 => Op::ArrayPush { array: object, value, barrier },
@@ -197,6 +217,8 @@ impl Gen {
             39 => Op::PromiseResolve { promise: value, value: self.maybe(Self::value) },
             40 => Op::PromiseReject { promise: value, error: self.value() },
             41 => Op::PreemptCheck,
+            42 => Op::Begin { then: self.edge() },
+            43 => Op::Yield { value, tell: self.maybe(Self::value), then: self.edge() },
             _ => self.pick(&[Op::Safepoint, Op::Breakpoint]),
         }
     }
@@ -230,7 +252,8 @@ impl Gen {
             ret: self.ty(),
             suspends: self.maybe(|g| {
                 let mut region = || g.pick(&[Region::Heap, Region::Arena]);
-                Suspends { promise: region(), state: region() }
+                let (promise, state) = (region(), region());
+                Suspends { promise: g.flag().then_some(promise), state }
             }),
             span: self.span(),
             inlined: self.many(|g| InlinedCall { function: g.name(), span: g.span(), at: g.span() }),
@@ -265,6 +288,8 @@ impl Gen {
                 extends: g.maybe(Self::small),
                 slots: g.many(|g| Slot { name: g.name(), signature: g.signature(), function: g.maybe(Self::name) }),
             }),
+            constants: self
+                .many(|g| Constant { objects: g.many(|g| ConstantObject { ty: g.ty(), items: g.many(Self::item) }) }),
             globals: self.many(|g| Global { name: g.name(), ty: g.ty(), external: g.flag() }),
             declarations: self.many(|g| Declaration { name: g.name(), signature: g.signature() }),
             runtime: self.many(|g| RuntimeFunction {

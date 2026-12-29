@@ -60,5 +60,7 @@ export function search(self: string, pattern: string | RegExp): number {
 
 export function split$r(self: string, separator: string | RegExp, limit?: number): string[] {
   const most = limit === undefined ? -1 : limit >>> 0;
-  return typeof separator === "string" ? stringSplit(self, separator, most) : separator.pieces(self, most);
+  return typeof separator === "string"
+    ? stringSplit(self, separator, most)
+    : separator.pieces(self, most);
 }

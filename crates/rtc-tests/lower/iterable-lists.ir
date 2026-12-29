@@ -1759,15 +1759,15 @@ block15(v218: str):
     v402 = alloc_arena struct<8> span(110:14)
     v403 = iconst.i64 2 span(110:24)
     v404 = alloc_arena array<struct<9>>, v403
-    v405 = alloc_heap struct<9> span(110:25)
+    v405 = alloc_arena struct<9> span(110:25)
     v406 = strconst "a" span(110:26)
-    store_field.barrier v405, 0, v406 span(110:25)
+    store_field v405, 0, v406 span(110:25)
     v407 = fconst.f64 1.0 span(110:31)
     store_field v405, 1, v407 span(110:25)
     array_push v404, v405 span(110:24)
-    v408 = alloc_heap struct<9> span(110:35)
+    v408 = alloc_arena struct<9> span(110:35)
     v409 = strconst "b" span(110:36)
-    store_field.barrier v408, 0, v409 span(110:35)
+    store_field v408, 0, v409 span(110:35)
     v410 = fconst.f64 2.0 span(110:41)
     store_field v408, 1, v410 span(110:35)
     array_push v404, v408 span(110:24)
@@ -2265,10 +2265,10 @@ fn @"main.ts#Table<string, number>.@constructor"(v0: struct<8>, v1: union<10>) -
     local this v0
 block0:
     v2 = iconst.i64 0 span(22:32)
-    v3 = alloc_heap array<str>, v2
+    v3 = alloc_arena array<str>, v2
     store_field.barrier v0, 0, v3 span(21:1)
     v4 = iconst.i64 0 span(23:34)
-    v5 = alloc_heap array<f64>, v4
+    v5 = alloc_arena array<f64>, v4
     store_field.barrier v0, 1, v5 span(21:1)
     v6 = union_tag v1 span(26:32)
     v7 = iconst.i32 1
@@ -2411,7 +2411,7 @@ block0:
     v5 = cast.ptr v2
     jump block3(v4, v5)
 block1:
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_built(v10, v6)
     return v7 span(38:5)
 block2(v8: ptr):
@@ -2484,7 +2484,7 @@ block17:
 block18:
     v46 = union_payload v37, 0
     v47 = call_indirect v1(v33, v46) unwind block2 span(37:55)
-    v48 = iconst.i8 0 span(37:48)
+    v48 = iconst.i8 1 span(37:48)
     v49 = call_runtime rt_string_build(v10, v47, v48) unwind block2
     jump block5 span(37:5)
 }

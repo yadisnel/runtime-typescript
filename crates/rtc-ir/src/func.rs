@@ -1,5 +1,6 @@
 //! The modules and the functions of the IR (009 FR-001, `contracts/ir-types.md`).
 
+use crate::constant::Constant;
 use crate::inst::{BlockId, Inst, Op, Region, Value};
 use crate::types::{Signature, Type};
 
@@ -23,6 +24,11 @@ pub struct Program {
     pub modules: Vec<Module>,
     /// What initializes the modules, once on each core (FR-015).
     pub initializers: Initializers,
+    /// The function that answers a request, which the server calls, in a program that serves (014 FR-001): it takes
+    /// nothing and gives a promise.
+    pub handler: Option<String>,
+    /// What the project sets for the program when it runs, as `012/contracts/program-object.md` writes it.
+    pub settings: String,
 }
 
 /// The functions that run the top level of the modules.
@@ -53,6 +59,8 @@ pub struct Module {
     pub unions: Vec<Vec<Type>>,
     /// The vtables.
     pub vtables: Vec<Vtable>,
+    /// The objects made before the program runs, by the index `load_constant` names.
+    pub constants: Vec<Constant>,
     /// The module bindings it reads or writes.
     pub globals: Vec<Global>,
     /// The functions of other modules it names.
@@ -183,12 +191,13 @@ pub struct InlinedCall {
     pub at: Span,
 }
 
-/// Where an `async` function puts what lives longer than its call.
+/// Where a function that stops and goes on later puts what lives longer than its call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Suspends {
-    /// The region of its promise, which lives as long as what holds it.
-    pub promise: Region,
-    /// The region of its state, which lives as long as its task.
+    /// The region of the promise of an `async` function, which lives as long as what holds it. The body of a generator
+    /// has none: it gives a function that runs it up to its next `yield`.
+    pub promise: Option<Region>,
+    /// The region of its state, which lives as long as its task or as that function.
     pub state: Region,
 }
 
@@ -305,6 +314,8 @@ impl Module {
             | Op::ArrayPush { .. }
             | Op::PromiseNew { .. }
             | Op::PromiseWait { .. }
+            | Op::Begin { .. }
+            | Op::Yield { .. }
             | Op::Suspend { .. } => true,
             _ => false,
         }

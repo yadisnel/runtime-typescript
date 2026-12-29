@@ -2,13 +2,14 @@
 
 use rtc_ir::inst::IntCond;
 use rtc_ir::{BlockId, Op, Type, Value};
-use rtc_swc::ast::Tpl;
+use rtc_swc::ast::{BinExpr, BinaryOp, Expr, Lit, Tpl};
 use rtc_swc::atoms::Wtf8Atom;
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
 
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
+use crate::exprs::bare;
 use crate::primitives::Hint;
 use crate::text::is_plain;
 
@@ -65,7 +66,12 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The string of `left` and then `right`: a constant when both are (004 FR-015).
     pub fn join_text(&mut self, left: Value, right: Value, region: i64) -> Value {
+        if let (Some(left), Some(right)) = (self.body.text_at(left), self.body.text_at(right)) {
+            let joined = left.code_points().into_iter().chain(right.code_points()).collect();
+            return self.body.emit(Op::Strconst(joined), Type::Str);
+        }
         let region = self.int(Type::I8, region);
         self.call_runtime("rt_string_concat", vec![left, right, region])
     }
@@ -104,4 +110,22 @@ impl FunctionCx<'_, '_> {
     fn after(&mut self, before: Option<Value>, text: Value, region: i64) -> Value {
         before.map_or(text, |before| self.join_text(before, text, region))
     }
+}
+
+/// The code points of a concatenation of literals (004 FR-015), read in one pass however many it joins.
+pub(crate) fn joined_literals(expr: &Expr) -> Option<Vec<u32>> {
+    let mut pieces = Vec::new();
+    let mut rest = bare(expr);
+    while let Expr::Bin(BinExpr { op: BinaryOp::Add, left, right, .. }) = rest {
+        pieces.push(joined_literals(right)?);
+        rest = bare(left);
+    }
+    pieces.push(match rest {
+        Expr::Lit(Lit::Str(text)) => text.value.code_points().collect(),
+        Expr::Tpl(Tpl { quasis, exprs, .. }) if exprs.is_empty() => {
+            quasis.iter().filter_map(|quasi| quasi.cooked.as_ref()).flat_map(Wtf8Atom::code_points).collect()
+        }
+        _ => return None,
+    });
+    Some(pieces.into_iter().rev().flatten().collect())
 }

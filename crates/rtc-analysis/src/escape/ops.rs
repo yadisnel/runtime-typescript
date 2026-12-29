@@ -125,6 +125,8 @@ pub enum Op {
     Function(Var, FunctionId),
     /// The value may be any function.
     Unknown(Var),
+    /// The value holds nothing: it is a text or a number.
+    Bare(Var),
     /// A call.
     Call(CallOp),
 }

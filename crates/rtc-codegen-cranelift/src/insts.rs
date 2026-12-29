@@ -1,5 +1,6 @@
 //! The instructions on numbers, strings and constants (012 FR-001, `contracts/lowering.md`).
 
+use rtc_codegen_common::constants::constant_symbol;
 use rtc_codegen_common::data::{self, BigIntImage};
 use rtc_codegen_common::layout::{PROMISE_REASON, PROMISE_STATE, PROMISE_VALUE};
 use rtc_cranelift::ir::condcodes::{FloatCC, IntCC};
@@ -62,6 +63,10 @@ impl FunctionCx<'_, '_> {
                 BigIntImage::Limbs(image) => self.constant(image)?,
             },
             Op::Bytesconst(bytes) => self.constant(data::bytes(bytes))?,
+            Op::LoadConstant(id) => {
+                let object = self.cx.import(&constant_symbol(&self.cx.ir.name, *id))?;
+                self.address(object)
+            }
             Op::Null => self.int(types::I64, NULL),
             Op::Undefined => self.int(types::I64, UNDEFINED),
             Op::Int { op, overflow, unsigned, args } => {
@@ -117,7 +122,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The Cranelift type of a type with one scalar.
-    fn scalar(&self, ty: &Type) -> ir::Type {
+    pub fn scalar(&self, ty: &Type) -> ir::Type {
         self.layout(ty).parts.first().map_or(types::I64, |part| clif(part.scalar))
     }
 
@@ -126,7 +131,7 @@ impl FunctionCx<'_, '_> {
         Ok(self.address(id))
     }
 
-    fn type_of(&self, value: ir::Value) -> ir::Type {
+    pub fn type_of(&self, value: ir::Value) -> ir::Type {
         self.b.func.dfg.value_type(value)
     }
 

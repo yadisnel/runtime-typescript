@@ -11,10 +11,9 @@ let kept: { n: number } | undefined;
 function first(list: Listed): { n: number } | undefined {
   return list.at(0);
 }
-export default {
-  fetch(): number {
-    kept = first([{ n: 1 }]);
-    kept = first(new Own());
-    return kept === undefined ? 0 : kept.n;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  kept = first([{ n: 1 }]);
+  kept = first(new Own());
+  return kept === undefined ? 0 : kept.n;
+}

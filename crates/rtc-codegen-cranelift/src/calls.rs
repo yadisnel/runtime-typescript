@@ -255,11 +255,15 @@ mod tests {
 
     #[test]
     fn the_signatures_are_those_of_the_contract() {
-        let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
-        let of_turns = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md");
+        let contracts = [
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-numbers.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-strings.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
+        ];
         for function in Runtime::ALL {
             let start = format!("fn {}(", function.name());
-            let mut lines = contract.lines().chain(of_turns.lines());
+            let mut lines = contracts.iter().flat_map(|contract| contract.lines());
             let line = lines.find_map(|line| line.split_once(&start)).expect("a function of the contract").1;
             let (params, result) = line.rsplit_once(')').expect("its parameters");
             let params: Vec<Scalar> =

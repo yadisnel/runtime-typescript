@@ -1,0 +1,76 @@
+module m
+file m.ts
+fn @begins_nothing() -> closure<() -> void> span(m.ts:1:1) {
+block0:
+    begin block1
+block1:
+    return
+}
+
+fn @yields_nowhere(v0: i32) -> promise<i32> async.heap.heap span(m.ts:1:1) {
+block0:
+    yield v0, block1
+block1:
+    return v0
+}
+
+fn @gives_a_number() -> i32 generator.heap span(m.ts:1:1) {
+block0:
+    unreachable
+}
+
+fn @loses_an_argument() -> closure<(f64, ptr) -> void> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1(v0: f64):
+    return
+}
+
+fn @other_argument() -> closure<(f64, ptr) -> void> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1(v0: f64, v1: str):
+    return
+}
+
+fn @yields_text(v0: str) -> closure<() -> i32> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1:
+    yield v0, block2
+block2:
+    unreachable
+}
+
+fn @returns_text(v0: str) -> closure<() -> i32> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1:
+    return v0
+}
+
+fn @tells_a_number(v0: str, v1: closure<(i32) -> void>) -> closure<() -> void> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1:
+    yield v0 to v1, block2
+block2:
+    unreachable
+}
+
+fn @tells_and_gives(v0: i32, v1: closure<(i32) -> void>) -> closure<() -> i32> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1:
+    yield v0 to v1, block2
+block2:
+    unreachable
+}
+
+fn @has_no_promise() -> closure<() -> void> generator.heap span(m.ts:1:1) {
+block0:
+    begin block1
+block1:
+    v0 = promise_own
+    unreachable
+}

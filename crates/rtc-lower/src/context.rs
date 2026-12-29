@@ -23,6 +23,7 @@ use crate::inline::Marks;
 use crate::instances::{ClassKey, Instances};
 use crate::iterable_views::Views;
 use crate::places::Place;
+use crate::told::Told;
 use crate::{Options, Unsupported, runtime};
 
 /// The result of lowering a construct.
@@ -48,6 +49,8 @@ pub(crate) struct Shared<'a> {
     pub functions: HashMap<SymbolId, FunctionId>,
     /// The names of the static fields the program writes.
     pub written_statics: HashSet<String>,
+    /// What the program asks its type guards about.
+    pub told: Told,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
     /// The types that name themselves, by the number of their shape.
@@ -129,10 +132,13 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub name: String,
     /// Where each symbol of the function lives.
     pub places: HashMap<SymbolId, Place>,
-    /// The type of its result; for an `async` function, that of the value of its promise.
+    /// The type of its result; for an `async` function, that of the value of its promise, and for the body of a
+    /// generator, that of its `return`.
     pub ret: Type,
-    /// For an `async` function, where its promise and its state go.
+    /// For an `async` function or the body of a generator, where its promise and its state go.
     pub suspends: Option<rtc_ir::Suspends>,
+    /// For the body of a generator, what goes on with it.
+    pub turns: Option<crate::generators::Turns>,
     /// The types of the promises it returns, for [`Exit::Follow`](crate::exceptions::Exit).
     pub followed: Vec<Type>,
     pub targets: Vec<Target>,
@@ -291,6 +297,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             places: HashMap::new(),
             ret,
             suspends: None,
+            turns: None,
             followed: Vec::new(),
             targets: Vec::new(),
             cleanups: Vec::new(),
@@ -379,7 +386,11 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let at = self.cx.span(span);
         let named = self.named();
         let suspends = self.suspends;
-        let ret = if suspends.is_some() { Type::promise(self.ret) } else { self.ret };
+        let ret = match self.turns {
+            Some(turns) => Type::Closure(Box::new(turns.resume)),
+            None if suspends.is_some() => Type::promise(self.ret),
+            None => self.ret,
+        };
         let name = self.name;
         let (params, locals, blocks) = match self.body.finish(&named) {
             Ok(done) => done,

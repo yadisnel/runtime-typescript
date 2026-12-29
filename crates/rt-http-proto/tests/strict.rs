@@ -55,6 +55,17 @@ fn trailers_are_fields_with_a_limit() {
 }
 
 #[test]
+fn a_chunk_line_over_the_limit_gives_the_same_status_whole_or_in_pieces() {
+    let limits = Limits { max_head: 64, ..Limits::default() };
+    let request = post("Transfer-Encoding: chunked\r\n", &format!("{}\r\n", "x".repeat(64)));
+    for size in [1, request.len()] {
+        let mut reader = RequestReader::new(limits);
+        let refused = request.chunks(size).find_map(|piece| reader.feed(piece).err());
+        assert_eq!(refused.map(|refused| refused.status), Some(431), "{size}");
+    }
+}
+
+#[test]
 fn chunk_extensions_have_a_limit_over_the_whole_body() {
     let body = format!("{}0\r\n\r\n", format!("1;{}\r\na\r\n", "x".repeat(1_000)).repeat(500));
     assert_eq!(chunked(&body), 431);

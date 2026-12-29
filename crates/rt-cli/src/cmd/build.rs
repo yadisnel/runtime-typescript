@@ -10,6 +10,8 @@ use rt_project::analysis::{Analysis, analyse};
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::Project;
+use rt_project::trace::Traced;
+use rt_project::tsconfig;
 use rtc_analysis::parallel::Here;
 use rtc_codegen_common::backend::{BuildMode, CodegenOptions};
 use rtc_diag::Report;
@@ -17,11 +19,12 @@ use rtc_link::dist::DebugInfo;
 use rtc_link::inputs::Libc;
 
 use crate::args::Invocation;
-use crate::build::{Emit, Failure, Settings, build, emit, lower, machine, table};
+use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, table};
 use crate::cmd::check::{printed, without_project};
-use crate::cmd::clean::size;
+use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
 use crate::cmd::project;
 use crate::commands::{Output, exit};
+use crate::record::Records;
 
 /// Builds the project, or writes or explains what the compiler makes of it.
 pub fn run(invocation: &Invocation) -> Output {
@@ -31,19 +34,39 @@ pub fn run(invocation: &Invocation) -> Output {
         Err(error) => return without_project(invocation, error),
     };
     let settings = settings(invocation, &project);
+    let records = match Records::new(&project, &settings) {
+        Ok(records) => records,
+        Err(error) => return without_project(invocation, error),
+    };
+    let is_whole = !["--emit", "--explain"].into_iter().any(|option| invocation.value(option).is_some());
+    let is_right = tsconfig::drift(&project.folder, 0).is_none_or(|(found, _)| found.is_empty());
+    if let Some((executable, size)) = records.unchanged().filter(|_| is_whole && is_right) {
+        return up_to_date(invocation, &shown(&executable, &project), size);
+    }
     deep(|| {
-        let analysis = match analyse(&project, &[], Threads::of(invocation.value("--jobs")), &Disk) {
+        let files = Traced::new(&Disk, &records.written);
+        let analysis = match analyse(&project, &[], Threads::of(invocation.value("--jobs")), &files) {
             Ok(analysis) => analysis,
             Err(error) => return without_project(invocation, error),
         };
-        checked(invocation, &project, analysis, &settings, start)
+        let trace = files.finish();
+        let keep = |done: &Done| records.keep(&trace, &done.files);
+        checked(invocation, &project, analysis, &Asked { settings: &settings, start, keep: &keep })
     })
+}
+
+fn up_to_date(invocation: &Invocation, path: &str, bytes: u64) -> Output {
+    if invocation.has("--quiet") {
+        return Output::default();
+    }
+    Output::note(format!("`{path}` is up to date: {}\n", size(bytes)))
 }
 
 /// The target of this machine.
 const HOST: Target = if cfg!(target_arch = "x86_64") { LINUX_X64 } else { LINUX_ARM64 };
 
-fn settings(invocation: &Invocation, project: &Project) -> Settings {
+/// The settings that the command line and the manifest give.
+pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     // The names that no target has are usage errors, found when the arguments are read.
     let target = invocation.value("--target").and_then(Target::from_name).unwrap_or(HOST);
     let libc = if invocation.value("--libc") == Some("gnu") { Libc::Gnu } else { Libc::Musl };
@@ -55,18 +78,25 @@ fn settings(invocation: &Invocation, project: &Project) -> Settings {
     }
     let out = invocation.value("--out").map_or(project.folder.join("dist"), |out| invocation.folder().join(out));
     let debug = DebugInfo::of(invocation.has("--strip"), invocation.has("--split-debuginfo"));
-    Settings { target, libc, debug, out, code }
+    let cache = project.folder.join(PROJECT_CACHE);
+    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code }
+}
+
+/// A build that is under way.
+struct Asked<'a> {
+    settings: &'a Settings,
+    /// When the command began.
+    start: Instant,
+    /// Records what the build made.
+    keep: &'a dyn Fn(&Done),
 }
 
 /// Builds a project whose modules are read.
-fn checked(
-    invocation: &Invocation,
-    project: &Project,
-    mut analysis: Analysis,
-    settings: &Settings,
-    start: Instant,
-) -> Output {
+fn checked(invocation: &Invocation, project: &Project, mut analysis: Analysis, asked: &Asked<'_>) -> Output {
+    let settings = asked.settings;
     let report = Report::new(std::mem::take(&mut analysis.found));
+    // The next build would have to say the same again.
+    let is_silent = report.diagnostics.is_empty();
     let mut output = printed(invocation, &report, &analysis.sources);
     if report.fails(project.manifest.on("build.deny_warnings")) {
         output.code = exit::FAILURE;
@@ -82,7 +112,12 @@ fn checked(
             let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
             Output::text(paths.collect())
         }),
-        None => executable(invocation, project, lowered, settings, start),
+        None => build(project, lowered, settings).map(|done| {
+            if is_silent && done.warnings.is_empty() {
+                (asked.keep)(&done);
+            }
+            told(invocation, project, &done, (settings, asked.start))
+        }),
     });
     let made = match made {
         Ok(made) => made,
@@ -94,14 +129,8 @@ fn checked(
     after(&output, made)
 }
 
-fn executable(
-    invocation: &Invocation,
-    project: &Project,
-    lowered: rtc_driver::Lowered,
-    settings: &Settings,
-    start: Instant,
-) -> Result<Output, Failure> {
-    let done = build(project, lowered, settings)?;
+/// What the person reads of a build.
+fn told(invocation: &Invocation, project: &Project, done: &Done, (settings, start): (&Settings, Instant)) -> Output {
     let mut err = String::new();
     // Writing to a string cannot fail.
     for warning in &done.warnings {
@@ -116,7 +145,7 @@ fn executable(
         let (target, bytes) = (settings.target.name, size(done.size));
         let _ = writeln!(err, "built `{path}` for {target}: {bytes} in {seconds:.2} s");
     }
-    Ok(Output::note(err))
+    Output::note(err)
 }
 
 /// A path as the person knows it: from the folder of the project when it is inside.

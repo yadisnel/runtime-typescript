@@ -22,8 +22,23 @@ const WEAK: &str = "rt:lang/weak.ts";
 /// The module of the classes of `Intl`.
 const INTL_CLASSES: &str = "rt:lang/intl.ts";
 
+/// The modules of the web standards.
+const URLS: &str = "rt:web/url.ts";
+const HEADERS: &str = "rt:web/headers.ts";
+
+/// The classes of the web standards, as [`CLASSES`].
+const WEB_CLASSES: [(&str, &str, &str); 7] = [
+    ("URL", "URL", URLS),
+    ("URLSearchParams", "URLSearchParams", URLS),
+    ("URLSearchParamsIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("Headers", "Headers", HEADERS),
+    ("HeadersIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("Request", "Request", "rt:web/request.ts"),
+    ("Response", "Response", "rt:web/response.ts"),
+];
+
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 38] = [
+const CLASSES: [(&str, &str, &str); 40] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
     ("WeakMap", "WeakMap", WEAK),
@@ -38,6 +53,8 @@ const CLASSES: [(&str, &str, &str); 38] = [
     ("SetIterator", "Iterator", "rt:lang/iterator.ts"),
     ("StringIterator", "Iterator", "rt:lang/iterator.ts"),
     ("RegExpStringIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("Generator", "Generator", "rt:lang/generator.ts"),
+    ("AsyncGenerator", "AsyncGenerator", "rt:lang/generator.ts"),
     ("Intl$SegmentIterator", "Iterator", "rt:lang/iterator.ts"),
     ("ArrayBuffer", "ArrayBuffer", "rt:lang/array_buffer.ts"),
     ("DataView", "DataView", "rt:lang/data_view.ts"),
@@ -83,6 +100,11 @@ pub(crate) fn names() -> impl Iterator<Item = &'static str> {
     CLASSES.iter().map(|(_, class, module)| if *module == INTL_CLASSES { INTL } else { *class })
 }
 
+/// The names that a program writes when it uses one of the classes of the web standards.
+pub(crate) fn web_names() -> impl Iterator<Item = &'static str> {
+    WEB_CLASSES.iter().map(|(interface, ..)| *interface)
+}
+
 /// The name that linking gives to `member` when it is one of the classes of the namespace `Intl`.
 pub(crate) fn name_in_intl(member: &str) -> Option<&'static str> {
     let is_it = |(_, class, module): &&(&str, &str, &str)| *module == INTL_CLASSES && *class == member;
@@ -96,7 +118,7 @@ pub(crate) fn is_of_intl(name: &str) -> bool {
 
 /// The names of the interfaces.
 pub(crate) fn interfaces() -> impl Iterator<Item = &'static str> {
-    CLASSES.iter().map(|(interface, ..)| *interface)
+    CLASSES.iter().chain(&WEB_CLASSES).map(|(interface, ..)| *interface)
 }
 
 /// The classes that a program may use.
@@ -112,7 +134,7 @@ impl Classes {
     /// Finds the classes in `modules` and makes each interface another name of its class.
     pub(crate) fn of(program: &mut Program, modules: &mut [ModuleIr]) -> Self {
         let (mut out, mut bases) = (Self::default(), HashMap::new());
-        for (interface, class, module) in CLASSES {
+        for (interface, class, module) in CLASSES.into_iter().chain(WEB_CLASSES) {
             let Some(module) = modules.iter().find(|m| m.name == module) else { continue };
             let exported = module.export_symbols.iter().find(|(name, _)| name == class);
             let Some((_, symbol)) = exported else { continue };

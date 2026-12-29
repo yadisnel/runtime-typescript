@@ -7,8 +7,7 @@ function area(): number {
   const twice = [point];
   return total(point) + twice.length;
 }
-export default {
-  fetch(): number {
-    return area();
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  return area();
+}

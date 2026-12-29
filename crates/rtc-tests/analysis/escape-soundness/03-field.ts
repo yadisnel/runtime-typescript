@@ -6,14 +6,13 @@ class Holder {
   }
 }
 const shared = new Holder();
-export default {
-  fetch(): number {
-    const own = new Holder();
-    own.keep({ n: 1 });
-    shared.held = { n: 2 };
-    const inner = { n: 3 };
-    const outer = { inner };
-    shared.held = outer.inner;
-    return own.held === undefined ? 0 : 1;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  const own = new Holder();
+  own.keep({ n: 1 });
+  shared.held = { n: 2 };
+  const inner = { n: 3 };
+  const outer = { inner };
+  shared.held = outer.inner;
+  return own.held === undefined ? 0 : 1;
+}

@@ -70,7 +70,6 @@ impl<'a> ModuleCx<'a> {
     fn method(&mut self, class: ClassId, id: FunctionId) -> Lower<()> {
         let info = &self.shared.model.functions[id];
         let Some(source) = self.method_source(class, id) else { return Ok(()) };
-        self.runs_through(&source)?;
         let own = self.env.len() - info.type_params.len();
         let args: Vec<TypeId> = self.env[own..].iter().map(|(_, ty)| *ty).collect();
         let member = Member { name: &info.name, kind: info.kind, args: &args, called: None, rest: false };
@@ -200,7 +199,11 @@ impl FunctionCx<'_, '_> {
             Param::FieldDefault(assign) => Pat::Assign(assign.clone()),
         });
         let pats: Vec<Pat> = pats.collect();
-        self.parameters(&pats.iter().collect::<Vec<_>>(), values, types)?;
+        let model = self.cx.shared.model;
+        let constructor = model.classes[self.cx.instance(key).class].as_ref().map(|class| class.constructor);
+        let keeps_rest =
+            constructor.is_some_and(|id| self.cx.shared.analysis.escape.kept_rests.contains(&model.functions[id].node));
+        self.parameters((&pats.iter().collect::<Vec<_>>(), keeps_rest), values, types)?;
         if self.cx.instance(key).base.is_none() {
             self.initialize(key)?;
         }

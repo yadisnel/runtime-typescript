@@ -6,16 +6,23 @@
 #![cfg(target_os = "linux")]
 
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int, c_void};
+use std::net::SocketAddr;
 use std::os::unix::ffi::OsStrExt as _;
 use std::ptr::NonNull;
 
 use rt_abi::fail::end_uncaught;
 use rt_abi::settled::Settled;
 use rt_gc::roots::Roots;
-use rt_runtime::start::{self, Image, Program};
+use rt_runtime::settings::Settings;
+use rt_runtime::start::{self, Image, Program, Serving};
+use rt_std_http::address;
+use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
+use rt_std_http::routing::Routing;
 
 rt_runtime::use_engine_allocator!();
 
+/// The exit code when the server cannot listen (`EX_CONFIG` of `sysexits.h`).
+const CONFIGURATION_EXIT_CODE: i32 = 78;
 /// `SIGPIPE` of `<signal.h>`.
 const SIGPIPE: c_int = 13;
 /// `SIG_IGN` of `<signal.h>`.
@@ -36,6 +43,10 @@ unsafe extern "C" {
     static LOCALES_STOP: u8;
     /// The table of lines (017), which every program has.
     static rt_program_lines: u8;
+    /// Defined by the program object: the function that answers a request, in a program that serves.
+    static rt_program_handler: Option<extern "C-unwind" fn() -> *mut u8>;
+    /// Defined by the program object: what the project sets, as a C string.
+    static rt_program_settings: c_char;
 
     fn signal(number: c_int, handler: usize) -> usize;
 }
@@ -56,6 +67,48 @@ fn initialize() -> Option<Settled> {
     // SAFETY: the promise of `rt:start#@init`, which is in the heap and has just been made.
     let settled = unsafe { Settled::new(promise) };
     Some(settled.unwrap_or_else(|_| end_uncaught("there is no memory to wait for the modules")))
+}
+
+/// Starts the `fetch` of the program for the request that the server has just given. The reply comes on its own, so the
+/// promise is of no use here.
+fn handle() {
+    // SAFETY: a constant of the program object.
+    if let Some(handler) = unsafe { rt_program_handler } {
+        handler();
+    }
+}
+
+/// What the project sets for the program.
+fn settings() -> Settings {
+    // SAFETY: a C string of the program object, which is there until the end.
+    let text: &'static CStr = unsafe { CStr::from_ptr(&raw const rt_program_settings) };
+    Settings(text.to_str().unwrap_or_default())
+}
+
+/// Where the project says that the server listens.
+fn configured(settings: Settings) -> SocketAddr {
+    let host = settings.value("server.hostname").unwrap_or(address::DEFAULT.ip());
+    SocketAddr::new(host, settings.value("server.port").unwrap_or(address::DEFAULT.port()))
+}
+
+fn serve() -> Serving {
+    Box::pin(async {
+        let settings = settings();
+        let limits = Limits::of(|key| settings.value(key));
+        let routing = Routing::of(|key| settings.text(key));
+        let shows_errors = settings.text("build.mode") == Some("development");
+        let options = Options { handler: handle, protocol: Some(Protocol::Http1), limits, shows_errors, routing };
+        let variable = std::env::var(address::PORT_VARIABLE).ok();
+        let error = match address::choose(configured(settings), variable.as_deref()) {
+            Ok(address) => match fetch_bridge::serve(address, options).await {
+                Ok(()) => return 0,
+                Err(error) => format!("the server cannot listen on {address}: {error}"),
+            },
+            Err(error) => error.to_string(),
+        };
+        eprintln!("error: {error}");
+        CONFIGURATION_EXIT_CODE
+    })
 }
 
 extern "C" fn report(visit: extern "C" fn(*mut c_void, *mut c_void, u8), context: *mut c_void) {
@@ -121,5 +174,7 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
             locales: between(&raw const LOCALES_START, &raw const LOCALES_STOP),
         }
     };
-    start::run(image, Program { initialize, roots: bindings })
+    // SAFETY: a constant of the program object.
+    let serves = unsafe { rt_program_handler }.is_some();
+    start::run(image, Program { initialize, roots: bindings, serve: serves.then_some(serve), settings: settings() })
 }

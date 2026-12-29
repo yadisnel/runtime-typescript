@@ -114,6 +114,12 @@ impl ModuleCx<'_> {
         found.into_iter().map(|p| Property { ty: self.concrete(p.ty), ..p }).collect()
     }
 
+    /// Whether a value of one of the types `receivers` may be the last step of an iterator, whose `value` may be missing.
+    pub fn may_be_last_step(&self, receivers: &[TypeId]) -> bool {
+        let types = self.shared.types.borrow();
+        receivers.iter().flat_map(|ty| types.members(*ty)).any(|ty| types.is_last_step(ty))
+    }
+
     /// What a value of all the types `members` is stored as.
     fn stored_part(&mut self, members: &[TypeId], span: Span) -> Lower<Type> {
         let mut stored = Type::Ptr;
@@ -338,6 +344,11 @@ impl ModuleCx<'_> {
             Type::Struct(shape) => self.out.shapes[*shape as usize].fields[position].ty.clone(),
             other => other.clone(),
         }
+    }
+
+    /// Whether a value of type `ty`, a member of a union, may be an array that the type does not tell.
+    pub fn is_open_object(&self, ty: &Type) -> bool {
+        *ty == Type::Ptr || self.is_view(ty)
     }
 
     /// The members of `ty`: those of a union, or itself.

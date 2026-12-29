@@ -6,6 +6,8 @@ export declare function elementAt<T>(values: readonly T[], place: number): T;
 export declare function integer(value: number): number;
 /** The same value, of a type that the caller has proved: what it cannot be is code that never runs. */
 export declare function retyped<T, U>(value: T): U;
+/** `value`, which a type guard has accepted as an `S`. An `unknown` becomes one, and what is none throws. */
+export declare function told<T, S>(value: T): S;
 /** Appends `value` to `values`, or its elements when it is an array, those of an element too while `depth` allows. */
 export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
 /** The names of the enumerable properties of a value, in order. */
@@ -192,6 +194,8 @@ export declare function bytesLength(bytes: Handle): number;
 // The functions of the runtime over them: `bytesCopy` is `rt_bytes_copy`.
 
 export declare function bytesResize(bytes: Handle, length: number): void;
+/** Throws when a `Bytes` of `rt:bytes` shares them. */
+export declare function bytesCheck(bytes: Handle): void;
 export declare function bytesTake(to: Handle, from: Handle): void;
 export declare function bytesCopy(
   to: Handle,
@@ -264,6 +268,15 @@ export declare function dateOffset(time: number, isLocal: boolean): number;
 export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
+
+// The timers of the core, each one with its number: `timerNew` is `rt_timer_new`.
+
+export declare function timerNew(): number;
+/** A promise that is settled in `delay` milliseconds, unless the timer `id` is cleared before. */
+export declare function timerWait(id: number, delay: number): Promise<void>;
+/** Whether nothing has cleared the timer. */
+export declare function timerIsLive(id: number): boolean;
+export declare function timerClear(id: number): void;
 
 // The functions of the runtime over the data of the locales: `intlAsk` is `rt_intl_ask`. A kind is the number of a
 // constructor of `Intl`, and `resolved` what `intlResolve` gave for it.

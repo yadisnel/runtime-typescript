@@ -1,0 +1,28 @@
+id=1; Path=/; HttpOnly; Secure; SameSite=Lax
+id=1; Path=/a b; SameSite=Strict
+id=1; Domain=example.com; Path=/; HttpOnly; Secure; SameSite=None; Partitioned
+id=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax
+__Host-id=1; Path=/; HttpOnly; Secure; SameSite=Lax
+__Secure-id=1; Domain=example.com; Path=/; HttpOnly; Secure; SameSite=Lax
+v= true
+v=plain true
+v=a%20b true
+v=q%22uo%3Bte%2C true
+v=100%25 true
+v=%2541 true
+v=%C3%B1%E2%82%AC%F0%9D%92%B3 true
+v=back%5Cslash true
+v=a=b true
+TypeError ERR_COOKIE A cookie cannot have the name ""
+TypeError ERR_COOKIE A cookie cannot have the name "a b"
+TypeError ERR_COOKIE A cookie cannot have the name "ñ"
+TypeError ERR_COOKIE The Path of a cookie cannot be "/; Domain=evil.example"
+TypeError ERR_COOKIE The Domain of a cookie cannot be "a\r\nb"
+TypeError ERR_COOKIE The cookie id expires at an invalid date
+TypeError ERR_COOKIE The cookie id goes to other sites, so it has to be secure
+TypeError ERR_COOKIE The cookie id goes to other sites, so it has to be secure
+TypeError ERR_COOKIE The cookie __Secure-id has to be secure, as its name says
+TypeError ERR_COOKIE The cookie __host-id has to be secure, of the path / and without a domain, as its name says
+TypeError ERR_COOKIE The cookie __Host-id has to be secure, of the path / and without a domain, as its name says
+a[1] b[2] a[3]
+a[1] c[] d["] e[%zz] f[ñ] g[x=y]

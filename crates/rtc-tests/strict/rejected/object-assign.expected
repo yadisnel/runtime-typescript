@@ -4,5 +4,6 @@ error[strict::object-assign]: 'Object.assign' writes fields onto an existing obj
 9 | Object.assign(defaults, overrides);
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ assigns onto 'defaults'
   |
-  = help: spread into a new object of a known type
-  |   const merged: Options = { ...defaults, ...overrides };
+  = help: Build a new object with a spread: `{ ...a, ...b }`.
+
+1 error
