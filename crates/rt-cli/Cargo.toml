@@ -29,6 +29,7 @@ rt-mcp = { path = "../rt-mcp" }
 rt-names = { path = "../rt-names" }
 rt-pkg = { path = "../rt-pkg" }
 rt-project = { path = "../rt-project" }
+rt-std-http = { path = "../rt-std-http" }
 rt-toml = { path = "../rt-toml" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }
@@ -50,3 +51,9 @@ rt-runtime = { path = "../rt-runtime" }
 [dev-dependencies]
 rt-object = { path = "../rt-object" }
 rt-pkg-test = { path = "../rt-pkg-test" }
+
+# It is also the program that `rt dev` starts (`harness = false`).
+[[test]]
+name = "dev_process"
+path = "tests/entry/dev_process.rs"
+harness = false

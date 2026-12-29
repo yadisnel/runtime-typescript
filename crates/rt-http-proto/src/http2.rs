@@ -336,6 +336,19 @@ impl Connection {
         !self.failed && (!self.preface || self.continuing.is_some())
     }
 
+    /// Whether no stream is open and none is being opened.
+    #[must_use]
+    pub fn is_idle(&self) -> bool {
+        self.streams.is_empty() && self.continuing.is_none() && self.buf.is_empty()
+    }
+
+    /// Says goodbye once, when the client has opened a stream: the last ones that it opened are answered.
+    pub(crate) fn go_away_after_a_stream(&mut self) {
+        if self.away.is_none() && self.last_stream != 0 {
+            self.go_away();
+        }
+    }
+
     fn write_go_away(&mut self, code: u32) {
         let last = *self.away.get_or_insert(self.last_stream);
         let mut p = last.to_be_bytes().to_vec();

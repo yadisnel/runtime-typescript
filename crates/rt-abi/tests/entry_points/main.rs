@@ -18,6 +18,7 @@ mod frames;
 mod hashes;
 mod intl;
 mod json;
+mod lifecycle;
 mod numbers;
 #[cfg(not(miri))]
 mod regexes;

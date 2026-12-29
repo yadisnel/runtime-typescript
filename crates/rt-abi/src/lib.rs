@@ -30,6 +30,7 @@ pub mod jobs;
 pub mod json_entry;
 pub mod json_write;
 pub mod layouts;
+pub mod lifecycle;
 mod lsda;
 pub mod math_entry;
 pub mod microtasks;

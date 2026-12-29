@@ -11,6 +11,7 @@ fn a_project_without_limits_has_those_of_the_decision() {
     assert_eq!((connections.http1.max_fields, connections.http2.max_concurrent_streams), (100, 100));
     let times = (connections.timeouts.header_ms, connections.timeouts.idle_ms, limits.request_ms);
     assert_eq!(times, (5_000, 75_000, 30_000));
+    assert_eq!(limits.drain_ms, 30_000);
 }
 
 #[test]
@@ -45,6 +46,12 @@ fn each_key_changes_its_limit() {
     let rates = http2.rates;
     assert_eq!((rates.resets, rates.pings, rates.settings), (8_000, 9_000, 10_000));
     assert_eq!((rates.window_updates, rates.others, http2.header_table), (11_000, 12_000, 13_000));
+}
+
+#[test]
+fn the_time_to_finish_is_of_the_end_of_the_server() {
+    let limits = Limits::of(|key| (key == "shutdown.drain").then_some(5_000_000));
+    assert_eq!(limits, Limits { drain_ms: 5_000, ..Limits::default() });
 }
 
 #[test]

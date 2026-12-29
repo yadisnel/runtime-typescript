@@ -14,3 +14,5 @@ export { type Cookie, CookieJar, type CookieJarData } from "./client/cookie_jar.
 export { type ClientRequestInit, HttpClient, httpClient } from "./client/client.ts";
 export { HttpClientError } from "./client/errors.ts";
 export { type ClientOptions, type OutboundPolicy, strictPolicy } from "./client/options.ts";
+export { onReload, onStart, onStop } from "./lifecycle.ts";
+export type { CoreId } from "../lang/cores.ts";

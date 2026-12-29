@@ -88,7 +88,7 @@ fn another_place_gives_the_same_bytes() {
     assert_eq!((built[0].len(), differs), (built[1].len(), None));
 }
 
-// covers 013/SC-001
+// covers 013/SC-001 054/FR-011
 #[test]
 fn the_executable_serves_from_an_empty_root() {
     let root = folder().join("root");

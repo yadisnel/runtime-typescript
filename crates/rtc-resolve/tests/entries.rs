@@ -1,7 +1,7 @@
 //! Entry points and routes (006 FR-010, FR-011, T012): every kind of entry, the patterns of `contracts/routes.md`,
 //! their order, and two files with one pattern.
 
-use rtc_resolve::codes::ROUTE_HOST;
+use rtc_resolve::codes::{ROUTE_HOST, ROUTE_RESERVED};
 use rtc_resolve::entries::entries;
 use rtc_resolve::provider::MemoryProvider;
 use rtc_resolve::routes::DUPLICATE;
@@ -125,6 +125,23 @@ fn two_files_with_one_pattern_are_a_duplicate_naming_both() {
         assert_eq!(d.code, DUPLICATE);
         assert!(files.iter().all(|f| d.message.contains(f)), "{}", d.message);
     }
+}
+
+#[test]
+fn the_addresses_of_the_runtime_are_reserved() {
+    let files = [
+        "src/routes/(g)/_rt/[...rest].ts",
+        "src/routes/(host=a.test)/_a/index.tsx",
+        "src/routes/_rt/health.ts",
+        "src/routes/_rt/middleware.ts",
+        "src/routes/_rta.ts",
+        "src/routes/x/_rt/y.ts",
+    ];
+    let found = entries(&project(&files), "/p");
+    let mut wrong: Vec<_> = found.diagnostics.iter().map(|d| (d.code, d.file.as_str())).collect();
+    wrong.sort_unstable();
+    assert_eq!(wrong, [(ROUTE_RESERVED, files[0]), (ROUTE_RESERVED, files[1]), (ROUTE_RESERVED, files[2])]);
+    assert!(found.diagnostics.iter().any(|d| d.message.contains("`/_a/`")));
 }
 
 #[test]

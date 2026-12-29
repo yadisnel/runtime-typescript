@@ -13,6 +13,7 @@ use std::time::Duration;
 pub mod activation;
 #[cfg(target_os = "linux")]
 mod alarm;
+pub mod app;
 pub mod backend;
 #[cfg(target_os = "linux")]
 mod blocking;
@@ -26,6 +27,8 @@ mod handover_io;
 mod hooks;
 #[cfg(target_os = "linux")]
 mod inherit;
+#[cfg(target_os = "linux")]
+pub mod inotify;
 #[cfg(target_os = "linux")]
 mod jobs;
 #[cfg(target_os = "linux")]
@@ -43,6 +46,7 @@ pub mod start;
 pub mod steer;
 #[cfg(target_os = "linux")]
 mod submit;
+pub mod systemd;
 #[cfg(target_os = "linux")]
 mod timers;
 #[cfg(target_os = "linux")]
@@ -53,11 +57,11 @@ pub use alarm::Alarm;
 #[cfg(target_os = "linux")]
 pub use blocking::{BlockingError, spawn_blocking};
 #[cfg(target_os = "linux")]
-pub use handover_io::{HandoverServer, handover_listen, handover_take};
+pub use handover_io::{HandoverServer, Taken, handover_listen, handover_receive, handover_take};
 #[cfg(target_os = "linux")]
 pub use hooks::{on_core_start, on_core_stop, on_idle, on_task_end, spawn};
 #[cfg(target_os = "linux")]
-pub use listen::{Listener, Reader, Stopper, TcpStream, Writer, listen};
+pub use listen::{Listener, Reader, Stopper, TcpStream, Writer, connect_unix, listen};
 #[cfg(target_os = "linux")]
 pub use memory::use_collector;
 /// Whether the current task has used its quota and should yield (002 FR-019); compiled code reads the same flag through

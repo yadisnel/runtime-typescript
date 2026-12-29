@@ -80,7 +80,8 @@ impl Proxies {
         Self(text.split(',').filter_map(|block| Block::read(block.trim())).collect())
     }
 
-    fn has(&self, address: IpAddr) -> bool {
+    /// Whether one of the blocks has `address`.
+    pub(crate) fn has(&self, address: IpAddr) -> bool {
         self.0.iter().any(|block| block.has(address))
     }
 

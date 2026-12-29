@@ -385,6 +385,10 @@ fn linked_calls() -> [EntryPoint; 13] {
     )
 }
 
+fn linked_lifecycle() -> [EntryPoint; 1] {
+    linked!(rt_lifecycle_module)
+}
+
 fn linked_urls() -> [EntryPoint; 6] {
     linked!(rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set)
 }
@@ -438,6 +442,7 @@ fn compiled_code_links_with_each_name() {
         &linked_urls(),
         &linked_requests(),
         &linked_calls(),
+        &linked_lifecycle(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();

@@ -7,9 +7,14 @@ pub mod authority;
 pub mod client;
 #[cfg(target_os = "linux")]
 mod connection;
+pub mod dev;
+#[cfg(target_os = "linux")]
+mod dev_link;
+pub mod drain;
 pub mod error_page;
 #[cfg(target_os = "linux")]
 pub mod fetch_bridge;
+pub mod health;
 pub mod limits;
 pub mod message;
 pub mod routing;

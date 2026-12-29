@@ -84,6 +84,7 @@ dependencies = [
  "rt-pkg-test",
  "rt-project",
  "rt-runtime",
+ "rt-std-http",
  "rt-toml",
  "rtc-analysis",
  "rtc-cache",
@@ -800,6 +801,7 @@ name = "rtc-resolve"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-names",
  "rtc-diag",
  "rtc-swc",
  "rtc-syntax",

@@ -1,5 +1,6 @@
 //! The limits of the server that the project sets (033 FR-003, FR-015; D-035).
 
+use rt_abi::lifecycle::DRAIN;
 use rt_http_proto::http1;
 use rt_http_proto::http2::{self, Rates};
 use rt_http_proto::limits::Timeouts;
@@ -15,11 +16,13 @@ pub struct Limits {
     pub connections: Settings,
     /// The milliseconds that the program has to answer a request.
     pub request_ms: u64,
+    /// The milliseconds that the connections have to finish when the server ends.
+    pub drain_ms: u64,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { connections: Settings::default(), request_ms: REQUEST_MS }
+        Self { connections: Settings::default(), request_ms: REQUEST_MS, drain_ms: DRAIN.as_secs() * 1_000 }
     }
 }
 
@@ -59,6 +62,7 @@ impl Limits {
                 idle_ms: time("limits.idle_timeout", timeouts.idle_ms),
             },
         };
-        Self { connections, request_ms: time("limits.request_timeout", usual.request_ms) }
+        let request_ms = time("limits.request_timeout", usual.request_ms);
+        Self { connections, request_ms, drain_ms: time("shutdown.drain", usual.drain_ms) }
     }
 }

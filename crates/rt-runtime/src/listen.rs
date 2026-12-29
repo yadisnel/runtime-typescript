@@ -12,18 +12,21 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
+use std::os::unix::ffi::OsStrExt as _;
+use std::path::Path;
 use std::rc::{Rc, Weak};
 use std::sync::{Condvar, Mutex, Once};
 use std::time::{Duration, Instant};
 
 use rt_engine::engine::core::future::{ExceptionPtr, SystemError};
 use rt_engine::engine::core::iostream::{InputStream, OutputStream, OutputStreamOptions};
-use rt_engine::engine::core::reactor::{listen_from_fd, listen_with};
+use rt_engine::engine::core::reactor::{connect, listen_from_fd, listen_with};
 use rt_engine::engine::core::sstring::Sstring;
 use rt_engine::engine::net::api::{ConnectedSocket, ConnectedSocketInputStreamConfig, ServerSocket};
 use rt_engine::engine::net::inet_address::InetAddress;
 use rt_engine::engine::net::socket_defs::ECONNABORTED;
 use rt_engine::engine::net::socket_defs::SocketAddress;
+use rt_engine::engine::net::unix_address::UnixDomainAddr;
 
 use crate::handover::Entry;
 use crate::inherit;
@@ -102,7 +105,7 @@ fn steer_by_cpu(socket: &ServerSocket, ordered: bool) {
 const OUTPUT_BUFFER: usize = 8192;
 
 /// The I/O error of an engine error: the `errno` of a system error, the text of any other.
-fn io_error(error: &ExceptionPtr) -> io::Error {
+pub(crate) fn io_error(error: &ExceptionPtr) -> io::Error {
     match error.downcast_ref::<SystemError>() {
         Some(system) => io::Error::from_raw_os_error(system.code()),
         None => io::Error::other(format!("{error:?}")),
@@ -256,6 +259,16 @@ pub struct TcpStream {
     socket: Rc<RefCell<ConnectedSocket>>,
     input: InputStream<u8>,
     output: OutputStream<u8>,
+}
+
+/// Connects to the Unix socket at `path`, from the current core.
+///
+/// # Errors
+///
+/// The system error of the connection.
+pub async fn connect_unix(path: &Path) -> io::Result<TcpStream> {
+    let address = SocketAddress::from_unix_domain_addr(&UnixDomainAddr::new(path.as_os_str().as_bytes()));
+    connect(address).await.map(TcpStream::over).map_err(|e| io_error(&e))
 }
 
 impl TcpStream {

@@ -52,3 +52,27 @@ path = "tests/boundaries.rs"
 [[test]]
 name = "static_binary"
 path = "tests/static_binary.rs"
+
+[[test]]
+name = "dev_cycle"
+path = "tests/dev_cycle.rs"
+
+[[test]]
+name = "dev_overlay"
+path = "tests/dev_overlay.rs"
+
+[[test]]
+name = "startup"
+path = "tests/startup.rs"
+
+[[test]]
+name = "shutdown"
+path = "tests/shutdown.rs"
+
+[[test]]
+name = "handover"
+path = "tests/handover.rs"
+
+[[test]]
+name = "faults"
+path = "tests/faults.rs"

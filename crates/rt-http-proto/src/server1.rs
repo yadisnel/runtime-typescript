@@ -137,6 +137,11 @@ impl RequestReader {
         !self.input.rest().is_empty() || !matches!(self.state, State::Head)
     }
 
+    /// The bytes that have arrived after the last request.
+    pub(crate) fn rest(&self) -> &[u8] {
+        self.input.rest()
+    }
+
     /// Whether the fields of a request have begun to arrive and have not ended.
     #[must_use]
     pub fn in_head(&self) -> bool {

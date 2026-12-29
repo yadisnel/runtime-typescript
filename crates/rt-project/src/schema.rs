@@ -93,6 +93,8 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("limits.multipart_files", COUNT),
     ("limits.multipart_part", Kind::Size),
     ("limits.regex_max_steps", COUNT),
+    ("shutdown.delay", Kind::Duration),
+    ("shutdown.drain", Kind::Duration),
     ("build.inline_max", Kind::Size),
     ("build.embed", Kind::Word(EMBED)),
     ("build.cpu", Kind::Text),

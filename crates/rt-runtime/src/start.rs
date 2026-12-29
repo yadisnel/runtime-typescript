@@ -10,6 +10,8 @@ use std::sync::OnceLock;
 
 use rt_abi::settled::Settled;
 
+#[cfg(target_os = "linux")]
+use crate::app;
 use crate::settings::Settings;
 
 /// What the linker puts in every executable (`contracts/sections.md` of 013).
@@ -129,6 +131,10 @@ const OUTPUT_EXIT_CODE: i32 = 74;
 #[cfg(target_os = "linux")]
 const CONFIGURATION_EXIT_CODE: i32 = 78;
 
+/// The exit code of a process whose hooks of the end failed (054 FR-005).
+#[cfg(target_os = "linux")]
+const HOOK_EXIT_CODE: i32 = 1;
+
 /// The variable that asks for the figures of the heap of each core when it ends (011 FR-017).
 #[cfg(target_os = "linux")]
 const STATS_VARIABLE: &str = "RT_GC_STATS";
@@ -180,23 +186,11 @@ pub fn run(image: Image, program: Program) -> i32 {
             rt_gc::Heap::add_root_source(roots);
         }
     });
+    crate::signals::set_delay(program.settings.time("shutdown.delay").unwrap_or_default());
+    app::follow_reloads();
     match program.settings.runtime(crate::Runtime::builder()).build() {
         Ok(runtime) => runtime.run(move |core| async move {
-            match crate::turn(crate::Owner::CORE, program.initialize).await {
-                Ok(Some(started)) => {
-                    if let Err(rejection) = started.await {
-                        rt_abi::fail::end_uncaught(&rejection.text());
-                    }
-                }
-                Ok(None) => {}
-                Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
-            }
-            let code = if let Some(serve) = program.serve {
-                serve().await
-            } else {
-                work_ends().await;
-                0
-            };
+            let code = on_core(&program).await;
             if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
                 write_stats(core);
             }
@@ -207,6 +201,29 @@ pub fn run(image: Image, program: Program) -> i32 {
             CONFIGURATION_EXIT_CODE
         }
     }
+}
+
+/// What a core does from the initialization of the modules to the hooks of the end; its exit code.
+#[cfg(target_os = "linux")]
+async fn on_core(program: &Program) -> i32 {
+    match crate::turn(crate::Owner::CORE, program.initialize).await {
+        Ok(Some(started)) => {
+            if let Err(rejection) = started.await {
+                rt_abi::fail::end_uncaught(&rejection.text());
+            }
+        }
+        Ok(None) => {}
+        Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
+    }
+    let code = if let Some(serve) = program.serve {
+        serve().await
+    } else {
+        app::start_hooks().await;
+        work_ends().await;
+        0
+    };
+    let went_well = app::stop_hooks(program.settings.drain()).await;
+    if code == 0 && !went_well { HOOK_EXIT_CODE } else { code }
 }
 
 /// Waits until the core has no timer that may still run a callback, no slow work that something waits for and no operation

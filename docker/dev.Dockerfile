@@ -17,6 +17,9 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
       gcc-x86-64-linux-gnu gcc-aarch64-linux-gnu \
       shellcheck qemu-user-static python3 python3-yaml wrk nghttp2-client \
       gdb lldb linux-perf openssl \
+      unzip fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 \
+      libdbus-1-3 libexpat1 libgbm1 libnspr4 libnss3 libpango-1.0-0 libudev1 libx11-6 libxcb1 libxcomposite1 \
+      libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
  && apt-get clean
 
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:/usr/local/bin:$PATH
@@ -34,6 +37,12 @@ RUN set -eu; \
       tar -xzf "$archive" -C "/opt/pinned/$tool"; \
       find "/opt/pinned/$tool" -type f -name "$tool" -exec install -m 0755 {} /usr/local/bin/ \; ; \
     done
+
+# The browser of the tests.
+RUN set -eu; \
+    archive=$(fetch-pinned.sh chromium /opt/pinned/chromium); \
+    unzip -q "$archive" -d /opt/chromium; rm "$archive"; \
+    ln -s "$(find /opt/chromium -type f -name chrome)" /usr/local/bin/chromium
 
 ENV SCCACHE_DIR=/sccache
 WORKDIR /work
