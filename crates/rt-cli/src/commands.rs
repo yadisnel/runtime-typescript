@@ -313,6 +313,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::module::run,
     },
     CommandSpec {
+        name: "sql",
+        usage: "prepare | schema | diff <name> | new <name>",
+        summary: "Check the queries against the database, and write its types and its migrations.",
+        options: &[
+            OptionSpec { name: "--database", value: Some("url"), help: "the database, instead of that of `rt.toml`" },
+            OptionSpec { name: "--check", value: None, help: "with `prepare`, say whether the records are current" },
+            OptionSpec { name: "--out", value: Some("file"), help: "with `schema`, the file to write" },
+        ],
+        max_arguments: 2,
+        run: cmd::sql::run,
+    },
+    CommandSpec {
         name: "debug",
         usage: "<app> [-- args…]",
         summary: "Start a debugger on an executable that rt built.",

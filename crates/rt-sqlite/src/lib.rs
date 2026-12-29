@@ -93,6 +93,8 @@ pub struct Column {
     pub kind: Option<String>,
     /// The table that it comes from, or `None` for an expression.
     pub table: Option<String>,
+    /// Its name in that table.
+    pub origin: Option<String>,
 }
 
 /// A statement that is ready, taken from its connection until [`Connection::finish`].
@@ -113,8 +115,8 @@ impl Statement {
     #[must_use]
     pub fn columns(&self) -> Vec<Column> {
         let column = |at| {
-            let [name, kind, table] = self.prepared.column(at);
-            Column { name: name.unwrap_or_default(), kind, table }
+            let [name, kind, table, origin] = self.prepared.column(at);
+            Column { name: name.unwrap_or_default(), kind, table, origin }
         };
         (0..self.prepared.width()).map(column).collect()
     }

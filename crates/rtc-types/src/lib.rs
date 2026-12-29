@@ -144,6 +144,7 @@ mod pattern_shapes;
 mod patterns;
 mod predicates;
 mod private_names;
+mod query_rows;
 mod receivers;
 mod recursive_returns;
 mod regex_class;
@@ -259,9 +260,23 @@ pub struct Linked<'a> {
 /// When `environment` does not parse.
 #[must_use]
 pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
+    check_queried(program, environment, &QueryRows::new())
+}
+
+/// The types of the rows that a database gives to the queries that write none, by the file and the first byte of each
+/// one (036 FR-014). A type of a module is `import("…").Name`, with a specifier of the imports of the file.
+pub type QueryRows = HashMap<(usize, u32), String>;
+
+/// The same as [`check_linked`] with the types of the rows of the queries.
+///
+/// # Panics
+///
+/// When `environment` or a type of `rows` does not parse.
+#[must_use]
+pub fn check_queried(program: Vec<Linked<'_>>, environment: &str, rows: &QueryRows) -> Checked {
     let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
     let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
-    check_with_links(&files, modules, Links::Resolved(imports), Some(environment))
+    check_with_links(&files, modules, Links::Resolved(imports), Some((environment, rows)))
 }
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
@@ -366,7 +381,7 @@ fn check_with_links(
     files: &[File<'_>],
     mut modules: Vec<Option<rtc_swc::ast::Module>>,
     links: Links,
-    environment: Option<&str>,
+    environment: Option<(&str, &QueryRows)>,
 ) -> Checked {
     let mut checker = binder::Checker::new(0);
     checker.links = links;
@@ -374,8 +389,9 @@ fn check_with_links(
     let written = files.len();
     let application = join_toolchain(&mut checker, &mut files, &mut modules);
     checker.modules = files.iter().map(module_info).collect();
-    if let Some(text) = environment {
+    if let Some((text, rows)) = environment {
         checker.declare_environment(text);
+        checker.declare_query_rows(rows);
     }
     checker.record_value_types();
     check_modules(&mut checker, &modules);

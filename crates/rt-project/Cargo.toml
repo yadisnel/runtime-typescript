@@ -28,6 +28,7 @@ rtc-comptime = { path = "../rtc-comptime" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-hints = { path = "../rtc-hints" }
 rtc-resolve = { path = "../rtc-resolve" }
+rtc-sql = { path = "../rtc-sql" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-types = { path = "../rtc-types" }

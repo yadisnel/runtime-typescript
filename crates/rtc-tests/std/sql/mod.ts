@@ -9,16 +9,18 @@ export declare function transaction<T>(f: (tx: Transaction) => Promise<T>, optio
 
 export declare function database(name?: string): Database;
 
-export declare function migrate(options?: { dir?: string; database?: string; target?: string; dryRun?: boolean }): Promise<MigrationReport>;
+export declare function useDatabase(db: Database, name?: string): void;
 
-export declare function migrationStatus(options?: { dir?: string; database?: string }): Promise<MigrationInfo[]>;
+export declare function migrate(options?: { dir?: string; database?: string | Database; target?: string; dryRun?: boolean }): Promise<MigrationReport>;
+
+export declare function migrationStatus(options?: { dir?: string; database?: string | Database }): Promise<MigrationInfo[]>;
 
 export declare class SqlError extends Error { code: string; sqlState?: string; constraint?: string; detail?: string; position?: i32 }
 
-export type SqlValue = null | boolean | i32 | i64 | f64 | string | decimal | bigint | Bytes | Uint8Array | Date | Timestamp | PlainDate | PlainTime | PlainDateTime | JsonValue | SqlValue[] | SqlFragment;
+export type SqlValue = null | undefined | boolean | i32 | i64 | f64 | string | decimal | bigint | Bytes | Uint8Array | Date | Timestamp | PlainDate | PlainTime | PlainDateTime | JsonValue | SqlValue[] | SqlFragment;
 
 export declare class SqlQuery<Row> {
-  then<R>(ok: (rows: Row[]) => R): Promise<R>;
+  then<R, E = never>(ok: (rows: Row[]) => R, failed?: (error: unknown) => E): Promise<R | E>;
   one(): Promise<Row>;
   maybeOne(): Promise<Row | undefined>;
   exec(): Promise<{ rowsAffected: i64; lastInsertId?: i64 }>;
@@ -52,5 +54,5 @@ export declare const sql: {
 export interface SqlFragment { readonly text: string }
 export interface TransactionOptions { isolation?: "read committed" | "repeatable read" | "serializable"; readOnly?: boolean; retries?: i32 }
 export interface PoolStats { open: i32; idle: i32; waiting: i32; acquired: i64 }
-export interface MigrationReport { applied: string[] }
+export interface MigrationReport { applied: string[]; undone: string[] }
 export interface MigrationInfo { name: string; applied: boolean }

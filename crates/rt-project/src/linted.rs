@@ -79,7 +79,7 @@ pub fn alone(
 }
 
 /// The files of the project that have types.
-fn of_project<'a>(analysis: &'a Analysis, read_outside: &[String]) -> Vec<SourceFile<'a>> {
+pub(crate) fn of_project<'a>(analysis: &'a Analysis, read_outside: &[String]) -> Vec<SourceFile<'a>> {
     let modules = &analysis.graph.modules;
     let place: HashMap<usize, usize> = analysis.typed.iter().enumerate().map(|(file, id)| (*id, file)).collect();
     let own = analysis.typed.iter().enumerate().filter(|(_, id)| modules[**id].root == Root::Project);

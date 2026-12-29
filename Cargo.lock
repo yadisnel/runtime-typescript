@@ -87,6 +87,7 @@ dependencies = [
  "rtc-ir",
  "rtc-link",
  "rtc-resolve",
+ "rtc-sql",
  "rtc-syntax",
  "rtc-types",
 ]
@@ -307,6 +308,7 @@ dependencies = [
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
+ "rtc-sql",
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
@@ -357,6 +359,7 @@ dependencies = [
  "rt-runtime",
  "rt-std-fs",
  "rt-std-http",
+ "rt-std-sql",
 ]
 
 [[package]]
@@ -473,8 +476,11 @@ version = "0.1.0"
 name = "rt-std-sql"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-cldr",
  "rt-crypto",
+ "rt-engine",
+ "rt-runtime",
  "rt-sqlite",
  "rt-std-encoding",
  "rt-std-json",
@@ -613,6 +619,7 @@ dependencies = [
  "rt-link",
  "rt-object",
  "rt-std-fs",
+ "rt-std-sql",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
@@ -728,6 +735,15 @@ dependencies = [
  "rtc-diag",
  "rtc-swc",
  "rtc-syntax",
+]
+
+[[package]]
+name = "rtc-sql"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+ "rt-json-core",
+ "rt-sqlite",
 ]
 
 [[package]]

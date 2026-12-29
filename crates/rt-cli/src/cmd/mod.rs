@@ -24,6 +24,7 @@ pub mod publish;
 pub mod rtx;
 pub mod run;
 mod session;
+pub mod sql;
 pub mod tree;
 pub mod version;
 

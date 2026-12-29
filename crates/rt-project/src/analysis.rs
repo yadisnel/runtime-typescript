@@ -15,14 +15,15 @@ use rtc_resolve::hash::interface;
 use rtc_resolve::internal::internal;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind};
-use rtc_types::{Checked, File, Linked, SCRIPT, check_linked};
+use rtc_sql::records::Records;
+use rtc_types::{Checked, File, Linked, QueryRows, SCRIPT, check_queried};
 
 use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{comptime_calls, durations, rtx, text_format, text_template, tsconfig, validated_types};
+use crate::{comptime_calls, durations, rtx, sql, text_format, text_template, tsconfig, validated_types};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -117,7 +118,9 @@ pub(crate) fn built(
     found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
     found.extend(of_packages);
     let habits = of_project(&graph);
-    let (mut checked, typed) = check(&mut graph, &sources);
+    let unreadable = |error: rtc_sql::records::Error| ProjectError::Missing(error.to_string());
+    let records = Records::read(&project.folder).map_err(unreadable)?;
+    let (graph, mut checked, typed) = with_rows(graph, &mut sources, &records);
     found.extend(of_types(&checked, &typed));
     found.extend(of_calls(&mut checked, &typed));
     found = with_habits(found, &habits);
@@ -126,7 +129,10 @@ pub(crate) fn built(
         found.extend(drift);
         sources.push(file);
     }
-    Ok(Analysis { found: complete(found, &sources), sources, graph, checked, typed })
+    let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed };
+    found.extend(sql::problems(&records, &analysis));
+    analysis.found = complete(found, &analysis.sources);
+    Ok(analysis)
 }
 
 /// The packages of a project and what their imports have against its boundaries, without the types.
@@ -306,23 +312,53 @@ fn with_habits(found: Vec<Diagnostic>, habits: &[(usize, Habits)]) -> Vec<Diagno
     others.chain(own).collect()
 }
 
+/// Checks the types of a program. The queries that write no type for their rows take that of their records, and which
+/// ones they are is known once the program has types, so a program with such a query is checked twice.
+fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, records: &Records) -> (Graph, Checked, Vec<usize>) {
+    let before: Vec<_> = if records.is_empty() {
+        Vec::new()
+    } else {
+        graph.modules.iter().map(|module| module.program.clone()).collect()
+    };
+    let (checked, typed) = check(&mut graph, sources, &QueryRows::new());
+    if records.is_empty() {
+        return (graph, checked, typed);
+    }
+    let analysis = Analysis { found: Vec::new(), sources: std::mem::take(sources), graph, checked, typed };
+    let rows = sql::rows(records, &analysis);
+    let Analysis { sources: read, mut graph, checked, typed, .. } = analysis;
+    *sources = read;
+    if rows.is_empty() {
+        return (graph, checked, typed);
+    }
+    for (module, program) in graph.modules.iter_mut().zip(before) {
+        module.program = program;
+    }
+    let (checked, typed) = check(&mut graph, sources, &rows);
+    (graph, checked, typed)
+}
+
 /// Checks the modules the graph has parsed: the program, and the module that each of its files is.
-fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
+fn check(graph: &mut Graph, sources: &[Source], rows: &QueryRows) -> (Checked, Vec<usize>) {
     let typed = |module: &GraphModule| matches!(module.kind, TargetKind::Source | TargetKind::Declaration);
     let ids: Vec<usize> = (0..graph.modules.len()).filter(|id| typed(&graph.modules[*id])).collect();
     let place: HashMap<usize, usize> = ids.iter().enumerate().map(|(place, id)| (*id, place)).collect();
     let names: Vec<String> = ids.iter().map(|id| checker_name(&graph.modules[*id])).collect();
+    // The files of `std/` that the types of the rows name.
+    let is_named = |id: &&usize| !rows.is_empty() && graph.modules[**id].root == Root::Std;
+    let of_rows: Vec<(String, usize)> =
+        ids.iter().filter(is_named).map(|id| (format!("rt:{}", graph.modules[*id].path), place[id])).collect();
     let program: Vec<Linked<'_>> = ids
         .iter()
         .zip(&names)
         .map(|(id, name)| {
             let module = &mut graph.modules[*id];
             let to = |edge: &rtc_resolve::graph::Edge| Some((edge.specifier.clone(), *place.get(&edge.target?)?));
-            let imports = module.imports.iter().filter_map(to).collect();
+            let imports = of_rows.iter().cloned().chain(module.imports.iter().filter_map(to)).collect();
             Linked { file: File { name, text: &sources[*id].text }, module: module.program.take(), imports }
         })
         .collect();
-    let mut checked = check_linked(program, RT_ENV);
+    let mut checked = check_queried(program, RT_ENV, rows);
     // What comes after the checker says where a module is in the project.
     // The module of the error classes, which the checker adds after them, has its own name.
     for module in &mut checked.program.modules {
