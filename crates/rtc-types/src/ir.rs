@@ -448,7 +448,75 @@ pub struct Program {
     pub rewritten: std::collections::BTreeMap<usize, crate::decorated::Rewritten>,
     /// Why the program still has its decorators, when it has.
     pub refused: Option<String>,
+    /// The server functions (044), in a program that serves some or may serve them.
+    pub functions: Option<ServerFunctions>,
     tables: Tables,
+}
+
+/// The server functions of a program.
+#[derive(Clone, Debug, Default)]
+pub struct ServerFunctions {
+    /// The text of [`FUNCTIONS`](crate::FUNCTIONS), the module that gives them to the server.
+    pub text: String,
+    /// Each one, in the order of the files and of their names.
+    pub all: Vec<ServerFunction>,
+}
+
+/// What a `*.server.ts` file exports that `query`, `action` or `stream` of `rt:http` made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerFunction {
+    /// The index of the file in the program.
+    pub file: usize,
+    /// The name of the export.
+    pub export: String,
+    /// Its name in the URL (D-013).
+    pub name: String,
+    /// What made it.
+    pub kind: FunctionKind,
+    /// The type of its input.
+    pub input: TypeId,
+    /// The type of its output, or of each value of a stream.
+    pub output: TypeId,
+}
+
+/// The kinds of server functions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FunctionKind {
+    /// It reads.
+    Query,
+    /// It changes something.
+    Action,
+    /// It gives values one after the other.
+    Stream,
+    /// It changes something with the fields of a form.
+    Form,
+}
+
+impl FunctionKind {
+    /// All of them.
+    pub const ALL: [Self; 4] = [Self::Query, Self::Action, Self::Stream, Self::Form];
+
+    /// Its name in `rt:http`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Query => "query",
+            Self::Action => "action",
+            Self::Stream => "stream",
+            Self::Form => "formAction",
+        }
+    }
+
+    /// The class of `std/http/fn/` of its objects.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::Query => "Query",
+            Self::Action => "Action",
+            Self::Stream => "Stream",
+            Self::Form => "FormAction",
+        }
+    }
 }
 
 impl Program {
@@ -488,6 +556,7 @@ impl Program {
             function_properties: Vec::new(),
             elements: HashMap::new(),
             library_generics: HashMap::new(),
+            functions: None,
             thenables: None,
             generators: None,
             router: None,

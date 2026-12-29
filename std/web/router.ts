@@ -200,6 +200,7 @@ export function routed(
         ? await within(ctx, scope, async () => withoutHandler(methods, req.method))
         : await answer(ctx, found.route, method, found.values);
     },
+    around: (ctx, inner) => within(ctx, scopeOf(tree, []), inner),
   };
 }
 

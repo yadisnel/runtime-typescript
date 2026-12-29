@@ -31,8 +31,8 @@ pub struct Facts {
     instantiated: BTreeMap<ClassId, Vec<Property>>,
     /// The classes with instances that have a method or an accessor of each name, their own or of an ancestor.
     members: BTreeMap<String, BTreeSet<ClassId>>,
-    /// The `fetch` that only the server calls.
-    pub served: Option<Served>,
+    /// The `fetch` functions that only the server calls.
+    pub served: Vec<Served>,
     /// The native functions declared not to keep their arguments.
     pub nocapture: BTreeSet<String>,
 }

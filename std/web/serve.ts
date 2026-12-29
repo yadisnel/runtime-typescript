@@ -40,6 +40,8 @@ export interface Application {
   /** Whether it asks for the bodies that pass `limits.body`, as the router does before each handler. */
   readonly takesBodies$?: boolean;
   fetch(request: Request, ctx: Ctx): Promise<Response> | Response;
+  /** Calls `inner` inside the middleware around all the routes. */
+  around?: (ctx: Ctx, inner: () => Promise<Response>) => Promise<Response>;
 }
 
 function received(id: number, served: Served): Request {

@@ -8,7 +8,7 @@ use rtc_analysis::validated::{Asked, FROM_VALUES, Kind, NATIVES};
 use rtc_ir::inst::{FloatCond, IntCond};
 use rtc_ir::{BlockId, Op, Signature, Type, Value};
 use rtc_swc::common::Span;
-use rtc_types::intern::{Property, TypeId};
+use rtc_types::intern::{Property, TypeId, well_known};
 use rtc_types::numeric::Native;
 
 use crate::alloc::REGION_HEAP;
@@ -18,7 +18,7 @@ use crate::integers::{ir_type, is_unsigned};
 use crate::objects::Made;
 use crate::ssa::index;
 use crate::types::any_closure;
-use crate::validate_gen::Walk;
+use crate::validate_gen::{Issue, Walk};
 use crate::validate_schema::{literal_text, pointer};
 use crate::validate_wide::wide;
 
@@ -190,14 +190,38 @@ impl FunctionCx<'_, '_> {
         Ok(out)
     }
 
+    /// What texts make of an `object`, such as the parameters of a route without any: an object without properties.
+    fn object_of_nothing(&mut self, span: Span) -> Lower<Value> {
+        let unknown = self.cx.unknown();
+        let (none, one) = (self.int(Type::I64, 0), self.int(Type::I64, 1));
+        let names = self.new_array(&Type::Str, none, Decision::Heap);
+        let values = self.new_array(&unknown, none, Decision::Heap);
+        let made = self.new_array(&unknown, one, Decision::Heap);
+        let lists = [names, values, made].map(|list| self.cast(list, &Type::Ptr));
+        self.call_runtime("rt_json_object", lists.to_vec());
+        let object = self.element(made, none, &unknown);
+        let object = self.payload(object, &Type::Ptr);
+        let result = self.cx.union(&[Type::Ptr, Type::Null]);
+        self.convert(object, &result, span)
+    }
+
     /// The call of `fromTexts` for `ty`: the object, or `null` when it noted some issue.
     pub fn object_from(&mut self, ty: TypeId, args: [Value; 5], span: Span) -> Lower<Value> {
+        if open(&mut self.cx.shared.types.borrow_mut(), ty) == well_known::NON_PRIMITIVE {
+            return self.object_of_nothing(span);
+        }
         let asked = self.cx.asked_of_texts(ty, span)?;
-        let Kind::Object(properties) = &asked.kind else {
-            return self.fail(span, "a value of texts that is no object");
-        };
         let target = self.cx.value_type(asked.ty, span)?;
         let result = self.cx.union(&[target, Type::Null]);
+        let Kind::Object(properties) = &asked.kind else {
+            // Names with texts are always an object.
+            let [value, path, message] = [(); 3].map(|()| self.string(""));
+            let unknown = self.cx.unknown();
+            let value = self.convert(value, &unknown, span)?;
+            self.note((args[3], path), Issue { code: "type", expected: "object", value }, message)?;
+            let null = self.body.emit(Op::Null, Type::Null);
+            return self.convert(null, &result, span);
+        };
         let short = self.cx.short_name(asked.ty);
         let function = format!("{}#@texts.{short}", self.cx.out.name);
         if self.cx.made.insert(function.clone()) {

@@ -654,6 +654,10 @@ impl FunctionCx<'_, '_> {
         let takes =
             |m: &Type| self.cx.fits(m, ty) || self.cx.is_match_as_texts(m, ty) || self.cx.is_group_as_text(&from, ty);
         if !self.cx.members(&from).iter().all(takes) {
+            // A literal that nothing else has yet, such as an `[]` beside a spread.
+            if let Some(made) = self.fresh_as(value, ty, span)? {
+                return self.convert(made, ty, span);
+            }
             let (from, ty) = (self.cx.identity(&from), self.cx.identity(ty));
             return self.fail(span, format!("a write of {from} where a {ty} is kept"));
         }

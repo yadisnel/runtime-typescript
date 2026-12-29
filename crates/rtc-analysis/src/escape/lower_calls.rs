@@ -359,7 +359,7 @@ impl<'p> Lower<'_, 'p> {
         if is_core_value(self.model, ty) {
             return vec![CalleeOp::Native(native)];
         }
-        if let Some(served) = self.facts.served.filter(|s| s.caller == self.file && name == FETCH) {
+        if let Some(served) = self.facts.served.iter().find(|s| s.caller == self.file && name == FETCH) {
             return vec![CalleeOp::Functions(vec![served.function])];
         }
         let mut out = Vec::new();

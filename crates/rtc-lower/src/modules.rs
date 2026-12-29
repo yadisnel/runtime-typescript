@@ -15,7 +15,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
 use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
-use rtc_types::{APPLICATION, File, HANDLE};
+use rtc_types::{APPLICATION, FUNCTIONS, File, HANDLE};
 
 use crate::body::{Body, to};
 use crate::captures::{Captures, names};
@@ -144,8 +144,10 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
 
 /// The state a module begins its lowering with.
 fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> ModuleCx<'a> {
-    let router = shared.model.program.router.as_deref().filter(|_| module.name == APPLICATION);
-    let added = || router.unwrap_or_else(|| rtc_types::text_of(&module.name));
+    let program = shared.model.program;
+    let router = program.router.as_deref().filter(|_| module.name == APPLICATION);
+    let functions = program.functions.as_ref().filter(|_| module.name == FUNCTIONS).map(|functions| &*functions.text);
+    let added = || router.or(functions).unwrap_or_else(|| rtc_types::text_of(&module.name));
     let text = files.get(module.file).map_or_else(added, |file| file.text);
     ModuleCx {
         shared,

@@ -1,0 +1,25 @@
+200 users {"ok":true,"value":"ana 30 4"}
+200 null {"ok":false,"fieldErrors":[["age",["Expected i32, received string."]]],"values":[["age","old"],["email","ana"]]}
+200 null {"ok":false,"fieldErrors":[],"formError":"Somebody has this email","values":[["age","30"],["email","taken"]]}
+204 users 
+500 null thrown a secret
+200 users {"ok":true,"value":"ana 30 1"}
+200 null {"ok":false,"fieldErrors":[["age",["Expected i32, received string."]],["password",["This field is required."]]],"values":[]}
+303 https://a.example/join?a=1 Path=/ HttpOnly Secure SameSite=Lax true
+  value ana 30 4
+  then nothing, with another key nothing
+303 https://a.example/join?a=1 Path=/ HttpOnly Secure SameSite=Lax true
+  errors [age: Expected i32, received string.] form undefined values [email=ana; age=old]
+  then nothing, with another key nothing
+303 https://a.example/join?a=1 Path=/ HttpOnly Secure SameSite=Lax true
+  errors [] form Somebody has this email values [email=taken; age=30]
+  then nothing, with another key nothing
+303 https://a.example/join?a=1 Path=/ HttpOnly Secure SameSite=Lax true
+  errors [age: Expected i32, received string.] form undefined values []
+  then nothing, with another key nothing
+303 https://a.example/join?a=1  true
+  nothing
+  then nothing, with another key nothing
+without a token 403
+value ana 1 0
+errors [age: This field is required.; password: This field is required.] form undefined values [email=eva]

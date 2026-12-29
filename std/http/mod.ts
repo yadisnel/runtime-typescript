@@ -1,10 +1,26 @@
 // `rt:http` (033).
+// What answers the server functions, if the program has any.
+import "./functions.ts";
 export { Ctx, type FileOptions } from "../web/context.ts";
 export { bodyLimit } from "../web/body_limit.ts";
 export { type ContentEncoding } from "../web/coding.ts";
 export { compress, type CompressOptions } from "../web/compress.ts";
 export { cors, type CorsOptions } from "../web/cors.ts";
 export { decodeBody } from "../web/decode_body.ts";
+export { Action, action, type ActionOptions } from "./fn/action.ts";
+export { csrfToken } from "./fn/csrf.ts";
+export { FnError, type FnErrorOptions } from "./fn/error.ts";
+export {
+  type ActionResult,
+  FormAction,
+  formAction,
+  type FormActionOptions,
+} from "./fn/form_action.ts";
+export { AnyAction, AnyQuery, type FunctionKind } from "./fn/function.ts";
+export { Query, query, type QueryOptions } from "./fn/query.ts";
+export { invalidate, redirect } from "./fn/redirect.ts";
+export { Stream, stream, type StreamOptions } from "./fn/stream.ts";
+export { type EnqueueOptions, Task, task, type TaskOptions } from "./fn/task.ts";
 export { type Middleware, middleware } from "../web/middleware.ts";
 export { type FailedRequest, type HandlerKind, onRequestError } from "../web/insights.ts";
 export { type RateLimitOptions, rateLimit } from "../web/rate_limit.ts";

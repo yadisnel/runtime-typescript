@@ -1,0 +1,15 @@
+send ana a
+enqueued
+send ana a
+send ana a
+soon
+late
+slow 1
+slow 2
+slow 3
+slow 1
+2 at once
+never
+never
+A task has at least one run at once, and no fewer than zero retries
+A task has at least one run at once, and no fewer than zero retries!Error: it always fails

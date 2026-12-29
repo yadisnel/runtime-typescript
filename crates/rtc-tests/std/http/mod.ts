@@ -47,19 +47,21 @@ export interface ClientRequestInit extends RequestInit { query?: HashMap<string,
 
 export declare function strictPolicy(): OutboundPolicy;
 
-export declare function query<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { cache?: Duration | "no-store"; invalidatedBy?: Action<unknown, unknown>[] }): Query<I, O>;
+export declare function query<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { cache?: Duration | "no-store"; invalidatedBy?: AnyAction[] }): Query<I, O>;
 
-export declare function action<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { invalidates?: Query<unknown, unknown>[] | "page"; csrf?: boolean; bodyLimit?: i64; rateLimit?: { limit: i32; window: Duration } }): Action<I, O>;
+export declare function action<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { invalidates?: AnyQuery[] | "page"; csrf?: boolean; bodyLimit?: i64; rateLimit?: { limit: i32; window: Duration } }): Action<I, O>;
 
-export declare function stream<I, O>(f: (ctx: Ctx, input: I) => AsyncIterable<O>, options?: { transport?: "sse" | "ws" }): Stream<I, O>;
+export declare function stream<I, O>(f: (ctx: Ctx, input: I) => AsyncIterable<O>, options?: { transport?: "sse" | "ws"; id?: (value: O) => string }): Stream<I, O>;
 
 export declare function task<I extends Sendable>(f: (input: I) => Promise<void>, options?: { retries?: i32; backoff?: Duration; concurrency?: i32; queue?: "core" | RedisBackend | NatsBackend }): Task<I>;
 
-export declare function redirect(url: string, status?: 303 | 307 | 308): never;
+export declare function redirect(url: string, status?: 303 | 307 | 308, options?: { hosts?: readonly string[] }): never;
 
-export declare function invalidate(...queries: Query<unknown, unknown>[]): void;
+export declare function invalidate(ctx: Ctx, ...queries: AnyQuery[]): void;
 
-export declare class FnError extends HttpError { code: string; fields?: HashMap<string, string[]> }
+export declare class FnError extends HttpError { constructor(status: i32, code: string, message?: string, options?: HttpErrorOptions & { fields?: HashMap<string, string[]> }); code: string; fields: HashMap<string, string[]> | undefined; }
+
+export declare function csrfToken(ctx: Ctx): string;
 
 export declare function schedule(name: string, cron: string, f: (ctx: JobContext) => Promise<void>, options?: { timezone?: string; overlap?: "skip" | "queue" | "allow"; timeout?: Duration; retries?: i32 }): void;
 
@@ -150,17 +152,37 @@ export declare class Task<I> {
   enqueue(input: I, options?: { delay?: Duration; key?: string }): Promise<void>;
 }
 
-export declare class Query<I, O> {
+export declare abstract class ServerFunction {
+  get url(): string;
+}
+
+export declare abstract class AnyQuery extends ServerFunction { readonly kind: "query" }
+
+export declare abstract class AnyAction extends ServerFunction { readonly kind: "action" }
+
+export declare class Query<I, O> extends AnyQuery {
   call(ctx: Ctx, input: I): Promise<O>;
 }
 
-export declare class Action<I, O> {
+export declare class Action<I, O> extends AnyAction {
   call(ctx: Ctx, input: I): Promise<O>;
 }
 
-export declare function formAction<I, O>(f: (ctx: Ctx, input: I) => Promise<O>, options?: ActionOptions): Action<I | FormData, ActionResult<O>>;
+export declare class Stream<I, O> extends ServerFunction {
+  readonly takes?: I;
+  readonly gives?: O;
+}
 
-export type ActionResult<O> = { ok: true; value: O } | { ok: false; fieldErrors: HashMap<string, string[]>; formError?: string; values: HashMap<string, string> };
+export declare class FormAction<I, O> extends AnyAction {
+  call(ctx: Ctx, input: I | FormData): Promise<ActionResult<O>>;
+  resultOf(ctx: Ctx): ActionResult<O> | undefined;
+}
+
+export declare function formAction<I, O>(f: (ctx: Ctx, input: I) => Promise<O>, options?: FormActionOptions): FormAction<I, O>; interface FormActionOptions { invalidates?: AnyQuery[] | "page"; secrets?: string[] }
+
+export interface HttpErrorOptions { expose?: boolean; headers?: HeadersInit; cause?: Error }
+
+export type ActionResult<O> = { ok: true; value: O } | { ok: false; fieldErrors: HashMap<string, string[]>; formError?: string | undefined; values: HashMap<string, string> };
 
 // What the contracts name and do not declare.
 
@@ -171,14 +193,12 @@ export interface MethodHandlers<P extends object> { GET?: Handler<P>; POST?: Han
 export interface RouteDef<P extends object> { readonly pattern: string; readonly params?: P }
 export interface Router { readonly routes: RouteDef<object>[] }
 export interface Middleware<In extends object = object, Out extends object = object> { readonly step: (ctx: Ctx<object, In, Out>, next: () => Promise<Response>) => Promise<Response> | Response; readonly adds: readonly string[] }
-export interface Stream<I, O> { readonly takes?: I; readonly gives?: O }
 export interface Cookie { readonly name: string; readonly value: string; readonly domain: string; readonly hostOnly: boolean; readonly path: string; readonly secure: boolean; readonly httpOnly: boolean; readonly expires?: number }
 export interface CookieJarData { readonly cookies: readonly Cookie[] }
 export interface CookieOptions { domain?: string; path?: string; expires?: Date; maxAge?: Duration; secure?: boolean; httpOnly?: boolean; sameSite?: "strict" | "lax" | "none"; partitioned?: boolean; }
 export interface SecurityHeaderOptions { csp?: string | false; hsts?: Duration | false; frame?: "deny" | "sameorigin" | false; referrerPolicy?: string | false; openerPolicy?: string | false; }
 export interface ClientOptions { baseUrl?: string; headers?: HeadersInit; timeout?: Duration; connectTimeout?: Duration; retries?: i32; allowPrivate?: boolean }
 export interface OutboundPolicy { readonly allowPrivate: boolean; readonly allow: readonly string[]; readonly deny: readonly string[]; readonly strict: boolean }
-export interface ActionOptions { invalidates?: Query<unknown, unknown>[] | "page"; csrf?: boolean; bodyLimit?: i64 }
 export interface RedisBackend { readonly kind: "redis" }
 export interface NatsBackend { readonly kind: "nats" }
 type Sendable = unknown;
