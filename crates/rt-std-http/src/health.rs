@@ -21,6 +21,8 @@ pub const METRICS_PATH: &str = "/_rt/metrics";
 pub const PROFILE_PATH: &str = "/_rt/debug/profile";
 /// That of what the heaps of the cores hold, in the same programs.
 pub const HEAP_PATH: &str = "/_rt/debug/heap";
+/// The path of the list of the server functions, which the program answers to the clients that may ask (044 FR-004).
+pub const FUNCTIONS_PATH: &str = "/_rt/fn";
 /// The seconds that a profile may take, and those of one that does not say them.
 const PROFILE_SECONDS: RangeInclusive<u64> = 1..=300;
 const USUAL_SECONDS: u64 = 30;
@@ -67,6 +69,8 @@ pub struct Health {
     live: Option<String>,
     /// `observability.metrics`, unless it is off.
     metrics: Option<String>,
+    /// The path of the server functions, under `routing.base_path`.
+    functions: String,
     /// `observability.profiling`.
     profiles: bool,
     /// `observability.allow`; anybody without it.
@@ -87,6 +91,7 @@ impl Health {
             ready: path("observability.health", HEALTH_PATH),
             live: path("observability.live", LIVE_PATH),
             metrics: path("observability.metrics", METRICS_PATH),
+            functions: text("routing.base_path").unwrap_or_default().trim_end_matches('/').to_owned() + FUNCTIONS_PATH,
             profiles: text("observability.profiling") == Some(ON),
             allowed: text("observability.allow").map(Blocks::read),
         }
@@ -102,11 +107,15 @@ impl Health {
         let path = Some(path);
         let is_scrape = self.metrics.as_deref() == path;
         let (is_ready, is_live) = (self.ready.as_deref() == path, self.live.as_deref() == path);
-        if !(is_ready || is_live || is_scrape || is_profile || is_heap) {
+        let is_list = path == Some(&*self.functions);
+        if !(is_ready || is_live || is_scrape || is_profile || is_heap || is_list) {
             return None;
         }
         if self.allowed.as_ref().is_some_and(|allowed| !allowed.has(client.to_canonical())) {
             return Some(Told::Answer(Response::problem(FORBIDDEN)));
+        }
+        if is_list {
+            return None;
         }
         if !matches!(request.method.as_str(), "GET" | "HEAD") {
             return Some(Told::Answer(said(NOT_ALLOWED, "GET and HEAD only", &[("Allow", "GET, HEAD")])));

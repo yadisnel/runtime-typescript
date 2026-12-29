@@ -26,7 +26,7 @@ const signUp = formAction(async (_: Ctx, { email, age, password }: SignUp) => {
   return `${email} ${age} ${password.length}`;
 }, { invalidates: [users], secrets: ["code"] });
 
-const app = withFunctions([{ name: "sign", of: signUp }, { name: "users", of: users }], {
+const app = withFunctions([{ name: "sign", label: "a.server.ts#sign", of: signUp }, { name: "users", label: "a.server.ts#users", of: users }], {
   fetch: (_, ctx) => new Response(csrfToken(ctx)),
 });
 

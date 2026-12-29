@@ -58,16 +58,16 @@ const fail = action((_: Ctx): void => {
 const recent: AnyQuery = query((_: Ctx) => "recent", { invalidatedBy: [save, like] });
 
 const app = withFunctions([
-  { name: "count", of: count },
-  { name: "list", of: list },
-  { name: "nothing", of: nothing },
-  { name: "moved", of: moved },
-  { name: "save", of: save },
-  { name: "like", of: like },
-  { name: "leave", of: leave },
-  { name: "away", of: away },
-  { name: "fail", of: fail },
-  { name: "recent", of: recent },
+  { name: "count", label: "a.server.ts#count", of: count },
+  { name: "list", label: "a.server.ts#list", of: list },
+  { name: "nothing", label: "a.server.ts#nothing", of: nothing },
+  { name: "moved", label: "a.server.ts#moved", of: moved },
+  { name: "save", label: "a.server.ts#save", of: save },
+  { name: "like", label: "a.server.ts#like", of: like },
+  { name: "leave", label: "a.server.ts#leave", of: leave },
+  { name: "away", label: "a.server.ts#away", of: away },
+  { name: "fail", label: "a.server.ts#fail", of: fail },
+  { name: "recent", label: "a.server.ts#recent", of: recent },
 ], {
   fetch: (req) => new Response(`page ${new URL(req.url).pathname}`),
   around: async (ctx, inner) => {

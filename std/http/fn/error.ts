@@ -58,11 +58,8 @@ export function documentOf(error: HttpError): string {
   return fields === undefined ? known : `${known.slice(0, -1)},"fields":${jsonOf(fields)}}`;
 }
 
-/** The answer of an error to the client runtime. One that the client may not read is thrown again, for the log. */
-export function refusal(error: unknown): Response {
-  if (!(error instanceof HttpError) || !error.expose) {
-    throw error;
-  }
+/** The answer to the client runtime of an error that it may read. */
+export function refusal(error: HttpError): Response {
   const headers = new Headers(error.headers);
   headers.set("content-type", PROBLEM_TYPE);
   return new Response(documentOf(error), { status: Number(error.status), headers });

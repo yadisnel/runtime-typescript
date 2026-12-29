@@ -106,7 +106,7 @@ fn name_of(path: &str, export: &str, signature: &str) -> String {
 }
 
 /// The text of [`FUNCTIONS`].
-pub(crate) fn text(found: &[ServerFunction]) -> String {
+pub(crate) fn text(files: &[File<'_>], found: &[ServerFunction]) -> String {
     let mut out = HEAD.to_owned();
     for (at, function) in found.iter().enumerate() {
         let (export, from) = (&function.export, specifier(function.file));
@@ -114,7 +114,9 @@ pub(crate) fn text(found: &[ServerFunction]) -> String {
     }
     out.push_str("\nconst ALL: readonly Exported[] = [\n");
     for (at, function) in found.iter().enumerate() {
-        writeln!(out, "  {{ name: {:?}, of: f{at} }},", function.name).expect("a text takes what is written in it");
+        let label = format!("{}#{}", files[function.file].name, function.export);
+        writeln!(out, "  {{ name: {:?}, label: {label:?}, of: f{at} }},", function.name)
+            .expect("a text takes what is written in it");
     }
     out.push_str(TAIL);
     out

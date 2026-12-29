@@ -41,9 +41,9 @@ const broken = stream(async function* (_: Ctx, isKnown: boolean): AsyncGenerator
 });
 
 const app = withFunctions([
-  { name: "ticks", of: ticks },
-  { name: "texts", of: texts },
-  { name: "broken", of: broken },
+  { name: "ticks", label: "a.server.ts#ticks", of: ticks },
+  { name: "texts", label: "a.server.ts#texts", of: texts },
+  { name: "broken", label: "a.server.ts#broken", of: broken },
 ], { fetch: () => new Response("page") });
 
 async function asked(path: string, init: RequestInit = {}): Promise<Response> {

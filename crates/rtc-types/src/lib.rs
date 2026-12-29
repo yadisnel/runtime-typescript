@@ -396,7 +396,7 @@ fn check_functions<'t>(
 ) -> ir::ServerFunctions {
     let [functions, _] = late;
     let all = functions::find(checker, files);
-    let text = text.get_or_init(|| functions::text(&all));
+    let text = text.get_or_init(|| functions::text(files, &all));
     files[functions].text = text;
     checker.modules[functions].text.clone_from(text);
     modules[functions] = parse(&files[functions]);

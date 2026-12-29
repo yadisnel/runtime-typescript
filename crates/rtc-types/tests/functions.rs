@@ -26,7 +26,7 @@ export function query<I, O>(run: (input: I) => O): Query<I, O> { return new Quer
 export function action<I, O>(run: (input: I) => O): Action<I, O> { return new Action(run); }
 export function formAction<I, O>(run: (input: I) => O): FormAction<I, O> { return new FormAction(run); }
 export function task<I>(run: (input: I) => void): Task<I> { return new Task(run); }
-export interface Exported { readonly name: string; readonly of: Called }
+export interface Exported { readonly name: string; readonly label: string; readonly of: Called }
 export function withFunctions<A>(all: readonly Exported[], app: A): A {
   if (all.length === 0) { throw new Error(); }
   return app;
@@ -100,7 +100,8 @@ fn the_server_calls_the_functions_before_the_application() {
     let program = checked.link().program;
     let written = program.functions.as_ref().expect("the functions");
     let name = &written.all[0].name;
-    assert!(written.text.contains(&format!("{{ name: \"{name}\", of: f0 }}")), "{}", written.text);
+    let entry = format!("{{ name: \"{name}\", label: \"likes.server.ts#list\", of: f0 }}");
+    assert!(written.text.contains(&entry), "{}", written.text);
     let place = |name: &str| program.modules.iter().position(|module| module.name == name).expect("the module");
     assert!(program.modules[place("rt:application.ts")].imports.contains(&program.modules[place(FUNCTIONS)].file));
     assert!(place(FUNCTIONS) < place("rt:application.ts"));

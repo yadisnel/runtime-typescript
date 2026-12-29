@@ -1,8 +1,10 @@
 // The URLs of the server functions of a program (044 FR-002, FR-004). The compiler writes the list of them.
 import type { Ctx } from "../web/context.ts";
+import { HttpError } from "../web/http_error.ts";
 import type { Application } from "../web/serve.ts";
 import { refusal } from "./fn/error.ts";
 import { AnyQuery, checkMethod, PATH, type ServerFunction } from "./fn/function.ts";
+import { observed } from "./fn/observed.ts";
 
 const CONFLICT = 409;
 
@@ -10,6 +12,8 @@ const CONFLICT = 409;
 export interface Exported {
   /** Its name in the URL (D-013). */
   readonly name: string;
+  /** Its file and its export, as `src/people.server.ts#list`, for whoever reads the metrics. */
+  readonly label: string;
   readonly of: ServerFunction;
 }
 
@@ -18,13 +22,26 @@ function isOfPage(ctx: Ctx): boolean {
   return ctx.method === "POST" && (ctx.headers.get("accept") ?? "").includes("text/html");
 }
 
+/** The answer of `of`, or the error that its client may read, which is no failure of the function. */
+async function attempted(of: ServerFunction, ctx: Ctx): Promise<Response | HttpError> {
+  try {
+    return await of.answer$(ctx);
+  } catch (error) {
+    if (error instanceof HttpError && error.expose) {
+      return error;
+    }
+    throw error;
+  }
+}
+
 class Functions {
-  readonly #functions = new Map<string, ServerFunction>();
+  readonly #functions = new Map<string, Exported>();
 
   constructor(all: readonly Exported[]) {
-    for (const { name, of } of all) {
+    for (const exported of all) {
+      const { name, of } = exported;
       of.name$ = name;
-      this.#functions.set(name, of);
+      this.#functions.set(name, exported);
       if (of instanceof AnyQuery) {
         for (const action of of.invalidatedBy$) {
           action.invalidates$.push(of);
@@ -45,14 +62,15 @@ class Functions {
       const headers: [string, string][] = [["x-rt-reload", "1"], ["cache-control", "no-store"]];
       return new Response(null, { status: CONFLICT, headers });
     }
+    const { label, of } = found;
+    const answer = await observed(label, of.kind, () => attempted(of, ctx));
+    if (answer instanceof Response) {
+      return answer;
+    }
     if (isOfPage(ctx)) {
-      return await found.answer$(ctx);
+      throw answer;
     }
-    try {
-      return await found.answer$(ctx);
-    } catch (error) {
-      return refusal(error);
-    }
+    return refusal(answer);
   }
 }
 

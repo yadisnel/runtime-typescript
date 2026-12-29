@@ -77,6 +77,23 @@ fn only_the_addresses_of_the_project_may_ask() {
 }
 
 #[test]
+fn the_list_of_the_functions_is_for_the_same_addresses() {
+    let far = |key: &str| match key {
+        "observability.allow" => Some("192.168.0.0/16"),
+        "routing.base_path" => Some("/shop/"),
+        _ => None,
+    };
+    let status = |health: &Health, target| status(health, "GET", target, Phase::Ready).map(|(status, _)| status);
+    let based = Health::of(far);
+    assert_eq!(status(&based, "/shop/_rt/fn?a"), Some(403));
+    // The functions themselves are for everybody.
+    assert_eq!(status(&based, "/shop/_rt/fn/abc"), None);
+    assert_eq!(status(&with("observability.allow", "192.168.0.0/16"), "/_rt/fn"), Some(403));
+    assert_eq!(status(&with("observability.allow", "10.0.0.0/8"), "/_rt/fn"), None);
+    assert_eq!(status(&Health::default(), "/_rt/fn"), None);
+}
+
+#[test]
 fn the_metrics_are_those_of_the_program() {
     let told = |own: &Health, method: &str| own.answer(&asked(method, "/_rt/metrics"), PEER, Phase::Draining);
     assert_eq!(told(&Health::default(), "GET"), Some(Told::Metrics));
