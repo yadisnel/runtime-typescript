@@ -57,6 +57,13 @@ async function values(): Promise<void> {
     return [0.5, `text ñ ${list.length}`, 2n ** 80n, true, null, undefined, list[9]];
   });
   lines.push(`mixed ${mixed.map((value) => String(value)).join(" ")}`);
+  const half: { size: number | string; isOpen: boolean | string; next: number | undefined } = {
+    size: 2.5,
+    isOpen: true,
+    next: 7,
+  };
+  const fields = await submitTo(OTHER, () => half);
+  lines.push(`fields ${fields.size} ${fields.isOpen} ${fields.next ?? "none"} ${fields === half}`);
   const when = new Date(86_400_000);
   const bytes = new Uint8Array([1, 2, 250]);
   const rest = await submitTo(OTHER, () => ({ at: when.toISOString(), bytes: bytes.map((b) => b + 1) }));

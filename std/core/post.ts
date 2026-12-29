@@ -16,15 +16,23 @@ import {
 const LIST: i32 = -2;
 const NOTHING: i32 = -1;
 
-/** A list with one value, whose type only the caller knows. */
-interface Carried {
-  readonly length: number;
+/** The result of a call, whose type only the caller knows. */
+class Result<T> {
+  readonly #value: T;
+
+  constructor(value: T) {
+    this.#value = value;
+  }
+
+  value(): T {
+    return this.#value;
+  }
 }
 
 /** A call to another core that has no answer yet. */
 interface Asked {
   readonly core: i32;
-  resolve(answer: Carried): void;
+  resolve(result: Result<unknown>): void;
   reject(error: Error): void;
 }
 
@@ -41,7 +49,7 @@ export async function ask<T>(core: i32, f: () => T | Promise<T>): Promise<T> {
   asked.set(id, {
     core,
     resolve(given) {
-      resolve(elementAt(retyped<Carried, T[]>(given), 0));
+      resolve(retyped<Result<unknown>, Result<T>>(given).value());
     },
     reject,
   });
@@ -52,7 +60,7 @@ export async function ask<T>(core: i32, f: () => T | Promise<T>): Promise<T> {
 /** Runs `f` here for the call `id` of the core `from`, and sends it the result. */
 async function answer<T>(from: i32, id: i64, f: () => T | Promise<T>): Promise<void> {
   try {
-    const result = [await f()];
+    const result = new Result<T>(await f());
     coreSend([() => settle(id, result)], from);
   } catch (error) {
     fail(from, id, error instanceof Error ? error : new Error(String(error)));
@@ -73,8 +81,8 @@ function fail(from: i32, id: i64, error: Error): void {
   }
 }
 
-function settle<T>(id: i64, result: T[]): void {
-  finish(id)?.resolve(retyped<T[], Carried>(result));
+function settle<T>(id: i64, result: Result<T>): void {
+  finish(id)?.resolve(retyped<Result<T>, Result<unknown>>(result));
 }
 
 function settleError(id: i64, error: Error): void {
