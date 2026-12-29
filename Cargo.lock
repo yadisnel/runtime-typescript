@@ -308,6 +308,7 @@ dependencies = [
  "rt-abi",
  "rt-gc",
  "rt-runtime",
+ "rt-std-fs",
  "rt-std-http",
 ]
 
@@ -344,6 +345,7 @@ dependencies = [
 name = "rt-std-fs"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-engine",
  "rt-random",
  "rt-runtime",
@@ -560,6 +562,7 @@ dependencies = [
  "rt-gc",
  "rt-link",
  "rt-object",
+ "rt-std-fs",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",

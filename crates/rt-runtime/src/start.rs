@@ -150,7 +150,7 @@ fn write_stats(core: crate::CoreId) {
 static ROOTS: OnceLock<rt_gc::roots::RootSource> = OnceLock::new();
 
 /// Runs the program and gives the exit code of the process. The modules are initialized once on each core, with its heap
-/// ready. Then it answers requests, if it is an application, or goes on until its last timer ends.
+/// ready. Then it answers requests, if it is an application, or goes on until its last timer and its last operation end.
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn run(image: Image, program: Program) -> i32 {
@@ -189,7 +189,7 @@ pub fn run(image: Image, program: Program) -> i32 {
             let code = if let Some(serve) = program.serve {
                 serve().await
             } else {
-                timers_end().await;
+                work_end().await;
                 0
             };
             if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
@@ -204,14 +204,18 @@ pub fn run(image: Image, program: Program) -> i32 {
     }
 }
 
-/// Waits until the core has no timer that may still run a callback.
+/// Waits until the core has no timer that may still run a callback and no operation of a native module.
 #[cfg(target_os = "linux")]
-async fn timers_end() {
-    rt_abi::timers::Idle.await;
-    // A callback that yielded goes on, and it may set another timer.
-    while crate::Owner::CORE.is_parked() {
-        crate::Owner::CORE.free().await;
+async fn work_end() {
+    loop {
         rt_abi::timers::Idle.await;
+        rt_abi::calls::Idle.await;
+        // Code that yielded goes on, and it may set a timer or start an operation. An operation may do so too.
+        if crate::Owner::CORE.is_parked() {
+            crate::Owner::CORE.free().await;
+        } else if rt_abi::timers::is_idle() {
+            return;
+        }
     }
 }
 
