@@ -6,7 +6,7 @@ use rtc_analysis::model::peel;
 use rtc_ir::{Type, Value};
 use rtc_swc::ast::{ArrayPat, Expr, ObjectPat, ObjectPatProp, Pat};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{TypeId, well_known};
 
 use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
@@ -191,6 +191,8 @@ impl FunctionCx<'_, '_> {
                     let (rest, types) = self.tuple_rest(value, types, position, item.span())?;
                     self.bind(item, rest, &types, mode)?;
                 }
+                // A tuple has nothing after its last element.
+                (_, Some(_)) => self.part(item, mode, |f| Ok((f.undefined(), vec![well_known::UNDEFINED])))?,
                 _ => return self.fail(item.span(), "an array pattern on this value"),
             }
         }
@@ -199,7 +201,8 @@ impl FunctionCx<'_, '_> {
 
     /// The tuple of the elements of `tuple` from the position `from` on.
     fn tuple_rest(&mut self, tuple: Value, types: &[TypeId], from: usize, span: Span) -> Lower<Part> {
-        let left = self.positions(tuple, span)?.split_off(from);
+        let mut left = self.positions(tuple, span)?;
+        let left = left.split_off(from.min(left.len()));
         let elements: Vec<Type> = left.iter().map(|value| self.ty(*value)).collect();
         let region = self.cx.region_of(AllocationKind::Array, span)?;
         let ty = self.cx.tuple_of(elements);

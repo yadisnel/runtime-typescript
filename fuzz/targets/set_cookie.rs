@@ -17,6 +17,11 @@ thread_local! {
     static COMPILED: Program = compiled(PROGRAM);
 }
 
+/// Compiles the program, which is no time of an input.
+pub fn prepare() {
+    COMPILED.with(|_| ());
+}
+
 /// Reads the input as a line. The first byte chooses the path of the URL.
 pub fn fuzz(data: &[u8]) {
     let Some((first, rest)) = data.split_first() else { return };

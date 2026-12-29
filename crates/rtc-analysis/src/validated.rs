@@ -23,6 +23,20 @@ pub const FROM_VALUES: &str = "fromValues";
 /// The natives of `std/validate/native.ts` and of `std/web/native.ts` that take a type argument to validate.
 pub const NATIVES: [&str; 5] = ["fromTexts", "isValid", "issuesOf", "madeOf", "schemaText"];
 
+/// The natives of `std/json/native.ts` that read a text as a type argument, or tell the names of its fields.
+pub const JSON_NATIVES: [&str; 3] = ["decoded", "decodedAs", "fieldNames"];
+
+/// Whether `name` is one of the functions of the library that take a type.
+#[must_use]
+pub fn takes_type(name: &str) -> bool {
+    NATIVES.contains(&name) || JSON_NATIVES.contains(&name)
+}
+
+/// The only property of the type that `std/num/native.ts` gives to the bits of a `decimal`.
+pub const DIGITS_KEY: &str = "digits$";
+/// The class of `decimal`, by its module and its name.
+const DECIMAL: (&str, &str) = ("rt:num/decimal.ts", "decimal");
+
 /// What a value has to be.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
@@ -38,6 +52,8 @@ pub enum Kind {
     Number,
     /// A number that a native type holds.
     Native(Native),
+    /// A `decimal`, which only a text writes: `JSON.parse` rounds a number.
+    Decimal,
     /// Any string.
     Text,
     /// This string.
@@ -149,8 +165,8 @@ fn kind_of(program: &Program, types: &mut Interner, ty: TypeId, refinements: &mu
         Type::Tuple { elements, shape, .. } if shape.is_fixed() => Kind::Tuple(elements),
         Type::Union(members) => Kind::Union(types.in_display_order(&members)),
         Type::Object { properties, calls } if calls.is_empty() && !properties.is_empty() => {
-            if program.class_of_instance(ty).is_some() {
-                return Err(ty);
+            if let Some(class) = program.class_of_instance(ty) {
+                return if is_decimal(program, class) { Ok(Kind::Decimal) } else { Err(ty) };
             }
             let (brands, own): (Vec<Property>, Vec<Property>) = types
                 .declared_properties(ty)
@@ -166,6 +182,12 @@ fn kind_of(program: &Program, types: &mut Interner, ty: TypeId, refinements: &mu
         }
         _ => return Err(ty),
     })
+}
+
+fn is_decimal(program: &Program, class: usize) -> bool {
+    let class = &program.classes[class];
+    let module = program.modules.iter().find(|module| module.file == class.file);
+    module.is_some_and(|module| (module.name.as_str(), class.name.as_str()) == DECIMAL)
 }
 
 /// Whether `name` is the property of a brand of `rt:validate`.

@@ -221,6 +221,12 @@ impl Writer {
         write_integer(&mut self.out, false, value);
     }
 
+    /// Writes `text`, the text of a value.
+    pub fn raw(&mut self, text: &[u8]) {
+        self.entry();
+        self.out.extend_from_slice(text);
+    }
+
     /// Writes a string ([`write_string`]).
     pub fn string(&mut self, value: &[u8]) {
         self.entry();

@@ -124,6 +124,11 @@ thread_local! {
     static COMPILED: Program = compiled(PROGRAM);
 }
 
+/// Compiles the program, which is no time of an input.
+pub fn prepare() {
+    COMPILED.with(|_| ());
+}
+
 /// Checks the input: how many calls there are, two bytes for each one, and the frame.
 pub fn fuzz(data: &[u8]) {
     let Some((calls, rest)) = data.split_first() else { return };

@@ -19,6 +19,7 @@ pub(crate) fn shown(kind: &Kind) -> &'static str {
         Kind::Boolean | Kind::BooleanLiteral(_) => "boolean",
         Kind::Number | Kind::NumberLiteral(_) => "number",
         Kind::Native(native) => native.name(),
+        Kind::Decimal => "decimal",
         Kind::Text | Kind::TextLiteral(_) => "string",
         Kind::List(_) | Kind::Tuple(_) => "array",
         Kind::Object(_) => "object",

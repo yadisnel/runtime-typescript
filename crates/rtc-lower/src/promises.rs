@@ -118,8 +118,13 @@ impl FunctionCx<'_, '_> {
         for (place, field) in fields.iter().enumerate() {
             let place = index(place);
             let at = self.int(Type::I64, i64::from(place));
-            let value = self.element(values, at, &held);
-            let value = self.convert(value, &field.ty, span)?;
+            // The place of a `never`: its promise is always rejected, so nothing reads the list.
+            let value = if field.ty == Type::Undefined && !self.cx.members(&held).contains(&Type::Undefined) {
+                self.undefined()
+            } else {
+                let value = self.element(values, at, &held);
+                self.convert(value, &field.ty, span)?
+            };
             self.store_field(tuple, place, value);
         }
         Ok(tuple)

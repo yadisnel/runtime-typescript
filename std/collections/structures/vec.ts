@@ -234,6 +234,11 @@ export class Vec<T> {
     return this.slice().items;
   }
 
+  /** The elements, in the order of a walk, for `JSON.stringify` and `rt:json`. */
+  toJSON(): T[] {
+    return this.toArray();
+  }
+
   [Symbol.iterator](): Iterator<T> {
     return new Walk((at) => at < this.length, (at) => elementAt(this.items, at));
   }

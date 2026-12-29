@@ -264,6 +264,9 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.typeof_test(bin)? {
             return Ok(value);
         }
+        if let Some(value) = self.constructor_test(bin)? {
+            return Ok(value);
+        }
         if bin.op == BinaryOp::In {
             return self.has_property(bin);
         }

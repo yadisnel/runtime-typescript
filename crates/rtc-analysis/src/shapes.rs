@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_swc::ast::{ClassMember, Expr, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
-use rtc_types::intern::{Interner, Place, Property, Type, TypeId, well_known};
+use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_key, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
@@ -274,7 +274,7 @@ impl Shapes {
                 let types_of_row = given(model, types, (call.node.file, span), env);
                 return self.of_row(model, types, &types_of_row);
             }
-            Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
+            Some(Named::Native(name)) if validated::takes_type(&name) => {
                 given(model, types, (call.node.file, span), env).first().copied()
             }
             Some(Named::Native(name)) if name == TOLD => {
@@ -597,7 +597,10 @@ pub fn literal_properties(
     let written = literal_names(model, file, object);
     let ty = model.program.type_of(file, literal).unwrap_or(well_known::ERROR);
     let ty = apply(types, ty, env);
-    chosen_member(types, ty, &written)
+    let mut properties = chosen_member(types, ty, &written);
+    // An index signature says what other properties are, and is none itself.
+    properties.retain(|property| !is_signature_key(&property.name));
+    properties
 }
 
 /// The properties of the object type among the members of `ty` that a literal writing the names `written` makes: the

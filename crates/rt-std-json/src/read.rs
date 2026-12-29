@@ -1,6 +1,6 @@
 //! The reader that the decoders generated for each type drive: they say what they expect and it gives the value.
 
-use std::borrow::Cow;
+use std::borrow::{BorrowMut, Cow};
 
 use crate::error::{Problem, SyntaxError};
 use crate::number::Number;
@@ -29,23 +29,51 @@ pub enum Kind {
     Object,
 }
 
+/// Where a reader is: what has to be kept of it from one call to the next.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(C)]
+pub struct State {
+    /// The next mark of the index.
+    next: usize,
+    depth: usize,
+    /// One bit for each open container: 1 for an object.
+    open: [u64; MAX_DEPTH / WORD],
+    /// Whether the innermost container has just been entered.
+    fresh: bool,
+}
+
+impl State {
+    /// How many marks of the index are before the next token.
+    #[must_use]
+    pub fn mark(&self) -> usize {
+        self.next
+    }
+
+    /// Goes back to where the reader had `mark` marks before it. The containers that were open there still are.
+    pub fn go_back(&mut self, mark: usize, depth: usize) {
+        (self.next, self.depth, self.fresh) = (mark, depth, false);
+    }
+
+    /// How many containers are open.
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        self.depth
+    }
+}
+
 /// A position in an indexed text.
 ///
 /// A decoder asks [`Reader::kind`] what comes and reads it with the method of that kind, or goes over it with
 /// [`Reader::skip`]. Inside an array it calls [`Reader::element`] before each value, and inside an object
 /// [`Reader::key`], until they say that there are no more. A method called for another kind of value gives
 /// [`Problem::Unexpected`] and does not move.
+///
+/// The state is in the reader, or where [`Reader::over`] is told.
 #[derive(Clone, Debug)]
-pub struct Reader<'a> {
+pub struct Reader<'a, S = State> {
     text: &'a [u8],
-    index: &'a Index,
-    /// The next mark of the index.
-    next: usize,
-    /// One bit for each open container: 1 for an object.
-    open: [u64; MAX_DEPTH / WORD],
-    depth: usize,
-    /// Whether the innermost container has just been entered.
-    fresh: bool,
+    marks: &'a [u32],
+    state: S,
 }
 
 type Result<T> = std::result::Result<T, SyntaxError>;
@@ -53,12 +81,44 @@ type Result<T> = std::result::Result<T, SyntaxError>;
 impl<'a> Reader<'a> {
     /// A reader at the start of `text`, whose index is `index`.
     pub fn new(text: &'a [u8], index: &'a Index) -> Self {
-        Self { text, index, next: 0, open: [0; MAX_DEPTH / WORD], depth: 0, fresh: false }
+        Self { text, marks: &index.marks, state: State::default() }
+    }
+}
+
+impl<'a> Reader<'a, &'a mut State> {
+    /// A reader at `state` of `text`, whose index has the marks `marks`.
+    pub fn over(text: &'a [u8], marks: &'a [u32], state: &'a mut State) -> Self {
+        Self { text, marks, state }
+    }
+}
+
+impl<'a, S: BorrowMut<State>> Reader<'a, S> {
+    fn at(&self) -> &State {
+        self.state.borrow()
+    }
+
+    fn at_mut(&mut self) -> &mut State {
+        self.state.borrow_mut()
+    }
+
+    /// How many marks of the index are before the next token.
+    pub fn mark(&self) -> usize {
+        self.at().next
+    }
+
+    /// How many marks of the index are before the next token, and how many containers are open.
+    pub fn place(&self) -> (usize, usize) {
+        (self.at().next, self.at().depth)
+    }
+
+    /// Goes back to a place where the reader was.
+    pub fn go_back(&mut self, mark: usize, depth: usize) {
+        self.at_mut().go_back(mark, depth);
     }
 
     /// The byte where the next token starts, or the end of the text.
     pub fn position(&self) -> usize {
-        self.index.marks.get(self.next).map_or(self.text.len(), |&at| at as usize)
+        self.marks.get(self.at().next).map_or(self.text.len(), |&at| at as usize)
     }
 
     /// The first byte of the next token.
@@ -68,7 +128,9 @@ impl<'a> Reader<'a> {
 
     /// The error of a text that has no more tokens.
     fn end(&self) -> SyntaxError {
-        self.index.fault.unwrap_or(SyntaxError::new(Problem::End, self.text.len()))
+        // The index stops at what only it sees, which is found again here.
+        let fault = Index::new(self.text).map_or_else(Some, |index| index.fault);
+        fault.unwrap_or(SyntaxError::new(Problem::End, self.text.len()))
     }
 
     /// The error of a token that cannot be there.
@@ -81,7 +143,7 @@ impl<'a> Reader<'a> {
         if self.byte()? != wanted {
             return Err(self.unexpected());
         }
-        self.next += 1;
+        self.at_mut().next += 1;
         Ok(())
     }
 
@@ -113,7 +175,7 @@ impl<'a> Reader<'a> {
         if !self.rest().get(len).is_none_or(ends) {
             return Err(SyntaxError::new(problem, self.position()));
         }
-        self.next += 1;
+        self.at_mut().next += 1;
         Ok(())
     }
 
@@ -174,7 +236,7 @@ impl<'a> Reader<'a> {
                 Cow::Owned(out)
             }
         };
-        self.next += 2;
+        self.at_mut().next += 2;
         Ok(value)
     }
 
@@ -185,7 +247,7 @@ impl<'a> Reader<'a> {
         }
         let start = self.position() + 1;
         // Nothing is marked inside a string, so the next mark is its closing quote.
-        let close = *self.index.marks.get(self.next + 1).ok_or_else(|| self.end())?;
+        let close = *self.marks.get(self.at().next + 1).ok_or_else(|| self.end())?;
         Ok((start, &self.text[start..close as usize]))
     }
 
@@ -193,18 +255,18 @@ impl<'a> Reader<'a> {
         if self.byte()? != open {
             return Err(self.unexpected());
         }
-        if self.depth == MAX_DEPTH {
+        if self.at().depth == MAX_DEPTH {
             return Err(SyntaxError::new(Problem::Depth, self.position()));
         }
-        let (word, bit) = (self.depth / WORD, 1 << (self.depth % WORD));
+        let (word, bit) = (self.at().depth / WORD, 1 << (self.at().depth % WORD));
         if open == b'{' {
-            self.open[word] |= bit;
+            self.at_mut().open[word] |= bit;
         } else {
-            self.open[word] &= !bit;
+            self.at_mut().open[word] &= !bit;
         }
-        self.next += 1;
-        self.depth += 1;
-        self.fresh = true;
+        self.at_mut().next += 1;
+        self.at_mut().depth += 1;
+        self.at_mut().fresh = true;
         Ok(())
     }
 
@@ -230,10 +292,10 @@ impl<'a> Reader<'a> {
     /// the container.
     fn entry(&mut self, close: u8) -> Result<bool> {
         let byte = self.byte()?;
-        let fresh = std::mem::replace(&mut self.fresh, false);
+        let fresh = std::mem::replace(&mut self.at_mut().fresh, false);
         if byte == close {
-            self.next += 1;
-            self.depth = self.depth.saturating_sub(1);
+            self.at_mut().next += 1;
+            self.at_mut().depth = self.at().depth.saturating_sub(1);
             return Ok(false);
         }
         if !fresh {
@@ -258,12 +320,52 @@ impl<'a> Reader<'a> {
     ///
     /// When neither an entry nor the end of the object is there.
     pub fn key(&mut self) -> Result<Option<Cow<'a, [u8]>>> {
-        if !self.entry(b'}')? {
-            return Ok(None);
-        }
+        if self.entry(b'}')? { self.name().map(Some) } else { Ok(None) }
+    }
+
+    /// Whether the innermost container has another entry, which comes next: a value in an array and a name in an
+    /// object. When it does not, the reader leaves the container.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Reader::element`] and [`Reader::key`].
+    pub fn more(&mut self) -> Result<bool> {
+        let innermost = self.at().depth.saturating_sub(1);
+        let is_object = self.at().open[innermost / WORD] >> (innermost % WORD) & 1 == 1;
+        self.entry(if is_object { b'}' } else { b']' })
+    }
+
+    /// The key of an entry of an object, whose value comes next.
+    ///
+    /// # Errors
+    ///
+    /// When there is no string with a colon after it.
+    pub fn name(&mut self) -> Result<Cow<'a, [u8]>> {
         let key = self.string()?;
         self.operator(b':')?;
-        Ok(Some(key))
+        Ok(key)
+    }
+
+    /// Goes over the next value and gives its text.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Reader::skip`].
+    pub fn raw(&mut self) -> Result<&'a [u8]> {
+        let start = self.position();
+        let kind = self.kind()?;
+        let length = if kind == Kind::Number { Some(self.number()?.text().len()) } else { None };
+        if length.is_none() {
+            self.skip()?;
+        }
+        let end = match (kind, length) {
+            (_, Some(length)) => start + length,
+            (Kind::Null, _) => start + b"null".len(),
+            (Kind::Boolean, _) => start + if self.text[start] == b't' { b"true".len() } else { b"false".len() },
+            // The last token of the others is one byte.
+            _ => self.marks[self.at().next - 1] as usize + 1,
+        };
+        Ok(&self.text[start..end])
     }
 
     /// Goes over the next value, which has to be well formed.
@@ -272,7 +374,7 @@ impl<'a> Reader<'a> {
     ///
     /// Those of the methods of every kind.
     pub fn skip(&mut self) -> Result<()> {
-        let outside = self.depth;
+        let outside = self.at().depth;
         loop {
             match self.kind()? {
                 Kind::Null => self.null()?,
@@ -282,8 +384,8 @@ impl<'a> Reader<'a> {
                 Kind::Array => self.array()?,
                 Kind::Object => self.object()?,
             }
-            while self.depth > outside && !self.skip_to_value()? {}
-            if self.depth == outside {
+            while self.at().depth > outside && !self.skip_to_value()? {}
+            if self.at().depth == outside {
                 return Ok(());
             }
         }
@@ -291,8 +393,8 @@ impl<'a> Reader<'a> {
 
     /// Whether the innermost container has another value, which comes next. When it does not, the reader leaves it.
     fn skip_to_value(&mut self) -> Result<bool> {
-        let innermost = self.depth - 1;
-        if self.open[innermost / WORD] >> (innermost % WORD) & 1 == 0 {
+        let innermost = self.at().depth - 1;
+        if self.at().open[innermost / WORD] >> (innermost % WORD) & 1 == 0 {
             return self.element();
         }
         if !self.entry(b'}')? {
@@ -308,7 +410,7 @@ impl<'a> Reader<'a> {
         if let Some(first) = first_escape(content) {
             unescape(content, first, start, |_| ())?;
         }
-        self.next += 2;
+        self.at_mut().next += 2;
         Ok(())
     }
 
@@ -318,7 +420,7 @@ impl<'a> Reader<'a> {
     ///
     /// [`Problem::Trailing`]
     pub fn finish(&self) -> Result<()> {
-        if self.next < self.index.marks.len() {
+        if self.at().next < self.marks.len() {
             return Err(SyntaxError::new(Problem::Trailing, self.position()));
         }
         Ok(())

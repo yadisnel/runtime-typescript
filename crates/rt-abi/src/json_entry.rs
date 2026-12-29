@@ -4,11 +4,12 @@
 //!
 //! As in [`crate::entry`].
 
+use std::borrow::BorrowMut;
 use std::ptr::NonNull;
 
 use rt_gc::OutOfMemory;
 use rt_gc::object::header;
-use rt_std_json::{Index, Kind, Reader, SyntaxError};
+use rt_std_json::{Index, Kind, Reader, State, SyntaxError};
 
 use crate::dynamic::{
     Dynamic, Unknown, add_object, list_length, new_list, push_undefined, set_unknown, unknown_element, unknown_elements,
@@ -17,12 +18,13 @@ use crate::entry::{DONE, EntryPoint, named, object, rt_array_lock, thrown};
 use crate::error::ErrorClass;
 use crate::fail::{error, memory_error, string_error};
 use crate::header::Region;
+use crate::json_read::json_read_entry_points;
 use crate::json_write::json_write_entry_points;
 use crate::string_object::{MakeError, bytes, from_wtf8};
 use crate::unwind::throwing;
 
 /// Why a text gave no value.
-enum Failure {
+pub(crate) enum Failure {
     Syntax(SyntaxError),
     Make(MakeError),
 }
@@ -62,6 +64,20 @@ unsafe fn parse(text: &[u8], made: NonNull<u8>) -> Result<(), Failure> {
     let index = Index::new(text)?;
     let mut reader = Reader::new(text, &index);
     // SAFETY: the caller's contract.
+    unsafe { read_value(&mut reader, made) }?;
+    Ok(reader.finish()?)
+}
+
+/// Adds the next value of `reader` to `made`.
+///
+/// # Safety
+///
+/// That of [`parse`].
+pub(crate) unsafe fn read_value<S: BorrowMut<State>>(
+    reader: &mut Reader<'_, S>,
+    made: NonNull<u8>,
+) -> Result<(), Failure> {
+    // SAFETY: the caller's contract.
     let list = unsafe { header(made) }.type_id();
     let mut open: Vec<Open> = Vec::new();
     // SAFETY: the caller's contract.
@@ -80,15 +96,14 @@ unsafe fn parse(text: &[u8], made: NonNull<u8>) -> Result<(), Failure> {
                 reader.object()?;
                 open.push(Open::Object(Dynamic::new(list, |object| store(Unknown::object(object)))?));
             }
-            _ => store(scalar(&mut reader)?),
+            _ => store(scalar(reader)?),
         }
-        let Some(next) = next_place(&mut reader, &mut open)? else { break };
+        let Some(next) = next_place(reader, &mut open)? else { return Ok(()) };
         place = next;
     }
-    Ok(reader.finish()?)
 }
 
-fn scalar(reader: &mut Reader<'_>) -> Result<Unknown, Failure> {
+fn scalar<S: BorrowMut<State>>(reader: &mut Reader<'_, S>) -> Result<Unknown, Failure> {
     Ok(match reader.kind()? {
         Kind::Boolean => Unknown::boolean(reader.boolean()?),
         Kind::Number => Unknown::number(reader.number()?.to_f64()),
@@ -101,7 +116,10 @@ fn scalar(reader: &mut Reader<'_>) -> Result<Unknown, Failure> {
 }
 
 /// Where the next value goes, after the containers that end before it; none when the outermost one ends.
-fn next_place(reader: &mut Reader<'_>, open: &mut Vec<Open>) -> Result<Option<(NonNull<u8>, usize)>, Failure> {
+fn next_place<S: BorrowMut<State>>(
+    reader: &mut Reader<'_, S>,
+    open: &mut Vec<Open>,
+) -> Result<Option<(NonNull<u8>, usize)>, Failure> {
     while let Some(innermost) = open.last().copied() {
         match innermost {
             Open::Array(array) if reader.element()? => {
@@ -121,6 +139,13 @@ fn next_place(reader: &mut Reader<'_>, open: &mut Vec<Open>) -> Result<Option<(N
     Ok(None)
 }
 
+/// The `SyntaxError` that says what is wrong in `text` and where.
+pub(crate) fn syntax_error(text: &[u8], failure: SyntaxError) -> NonNull<u8> {
+    let (line, column) = failure.line_and_column(text);
+    let message = format!("JSON at line {line}, column {column}: {}", failure.problem);
+    error(ErrorClass::Syntax, failure.problem.code(), &message)
+}
+
 unsafe extern "C" fn json_parse(text: *mut u8, made: *mut u8) -> usize {
     // SAFETY: the contract of `rt_json_parse`: the caller keeps the string and the array alive.
     let (text, parsed) = unsafe {
@@ -130,11 +155,7 @@ unsafe extern "C" fn json_parse(text: *mut u8, made: *mut u8) -> usize {
     let failure = match parsed {
         Ok(()) => return DONE,
         Err(Failure::Make(failure)) => string_error(failure),
-        Err(Failure::Syntax(failure)) => {
-            let (line, column) = failure.line_and_column(text);
-            let message = format!("JSON at line {line}, column {column}: {}", failure.problem);
-            error(ErrorClass::Syntax, failure.problem.code(), &message)
-        }
+        Err(Failure::Syntax(failure)) => syntax_error(text, failure),
     };
     thrown(failure).addr()
 }
@@ -247,7 +268,7 @@ throwing! {
     fn rt_json_element(value: *mut u8, at: i64, made: *mut u8) -> () = json_element;
 }
 
-/// The functions of this module and of [`crate::json_write`].
+/// The functions of this module, of [`crate::json_read`] and of [`crate::json_write`].
 pub(crate) fn json_entry_points() -> impl Iterator<Item = EntryPoint> {
     let own = named![
         rt_dynamic_find,
@@ -259,5 +280,5 @@ pub(crate) fn json_entry_points() -> impl Iterator<Item = EntryPoint> {
         rt_list_length,
         rt_unknown_list
     ];
-    own.into_iter().chain(json_write_entry_points())
+    own.into_iter().chain(json_read_entry_points()).chain(json_write_entry_points())
 }

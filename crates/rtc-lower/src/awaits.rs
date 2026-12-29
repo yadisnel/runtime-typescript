@@ -3,15 +3,17 @@
 
 use rtc_analysis::escape::Region as Decision;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::model::Named;
 use rtc_ir::inst::{Region, UnaryOp};
 use rtc_ir::{Op, Signature, Suspends, Type, Value};
-use rtc_swc::ast::Expr;
+use rtc_swc::ast::{CallExpr, Callee, Expr};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
 
 use crate::body::to;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::exceptions::Exit;
+use crate::exprs::bare;
 use crate::promise_reads::CONVERTS;
 use crate::thenables::Settling;
 
@@ -43,6 +45,14 @@ impl ModuleCx<'_> {
         }
         let held: Vec<Type> = values.iter().map(|ty| if nothing(ty) { Type::Undefined } else { ty.clone() }).collect();
         self.union(&held)
+    }
+
+    /// Whether `expr` is a call of `Promise.all` or of `Promise.allSettled`, which make a tuple for the literal they take.
+    fn is_joined(&self, expr: &Expr) -> bool {
+        let Expr::Call(CallExpr { callee: Callee::Expr(callee), .. }) = bare(expr) else { return false };
+        let model = &self.shared.model;
+        let Some(Named::Function(function)) = model.named(self.file, callee) else { return false };
+        matches!(model.core_member(function), Some("all" | "allSettled"))
     }
 }
 
@@ -109,7 +119,12 @@ impl FunctionCx<'_, '_> {
     pub fn awaited(&mut self, expr: &Expr, arg: &Expr) -> Lower<Value> {
         let value = self.expr(arg)?;
         let ty = self.type_at(expr)?;
-        self.wait_for(value, &ty, expr.span())
+        let given = self.wait_for(value, &ty, expr.span())?;
+        if self.cx.tuple_size(&ty).is_some() && self.cx.is_joined(arg) {
+            // Nothing else has the promise, so the tuple may become an array as a literal does.
+            self.fresh.insert(given, Decision::Heap);
+        }
+        Ok(given)
     }
 
     /// Waits for `value` and gives what it is settled with, as a `target`. A value that is no promise also waits for

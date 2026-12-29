@@ -1,0 +1,11 @@
+{"vec":["a"],"set":[5],"none":[]}
+[[0,1,2],[0,1,2]]
+true
+[3,7]
+[["a",{"x":2,"name":"y"}],["b",{"x":1,"name":"z"}]]
+[["b",2],["a",1]] 2
+a changed true
+1 2 one one,two
+true false true
+1,2 0,1,2
+ERR_NOT_CLONEABLE

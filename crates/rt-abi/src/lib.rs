@@ -28,6 +28,8 @@ pub mod image;
 pub mod intl_entry;
 pub mod jobs;
 pub mod json_entry;
+mod json_paths;
+pub mod json_read;
 pub mod json_write;
 pub mod layouts;
 mod lsda;

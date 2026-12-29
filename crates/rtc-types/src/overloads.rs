@@ -40,6 +40,11 @@ fn is_plain_literal(expr: &Expr) -> bool {
     is_literal(expr) && !needs_context(expr)
 }
 
+/// Whether an argument is a call, whose type arguments may come from what the signature expects.
+fn is_call(expr: &Expr) -> bool {
+    matches!(crate::flow::unparenthesized(expr), Expr::Call(_) | Expr::New(_))
+}
+
 /// Whether an argument takes types from the signature: a function with a parameter of no type, or an object literal
 /// that holds one.
 pub(crate) fn needs_context(expr: &Expr) -> bool {
@@ -210,10 +215,15 @@ impl Checker {
             let context = context.and_then(|ty| self.open_context(ty, &signature.type_params));
             types[i] = self.check_expr(&arg.expr, context);
         }
-        let first = instantiate(self, &types);
+        let mut first = instantiate(self, &types);
         if let Some(misfit) = self.type_misfit(&first, &types) {
-            self.diagnostics.truncate(reported);
-            return Err(misfit);
+            self.calls_in_context(given.args, &asked, &signature.type_params, &mut types);
+            first = instantiate(self, &types);
+            if self.type_misfit(&first, &types).is_some() {
+                self.calls_alone(given.args);
+                self.diagnostics.truncate(reported);
+                return Err(misfit);
+            }
         }
         if let Some(misfit) = self.excess_misfit(given.args, &types, &first) {
             self.diagnostics.truncate(reported);
@@ -238,6 +248,34 @@ impl Checker {
                 self.diagnostics.truncate(reported);
                 Err(misfit)
             }
+        }
+    }
+
+    /// Checks again each call among `args`, whose type alone does not fit `signature`, with what its parameter expects:
+    /// `new Map(list.map((x) => [x.id, x]))` makes tuples and not arrays.
+    fn calls_in_context(
+        &mut self,
+        args: &[ExprOrSpread],
+        signature: &Signature,
+        type_params: &[u32],
+        types: &mut [TypeId],
+    ) {
+        for (i, arg) in args.iter().enumerate().filter(|(_, a)| is_call(&a.expr)) {
+            let context = self.overload_parameter(signature, i);
+            let context = context.and_then(|ty| self.open_context(ty, type_params));
+            let reported = self.diagnostics.len();
+            types[i] = self.check_expr(&arg.expr, context);
+            // What was wrong in it alone is already said.
+            let found = self.diagnostics.split_off(reported);
+            let new = found.into_iter().filter(|d| !self.diagnostics.contains(d)).collect::<Vec<_>>();
+            self.diagnostics.extend(new);
+        }
+    }
+
+    /// Leaves the calls among `args` as they are without a context, for the next signature.
+    fn calls_alone(&mut self, args: &[ExprOrSpread]) {
+        for arg in args.iter().filter(|a| is_call(&a.expr)) {
+            self.type_alone(&arg.expr);
         }
     }
 

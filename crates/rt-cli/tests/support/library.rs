@@ -19,7 +19,9 @@ const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
 const DECLARED: &str = "crates/rtc-tests/std";
 /// The modules that `std/` has whole and that have declarations too. A program is checked with the module itself, whose
 /// bodies say more than its signatures: which type parameters are of keys, for one.
-const WHOLE: [&str; 1] = ["collections"];
+const WHOLE: [&str; 2] = ["collections", "num"];
+/// The folder of `std/` whose files the modules share.
+const SHARED: &str = "lang";
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -75,6 +77,12 @@ pub fn check(files: &[(String, String)]) -> Analysis {
             let at = library.join(name).join(path.strip_prefix(&folder).expect("a file of the module"));
             provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the module"));
         }
+    }
+    // What the modules of `WHOLE` take from the folder that is no module.
+    let shared = root().join("std").join(SHARED);
+    for path in files_in(&shared) {
+        let at = library.join(SHARED).join(path.strip_prefix(&shared).expect("a file of the folder"));
+        provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the folder"));
     }
     let project = Project { folder: "/p".into(), manifest: manifest::read(MANIFEST, 0).expect("a right manifest") };
     analyse(&project, &[], Threads(1), &provider).expect("a project")
