@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs a command in the pinned Linux image of the gates (001 FR-013, contract test-linux.md).
 #
-#   scripts/test-linux.sh [--target linux-x64|linux-arm64] [--no-io-uring] -- <command> [args...]
+#   scripts/test-linux.sh [--target linux-x64|linux-arm64] [--no-io-uring] [--network <name>] -- <command> [args...]
 #
 # Builds docker/dev.Dockerfile once per content hash (tag rt-dev:<hash>-<arch>), mounts the repository at /work, a
 # volume rt-target-<target>-<checkout> at /work/target and the sccache directory at /sccache, and runs the command in
@@ -12,17 +12,19 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 target=""
+network=""
 seccomp="$root/docker/seccomp-io-uring.json"
 while [[ $# -gt 0 ]]; do
   case $1 in
     --target) target=${2:-}; shift 2 ;;
     --no-io-uring) seccomp=""; shift ;;
+    --network) network=${2:-}; shift 2 ;;
     --) shift; break ;;
     *) echo "test-linux: unknown option $1" >&2; exit 2 ;;
   esac
 done
 if [[ $# -eq 0 ]]; then
-  echo "usage: scripts/test-linux.sh [--target linux-x64|linux-arm64] [--no-io-uring] -- <command>" >&2
+  echo "usage: scripts/test-linux.sh [--target linux-x64|linux-arm64] [--no-io-uring] [--network <name>] -- <command>" >&2
   exit 2
 fi
 
@@ -63,6 +65,9 @@ options=(--rm --platform "$platform" -v "$root:/work" -v "rt-target-$target-$che
   -e RT_TARGET="$target")
 if [[ -n $seccomp ]]; then
   options+=(--security-opt "seccomp=$seccomp")
+fi
+if [[ -n $network ]]; then
+  options+=(--network "$network")
 fi
 echo "test-linux: $target" >&2
 exec docker run "${options[@]}" "$image" "$@"
