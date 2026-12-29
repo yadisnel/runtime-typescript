@@ -26,3 +26,4 @@ pub mod trace;
 pub mod tsconfig;
 pub mod types;
 mod validated_types;
+pub mod zones;
