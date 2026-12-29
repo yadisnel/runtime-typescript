@@ -1,0 +1,2 @@
+<svg width="10px" height="5"><style><![CDATA[ a > b { } ]]></style>
+<text x="1"> a <tspan>b</tspan> </text></svg>

@@ -21,7 +21,9 @@ workspace = true
 [dependencies]
 rt-abi = { path = "../rt-abi" }
 rt-blake3 = { path = "../rt-blake3" }
+rt-doc = { path = "../rt-doc" }
 rt-fmt = { path = "../rt-fmt" }
+rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }
 rt-lint = { path = "../rt-lint" }
 rt-lsp = { path = "../rt-lsp" }
@@ -32,15 +34,21 @@ rt-project = { path = "../rt-project" }
 rt-std-net = { path = "../rt-std-net" }
 rt-std-sql = { path = "../rt-std-sql" }
 rt-toml = { path = "../rt-toml" }
+rtc-assets = { path = "../rtc-assets" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }
 rtc-codegen-common = { path = "../rtc-codegen-common" }
 rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
+rtc-codegen-harness = { path = "../rtc-codegen-harness" }
+rtc-comptime = { path = "../rtc-comptime" }
+rtc-content = { path = "../rtc-content" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-driver = { path = "../rtc-driver" }
+rtc-ffi = { path = "../rtc-ffi" }
 rtc-hints = { path = "../rtc-hints" }
 rtc-ir = { path = "../rtc-ir" }
 rtc-link = { path = "../rtc-link" }
+rtc-lower = { path = "../rtc-lower" }
 rtc-resolve = { path = "../rtc-resolve" }
 rtc-sql = { path = "../rtc-sql" }
 rtc-syntax = { path = "../rtc-syntax" }
@@ -53,3 +61,5 @@ rt-runtime = { path = "../rt-runtime" }
 [dev-dependencies]
 rt-object = { path = "../rt-object" }
 rt-pkg-test = { path = "../rt-pkg-test" }
+rtc-lower = { path = "../rtc-lower" }
+rtc-swc = { path = "../rtc-swc" }

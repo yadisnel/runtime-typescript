@@ -3,9 +3,14 @@
 
 #![forbid(unsafe_code)]
 
+pub mod build;
+pub mod cache;
 pub mod check;
+pub mod declared;
 pub mod embed;
 pub mod find;
 pub mod serialize;
 pub mod trim;
+pub mod wire;
 pub mod worker;
+pub mod world;

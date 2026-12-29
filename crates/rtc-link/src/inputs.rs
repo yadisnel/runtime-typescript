@@ -55,6 +55,8 @@ pub enum Reason {
     Sections,
     /// A crate the program imports.
     Ffi,
+    /// A C library that a crate asks for.
+    FfiLibrary,
     /// The runtime.
     Runtime,
     /// The unwinder.
@@ -72,6 +74,7 @@ impl Reason {
             Self::StandardLibraryNative => "native part of the standard library",
             Self::Sections => "sections added by rt",
             Self::Ffi => "imported crate",
+            Self::FfiLibrary => "C library of an imported crate",
             Self::Runtime => "runtime",
             Self::Unwinder => "unwinder",
             Self::CLibrary => "C library",
@@ -261,7 +264,7 @@ impl List {
         let found = kinds.iter().find_map(|&(extension, kind)| {
             let path =
                 folders().map(|folder| folder.join(format!("lib{name}.{extension}"))).find(|path| path.is_file());
-            Some(Input { path: path?, kind, reason: Reason::Ffi })
+            Some(Input { path: path?, kind, reason: Reason::FfiLibrary })
         });
         if let Some(input) = found {
             self.inputs.push(input);

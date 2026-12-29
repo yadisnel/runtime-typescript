@@ -95,7 +95,7 @@ impl Remote {
             Ok(Server::open(session, transport).await)
         };
         let late = |error: NetError| Failure::new(code::CONNECTION, error.message);
-        limit.on("connect", opened).await.map_err(late)?
+        Box::pin(limit.on("connect", opened)).await.map_err(late)?
     }
 }
 

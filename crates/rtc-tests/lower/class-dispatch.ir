@@ -4,7 +4,7 @@ shape 0 "@object.0" vtable 0 { note: union<0>, name: str }
 shape 1 "@object.2" { label: str }
 shape 2 "@object.3" { label: str, find: closure<(str) -> union<1>> }
 shape 3 "@object.1" extends 0 vtable 1 { note: union<0>, name: str, shout: closure<() -> str> }
-shape 4 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 5 main.ts#Derived.@constructor.@arrow.@env { this: struct<3> }
 union 0 = str | undefined
 union 1 = f64 | str

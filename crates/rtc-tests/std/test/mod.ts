@@ -1,4 +1,4 @@
-// The exports of `rt:test` as its contracts declare them, for the programs of the suites until `std/test` exists.
+// The exports of `rt:test` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { HashMap } from "rt:collections";
 import type { Duration, Timestamp } from "rt:time";
@@ -29,7 +29,7 @@ export declare function bench(name: string, f: (b: Bencher) => void | Promise<vo
 
 export declare class Expectation<T> {
   toEqual(expected: T): void;
-  toThrowCode(code: string): void;
+  toThrowCode(this: Expectation<() => unknown>, code: string): void;
   toMatchSnapshot(name?: string): void;
 }
 

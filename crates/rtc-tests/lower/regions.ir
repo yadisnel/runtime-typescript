@@ -2,7 +2,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.2" { x: f64, y: f64 }
 shape 1 main.ts#local.@arrow.@env { point: ptr }
-shape 2 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 2 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 3 cell { value: f64 }
 shape 4 main.ts#adapted.@arrow.@env { calls: struct<3>, base: str }
 shape 5 main.ts#adapted.@arrow@2.@env { base: str }

@@ -5,6 +5,8 @@
 
 #![cfg(target_os = "linux")]
 
+mod process;
+
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int, c_void};
 use std::net::SocketAddr;
 use std::os::unix::ffi::OsStrExt as _;
@@ -16,8 +18,10 @@ use rt_gc::roots::Roots;
 use rt_runtime::settings::Settings;
 use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
+use rt_std_http::assets::ServedAssets;
 use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
 use rt_std_http::routing::Routing;
+use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
 
 rt_runtime::use_engine_allocator!();
@@ -42,6 +46,10 @@ unsafe extern "C" {
     static LOCALES_START: u8;
     #[link_name = "__stop_.rt_locales"]
     static LOCALES_STOP: u8;
+    #[link_name = "__start_.rt_assets"]
+    static ASSETS_START: u8;
+    #[link_name = "__stop_.rt_assets"]
+    static ASSETS_STOP: u8;
     #[link_name = "__start_.rt_zones"]
     static ZONES_START: u8;
     #[link_name = "__stop_.rt_zones"]
@@ -96,6 +104,15 @@ fn configured(settings: Settings) -> SocketAddr {
     SocketAddr::new(host, settings.value("server.port").unwrap_or(address::DEFAULT.port()))
 }
 
+/// The files that the program serves. Those that are not in the executable are in the folder with its name.
+fn assets() -> ServedAssets {
+    // SAFETY: the linker defines both as the limits of a read-only section, or as the same address when there is none.
+    let section = unsafe { between(&raw const ASSETS_START, &raw const ASSETS_STOP) };
+    let mut folder = std::env::current_exe().unwrap_or_default().into_os_string();
+    folder.push(".assets");
+    ServedAssets::new(section, folder.into())
+}
+
 fn serve() -> Serving {
     Box::pin(async {
         let settings = settings();
@@ -104,7 +121,12 @@ fn serve() -> Serving {
         let shows_errors = settings.text("build.mode") == Some("development");
         let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
         let protocol = Some(Protocol::Http1);
-        let options = Options { handler: handle, protocol, limits, shows_errors, routing, proxies };
+        let security = Security::of(|key| settings.text(key));
+        for key in security.disabled() {
+            eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
+        }
+        let options =
+            Options { handler: handle, protocol, limits, shows_errors, assets: assets(), routing, proxies, security };
         let variable = std::env::var(address::PORT_VARIABLE).ok();
         let error = match address::choose(configured(settings), variable.as_deref()) {
             Ok(address) => match fetch_bridge::serve(address, options).await {
@@ -194,6 +216,12 @@ pub extern "C" fn rt_net_module() -> i64 {
     rt_std_net::calls::MODULE.address()
 }
 
+/// The operations of a request of the server (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_request_module() -> i64 {
+    rt_std_http::request::MODULE.address()
+}
+
 /// The function that `_start` of the C library calls.
 ///
 /// # Safety
@@ -218,6 +246,7 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
             zones: between(&raw const ZONES_START, &raw const ZONES_STOP),
         }
     };
+    process::install(settings());
     // SAFETY: a constant of the program object.
     let serves = unsafe { rt_program_handler }.is_some();
     start::run(image, Program { initialize, roots: bindings, serve: serves.then_some(serve), settings: settings() })

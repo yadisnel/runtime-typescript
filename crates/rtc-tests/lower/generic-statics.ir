@@ -393,7 +393,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 union 1 = array<union<0>> | f64
 union 2 = closure<(union<0>, f64) -> f64> | undefined

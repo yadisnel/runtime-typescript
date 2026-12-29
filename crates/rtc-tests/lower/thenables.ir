@@ -326,7 +326,7 @@ shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code
 shape 1 "@object.3" { resolve: closure<(union<0>) -> void>, reject: closure<(union<0>) -> void> }
 shape 2 "@object.2" { value: str }
 shape 3 "@object.4" { then: closure<(closure<(str) -> void>) -> void> }
-shape 4 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 5 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 6 "rt:lang/promise.ts#settleAll.@arrow.@env" { made: promise<union<0>>, followers: array<ptr> }
 shape 7 "rt:lang/promise.ts#settleAll.@arrow@2.@env" { made: promise<union<0>>, followers: array<ptr> }
@@ -860,7 +860,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@object.2" { value: str }
 shape 1 "@object.4" { then: closure<(closure<(str) -> void>) -> void> }
-shape 2 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 2 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
 global 0 @main.ts#literal: ptr
 declare @"rt:lang/promise.ts#forwarded"(promise<union<0>>, closure<(union<0>) -> void>, closure<(union<0>) -> void>) -> i1

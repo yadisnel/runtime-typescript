@@ -12,6 +12,7 @@ pub mod manifest;
 pub mod navigation;
 pub mod ranges;
 pub mod rename;
+pub mod routes;
 pub mod signature;
 pub mod symbols;
 pub mod tokens;

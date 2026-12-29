@@ -18,25 +18,32 @@ impl Threads {
     }
 }
 
-impl<'a> Pool<'a> for Threads {
-    fn run(&self, jobs: Vec<Job<'a>>) -> Vec<Loaded> {
-        let count = self.0.min(jobs.len());
-        let queue = Mutex::new(jobs.into_iter().enumerate());
+impl Threads {
+    /// What `make` gives of each item, in their order.
+    pub fn each<T: Send, R: Send>(&self, items: Vec<T>, make: impl Fn(T) -> R + Sync) -> Vec<R> {
+        let count = self.0.min(items.len());
+        let queue = Mutex::new(items.into_iter().enumerate());
         let next = || queue.lock().ok()?.next();
         let work = || {
             let mut done = Vec::new();
-            while let Some((index, job)) = next() {
-                done.push((index, job()));
+            while let Some((index, item)) = next() {
+                done.push((index, make(item)));
             }
             done
         };
-        let mut loaded: Vec<(usize, Loaded)> = std::thread::scope(|scope| {
+        let mut results: Vec<(usize, R)> = std::thread::scope(|scope| {
             let spawn = |_| std::thread::Builder::new().stack_size(PARSER_STACK).spawn_scoped(scope, work);
             let workers: Vec<_> = (0..count).map(spawn).collect();
             workers.into_iter().flat_map(|worker| joined(worker.map(std::thread::ScopedJoinHandle::join))).collect()
         });
-        loaded.sort_by_key(|(index, _)| *index);
-        loaded.into_iter().map(|(_, loaded)| loaded).collect()
+        results.sort_by_key(|(index, _)| *index);
+        results.into_iter().map(|(_, one)| one).collect()
+    }
+}
+
+impl<'a> Pool<'a> for Threads {
+    fn run(&self, jobs: Vec<Job<'a>>) -> Vec<Loaded> {
+        self.each(jobs, |job| job())
     }
 }
 

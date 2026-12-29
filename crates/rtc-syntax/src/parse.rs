@@ -82,6 +82,16 @@ pub fn parse_file(bytes: &[u8], kind: FileKind) -> Parsed {
     parse_limited(bytes, kind, MAX_SOURCE)
 }
 
+/// The module of `text`, when it has no syntax error: for a text that may not be the whole of its code.
+#[must_use]
+pub fn parse_whole(text: &str, kind: FileKind) -> Option<Module> {
+    if text.len() > MAX_SOURCE {
+        return None;
+    }
+    let pass = parse_text(text, kind);
+    pass.result.ok().filter(|_| pass.recovered.is_empty() && pass.too_deep.is_none())
+}
+
 /// [`parse_file`] with a size limit, which the unit tests lower.
 fn parse_limited(bytes: &[u8], kind: FileKind, max: usize) -> Parsed {
     if bytes.len() > max {

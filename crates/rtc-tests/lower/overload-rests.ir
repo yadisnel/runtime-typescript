@@ -466,7 +466,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | str

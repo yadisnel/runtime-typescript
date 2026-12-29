@@ -401,7 +401,7 @@ shape 0 "@tuple.f64.str" { 0: f64, 1: str }
 shape 1 "@tuple.f64" { 0: f64 }
 shape 2 "@tuple." {  }
 shape 3 "@tuple.f64.f64.f64" { 0: f64, 1: f64, 2: f64 }
-shape 4 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 5 "@tuple.f64.f64" { 0: f64, 1: f64 }
 shape 6 "@tuple.f64.ptr" { 0: f64, 1: ptr }
 shape 7 "@object.1" { kept: struct<6> }

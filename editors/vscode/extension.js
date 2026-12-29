@@ -45,7 +45,7 @@ class Server {
       clientInfo: { name: "vscode", version: vscode.version },
       rootUri: this.folders[0].toString(),
       workspaceFolders: this.folders.map((uri) => ({ uri: uri.toString(), name: path.basename(uri.fsPath) })),
-      capabilities: { general: { positionEncodings: ["utf-16"] }, workspace: { workspaceEdit: { documentChanges: true } } },
+      capabilities: { general: { positionEncodings: ["utf-16"] }, workspace: { workspaceEdit: { documentChanges: true, resourceOperations: ["rename"] } } },
     });
     client.notify("initialized", {});
     this.ready = client;

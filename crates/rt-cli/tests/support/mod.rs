@@ -44,6 +44,8 @@ impl Project {
         let own = self.0.join("toolchain/bin/rt");
         let mut command = Command::new(if own.is_file() { own } else { PathBuf::from(env!("CARGO_BIN_EXE_rt")) });
         command.args(line.split_whitespace()).current_dir(folder).env_remove("NO_COLOR");
+        // Cargo leaves nothing among what the person has downloaded.
+        command.env("CARGO_HOME", self.0.join("cargo-home"));
         let output = command.env("XDG_CACHE_HOME", self.0.join("user-cache")).output();
         Ran::of(&output.expect("rt runs"))
     }

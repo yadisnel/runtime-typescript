@@ -52,3 +52,11 @@ path = "tests/boundaries.rs"
 [[test]]
 name = "static_binary"
 path = "tests/static_binary.rs"
+
+[[test]]
+name = "assets"
+path = "tests/assets.rs"
+
+[[test]]
+name = "request_life"
+path = "tests/request_life.rs"

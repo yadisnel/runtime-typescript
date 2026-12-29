@@ -544,7 +544,7 @@ shape 1 main.ts#held.@arrow.@env { point: ptr }
 shape 2 "@object.1" { x: f64, y: f64 }
 shape 3 cell { value: f64 }
 shape 4 main.ts#run.@arrow.@env { total: struct<3> }
-shape 5 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 5 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 6 main.ts#run.@arrow@3.@env { limit: f64 }
 shape 7 main.ts#run.@arrow@5.@env { limit: f64 }
 union 0 = ptr | undefined

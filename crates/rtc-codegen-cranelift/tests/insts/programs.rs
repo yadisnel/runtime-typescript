@@ -21,7 +21,7 @@ use rtc_resolve::rules::{Context, Root};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::{Checked, File, Linked, check, check_linked};
 
-use crate::{Test, cases};
+use crate::{Test, cases, covered};
 
 const ENVIRONMENT: &str = include_str!("../../../rt-project/templates/new/rt-env.d.ts");
 
@@ -211,19 +211,19 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
     let release = build == Build::Release;
     let (parts, modules) = parts(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
+    let is_native =
+        path.parent().is_some_and(|folder| folder.ends_with("overflow")) || text.starts_with("// @environment");
     let checked = match modules {
         Some(modules) => check_modules(modules, &inputs),
-        None if path.parent().is_some_and(|folder| folder.ends_with("overflow"))
-            || text.starts_with("// @environment") =>
-        {
-            check_native(&inputs)
-        }
+        None if is_native => check_native(&inputs),
         None => check(&inputs),
     };
     let checked = checked.link();
     assert_eq!(checked.diagnostics, []);
+    let coverage = covered::is_asked(text);
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
+    let places = if coverage { covered::places(&checked.program, &parts[main].1) } else { Vec::new() };
     let mut analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
     if build == Build::Doubles {
         analysis.integers.clear();
@@ -235,7 +235,7 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
             }
         }
     }
-    let lowered = lower(analysis, &inputs, Options { release });
+    let lowered = lower(analysis, &inputs, Options { release, coverage });
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
     has_what_it_says(text, &program);
@@ -246,14 +246,18 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
     stack_check::add(&mut program);
     let main = program.modules.iter().find_map(|module| module.signature_of("main.ts#run")).expect("a `run`");
     program.modules.push(cases::runner(&main.ret, &program.initializers));
-    if abort(text).is_some() {
-        return Test { program, expected: vec![("the program".to_owned(), "the end of the process".to_owned())] };
+    Test { program, expected: vec![("the program".to_owned(), expected(text, path, release))], places }
+}
+
+/// What the program gives, or how it ends.
+fn expected(text: &str, path: &Path, release: bool) -> String {
+    if abort(text).is_some() || text.contains("\n// @exits: ") {
+        return "the end of the process".to_owned();
     }
     let output = |extension| std::fs::read_to_string(path.with_extension(extension)).expect("what the program gives");
-    let expected = match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
+    match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
         _ if release && path.with_extension("release.out").is_file() => output("release.out"),
         Some(thrown) => message(thrown),
         None => output("out"),
-    };
-    Test { program, expected: vec![("the program".to_owned(), expected)] }
+    }
 }

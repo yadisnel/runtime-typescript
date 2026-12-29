@@ -577,7 +577,7 @@ shape 0 "@object.1" { text: str }
 shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<3>, code: union<1>, "@trace": ptr }
 shape 2 cell { value: str }
 shape 3 main.ts#read.@arrow.@env { views: array<str>, shared: struct<2> }
-shape 4 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = f64 | undefined
 union 1 = str | undefined
 union 2 = array<str> | str

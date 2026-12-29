@@ -1,3 +1,4 @@
 crate miniaturas
 from project src/main.ts
-import crate:miniaturas -> declaration project .rt/types/crate/miniaturas.d.ts
+import crate:miniaturas -> source project .rt/types/crate/miniaturas.ts
+import c:zlib -> source project .rt/types/c/zlib.ts

@@ -1,0 +1,53 @@
+1:0-2 text.xml meta.tag.preprocessor.xml punctuation.definition.tag.xml
+1:2-5 text.xml meta.tag.preprocessor.xml entity.name.tag.xml
+1:5-13 text.xml meta.tag.preprocessor.xml entity.other.attribute-name.xml
+1:13-14 text.xml meta.tag.preprocessor.xml
+1:14-15 text.xml meta.tag.preprocessor.xml string.quoted.double.xml punctuation.definition.string.begin.xml
+1:15-18 text.xml meta.tag.preprocessor.xml string.quoted.double.xml
+1:18-19 text.xml meta.tag.preprocessor.xml string.quoted.double.xml punctuation.definition.string.end.xml
+1:19-28 text.xml meta.tag.preprocessor.xml entity.other.attribute-name.xml
+1:28-29 text.xml meta.tag.preprocessor.xml
+1:29-30 text.xml meta.tag.preprocessor.xml string.quoted.double.xml punctuation.definition.string.begin.xml
+1:30-35 text.xml meta.tag.preprocessor.xml string.quoted.double.xml
+1:35-36 text.xml meta.tag.preprocessor.xml string.quoted.double.xml punctuation.definition.string.end.xml
+1:36-47 text.xml meta.tag.preprocessor.xml entity.other.attribute-name.xml
+1:47-48 text.xml meta.tag.preprocessor.xml
+1:48-49 text.xml meta.tag.preprocessor.xml string.quoted.double.xml punctuation.definition.string.begin.xml
+1:49-51 text.xml meta.tag.preprocessor.xml string.quoted.double.xml
+1:51-52 text.xml meta.tag.preprocessor.xml string.quoted.double.xml punctuation.definition.string.end.xml
+1:52-53 text.xml meta.tag.preprocessor.xml
+1:53-55 text.xml meta.tag.preprocessor.xml punctuation.definition.tag.xml
+2:0-1 text.xml meta.tag.xml punctuation.definition.tag.xml
+2:1-9 text.xml meta.tag.xml entity.name.tag.localname.xml
+2:9-10 text.xml meta.tag.xml punctuation.definition.tag.xml
+3:0-2 text.xml
+3:2-3 text.xml meta.tag.xml punctuation.definition.tag.xml
+3:3-39 text.xml meta.tag.xml entity.name.tag.localname.xml
+3:39-40 text.xml meta.tag.xml
+3:40-54 text.xml meta.tag.xml entity.other.attribute-name.localname.xml
+3:54-55 text.xml meta.tag.xml
+3:55-56 text.xml meta.tag.xml string.quoted.double.xml punctuation.definition.string.begin.xml
+3:56-65 text.xml meta.tag.xml string.quoted.double.xml
+3:65-66 text.xml meta.tag.xml string.quoted.double.xml punctuation.definition.string.end.xml
+3:66-67 text.xml meta.tag.xml
+3:67-75 text.xml meta.tag.xml entity.other.attribute-name.localname.xml
+3:75-76 text.xml meta.tag.xml
+3:76-77 text.xml meta.tag.xml string.quoted.double.xml punctuation.definition.string.begin.xml
+3:77-87 text.xml meta.tag.xml string.quoted.double.xml
+3:87-88 text.xml meta.tag.xml string.quoted.double.xml punctuation.definition.string.end.xml
+3:88-89 text.xml meta.tag.xml punctuation.definition.tag.xml
+4:0-5 text.xml
+4:5-6 text.xml meta.tag.xml punctuation.definition.tag.xml
+4:6-14 text.xml meta.tag.xml entity.name.tag.localname.xml
+4:14-16 text.xml meta.tag.xml punctuation.definition.tag.xml
+5:0-5 text.xml
+5:5-6 text.xml meta.tag.xml punctuation.definition.tag.xml
+5:6-22 text.xml meta.tag.xml entity.name.tag.localname.xml
+5:22-24 text.xml meta.tag.xml punctuation.definition.tag.xml
+6:0-2 text.xml
+6:2-4 text.xml meta.tag.xml punctuation.definition.tag.xml
+6:4-40 text.xml meta.tag.xml entity.name.tag.localname.xml
+6:40-41 text.xml meta.tag.xml punctuation.definition.tag.xml
+7:0-2 text.xml meta.tag.xml punctuation.definition.tag.xml
+7:2-10 text.xml meta.tag.xml entity.name.tag.localname.xml
+7:10-11 text.xml meta.tag.xml punctuation.definition.tag.xml

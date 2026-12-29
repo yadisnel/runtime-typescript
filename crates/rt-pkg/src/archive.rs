@@ -32,7 +32,9 @@ const PREFIX: (usize, usize) = (345, 155);
 /// How a checksum starts, before its 64 hexadecimal digits.
 pub const CHECKSUM: &str = "sha256:";
 
-fn hex(bytes: &[u8]) -> String {
+/// Some bytes in hexadecimal.
+#[must_use]
+pub fn hex(bytes: &[u8]) -> String {
     let digit = |n: u8| char::from_digit(u32::from(n), 16).unwrap_or('0');
     bytes.iter().flat_map(|byte| [digit(byte >> 4), digit(byte & 15)]).collect()
 }
@@ -76,6 +78,14 @@ fn wrong_path(path: &str) -> Option<&'static str> {
 ///
 /// What is wrong, to say after the name of the package.
 pub fn check(files: &Files) -> Result<(), String> {
+    check_paths(files)?;
+    if files.values().map(Vec::len).sum::<usize>() > MAX_FILES {
+        return Err("has more than 200 MiB of files".to_owned());
+    }
+    Ok(())
+}
+
+fn check_paths(files: &Files) -> Result<(), String> {
     let mut seen = BTreeSet::new();
     for path in files.keys() {
         if let Some(why) = wrong_path(path) {
@@ -88,9 +98,6 @@ pub fn check(files: &Files) -> Result<(), String> {
     let folders = files.keys().flat_map(|path| path.match_indices('/').map(|(at, _)| path[..at].to_lowercase()));
     if let Some(both) = folders.into_iter().find(|folder| seen.contains(folder)) {
         return Err(format!("has a file and a folder with the same name: `{both}`"));
-    }
-    if files.values().map(Vec::len).sum::<usize>() > MAX_FILES {
-        return Err("has more than 200 MiB of files".to_owned());
     }
     Ok(())
 }
@@ -110,11 +117,11 @@ fn put(header: &mut [u8; BLOCK], (at, len): (usize, usize), bytes: &[u8]) {
 }
 
 /// The header of a file.
-fn header(path: &str, size: usize) -> Option<[u8; BLOCK]> {
+fn header(path: &str, size: usize, is_program: bool) -> Option<[u8; BLOCK]> {
     let (prefix, name) = cut(path)?;
     let mut header = [0; BLOCK];
     put(&mut header, NAME, name.as_bytes());
-    put(&mut header, MODE, b"0000644\0");
+    put(&mut header, MODE, if is_program { b"0000755\0" } else { b"0000644\0" });
     put(&mut header, OWNER, b"0000000\0");
     put(&mut header, GROUP, b"0000000\0");
     put(&mut header, SIZE, format!("{size:011o}\0").as_bytes());
@@ -140,17 +147,28 @@ const fn padding(len: usize) -> usize {
 /// What is wrong with them, to say after the name of the package.
 pub fn pack(files: &Files) -> Result<Vec<u8>, String> {
     check(files)?;
+    let archive = zstd::compress(&tar(files, |_| false)?);
+    if archive.len() > MAX_ARCHIVE { Err("has an archive of more than 20 MiB".to_owned()) } else { Ok(archive) }
+}
+
+/// The tar file of some files, with their owner, their time and their permissions always the same: those for which
+/// `is_program` says so can be run.
+///
+/// # Errors
+///
+/// What is wrong with their paths, to say after the name of what has them.
+pub fn tar(files: &Files, is_program: impl Fn(&str) -> bool) -> Result<Vec<u8>, String> {
+    check_paths(files)?;
     let mut tar = Vec::new();
     for (path, content) in files {
-        let header = header(path, content.len())
+        let header = header(path, content.len(), is_program(path))
             .ok_or_else(|| format!("has a path whose last part is longer than an archive holds: `{path}`"))?;
         tar.extend_from_slice(&header);
         tar.extend_from_slice(content);
         tar.resize(tar.len() + padding(content.len()), 0);
     }
     tar.resize(tar.len() + 2 * BLOCK, 0);
-    let archive = zstd::compress(&tar);
-    if archive.len() > MAX_ARCHIVE { Err("has an archive of more than 20 MiB".to_owned()) } else { Ok(archive) }
+    Ok(tar)
 }
 
 /// The files of an archive.

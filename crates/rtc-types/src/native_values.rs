@@ -56,6 +56,16 @@ impl Checker {
         }
     }
 
+    /// The native type that the values of `ty` are of, with the refinements of an intersection left out: `i32` for
+    /// `i32 & Min<1>`.
+    fn native_held(&self, ty: TypeId) -> Option<(TypeId, Native)> {
+        let parts = match self.types.get(ty) {
+            Type::Intersection(parts) => parts.as_slice(),
+            _ => &[ty],
+        };
+        parts.iter().find_map(|part| self.native(*part).map(|native| (*part, native)))
+    }
+
     /// The type of the numeric literal `expr` where the context expects a native type: that type, which the literal
     /// must be a value of.
     pub(crate) fn native_literal(&mut self, expr: &Expr, expected: Option<TypeId>) -> Option<TypeId> {
@@ -64,8 +74,7 @@ impl Checker {
         if members.contains(&well_known::NUMBER) {
             return None;
         }
-        let natives: Vec<(TypeId, Native)> =
-            members.into_iter().filter_map(|m| self.native(m).map(|native| (m, native))).collect();
+        let natives: Vec<(TypeId, Native)> = members.into_iter().filter_map(|m| self.native_held(m)).collect();
         let (first, native) = *natives.first()?;
         let literal = literal_of(expr)?;
         if let Some((ty, _)) = natives.iter().find(|(_, native)| native.takes_literal(literal).is_ok()) {
@@ -160,6 +169,14 @@ impl Checker {
             _ => false,
         };
         converts || self.relations.assignable(&mut self.types, member, target)
+    }
+
+    /// What a function expression without an annotation gives where its context expects `expected`: that type when what it
+    /// returns becomes one of its values with the conversions that rt makes on its own, as it does with an annotation.
+    pub(crate) fn returned_as(&mut self, returned: TypeId, expected: Option<TypeId>) -> TypeId {
+        let Some(expected) = expected else { return returned };
+        let fits = self.relations.assignable(&mut self.types, returned, expected);
+        if !fits && self.converts(returned, expected) == Some(true) { expected } else { returned }
     }
 
     /// Reports a number given to a type that does not hold it: a literal, or a conversion that may lose values;

@@ -51,3 +51,11 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+  # OpenID Connect provider: http://127.0.0.1:5556/dex (047).
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    command: ["dex", "serve", "/etc/dex/rt.yaml"]
+    volumes:
+      - ./dex.yaml:/etc/dex/rt.yaml:ro
+    ports:
+      - "127.0.0.1:5556:5556"

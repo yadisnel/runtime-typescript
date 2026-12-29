@@ -290,3 +290,14 @@ fn a_method_takes_the_types_of_the_calls_on_a_class_that_extends_its_own() {
     found.sort_unstable();
     assert_eq!(found, ["T=boolean", "T=string"]);
 }
+
+#[test]
+fn a_method_is_not_of_the_objects_that_its_this_parameter_leaves_out() {
+    let text = concat!(
+        "class Asked<T> {\n  readonly value: T;\n  constructor(value: T) { this.value = value; }\n",
+        "  run(this: Asked<() => number>): number { return this.value(); }\n  kept(): T { return this.value; }\n}\n",
+        "console.log(new Asked(1).kept(), new Asked((): number => 1).run());\n",
+    );
+    assert_eq!(instances(text, "run"), ["T=() => number =0"]);
+    assert_eq!(instances(text, "kept").len(), 2);
+}

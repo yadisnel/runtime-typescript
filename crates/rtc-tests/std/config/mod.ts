@@ -1,4 +1,4 @@
-// The exports of `rt:config` as its contracts declare them, for the programs of the suites until `std/config` exists.
+// The exports of `rt:config` as its contract declares them, for the programs of the suites that have no `std`.
 
 import type { HashMap } from "rt:collections";
 import type { Result } from "rt:result";
@@ -18,8 +18,11 @@ export declare const env: {
   all(): HashMap<string, string>;
 };
 
-// What the contracts name and do not declare.
+export declare function configJson(): string;
+
+// What the contract names and does not declare.
 
 export interface ConfigField<T> { env?: string; default?: T; secret?: boolean; description?: string }
-export type ConfigSpec<T> = { readonly [K in keyof T]: ConfigField<T[K]> };
+type Entry<T> = [T] extends [string | number | i32 | i64 | u8 | u32 | u64 | f32 | f64 | bigint | boolean | readonly unknown[]] ? ConfigField<T> : [T] extends [object] ? ConfigSpec<T> : ConfigField<T>;
+export type ConfigSpec<T> = { readonly [K in keyof T]?: Entry<NonNullable<T[K]>> };
 export interface ConfigDef<T> { readonly spec: ConfigSpec<T> }

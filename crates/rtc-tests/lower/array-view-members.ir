@@ -326,7 +326,7 @@ file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<5>, code: union<6>, "@trace": ptr }
 shape 1 "@object.2" { name: str }
 shape 2 "@tuple.f64.str" { 0: f64, 1: str }
-shape 3 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 4 "@object.1" { items: array<union<0>> }
 union 0 = f64 | str
 union 1 = array<union<0>> | ptr | str
