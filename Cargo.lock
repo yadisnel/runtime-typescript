@@ -74,6 +74,8 @@ dependencies = [
  "rtc-cache",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
+ "rtc-codegen-harness",
+ "rtc-comptime",
  "rtc-diag",
  "rtc-driver",
  "rtc-hints",
@@ -573,7 +575,10 @@ name = "rtc-comptime"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-blake3",
+ "rt-gc",
  "rtc-analysis",
+ "rtc-cache",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
  "rtc-codegen-harness",
@@ -618,6 +623,7 @@ dependencies = [
  "rtc-cache",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
+ "rtc-comptime",
  "rtc-ir",
  "rtc-lower",
  "rtc-types",

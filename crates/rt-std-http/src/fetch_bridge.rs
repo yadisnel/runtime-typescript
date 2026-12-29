@@ -12,7 +12,7 @@ use rt_gc::{Arena, TaskKind};
 use rt_http_proto::http1::Request;
 pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
-use rt_runtime::{ListenOptions, Owner, listen, spawn, turn};
+use rt_runtime::{ListenOptions, Owner, listen, requests, spawn, turn};
 
 use crate::connection::{self, Shared};
 use crate::error_page;
@@ -79,9 +79,9 @@ pub(crate) async fn answer(mut request: Request, host: &str, options: &Options) 
         Ok(received) => received,
         Err(status) => return (Response::problem(status), String::new()),
     };
-    // What the log says of a request that fails: its query may have what is not for a log.
+    // What the log says of a request that fails, and the report of `SIGQUIT` of one under way: its query may have what is not for a log.
     let path = received.url.split(['?', '#']).next().unwrap_or_default();
-    let name = format!("{} {path}", received.method);
+    let under_way = requests::begin(&format!("{} {path}", received.method));
     let owner = Owner::request();
     let exchange = Rc::new(Exchange::new(received, owner));
     let ended = Arena::run(TaskKind::Request, run(exchange, owner, options.handler)).await;
@@ -89,7 +89,7 @@ pub(crate) async fn answer(mut request: Request, host: &str, options: &Options) 
         Some(Ok(reply)) => response(reply),
         Some(Err(failure)) => {
             if !failure.stack.is_empty() {
-                eprintln!("error: {name} failed: {}", failure.stack);
+                eprintln!("error: {} failed: {}", under_way.name(), failure.stack);
             }
             let answer = if options.shows_errors {
                 error_page::answer(failure, &accept.unwrap_or_default())
