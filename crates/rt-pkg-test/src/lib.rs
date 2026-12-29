@@ -13,10 +13,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+use rt_crypto::curve25519::Ed25519KeyPair;
+use rt_encoding_core::base64;
 use rt_pkg::archive::{Files, checksum, pack};
 use rt_pkg::name::parts;
 use rt_pkg::prepare::{Options, Session};
 use rt_pkg::trouble::Trouble;
+use rt_pkg::verify::{Provenance, signed_text, signer};
 
 /// A folder of a test, removed at its end.
 pub struct Folder(pub PathBuf);
@@ -202,12 +205,28 @@ fn talk(mut stream: TcpStream, answer: &dyn Fn(&Asked) -> Answer) {
     }
 }
 
+/// When everything of the registry was published.
+const PUBLISHED: &str = "2026-12-29T10:00:00Z";
+/// The key in a registry, by its seed.
+const SEED: u8 = 1;
+/// What a version published from a workflow has among the other keys of its JSON.
+pub const VERIFIED: &str = ",\"provenance\":\"verified\"";
+
+/// What a registry says of the signature of a version, by the seed of its key.
+fn seal(seed: u8, name: &str, version: &str, sum: &str, provenance: Provenance) -> String {
+    let pair = Ed25519KeyPair::from_seed(&[seed; 32]);
+    let value = base64(&pair.sign(signed_text(name, version, sum, PUBLISHED, provenance).as_bytes()));
+    format!("\"signature\":{{\"key\":\"{}\",\"value\":\"{value}\"}}", signer(&pair.public_key()))
+}
+
 #[derive(Default)]
 struct Shelf {
     /// The versions of each package, as the JSON of the registry has them.
     versions: BTreeMap<String, BTreeMap<String, String>>,
     archives: BTreeMap<String, Vec<u8>>,
     advisories: String,
+    /// The seeds of the keys that it publishes after the first one.
+    seeds: Vec<u8>,
     asked: Vec<String>,
 }
 
@@ -268,7 +287,14 @@ impl Registry {
         };
         let needs: Vec<String> = needs.lines().map(need).collect();
         let (sum, needs) = (checksum(&archive), needs.join(", "));
-        let json = format!("{{\"version\":\"{version}\",\"checksum\":\"{sum}\",\"dependencies\":{{{needs}}}{more}}}");
+        let is_verified = more.contains(VERIFIED);
+        let provenance = if is_verified { Provenance::Verified } else { Provenance::Unverified };
+        let said = if is_verified { "" } else { ",\"provenance\":\"unverified\"" };
+        let seal = seal(SEED, name, version, &sum, provenance);
+        let json = format!(
+            "{{\"version\":\"{version}\",\"checksum\":\"{sum}\",\"dependencies\":{{{needs}}}{more}{said},\
+             \"published\":\"{PUBLISHED}\",{seal}}}"
+        );
         let mut kept = self.shelf.lock().expect("the shelf");
         kept.versions.entry(name.to_owned()).or_default().insert(version.to_owned(), json);
         kept.archives.insert(archive_path(name, version), archive);
@@ -282,6 +308,34 @@ impl Registry {
     pub fn spoil(&self, name: &str, version: &str) {
         let other = pack(&files(&[("rt.toml", "other")])).expect("an archive");
         self.shelf.lock().expect("the shelf").archives.insert(archive_path(name, version), other);
+    }
+
+    /// Changes a text of what the registry says of a version, which its signature does not follow.
+    ///
+    /// # Panics
+    ///
+    /// When the version does not have the text.
+    pub fn tamper(&self, name: &str, version: &str, from: &str, to: &str) {
+        let mut held = self.shelf.lock().expect("the shelf");
+        let json = held.versions.get_mut(name).and_then(|all| all.get_mut(version)).expect("the version");
+        assert!(json.contains(from), "{json}");
+        *json = json.replace(from, to);
+    }
+
+    /// Signs a version with another key, which the registry publishes when `is_known`.
+    ///
+    /// # Panics
+    ///
+    /// When there is no such version.
+    pub fn sign_again(&self, name: &str, version: &str, seed: u8, is_known: bool) {
+        let mut held = self.shelf.lock().expect("the shelf");
+        if is_known {
+            held.seeds.push(seed);
+        }
+        let json = held.versions.get_mut(name).and_then(|all| all.get_mut(version)).expect("the version");
+        let sum = json.split("\"checksum\":\"").nth(1).and_then(|rest| rest.split('"').next()).expect("a checksum");
+        let new = seal(seed, name, version, sum, Provenance::Unverified);
+        *json = json.split("\"signature\"").next().expect("the rest").to_owned() + &new + "}";
     }
 
     /// Sets the advisories, which are the objects of a list of JSON.
@@ -324,6 +378,14 @@ impl Shelf {
     fn text(&self, path: &str) -> Option<String> {
         if path == "/api/v1/advisories" {
             return Some(format!("{{\"advisories\":[{}]}}", self.advisories));
+        }
+        if path == "/.well-known/rt-registry-keys" {
+            let key = |seed: &u8| {
+                let key = base64(&Ed25519KeyPair::from_seed(&[*seed; 32]).public_key());
+                format!("{{\"key\":\"{key}\",\"from\":\"2026-01-01T00:00:00Z\"}}")
+            };
+            let keys: Vec<String> = [SEED].iter().chain(&self.seeds).map(key).collect();
+            return Some(format!("{{\"keys\":[{}]}}", keys.join(",")));
         }
         let is_it = |name: &&String| {
             let (scope, word) = parts(name);

@@ -236,6 +236,7 @@ pub(crate) struct Members {
 /// modules that nothing imports.
 pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
+    crate::jsx_calls::change(program, &mut modules);
     crate::enum_objects::change(program, &mut modules);
     crate::function_properties::change(program, &mut modules);
     lang_regexps::name_lists(program);

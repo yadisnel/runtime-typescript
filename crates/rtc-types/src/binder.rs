@@ -54,6 +54,8 @@ pub(crate) struct DeclaredState {
     pub query_rows: HashMap<(usize, u32), TsType>,
     /// The scope of the declarations of each file of the library, once a program names one of them (`library.rs`).
     pub library: [Option<Scope>; crate::library::FILES],
+    /// The JSX that is being checked (`jsx_calls.rs`).
+    pub elements: crate::jsx_calls::Elements,
     /// While the types of a list of declarations are built, the type arguments that do not fit a constraint yet, with
     /// it and the place: a type that names itself in its heritage has no members until it is built.
     pub unfit_arguments: Option<Vec<(TypeId, TypeId, Span)>>,
@@ -684,6 +686,11 @@ impl Checker {
     /// Opens a scope.
     pub fn push_scope(&mut self) {
         self.scopes.push(Scope::default());
+    }
+
+    /// Makes `name` a name of `symbol` in the innermost scope.
+    pub(crate) fn name_symbol(&mut self, name: &str, symbol: usize) {
+        self.scopes.last_mut().expect("a scope").values.insert(name.to_owned(), symbol);
     }
 
     /// The types the innermost scope declares.

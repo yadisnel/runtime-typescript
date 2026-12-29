@@ -9,13 +9,14 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{
     Expr, JSXAttr, JSXAttrName, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementChild, JSXElementName, JSXExpr,
-    JSXFragment,
+    JSXFragment, MemberExpr, MemberProp,
 };
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
 use crate::intern::{Property, Signature, Type, TypeId, well_known};
+use crate::jsx_calls::{self, component_expression};
 
 /// The module whose `JSX` namespace types the elements.
 const RUNTIME: &str = "rt:ui/jsx-runtime";
@@ -35,7 +36,7 @@ enum Taken {
 }
 
 /// What `children` holds that a tag has: its children without the white space between lines.
-fn written_children(children: &[JSXElementChild]) -> Vec<&JSXElementChild> {
+pub(crate) fn written_children(children: &[JSXElementChild]) -> Vec<&JSXElementChild> {
     let is_layout = |text: &str| text.trim().is_empty() && (text.contains('\n') || text.is_empty());
     children
         .iter()
@@ -78,6 +79,71 @@ impl Checker {
         self.namespaces[index].get(member)?.ty
     }
 
+    /// An element or a fragment, whose place its calls take when no other element is around it.
+    pub(crate) fn jsx(&mut self, expr: &Expr) -> TypeId {
+        let reported = self.diagnostics.len();
+        self.declared.elements.depth += 1;
+        let ty = match expr {
+            Expr::JSXElement(element) => self.jsx_element(element),
+            Expr::JSXFragment(fragment) => self.jsx_fragment(fragment),
+            _ => well_known::ERROR,
+        };
+        self.declared.elements.depth -= 1;
+        if self.declared.elements.depth == 0 {
+            self.jsx_calls(expr, ty, reported);
+        }
+        ty
+    }
+
+    /// What the calls that take the place of `element` need to know of it.
+    fn know_element(&mut self, element: &JSXElement, props: Option<TypeId>) {
+        let name = &element.opening.name;
+        let mut known = jsx_calls::Known { props, ..Default::default() };
+        if jsx_calls::html_tag(name).is_none() {
+            let is_declared = self.is_declared_component(name);
+            let component = component_expression(name).filter(|_| !is_declared);
+            known.component = component.and_then(|component| self.ir.type_of(self.file, &component));
+        } else if let Some(props) = props {
+            for (name, own) in self.given_attributes(element) {
+                if known.attributes.iter().any(|(other, _)| *other == name) {
+                    continue;
+                }
+                let wanted = self.property(props, &name).map(|ty| self.types.union(&[ty, well_known::UNDEFINED]));
+                // One of nobody, such as `data-id`, has the type of its value.
+                if let Some(ty) = wanted.or(own.filter(|_| name.contains('-'))) {
+                    known.attributes.push((name, ty));
+                }
+            }
+            // The object that a spread makes has these, and maybe one of nobody.
+            let of_attribute = |(name, ty): &(String, TypeId)| Property { optional: true, ..Property::new(name, *ty) };
+            let properties = known.attributes.iter().map(of_attribute).collect();
+            known.props = Some(self.types.object(properties, Vec::new()));
+        }
+        self.declared.elements.known.insert(element.span, known);
+    }
+
+    /// The names of the attributes that `element` has, also those of its spreads, with the types of their values.
+    fn given_attributes(&mut self, element: &JSXElement) -> Vec<(String, Option<TypeId>)> {
+        let mut given = Vec::new();
+        for attr in &element.opening.attrs {
+            match attr {
+                JSXAttrOrSpread::JSXAttr(attr) => {
+                    let ty = match (&attr.value, attribute_expression(attr)) {
+                        (None, _) => Some(well_known::BOOLEAN),
+                        (Some(JSXAttrValue::Str(_)), _) => Some(well_known::STRING),
+                        (_, expr) => expr.and_then(|expr| self.ir.type_of(self.file, expr)),
+                    };
+                    given.push((attribute_name(&attr.name).0, ty));
+                }
+                JSXAttrOrSpread::SpreadElement(spread) => {
+                    let ty = self.ir.type_of(self.file, &spread.expr).unwrap_or(well_known::ERROR);
+                    given.extend(self.spread_properties(ty).into_iter().map(|own| (own.name, Some(own.ty))));
+                }
+            }
+        }
+        given
+    }
+
     /// A JSX element: its tag's props, its attributes and children checked; a `JSX.Element`.
     pub(crate) fn jsx_element(&mut self, element: &JSXElement) -> TypeId {
         let mut known = Known::new();
@@ -95,6 +161,7 @@ impl Checker {
             }
         });
         let tag = element.opening.name.span();
+        let whole = shaped.as_ref().map(|(props, _)| *props);
         let given = self.jsx_attributes(element, shaped.as_ref().map(|(p, _)| *p), &known);
         if let (Some(props), None) = (props, &shaped)
             && props != well_known::ERROR
@@ -114,6 +181,7 @@ impl Checker {
         if let Some((props, properties)) = shaped {
             self.jsx_missing(props, &properties, &given, !children.is_empty(), tag);
         }
+        self.know_element(element, whole);
         self.jsx_type("Element").unwrap_or(well_known::ERROR)
     }
 
@@ -198,9 +266,9 @@ impl Checker {
 
     /// The props a tag takes: an intrinsic element's from `JSX.IntrinsicElements`, a component's first parameter.
     fn jsx_props(&mut self, name: &JSXElementName) -> Option<Taken> {
-        let JSXElementName::Ident(tag) = name else { return None };
-        let intrinsic = tag.sym.starts_with(|c: char| c.is_ascii_lowercase()) || tag.sym.contains('-');
-        if intrinsic {
+        if let JSXElementName::Ident(tag) = name
+            && jsx_calls::html_tag(name).is_some()
+        {
             let elements = self.jsx_type("IntrinsicElements")?;
             let props = self.property(elements, &tag.sym);
             if props.is_none() {
@@ -211,20 +279,22 @@ impl Checker {
             }
             return props.map(Taken::Props);
         }
-        let component = self.check_expr(&Expr::Ident(tag.clone()), None);
+        let expr = component_expression(name)?;
+        let shown = shown_name(&expr);
+        let component = self.check_expr(&expr, None);
         if component == well_known::ERROR {
             return None;
         }
         let Some(signature) = self.first_signature(component) else {
-            let message = format!("JSX element type '{}' does not have any construct or call signatures.", tag.sym);
-            self.report_official(2604, tag.span, message);
+            let message = format!("JSX element type '{shown}' does not have any construct or call signatures.");
+            self.report_official(2604, name.span(), message);
             return None;
         };
         if let Some(element) = self.jsx_type("Element")
             && !self.assignable(signature.ret, element)
         {
-            let message = format!("'{}' cannot be used as a JSX component.", tag.sym);
-            self.report_official(2786, tag.span, message);
+            let message = format!("'{shown}' cannot be used as a JSX component.");
+            self.report_official(2786, name.span(), message);
             return None;
         }
         // A component without parameters takes whatever attributes it is given.
@@ -259,7 +329,8 @@ impl Checker {
             let Some(props) = props else { continue };
             if let Some(wanted) = wanted {
                 self.check_jsx_fit(value, wanted, span);
-            } else {
+            } else if !name.contains('-') {
+                // As in the official compiler, a name with a hyphen may be of nobody: `data-id`.
                 let shown = self.types.display(props);
                 let message = format!("Property '{name}' does not exist on type '{shown}'.");
                 self.report(codes::NOT_ASSIGNABLE, span, message);
@@ -428,8 +499,19 @@ impl Checker {
     }
 }
 
+/// The name of a component as it is written.
+fn shown_name(component: &Expr) -> String {
+    match component {
+        Expr::Ident(name) => name.sym.to_string(),
+        Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) => {
+            format!("{}.{}", shown_name(obj), name.sym)
+        }
+        _ => String::new(),
+    }
+}
+
 /// The name of an attribute and its place. A namespaced name (`data:role`) is one prop name, colon included.
-fn attribute_name(name: &JSXAttrName) -> (String, Span) {
+pub(crate) fn attribute_name(name: &JSXAttrName) -> (String, Span) {
     match name {
         JSXAttrName::Ident(name) => (name.sym.to_string(), name.span),
         JSXAttrName::JSXNamespacedName(name) => (format!("{}:{}", name.ns.sym, name.name.sym), name.span()),

@@ -166,6 +166,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         adapters: HashMap::new(),
         open_types: Vec::new(),
         holders: HashMap::new(),
+        unfilled: Vec::new(),
         evaluated: Vec::new(),
     }
 }

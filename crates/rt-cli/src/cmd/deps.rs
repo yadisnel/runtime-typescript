@@ -15,6 +15,7 @@ use rt_pkg::prepare::Session;
 use rt_pkg::range::Requirement;
 use rt_pkg::registry::{Advisory, Severity};
 use rt_pkg::resolve::{Update, highest};
+use rt_pkg::verify::Provenance;
 use rt_pkg::version::Version;
 use rt_pkg::wanted::{Origin, Reference, Wanted};
 use rt_pkg::workspace::relative;
@@ -373,6 +374,14 @@ fn audited(invocation: &Invocation) -> Done {
     let project = project(invocation)?;
     let mut session = open(invocation, &project)?;
     let (lock, _) = session.ready()?;
+    if invocation.has("--provenance") {
+        for package in &lock.packages {
+            if let Some(registry) = package.source.strip_prefix(REGISTRY) {
+                session.registries.check(registry, package)?;
+            }
+        }
+        return Ok(origins(invocation, &lock));
+    }
     let found = affecting(&mut session, &lock)?;
     // The values that it does not take are refused when the arguments are read.
     let limit = invocation.value("--deny").and_then(Severity::from_name).unwrap_or(Severity::High);
@@ -402,6 +411,33 @@ fn audited(invocation: &Invocation) -> Done {
         output.code = exit::FAILURE;
     }
     Ok(output)
+}
+
+/// `rt audit --provenance`: whether it is known where each package was built (061 FR-011).
+fn origins(invocation: &Invocation, lock: &Lock) -> Output {
+    // The packages of this machine are of the project.
+    let packages = lock.packages.iter().filter(|package| !package.source.starts_with("path+"));
+    let state = |is_proven: bool| if is_proven { Provenance::Verified } else { Provenance::Unverified }.name();
+    let mut rows: Vec<_> = packages.map(|one| (state(one.is_proven), &one.name, &one.version, &one.signer)).collect();
+    // Those that ask for a look go first: `unverified` is before `verified`.
+    rows.sort();
+    if invocation.has("--json") {
+        let one = |(state, name, version, signer): &(&str, &String, &String, &Option<String>)| {
+            object([
+                ("name", Json::from(name.as_str())),
+                ("version", Json::from(version.as_str())),
+                ("provenance", Json::from(*state)),
+                ("signer", signer.as_deref().map_or(Json::Null, Json::from)),
+            ])
+        };
+        return json(&Json::Array(rows.iter().map(one).collect()));
+    }
+    let width = Provenance::Unverified.name().len();
+    let mut text = String::new();
+    for (state, name, version, _) in rows {
+        let _ = writeln!(text, "{state:width$}  {name} {version}");
+    }
+    Output::text(text)
 }
 
 fn told((version, advisory): &(String, Advisory)) -> String {

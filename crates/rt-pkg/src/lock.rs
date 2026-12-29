@@ -15,6 +15,7 @@ use rtc_diag::{Code, Diagnostic, Report, Source, Span};
 use crate::archive::CHECKSUM;
 use crate::name::is_name;
 use crate::trouble::Trouble;
+use crate::verify::{Provenance, is_signer};
 use crate::version::Version;
 
 /// The version of the format.
@@ -40,6 +41,10 @@ pub struct Package {
     pub source: String,
     /// The SHA-256 of its archive or of its tree; none for a folder of this machine (059 FR-006).
     pub checksum: Option<String>,
+    /// The key of the registry that signed it (061 FR-011); none for what is not of a registry.
+    pub signer: Option<String>,
+    /// Whether the registry checked where it was built.
+    pub is_proven: bool,
     /// The names of the packages it needs.
     pub dependencies: Vec<String>,
 }
@@ -98,6 +103,12 @@ impl Lock {
             pair(&mut out, "source", &package.source);
             if let Some(checksum) = &package.checksum {
                 pair(&mut out, "checksum", checksum);
+            }
+            if let Some(signer) = &package.signer {
+                pair(&mut out, "signer", signer);
+            }
+            if package.is_proven {
+                pair(&mut out, "provenance", Provenance::Verified.name());
             }
             let names: BTreeSet<&String> = package.dependencies.iter().collect();
             let names: Vec<String> = names.into_iter().map(|name| quoted(name)).collect();
@@ -203,7 +214,8 @@ impl Reader {
     }
 
     fn package(&mut self, item: &Item) -> Option<Package> {
-        let table = self.table(item, "[[package]]", &["name", "version", "source", "checksum", "dependencies"])?;
+        let known = ["name", "version", "source", "checksum", "signer", "provenance", "dependencies"];
+        let table = self.table(item, "[[package]]", &known)?;
         let name = self.text(item, table, "name", is_name, "the name of a package");
         let version = self.text(item, table, "version", is_version, "a version, as in \"1.0.0\"");
         let form = "`registry+`, `git+` or `path+` and an address";
@@ -214,8 +226,14 @@ impl Reader {
         } else {
             Some(self.text(item, table, "checksum", is_checksum, "`sha256:` and 64 hexadecimal digits")?)
         };
+        let mut optional = |key: &str, right: fn(&str) -> bool, form: &str| {
+            table.get(key).and_then(|_| self.text(item, table, key, right, form))
+        };
+        let signer = optional("signer", is_signer, "`ed25519:` and 32 hexadecimal digits");
+        let is_verified = |text: &str| text == Provenance::Verified.name();
+        let is_proven = optional("provenance", is_verified, "\"verified\", or it is absent").is_some();
         let dependencies = self.dependencies(item, table);
-        Some(Package { name: name?, version: version?, source: source?, checksum, dependencies })
+        Some(Package { name: name?, version: version?, source: source?, checksum, signer, is_proven, dependencies })
     }
 
     fn one_crate(&mut self, item: &Item) -> Option<Crate> {
