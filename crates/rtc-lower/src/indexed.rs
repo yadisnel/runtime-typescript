@@ -136,8 +136,8 @@ impl FunctionCx<'_, '_> {
     /// The names of the places that an object of the program may have in one of the types `receivers`, with their numbers.
     fn numbered_names(&self, receivers: &[TypeId]) -> Vec<(u32, String)> {
         let shapes = self.cx.shapes();
-        let admitted = shapes.admitted(&self.cx.shared.types.borrow(), receivers);
-        let properties = admitted.into_iter().flat_map(|shape| &shapes.shapes[shape].properties);
+        let admitted = self.cx.admitted(receivers);
+        let properties = admitted.iter().flat_map(|shape| &shapes.shapes[*shape].properties);
         let mut names: Vec<(u32, String)> =
             properties.filter_map(|property| Some((array_index(&property.name)?, property.name.clone()))).collect();
         names.sort_unstable();

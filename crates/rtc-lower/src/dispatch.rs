@@ -2,7 +2,7 @@
 //! vtable where a subclass overrides it. Types are structural, so a receiver may be of several unrelated classes, or an
 //! object with a function in a field; the code asks the object then.
 
-use rtc_analysis::compat::{admits, may_be_library};
+use rtc_analysis::compat::may_be_library;
 use rtc_analysis::escape::Region;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
@@ -50,14 +50,9 @@ impl FunctionCx<'_, '_> {
         // A list has no class, and an `Iterable` never gets one without its view.
         let is_list = member.name != ITERATOR && self.may_be_list(object, receivers);
         let is_classless = is_list || self.may_be_dynamic(object, receivers);
-        let types = self.cx.shared.types.borrow();
-        let admitted: Vec<_> = receivers.iter().map(|r| admits(&types, *r)).collect();
         let (mut classes, mut others) = (Vec::new(), is_classless);
-        for (id, shape) in self.cx.shapes().shapes.iter().enumerate() {
-            if !admitted.iter().any(|a| a.object(&types, &shape.properties)) {
-                continue;
-            }
-            match instances.of_shape(id).filter(|key| self.cx.owner(*key, member).is_some()) {
+        for id in self.cx.admitted(receivers).iter() {
+            match instances.of_shape(*id).filter(|key| self.cx.owner(*key, member).is_some()) {
                 Some(key) => classes.push(key),
                 None => others = true,
             }

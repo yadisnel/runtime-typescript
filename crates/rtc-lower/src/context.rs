@@ -2,9 +2,11 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use rtc_analysis::Analysis;
 use rtc_analysis::model::{ClassId, FunctionId, Model};
+use rtc_analysis::shapes::ShapeId;
 use rtc_analysis::subst::Env;
 use rtc_ir::{Function, Module, Op, Type, Value};
 use rtc_swc::ast::{Expr, Ident};
@@ -75,6 +77,8 @@ pub(crate) struct Shared<'a> {
     pub lists: RefCell<Lists>,
     /// The calls that are inlined.
     pub marks: RefCell<Marks>,
+    /// The shapes that the values of each type asked about may have.
+    pub admitted: RefCell<HashMap<TypeId, Rc<[ShapeId]>>>,
 }
 
 /// The state of a module.

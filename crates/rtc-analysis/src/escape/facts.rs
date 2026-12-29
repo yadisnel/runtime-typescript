@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_swc::ast::{Prop, PropOrSpread};
-use rtc_types::intern::{Type, TypeId};
+use rtc_types::intern::{Property, Type, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::compat::{admits, is_nominal, may_be_library};
@@ -27,7 +27,10 @@ pub struct Facts {
     accessors: BTreeSet<String>,
     /// The names of the accessors of object literals, which hold them as functions.
     held_accessors: BTreeSet<String>,
-    instantiated: BTreeSet<usize>,
+    /// The classes with instances, each with the properties of those.
+    instantiated: BTreeMap<ClassId, Vec<Property>>,
+    /// The classes with instances that have a method or an accessor of each name, their own or of an ancestor.
+    members: BTreeMap<String, BTreeSet<ClassId>>,
     /// The `fetch` that only the server calls.
     pub served: Option<Served>,
     /// The native functions declared not to keep their arguments.
@@ -41,7 +44,7 @@ impl Facts {
         let mut facts = Facts {
             captures: vec![BTreeSet::new(); model.functions.len()],
             captures_this: arrows_with_this(model),
-            instantiated: reach.instantiated.clone(),
+            instantiated: reach.instantiated.iter().map(|class| (*class, properties_of(model, *class))).collect(),
             served: served::find(model),
             nocapture,
             ..Facts::default()
@@ -58,6 +61,12 @@ impl Facts {
             }
             let accessors = class.methods.iter().filter(|m| m.kind != FunctionKind::Method);
             facts.accessors.extend(accessors.map(|m| m.name.clone()));
+        }
+        for class in &reach.instantiated {
+            let infos = model.ancestry(*class).into_iter().filter_map(|class| model.classes[class].as_ref());
+            for method in infos.flat_map(|info| &info.methods).filter(|m| !m.is_static) {
+                facts.members.entry(method.name.clone()).or_default().insert(*class);
+            }
         }
         facts
     }
@@ -161,7 +170,7 @@ impl Facts {
         let Some(ty) = ty.filter(|ty| is_nominal(types, *ty)) else { return false };
         let admitted = admits(types, ty);
         let is_of = |class: ClassId| {
-            admitted.object(types, &types.declared_properties(model.program.classes[class].instance))
+            admitted.object(types, &properties_of(model, class))
                 && model.method(class, name, FunctionKind::Method, false).is_some()
         };
         self.instances(model, Some(ty)).next().is_none()
@@ -172,16 +181,15 @@ impl Facts {
     fn instances<'a>(&'a self, model: &'a Model<'_>, ty: Option<TypeId>) -> impl Iterator<Item = ClassId> + 'a {
         let types = &model.program.types;
         let admitted = ty.map(|ty| admits(types, ty));
-        self.instantiated.iter().copied().filter(move |class| {
-            let instance = types.declared_properties(model.program.classes[*class].instance);
-            admitted.as_ref().is_none_or(|a| a.object(types, &instance))
-        })
+        let instances = self.instantiated.iter();
+        let fitting = instances.filter(move |(_, own)| admitted.as_ref().is_none_or(|a| a.object(types, own)));
+        fitting.map(|(class, _)| *class)
     }
 
     /// The getters of the classes that have objects.
     #[must_use]
     pub fn getters(&self, model: &Model<'_>) -> Vec<FunctionId> {
-        let ancestors = self.instantiated.iter().flat_map(|class| model.ancestry(*class));
+        let ancestors = self.instantiated.keys().flat_map(|class| model.ancestry(*class));
         let methods = ancestors.filter_map(|class| model.classes[class].as_ref()).flat_map(|info| &info.methods);
         let getters = methods.filter(|method| method.kind == FunctionKind::Getter && !method.is_static);
         getters.filter_map(|method| method.function).collect::<BTreeSet<_>>().into_iter().collect()
@@ -220,12 +228,15 @@ impl Facts {
         name: &str,
         kind: FunctionKind,
     ) -> Vec<FunctionId> {
-        let method = |class| model.method(class, name, kind, false).and_then(|m| m.function);
         // Few classes have the method, and what a type admits takes longer to know.
-        if !self.instantiated.iter().any(|class| method(*class).is_some()) {
-            return Vec::new();
-        }
-        self.instances(model, receiver).filter_map(method).collect::<BTreeSet<_>>().into_iter().collect()
+        let Some(classes) = self.members.get(name) else { return Vec::new() };
+        let types = &model.program.types;
+        let admitted = receiver.map(|ty| admits(types, ty));
+        let is_admitted =
+            |class: &ClassId| admitted.as_ref().is_none_or(|a| a.object(types, &self.instantiated[class]));
+        let method = |class| model.method(class, name, kind, false).and_then(|m| m.function);
+        let methods = classes.iter().filter(|class| method(**class).is_some() && is_admitted(class));
+        methods.filter_map(|class| method(*class)).collect::<BTreeSet<_>>().into_iter().collect()
     }
 
     /// Every method and accessor of the classes whose instances a value of type `ty` may be; none without a type.
@@ -238,6 +249,11 @@ impl Facts {
         let infos = classes.filter_map(|c| model.classes[c].as_ref());
         infos.flat_map(|info| &info.methods).filter(|m| !m.is_static).filter_map(|m| m.function).collect()
     }
+}
+
+/// The properties of the instances of `class`.
+fn properties_of(model: &Model<'_>, class: ClassId) -> Vec<Property> {
+    model.program.types.declared_properties(model.program.classes[class].instance)
 }
 
 /// Which functions are arrows whose own code uses `this`.
