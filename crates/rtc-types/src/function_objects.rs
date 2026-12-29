@@ -28,7 +28,8 @@ pub(crate) struct MemberNames {
     pub read: HashSet<String>,
     /// The names it writes.
     pub written: HashSet<String>,
-    /// The places of the names that are no values: what a call calls, or the object of a member.
+    /// The places of the names that are no values: what a call calls, the tag of a template, or the object of
+    /// a member.
     pub in_place: HashSet<Span>,
 }
 
@@ -98,6 +99,7 @@ impl<'a> Visit<'a> for NamedMembers<'_> {
                 OptChainBase::Member(member) => self.member(member, false),
                 OptChainBase::Call(call) => self.keep(&call.callee),
             },
+            Expr::TaggedTpl(template) => self.keep(&template.tag),
             Expr::Unary(unary) => self.keep(&unary.arg),
             Expr::Bin(bin) => [&bin.left, &bin.right].into_iter().for_each(|side| self.keep(side)),
             Expr::Update(update) => self.write(&update.arg),

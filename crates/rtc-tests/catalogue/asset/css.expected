@@ -1,0 +1,9 @@
+error[asset::css]: This is neither a declaration nor a rule
+ --> src/card.module.css:1:9
+  |
+1 | .card { color red; }
+  |         ^^^^^
+  |
+  = help: Correct the sheet at the place of the message.
+
+1 error

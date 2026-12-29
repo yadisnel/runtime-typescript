@@ -1,0 +1,9 @@
+error[asset::css-class]: `card.module.css` has no class `titel`
+ --> src/main.ts:2:29
+  |
+2 | export const title = styles.titel;
+  |                             ^^^^^
+  |
+  = help: Write a class of the sheet, or add this one to it.
+
+1 error

@@ -136,6 +136,7 @@ impl Records {
             ("debug", &debug),
             ("out", &out),
             ("date", &date),
+            ("cdn", settings.cdn.as_deref().unwrap_or_default()),
             ("context", &context),
             ("boundaries", &boundaries),
         ];

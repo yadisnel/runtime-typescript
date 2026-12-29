@@ -102,7 +102,8 @@ impl Routing {
     }
 
     /// The path under [`Routing::base_path`]; nothing for one that is not of the application.
-    fn without_base<'p>(&self, path: &'p str) -> Option<&'p str> {
+    #[must_use]
+    pub fn without_base<'p>(&self, path: &'p str) -> Option<&'p str> {
         match path.strip_prefix(&*self.base_path)? {
             "" => Some("/"),
             own if own.starts_with('/') => Some(own),

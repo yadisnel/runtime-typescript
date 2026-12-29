@@ -20,6 +20,7 @@ use rtc_resolve::rules::{Context, Root, TargetKind};
 use rtc_sql::records::Records;
 use rtc_types::{Checked, File, Linked, QueryRows, SCRIPT, check_queried};
 
+use crate::assets::{self, Assets, Loaded, Making};
 use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
@@ -53,6 +54,8 @@ pub struct Analysis {
     pub typed: Vec<usize>,
     /// How long it took.
     pub times: Times,
+    /// The files that the program serves, when it is built.
+    pub assets: Assets,
 }
 
 /// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
@@ -67,13 +70,27 @@ pub fn analyse(
     threads: Threads,
     files: &(dyn SourceProvider + Sync),
 ) -> Result<Analysis, ProjectError> {
+    analyse_with(project, paths, (threads, Making::Types), files)
+}
+
+/// The same, with as much of the assets as `making` says.
+///
+/// # Errors
+///
+/// Those of [`analyse`].
+pub fn analyse_with(
+    project: &Project,
+    paths: &[PathBuf],
+    (threads, making): (Threads, Making<'_>),
+    files: &(dyn SourceProvider + Sync),
+) -> Result<Analysis, ProjectError> {
     let context = project.context()?;
     let files = &Once::new(files);
     let mut roots = project.entries(files, &context);
     if !paths.is_empty() {
         roots.entries = chosen(project, files, &roots, paths)?;
     }
-    let mut analysis = built(project, &context, &roots, threads, files, Imported::Whole)?;
+    let mut analysis = built(project, &context, &roots, (threads, making), files, Imported::Whole)?;
     if !paths.is_empty() {
         let chosen = &analysis.graph.entries;
         analysis.found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
@@ -90,13 +107,13 @@ pub fn analyse(
 pub fn analyse_script(
     project: &Project,
     path: String,
-    threads: Threads,
+    (threads, making): (Threads, Making<'_>),
     files: &(dyn SourceProvider + Sync),
 ) -> Result<Analysis, ProjectError> {
     let context = project.context()?;
     let entries = vec![Entry { path, kind: EntryKind::Script, patterns: Vec::new() }];
     let roots = Entries { entries, ..Entries::default() };
-    let mut analysis = built(project, &context, &roots, threads, &Once::new(files), Imported::Whole)?;
+    let mut analysis = built(project, &context, &roots, (threads, making), &Once::new(files), Imported::Whole)?;
     analysis.found.retain(|d| d.code != tsconfig::DRIFT);
     Ok(analysis)
 }
@@ -115,13 +132,16 @@ pub(crate) fn built(
     project: &Project,
     context: &Context,
     roots: &Entries,
-    threads: Threads,
+    (threads, making): (Threads, Making<'_>),
     files: &(dyn SourceProvider + Sync),
     imported: Imported,
 ) -> Result<Analysis, ProjectError> {
     let start = Instant::now();
     let mut graph = build_with(files, context, roots, &threads);
     let parsing = start.elapsed();
+    let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
+    let Loaded { assets, broken, found: of_assets } =
+        assets::load(&mut graph, &mut sources, &project.manifest, (context, files), (making, threads));
     // The uses of a namespace are in the bodies, which the interface does not have.
     let of_packages = of_packages(&graph, &project.boundaries()?);
     if imported == Imported::Interface {
@@ -130,8 +150,8 @@ pub(crate) fn built(
             module.program = module.program.as_ref().map(interface);
         }
     }
-    let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(roots, &graph);
+    found.extend(of_assets);
     found.extend(graph.diagnostics.iter().map(of_graph));
     found.extend(of_packages);
     let habits = of_project(&graph);
@@ -141,6 +161,8 @@ pub(crate) fn built(
     let unreadable = |error: rtc_sql::records::Error| ProjectError::Missing(error.to_string());
     let records = Records::read(&project.folder).map_err(unreadable)?;
     let (graph, Typed { mut checked, ids: typed, origins }) = with_rows(graph, &mut sources, router, &records);
+    let classes = assets::classes::misfits(&mut checked, |file| broken.contains(&typed[file]));
+    found.extend(classes.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     found.extend(of_types(&checked, &typed));
     found.extend(of_calls(&mut checked, &typed, &origins));
     found = with_habits(found, &habits);
@@ -149,7 +171,7 @@ pub(crate) fn built(
         found.extend(drift);
         sources.push(file);
     }
-    let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed, times: Times::default() };
+    let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed, times: Times::default(), assets };
     found.extend(sql::problems(&records, &analysis));
     analysis.found = complete(found, &analysis.sources);
     analysis.times = Times { parsing, types: start.elapsed().saturating_sub(parsing) };
@@ -308,10 +330,6 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
 /// without a validator, those of the paths and the queries that no text gives, and the texts that are no duration or no
 /// time zone.
 fn of_calls(checked: &mut Checked, typed: &[usize], origins: &[rtc_types::Origin]) -> Vec<Diagnostic> {
-    let diagnostic = |misfit: Misfit| {
-        let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
-        misfit.code.diagnostic(misfit.message).at(at, "")
-    };
     let of_format = text_format::misfits(checked);
     let found = [
         text_template::misfits(checked),
@@ -321,7 +339,12 @@ fn of_calls(checked: &mut Checked, typed: &[usize], origins: &[rtc_types::Origin
         durations::misfits(checked),
         zones::misfits(checked),
     ];
-    of_format.into_iter().chain(found.into_iter().flatten()).map(diagnostic).collect()
+    of_format.into_iter().chain(found.into_iter().flatten()).map(|misfit| of_misfit(misfit, typed)).collect()
+}
+
+fn of_misfit(misfit: Misfit, typed: &[usize]) -> Diagnostic {
+    let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
+    misfit.code.diagnostic(misfit.message).at(at, "")
 }
 
 /// The habits of each source module of the project, with the module they are in.
@@ -372,6 +395,7 @@ fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>
         checked,
         typed: ids,
         times: Times::default(),
+        assets: Assets::default(),
     };
     let rows = sql::rows(records, &analysis);
     let Analysis { sources: read, mut graph, checked, typed: ids, .. } = analysis;
@@ -388,7 +412,9 @@ fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>
 
 /// Checks the modules the graph has parsed, with the types of the rows of the queries that write none.
 fn check(graph: &mut Graph, sources: &[Source], router: Option<Router>, rows: &QueryRows) -> Typed {
-    let typed = |module: &GraphModule| matches!(module.kind, TargetKind::Source | TargetKind::Declaration);
+    let typed = |module: &GraphModule| {
+        matches!(module.kind, TargetKind::Source | TargetKind::Declaration) || module.program.is_some()
+    };
     let ids: Vec<usize> = (0..graph.modules.len()).filter(|id| typed(&graph.modules[*id])).collect();
     let place: HashMap<usize, usize> = ids.iter().enumerate().map(|(place, id)| (*id, place)).collect();
     let names: Vec<String> = ids.iter().map(|id| checker_name(&graph.modules[*id])).collect();

@@ -1,0 +1,23 @@
+nothing: []
+--
+content-security-policy: script-src 'nonce-{nonce}'
+cross-origin-opener-policy: unsafe-none
+referrer-policy: no-referrer
+strict-transport-security: max-age=172800
+x-frame-options: DENY
+--
+content-security-policy: 
+cross-origin-opener-policy: 
+referrer-policy: 
+strict-transport-security: 
+x-frame-options: 
+--
+content-security-policy: 
+cross-origin-opener-policy: unsafe-none
+referrer-policy: same-origin
+strict-transport-security: max-age=172800
+x-frame-options: SAMEORIGIN
+--
+TypeError
+--
+nonce: []

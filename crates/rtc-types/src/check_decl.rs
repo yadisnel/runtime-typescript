@@ -1367,12 +1367,17 @@ impl Checker {
     }
 
     /// The type of an initializer as the shape of its pattern asks: a tuple for an array literal under an array
-    /// pattern, also inside the literal's own parts.
+    /// pattern, also inside the literal's own parts and in each branch of `c ? a : b`.
     fn pattern_literal(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
         let pattern = match pattern {
             Pat::Assign(assign) => assign.left.as_ref(),
             other => other,
         };
+        if let (Pat::Array(_), rtc_swc::ast::Expr::Cond(cond)) = (pattern, crate::flow::unparenthesized(init)) {
+            let ty = self.each_branch(cond, |c, branch| c.pattern_literal(pattern, branch));
+            self.ir.expression(self.file, init, ty);
+            return ty;
+        }
         let (Pat::Array(pattern), rtc_swc::ast::Expr::Array(array)) = (pattern, init) else {
             return self.check_expr(init, None);
         };
@@ -1656,7 +1661,10 @@ impl Checker {
         }
         let ret = match (declared, expression_type) {
             (Some(target), _) => target,
-            (None, Some(ty)) => self.inferred_return(kind, ty, (well_known::NEVER, None)),
+            (None, Some(ty)) => {
+                let ty = self.returned_as(ty, context.expected);
+                self.inferred_return(kind, ty, (well_known::NEVER, None))
+            }
             (None, None) => self.block_return(body, &context, ends),
         };
         let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
@@ -1694,6 +1702,7 @@ impl Checker {
             returned.push(well_known::UNDEFINED);
         }
         let returned = if returned.is_empty() { nothing } else { self.types.union(&returned) };
+        let returned = if kind.is_generator { returned } else { self.returned_as(returned, context.expected) };
         let yielded = self.types.union(&context.yielded);
         let sent = match context.asked.as_slice() {
             [] => context.expected_sent,

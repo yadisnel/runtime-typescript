@@ -199,7 +199,6 @@ fn explain_prints_the_decisions_of_a_place() {
 #[test]
 fn a_program_that_answers_requests_is_lowered_with_the_library() {
     let project = Project::app(&[("src/main.ts", "export default { fetch: () => new Response(\"hello\") };\n")]);
-    install_module(&project, "web");
     let ran = project.rt("build --emit ir");
     assert_eq!((ran.code, &*ran.err), (0, ""));
 }

@@ -176,6 +176,9 @@ impl FunctionCx<'_, '_> {
         if takes_array && others.iter().any(|m| self.cx.is_open_object(m)) {
             self.refuse_other_list(value, target);
         }
+        if let Some(promise) = self.cx.promise_in(target).filter(|_| others.contains(&Type::Ptr)) {
+            return self.told_promise(value, (&promise, target), span);
+        }
         match shared.as_slice() {
             [] => self.fail(span, format!("a conversion from {source} to {target}")),
             [only] => {

@@ -381,6 +381,7 @@ const ENTRIES: &[Entry] = &[
     of_numbers("rt_sql_module", &[], Type::I64),
     of_numbers("rt_storage_module", &[], Type::I64),
     of_numbers("rt_http_client_module", &[], Type::I64),
+    of_numbers("rt_request_module", &[], Type::I64),
     of_numbers("rt_mail_module", &[], Type::I64),
     of_numbers("rt_net_module", &[], Type::I64),
     of_numbers("rt_call_new", &[Type::I64, Type::I64], Type::I64),
@@ -760,6 +761,7 @@ pub(crate) fn gives_integers(name: &str) -> bool {
         "rt_http_client_module",
         "rt_mail_module",
         "rt_net_module",
+        "rt_request_module",
         "rt_sql_module",
         "rt_storage_module",
     ];

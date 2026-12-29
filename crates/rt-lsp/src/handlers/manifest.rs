@@ -170,7 +170,10 @@ impl<'t> Manifest<'t> {
         let values = match kind {
             Some(Kind::Word(words)) => words.iter().map(|word| format!("\"{word}\"")).collect(),
             Some(Kind::Switch) => vec!["false".to_owned(), "true".to_owned()],
-            Some(Kind::PathOrOff) => vec!["false".to_owned()],
+            Some(Kind::WordOrOff(words)) => {
+                words.iter().map(|word| format!("\"{word}\"")).chain(["false".to_owned()]).collect()
+            }
+            Some(Kind::PathOrOff | Kind::PolicyOrOff | Kind::DurationOrOff) => vec!["false".to_owned()],
             _ => Vec::new(),
         };
         values.into_iter().map(|name| Item { name, kind: VALUE, detail: None }).collect()

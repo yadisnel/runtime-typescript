@@ -93,8 +93,8 @@ fn a_section_that_is_broken_gives_nothing() {
 
 #[test]
 fn the_manifest_lists_what_goes_to_the_cdn() {
-    assert_eq!(address("a.1.css", None), "/_a/a.1.css");
-    assert_eq!(address("a.1.css", Some("https://cdn.example/x/")), "https://cdn.example/x/_a/a.1.css");
+    assert_eq!(address("a.1.css", ""), "/_a/a.1.css");
+    assert_eq!(address("a.1.css", "https://cdn.example/x/"), "https://cdn.example/x/_a/a.1.css");
     let outputs = [Output::new("b.png", Vec::new()), Output::new("a.txt", b"a".to_vec())];
     let name = &outputs[1].name;
     let expected = format!(

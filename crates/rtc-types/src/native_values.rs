@@ -171,6 +171,14 @@ impl Checker {
         converts || self.relations.assignable(&mut self.types, member, target)
     }
 
+    /// What a function expression without an annotation gives where its context expects `expected`: that type when what it
+    /// returns becomes one of its values with the conversions that rt makes on its own, as it does with an annotation.
+    pub(crate) fn returned_as(&mut self, returned: TypeId, expected: Option<TypeId>) -> TypeId {
+        let Some(expected) = expected else { return returned };
+        let fits = self.relations.assignable(&mut self.types, returned, expected);
+        if !fits && self.converts(returned, expected) == Some(true) { expected } else { returned }
+    }
+
     /// Reports a number given to a type that does not hold it: a literal, or a conversion that may lose values;
     /// whether it was one of those.
     pub(crate) fn report_narrowing(&mut self, source: TypeId, target: TypeId, at: Span) -> bool {

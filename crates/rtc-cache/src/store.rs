@@ -31,6 +31,8 @@ pub enum Kind<'a> {
     Ir,
     /// The results of the calls of `comptime` of a package (015 FR-009).
     Comptime,
+    /// An image that a build made from one of the project (045 FR-003).
+    Asset,
     /// The object code.
     Object {
         /// The code generator.
@@ -48,6 +50,7 @@ impl Kind<'_> {
             Self::Check => PathBuf::from("check"),
             Self::Ir => PathBuf::from("ir"),
             Self::Comptime => PathBuf::from("comptime"),
+            Self::Asset => PathBuf::from("asset"),
             Self::Object { backend, target } => Path::new("obj").join(backend).join(target),
         }
     }

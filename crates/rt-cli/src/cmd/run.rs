@@ -6,14 +6,17 @@ use std::process::Command;
 
 use rt_names::MANIFEST_FILE;
 use rt_project::analysis::analyse_script;
+use rt_project::assets::Making;
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError};
 use rt_project::schema::is_name;
 use rt_project::trace::Traced;
+use rtc_cache::Store;
 use rtc_diag::Report;
 
 use crate::args::{Invocation, UsageError};
+use crate::assets::KeptImages;
 use crate::build::{Failure, Settings, build, lower};
 use crate::cmd::build::{settings, with_crates};
 use crate::cmd::check::{in_folder, printed, without_project};
@@ -64,7 +67,7 @@ fn made(invocation: &Invocation, script: &Path) -> Result<(PathBuf, Output), Out
     // Half of the hash tells the scripts of a cache apart.
     let id = id.first_chunk().map_or(0, |half| u128::from_be_bytes(*half));
     let out = cache.join(EXECUTABLES).join(format!("{id:032x}"));
-    let settings = Settings { out, cache, ..settings(invocation, &project) };
+    let settings = Settings { out, cache, cdn: None, ..settings(invocation, &project) };
     executable_of(invocation, &project, script, settings)
 }
 
@@ -119,7 +122,10 @@ fn compiled(
     let path = script.strip_prefix(&project.folder).ok().and_then(Path::to_str).ok_or_else(outside)?;
     let files = Traced::new(&Disk, &records.written);
     let threads = Threads::of(invocation.value("--jobs"));
-    let analysis = analyse_script(project, path.to_owned(), threads, &files);
+    let store = Store::new(settings.cache.clone());
+    let kept = KeptImages(&store);
+    let making = Making::Files { kept: &kept, cdn: None };
+    let analysis = analyse_script(project, path.to_owned(), (threads, making), &files);
     let mut analysis = analysis.map_err(|error| without_project(invocation, error))?;
     let report = Report::new(std::mem::take(&mut analysis.found));
     let mut output = printed(invocation, &report, &analysis.sources);
@@ -130,7 +136,7 @@ fn compiled(
     analysis.checked = analysis.checked.link();
     let done = lower(&analysis, settings).and_then(|mut lowered| {
         comptime::resolve(&mut lowered, (project, &analysis), settings, &files)?;
-        build(project, lowered, settings)
+        build(project, lowered, &analysis.assets, settings)
     });
     let done = done.map_err(|failure| match failure {
         Failure::Other(message) => Output::error(&message, exit::FAILURE),
