@@ -178,7 +178,22 @@ const DEPTH: usize = 3;
 
 /// Whether a value of the type of `has` may be one of the type of `wanted`.
 fn may_fit(types: &Interner, has: &Property, wanted: &Property) -> bool {
-    (has.optional && wanted.optional) || overlap(types, has.ty, wanted.ty, DEPTH)
+    if has.optional && wanted.optional {
+        return true;
+    }
+    let (Some(given), Some(taken)) = (parts(types, has.ty), parts(types, wanted.ty)) else { return true };
+    let fits = |a, b| parts_overlap(types, (a, b), DEPTH) && number_fits(types, a, b);
+    given.iter().any(|a| taken.iter().any(|b| fits(*a, *b)))
+}
+
+/// Whether a number of type `given` may be where one of type `taken` is asked for; any other value may. A `number` may
+/// be a literal in the range of a native type.
+fn number_fits(types: &Interner, given: TypeId, taken: TypeId) -> bool {
+    match (types.get(given), types.get(taken)) {
+        (Type::Native(given), Type::Native(taken)) => given.widens_to(*taken),
+        (Type::Native(given), Type::Number) => given.widens_to_number(),
+        _ => true,
+    }
 }
 
 fn overlap(types: &Interner, one: TypeId, other: TypeId, depth: usize) -> bool {

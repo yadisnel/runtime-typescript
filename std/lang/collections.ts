@@ -325,18 +325,20 @@ export class Map<K, V> {
     }
     this.#names.remove(place);
     if (this.#names.isSparse) {
-      const held: V[] = [];
+      // In the same list: a map of a narrower type may be seen as this one, and has no room for another list.
+      let count = 0;
       for (const kept of this.#names.packed()) {
-        held.push(elementAt(this.#names.held, kept));
+        this.#names.held[count] = elementAt(this.#names.held, kept);
+        count += 1;
       }
-      this.#names.held = held;
+      this.#names.held.length = count;
     }
     return true;
   }
 
   clear(): void {
     this.#names.clear();
-    this.#names.held = [];
+    this.#names.held.length = 0;
   }
 
   forEach(visit: (value: V, key: K, map: Map<K, V>) => void): void {

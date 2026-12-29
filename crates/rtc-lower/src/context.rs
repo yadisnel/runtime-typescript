@@ -185,8 +185,8 @@ pub(crate) fn named(program: &Program, file: usize, expr: &Expr) -> Option<Symbo
     match expr {
         Expr::Ident(ident) => referred(program, file, ident),
         Expr::Member(member) => {
-            let Expr::Ident(module) = &*member.obj else { return None };
-            let module = program.symbols[referred(program, file, module)?].namespace?;
+            // The object may be a member too: a module exports another one with `export * as`.
+            let module = program.symbols[named(program, file, &member.obj)?].namespace?;
             let name = written_name(&member.prop)?;
             let exports = &program.module(module)?.export_symbols;
             exports.iter().find(|(n, _)| *n == name).map(|(_, symbol)| resolved(program, *symbol))
