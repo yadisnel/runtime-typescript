@@ -10,7 +10,7 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables of `rt.toml` that the runtime reads.
-const TABLES: [&str; 4] = ["server.", "limits.", "gc.", "blocking."];
+const TABLES: [&str; 5] = ["server.", "limits.", "gc.", "blocking.", "jobs."];
 
 /// The value as the runtime reads it. The manifest has checked it against the schema.
 fn text(kind: Kind, value: &Value) -> Option<String> {
@@ -60,6 +60,8 @@ mod tests {
     fn only_what_the_project_sets_for_the_runtime_is_there() {
         assert_eq!(settings("[build]\ncache_size = \"1GiB\""), "");
         assert_eq!(settings("[server]\nport = 8080"), "server.port=8080\n");
+        let jobs = "[jobs]\ncatch_up = \"latest\"\nstorage = \"/var/lib/app\"";
+        assert_eq!(settings(jobs), "jobs.catch_up=latest\njobs.storage=/var/lib/app\n");
         let proxies = "[server]\ntrust_proxy = [\"10.0.0.0/8\", \"::1/128\"]";
         assert_eq!(settings(proxies), "server.trust_proxy=10.0.0.0/8,::1/128\n");
     }

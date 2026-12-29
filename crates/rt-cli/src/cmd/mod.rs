@@ -13,6 +13,7 @@ pub mod fix;
 pub mod fmt;
 pub mod help;
 pub mod info;
+pub mod jobs;
 pub mod lint;
 pub mod login;
 pub mod lsp;

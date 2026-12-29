@@ -313,6 +313,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::module::run,
     },
     CommandSpec {
+        name: "jobs",
+        usage: "history <name>",
+        summary: "Show the last runs of a scheduled job.",
+        options: &[JSON],
+        max_arguments: 2,
+        run: cmd::jobs::run,
+    },
+    CommandSpec {
         name: "debug",
         usage: "<app> [-- args…]",
         summary: "Start a debugger on an executable that rt built.",

@@ -23,7 +23,7 @@ use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{comptime_calls, durations, rtx, text_format, text_template, text_types, tsconfig, validated_types, zones};
+use crate::{comptime_calls, durations, request_data, rtx, schedules, text_format, text_template, text_types, tsconfig, validated_types, zones};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -275,8 +275,9 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
 }
 
 /// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, the types
-/// without a validator, those of the paths and the queries that no text gives, and the texts that are no duration or no
-/// time zone.
+/// without a validator, those of the paths and the queries that no text gives, the cached
+/// functions that read the request, and the texts that are no duration, no cron
+/// schedule or no time zone.
 fn of_calls(checked: &mut Checked, typed: &[usize], origins: &[rtc_types::Origin]) -> Vec<Diagnostic> {
     let diagnostic = |misfit: Misfit| {
         let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
@@ -289,6 +290,8 @@ fn of_calls(checked: &mut Checked, typed: &[usize], origins: &[rtc_types::Origin
         validated_types::misfits(checked),
         text_types::misfits(checked, origins),
         durations::misfits(checked),
+        request_data::misfits(checked),
+        schedules::misfits(checked),
         zones::misfits(checked),
     ];
     of_format.into_iter().chain(found.into_iter().flatten()).map(diagnostic).collect()
