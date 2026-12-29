@@ -499,8 +499,9 @@ impl FunctionCx<'_, '_> {
     /// Goes to `join` with `left` as a `ty`, or nowhere when the checker saw that the left side always goes on to the
     /// right one.
     pub fn keep(&mut self, left: Value, ty: &Type, join: rtc_ir::BlockId, span: Span) -> Lower<()> {
-        let (from, kept) = (self.ty(left), self.cx.members(ty));
-        if self.cx.members(&from).iter().any(|m| kept.contains(m)) {
+        let from = self.ty(left);
+        // A function goes where one with other parameters is kept, through an adapter.
+        if self.cx.members(&from).iter().any(|member| self.cx.fits(member, ty)) {
             let value = self.convert(left, ty, span)?;
             self.body.jump_with(join, value);
         } else {

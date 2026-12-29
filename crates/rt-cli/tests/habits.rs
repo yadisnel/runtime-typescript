@@ -113,7 +113,9 @@ fn the_declarations_are_those_of_the_contracts() {
         assert!(!symbols.is_empty(), "{contract} has no symbols");
         for (name, code) in symbols {
             let is_export = !NOT_EXPORTS.iter().any(|start| code.starts_with(start));
-            if is_export && !modules.iter().any(|module| declares(module, &name, &code)) {
+            // The forms of a function that has several are declared one by one.
+            let has_all = |module: &String| code.split("; function ").all(|form| declares(module, &name, form));
+            if is_export && !modules.iter().any(has_all) {
                 problems.push(format!("{contract}: {name}: {code}"));
             }
         }
