@@ -5,3 +5,5 @@ error[num::bigint-mix]: Operator '*' cannot be applied to types 'bigint' and 'nu
   |             ^^^^^^^^^^^^^^
   |
   = help: Write both as `bigint`, or convert one of them with `BigInt()` or `Number()`.
+
+1 error
