@@ -2,7 +2,6 @@
 
 use std::fs::File;
 use std::io::{self, Read as _};
-use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
@@ -35,10 +34,12 @@ pub fn follow(folders: &[PathBuf], sender: &Sender<()>) -> io::Result<()> {
     watch()?;
     // What changed before the watches has no event.
     let _ = sender.send(());
-    let mut events = File::from(OwnedFd::from(inotify.try_clone()?));
+    let mut events = File::from(inotify.try_clone()?);
     let mut buffer = vec![0; EVENTS];
     loop {
-        events.read(&mut buffer)?;
+        if events.read(&mut buffer)? == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
         // A new folder may have files already. To watch again one that is watched changes nothing.
         watch()?;
         if sender.send(()).is_err() {

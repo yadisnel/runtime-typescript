@@ -15,6 +15,7 @@ export declare class NatsClient {
 }
 
 export declare class NatsMessage {
+  subject: string; data: Bytes; headers: Headers; reply: string | null; text(): string;
   respond(data: string | Bytes): void;
   json<T>(): T;
 }
@@ -32,6 +33,7 @@ export declare class Consumer {
 }
 
 export declare class JsMessage {
+  subject: string; data: Bytes; headers: Headers; seq: i64; deliveries: i64; text(): string; json<T>(): T;
   ack(): void;
   nak(delay?: Duration): void;
   term(): void;
@@ -44,13 +46,16 @@ export declare class KvBucket {
   watch(key?: string): AsyncIterable<KvEntry>;
 }
 
+export interface KvEntry { key: string; value: Bytes | null; revision: i64 }
+
+export declare class NatsError extends Error { code: string }
+
 export declare const nats: {
   connect(servers: string | string[], options?: { name?: string; token?: string; user?: string; password?: string; nkey?: string; creds?: string; tls?: TlsClientOptions; reconnect?: boolean }): Promise<NatsClient>;
 };
 
 // What the contracts name and do not declare.
 
-export interface StreamConfig { name: string; subjects: string[] }
-export interface StreamInfo { readonly name: string; readonly messages: i64 }
-export interface ConsumerConfig { filter?: string; ackWait?: Duration; maxDeliver?: i32 }
-export interface KvEntry { readonly key: string; readonly value: Bytes; readonly revision: i64 }
+export interface StreamConfig { name: string; subjects: string[]; retention?: "limits" | "interest" | "workqueue"; storage?: "file" | "memory"; maxMessages?: i64; maxBytes?: i64; maxAge?: Duration; replicas?: i32; duplicateWindow?: Duration }
+export interface StreamInfo { name: string; messages: i64; bytes: i64; firstSeq: i64; lastSeq: i64; consumers: i64 }
+export interface ConsumerConfig { filterSubject?: string; deliver?: "all" | "last" | "new"; ackWait?: Duration; maxDeliver?: i64; maxAckPending?: i64 }

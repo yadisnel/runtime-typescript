@@ -24,7 +24,7 @@ fn the_numbers_of_the_core_go_before_its_histograms() {
     let count = i64::try_from(size).expect("a few buckets");
     assert_eq!(numbers[..FIRST], [3, 1, 40, 2, 5, 7, 1, 4096, 1024, count]);
     assert_eq!(numbers.len(), FIRST + 4 * (1 + size));
-    let histogram = |at: usize| &numbers[FIRST + at * (1 + size)..][..1 + size];
+    let histogram = |at: usize| &numbers[FIRST + at * (1 + size)..][..=size];
     assert!(histogram(0).iter().chain(histogram(2)).all(|number| *number == 0));
     // 3 is in the bucket of the values from 2 to 3, and 0 in the first one.
     assert_eq!((histogram(1)[0], histogram(1)[1 + 2]), (3, 1));
