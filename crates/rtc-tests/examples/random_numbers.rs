@@ -44,7 +44,7 @@ const LOOPS: [&str; 7] = [
     "let i = 9007199254740986; i < 9007199254740991; i += 1",
 ];
 
-/// A generator of numbers (SplitMix64).
+/// A generator of numbers (`SplitMix64`).
 struct Random(u64);
 
 impl Random {
@@ -66,7 +66,7 @@ impl Random {
         match self.below(if leaf { 4 } else { 9 }) {
             0 => self.of(&LITERALS).to_owned(),
             1 if inside => "i".to_owned(),
-            0..4 => self.of(&VARIABLES).to_owned(),
+            1..=3 => self.of(&VARIABLES).to_owned(),
             4 => format!("{}({})", self.of(&CALLS), self.value(depth - 1, inside)),
             5 => format!("({} {} {})", self.value(depth - 1, inside), self.of(&SHIFTS), self.below(34)),
             6 => {

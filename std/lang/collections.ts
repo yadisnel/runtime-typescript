@@ -371,7 +371,7 @@ export class Map<K, V> {
 
   protected value$(at: number): [K, V] {
     const place = this.#names.firstFrom(at);
-    return [elementAt(this.#names.list, place), elementAt(this.#held, place)];
+    return [elementAt(this.#names.list, place), elementAt(this.#names.held, place)];
   }
 }
 

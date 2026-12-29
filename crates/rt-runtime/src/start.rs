@@ -186,12 +186,11 @@ pub fn run(image: Image, program: Program) -> i32 {
                 Ok(None) => {}
                 Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
             }
-            let code = match program.serve {
-                Some(serve) => serve().await,
-                None => {
-                    timers_end().await;
-                    0
-                }
+            let code = if let Some(serve) = program.serve {
+                serve().await
+            } else {
+                timers_end().await;
+                0
             };
             if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
                 write_stats(core);

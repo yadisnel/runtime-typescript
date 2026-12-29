@@ -120,10 +120,12 @@ export function parseInt(text: string, radix?: number): number {
 }
 
 export function queueMicrotask(callback: () => void): void {
-  void runLater(callback);
+  unattended(runLater(callback));
 }
 
-/** What `callback` throws rejects a promise that nothing handles, so the core reports it and goes on. */
+/** Leaves `_task` to itself: when it fails, nothing handles its promise, so the core reports the error and goes on. */
+function unattended(_task: Promise<void>): void {}
+
 async function runLater(callback: () => void): Promise<void> {
   await undefined;
   callback();
@@ -226,13 +228,13 @@ export function setTimeout$6<Given, A, B, C, D>(
 
 function startInterval(callback: () => void, timeout: number | undefined): number {
   const id = timerNew();
-  void repeat(id, delayOf(timeout), callback);
+  unattended(repeat(id, delayOf(timeout), callback));
   return id;
 }
 
 function startTimeout(callback: () => void, timeout: number | undefined): number {
   const id = timerNew();
-  void runOnce(id, delayOf(timeout), callback);
+  unattended(runOnce(id, delayOf(timeout), callback));
   return id;
 }
 
@@ -250,7 +252,7 @@ async function runOnce(id: number, delay: number, callback: () => void): Promise
 async function repeat(id: number, delay: number, callback: () => void): Promise<void> {
   while (timerIsLive(id)) {
     await timerWait(id, delay);
-    void call(callback);
+    unattended(call(callback));
   }
 }
 

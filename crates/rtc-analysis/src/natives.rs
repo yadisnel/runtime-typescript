@@ -217,7 +217,10 @@ fn core_function(name: &str) -> Native {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
         // core. The functions of keys call methods of the program, which may keep their object.
-        "keyHash" | "isSameKey" | "naturalOrder" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
+        // A refinement of the program may keep the value that it checks too.
+        "keyHash" | "isSameKey" | "naturalOrder" | "isValid" | "issuesOf" => {
+            Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) }
+        }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         "mathRandom" | "dateNow" | "timerNew" | "timerIsLive" | "timerClear" => REPORTS,
@@ -238,8 +241,6 @@ fn core_function(name: &str) -> Native {
         }
         // The buffer has the bytes from then on.
         "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
-        // A refinement of the program may keep the value that it checks.
-        "isValid" | "issuesOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
         "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
         _ if name == "listOf" || name == "matchList" || name == RECORD_OF || lists_values(name) => {
             Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
