@@ -106,7 +106,7 @@ impl<C: Connection> Scratch for Server<C> {
     }
 
     fn tables(&mut self) -> Result<Vec<Table>, Refused> {
-        let query = if self.dialect == Dialect::Postgres { postgres::TABLES } else { mysql::TABLES };
-        self.connection.rows(query).map(tables)
+        let query = if self.dialect == Dialect::Postgres { postgres::tables() } else { mysql::TABLES.to_owned() };
+        self.connection.rows(&query).map(tables)
     }
 }

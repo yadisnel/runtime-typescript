@@ -37,7 +37,7 @@ fn the_program_gets_the_file_and_what_it_is() {
 #[test]
 fn an_error_has_its_code() {
     let code = |numbers: &[i64], file: &[u8]| {
-        let error = served(asked(TRANSFORM, numbers, file)).err().expect("an error");
+        let error = served(asked(TRANSFORM, numbers, file)).expect_err("an error");
         error.texts[1].clone()
     };
     assert_eq!(code(&[-1; 5], b"text"), "ERR_IMAGE_INPUT");
@@ -46,6 +46,6 @@ fn an_error_has_its_code() {
     assert_eq!(code(&[-1, -1, -1, -1, 300], &drawing()), "ERR_IMAGE_OPTIONS");
     let strange = [now(asked(9, &[], b"")), served(asked(9, &[], b""))];
     for ended in strange {
-        assert_eq!(ended.err().expect("an error").texts[1], "ERR_STORAGE_CALL");
+        assert_eq!(ended.expect_err("an error").texts[1], "ERR_STORAGE_CALL");
     }
 }

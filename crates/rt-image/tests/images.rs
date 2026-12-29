@@ -386,7 +386,9 @@ fn a_jpeg_looks_like_what_was_written() {
             let read = jpeg::decode(&file, MOST).expect("a JPEG");
             let found = difference(&read, &image);
             assert!(found <= most + ROUNDING, "{width}x{height} with {quality}: {found}");
-            assert!(file.len() <= before, "{width}x{height} with {quality}: {}", file.len());
+            // Below 90 four pixels share a colour, and an image of 8 by 8 fills a place of 16 by 16.
+            let is_same_kind = quality != 80;
+            assert!(!is_same_kind || file.len() <= before, "{width}x{height} with {quality}: {}", file.len());
             before = file.len();
         }
     }

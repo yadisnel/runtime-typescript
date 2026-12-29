@@ -40,5 +40,5 @@ export function run(): string {
     doubled<Any>(long),
     doubled<Any>(1.5),
   ];
-  return `${alone.join(" ")}\n${all.map(facts).join(" ")}\n${texts.join(" ")}\n${[five, long].toLocaleString()}`;
+  return `${alone.join(" ")}\n${all.map(facts).join(" ")}\n${texts.join(" ")}\n${[five, 1234567].toLocaleString()}`;
 }

@@ -46,7 +46,7 @@ interface Everything {
   nested: (i64 | null)[][];
   prices: decimal[];
   address: { street: string; numbers: number[] };
-  nothing: string | null;
+  absent: string | null;
 }
 
 const db = sqlite.open(":memory:");
@@ -103,7 +103,7 @@ async function types(): Promise<void> {
     ${at} as at, ${new Date(5)} as date, ${new PlainDate(2024, 2, 29)} as day,
     ${new PlainTime(1, 2, 3)} as time, ${PlainDateTime.parse("2024-02-29T23:59:59.5")} as local,
     ${["a", "ñ"]} as tags, ${[[1, null], []]} as nested, ${[decimal.parse("0.10")]} as prices,
-    ${"{\"street\":\"Mayor\",\"numbers\":[1,2.5]}"} as address, ${null} as nothing, 1 as extra`.one();
+    ${"{\"street\":\"Mayor\",\"numbers\":[1,2.5]}"} as address, ${null} as absent, 1 as extra`.one();
   show("flag", String(row.flag));
   show("small", String(row.small));
   show("large", String(row.large));
@@ -121,7 +121,7 @@ async function types(): Promise<void> {
   show("nested", row.nested.map((one) => `[${one.map((n) => String(n)).join(" ")}]`).join(" "));
   show("prices", row.prices.map((price) => price.toString()).join(" "));
   show("address", `${row.address.street} ${row.address.numbers.join(" ")}`);
-  show("nothing", String(row.nothing));
+  show("absent", String(row.absent));
 }
 
 async function failures(): Promise<void> {

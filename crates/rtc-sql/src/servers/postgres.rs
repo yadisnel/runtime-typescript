@@ -9,11 +9,28 @@ use crate::scratch::Refused;
 
 pub(super) const VERSION: &str = "select current_setting('server_version')";
 
-pub(super) const TABLES: &str = "select c.relname::text, a.attname::text, format_type(a.atttypid, a.atttypmod), \
-     (not a.attnotnull)::text from pg_class c join pg_namespace n on n.oid = c.relnamespace \
-     join pg_attribute a on a.attrelid = c.oid where c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped \
-     and n.nspname !~ '^pg_' and n.nspname <> 'information_schema' \
-     order by c.relname::text collate \"C\", n.nspname, a.attnum";
+/// The expression with the name of the type that a program sees. The values of an enumeration are texts, and a domain is
+/// the type under it.
+fn name_of(kind: &str, size: &str) -> String {
+    format!(
+        "(with recursive base as (select {kind} as kind, {size} as size union all \
+         select d.typbasetype, d.typtypmod from base join pg_type d on d.oid = base.kind where d.typtype = 'd') \
+         select case when t.typtype = 'e' then 'text' else format_type(base.kind, base.size) end \
+         from base join pg_type t on t.oid = base.kind where t.typtype <> 'd')"
+    )
+}
+
+/// The query that gives the columns of the tables of the program.
+pub(super) fn tables() -> String {
+    format!(
+        "select c.relname::text, a.attname::text, {}, (not a.attnotnull)::text \
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace \
+         join pg_attribute a on a.attrelid = c.oid where c.relkind in ('r', 'p') and a.attnum > 0 \
+         and not a.attisdropped and n.nspname !~ '^pg_' and n.nspname <> 'information_schema' \
+         order by c.relname::text collate \"C\", n.nspname, a.attnum",
+        name_of("a.atttypid", "a.atttypmod")
+    )
+}
 
 /// The names of the types of the parameters and of the columns. Of an expression the server does not say whether it can
 /// be `NULL`, and nothing is said against its field.
@@ -56,9 +73,10 @@ fn catalog(all: &[(u32, u32, i16)]) -> String {
         let _ = write!(values, "{comma}({at}, {kind}::oid, {table}::oid, {place}::int2)");
     }
     format!(
-        "select coalesce(format_type(k.kind, null), ''), coalesce(c.relname::text, ''), \
+        "select coalesce({}, ''), coalesce(c.relname::text, ''), \
          coalesce(not a.attnotnull, false)::text from (values {values}) as k(at, kind, tab, place) \
          left join pg_class c on c.oid = k.tab \
-         left join pg_attribute a on a.attrelid = k.tab and a.attnum = k.place order by k.at"
+         left join pg_attribute a on a.attrelid = k.tab and a.attnum = k.place order by k.at",
+        name_of("k.kind", "null::int4")
     )
 }
