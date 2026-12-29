@@ -837,7 +837,7 @@ fn member_of_pages(types: &mut Interner) -> TypeId {
 }
 
 /// The type of a function without parameters that returns `result`.
-fn gives(types: &mut Interner, result: TypeId) -> TypeId {
+pub(crate) fn gives(types: &mut Interner, result: TypeId) -> TypeId {
     types.object(Vec::new(), vec![Signature::new(Vec::new(), result)])
 }
 

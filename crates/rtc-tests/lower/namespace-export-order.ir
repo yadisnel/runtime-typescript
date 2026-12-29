@@ -1,0 +1,71 @@
+module "k.ts"
+file "k.ts"
+global 0 @k.ts#list: array<f64>
+
+fn @k.ts#@init() -> void span(k.ts:1:1) {
+block0:
+    v0 = iconst.i64 0 span(1:31)
+    v1 = alloc_heap array<f64>, v0
+    store_global 0, v1 span(1:8)
+    v2 = load_global 0 span(2:1)
+    v3 = fconst.f64 7.0 span(2:11)
+    array_push v2, v3 span(2:1)
+    v4 = array_len v2
+    v5 = sitof.f64 v4
+    return span(1:1)
+}
+module "n.ts"
+file "n.ts"
+global 0 extern @k.ts#list: array<f64>
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @n.ts#f() -> str span(n.ts:2:8) {
+block0:
+    v0 = load_global 0 span(2:41)
+    v1 = array_len v0
+    v2 = sitof.f64 v1
+    v3 = iconst.i32 10 span(2:38)
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_number_to_string(v2, v3, v4)
+    return v5 span(2:31)
+}
+
+fn @n.ts#@init() -> void span(n.ts:1:1) {
+block0:
+    return
+}
+module "m.ts"
+file "m.ts"
+
+fn @m.ts#@init() -> void span(m.ts:1:1) {
+block0:
+    return
+}
+module "main.ts"
+file "main.ts"
+global 0 @main.ts#s: str
+global 1 @main.ts#s.@ready: i1
+declare @n.ts#f() -> str
+runtime rt_tdz_fail(str) -> void safepoint
+
+fn @main.ts#run() -> str span(main.ts:3:8) {
+block0:
+    v0 = load_global 1 span(3:40)
+    branch v0, block2, block1
+block1:
+    v1 = strconst "s"
+    call_runtime rt_tdz_fail(v1)
+    unreachable
+block2:
+    v2 = load_global 0
+    return v2 span(3:33)
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    v0 = call @n.ts#f() span(2:11)
+    store_global 0, v0 span(2:1)
+    v1 = iconst.i1 1
+    store_global 1, v1
+    return span(1:1)
+}

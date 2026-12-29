@@ -1,6 +1,6 @@
 //! A function: its blocks, its values and the walk over its instructions (012 FR-001).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rtc_codegen_common::backend::{BuildMode, CodegenError};
 use rtc_codegen_common::dwarf::Variable;
@@ -45,7 +45,9 @@ pub(crate) struct FunctionCx<'f, 'm> {
     buffers: HashMap<u32, StackSlot>,
     /// The tag of the optional value that each index of a member came from, and the tag of each member.
     pub optional_tags: HashMap<ir::Value, (ir::Value, Vec<i64>)>,
-    /// The values that hold variables, with the label of their first scalar.
+    /// The values that hold variables.
+    variables: HashSet<Value>,
+    /// Those with a definition, with the label of their first scalar.
     named: Vec<(Value, Type, u32)>,
     labels: u32,
 }
@@ -85,7 +87,7 @@ impl FunctionCx<'_, '_> {
         if self.values.len() <= index {
             self.values.resize(index + 1, Vec::new());
         }
-        if self.ir.locals.iter().any(|local| local.value == value) {
+        if self.variables.contains(&value) {
             self.label(value, &parts);
         }
         self.values[index] = parts;
@@ -348,6 +350,7 @@ pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: F
         addresses: HashMap::new(),
         buffers: HashMap::new(),
         optional_tags: HashMap::new(),
+        variables: function.locals.iter().map(|local| local.value).collect(),
         named: Vec::new(),
         labels: 0,
     };

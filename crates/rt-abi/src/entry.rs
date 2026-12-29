@@ -31,6 +31,7 @@ use crate::constant_entry::constant_entry_points;
 use crate::crypto_entry::crypto_entry_points;
 use crate::date_entry::date_entry_points;
 use crate::decimal_entry::decimal_entry_points;
+use crate::encoded_entry::encoded_entry_points;
 use crate::encoding_entry::encoding_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
@@ -664,6 +665,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(bytes_entry_points())
         .chain(crypto_entry_points())
         .chain(shared_bytes_entry_points())
+        .chain(encoded_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())

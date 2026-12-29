@@ -488,7 +488,7 @@ impl FunctionCx<'_, '_> {
 
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
     /// setter.
-    fn held_in(&mut self, slot: &Slot) -> Value {
+    pub fn held_in(&mut self, slot: &Slot) -> Value {
         match slot.at {
             At::Field => {}
             At::Dynamic(at) => return self.dynamic_value(slot, at),

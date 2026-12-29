@@ -63,7 +63,7 @@ pub(crate) struct Shared<'a> {
     pub unset: Unset,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
-    /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
+    /// Whether the program has a module that makes objects of any keys, as `JSON.parse` does.
     pub parses: bool,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,

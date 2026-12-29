@@ -21,7 +21,7 @@ pub(crate) fn shown(kind: &Kind) -> &'static str {
         Kind::Native(native) => native.name(),
         Kind::Text | Kind::TextLiteral(_) => "string",
         Kind::List(_) | Kind::Tuple(_) => "array",
-        Kind::Object(_) => "object",
+        Kind::Object(_) | Kind::Instance(_) => "object",
         Kind::Union(_) => "union",
     }
 }

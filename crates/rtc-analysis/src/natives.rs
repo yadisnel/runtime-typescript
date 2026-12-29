@@ -260,7 +260,9 @@ fn core_function(name: &str) -> Native {
         "fromTexts" | "fromValues" | "madeOf" | "rowOf" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Argument) }
         }
-        "fieldKeys" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
+        // The parts go to a function of the library.
+        "packed" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
+        "fieldKeys" | "fieldValues" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
         _ if name == "listOf"
             || name == "matchList"
             || name == RECORD_OF
@@ -311,7 +313,7 @@ fn reading_function(name: &str) -> Native {
         "bytesNew" | "bytesGetBigint" => Returned::Fresh,
         "bytesOf" => Returned::ArgumentElement,
         "bytesOfList" => Returned::Argument,
-        "bytesToBase64" | "bytesToHex" | "bytesToText" => Returned::String,
+        "bytesToBase64" | "bytesToEncoded" | "bytesToHex" | "bytesToText" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
         "hashOf" | "hashJoin" | "hashSecret" | "integer" | "integerHash" | "lengthOf" | "listedLength"

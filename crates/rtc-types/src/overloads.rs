@@ -40,6 +40,11 @@ fn is_plain_literal(expr: &Expr) -> bool {
     is_literal(expr) && !needs_context(expr)
 }
 
+/// Whether an argument is the result of a call, which the context may tell the type arguments of.
+fn is_call(expr: &Expr) -> bool {
+    matches!(crate::flow::unparenthesized(expr), Expr::Call(_) | Expr::New(_))
+}
+
 /// Whether an argument takes types from the signature: a function with a parameter of no type, or an object literal
 /// that holds one.
 pub(crate) fn needs_context(expr: &Expr) -> bool {
@@ -205,8 +210,12 @@ impl Checker {
         let mut types = given.types.clone();
         // The type arguments that the call writes say what each literal is.
         let asked = if given.type_args.is_empty() { signature.clone() } else { instantiate(self, &types) };
-        for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| is_plain_literal(&a.expr)) {
-            let context = self.overload_parameter(&asked, i);
+        // So does what the context expects of the result.
+        let told = if given.type_args.is_empty() { self.told_by_return(signature, given.expected) } else { Vec::new() };
+        let is_told = !given.type_args.is_empty() || !told.is_empty();
+        let reads_context = |expr: &Expr| is_plain_literal(expr) || is_told && is_call(expr) && !needs_context(expr);
+        for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| reads_context(&a.expr)) {
+            let context = self.overload_parameter(&asked, i).map(|ty| self.types.substitute(ty, &told));
             let context = context.and_then(|ty| self.open_context(ty, &signature.type_params));
             types[i] = self.check_expr(&arg.expr, context);
         }

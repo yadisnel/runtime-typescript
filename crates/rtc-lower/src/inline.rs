@@ -4,7 +4,7 @@
 //! A function gets the code of the ones it calls after they got theirs, so a function that calls itself through
 //! others keeps one of the calls. A closure that a function of the library calls is inlined once that function is.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_analysis::inline::Why;
 use rtc_analysis::model::Node;
@@ -25,11 +25,15 @@ use splice::Splice;
 /// What the name of a function that calls a closure through another signature has.
 const ADAPTER: &str = "#@adapter.";
 
+/// How many instructions of the IR a small function may have, once it has the code of those it calls, for its own code to
+/// go where it is called.
+const MAX_WITH_CALLS: usize = 500;
+
 /// What 008 says that is inlined, by the names of the functions of the IR.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marks {
-    /// The calls: the name of the module, the place and the function called.
-    calls: BTreeSet<(String, Span, String)>,
+    /// The calls, by the name of the module, the place and the function called, and why each one is inlined.
+    calls: BTreeMap<(String, Span, String), Why>,
     /// The functions nothing else calls.
     once: BTreeSet<String>,
     /// The functions of the closures.
@@ -57,7 +61,7 @@ impl FunctionCx<'_, '_> {
             return;
         };
         let mut marks = self.cx.shared.marks.borrow_mut();
-        marks.calls.insert((self.cx.out.name.clone(), self.body.span, function.to_owned()));
+        marks.calls.insert((self.cx.out.name.clone(), self.body.span, function.to_owned()), decision.why);
         if decision.why == Why::CalledOnce {
             marks.once.insert(function.to_owned());
         }
@@ -66,7 +70,7 @@ impl FunctionCx<'_, '_> {
     /// Notes that the call of `function` made next is the only one it has, so its code goes there whatever its size.
     pub fn mark_only_call(&self, function: &str) {
         let mut marks = self.cx.shared.marks.borrow_mut();
-        marks.calls.insert((self.cx.out.name.clone(), self.body.span, function.to_owned()));
+        marks.calls.insert((self.cx.out.name.clone(), self.body.span, function.to_owned()), Why::CalledOnce);
         marks.once.insert(function.to_owned());
     }
 
@@ -146,15 +150,23 @@ impl Pass<'_> {
         let data = &self.program.modules[module];
         let insts = data.functions[at].blocks.iter().flat_map(|block| &block.insts);
         let names = insts.filter_map(|inst| match &inst.op {
-            Op::Call { function, .. } if self.is_marked(&data.name, inst.span, function) => Some(function),
+            Op::Call { function, .. } if self.mark(&data.name, inst.span, function).is_some() => Some(function),
             Op::MakeClosure { function, .. } if self.marks.is_closure(function) => Some(function),
             _ => None,
         });
         names.filter_map(|name| self.places.get(name).copied()).collect()
     }
 
-    fn is_marked(&self, module: &str, span: Span, function: &str) -> bool {
-        span.call == 0 && self.marks.calls.contains(&(module.to_owned(), span, function.to_owned()))
+    /// Why 008 inlines the call of `function` at `span` of `module`, when it does.
+    fn mark(&self, module: &str, span: Span, function: &str) -> Option<Why> {
+        let calls = (span.call == 0).then_some(&self.marks.calls)?;
+        calls.get(&(module.to_owned(), span, function.to_owned())).copied()
+    }
+
+    /// Whether the code of the function at `place` goes where it is called: the sizes of 008 do not count the code that
+    /// a small function takes of others, which grows at each level.
+    fn fits(&self, (module, at): Place, why: Why) -> bool {
+        why != Why::Small || insts(&self.program.modules[module].functions[at]).nth(MAX_WITH_CALLS).is_none()
     }
 
     fn function(&mut self, (module, at): Place) {
@@ -178,8 +190,9 @@ impl Pass<'_> {
         while let Some((block, from)) = pending.pop() {
             let insts = &splice.function.blocks[block].insts;
             let found = insts.iter().enumerate().skip(from).find_map(|(position, inst)| match &inst.op {
-                Op::Call { function, args } if self.is_marked(&name, inst.span, function) => {
-                    let place = self.callee(function, &splice.function.name)?;
+                Op::Call { function, args } => {
+                    let why = self.mark(&name, inst.span, function)?;
+                    let place = self.callee(function, &splice.function.name).filter(|place| self.fits(*place, why))?;
                     Some((position, place, args.clone()))
                 }
                 _ => None,

@@ -21,6 +21,9 @@ use crate::uses::Uses;
 /// The native of `std/web/native.ts` that makes an object of values without checking them.
 pub const FROM_VALUES: &str = "fromValues";
 
+/// The interface of the library whose objects are instants.
+pub const DATE: &str = "Date";
+
 /// The natives of `std/validate/native.ts` and of `std/web/native.ts` that take a type argument to validate.
 pub const NATIVES: [&str; 5] = ["fromTexts", "isValid", "issuesOf", "madeOf", "schemaText"];
 
@@ -55,6 +58,8 @@ pub enum Kind {
     Object(Vec<Property>),
     /// A value of one of the types.
     Union(Vec<TypeId>),
+    /// An object of the class whose instances have this type.
+    Instance(TypeId),
 }
 
 impl Kind {
@@ -94,6 +99,15 @@ pub struct Refinements {
     pub custom: Vec<String>,
 }
 
+/// What to do with a type of the objects of a class.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Classes {
+    /// No value of `JSON.parse` is one.
+    Refused,
+    /// The value may be one.
+    Taken,
+}
+
 /// What a type asks of a value.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Asked {
@@ -111,9 +125,26 @@ pub struct Asked {
 ///
 /// The type that no value can be validated against.
 pub fn asked(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Asked, TypeId> {
+    asked_with(program, types, ty, Classes::Refused)
+}
+
+/// The same for a value that may be an object of a class.
+///
+/// # Errors
+///
+/// The type that no value can be validated against.
+pub fn asked_with(program: &Program, types: &mut Interner, ty: TypeId, classes: Classes) -> Result<Asked, TypeId> {
     let ty = open(types, ty);
     let mut refinements = Refinements::default();
     let mut kinds = Vec::new();
+    // Before the program is linked, a `Date` is an interface.
+    let is_instance = |types: &Interner| {
+        program.class_of_instance(ty).is_some()
+            || program.library_interface_in(types, ty).is_some_and(|(name, _)| name == DATE)
+    };
+    if classes == Classes::Taken && is_instance(types) {
+        return Ok(Asked { ty, kind: Kind::Instance(ty), refinements });
+    }
     for part in types.conjuncts(ty) {
         let part = open(types, part);
         let kind = kind_of(program, types, part, &mut refinements)?;
@@ -234,6 +265,20 @@ impl Refinements {
 ///
 /// The type that no value can be validated against.
 pub fn reached(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Vec<Asked>, TypeId> {
+    reached_with(program, types, ty, Classes::Refused)
+}
+
+/// The same for a value that may have objects of classes.
+///
+/// # Errors
+///
+/// The type that no value can be validated against.
+pub fn reached_with(
+    program: &Program,
+    types: &mut Interner,
+    ty: TypeId,
+    classes: Classes,
+) -> Result<Vec<Asked>, TypeId> {
     let mut found = Vec::new();
     let mut seen = BTreeSet::new();
     let mut pending = vec![ty];
@@ -242,7 +287,7 @@ pub fn reached(program: &Program, types: &mut Interner, ty: TypeId) -> Result<Ve
         if !seen.insert(next) {
             continue;
         }
-        let asked = asked(program, types, next)?;
+        let asked = asked_with(program, types, next, classes)?;
         match &asked.kind {
             Kind::List(element) => pending.push(*element),
             Kind::Tuple(inside) | Kind::Union(inside) => pending.extend(inside.iter().rev()),

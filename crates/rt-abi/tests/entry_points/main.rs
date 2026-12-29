@@ -11,6 +11,7 @@ mod console;
 mod constants;
 mod crypto;
 mod decimals;
+mod encodings;
 #[cfg(not(miri))]
 mod exceptions;
 #[cfg(not(miri))]

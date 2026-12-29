@@ -1,0 +1,9 @@
+warning[i18n::missing-key]: the locale `es` has no message `empty`
+ --> src/main.ts:5:9
+  |
+5 |   { es: { title: "Tu cesta" } },
+  |         ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write the message in that locale. Until then its place is taken by the one of the base locale.
+
+1 warning

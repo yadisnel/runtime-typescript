@@ -60,6 +60,19 @@ fn a_small_call_leaves_the_code_of_its_function() {
 }
 
 #[test]
+fn small_functions_that_call_each_other_twice_do_not_double_the_code_at_each_level() {
+    let level = |n: u32| format!("function f{n}(n: number): number {{ return f{0}(n + 1) + f{0}(n * 2); }}\n", n - 1);
+    let levels: String = (1..=20).map(level).collect();
+    let text = format!(
+        "function f0(n: number): number {{ return n - 3; }}\n{levels}export function run(): number {{ return f20(1); }}\n"
+    );
+    let program = inlined(&[("main.ts", &text)]);
+    let functions = program.modules.iter().flat_map(|module| &module.functions);
+    let largest = functions.map(|f| f.blocks.iter().map(|block| block.insts.len()).sum::<usize>()).max();
+    assert!(largest.is_some_and(|insts| insts < 2_000), "{largest:?}");
+}
+
+#[test]
 fn a_function_called_once_leaves_no_copy() {
     let text = "function outer(n: number): number { return inner(n) * 2; }\nfunction inner(n: number): number { return n + 1; }\nexport function run(): number { return outer(1); }\n";
     let program = inlined(&[("main.ts", text)]);

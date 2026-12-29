@@ -50,6 +50,25 @@ fn a_type_without_a_validator_is_reported_at_its_call() {
     }
 }
 
+const PACKED: &str = r#"import { Bytes } from "rt:bytes";
+import { msgpack } from "rt:encoding";
+class Point {
+  x = 1;
+}
+interface Held { data: Bytes; at: Date; next: Held | null; count: u64 }
+interface Wrong { at: Point }
+export function read(data: Uint8Array): number {
+  return msgpack.decode<Held>(data).data.length === 0 ? 0 : msgpack.decode<Wrong>(data).at.x;
+}
+"#;
+
+#[test]
+fn messagepack_gives_bytes_and_dates_and_no_object_of_another_class() {
+    let (codes, shown) = checked(&[("src/main.ts".to_owned(), PACKED.to_owned())]);
+    assert_eq!(codes, ["validate::type"], "{shown}");
+    assert!(shown.contains("no value can be validated as a `Point`\n"), "{shown}");
+}
+
 #[test]
 fn a_type_that_the_callers_of_a_generic_function_decide_is_not_reported() {
     let source = r#"import { validate } from "rt:validate";

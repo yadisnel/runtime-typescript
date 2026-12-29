@@ -579,6 +579,8 @@ const ENTRIES: &[Entry] = &[
     },
     of_bytes("rt_bytes_from_base64", &[Type::Ptr, Type::Str, Type::I8, Type::I32], Type::I64),
     of_bytes("rt_bytes_from_hex", &[Type::Ptr, Type::Str], Type::I64),
+    throwing("rt_bytes_to_encoded", &[Type::I32, Type::Ptr, Type::I64, Type::I64, Type::I8], Type::Str),
+    of_bytes("rt_bytes_from_encoded", &[Type::I32, Type::Ptr, Type::Str], Type::I64),
     throwing("rt_bytes_check", &[Type::Ptr], Type::Void),
     of_bytes("rt_bytes_compare", &[Type::Ptr, Type::I64, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::I32),
     of_bytes("rt_bytes_in_text", &[Type::Str], Type::I64),
@@ -776,7 +778,13 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 
 /// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
 pub(crate) fn gives_integers(name: &str) -> bool {
-    let of_bytes = ["rt_bytes_compare", "rt_bytes_in_text", "rt_bytes_index_of", "rt_bytes_index_of_byte"];
+    let of_bytes = [
+        "rt_bytes_from_encoded",
+        "rt_bytes_compare",
+        "rt_bytes_in_text",
+        "rt_bytes_index_of",
+        "rt_bytes_index_of_byte",
+    ];
     let of_modules = [
         "rt_fs_module",
         "rt_http_client_module",
