@@ -14,6 +14,8 @@ use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
 use crate::objects::{At, Slot};
 
+/// The function of the runtime that gives the elements of any array as `unknown`, in a copy when they are not.
+pub(crate) const UNKNOWN_LIST: &str = "rt_unknown_list";
 /// What `rt_dynamic_find` gives for an object that `JSON.parse` did not make.
 const NOT_DYNAMIC: i64 = -2;
 /// The members that every object has (ECMA-262 §20.1.3).
@@ -91,7 +93,8 @@ impl FunctionCx<'_, '_> {
     /// Whether `object`, of one of the types `receivers`, may be one that `JSON.parse` made.
     pub fn may_be_dynamic(&self, object: Value, receivers: &[TypeId]) -> bool {
         let is_open = |ty: &TypeId| admits(&self.cx.shared.types.borrow(), *ty).dynamic();
-        self.cx.shared.parses && self.cx.class_of(self.body.type_of(object)).is_none() && receivers.iter().any(is_open)
+        let is_classless = !self.exact.contains_key(&object) && self.cx.class_of(self.body.type_of(object)).is_none();
+        self.cx.shared.parses && is_classless && receivers.iter().any(is_open)
     }
 
     /// The place of the property `key` in `object`, or below 0 as `rt_dynamic_find` says.
@@ -290,7 +293,7 @@ impl FunctionCx<'_, '_> {
     pub fn unknown_list(&mut self, object: Value) -> Value {
         self.cx.hold(&Type::Ptr);
         let ty = Type::array(self.cx.unknown());
-        let list = self.call_runtime("rt_unknown_list", vec![object]);
+        let list = self.call_runtime(UNKNOWN_LIST, vec![object]);
         self.cast(list, &ty)
     }
 

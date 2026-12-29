@@ -679,7 +679,7 @@ impl<'c, 'm> Copy<'c, 'm> {
     }
 }
 
-/// The type of each value of `function`.
+/// The type of each value of `function`; `void` for those of the blocks that no path reaches.
 pub(crate) fn types_of(module: &Module, function: &Function) -> Vec<Type> {
     let mut typing = Typing::new(module, function);
     let mut types = BTreeMap::new();
@@ -693,7 +693,8 @@ pub(crate) fn types_of(module: &Module, function: &Function) -> Vec<Type> {
             }
         }
     }
-    let count = types.keys().last().map_or(0, |last| last.0 + 1);
+    let results = function.blocks.iter().flat_map(|block| &block.insts).filter_map(|inst| inst.result);
+    let count = types.keys().copied().chain(results).max().map_or(0, |last| last.0 + 1);
     (0..count).map(|value| types.remove(&Value(value)).unwrap_or(Type::Void)).collect()
 }
 

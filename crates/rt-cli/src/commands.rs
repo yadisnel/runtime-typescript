@@ -99,7 +99,22 @@ impl Output {
 const TEMPLATE: OptionSpec =
     OptionSpec { name: "--template", value: Some("name"), help: "what the project starts with: minimal" };
 
+/// The options of the commands that work on the members of a workspace (059 FR-017).
+const MEMBER: OptionSpec = OptionSpec { name: "-p", value: Some("member"), help: "the member of the workspace to use" };
+const WORKSPACE: OptionSpec =
+    OptionSpec { name: "--workspace", value: None, help: "use every member of the workspace" };
+const AFFECTED: OptionSpec = OptionSpec {
+    name: "--affected",
+    value: Some("commit"),
+    help: "use the members changed since that commit, and those that need them",
+};
+const REGISTRY: OptionSpec =
+    OptionSpec { name: "--registry", value: Some("name"), help: "a registry of `[registries]`" };
+const JSON: OptionSpec = OptionSpec { name: "--json", value: None, help: "print it as one JSON value" };
+
 const BUILD: &[OptionSpec] = &[
+    MEMBER,
+    WORKSPACE,
     OptionSpec { name: "--target", value: Some("linux-x64|linux-arm64"), help: "the machine where it runs" },
     OptionSpec { name: "--libc", value: Some("musl|gnu"), help: "the C library: inside, or that of the system" },
     OptionSpec { name: "--cpu", value: Some("level"), help: "the level of the processor, instead of `build.cpu`" },
@@ -143,6 +158,15 @@ pub const COMMANDS: &[CommandSpec] = &[
             OptionSpec { name: "--deny-warnings", value: None, help: "fail with warnings too" },
             OptionSpec { name: "--graph", value: None, help: "print the modules and their imports" },
             OptionSpec { name: "--watch", value: None, help: "check again after each change" },
+            OptionSpec { name: "--boundaries", value: None, help: "check only what the modules import" },
+            OptionSpec {
+                name: "--explain",
+                value: Some("file"),
+                help: "with `--boundaries`, print the layer of a file",
+            },
+            MEMBER,
+            WORKSPACE,
+            AFFECTED,
         ],
         max_arguments: usize::MAX,
         run: cmd::check::run,
@@ -156,6 +180,139 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::build::run,
     },
     CommandSpec {
+        name: "add",
+        usage: "<name[@version]>…",
+        summary: "Add packages to the project.",
+        options: &[
+            OptionSpec { name: "--dev", value: None, help: "add them for the tests only" },
+            OptionSpec { name: "--path", value: Some("dir"), help: "the folder of the package" },
+            OptionSpec { name: "--git", value: Some("url"), help: "the repository of the package" },
+            OptionSpec { name: "--tag", value: Some("name"), help: "the tag of the repository" },
+            OptionSpec { name: "--rev", value: Some("commit"), help: "the commit of the repository" },
+            OptionSpec { name: "--branch", value: Some("name"), help: "the branch of the repository" },
+            OptionSpec { name: "--registry", value: Some("name"), help: "the registry of `[registries]` that has it" },
+            OptionSpec { name: "--crate", value: None, help: "add a crate of Rust" },
+        ],
+        max_arguments: usize::MAX,
+        run: cmd::deps::add,
+    },
+    CommandSpec {
+        name: "remove",
+        usage: "<name>…",
+        summary: "Remove packages from the project.",
+        options: &[],
+        max_arguments: usize::MAX,
+        run: cmd::deps::remove,
+    },
+    CommandSpec {
+        name: "update",
+        usage: "[name…]",
+        summary: "Choose the highest versions of the packages that rt.toml takes.",
+        options: &[OptionSpec { name: "--precise", value: Some("version"), help: "the version of the package" }],
+        max_arguments: usize::MAX,
+        run: cmd::deps::update,
+    },
+    CommandSpec {
+        name: "tree",
+        usage: "",
+        summary: "Print the packages that the project needs, or those of its workspace.",
+        options: &[
+            OptionSpec { name: "--depth", value: Some("n"), help: "how many levels to print" },
+            OptionSpec { name: "--invert", value: Some("name"), help: "print what needs that package" },
+            OptionSpec {
+                name: "--modules",
+                value: None,
+                help: "print the packages of the workspace and their imports",
+            },
+            OptionSpec {
+                name: "--layers",
+                value: None,
+                help: "with `--modules`, print the layers of each package too",
+            },
+            OptionSpec { name: "--format", value: Some("text|dot|json"), help: "how to print the modules" },
+        ],
+        max_arguments: 0,
+        run: cmd::tree::run,
+    },
+    CommandSpec {
+        name: "outdated",
+        usage: "",
+        summary: "List the packages that have newer versions.",
+        options: &[JSON],
+        max_arguments: 0,
+        run: cmd::deps::outdated,
+    },
+    CommandSpec {
+        name: "audit",
+        usage: "",
+        summary: "Look for known problems in the versions of the packages.",
+        options: &[
+            JSON,
+            OptionSpec {
+                name: "--deny",
+                value: Some("low|medium|high|critical"),
+                help: "fail from this severity up, instead of `high`",
+            },
+        ],
+        max_arguments: 0,
+        run: cmd::deps::audit,
+    },
+    CommandSpec {
+        name: "vendor",
+        usage: "[dir]",
+        summary: "Copy the packages to a folder of the project, and build from there.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::deps::vendor,
+    },
+    CommandSpec {
+        name: "publish",
+        usage: "",
+        summary: "Publish the package in a registry.",
+        options: &[
+            MEMBER,
+            REGISTRY,
+            OptionSpec { name: "--dry-run", value: None, help: "make the archive, print its files, and stop" },
+        ],
+        max_arguments: 0,
+        run: cmd::publish::publish,
+    },
+    CommandSpec {
+        name: "yank",
+        usage: "<name>@<version>",
+        summary: "Withdraw a published version, so that nobody new chooses it.",
+        options: &[REGISTRY, OptionSpec { name: "--undo", value: None, help: "bring the version back" }],
+        max_arguments: 1,
+        run: cmd::publish::yank,
+    },
+    CommandSpec {
+        name: "login",
+        usage: "",
+        summary: "Log in to a registry with a browser.",
+        options: &[REGISTRY],
+        max_arguments: 0,
+        run: cmd::login::login,
+    },
+    CommandSpec {
+        name: "logout",
+        usage: "",
+        summary: "Cancel the token of a registry and forget it.",
+        options: &[REGISTRY],
+        max_arguments: 0,
+        run: cmd::login::logout,
+    },
+    CommandSpec {
+        name: "module",
+        usage: "new <name>",
+        summary: "Create a package of the workspace.",
+        options: &[
+            OptionSpec { name: "--template", value: Some("hexagonal|plain"), help: "what the package starts with" },
+            OptionSpec { name: "--into", value: Some("dir"), help: "the folder of the package, instead of `modules`" },
+        ],
+        max_arguments: 2,
+        run: cmd::module::run,
+    },
+    CommandSpec {
         name: "debug",
         usage: "<app> [-- args…]",
         summary: "Start a debugger on an executable that rt built.",
@@ -167,7 +324,7 @@ pub const COMMANDS: &[CommandSpec] = &[
         name: "fix",
         usage: "[paths…]",
         summary: "Make the rewrites that the diagnostics of the project propose.",
-        options: &[],
+        options: &[MEMBER, WORKSPACE],
         max_arguments: usize::MAX,
         run: cmd::fix::run,
     },
@@ -178,6 +335,9 @@ pub const COMMANDS: &[CommandSpec] = &[
         options: &[
             OptionSpec { name: "--check", value: None, help: "list the files that are not formatted, and fail" },
             OptionSpec { name: "--stdin", value: None, help: "format the standard input to the standard output" },
+            MEMBER,
+            WORKSPACE,
+            AFFECTED,
         ],
         max_arguments: usize::MAX,
         run: cmd::fmt::run,
@@ -188,6 +348,9 @@ pub const COMMANDS: &[CommandSpec] = &[
         summary: "Find the mistakes that are not errors of the language.",
         options: &[
             OptionSpec { name: "--fix", value: None, help: "make the rewrites that the findings propose" },
+            MEMBER,
+            WORKSPACE,
+            AFFECTED,
             OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
             OptionSpec { name: "--deny-warnings", value: None, help: "fail with warnings too" },
         ],
@@ -257,7 +420,7 @@ pub const COMMANDS: &[CommandSpec] = &[
         name: "info",
         usage: "",
         summary: "Print the toolchain, its caches and the configuration of the project.",
-        options: &[OptionSpec { name: "--json", value: None, help: "print it as one JSON value" }],
+        options: &[JSON],
         max_arguments: 0,
         run: cmd::info::run,
     },

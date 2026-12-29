@@ -1,5 +1,5 @@
-import { elementAt, firstPlaces, keyOf, lengthOf, listWith, putAt, retyped } from "../native.ts";
-import { isEqual } from "./hashing.ts";
+import { elementAt, firstPlaces, hashSecret, keyOf, lengthOf, listWith, putAt, retyped } from "../native.ts";
+import { hashOf, isEqual } from "./hashing.ts";
 
 // A Swiss table. Each slot has a control byte: seven bits of the hash of its key, or a mark. A word has the bytes of a
 // group of eight slots, so one operation compares them all; it has no sign, and no sum here goes past it. The keys are
@@ -57,6 +57,8 @@ export abstract class Table<K> {
   private places: i64[] = [];
   /** How many slots that never had a key can still get one. */
   private free: i64 = 0;
+  /** What the hashes are made with. */
+  private secret = hashSecret();
 
   get size(): i64 {
     return lengthOf(this.items);
@@ -69,6 +71,23 @@ export abstract class Table<K> {
 
   protected after$(at: i64): i64 {
     return (at < this.size ? at : this.size) - 1;
+  }
+
+  /** The hash of a key to look for. */
+  protected hashOf(key: K): i64 {
+    return hashOf(key, this.secret);
+  }
+
+  /** The hash of a key that the table may get: from now on it has the secret of the process, not that of a build. */
+  protected hashOfNew(key: K): i64 {
+    if (this.secret !== 0 && hashSecret() === 0) {
+      this.secret = 0;
+      for (let place: i64 = 0; place < this.size; place += 1) {
+        putAt(this.hashes, this.hashOf(elementAt(this.items, place)), place);
+      }
+      this.rebuild(this.size);
+    }
+    return this.hashOf(key);
   }
 
   /** The place of `key`, whose hash is `hash`, or -1. */

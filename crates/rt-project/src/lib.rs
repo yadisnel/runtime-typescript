@@ -7,6 +7,7 @@ pub mod analysis;
 mod comptime_calls;
 pub mod declarations;
 pub mod disk;
+mod durations;
 pub mod fix;
 pub mod jsonc;
 pub mod linted;

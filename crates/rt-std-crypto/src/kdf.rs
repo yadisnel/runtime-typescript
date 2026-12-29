@@ -8,6 +8,7 @@ use rt_crypto::{Digest, Sha256, hkdf as expansion};
 use crate::{Error, Secret};
 
 pub use rt_argon2::Params;
+pub use rt_scrypt::Params as ScryptParams;
 
 /// The shortest salt of Argon2id (RFC 9106, section 3.1).
 const LEAST_SALT: usize = 8;
@@ -94,4 +95,34 @@ pub fn argon2id(password: &[u8], salt: &[u8], params: Params, length: usize, lim
         })
     })?;
     Ok(out.into())
+}
+
+/// The bcrypt hash of `password`, of 23 bytes, to check one that another system stored. It is slow.
+///
+/// # Errors
+///
+/// [`Error::Input`] for a salt that has not 16 bytes, and for a cost out of 4 to 31.
+pub fn bcrypt(password: &[u8], salt: &[u8], cost: u32) -> Result<Secret, Error> {
+    let salt = salt.try_into().map_err(|_| Error::Input("the salt of bcrypt has 16 bytes"))?;
+    let hash = rt_bcrypt::bcrypt(cost, salt, password).ok_or(Error::Input("the cost of bcrypt is from 4 to 31"))?;
+    Ok(hash.to_vec().into())
+}
+
+/// scrypt (RFC 7914): `length` bytes from `password`, to check one that another system stored. It is slow and uses at most
+/// `limit` KiB of memory.
+///
+/// # Errors
+///
+/// [`Error::Input`] for parameters outside RFC 7914 or over the limit, and for a length of 0 or over 1 MiB.
+pub fn scrypt(password: &[u8], salt: &[u8], params: ScryptParams, length: usize, limit: u32) -> Result<Secret, Error> {
+    let memory = params.memory_kib().ok_or(Error::Input("parameters that scrypt does not take"))?;
+    if memory > u64::from(limit) {
+        return Err(Error::Input("scrypt asks for more memory than the core has"));
+    }
+    let mut out = password_key(length)?;
+    if rt_scrypt::scrypt(password, salt, params, &mut out) {
+        Ok(out.into())
+    } else {
+        Err(Error::Input("parameters that scrypt does not take"))
+    }
 }

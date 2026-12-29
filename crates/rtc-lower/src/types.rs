@@ -188,6 +188,7 @@ impl ModuleCx<'_> {
                 return self.fail(span, "a tuple with optional or rest elements");
             }
             Checked::Tuple { elements, .. } => self.naming_itself(id, span, |cx| cx.tuple(&elements, span))?,
+            Checked::Utility { .. } if self.shared.types.borrow().is_of_no_property(id) => self.unknown(),
             _ => {
                 let shown = self.shared.types.borrow().display(id);
                 return self.fail(span, format!("a value of type `{shown}`"));
@@ -378,6 +379,8 @@ impl ModuleCx<'_> {
             || (matches!(member, Type::Closure(_)) && self.takes_any_object(target))
             || self.shows(member, target)
             || self.array_in(member, target).is_some()
+            || self.tuple_in(member, target).is_some()
+            || self.list_of_tuple(member, target).is_some()
             || self.fits_held(member, target)
             || self.adopts(member, target)
             || self.fits_view(member, target)

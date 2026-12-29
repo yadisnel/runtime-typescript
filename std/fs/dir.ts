@@ -1,0 +1,94 @@
+// The names of a folder and what happens to them (031 FR-001, FR-005).
+
+import {
+  answered,
+  endNow,
+  fsCall,
+  numberFrom,
+  pathCall,
+  WALK,
+  WALK_END,
+  WALK_NEXT,
+  WATCH,
+  WATCH_END,
+  WATCH_NEXT,
+} from "./calls.ts";
+import { pathOf } from "./file.ts";
+import { FILE_KINDS, type FileKind } from "./info.ts";
+import { numberOf, wholeOf } from "./native.ts";
+
+export interface DirEntry {
+  name: string;
+  path: string;
+  kind: FileKind;
+}
+
+type WatchKind = "create" | "modify" | "remove" | "rename" | "overflow";
+
+export interface WatchEvent {
+  kind: WatchKind;
+  path: string;
+  from?: string;
+}
+
+/** In the order of the integers of `crates/rt-std-fs/src/calls.rs`. */
+const WATCH_KINDS: readonly WatchKind[] = ["create", "modify", "remove", "rename", "overflow"];
+
+/** The next names of a walk, none at its end. */
+async function nextEntries(walk: i64): Promise<DirEntry[]> {
+  const call = await answered(fsCall(WALK_NEXT).number(walk));
+  const texts = call.texts();
+  const entries: DirEntry[] = [];
+  for (let at = 0; at + 1 < texts.length; at += 2) {
+    const kind = FILE_KINDS[numberOf(call.numberAt(wholeOf(entries.length)))] ?? "other";
+    entries.push({ name: texts[at] ?? "", path: texts[at + 1] ?? "", kind });
+  }
+  call.end();
+  return entries;
+}
+
+export async function* readDir(
+  path: string | URL,
+  options: { recursive?: boolean } = {},
+): AsyncGenerator<DirEntry, void, unknown> {
+  const walk = await numberFrom(pathCall(WALK, pathOf(path)).flag(options.recursive ?? false));
+  try {
+    let entries = await nextEntries(walk);
+    while (entries.length > 0) {
+      yield* entries;
+      entries = await nextEntries(walk);
+    }
+  } finally {
+    endNow(fsCall(WALK_END).number(walk));
+  }
+}
+
+/** The next event of a watch, or nothing when what it watched is gone. */
+async function nextEvent(watch: i64): Promise<WatchEvent | undefined> {
+  const call = await answered(fsCall(WATCH_NEXT).number(watch));
+  const texts = call.texts();
+  const kind = WATCH_KINDS[numberOf(call.numberAt(0))] ?? "overflow";
+  call.end();
+  const path = texts[0];
+  if (path === undefined) {
+    return undefined;
+  }
+  const from = texts[1] ?? "";
+  return from === "" ? { kind, path } : { kind, path, from };
+}
+
+export async function* watch(
+  path: string | URL,
+  options: { recursive?: boolean } = {},
+): AsyncGenerator<WatchEvent, void, unknown> {
+  const id = await numberFrom(pathCall(WATCH, pathOf(path)).flag(options.recursive ?? false));
+  try {
+    let event = await nextEvent(id);
+    while (event !== undefined) {
+      yield event;
+      event = await nextEvent(id);
+    }
+  } finally {
+    endNow(fsCall(WATCH_END).number(id));
+  }
+}

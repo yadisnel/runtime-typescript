@@ -1,0 +1,52 @@
+sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+sha384: cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7
+sha512: ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f
+blake3: af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262
+part of an array: true
+part of bytes: true
+lone surrogate: true
+keyed: 92b2b75604ed3c761f9d6f62392c8a9227ad0ea3f09573e783f1498a4ed60d26
+length: af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262e00f03e7b69af26b
+blake3 key: ERR_CRYPTO_KEY: a BLAKE3 key has 32 bytes
+blake3 length: ERR_CRYPTO_INPUT: the length of a BLAKE3 hash is from 1 to 1048576
+stream: true true
+lengths: 48,64,32
+hmac: 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843
+hmac sha384: af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649
+hmac sha512: 164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737
+verify: true
+verify others: false,false,false,false
+equal: true,false,false
+hkdf: 1c143043df718d8069dca598d29ada4424045619794e3e49b1d0c78be47f70fd5fb9b609049991d6fd29
+hkdf sha512: e49de3ccf7b20bd81aacb783c7a3a06142f75d28e8e1a7208ced4c21fdde83d955cb686baa21033cfcf9
+hkdf length: ERR_CRYPTO_INPUT: the length of an HKDF key is from 1 byte to 255 hashes
+pbkdf2: 590c906a889151bc61501f544cde5b998ddf512fa28c18a41bcda688bf29c74e
+pbkdf2 sha512: dc4f01fe7ff429b83ecf6f14c01bb989f1926ad6
+argon2id: ab272a836be19a62c676977583417531640ac36f944ceb1c
+order: after,microtask,key
+iterations: ERR_CRYPTO_INPUT: PBKDF2 has at least one iteration
+negative: ERR_CRYPTO_INPUT: the length of a key from a password is from 1 to 1048576 bytes
+memory: ERR_CRYPTO_INPUT: Argon2id asks for more memory than the core has
+salt: ERR_CRYPTO_INPUT
+ed25519: 92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00
+own pair: 32,32,true,false,false
+ed25519 key: ERR_CRYPTO_KEY: an Ed25519 key has 32 bytes
+p256: true,false,false
+p384: true,false,false
+other curve: ERR_CRYPTO_KEY
+no key: ERR_CRYPTO_KEY
+pkcs1-sha256: 256,true,false
+pss-sha256: 256,true,false
+blocks: PRIVATE KEY 48,PUBLIC KEY 48
+empty text: 0
+cut: ERR_CRYPTO_KEY: malformed PEM
+x25519: 32 true
+zeros: ERR_CRYPTO_KEY
+bytes: 0 100 false
+negative bytes: ERR_CRYPTO_INPUT
+int: -2,-1,0,1,2
+wide int: true
+empty range: ERR_CRYPTO_INPUT
+token: 43 4 true
+uuid: true true true
+time: true

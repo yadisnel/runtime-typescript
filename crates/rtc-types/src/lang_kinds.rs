@@ -46,7 +46,7 @@ impl Calls<'_> {
         let mut calls: Vec<KindCall> = Vec::new();
         for part in self.receivers_of(ty) {
             let part = self.program.types.widen(part);
-            let kind = receiver(&mut self.program.types, part);
+            let kind = receiver(&mut self.program.types, part).or_else(|| self.of_tuple(part));
             let (receiver, (global, elements)) = match kind {
                 Some(kind) => (part, kind),
                 None if self.may_be_list(part, name) => {
@@ -67,6 +67,14 @@ impl Calls<'_> {
             }
         }
         self.program.set_kinds(self.file, span, calls);
+    }
+
+    /// The same as [`receiver`] for a tuple, which has the members of an array of any of its elements.
+    fn of_tuple(&mut self, ty: TypeId) -> Option<(&'static str, Vec<TypeId>)> {
+        let types = &mut self.program.types;
+        let ty = types.expand(ty);
+        let Type::Tuple { elements, .. } = types.get(ty).clone() else { return None };
+        Some(("Array", vec![types.union(&elements)]))
     }
 
     /// The types that a value of type `ty` may be of, with the primitives that its object types take.

@@ -10,8 +10,10 @@
 mod cases;
 mod programs;
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, ObjectFile, Target};
 use rtc_codegen_cranelift::Cranelift;
@@ -52,6 +54,28 @@ fn clock() -> i64 {
     i64::try_from(since.as_millis()).expect("milliseconds")
 }
 
+/// The clocks of `rt:time` stand still at 2026-12-22T17:45:06.123456789Z.
+const CLOCKS: rt_abi::time_entry::Clocks =
+    rt_abi::time_entry::Clocks { now: || 1_797_961_506_123_456_789, monotonic: || 1_000_000_000 };
+thread_local! {
+    /// What the program wrote with `console`.
+    static WRITTEN: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// Keeps the lines of `console`, those of the standard error after a `!`, without what is never the same twice: the
+/// frames of a trace and the times.
+fn keep_written(text: &str, to_error: bool) {
+    let is_time = |word: &str| {
+        let number = word.strip_suffix("ms").or_else(|| word.strip_suffix('s'));
+        number.is_some_and(|number| number.parse::<f64>().is_ok())
+    };
+    for line in text.lines().filter(|line| !line.trim_start().starts_with("at ")) {
+        let words: Vec<&str> = line.split(' ').map(|word| if is_time(word) { "<time>" } else { word }).collect();
+        let mark = if to_error { "!" } else { "" };
+        WRITTEN.with_borrow_mut(|written| written.extend([mark, &words.join(" "), "\n"]));
+    }
+}
+
 /// Runs the test of a file in this process and gives how many calls it checked.
 fn run(path: &Path, build: Build) -> usize {
     let source = std::fs::read_to_string(path).expect("a test");
@@ -77,6 +101,7 @@ fn run(path: &Path, build: Build) -> usize {
         let is_async = test.program.modules.iter().any(|module| module.signature_of(&settled).is_some());
         let case = format!("case.{at}");
         let given = if is_async { program.call_async(&case, &settled) } else { program.call(&case) };
+        let given = given + &WRITTEN.take();
         if given != *expected {
             wrong.push(format!("{what} gives {given:?}, expected {expected:?}"));
         }
@@ -107,7 +132,10 @@ fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
+        rt_abi::time_entry::set_clocks(CLOCKS);
+        rt_abi::console_entry::set_writer(keep_written);
         rtc_codegen_harness::use_timers();
+        rtc_codegen_harness::use_jobs();
         rt_abi::intl_entry::set_data(LOCALES);
         let named = std::env::args().nth(2).unwrap_or_default();
         let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");
@@ -128,26 +156,51 @@ fn main() {
     let builds = |path: PathBuf| programs::builds(&path).into_iter().map(move |build| (path.clone(), build.name()));
     let modules = of_modules(&root.join("../rtc-tests/std"));
     let all = all.chain(programs.into_iter().flatten()).chain(modules).flat_map(builds);
-    let this = std::env::current_exe().expect("this executable");
     let names: Vec<String> = std::env::args().skip(1).filter(|argument| !argument.starts_with('-')).collect();
     let is_asked =
         |path: &Path| names.is_empty() || names.iter().any(|name| path.to_string_lossy().contains(name.as_str()));
-    let mut failed = 0;
-    for (path, build) in all.filter(|(path, _)| is_asked(path)) {
-        let name = format!("{}{build}", path.file_name().unwrap_or_default().to_string_lossy());
-        let source = std::fs::read_to_string(&path).expect("a test");
-        let zone = source.lines().next().and_then(|line| line.strip_prefix("// @tz: ")).unwrap_or("UTC");
-        let output = Command::new(&this).arg(&path).arg(build).env("TZ", zone).output().expect("the test runs");
-        let errors = String::from_utf8_lossy(&output.stderr);
-        let aborted = programs::abort(&source).map(|end| !output.status.success() && errors.contains(end));
-        if aborted == Some(true) {
-            println!("test {name} ... ok (ends the process)");
-        } else if aborted.is_none() && output.status.success() {
-            println!("test {name} ... ok ({})", String::from_utf8_lossy(&output.stdout).trim());
-        } else {
-            failed += 1;
-            println!("test {name} ... FAILED: {}\n{}", output.status, errors);
-        }
-    }
+    let asked: Vec<(PathBuf, &str)> = all.filter(|(path, _)| is_asked(path)).collect();
+    let failed = run_each(&asked);
     assert_eq!(failed, 0, "{failed} files failed");
+}
+
+/// Runs each file with its build in a process of its own, several at a time, and gives how many fail.
+fn run_each(asked: &[(PathBuf, &str)]) -> usize {
+    let threads = std::env::var("RUST_TEST_THREADS").ok().and_then(|threads| threads.parse().ok());
+    let threads = threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, usize::from));
+    let next = AtomicUsize::new(0);
+    let failed = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(asked.len()) {
+            scope.spawn(|| {
+                while let Some((path, build)) = asked.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    if !passes(path, build) {
+                        failed.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    failed.into_inner()
+}
+
+/// Whether a file gives what it says with a build; it prints which.
+fn passes(path: &Path, build: &str) -> bool {
+    let name = format!("{}{build}", path.file_name().unwrap_or_default().to_string_lossy());
+    let source = std::fs::read_to_string(path).expect("a test");
+    let zone = source.lines().next().and_then(|line| line.strip_prefix("// @tz: ")).unwrap_or("UTC");
+    let this = std::env::current_exe().expect("this executable");
+    let output = Command::new(this).arg(path).arg(build).env("TZ", zone).output().expect("the test runs");
+    let errors = String::from_utf8_lossy(&output.stderr);
+    let aborted = programs::abort(&source).map(|end| !output.status.success() && errors.contains(end));
+    if aborted == Some(true) {
+        println!("test {name} ... ok (ends the process)");
+        return true;
+    }
+    if aborted.is_none() && output.status.success() {
+        println!("test {name} ... ok ({})", String::from_utf8_lossy(&output.stdout).trim());
+        return true;
+    }
+    println!("test {name} ... FAILED: {}\n{errors}", output.status);
+    false
 }

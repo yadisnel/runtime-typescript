@@ -72,6 +72,23 @@ const ENTRIES: &[Entry] = &[
     of_locale("rt_intl_number", &[Type::Str, Type::F64, Type::I8]),
     of_locale("rt_intl_resolve", &[Type::I32, Type::Str, Type::Str, Type::I8]),
     of_locale("rt_intl_values", &[Type::I32, Type::Str, Type::Str, Type::I8]),
+    of_numbers("rt_time_duration", &[Type::Str], Type::I64),
+    of_numbers("rt_time_monotonic", &[], Type::I64),
+    Entry {
+        name: "rt_time_name",
+        params: &[Type::Str, Type::I32, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    of_numbers("rt_time_now", &[], Type::I64),
+    of_numbers("rt_zone_count", &[], Type::I32),
+    of_numbers("rt_zone_find", &[Type::Str], Type::I32),
+    of_numbers("rt_zone_instant", &[Type::I32, Type::I64], Type::I64),
+    Entry { name: "rt_zone_name", params: &[Type::I32, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
+    of_numbers("rt_zone_next", &[Type::I32, Type::I64], Type::I64),
+    of_numbers("rt_zone_offset", &[Type::I32, Type::I64], Type::I32),
+    of_numbers("rt_zone_system", &[], Type::I32),
     of_numbers("rt_math_acos", &[Type::F64], Type::F64),
     of_numbers("rt_math_acosh", &[Type::F64], Type::F64),
     of_numbers("rt_math_asin", &[Type::F64], Type::F64),
@@ -326,6 +343,20 @@ const ENTRIES: &[Entry] = &[
         safepoint: false,
         nothrow: true,
     },
+    of_numbers("rt_fs_module", &[], Type::I64),
+    of_numbers("rt_call_new", &[Type::I64, Type::I64], Type::I64),
+    of_numbers("rt_call_put_number", &[Type::I64, Type::I64], Type::Void),
+    of_numbers("rt_call_put_text", &[Type::I64, Type::Str], Type::Void),
+    of_numbers("rt_call_put_bytes", &[Type::I64, Type::Ptr, Type::I64, Type::I64], Type::Void),
+    of_numbers("rt_call_start", &[Type::Ptr, Type::I64], Type::Void),
+    of_numbers("rt_call_now", &[Type::I64], Type::Void),
+    of_numbers("rt_call_cancel", &[Type::I64], Type::Void),
+    of_numbers("rt_call_failed", &[Type::I64], Type::I8),
+    of_numbers("rt_call_number", &[Type::I64, Type::I64], Type::I64),
+    of_numbers("rt_call_end", &[Type::I64], Type::Void),
+    throwing("rt_call_text", &[Type::I64, Type::I64, Type::I8], Type::Str),
+    throwing("rt_call_texts", &[Type::I64, Type::I8], Type::Ptr),
+    throwing("rt_call_bytes", &[Type::I64, Type::I64, Type::I8], Type::Ptr),
     throwing("rt_form_pairs", &[Type::Str, Type::I8], Type::Ptr),
     throwing("rt_form_text", &[Type::Ptr, Type::I8], Type::Str),
     Entry { name: "rt_text_is_word", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
@@ -495,11 +526,36 @@ const ENTRIES: &[Entry] = &[
     of_bytes("rt_bytes_put_text", &[Type::Ptr, Type::I64, Type::Str], Type::Void),
     of_bytes("rt_bytes_same", &[Type::Ptr, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::I8),
     throwing("rt_bytes_to_text", &[Type::Ptr, Type::I64, Type::I64, Type::I8, Type::I8], Type::Str),
-    Entry { name: "rt_string_hash", params: &[Type::Str], ret: Type::I32, safepoint: false, nothrow: true },
-    Entry { name: "rt_number_hash", params: &[Type::F64], ret: Type::I32, safepoint: false, nothrow: true },
-    Entry { name: "rt_integer_hash", params: &[Type::I64], ret: Type::I32, safepoint: false, nothrow: true },
-    Entry { name: "rt_hash_join", params: &[Type::I32, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
-    Entry { name: "rt_bigint_hash", params: &[Type::BigInt], ret: Type::I32, safepoint: false, nothrow: true },
+    throwing("rt_crypto_run", &[Type::I32, Type::Ptr, Type::Ptr, Type::Ptr], Type::Void),
+    of_bytes("rt_crypto_start", &[Type::Ptr, Type::I32, Type::Ptr, Type::Ptr, Type::Ptr], Type::Void),
+    throwing("rt_crypto_hasher_new", &[Type::I32], Type::Ptr),
+    of_bytes("rt_crypto_hasher_update", &[Type::Ptr, Type::Ptr, Type::I64, Type::I64], Type::Void),
+    throwing("rt_crypto_hasher_digest", &[Type::Ptr, Type::Ptr], Type::Void),
+    Entry {
+        name: "rt_constant_copy",
+        params: &[Type::Ptr, Type::Ptr],
+        ret: Type::Ptr,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_hash_secret", params: &[], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_string_hash", params: &[Type::Str, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_number_hash", params: &[Type::F64, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry { name: "rt_integer_hash", params: &[Type::I64, Type::I32], ret: Type::I32, safepoint: false, nothrow: true },
+    Entry {
+        name: "rt_hash_join",
+        params: &[Type::I32, Type::I32, Type::I32],
+        ret: Type::I32,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry {
+        name: "rt_bigint_hash",
+        params: &[Type::BigInt, Type::I32],
+        ret: Type::I32,
+        safepoint: false,
+        nothrow: true,
+    },
     Entry { name: "rt_symbol_new", params: &[Type::Ptr], ret: Type::Symbol, safepoint: true, nothrow: false },
     Entry { name: "rt_symbol_known", params: &[Type::I32], ret: Type::Symbol, safepoint: false, nothrow: true },
     Entry { name: "rt_symbol_convert_fail", params: &[Type::I32], ret: Type::Void, safepoint: true, nothrow: false },
@@ -514,6 +570,9 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry { name: "rt_clone_list", params: &[Type::Ptr, Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
+    of_numbers("rt_console_write", &[Type::Str, Type::I8], Type::Void),
+    of_numbers("rt_console_time", &[], Type::F64),
     of_numbers("rt_timer_new", &[], Type::I64),
     of_numbers("rt_timer_is_live", &[Type::I64], Type::I8),
     of_numbers("rt_timer_clear", &[Type::I64], Type::Void),
@@ -590,6 +649,8 @@ const ENTRIES: &[Entry] = &[
     },
     Entry { name: "rt_promise_followers", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_value_is_array", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
+    Entry { name: "rt_array_lock", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
+    Entry { name: "rt_array_write_check", params: &[Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry { name: "rt_object_freeze", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
     Entry { name: "rt_object_is_frozen", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
     Entry { name: "rt_property_type_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
@@ -650,7 +711,9 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 /// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
 pub(crate) fn gives_integers(name: &str) -> bool {
     let of_bytes = ["rt_bytes_compare", "rt_bytes_in_text", "rt_bytes_index_of", "rt_bytes_index_of_byte"];
-    name == "rt_bigint_low" || name.starts_with("rt_decimal_") || of_bytes.contains(&name)
+    let of_calls = ["rt_call_new", "rt_call_number", "rt_fs_module", "rt_bigint_low"];
+    let of_module = ["rt_decimal_", "rt_time_", "rt_zone_"].iter().any(|module| name.starts_with(module));
+    of_module || of_calls.contains(&name) || of_bytes.contains(&name)
 }
 
 /// Whether the array that the runtime function `name` gives is one of numbers; the others are of strings.
@@ -683,15 +746,20 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 10] = [
+        const CONTRACTS: [&str; 15] = [
+            include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-calls.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-crypto.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-decimal.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-globals.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-hashes.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-numbers.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-strings.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-symbols.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-text.md"),
+            include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-time.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md"),
         ];

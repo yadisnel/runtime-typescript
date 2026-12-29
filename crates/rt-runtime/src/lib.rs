@@ -16,6 +16,8 @@ mod alarm;
 pub mod backend;
 #[cfg(target_os = "linux")]
 mod blocking;
+#[cfg(target_os = "linux")]
+pub mod calls;
 pub mod cores;
 pub mod handover;
 #[cfg(target_os = "linux")]
@@ -24,6 +26,8 @@ mod handover_io;
 mod hooks;
 #[cfg(target_os = "linux")]
 mod inherit;
+#[cfg(target_os = "linux")]
+mod jobs;
 #[cfg(target_os = "linux")]
 mod listen;
 #[cfg(target_os = "linux")]

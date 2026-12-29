@@ -77,7 +77,7 @@ throwing! {
 }
 
 /// The functions of this module and of [`crate::timers`].
-pub(crate) fn time_entry_points() -> impl Iterator<Item = EntryPoint> {
+pub(crate) fn date_entry_points() -> impl Iterator<Item = EntryPoint> {
     let dates = named![rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name];
     dates.into_iter().chain(timer_entry_points())
 }

@@ -22,36 +22,69 @@ use crate::args::Invocation;
 use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, table};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
-use crate::cmd::project;
+use crate::cmd::members::{Member, members};
 use crate::commands::{Output, exit};
 use crate::record::Records;
 
-/// Builds the project, or writes or explains what the compiler makes of it.
+/// Builds the project, or writes or explains what the compiler makes of it. Of several members of a workspace, those
+/// that make no program are only checked.
 pub fn run(invocation: &Invocation) -> Output {
-    let start = Instant::now();
-    let project = match project(invocation) {
-        Ok(project) => project,
+    let members = match members(invocation) {
+        Ok(members) => members,
         Err(error) => return without_project(invocation, error),
     };
-    let settings = settings(invocation, &project);
-    let records = match Records::new(&project, &settings) {
+    let mut output = Output::default();
+    for member in &members {
+        let is_built = member.path.is_none() || member.project.is_program();
+        let one = if is_built { built(invocation, &member.project) } else { only_checked(invocation, member) };
+        output = after(&output, one);
+        if output.code != exit::SUCCESS {
+            break;
+        }
+    }
+    output
+}
+
+/// Checks a member that is only imported.
+fn only_checked(invocation: &Invocation, member: &Member) -> Output {
+    let threads = Threads::of(invocation.value("--jobs"));
+    let analysis = match deep(|| analyse(&member.project, &[], threads, &Disk)) {
+        Ok(analysis) => analysis,
+        Err(error) => return without_project(invocation, error),
+    };
+    let report = Report::new(analysis.found);
+    let mut output = printed(invocation, &report, &analysis.sources);
+    if report.fails(member.project.manifest.on("build.deny_warnings")) {
+        output.code = exit::FAILURE;
+    } else if !invocation.has("--quiet") {
+        let name = member.project.manifest.text("package.name");
+        let _ = writeln!(output.err, "checked `{name}`, which makes no program");
+    }
+    output
+}
+
+/// Builds one project.
+fn built(invocation: &Invocation, project: &Project) -> Output {
+    let start = Instant::now();
+    let settings = settings(invocation, project);
+    let records = match Records::new(project, &settings) {
         Ok(records) => records,
         Err(error) => return without_project(invocation, error),
     };
     let is_whole = !["--emit", "--explain"].into_iter().any(|option| invocation.value(option).is_some());
     let is_right = tsconfig::drift(&project.folder, 0).is_none_or(|(found, _)| found.is_empty());
     if let Some((executable, size)) = records.unchanged().filter(|_| is_whole && is_right) {
-        return up_to_date(invocation, &shown(&executable, &project), size);
+        return up_to_date(invocation, &shown(&executable, project), size);
     }
     deep(|| {
         let files = Traced::new(&Disk, &records.written);
-        let analysis = match analyse(&project, &[], Threads::of(invocation.value("--jobs")), &files) {
+        let analysis = match analyse(project, &[], Threads::of(invocation.value("--jobs")), &files) {
             Ok(analysis) => analysis,
             Err(error) => return without_project(invocation, error),
         };
         let trace = files.finish();
         let keep = |done: &Done| records.keep(&trace, &done.files);
-        checked(invocation, &project, analysis, &Asked { settings: &settings, start, keep: &keep })
+        checked(invocation, project, analysis, &Asked { settings: &settings, start, keep: &keep })
     })
 }
 
@@ -78,7 +111,7 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     }
     let out = invocation.value("--out").map_or(project.folder.join("dist"), |out| invocation.folder().join(out));
     let debug = DebugInfo::of(invocation.has("--strip"), invocation.has("--split-debuginfo"));
-    let cache = project.folder.join(PROJECT_CACHE);
+    let cache = project.root().join(PROJECT_CACHE);
     Settings { target, libc, debug, out, cache, user_cache: user_cache(), code }
 }
 

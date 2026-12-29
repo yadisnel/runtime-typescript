@@ -24,7 +24,8 @@ use crate::overlay::{Document, Overlay};
 use crate::server::{Found, Language, Published, Refusal};
 use crate::uri;
 
-/// The open documents of a project, by their path after links.
+/// The open documents that a project is checked with, by their path after links: its own, and those of the other projects,
+/// which may be packages that it imports.
 type Open = BTreeMap<String, Document>;
 
 /// How much of a project is checked.
@@ -221,7 +222,9 @@ fn analysed(manifest: &Path, open: &Open, scope: Scope<'_>) -> Result<(Project, 
         return Ok((project, analysis, Vec::new()));
     }
     let is_source = |path: &&PathBuf| is_typescript(path) && !shown(path).ends_with(".d.ts") && path.is_file();
-    let paths: Vec<PathBuf> = open.keys().map(PathBuf::from).filter(|path| is_source(&path)).collect();
+    let is_own = |path: &&String| self::manifest(path).as_deref() == Some(manifest);
+    let paths = open.keys().filter(is_own).map(PathBuf::from);
+    let paths: Vec<PathBuf> = paths.filter(|path| is_source(&path)).collect();
     let linted = linted(&project, &paths, Threads::of(None), &files)?;
     let entries = project.entries(&files, &project.context()?).entries;
     Ok((project, linted.analysis, entries))
@@ -298,26 +301,32 @@ pub struct Asked<'a> {
 }
 
 impl Projects {
-    /// The open documents of each project, by its manifest, and those of none.
-    fn opened(documents: &Overlay) -> (BTreeMap<PathBuf, Open>, Vec<String>) {
-        let mut projects: BTreeMap<PathBuf, Open> = BTreeMap::new();
-        let mut outside = Vec::new();
+    /// The projects with open documents, by their manifests, with the documents, and the documents of no project.
+    fn opened(documents: &Overlay) -> (BTreeSet<PathBuf>, Open, Vec<String>) {
+        let (mut projects, mut open, mut outside) = (BTreeSet::new(), Open::new(), Vec::new());
         for (path, document) in documents.iter() {
             let real = real(path);
-            match manifest(&real) {
-                Some(manifest) => drop(projects.entry(manifest).or_default().insert(real, document.clone())),
-                None => outside.push(path.to_owned()),
+            if let Some(manifest) = manifest(&real) {
+                projects.insert(manifest);
+                open.insert(real, document.clone());
+            } else {
+                outside.push(path.to_owned());
             }
         }
-        (projects, outside)
+        (projects, open, outside)
+    }
+
+    /// The project of an open document, by its path after links, with what it is checked with.
+    fn holder(path: &str, documents: &Overlay) -> Option<(PathBuf, Open)> {
+        let (_, open, _) = Self::opened(documents);
+        Some((manifest(path)?, open)).filter(|(_, open)| open.contains_key(path))
     }
 
     /// The document of the parameters of a request in its project, checked with the text it has now as far as the
     /// request needs; none for a document out of any project, or that its project does not read.
     fn asked(&mut self, params: &Value, documents: &Overlay, needs: Needs) -> Option<Asked<'_>> {
         let path = real(&document(params)?);
-        let (projects, _) = Self::opened(documents);
-        let (manifest, open) = projects.into_iter().find(|(_, open)| open.contains_key(&path))?;
+        let (manifest, open) = Self::holder(&path, documents)?;
         let is_current = self.checked.get(&manifest).is_some_and(|checked| checked.open == open);
         let project = match needs {
             Needs::Text => &self.alone.insert((path.clone(), Checked::unread(&manifest, &open, &path)?)).1,
@@ -343,7 +352,8 @@ impl Projects {
     fn symbols(&mut self, params: &Value, documents: &Overlay) -> Result<Value, Refusal> {
         self.links = linked(documents);
         let query = params.get("query").and_then(Value::as_str).ok_or_else(Refusal::parameters)?;
-        for (manifest, open) in Self::opened(documents).0 {
+        let (projects, open, _) = Self::opened(documents);
+        for manifest in projects {
             self.renew(&manifest, &open);
         }
         let uri = |path: &str| self.uri(path);
@@ -383,6 +393,20 @@ fn completed(params: &Value, documents: &Overlay) -> Option<Result<Value, Refusa
 /// The path of the document of some parameters, as the editor gives it.
 fn document(params: &Value) -> Option<String> {
     uri::path(params.get("textDocument")?.get("uri")?.as_str()?)
+}
+
+/// What is found in each file, once: a package is checked as a project, and again in those that import it.
+fn together(files: impl Iterator<Item = Published>) -> Vec<Published> {
+    let mut all: Vec<Published> = Vec::new();
+    for (uri, found) in files {
+        if let Some((_, known)) = all.iter_mut().find(|(other, _)| *other == uri) {
+            let new: Vec<Value> = found.into_iter().filter(|one| !known.contains(one)).collect();
+            known.extend(new);
+        } else {
+            all.push((uri, found));
+        }
+    }
+    all
 }
 
 /// The manifest of the project of a file.
@@ -426,18 +450,18 @@ impl Language for Projects {
     fn open(&mut self, _: Vec<PathBuf>) {}
 
     fn check(&mut self, documents: &Overlay) -> Found {
-        let (projects, outside) = Self::opened(documents);
+        let (projects, open, outside) = Self::opened(documents);
         self.links = linked(documents);
         self.checked = projects
-            .iter()
-            .map(|(manifest, open)| (manifest.clone(), Checked::of(manifest, open, Scope::Whole)))
+            .into_iter()
+            .map(|manifest| (manifest.clone(), Checked::of(&manifest, &open, Scope::Whole)))
             .collect();
         let uri = |path: &str| self.uri(path);
         let files = self
             .checked
             .iter()
             .flat_map(|(manifest, project)| handlers::diagnostics::of(project, &shown(manifest), &uri));
-        let files = files.collect();
+        let files = together(files);
         let mut notes: Vec<String> = self.checked.values().filter_map(|project| project.note.clone()).collect();
         let new = outside.iter().filter(|path| !self.outside.contains(*path));
         notes.extend(
@@ -451,8 +475,7 @@ impl Language for Projects {
 
     fn glance(&mut self, path: &str, documents: &Overlay) -> Option<Published> {
         let path = real(path);
-        let (projects, _) = Self::opened(documents);
-        let (manifest, open) = projects.into_iter().find(|(_, open)| open.contains_key(&path))?;
+        let (manifest, open) = Self::holder(&path, documents)?;
         let links = linked(documents);
         let uri = |path: &str| links.uri(path);
         let project = self.file(&manifest, &open, &path);

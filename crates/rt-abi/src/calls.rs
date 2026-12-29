@@ -1,0 +1,496 @@
+//! The calls of the modules of `std/` to their native crates (010 `contracts/api-rt-abi-calls.md`). The program makes a
+//! call, gives it its arguments and waits for its promise; the crate of the module gets an [`Asked`] and ends the call
+//! with [`finish`].
+//!
+//! # Safety
+//!
+//! As in [`crate::entry`].
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::pin::Pin;
+use std::ptr::NonNull;
+use std::task::{Context, Poll, Waker};
+
+use rt_gc::header::Region;
+use rt_gc::object::kind;
+use rt_gc::{Heap, OutOfMemory, RootHandle};
+
+use crate::alloc::{new_array, region};
+use crate::bytes::{bytes_of, resize};
+use crate::entry::{EntryPoint, named, object, or_throw};
+use crate::fail::{memory_error, string_error};
+use crate::promise::resolve;
+use crate::string_methods::{list_of, new_string};
+use crate::turns::Owner;
+use crate::unwind::throwing;
+use crate::url_entry::text;
+
+/// An element of an array of `u8`.
+const BYTE: (u32, u32) = (kind::RAW, 1);
+
+/// The operations of a native module.
+#[derive(Clone, Copy, Debug)]
+pub struct Module {
+    /// Starts an operation, whose call ends with [`finish`], now or later.
+    pub start: fn(Asked),
+    /// Runs an operation that never waits.
+    pub now: fn(Asked) -> Ended,
+    /// Closes what the program left open in a core that ends.
+    pub stop: fn(),
+}
+
+impl Module {
+    /// The address that the function `rt_<name>_module` of a crate gives.
+    #[must_use]
+    pub fn address(&'static self) -> i64 {
+        i64::try_from(std::ptr::from_ref(self).expose_provenance()).unwrap_or_default()
+    }
+}
+
+/// What the program asks for.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    /// The number of the call.
+    pub id: i64,
+    /// The operation of the module.
+    pub operation: i64,
+    /// The integers, in order.
+    pub numbers: Vec<i64>,
+    /// The texts, in order.
+    pub texts: Vec<String>,
+    /// The bytes, in order.
+    pub bytes: Vec<Vec<u8>>,
+}
+
+impl Asked {
+    /// The arguments, to read them in order.
+    #[must_use]
+    pub fn arguments(self) -> Arguments {
+        Arguments { numbers: self.numbers.into_iter(), texts: self.texts.into_iter(), bytes: self.bytes.into_iter() }
+    }
+}
+
+/// The arguments of a call in the order that its module gives them. One that is missing is 0 or empty.
+#[derive(Debug, Default)]
+pub struct Arguments {
+    numbers: std::vec::IntoIter<i64>,
+    texts: std::vec::IntoIter<String>,
+    bytes: std::vec::IntoIter<Vec<u8>>,
+}
+
+impl Arguments {
+    /// The next integer.
+    pub fn number(&mut self) -> i64 {
+        self.numbers.next().unwrap_or_default()
+    }
+
+    /// The next integer, or nothing when it is not a `T`, as the -1 of one that the program did not give.
+    pub fn given<T: TryFrom<i64>>(&mut self) -> Option<T> {
+        T::try_from(self.number()).ok()
+    }
+
+    /// Whether the next integer is not 0.
+    pub fn flag(&mut self) -> bool {
+        self.number() != 0
+    }
+
+    /// The next text.
+    pub fn text(&mut self) -> String {
+        self.texts.next().unwrap_or_default()
+    }
+
+    /// The texts that are left.
+    pub fn texts(&mut self) -> Vec<String> {
+        self.texts.by_ref().collect()
+    }
+
+    /// The next bytes.
+    pub fn data(&mut self) -> Vec<u8> {
+        self.bytes.next().unwrap_or_default()
+    }
+}
+
+/// Bytes of an answer.
+#[derive(Debug)]
+pub enum Buffer {
+    /// Outside the heap: the program gets a copy.
+    Outside(Vec<u8>),
+    /// An array of `u8` of the heap, which the program gets.
+    Array(RootHandle),
+}
+
+/// What an operation gives, or why it failed.
+#[derive(Debug, Default)]
+pub struct Answer {
+    /// The integers, in order.
+    pub numbers: Vec<i64>,
+    /// The texts, in order.
+    pub texts: Vec<String>,
+    /// The bytes, in order.
+    pub bytes: Vec<Buffer>,
+}
+
+impl Answer {
+    /// An answer of integers.
+    #[must_use]
+    pub fn of_numbers(numbers: Vec<i64>) -> Self {
+        Self { numbers, ..Self::default() }
+    }
+
+    /// An answer of texts.
+    #[must_use]
+    pub fn of_texts(texts: Vec<String>) -> Self {
+        Self { texts, ..Self::default() }
+    }
+
+    /// An answer of some bytes, which are not in the heap, and how many they are.
+    #[must_use]
+    pub fn of_bytes(bytes: Vec<u8>) -> Self {
+        let count = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
+        Self { numbers: vec![count], bytes: vec![Buffer::Outside(bytes)], ..Self::default() }
+    }
+}
+
+/// How an operation ended. The answer of one that failed says why.
+pub type Ended = Result<Answer, Answer>;
+
+enum State {
+    /// It gets its arguments.
+    New(&'static Module, Asked),
+    /// Its operation runs. The waker is of who waits for its cancellation.
+    Started(RootHandle, Option<Waker>),
+    Ended(Ended),
+}
+
+struct Call {
+    owner: Owner,
+    state: State,
+}
+
+#[derive(Default)]
+struct Calls {
+    /// In the order of their numbers.
+    all: BTreeMap<i64, Call>,
+    /// How many have started and not ended.
+    started: usize,
+    /// Who waits for the last one to end.
+    idle: Vec<Waker>,
+    /// The modules that the program has called.
+    modules: Vec<&'static Module>,
+}
+
+impl Calls {
+    /// Ends the call `id`, when it has started, and gives its promise.
+    fn end(&mut self, id: i64, ended: Ended) -> Option<RootHandle> {
+        let call = self.all.get_mut(&id).filter(|call| matches!(call.state, State::Started(..)))?;
+        let State::Started(promise, waker) = std::mem::replace(&mut call.state, State::Ended(ended)) else {
+            return None;
+        };
+        self.stopped(waker);
+        Some(promise)
+    }
+
+    /// Counts one started call less, and wakes its operation and who waits for the last one.
+    fn stopped(&mut self, waker: Option<Waker>) {
+        self.started -= 1;
+        waker.into_iter().for_each(Waker::wake);
+        if self.started == 0 {
+            self.idle.drain(..).for_each(Waker::wake);
+        }
+    }
+
+    fn remove(&mut self, id: i64) {
+        if let Some(Call { state: State::Started(_, waker), .. }) = self.all.remove(&id) {
+            self.stopped(waker);
+        }
+    }
+}
+
+thread_local! {
+    static CALLS: RefCell<Calls> = RefCell::default();
+    /// The number of the last call. None is used twice.
+    static LAST: Cell<i64> = const { Cell::new(0) };
+}
+
+/// Ends the call `id` with what its operation gives, and settles its promise. The microtasks are for the caller to run.
+/// `false` when the call was cancelled or its request has ended.
+pub fn finish(id: i64, ended: Ended) -> bool {
+    let Some(promise) = CALLS.with_borrow_mut(|calls| calls.end(id, ended)) else { return false };
+    let promise = promise.object();
+    // SAFETY: the handle kept the promise until now, and it has no value. It is in the heap, as its value.
+    let settled = unsafe { resolve(promise, promise.as_ptr()) };
+    debug_assert!(settled.is_ok(), "a promise without a value");
+    true
+}
+
+/// Forgets the calls of `owner`, a request that has ended, and stops their operations.
+pub fn end_of(owner: Owner) {
+    CALLS.with_borrow_mut(|calls| {
+        let ids: Vec<i64> = calls.all.iter().filter(|(_, call)| call.owner == owner).map(|(id, _)| *id).collect();
+        for id in ids {
+            calls.remove(id);
+        }
+    });
+}
+
+/// Forgets every call of the core and stops the modules, before its heap ends.
+pub(crate) fn stop() {
+    CALLS.with_borrow_mut(|calls| {
+        while let Some((&id, _)) = calls.all.first_key_value() {
+            calls.remove(id);
+        }
+    });
+    // A module may end what it left open with a call of its own.
+    for module in CALLS.with_borrow_mut(|calls| std::mem::take(&mut calls.modules)) {
+        (module.stop)();
+    }
+}
+
+/// Ready when nothing waits for the call any more: it was cancelled, or its request ended.
+#[derive(Clone, Copy, Debug)]
+pub struct Cancelled(pub i64);
+
+impl Future for Cancelled {
+    type Output = ();
+
+    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<()> {
+        CALLS.with_borrow_mut(|calls| match calls.all.get_mut(&self.0).map(|call| &mut call.state) {
+            Some(State::Started(_, waker)) => {
+                *waker = Some(context.waker().clone());
+                Poll::Pending
+            }
+            _ => Poll::Ready(()),
+        })
+    }
+}
+
+/// Whether no operation of the core is running.
+#[must_use]
+pub fn is_idle() -> bool {
+    CALLS.with_borrow(|calls| calls.started == 0)
+}
+
+/// Ready when no operation of the core is running.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Idle;
+
+impl Future for Idle {
+    type Output = ();
+
+    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<()> {
+        CALLS.with_borrow_mut(|calls| {
+            if calls.started == 0 {
+                return Poll::Ready(());
+            }
+            calls.idle.push(context.waker().clone());
+            Poll::Pending
+        })
+    }
+}
+
+/// Calls `f` with the arguments of the call `id`, when it has not started.
+fn with_new(id: i64, f: impl FnOnce(&mut Asked)) {
+    CALLS.with_borrow_mut(|calls| {
+        if let Some(Call { state: State::New(_, asked), .. }) = calls.all.get_mut(&id) {
+            f(asked);
+        }
+    });
+}
+
+/// Calls `f` with the answer of the call `id`; the default value when it has none.
+fn with_answer<R: Default>(id: i64, f: impl FnOnce(&mut Answer) -> R) -> R {
+    CALLS.with_borrow_mut(|calls| match calls.all.get_mut(&id).map(|call| &mut call.state) {
+        Some(State::Ended(Ok(answer) | Err(answer))) => f(answer),
+        _ => R::default(),
+    })
+}
+
+fn at<T>(list: &[T], place: i64) -> Option<&T> {
+    usize::try_from(place).ok().and_then(|place| list.get(place))
+}
+
+/// A new call of the operation `operation` of the module at the address `module`.
+///
+/// # Safety
+///
+/// `module` is what [`Module::address`] gave.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_call_new(module: i64, operation: i64) -> i64 {
+    let address = usize::try_from(module).unwrap_or_default();
+    // SAFETY: the caller's contract: a module that is there until the process ends.
+    let module: &'static Module = unsafe { &*std::ptr::with_exposed_provenance(address) };
+    let id = LAST.get() + 1;
+    LAST.set(id);
+    let state = State::New(module, Asked { id, operation, ..Asked::default() });
+    CALLS.with_borrow_mut(|calls| {
+        if !calls.modules.iter().any(|known| std::ptr::eq(*known, module)) {
+            calls.modules.push(module);
+        }
+        calls.all.insert(id, Call { owner: Owner::current(), state });
+    });
+    id
+}
+
+/// Adds an integer to the arguments of the call `id`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_call_put_number(id: i64, value: i64) {
+    with_new(id, |asked| asked.numbers.push(value));
+}
+
+/// Adds a text to the arguments of the call `id`.
+///
+/// # Safety
+///
+/// `value` is a live string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_call_put_text(id: i64, value: *mut u8) {
+    // SAFETY: the caller's contract.
+    let value = unsafe { text(value) }.into_owned();
+    with_new(id, |asked| asked.texts.push(value));
+}
+
+/// Adds the bytes from `start` to `end` to the arguments of the call `id`.
+///
+/// # Safety
+///
+/// `bytes` is a live array of `u8` with bytes from `start` to `end`.
+///
+/// # Panics
+///
+/// If `start` or `end` is negative.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_call_put_bytes(id: i64, bytes: *mut u8, start: i64, end: i64) {
+    let place = |at: i64| usize::try_from(at).expect("rt: compiled code passed a negative place");
+    // SAFETY: the caller's contract; nothing writes the array during the copy.
+    let part = unsafe { &bytes_of(object(bytes))[place(start)..place(end)] }.to_vec();
+    with_new(id, |asked| asked.bytes.push(part));
+}
+
+/// Takes the arguments of the call `id`, which goes to the state that `next` gives.
+fn taken(id: i64, next: impl FnOnce() -> State) -> Option<(&'static Module, Asked)> {
+    CALLS.with_borrow_mut(|calls| {
+        let call = calls.all.get_mut(&id).filter(|call| matches!(call.state, State::New(..)))?;
+        let State::New(module, asked) = std::mem::replace(&mut call.state, next()) else { return None };
+        if matches!(call.state, State::Started(..)) {
+            calls.started += 1;
+        }
+        Some((module, asked))
+    })
+}
+
+/// Starts the call `id`, whose end settles `promise`.
+///
+/// # Safety
+///
+/// `promise` is a pending promise of the heap without a value.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_call_start(promise: *mut u8, id: i64) {
+    let kept = Heap::root(object(promise));
+    if let Some((module, asked)) = taken(id, || State::Started(kept, None)) {
+        (module.start)(asked);
+    }
+}
+
+/// Runs the call `id`, whose operation never waits.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_call_now(id: i64) {
+    let Some((module, asked)) = taken(id, || State::Ended(Err(Answer::default()))) else { return };
+    let ended = (module.now)(asked);
+    CALLS.with_borrow_mut(|calls| {
+        if let Some(call) = calls.all.get_mut(&id) {
+            call.state = State::Ended(ended);
+        }
+    });
+}
+
+/// Ends the call `id` as a failed one with an empty answer, when it runs.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_call_cancel(id: i64) {
+    finish(id, Err(Answer::default()));
+}
+
+/// Whether the operation of the call `id` failed.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_call_failed(id: i64) -> u8 {
+    CALLS.with_borrow(|calls| calls.all.get(&id).is_some_and(|call| matches!(call.state, State::Ended(Err(_)))).into())
+}
+
+/// The integer at `place` in the answer of the call `id`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_call_number(id: i64, place: i64) -> i64 {
+    with_answer(id, |answer| at(&answer.numbers, place).copied().unwrap_or_default())
+}
+
+unsafe extern "C" fn answered_text(id: i64, place: i64, to: u8) -> *mut u8 {
+    let shown = with_answer(id, |answer| at(&answer.texts, place).cloned().unwrap_or_default());
+    or_throw(new_string(shown.as_bytes(), region(to)), string_error)
+}
+
+unsafe extern "C" fn answered_texts(id: i64, to: u8) -> *mut u8 {
+    let texts = with_answer(id, |answer| answer.texts.clone());
+    or_throw(list_of(&texts, region(to)), string_error)
+}
+
+/// An array of `u8` with a copy of `data`.
+fn array_of(data: &[u8], to: Region) -> Result<NonNull<u8>, OutOfMemory> {
+    let length = i64::try_from(data.len()).map_err(|_| OutOfMemory { size: data.len() })?;
+    let array = new_array(kind::ARRAY, BYTE, length, to)?;
+    // SAFETY: a new array with room for the bytes, which nothing else has.
+    unsafe {
+        resize(array, length);
+        bytes_of(array).copy_from_slice(data);
+    }
+    Ok(array)
+}
+
+unsafe extern "C" fn answered_bytes(id: i64, place: i64, to: u8) -> *mut u8 {
+    let empty = || Buffer::Outside(Vec::new());
+    let buffer = with_answer(id, |answer| {
+        let buffer = usize::try_from(place).ok().and_then(|place| answer.bytes.get_mut(place));
+        buffer.map(|buffer| std::mem::replace(buffer, empty()))
+    });
+    match buffer.unwrap_or_else(empty) {
+        Buffer::Outside(data) => or_throw(array_of(&data, region(to)), memory_error),
+        // Nothing allocates between the end of the handle and the return.
+        Buffer::Array(array) => array.object().as_ptr(),
+    }
+}
+
+/// Forgets the call `id`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_call_end(id: i64) {
+    CALLS.with_borrow_mut(|calls| calls.remove(id));
+}
+
+throwing! {
+    /// The text at `place` in the answer of the call `id`.
+    fn rt_call_text(id: i64, place: i64, region: u8) -> *mut u8 = answered_text;
+}
+throwing! {
+    /// The texts of the answer of the call `id`.
+    fn rt_call_texts(id: i64, region: u8) -> *mut u8 = answered_texts;
+}
+throwing! {
+    /// The bytes at `place` in the answer of the call `id`, which gives them once.
+    fn rt_call_bytes(id: i64, place: i64, region: u8) -> *mut u8 = answered_bytes;
+}
+
+/// The functions of this module.
+pub(crate) fn call_entry_points() -> [EntryPoint; 13] {
+    named![
+        rt_call_bytes,
+        rt_call_cancel,
+        rt_call_end,
+        rt_call_failed,
+        rt_call_new,
+        rt_call_now,
+        rt_call_number,
+        rt_call_put_bytes,
+        rt_call_put_number,
+        rt_call_put_text,
+        rt_call_start,
+        rt_call_text,
+        rt_call_texts
+    ]
+}

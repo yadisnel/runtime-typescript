@@ -18,6 +18,15 @@ pub fn generate(random: &mut Pool) -> Result<KeyPair, Error> {
     Ok(KeyPair { public: x25519_base(&secret), secret: secret.to_vec().into() })
 }
 
+/// The public key of the secret one `secret`.
+///
+/// # Errors
+///
+/// [`Error::Key`] for a key of another length.
+pub fn public(secret: &[u8]) -> Result<[u8; 32], Error> {
+    Ok(x25519_base(secret.try_into().map_err(|_| LENGTH)?))
+}
+
 /// The secret that `secret` shares with the owner of `peer`. It goes through [`crate::kdf::hkdf`] before it is a key.
 ///
 /// # Errors
