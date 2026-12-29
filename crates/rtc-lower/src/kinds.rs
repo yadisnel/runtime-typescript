@@ -1,6 +1,7 @@
 //! The calls of a member of a value that may be an array, a string or another value of the library, or any other object
 //! (019 FR-017): the code asks what the value is, and each kind runs its own function.
 
+use rtc_analysis::escape::Region;
 use rtc_analysis::mono::kinds;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Type, Value};
@@ -140,7 +141,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         let fields: Vec<Type> = (0..size).map(|at| self.cx.field_of(&ty, at)).collect();
         let element = self.cx.union(&fields);
         let length = self.int(Type::I64, i64::try_from(size).unwrap_or_default());
-        let made = self.new_array(&element, length, REGION_HEAP);
+        let made = self.new_array(&element, length, Region::Heap);
         for (at, field) in fields.into_iter().enumerate() {
             let value = self.load_field(tuple, index(at), field);
             let value = self.convert(value, &element, span)?;
