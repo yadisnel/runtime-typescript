@@ -377,7 +377,7 @@ impl Tables {
         let receivers = self.receivers.values_mut().flatten();
         instantiated.chain(given).chain(receivers).for_each(|ty| *ty = f(*ty));
         for of in self.delegations.values_mut() {
-            of.arguments.iter_mut().chain([&mut of.iterator]).for_each(|ty| *ty = f(*ty));
+            of.arguments.iter_mut().chain(&mut of.iterator).for_each(|ty| *ty = f(*ty));
         }
         for call in self.kinds.values_mut().flatten() {
             call.arguments.iter_mut().chain([&mut call.receiver]).for_each(|ty| *ty = f(*ty));
