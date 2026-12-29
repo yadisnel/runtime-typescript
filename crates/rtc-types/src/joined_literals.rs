@@ -85,9 +85,7 @@ impl Checker {
         let members = self.types.members(expected);
         let asked = members.into_iter().find(|member| {
             let opened = self.types.expand(*member);
-            opened != empty
-                && matches!(self.types.get(opened), Type::Object { .. })
-                && self.assignable(empty, *member)
+            opened != empty && matches!(self.types.get(opened), Type::Object { .. }) && self.assignable(empty, *member)
         });
         let Some(asked) = asked else { return types };
         let changed = [(empty, asked)];

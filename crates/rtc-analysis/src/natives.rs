@@ -136,14 +136,11 @@ fn scalar_method(name: &str) -> Option<Native> {
     })
 }
 
-/// The members of the objects of the library that have no rule of their own in [`method`].
+/// The members of the objects of the library that have no rule of their own in [`method`]. The classes of the web are
+/// modules of `std/web/`, as those of a program.
 const OTHER_MEMBERS: &str = "\
-abort aborted arrayBuffer body bodyUsed buffer byteLength byteOffset bytes cancel cause clone close decode \
-description encode encodeInto encoding enqueue errors flags getAll getReader getSetCookie getTimezoneOffset \
-getWriter global hash headers host hostname href isWellFormed lastIndex locked matchAll message method name ok \
-origin password pathname port protocol read readable reason redirect releaseLock return search searchParams \
-setTime signal source stack status statusText sticky stream subarray tee throw throwIfAborted toSpliced type \
-union url username writable write";
+buffer byteLength byteOffset cause description errors flags getTimezoneOffset global isWellFormed lastIndex matchAll \
+message name return setTime source stack sticky subarray throw toSpliced union";
 
 /// Whether the function `name` of the runtime lists the values of the properties of its argument.
 #[must_use]
@@ -325,12 +322,11 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "fsModule" | "httpClientModule" | "mailModule" | "netModule" => Returned::Scalar,
+        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "mailModule" | "netModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
         | "encodingName" | "encodingDecode" => Returned::String,
         "formPairs" | "formParts" | "requestHeaders" | "urlPattern" | "urlPatternInput" => Returned::Made,
         "urlPlaces" => Returned::Fresh,
-        "encodingNumber" | "encodingSize" | "encodingUnits" => Returned::Scalar,
         // The server changes between two calls, and an answer that nobody reads is still given. It copies its texts.
         "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" | "encodingPut" | "compressionOpen"
         | "compressionFeed" | "compressionFinish" | "compressionTake" | "compressionClose" => {

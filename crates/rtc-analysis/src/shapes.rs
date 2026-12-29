@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_swc::ast::{ClassMember, Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
-use rtc_types::intern::{Interner, Place, Property, Type, TypeId, well_known};
+use rtc_types::intern::{NUMBER_INDEX_KEY, Interner, Place, Property, STRING_INDEX_KEY, Type, TypeId, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
@@ -627,18 +627,20 @@ fn is_of_others(types: &mut Interner, ty: TypeId, unit: TypeId) -> bool {
 }
 
 /// The properties of the object type among the members of `ty` that a literal writing the names `written` makes: the
-/// first one that has them all and takes the literals `units`, or the first object type.
+/// first one that has them all and takes the literals `units`, or the first object type. The values that an index
+/// signature speaks of are no property of the object.
 fn chosen_member(
     types: &mut Interner,
     ty: TypeId,
     written: &[(String, FunctionKind)],
     units: &[(String, TypeId)],
 ) -> Vec<Property> {
+    let is_index = |name: &str| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&name);
     let members: Vec<TypeId> = types.members(ty).into_iter().map(|m| open(types, m)).collect();
     let objects: Vec<Vec<Property>> = members
         .into_iter()
         .filter(|m| matches!(types.get(*m), Type::Object { .. }))
-        .map(|m| types.declared_properties(m))
+        .map(|m| types.declared_properties(m).into_iter().filter(|p| !is_index(&p.name)).collect())
         .collect();
     let mut fits = |object: &Vec<Property>| {
         written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n))

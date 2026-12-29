@@ -42,6 +42,7 @@ fn functions_of_their_arguments_are_pure() {
         "class A { toString(): string { return \"\"; } }\nexport function f(xs: number[], t: [string, number]): string { return `${xs} ${t}` + 1; }\nexport const a = new A();\n",
         "export function f(): unknown { class A { static n = 1; m(): void {} } function g(): void {} void A; return g; }\n",
         "export function f(o: { a?: number }): unknown { return { ...o }; }\n",
+        "export function f(): boolean { return crypto !== undefined; }\n",
         "export function f(o: { a: number }): unknown { return [Object.freeze(o), Object.values(o), [[1], [2]].flat()]; }\n",
         "export function f(xs: number[]): number { return xs.reduce((a, b) => a + b, 0) + parseInt(\"1\"); }\n",
         "function Row(p: { n: number }): unknown { return <b>{p.n}</b>; }\nexport function f(): unknown { return <Row n={1} />; }\n",
@@ -61,7 +62,6 @@ fn functions_that_read_what_may_change_only_read() {
         "let count = 0;\nexport function up(): void { count++; }\nexport function f(): number { return count; }\nup();\n",
         "const cache = [1];\nexport function f(): number { return cache.length; }\n",
         "export function f(): number { return Date.now(); }\n",
-        "export function f(): boolean { return crypto !== undefined; }\n",
         "export function f(): number { return Math.random(); }\n",
         "export function f(): number { return new Date().getTime(); }\n",
     ] {
