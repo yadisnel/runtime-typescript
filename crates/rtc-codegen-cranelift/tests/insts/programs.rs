@@ -132,6 +132,8 @@ fn insert(files: &mut MemoryProvider, folder: &Path, to: &str) {
 fn with_library(parts: &[(String, String)]) -> Vec<GraphModule> {
     let mut files = MemoryProvider::default();
     insert(&mut files, &root().join("std"), "/toolchain/std");
+    // A program cannot name a module of `web`; with this file, its tests can.
+    files.insert_file("/toolchain/std/web/mod.ts", Vec::new());
     let mut manifest = std::fs::read_to_string(root().join("std/rt.toml")).expect("the manifest of the library");
     for (name, text) in parts {
         let path = if let Some(path) = name.strip_prefix("rt:") {
