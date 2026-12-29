@@ -190,19 +190,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -712,7 +712,7 @@ shape 6 "@object.5" { cause: union<0> }
 shape 7 "@object.6" { cause: ptr }
 union 0 = ptr | undefined
 union 1 = str | undefined
-union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 2 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
@@ -1133,9 +1133,9 @@ block4:
 block5:
     jump block3 span(45:3)
 block6(v89: ptr):
-    v90 = make_union 2, 4, v89 span(49:14)
+    v90 = make_union 2, 5, v89 span(49:14)
     v91 = union_tag v90 span(50:18)
-    switch v91, block23 [0: block15, 1: block16, 2: block17, 3: block18, 4: block19, 5: block20, 6: block21, 7: block22]
+    switch v91, block25 [0: block15, 1: block16, 2: block17, 3: block18, 4: block19, 5: block20, 6: block21, 7: block22, 8: block23, 9: block24]
 block7(v92: f64):
     v93 = iconst.i32 10 span(48:18)
     v94 = iconst.i8 1
@@ -1158,13 +1158,13 @@ block10:
 block11:
     unreachable
 block12:
-    v102 = union_payload v90, 4 span(50:48)
+    v102 = union_payload v90, 5 span(50:48)
     v103 = cast.struct<1> v102
     v104 = load_field v103, 1
     v105 = strconst " " span(50:45)
     v106 = iconst.i8 1
     v107 = call_runtime rt_string_concat(v104, v105, v106)
-    v108 = union_payload v90, 4 span(50:65)
+    v108 = union_payload v90, 5 span(50:65)
     v109 = cast.struct<1> v108
     v110 = load_field v109, 5
     v111 = iconst.i32 10 span(50:45)
@@ -1184,39 +1184,47 @@ block14(v117: str):
 block15:
     v120 = union_payload v90, 0 span(50:18)
     v121 = iconst.i1 0
-    jump block24(v121)
+    jump block26(v121)
 block16:
     v122 = union_payload v90, 1
     v123 = iconst.i1 0
-    jump block24(v123)
+    jump block26(v123)
 block17:
     v124 = union_payload v90, 2
     v125 = iconst.i1 0
-    jump block24(v125)
+    jump block26(v125)
 block18:
     v126 = union_payload v90, 3
     v127 = iconst.i1 0
-    jump block24(v127)
+    jump block26(v127)
 block19:
     v128 = union_payload v90, 4
-    v129 = instance_of v128, struct<1>
-    jump block24(v129)
+    v129 = iconst.i1 0
+    jump block26(v129)
 block20:
     v130 = union_payload v90, 5
-    v131 = iconst.i1 0
-    jump block24(v131)
+    v131 = instance_of v130, struct<1>
+    jump block26(v131)
 block21:
     v132 = union_payload v90, 6
     v133 = iconst.i1 0
-    jump block24(v133)
+    jump block26(v133)
 block22:
-    v134 = iconst.i1 0
-    jump block24(v134)
-block23:
+    v134 = union_payload v90, 7
     v135 = iconst.i1 0
-    jump block24(v135)
-block24(v136: i1):
-    branch v136, block12, block13
+    jump block26(v135)
+block23:
+    v136 = union_payload v90, 8
+    v137 = iconst.i1 0
+    jump block26(v137)
+block24:
+    v138 = iconst.i1 0
+    jump block26(v138)
+block25:
+    v139 = iconst.i1 0
+    jump block26(v139)
+block26(v140: i1):
+    branch v140, block12, block13
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: ptr) -> str span(main.ts:43:82) {

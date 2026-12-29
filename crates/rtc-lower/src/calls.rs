@@ -204,7 +204,7 @@ impl FunctionCx<'_, '_> {
         let types = self.cx.given(span);
         let value = self.expr(value)?;
         match name {
-            "keyOf" => self.map_key(value, span),
+            "keyOf" => Ok(self.map_key(value)),
             _ => self.number_of(value, &types, span),
         }
     }

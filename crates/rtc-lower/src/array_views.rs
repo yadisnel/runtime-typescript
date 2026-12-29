@@ -8,6 +8,7 @@ use rtc_swc::common::Span;
 use crate::array_reads::{ADDS, READS, WRITES};
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
+use crate::integers::is_number;
 
 /// Whether an array with elements of type `element` may be one of a narrower element.
 pub(crate) fn may_show(element: &Type) -> bool {
@@ -86,6 +87,9 @@ impl FunctionCx<'_, '_> {
         let members = self.cx.members(kept);
         if members.contains(&from) {
             return self.convert(value, kept, span);
+        }
+        if is_number(&from) && members.iter().any(is_number) {
+            return self.number_back(value, kept, span);
         }
         if self.cx.is_view(&from) {
             let whole = self.seen_through(value);

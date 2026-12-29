@@ -12,6 +12,7 @@ use rtc_types::intern::{Property, TypeId, well_known};
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
+use crate::operators::type_name;
 use crate::validate_schema::{literal_text, pointer, shown};
 use crate::validate_wide::wide;
 
@@ -111,7 +112,7 @@ impl FunctionCx<'_, '_> {
             Kind::Null => Type::Null,
             Kind::Undefined => Type::Undefined,
             Kind::Boolean => Type::I1,
-            Kind::Number => Type::F64,
+            Kind::Number => return Ok(Some(self.is_any_number(value))),
             Kind::Text => Type::Str,
             Kind::Instance(class) => return self.is_a(value, (well_known::UNKNOWN, *class), span).map(Some),
             literal if literal.is_literal() => {
@@ -358,9 +359,9 @@ impl FunctionCx<'_, '_> {
     /// The `number` that `value` is, once it is one in the range of its type.
     pub fn number_in(&mut self, value: Value, asked: &Asked, to: To) -> Lower<Value> {
         let expected = shown(&asked.kind);
-        let is_number = self.holds(value, |member| *member == Type::F64);
+        let is_number = self.is_any_number(value);
         self.require(is_number, to, Issue { code: "type", expected, value })?;
-        let number = self.payload(value, &Type::F64);
+        let number = self.number_held(value);
         let range = if let Kind::Native(native) = asked.kind { native.range() } else { None };
         if let Some((least, greatest)) = range {
             let is_right = self.is_whole(number, (exact(least), exact(greatest + 1)));
@@ -406,7 +407,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Whether `number` has no decimals and is in the range, whose end is out.
-    fn is_whole(&mut self, number: Value, (from, end): (f64, f64)) -> Value {
+    pub fn is_whole(&mut self, number: Value, (from, end): (f64, f64)) -> Value {
         let (from, end) = (self.number(from), self.number(end));
         let (above, below) = (self.float(FloatCond::Ge, number, from), self.float(FloatCond::Lt, number, end));
         let truncated = self.body.emit(Op::Unary { op: UnaryOp::Fwhole, arg: number }, Type::F64);
@@ -570,7 +571,7 @@ impl FunctionCx<'_, '_> {
             };
             let mut found = members.iter().filter(|one| is_of(&one.kind));
             let (Some(only), None) = (found.next(), found.next()) else { continue };
-            let is_held = self.holds(value, |member| *member == held);
+            let is_held = self.holds(value, |member| type_name(member) == type_name(&held));
             self.when_meant(is_held, value, only.ty, (walk, done), span)?;
         }
         let nested: Vec<&Asked> = members.iter().filter(|one| one.kind.is_nested()).collect();
@@ -685,6 +686,6 @@ fn expected_of(members: &[Asked]) -> String {
 }
 
 /// A limit of an integer type, or the number after it, as a `number`: exact, since it is a power of two or fits.
-fn exact(limit: i128) -> f64 {
+pub(crate) fn exact(limit: i128) -> f64 {
     limit.to_string().parse().unwrap_or(f64::NAN)
 }

@@ -1,5 +1,5 @@
-//! The integers of 64 bits in an `unknown` (048 FR-002): a `number` holds those of up to 53 bits, and a `bigint` any of
-//! them, which is what the formats with integers of 64 bits give.
+//! The integers of 64 bits in an `unknown` (048 FR-002): a number of the program, which has all its digits, or a
+//! `bigint`, which is what the formats with integers of 64 bits give.
 
 use rtc_analysis::validated::{Asked, Kind};
 use rtc_ir::{Type, Value};
@@ -42,6 +42,16 @@ impl FunctionCx<'_, '_> {
         let number = self.as_float(low);
         self.body.jump_with(join, number);
         self.body.go_to(other);
+        // The number nearest to the last integers of a type is past its end.
+        let ty = ir_type(native);
+        let (own, other) = (self.body.block(), self.body.block());
+        let is_own = self.holds(value, |member| *member == ty);
+        self.body.branch(is_own, own, other);
+        self.body.go_to(own);
+        let whole = self.payload(value, &ty);
+        let number = self.as_float(whole);
+        self.body.jump_with(join, number);
+        self.body.go_to(other);
         let number = self.number_in(value, asked, to)?;
         self.body.jump_with(join, number);
         self.body.go_to(join);
@@ -49,17 +59,19 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The integer of the type `native` that `value`, which was checked, holds.
-    pub fn wide_integer(&mut self, value: Value, native: Native) -> Value {
-        let is_long = self.holds(value, |member| *member == Type::BigInt);
+    pub fn wide_integer(&mut self, value: Value, native: Native, span: Span) -> Lower<Value> {
         let ty = ir_type(native);
-        self.either(
-            is_long,
-            &ty,
-            |f| f.low_of_bigint(value, native),
-            |f| {
-                let number = f.payload(value, &Type::F64);
-                f.widened(number, &ty)
-            },
-        )
+        let (long, other) = (self.body.block(), self.body.block());
+        let (join, out) = self.join(ty.clone());
+        let is_long = self.holds(value, |member| *member == Type::BigInt);
+        self.body.branch(is_long, long, other);
+        self.body.go_to(long);
+        let low = self.low_of_bigint(value, native);
+        self.body.jump_with(join, low);
+        self.body.go_to(other);
+        let number = self.convert(value, &ty, span)?;
+        self.body.jump_with(join, number);
+        self.body.go_to(join);
+        Ok(out)
     }
 }

@@ -19,7 +19,7 @@ use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
 use crate::instances::ClassKey;
-use crate::integers::{is_number, native_of};
+use crate::integers::is_number;
 use crate::objects::Slot;
 use crate::ssa::index;
 
@@ -644,7 +644,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         })
     }
 
-    /// `value` as an `unknown`, which has every number as a `number`.
+    /// `value` as an `unknown`, out of the object that a type that names itself is held in.
     pub fn as_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
         let (ty, unknown) = (self.ty(value), self.cx.unknown());
         if let Some(held) = self.cx.held(&ty) {
@@ -654,11 +654,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         if matches!(ty, Type::Union(_)) && !self.cx.is_unknown(&ty) {
             return self.per_member(value, &unknown, |f, inner, _| f.as_unknown(inner, span).map(Some));
         }
-        if native_of(&ty).is_none() {
-            return self.convert(value, &unknown, span);
-        }
-        let number = self.as_float(value);
-        self.convert(number, &unknown, span)
+        self.convert(value, &unknown, span)
     }
 
     /// The property `name` of `object`, an object of any type that is not a list: `undefined` when it has none.

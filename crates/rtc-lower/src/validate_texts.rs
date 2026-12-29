@@ -84,7 +84,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The call at `span` of `fieldValues` for `ty`: an array with what each property of `object` has, and the digits of an
-    /// integer that an `unknown` has no place for.
+    /// integer of 64 bits.
     pub fn values_of(&mut self, ty: TypeId, object: Value, span: Span) -> Lower<Value> {
         let properties = named_properties(self.cx.program(), &mut self.cx.shared.types.borrow_mut(), ty);
         let receivers = self.cx.type_members(ty);

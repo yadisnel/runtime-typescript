@@ -30,8 +30,23 @@ const EMPTY: u32 = 0;
 const TABLE_COUNT: usize = 8;
 const TABLE_SLOTS: usize = 16;
 
-/// A value whose type is not known: the general union of a `boolean`, a `number`, a pointer, a `bigint` and a function
-/// (010 `contracts/layouts.md`), whose tags are in that order.
+/// The tags of the ways to hold a value whose type is not known, in the order of 010 `contracts/layouts.md`.
+mod tag {
+    pub const BOOLEAN: u64 = 0;
+    pub const I64: u64 = 1;
+    pub const U64: u64 = 2;
+    pub const NUMBER: u64 = 3;
+    pub const POINTER: u64 = 4;
+    pub const BIGINT: u64 = 5;
+    pub const CLOSURE: u64 = 6;
+}
+
+/// 2^53, the last integer up to which a `number` has them all.
+const LAST_EXACT: u64 = 1 << 53;
+
+/// A value whose type is not known: the general union of a `boolean`, an `i64`, a `u64`, a `number`, a pointer, a
+/// `bigint` and a function (010 `contracts/layouts.md`). An integer is a `number` up to 2^53, and past it an `i64` when
+/// it has room for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
 pub struct Unknown {
@@ -46,19 +61,35 @@ impl Unknown {
     pub const UNDEFINED: Self = Self::pointer(UNDEFINED);
 
     const fn pointer(address: usize) -> Self {
-        Self { tag: 2, payload: [address as u64, 0] }
+        Self { tag: tag::POINTER, payload: [address as u64, 0] }
     }
 
     /// `true` or `false`.
     #[must_use]
     pub fn boolean(value: bool) -> Self {
-        Self { tag: 0, payload: [value.into(), 0] }
+        Self { tag: tag::BOOLEAN, payload: [value.into(), 0] }
     }
 
     /// A number.
     #[must_use]
     pub fn number(value: f64) -> Self {
-        Self { tag: 1, payload: [value.to_bits(), 0] }
+        Self { tag: tag::NUMBER, payload: [value.to_bits(), 0] }
+    }
+
+    /// An `i64`.
+    fn signed(value: i64) -> Self {
+        if value.unsigned_abs() > LAST_EXACT {
+            return Self { tag: tag::I64, payload: [value.cast_unsigned(), 0] };
+        }
+        Self::number(joined(i32::try_from(value >> 32).unwrap_or(0).into(), value.cast_unsigned()))
+    }
+
+    /// A `u64`.
+    fn unsigned(value: u64) -> Self {
+        match i64::try_from(value) {
+            Ok(value) => Self::signed(value),
+            Err(_) => Self { tag: tag::U64, payload: [value, 0] },
+        }
     }
 
     /// A string or an object.
@@ -70,14 +101,15 @@ impl Unknown {
     /// The object it is.
     #[must_use]
     pub fn as_object(self) -> Option<NonNull<u8>> {
-        let address = usize::try_from(self.payload[0]).ok().filter(|address| self.tag == 2 && is_object(*address))?;
+        let address =
+            usize::try_from(self.payload[0]).ok().filter(|address| self.tag == tag::POINTER && is_object(*address))?;
         NonNull::new(std::ptr::with_exposed_provenance_mut(address))
     }
 
-    /// The number it is.
+    /// The `number` it is held as.
     #[must_use]
     pub fn as_number(self) -> Option<f64> {
-        (self.tag == 1).then(|| f64::from_bits(self.payload[0]))
+        (self.tag == tag::NUMBER).then(|| f64::from_bits(self.payload[0]))
     }
 }
 
@@ -149,26 +181,19 @@ unsafe fn read_way(place: *const u8, way: u32) -> Unknown {
             3 => Unknown::number(place.cast::<i32>().read().into()),
             4 => Unknown::number(place.cast::<u32>().read().into()),
             5 => Unknown::number(place.cast::<f32>().read().into()),
-            6 => {
-                let value = place.cast::<i64>().read();
-                Unknown::number(nearest(i32::try_from(value >> 32).unwrap_or(0).into(), value.cast_unsigned()))
-            }
-            7 => {
-                let value = place.cast::<u64>().read();
-                Unknown::number(nearest(u32::try_from(value >> 32).unwrap_or(0).into(), value))
-            }
+            6 => Unknown::signed(place.cast::<i64>().read()),
+            7 => Unknown::unsigned(place.cast::<u64>().read()),
             8 => Unknown::number(place.cast::<f64>().read()),
-            9 => Unknown { tag: 2, payload: [place.cast::<u64>().read(), 0] },
-            10 => Unknown { tag: 3, payload: [place.cast::<u64>().read(), 0] },
-            12 => Unknown { tag: 4, payload: place.cast::<[u64; 2]>().read() },
+            9 => Unknown { tag: tag::POINTER, payload: [place.cast::<u64>().read(), 0] },
+            10 => Unknown { tag: tag::BIGINT, payload: [place.cast::<u64>().read(), 0] },
+            12 => Unknown { tag: tag::CLOSURE, payload: place.cast::<[u64; 2]>().read() },
             _ => Unknown::UNDEFINED,
         }
     }
 }
 
-/// The double nearest to the integer whose high half is `high` and whose bits are `bits`: both halves are exact, and
-/// only their sum is rounded.
-fn nearest(high: f64, bits: u64) -> f64 {
+/// The integer whose high half is `high` and whose bits are `bits`, one that a double has.
+fn joined(high: f64, bits: u64) -> f64 {
     const HALF: f64 = 4_294_967_296.0;
     high * HALF + f64::from(u32::try_from(bits & u64::from(u32::MAX)).unwrap_or(0))
 }

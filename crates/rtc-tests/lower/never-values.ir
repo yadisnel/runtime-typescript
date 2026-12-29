@@ -171,19 +171,19 @@ global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
 
 fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
 block0:
-    v0 = fconst.f64 1.0 span(23:35)
-    v1 = fneg v0 span(23:34)
-    v2 = fconst.f64 0.0 span(23:39)
-    v3 = fdiv v1, v2 span(23:34)
-    store_global 0, v3 span(23:8)
-    v4 = fconst.f64 0.0 span(24:20)
-    v5 = fconst.f64 0.0 span(24:24)
-    v6 = fdiv v4, v5 span(24:20)
-    store_global 1, v6 span(24:8)
-    v7 = fconst.f64 1.0 span(25:34)
-    v8 = fconst.f64 0.0 span(25:38)
-    v9 = fdiv v7, v8 span(25:34)
-    store_global 2, v9 span(25:8)
+    v0 = fconst.f64 1.0 span(26:35)
+    v1 = fneg v0 span(26:34)
+    v2 = fconst.f64 0.0 span(26:39)
+    v3 = fdiv v1, v2 span(26:34)
+    store_global 0, v3 span(26:8)
+    v4 = fconst.f64 0.0 span(27:20)
+    v5 = fconst.f64 0.0 span(27:24)
+    v6 = fdiv v4, v5 span(27:20)
+    store_global 1, v6 span(27:8)
+    v7 = fconst.f64 1.0 span(28:34)
+    v8 = fconst.f64 0.0 span(28:38)
+    v9 = fdiv v7, v8 span(28:34)
+    store_global 2, v9 span(28:8)
     return span(3:1)
 }
 module "rt:lang/collections.ts"
@@ -371,7 +371,7 @@ shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = ptr | undefined
 union 1 = str | undefined
 union 2 = f64 | str
-union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | ptr | str | symbol | null | undefined
+union 3 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
@@ -483,9 +483,9 @@ block0:
     v2 = union_tag v1 span(24:12)
     switch v2, block3 [0: block2]
 block1(v3: ptr):
-    v4 = make_union 3, 4, v3 span(25:12)
+    v4 = make_union 3, 5, v3 span(25:12)
     v5 = union_tag v4 span(26:12)
-    switch v5, block16 [0: block8, 1: block9, 2: block10, 3: block11, 4: block12, 5: block13, 6: block14, 7: block15]
+    switch v5, block18 [0: block8, 1: block9, 2: block10, 3: block11, 4: block12, 5: block13, 6: block14, 7: block15, 8: block16, 9: block17]
 block2:
     v6 = union_payload v1, 0 span(24:12)
     v7 = iconst.i32 10
@@ -501,7 +501,7 @@ block4(v11: str):
     v14 = call_runtime rt_string_concat(v11, v12, v13) unwind block1
     return v14 span(24:5)
 block5:
-    v15 = union_payload v4, 4 span(26:42)
+    v15 = union_payload v4, 5 span(26:42)
     v16 = cast.struct<0> v15
     v17 = load_field v16, 1
     jump block7(v17) span(26:12)
@@ -513,39 +513,47 @@ block7(v19: str):
 block8:
     v20 = union_payload v4, 0 span(26:12)
     v21 = iconst.i1 0
-    jump block17(v21)
+    jump block19(v21)
 block9:
     v22 = union_payload v4, 1
     v23 = iconst.i1 0
-    jump block17(v23)
+    jump block19(v23)
 block10:
     v24 = union_payload v4, 2
     v25 = iconst.i1 0
-    jump block17(v25)
+    jump block19(v25)
 block11:
     v26 = union_payload v4, 3
     v27 = iconst.i1 0
-    jump block17(v27)
+    jump block19(v27)
 block12:
     v28 = union_payload v4, 4
-    v29 = instance_of v28, struct<1>
-    jump block17(v29)
+    v29 = iconst.i1 0
+    jump block19(v29)
 block13:
     v30 = union_payload v4, 5
-    v31 = iconst.i1 0
-    jump block17(v31)
+    v31 = instance_of v30, struct<1>
+    jump block19(v31)
 block14:
     v32 = union_payload v4, 6
     v33 = iconst.i1 0
-    jump block17(v33)
+    jump block19(v33)
 block15:
-    v34 = iconst.i1 0
-    jump block17(v34)
-block16:
+    v34 = union_payload v4, 7
     v35 = iconst.i1 0
-    jump block17(v35)
-block17(v36: i1):
-    branch v36, block5, block6
+    jump block19(v35)
+block16:
+    v36 = union_payload v4, 8
+    v37 = iconst.i1 0
+    jump block19(v37)
+block17:
+    v38 = iconst.i1 0
+    jump block19(v38)
+block18:
+    v39 = iconst.i1 0
+    jump block19(v39)
+block19(v40: i1):
+    branch v40, block5, block6
 }
 
 fn @main.ts#run() -> str span(main.ts:30:8) {
