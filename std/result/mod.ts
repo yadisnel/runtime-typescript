@@ -292,7 +292,7 @@ export const Result = class {
   /** The values of all the results, or the first error. */
   static all<T extends readonly Result<unknown, unknown>[]>(rs: T): Result<
     OkTypes<T>,
-    ErrTypes<T>,
+    ErrTypes<T>
   > {
     const values: OkType<T[number]>[] = [];
     for (const given of rs) {

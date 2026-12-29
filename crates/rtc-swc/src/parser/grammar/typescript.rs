@@ -532,7 +532,7 @@ impl<I: Tokens> Parser<I> {
         debug_assert!(self.input().syntax().typescript());
 
         let start = self.input().cur_pos();
-        let params = self.in_type(|p| {
+        let params: Vec<Box<TsType>> = self.in_type(|p| {
             if p.input().is(Token::LShift) {
                 p.input_mut().cut_lshift();
             } else {
@@ -546,6 +546,14 @@ impl<I: Tokens> Parser<I> {
                 })
             }
         })?;
+        // The last token read is the last type, unless a comma follows it.
+        let last = self.input().prev_span();
+        if params
+            .last()
+            .is_some_and(|param| param.span().hi <= last.lo)
+        {
+            self.emit_err(last, SyntaxError::TS1009);
+        }
         // This reads the next token after the `>` too, so do this in the
         // enclosing context. But be sure not to parse a regex in the
         // jsx expression `<C<number> />`, so set exprAllowed = false
