@@ -1,9 +1,10 @@
-use crate::codepointset::{CodePointSet, Interval};
+use crate::codepointset::{CodePointSet, Interval, interval_contains};
 use crate::unicodetables::{
     FOLDS, LEGACY_CANONICALIZE, binary_property_ranges, general_category_property_value_ranges,
-    script_extensions_value_ranges, script_value_ranges, string_property_sets,
-    unicode_property_binary_from_str, unicode_property_value_general_category_from_str,
-    unicode_property_value_script_from_str, unicode_string_property_from_str,
+    id_continue_ranges, id_start_ranges, script_extensions_value_ranges, script_value_ranges,
+    string_property_sets, unicode_property_binary_from_str,
+    unicode_property_value_general_category_from_str, unicode_property_value_script_from_str,
+    unicode_string_property_from_str,
 };
 use crate::util::SliceHelp;
 use core::cmp::Ordering;
@@ -403,6 +404,17 @@ pub(crate) fn unicode_property_from_str(
             ))
         }
     }
+}
+
+/// Whether a name of JavaScript may have `c`, in its first place or in another one.
+pub fn is_name_character(c: char, is_first: bool) -> bool {
+    if matches!(c, '$' | '_') {
+        return true;
+    }
+    if is_first {
+        return interval_contains(id_start_ranges(), c.into());
+    }
+    matches!(c, '\u{200C}' | '\u{200D}') || interval_contains(id_continue_ranges(), c.into())
 }
 
 #[cfg(test)]
