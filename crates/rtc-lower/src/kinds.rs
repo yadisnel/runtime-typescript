@@ -1,7 +1,6 @@
 //! The calls of a member of a value that may be an array, a string or another value of the library, or any other object
 //! (019 FR-017): the code asks what the value is, and each kind runs its own function.
 
-use rtc_analysis::escape::Region;
 use rtc_analysis::mono::kinds;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Type, Value};
@@ -15,27 +14,26 @@ use crate::alloc::REGION_HEAP;
 use crate::assign::Reference;
 use crate::calls::Arguments;
 use crate::context::{FunctionCx, Lower, ModuleCx};
-use crate::ssa::index;
 
 /// What a call with a `?.` does with a function kept in a field.
 type Ready<'c, 'm, 'a> = &'c dyn Fn(&mut FunctionCx<'m, 'a>, Value) -> Lower<Value>;
 
 /// What the call runs when its receiver is of one type.
-struct Kind {
+pub(crate) struct Kind {
     receiver: Type,
-    symbol: Option<SymbolId>,
-    given: Vec<TypeId>,
+    pub symbol: Option<SymbolId>,
+    pub given: Vec<TypeId>,
 }
 
 /// A call of a member.
-struct Called<'c, 'm, 'a> {
+pub(crate) struct Called<'c, 'm, 'a> {
     member: &'c MemberExpr,
-    name: String,
+    pub name: String,
     callee: &'c Expr,
-    arguments: &'c Arguments<'c>,
+    pub arguments: &'c Arguments<'c>,
     ready: Ready<'c, 'm, 'a>,
     kinds: Vec<Kind>,
-    result: Type,
+    pub result: Type,
 }
 
 impl ModuleCx<'_> {
@@ -103,13 +101,6 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         if matches!(ty, Type::Closure(_)) {
             return self.call_of_function(value, called);
         }
-        if self.cx.tuple_size(&ty).is_some() && !is_change(&called.name) {
-            let elements = self.elements_of_tuple(value, span)?;
-            let ty = self.ty(elements);
-            if let Some(kind) = called.kinds.iter().find(|kind| kind.receiver == ty) {
-                return self.call_of_library(elements, kind, called);
-            }
-        }
         let mut receivers = Vec::new();
         let of = self.checked(&called.member.obj)?;
         for receiver in self.cx.type_members(of) {
@@ -134,22 +125,6 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         )
     }
 
-    /// A new array with the elements of `tuple`.
-    fn elements_of_tuple(&mut self, tuple: Value, span: Span) -> Lower<Value> {
-        let ty = self.ty(tuple);
-        let size = self.cx.tuple_size(&ty).unwrap_or_default();
-        let fields: Vec<Type> = (0..size).map(|at| self.cx.field_of(&ty, at)).collect();
-        let element = self.cx.union(&fields);
-        let length = self.int(Type::I64, i64::try_from(size).unwrap_or_default());
-        let made = self.new_array(&element, length, Region::Heap);
-        for (at, field) in fields.into_iter().enumerate() {
-            let value = self.load_field(tuple, index(at), field);
-            let value = self.convert(value, &element, span)?;
-            self.push(made, value);
-        }
-        Ok(made)
-    }
-
     /// The call when the receiver is `function`: of its `toString`, or of `call`, `apply` or `bind`.
     fn call_of_function(&mut self, function: Value, called: &Called<'_, 'm, 'a>) -> Lower<Value> {
         let span = called.arguments.span;
@@ -165,6 +140,9 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// The call of the function of `kind` with `value` as its first argument.
     fn call_of_library(&mut self, value: Value, kind: &Kind, called: &Called<'_, 'm, 'a>) -> Lower<Value> {
         let span = called.arguments.span;
+        if self.cx.is_tuple(&self.ty(value)) {
+            return self.call_of_tuple(value, kind, called);
+        }
         let Some(symbol) = kind.symbol else {
             let Type::Array(element) = &kind.receiver else { return self.fail(span, "a call of this value") };
             let given = self.array_method(value, element, &called.name, called.arguments)?;
@@ -181,7 +159,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
 
     /// `value`, what a function of the library gives, as a `result`. A list of `unknown` that some list seen as an object
     /// gave has the elements that the type of the object says.
-    fn of_library_as(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
+    pub fn of_library_as(&mut self, value: Value, result: &Type, span: Span) -> Lower<Value> {
         let ty = self.ty(value);
         let lists = Type::array(self.cx.unknown());
         let wanted = self.cx.members(result).into_iter().find(|member| matches!(member, Type::Array(_)));

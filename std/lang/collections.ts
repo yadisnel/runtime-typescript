@@ -2,15 +2,26 @@
 // removed entry stays marked in its place until the removed ones are more than half of all. A `for…of` goes over them
 // with `first$`, `after$` and `value$` (009 `contracts/cursors.md`).
 import { Iterator } from "./iterator.ts";
-import { elementAt, hashOf, keyOf, retyped } from "./native.ts";
+import { elementAt, hashOf, hashSecret, keyOf, retyped } from "./native.ts";
 
 /** Up to this many entries, looking at each one is faster than the index. */
 const FEW = 8;
 /** The hash of a removed entry; that of a key is not negative. */
 const REMOVED = -1;
 
+/** Any object with fields that `structuredClone` made. An `object` may be a function, which takes more than a pointer. */
+export abstract class Copied {}
+
+/** Something that has no copy, as a table with weak references. */
+export abstract class Uncloneable extends Copied {}
+
+/** Something that keeps hashes of objects, which are those of their addresses: a copy of it has to make them again. */
+export abstract class Rehashed extends Copied {
+  abstract rehash(): void;
+}
+
 /** The keys of a map or the values of a set. */
-class Keys<K> {
+class Keys<K> extends Rehashed {
   list: K[] = [];
   size = 0;
   /** The hash of each key, or `REMOVED`. */
@@ -21,15 +32,18 @@ class Keys<K> {
   private numbers: number[] | undefined;
   /** How many keys were added in all. */
   private added = 0;
+  /** What the hashes are made with. */
+  private secret = hashSecret();
 
   /** The place of `key`, or -1. */
   placeOf<S>(key: S): number {
-    return this.search(key, hashOf(key));
+    return this.search(key, hashOf(key, this.secret));
   }
 
   /** Adds `key`, which the list may have already, and gives its place. */
   add(key: K): number {
-    const hash = hashOf(key);
+    this.leaveBuild();
+    const hash = hashOf(key, this.secret);
     const known = this.search(key, hash);
     if (known >= 0) {
       return known;
@@ -46,6 +60,21 @@ class Keys<K> {
       this.enter(hash, place);
     }
     return place;
+  }
+
+  /** Makes the hashes again with the secret of the process when they have that of a build: a key may come now from
+   * anybody. */
+  private leaveBuild(): void {
+    if (this.secret === 0 || hashSecret() !== 0) {
+      return;
+    }
+    this.secret = 0;
+    for (let place = 0; place < this.hashes.length; place += 1) {
+      if (elementAt(this.hashes, place) !== REMOVED) {
+        this.hashes[place] = hashOf(elementAt(this.list, place), 0);
+      }
+    }
+    this.index();
   }
 
   /** Marks the entry at `place` as removed. */
@@ -79,6 +108,15 @@ class Keys<K> {
     this.numbers = numbers;
     this.index();
     return kept;
+  }
+
+  override rehash(): void {
+    for (let place = 0; place < this.hashes.length; place += 1) {
+      if (elementAt(this.hashes, place) !== REMOVED) {
+        this.hashes[place] = hashOf(elementAt(this.list, place));
+      }
+    }
+    this.index();
   }
 
   clear(): void {

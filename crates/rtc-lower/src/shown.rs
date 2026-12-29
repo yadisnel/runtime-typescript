@@ -1,11 +1,13 @@
-//! What promises and arrays shown as others have in common: the conversions of the program, and the way that each type a
-//! value was made with takes through them.
+//! What promises, arrays and tuples shown as others have in common: the conversions of the program, and the way that
+//! each type a value was made with takes through them.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use rtc_ir::{Declaration, Function, Module, Op, Program, Signature, Type};
 
-/// The texts of types of values: those of a promise or of an array, and of those it is shown as.
+use crate::body::Body;
+
+/// The texts of types of values: those of a promise or of an array, or a tuple, and of those it is shown as.
 pub(crate) type Text = String;
 
 /// A function that converts values.
@@ -28,7 +30,11 @@ pub(crate) fn conversions(program: &Program, mark: &str) -> BTreeMap<Text, BTree
     for (at, module) in program.modules.iter().enumerate() {
         for function in module.functions.iter().filter(|function| function.name.contains(mark)) {
             let signature = function.signature();
-            let Some(Type::Promise(made) | Type::Array(made)) = signature.params.first() else { continue };
+            let made = match signature.params.first() {
+                Some(Type::Promise(made) | Type::Array(made)) => &**made,
+                Some(tuple @ Type::Struct(_)) => tuple,
+                _ => continue,
+            };
             let (shown, made) = (module.identity(&signature.ret), module.identity(made));
             let conversion = Conversion { module: at, function: function.name.clone(), signature };
             // Two modules that have the same conversion have the same code.
@@ -74,4 +80,22 @@ pub(crate) fn declare_calls(module: &mut Module, function: &Function) {
     let signature = function.signature();
     let new = new.into_iter().map(|name| Declaration { name, signature: signature.clone() });
     module.declarations.extend(new);
+}
+
+/// Ends `body` with what `op` gives, a `ret`.
+pub(crate) fn finish(body: &mut Body, op: Op, ret: &Type) {
+    let value = if *ret == Type::Void {
+        body.effect(op);
+        None
+    } else {
+        Some(body.emit(op, ret.clone()))
+    };
+    body.end(Op::Return(value));
+}
+
+/// The function `name` with the code `body`.
+pub(crate) fn ended(body: Body, name: String, ret: Type) -> Function {
+    let span = body.span;
+    let (params, locals, blocks) = body.finish(&[]).expect("a function without variables");
+    Function { name, params, ret, suspends: None, span, inlined: Vec::new(), locals, blocks }
 }

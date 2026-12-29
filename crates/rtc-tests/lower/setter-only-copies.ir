@@ -168,27 +168,27 @@ fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) 
 block0:
     v0 = iconst.i1 1 span(13:1)
     store_global 0, v0
-    v1 = iconst.i1 1 span(184:1)
+    v1 = iconst.i1 1 span(202:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(194:1)
+    v2 = iconst.i1 1 span(212:1)
     store_global 2, v2
-    v3 = iconst.i1 1 span(216:1)
+    v3 = iconst.i1 1 span(234:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(226:1)
+    v4 = iconst.i1 1 span(244:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(232:1)
+    v5 = iconst.i1 1 span(250:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(238:1)
+    v6 = iconst.i1 1 span(256:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(244:1)
+    v7 = iconst.i1 1 span(262:1)
     store_global 7, v7
-    v8 = iconst.i1 1 span(254:1)
+    v8 = iconst.i1 1 span(272:1)
     store_global 8, v8
-    v9 = iconst.i1 1 span(261:1)
+    v9 = iconst.i1 1 span(279:1)
     store_global 9, v9
-    v10 = iconst.i1 1 span(267:8)
+    v10 = iconst.i1 1 span(285:8)
     store_global 10, v10
-    v11 = iconst.i1 1 span(402:8)
+    v11 = iconst.i1 1 span(420:8)
     store_global 11, v11
     return span(4:1)
 }
@@ -398,7 +398,6 @@ shape 4 "@object.2" { a: undefined, b: f64 }
 union 0 = str | undefined
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<0>) -> str
 declare @"rt:lang/object.ts#keys<{ a: undefined; }>"(ptr) -> array<str>
-runtime rt_tdz_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
@@ -478,15 +477,7 @@ fn @"main.ts#run.set a"(v0: struct<2>, v1: f64) -> void span(main.ts:3:18) {
     local value v1
 block0:
     v2 = load_field v0, 0 span(3:41)
-    v3 = load_field v2, 1
-    branch v3, block2, block1
-block1:
-    v4 = strconst "kept"
-    call_runtime rt_tdz_fail(v4)
-    unreachable
-block2:
-    v5 = load_field v0, 0
-    store_field v5, 0, v1
+    store_field v2, 0, v1
     return span(3:18)
 }
 

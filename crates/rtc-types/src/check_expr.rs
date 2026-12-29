@@ -596,7 +596,7 @@ impl Checker {
         self.call_type_args.clear();
         self.call_type_args_span = None;
         self.call_type_arg_spans.clear();
-        ty
+        self.build_result(callee, call.span, ty)
     }
 
     /// The type arguments the next call checked is written with, and where.
@@ -967,7 +967,7 @@ impl Checker {
             }
             Type::Tuple { elements, readonly, .. } => {
                 let element = self.types.union(&elements);
-                self.list_member((element, readonly), object, name)
+                self.tuple_member(object, (element, readonly), name)
             }
             _ => None,
         }
@@ -1855,7 +1855,7 @@ impl Checker {
         let right = match self.operand_paths(binary) {
             Some(paths) => {
                 let given = self.assigned_by_left(binary);
-                self.checked_on_path(paths, |c| {
+                self.checked_on_path(&binary.right, paths, |c| {
                     c.on_operand(&binary.right, &given, |c| c.check_expr(&binary.right, context))
                 })
             }

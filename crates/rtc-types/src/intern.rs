@@ -2,7 +2,7 @@
 //! their ids and the relation cache can key on them.
 
 use crate::tuples::TupleShape;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// An interned type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -393,6 +393,8 @@ pub struct Interner {
     opened: HashMap<TypeId, Option<(u32, Vec<TypeId>)>>,
     /// The generic types, by index.
     generics: Vec<GenericDef>,
+    /// The tuples that fitted an array that can be written: the types of their elements, and that of the array's.
+    written_as_lists: HashSet<(Vec<TypeId>, TypeId)>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
     /// The library's `Array`, `ReadonlyArray` and `String`, whose members the values of the language have.
@@ -462,6 +464,7 @@ impl Default for Interner {
             origins: HashMap::new(),
             opened: HashMap::new(),
             generics: Vec::new(),
+            written_as_lists: HashSet::new(),
             iterable: None,
             values: ValueTypes::default(),
             promises: Vec::new(),
@@ -587,6 +590,16 @@ impl Interner {
         matches!(self.get(id), Type::StringLiteral(_)) && self.text_fits(id, template)
     }
 
+    /// Notes that a tuple of `elements` fits an array of `element` that can be written.
+    pub(crate) fn note_written_as_list(&mut self, elements: &[TypeId], element: TypeId) {
+        self.written_as_lists.insert((elements.to_vec(), element));
+    }
+
+    /// The elements of each tuple that was found to fit an array that can be written, with the element of the array.
+    pub fn written_as_lists(&self) -> impl Iterator<Item = (&[TypeId], TypeId)> {
+        self.written_as_lists.iter().map(|(elements, element)| (elements.as_slice(), *element))
+    }
+
     /// The members of `id`: its members when it is a union, itself otherwise.
     #[must_use]
     pub fn members(&self, id: TypeId) -> Vec<TypeId> {
@@ -661,7 +674,7 @@ impl Interner {
     /// argument. Each type is visited once, so a recursive type is walked in linear time.
     #[must_use]
     pub fn mentions_param(&self, id: TypeId) -> bool {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
             if !seen.insert(current) {
@@ -686,7 +699,7 @@ impl Interner {
     /// Whether `id` names one of `params` anywhere, in the signatures it holds too.
     #[must_use]
     pub fn mentions_any(&self, id: TypeId, params: &[u32]) -> bool {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
             if !seen.insert(current) {
@@ -703,7 +716,7 @@ impl Interner {
     /// The type parameters a type names, in the order met, not looking inside generic instances.
     #[must_use]
     pub fn params_in(&self, id: TypeId) -> Vec<u32> {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut params = Vec::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
@@ -736,7 +749,7 @@ impl Interner {
     }
 
     fn reaches_utility(&self, id: TypeId, in_arguments: bool) -> bool {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
             if !seen.insert(current) {
@@ -899,6 +912,22 @@ impl Interner {
             Type::Object { .. } => self.opened_from(ty).map(|(generic, args)| (generic, args.to_vec())),
             _ => None,
         }
+    }
+
+    /// The name of the interface of `generics` that `ty` is of, with its type arguments.
+    pub(crate) fn interface_among<'g>(
+        &self,
+        generics: &'g HashMap<String, u32>,
+        ty: TypeId,
+    ) -> Option<(&'g str, Vec<TypeId>)> {
+        let reference = self.reference_of(ty);
+        let is_it = |generic: u32| match &reference {
+            Some((of, _)) => *of == generic,
+            // An object of an interface without type parameters keeps no reference to it.
+            None => self.generic_body(generic) == ty,
+        };
+        let (name, _) = generics.iter().find(|(_, generic)| is_it(**generic))?;
+        Some((name, reference.map(|(_, arguments)| arguments).unwrap_or_default()))
     }
 
     /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
@@ -1452,7 +1481,7 @@ impl Interner {
         let shown = self.display_member(id, depth);
         let open = match self.get(id) {
             Type::Union(_) | Type::Intersection(_) => !self.names.contains_key(&id),
-            Type::Class(_) => true,
+            Type::Class(_) | Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => true,
             _ => false,
         };
         if open { format!("({shown})") } else { shown }

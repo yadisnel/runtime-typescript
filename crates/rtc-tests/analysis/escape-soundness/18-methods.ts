@@ -4,7 +4,7 @@ interface Sink {
 }
 class Printer implements Sink {
   put(row: { n: number }): void {
-    console.log(row.n);
+    show(row.n);
   }
 }
 class Keeper implements Sink {

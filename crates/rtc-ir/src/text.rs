@@ -55,6 +55,12 @@ impl Wtf8 {
         }
     }
 
+    /// The text of `bytes`, which are those of a string of the runtime.
+    #[must_use]
+    pub const fn of_bytes(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
     /// The bytes.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {

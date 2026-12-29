@@ -24,6 +24,16 @@ pub enum Absence {
     Undefined,
     /// Any other optional field: a presence bit.
     Bit,
+    /// A field that the program may read before it has a value: the same bit, and a read without it throws.
+    Unset,
+}
+
+impl Absence {
+    /// Whether the field has a presence bit.
+    #[must_use]
+    pub fn has_bit(self) -> bool {
+        matches!(self, Absence::Bit | Absence::Unset)
+    }
 }
 
 /// Where an optional field says whether it is there.
@@ -88,7 +98,7 @@ impl Layout {
         self.end += bytes;
         self.presence_bytes += bytes;
         for field in level {
-            let presence = (field.absence == Absence::Bit).then(|| {
+            let presence = field.absence.has_bit().then(|| {
                 let bit = u8::try_from(bits % u8::BITS).unwrap_or_default();
                 let place = Presence { offset: bits_at + bits / u8::BITS, bit };
                 bits += 1;
@@ -113,5 +123,5 @@ impl Layout {
 
 /// The fields of a level that have a presence bit.
 fn count_bits(level: &[FieldSpec]) -> u32 {
-    level.iter().map(|f| u32::from(f.absence == Absence::Bit)).sum()
+    level.iter().map(|f| u32::from(f.absence.has_bit())).sum()
 }
