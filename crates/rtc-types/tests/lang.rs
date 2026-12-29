@@ -31,6 +31,29 @@ fn a_program_stays_as_it_was_written_until_it_is_linked() {
     assert!(!format!("{:?}", linked.module(0).expect("the module").ast).contains("TsEnumDecl"));
 }
 
+#[test]
+fn the_modules_that_join_a_program_have_what_they_import() {
+    let program = checked("export default { fetch: () => new Response(\"\") };\n");
+    let names = names(&program);
+    let modules = names.iter().filter(|name| name.starts_with("rt:lang/") || name.starts_with("rt:web/"));
+    let mut count = 0;
+    for name in modules {
+        let (folder, _) = name.rsplit_once('/').expect("a folder");
+        for (_, rest) in
+            text_of(name).match_indices(" from \"").map(|(at, from)| text_of(name).split_at(at + from.len()))
+        {
+            let (path, _) = rest.split_once('"').expect("the end of the path");
+            let imported = match path.strip_prefix("./") {
+                Some(file) => format!("{folder}/{file}"),
+                None => path.replacen("../", "rt:", 1),
+            };
+            assert!(names.contains(&imported.as_str()), "{name} imports {path}");
+            count += 1;
+        }
+    }
+    assert!(count > 50, "{count}");
+}
+
 fn names(program: &Program) -> Vec<&str> {
     program.modules.iter().map(|module| module.name.as_str()).collect()
 }

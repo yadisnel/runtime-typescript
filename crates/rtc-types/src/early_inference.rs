@@ -18,7 +18,10 @@ impl Checker {
         let param = signature.params.get(index).filter(|param| !param.rest).map(|param| param.ty);
         let context = param.and_then(|ty| self.open_context(ty, &signature.type_params));
         let reported = self.diagnostics.len();
-        let ty = self.check_expr(&known, context);
+        let ty = match param {
+            Some(param) => self.check_const_parts(&known, param, context),
+            None => self.check_expr(&known, context),
+        };
         self.diagnostics.truncate(reported);
         ty
     }

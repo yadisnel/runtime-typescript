@@ -12,6 +12,7 @@ use rtc_swc::common::Span;
 use rtc_types::ir::SymbolId;
 
 use crate::body::to;
+use crate::casts::kind_name;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
@@ -299,6 +300,28 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// `promise` as a `target`, whose value may be narrower when an object of the program or an `unknown` gave it.
     pub fn promise_as(&mut self, promise: Value, target: &Type, span: Span) -> Lower<Value> {
         if self.ty(promise) == *target { Ok(promise) } else { self.shown_promise(promise, target, span) }
+    }
+
+    /// `value`, of a union whose objects may be promises, as a `target`, which has the promise type `promise`. It throws
+    /// when it holds another object: the method of a `Box<Promise<string>>` called through a `Box<unknown>`.
+    pub fn told_promise(&mut self, value: Value, (promise, target): (&Type, &Type), span: Span) -> Lower<Value> {
+        let given = self.per_promise(value, (target, span), &mut |f, given| match given {
+            Settling::Promise(found) => {
+                let shown = f.promise_as(found, promise, span)?;
+                f.convert(shown, target, span).map(Some)
+            }
+            Settling::Plain(other) => {
+                let other = f.per_member(other, target, |f, inner, member| {
+                    if f.cx.fits(member, target) {
+                        return f.convert(inner, target, span).map(Some);
+                    }
+                    f.is_no(kind_name(promise));
+                    Ok(Some(f.never(target.clone())))
+                })?;
+                Ok(Some(other))
+            }
+        })?;
+        given.map_or_else(|| self.fail(span, "a promise that nothing gives"), Ok)
     }
 
     /// `value`, an object that may have a `then`, as a `target`, which has the promise type `promise`.

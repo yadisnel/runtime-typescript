@@ -22,6 +22,7 @@ import {
   localTextOf,
   stringJoin,
   textOf,
+  toNumber,
   told,
   valuesOf,
 } from "./native.ts";
@@ -607,7 +608,10 @@ function localText<T>(value: T, locales: Intl.LocalesArgument, options?: LocalOp
   if (value === undefined || value === null) {
     return "";
   }
-  if (typeof value === "number" || typeof value === "bigint") {
+  if (typeof value === "number") {
+    return numberText(toNumber(value), locales, options);
+  }
+  if (typeof value === "bigint") {
     return numberText(value, locales, options);
   }
   if (isArrayValue(value)) {

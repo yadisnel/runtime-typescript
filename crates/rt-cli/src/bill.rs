@@ -1,5 +1,5 @@
 //! What the bill of materials of an executable takes from its project (013 FR-011): the packages that its code reaches,
-//! with the license that each one declares, and the crates of `rt.lock`.
+//! with the license that each one declares. Its Rust crates come from [`crate::crates`].
 
 use std::fs;
 
@@ -10,15 +10,13 @@ use rt_pkg::manifest::Local;
 use rt_pkg::store::user_cache;
 use rt_pkg::workspace::relative;
 use rt_project::project::{Project, ProjectError};
-use rtc_link::sbom::{Crate, Package};
+use rtc_link::sbom::Package;
 
-/// The packages and the crates of a project.
+/// The packages of a project.
 #[derive(Clone, Debug, Default)]
 pub struct Parts {
     /// The packages, by name.
     pub packages: Vec<Package>,
-    /// The crates.
-    pub crates: Vec<Crate>,
 }
 
 /// The parts of `project`. A package that only its tests need is not one of them.
@@ -57,13 +55,7 @@ pub fn parts(project: &Project) -> Result<Parts, ProjectError> {
             },
         });
     }
-    let of_lock = |found: rt_pkg::lock::Crate| Crate {
-        name: found.name,
-        version: found.version,
-        checksum: digits(&found.checksum),
-        license: None,
-    };
-    Ok(Parts { packages, crates: lock.crates.into_iter().map(of_lock).collect() })
+    Ok(Parts { packages })
 }
 
 /// The hexadecimal digits of a checksum of the lock.

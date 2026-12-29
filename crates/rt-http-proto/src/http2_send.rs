@@ -121,6 +121,30 @@ impl Connection {
         Ok(())
     }
 
+    /// Sends the fields of an answer whose body has `length` bytes that come later; whether there is a body to send.
+    pub(crate) fn start_whole(
+        &mut self,
+        stream: u32,
+        status: u16,
+        headers: &[(String, String)],
+        length: usize,
+    ) -> Result<bool, SendError> {
+        self.write_headers(stream, status, headers, Some(length))?;
+        Ok(self.is_sending(stream))
+    }
+
+    /// Whether the answer of `stream` has not ended.
+    pub(crate) fn is_sending(&self, stream: u32) -> bool {
+        self.streams.get(&stream).is_some_and(|s| !s.local_done)
+    }
+
+    /// Resets `stream`, whose answer the server cannot end.
+    pub(crate) fn cut(&mut self, stream: u32) {
+        if self.is_sending(stream) {
+            self.end_with(stream, code::INTERNAL_ERROR, &mut Vec::new());
+        }
+    }
+
     /// Bytes the answer of `stream` still holds back for want of window.
     #[must_use]
     pub fn pending(&self, stream: u32) -> usize {

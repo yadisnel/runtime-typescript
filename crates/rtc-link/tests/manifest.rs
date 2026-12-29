@@ -110,7 +110,7 @@ fn a_bill_validates_against_the_schema_and_lists_everything() {
         checksum: "cd".repeat(32),
         license: Some("MIT OR Apache-2.0".to_owned()),
     }];
-    let std_crates = ["rt-toml".to_owned()];
+    let std_crates = ["rt-dwarf".to_owned()];
     let contents = Contents {
         packages: &packages,
         crates: &crates,
@@ -131,7 +131,7 @@ fn a_bill_validates_against_the_schema_and_lists_everything() {
     }
     assert!(found[2].get("hashes").is_none(), "a folder has no checksum");
     for name in
-        ["fechas", "@scope/tablas", "ui", "image", "rt-runtime", "rt-engine", "rt-abi", "rt-gc", "rt-toml", "musl"]
+        ["fechas", "@scope/tablas", "ui", "image", "rt-runtime", "rt-engine", "rt-abi", "rt-gc", "rt-dwarf", "musl"]
     {
         assert_eq!(names.iter().filter(|other| **other == name).count(), 1, "{name}: {names:?}");
     }
@@ -145,7 +145,7 @@ fn a_bill_lists_only_what_the_program_links() {
     let json = json_of(&contents());
     assert_eq!(schema::errors(&rt_json_core::parse(json.as_bytes()).expect("JSON")), Vec::<String>::new());
     assert!(!json.contains("timestamp"));
-    assert!(!json.contains("rt-toml") && !json.contains("rt-cli"), "{json}");
+    assert!(!json.contains("rt-dwarf") && !json.contains("rt-cli"), "{json}");
     let gnu = json_of(&Contents { libc: Libc::Gnu, ..contents() });
     assert!(gnu.contains("rust-std") && !gnu.contains(r#""musl""#) && !gnu.contains("libunwind"), "{gnu}");
 }
@@ -200,39 +200,34 @@ fn the_schema_refuses_a_bill_with_something_wrong() {
     }
 }
 
+/// The parts of the licenses of a program that uses `rt-dwarf`, with how many texts each one has.
+const TITLES: [(&str, usize); 18] = [
+    ("rt", 1),
+    ("rt-avif", 3),
+    ("rt-bcrypt", 4),
+    ("rt-blake3", 4),
+    ("rt-cldr", 1),
+    ("rt-collation", 1),
+    ("rt-dwarf", 3),
+    ("rt-engine", 2),
+    ("rt-jpeg", 3),
+    ("rt-libm", 1),
+    ("rt-regex", 2),
+    ("rt-roots", 1),
+    ("rt-scrypt", 3),
+    ("rt-sqlite", 1),
+    ("rt-toml", 2),
+    ("rt-webp", 3),
+    ("rust-std", 1),
+    ("musl", 1),
+];
+
 #[test]
 fn the_licenses_are_the_ones_of_what_the_program_links() {
-    let all = licenses::text(&["rt-toml".to_owned()], Libc::Musl);
+    let all = licenses::text(&["rt-dwarf".to_owned()], Libc::Musl);
     let titles: Vec<&str> = all.split(&"-".repeat(80)).filter_map(|part| part.trim().lines().next()).collect();
-    assert_eq!(
-        titles,
-        [
-            "rt",
-            "rt-bcrypt",
-            "rt-bcrypt",
-            "rt-bcrypt",
-            "rt-bcrypt",
-            "rt-blake3",
-            "rt-blake3",
-            "rt-blake3",
-            "rt-blake3",
-            "rt-cldr",
-            "rt-collation",
-            "rt-engine",
-            "rt-engine",
-            "rt-libm",
-            "rt-regex",
-            "rt-regex",
-            "rt-roots",
-            "rt-scrypt",
-            "rt-scrypt",
-            "rt-scrypt",
-            "rt-toml",
-            "rt-toml",
-            "rust-std",
-            "musl"
-        ]
-    );
+    let expected: Vec<&str> = TITLES.iter().flat_map(|(name, texts)| std::iter::repeat_n(*name, *texts)).collect();
+    assert_eq!(titles, expected);
     for text in ["Seastar Framework", "Yann Collet", "Rich Felker", "Alex Crichton"] {
         assert!(all.contains(text), "{text}");
     }
@@ -240,5 +235,5 @@ fn the_licenses_are_the_ones_of_what_the_program_links() {
     let version = pinned.lines().find_map(|line| line.strip_prefix("channel = ")).expect("a channel").trim_matches('"');
     assert!(all.contains(&format!("The Rust Standard Library {version} ")));
     let gnu = licenses::text(&[], Libc::Gnu);
-    assert!(!gnu.contains("Rich Felker") && !gnu.contains("rt-toml"));
+    assert!(!gnu.contains("Rich Felker") && !gnu.contains("rt-dwarf"));
 }

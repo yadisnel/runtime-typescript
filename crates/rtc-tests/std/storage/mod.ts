@@ -7,6 +7,8 @@ import type { Duration, Timestamp } from "rt:time";
 
 export declare function imageRoute(options: { source: Bucket; widths?: i32[]; formats?: ("avif" | "webp" | "jpeg")[]; cacheDir?: string; maxBytes?: i64; allowRemote?: string[] }): Handler;
 
+export declare class StorageError extends Error { code: string }
+
 export declare class Bucket {
   put(key: string, body: Bytes | Uint8Array | string | ReadableStream<Uint8Array>, options?: { contentType?: string; cacheControl?: string; metadata?: HashMap<string, string> }): Promise<{ etag: string }>;
   get(key: string, options?: { range?: [i64, i64] }): Promise<StoredObject | null>;

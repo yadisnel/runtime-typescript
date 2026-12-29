@@ -12,6 +12,7 @@ import {
   numberToPrecision,
   numberToString,
   textOf,
+  toNumber,
 } from "./native.ts";
 
 export const EPSILON = 2.220446049250313e-16;
@@ -27,22 +28,34 @@ export const POSITIVE_INFINITY = 1 / 0;
 const SHORTEST = -1;
 const TOO_MANY = 101;
 
+/** Whether a number is neither infinite nor `NaN`. */
+function isBounded(value: number): boolean {
+  return value - value === 0;
+}
+
+// The value may be of a native type or of a union with some, which have no operators in common with a `number`.
 export function isFinite<T>(value: T): boolean {
-  return typeof value === "number" && value - value === 0;
+  return typeof value === "number" && isBounded(toNumber(value));
 }
 
 export function isInteger<T>(value: T): boolean {
-  return typeof value === "number" && value - value === 0 && mathTrunc(value) === value;
+  if (typeof value !== "number") {
+    return false;
+  }
+  const number = toNumber(value);
+  return isBounded(number) && mathTrunc(number) === number;
 }
 
 export function isNaN<T>(value: T): boolean {
-  return typeof value === "number" && value !== value;
+  return typeof value === "number" && toNumber(value) !== toNumber(value);
 }
 
 export function isSafeInteger<T>(value: T): boolean {
-  return (
-    typeof value === "number" && mathTrunc(value) === value && mathAbs(value) <= MAX_SAFE_INTEGER
-  );
+  if (typeof value !== "number") {
+    return false;
+  }
+  const number = toNumber(value);
+  return mathTrunc(number) === number && mathAbs(number) <= MAX_SAFE_INTEGER;
 }
 
 export function parseFloat(text: string): number {

@@ -1,0 +1,206 @@
+1:0-5 source.ts meta.var.expr.ts storage.type.ts
+1:5-6 source.ts meta.var.expr.ts
+1:6-7 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts meta.definition.variable.ts variable.other.constant.ts
+1:7-8 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts
+1:8-9 source.ts meta.var.expr.ts keyword.operator.assignment.ts
+1:9-10 source.ts meta.var.expr.ts string.regexp.ts
+1:10-11 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.begin.ts
+1:11-13 source.ts meta.var.expr.ts string.regexp.ts constant.character.escape.backslash.regexp
+1:13-17 source.ts meta.var.expr.ts string.regexp.ts constant.character.numeric.regexp
+1:17-18 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.end.ts
+1:18-19 source.ts punctuation.terminator.statement.ts
+2:0-5 source.ts meta.var.expr.ts storage.type.ts
+2:5-6 source.ts meta.var.expr.ts
+2:6-7 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts meta.definition.variable.ts variable.other.constant.ts
+2:7-8 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts
+2:8-9 source.ts meta.var.expr.ts keyword.operator.assignment.ts
+2:9-10 source.ts meta.var.expr.ts string.regexp.ts
+2:10-11 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.begin.ts
+2:11-12 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+2:12-13 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp constant.other.character-class.regexp
+2:13-15 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp
+2:15-18 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp constant.other.character-class.range.regexp
+2:18-26 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp
+2:26-28 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp constant.character.escape.backslash.regexp
+2:28-30 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp constant.character.escape.backslash.regexp
+2:30-31 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+2:31-32 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.end.ts
+2:32-33 source.ts punctuation.terminator.statement.ts
+3:0-5 source.ts meta.var.expr.ts storage.type.ts
+3:5-6 source.ts meta.var.expr.ts
+3:6-7 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts meta.definition.variable.ts variable.other.constant.ts
+3:7-8 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts
+3:8-9 source.ts meta.var.expr.ts keyword.operator.assignment.ts
+3:9-10 source.ts meta.var.expr.ts string.regexp.ts
+3:10-11 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.begin.ts
+3:11-13 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.regexp
+3:13-15 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.regexp
+3:15-16 source.ts meta.var.expr.ts string.regexp.ts keyword.operator.or.regexp
+3:16-18 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.regexp
+3:18-19 source.ts meta.var.expr.ts string.regexp.ts keyword.operator.or.regexp
+3:19-21 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.regexp
+3:21-22 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.end.ts
+3:22-23 source.ts punctuation.terminator.statement.ts
+4:0-5 source.ts meta.var.expr.ts storage.type.ts
+4:5-6 source.ts meta.var.expr.ts
+4:6-7 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts meta.definition.variable.ts variable.other.constant.ts
+4:7-8 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts
+4:8-9 source.ts meta.var.expr.ts keyword.operator.assignment.ts
+4:9-10 source.ts meta.var.expr.ts string.regexp.ts
+4:10-11 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.begin.ts
+4:11-13 source.ts meta.var.expr.ts string.regexp.ts constant.character.escape.backslash.regexp
+4:13-15 source.ts meta.var.expr.ts string.regexp.ts constant.character.escape.backslash.regexp
+4:15-34 source.ts meta.var.expr.ts string.regexp.ts
+4:34-35 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+4:35-36 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp keyword.operator.negation.regexp
+4:36-37 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp
+4:37-38 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+4:38-39 source.ts meta.var.expr.ts string.regexp.ts keyword.operator.quantifier.regexp
+4:39-40 source.ts meta.var.expr.ts string.regexp.ts keyword.control.anchor.regexp
+4:40-41 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.end.ts
+4:41-42 source.ts punctuation.terminator.statement.ts
+5:0-5 source.ts meta.var.expr.ts storage.type.ts
+5:5-6 source.ts meta.var.expr.ts
+5:6-7 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts meta.definition.variable.ts variable.other.constant.ts
+5:7-8 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts
+5:8-9 source.ts meta.var.expr.ts keyword.operator.assignment.ts
+5:9-10 source.ts meta.var.expr.ts string.regexp.ts
+5:10-11 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.begin.ts
+5:11-14 source.ts meta.var.expr.ts string.regexp.ts
+5:14-16 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.regexp
+5:16-17 source.ts meta.var.expr.ts string.regexp.ts keyword.operator.quantifier.regexp
+5:17-18 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+5:18-19 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+5:19-20 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp keyword.operator.negation.regexp
+5:20-22 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp constant.other.character-class.regexp
+5:22-23 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+5:23-24 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp keyword.operator.quantifier.regexp
+5:24-25 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+5:25-27 source.ts meta.var.expr.ts string.regexp.ts constant.other.character-class.regexp
+5:27-28 source.ts meta.var.expr.ts string.regexp.ts keyword.operator.quantifier.regexp
+5:28-30 source.ts meta.var.expr.ts string.regexp.ts
+5:30-31 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.end.ts
+5:31-32 source.ts punctuation.terminator.statement.ts
+6:0-5 source.ts meta.var.expr.ts storage.type.ts
+6:5-6 source.ts meta.var.expr.ts
+6:6-7 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts meta.definition.variable.ts variable.other.constant.ts
+6:7-8 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts
+6:8-9 source.ts meta.var.expr.ts keyword.operator.assignment.ts
+6:9-10 source.ts meta.var.expr.ts
+6:10-11 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.begin.ts
+6:11-24 source.ts meta.var.expr.ts string.regexp.ts
+6:24-25 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+6:25-31 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.character.numeric.regexp
+6:31-32 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp keyword.operator.quantifier.regexp
+6:32-33 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp punctuation.definition.group.regexp
+6:33-35 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.regexp
+6:35-37 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.regexp
+6:37-38 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp keyword.operator.or.regexp
+6:38-40 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.regexp
+6:40-41 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp punctuation.definition.group.regexp
+6:41-42 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+6:42-43 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+6:43-46 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp punctuation.definition.group.regexp
+6:46-56 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp punctuation.definition.group.regexp variable.other.regexp
+6:56-57 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp punctuation.definition.group.regexp
+6:57-58 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+6:58-60 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.set.regexp constant.other.character-class.regexp
+6:60-62 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.set.regexp constant.other.character-class.regexp
+6:62-63 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+6:63-64 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp keyword.operator.quantifier.regexp
+6:64-65 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp keyword.operator.quantifier.regexp
+6:65-66 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp punctuation.definition.group.regexp
+6:66-67 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp punctuation.definition.group.regexp
+6:67-69 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.regexp
+6:69-71 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.regexp
+6:71-72 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp keyword.operator.or.regexp
+6:72-74 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp constant.other.character-class.regexp
+6:74-75 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.regexp punctuation.definition.group.regexp
+6:75-76 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+6:76-77 source.ts meta.var.expr.ts string.regexp.ts keyword.operator.quantifier.regexp
+6:77-80 source.ts meta.var.expr.ts string.regexp.ts
+6:80-81 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.end.ts
+6:81-82 source.ts punctuation.terminator.statement.ts
+7:0-5 source.ts meta.var.expr.ts storage.type.ts
+7:5-6 source.ts meta.var.expr.ts
+7:6-7 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts meta.definition.variable.ts variable.other.constant.ts
+7:7-8 source.ts meta.var.expr.ts meta.var-single-variable.expr.ts
+7:8-9 source.ts meta.var.expr.ts keyword.operator.assignment.ts
+7:9-11 source.ts meta.var.expr.ts
+7:11-12 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.begin.ts
+7:12-13 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:13-16 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.assertion.regexp meta.assertion.look-behind.regexp
+7:16-17 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp keyword.control.anchor.regexp
+7:17-18 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp keyword.operator.or.regexp
+7:18-20 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp constant.other.character-class.regexp
+7:20-21 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:21-22 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:22-24 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.assertion.regexp meta.assertion.look-ahead.regexp
+7:24-25 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+7:25-28 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp constant.other.character-class.set.regexp constant.other.character-class.range.regexp
+7:28-29 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+7:29-30 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:30-31 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+7:31-32 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+7:32-35 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp constant.other.character-class.range.regexp
+7:35-36 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+7:36-37 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+7:37-38 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:38-40 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.assertion.regexp meta.assertion.look-ahead.regexp
+7:40-41 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp constant.other.character-class.regexp
+7:41-42 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp keyword.operator.quantifier.regexp
+7:42-44 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp keyword.other.back-reference.regexp
+7:44-45 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp keyword.control.anchor.regexp
+7:45-46 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:46-48 source.ts meta.var.expr.ts string.regexp.ts constant.character.escape.backslash.regexp
+7:48-49 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+7:49-50 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+7:50-51 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp keyword.operator.negation.regexp
+7:51-53 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp
+7:53-54 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp constant.other.character-class.set.regexp punctuation.definition.character-class.regexp
+7:54-55 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp keyword.operator.quantifier.regexp
+7:55-56 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp
+7:56-57 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp keyword.operator.quantifier.regexp
+7:57-58 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+7:58-59 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:59-62 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.assertion.regexp meta.assertion.negative-look-behind.regexp
+7:62-70 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp
+7:70-71 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp keyword.operator.or.regexp
+7:71-76 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp
+7:76-77 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:77-79 source.ts meta.var.expr.ts string.regexp.ts constant.character.escape.backslash.regexp
+7:79-80 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:80-82 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.assertion.regexp meta.assertion.negative-look-ahead.regexp
+7:82-83 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp constant.other.character-class.regexp
+7:83-84 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp keyword.operator.quantifier.regexp
+7:84-85 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp keyword.operator.quantifier.regexp
+7:85-86 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp meta.group.regexp punctuation.definition.group.regexp
+7:86-94 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp meta.group.regexp
+7:94-95 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp meta.group.regexp keyword.operator.or.regexp
+7:95-100 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp meta.group.regexp
+7:100-101 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp meta.group.regexp punctuation.definition.group.regexp
+7:101-102 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:102-104 source.ts meta.var.expr.ts string.regexp.ts constant.character.escape.backslash.regexp
+7:104-107 source.ts meta.var.expr.ts string.regexp.ts
+7:107-108 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+7:108-110 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp punctuation.definition.group.no-capture.regexp
+7:110-111 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.assertion.regexp punctuation.definition.group.regexp
+7:111-114 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.assertion.regexp punctuation.definition.group.assertion.regexp meta.assertion.look-behind.regexp
+7:114-116 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.assertion.regexp constant.character.escape.backslash.regexp
+7:116-118 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.assertion.regexp constant.other.character-class.regexp
+7:118-121 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.assertion.regexp keyword.operator.quantifier.regexp
+7:121-123 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.assertion.regexp constant.character.escape.backslash.regexp
+7:123-124 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp meta.group.assertion.regexp punctuation.definition.group.regexp
+7:124-125 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp
+7:125-127 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp keyword.other.back-reference.regexp
+7:127-128 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp keyword.operator.or.regexp
+7:128-129 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp
+7:129-131 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp keyword.other.back-reference.regexp
+7:131-132 source.ts meta.var.expr.ts string.regexp.ts meta.group.regexp punctuation.definition.group.regexp
+7:132-133 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:133-135 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.assertion.regexp meta.assertion.negative-look-ahead.regexp
+7:135-137 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp constant.other.character-class.regexp
+7:137-138 source.ts meta.var.expr.ts string.regexp.ts meta.group.assertion.regexp punctuation.definition.group.regexp
+7:138-139 source.ts meta.var.expr.ts string.regexp.ts punctuation.definition.string.end.ts
+7:139-140 source.ts meta.var.expr.ts string.regexp.ts keyword.other.ts
+7:140-141 source.ts punctuation.terminator.statement.ts

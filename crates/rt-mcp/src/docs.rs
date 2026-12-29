@@ -5,6 +5,7 @@
 use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 
+use rt_doc::declared::{Declared, module as declared_in};
 use rt_json_core::Value;
 use rt_lsp::message::object;
 use rt_lsp::names::Units;
@@ -18,11 +19,9 @@ use rt_project::templates::RT_ENV;
 use rtc_resolve::provider::SourceProvider as _;
 use rtc_swc::ast::{ExportDecl, Module, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::Spanned as _;
-use rtc_syntax::docs::documentation;
 use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::{FileKind, parse_file};
 
-use crate::declared::{Declared, module as declared_in};
 use crate::library;
 use crate::project::{Host, why};
 
@@ -185,15 +184,4 @@ fn exporting(module: &Module) -> Module {
         other => other.clone(),
     };
     Module { body: module.body.iter().map(exported).collect(), ..module.clone() }
-}
-
-/// The documentation before a byte, and the example inside it.
-pub(crate) fn documented(text: &str, start: u32) -> (String, Option<String>) {
-    const EXAMPLE: &str = "@example";
-    let said = documentation(text, start).unwrap_or_default();
-    let Some((before, rest)) = said.split_once(EXAMPLE) else { return (said, None) };
-    let ends = rest.match_indices("\n@").next().map_or(rest.len(), |(at, _)| at);
-    let (example, after) = rest.split_at(ends);
-    let doc = format!("{}{after}", before.trim_end());
-    (doc.trim().to_owned(), Some(example.trim().to_owned()).filter(|example| !example.is_empty()))
 }

@@ -1,0 +1,140 @@
+1:0-4 source.rust keyword.other.rust
+1:4-5 source.rust
+1:5-8 source.rust entity.name.type.rust
+1:8-9 source.rust punctuation.brackets.angle.rust
+1:9-10 source.rust entity.name.type.rust
+1:10-11 source.rust punctuation.comma.rust
+1:11-12 source.rust entity.name.type.rust
+1:12-13 source.rust punctuation.brackets.angle.rust
+2:0-4 source.rust
+2:4-9 source.rust keyword.other.rust
+2:9-10 source.rust
+2:10-11 source.rust entity.name.type.rust
+2:11-12 source.rust keyword.operator.key-value.rust
+2:12-13 source.rust
+2:13-14 source.rust entity.name.type.rust
+3:0-1 source.rust punctuation.brackets.curly.rust
+3:1-2 source.rust
+3:2-3 source.rust punctuation.brackets.curly.rust
+5:0-4 source.rust keyword.other.rust
+5:4-5 source.rust
+5:5-8 source.rust entity.name.type.rust
+5:8-9 source.rust punctuation.brackets.angle.rust
+5:9-10 source.rust entity.name.type.rust
+5:10-11 source.rust punctuation.comma.rust
+5:11-12 source.rust entity.name.type.rust
+5:12-13 source.rust punctuation.brackets.angle.rust
+5:13-14 source.rust
+5:14-17 source.rust keyword.control.rust
+5:17-18 source.rust
+5:18-19 source.rust entity.name.type.rust
+6:0-4 source.rust
+6:4-9 source.rust keyword.other.rust
+6:9-10 source.rust
+6:10-11 source.rust entity.name.type.rust
+6:11-12 source.rust keyword.operator.key-value.rust
+6:12-13 source.rust
+6:13-14 source.rust entity.name.type.rust
+7:0-1 source.rust punctuation.brackets.curly.rust
+7:1-2 source.rust
+7:2-3 source.rust punctuation.brackets.curly.rust
+9:0-4 source.rust keyword.other.rust
+9:4-5 source.rust
+9:5-8 source.rust entity.name.type.rust
+9:8-9 source.rust punctuation.brackets.angle.rust
+9:9-10 source.rust entity.name.type.rust
+9:10-11 source.rust punctuation.comma.rust
+9:11-12 source.rust entity.name.type.rust
+9:12-13 source.rust punctuation.brackets.angle.rust
+9:13-14 source.rust
+9:14-17 source.rust keyword.control.rust
+9:17-18 source.rust
+9:18-19 source.rust entity.name.type.rust
+10:0-1 source.rust punctuation.brackets.curly.rust
+11:0-4 source.rust
+11:4-6 source.rust meta.function.definition.rust keyword.other.fn.rust
+11:6-7 source.rust meta.function.definition.rust
+11:7-10 source.rust meta.function.definition.rust entity.name.function.rust
+11:10-11 source.rust meta.function.definition.rust punctuation.brackets.angle.rust
+11:11-12 source.rust meta.function.definition.rust entity.name.type.rust
+11:12-13 source.rust meta.function.definition.rust punctuation.comma.rust
+11:13-14 source.rust meta.function.definition.rust entity.name.type.rust
+11:14-15 source.rust meta.function.definition.rust punctuation.brackets.angle.rust
+11:15-16 source.rust meta.function.definition.rust
+11:16-18 source.rust meta.function.definition.rust keyword.operator.arrow.skinny.rust
+11:18-19 source.rust meta.function.definition.rust
+11:19-20 source.rust meta.function.definition.rust entity.name.type.rust
+12:0-8 source.rust meta.function.definition.rust
+12:8-13 source.rust meta.function.definition.rust keyword.other.rust
+12:13-14 source.rust meta.function.definition.rust
+12:14-15 source.rust meta.function.definition.rust entity.name.type.rust
+12:15-16 source.rust meta.function.definition.rust keyword.operator.key-value.rust
+12:16-17 source.rust meta.function.definition.rust
+12:17-18 source.rust meta.function.definition.rust entity.name.type.rust
+13:0-4 source.rust meta.function.definition.rust
+13:4-5 source.rust meta.function.definition.rust punctuation.brackets.curly.rust
+13:5-6 source.rust
+13:6-7 source.rust punctuation.brackets.curly.rust
+14:0-1 source.rust punctuation.brackets.curly.rust
+16:0-2 source.rust meta.function.definition.rust keyword.other.fn.rust
+16:2-3 source.rust meta.function.definition.rust
+16:3-6 source.rust meta.function.definition.rust entity.name.function.rust
+16:6-7 source.rust meta.function.definition.rust punctuation.brackets.angle.rust
+16:7-8 source.rust meta.function.definition.rust entity.name.type.rust
+16:8-9 source.rust meta.function.definition.rust punctuation.comma.rust
+16:9-10 source.rust meta.function.definition.rust entity.name.type.rust
+16:10-11 source.rust meta.function.definition.rust punctuation.brackets.angle.rust
+16:11-12 source.rust meta.function.definition.rust
+16:12-14 source.rust meta.function.definition.rust keyword.operator.arrow.skinny.rust
+16:14-15 source.rust meta.function.definition.rust
+16:15-16 source.rust meta.function.definition.rust entity.name.type.rust
+17:0-4 source.rust meta.function.definition.rust
+17:4-9 source.rust meta.function.definition.rust keyword.other.rust
+17:9-10 source.rust meta.function.definition.rust
+17:10-11 source.rust meta.function.definition.rust entity.name.type.rust
+17:11-12 source.rust meta.function.definition.rust keyword.operator.key-value.rust
+17:12-13 source.rust meta.function.definition.rust
+17:13-14 source.rust meta.function.definition.rust entity.name.type.rust
+18:0-1 source.rust meta.function.definition.rust punctuation.brackets.curly.rust
+18:1-2 source.rust
+18:2-3 source.rust punctuation.brackets.curly.rust
+20:0-6 source.rust keyword.declaration.struct.rust storage.type.rust
+20:6-7 source.rust
+20:7-10 source.rust entity.name.type.struct.rust
+20:10-11 source.rust punctuation.brackets.angle.rust
+20:11-12 source.rust entity.name.type.rust
+20:12-13 source.rust punctuation.comma.rust
+20:13-14 source.rust entity.name.type.rust
+20:14-15 source.rust punctuation.brackets.angle.rust
+21:0-4 source.rust
+21:4-9 source.rust keyword.other.rust
+21:9-10 source.rust
+21:10-11 source.rust entity.name.type.rust
+21:11-12 source.rust keyword.operator.key-value.rust
+21:12-13 source.rust
+21:13-14 source.rust entity.name.type.rust
+22:0-1 source.rust punctuation.brackets.curly.rust
+22:1-2 source.rust
+22:2-3 source.rust punctuation.brackets.curly.rust
+24:0-5 source.rust keyword.declaration.trait.rust storage.type.rust
+24:5-6 source.rust
+24:6-9 source.rust entity.name.type.trait.rust
+24:9-10 source.rust punctuation.brackets.angle.rust
+24:10-11 source.rust entity.name.type.rust
+24:11-12 source.rust punctuation.comma.rust
+24:12-13 source.rust entity.name.type.rust
+24:13-14 source.rust punctuation.brackets.angle.rust
+24:14-15 source.rust
+24:15-16 source.rust keyword.operator.key-value.rust
+24:16-17 source.rust
+24:17-18 source.rust entity.name.type.rust
+25:0-4 source.rust
+25:4-9 source.rust keyword.other.rust
+25:9-10 source.rust
+25:10-11 source.rust entity.name.type.rust
+25:11-12 source.rust keyword.operator.key-value.rust
+25:12-13 source.rust
+25:13-14 source.rust entity.name.type.rust
+26:0-1 source.rust punctuation.brackets.curly.rust
+26:1-2 source.rust
+26:2-3 source.rust punctuation.brackets.curly.rust

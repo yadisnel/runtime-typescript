@@ -1,5 +1,6 @@
 // The exports of `rt:postgres` as its contracts declare them, for the programs of the suites until `std/postgres` exists.
 
+import type { TlsClientOptions } from "rt:net";
 import type { Database, SqlQuery, SqlValue } from "rt:sql";
 import type { Duration } from "rt:time";
 
@@ -13,4 +14,12 @@ export declare const postgres: {
 
 // What the contracts name and do not declare.
 
-export interface PgOptions { maxConnections?: i32; connectTimeout?: Duration; tls?: boolean }
+export interface PgOptions {
+  min?: i32;
+  max?: i32;
+  idleTimeout?: Duration;
+  connectTimeout?: Duration;
+  statementTimeout?: Duration;
+  applicationName?: string;
+  tls?: boolean | TlsClientOptions;
+}

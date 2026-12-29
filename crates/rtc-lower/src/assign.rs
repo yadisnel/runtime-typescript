@@ -83,6 +83,12 @@ pub(crate) enum Reference {
         receivers: Vec<TypeId>,
         part: Part,
     },
+    /// A property of a function, in the object that goes with it.
+    OfFunction {
+        function: Value,
+        receivers: Vec<TypeId>,
+        name: String,
+    },
     /// One of several members, which the value of a key tells.
     Keyed {
         key: Value,
@@ -188,22 +194,34 @@ impl FunctionCx<'_, '_> {
                 Ok(Reference::Unit { text: object, at })
             }
             Type::Struct(shape) => self.member_of_tuple(member, object, shape),
-            Type::Ptr => {
-                if let Some(place) = self.enum_name(member, object)? {
-                    return Ok(place);
-                }
-                let receivers = vec![self.checked(&member.obj)?];
-                if let Some(element) = self.element_reference(member, object, &receivers)? {
-                    return Ok(element);
-                }
-                if let Some(name) = self.name_of_any(member, &receivers)? {
-                    return Ok(Reference::Named { object, receivers, name });
-                }
-                self.keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }))
-            }
+            Type::Ptr => self.member_of_object(member, object),
+            Type::Closure(_) => self.member_of_function(member, object),
             Type::Union(_) => self.member_of_union(member, object),
             ty => self.fail(span, format!("a member of a value of type {ty}")),
         }
+    }
+
+    /// The place `member` names in `object`, which is no instance of a known class.
+    fn member_of_object(&mut self, member: &MemberExpr, object: Value) -> Lower<Reference> {
+        if let Some(place) = self.enum_name(member, object)? {
+            return Ok(place);
+        }
+        let receivers = vec![self.checked(&member.obj)?];
+        if let Some(element) = self.element_reference(member, object, &receivers)? {
+            return Ok(element);
+        }
+        if let Some(name) = self.name_of_any(member, &receivers)? {
+            return Ok(Reference::Named { object, receivers, name });
+        }
+        self.keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }))
+    }
+
+    /// The place `member` names in the properties of the function `object`.
+    fn member_of_function(&mut self, member: &MemberExpr, object: Value) -> Lower<Reference> {
+        let of = self.checked(&member.obj)?;
+        let receivers = self.cx.functions_among(of);
+        let place = |name| Reference::OfFunction { function: object, receivers: receivers.clone(), name };
+        self.keyed(member, |_, name| Ok(place(name)))
     }
 
     /// The place `member` names in the tuple `object`, laid out as `shape`.
@@ -296,6 +314,9 @@ impl FunctionCx<'_, '_> {
             }
             Reference::PositionAt { tuple, at } => self.read_position(*tuple, *at, span),
             Reference::OfUnion { value, receivers, part } => self.load_of_union(*value, receivers, part, span),
+            Reference::OfFunction { function, receivers, name } => {
+                self.read_of_function(*function, (receivers, name, span))
+            }
             Reference::Size(size) => Ok(self.number(f64::from(index(*size)))),
         }
     }
@@ -333,6 +354,9 @@ impl FunctionCx<'_, '_> {
             }
             Reference::OfUnion { value: object, receivers, part } => {
                 self.store_of_union((*object, receivers, part), value, span)
+            }
+            Reference::OfFunction { function, receivers, name } => {
+                self.write_of_function(*function, (receivers, name, span), value)
             }
             Reference::PositionAt { .. } => self.fail(span, "a write of a tuple at any index"),
             Reference::Indexed { .. } => self.fail(span, "a write at an index of an object that may be a list"),

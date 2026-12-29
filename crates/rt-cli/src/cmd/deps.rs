@@ -23,8 +23,9 @@ use rt_project::project::{Project, ProjectError};
 use crate::args::{Invocation, UsageError};
 use crate::cmd::check::{in_folder, without_project};
 use crate::cmd::project;
-use crate::cmd::session::{lines, open};
+use crate::cmd::session::{lines, network, open};
 use crate::commands::{Output, exit};
+use crate::crates::versions;
 
 /// The tables with the packages that a project needs.
 const NEEDS: &str = "dependencies";
@@ -74,12 +75,17 @@ fn changed(invocation: &Invocation, project: &Project, new: &str) -> Result<Stri
     let old = fs::read(&path).map_err(wrong)?;
     fs::write(&path, new).map_err(wrong)?;
     // The whole manifest is read again: the schema has more rules than the packages.
-    let made =
-        Project::find(&project.folder, Some(MANIFEST_FILE)).and_then(|project| open(invocation, &project)?.ready());
+    let made = Project::find(&project.folder, Some(MANIFEST_FILE)).and_then(|new| {
+        let (_, mut changes) = open(invocation, &new)?.ready()?;
+        if versions::are_other(project, &new)? {
+            changes.extend(versions::settle(&new, network(invocation), &Update::Nothing)?);
+        }
+        Ok(lines(&changes))
+    });
     if made.is_err() {
         fs::write(&path, old).map_err(wrong)?;
     }
-    made.map(|(_, changes)| lines(&changes))
+    made
 }
 
 fn text_of(project: &Project) -> Result<String, ProjectError> {
@@ -232,7 +238,9 @@ fn updated(invocation: &Invocation) -> Done {
     let mut session = open(invocation, &project)?;
     let lock = session.lock()?;
     let names = &invocation.arguments;
-    let is_locked = |name: &&String| lock.packages.iter().any(|package| package.name == **name);
+    let of_rust = lock.crates.iter().any(|one| names.is_empty() || names.contains(&one.name));
+    let is_package = |name: &String| lock.packages.iter().any(|package| package.name == *name);
+    let is_locked = |name: &String| is_package(name) || lock.crates.iter().any(|one| one.name == *name);
     if let Some(name) = names.iter().find(|name| !is_locked(name)) {
         return usage(format!("`rt.lock` has no package `{name}`"));
     }
@@ -245,7 +253,18 @@ fn updated(invocation: &Invocation) -> Done {
         (None, []) => Update::All,
         (None, names) => Update::Only(names.iter().cloned().collect()),
     };
-    let (_, changes) = session.update(&update)?;
+    let mut changes = Vec::new();
+    if names.is_empty() || names.iter().any(is_package) {
+        changes = session.update(&update)?.1;
+    }
+    if of_rust {
+        // Cargo refuses the names that are of packages.
+        let update = match update {
+            Update::Only(names) => Update::Only(names.into_iter().filter(|name| !is_package(name)).collect()),
+            update => update,
+        };
+        changes.extend(versions::settle(&project, network(invocation), &update)?);
+    }
     if changes.is_empty() {
         return Ok(note(invocation, "every package is at the highest version that fits\n".to_owned()));
     }

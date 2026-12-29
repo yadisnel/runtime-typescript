@@ -14,8 +14,8 @@ export class AsyncLock {
     return this.turns.available === 0;
   }
 
-  lock(): Promise<LockGuard> {
-    return this.turns.acquire();
+  lock(signal?: AbortSignal): Promise<LockGuard> {
+    return this.turns.acquire(1, signal);
   }
 
   tryLock(): LockGuard | null {

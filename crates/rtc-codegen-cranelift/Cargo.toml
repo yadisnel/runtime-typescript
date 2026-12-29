@@ -24,6 +24,7 @@ rtc-ir = { path = "../rtc-ir" }
 rt-abi = { path = "../rt-abi" }
 rt-cldr = { path = "../rt-cldr" }
 rt-gc = { path = "../rt-gc" }
+rt-std-cli = { path = "../rt-std-cli" }
 rt-std-http = { path = "../rt-std-http" }
 rt-std-lang = { path = "../rt-std-lang" }
 rt-tz = { path = "../rt-tz" }

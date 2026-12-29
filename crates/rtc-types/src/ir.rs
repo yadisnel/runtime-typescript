@@ -179,6 +179,8 @@ pub(crate) struct Tables {
     pub contextual_this: HashSet<(usize, Span)>,
     /// The calls of `comptime` whose result is a copy of the constant.
     pub copied_results: HashSet<(usize, Span)>,
+    /// The functions that are values with an object of their properties, by the sequence of the two.
+    pub function_objects: HashSet<(usize, Span)>,
     /// The `Record` and the mapped types written with keys that name no property: `string`, `number` or a template.
     pub open_records: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
@@ -377,7 +379,7 @@ impl Tables {
         let receivers = self.receivers.values_mut().flatten();
         instantiated.chain(given).chain(receivers).for_each(|ty| *ty = f(*ty));
         for of in self.delegations.values_mut() {
-            of.arguments.iter_mut().chain([&mut of.iterator]).for_each(|ty| *ty = f(*ty));
+            of.arguments.iter_mut().chain(&mut of.iterator).for_each(|ty| *ty = f(*ty));
         }
         for call in self.kinds.values_mut().flatten() {
             call.arguments.iter_mut().chain([&mut call.receiver]).for_each(|ty| *ty = f(*ty));
@@ -395,6 +397,9 @@ impl Tables {
         self.expr_types.get(&key).copied()
     }
 }
+
+/// Where the modules of the crates and of the C libraries of a project are (060).
+const CRATES: [&str; 2] = [".rt/types/crate/", ".rt/types/c/"];
 
 /// A checked program.
 #[derive(Debug)]
@@ -550,6 +555,18 @@ impl Program {
     pub(crate) fn set_reference(&mut self, file: usize, name: &Ident, (symbol, ty): (SymbolId, TypeId)) {
         self.tables.expression(file, &Expr::Ident(name.clone()), ty);
         self.tables.reference(file, name, symbol);
+    }
+
+    /// Notes that the sequence at `span` in the module of `file` is a function with the object of its properties.
+    pub(crate) fn set_function_object(&mut self, file: usize, span: Span) {
+        self.tables.function_objects.insert((file, span));
+    }
+
+    /// Whether the sequence at `span` in the module of `file` is a function, its last part, with the object of its
+    /// properties, the first one.
+    #[must_use]
+    pub fn is_function_object(&self, file: usize, span: Span) -> bool {
+        self.tables.function_objects.contains(&(file, span))
     }
 
     /// Whether the module of `file` has a generator.
@@ -739,10 +756,13 @@ impl Program {
     }
 
     /// Whether `file` is a module of the toolchain whose functions without a body are the runtime's: that of the error
-    /// classes (005), one of the language core (019) or the `native.ts` of a module of the standard library (006).
+    /// classes (005), one of the language core (019) or the `native.ts` of a module of the standard library (006) or of a
+    /// crate (060).
     #[must_use]
     pub fn declares_natives(&self, file: usize) -> bool {
-        let is_native = |m: &ModuleIr| m.name.starts_with("rt:") && m.name.ends_with("/native.ts");
+        let is_native = |m: &ModuleIr| {
+            ["rt:"].iter().chain(&CRATES).any(|root| m.name.starts_with(root)) && m.name.ends_with("/native.ts")
+        };
         self.declares_errors(file) || self.is_core(file) || self.module(file).is_some_and(is_native)
     }
 

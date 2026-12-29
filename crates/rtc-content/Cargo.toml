@@ -1,0 +1,22 @@
+[package]
+name = "rtc-content"
+description = "Markdown, MDX and the head of its files for the content of an application (069) and the documentation of `rt doc` (062)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-json-core = { path = "../rt-json-core" }
+rt-regex = { path = "../rt-regex" }
+rt-std-text = { path = "../rt-std-text" }
+rtc-swc = { path = "../rtc-swc" }
+rtc-syntax = { path = "../rtc-syntax" }

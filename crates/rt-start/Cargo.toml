@@ -21,10 +21,13 @@ doctest = false
 rt-abi = { path = "../rt-abi" }
 rt-gc = { path = "../rt-gc" }
 rt-runtime = { path = "../rt-runtime" }
+rt-std-cli = { path = "../rt-std-cli" }
 rt-std-fs = { path = "../rt-std-fs" }
+rt-std-sql = { path = "../rt-std-sql" }
 rt-std-mail = { path = "../rt-std-mail" }
 rt-std-net = { path = "../rt-std-net" }
 rt-std-http = { path = "../rt-std-http" }
+rt-std-storage = { path = "../rt-std-storage" }
 
 [lints.rust]
 unsafe_code = "allow"

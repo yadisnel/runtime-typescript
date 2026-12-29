@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@recursive.0" { value: closure<() -> struct<0>> }
-shape 1 "@adapter.@env" { function: closure<(rawptr) -> void> }
+shape 1 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 2 "@recursive.1" { value: closure<(f64) -> union<0>> }
 shape 3 "@recursive.2" { value: array<struct<3>> }
 shape 4 "@recursive.3" { value: struct<5> }

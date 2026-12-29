@@ -47,6 +47,8 @@ pub struct Driver<'a> {
     pub options: &'a CodegenOptions,
     /// The version of the toolchain.
     pub toolchain: &'a str,
+    /// Whether the program counts the places that it goes through (055 FR-007).
+    pub coverage: bool,
 }
 
 /// The objects of a program.
@@ -127,7 +129,7 @@ impl Driver<'_> {
         let sites = find(&analysis.model);
         let calls: Vec<ComptimeCall> =
             sites.iter().map(|site| ComptimeCall { node: site.node, constant: site.constant }).collect();
-        let options = rtc_lower::Options { release };
+        let options = rtc_lower::Options { release, coverage: self.coverage };
         let lowered = timings.stage(Stage::Lowering, || {
             let mut lowered = lower_with(analysis, files, options, &calls);
             if lowered.unsupported.is_empty() {
