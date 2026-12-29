@@ -1,0 +1,24 @@
+# Security policy
+
+## Report a vulnerability
+
+Report it in private from the "Security" tab of [yadisnel/runtime-typescript](https://github.com/yadisnel/runtime-typescript/security)
+with "Report a vulnerability". Do not open an issue: everybody can read it before there is a fix.
+
+Say which version you use (`rt --version`), what an attacker can do and the smallest program or request that shows it.
+
+You get an answer within 3 working days, and a fix or a way to avoid the problem within 90 days. The date on which the
+problem is made public is agreed with you, and the advisory names you unless you prefer otherwise.
+
+## Supported versions
+
+There is no release yet. Until the first one, fixes are made only on the main branch. From then on, the last minor
+version has them.
+
+## Advisories
+
+Each fixed vulnerability is published as a [GitHub security advisory](https://github.com/yadisnel/runtime-typescript/security/advisories)
+and in the advisory feed of the registry, which `rt audit` reads to tell you whether a version of your `rt.lock` is
+affected.
+
+The [threat model](docs/security/threat-model.md) says what rt protects in each of its parts.

@@ -25,6 +25,14 @@ impl TempDir {
         crate::ctx(std::fs::create_dir_all(&path), path.display())?;
         Ok(Self(path))
     }
+
+    /// The folder, which stays.
+    #[must_use]
+    pub fn keep(self) -> PathBuf {
+        let path = self.0.clone();
+        std::mem::forget(self);
+        path
+    }
 }
 
 impl Deref for TempDir {
@@ -55,6 +63,9 @@ mod tests {
         let path = one.to_path_buf();
         drop(one);
         assert!(!path.exists() && other.is_dir());
+        let kept = other.keep();
+        assert!(kept.is_dir());
+        std::fs::remove_dir_all(kept).expect("removed");
         assert!(TempDir::new("no/such\0name").is_err());
     }
 }

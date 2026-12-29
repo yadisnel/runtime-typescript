@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use rt_toml::tree::Value;
+use rt_toml::tree::{Item, Value};
 
 use crate::manifest::Manifest;
 use crate::routing;
@@ -17,6 +17,7 @@ fn text(kind: Kind, value: &Value) -> Option<String> {
     match (kind, value) {
         (Kind::Size, Value::String(text)) => size(text).map(|bytes| bytes.to_string()),
         (Kind::Duration, Value::String(text)) => duration(text).map(|time| time.to_string()),
+        (Kind::Blocks, Value::Array(items)) => Some(between_commas(items)),
         (Kind::Host, Value::String(text)) => host(text).map(|host| host.to_string()),
         (_, Value::String(text)) => Some(text.clone()),
         (_, Value::Integer(number)) => Some(number.to_string()),
@@ -24,6 +25,15 @@ fn text(kind: Kind, value: &Value) -> Option<String> {
         (_, Value::Boolean(is_on)) => Some(is_on.to_string()),
         _ => None,
     }
+}
+
+/// The texts of a list, none of which has a comma.
+fn between_commas(items: &[Item]) -> String {
+    let texts = items.iter().filter_map(|item| match &item.value {
+        Value::String(text) => Some(text.as_str()),
+        _ => None,
+    });
+    texts.collect::<Vec<_>>().join(",")
 }
 
 /// The settings of the program of `manifest`; empty when it sets none.
@@ -50,6 +60,8 @@ mod tests {
     fn only_what_the_project_sets_for_the_runtime_is_there() {
         assert_eq!(settings("[build]\ncache_size = \"1GiB\""), "");
         assert_eq!(settings("[server]\nport = 8080"), "server.port=8080\n");
+        let proxies = "[server]\ntrust_proxy = [\"10.0.0.0/8\", \"::1/128\"]";
+        assert_eq!(settings(proxies), "server.trust_proxy=10.0.0.0/8,::1/128\n");
     }
 
     #[test]

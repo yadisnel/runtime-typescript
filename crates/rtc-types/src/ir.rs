@@ -278,6 +278,11 @@ impl Tables {
         self.instantiations.push(instantiation);
     }
 
+    /// The type arguments that the call at `span` of `file` has.
+    pub fn arguments_at(&self, file: usize, span: Span) -> Option<&TypeArguments> {
+        self.type_arguments.get(&(file, span))
+    }
+
     /// Records the type arguments of the call or the `new` at `span` in `file`.
     pub fn type_arguments(&mut self, file: usize, span: Span, arguments: TypeArguments) {
         let before = self.type_arguments.insert((file, span), arguments);
@@ -425,6 +430,8 @@ pub struct Program {
     /// The file of `src/main.ts`, in a program whose default export the server calls. Its module may have another name
     /// by then: the one that people read.
     pub application: Option<usize>,
+    /// The text of the router, in a program with route files (033).
+    pub router: Option<String>,
     tables: Tables,
 }
 
@@ -456,6 +463,7 @@ impl Program {
             library_generics: HashMap::new(),
             thenables: None,
             generators: None,
+            router: None,
             application: None,
             tables,
         };

@@ -14,10 +14,31 @@ pub const DUPLICATE: &str = "route::duplicate";
 pub struct Route {
     /// The pattern, such as `/perfil/:id`.
     pub pattern: String,
+    /// The host whose requests it is for; none for those of any host.
+    pub host: Option<String>,
     /// The file, from the project's folder.
     pub file: String,
     /// `Page` or `Endpoint`.
     pub kind: EntryKind,
+}
+
+/// The start of the name of the folder of a host: `(host=api.example.com)`.
+const HOST: &str = "(host=";
+
+/// The host of a file from its path under `src/routes/`; none when it is for any host.
+pub(crate) fn host(path: &str) -> Option<&str> {
+    path.split('/').next()?.strip_prefix(HOST)?.strip_suffix(')')
+}
+
+/// What is wrong with the folders of hosts in the path of a file under `src/routes/`.
+pub(crate) fn problem_of_host(path: &str) -> Option<String> {
+    if path.split('/').skip(1).any(|part| part.starts_with(HOST)) {
+        return Some("the folder of a host is directly in `src/routes`".to_owned());
+    }
+    let host = host(path)?;
+    let is_right = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'-');
+    (host.is_empty() || !host.bytes().all(is_right))
+        .then(|| format!("`{host}` is no host as a URL has it: in lower case, without a port"))
 }
 
 /// The patterns of a route file from its path under `src/routes/` without extension: one, or two for an optional
@@ -49,7 +70,7 @@ pub fn folder_pattern(folder: &str) -> String {
 }
 
 /// Whether a folder is a group, `(name)`, which the URL leaves out.
-fn is_group(part: &str) -> bool {
+pub(crate) fn is_group(part: &str) -> bool {
     part.starts_with('(') && part.ends_with(')')
 }
 
@@ -83,13 +104,14 @@ fn key(pattern: &str) -> Vec<(u8, &str)> {
         .collect()
 }
 
-/// Orders routes and reports every pattern that two files give.
+/// Orders routes, those of each host together, and reports every pattern that two files give for the same host.
 pub(crate) fn order(routes: &mut Vec<Route>, diagnostics: &mut Vec<Diagnostic>) {
-    routes.sort_by(|a, b| key(&a.pattern).cmp(&key(&b.pattern)).then_with(|| a.file.cmp(&b.file)));
+    let same = |a: &Route, b: &Route| a.host.cmp(&b.host).then_with(|| key(&a.pattern).cmp(&key(&b.pattern)));
+    routes.sort_by(|a, b| same(a, b).then_with(|| a.file.cmp(&b.file)));
     let mut kept: Vec<Route> = Vec::with_capacity(routes.len());
     for route in routes.drain(..) {
         match kept.last() {
-            Some(previous) if key(&previous.pattern).cmp(&key(&route.pattern)) == Ordering::Equal => {
+            Some(previous) if same(previous, &route) == Ordering::Equal => {
                 let message =
                     format!("{} and {} both serve {}; rename one of them", previous.file, route.file, previous.pattern);
                 diagnostics.push(Diagnostic { code: DUPLICATE, message, file: route.file.clone() });

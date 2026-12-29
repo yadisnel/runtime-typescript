@@ -1,0 +1,41 @@
+//! The time zones that a program names (028 FR-003): what `rt check` says of them.
+
+#[path = "support/library.rs"]
+mod library;
+
+use library::checked;
+
+const SOURCE: &str = r#"import { TimeZone, Timestamp, ZonedDateTime } from "rt:time";
+import * as time from "rt:time";
+const KNOWN = "Europe/Nowhere";
+class Other {
+  withZone(zone: string): string {
+    return zone;
+  }
+}
+export function read(at: Timestamp, text: string, either: "UTC" | "Mars/Base"): unknown[] {
+  return [
+    TimeZone.of("Europe/Madird"),
+    time.TimeZone.of("Europe/Madrid"),
+    at.toZoned(KNOWN),
+    at.toZoned(either),
+    at.toZoned(TimeZone.UTC),
+    at.toZoned(text),
+    ZonedDateTime.parse("2026-01-01T00:00:00[Mars/Base]"),
+    ZonedDateTime.parse("2026-01-01T00:00:00[!UTC]"),
+    new Other().withZone("mine"),
+  ];
+}
+"#;
+
+#[test]
+fn a_zone_that_does_not_exist_is_reported_where_it_is_written() {
+    let (codes, shown) = checked(&[("src/main.ts".to_owned(), SOURCE.to_owned())]);
+    assert_eq!(codes, vec!["time::unknown-zone"; 4], "{shown}");
+    let messages =
+        [("Europe/Madird", "11:17"), ("Europe/Nowhere", "13:16"), ("Mars/Base", "14:16"), ("Mars/Base", "17:25")];
+    for (zone, place) in messages {
+        assert!(shown.contains(&format!("`{zone}` is not a time zone of the IANA database\n")), "{zone}\n{shown}");
+        assert!(shown.contains(&format!("src/main.ts:{place}\n")), "nothing at {place} in\n{shown}");
+    }
+}

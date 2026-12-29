@@ -597,6 +597,7 @@ impl Checker {
         self.call_expected = expected;
         self.give_type_arguments(given, call.type_args.as_deref());
         let ty = self.call_type(call.span, callee, callee_type, &call.args);
+        self.check_option_result(ty, call.span);
         self.grow_by_call(&call.args, callee);
         self.call_type_args.clear();
         self.call_type_args_span = None;
@@ -1204,6 +1205,27 @@ impl Checker {
         true
     }
 
+    /// The first signature of a callee of type `callee_type`, or nothing when it has none or no call may be of it, which
+    /// is reported.
+    fn called_signature(
+        &mut self,
+        callee: &Expr,
+        callee_type: TypeId,
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> Option<Signature> {
+        let Some(signature) = self.first_signature(callee_type) else {
+            self.report_not_callable(callee, callee_type, args.is_empty());
+            return None;
+        };
+        if self.is_sql_concatenation(&signature, callee) {
+            (self.call_expected, self.call_type_args_span) = (None, None);
+            self.call_type_args.clear();
+            self.check_args_alone(args);
+            return None;
+        }
+        Some(signature)
+    }
+
     /// A call of a callee of type `callee_type`.
     pub(crate) fn call_type(
         &mut self,
@@ -1220,10 +1242,7 @@ impl Checker {
             return if own { well_known::NEVER } else { well_known::ERROR };
         }
         let callee_type = self.member_of_arrays(callee, callee_type);
-        let Some(signature) = self.first_signature(callee_type) else {
-            self.report_not_callable(callee, callee_type, args.is_empty());
-            return well_known::ERROR;
-        };
+        let Some(signature) = self.called_signature(callee, callee_type, args) else { return well_known::ERROR };
         let apparent = self.apparent_callee(callee_type);
         if let Type::Object { calls, .. } = self.types.get(apparent)
             && calls.len() > 1

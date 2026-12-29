@@ -2,6 +2,7 @@
 
 mod decode;
 mod mysql;
+mod packed;
 mod pool;
 mod postgres;
 mod sqlite;

@@ -6,8 +6,8 @@ use rt_crypto::ec::NamedCurve;
 use rt_tls::keyschedule::Secret;
 use rt_tls::suites::SignatureScheme;
 use rt_tls::{
-    Alert, CertifiedKey, ClientAuth, ClientConfig, Connection, ENTROPY_LEN, Error, ServerConfig,
-    Ticket, Trust, Version,
+    Alert, CertifiedKey, ClientAuth, ClientConfig, Connection, ENTROPY_LEN, Error, ProofIdentity,
+    ServerConfig, Ticket, Trust, Version,
 };
 use rt_x509::ext::{GeneralName, key_usage};
 use rt_x509::generate::{self, CertificateParams};
@@ -246,4 +246,62 @@ fn the_limits_of_an_anchor_count_in_a_handshake() {
     let cc = ClientConfig::new(Trust { limits, ..Trust::anchors(vec![p.ca.clone()]) });
     let (_, _, r) = connect(&cc, &server(&p), NOW_MS, None);
     assert_eq!(r.0, Err(Error::Certificate(rt_x509::Error::UnknownIssuer)));
+}
+
+#[test]
+fn a_trust_without_checks_takes_any_certificate_of_the_server() {
+    let (known, stranger) = (pki(1), pki(2));
+    // It ended an hour ago, and another authority signs it.
+    let old = issue(&stranger, ec(51), params(8, "other", NOW - HOUR / 2));
+    let sc = ServerConfig::new(old);
+    let checked = client(&known);
+    let (c, _, r) = connect(&checked, &sc, NOW_MS, None);
+    assert!(matches!(r.0, Err(Error::Certificate(_))) && c.is_failed(), "{r:?}");
+    let trust = Trust { is_unchecked: true, ..Trust::anchors(Vec::new()) };
+    for max_version in [Version::Tls12, Version::Tls13] {
+        let cc = ClientConfig {
+            max_version,
+            min_version: Version::Tls12,
+            ..ClientConfig::new(trust.clone())
+        };
+        let sc = ServerConfig { min_version: Version::Tls12, ..sc.clone() };
+        let (c, _, r) = connect(&cc, &sc, NOW_MS, None);
+        assert_eq!(r, (Ok(()), Ok(())));
+        assert_eq!(c.peer_certificates().len(), 1);
+    }
+}
+
+#[test]
+fn a_proof_goes_to_who_offers_its_protocol_for_its_name() {
+    const PROTOCOL: &[u8] = b"acme-tls/1";
+    let p = pki(1);
+    let proof = issue(&p, ec(52), params(9, "proof", NOW + HOUR));
+    let sc = ServerConfig {
+        client_auth: ClientAuth::Required,
+        min_version: Version::Tls12,
+        alpn: vec![b"h2".to_vec()],
+        proofs: vec![ProofIdentity {
+            protocol: PROTOCOL.to_vec(),
+            name: HOST.into(),
+            identity: proof,
+        }],
+        ..server(&p)
+    };
+    let asks = |alpn: &[u8], max_version| ClientConfig {
+        alpn: vec![alpn.to_vec()],
+        min_version: Version::Tls12,
+        max_version,
+        ..client(&p)
+    };
+    for version in [Version::Tls12, Version::Tls13] {
+        let (c, s, r) = connect(&asks(PROTOCOL, version), &sc, NOW_MS, None);
+        assert_eq!(r, (Ok(()), Ok(())), "nobody asks it for a certificate");
+        assert_eq!((c.alpn_protocol(), s.alpn_protocol()), (Some(PROTOCOL), Some(PROTOCOL)));
+        assert_eq!(c.peer_certificates()[0].subject.to_rfc4514(), "CN=proof");
+        let (_, _, r) = connect(&asks(b"h2", version), &sc, NOW_MS, None);
+        assert!(r.1.is_err(), "the others need one");
+        let without = ServerConfig { proofs: Vec::new(), ..sc.clone() };
+        let (_, _, r) = connect(&asks(PROTOCOL, version), &without, NOW_MS, None);
+        assert_eq!(r.1, Err(Error::Local(Alert::NoApplicationProtocol)));
+    }
 }

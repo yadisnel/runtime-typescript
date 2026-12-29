@@ -3,6 +3,7 @@
 mod authority;
 
 mod issuing;
+mod keeping;
 mod proofs;
 mod renewals;
 mod stored;

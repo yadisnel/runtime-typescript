@@ -1,0 +1,23 @@
+[package]
+name = "rt-image"
+description = "Images: PNG, JPEG, WebP, GIF and their scaling (045, 051)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-avif = { path = "../rt-avif" }
+rt-deflate = { path = "../rt-deflate" }
+rt-hash = { path = "../rt-hash" }
+rt-jpeg = { path = "../rt-jpeg" }
+rt-libm = { path = "../rt-libm" }
+rt-webp = { path = "../rt-webp" }

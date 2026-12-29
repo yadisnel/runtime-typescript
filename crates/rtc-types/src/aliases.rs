@@ -88,10 +88,23 @@ impl Checker {
         }
     }
 
-    /// The expression a tested `const` stands for, when the names it reads still hold what they held: for a
-    /// condition (`const isFoo = obj.kind === "foo"`), also the properties it reads; for a discriminant
-    /// (`const kind = obj.kind`), whose test compares the property itself, they need not.
-    pub(crate) fn alias_of(&mut self, expr: &Expr, condition: bool) -> Option<Expr> {
+    /// What the test of a `const` that holds a condition (`const isFoo = obj.kind === "foo"`) tells. When a name of the
+    /// condition may hold something else by now, or a property that it reads, what it tells of the names that do not
+    /// change still holds.
+    pub(crate) fn condition_facts(&mut self, test: &Expr, truthy: bool) -> Vec<Fact> {
+        let Some((init, names)) = self.alias_init(test) else { return Vec::new() };
+        let holds_all = names.iter().all(|name| self.is_steady(name)) && self.readonly_reads(&init);
+        let mut facts = self.alias_facts(&init, truthy);
+        if !holds_all {
+            let steady = names.iter().filter(|name| self.is_steady(name));
+            let steady: Vec<usize> = steady.filter_map(|name| self.lookup(name)).collect();
+            facts.retain(|(symbol, _)| steady.contains(symbol));
+        }
+        facts
+    }
+
+    /// The expression that a `const` stands for, and the names it reads.
+    fn alias_init(&mut self, expr: &Expr) -> Option<(Expr, Vec<String>)> {
         let Expr::Ident(ident) = crate::flow::unparenthesized(expr) else { return None };
         if self.declared.alias_depth >= ALIAS_DEPTH {
             return None;
@@ -100,15 +113,25 @@ impl Checker {
         let init = self.declared.aliases.get(&symbol)?.clone();
         let mut names = Vec::new();
         roots(&init, &mut names);
-        // A name the program does not declare (`undefined`) is not assigned by it either.
-        let steady = names.iter().all(|name| {
-            self.lookup(name).is_none_or(|root| match self.symbols[root].kind {
-                SymbolKind::Const | SymbolKind::Function | SymbolKind::Class | SymbolKind::Enum => true,
-                SymbolKind::Parameter | SymbolKind::Let => !self.declared.reassigned.contains(&root),
-                SymbolKind::TypeImport | SymbolKind::TypeExport => false,
-            })
-        });
-        (steady && (!condition || self.readonly_reads(&init))).then_some(init)
+        let names = names.into_iter().map(str::to_owned).collect();
+        Some((init, names))
+    }
+
+    /// Whether the variable `name` still holds what it held. One the program does not declare (`undefined`) is not
+    /// assigned by it either.
+    fn is_steady(&self, name: &str) -> bool {
+        self.lookup(name).is_none_or(|root| match self.symbols[root].kind {
+            SymbolKind::Const | SymbolKind::Function | SymbolKind::Class | SymbolKind::Enum => true,
+            SymbolKind::Parameter | SymbolKind::Let => !self.declared.reassigned.contains(&root),
+            SymbolKind::TypeImport | SymbolKind::TypeExport => false,
+        })
+    }
+
+    /// The discriminant that a tested `const` stands for (`const kind = obj.kind`), when the names it reads still hold
+    /// what they held. The test compares the property itself, which need not.
+    pub(crate) fn alias_of(&mut self, expr: &Expr) -> Option<Expr> {
+        let (init, names) = self.alias_init(expr)?;
+        names.iter().all(|name| self.is_steady(name)).then_some(init)
     }
 
     /// Whether the property reads of an alias's value hold still: each property on the way to what is narrowed is

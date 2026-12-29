@@ -1,0 +1,9 @@
+error[type::option-undefined]: An 'Option' of 'undefined' is the same with a value as without one.
+ --> src/main.ts:3:44
+  |
+3 | export function find(name: string): Option<undefined> {
+  |                                            ^^^^^^^^^
+  |
+  = help: Return a `boolean`, or give the option the type of a value that can be told from no value.
+
+1 error

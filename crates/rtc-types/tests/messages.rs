@@ -160,3 +160,12 @@ fn a_function_type_of_the_library_names_no_other() {
     let messages: Vec<&str> = found.iter().map(|d| d.message.as_str()).collect();
     assert_eq!(messages, ["Type '() => void' is not assignable to type 'number'."]);
 }
+
+#[test]
+fn a_type_that_the_program_writes_has_no_name_of_the_library() {
+    // `PublicKeyCredentialEntity` has the same members.
+    let text = "export const n: number = { name: \"a\" } as { name: string };\n";
+    assert_eq!(messages(text), ["Type '{ name: string; }' is not assignable to type 'number'."]);
+    let own = "interface Own { name: string }\nexport const n: number = { name: \"a\" } as Own;\n";
+    assert_eq!(messages(own), ["Type 'Own' is not assignable to type 'number'."]);
+}

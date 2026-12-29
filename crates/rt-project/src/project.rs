@@ -172,6 +172,7 @@ impl Project {
         let mut found = entries(files, &context.project);
         let exports: Vec<String> = exports(&self.manifest).into_values().collect();
         found.add_exports(files, &context.project, &exports);
+        found.check_hosts(&self.manifest.names("routing.hosts"));
         found
     }
 }

@@ -246,12 +246,13 @@ fn a_static_method_called_with_an_unknown_has_its_instantiation() {
 fn a_method_takes_the_keys_of_its_own_class_alone() {
     let text = concat!(
         "class Held<A extends object> {\n  held: unknown = 0;\n",
-        "  set<K extends keyof A & string>(key: K, value: A[K]): void { this.held = `${key} ${value}`; }\n}\n",
-        "const one = new Held<{ a: number; b: string }>();\none.set(\"a\", 1);\none.set(\"b\", \"x\");\n",
-        "const other = new Held<{ c: boolean }>();\nother.set(\"c\", true);\n",
+        "  holdAt<K extends keyof A & string>(key: K, value: A[K]): void { this.held = `${key} ${value}`; }\n}\n",
+        "const one = new Held<{ a: number; b: string }>();\none.holdAt(\"a\", 1);\none.holdAt(\"b\", \"x\");\n",
+        "const other = new Held<{ c: boolean }>();\nother.holdAt(\"c\", true);\n",
         "const none = new Held<object>();\nconsole.log(one.held, other.held, none.held);\n",
     );
-    let made = instances(text, "set");
+    // The library has no method of this name, whose calls would be of this one too.
+    let made = instances(text, "holdAt");
     let mut found: Vec<&str> = made.iter().map(|s| s.split(" =").next().expect("the arguments")).collect();
     // `console` calls the `set` of its maps, whose class has `K` and `V`.
     found.retain(|arguments| *arguments != "K=string V=number");

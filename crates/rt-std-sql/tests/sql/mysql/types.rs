@@ -37,6 +37,7 @@ fn a_parameter_goes_with_its_type() {
             vec![11, 0xDA, 7, 10, 17, 19, 27, 30, 1, 0, 0, 0],
         ),
         (Value::Timestamp(-1), kind::DATETIME, vec![11, 0xB1, 7, 12, 31, 23, 59, 59, 0x3F, 0x42, 0x0F, 0]),
+        (Value::Array(vec![Value::Int(7)]), kind::VAR_STRING, b"\x03[7]".to_vec()),
         (Value::Date(14_899), kind::DATE, vec![4, 0xDA, 7, 10, 17]),
         (Value::Time(70_050_000_001), kind::TIME, vec![12, 0, 0, 0, 0, 0, 19, 27, 30, 1, 0, 0, 0]),
     ] {
@@ -49,7 +50,7 @@ fn a_parameter_goes_with_its_type() {
         Value::Float(f64::INFINITY),
         Value::Time(-1),
         Value::Time(DAY),
-        Value::Array(vec![]),
+        Value::Array(vec![Value::Time(-1)]),
         Value::Date(i32::MAX),
         Value::Date(2_932_897),
         Value::Date(-719_529),

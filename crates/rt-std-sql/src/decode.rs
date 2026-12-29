@@ -3,6 +3,7 @@
 use std::fmt;
 use std::rc::Rc;
 
+use crate::lists;
 use crate::value::{Mismatch, Value, exact};
 
 /// The type of a field, with the names of `contracts/type-mapping.md`.
@@ -34,7 +35,7 @@ pub enum Kind {
     PlainDateTime,
     /// `JsonValue`, and the object types that go as JSON.
     Json,
-    /// A list of this type. In a database without lists it comes as JSON, and the JSON reader of the row type reads it.
+    /// A list of this type. In a database without lists it comes as JSON.
     Array(Box<Kind>),
     /// This type or `null`.
     Nullable(Box<Kind>),
@@ -146,7 +147,7 @@ impl Field {
 }
 
 /// A value of the database as one of a type of the program, when it is the same one.
-fn convert(value: Value, kind: &Kind) -> Result<Value, Mismatch> {
+pub(crate) fn convert(value: Value, kind: &Kind) -> Result<Value, Mismatch> {
     Ok(match (kind, value) {
         (Kind::Nullable(_), Value::Null) => Value::Null,
         (Kind::Nullable(kind), value) => convert(value, kind)?,
@@ -165,8 +166,9 @@ fn convert(value: Value, kind: &Kind) -> Result<Value, Mismatch> {
         (Kind::Array(kind), Value::Array(items)) => {
             Value::Array(items.into_iter().map(|item| convert(item, kind)).collect::<Result<_, _>>()?)
         }
+        (Kind::Array(kind), Value::Json(text) | Value::Text(text)) => lists::read(&text, kind)?,
         // MariaDB and SQLite keep JSON in a text.
-        (Kind::Json, Value::Text(text)) | (Kind::Array(_), Value::Json(text) | Value::Text(text)) => Value::Json(text),
+        (Kind::Json, Value::Text(text)) => Value::Json(text),
         (Kind::Boolean, value @ Value::Bool(_))
         | (Kind::I64, value @ Value::Int(_))
         | (Kind::F64, value @ Value::Float(_))

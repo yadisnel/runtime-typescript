@@ -25,6 +25,7 @@ pub mod parallel;
 pub mod purity;
 pub mod reach;
 pub mod repr;
+pub mod rows;
 pub mod served;
 pub mod shapes;
 pub mod subst;

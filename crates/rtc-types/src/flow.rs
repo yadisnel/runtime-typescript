@@ -109,8 +109,7 @@ impl Checker {
             }
             Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) | Expr::SuperProp(_) => {
                 // A `const` that holds a condition tells what the condition tells, and its own truthiness.
-                let mut facts =
-                    self.alias_of(test, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default();
+                let mut facts = self.condition_facts(test, truthy);
                 if truthy {
                     facts.extend(self.chain_facts(test));
                 }
@@ -193,7 +192,7 @@ impl Checker {
         let mut facts = Vec::new();
         for (member, other) in [(left, right), (right, left)] {
             facts.extend(if equal { self.constructor_test(member, other) } else { None });
-            let aliased = self.alias_of(member, false).filter(|init| property_read(init).is_some());
+            let aliased = self.alias_of(member).filter(|init| property_read(init).is_some());
             let read = aliased.as_ref().unwrap_or(member);
             if property_read(read).is_some()
                 && let Some(value) = self.unit_value(other)
@@ -217,9 +216,7 @@ impl Checker {
     fn tested_against(&mut self, test: &Expr, truthy: bool) -> Vec<Fact> {
         match unparenthesized(test) {
             Expr::Member(_) | Expr::OptChain(_) => Vec::new(),
-            name @ Expr::Ident(_) => {
-                self.alias_of(name, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default()
-            }
+            name @ Expr::Ident(_) => self.condition_facts(name, truthy),
             condition => self.facts(condition, truthy),
         }
     }
@@ -491,7 +488,15 @@ impl Checker {
             if truthy && kept == well_known::NEVER && self.types.members(ty).iter().all(|m| self.is_primitive(*m)) {
                 return None;
             }
-            let kept = if truthy && kept == well_known::NEVER { well_known::ERROR } else { kept };
+            let kept = match kind {
+                _ if !truthy || kept != well_known::NEVER => kept,
+                // What `Array.isArray` leaves of a value that may be an array of anything.
+                LibraryKind::Array => {
+                    let any_array = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+                    self.narrowed_to(ty, any_array, false)
+                }
+                _ => well_known::ERROR,
+            };
             return Some((symbol, kept));
         }
         let Some(instance) = self.tested_instance(class) else {

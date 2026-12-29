@@ -72,14 +72,16 @@ fn each_member_gives_what_node_gives() {
         let columns: Vec<&str> = row.split('\t').collect();
         let [member, source, flags, text, argument, result] = columns[..] else { panic!("the columns of {row}") };
         let pattern = Pattern::new(&text_of(source), flags.as_bytes());
-        let is_right = match &pattern {
-            Err(_) => member == "invalid",
-            Ok(_) if member == "invalid" => false,
-            Ok(pattern) => answer(member, pattern, text, argument) == Ok(text_of(result)),
+        let here = match &pattern {
+            Err(_) if member == "invalid" => continue,
+            Err(wrong) => format!("{wrong:?}"),
+            Ok(pattern) => match answer(member, pattern, text, argument) {
+                Ok(made) if member != "invalid" && made == text_of(result) => continue,
+                Ok(made) => String::from_utf8_lossy(&made).into_owned(),
+                Err(failure) => format!("{failure:?}"),
+            },
         };
-        if !is_right {
-            wrong.push(row);
-        }
+        wrong.push(format!("{row}\n    here: {here}"));
     }
     assert!(wrong.is_empty(), "{} rows differ:\n{}", wrong.len(), wrong.join("\n"));
 }

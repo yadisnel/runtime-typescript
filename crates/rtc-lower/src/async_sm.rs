@@ -699,12 +699,12 @@ pub(crate) fn types_of(module: &Module, function: &Function) -> Vec<Type> {
 }
 
 /// The values that `edge` needs: its arguments, and what its block reads and does not define.
-fn entering(live: &[BTreeSet<Value>], edge: &Edge) -> Vec<Value> {
+pub(crate) fn entering(live: &[BTreeSet<Value>], edge: &Edge) -> Vec<Value> {
     live[edge.block.0 as usize].iter().chain(&edge.args).copied().collect()
 }
 
 /// The values each block of `function` reads, or lets a later block read, and does not define.
-fn live_values(function: &Function) -> Vec<BTreeSet<Value>> {
+pub(crate) fn live_values(function: &Function) -> Vec<BTreeSet<Value>> {
     let mut live = vec![BTreeSet::new(); function.blocks.len()];
     let mut changed = true;
     while changed {

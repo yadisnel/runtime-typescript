@@ -61,6 +61,8 @@ pub const FALLTHROUGH: &str = "type::fallthrough";
 pub const AWAIT_NON_PROMISE: &str = "type::await-non-promise";
 /// `type::not-hashable`: A key whose type does not say when two are the same.
 pub const NOT_HASHABLE: &str = "type::not-hashable";
+/// `type::option-undefined`: An `Option` whose value could only be `undefined`.
+pub const OPTION_UNDEFINED: &str = "type::option-undefined";
 /// `type::jsx`: Invalid JSX element or props.
 pub const JSX: &str = "type::jsx";
 /// `type::other`: The official message, for rare errors.
@@ -117,6 +119,11 @@ pub const CODES: &[Code] = &[
         official: &[],
         meaning: "A key of `HashMap` or `HashSet` whose type does not say when two are the same; an error of rt",
     },
+    Code {
+        name: OPTION_UNDEFINED,
+        official: &[],
+        meaning: "An `Option` of `rt:result` whose value could only be `undefined`; an error of rt",
+    },
     Code { name: OTHER, official: &[], meaning: "The official message, for rare errors" },
 ];
 
@@ -131,6 +138,12 @@ pub const ARRAY_PROPERTY: &str = "strict::array-property";
 
 /// `strict::dynamic-key`, which the checker reports with the types it knows.
 pub const DYNAMIC_KEY: &str = "strict::dynamic-key";
+
+/// The code of a tag of `rt:sql` without its template (036 FR-002).
+pub const SQL_CONCATENATION: &str = "sql::concatenation";
+
+/// The code of a parameter of a query between quotes (036 FR-002).
+pub const SQL_QUOTED_PARAMETER: &str = "sql::quoted-parameter";
 
 /// The codes of the `strict::` family, one per rule of `specs/003-strict-language/contracts/strict-rules.md`.
 pub const STRICT: &[&str] = &[

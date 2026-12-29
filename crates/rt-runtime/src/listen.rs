@@ -217,6 +217,21 @@ pub(crate) fn stop_accepting_everywhere() {
 }
 
 impl Listener {
+    /// The address that the system gave to the socket.
+    ///
+    /// # Errors
+    ///
+    /// The system error of `getsockname`.
+    pub fn local_address(&self) -> io::Result<SocketAddr> {
+        std_address(&self.state.socket.borrow().local_address().map_err(|e| io_error(&e))?)
+    }
+
+    /// Accepts no more: a pending `accept` fails with `ECONNABORTED`, and so does every later one.
+    pub fn close(&self) {
+        self.state.stopped.set(true);
+        self.state.socket.borrow_mut().abort_accept();
+    }
+
     /// Accepts the next connection of this core, with `TCP_NODELAY` on.
     ///
     /// # Errors
@@ -231,7 +246,7 @@ impl Listener {
         let mut connection = accepted.connection;
         connection.set_nodelay(true).map_err(|e| io_error(&e))?;
         let peer = std_address(&accepted.remote_address)?;
-        Ok((TcpStream::new(connection), peer))
+        Ok((TcpStream::over(connection), peer))
     }
 }
 
@@ -244,7 +259,9 @@ pub struct TcpStream {
 }
 
 impl TcpStream {
-    fn new(mut socket: ConnectedSocket) -> TcpStream {
+    /// The connection of a socket of the engine, as one that this core made.
+    #[must_use]
+    pub fn over(mut socket: ConnectedSocket) -> TcpStream {
         let input = socket.input(ConnectedSocketInputStreamConfig::default());
         // Without batched flushes, so that `write_all` returns once its bytes reached the socket, before whatever
         // the program sends next (`sendfile` included).
@@ -260,6 +277,13 @@ impl TcpStream {
     /// The system error of the read.
     pub async fn read(&mut self) -> io::Result<Vec<u8>> {
         Reader(&mut self.input).read().await
+    }
+
+    /// The socket and its two directions, for a program that uses each one on its own. The output has to be closed before it
+    /// is dropped.
+    #[must_use]
+    pub fn into_parts(self) -> (Rc<RefCell<ConnectedSocket>>, InputStream<u8>, OutputStream<u8>) {
+        (self.socket, self.input, self.output)
     }
 
     /// The two directions of the connection, which may be used at the same time, and what stops them.

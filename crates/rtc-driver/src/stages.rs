@@ -4,6 +4,7 @@
 //! holds what the rest of the program decides about it, such as the calls that are inlined or resolved, so that IR and the
 //! options are the key of its object.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
@@ -16,7 +17,7 @@ use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
 use rtc_codegen_common::rt_lines;
 use rtc_ir::printer::print;
-use rtc_lower::{Unsupported, async_sm, inline, lower, preempt, stack_check};
+use rtc_lower::{Unsupported, async_sm, frames, inline, lower, preempt, stack_check};
 use rtc_types::File;
 use rtc_types::ir::Program;
 
@@ -60,6 +61,8 @@ pub struct Built {
 pub struct Lowered {
     /// The program, with its preemption points and the checks of its stack.
     pub program: rtc_ir::Program,
+    /// The time zones that it can name, or nothing when it can name any ([`crate::zones`]).
+    pub zones: Option<BTreeSet<String>>,
     /// How long it took.
     pub timings: Timings,
 }
@@ -118,10 +121,11 @@ impl Driver<'_> {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }
         inline::run(&mut lowered.program, &lowered.inlined);
+        frames::run(&mut lowered.program);
         async_sm::split(&mut lowered.program);
         preempt::add(&mut lowered.program);
         stack_check::add(&mut lowered.program);
-        Ok(Lowered { program: lowered.program, timings })
+        Ok(Lowered { program: lowered.program, zones: None, timings })
     }
 
     /// Compiles a program, or takes its objects from the cache.
@@ -130,7 +134,7 @@ impl Driver<'_> {
     ///
     /// What the code generator refuses.
     pub fn compile(&self, lowered: Lowered) -> Result<Built, BuildError> {
-        let Lowered { program, mut timings } = lowered;
+        let Lowered { program, mut timings, .. } = lowered;
         let made = timings.stage(Stage::Code, || self.objects(&program));
         let mut built = Built { objects: Vec::new(), timings, damaged: Vec::new(), unwritten: None };
         for made in made.map_err(BuildError::Codegen)? {

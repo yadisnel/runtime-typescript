@@ -103,10 +103,22 @@ impl Database {
         self.entries().map(|(name, _)| name)
     }
 
+    /// The zones, in the order of their names, or nothing when the bytes are damaged.
+    #[must_use]
+    pub fn zones(&self) -> Option<Vec<Zone>> {
+        let zones: Vec<Zone> =
+            self.entries().map(|(name, place)| self.zone(name, place)).collect::<Option<_>>()?;
+        (zones.len() == usize::from(self.count)).then_some(zones)
+    }
+
     /// The zone named `name`, or nothing when it is not in these bytes or they are damaged.
     #[must_use]
     pub fn named(&self, name: &str) -> Option<Zone> {
         let (name, place) = self.entries().find(|(known, _)| *known == name)?;
+        self.zone(name, place)
+    }
+
+    fn zone(&self, name: &'static str, place: u32) -> Option<Zone> {
         let data = PackedZone::read(Reader(self.bytes.get(usize::try_from(place).ok()?..)?))?;
         Some(Zone::packed(name, data))
     }
