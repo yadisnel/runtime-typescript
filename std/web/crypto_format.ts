@@ -386,7 +386,8 @@ export function importedKey(
 export function jwkFrom(key: CryptoKey): JsonWebKey {
   const { algorithm, type } = key;
   const shared: JsonWebKey = { key_ops: [...key.usages], ext: key.extractable };
-  const alg = jwkAlgorithm(algorithm);
+  // The standard reads the `alg` of an elliptic curve and does not write it.
+  const alg = algorithm.name === "ECDSA" ? undefined : jwkAlgorithm(algorithm);
   if (alg !== undefined) {
     shared.alg = alg;
   }

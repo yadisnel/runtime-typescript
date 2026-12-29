@@ -480,19 +480,19 @@ block5:
     v107 = call_runtime rt_string_concat(v104, v105, v106)
     v108 = iconst.i8 1 span(37:3)
     v109 = call_runtime rt_string_concat(v79, v107, v108)
-    v110 = alloc_heap struct<4> span(38:18)
+    v110 = alloc_stack struct<4> span(38:18)
     v111 = cast.ptr v110
     v112 = call @main.ts#read(v111) span(38:13)
     v113 = strconst " " span(38:10)
     v114 = iconst.i8 1
     v115 = call_runtime rt_string_concat(v112, v113, v114)
-    v116 = alloc_heap struct<4> span(38:30)
+    v116 = alloc_stack struct<4> span(38:30)
     v117 = make_closure @main.ts#run.@arrow@4 span(38:38)
     v118 = cast.closure<(rawptr) -> void> v117 span(38:30)
     v119 = alloc_beside struct<3>, v117
     store_field.barrier v119, 0, v118
     v120 = make_closure @main.ts#@adapter.7, v119
-    store_field.barrier v116, 0, v120
+    store_field v116, 0, v120
     v121 = cast.ptr v116
     v122 = call @main.ts#read(v121) span(38:25)
     v123 = iconst.i8 1 span(38:10)
@@ -500,9 +500,9 @@ block5:
     v125 = strconst " "
     v126 = iconst.i8 1
     v127 = call_runtime rt_string_concat(v124, v125, v126)
-    v128 = alloc_heap struct<4> span(38:63)
+    v128 = alloc_stack struct<4> span(38:63)
     v129 = make_closure @main.ts#run.@arrow@5 span(38:71)
-    store_field.barrier v128, 0, v129 span(38:63)
+    store_field v128, 0, v129 span(38:63)
     v130 = cast.ptr v128
     v131 = call @main.ts#read(v130) span(38:58)
     v132 = iconst.i8 1 span(38:10)
@@ -624,9 +624,9 @@ fn @main.ts#run.@arrow@5(v0: ptr, v1: f64) -> str span(main.ts:38:71) {
 block0:
     v2 = strconst "at " span(38:79)
     v3 = iconst.i32 10
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_number_to_string(v1, v3, v4)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v2, v5, v6)
     return v7 span(38:71)
 }

@@ -641,13 +641,13 @@ block0:
 block1:
     v4 = union_payload v0, 0 span(51:39)
     v5 = iconst.i32 10 span(51:36)
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_number_to_string(v4, v5, v6)
     v8 = union_payload v0, 0 span(51:45)
     v9 = iconst.i32 10 span(51:36)
-    v10 = iconst.i8 0
+    v10 = iconst.i8 1
     v11 = call_runtime rt_number_to_string(v8, v9, v10)
-    v12 = iconst.i8 0
+    v12 = iconst.i8 1
     v13 = call_runtime rt_string_concat(v7, v11, v12)
     v14 = make_union 2, 1, v13 span(51:10)
     jump block3(v14)
@@ -864,7 +864,7 @@ block15:
 block16:
     v22 = union_payload v3, 1
     array_push v1, v22 span(59:27)
-    v23 = alloc_heap struct<3> span(59:47)
+    v23 = alloc_arena struct<3> span(59:47)
     call @main.ts#Loud.@constructor(v23)
     v24 = cast.ptr v23
     array_push v1, v24 span(59:27)
@@ -998,9 +998,9 @@ block47:
     v92 = make_union 0, 0, v91 span(63:3)
     array_push v40, v92
     call @main.ts#show(v40)
-    v93 = alloc_heap struct<2> span(64:27)
+    v93 = alloc_stack struct<2> span(64:27)
     v94 = make_closure @main.ts#written.@overloads.@value span(64:35)
-    store_field.barrier v93, 0, v94 span(64:27)
+    store_field v93, 0, v94 span(64:27)
     v95 = cast.ptr v93
     v96 = iconst.i64 2 span(65:3)
     v97 = alloc_arena array<union<0>>, v96
@@ -1090,7 +1090,7 @@ block0:
     v2 = streq v0, v1 span(36:12)
     branch v2, block1, block2
 block1:
-    v3 = alloc_heap struct<1> span(36:31)
+    v3 = alloc_arena struct<1> span(36:31)
     call @main.ts#Store.@constructor(v3)
     v4 = cast.ptr v3
     v5 = make_union 4, 1, v4 span(36:12)
@@ -1113,13 +1113,13 @@ fn @main.ts#Store.@constructor(v0: struct<1>) -> void span(main.ts:14:1) {
     local this v0
 block0:
     v1 = iconst.i64 3 span(15:22)
-    v2 = alloc_heap array<str>, v1
+    v2 = alloc_arena array<str>, v1
     v3 = strconst "a" span(15:23)
-    array_push.barrier v2, v3 span(15:22)
+    array_push v2, v3 span(15:22)
     v4 = strconst "bc" span(15:28)
-    array_push.barrier v2, v4 span(15:22)
+    array_push v2, v4 span(15:22)
     v5 = strconst "def" span(15:34)
-    array_push.barrier v2, v5 span(15:22)
+    array_push v2, v5 span(15:22)
     store_field.barrier v0, 0, v2 span(14:1)
     return
 }
