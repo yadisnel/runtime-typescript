@@ -2,7 +2,7 @@
 //! program, each in an arena of its own.
 
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -14,6 +14,7 @@ pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
 use rt_runtime::{ListenOptions, Owner, listen, spawn, turn};
 
+use crate::client::Proxies;
 use crate::connection::{self, Shared};
 use crate::error_page;
 pub use crate::limits::Limits;
@@ -42,6 +43,8 @@ pub struct Options {
     pub shows_errors: bool,
     /// What the requests find before the program.
     pub routing: Routing,
+    /// The proxies that say who their clients are.
+    pub proxies: Proxies,
 }
 
 /// Serves the connections of this core on `address`, until the server stops accepting them.
@@ -54,7 +57,7 @@ pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
     let shared = Rc::new(Shared { options, host: address.to_string().into(), start: Instant::now() });
     loop {
         match listener.accept().await {
-            Ok((stream, _)) => spawn(connection::serve(stream, Rc::clone(&shared))),
+            Ok((stream, peer)) => spawn(connection::serve(stream, peer.ip(), Rc::clone(&shared))),
             // The client left before the server took its connection.
             Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
             // A handover ends the listener, and other errors are of this one connection or pass when others close.
@@ -68,14 +71,16 @@ pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
     }
 }
 
-/// What the server answers to `request`.
-pub(crate) async fn answer(mut request: Request, host: &str, options: &Options) -> (Response, String) {
+/// What the server answers to `request`, which came from `peer`.
+pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: &Shared) -> (Response, String) {
+    let Shared { options, host, .. } = shared;
     if let Some(found) = options.routing.apply(&mut request) {
         return (found, String::new());
     }
     let accept = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(ACCEPT));
     let accept = accept.map(|(_, value)| value.clone()).filter(|_| options.shows_errors);
-    let received = match received(request, host) {
+    let client = options.proxies.client(peer, &request);
+    let received = match received(request, &client, host) {
         Ok(received) => received,
         Err(status) => return (Response::problem(status), String::new()),
     };

@@ -29,6 +29,7 @@ pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start"
 
 /// Crates that may use `unsafe` in one folder or file of their sources only (D-067, D-070, D-076 to D-078, D-082), with that path.
 pub const UNSAFE_MODULES: &[(&str, &str)] = &[
+    ("rt-avif", "src/rav1e"),
     ("rt-blake3", "src/arch"),
     ("rt-crypto", "src/arch"),
     ("rt-hash", "src/arch"),

@@ -1,0 +1,9 @@
+error[route::handler]: `GET` is no handler of a route: Argument of type '() => string' is not assignable to parameter of type '(ctx: Ctx<object, object>) => Promise<Response> | Response'.
+ --> src/routes/hello.ts:1:17
+  |
+1 | export function GET(): string {
+  |                 ^^^
+  |
+  = help: Make it a function that takes the `Ctx` of the request, or nothing, and gives a `Response` or a promise of one.
+
+1 error

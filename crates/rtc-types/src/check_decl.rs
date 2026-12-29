@@ -316,7 +316,11 @@ impl Checker {
         }
         if self.names_type(item, ty) {
             let shown = self.shown_name(name);
-            self.types.set_name(ty, shown);
+            if crate::library::is_library_file(self.file) {
+                self.types.set_library_name(ty, shown);
+            } else {
+                self.types.set_name(ty, shown);
+            }
         }
         Some(ty)
     }

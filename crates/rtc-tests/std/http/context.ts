@@ -13,7 +13,7 @@ function refused(make: () => unknown): string {
     make();
     return "none";
   } catch (error) {
-    return error instanceof Error ? error.name : "another";
+    return error instanceof Error ? `${error.name} ${error.code ?? ""}` : "another";
   }
 }
 
@@ -24,7 +24,7 @@ async function answers(ctx: Ctx): Promise<string[]> {
     await shown(ctx.text("ñ")),
     await shown(ctx.html("<p>", { status: 202, headers: [["x-a", "1"]] })),
     await shown(ctx.redirect("../other page?q=ñ")),
-    await shown(ctx.redirect(new URL("https://b.example"), 308)),
+    await shown(ctx.redirect(new URL("https://b.example"), 308, { hosts: ["b.example"] })),
     await shown(ctx.notFound()),
     await shown(ctx.status(204)),
     await shown(ctx.status(418, "tea")),
@@ -40,6 +40,9 @@ export async function run(): Promise<string> {
     ...(await answers(ctx)),
     refused(() => ctx.json(undefined)),
     refused(() => ctx.redirect("http://[")),
+    refused(() => ctx.redirect("https://b.example/")),
+    refused(() => ctx.redirect("/\\\\b.example/a", 303, { hosts: ["c.example"] })),
+    refused(() => ctx.redirect("javascript:alert(1)", 303, { hosts: [""] })),
     refused(() => ctx.status(99)),
     refused(() => ctx.header("a b", "1")),
   ];

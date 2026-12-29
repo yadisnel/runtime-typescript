@@ -23,6 +23,7 @@ use crate::url_entry::text;
 /// The parts of a request that are texts, by their number in `std/web/serve.ts`.
 const METHOD: i64 = 0;
 const URL: i64 = 1;
+const ADDRESS: i64 = 3;
 const INTERNAL_ERROR: u16 = 500;
 
 /// A request as the server read it.
@@ -32,6 +33,8 @@ pub struct Received {
     pub method: String,
     /// The whole URL, as a `URL` writes it.
     pub url: String,
+    /// The address of the client.
+    pub address: String,
     /// The names and the values of the headers, with a character for each byte.
     pub headers: Vec<(String, String)>,
     /// The bytes of the body.
@@ -189,6 +192,7 @@ unsafe extern "C" fn text_part(id: i64, part: i64, to: u8) -> *mut u8 {
     let shown = with_request(id, |open| match part {
         METHOD => open.received.method.clone(),
         URL => open.received.url.clone(),
+        ADDRESS => open.received.address.clone(),
         // The body goes to the program once.
         _ => match String::from_utf8(std::mem::take(&mut open.received.body)) {
             Ok(body) => body,
@@ -258,7 +262,7 @@ pub unsafe extern "C" fn rt_request_fail(id: i64, status: i64, detail: *mut u8, 
 }
 
 throwing! {
-    /// The part `part` of the request `id`: its method, its URL or its body.
+    /// The part `part` of the request `id`: its method, its URL, its body or the address of its client.
     fn rt_request_part(id: i64, part: i64, region: u8) -> *mut u8 = text_part;
 }
 throwing! {

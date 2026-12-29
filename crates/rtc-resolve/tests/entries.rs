@@ -1,6 +1,7 @@
 //! Entry points and routes (006 FR-010, FR-011, T012): every kind of entry, the patterns of `contracts/routes.md`,
 //! their order, and two files with one pattern.
 
+use rtc_resolve::codes::ROUTE_HOST;
 use rtc_resolve::entries::entries;
 use rtc_resolve::provider::MemoryProvider;
 use rtc_resolve::routes::DUPLICATE;
@@ -123,6 +124,39 @@ fn two_files_with_one_pattern_are_a_duplicate_naming_both() {
         let d = &found.diagnostics[0];
         assert_eq!(d.code, DUPLICATE);
         assert!(files.iter().all(|f| d.message.contains(f)), "{}", d.message);
+    }
+}
+
+#[test]
+fn the_routes_of_a_host_go_together() {
+    let files = [
+        "src/routes/(host=b.test)/a.ts",
+        "src/routes/(host=api.a.test)/(group)/a.ts",
+        "src/routes/(host=api.a.test)/index.ts",
+        "src/routes/a.ts",
+    ];
+    let mut found = entries(&project(&files), "/p");
+    let routes: Vec<_> = found.routes.iter().map(|r| (r.host.as_deref(), r.pattern.as_str())).collect();
+    assert_eq!(routes, [(None, "/a"), (Some("api.a.test"), "/"), (Some("api.a.test"), "/a"), (Some("b.test"), "/a")]);
+    found.check_hosts(&["b.test", "api.a.test"]);
+    assert_eq!(found.diagnostics, []);
+    found.check_hosts(&["b.test"]);
+    let wrong: Vec<_> = found.diagnostics.iter().map(|d| (d.code, d.file.as_str())).collect();
+    assert_eq!(wrong, [(ROUTE_HOST, files[2]), (ROUTE_HOST, files[1])]);
+}
+
+#[test]
+fn a_folder_of_a_host_has_its_place_and_its_form() {
+    for (file, expected) in [
+        ("src/routes/api/(host=a.test)/x.ts", "directly in"),
+        ("src/routes/(host=a.test)/(host=b.test)/middleware.ts", "directly in"),
+        ("src/routes/(host=)/x.ts", "is no host"),
+        ("src/routes/(host=A.test)/x.ts", "is no host"),
+        ("src/routes/(host=a.test:80)/x.ts", "is no host"),
+    ] {
+        let found = entries(&project(&[file]), "/p").diagnostics;
+        assert_eq!(found.len(), 1, "{file}");
+        assert!(found[0].code == ROUTE_HOST && found[0].message.contains(expected), "{}", found[0].message);
     }
 }
 

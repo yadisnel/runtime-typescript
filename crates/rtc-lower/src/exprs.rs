@@ -268,7 +268,7 @@ impl FunctionCx<'_, '_> {
         }
         let left = self.expr(&bin.left)?;
         if bin.op == BinaryOp::InstanceOf {
-            return self.instance_of(left, &bin.right);
+            return self.instance_of(left, &bin.left, &bin.right);
         }
         let right = self.expr(&bin.right)?;
         let types = [self.checked(&bin.left)?, self.checked(&bin.right)?];

@@ -488,7 +488,15 @@ impl Checker {
             if truthy && kept == well_known::NEVER && self.types.members(ty).iter().all(|m| self.is_primitive(*m)) {
                 return None;
             }
-            let kept = if truthy && kept == well_known::NEVER { well_known::ERROR } else { kept };
+            let kept = match kind {
+                _ if !truthy || kept != well_known::NEVER => kept,
+                // What `Array.isArray` leaves of a value that may be an array of anything.
+                LibraryKind::Array => {
+                    let any_array = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+                    self.narrowed_to(ty, any_array, false)
+                }
+                _ => well_known::ERROR,
+            };
             return Some((symbol, kept));
         }
         let Some(instance) = self.tested_instance(class) else {

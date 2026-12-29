@@ -126,7 +126,7 @@ impl Resolver<'_, '_> {
             None => Decision { target: Target::Native, why: Why::Library },
         };
         let Some(callee) = call.callee() else {
-            let base = self.class_around(id).and_then(|c| self.model.classes[c].as_ref()?.base);
+            let base = self.model.class_around(id).and_then(|c| self.model.classes[c].as_ref()?.base);
             let constructor = base.and_then(|b| self.model.classes[b].as_ref()).map(|b| b.constructor);
             return fixed(constructor.filter(|_| call.is_super()));
         };
@@ -143,7 +143,7 @@ impl Resolver<'_, '_> {
             _ => {}
         }
         if let Expr::SuperProp(property) = peel(callee) {
-            let base = self.class_around(id).and_then(|c| self.model.classes[c].as_ref()?.base);
+            let base = self.model.class_around(id).and_then(|c| self.model.classes[c].as_ref()?.base);
             let name = self.model.super_name(file, &property.prop);
             let method = base.zip(name).and_then(|(b, n)| self.model.method(b, &n, FunctionKind::Method, false));
             return fixed(method.and_then(|m| m.function));
@@ -165,12 +165,6 @@ impl Resolver<'_, '_> {
             }
             None => Decision { target: Target::Value, why: Why::Held },
         }
-    }
-
-    /// The class the code of `id` is a member of.
-    fn class_around(&self, id: FunctionId) -> Option<ClassId> {
-        let around = std::iter::successors(Some(id), |f| self.model.functions[*f].parent);
-        around.into_iter().find_map(|f| self.model.functions[f].class)
     }
 
     /// The decision for the call of `member`: the one of its name, or all the functions of the names its key may be.
@@ -217,7 +211,7 @@ impl Resolver<'_, '_> {
         if let Some(decision) = ty.and_then(|ty| self.static_member(ty, name)) {
             return decision;
         }
-        let own = matches!(peel(&member.obj), Expr::This(_)).then(|| self.class_around(id)).flatten();
+        let own = matches!(peel(&member.obj), Expr::This(_)).then(|| self.model.class_around(id)).flatten();
         let found = self.implementations(ty, own, name);
         let held = own.is_none() && self.is_held(ty, name);
         let types = &self.model.program.types;

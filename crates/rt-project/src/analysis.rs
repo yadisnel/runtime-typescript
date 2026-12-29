@@ -10,19 +10,20 @@ use rtc_hints::habits::{Habits, habits};
 use rtc_hints::rewrites::complete;
 use rtc_resolve::boundaries::{Boundaries, check as check_boundaries};
 use rtc_resolve::entries::{Entries, Entry, EntryKind};
-use rtc_resolve::graph::{Graph, GraphModule, build_with};
+use rtc_resolve::graph::{Graph, GraphDiagnostic, GraphModule, build_with};
 use rtc_resolve::hash::interface;
 use rtc_resolve::internal::internal;
 use rtc_resolve::provider::SourceProvider;
+use rtc_resolve::router::{Router, router};
 use rtc_resolve::rules::{Context, Root, TargetKind};
-use rtc_types::{Checked, File, Linked, SCRIPT, check_linked};
+use rtc_types::{Checked, File, Linked, SCRIPT, check_routed};
 
 use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{comptime_calls, durations, rtx, text_format, text_template, tsconfig, validated_types};
+use crate::{comptime_calls, durations, rtx, text_format, text_template, text_types, tsconfig, validated_types};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -114,12 +115,15 @@ pub(crate) fn built(
     }
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(roots, &graph);
-    found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
+    found.extend(graph.diagnostics.iter().map(of_graph));
     found.extend(of_packages);
     let habits = of_project(&graph);
-    let (mut checked, typed) = check(&mut graph, &sources);
+    let router = router(&graph, &roots.routes);
+    found.extend(router.iter().flat_map(|router| router.diagnostics.iter().map(of_graph)));
+    let router = router.filter(|router| router.diagnostics.is_empty());
+    let Typed { mut checked, typed, origins } = check(&mut graph, &sources, router);
     found.extend(of_types(&checked, &typed));
-    found.extend(of_calls(&mut checked, &typed));
+    found.extend(of_calls(&mut checked, &typed, &origins));
     found = with_habits(found, &habits);
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
@@ -260,6 +264,10 @@ fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
     roots.diagnostics.iter().filter_map(placed).collect()
 }
 
+fn of_graph(d: &GraphDiagnostic) -> Diagnostic {
+    place(d.code, &d.message, (d.index, d.start, d.end), "")
+}
+
 /// The type errors and the strict rules.
 fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let found = checked.diagnostics.iter();
@@ -267,8 +275,8 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
 }
 
 /// The templates of `format` and of `Template` that their calls do not fit, the calls of `comptime` that are wrong, the types
-/// without a validator and the texts that are no duration.
-fn of_calls(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
+/// without a validator, those of the paths and the queries that no text gives, and the texts that are no duration.
+fn of_calls(checked: &mut Checked, typed: &[usize], origins: &[rtc_types::Origin]) -> Vec<Diagnostic> {
     let diagnostic = |misfit: Misfit| {
         let at = Span { file: typed[misfit.file], start: misfit.at.start, end: misfit.at.end };
         misfit.code.diagnostic(misfit.message).at(at, "")
@@ -278,6 +286,7 @@ fn of_calls(checked: &mut Checked, typed: &[usize]) -> Vec<Diagnostic> {
         text_template::misfits(checked),
         comptime_calls::misfits(checked),
         validated_types::misfits(checked),
+        text_types::misfits(checked, origins),
         durations::misfits(checked),
     ];
     of_format.into_iter().chain(found.into_iter().flatten()).map(diagnostic).collect()
@@ -306,8 +315,17 @@ fn with_habits(found: Vec<Diagnostic>, habits: &[(usize, Habits)]) -> Vec<Diagno
     others.chain(own).collect()
 }
 
-/// Checks the modules the graph has parsed: the program, and the module that each of its files is.
-fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
+/// The modules of a graph with their types.
+struct Typed {
+    checked: Checked,
+    /// The module that each file of the program is.
+    typed: Vec<usize>,
+    /// What the router calls.
+    origins: Vec<rtc_types::Origin>,
+}
+
+/// Checks the modules the graph has parsed.
+fn check(graph: &mut Graph, sources: &[Source], router: Option<Router>) -> Typed {
     let typed = |module: &GraphModule| matches!(module.kind, TargetKind::Source | TargetKind::Declaration);
     let ids: Vec<usize> = (0..graph.modules.len()).filter(|id| typed(&graph.modules[*id])).collect();
     let place: HashMap<usize, usize> = ids.iter().enumerate().map(|(place, id)| (*id, place)).collect();
@@ -322,7 +340,8 @@ fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
             Linked { file: File { name, text: &sources[*id].text }, module: module.program.take(), imports }
         })
         .collect();
-    let mut checked = check_linked(program, RT_ENV);
+    let router = router.map(|router| typed_router(router, &place));
+    let mut checked = check_routed(program, RT_ENV, router.as_ref());
     // What comes after the checker says where a module is in the project.
     // The module of the error classes, which the checker adds after them, has its own name.
     for module in &mut checked.program.modules {
@@ -330,7 +349,22 @@ fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
             module.name = name(&graph.modules[*id]);
         }
     }
-    (checked, ids)
+    Typed { checked, typed: ids, origins: router.map(|router| router.origins).unwrap_or_default() }
+}
+
+/// The router for the checker, where `place` says which module of the program each one of the graph is.
+fn typed_router(router: Router, place: &HashMap<usize, usize>) -> rtc_types::Router {
+    let Router { text, modules, origins, .. } = router;
+    let origin = |origin: rtc_resolve::router::Origin| rtc_types::Origin {
+        call: origin.call,
+        method: origin.method,
+        file: place[&origin.module],
+        start: origin.start,
+        end: origin.end,
+        parameters: origin.parameters,
+    };
+    let modules = modules.into_iter().map(|(specifier, module)| (specifier, place[&module])).collect();
+    rtc_types::Router { text, modules, origins: origins.into_iter().map(origin).collect() }
 }
 
 /// The message of a type error, with the number of the official compiler when no code of rt stands for it.

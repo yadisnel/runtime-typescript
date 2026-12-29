@@ -18,7 +18,7 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 25] = [
+const ELSEWHERE: [(Code, &str, &str); 28] = [
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
     (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),
@@ -41,6 +41,9 @@ const ELSEWHERE: [(Code, &str, &str); 25] = [
     (Code::ProjectLock, "crates/rt-pkg/tests/lock.rs", "project::lock"),
     (Code::ProjectManifest, "crates/rt-project/tests/manifest.rs", "project::manifest"),
     (Code::ProjectTsconfigDrift, "crates/rt-cli/tests/check.rs", "project::tsconfig-drift"),
+    (Code::RouteHost, "crates/rtc-resolve/tests/entries.rs", "ROUTE_HOST"),
+    (Code::RouteMiddleware, "crates/rt-cli/tests/routes.rs", "route::middleware"),
+    (Code::RouteParameter, "crates/rt-cli/tests/routes.rs", "route::parameter"),
     (Code::SyntaxInvalidUtf8, "crates/rtc-tests/syntax/211-invalid-utf8-lone-continuation.expected", "invalid-utf8"),
     (Code::SyntaxTooDeep, "crates/rtc-tests/syntax/214-too-deep-parentheses.expected", "too-deep"),
     (

@@ -1,0 +1,9 @@
+error[route::empty]: the route exports no function for a method: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS
+ --> src/routes/hello.ts:1:1
+  |
+1 | export function get(): Response {
+  | ^
+  |
+  = help: Export a function named `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS`, or move the file out of `src/routes/`.
+
+1 error

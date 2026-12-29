@@ -1,0 +1,42 @@
+GET 200
+  access-control-allow-origin: *
+  vary: accept
+GET 200
+  vary: accept
+OPTIONS 204
+  access-control-allow-headers: x-a, x-b
+  access-control-allow-methods: GET, HEAD, PUT, POST, DELETE, PATCH
+  access-control-allow-origin: *
+  vary: access-control-request-headers
+OPTIONS 204
+  access-control-allow-methods: GET, HEAD, PUT, POST, DELETE, PATCH
+  access-control-allow-origin: *
+  vary: access-control-request-headers
+OPTIONS 200
+  access-control-allow-origin: *
+  vary: accept
+GET 200
+  access-control-allow-credentials: true
+  access-control-allow-origin: https://app.example.com
+  access-control-expose-headers: x-total, etag
+  vary: accept, origin
+GET 200
+  vary: accept, origin
+OPTIONS 204
+  access-control-allow-credentials: true
+  access-control-allow-headers: x-token
+  access-control-allow-methods: GET, PUT
+  access-control-allow-origin: https://app.example.com
+  access-control-max-age: 600
+  vary: origin
+OPTIONS 204
+  vary: origin
+GET 200
+  access-control-allow-origin: https://other.example
+  vary: accept, origin
+GET 200
+  vary: accept, origin
+With 'credentials', 'origin' must say which origins may read the answers
+'https://app.example.com/' is not an origin, such as 'https://app.example.com'
+'null' is not an origin, such as 'https://app.example.com'
+taken
