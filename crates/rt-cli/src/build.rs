@@ -111,10 +111,12 @@ pub fn lower(analysis: &Analysis, settings: &Settings) -> Result<Lowered, Failur
     let names = analysis.names();
     let files = analysis.files(&names);
     let lowered = driver(settings, "").lower(&analysis.checked.program, &files, Vec::new());
-    let lowered = lowered.map_err(|error| refused(error, Some(analysis)))?;
+    let mut lowered = lowered.map_err(|error| refused(error, Some(analysis)))?;
     if let Some(path) = &settings.places {
         fs::write(path, coverage::starts(&analysis.checked.program)).map_err(|error| Failure::io(path, &error))?;
     }
+    let front = [(Stage::Parsing, analysis.times.parsing), (Stage::Types, analysis.times.types)];
+    lowered.timings.stages.splice(..0, front);
     Ok(Lowered { zones: rt_project::zones::named(&analysis.checked), ..lowered })
 }
 

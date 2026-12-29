@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
 use rtc_hints::habits::{Habits, habits};
@@ -28,6 +29,15 @@ use crate::{
     comptime_calls, durations, rtx, sql, text_format, text_template, text_types, tsconfig, validated_types, zones,
 };
 
+/// How long the parts of an analysis took.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Times {
+    /// The modules, read and parsed.
+    pub parsing: Duration,
+    /// Their types, and the diagnostics.
+    pub types: Duration,
+}
+
 /// A project read and checked.
 #[derive(Debug)]
 pub struct Analysis {
@@ -41,6 +51,8 @@ pub struct Analysis {
     pub checked: Checked,
     /// The module of the graph that each file of the checked program is.
     pub typed: Vec<usize>,
+    /// How long it took.
+    pub times: Times,
 }
 
 /// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
@@ -107,7 +119,9 @@ pub(crate) fn built(
     files: &(dyn SourceProvider + Sync),
     imported: Imported,
 ) -> Result<Analysis, ProjectError> {
+    let start = Instant::now();
     let mut graph = build_with(files, context, roots, &threads);
+    let parsing = start.elapsed();
     // The uses of a namespace are in the bodies, which the interface does not have.
     let of_packages = of_packages(&graph, &project.boundaries()?);
     if imported == Imported::Interface {
@@ -135,9 +149,10 @@ pub(crate) fn built(
         found.extend(drift);
         sources.push(file);
     }
-    let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed };
+    let mut analysis = Analysis { found: Vec::new(), sources, graph, checked, typed, times: Times::default() };
     found.extend(sql::problems(&records, &analysis));
     analysis.found = complete(found, &analysis.sources);
+    analysis.times = Times { parsing, types: start.elapsed().saturating_sub(parsing) };
     Ok(analysis)
 }
 
@@ -350,7 +365,14 @@ fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>
     }
     let before: Vec<_> = graph.modules.iter().map(|module| module.program.clone()).collect();
     let Typed { checked, ids, origins } = check(&mut graph, sources, router.clone(), &QueryRows::new());
-    let analysis = Analysis { found: Vec::new(), sources: std::mem::take(sources), graph, checked, typed: ids };
+    let analysis = Analysis {
+        found: Vec::new(),
+        sources: std::mem::take(sources),
+        graph,
+        checked,
+        typed: ids,
+        times: Times::default(),
+    };
     let rows = sql::rows(records, &analysis);
     let Analysis { sources: read, mut graph, checked, typed: ids, .. } = analysis;
     *sources = read;

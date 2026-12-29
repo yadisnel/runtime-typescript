@@ -6,6 +6,10 @@ use std::time::{Duration, Instant};
 /// A part of a build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Stage {
+    /// The entry points, and the modules that they reach, read and parsed (006).
+    Parsing,
+    /// The types of the modules, and what the compiler has against them (007).
+    Types,
     /// The facts of the whole program (008).
     Analysis,
     /// The IR of each module (009).
@@ -19,6 +23,8 @@ pub enum Stage {
 impl fmt::Display for Stage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::Parsing => "parsing",
+            Self::Types => "types",
             Self::Analysis => "analysis",
             Self::Lowering => "lowering",
             Self::Code => "code",

@@ -66,6 +66,13 @@ fn evaluate() {
     give(&run(request, &Cranelift)).expect("a reader");
 }
 
+/// Gives this process the locales and the time zones that `rt build` puts in an executable.
+fn use_sections() {
+    let every: Vec<&str> = rt_tz::names().collect();
+    rt_abi::intl_entry::set_section(LOCALES.to_section().leak());
+    rt_abi::time_entry::set_zones(rt_tz::pack(&every).expect("the zones of rt").leak());
+}
+
 /// Runs the program at `path` with `results`, an answer.
 fn with(path: &Path, results: &[u8]) -> String {
     let Compiled { mut whole, trimmed, evaluations } = compile(path);
@@ -89,6 +96,7 @@ fn with(path: &Path, results: &[u8]) -> String {
     let objects = objects.unwrap_or_else(|error| panic!("{error}"));
     let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();
     let loaded = Loaded::load(&files);
+    use_sections();
     rt_abi::stack::use_thread_stack();
     loaded.call("test")
 }

@@ -130,15 +130,20 @@ impl Driver<'_> {
         let calls: Vec<ComptimeCall> =
             sites.iter().map(|site| ComptimeCall { node: site.node, constant: site.constant }).collect();
         let options = rtc_lower::Options { release, coverage: self.coverage };
-        let mut lowered = timings.stage(Stage::Lowering, || lower_with(analysis, files, options, &calls));
+        let lowered = timings.stage(Stage::Lowering, || {
+            let mut lowered = lower_with(analysis, files, options, &calls);
+            if lowered.unsupported.is_empty() {
+                inline::run(&mut lowered.program, &lowered.inlined);
+                frames::run(&mut lowered.program);
+                async_sm::split(&mut lowered.program);
+                preempt::add(&mut lowered.program);
+                stack_check::add(&mut lowered.program);
+            }
+            lowered
+        });
         if !lowered.unsupported.is_empty() {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }
-        inline::run(&mut lowered.program, &lowered.inlined);
-        frames::run(&mut lowered.program);
-        async_sm::split(&mut lowered.program);
-        preempt::add(&mut lowered.program);
-        stack_check::add(&mut lowered.program);
         Ok(Lowered { program: lowered.program, evaluated: lowered.evaluated, zones: None, timings })
     }
 
