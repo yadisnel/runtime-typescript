@@ -112,8 +112,12 @@ fn refused(error: BuildError, typed: &[usize]) -> Failure {
             all.into_iter()
                 .map(|one| {
                     let (start, end) = one.place();
-                    let span = Span { file: typed[one.file], start, end };
-                    Code::BuildUnsupported.diagnostic(format!("rt does not compile {} yet", one.what)).at(span, "")
+                    let found = Code::BuildUnsupported.diagnostic(format!("rt does not compile {} yet", one.what));
+                    // The files after those of the project are the ones of the language, which it does not read.
+                    match typed.get(one.file) {
+                        Some(&file) => found.at(Span { file, start, end }, ""),
+                        None => found.note(format!("this is in the byte {start} of a file of rt")),
+                    }
                 })
                 .collect(),
         ),
