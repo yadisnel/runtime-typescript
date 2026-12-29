@@ -194,6 +194,7 @@ impl<'m> Import<'m> {
     fn op(&mut self, op: &mut Op) {
         match op {
             Op::Convert { ty, .. } | Op::Alloc { ty, .. } | Op::PromiseNew { ty, .. } => *ty = self.ty(ty),
+            Op::FrameSpace(types) => *types = types.iter().map(|ty| self.ty(ty)).collect(),
             Op::MakeUnion { union, .. } | Op::IntOrNull { union, .. } => *union = self.union(*union),
             Op::InstanceOf { shape, .. } | Op::CheckedCast { shape, .. } => *shape = self.shape(*shape),
             Op::LoadGlobal(global) | Op::StoreGlobal { global, .. } => *global = self.global(*global),

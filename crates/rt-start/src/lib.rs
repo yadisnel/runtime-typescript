@@ -16,6 +16,7 @@ use rt_gc::roots::Roots;
 use rt_runtime::settings::Settings;
 use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
+use rt_std_http::sender::Proxies;
 use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
 use rt_std_http::routing::Routing;
 
@@ -41,6 +42,10 @@ unsafe extern "C" {
     static LOCALES_START: u8;
     #[link_name = "__stop_.rt_locales"]
     static LOCALES_STOP: u8;
+    #[link_name = "__start_.rt_zones"]
+    static ZONES_START: u8;
+    #[link_name = "__stop_.rt_zones"]
+    static ZONES_STOP: u8;
     /// The table of lines (017), which every program has.
     static rt_program_lines: u8;
     /// Defined by the program object: the function that answers a request, in a program that serves.
@@ -97,7 +102,9 @@ fn serve() -> Serving {
         let limits = Limits::of(|key| settings.value(key));
         let routing = Routing::of(|key| settings.text(key));
         let shows_errors = settings.text("build.mode") == Some("development");
-        let options = Options { handler: handle, protocol: Some(Protocol::Http1), limits, shows_errors, routing };
+        let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
+        let protocol = Some(Protocol::Http1);
+        let options = Options { handler: handle, protocol, limits, shows_errors, routing, proxies };
         let variable = std::env::var(address::PORT_VARIABLE).ok();
         let error = match address::choose(configured(settings), variable.as_deref()) {
             Ok(address) => match fetch_bridge::serve(address, options).await {
@@ -163,6 +170,24 @@ pub extern "C" fn rt_sql_module() -> i64 {
     rt_std_sql::calls::MODULE.address()
 }
 
+/// The operations of the client of `rt:http` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_http_client_module() -> i64 {
+    rt_std_http::client::calls::MODULE.address()
+}
+
+/// The operations of `rt:mail` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_mail_module() -> i64 {
+    rt_std_mail::calls::MODULE.address()
+}
+
+/// The operations of `rt:net` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_net_module() -> i64 {
+    rt_std_net::calls::MODULE.address()
+}
+
 /// The function that `_start` of the C library calls.
 ///
 /// # Safety
@@ -184,6 +209,7 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
             manifest: between(&raw const MANIFEST_START, &raw const MANIFEST_STOP),
             types: between(&raw const TYPES_START, &raw const TYPES_STOP),
             locales: between(&raw const LOCALES_START, &raw const LOCALES_STOP),
+            zones: between(&raw const ZONES_START, &raw const ZONES_STOP),
         }
     };
     // SAFETY: a constant of the program object.

@@ -26,8 +26,11 @@ pub(crate) struct Variance {
 pub(crate) enum Measured {
     /// It is being measured.
     Running,
-    /// Its body holds a type worked out from the arguments, so its instances are compared by their structure.
-    Structural,
+    /// Its body is not known yet.
+    Unknown,
+    /// Its body holds a type worked out from the arguments, which the measure does not see whole, so its instances are
+    /// compared by their structure.
+    Structural(Vec<Variance>),
     /// How it uses each parameter.
     Known(Vec<Variance>),
 }
@@ -44,7 +47,7 @@ impl Relations {
     ) -> Option<bool> {
         let variances = match self.measured(types, generic) {
             Measured::Running => return Some(true),
-            Measured::Structural => return None,
+            Measured::Unknown | Measured::Structural(_) => return None,
             Measured::Known(variances) => variances,
         };
         if variances.len() != from.len() || from.len() != to.len() {
@@ -61,15 +64,24 @@ impl Relations {
         }))
     }
 
+    /// Whether a value of `generic` only takes what its parameter `index` stands for and gives none.
+    pub(crate) fn only_takes(&mut self, types: &mut Interner, generic: u32, index: usize) -> bool {
+        let (Measured::Known(variances) | Measured::Structural(variances)) = self.measured(types, generic) else {
+            return false;
+        };
+        variances.get(index).is_some_and(|variance| variance.contravariant && !variance.covariant)
+    }
+
     /// The variance of `generic`, measured the first time its instances are compared.
     fn measured(&mut self, types: &mut Interner, generic: u32) -> Measured {
         let body = types.generic_body(generic);
         if let Some((_, known)) = self.variances.get(&generic).filter(|(measured, _)| *measured == body) {
             return known.clone();
         }
-        let measured = if types.has_worked_out_type(generic) {
-            Measured::Structural
+        let measured = if body == well_known::ERROR {
+            Measured::Unknown
         } else {
+            let is_worked_out = types.has_worked_out_type(generic);
             self.variances.insert(generic, (body, Measured::Running));
             // What is decided meanwhile rests on the answers of the generics being measured, so it is not kept.
             let cache = std::mem::take(&mut self.cache);
@@ -78,7 +90,7 @@ impl Relations {
             let known = (0..count).map(|i| self.measure(types, generic, i)).collect();
             self.cache = cache;
             self.expanding = expanding;
-            Measured::Known(known)
+            if is_worked_out { Measured::Structural(known) } else { Measured::Known(known) }
         };
         self.variances.insert(generic, (body, measured.clone()));
         measured
@@ -136,15 +148,12 @@ impl Interner {
         false
     }
 
-    /// Whether a type worked out from its arguments (`Partial<T>`) or not known at all is in the body of `generic` or in
+    /// Whether a type worked out from its arguments (`Partial<T>`) is in the body of `generic` or in
     /// those of the generics it names.
     fn has_worked_out_type(&self, generic: u32) -> bool {
         let mut bodies = std::collections::HashSet::from([generic]);
         let mut seen = std::collections::HashSet::new();
         let mut pending = vec![self.generic_body(generic)];
-        if pending == [well_known::ERROR] {
-            return true;
-        }
         while let Some(current) = pending.pop() {
             if !seen.insert(current) {
                 continue;

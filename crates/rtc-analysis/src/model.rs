@@ -349,6 +349,13 @@ impl<'p> Model<'p> {
         is_member.then(|| info.name.split('$').next().unwrap_or_default())
     }
 
+    /// The class the code of `id` is a member of.
+    #[must_use]
+    pub fn class_around(&self, id: FunctionId) -> Option<ClassId> {
+        let around = std::iter::successors(Some(id), |f| self.functions[*f].parent);
+        around.into_iter().find_map(|f| self.functions[f].class)
+    }
+
     /// The class `class` and its ancestors, the class first.
     #[must_use]
     pub fn ancestry(&self, class: ClassId) -> Vec<ClassId> {

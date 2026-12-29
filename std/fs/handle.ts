@@ -110,7 +110,7 @@ export class FileHandle {
 }
 
 export async function open(path: string | URL, flags: OpenFlags = "r", mode?: i32): Promise<
-  FileHandle,
+  FileHandle
 > {
   const call = pathCall(OPEN, pathOf(path)).number(bitsOf(flags)).number(modeOf(mode));
   return opened(await numberFrom(call));

@@ -55,6 +55,18 @@ extern "C" fn sql_module() -> i64 {
     rt_std_sql::calls::MODULE.address()
 }
 
+extern "C" fn http_client_module() -> i64 {
+    rt_std_http::client::calls::MODULE.address()
+}
+
+extern "C" fn mail_module() -> i64 {
+    rt_std_mail::calls::MODULE.address()
+}
+
+extern "C" fn net_module() -> i64 {
+    rt_std_net::calls::MODULE.address()
+}
+
 /// The symbols the program gets from outside: those of `rt-abi`, those the engine defines and the native modules.
 fn external(name: &str) -> Option<u64> {
     let engine = [
@@ -62,6 +74,9 @@ fn external(name: &str) -> Option<u64> {
         ("__tls_get_addr", need_preempt as *const ()),
         ("rt_fs_module", fs_module as *const ()),
         ("rt_sql_module", sql_module as *const ()),
+        ("rt_http_client_module", http_client_module as *const ()),
+        ("rt_mail_module", mail_module as *const ()),
+        ("rt_net_module", net_module as *const ()),
     ];
     let mut all = rt_abi::entry::entry_points().into_iter().chain(engine);
     all.find(|(known, _)| *known == name).map(|(_, function)| function.expose_provenance() as u64)

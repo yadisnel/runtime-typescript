@@ -24,15 +24,18 @@ const INTL_CLASSES: &str = "rt:lang/intl.ts";
 
 /// The modules of the web standards.
 const EVENTS: &str = "rt:web/events.ts";
+const SOCKET_EVENTS: &str = "rt:web/socket_events.ts";
 const ABORTS: &str = "rt:web/abort.ts";
 const URLS: &str = "rt:web/url.ts";
 const HEADERS: &str = "rt:web/headers.ts";
 
 /// The classes of the web standards, as [`CLASSES`].
-const WEB_CLASSES: [(&str, &str, &str); 13] = [
+const WEB_CLASSES: [(&str, &str, &str); 15] = [
     ("Event", "Event", EVENTS),
     ("CustomEvent", "CustomEvent", EVENTS),
     ("EventTarget", "EventTarget", EVENTS),
+    ("MessageEvent", "MessageEvent", SOCKET_EVENTS),
+    ("CloseEvent", "CloseEvent", SOCKET_EVENTS),
     ("AbortSignal", "AbortSignal", ABORTS),
     ("AbortController", "AbortController", ABORTS),
     ("DOMException", "DOMException", "rt:web/dom_exception.ts"),

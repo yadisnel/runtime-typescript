@@ -68,6 +68,10 @@ pub(crate) struct DeclaredState {
     pub last_inferred: Vec<(u32, TypeId)>,
     /// The type parameters that are the type of a key (`hashable.rs`).
     pub key_params: HashSet<u32>,
+    /// The module of the tags of `rt:sql`, when the program has it.
+    pub sql_module: Option<usize>,
+    /// The types of an option of `rt:result` (`options.rs`).
+    pub option_types: HashSet<u32>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -858,6 +862,7 @@ impl Checker {
         }
         let id = self.types.new_generic(self.shown_name(name), params);
         self.generic_ids.insert((self.file, span), id);
+        self.note_option_type(name, id);
         id
     }
 
@@ -1118,6 +1123,9 @@ impl Checker {
         self.declared.type_literal_depth += 1;
         let ty = self.object_type(&literal.members, false);
         self.declared.type_literal_depth -= 1;
+        if !crate::library::is_library_file(self.file) {
+            self.types.set_written(ty);
+        }
         ty
     }
 

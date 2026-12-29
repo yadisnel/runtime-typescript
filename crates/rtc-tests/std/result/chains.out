@@ -1,15 +1,18 @@
 half 21
 kept 42
 true false ok ok
+84 84
 value 42
 half 22
 7 is odd
 kept 7
 true true ok err
+14 14
 value 7
 x at 1
 kept x
 false true err err
+-1 101
 error x
 2-4-6
 true false

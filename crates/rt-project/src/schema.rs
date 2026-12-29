@@ -69,6 +69,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("package.include", Kind::Texts),
     ("server.port", PORTS),
     ("server.hostname", Kind::Host),
+    ("server.trust_proxy", Kind::Blocks),
     ("server.cores", COUNT),
     ("server.pin", Kind::Switch),
     ("server.steer", Kind::Word(&["hash", "cpu"])),

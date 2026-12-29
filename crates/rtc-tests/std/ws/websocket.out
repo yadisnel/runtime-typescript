@@ -1,0 +1,24 @@
+ws://server/socket 0 []
+too soon: InvalidStateError
+open 1 chat permessage-deflate
+message [1 2] ws://server true
+message two ws://server true
+message last ws://server true
+message end ws://server true
+close 1000 [] true true 3
+after the end: 2
+error 3
+close 1006 [] false true 3
+error 3
+close 1006 [] false true 3
+closing 2
+close 3000 [] true true 3
+none: SyntaxError
+ftp://a/: SyntaxError
+ws://a/#b: SyntaxError
+ws://a/#: SyntaxError
+protocols: SyntaxError
+1001: InvalidAccessError
+a long reason: SyntaxError
+close 1005 [] true true 3
+0 1 2 3
