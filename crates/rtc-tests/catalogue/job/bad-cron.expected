@@ -1,0 +1,9 @@
+error[job::bad-cron]: `0 25 * * *` is not a cron schedule: the hour field does not take "25"
+ --> src/main.ts:3:19
+  |
+3 | schedule("clean", "0 25 * * *", async () => {});
+  |                   ^^^^^^^^^^^^
+  |
+  = help: Write five fields: minute, hour, day of the month, month and day of the week, as in `0 3 * * *`.
+
+1 error

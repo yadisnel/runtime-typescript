@@ -246,13 +246,14 @@ fn linked_intl() -> [EntryPoint; 6] {
     linked!(rt_intl_ask, rt_intl_compare, rt_intl_date, rt_intl_number, rt_intl_resolve, rt_intl_values)
 }
 
-fn linked_times() -> [EntryPoint; 11] {
+fn linked_times() -> [EntryPoint; 12] {
     linked!(
         rt_time_duration,
         rt_time_monotonic,
         rt_time_name,
         rt_time_now,
         rt_zone_count,
+        rt_zone_cron,
         rt_zone_find,
         rt_zone_instant,
         rt_zone_name,

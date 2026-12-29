@@ -5,10 +5,14 @@ use rtc_cranelift::isa::{Builder, OwnedTargetIsa, lookup_by_name};
 use rtc_cranelift::settings::{self, Configurable, Flags};
 
 /// The settings of every build, by name.
-const SETTINGS: [(&str, &str); 6] = [
+const SETTINGS: [(&str, &str); 8] = [
     ("opt_level", "speed"),
     ("preserve_frame_pointers", "true"),
     ("unwind_info", "true"),
+    // A function with more than a page of locals touches each page of them, so an overflow cannot jump over the guard
+    // page of the stack (005 FR-018).
+    ("enable_probestack", "true"),
+    ("probestack_strategy", "inline"),
     // Every name is in the executable, at a known distance, so the code works at any address without the table of
     // addresses that `is_pic` goes through.
     ("is_pic", "false"),

@@ -191,7 +191,7 @@ engine_test_case!(test_thread_custom_stack_size, {
 // fails with detect_stack_use_after_return=1. We could put it behind
 // a command line option and fork/exec to run it after removing
 // detect_stack_use_after_return=1 from the environment.
-#[cfg(all(engine_thread_stack_guards, target_arch = "x86_64", not(engine_asan_enabled)))]
+#[cfg(all(target_arch = "x86_64", not(engine_asan_enabled)))]
 mod stack_guard {
     use super::*;
     use std::cell::Cell;

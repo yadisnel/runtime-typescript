@@ -25,6 +25,13 @@ import { type FileInfo, infoFrom } from "./info.ts";
 
 type OpenFlags = "r" | "r+" | "w" | "w+" | "a" | "a+" | "wx";
 
+interface OpenOptions {
+  /** The permissions of a new file, before the mask of the process. */
+  readonly mode?: i32;
+  /** Whether the reads and the writes go to the disk without the cache of the system. */
+  readonly direct?: boolean;
+}
+
 /** The bits of `OpenHow` in `crates/rt-std-fs/src/handle.rs`. */
 const READS: i64 = 1;
 const WRITES: i64 = 2;
@@ -32,6 +39,7 @@ const APPENDS: i64 = 4;
 const CREATES: i64 = 8;
 const EMPTIES: i64 = 16;
 const IS_NEW: i64 = 32;
+const IS_DIRECT: i64 = 64;
 
 function bitsOf(flags: OpenFlags): i64 {
   switch (flags) {
@@ -109,9 +117,12 @@ export class FileHandle {
   }
 }
 
-export async function open(path: string | URL, flags: OpenFlags = "r", mode?: i32): Promise<
-  FileHandle
-> {
-  const call = pathCall(OPEN, pathOf(path)).number(bitsOf(flags)).number(modeOf(mode));
+export async function open(
+  path: string | URL,
+  flags: OpenFlags = "r",
+  options: OpenOptions = {},
+): Promise<FileHandle> {
+  const bits = bitsOf(flags) + (options.direct === true ? IS_DIRECT : 0);
+  const call = pathCall(OPEN, pathOf(path)).number(bits).number(modeOf(options.mode));
   return opened(await numberFrom(call));
 }

@@ -31,6 +31,16 @@ impl Interner {
         properties.iter().any(|p| p.name == crate::inferred_members::CLASS)
     }
 
+    /// The place among the classes of the program of the one whose objects are of type `id`, also with type arguments.
+    #[must_use]
+    pub fn class_place(&self, id: TypeId) -> Option<usize> {
+        let Type::Object { properties, .. } = self.get(id) else { return None };
+        let tag = properties.iter().find(|p| p.name == crate::inferred_members::CLASS)?.ty;
+        let Type::NumberLiteral(bits) = self.get(tag) else { return None };
+        // The tag is written from a whole number, so its text is the one of that number.
+        f64::from_bits(*bits).to_string().parse().ok()
+    }
+
     /// The properties of an object type in their declaration order; the ones no declaration ordered come last, by
     /// name. Empty for any other type.
     #[must_use]

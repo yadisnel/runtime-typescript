@@ -1202,8 +1202,7 @@ impl Smp {
         }
     }
 
-    /// Starts the memory pre-faulter for the shards' memory (`layout`), unless thread stack guards
-    /// are enabled (they make the pre-faulter take hard faults).
+    /// Starts the memory pre-faulter for the shards' memory (`layout`).
     ///
     /// # Errors
     /// Fails if `/proc/meminfo` cannot be read or a worker thread cannot be started.
@@ -1214,19 +1213,11 @@ impl Smp {
         res: &resource::Resources,
         layout: memory::internal::NumaLayout,
     ) -> Result<(), ExceptionPtr> {
-        // Stack guards mprotect() pages at random places, so the pre-faulter would hard-fault.
-        #[cfg(not(engine_thread_stack_guards))]
-        {
-            // SAFETY: the alien instance outlives the smp object; it is shared by `&` (alien
-            // threads and the prefaulter's workers use it that way).
-            let p = internal::MemoryPrefaulter::new(unsafe { &*self._alien }, res, layout)?;
-            // SAFETY: the only writer, on the main thread (see the method's documentation).
-            unsafe { *self._prefaulter.get() = Some(p) };
-        }
-        #[cfg(engine_thread_stack_guards)]
-        {
-            let _ = (res, layout);
-        }
+        // SAFETY: the alien instance outlives the smp object; it is shared by `&` (alien
+        // threads and the prefaulter's workers use it that way).
+        let p = internal::MemoryPrefaulter::new(unsafe { &*self._alien }, res, layout)?;
+        // SAFETY: the only writer, on the main thread (see the method's documentation).
+        unsafe { *self._prefaulter.get() = Some(p) };
         Ok(())
     }
 }
@@ -1273,13 +1264,11 @@ fn get_huge_page_size() -> Result<Option<usize>, ExceptionPtr> {
 }
 
 unsafe extern "C" {
-    fn getpagesize() -> std::ffi::c_int;
     fn pthread_setschedparam(
         thread: usize,
         policy: std::ffi::c_int,
         param: *const SchedParam,
     ) -> std::ffi::c_int;
-    #[cfg(target_os = "linux")]
     fn madvise(addr: *mut std::ffi::c_void, len: usize, advice: std::ffi::c_int)
     -> std::ffi::c_int;
 }
@@ -1290,9 +1279,7 @@ struct SchedParam {
 }
 
 const SCHED_IDLE: std::ffi::c_int = 5;
-#[cfg(target_os = "linux")]
 const MADV_POPULATE_WRITE: std::ffi::c_int = 23;
-#[cfg(target_os = "linux")]
 const MADV_COLLAPSE: std::ffi::c_int = 25;
 
 impl internal::MemoryPrefaulter {
@@ -1325,8 +1312,6 @@ impl internal::MemoryPrefaulter {
             }),
         };
         let this = owner.node.as_ptr();
-        // SAFETY: getpagesize has no preconditions.
-        let page_size = unsafe { getpagesize() } as usize;
         let huge_page_size_opt = get_huge_page_size()?;
         let this_addr = this as usize;
         let alien_addr = alien as *const alien::Instance as usize;
@@ -1369,7 +1354,7 @@ impl internal::MemoryPrefaulter {
                     let ranges =
                         unsafe { &mut *(ranges_addr as *mut Vec<memory::internal::MemoryRange>) };
                     active_threads.fetch_add(1, Ordering::SeqCst);
-                    Self::work(stop_request, ranges, page_size, huge_page_size_opt);
+                    Self::work(stop_request, ranges, huge_page_size_opt);
                     if active_threads.fetch_sub(1, Ordering::SeqCst) == 1 {
                         // SAFETY: the alien instance outlives the prefaulter, and alien threads
                         // share it by `&`.
@@ -1406,12 +1391,12 @@ impl internal::MemoryPrefaulter {
     }
 
     /// Body of a worker: at idle priority, faults in `ranges` batch by batch (huge-page sized,
-    /// alternating from both ends of each range), with `MADV_POPULATE_WRITE` where the kernel
-    /// supports it, until done or asked to stop.
+    /// alternating from both ends of each range), with `MADV_POPULATE_WRITE`, until done or asked
+    /// to stop. It never writes to a page itself: that would fault on the guard page of a thread
+    /// stack. Where the kernel lacks the advice (before Linux 5.14), nothing is faulted in.
     fn work(
         stop_request: &AtomicBool,
         ranges: &mut Vec<memory::internal::MemoryRange>,
-        page_size: usize,
         huge_page_size_opt: Option<usize>,
     ) {
         let param = SchedParam { sched_priority: 0 };
@@ -1422,73 +1407,13 @@ impl internal::MemoryPrefaulter {
         };
         let mut current_range: usize = 0;
         let batch_size = huge_page_size_opt.unwrap_or(512 * 4096);
-        let mut works = true;
-        let mut populate_memory_madvise = |start: *mut u8, end: *mut u8| -> bool {
-            #[cfg(target_os = "linux")]
-            {
-                if works {
-                    // SAFETY: the range belongs to the shard's mapped memory.
-                    let result = unsafe {
-                        madvise(start as *mut _, end as usize - start as usize, MADV_POPULATE_WRITE)
-                    };
-                    if result == -1
-                        && std::io::Error::last_os_error().raw_os_error()
-                            == Some(22 /* EINVAL */)
-                    {
-                        // Unsupported by kernel
-                        works = false;
-                        return false;
-                    }
-                    // Ignore other errors. This is just an optimization anyway.
-                    // SAFETY: as above.
-                    unsafe {
-                        madvise(start as *mut _, end as usize - start as usize, MADV_COLLAPSE)
-                    };
-                    // Also ignore problems with MADV_COLLAPSE, it's just an optimization.
-                    return true;
-                }
-            }
-            let _ = (start, end, &mut works); // suppress warning if block above is elided
-            false
-        };
-        let fault_in_memory = |p: *mut u8| {
-            // Touch the page for write, but be sure not to modify anything
-            // The compilers tend to optimize things, so prefer assembly
-            #[cfg(target_arch = "x86_64")]
-            // SAFETY: `p` is a byte of mapped shard memory; `lock orb $0` rewrites it with its
-            // own value atomically, outside the language's memory model, so it races with
-            // nothing the shard does.
+        let populate_memory = |start: *mut u8, end: *mut u8| {
+            // SAFETY: the range belongs to the shard's mapped memory. The errors are ignored, both
+            // of a kernel without the advice and of a batch with a guard page: this is just an
+            // optimization.
             unsafe {
-                std::arch::asm!("lock orb $0, ({0})", in(reg) p, options(nostack, att_syntax));
-            }
-            #[cfg(target_arch = "aarch64")]
-            // SAFETY: as above, with an exclusive load/store pair that writes back the byte
-            // read, retried until the store succeeds.
-            unsafe {
-                std::arch::asm!(
-                    "2:",
-                    "ldxrb {t:w}, [{p}]",
-                    "stxrb {s:w}, {t:w}, [{p}]",
-                    "cbnz {s:w}, 2b",
-                    p = in(reg) p, t = out(reg) _, s = out(reg) _,
-                    options(nostack),
-                );
-            }
-            #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-            // SAFETY: `p` is a byte of mapped shard memory, valid for reads and writes; the byte
-            // read is written back. Unlike the sequences above this is not atomic: it is only the
-            // fallback for architectures that have no such sequence here.
-            unsafe {
-                p.write_volatile(p.read_volatile());
-            }
-        };
-        let mut populate_memory = |mut start: *mut u8, end: *mut u8| {
-            if populate_memory_madvise(start, end) {
-                return;
-            }
-            while start < end {
-                fault_in_memory(start);
-                start = start.wrapping_add(page_size);
+                madvise(start.cast(), end as usize - start as usize, MADV_POPULATE_WRITE);
+                madvise(start.cast(), end as usize - start as usize, MADV_COLLAPSE);
             }
         };
         while !stop_request.load(Ordering::Relaxed) && !ranges.is_empty() {
