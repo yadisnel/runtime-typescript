@@ -38,7 +38,7 @@ pub fn linted(
     let files = &Once::new(files);
     let mut roots = project.entries(files, &context);
     let read_outside: Vec<String> = roots.entries.iter().map(|entry| entry.path.clone()).collect();
-    let named = if paths.is_empty() { Vec::new() } else { chosen(project, &roots, paths)? };
+    let named = if paths.is_empty() { Vec::new() } else { chosen(project, files, &roots, paths)? };
     let more = named.iter().filter(|entry| !read_outside.contains(&entry.path)).cloned();
     roots.entries.extend(more);
     let mut analysis = built(project, &context, &roots, threads, files, Imported::Whole)?;
@@ -66,7 +66,7 @@ pub fn alone(
     let context = project.context()?;
     let files = &Once::new(files);
     let mut roots = project.entries(files, &context);
-    roots.entries = chosen(project, &roots, &[path.to_owned()])?;
+    roots.entries = chosen(project, files, &roots, &[path.to_owned()])?;
     let read_outside: Vec<String> = roots.entries.iter().map(|entry| entry.path.clone()).collect();
     let mut analysis = built(project, &context, &roots, threads, files, Imported::Interface)?;
     let own = analysis.graph.entries.clone();

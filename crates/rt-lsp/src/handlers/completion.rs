@@ -7,9 +7,10 @@ use rt_json_core::Value;
 use rt_lint::names::Kind;
 use rtc_diag::source_map::LineIndex;
 use rtc_diag::{Edit, Span};
+use rtc_resolve::routes::Route;
 use rtc_swc::ast::{
-    Expr, Ident, JSXAttr, JSXAttrName, JSXAttrOrSpread, JSXElement, JSXElementName, JSXOpeningElement, MemberProp,
-    Prop, PropName, PropOrSpread,
+    CallExpr, Callee, Expr, Ident, JSXAttr, JSXAttrName, JSXAttrOrSpread, JSXElement, JSXElementName,
+    JSXOpeningElement, Lit, MemberProp, Prop, PropName, PropOrSpread, Str,
 };
 use rtc_syntax::ext::{ModuleKind, classify};
 use rtc_syntax::parse::FileKind;
@@ -18,7 +19,7 @@ use rtc_types::intern::{Access, Property, Type, TypeId, is_signature_key};
 
 use crate::exports::{exports, import, specifier};
 use crate::handlers::navigation::position;
-use crate::handlers::{UriOf, text_edit};
+use crate::handlers::{UriOf, bytes_of, text_edit};
 use crate::language::{Asked, Checked};
 use crate::message::object;
 use crate::names::{Unit, Units};
@@ -39,6 +40,10 @@ const VARIABLE: i64 = 6;
 const CLASS: i64 = 7;
 const INTERFACE: i64 = 8;
 const MODULE: i64 = 9;
+const PATH: i64 = 17;
+
+/// The method of the context of a request that takes a path, and the type of that context.
+const REDIRECT: (&str, &str) = ("redirect", "Ctx");
 
 /// The parameter of a function of `std/lang/` that takes the receiver of its member.
 const RECEIVER: &str = "(self:";
@@ -51,11 +56,13 @@ struct Item {
     detail: Option<String>,
     /// The import it needs.
     import: Option<Edit>,
+    /// The bytes that it takes the place of, when they are not those of a name.
+    whole: Option<(u32, u32)>,
 }
 
 impl Item {
     fn new(name: impl Into<String>, kind: i64) -> Self {
-        Self { name: name.into(), kind, detail: None, import: None }
+        Self { name: name.into(), kind, detail: None, import: None, whole: None }
     }
 
     /// The `CompletionItem`; what needs an import comes after the names that are there.
@@ -66,8 +73,9 @@ impl Item {
             ("additionalTextEdits", Value::Array(vec![edit]))
         });
         let detail = self.detail.map(|detail| ("detail", detail.into()));
+        let whole = self.whole.map(|bytes| ("textEdit", text_edit(index, bytes, &self.name)));
         let own = [("label", self.name.into()), ("kind", self.kind.into()), ("sortText", order.into())];
-        object(own.into_iter().chain(detail).chain(edits))
+        object(own.into_iter().chain(detail).chain(edits).chain(whole))
     }
 }
 
@@ -79,6 +87,8 @@ enum Spot<'a> {
     Name(&'a Ident),
     /// A key of an object literal, which has these.
     Key(&'a rtc_swc::ast::ObjectLit),
+    /// The path that a method of a value takes.
+    Path(&'a Expr, &'a Str),
     /// The name of a tag.
     Tag(&'a Ident),
     /// An attribute of a tag, which has these.
@@ -93,6 +103,16 @@ fn attribute(attribute: &JSXAttrOrSpread) -> Option<&str> {
     }
 }
 
+/// The value and the path of a call like `ctx.redirect("/path")`, when the name of the server is in the path.
+fn path(call: &CallExpr) -> Option<Spot<'_>> {
+    let Callee::Expr(callee) = &call.callee else { return None };
+    let Expr::Member(member) = callee.as_ref() else { return None };
+    let is_redirect = matches!(&member.prop, MemberProp::Ident(name) if &*name.sym == REDIRECT.0);
+    let Expr::Lit(Lit::Str(path)) = call.args.first()?.expr.as_ref() else { return None };
+    let is_here = path.value.as_str().is_some_and(|path| path.contains(HERE));
+    (is_redirect && is_here).then_some(Spot::Path(&member.obj, path))
+}
+
 #[derive(Default)]
 struct Find<'a>(Option<Spot<'a>>);
 
@@ -103,6 +123,7 @@ impl<'a> Visit<'a> for Find<'a> {
                 self.0 = Some(Spot::Member(&member.obj));
             }
             Expr::Ident(ident) if &*ident.sym == HERE => self.0 = Some(Spot::Name(ident)),
+            Expr::Call(call) => self.0 = path(call).or(self.0.take()),
             Expr::Object(object) => {
                 let is_here = |prop: &PropOrSpread| match prop {
                     PropOrSpread::Prop(prop) => matches!(prop.as_ref(), Prop::Shorthand(name) if &*name.sym == HERE),
@@ -245,6 +266,19 @@ fn keys(project: &Checked, unit: &Unit<'_>, object: &rtc_swc::ast::ObjectLit) ->
     ty.map(|ty| members(project, ty)).unwrap_or_default().into_iter().filter(|item| !has(&item.name)).collect()
 }
 
+/// The paths of the pages and the endpoints of the project, each in the place of the text of `path`.
+fn paths(project: &Checked, unit: &Unit<'_>, object: &Expr, path: &Str) -> Option<Vec<Item>> {
+    let program = &project.analysis.as_ref()?.checked.program;
+    let ty = program.types.display(program.type_of(unit.file, object)?);
+    if ty.split('<').next() != Some(REDIRECT.1) {
+        return None;
+    }
+    let bytes = bytes_of(path);
+    let whole = Some((u32::try_from(bytes.start + 1).ok()?, u32::try_from(bytes.end - 1).ok()?));
+    let item = |route: Route| Item { detail: Some(route.file), whole, ..Item::new(route.pattern, PATH) };
+    Some(project.routes().into_iter().map(item).collect())
+}
+
 /// The components that a tag may name.
 fn components(project: &Checked, unit: &Unit<'_>, tag: &Ident) -> Vec<Item> {
     let is_component =
@@ -288,6 +322,7 @@ fn found(asked: Asked<'_>, edit: &Edit) -> Option<Vec<Item>> {
             keys.extend(names(&with, unit, name).into_iter().filter(|item| item.import.is_none()));
             keys
         }
+        Spot::Path(object, path) => paths(&with, unit, object, path)?,
         Spot::Tag(name) => components(&with, unit, name),
         Spot::Attribute(tag) => props(&with, unit, tag)?,
     };
@@ -297,6 +332,9 @@ fn found(asked: Asked<'_>, edit: &Edit) -> Option<Vec<Item>> {
     let back = |byte: u32| if byte > start { (byte + (end - start)).saturating_sub(size) } else { byte };
     for edit in items.iter_mut().filter_map(|item| item.import.as_mut()) {
         (edit.span.start, edit.span.end) = (back(edit.span.start), back(edit.span.end));
+    }
+    for bytes in items.iter_mut().filter_map(|item| item.whole.as_mut()) {
+        bytes.1 = back(bytes.1);
     }
     Some(items)
 }

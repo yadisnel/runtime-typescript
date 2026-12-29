@@ -166,6 +166,12 @@ impl Project {
         self.folder.ends_with("std") && exports(&self.manifest).contains_key(LIBRARY_ONLY)
     }
 
+    /// The files that the project exports as a package, by the name another one imports each with: `.` or `./<path>`.
+    #[must_use]
+    pub fn exports(&self) -> BTreeMap<String, String> {
+        exports(&self.manifest)
+    }
+
     /// The entry points of the project, the files it exports as a package among them.
     #[must_use]
     pub fn entries(&self, files: &dyn SourceProvider, context: &Context) -> Entries {
