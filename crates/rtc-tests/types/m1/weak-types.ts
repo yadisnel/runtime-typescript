@@ -8,3 +8,5 @@ export function z<T extends string>(t: T): W { return t; } declare function y(w:
 export class C { d = 1; } export const r: W = new C(); export const t: W = C; export const v: W = Symbol(); export const w: W = 1n;
 type Id = string & { mark?: "id" }; export const marked: Id = "a"; export const wrong: Id = 1; export const both: { a?: 1 } & { b?: 2 } = "a";
 export function id(text: string): Id { return text; } export const literal: { a?: 1 } & { b?: 2 } = { b: 2 };
+export const aa: { search?: string } = "a"; export const ab: { search?: string; length?: number } = s; export const ac: { length?: string } = [1];
+export const ad: { toFixed?: string } = 1; export const ae: { search?: (text: string) => number; own?: 1 } = "a";

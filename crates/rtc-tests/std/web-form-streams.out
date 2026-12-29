@@ -1,0 +1,25 @@
+4: a="one\r\n--x-\r\n\r" f=t.txt|text/plain|"\r\r\n--x\r\n-- ñ" e=none|text/plain|"" z="last"
+true
+1 0:  TypeError TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+2: a="1" b="ñ"
+7 0:  TypeError TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+2: a="1" b="ñ"
+1000 0:  TypeError TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+2: a="1" b="ñ"
+262144 true
+true

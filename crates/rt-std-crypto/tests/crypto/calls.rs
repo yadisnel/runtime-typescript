@@ -7,6 +7,8 @@ use rt_std_crypto::random::Pool;
 use crate::common::hex;
 
 const NATIVE: &str = include_str!("../../../../std/crypto/native.ts");
+/// The program half of Web Crypto, the only one that asks for [`Operation::Subtle`].
+const WEB: &str = include_str!("../../../../std/web/crypto_call.ts");
 
 fn call(operation: Operation, parts: &[&[u8]], numbers: &[i64]) -> Result<Vec<u8>, Error> {
     run(operation, &Arguments { parts, numbers, memory_kib: 1 << 10 }, &mut Pool::new()).map(|bytes| bytes.to_vec())
@@ -27,11 +29,15 @@ fn constant(operation: Operation) -> String {
 #[test]
 fn the_program_has_the_same_numbers() {
     for (number, operation) in Operation::ALL.into_iter().enumerate() {
+        if operation == Operation::Subtle {
+            assert!(WEB.contains(&format!("\nconst SUBTLE: i32 = {number};\n")));
+            continue;
+        }
         let line = format!("export const {}: i32 = {number};", constant(operation));
         assert!(NATIVE.lines().any(|written| written == line), "native.ts does not have `{line}`");
     }
     let written = NATIVE.lines().filter(|line| line.starts_with("export const ")).count();
-    assert_eq!(written, Operation::ALL.len());
+    assert_eq!(written, Operation::ALL.len() - 1);
 }
 
 #[test]
@@ -124,7 +130,7 @@ fn every_operation_of_a_key_says_so() {
                     GENERATE_ECDSA GENERATE_RSA";
     assert_eq!(silent.join(" "), expected);
     let secret = Operation::ALL.into_iter().filter(|operation| operation.gives_secret()).count();
-    assert_eq!(secret, 10);
+    assert_eq!(secret, 11);
 }
 
 /// What `rt:auth` asks for: the first code of RFC 4226, a hash of `rust-bcrypt` and the vector of RFC 7914.

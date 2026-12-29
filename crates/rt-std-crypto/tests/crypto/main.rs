@@ -7,3 +7,4 @@ mod hashes;
 mod passwords;
 mod randoms;
 mod signatures;
+mod subtle;

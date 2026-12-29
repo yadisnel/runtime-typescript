@@ -136,14 +136,11 @@ fn scalar_method(name: &str) -> Option<Native> {
     })
 }
 
-/// The members of the objects of the library that have no rule of their own in [`method`].
+/// The members of the objects of the library that have no rule of their own in [`method`]. The classes of the web are
+/// modules of `std/web/`, as those of a program.
 const OTHER_MEMBERS: &str = "\
-abort aborted arrayBuffer body bodyUsed buffer byteLength byteOffset bytes cancel cause clone close decode \
-description encode encodeInto encoding enqueue errors flags getAll getReader getSetCookie getTimezoneOffset \
-getWriter global hash headers host hostname href isWellFormed lastIndex locked matchAll message method name ok \
-origin password pathname port protocol read readable reason redirect releaseLock return search searchParams \
-setTime signal source stack status statusText sticky stream subarray tee throw throwIfAborted toSpliced type \
-union url username writable write";
+buffer byteLength byteOffset cause description errors flags getTimezoneOffset global isWellFormed lastIndex matchAll \
+message name return setTime source stack sticky subarray throw toSpliced union";
 
 /// Whether the function `name` of the runtime lists the values of the properties of its argument.
 #[must_use]
@@ -335,22 +332,32 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`, `std/cli/native.ts` or `std/test/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "fsModule" | "httpClientModule" | "mailModule" | "netModule" | "requestModule" | "sqlModule"
-        | "storageModule" => Returned::Scalar,
-        "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
-        "formPairs" | "requestHeaders" | "processArguments" | "processVariables" | "testTimers" => Returned::Made,
+        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "mailModule"
+        | "netModule" | "requestModule" | "sqlModule" | "storageModule" => Returned::Scalar,
+        "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
+        | "encodingName" | "encodingDecode" => Returned::String,
+        "formPairs" | "formParts" | "urlPattern" | "urlPatternInput" | "requestHeaders" | "processArguments"
+        | "processVariables" | "testTimers" => Returned::Made,
         "urlPlaces" => Returned::Fresh,
         // They change with the server or the process between two calls, or change it. They copy the texts that they take.
         "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" | "processExit" | "reloadCount"
         | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending" | "testClockStart"
-        | "testClockStep" | "testClockStop" | "testSeed" | "testTime" => return Native { calls_none: true, ..REPORTS },
+        | "testClockStep" | "testClockStop" | "testSeed" | "testTime" | "encodingPut" | "compressionOpen"
+        | "compressionFeed" | "compressionFinish" | "compressionTake" | "compressionClose" => {
+            return Native { calls_none: true, ..REPORTS };
+        }
         "processFolder" | "settingsRead" | "terminalLine" | "testCovered" => {
             return Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::String) };
         }
         _ => return OPAQUE,
     };
-    // The server gives the body of a request once, and the core the timers that a test left.
-    Native { calls_none: true, pure: !matches!(name, "requestPart" | "testTimers"), ..native(Arguments::Read, result) }
+    // The server gives the body of a request once, the core the timers that a test left, and a decoder keeps the end of
+    // a chunk for the next one.
+    Native {
+        calls_none: true,
+        pure: !matches!(name, "requestPart" | "testTimers" | "encodingDecode"),
+        ..native(Arguments::Read, result)
+    }
 }
 
 /// The member `name` of the global object `object`: `Math.max`, `Object.keys`.

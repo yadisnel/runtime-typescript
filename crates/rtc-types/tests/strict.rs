@@ -487,5 +487,7 @@ fn the_typed_arrays_of_std_may_have_elements() {
         found.iter().filter(|d| d.0 == "strict::index-signature").count()
     };
     assert_eq!(signatures(text), 0);
-    assert_eq!(signatures(&text.replacen("Kind extends", "Kind  extends", 1)), 1);
+    // Alone, the module does not have its base, so its `override` are errors, and a part with one has no strict rules.
+    let other = text.replace("override ", "");
+    assert_eq!(signatures(&other), 1);
 }

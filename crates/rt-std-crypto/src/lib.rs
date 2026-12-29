@@ -25,6 +25,7 @@ pub mod keys;
 pub mod random;
 pub mod secret;
 pub mod sign;
+pub mod subtle;
 pub mod x25519;
 
 pub use error::Error;

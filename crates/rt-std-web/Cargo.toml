@@ -12,7 +12,10 @@ publish.workspace = true
 io = false
 
 [dependencies]
+rt-brotli = { path = "../rt-brotli" }
 rt-cldr = { path = "../rt-cldr" }
+rt-deflate = { path = "../rt-deflate" }
+rt-regex = { path = "../rt-regex" }
 
 [dev-dependencies]
 rt-json-core = { path = "../rt-json-core" }

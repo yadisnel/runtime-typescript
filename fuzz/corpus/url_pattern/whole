@@ -1,0 +1,2 @@
+https://*.example.com:8080/a/*\?q=:query#top
+https://www.example.com:8080/a/b?q=x#top

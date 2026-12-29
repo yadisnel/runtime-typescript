@@ -4,7 +4,7 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::random::Pool;
-use crate::{Error, Secret, aead, hash, hmac, kdf, keys, sign, x25519};
+use crate::{Error, Secret, aead, hash, hmac, kdf, keys, sign, subtle, x25519};
 
 /// What the program asks for. Its number is the place in [`Operation::ALL`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,11 +70,13 @@ pub enum Operation {
     Bcrypt,
     /// The scrypt key of a password and a salt; the logarithm of the cost, the size of the block, the lanes and the length.
     Scrypt,
+    /// What `crypto.subtle` asks for; the number of an operation of [`subtle`], and its own numbers.
+    Subtle,
 }
 
 impl Operation {
     /// Every operation, in the order of its number.
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 31] = [
         Self::Hash,
         Self::Blake3,
         Self::HmacSign,
@@ -105,6 +107,7 @@ impl Operation {
         Self::HmacSha1,
         Self::Bcrypt,
         Self::Scrypt,
+        Self::Subtle,
     ];
 
     /// The place of the part that is a secret key or a password, if any.
@@ -130,7 +133,8 @@ impl Operation {
             | Self::ParsePem
             | Self::HmacSha1
             | Self::Bcrypt
-            | Self::Scrypt => Some(0),
+            | Self::Scrypt
+            | Self::Subtle => Some(0),
             _ => None,
         }
     }
@@ -150,6 +154,7 @@ impl Operation {
                 | Self::GenerateRsa
                 | Self::Bcrypt
                 | Self::Scrypt
+                | Self::Subtle
         )
     }
 }
@@ -229,6 +234,7 @@ pub fn run(operation: Operation, given: &Arguments<'_>, random: &mut Pool) -> Re
         Op::HmacSign => hmac::sign(given.choice(0, &MACS)?, given.part(0), given.part(1)),
         Op::HmacVerify => answer(hmac::verify(given.choice(0, &MACS)?, given.part(0), given.part(1), given.part(2))),
         Op::AeadEncrypt | Op::AeadDecrypt | Op::AeadSeal | Op::AeadOpen => return encryption(operation, given, random),
+        Op::Subtle => return subtle::run(given.parts, given.numbers, random),
         Op::HmacSha1 => hmac::sha1(given.part(0), given.part(1)),
         Op::Hkdf | Op::Pbkdf2 | Op::Argon2id | Op::Bcrypt | Op::Scrypt => return derivation(operation, given),
         Op::X25519Public => x25519::public(given.part(0))?.to_vec(),
