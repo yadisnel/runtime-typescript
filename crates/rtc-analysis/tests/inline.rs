@@ -1,6 +1,7 @@
 //! Inlining decisions (008 T012, FR-009, `contracts/inlining.md`).
 
 use std::collections::BTreeSet;
+use std::fmt::Write;
 
 use rtc_analysis::devirt::devirtualize;
 use rtc_analysis::inline::{Why, decide};
@@ -90,7 +91,8 @@ fn a_function_counts_with_the_code_that_it_took_in() {
     let mut text = "function f0(n: number): number { return n + 1; }\n".to_owned();
     for i in 1..5 {
         let before = i - 1;
-        text += &format!("function f{i}(n: number): number {{ return f{before}(n) + f{before}(n + 1); }}\n");
+        writeln!(text, "function f{i}(n: number): number {{ return f{before}(n) + f{before}(n + 1); }}")
+            .expect("a string takes it");
     }
     text += "show(f4(1), f4(2));\n";
     assert_eq!(of(&text, "f0", &[]), [(true, Why::Small); 2]);
