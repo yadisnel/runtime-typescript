@@ -326,7 +326,7 @@ impl<'a> ParseBuffer<'a> {
     /// - `input.peek(Token![struct])`
     /// - `input.peek(Token![==])`
     /// - `input.peek(syn::Ident)`&emsp;*(does not accept keywords)*
-    /// - `input.peek(syn::Ident::peek_any)`
+    /// - `input.peek(syn::Ident::PEEK_ANY)`
     /// - `input.peek(Lifetime)`
     /// - `input.peek(token::Brace)`
     ///

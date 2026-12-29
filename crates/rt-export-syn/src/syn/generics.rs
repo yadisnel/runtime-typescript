@@ -760,7 +760,7 @@ pub(crate) mod parsing {
                     break;
                 }
                 bounds.push_punct(input.parse()?);
-                if !(input.peek(Ident::peek_any)
+                if !(input.peek(Ident::PEEK_ANY)
                     || input.peek(Token![::])
                     || input.peek(Token![?])
                     || input.peek(Lifetime)

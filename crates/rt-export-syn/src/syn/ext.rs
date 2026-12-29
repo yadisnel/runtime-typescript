@@ -22,11 +22,11 @@ pub trait IdentExt: Sized + private::Sealed {
     fn parse_any(input: ParseStream) -> Result<Self>;
 
     /// Peeks any identifier including keywords. Usage:
-    /// `input.peek(Ident::peek_any)`
+    /// `input.peek(Ident::PEEK_ANY)`
     ///
     /// This is different from `input.peek(Ident)` which only returns true in
     /// the case of an ident which is not a Rust keyword.
-    const peek_any: private::PeekFn = private::PeekFn;
+    const PEEK_ANY: private::PeekFn = private::PeekFn;
 
     /// Strips the raw marker `r#`, if any, from the beginning of an ident.
     ///

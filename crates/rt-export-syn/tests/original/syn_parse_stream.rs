@@ -86,13 +86,13 @@ fn test_peek_ident() {
 
     fn assert(input: ParseStream) -> Result<()> {
         assert!(!input.peek(Ident));
-        assert!(input.peek(Ident::peek_any));
+        assert!(input.peek(Ident::PEEK_ANY));
         assert!(input.peek(Token![static]));
 
         let _: Token![static] = input.parse()?;
 
         assert!(input.peek(Ident));
-        assert!(input.peek(Ident::peek_any));
+        assert!(input.peek(Ident::PEEK_ANY));
 
         let _: Ident = input.parse()?;
         Ok(())

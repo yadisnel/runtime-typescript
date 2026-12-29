@@ -61,7 +61,7 @@ impl<'a> Lookahead1<'a> {
     /// - `input.peek(Token![struct])`
     /// - `input.peek(Token![==])`
     /// - `input.peek(Ident)`&emsp;*(does not accept keywords)*
-    /// - `input.peek(Ident::peek_any)`
+    /// - `input.peek(Ident::PEEK_ANY)`
     /// - `input.peek(Lifetime)`
     /// - `input.peek(token::Brace)`
     pub fn peek<T: Peek>(&self, token: T) -> bool {

@@ -146,7 +146,7 @@ fn parse_meta_path(input: ParseStream) -> Result<Path> {
         leading_colon: input.parse()?,
         segments: {
             let mut segments = Punctuated::new();
-            if input.peek(Ident::peek_any) {
+            if input.peek(Ident::PEEK_ANY) {
                 let ident = Ident::parse_any(input)?;
                 segments.push_value(PathSegment::from(ident));
             } else if input.is_empty() {

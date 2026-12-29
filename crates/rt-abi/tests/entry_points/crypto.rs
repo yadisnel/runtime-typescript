@@ -38,7 +38,7 @@ fn array<T: Copy>(data: &[T], element: u32) -> *mut u8 {
     // SAFETY: a type of the runtime, and a new array with room for the data.
     unsafe {
         let made = rt_alloc_array(kind::ARRAY, element, size, length, HEAP);
-        let array = made.cast::<Array>();
+        let array = live(made).cast::<Array>().as_ptr();
         if !data.is_empty() {
             (*array)
                 .elements

@@ -327,7 +327,7 @@ pub(crate) mod parsing {
 
         if input.peek(token::Group) {
             let mut group: TypeGroup = input.parse()?;
-            if input.peek(Token![::]) && input.peek3(Ident::peek_any) {
+            if input.peek(Token![::]) && input.peek3(Ident::PEEK_ANY) {
                 if let Type::Path(mut ty) = *group.elem {
                     Path::parse_rest(input, &mut ty.path, false)?;
                     return Ok(Type::Path(ty));
@@ -573,7 +573,7 @@ pub(crate) mod parsing {
                 if allow_plus {
                     while input.peek(Token![+]) {
                         bounds.push_punct(input.parse()?);
-                        if !(input.peek(Ident::peek_any)
+                        if !(input.peek(Ident::PEEK_ANY)
                             || input.peek(Token![::])
                             || input.peek(Token![?])
                             || input.peek(Lifetime)
