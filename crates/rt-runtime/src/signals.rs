@@ -1,6 +1,6 @@
 //! Signals (002 FR-016). The first `SIGTERM` or `SIGINT` starts a graceful shutdown on every core: after the delay that
-//! the project sets, the listeners stop accepting, so the program's accept loops end, and the hooks of [`on_shutdown`] run. A second one ends the process at
-//! once with code 130. `SIGHUP` runs the hooks of [`on_reload`] on every core. `SIGPIPE` is ignored, as the standard
+//! the project sets, the listeners stop accepting, so the program's accept loops end, and the hooks of [`on_shutdown`]
+//! run. A second one ends the process at once with code 130. `SIGHUP` runs the hooks of [`on_reload`] on every core. `SIGPIPE` is ignored, as the standard
 //! library already sets for Rust programs: a write to a closed peer fails with `EPIPE`.
 
 use std::io::Write as _;
@@ -44,12 +44,6 @@ pub fn on_shutdown(hook: fn()) {
 /// Registers `hook`, run on every core by `SIGHUP`.
 pub fn on_reload(hook: fn()) {
     RELOAD_HOOKS.lock().unwrap_or_else(PoisonError::into_inner).push(hook);
-}
-
-/// Whether a signal has started the graceful shutdown.
-#[must_use]
-pub fn is_shutting_down() -> bool {
-    SHUTTING_DOWN.load(Ordering::SeqCst)
 }
 
 /// Runs the hooks of `hooks` on every core.
