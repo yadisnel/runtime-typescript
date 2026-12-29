@@ -322,7 +322,8 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "mailModule" | "netModule" => Returned::Scalar,
+        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "mailModule"
+        | "netModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
         | "encodingName" | "encodingDecode" => Returned::String,
         "formPairs" | "formParts" | "requestHeaders" | "urlPattern" | "urlPatternInput" => Returned::Made,

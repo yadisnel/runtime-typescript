@@ -107,7 +107,7 @@ fn each_decorator_is_named() {
 #[test]
 fn a_class_without_a_rule_is_named() {
     let cases = [
-        ("class A { n = 1; }\nconst a = [1] instanceof Function;", "an `instanceof` of this value"),
+        ("const a = [1] instanceof SharedArrayBuffer;", "an `instanceof` of this value"),
         ("new SharedArrayBuffer(8);", "the global `SharedArrayBuffer`"),
         ("class List extends Array<number> {}\nnew List().length;", "a class that extends this value"),
     ];

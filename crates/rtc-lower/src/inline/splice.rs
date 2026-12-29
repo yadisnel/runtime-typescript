@@ -1,11 +1,13 @@
 //! The code of a function in the place of a call of it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rtc_ir::cfg::Cfg;
-use rtc_ir::{Block, BlockId, Edge, Function, InlinedCall, Inst, Op, Param, Span, Value};
+use rtc_ir::{Block, BlockId, Edge, Function, InlinedCall, Inst, Module, Op, Param, Span, Type, Value};
 
+use crate::async_sm::types_of;
 use crate::ssa::{index, renumber};
+use crate::text::TUPLE;
 
 /// A function while it takes the code of others.
 pub(super) struct Splice<'f> {
@@ -43,6 +45,20 @@ pub(crate) fn values_of(function: &Function) -> u32 {
     params.map(|param| param.value).chain(results).map(|value| value.0 + 1).max().unwrap_or_default()
 }
 
+/// The tuples that `function` writes. Whether one is shown as another is known when every function is inlined, and then
+/// `array_reads` takes the unwind edge from the writes that never throw.
+fn written_tuples(module: &Module, function: &Function) -> HashSet<Value> {
+    let insts = function.blocks.iter().flat_map(|block| &block.insts);
+    let mut written = insts.filter_map(|inst| match inst.op {
+        Op::StoreField { object, .. } => Some(object),
+        _ => None,
+    });
+    let Some(first) = written.next() else { return HashSet::new() };
+    let types = types_of(module, function);
+    let is_tuple = |object: &Value| matches!(types[object.0 as usize], Type::Struct(shape) if module.shapes[shape as usize].name.starts_with(TUPLE));
+    [first].into_iter().chain(written).filter(is_tuple).collect()
+}
+
 impl<'f> Splice<'f> {
     pub fn new(function: &'f mut Function) -> Self {
         Self { next: values_of(function), function, results: HashMap::new(), changed: false }
@@ -55,7 +71,7 @@ impl<'f> Splice<'f> {
         (block, position): (usize, usize),
         callee: Function,
         args: &[Value],
-        can_throw: impl Fn(&Inst) -> bool,
+        module: &Module,
     ) -> Option<(usize, usize)> {
         self.changed = true;
         let mut after = self.function.blocks[block].insts.split_off(position);
@@ -66,6 +82,7 @@ impl<'f> Splice<'f> {
             call: index(self.function.inlined.len() + 1),
         };
         self.next += values_of(&callee);
+        let tuples = call.unwind.as_ref().map(|_| written_tuples(module, &callee)).unwrap_or_default();
         let params: HashMap<Value, Value> =
             callee.params.iter().map(|param| param.value).zip(args.iter().copied()).collect();
         let value = |value: Value| params.get(&value).copied().unwrap_or(Value(offsets.values + value.0));
@@ -84,6 +101,8 @@ impl<'f> Splice<'f> {
                 self.function.blocks.len() - 1
             };
             for mut inst in data.insts {
+                // A tuple shown as one of wider elements has no room for every value of them.
+                let is_checked = matches!(&inst.op, Op::StoreField { object, .. } if tuples.contains(object));
                 inst.map_uses(&value);
                 inst.result = inst.result.map(value);
                 inst.span = offsets.span(inst.span);
@@ -91,7 +110,7 @@ impl<'f> Splice<'f> {
                     edge.block = offsets.block(edge.block);
                 }
                 // An error that the function does not catch goes where one of the call did.
-                if inst.unwind.is_none() && can_throw(&inst) {
+                if inst.unwind.is_none() && (is_checked || module.can_throw(&inst)) {
                     inst.unwind.clone_from(&call.unwind);
                 }
                 if matches!(inst.op, Op::Return(_)) {
@@ -115,7 +134,7 @@ impl<'f> Splice<'f> {
         &mut self,
         returns: &[usize],
         result: Option<Value>,
-        ty: &rtc_ir::Type,
+        ty: &Type,
         after: Vec<Inst>,
     ) -> Option<(usize, usize)> {
         let returned = |block: &mut Block| match block.insts.pop() {

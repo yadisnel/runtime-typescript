@@ -63,14 +63,12 @@ fn from_texts(ty: &str) -> Vec<String> {
     lowered.unsupported.into_iter().map(|one| one.what).collect()
 }
 
+/// The check of the project names the type and where it is asked for (`text_types` of `rt-project`), so the lowering only
+/// has to finish: its validator finds every text wrong.
 #[test]
-fn a_property_that_no_text_gives_is_for_its_validator() {
+fn a_type_that_no_text_gives_is_left_to_the_check_of_the_project() {
     for ty in ["{ at: Point }", "{ rows: string[][] }"] {
         assert_eq!(from_texts(ty), [""; 0], "{ty}");
     }
-}
-
-#[test]
-fn a_type_that_is_no_object_does_not_come_from_texts() {
     assert_eq!(from_texts("string"), ["a value of texts that is no object"]);
 }

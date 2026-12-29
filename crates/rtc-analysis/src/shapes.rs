@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_swc::ast::{ClassMember, Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
-use rtc_types::intern::{NUMBER_INDEX_KEY, Interner, Place, Property, STRING_INDEX_KEY, Type, TypeId, well_known};
+use rtc_types::intern::{Interner, NUMBER_INDEX_KEY, Place, Property, STRING_INDEX_KEY, Type, TypeId, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
