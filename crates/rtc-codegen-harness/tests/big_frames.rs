@@ -23,8 +23,11 @@ const TEST: &str = "an_overflow_does_not_jump_over_the_guard_page";
 const KEPT: usize = 5_000;
 /// The largest page of the two systems.
 const GUARD: usize = 16 << 10;
-const BELOW: usize = 1 << 20;
 const STACK: usize = 1 << 20;
+/// The calls: more than the stack has room for. The file has room for all of them, so that without the probes they end
+/// well and what they wrote is in it.
+const CALLS: i64 = 100;
+const BELOW: usize = 8 << 20;
 
 const PROT_NONE: i32 = 0;
 const PROT_READ_WRITE: i32 = 3;
@@ -53,7 +56,7 @@ unsafe extern "C" {
     fn pthread_join(thread: *mut c_void, result: *mut *mut c_void) -> i32;
 }
 
-/// `deep` calls itself without end, and has a path that keeps [`KEPT`] numbers in its frame.
+/// `deep` calls itself as many times as it is told, and has a path that keeps [`KEPT`] numbers in its frame.
 fn source() -> String {
     let mut text = "module \"m.ts\"\nfile \"m.ts\"\n\n\
         fn @m.ts#next(v0: i64) -> i64 span(m.ts:1:1) {\nblock0:\n    return v0\n}\n\n\
@@ -82,7 +85,7 @@ fn source() -> String {
 extern "C" fn overflow(function: *mut c_void) -> *mut c_void {
     // SAFETY: the function `deep`, with this type.
     let deep = unsafe { std::mem::transmute::<*mut c_void, extern "C-unwind" fn(i64) -> i64>(function) };
-    std::hint::black_box(deep(-1));
+    std::hint::black_box(deep(CALLS));
     null_mut()
 }
 
@@ -129,7 +132,7 @@ fn an_overflow_does_not_jump_over_the_guard_page() {
     let below = std::fs::read(&path).expect("the file");
     std::fs::remove_file(&path).expect("the file goes");
     let errors = String::from_utf8_lossy(&output.stderr);
-    assert!(matches!(output.status.signal(), Some(SIGSEGV | SIGBUS)), "{}: {errors}", output.status);
     let written = below.iter().filter(|byte| **byte != 0).count();
-    assert_eq!(written, 0, "the calls went on under the guard page");
+    assert_eq!(written, 0, "the calls went on under the guard page: {}", output.status);
+    assert!(matches!(output.status.signal(), Some(SIGSEGV | SIGBUS)), "{}: {errors}", output.status);
 }
