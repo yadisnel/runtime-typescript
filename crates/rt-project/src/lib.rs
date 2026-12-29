@@ -18,6 +18,7 @@ mod routing;
 pub mod rtx;
 pub mod schema;
 pub mod settings;
+pub mod sql;
 pub mod templates;
 mod text_format;
 mod text_names;

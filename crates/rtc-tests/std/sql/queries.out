@@ -1,0 +1,45 @@
+insert: 1 1
+insert many: 2 3
+user: 1 Ana on 1.5
+user: 2 Luis off null
+user: 3 Eva'; -- on null
+one: Eva'; --
+nobody: true
+update: 2 -
+empty: 0
+pieces: Ana Eva'; --
+in nothing: 0
+identifier: ERR_SQL_IDENTIFIER "name; drop" is not a name
+no values: ERR_SQL_PARAMETER a list of values has a row and a column at least
+flag: true
+small: -7
+large: 9007199254740993
+real: 0.1
+exact: 12.50
+huge: 9007199254740993
+text: 9007199254740993
+bytes: 6162
+at: 2026-12-29T10:20:30.123456Z
+date: 1970-01-01T00:00:00.005Z
+day: 2024-02-29
+time: 01:02:03
+local: 2024-02-29T23:59:59.500
+tags: a ñ
+nested: [1 null] []
+prices: 0.10
+address: Mayor 1 2.5
+nothing: null
+no row: ERR_SQL_NO_ROWS the query gave no row
+many rows: ERR_SQL_TOO_MANY_ROWS the query gave 3 rows
+missing column: ERR_SQL_DECODE the result has no column "state"
+null: ERR_SQL_DECODE the column "a" is null, and its field is not
+type: ERR_SQL_DECODE the value of the column "a" is not of the type of its field
+literal: ERR_SQL_DECODE the value of the column "state" is not of the type of its field
+object: ERR_SQL_DECODE the value of the column "a" is not of the type of its field
+no JSON: ERR_SQL_DECODE the value of the column "a" is not of the type of its field
+syntax: ERR_SQL_QUERY near "selec": syntax error
+unique: ERR_SQL_QUERY 2067 users.name
+no default database: ERR_SQL_DATABASE there is no database for [database]
+default database: 1
+stream: 500500 1 1 0
+closed: ERR_SQL_CLOSED the connection is closed

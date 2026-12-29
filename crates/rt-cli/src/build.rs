@@ -111,26 +111,29 @@ pub fn lower(analysis: &Analysis, settings: &Settings) -> Result<Lowered, Failur
     let names = analysis.names();
     let files = analysis.files(&names);
     let lowered = driver(settings, "").lower(&analysis.checked.program, &files, Vec::new());
-    let lowered = lowered.map_err(|error| refused(error, &analysis.typed))?;
+    let lowered = lowered.map_err(|error| refused(error, Some(analysis)))?;
     if let Some(path) = &settings.places {
         fs::write(path, coverage::starts(&analysis.checked.program)).map_err(|error| Failure::io(path, &error))?;
     }
     Ok(Lowered { zones: rt_project::zones::named(&analysis.checked), ..lowered })
 }
 
-/// What the build refuses, at its place.
-fn refused(error: BuildError, typed: &[usize]) -> Failure {
+/// What the build refuses, at its place. The modules of the toolchain that the program does not import are after its files,
+/// and the person has no text of them to see: the message names the module.
+fn refused(error: BuildError, analysis: Option<&Analysis>) -> Failure {
     match error {
         BuildError::Unsupported(all) => Failure::Found(
             all.into_iter()
                 .map(|one| {
                     let (start, end) = one.place();
-                    let found = Code::BuildUnsupported.diagnostic(format!("rt does not compile {} yet", one.what));
-                    // The files after those of the project are the ones of the language, which it does not read.
-                    match typed.get(one.file) {
-                        Some(&file) => found.at(Span { file, start, end }, ""),
-                        None => found.note(format!("this is in the byte {start} of a file of rt")),
+                    let message = format!("rt does not compile {} yet", one.what);
+                    if let Some(file) = analysis.and_then(|analysis| analysis.typed.get(one.file)) {
+                        let span = Span { file: *file, start, end };
+                        return Code::BuildUnsupported.diagnostic(message).at(span, "");
                     }
+                    let module = analysis.and_then(|analysis| analysis.checked.program.modules.get(one.file));
+                    let name = module.map_or("the toolchain", |module| module.name.as_str());
+                    Code::BuildUnsupported.diagnostic(format!("{message}, at byte {start} of {name}"))
                 })
                 .collect(),
         ),
@@ -193,7 +196,7 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
     let shared = settings.user_cache.as_ref().map_or_else(Vec::new, |folder| shared(folder, &parts));
     let version = record::version();
     let driver = Driver { store: Some(&store), shared: &shared, ..driver(settings, &version) };
-    let built = driver.compile(lowered).map_err(|error| refused(error, &[]))?;
+    let built = driver.compile(lowered).map_err(|error| refused(error, None))?;
     if shared.iter().any(|shared| shared.store.counts().1 > 0) {
         trim(project, settings);
     }

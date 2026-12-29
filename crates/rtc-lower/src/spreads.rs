@@ -32,29 +32,52 @@ impl FunctionCx<'_, '_> {
             {
                 continue;
             }
+            let field = building.fields.iter().find(|(own, _)| own == name).map(|(_, ty)| ty.clone());
             self.when_present(source, (receivers, name, span), |f, value| {
-                let value = f.of_property(value, receivers, name, span)?;
-                f.put(building, name, value, span)
+                match f.of_source(value, (receivers, name, span), field.as_ref())? {
+                    Some(value) => f.put(building, name, value, span),
+                    None => Ok(()),
+                }
             })?;
         }
         Ok(())
     }
 
-    /// `value`, held by an object that the program may give as one of the types `receivers`, as the type of their property
-    /// `name`: an object made with another type for it is of none of them, as in `read_field`.
-    fn of_property(&mut self, value: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
-        let Some(ty) = self.property_type(receivers, name, span)? else { return Ok(value) };
-        let held = self.ty(value);
-        let members = self.cx.members(&held);
-        let fitting = members.iter().filter(|member| self.cx.fits(member, &ty)).count();
-        if fitting == 0 || fitting == members.len() {
-            return Ok(value);
+    /// The `value` of the property `name` of an object seen as `receivers`, for a place of type `field`. An object of another
+    /// type may be behind them, since TypeScript lets one without an optional property pass for one that has it, and its
+    /// property may be of a type that they do not say: the program throws then. None when it always does.
+    fn of_source(
+        &mut self,
+        value: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        field: Option<&Type>,
+    ) -> Lower<Option<Value>> {
+        let members = self.cx.members(&self.ty(value));
+        let fits = |f: &Self, ty: &Type| members.iter().filter(|m| f.cx.fits(m, ty)).cloned().collect::<Vec<_>>();
+        if field.is_none_or(|field| fits(self, field).len() == members.len()) {
+            return Ok(Some(value));
         }
-        // The value is there, so it is the `undefined` of an absence only when the object holds one.
-        let is_held = |member: &Type| *member != Type::Undefined || members.contains(member);
-        let kept: Vec<Type> = self.cx.members(&ty).into_iter().filter(is_held).collect();
-        let ty = self.cx.union(&kept);
-        self.convert(value, &ty, span)
+        let mut declared = vec![Type::Undefined];
+        for property in self.cx.properties(receivers, name) {
+            declared.push(self.cx.value_type(property.ty, span)?);
+        }
+        let declared = self.cx.union(&declared);
+        let kept = fits(self, &declared);
+        if kept.len() == members.len() {
+            return Ok(Some(value));
+        }
+        if kept.is_empty() {
+            self.wrong_property(name);
+            return Ok(None);
+        }
+        let is_said = self.holds(value, |member| kept.contains(member));
+        let (yes, no) = (self.body.block(), self.body.block());
+        self.body.branch(is_said, yes, no);
+        self.body.go_to(no);
+        self.wrong_property(name);
+        self.body.go_to(yes);
+        let kept = self.cx.union(&kept);
+        self.convert(value, &kept, span).map(Some)
     }
 
     /// What the rest of an object pattern gives: a new object with the fields the pattern does not name.

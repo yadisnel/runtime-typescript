@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-sql"
-description = "The native part of rt:sql (036): the protocols of PostgreSQL and MySQL, without sockets, and SQLite."
+description = "The native part of rt:sql (036): the protocols of PostgreSQL and MySQL, without sockets, SQLite, and the operations of std/sql/."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ publish.workspace = true
 io = true
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rt-cldr = { path = "../rt-cldr" }
 rt-crypto = { path = "../rt-crypto" }
 rt-sqlite = { path = "../rt-sqlite" }
@@ -22,6 +23,10 @@ rt-x509 = { path = "../rt-x509" }
 [[test]]
 name = "sql"
 path = "tests/sql/main.rs"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rt-engine = { path = "../rt-engine" }
+rt-runtime = { path = "../rt-runtime" }
 
 [lints]
 workspace = true

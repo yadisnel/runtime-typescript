@@ -166,6 +166,12 @@ pub extern "C" fn rt_fs_module() -> i64 {
     rt_std_fs::calls::MODULE.address()
 }
 
+/// The operations of `rt:sql` (010 `contracts/api-native-modules.md`).
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_sql_module() -> i64 {
+    rt_std_sql::calls::MODULE.address()
+}
+
 /// The operations of the client of `rt:http` (010 `contracts/api-native-modules.md`).
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_http_client_module() -> i64 {

@@ -47,6 +47,7 @@ rtc-ir = { path = "../rtc-ir" }
 rtc-link = { path = "../rtc-link" }
 rtc-lower = { path = "../rtc-lower" }
 rtc-resolve = { path = "../rtc-resolve" }
+rtc-sql = { path = "../rtc-sql" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }
 

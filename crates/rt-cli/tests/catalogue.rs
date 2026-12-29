@@ -18,7 +18,7 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 44] = [
+const ELSEWHERE: [(Code, &str, &str); 49] = [
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
     (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),
@@ -55,6 +55,11 @@ const ELSEWHERE: [(Code, &str, &str); 44] = [
     (Code::ProjectLock, "crates/rt-pkg/tests/lock.rs", "project::lock"),
     (Code::ProjectManifest, "crates/rt-project/tests/manifest.rs", "project::manifest"),
     (Code::ProjectTsconfigDrift, "crates/rt-cli/tests/check.rs", "project::tsconfig-drift"),
+    (Code::SqlNotPrepared, "crates/rt-cli/tests/sql.rs", "sql::not-prepared"),
+    (Code::SqlParamType, "crates/rt-cli/tests/sql.rs", "sql::param-type"),
+    (Code::SqlRefused, "crates/rt-cli/tests/sql.rs", "sql::refused"),
+    (Code::SqlRowMismatch, "crates/rt-cli/tests/sql.rs", "sql::row-mismatch"),
+    (Code::SqlUnknownColumn, "crates/rt-cli/tests/sql.rs", "sql::unknown-column"),
     (Code::RouteHost, "crates/rtc-resolve/tests/entries.rs", "ROUTE_HOST"),
     (Code::RouteMiddleware, "crates/rt-cli/tests/routes.rs", "route::middleware"),
     (Code::RouteParameter, "crates/rt-cli/tests/routes.rs", "route::parameter"),
