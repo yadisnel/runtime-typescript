@@ -84,7 +84,12 @@ impl FunctionCx<'_, '_> {
         let named = peel(default);
         let is_read = matches!(named, Expr::Ident(_) | Expr::Member(_));
         if !is_read || self.cx.given(named.span()).is_empty() {
-            members.push(self.type_at(default)?);
+            let made = self.type_at(default)?;
+            // `[]` has no type but its own: it is an empty list of what the other member has.
+            let is_list = |member: &Type| matches!(member, Type::Array(_));
+            if made != Type::array(Type::Undefined) || !members.iter().any(is_list) {
+                members.push(made);
+            }
         }
         let ty = self.cx.union(&members);
         let (join, out) = self.join(ty.clone());
