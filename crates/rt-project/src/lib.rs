@@ -16,7 +16,7 @@ pub mod manifest;
 mod messages;
 pub mod pool;
 pub mod project;
-mod proto_types;
+pub mod proto_types;
 mod routing;
 pub mod rtx;
 pub mod schema;

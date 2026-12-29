@@ -56,6 +56,9 @@ impl FunctionCx<'_, '_> {
 
     /// The call `expr` of what `callee` gives.
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
+        if let Some(schema) = self.built_schema(callee, arguments)? {
+            return Ok(schema);
+        }
         let schema = self.described_schema(callee, arguments)?;
         let arguments = &Arguments { args: schema.as_deref().unwrap_or(arguments.args), ..*arguments };
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {

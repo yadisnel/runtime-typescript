@@ -23,6 +23,8 @@ pub struct Compiled {
     pub trimmed: Trimmed,
     /// The functions of the calls.
     pub evaluations: Vec<Evaluation>,
+    /// Those that give the text of a schema.
+    pub schemas: Vec<String>,
 }
 
 pub fn compile(path: &Path) -> Compiled {
@@ -46,11 +48,12 @@ fn compiled(checked: &Checked, files: &[File<'_>]) -> Compiled {
     async_sm::split(&mut whole);
     preempt::add(&mut whole);
     stack_check::add(&mut whole);
+    let schemas = lowered.evaluated.iter().filter(|e| e.is_schema).map(|e| e.function.clone()).collect();
     let evaluations: Vec<Evaluation> = lowered.evaluated.into_iter().map(evaluation).collect();
     let names: Vec<&str> = evaluations.iter().map(|evaluation| &*evaluation.function).collect();
     let trimmed = trim(&whole, &names, PREPARE);
     assert!(trimmed.unknown.is_empty(), "{:?}", trimmed.unknown);
-    Compiled { whole, trimmed, evaluations }
+    Compiled { whole, trimmed, evaluations, schemas }
 }
 
 fn evaluation(evaluated: Evaluated) -> Evaluation {

@@ -6,10 +6,24 @@ use rtc_analysis::templates::known_text;
 use rtc_swc::ast::{Expr, ExprOrSpread, Lit, Str};
 use rtc_swc::common::Spanned;
 
+use rtc_ir::Value;
+
 use crate::calls::Arguments;
 use crate::context::{FunctionCx, Lower};
 
 impl FunctionCx<'_, '_> {
+    /// The value of a call of `protobuf.schema` whose text the build reads; none for any other call.
+    pub fn built_schema(&mut self, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
+        let program = self.cx.program();
+        let named = self.cx.named(callee).filter(|symbol| is_schema(program, &program.symbols[*symbol]));
+        let (Some(symbol), [source]) = (named, arguments.args) else { return Ok(None) };
+        if source.spread.is_some() || known_text(program, self.cx.file, &source.expr).is_some() {
+            return Ok(None);
+        }
+        let Some(text) = self.schema_text(&source.expr, arguments.span)? else { return Ok(None) };
+        self.call_declared(symbol, Some(text), callee, &Arguments { args: &[], ..*arguments }).map(Some)
+    }
+
     /// The arguments of a call of `protobuf.schema`, with the schema already read; none for any other call.
     pub fn described_schema(&self, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Option<Vec<ExprOrSpread>>> {
         let program = self.cx.program();

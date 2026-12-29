@@ -49,6 +49,7 @@ fn evaluated() -> Vec<Evaluated> {
         node: Node { file, lo: 1, hi: 2 },
         function: format!("{name}#@comptime"),
         is_copied: false,
+        is_schema: false,
     };
     [(0, "main.ts"), (1, "lib.ts")].map(call).to_vec()
 }
@@ -91,6 +92,15 @@ impl Project {
     }
 
     fn resolve(&self, program: &mut Program, run: &dyn Fn(&Request) -> Answer) -> Result<Vec<Ran>, Refused> {
+        self.resolve_calls(program, &evaluated(), run)
+    }
+
+    fn resolve_calls(
+        &self,
+        program: &mut Program,
+        evaluated: &[Evaluated],
+        run: &dyn Fn(&Request) -> Answer,
+    ) -> Result<Vec<Ran>, Refused> {
         let store = Store::new(self.folder.join("cache"));
         let build = Build {
             packages: &self.packages,
@@ -100,8 +110,9 @@ impl Project {
             time: TIME,
             locales: &[],
             run,
+            schema: &|_, text| if text.is_empty() { Err("no schema".to_owned()) } else { Ok(format!("read {text}")) },
         };
-        build.resolve(program, &evaluated())
+        build.resolve(program, evaluated)
     }
 
     /// Builds the program and gives which packages the cache had.
@@ -130,6 +141,47 @@ fn each_package_runs_its_calls_and_the_program_has_their_results() {
     let text: String = whole.modules.iter().map(print).collect();
     assert_eq!(text.matches("iconst.i32 7").count(), 2, "{text}");
     assert!(!text.contains("helper") && !text.contains("@comptime"), "{text}");
+}
+
+/// A program whose call of `protobuf.schema` has the text of a file.
+fn with_schema() -> (Program, Vec<Evaluated>) {
+    let given = |name: &str, value: &str| {
+        format!("\nfn @main.ts#{name}() -> str span(main.ts:1:1) {{\nblock0:\n    {value}\n    return v0\n}}\n")
+    };
+    let functions = given("run", "v0 = call @main.ts#@comptime()") + &given("@comptime", "v0 = strconst \"\"");
+    let whole = module(&format!("module \"main.ts\"\nfile \"main.ts\"\n{functions}"));
+    let initializers = Initializers::Each(vec!["main.ts#run".to_owned()]);
+    let mut calls = evaluated();
+    calls.truncate(1);
+    calls[0].is_schema = true;
+    (Program { modules: vec![whole], initializers, ..Program::default() }, calls)
+}
+
+fn text_result(text: &str) -> Results {
+    let function = "fn @main.ts#@comptime() -> str span(main.ts:1:1) {\nblock0:\n    v0 = strconst";
+    let result = module(&format!("module \"r\"\nfile \"main.ts\"\n\n{function} \"{text}\"\n    return v0\n}}\n"));
+    Results { modules: vec![result], reads: Vec::new() }
+}
+
+#[test]
+fn the_fields_of_a_schema_take_the_place_of_its_text_also_from_the_cache() {
+    let project = Project::new("schema");
+    for is_cached in [false, true] {
+        let (mut whole, calls) = with_schema();
+        let run = |_: &Request| Ok(text_result("file"));
+        let ran = project.resolve_calls(&mut whole, &calls, &run).expect("the results");
+        assert_eq!(ran[0].is_cached, is_cached);
+        let text: String = whole.modules.iter().map(print).collect();
+        assert!(text.contains("strconst \"read file\""), "{text}");
+    }
+}
+
+#[test]
+fn a_wrong_schema_stops_the_build_at_its_call() {
+    let project = Project::new("wrong-schema");
+    let (mut whole, calls) = with_schema();
+    let refused = project.resolve_calls(&mut whole, &calls, &|_| Ok(text_result(""))).expect_err("a wrong schema");
+    assert_eq!(refused, Refused { node: calls[0].node, why: Why::Schema("no schema".to_owned()) });
 }
 
 #[test]
@@ -183,6 +235,7 @@ fn a_program_without_a_cache_runs_its_calls() {
         heap: HEAP,
         time: TIME,
         locales: &[],
+        schema: &|_, _| unreachable!("no call has a schema"),
         run: &run,
     };
     let ran = build.resolve(&mut program(), &evaluated()).expect("the results");
