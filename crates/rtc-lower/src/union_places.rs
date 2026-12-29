@@ -123,18 +123,31 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The value of `part` in `object`, one of the ways to hold a value of the types `receivers`. A primitive lacks the
-    /// members that an interface says are optional; a text has its units, whose names are their numbers.
+    /// members that an interface says are optional; a text has its units, whose names are their numbers. The value is not
+    /// the primitive when none of `receivers` takes it: the variable had a wider type before a test of the program.
     fn load_in(&mut self, object: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Value> {
         let ty = self.ty(object);
         let is_unit = |name: &str| ty == Type::Str && array_index(name).is_some();
         if let (Part::Named(name), Some(primitive)) = (part, primitive(&ty))
             && !is_unit(name)
-            && !has_member(&mut self.cx.shared.types.borrow_mut(), primitive, name)
+            && (!has_member(&mut self.cx.shared.types.borrow_mut(), primitive, name)
+                || !self.takes(receivers, &ty, span)?)
         {
             return Ok(self.undefined());
         }
         let place = self.place_in(object, receivers, part, span)?;
         self.load(&place, span)
+    }
+
+    /// Whether a value held as `ty` may be one of the types `receivers`.
+    fn takes(&mut self, receivers: &[TypeId], ty: &Type, span: Span) -> Lower<bool> {
+        for receiver in receivers {
+            let held = self.cx.value_type(*receiver, span)?;
+            if self.cx.members(&held).contains(ty) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Writes `value` at the place of the member. A primitive has no place to write, and throws.

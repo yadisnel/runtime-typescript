@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use rtc_swc::ast::{ClassMember, Expr, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
+use rtc_swc::ast::{ClassMember, Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Interner, Place, Property, Type, TypeId, well_known};
 
@@ -536,22 +536,56 @@ pub fn literal_properties(
     env: &Env,
 ) -> Vec<Property> {
     let written = literal_names(model, file, object);
+    let units = literal_units(model, types, file, object);
     let ty = model.program.type_of(file, literal).unwrap_or(well_known::ERROR);
     let ty = apply(types, ty, env);
-    chosen_member(types, ty, &written)
+    chosen_member(types, ty, &written, &units)
+}
+
+/// The properties that `object` writes with a literal, `done: true`, each with the type of that literal alone.
+fn literal_units(model: &Model<'_>, types: &mut Interner, file: usize, object: &ObjectLit) -> Vec<(String, TypeId)> {
+    let mut units = Vec::new();
+    for prop in &object.props {
+        let PropOrSpread::Prop(prop) = prop else { continue };
+        let Prop::KeyValue(pair) = prop.as_ref() else { continue };
+        let Expr::Lit(literal) = pair.value.as_ref() else { continue };
+        let unit = match literal {
+            Lit::Bool(value) => types.intern(Type::BooleanLiteral(value.value)),
+            Lit::Str(value) => types.intern(Type::StringLiteral(value.value.to_string_lossy().into_owned())),
+            Lit::Num(value) => types.intern(Type::NumberLiteral(value.value.to_bits())),
+            _ => continue,
+        };
+        units.extend(key_name(model, file, &pair.key).map(|name| (name, unit)));
+    }
+    units
+}
+
+/// Whether a property of the type `ty` is only one of some literals, and `unit` is none of them.
+fn is_of_others(types: &mut Interner, ty: TypeId, unit: TypeId) -> bool {
+    let is_unit = |ty: &Type| matches!(ty, Type::BooleanLiteral(_) | Type::StringLiteral(_) | Type::NumberLiteral(_));
+    let members = types.members(ty);
+    members.iter().all(|member| *member != unit && is_unit(types.get(*member)))
 }
 
 /// The properties of the object type among the members of `ty` that a literal writing the names `written` makes: the
-/// first one that has them all and requires no other, or the first object type.
-fn chosen_member(types: &mut Interner, ty: TypeId, written: &[(String, FunctionKind)]) -> Vec<Property> {
+/// first one that has them all and takes the literals `units`, or the first object type.
+fn chosen_member(
+    types: &mut Interner,
+    ty: TypeId,
+    written: &[(String, FunctionKind)],
+    units: &[(String, TypeId)],
+) -> Vec<Property> {
     let members: Vec<TypeId> = types.members(ty).into_iter().map(|m| open(types, m)).collect();
     let objects: Vec<Vec<Property>> = members
         .into_iter()
         .filter(|m| matches!(types.get(*m), Type::Object { .. }))
         .map(|m| types.declared_properties(m))
         .collect();
-    let has = |object: &&Vec<Property>| written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n));
-    objects.iter().find(has).or(objects.first()).cloned().unwrap_or_default()
+    let mut fits = |object: &Vec<Property>| {
+        written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n))
+            && !units.iter().any(|(n, unit)| object.iter().any(|p| p.name == *n && is_of_others(types, p.ty, *unit)))
+    };
+    objects.iter().find(|object| fits(object)).or(objects.first()).cloned().unwrap_or_default()
 }
 
 /// A field a class declares itself.
