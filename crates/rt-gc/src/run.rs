@@ -6,6 +6,7 @@ use std::ptr::NonNull;
 use crate::header::{Flags, Header, Region};
 use crate::object::{header, kind, set_header};
 use crate::params::CARD_SIZE;
+use crate::secret::wipe;
 
 /// Which objects a collection frees.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,6 +146,10 @@ impl Run {
             let old = kind == CollectKind::Minor && header.has(Flags::OLD);
             let live = header.has(Flags::MARK) || old;
             if header.type_id() == kind::FREE || !live {
+                if header.has(Flags::SECRET) {
+                    // SAFETY: a dead object, whose cell nothing uses.
+                    unsafe { wipe(cell, self.cell) };
+                }
                 // SAFETY: nothing uses the cell: it was free, or the collection found no way to it. It has at least 16
                 // bytes.
                 unsafe {

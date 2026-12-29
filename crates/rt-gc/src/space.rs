@@ -5,9 +5,11 @@ use std::alloc::Layout;
 use std::ptr::NonNull;
 
 use crate::chunk_map::ChunkMap;
+use crate::header::Flags;
 use crate::memory::Memory;
 use crate::params::{CHUNK_SIZE, SMALL_MAX};
 use crate::run::{CollectKind, Pages, Place, Run};
+use crate::secret::wipe;
 use crate::size_class::{COUNT, class_of, class_size};
 
 /// A page of a segment.
@@ -53,6 +55,8 @@ pub(crate) struct Space {
     /// The bytes of the cells in use, the dead ones not swept yet included.
     pub(crate) bytes: usize,
     empty_segments: usize,
+    /// Whether an object was marked as a secret.
+    pub(crate) has_secrets: bool,
 }
 
 impl Space {
@@ -67,6 +71,7 @@ impl Space {
             young: Vec::new(),
             bytes: 0,
             empty_segments: 0,
+            has_secrets: false,
         }
     }
 
@@ -326,10 +331,25 @@ impl Space {
 
     /// Gives every segment back, when the core stops.
     pub(crate) fn clear(&mut self, memory: &Memory) {
+        if self.has_secrets {
+            self.wipe_secrets();
+        }
         for at in 0..self.segments.len() {
             self.drop_segment(at, memory);
         }
         *self = Self::new();
+    }
+
+    /// Overwrites the objects marked as secrets, the dead ones not swept yet included.
+    pub(crate) fn wipe_secrets(&self) {
+        for run in self.runs() {
+            run.each_object(|object, header| {
+                if header.has(Flags::SECRET) {
+                    // SAFETY: the cell of an object that no code will use.
+                    unsafe { wipe(object, run.cell) };
+                }
+            });
+        }
     }
 }
 

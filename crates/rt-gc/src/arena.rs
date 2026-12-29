@@ -18,6 +18,7 @@ use crate::object::{OBJECT_ALIGN, set_header};
 use crate::oom::OutOfMemory;
 use crate::params::ARENA_SHARED_MAX;
 use crate::pool::LAST_SIZE;
+use crate::secret::wipe;
 
 /// The start of each block, which its objects follow: an arena is a list of them.
 #[derive(Debug)]
@@ -95,6 +96,8 @@ pub struct Arena {
     pub(crate) at: Cell<u32>,
     /// Whether its task has ended.
     pub(crate) has_ended: Cell<bool>,
+    /// Whether one of its objects has a secret: its memory is overwritten before it is given back.
+    has_secrets: Cell<bool>,
     /// What [`CoreContext::in_request`](core_ctx::CoreContext::in_request) reads for its code.
     request: u32,
     /// The number of the size of the next shared block (FR-008).
@@ -128,6 +131,7 @@ impl Arena {
             id: Cell::new(ArenaId::default()),
             pins: Cell::new(0),
             has_ended: Cell::new(false),
+            has_secrets: Cell::new(false),
             request,
             next: Cell::new(0),
         }
@@ -221,6 +225,17 @@ impl Arena {
             let position = current.or_else(|| pool.arenas().position(holds));
             position.map_or(ArenaId::default(), |at| pool.name(at))
         })
+    }
+
+    /// Notes that the object at `pointer` has a secret.
+    pub(crate) fn keep_secret(pointer: *const u8) {
+        with_cell(|cell| {
+            let pool = cell.pool.borrow();
+            let holds = |arena: &&Self| arena.each_filled(|start, end| (start..end).contains(&pointer.addr()));
+            if let Some(arena) = pool.arenas().find(holds) {
+                arena.has_secrets.set(true);
+            }
+        });
     }
 
     /// Whether the arena called `id` is in use. The default name is of none.
@@ -366,6 +381,18 @@ impl Drop for ArenaGuard {
     }
 }
 
+/// Overwrites the objects of the blocks from `last`, the newest one of an arena that no code uses any more, on.
+fn wipe_blocks(last: *const Block) {
+    let mut next = NonNull::new(last.cast_mut());
+    while let Some(block) = next {
+        // SAFETY: a block of the arena, which nothing has given back yet, and its objects, which follow it.
+        unsafe {
+            next = NonNull::new(block.as_ref().before.get().cast_mut());
+            wipe(block.add(1).cast(), block.as_ref().filled());
+        }
+    }
+}
+
 /// Gives back the memory of an arena that has ended.
 ///
 /// # Safety
@@ -375,6 +402,9 @@ unsafe fn release(arena: NonNull<Arena>) {
     // SAFETY: the caller's contract; the reference is not used after the pool frees the arena.
     let arena = unsafe { arena.as_ref() };
     arena.sync();
+    if arena.has_secrets.get() {
+        wipe_blocks(arena.blocks.get());
+    }
     let bytes = blocks_from(arena.blocks.get()).map(Block::filled).sum();
     with_cell(|cell| cell.pool.borrow_mut().release(arena.at.get(), bytes, arena.blocks.get(), &cell.memory));
 }
