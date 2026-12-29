@@ -295,7 +295,7 @@ fn are_near(one: &str, other: &str) -> bool {
         && one.iter().zip(&other).all(|(one, other)| {
             one == other
                 || match (one.parse::<f64>(), other.parse::<f64>()) {
-                    (Ok(a), Ok(b)) => a.next_up() == b || a.next_down() == b,
+                    (Ok(a), Ok(b)) => [a.next_up(), a.next_down()].iter().any(|near| near.to_bits() == b.to_bits()),
                     _ => false,
                 }
         })

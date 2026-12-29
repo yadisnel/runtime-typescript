@@ -136,7 +136,7 @@ export class HttpClient {
   }
 
   async request(method: string, url: string | URL, init: ClientRequestInit = {}): Promise<
-    Response,
+    Response
   > {
     const time = init.timeout ?? this.#options.timeout ?? TIMEOUT;
     const { signal } = init;

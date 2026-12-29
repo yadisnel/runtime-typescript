@@ -18,7 +18,7 @@ interface ListenOptions {
 }
 
 export async function connect(host: string, port: i32, options: ConnectOptions = {}): Promise<
-  TcpStream,
+  TcpStream
 > {
   const call = netCall(CONNECT)
     .text(host)

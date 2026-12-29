@@ -166,7 +166,7 @@ export function withoutHandler(exported: readonly string[], method: string): Res
 
 /** Calls the handler of the route `route` for `method`, with the values of its parameters. */
 type Answer = (ctx: Ctx, route: number, method: string, values: readonly string[]) => Promise<
-  Response,
+  Response
 >;
 
 /** Calls `inner` inside the middleware of a scope. */
