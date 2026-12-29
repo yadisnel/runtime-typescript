@@ -1,5 +1,6 @@
 // `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` (019 FR-005) over the weak cells of the collector (011
 // FR-011). The value of a cell can hold the target of the cell and does not keep it alive.
+import { Uncloneable } from "./collections.ts";
 import {
   elementAt,
   type Handle,
@@ -9,7 +10,6 @@ import {
   weakNotice,
   weakValue,
 } from "./native.ts";
-import { Uncloneable } from "./collections.ts";
 import { checkToken, checkWeak } from "./symbol_registry.ts";
 
 /** The hash of a slot that never had an entry, and that of a slot whose entry is gone; that of a key is not negative. */
