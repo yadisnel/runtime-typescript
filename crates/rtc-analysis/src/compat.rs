@@ -38,6 +38,18 @@ pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     Admits::Objects(objects.collect())
 }
 
+/// Whether every value of `ty` is a function, `undefined` or `null`: no instance of a class can be called.
+#[must_use]
+pub fn is_function(types: &Interner, ty: TypeId) -> bool {
+    parts(types, ty).is_some_and(|parts| {
+        parts.into_iter().all(|part| match types.get(part) {
+            Type::Object { properties, calls } => properties.is_empty() && !calls.is_empty(),
+            Type::Undefined | Type::Null => true,
+            _ => false,
+        })
+    })
+}
+
 /// The property `property` of the last step of an iterator: a generator that never returns has one when it is closed.
 fn may_be_none(property: &Property) -> Property {
     let ty = if property.ty == well_known::NEVER { well_known::UNDEFINED } else { property.ty };
