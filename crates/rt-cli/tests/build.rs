@@ -37,7 +37,7 @@ fn the_executable_and_its_descriptions_are_in_dist() {
     assert!(ran.err.contains("3 of 3 objects compiled, 0 % from the cache"), "{}", ran.err);
     let stages = ran.err.lines().filter_map(|line| line.split_once(" ms  ")).map(|(_, stage)| stage);
     let stages: Vec<&str> = stages.filter(|stage| !stage.starts_with(' ')).collect();
-    assert_eq!(stages, ["analysis", "lowering", "code", "link"]);
+    assert_eq!(stages, ["parsing", "types", "analysis", "lowering", "code", "link"]);
     let executable = std::fs::read(project.0.join("dist/app")).expect("the executable");
     assert!(ElfFile::parse(&executable).is_ok());
     let manifest = std::fs::read_to_string(project.0.join("dist/build.json")).expect("the manifest");

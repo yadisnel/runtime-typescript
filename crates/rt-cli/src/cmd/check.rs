@@ -45,12 +45,14 @@ pub(super) fn whole(invocation: &Invocation, members: &[Member]) -> Result<Outpu
     let (mut merged, mut modules, mut graphs) = (Merged::of(members), 0, String::new());
     for member in members {
         // A path is written from the folder the command runs in.
-        let Analysis { found, sources, graph, checked, typed } =
+        let Analysis { found, sources, graph, checked, typed, times } =
             deep(|| analyse(&member.project, &member.paths, threads, &Disk))?;
         modules += graph.modules.len();
         if invocation.has("--graph") {
             graphs.extend(member.path.iter().map(|path| format!("# {path}\n")));
-            graphs.push_str(&Analysis { found: Vec::new(), sources: Vec::new(), graph, checked, typed }.graph_text());
+            graphs.push_str(
+                &Analysis { found: Vec::new(), sources: Vec::new(), graph, checked, typed, times }.graph_text(),
+            );
         }
         merged.add(member, found, sources);
     }
