@@ -32,6 +32,8 @@ rest: [72,101] llo
 not to write: FsError EBADF write $/h true
 closed: FsError EBADF fcntl  true
 new: FsError EEXIST openat $/h true
+mode: 384
+direct: FsError EINVAL openat /dev/null true
 temporary: true true .txt 19
 after: false false
 a prefix: TypeError ERR_INVALID_PATH
