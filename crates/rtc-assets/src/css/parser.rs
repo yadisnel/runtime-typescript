@@ -83,6 +83,7 @@ pub fn parse(source: &str) -> Result<Sheet<'_>, Vec<Problem>> {
 fn broken(token: &Token<'_>) -> Problem {
     let what = match token.text.as_bytes() {
         [b'/', ..] => "This comment has no `*/`",
+        [b'\\', ..] => "This `\\` escapes nothing",
         [b'"' | b'\'', ..] => "This text does not end in its line",
         _ => "This URL needs quotes",
     };

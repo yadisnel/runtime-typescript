@@ -49,7 +49,7 @@ pub enum Kind {
     CloseCurly,
     /// Any other character.
     Delim(u8),
-    /// A text, a comment or a URL without its end.
+    /// A text, a comment or a URL without its end, or a `\` that escapes nothing.
     Broken,
 }
 
@@ -198,6 +198,10 @@ impl Scanner<'_> {
             b'-' if self.bytes[self.at..].starts_with(b"-->") => self.html(3),
             _ if self.is_number() => self.number(),
             _ if self.is_name(0) => self.name_or_call(),
+            b'\\' => {
+                self.at += 1;
+                Kind::Broken
+            }
             _ => {
                 self.at += 1;
                 sign(first)

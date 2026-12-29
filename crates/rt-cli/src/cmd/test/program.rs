@@ -119,7 +119,7 @@ pub fn program(invocation: &Invocation, project: &Project, kind: Kind) -> Result
         settings.places = Some(settings.out.join(PLACES));
     }
     let places = settings.places.clone();
-    let (executable, said) = executable_of(invocation, project, &folder.join(MAIN), &settings)?;
+    let (executable, said) = executable_of(invocation, project, &folder.join(MAIN), settings)?;
     Ok((Program { executable, files, places }, said))
 }
 

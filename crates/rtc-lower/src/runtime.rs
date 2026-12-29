@@ -264,6 +264,13 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_comptime_read",
+        params: &[Type::Str, Type::I32, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_text_unescape", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_text_fold", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry {
@@ -371,7 +378,10 @@ const ENTRIES: &[Entry] = &[
         nothrow: true,
     },
     of_numbers("rt_fs_module", &[], Type::I64),
+    of_numbers("rt_sql_module", &[], Type::I64),
+    of_numbers("rt_storage_module", &[], Type::I64),
     of_numbers("rt_http_client_module", &[], Type::I64),
+    of_numbers("rt_request_module", &[], Type::I64),
     of_numbers("rt_mail_module", &[], Type::I64),
     of_numbers("rt_net_module", &[], Type::I64),
     of_numbers("rt_call_new", &[Type::I64, Type::I64], Type::I64),
@@ -607,6 +617,8 @@ const ENTRIES: &[Entry] = &[
     of_numbers("rt_timer_is_live", &[Type::I64], Type::I8),
     of_numbers("rt_timer_clear", &[Type::I64], Type::Void),
     of_numbers("rt_timer_wait", &[Type::Ptr, Type::I64, Type::I64], Type::Void),
+    of_numbers("rt_ffi_wait", &[Type::Ptr, Type::I64], Type::Void),
+    Entry { name: "rt_ffi_finish", params: &[Type::I64, Type::I8], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry { name: "rt_error_stack", params: &[Type::Ptr], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_error_stack_limit", params: &[], ret: Type::I32, safepoint: false, nothrow: true },
     Entry { name: "rt_error_set_stack_limit", params: &[Type::I32], ret: Type::Void, safepoint: false, nothrow: true },
@@ -702,7 +714,10 @@ const ENTRIES: &[Entry] = &[
 /// Whether `op` can throw.
 pub(crate) fn can_throw(op: &Op) -> bool {
     match op {
-        Op::CallRuntime { function, .. } => ENTRIES.iter().any(|e| e.name == function && !e.nothrow),
+        Op::CallRuntime { function, .. } => ENTRIES
+            .iter()
+            .find(|e| e.name == function)
+            .map_or_else(|| function.starts_with(rtc_analysis::natives::SHIMS), |e| !e.nothrow),
         op => op.may_throw(),
     }
 }
@@ -741,7 +756,15 @@ pub(crate) fn native(name: &str) -> Option<(&'static str, &'static [Type])> {
 /// Whether the integer that the runtime function `name` gives is one for the program too, and not a number.
 pub(crate) fn gives_integers(name: &str) -> bool {
     let of_bytes = ["rt_bytes_compare", "rt_bytes_in_text", "rt_bytes_index_of", "rt_bytes_index_of_byte"];
-    let of_modules = ["rt_fs_module", "rt_http_client_module", "rt_mail_module", "rt_net_module"];
+    let of_modules = [
+        "rt_fs_module",
+        "rt_http_client_module",
+        "rt_mail_module",
+        "rt_net_module",
+        "rt_request_module",
+        "rt_sql_module",
+        "rt_storage_module",
+    ];
     let of_calls = ["rt_call_new", "rt_call_number", "rt_bigint_low"];
     let of_module = ["rt_decimal_", "rt_time_", "rt_zone_"].iter().any(|module| name.starts_with(module));
     of_module || of_modules.contains(&name) || of_calls.contains(&name) || of_bytes.contains(&name)
@@ -777,7 +800,7 @@ mod tests {
 
     #[test]
     fn a_function_throws_when_its_contract_lets_an_exception_out() {
-        const CONTRACTS: [&str; 17] = [
+        const CONTRACTS: [&str; 18] = [
             include_str!("../../../specs/010-abi-and-values/contracts/api-native-modules.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-bytes.md"),
@@ -793,6 +816,7 @@ mod tests {
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-time.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi-turns.md"),
             include_str!("../../../specs/010-abi-and-values/contracts/api-weak-cells.md"),
+            include_str!("../../../specs/060-ffi/contracts/ffi-calls.md"),
             include_str!("../../../specs/039-rt-cli-config/contracts/api-process.md"),
             include_str!("../../../specs/055-rt-test-and-bench/contracts/api-test-process.md"),
         ];

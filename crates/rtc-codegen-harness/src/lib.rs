@@ -3,6 +3,7 @@
 //!
 //! A process runs one program, because the types of the collector are of the whole process.
 
+pub mod confine;
 pub mod counting;
 pub mod elf;
 mod image;
@@ -52,6 +53,14 @@ extern "C" fn fs_module() -> i64 {
     rt_std_fs::calls::MODULE.address()
 }
 
+extern "C" fn sql_module() -> i64 {
+    rt_std_sql::calls::MODULE.address()
+}
+
+extern "C" fn storage_module() -> i64 {
+    rt_std_storage::calls::MODULE.address()
+}
+
 extern "C" fn http_client_module() -> i64 {
     rt_std_http::client::calls::MODULE.address()
 }
@@ -64,15 +73,22 @@ extern "C" fn net_module() -> i64 {
     rt_std_net::calls::MODULE.address()
 }
 
+extern "C" fn request_module() -> i64 {
+    rt_std_http::request::MODULE.address()
+}
+
 /// The symbols the program gets from outside: those of `rt-abi`, those the engine defines and the native modules.
 fn external(name: &str) -> Option<u64> {
     let engine = [
         ("rt_need_preempt", need_preempt as *const ()),
         ("__tls_get_addr", need_preempt as *const ()),
         ("rt_fs_module", fs_module as *const ()),
+        ("rt_sql_module", sql_module as *const ()),
+        ("rt_storage_module", storage_module as *const ()),
         ("rt_http_client_module", http_client_module as *const ()),
         ("rt_mail_module", mail_module as *const ()),
         ("rt_net_module", net_module as *const ()),
+        ("rt_request_module", request_module as *const ()),
     ];
     let mut all = rt_abi::entry::entry_points().into_iter().chain(engine);
     all.find(|(known, _)| *known == name).map(|(_, function)| function.expose_provenance() as u64)
@@ -310,6 +326,12 @@ static WORLD: OnceLock<fn() -> bool> = OnceLock::new();
 /// The second time.
 pub fn set_world(happen: fn() -> bool) {
     assert!(WORLD.set(happen).is_ok(), "the world is set twice");
+}
+
+/// The nanoseconds of the time that the timers see.
+#[must_use]
+pub fn timer_time() -> i64 {
+    TIME.get().0
 }
 
 /// Gives the program timers whose clock goes to the time of the next one at once. Called once in a process.

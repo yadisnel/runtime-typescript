@@ -258,8 +258,8 @@ impl Checker {
         None
     }
 
-    /// Checks an object literal against the member of a discriminated union its discriminant selects; whether the
-    /// union has a discriminant the literal sets.
+    /// Checks an object literal against the member of a discriminated union its discriminant selects, and gives
+    /// that member: none when the union has no discriminant that the literal sets.
     pub(crate) fn against_discriminated(
         &mut self,
         expr: &Expr,
@@ -267,8 +267,8 @@ impl Checker {
         target: TypeId,
         at: rtc_swc::common::Span,
         argument: bool,
-    ) -> bool {
-        let Some(member) = self.discriminated(object, target) else { return false };
+    ) -> Option<TypeId> {
+        let member = self.discriminated(object, target)?;
         if member == well_known::ERROR {
             self.check_expr(expr, Some(target));
         } else {
@@ -279,7 +279,7 @@ impl Checker {
             }
         }
         self.ir.expression(self.file, expr, target);
-        true
+        Some(if member == well_known::ERROR { target } else { member })
     }
 
     /// The errors from `reported` on of an object literal against the `member` of a union its discriminant selects: one

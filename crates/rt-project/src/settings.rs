@@ -9,14 +9,15 @@ use crate::manifest::Manifest;
 use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
-/// The tables of `rt.toml` that the runtime reads.
-const TABLES: [&str; 4] = ["server.", "limits.", "gc.", "blocking."];
+/// The tables and the keys of `rt.toml` that the runtime reads.
+const TABLES: [&str; 8] =
+    ["server.", "limits.", "gc.", "blocking.", "security.headers", "security.csp", "security.hsts", "security.frame"];
 
 /// The value as the runtime reads it. The manifest has checked it against the schema.
 fn text(kind: Kind, value: &Value) -> Option<String> {
     match (kind, value) {
         (Kind::Size, Value::String(text)) => size(text).map(|bytes| bytes.to_string()),
-        (Kind::Duration, Value::String(text)) => duration(text).map(|time| time.to_string()),
+        (Kind::Duration | Kind::DurationOrOff, Value::String(text)) => duration(text).map(|time| time.to_string()),
         (Kind::Blocks, Value::Array(items)) => Some(between_commas(items)),
         (Kind::Host, Value::String(text)) => host(text).map(|host| host.to_string()),
         (_, Value::String(text)) => Some(text.clone()),
@@ -72,6 +73,15 @@ mod tests {
         let expected = "server.hostname=127.0.0.1\nserver.pin=false\nserver.stall_threshold=25000\n\
                         limits.body=2097152\nlimits.headers=4096\nlimits.h2.hpack_table=0\ngc.heap_growth=1.5\n\
                         blocking.threads=3\n";
+        assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn a_protection_that_is_off_is_a_setting_too() {
+        let text =
+            "[security]\nnative = \"deny\"\nheaders = true\ncsp = \"default-src 'self'\"\nhsts = \"1h\"\nframe = false";
+        let expected = "security.headers=true\nsecurity.csp=default-src 'self'\nsecurity.hsts=3600000000\n\
+                        security.frame=false\n";
         assert_eq!(settings(text), expected);
     }
 

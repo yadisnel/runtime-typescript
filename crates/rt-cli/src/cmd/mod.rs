@@ -27,8 +27,11 @@ pub mod publish;
 pub mod rtx;
 pub mod run;
 mod session;
+pub mod sql;
+mod sql_server;
 pub mod test;
 pub mod tree;
+pub mod upgrade;
 pub mod version;
 
 use rt_project::project::{Project, ProjectError};

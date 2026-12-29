@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "rt"
+version = "0.1.0"
+dependencies = [
+ "rt-export",
+]
+
+[[package]]
 name = "rt-abi"
 version = "0.1.0"
 dependencies = [
@@ -86,19 +93,27 @@ dependencies = [
  "rt-pkg-test",
  "rt-project",
  "rt-runtime",
+ "rt-std-net",
+ "rt-std-sql",
  "rt-toml",
  "rtc-analysis",
+ "rtc-assets",
  "rtc-cache",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
+ "rtc-codegen-harness",
+ "rtc-comptime",
  "rtc-content",
  "rtc-diag",
  "rtc-driver",
+ "rtc-ffi",
  "rtc-hints",
  "rtc-ir",
  "rtc-link",
  "rtc-lower",
  "rtc-resolve",
+ "rtc-sql",
+ "rtc-swc",
  "rtc-syntax",
  "rtc-types",
 ]
@@ -173,6 +188,14 @@ name = "rt-engine"
 version = "0.1.0"
 
 [[package]]
+name = "rt-export"
+version = "0.1.0"
+dependencies = [
+ "rt",
+ "rt-export-syn",
+]
+
+[[package]]
 name = "rt-export-syn"
 version = "0.1.0"
 
@@ -182,6 +205,14 @@ version = "0.1.0"
 dependencies = [
  "rtc-swc",
  "rtc-syntax",
+]
+
+[[package]]
+name = "rt-font"
+version = "0.1.0"
+dependencies = [
+ "rt-brotli",
+ "rt-deflate",
 ]
 
 [[package]]
@@ -340,6 +371,7 @@ name = "rt-project"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-font",
  "rt-json-core",
  "rt-lint",
  "rt-names",
@@ -349,10 +381,12 @@ dependencies = [
  "rt-toml",
  "rt-tz",
  "rtc-analysis",
+ "rtc-assets",
  "rtc-comptime",
  "rtc-diag",
  "rtc-hints",
  "rtc-resolve",
+ "rtc-sql",
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
@@ -406,6 +440,8 @@ dependencies = [
  "rt-std-http",
  "rt-std-mail",
  "rt-std-net",
+ "rt-std-sql",
+ "rt-std-storage",
 ]
 
 [[package]]
@@ -473,11 +509,13 @@ dependencies = [
  "rt-http-proto",
  "rt-json-core",
  "rt-runtime",
+ "rt-std-assets",
  "rt-std-encoding",
  "rt-std-net",
  "rt-std-web",
  "rt-tls",
  "rt-x509",
+ "rtc-assets",
 ]
 
 [[package]]
@@ -551,11 +589,15 @@ version = "0.1.0"
 name = "rt-std-sql"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-cldr",
  "rt-crypto",
+ "rt-engine",
+ "rt-runtime",
  "rt-sqlite",
  "rt-std-encoding",
  "rt-std-json",
+ "rt-std-net",
  "rt-x509",
 ]
 
@@ -563,8 +605,12 @@ dependencies = [
 name = "rt-std-storage"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-crypto",
+ "rt-engine",
+ "rt-image",
  "rt-json-core",
+ "rt-runtime",
  "rt-std-encoding",
  "rt-x509",
 ]
@@ -645,6 +691,7 @@ name = "rtc-analysis"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-names",
  "rtc-diag",
  "rtc-swc",
  "rtc-syntax",
@@ -658,6 +705,9 @@ dependencies = [
  "rt-blake3",
  "rt-brotli",
  "rt-deflate",
+ "rt-encoding-core",
+ "rt-font",
+ "rt-image",
  "rt-std-assets",
 ]
 
@@ -714,6 +764,8 @@ dependencies = [
  "rt-std-http",
  "rt-std-mail",
  "rt-std-net",
+ "rt-std-sql",
+ "rt-std-storage",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
@@ -727,7 +779,13 @@ name = "rtc-comptime"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-blake3",
+ "rt-cldr",
+ "rt-gc",
+ "rt-std-lang",
+ "rt-tz",
  "rtc-analysis",
+ "rtc-cache",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
  "rtc-codegen-harness",
@@ -784,10 +842,18 @@ dependencies = [
  "rtc-cache",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
+ "rtc-comptime",
  "rtc-ir",
  "rtc-lower",
  "rtc-syntax",
  "rtc-types",
+]
+
+[[package]]
+name = "rtc-ffi"
+version = "0.1.0"
+dependencies = [
+ "rt-names",
 ]
 
 [[package]]
@@ -845,6 +911,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-sql"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+ "rt-json-core",
+ "rt-sqlite",
+]
+
+[[package]]
 name = "rtc-swc"
 version = "0.1.0"
 dependencies = [
@@ -886,9 +961,13 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "rt-cli",
+ "rt-crypto",
  "rt-hash",
+ "rt-json-core",
  "rt-names",
+ "rt-pkg",
  "rt-project",
+ "rt-random",
  "rt-x509",
  "rtc-syntax",
  "rtc-types",

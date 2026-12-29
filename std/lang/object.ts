@@ -1,6 +1,15 @@
 // The members of `Object` (019 `contracts/api-object-function-symbol.md`).
 
-import { elementAt, isFrozenValue, isList, keysOf, setFrozen, textOf, valuesOf } from "./native.ts";
+import {
+  elementAt,
+  isFrozenValue,
+  isList,
+  keysOf,
+  setFrozen,
+  textOf,
+  toNumber,
+  valuesOf,
+} from "./native.ts";
 
 export function entries<Self, Held>(object: Self): [string, Held][] {
   const names = keysOf(object);
@@ -31,9 +40,9 @@ export function hasOwn<Self, Key>(object: Self, key: Key): boolean {
 export function is<T>(first: T, second: T): boolean {
   if (typeof first === "number" && typeof second === "number") {
     // The inverses tell 0 from -0, and only a NaN differs from itself.
-    return first === second
-      ? first !== 0 || 1 / first === 1 / second
-      : first !== first && second !== second;
+    const one = toNumber(first);
+    const other = toNumber(second);
+    return first === second ? one !== 0 || 1 / one === 1 / other : one !== one && other !== other;
   }
   return first === second;
 }

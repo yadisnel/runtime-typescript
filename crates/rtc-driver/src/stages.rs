@@ -16,16 +16,23 @@ use rtc_analysis::parallel::in_parallel;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
 use rtc_codegen_common::rt_lines;
+use rtc_comptime::find::find;
 use rtc_ir::printer::print;
-use rtc_lower::{Unsupported, async_sm, frames, inline, lower, preempt, stack_check};
+use rtc_lower::{ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, preempt, stack_check};
 use rtc_types::File;
 use rtc_types::ir::Program;
 
 use crate::timings::{ModuleTime, Stage, Timings};
 use crate::workers::Threads;
 
-/// The start of the name of a module of the standard library.
-const STANDARD: &str = "rt:";
+/// A cache that every project of the user shares, for the modules of one package.
+#[derive(Debug)]
+pub struct Shared {
+    /// The start of the names of the modules: `rt:` for the standard library, and the name and a `/` for a package.
+    pub prefix: String,
+    /// Their cache.
+    pub store: Store,
+}
 
 /// How the programs of a command are compiled.
 #[derive(Clone, Copy)]
@@ -34,9 +41,8 @@ pub struct Driver<'a> {
     pub backend: &'a (dyn Backend + Sync),
     /// The cache of the project; without one, every module is compiled.
     pub store: Option<&'a Store>,
-    /// The cache that every project of the user shares, for the modules of the standard library; without one, they go
-    /// with the others.
-    pub shared: Option<&'a Store>,
+    /// The caches that every project of the user shares; the modules of none of them go to the one of the project.
+    pub shared: &'a [Shared],
     /// The options of the build.
     pub options: &'a CodegenOptions,
     /// The version of the toolchain.
@@ -63,6 +69,8 @@ pub struct Built {
 pub struct Lowered {
     /// The program, with its preemption points and the checks of its stack.
     pub program: rtc_ir::Program,
+    /// The functions that give what its calls of `comptime` give, which the build runs before it compiles the program.
+    pub evaluated: Vec<Evaluated>,
     /// The time zones that it can name, or nothing when it can name any ([`crate::zones`]).
     pub zones: Option<BTreeSet<String>>,
     /// How long it took.
@@ -118,17 +126,25 @@ impl Driver<'_> {
         let options = rtc_analysis::Options { handlers, ..Default::default() };
         let analysis = timings.stage(Stage::Analysis, || analyze(program, &options, &workers));
         let release = self.options.mode == BuildMode::Release;
-        let mut lowered = timings
-            .stage(Stage::Lowering, || lower(analysis, files, rtc_lower::Options { release, coverage: self.coverage }));
+        let sites = find(&analysis.model);
+        let calls: Vec<ComptimeCall> =
+            sites.iter().map(|site| ComptimeCall { node: site.node, constant: site.constant }).collect();
+        let options = rtc_lower::Options { release, coverage: self.coverage };
+        let lowered = timings.stage(Stage::Lowering, || {
+            let mut lowered = lower_with(analysis, files, options, &calls);
+            if lowered.unsupported.is_empty() {
+                inline::run(&mut lowered.program, &lowered.inlined);
+                frames::run(&mut lowered.program);
+                async_sm::split(&mut lowered.program);
+                preempt::add(&mut lowered.program);
+                stack_check::add(&mut lowered.program);
+            }
+            lowered
+        });
         if !lowered.unsupported.is_empty() {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }
-        inline::run(&mut lowered.program, &lowered.inlined);
-        frames::run(&mut lowered.program);
-        async_sm::split(&mut lowered.program);
-        preempt::add(&mut lowered.program);
-        stack_check::add(&mut lowered.program);
-        Ok(Lowered { program: lowered.program, zones: None, timings })
+        Ok(Lowered { program: lowered.program, evaluated: lowered.evaluated, zones: None, timings })
     }
 
     /// Compiles a program, or takes its objects from the cache.
@@ -189,7 +205,12 @@ impl Driver<'_> {
         compile: impl FnOnce() -> Result<ObjectFile, CodegenError>,
     ) -> Result<Made, CodegenError> {
         let start = Instant::now();
-        let store = self.shared.filter(|_| name.starts_with(STANDARD)).or(self.store);
+        let store = self
+            .shared
+            .iter()
+            .find(|shared| name.starts_with(&shared.prefix))
+            .map(|shared| &shared.store)
+            .or(self.store);
         let kind = Kind::Object { backend: self.backend.name(), target: self.options.target.name() };
         let time = |cached| ModuleTime { name: name.to_owned(), cached, time: start.elapsed() };
         let found = store.map_or(Found::Missing, |store| store.get(kind, &key));

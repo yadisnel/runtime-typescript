@@ -112,7 +112,7 @@ impl Reader for Follower {
                 self.output = output;
                 self.taken.insert(key, text);
             }
-            Record::End { again: true, .. } => {}
+            Record::End { again: true, .. } | Record::Bench { .. } => {}
             Record::End { name, millis, problems, .. } => {
                 self.current = None;
                 self.results.snapshots.append(&mut self.taken);
@@ -121,7 +121,6 @@ impl Reader for Follower {
             Record::Hook { name, problems } => {
                 self.results.others.extend(problems.into_iter().map(|problem| (name.clone(), problem)));
             }
-            Record::Bench { .. } => {}
             Record::Done { cover } => {
                 self.results.cover = cover;
                 self.is_done = true;
@@ -169,7 +168,7 @@ mod tests {
     fn follow(lines: &[&str], end: &End, errors: &str) -> Results {
         let mut follower = Follower::default();
         for line in lines {
-            follower.line(&line.replace("@", "\u{1e}rt-test "));
+            follower.line(&line.replace('@', "\u{1e}rt-test "));
         }
         follower.finish(end, errors)
     }

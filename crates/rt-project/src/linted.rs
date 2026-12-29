@@ -9,6 +9,7 @@ use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::Root;
 
 use crate::analysis::{Analysis, Imported, built, chosen};
+use crate::assets::Making;
 use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
@@ -41,7 +42,7 @@ pub fn linted(
     let named = if paths.is_empty() { Vec::new() } else { chosen(project, files, &roots, paths)? };
     let more = named.iter().filter(|entry| !read_outside.contains(&entry.path)).cloned();
     roots.entries.extend(more);
-    let mut analysis = built(project, &context, &roots, threads, files, Imported::Whole)?;
+    let mut analysis = built(project, &context, &roots, (threads, Making::Types), files, Imported::Whole)?;
     let modules = &analysis.graph.modules;
     let is_named = |id: &usize| modules[*id].root == Root::Project && named.iter().any(|e| e.path == modules[*id].path);
     let chosen = (!paths.is_empty()).then(|| (0..modules.len()).filter(is_named).collect());
@@ -68,7 +69,7 @@ pub fn alone(
     let mut roots = project.entries(files, &context);
     roots.entries = chosen(project, files, &roots, &[path.to_owned()])?;
     let read_outside: Vec<String> = roots.entries.iter().map(|entry| entry.path.clone()).collect();
-    let mut analysis = built(project, &context, &roots, threads, files, Imported::Interface)?;
+    let mut analysis = built(project, &context, &roots, (threads, Making::Types), files, Imported::Interface)?;
     let own = analysis.graph.entries.clone();
     let files = of_project(&analysis, &read_outside);
     let found = files.iter().filter(|file| own.contains(&file.source));
@@ -79,7 +80,7 @@ pub fn alone(
 }
 
 /// The files of the project that have types.
-fn of_project<'a>(analysis: &'a Analysis, read_outside: &[String]) -> Vec<SourceFile<'a>> {
+pub(crate) fn of_project<'a>(analysis: &'a Analysis, read_outside: &[String]) -> Vec<SourceFile<'a>> {
     let modules = &analysis.graph.modules;
     let place: HashMap<usize, usize> = analysis.typed.iter().enumerate().map(|(file, id)| (*id, file)).collect();
     let own = analysis.typed.iter().enumerate().filter(|(_, id)| modules[**id].root == Root::Project);

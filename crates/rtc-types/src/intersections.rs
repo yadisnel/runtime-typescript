@@ -185,14 +185,15 @@ impl Interner {
         }
     }
 
-    /// Two primitives: a literal and its primitive give the literal, `undefined` and `void` give `undefined`.
+    /// Two primitives: a literal and its primitive give the literal, a native type and `number` the native one, whose
+    /// `typeof` is the same, and `undefined` and `void` give `undefined`.
     fn meet_plain(&mut self, left: TypeId, right: TypeId) -> Meeting {
         if let Some(met) = self.meet_template(left, right).or_else(|| self.meet_template(right, left)) {
             return met;
         }
         let narrower = |one: TypeId, other: TypeId| match (self.get(one), self.get(other)) {
             (Type::StringLiteral(_) | Type::Template { .. }, Type::String)
-            | (Type::NumberLiteral(_), Type::Number)
+            | (Type::NumberLiteral(_) | Type::Native(_), Type::Number)
             | (Type::BigIntLiteral(_), Type::BigInt)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::Undefined, Type::Void) => true,

@@ -9,10 +9,12 @@ rt_runtime::use_engine_allocator!();
 use std::future::poll_fn;
 use std::io::{BufRead as _, BufReader, Read, Write as _};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::process::{Child, Command};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use rt_abi::request_entry::{Failure, Received, Reply, end, read, rt_request_taken};
+use rt_abi::request_entry::{Failure, Received, Reply, end, hold, left, read, release, rt_request_taken, set_limit};
 use rt_gc::Arena;
 use rt_gc::object::kind;
 use rt_http_proto::hpack::{Encoder, Field};
@@ -20,9 +22,13 @@ use rt_http_proto::http2::{FRAME_HEADER, PREFACE, code, flag, kind as frames, se
 use rt_http_proto::limits::Timeouts;
 use rt_http_proto::server::Settings;
 use rt_runtime::Alarm;
+use rt_std_http::assets::ServedAssets;
 use rt_std_http::fetch_bridge::{Limits, Options, serve};
 use rt_std_http::routing::Routing;
+use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
+use rtc_assets::output::Output;
+use rtc_assets::section::{Embed, beside, section};
 
 const PORT_VARIABLE: &str = "RT_FETCH_BRIDGE_PORT";
 const START: Duration = Duration::from_secs(20);
@@ -39,10 +45,72 @@ const LARGE: usize = 64 << 20;
 /// The limit of the body of a request (D-035).
 const BODY_LIMIT: usize = 1 << 20;
 
+/// The time of a request whose program gives it one.
+const SHORT: Duration = Duration::from_millis(400);
+
+/// What the program noted, which `/notes` gives.
+static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn note(text: String) {
+    NOTES.lock().unwrap_or_else(PoisonError::into_inner).push(text);
+}
+
+/// Answers the request `id` with `body`.
+fn say(id: i64, body: &[u8]) {
+    end(id, Ok(Reply { status: 200, body: body.to_vec(), ..Reply::default() }));
+}
+
+/// Notes why nobody waits for the request `id`, when that happens.
+fn note_left(id: i64, name: &'static str) {
+    rt_runtime::spawn(async move {
+        if let Some(left) = left(id).await {
+            note(format!("{name} {left:?}"));
+        }
+    });
+}
+
+/// The requests with something more than an answer; whether `path` is one of them.
+fn fetch_with_life(id: i64, path: &str) -> bool {
+    match path {
+        "/work" => {
+            hold(id);
+            note_left(id, "work");
+            say(id, b"before the work");
+            rt_runtime::spawn(async move {
+                let mut alarm = Alarm::default();
+                alarm.set(SHORT);
+                poll_fn(|context| alarm.poll_rung(context)).await;
+                note(format!("worked {}", read(id, |received| !received.url.is_empty())));
+                release(id);
+            });
+        }
+        "/long-work" => {
+            set_limit(id, u64::try_from(SHORT.as_millis()).expect("a short time"));
+            hold(id);
+            note_left(id, "long-work");
+            say(id, b"before the work");
+        }
+        "/quick" => {
+            set_limit(id, u64::try_from(SHORT.as_millis()).expect("a short time"));
+            note_left(id, "quick");
+        }
+        "/left" => note_left(id, "left"),
+        "/notes" => {
+            let notes = std::mem::take(&mut *NOTES.lock().unwrap_or_else(PoisonError::into_inner));
+            say(id, notes.join(", ").as_bytes());
+        }
+        _ => return false,
+    }
+    true
+}
+
 /// The program: it answers with the method, the path and the body.
 fn fetch() {
     let id = rt_request_taken();
     let received = read(id, Received::clone);
+    if fetch_with_life(id, received.url.trim_start_matches("http://a")) {
+        return;
+    }
     if received.url.ends_with("/fail") {
         return end(id, Err(Failure::of_program("Error: no".to_owned())));
     }
@@ -70,8 +138,38 @@ fn fetch() {
     end(id, Ok(Reply { status: 201, reason: "Made".to_owned(), headers, body }));
 }
 
+/// The bytes of the asset that is in a file: more than a socket or a window takes at once.
+fn film() -> Vec<u8> {
+    (0..5_000_003_u32).map(|at| (at % 251).to_le_bytes()[0]).collect()
+}
+
+/// The asset of the executable, and the one of a file.
+fn outputs() -> [Output; 2] {
+    [Output::named("a.11111111.png".to_owned(), b"small".to_vec()), Output::named("b.22222222.png".to_owned(), film())]
+}
+
+const EMBED: Embed = Embed::UpTo(100);
+
+/// Where the server with the process `id` has its file.
+fn folder(id: u32) -> PathBuf {
+    std::env::temp_dir().join(format!("rt-fetch-bridge-{id}"))
+}
+
+fn write_files() {
+    let folder = folder(std::process::id());
+    std::fs::create_dir_all(&folder).expect("the folder");
+    for (name, bytes) in beside(&outputs(), EMBED) {
+        std::fs::write(folder.join(name), bytes).expect("the file");
+    }
+}
+
+fn assets() -> ServedAssets {
+    ServedAssets::new(section(&outputs(), EMBED).expect("it fits").leak(), folder(std::process::id()))
+}
+
 fn run_server(port: u16) -> i32 {
     rt_runtime::use_collector();
+    write_files();
     let runtime = rt_runtime::Runtime::builder().cores(2).memory_per_core(256 << 20).build().expect("the runtime");
     runtime.run(move |_| async move {
         let connections = Settings { timeouts: TIMEOUTS, ..Settings::default() };
@@ -81,8 +179,10 @@ fn run_server(port: u16) -> i32 {
             protocol: None,
             limits: Limits { connections, request_ms },
             shows_errors: false,
+            assets: assets(),
             routing: Routing::default(),
             proxies: Proxies::read("127.0.0.0/8"),
+            security: Security::default(),
         };
         match serve(SocketAddr::from(([127, 0, 0, 1], port)), options).await {
             Ok(()) => 0,
@@ -100,6 +200,7 @@ impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
+        let _ = std::fs::remove_dir_all(folder(self.0.id()));
     }
 }
 
@@ -120,6 +221,11 @@ fn start() -> Server {
 
 /// The status line, the headers and the body of the next answer.
 fn answer(reader: &mut BufReader<TcpStream>) -> (String, Vec<String>, String) {
+    let (status, headers, body) = answer_bytes(reader);
+    (status, headers, String::from_utf8(body).expect("a text"))
+}
+
+fn answer_bytes(reader: &mut BufReader<TcpStream>) -> (String, Vec<String>, Vec<u8>) {
     let mut line = || {
         let mut line = String::new();
         reader.read_line(&mut line).expect("a line");
@@ -130,7 +236,7 @@ fn answer(reader: &mut BufReader<TcpStream>) -> (String, Vec<String>, String) {
     let length = headers.iter().find_map(|header| header.strip_prefix("Content-Length: ")).expect("a length");
     let mut body = vec![0; length.parse().expect("a number")];
     reader.read_exact(&mut body).expect("the body");
-    (status, headers, String::from_utf8(body).expect("a text"))
+    (status, headers, body)
 }
 
 fn connect(server: &Server) -> BufReader<TcpStream> {
@@ -160,7 +266,23 @@ fn the_client_of_a_request(server: &Server) {
     assert_eq!(answer(&mut connection).2, "127.0.0.1 http://a/client");
     let behind = "X-Forwarded-For: 192.0.2.1\r\nX-Forwarded-Proto: https\r\n";
     send(&mut connection, format!("GET /client HTTP/1.1\r\nHost: a\r\n{behind}\r\n").as_bytes());
-    assert_eq!(answer(&mut connection).2, "192.0.2.1 https://a/client");
+    let (_, headers, body) = answer(&mut connection);
+    assert_eq!(body, "192.0.2.1 https://a/client");
+    assert!(headers.contains(&"strict-transport-security: max-age=31536000".to_owned()), "{headers:?}");
+}
+
+/// Also the answers that no program sees are protected (033 FR-010).
+fn the_headers_that_protect(server: &Server) {
+    let mut connection = connect(server);
+    for target in ["/client", "/fail"] {
+        send(&mut connection, format!("GET {target} HTTP/1.1\r\nHost: a\r\n\r\n").as_bytes());
+        let (_, headers, _) = answer(&mut connection);
+        for expected in ["x-content-type-options: nosniff", "x-frame-options: SAMEORIGIN"] {
+            assert!(headers.iter().any(|header| header == expected), "{target}: {headers:?}");
+        }
+        assert!(headers.iter().any(|header| header.starts_with("content-security-policy: default-src 'self'")));
+        assert!(!headers.iter().any(|header| header.starts_with("strict-transport-security")), "it is no TLS");
+    }
 }
 
 fn requests_that_come_together(server: &Server) {
@@ -224,6 +346,51 @@ fn a_program_that_is_late(server: &Server) {
     std::thread::sleep(Duration::from_millis(TIMEOUTS.idle_ms / 2));
     send(&mut connection, b"GET /c HTTP/1.1\r\nHost: a\r\n\r\n");
     assert_eq!(answer(&mut connection).2, "GET http://a/c \"\" true");
+}
+
+/// What the program has noted since the last time.
+fn notes(server: &Server) -> String {
+    let mut connection = connect(server);
+    send(&mut connection, b"GET /notes HTTP/1.1\r\nHost: a\r\n\r\n");
+    answer(&mut connection).2
+}
+
+fn a_work_after_the_answer(server: &Server) {
+    let mut connection = connect(server);
+    let begin = Instant::now();
+    send(&mut connection, b"GET /work HTTP/1.1\r\nHost: a\r\n\r\nGET /b HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert_eq!(answer(&mut connection).2, "before the work");
+    assert_eq!(answer(&mut connection).2, "GET http://a/b \"\" true");
+    assert!(begin.elapsed() < SHORT, "the answers wait for the work: {:?}", begin.elapsed());
+    // The client that has its answer may leave: the work goes on.
+    drop(connection);
+    std::thread::sleep(SHORT * 2);
+    assert_eq!(notes(server), "worked true", "the request was there, and nobody left it");
+    let mut connection = connect(server);
+    send(&mut connection, b"GET /long-work HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert_eq!(answer(&mut connection).2, "before the work");
+    assert_eq!(notes(server), "");
+    std::thread::sleep(SHORT * 2);
+    assert_eq!(notes(server), "long-work Time");
+}
+
+fn a_request_with_a_time_of_its_own(server: &Server) {
+    let mut connection = connect(server);
+    let begin = Instant::now();
+    send(&mut connection, b"GET /quick HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert_eq!(answer(&mut connection).0, "HTTP/1.1 504 Gateway Timeout");
+    assert!((SHORT / 2..REQUEST / 2).contains(&begin.elapsed()), "{:?}", begin.elapsed());
+    assert_eq!(notes(server), "quick Time");
+}
+
+fn a_client_that_leaves_before_its_answer(server: &Server) {
+    let mut connection = connect(server);
+    send(&mut connection, b"GET /left HTTP/1.1\r\nHost: a\r\n\r\n");
+    std::thread::sleep(SHORT / 4);
+    assert_eq!(notes(server), "");
+    drop(connection);
+    std::thread::sleep(SHORT / 4);
+    assert_eq!(notes(server), "left Client");
 }
 
 /// How long the server keeps `connection`, whose client sends nothing more.
@@ -311,6 +478,71 @@ fn requests_of_http2(server: &Server) {
     assert_eq!(answered.map(|found| found.2), Some(7));
 }
 
+fn assets_of_the_executable_and_of_a_file(server: &Server) {
+    let film = film();
+    let mut connection = connect(server);
+    let one = |path: &str| format!("GET {path} HTTP/1.1\r\nHost: a\r\n\r\n");
+    // The program answers in the same connection, after the file.
+    let all = [one("/_a/b.22222222.png"), one("/_a/a.11111111.png"), one("/_a/none.png"), one("/b")].concat();
+    send(&mut connection, all.as_bytes());
+    let (status, headers, body) = answer_bytes(&mut connection);
+    assert!(status == "HTTP/1.1 200 OK" && body == film, "{status}: {} bytes", body.len());
+    for expected in ["etag: \"22222222\"", "content-type: image/png", "x-content-type-options: nosniff"] {
+        assert!(headers.iter().any(|header| header == expected), "{expected}: {headers:?}");
+    }
+    assert_eq!(answer(&mut connection).2, "small");
+    let part = b"GET /_a/b.22222222.png HTTP/1.1\r\nHost: a\r\nRange: bytes=100-2000099\r\n\r\n";
+    send(&mut connection, part);
+    assert_eq!(answer(&mut connection).0, "HTTP/1.1 404 Not Found");
+    assert_eq!(answer(&mut connection).2, "GET http://a/b \"\" true");
+    let (status, _, body) = answer_bytes(&mut connection);
+    assert!(status == "HTTP/1.1 206 Partial Content" && body == film[100..2_000_100], "{status}: {}", body.len());
+}
+
+fn a_file_in_http2(server: &Server) {
+    const WINDOW: u32 = 65_535;
+    let film = film();
+    let (mut connection, mut encoder) = connect_http2(server, WINDOW);
+    let (first, second) = (get(&mut encoder, 1, "/_a/b.22222222.png"), get(&mut encoder, 3, "/other"));
+    send(&mut connection, &[first, second].concat());
+    let (mut body, mut is_other, mut is_whole) = (Vec::new(), false, false);
+    while !(is_other && is_whole) {
+        let (kind, flags, stream, payload) = next_frame(&mut connection);
+        if kind != frames::DATA {
+            continue;
+        }
+        let length = u32::try_from(payload.len()).expect("a short frame").to_be_bytes();
+        if stream == 3 {
+            // The file does not hold the other answer.
+            assert!(!is_whole);
+            is_other = true;
+        } else {
+            body.extend(payload);
+            is_whole = flags & flag::END_STREAM != 0;
+        }
+        if length != [0; 4] {
+            let of_stream = if is_whole { Vec::new() } else { frame(frames::WINDOW_UPDATE, 0, 1, &length) };
+            send(&mut connection, &[frame(frames::WINDOW_UPDATE, 0, 0, &length), of_stream].concat());
+        }
+    }
+    assert!(body == film, "{} bytes", body.len());
+}
+
+fn a_file_that_is_shorter_than_it_was(server: &Server) {
+    let path = folder(server.0.id()).join("b.22222222.png");
+    std::fs::OpenOptions::new().write(true).open(path).and_then(|file| file.set_len(1000)).expect("a shorter file");
+    let mut connection = connect(server);
+    send(&mut connection, b"GET /_a/b.22222222.png HTTP/1.1\r\nHost: a\r\n\r\n");
+    let mut all = Vec::new();
+    connection.read_to_end(&mut all).expect("the server closes");
+    assert!(all.ends_with(&film()[..1000]));
+    let (mut connection, mut encoder) = connect_http2(server, 65_535);
+    let request = get(&mut encoder, 1, "/_a/b.22222222.png");
+    send(&mut connection, &request);
+    let reset = std::iter::repeat_with(|| next_frame(&mut connection)).find(|found| found.0 == frames::RST_STREAM);
+    assert_eq!(reset.map(|found| (found.2, found.3)), Some((1, code::INTERNAL_ERROR.to_be_bytes().to_vec())));
+}
+
 fn clients_of_http2_that_abuse(server: &Server) {
     let (mut connection, _) = connect_http2(server, 65_535);
     send(&mut connection, &frame(frames::PING, 0, 0, &[0; 8]).repeat(50));
@@ -333,14 +565,21 @@ pub fn main() {
     let server = start();
     requests_of_one_connection(&server);
     the_client_of_a_request(&server);
+    the_headers_that_protect(&server);
     requests_that_come_together(&server);
     requests_without_program(&server);
     a_program_that_fails(&server);
     a_client_that_leaves(&server);
     a_program_slower_than_an_idle_connection(&server);
     a_program_that_is_late(&server);
+    a_work_after_the_answer(&server);
+    a_request_with_a_time_of_its_own(&server);
+    a_client_that_leaves_before_its_answer(&server);
     clients_that_are_late(&server);
     requests_of_http2(&server);
     clients_of_http2_that_abuse(&server);
+    assets_of_the_executable_and_of_a_file(&server);
+    a_file_in_http2(&server);
+    a_file_that_is_shorter_than_it_was(&server);
     println!("the server answers over sockets: ok");
 }

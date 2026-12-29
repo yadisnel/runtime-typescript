@@ -111,7 +111,7 @@ fn titled(word: &str) -> String {
 }
 
 fn index(files: &[FileCoverage]) -> String {
-    let heads: String = PARTS.iter().map(|part| format!("<th scope=\"col\">{}</th>", titled(part))).collect();
+    let heads = PARTS.map(|part| format!("<th scope=\"col\">{}</th>", titled(part))).concat();
     let mut main = format!("<h1>Coverage</h1>\n{}", figures(total(files)));
     let _ = writeln!(main, "<div class=\"wide\">\n<table>\n<tr><th scope=\"col\">File</th>{heads}</tr>");
     for file in files {
@@ -154,7 +154,7 @@ fn notes(file: &FileCoverage, line: u32) -> String {
         let missing = branch.ways.iter().enumerate().filter(|(_, count)| **count == 0);
         missing.map(|(way, _)| format!("way {} of {} never runs", way + 1, branch.ways.len()))
     });
-    functions.chain(branches).map(|note| format!("<small>{}</small>", escaped(&note))).collect()
+    functions.chain(branches).map(|note| format!("<small>{}</small>", escaped(&note))).collect::<Vec<_>>().concat()
 }
 
 #[cfg(test)]

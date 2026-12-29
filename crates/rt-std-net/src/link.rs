@@ -8,8 +8,10 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
+use rt_crypto::HashAlgorithm;
 #[cfg(target_os = "linux")]
 use rt_engine::engine::core::reactor::engine_is_ready;
+use rt_x509::SignatureAlgorithm;
 
 use crate::error::NetError;
 use crate::socket::{Secured, Stream};
@@ -163,6 +165,24 @@ impl Link {
     #[must_use]
     pub fn protocol(&self) -> Option<&[u8]> {
         self.protocol.as_deref()
+    }
+
+    /// The digest of the certificate of the server, which ties a login to this connection (`tls-server-end-point` of RFC
+    /// 5929, section 4.1). None without TLS, and for a certificate whose signature has no digest of its own.
+    #[must_use]
+    pub fn end_point(&self) -> Option<Vec<u8>> {
+        let Stream::Secured(secured) = &self.stream else { return None };
+        secured.agreed(|state| {
+            let certificate = state.peer_certificates().first()?;
+            let hash = match certificate.signature_algorithm {
+                SignatureAlgorithm::RsaPkcs1(hash)
+                | SignatureAlgorithm::RsaPss { hash, .. }
+                | SignatureAlgorithm::Ecdsa(hash) => hash,
+                SignatureAlgorithm::Ed25519 => return None,
+            };
+            let hash = if hash == HashAlgorithm::Sha1 { HashAlgorithm::Sha256 } else { hash };
+            Some(hash.hash(certificate.der()).as_ref().to_vec())
+        })
     }
 
     /// The next bytes, none at the end.

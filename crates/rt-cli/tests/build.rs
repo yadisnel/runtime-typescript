@@ -37,7 +37,7 @@ fn the_executable_and_its_descriptions_are_in_dist() {
     assert!(ran.err.contains("3 of 3 objects compiled, 0 % from the cache"), "{}", ran.err);
     let stages = ran.err.lines().filter_map(|line| line.split_once(" ms  ")).map(|(_, stage)| stage);
     let stages: Vec<&str> = stages.filter(|stage| !stage.starts_with(' ')).collect();
-    assert_eq!(stages, ["analysis", "lowering", "code", "link"]);
+    assert_eq!(stages, ["parsing", "types", "analysis", "lowering", "code", "link"]);
     let executable = std::fs::read(project.0.join("dist/app")).expect("the executable");
     assert!(ElfFile::parse(&executable).is_ok());
     let manifest = std::fs::read_to_string(project.0.join("dist/build.json")).expect("the manifest");
@@ -69,6 +69,46 @@ fn the_cache_of_the_user_keeps_its_size() {
     project.write("src/main.ts", main.replace(".join()", ".sort().at(0) + \"\"").as_bytes());
     let ran = project.rt("build --target linux-arm64");
     assert_eq!((ran.code, objects()), (0, 0), "{}", ran.err);
+}
+
+#[test]
+fn the_bill_has_the_packages_of_the_project() {
+    let main = "import { two } from \"ui\";\nexport default { fetch(): number { return two(); } };\n";
+    let project = Project::app(&[("src/main.ts", main)]);
+    install(&project);
+    let package =
+        "[package]\nname = \"ui\"\nversion = \"3.0.1\"\nlicense = \"MIT\"\nexports = { \".\" = \"src/mod.ts\" }\n";
+    project.write("ui/rt.toml", package.as_bytes());
+    project.write("ui/src/mod.ts", b"export function two(): number { return 2; }\n");
+    let manifest = format!("{}\n[dependencies]\nui = {{ path = \"ui\" }}\n", support::MANIFEST);
+    project.write("rt.toml", manifest.as_bytes());
+    let ran = project.rt("build --target linux-arm64");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let found = std::fs::read_to_string(project.0.join("dist/app.cdx.json")).expect("the bill");
+    let ui = r#""name":"ui","version":"3.0.1","licenses":[{"expression":"MIT"}],"externalReferences":[{"type":"distribution","url":"ui"}]"#;
+    assert!(found.contains(ui), "{found}");
+    let objects = project.0.join("user-cache/rt/deps/ui@3.0.1/v1/obj/cranelift/linux-arm64");
+    assert_eq!(std::fs::read_dir(objects).expect("the cache of the package").count(), 1);
+
+    project.write("rt.lock", b"version = 9\n");
+    let ran = project.rt("build --target linux-arm64");
+    assert!(ran.code == 78 && ran.err.contains("project::lock"), "{}", ran.err);
+}
+
+#[test]
+fn a_locale_without_data_is_an_error() {
+    let main = "export default { fetch(): string { return new Intl.NumberFormat(\"es\").format(1234.5); } };\n";
+    let project = Project::app(&[("src/main.ts", main)]);
+    install(&project);
+    for (locales, said) in [
+        ("[\"es\", \"zz\"]", "`i18n.locales` has `zz`, and rt has no data for it"),
+        ("[\"en\"]", "`i18n.default` is `es`, which `i18n.locales` does not have"),
+    ] {
+        let manifest = format!("{}\n[i18n]\ndefault = \"es\"\nlocales = {locales}\n", support::MANIFEST);
+        project.write("rt.toml", manifest.as_bytes());
+        let ran = project.rt("build --target linux-arm64");
+        assert!(ran.code == 1 && ran.err.contains(said), "{}", ran.err);
+    }
 }
 
 #[test]
@@ -157,6 +197,13 @@ fn explain_prints_the_decisions_of_a_place() {
 }
 
 #[test]
+fn a_program_that_answers_requests_is_lowered_with_the_library() {
+    let project = Project::app(&[("src/main.ts", "export default { fetch: () => new Response(\"hello\") };\n")]);
+    let ran = project.rt("build --emit ir");
+    assert_eq!((ran.code, &*ran.err), (0, ""));
+}
+
+#[test]
 fn what_a_request_makes_is_in_its_arena() {
     let bodies =
         ["fetch: () => new Response(`${[1].length}`)", "async fetch() { return new Response(`${[1].length}`); }"];
@@ -173,8 +220,8 @@ fn what_a_request_makes_is_in_its_arena() {
 fn what_is_not_compiled_yet_is_shown_at_its_place() {
     let read = "export default { fetch(): boolean { return rt.mode === \"test\"; } };\n";
     let held = "const get = () => rt;\nexport default { fetch(): boolean { return get() === rt; } };\n";
-    let called = "const one: i32 = comptime(() => 1);\nexport default { fetch(): number { return one; } };\n";
-    for (main, name) in [(read, "rt"), (held, "rt"), (called, "comptime")] {
+    let given = "const f = comptime;\nexport default { fetch(): boolean { return f === comptime; } };\n";
+    for (main, name) in [(read, "rt"), (held, "rt"), (given, "comptime")] {
         let ran = Project::app(&[("src/main.ts", main)]).rt("build --emit ir");
         assert!(
             ran.code == 1

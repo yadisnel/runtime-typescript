@@ -13,6 +13,7 @@ use rt_tz::Zone;
 use crate::alloc::region;
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::string_error;
+use crate::ffi_entry::ffi_entry_points;
 use crate::string_object::{self, bytes};
 use crate::timers::{mocked_time, timer_entry_points};
 use crate::unwind::throwing;
@@ -77,8 +78,8 @@ throwing! {
     fn rt_date_zone_name(time: i64, region: u8) -> *mut u8 = zone_name;
 }
 
-/// The functions of this module and of [`crate::timers`].
+/// The functions of this module, of [`crate::timers`] and of [`crate::ffi_entry`].
 pub(crate) fn date_entry_points() -> impl Iterator<Item = EntryPoint> {
     let dates = named![rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name];
-    dates.into_iter().chain(timer_entry_points())
+    dates.into_iter().chain(timer_entry_points()).chain(ffi_entry_points())
 }

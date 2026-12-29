@@ -30,10 +30,13 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-turns.md",
         "api-weak-cells.md",
     ];
-    let process = read("../../specs/039-rt-cli-config/contracts/api-process.md");
-    let test = read("../../specs/055-rt-test-and-bench/contracts/api-test-process.md");
-    let text =
-        files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat() + &process + &test;
+    let mut text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
+    let others = [
+        "060-ffi/contracts/ffi-calls.md",
+        "039-rt-cli-config/contracts/api-process.md",
+        "055-rt-test-and-bench/contracts/api-test-process.md",
+    ];
+    text.extend(others.map(|file| read(&format!("../../specs/{file}"))));
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
 
@@ -234,6 +237,10 @@ fn linked_dates() -> [EntryPoint; 11] {
     )
 }
 
+fn linked_ffi() -> [EntryPoint; 6] {
+    linked!(rt_ffi_bytes, rt_ffi_finish, rt_ffi_start, rt_ffi_text, rt_ffi_throw, rt_ffi_wait)
+}
+
 fn linked_intl() -> [EntryPoint; 6] {
     linked!(rt_intl_ask, rt_intl_compare, rt_intl_date, rt_intl_number, rt_intl_resolve, rt_intl_values)
 }
@@ -325,8 +332,9 @@ fn linked_regexes() -> [EntryPoint; 11] {
     )
 }
 
-fn linked_hashes() -> [EntryPoint; 8] {
+fn linked_hashes() -> [EntryPoint; 9] {
     linked!(
+        rt_comptime_read,
         rt_bigint_hash,
         rt_hash_join,
         rt_hash_secret,
@@ -453,6 +461,7 @@ fn compiled_code_links_with_each_name() {
     let values = [
         &linked_string_methods()[..],
         &linked_dates(),
+        &linked_ffi(),
         &linked_times(),
         &linked_intl(),
         &linked_json(),

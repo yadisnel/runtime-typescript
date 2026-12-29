@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use rtc_cache::{Kind, Store};
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
 use rtc_codegen_cranelift::Cranelift;
-use rtc_driver::{BuildError, Built, Driver, Stage};
+use rtc_driver::{BuildError, Built, Driver, Shared, Stage};
 use rtc_types::{File, check};
 
 // A function that calls itself is never inlined, so its code is only in its module.
@@ -51,10 +51,10 @@ impl Project {
     }
 
     fn try_build(&self, store: Option<&Store>) -> Result<Built, BuildError> {
-        self.build_with(store, None)
+        self.build_with(store, &[])
     }
 
-    fn build_with(&self, store: Option<&Store>, shared: Option<&Store>) -> Result<Built, BuildError> {
+    fn build_with(&self, store: Option<&Store>, shared: &[Shared]) -> Result<Built, BuildError> {
         let files: Vec<File<'_>> = self.files.iter().map(|(name, text)| File { name, text }).collect();
         let checked = check(&files).link();
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
@@ -109,8 +109,9 @@ fn two_projects_share_the_modules_of_the_standard_library() {
     };
     let (one, other) = (list("[1, 2].map((n) => n + 1).join()"), list("[3, 4].map((n) => n + 1).join(\"-\")"));
     let user = Project::new();
+    let shared = [Shared { prefix: "rt:".to_owned(), store: user.store() }];
     let compiled = |project: &Project| -> Vec<String> {
-        let built = project.build_with(Some(&project.store()), Some(&user.store())).expect("objects");
+        let built = project.build_with(Some(&project.store()), &shared).expect("objects");
         assert_eq!(built.objects, project.try_build(None).expect("objects").objects);
         built.timings.compiled().map(str::to_owned).collect()
     };
@@ -118,6 +119,21 @@ fn two_projects_share_the_modules_of_the_standard_library() {
     assert!(compiled(&one).iter().any(is_standard));
     let left = compiled(&other);
     assert!(left.iter().any(|name| name == "main.ts") && !left.iter().any(is_standard), "{left:?}");
+}
+
+#[test]
+fn two_projects_share_the_modules_of_a_package() {
+    let (one, mut other, user) = (Project::new(), Project::new(), Project::new());
+    other.change("main.ts", "total(3)", "total(4)");
+    // The module `total.ts` plays the one of the package.
+    let shared = [Shared { prefix: "total".to_owned(), store: user.store() }];
+    let compiled = |project: &Project| -> Vec<String> {
+        let built = project.build_with(Some(&project.store()), &shared).expect("objects");
+        assert_eq!(built.objects, project.try_build(None).expect("objects").objects);
+        built.timings.compiled().map(str::to_owned).collect()
+    };
+    assert_eq!(compiled(&one), ["total.ts", "names.ts", "main.ts", "@program"]);
+    assert_eq!(compiled(&other), ["names.ts", "main.ts", "@program"]);
 }
 
 #[test]

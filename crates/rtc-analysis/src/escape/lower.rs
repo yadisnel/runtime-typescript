@@ -528,6 +528,11 @@ impl<'p> Lower<'_, 'p> {
             Expr::TsNonNull(e) => return self.expr_joined(&e.expr, join),
             Expr::TsSatisfies(e) => return self.expr_joined(&e.expr, join),
             Expr::TsInstantiation(e) => return self.expr_joined(&e.expr, join),
+            Expr::Seq(e) if self.model.program.is_function_object(self.file, e.span) => {
+                // The function keeps the object of its properties.
+                let parts: Vec<Option<Var>> = e.exprs.iter().map(|part| self.expr(part)).collect();
+                return self.either(parts);
+            }
             Expr::Seq(e) => {
                 let mut last = None;
                 for (i, part) in e.exprs.iter().enumerate() {
@@ -560,8 +565,8 @@ impl<'p> Lower<'_, 'p> {
         own
     }
 
-    /// The value of one of two expressions.
-    fn either(&mut self, parts: [Option<Var>; 2]) -> Option<Var> {
+    /// The value of one of several expressions.
+    fn either(&mut self, parts: impl IntoIterator<Item = Option<Var>>) -> Option<Var> {
         let parts: Vec<Var> = parts.into_iter().flatten().collect();
         if parts.is_empty() {
             return None;

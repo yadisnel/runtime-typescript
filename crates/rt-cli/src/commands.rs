@@ -121,8 +121,10 @@ const BUILD: &[OptionSpec] = &[
     OptionSpec { name: "--strip", value: None, help: "leave out the symbols and the debugging information" },
     OptionSpec { name: "--split-debuginfo", value: None, help: "put the debugging information in its own file" },
     OptionSpec { name: "--out", value: Some("dir"), help: "the folder of the results, instead of `dist`" },
+    OptionSpec { name: "--cdn", value: Some("url"), help: "where the assets are served from, instead of the program" },
     OptionSpec { name: "--emit", value: Some("ir|clif"), help: "write that form of each module to `.rt`, and stop" },
     OptionSpec { name: "--explain", value: Some("file:line"), help: "print what the compiler decides there, and stop" },
+    OptionSpec { name: "--explain-comptime", value: None, help: "print the calls of `comptime` and what they read" },
     OptionSpec { name: "--timings", value: None, help: "print the time of each stage and of each module" },
     OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
 ];
@@ -380,6 +382,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::doc::run,
     },
     CommandSpec {
+        name: "sql",
+        usage: "prepare | schema | diff <name> | new <name>",
+        summary: "Check the queries against the database, and write its types and its migrations.",
+        options: &[
+            OptionSpec { name: "--database", value: Some("url"), help: "the database, instead of that of `rt.toml`" },
+            OptionSpec { name: "--check", value: None, help: "with `prepare`, say whether the records are current" },
+            OptionSpec { name: "--out", value: Some("file"), help: "with `schema`, the file to write" },
+        ],
+        max_arguments: 2,
+        run: cmd::sql::run,
+    },
+    CommandSpec {
         name: "debug",
         usage: "<app> [-- args…]",
         summary: "Start a debugger on an executable that rt built.",
@@ -506,6 +520,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         options: &[],
         max_arguments: 1,
         run: cmd::rtx::run,
+    },
+    CommandSpec {
+        name: "upgrade",
+        usage: "",
+        summary: "Change to another version of rt.",
+        options: &[
+            OptionSpec { name: "--version", value: Some("version"), help: "the version, instead of the last one" },
+            OptionSpec { name: "--channel", value: Some("stable|nightly"), help: "where the last one is looked for" },
+            OptionSpec { name: "--rollback", value: None, help: "go back to the version that was in use before" },
+        ],
+        max_arguments: 0,
+        run: cmd::upgrade::run,
     },
     CommandSpec {
         name: "completions",

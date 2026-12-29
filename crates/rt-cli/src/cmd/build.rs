@@ -6,24 +6,30 @@ use std::path::Path;
 use std::time::Instant;
 
 use rt_names::{LINUX_ARM64, LINUX_X64, Target};
-use rt_project::analysis::{Analysis, analyse};
+use rt_project::analysis::{Analysis, analyse, analyse_with};
+use rt_project::assets::Making;
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
-use rt_project::project::Project;
+use rt_project::project::{Project, ProjectError};
 use rt_project::trace::Traced;
 use rt_project::tsconfig;
 use rtc_analysis::parallel::Here;
+use rtc_cache::Store;
 use rtc_codegen_common::backend::{BuildMode, CodegenOptions};
 use rtc_diag::Report;
 use rtc_link::dist::DebugInfo;
 use rtc_link::inputs::Libc;
 
 use crate::args::Invocation;
+use crate::assets::KeptImages;
 use crate::build::{Done, Emit, Failure, Settings, build, emit, lower, machine, table};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::{PROJECT_CACHE, size, user_cache};
 use crate::cmd::members::{Member, members};
+use crate::cmd::session::network;
 use crate::commands::{Output, exit};
+use crate::comptime;
+use crate::crates::{Native, native};
 use crate::record::Records;
 
 /// Builds the project, or writes or explains what the compiler makes of it. Of several members of a workspace, those
@@ -67,25 +73,51 @@ fn only_checked(invocation: &Invocation, member: &Member) -> Output {
 fn built(invocation: &Invocation, project: &Project) -> Output {
     let start = Instant::now();
     let settings = settings(invocation, project);
+    if let Some(cdn) = settings.cdn.as_ref().filter(|cdn| !is_address(cdn)) {
+        let message = format!("`{cdn}` is not the address of a CDN: write it whole, as in `https://cdn.example.com`");
+        return Output::error(&message, exit::USAGE);
+    }
+    let settings = match with_crates(invocation, project, settings) {
+        Ok(settings) => settings,
+        Err(error) => return without_project(invocation, error),
+    };
     let records = match Records::new(project, &settings) {
         Ok(records) => records,
         Err(error) => return without_project(invocation, error),
     };
-    let is_whole = !["--emit", "--explain"].into_iter().any(|option| invocation.value(option).is_some());
+    let is_whole = !["--emit", "--explain"].into_iter().any(|option| invocation.value(option).is_some())
+        && !invocation.has(EXPLAINED);
     let is_right = tsconfig::drift(&project.folder, 0).is_none_or(|(found, _)| found.is_empty());
     if let Some((executable, size)) = records.unchanged().filter(|_| is_whole && is_right) {
         return up_to_date(invocation, &shown(&executable, project), size);
     }
     deep(|| {
         let files = Traced::new(&Disk, &records.written);
-        let analysis = match analyse(project, &[], Threads::of(invocation.value("--jobs")), &files) {
+        let store = Store::new(settings.cache.clone());
+        let kept = KeptImages(&store);
+        let making = if is_whole { Making::Files { kept: &kept, cdn: settings.cdn.as_deref() } } else { Making::Types };
+        let making = (Threads::of(invocation.value("--jobs")), making);
+        let analysis = match analyse_with(project, &[], making, &files) {
             Ok(analysis) => analysis,
             Err(error) => return without_project(invocation, error),
         };
-        let trace = files.finish();
-        let keep = |done: &Done| records.keep(&trace, &done.files);
-        checked(invocation, project, analysis, &Asked { settings: &settings, start, keep: &keep })
+        let asked = Asked { settings: &settings, start, files: &files };
+        let (output, done) = checked(invocation, project, analysis, &asked);
+        if let Some(done) = done {
+            records.keep(&files.finish(), &done.files);
+        }
+        output
     })
+}
+
+/// The option that says what the calls of `comptime` did.
+const EXPLAINED: &str = "--explain-comptime";
+
+/// Whether the assets can have `cdn` before their paths, in a page and in a style sheet.
+fn is_address(cdn: &str) -> bool {
+    let host = cdn.strip_prefix("https://").or_else(|| cdn.strip_prefix("http://"));
+    let is_part = |c: char| c.is_ascii_alphanumeric() || "-._~:/[]%".contains(c);
+    host.is_some_and(|host| host.starts_with(|c: char| c != '/') && host.chars().all(is_part))
 }
 
 fn up_to_date(invocation: &Invocation, path: &str, bytes: u64) -> Output {
@@ -112,7 +144,31 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     let out = invocation.value("--out").map_or(project.folder.join("dist"), |out| invocation.folder().join(out));
     let debug = DebugInfo::of(invocation.has("--strip"), invocation.has("--split-debuginfo"));
     let cache = project.root().join(PROJECT_CACHE);
-    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code, runtime: "", places: None }
+    let cdn = invocation.value("--cdn").unwrap_or_else(|| project.manifest.text("build.assets.cdn"));
+    let cdn = (!cdn.is_empty()).then(|| cdn.to_owned());
+    Settings {
+        target,
+        libc,
+        debug,
+        out,
+        cache,
+        user_cache: user_cache(),
+        cdn,
+        code,
+        native: Native::default(),
+        runtime: "",
+        places: None,
+    }
+}
+
+/// The settings with the crates of the project, built for its target.
+pub(super) fn with_crates(
+    invocation: &Invocation,
+    project: &Project,
+    settings: Settings,
+) -> Result<Settings, ProjectError> {
+    let native = native(project, network(invocation), settings.target, settings.libc)?;
+    Ok(Settings { native, ..settings })
 }
 
 /// A build that is under way.
@@ -120,37 +176,33 @@ struct Asked<'a> {
     settings: &'a Settings,
     /// When the command began.
     start: Instant,
-    /// Records what the build made.
-    keep: &'a dyn Fn(&Done),
+    /// The files, which remember what the build asks.
+    files: &'a Traced<'a>,
 }
 
-/// Builds a project whose modules are read.
-fn checked(invocation: &Invocation, project: &Project, mut analysis: Analysis, asked: &Asked<'_>) -> Output {
-    let settings = asked.settings;
+/// Builds a project whose modules are read. It gives what was built when another build would have nothing to do or to say.
+fn checked(
+    invocation: &Invocation,
+    project: &Project,
+    mut analysis: Analysis,
+    asked: &Asked<'_>,
+) -> (Output, Option<Done>) {
     let report = Report::new(std::mem::take(&mut analysis.found));
     // The next build would have to say the same again.
     let is_silent = report.diagnostics.is_empty();
     let mut output = printed(invocation, &report, &analysis.sources);
     if report.fails(project.manifest.on("build.deny_warnings")) {
         output.code = exit::FAILURE;
-        return output;
+        return (output, None);
     }
     analysis.checked = analysis.checked.link();
     if let Some(place) = invocation.value("--explain") {
-        return after(&output, explain(place, &analysis));
+        return (after(&output, explain(place, &analysis)), None);
     }
-    let form = invocation.value("--emit").and_then(Emit::from_name);
-    let made = lower(&analysis, settings).and_then(|lowered| match form {
-        Some(form) => emit(form, &project.folder, &lowered, settings).map(|paths| {
-            let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
-            Output::text(paths.collect())
-        }),
-        None => build(project, lowered, settings).map(|done| {
-            if is_silent && done.warnings.is_empty() {
-                (asked.keep)(&done);
-            }
-            told(invocation, project, &done, (settings, asked.start))
-        }),
+    let mut kept = None;
+    let made = made(invocation, project, &analysis, asked).map(|(output, done)| {
+        kept = done.filter(|done| is_silent && done.warnings.is_empty());
+        output
     });
     let made = match made {
         Ok(made) => made,
@@ -159,7 +211,29 @@ fn checked(invocation: &Invocation, project: &Project, mut analysis: Analysis, a
             Output { code: exit::FAILURE, ..printed(invocation, &Report::new(found), &analysis.sources) }
         }
     };
-    after(&output, made)
+    (after(&output, made), kept)
+}
+
+/// What the command line asks for of a program without errors, with what was built.
+fn made(
+    invocation: &Invocation,
+    project: &Project,
+    analysis: &Analysis,
+    asked: &Asked<'_>,
+) -> Result<(Output, Option<Done>), Failure> {
+    let settings = asked.settings;
+    let mut lowered = lower(analysis, settings)?;
+    let ran = comptime::resolve(&mut lowered, (project, analysis), settings, asked.files)?;
+    if invocation.has(EXPLAINED) {
+        return Ok((Output::text(comptime::explained(&ran, analysis)), None));
+    }
+    if let Some(form) = invocation.value("--emit").and_then(Emit::from_name) {
+        let paths = emit(form, &project.folder, &lowered, settings)?;
+        let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
+        return Ok((Output::text(paths.collect()), None));
+    }
+    let done = build(project, lowered, &analysis.assets, settings)?;
+    Ok((told(invocation, project, &done, (settings, asked.start)), Some(done)))
 }
 
 /// What the person reads of a build.

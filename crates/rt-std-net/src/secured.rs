@@ -21,8 +21,9 @@ fn texts(given: &mut Arguments) -> Vec<String> {
 
 /// The options of a client: `ca`, `cert`, `key`, `crl`, whether TLS 1.2 is refused, whether any certificate is accepted,
 /// what to do with the OCSP response (0 for `stapled`, 1 for `required` and 2 for `off`) and the protocols, after how many
-/// there are.
-fn client_options(given: &mut Arguments) -> ClientOptions {
+/// there are. This is what `withOptions` of `std/net/tls.ts` writes.
+#[must_use]
+pub fn client_options(given: &mut Arguments) -> ClientOptions {
     ClientOptions {
         ca: given.text(),
         cert: given.text(),

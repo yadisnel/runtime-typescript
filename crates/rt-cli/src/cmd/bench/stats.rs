@@ -110,20 +110,20 @@ fn beta(x: f64, a: f64, b: f64) -> f64 {
 
 fn fraction(x: f64, a: f64, b: f64) -> f64 {
     let full = |value: f64| if value.abs() < TINY { TINY } else { value };
-    let mut c = 1.0;
-    let mut d = 1.0 / full(1.0 - (a + b) * x / (a + 1.0));
-    let mut out = d;
+    let mut above = 1.0;
+    let mut below = 1.0 / full(1.0 - (a + b) * x / (a + 1.0));
+    let mut out = below;
     for step in 1..=STEPS {
-        let m = f64::from(step);
-        let even = m * (b - m) * x / ((a + 2.0 * m - 1.0) * (a + 2.0 * m));
-        d = 1.0 / full(1.0 + even * d);
-        c = full(1.0 + even / c);
-        out *= d * c;
-        let odd = -(a + m) * (a + b + m) * x / ((a + 2.0 * m) * (a + 2.0 * m + 1.0));
-        d = 1.0 / full(1.0 + odd * d);
-        c = full(1.0 + odd / c);
-        out *= d * c;
-        if (d * c - 1.0).abs() < PRECISION {
+        let turn = f64::from(step);
+        let even = turn * (b - turn) * x / ((a + 2.0 * turn - 1.0) * (a + 2.0 * turn));
+        below = 1.0 / full(1.0 + even * below);
+        above = full(1.0 + even / above);
+        out *= below * above;
+        let odd = -(a + turn) * (a + b + turn) * x / ((a + 2.0 * turn) * (a + 2.0 * turn + 1.0));
+        below = 1.0 / full(1.0 + odd * below);
+        above = full(1.0 + odd / above);
+        out *= below * above;
+        if (below * above - 1.0).abs() < PRECISION {
             break;
         }
     }

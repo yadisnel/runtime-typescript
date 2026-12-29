@@ -68,7 +68,7 @@ fn text_of(string: *mut u8) -> String {
 fn texts(make: Maker) -> Vec<String> {
     // SAFETY: the core is started, and nothing collects before the array of strings is read.
     let array: &Array = unsafe { NonNull::new(make(HEAP)).expect("an array").cast().as_ref() };
-    let first = array.elements.cast::<*mut u8>();
+    let first = array.elements.cast::<std::ffi::c_void>().cast::<*mut u8>();
     let count = usize::try_from(array.length).expect("a length");
     // SAFETY: an index under the length.
     (0..count).map(|at| text_of(unsafe { first.add(at).read() })).collect()

@@ -23,7 +23,7 @@ fn lowered(body: &str) -> Lowered {
     let driver = Driver {
         backend: &Cranelift,
         store: None,
-        shared: None,
+        shared: &[],
         options: &options,
         toolchain: "0.1.0",
         coverage: false,

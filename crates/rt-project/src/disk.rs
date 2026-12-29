@@ -13,7 +13,8 @@ use rtc_resolve::provider::{Entry, SourceProvider};
 pub struct Disk;
 
 /// A path as the resolver writes it: with `/`, and nothing when it is not UTF-8.
-pub(crate) fn text(path: &Path) -> Option<String> {
+#[must_use]
+pub fn text(path: &Path) -> Option<String> {
     path.to_str().map(str::to_owned)
 }
 
