@@ -124,29 +124,30 @@ async function derivations(): Promise<void> {
 
 /** Signs and verifies with a new pair, and with what its keys are after they leave the program and come back. */
 async function signatures(
-  algorithm: RsaHashedKeyGenParams | EcKeyGenParams | { name: "Ed25519" },
+  made: Promise<CryptoKeyPair>,
+  algorithm: AlgorithmIdentifier | RsaHashedImportParams | EcKeyImportParams,
   signing: AlgorithmIdentifier | RsaPssParams | EcdsaParams,
 ): Promise<void> {
-  const pair = await crypto.subtle.generateKey(algorithm as EcKeyGenParams, true, ["sign", "verify"]);
+  const pair = await made;
   out(told(pair.privateKey), told(pair.publicKey));
   const signature = await crypto.subtle.sign(signing, pair.privateKey, text);
   out(signature.byteLength, await crypto.subtle.verify(signing, pair.publicKey, signature, text));
   out(await crypto.subtle.verify(signing, pair.publicKey, signature, encoder.encode("another")));
   const hidden = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
-  const inside = await crypto.subtle.importKey("pkcs8", hidden, algorithm as EcKeyGenParams, true, ["sign"]);
+  const inside = await crypto.subtle.importKey("pkcs8", hidden, algorithm, true, ["sign"]);
   const open = await crypto.subtle.exportKey("spki", pair.publicKey);
-  const outside = await crypto.subtle.importKey("spki", open, algorithm as EcKeyGenParams, true, ["verify"]);
+  const outside = await crypto.subtle.importKey("spki", open, algorithm, true, ["verify"]);
   const second = await crypto.subtle.sign(signing, inside, text);
   out(await crypto.subtle.verify(signing, outside, second, text));
   const jwk = await crypto.subtle.exportKey("jwk", inside);
   out(jwk.kty, jwk.crv, jwk.alg, jwk.key_ops?.join(), Object.keys(jwk).length);
-  const fromJwk = await crypto.subtle.importKey("jwk", jwk, algorithm as EcKeyGenParams, false, ["sign"]);
+  const fromJwk = await crypto.subtle.importKey("jwk", jwk, algorithm, false, ["sign"]);
   const third = await crypto.subtle.sign(signing, fromJwk, text);
   out(await crypto.subtle.verify(signing, outside, third, text));
   out(await failure(() => crypto.subtle.sign(signing, pair.publicKey, text)));
   // The standard says `InvalidAccessError`, and Node `NotSupportedError`.
   out((await failure(() => crypto.subtle.exportKey("spki", pair.privateKey))) !== "no error");
-  out(await failure(() => crypto.subtle.importKey("spki", hidden, algorithm as EcKeyGenParams, true, ["verify"])));
+  out(await failure(() => crypto.subtle.importKey("spki", hidden, algorithm, true, ["verify"])));
 }
 
 async function agreements(): Promise<void> {
@@ -208,13 +209,19 @@ export async function run(): Promise<string> {
   await hmac();
   await aes();
   await derivations();
-  await signatures({ name: "Ed25519" }, "Ed25519");
-  await signatures({ name: "ECDSA", namedCurve: "P-256" }, { name: "ECDSA", hash: "SHA-512" });
-  await signatures({ name: "ECDSA", namedCurve: "P-384" }, { name: "ECDSA", hash: "SHA-256" });
+  const both: KeyUsage[] = ["sign", "verify"];
+  const edwards = { name: "Ed25519" } as const;
+  await signatures(crypto.subtle.generateKey(edwards, true, ["sign", "verify"]), edwards, "Ed25519");
+  const short = { name: "ECDSA", namedCurve: "P-256" };
+  await signatures(crypto.subtle.generateKey(short, true, both), short, { name: "ECDSA", hash: "SHA-512" });
+  const long = { name: "ECDSA", namedCurve: "P-384" };
+  await signatures(crypto.subtle.generateKey(long, true, both), long, { name: "ECDSA", hash: "SHA-256" });
   const publicExponent = new Uint8Array([1, 0, 1]);
   const size = { modulusLength: 2048, publicExponent, hash: "SHA-256" };
-  await signatures({ name: "RSASSA-PKCS1-v1_5", ...size }, "RSASSA-PKCS1-v1_5");
-  await signatures({ name: "RSA-PSS", ...size }, { name: "RSA-PSS", saltLength: 20 });
+  const old = { name: "RSASSA-PKCS1-v1_5", ...size };
+  await signatures(crypto.subtle.generateKey(old, true, both), old, "RSASSA-PKCS1-v1_5");
+  const salted = { name: "RSA-PSS", ...size };
+  await signatures(crypto.subtle.generateKey(salted, true, both), salted, { name: "RSA-PSS", saltLength: 20 });
   await agreements();
   await rsa();
   random();
