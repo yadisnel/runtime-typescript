@@ -1,5 +1,6 @@
 // `WeakMap`, `WeakSet`, `WeakRef` and `FinalizationRegistry` (019 FR-005) over the weak cells of the collector (011
 // FR-011). The value of a cell can hold the target of the cell and does not keep it alive.
+import { Uncloneable } from "./collections.ts";
 import {
   elementAt,
   type Handle,
@@ -22,7 +23,7 @@ class Held<K, V> {
 }
 
 /** The entries of a weak map or a weak set: an index of cells by the hash of their keys. */
-class WeakTable<K extends WeakKey, V> {
+class WeakTable<K extends WeakKey, V> extends Uncloneable {
   /** The hash of the key of each slot, `FREE` or `GONE`. There are as many as a power of two. */
   private hashes: number[] = [];
   private cells: (Handle | undefined)[] = [];

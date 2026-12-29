@@ -19,29 +19,6 @@ fn @"rt:lang/symbol.ts#@init"() -> void span("rt:lang/symbol.ts":3:1) {
 block0:
     return
 }
-module "rt:lang/number.ts"
-file "rt:lang/number.ts"
-global 0 @"rt:lang/number.ts#NEGATIVE_INFINITY": f64
-global 1 @"rt:lang/number.ts#NaN": f64
-global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
-
-fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
-block0:
-    v0 = fconst.f64 1.0 span(22:35)
-    v1 = fneg v0 span(22:34)
-    v2 = fconst.f64 0.0 span(22:39)
-    v3 = fdiv v1, v2 span(22:34)
-    store_global 0, v3 span(22:8)
-    v4 = fconst.f64 0.0 span(23:20)
-    v5 = fconst.f64 0.0 span(23:24)
-    v6 = fdiv v4, v5 span(23:20)
-    store_global 1, v6 span(23:8)
-    v7 = fconst.f64 1.0 span(24:34)
-    v8 = fconst.f64 0.0 span(24:38)
-    v9 = fdiv v7, v8 span(24:34)
-    store_global 2, v9 span(24:8)
-    return span(3:1)
-}
 module "rt:errors.ts"
 file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
@@ -172,49 +149,6 @@ fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {
 block0:
     return
 }
-module "rt:lang/collections.ts"
-file "rt:lang/collections.ts"
-global 0 @"rt:lang/collections.ts#Keys.@ready": i1
-global 1 @"rt:lang/collections.ts#Pairs.@ready": i1
-global 2 @"rt:lang/collections.ts#Entries.@ready": i1
-global 3 @"rt:lang/collections.ts#MapIterator.@ready": i1
-global 4 @"rt:lang/collections.ts#MapEntries.@ready": i1
-global 5 @"rt:lang/collections.ts#MapKeys.@ready": i1
-global 6 @"rt:lang/collections.ts#MapValues.@ready": i1
-global 7 @"rt:lang/collections.ts#SetIterator.@ready": i1
-global 8 @"rt:lang/collections.ts#SetEntries.@ready": i1
-global 9 @"rt:lang/collections.ts#SetValues.@ready": i1
-global 10 @"rt:lang/collections.ts#Map.@ready": i1
-global 11 @"rt:lang/collections.ts#Set.@ready": i1
-
-fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
-block0:
-    v0 = iconst.i1 1 span(13:1)
-    store_global 0, v0
-    v1 = iconst.i1 1 span(184:1)
-    store_global 1, v1
-    v2 = iconst.i1 1 span(194:1)
-    store_global 2, v2
-    v3 = iconst.i1 1 span(216:1)
-    store_global 3, v3
-    v4 = iconst.i1 1 span(226:1)
-    store_global 4, v4
-    v5 = iconst.i1 1 span(232:1)
-    store_global 5, v5
-    v6 = iconst.i1 1 span(238:1)
-    store_global 6, v6
-    v7 = iconst.i1 1 span(244:1)
-    store_global 7, v7
-    v8 = iconst.i1 1 span(254:1)
-    store_global 8, v8
-    v9 = iconst.i1 1 span(261:1)
-    store_global 9, v9
-    v10 = iconst.i1 1 span(267:8)
-    store_global 10, v10
-    v11 = iconst.i1 1 span(402:8)
-    store_global 11, v11
-    return span(4:1)
-}
 module "rt:lang/intl.ts"
 file "rt:lang/intl.ts"
 global 0 @"rt:lang/intl.ts#NUMBER_OPTIONS": str
@@ -238,6 +172,81 @@ block0:
     store_global 4, v4
     v5 = iconst.i1 1 span(640:8)
     store_global 5, v5
+    return span(4:1)
+}
+module "rt:lang/number.ts"
+file "rt:lang/number.ts"
+global 0 @"rt:lang/number.ts#NEGATIVE_INFINITY": f64
+global 1 @"rt:lang/number.ts#NaN": f64
+global 2 @"rt:lang/number.ts#POSITIVE_INFINITY": f64
+
+fn @"rt:lang/number.ts#@init"() -> void span("rt:lang/number.ts":3:1) {
+block0:
+    v0 = fconst.f64 1.0 span(22:35)
+    v1 = fneg v0 span(22:34)
+    v2 = fconst.f64 0.0 span(22:39)
+    v3 = fdiv v1, v2 span(22:34)
+    store_global 0, v3 span(22:8)
+    v4 = fconst.f64 0.0 span(23:20)
+    v5 = fconst.f64 0.0 span(23:24)
+    v6 = fdiv v4, v5 span(23:20)
+    store_global 1, v6 span(23:8)
+    v7 = fconst.f64 1.0 span(24:34)
+    v8 = fconst.f64 0.0 span(24:38)
+    v9 = fdiv v7, v8 span(24:34)
+    store_global 2, v9 span(24:8)
+    return span(3:1)
+}
+module "rt:lang/collections.ts"
+file "rt:lang/collections.ts"
+global 0 @"rt:lang/collections.ts#Copied.@ready": i1
+global 1 @"rt:lang/collections.ts#Uncloneable.@ready": i1
+global 2 @"rt:lang/collections.ts#Rehashed.@ready": i1
+global 3 @"rt:lang/collections.ts#Keys.@ready": i1
+global 4 @"rt:lang/collections.ts#Pairs.@ready": i1
+global 5 @"rt:lang/collections.ts#Entries.@ready": i1
+global 6 @"rt:lang/collections.ts#MapIterator.@ready": i1
+global 7 @"rt:lang/collections.ts#MapEntries.@ready": i1
+global 8 @"rt:lang/collections.ts#MapKeys.@ready": i1
+global 9 @"rt:lang/collections.ts#MapValues.@ready": i1
+global 10 @"rt:lang/collections.ts#SetIterator.@ready": i1
+global 11 @"rt:lang/collections.ts#SetEntries.@ready": i1
+global 12 @"rt:lang/collections.ts#SetValues.@ready": i1
+global 13 @"rt:lang/collections.ts#Map.@ready": i1
+global 14 @"rt:lang/collections.ts#Set.@ready": i1
+
+fn @"rt:lang/collections.ts#@init"() -> void span("rt:lang/collections.ts":4:1) {
+block0:
+    v0 = iconst.i1 1 span(13:8)
+    store_global 0, v0
+    v1 = iconst.i1 1 span(16:8)
+    store_global 1, v1
+    v2 = iconst.i1 1 span(19:8)
+    store_global 2, v2
+    v3 = iconst.i1 1 span(24:1)
+    store_global 3, v3
+    v4 = iconst.i1 1 span(222:1)
+    store_global 4, v4
+    v5 = iconst.i1 1 span(232:1)
+    store_global 5, v5
+    v6 = iconst.i1 1 span(254:1)
+    store_global 6, v6
+    v7 = iconst.i1 1 span(264:1)
+    store_global 7, v7
+    v8 = iconst.i1 1 span(270:1)
+    store_global 8, v8
+    v9 = iconst.i1 1 span(276:1)
+    store_global 9, v9
+    v10 = iconst.i1 1 span(282:1)
+    store_global 10, v10
+    v11 = iconst.i1 1 span(292:1)
+    store_global 11, v11
+    v12 = iconst.i1 1 span(299:1)
+    store_global 12, v12
+    v13 = iconst.i1 1 span(305:8)
+    store_global 13, v13
+    v14 = iconst.i1 1 span(440:8)
+    store_global 14, v14
     return span(4:1)
 }
 module "rt:lang/date.ts"
@@ -991,7 +1000,7 @@ block12:
 block13(v30: union<0>):
     call @"rt:errors.ts#TypeError.@constructor"(v1, v18, v30)
     v31 = cast.ptr v1
-    v32 = cast.struct<0> v31 span(38:10)
+    v32 = cast.struct<5> v31 span(38:10)
     v33 = load_field v32, 2
     v34 = union_tag v33
     v35 = iconst.i32 1
@@ -1001,7 +1010,7 @@ block14:
     v37 = strconst "no cause" span(38:38)
     jump block16(v37) span(38:10)
 block15:
-    v38 = cast.struct<0> v31 span(38:51)
+    v38 = cast.struct<5> v31 span(38:51)
     v39 = load_field v38, 2
     v40 = union_payload v39, 0
     v41 = cast.struct<0> v40
@@ -1152,7 +1161,7 @@ block7(v92: f64):
     v93 = iconst.i32 10 span(48:18)
     v94 = iconst.i8 1
     v95 = call_runtime rt_number_to_string(v92, v93, v94) unwind block6
-    array_push.barrier v51, v95 span(48:7)
+    array_push.barrier v51, v95 unwind block6 span(48:7)
     v96 = array_len v51
     v97 = sitof.f64 v96
     jump block5 span(46:5)

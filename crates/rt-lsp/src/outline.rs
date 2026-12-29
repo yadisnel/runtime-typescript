@@ -112,22 +112,6 @@ pub fn declarations(source: usize, module: &Module) -> Vec<Declaration> {
     gather.out
 }
 
-/// The documentation before the byte `start` of a text: what a `/** … */` says there, without its asterisks.
-#[must_use]
-pub fn documentation(text: &str, start: u32) -> Option<String> {
-    let before = text.get(..start as usize)?.trim_end();
-    let before = before.strip_suffix("*/")?;
-    let comment = &before[before.rfind("/*")?..];
-    let lines = comment.strip_prefix("/**")?.lines();
-    let lines = lines.map(|line| {
-        let line = line.trim();
-        line.strip_prefix('*').map_or(line, |line| line.strip_prefix(' ').unwrap_or(line)).trim_end()
-    });
-    let said = lines.collect::<Vec<_>>().join("\n");
-    let said = said.trim();
-    (!said.is_empty()).then(|| said.to_owned())
-}
-
 struct Gather {
     source: usize,
     depth: usize,

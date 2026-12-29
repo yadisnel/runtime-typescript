@@ -17,6 +17,8 @@ use crate::mono::given;
 use crate::natives::{RECORD_OF, TOLD};
 use crate::repr::Repr;
 use crate::subst::{Env, apply, open};
+use crate::text_forms::named_properties;
+use crate::unset_fields::Fields;
 use crate::uses::CallSite;
 use crate::validated::{self, Kind};
 
@@ -30,6 +32,8 @@ pub const CLASS_FIELD: &str = "@class.";
 pub const TRACE_FIELD: &str = "@trace";
 /// The prefix of the field that holds the getter of an accessor of an object literal.
 pub const GETTER: &str = "get ";
+/// The method that gives the iterator of an object, the only property of an `Iterable`.
+const ITERATOR: &str = "[Symbol.iterator]";
 /// The prefix of the field that holds its setter.
 pub const SETTER: &str = "set ";
 
@@ -52,7 +56,7 @@ type Owner = (ClassId, Vec<TypeId>);
 
 /// What two objects share when they have one shape: their class with its type arguments, since its methods may differ
 /// from one instantiation to another, whether they have a vtable pointer, their fields level by level, and the types of
-/// the fields with functions, since a function is called with the signature it was made with.
+/// the fields that are read by the type they were made with ([`is_read_as_made`]).
 type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>, Vec<TypeId>);
 
 /// How a member of a value is reached.
@@ -82,8 +86,13 @@ pub struct Shapes {
     /// The shape of the objects that a validator or the call of a type guard makes of each object type.
     pub validated: BTreeMap<TypeId, ShapeId>,
     by_fields: HashMap<ShapeKey, ShapeId>,
+    /// The fields that the program may read before they have a value.
+    pub unset: Fields,
     chains: BTreeMap<ShapeId, Chain>,
+    /// The optional fields that the program assigns to objects of classes.
     added: Vec<Added>,
+    /// Those that it assigns to the objects of no class, made without them.
+    written: BTreeSet<(ShapeId, String)>,
 }
 
 /// What the shape of a class was made from.
@@ -106,14 +115,18 @@ struct Added {
 }
 
 impl Chain {
+    /// Whether the class declares the field `name`, or one that it extends does.
+    fn has(&self, name: &str) -> bool {
+        self.levels.iter().flat_map(|(_, level)| level).any(|field| field.name == name)
+    }
+
     /// The fields that `added` gives to the class, each with its level: the one of the first ancestor that gets it, so
     /// that a class and the ones that extend it have it at the same place.
     fn places<'a>(&self, added: &'a [Added]) -> Vec<(usize, &'a Added)> {
         let mut places: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
         for (order, one) in added.iter().enumerate() {
-            let is_own = self.levels.iter().flat_map(|(_, level)| level).any(|field| field.name == one.spec.name);
             let level = self.levels.iter().position(|(class, _)| one.classes.contains(class));
-            if let Some(level) = level.filter(|_| !is_own) {
+            if let Some(level) = level.filter(|_| !self.has(&one.spec.name)) {
                 let place = places.entry(&one.spec.name).or_insert((level, order));
                 *place = (*place).min((level, order));
             }
@@ -135,9 +148,15 @@ impl Shapes {
     ) -> ShapeId {
         let layout = Layout::new(&levels, vtable);
         let next = self.shapes.len();
-        let holds_function = |p: &&Property| member(&layout, &p.name).any(|f| f.repr.has_closure());
-        let functions = properties.iter().filter(holds_function).map(|p| p.ty).collect();
-        let id = *self.by_fields.entry((owner.clone(), vtable, levels, functions)).or_insert(next);
+        let mut as_made = Vec::new();
+        for property in &properties {
+            let mut fields = member(&layout, &property.name).peekable();
+            if fields.peek().is_some() && (fields.any(|f| f.repr.has_closure()) || is_read_as_made(types, property.ty))
+            {
+                as_made.push(property.ty);
+            }
+        }
+        let id = *self.by_fields.entry((owner.clone(), vtable, levels, as_made)).or_insert(next);
         if id == next {
             let (class, args) = owner.map_or((None, Vec::new()), |(class, args)| (Some(class), args));
             self.shapes.push(Shape { class, args, layout, properties });
@@ -229,6 +248,12 @@ impl Shapes {
         let Some(callee) = call.callee() else { return };
         let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
         let told = match model.named(call.node.file, callee) {
+            Some(Named::Native(name)) if name == validated::FROM_VALUES => {
+                for ty in given(model, types, (call.node.file, span), env) {
+                    self.of_values(model, types, ty);
+                }
+                None
+            }
             Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
                 given(model, types, (call.node.file, span), env).first().copied()
             }
@@ -246,6 +271,15 @@ impl Shapes {
                 self.validated.insert(asked.ty, id);
             }
         }
+    }
+
+    /// The shape of the `ty` that is made of values of any type.
+    fn of_values(&mut self, model: &Model<'_>, types: &mut Interner, ty: TypeId) {
+        let ty = open(types, ty);
+        let properties = named_properties(model.program, types, ty);
+        let level = properties.iter().map(|p| field(types, &p.name, p.ty, p.optional)).collect();
+        let id = self.add(types, None, false, vec![level], properties);
+        self.validated.insert(ty, id);
     }
 
     /// The shape of the instances of `class` with the type arguments `env` gives its parameters.
@@ -273,7 +307,10 @@ impl Shapes {
                 let found = properties.iter().find(|p| p.name == own.name).filter(|p| p.ty != well_known::ERROR);
                 let ty = found.map(|p| p.ty).or(own.value).unwrap_or(well_known::ERROR);
                 let ty = apply(types, ty, env);
-                level.push(field(types, &own.name, ty, own.optional));
+                let spec = field(types, &own.name, ty, own.optional);
+                let is_unset = self.unset.contains(&(ancestor, own.name)) && !starts_undefined(types, ty);
+                let absence = if is_unset { Absence::Unset } else { spec.absence };
+                level.push(FieldSpec { absence, ..spec });
             }
             if is_error(model, ancestor) {
                 level.push(FieldSpec { name: TRACE_FIELD.to_owned(), repr: Repr::Pointer, absence: Absence::Never });
@@ -301,14 +338,27 @@ impl Shapes {
         let mut classes = BTreeSet::new();
         let taken = self.with_method(name);
         for (id, shape) in self.shapes.iter_mut().enumerate() {
-            if member(&shape.layout, name).next().is_some() || !admitted.object(types, &shape.properties) {
+            if !admitted.object(types, &shape.properties) {
                 continue;
             }
             if let Some(chain) = self.chains.get(&id) {
-                let class = chain.levels[chain.fixed..].last().map(|(class, _)| *class);
+                let class = chain.levels[chain.fixed..].last().filter(|_| !chain.has(name)).map(|(class, _)| *class);
                 classes.extend(class.filter(|class| !taken.contains(class)));
                 continue;
             }
+            if let Some(known) = shape.layout.field(name).filter(|_| self.written.contains(&(id, name.to_owned()))) {
+                // Another type assigns it too: the field holds what either of them gives.
+                let is_same = (&known.repr, known.absence) == (&spec.repr, spec.absence);
+                let known = shape.properties.iter_mut().find(|p| is_same && p.name == name);
+                if let Some(known) = known {
+                    known.ty = types.union(&[known.ty, ty]);
+                }
+                continue;
+            }
+            if member(&shape.layout, name).next().is_some() {
+                continue;
+            }
+            self.written.insert((id, name.to_owned()));
             shape.layout.extend(std::slice::from_ref(&spec));
             shape.properties.push(property.clone());
         }
@@ -316,7 +366,10 @@ impl Shapes {
             return;
         }
         match self.added.iter_mut().find(|one| one.spec == spec) {
-            Some(known) => known.classes.extend(classes),
+            Some(known) => {
+                known.classes.extend(classes);
+                known.property.ty = types.union(&[known.property.ty, ty]);
+            }
             None => self.added.push(Added { spec, property, classes }),
         }
         self.place_added();
@@ -325,8 +378,7 @@ impl Shapes {
     /// The classes where `name` is a method, with their ancestors: a field of that name would hide the method.
     fn with_method(&self, name: &str) -> BTreeSet<ClassId> {
         let has_method = |id: ShapeId, chain: &Chain| {
-            let is_field = chain.levels.iter().flat_map(|(_, level)| level).any(|field| field.name == name);
-            !is_field && self.shapes[id].properties[..chain.properties].iter().any(|p| p.name == name)
+            !chain.has(name) && self.shapes[id].properties[..chain.properties].iter().any(|p| p.name == name)
         };
         let chains = self.chains.iter().filter(|(id, chain)| has_method(**id, chain));
         chains.flat_map(|(_, chain)| chain.levels.iter().map(|(class, _)| *class)).collect()
@@ -398,6 +450,26 @@ impl Shapes {
     }
 }
 
+/// Whether what a value of type `ty` holds is read by the type it was made with: a list, a promise or an `Iterable`
+/// holds its values as its own type says, so the objects of one shape have it with one type.
+pub fn is_read_as_made(types: &mut Interner, ty: TypeId) -> bool {
+    let ty = types.expand(ty);
+    types.members(ty).into_iter().any(|member| {
+        if types.promised(member).is_some() {
+            return true;
+        }
+        let member = types.expand(member);
+        match types.get(member).clone() {
+            Type::Array { .. } | Type::Tuple { .. } => true,
+            Type::Object { properties, calls } => {
+                calls.is_empty() && matches!(properties.as_slice(), [only] if only.name == ITERATOR)
+            }
+            Type::Intersection(parts) => parts.into_iter().any(|part| is_read_as_made(types, part)),
+            _ => false,
+        }
+    })
+}
+
 /// The fields of `layout` that hold the property `name`: its value, or the functions of an accessor.
 fn member<'l>(layout: &'l Layout, name: &str) -> impl Iterator<Item = &'l Field> {
     let names = [name.to_owned(), format!("{GETTER}{name}"), format!("{SETTER}{name}")];
@@ -413,6 +485,11 @@ fn field(types: &mut Interner, name: &str, ty: TypeId, optional: bool) -> FieldS
         (true, _) => Absence::Bit,
     };
     FieldSpec { name: name.to_owned(), repr, absence }
+}
+
+/// Whether `undefined`, what a field has at first, is a value of `ty`.
+fn starts_undefined(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).iter().any(|member| matches!(types.get(*member), Type::Undefined | Type::Void | Type::Unknown))
 }
 
 /// The type of the name that the rest `rest` of an object pattern of `file` declares or assigns to.
@@ -505,6 +582,24 @@ struct OwnField {
 pub(crate) fn field_names(model: &Model<'_>, class: &ClassInfo<'_>) -> Vec<String> {
     let id = model.functions[class.constructor].class;
     id.map(|id| own_fields(model, id)).unwrap_or_default().into_iter().map(|f| f.name).collect()
+}
+
+/// The names of the fields that `class` declares itself, in the order of their places, and whether each is optional.
+pub(crate) fn own_field_names(model: &Model<'_>, class: ClassId) -> Vec<(String, bool)> {
+    own_fields(model, class).into_iter().map(|field| (field.name, field.optional)).collect()
+}
+
+/// The name of the instance field that `member`, of a class of `file`, declares.
+pub(crate) fn initialized_field(model: &Model<'_>, file: usize, member: &ClassMember) -> Option<String> {
+    match member {
+        ClassMember::ClassProp(p) => key_name(model, file, &p.key),
+        ClassMember::PrivateProp(p) => Some(format!("#{}", p.key.name)),
+        ClassMember::AutoAccessor(a) => match &a.key {
+            rtc_swc::ast::Key::Private(name) => Some(format!("#{}", name.name)),
+            rtc_swc::ast::Key::Public(key) => key_name(model, file, key),
+        },
+        _ => None,
+    }
 }
 
 /// The fields `class` declares itself, in the order of its body: those a parameter of the constructor declares are

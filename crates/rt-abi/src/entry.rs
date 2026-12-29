@@ -8,7 +8,6 @@
 
 use std::ptr::NonNull;
 
-use rt_gc::arena::Arena;
 use rt_gc::generations::write_barrier;
 use rt_gc::header::{Flags, Region};
 
@@ -24,6 +23,10 @@ pub use crate::calls::{
     rt_call_bytes, rt_call_cancel, rt_call_end, rt_call_failed, rt_call_new, rt_call_now, rt_call_number,
     rt_call_put_bytes, rt_call_put_number, rt_call_put_text, rt_call_start, rt_call_text, rt_call_texts,
 };
+use crate::clone_entry::clone_entry_points;
+use crate::console_entry::console_entry_points;
+use crate::constant_entry::constant_entry_points;
+use crate::crypto_entry::crypto_entry_points;
 use crate::date_entry::date_entry_points;
 use crate::decimal_entry::decimal_entry_points;
 use crate::error::ErrorClass;
@@ -98,8 +101,7 @@ extern "C" fn alloc_arena(type_id: u32, size: u32) -> *mut u8 {
 }
 
 extern "C" fn alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8 {
-    let region = if Arena::contains(held) { Region::Arena } else { Region::Heap };
-    or_throw(allocate(type_id, size as usize, region), memory_error)
+    or_throw(allocate(type_id, size as usize, alloc::region_to_hold(held)), memory_error)
 }
 
 extern "C" fn alloc_array(type_id: u32, elem_type: u32, elem_size: u32, capacity: i64, to: u8) -> *mut u8 {
@@ -263,6 +265,27 @@ pub unsafe extern "C" fn rt_object_is_frozen(value: *mut u8) -> u8 {
     u8::from(header.has(Flags::FROZEN) || header.region() == Region::ReadOnly)
 }
 
+/// Marks `array`, a copy that the program takes for the original, as one that no write may change. `Object.isFrozen` does not see it.
+///
+/// # Safety
+///
+/// `array` is a live array outside read-only memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_array_lock(array: *mut u8) {
+    let array = object(array);
+    // SAFETY: the contract of this function.
+    unsafe { rt_gc::object::set_header(array, rt_gc::object::header(array).with(Flags::LOCKED)) };
+}
+
+unsafe extern "C" fn array_write(array: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_array_write_check`.
+    if !unsafe { rt_gc::object::header(object(array)) }.has(Flags::LOCKED) {
+        return array;
+    }
+    let message = "The array is a copy, so a write would not reach the original";
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", message))
+}
+
 extern "C" fn throw_error(error: *mut u8) -> *mut u8 {
     throw(error);
     std::ptr::null_mut()
@@ -366,6 +389,11 @@ throwing! {
 throwing! {
     /// Throws the `TypeError` of a cast to the type that `expected`, a string, writes.
     fn rt_cast_fail(expected: *mut u8) -> ! = cast_fail;
+}
+throwing! {
+    /// Throws a `TypeError` with code `ERR_BAD_CAST` when `array` was given to `rt_array_lock` or is a
+    /// copy of `rt_unknown_list`; else gives it.
+    fn rt_array_write_check(array: *mut u8) -> *mut u8 = array_write;
 }
 throwing! {
     /// Throws the `TypeError` of the group `group` of a match, which took no part in it, where a text is asked for; a
@@ -570,7 +598,7 @@ fn failure_entry_points() -> [EntryPoint; 10] {
 }
 
 /// Those of memory, texts, errors and promises.
-fn core_entry_points() -> [EntryPoint; 33] {
+fn core_entry_points() -> [EntryPoint; 35] {
     named![
         rt_alloc_heap,
         rt_alloc_arena,
@@ -587,6 +615,8 @@ fn core_entry_points() -> [EntryPoint; 33] {
         rt_string_to_number,
         rt_value_is_array,
         rt_object_freeze,
+        rt_array_lock,
+        rt_array_write_check,
         rt_object_is_frozen,
         rt_throw,
         rt_catch,
@@ -616,10 +646,14 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(failure_entry_points())
         .chain(bigint_entry_points())
         .chain(bytes_entry_points())
+        .chain(crypto_entry_points())
         .chain(shared_bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
+        .chain(clone_entry_points())
+        .chain(console_entry_points())
+        .chain(constant_entry_points())
         .chain(date_entry_points())
         .chain(time_entry_points())
         .chain(decimal_entry_points())

@@ -3,6 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use rtc_diag::explain::nearest;
+
 use crate::codes;
 use crate::provider::SourceProvider;
 use crate::specifier::{Located, Lookup, find_module, lookup, relative};
@@ -16,19 +18,25 @@ pub struct Context {
     pub toolchain: String,
     /// `[features] rtx`.
     pub rtx: bool,
-    /// The dependencies of `rt.toml` by name.
+    /// The packages by name: the dependencies of `rt.toml` and what they need (059).
     pub dependencies: BTreeMap<String, Dependency>,
+    /// The packages that only a dependency names in its `rt.toml`, which the project does not import (059 FR-012).
+    pub hidden: BTreeSet<String>,
+    /// The packages that a manifest names and that nobody has downloaded.
+    pub missing: BTreeSet<String>,
     /// The crates of `rt.toml`.
     pub crates: BTreeSet<String>,
 }
 
-/// A dependency of `rt.toml`.
+/// A package that is not the project.
 #[derive(Clone, Debug, Default)]
 pub struct Dependency {
     /// Its folder.
     pub folder: String,
     /// `package.exports`: `.` and `./<path>` to a file of the folder; empty means `"." = "src/mod.ts"`.
     pub exports: BTreeMap<String, String>,
+    /// The packages that its own `rt.toml` names.
+    pub needs: BTreeSet<String>,
 }
 
 /// The root a module belongs to.
@@ -135,7 +143,7 @@ pub fn resolve(
             format!("`{specifier}` uses a scheme rt does not resolve: import `rt:*` modules or packages of rt.toml");
         return Err(ResolveError::new(codes::UNSUPPORTED_SCHEME, message));
     }
-    package(provider, context, specifier)
+    package(provider, context, &from.root, specifier)
 }
 
 /// The folder of a root.
@@ -211,8 +219,46 @@ fn crate_module(provider: &dyn SourceProvider, context: &Context, name: &str) ->
     }
 }
 
+/// The package that a module names, which its own `rt.toml` has to name too (059 FR-012).
+fn declared<'c>(context: &'c Context, from: &Root, name: &str) -> Result<&'c Dependency, ResolveError> {
+    let (is_named, whose) = match from {
+        Root::Project | Root::Std => (!context.hidden.contains(name), "rt.toml".to_owned()),
+        Root::Dependency(own) => {
+            let is_named = context.dependencies.get(own).is_some_and(|own| own.needs.contains(name));
+            (is_named, format!("the rt.toml of `{own}`"))
+        }
+    };
+    if is_named && context.missing.contains(name) {
+        let message = format!("`{name}` is in {whose}, and this machine does not have it: `rt check` downloads it");
+        return Err(ResolveError::new(codes::NOT_FOUND, message));
+    }
+    context.dependencies.get(name).filter(|_| is_named).ok_or_else(|| {
+        let mut message = format!("`{name}` is not a dependency of {whose}");
+        if let Some(note) = crate::npm::note(name) {
+            message = format!("{message}; {note}");
+        }
+        let mut error = ResolveError::new(codes::NOT_DECLARED, message);
+        error.rewrite = Some(format!("rt add {name}"));
+        error
+    })
+}
+
+/// The error of a path that a package does not export.
+fn not_exported(specifier: &str, name: &str, key: &str, exports: &BTreeMap<String, String>) -> ResolveError {
+    let keys: Vec<String> = exports.keys().map(|key| format!("`{key}`")).collect();
+    let near = nearest(key, exports.keys().map(String::as_str)).map(|near| near.replacen('.', name, 1));
+    let hint = near.map(|near| format!("; did you mean `{near}`?")).unwrap_or_default();
+    let message = format!("`{specifier}` is not an export of `{name}`, which exports {}{hint}", keys.join(", "));
+    ResolveError::new(codes::NOT_EXPORTED, message)
+}
+
 /// Rule 6: a package of `rt.toml`, `<pkg>[/<path>]` or `@scope/pkg[/<path>]`.
-fn package(provider: &dyn SourceProvider, context: &Context, specifier: &str) -> Result<Target, ResolveError> {
+fn package(
+    provider: &dyn SourceProvider,
+    context: &Context,
+    from: &Root,
+    specifier: &str,
+) -> Result<Target, ResolveError> {
     let parts: Vec<&str> = specifier.split('/').collect();
     let scoped = specifier.starts_with('@');
     let take = if scoped { 2 } else { 1 };
@@ -221,24 +267,13 @@ fn package(provider: &dyn SourceProvider, context: &Context, specifier: &str) ->
         return Err(ResolveError::new(codes::NOT_FOUND, message));
     }
     let name = parts[..take].join("/");
-    let Some(dependency) = context.dependencies.get(&name) else {
-        let mut message = format!("`{name}` is not a dependency of rt.toml");
-        if let Some(note) = crate::npm::note(&name) {
-            message = format!("{message}; {note}");
-        }
-        let mut error = ResolveError::new(codes::NOT_DECLARED, message);
-        error.rewrite = Some(format!("rt add {name}"));
-        return Err(error);
-    };
+    let dependency = declared(context, from, &name)?;
     let key = if parts.len() == take { ".".to_owned() } else { format!("./{}", parts[take..].join("/")) };
     let default = BTreeMap::from([(".".to_owned(), "src/mod.ts".to_owned())]);
     let exports = if dependency.exports.is_empty() { &default } else { &dependency.exports };
-    let Some(file) = exports.get(&key) else {
-        let keys: Vec<&str> = exports.keys().map(String::as_str).collect();
-        let message = format!("`{name}` does not export `{key}`; it exports {}", keys.join(", "));
-        return Err(ResolveError::new(codes::NO_EXPORT, message));
-    };
-    let root = Root::Dependency(name);
+    let file = exports.get(&key).ok_or_else(|| not_exported(specifier, &name, &key, exports))?;
+    // A package that needs the project gets the project, and not a second copy of its modules.
+    let root = if dependency.folder == context.project { Root::Project } else { Root::Dependency(name) };
     let file = file.trim_start_matches("./");
     let kind = if file.ends_with(".d.ts") { TargetKind::Declaration } else { TargetKind::Source };
     find_module(provider, &dependency.folder, specifier, file, kind).map(|Located { path, kind }| Target {

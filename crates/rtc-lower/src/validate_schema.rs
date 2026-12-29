@@ -30,7 +30,7 @@ pub(crate) fn shown(kind: &Kind) -> &'static str {
 pub(crate) fn literal_text(kind: &Kind) -> String {
     match kind {
         Kind::TextLiteral(text) => quoted(text),
-        Kind::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
+        Kind::NumberLiteral(bits) => rt_jsnum::number::to_string(f64::from_bits(*bits)),
         Kind::BooleanLiteral(value) => value.to_string(),
         other => shown(other).to_owned(),
     }

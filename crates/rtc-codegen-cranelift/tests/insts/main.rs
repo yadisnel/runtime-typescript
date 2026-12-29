@@ -12,6 +12,7 @@ mod http_server;
 mod programs;
 mod smtp_server;
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -58,6 +59,24 @@ fn clock() -> i64 {
 /// The clocks of `rt:time` stand still at 2026-12-22T17:45:06.123456789Z.
 const CLOCKS: rt_abi::time_entry::Clocks =
     rt_abi::time_entry::Clocks { now: || 1_797_961_506_123_456_789, monotonic: || 1_000_000_000 };
+thread_local! {
+    /// What the program wrote with `console`.
+    static WRITTEN: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// Keeps the lines of `console`, those of the standard error after a `!`, without what is never the same twice: the
+/// frames of a trace and the times.
+fn keep_written(text: &str, to_error: bool) {
+    let is_time = |word: &str| {
+        let number = word.strip_suffix("ms").or_else(|| word.strip_suffix('s'));
+        number.is_some_and(|number| number.parse::<f64>().is_ok())
+    };
+    for line in text.lines().filter(|line| !line.trim_start().starts_with("at ")) {
+        let words: Vec<&str> = line.split(' ').map(|word| if is_time(word) { "<time>" } else { word }).collect();
+        let mark = if to_error { "!" } else { "" };
+        WRITTEN.with_borrow_mut(|written| written.extend([mark, &words.join(" "), "\n"]));
+    }
+}
 
 /// Runs the test of a file in this process and gives how many calls it checked.
 fn run(path: &Path, build: Build) -> usize {
@@ -85,6 +104,7 @@ fn run(path: &Path, build: Build) -> usize {
         let is_async = test.program.modules.iter().any(|module| module.signature_of(&settled).is_some());
         let case = format!("case.{at}");
         let given = if is_async { program.call_async(&case, &settled) } else { program.call(&case) };
+        let given = given + &WRITTEN.take();
         if given != *expected {
             wrong.push(format!("{what} gives {given:?}, expected {expected:?}"));
         }
@@ -116,7 +136,9 @@ fn main() {
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
         rt_abi::time_entry::set_clocks(CLOCKS);
+        rt_abi::console_entry::set_writer(keep_written);
         rtc_codegen_harness::use_timers();
+        rtc_codegen_harness::use_jobs();
         rt_abi::intl_entry::set_data(LOCALES);
         let named = std::env::args().nth(2).unwrap_or_default();
         let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");

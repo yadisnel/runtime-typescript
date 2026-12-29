@@ -46,5 +46,9 @@ name = "settings"
 path = "tests/settings.rs"
 
 [[test]]
+name = "boundaries"
+path = "tests/boundaries.rs"
+
+[[test]]
 name = "static_binary"
 path = "tests/static_binary.rs"

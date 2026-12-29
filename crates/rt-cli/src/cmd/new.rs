@@ -148,7 +148,7 @@ fn name_of(folder: &Path) -> String {
 }
 
 /// Writes files that do not exist; the one that cannot be written when there is one.
-fn write(folder: &Path, files: &[(&str, String)]) -> Result<(), (PathBuf, io::Error)> {
+pub(super) fn write(folder: &Path, files: &[(&str, String)]) -> Result<(), (PathBuf, io::Error)> {
     fs::create_dir_all(folder).map_err(|error| (folder.to_path_buf(), error))?;
     for (path, text) in files {
         let path = folder.join(path);

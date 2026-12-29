@@ -1,0 +1,14 @@
+round trip: x
+text: año 😀
+empty: 0
+bytes: true
+form: true
+two of the same: false
+changed tokens that open: 0
+cut: CryptoError ERR_CRYPTO_AUTH: the data was changed, or it belongs to another key
+empty token: CryptoError ERR_CRYPTO_AUTH: the data was changed, or it belongs to another key
+other data: CryptoError ERR_CRYPTO_AUTH: the data was changed, or it belongs to another key
+without its data: CryptoError ERR_CRYPTO_AUTH: the data was changed, or it belongs to another key
+other key: CryptoError ERR_CRYPTO_AUTH: the data was changed, or it belongs to another key
+short key: CryptoError ERR_CRYPTO_KEY: an AES-128 key has 16 bytes and the others 32
+short key to open: CryptoError ERR_CRYPTO_KEY: an AES-128 key has 16 bytes and the others 32

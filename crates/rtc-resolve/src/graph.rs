@@ -51,6 +51,20 @@ pub struct GraphModule {
     pub imports: Vec<Edge>,
 }
 
+impl GraphModule {
+    /// The module that the import whose specifier starts at a byte leads to.
+    pub(crate) fn target_at(&self, start: u32) -> Option<usize> {
+        self.imports.iter().find(|edge| edge.start == start)?.target
+    }
+
+    /// Its text, with the offsets of the parser, which count from after a byte order mark; empty when it is not UTF-8.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        let bytes = self.source.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&self.source);
+        std::str::from_utf8(bytes).unwrap_or_default()
+    }
+}
+
 /// A problem of the graph, in a module.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GraphDiagnostic {
@@ -359,36 +373,25 @@ fn cycles(graph: &Graph) -> Vec<Vec<usize>> {
     found
 }
 
-/// What a local import binding names: the import it comes from and the exported name, or `None` for a namespace.
-type LocalImports = BTreeMap<String, (usize, Option<String>)>;
+/// What a local import binding names: where the specifier of its import starts, and the exported name, or `None` for a
+/// namespace.
+pub(crate) type LocalImports = BTreeMap<String, (u32, Option<String>)>;
 
 /// The local names of a module's import declarations.
-fn local_imports(program: &Module) -> LocalImports {
+pub(crate) fn local_imports(program: &Module) -> LocalImports {
     let mut locals = BTreeMap::new();
-    let mut index = 0;
     for item in &program.body {
-        let ModuleItem::ModuleDecl(decl) = item else { continue };
-        match decl {
-            ModuleDecl::Import(import) => {
-                for spec in &import.specifiers {
-                    let (local, imported) = match spec {
-                        ImportSpecifier::Named(named) => {
-                            let imported =
-                                Some(named.imported.as_ref().map_or_else(|| named.local.sym.to_string(), name));
-                            (named.local.sym.to_string(), imported)
-                        }
-                        ImportSpecifier::Default(default) => {
-                            (default.local.sym.to_string(), Some("default".to_owned()))
-                        }
-                        ImportSpecifier::Namespace(ns) => (ns.local.sym.to_string(), None),
-                    };
-                    locals.insert(local, (index, imported));
+        let ModuleItem::ModuleDecl(ModuleDecl::Import(import)) = item else { continue };
+        for spec in &import.specifiers {
+            let (local, imported) = match spec {
+                ImportSpecifier::Named(named) => {
+                    let imported = Some(named.imported.as_ref().map_or_else(|| named.local.sym.to_string(), name));
+                    (named.local.sym.to_string(), imported)
                 }
-                index += 1;
-            }
-            ModuleDecl::ExportAll(_) => index += 1,
-            ModuleDecl::ExportNamed(named) if named.src.is_some() => index += 1,
-            _ => {}
+                ImportSpecifier::Default(default) => (default.local.sym.to_string(), Some("default".to_owned())),
+                ImportSpecifier::Namespace(ns) => (ns.local.sym.to_string(), None),
+            };
+            locals.insert(local, (offset(import.src.span.lo), imported));
         }
     }
     locals
@@ -407,7 +410,7 @@ fn tdz_reads(graph: &Graph) -> Vec<GraphDiagnostic> {
         let locals = local_imports(program);
         for read in top_level_reads(program) {
             let Some((import, imported)) = locals.get(&read.local) else { continue };
-            let Some(target) = module.imports.get(*import).and_then(|e| e.target) else { continue };
+            let Some(target) = module.target_at(*import) else { continue };
             let Some(exported) = imported.clone().or_else(|| read.member.clone()) else { continue };
             let later = target != id && position[target] != usize::MAX && position[target] > position[id];
             let declares = graph.modules[target].program.as_ref().map(exported_bindings);

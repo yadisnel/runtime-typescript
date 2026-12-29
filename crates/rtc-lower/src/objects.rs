@@ -8,6 +8,7 @@ use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
+use rtc_analysis::shapes::is_read_as_made;
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{Expr, Function, ObjectLit, Prop, PropName, RestPat};
@@ -109,8 +110,10 @@ impl<'a> ModuleCx<'a> {
             let fits = |p: &&Property| named(p) && Repr::held(&mut self.shared.types.borrow_mut(), p.ty) == placed.repr;
             let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
             let own = found.properties.iter().find(named).map(|p| p.ty);
-            if placed.repr.has_closure() {
-                // The function has the signature it was made with, and the type that reads it may ask for another.
+            // A function has the signature it was made with, and a list, a promise or an `Iterable` the type of its
+            // values: the type that reads it may ask for another.
+            let is_as_made = own.is_some_and(|ty| is_read_as_made(&mut self.shared.types.borrow_mut(), ty));
+            if is_as_made || placed.repr.has_closure() {
                 of.clear();
             }
             if let Some(own) = own {
@@ -201,7 +204,10 @@ impl FunctionCx<'_, '_> {
         accessor: &str,
     ) -> Lower<(Vec<(Type, Placed)>, bool)> {
         let shapes = self.cx.shapes();
-        let ty = self.ty(object);
+        let ty = match self.exact.get(&object).copied() {
+            Some(key) => self.cx.class_type(key, span)?,
+            None => self.ty(object),
+        };
         if let Some(key) = self.cx.class_of(&ty) {
             let shape = self.cx.shared.instances.classes[key].shape;
             let placed = shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone()));
@@ -470,7 +476,7 @@ impl FunctionCx<'_, '_> {
         let has = self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
         self.body.branch(has, held, missing);
         self.body.go_to(held);
-        let value = self.load_slot(slot);
+        let value = self.load_field(slot.object, slot.field, slot.ty.clone());
         let value = each(self, Some(value))?;
         self.finish_path(join, value);
         self.body.go_to(missing);
@@ -478,20 +484,6 @@ impl FunctionCx<'_, '_> {
         self.finish_path(join, value);
         self.body.go_to(join);
         Ok(Some(out))
-    }
-
-    /// What the field of `slot` holds. Objects that hold tuples of other types have the same shape, so an object seen
-    /// through its type is asked for the one that the type says.
-    fn load_slot(&mut self, slot: &Slot) -> Value {
-        let held = self.load_field(slot.object, slot.field, slot.ty.clone());
-        let object = self.ty(slot.object);
-        if let Type::Struct(shape) = object
-            && self.cx.class_of(&object).is_none()
-        {
-            let name = self.cx.out.shapes[shape as usize].fields[slot.field as usize].name.clone();
-            self.only_its_tuples(held, &name);
-        }
-        held
     }
 
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
@@ -502,13 +494,24 @@ impl FunctionCx<'_, '_> {
             At::Dynamic(at) => return self.dynamic_value(slot, at),
             At::Length(length) => return self.whole_number(length),
         }
-        let held = self.load_slot(slot);
+        self.check_set(slot);
+        let held = self.load_field(slot.object, slot.field, slot.ty.clone());
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor && !setter.params.is_empty() => self.undefined(),
             Type::Closure(getter) if slot.is_accessor => {
                 self.call_op(Op::CallIndirect { closure: held, args: Vec::new() }, getter.ret.clone())
             }
             _ => held,
+        }
+    }
+
+    /// Throws `ERR_TDZ` when the field of `slot` is one that has no value yet.
+    fn check_set(&mut self, slot: &Slot) {
+        let Type::Struct(shape) = self.ty(slot.object) else { return };
+        if slot.absence == Absence::Unset {
+            let name = self.cx.out.shapes[shape as usize].fields[slot.field as usize].name.clone();
+            let set = self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
+            self.check_ready(set, &name);
         }
     }
 
@@ -521,13 +524,21 @@ impl FunctionCx<'_, '_> {
         if !matches!(slot.at, At::Field) || slot.is_accessor || fitting == members.len() {
             return Ok(value);
         }
-        if fitting == 0 {
+        // A list or a promise seen through the wider type may be the one the object takes.
+        let is_told = |f: &Self, member: &Type| f.cx.is_list(member) || matches!(member, Type::Promise(_));
+        if fitting == 0 && !members.iter().any(|member| is_told(self, member)) {
             self.wrong_property(name);
             return Ok(self.never(slot.ty.clone()));
+        }
+        if !matches!(from, Type::Union(_)) {
+            return self.member_back(value, &slot.ty, span);
         }
         self.per_member(value, &slot.ty, |f, inner, member| {
             if f.cx.fits(member, &slot.ty) {
                 return f.convert(inner, &slot.ty, span).map(Some);
+            }
+            if is_told(f, member) {
+                return f.member_back(inner, &slot.ty, span).map(Some);
             }
             f.wrong_property(name);
             Ok(None)
@@ -598,8 +609,14 @@ impl FunctionCx<'_, '_> {
                         f.wrong_property(name);
                         return Ok(Some(f.undefined()));
                     };
-                    // A literal has no room for a property that only the one beside it has.
-                    let is_checked = is_open || slot.ty == Type::Undefined;
+                    // A literal has no room for a property that only the one beside it has, and an object may be here
+                    // because it lacks an optional property that its shape has with another type.
+                    // A list or a promise is held as the object was made with it.
+                    let holds_told = |ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_));
+                    let is_checked = is_open
+                        || slot.ty == Type::Undefined
+                        || !matches!(slot.absence, Absence::Never | Absence::Unset)
+                        || f.cx.members(&slot.ty).iter().any(holds_told);
                     let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
                     f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))
@@ -710,7 +727,7 @@ impl FunctionCx<'_, '_> {
     /// Whether the object holds the field of `slot`; none when every one does.
     pub fn is_there(&mut self, slot: &Slot) -> Option<Value> {
         match slot.absence {
-            Absence::Never => None,
+            Absence::Never | Absence::Unset => None,
             Absence::Bit => Some(self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1)),
             Absence::Undefined => {
                 let value = self.load_field(slot.object, slot.field, slot.ty.clone());

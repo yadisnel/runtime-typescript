@@ -7,32 +7,23 @@ use rtc_analysis::collect::field_name;
 use rtc_analysis::model::{Model, Param};
 use rtc_swc::ast::{
     AssignExpr, AssignTarget, AssignTargetPat, Callee, Class, Constructor, Decl, Expr, ForHead, ForOfStmt, ForStmt,
-    Function, Ident, Module, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, UsingDecl, VarDecl,
+    Function, Ident, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, UsingDecl, VarDecl,
     VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::well_known;
-use rtc_types::ir::{Program, SymbolId, SymbolKind};
+use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{
     Visit, walk_class, walk_constructor, walk_decl, walk_expr, walk_function, walk_module, walk_stmt,
 };
 
-/// When a variable that something may use too early has its first value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Start {
-    /// Nothing uses it before.
-    Known,
-    /// Where it is declared.
-    Declared,
-    /// Where it is first written: its declaration gives it none.
-    Written,
-}
+use crate::unset::Unset;
 
 /// How a variable that closures share is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Cell {
-    /// The use of a variable that does not start as [`Start::Known`] checks that it has a value.
-    pub start: Start,
+    /// Whether a closure may read the variable before it has a value, so a read must check that it has one: the
+    /// closure exists before the declaration runs, or the declaration gives no value.
+    pub late: bool,
 }
 
 /// The captures of a module.
@@ -61,13 +52,17 @@ pub(crate) fn declared(program: &Program, symbol: SymbolId) -> SymbolId {
 
 impl Captures {
     /// The captures of `module`, the module of `file`; `symbols` gives the symbol each declaration introduces.
-    pub fn new(model: &Model<'_>, file: usize, module: &Module, symbols: &HashMap<(usize, Span), SymbolId>) -> Self {
+    pub fn new(
+        model: &Model<'_>,
+        module: &ModuleIr,
+        symbols: &HashMap<(usize, Span), SymbolId>,
+        unset: &Unset,
+    ) -> Self {
         let mut walk = Walk {
             model,
             program: model.program,
-            file,
+            file: module.file,
             symbols,
-            blank: HashSet::new(),
             closures: Vec::new(),
             functions: Vec::new(),
             loops: Vec::new(),
@@ -78,8 +73,8 @@ impl Captures {
             classes: Vec::new(),
             names: HashMap::new(),
         };
-        walk_module(&mut walk, module);
-        walk.resolve()
+        walk_module(&mut walk, &module.ast);
+        walk.resolve(unset)
     }
 
     /// What the function at `span` takes from outside.
@@ -155,8 +150,6 @@ struct Walk<'p> {
     program: &'p Program,
     file: usize,
     symbols: &'p HashMap<(usize, Span), SymbolId>,
-    /// The variables without a value where they are declared.
-    blank: HashSet<SymbolId>,
     closures: Vec<Closure>,
     functions: Vec<usize>,
     loops: Vec<Span>,
@@ -205,8 +198,6 @@ impl Walk<'_> {
         for declarator in &decl.decls {
             self.declare(&declarator.name, declarator.span.hi.0);
         }
-        let symbols = blanks(self.program, self.file, self.symbols, decl);
-        self.blank.extend(symbols);
     }
 
     fn declare_using(&mut self, using: &UsingDecl) {
@@ -307,7 +298,7 @@ impl Walk<'_> {
     }
 
     /// The captures the events show.
-    fn resolve(self) -> Captures {
+    fn resolve(self, unset: &Unset) -> Captures {
         let declarations = self.events.iter().filter(|e| e.kind == Kind::Declare);
         let declared: HashMap<SymbolId, &Event> = declarations.map(|e| (e.symbol, e)).collect();
         let mut out = Captures { this: self.this, names: self.names, ..Captures::default() };
@@ -339,32 +330,13 @@ impl Walk<'_> {
             let declaration = declared[&event.symbol];
             let closures: Vec<&Closure> = ids.iter().map(|id| &self.closures[*id]).collect();
             if closures.iter().any(|closure| after(event, closure, declaration)) {
-                let is_early = closures.iter().any(|c| c.created < declaration.at);
-                let start = match (self.blank.contains(&event.symbol), is_early) {
-                    (true, _) => Start::Written,
-                    (false, true) => Start::Declared,
-                    (false, false) => Start::Known,
-                };
-                out.cells.insert(event.symbol, Cell { start });
+                let is_before = closures.iter().any(|c| c.created < declaration.at);
+                let late = is_before || unset.contains_key(&event.symbol);
+                out.cells.insert(event.symbol, Cell { late });
             }
         }
         out
     }
-}
-
-/// The variables of `decl` that have no value until something writes them. One whose type has `undefined` starts with it.
-pub(crate) fn blanks(
-    program: &Program,
-    file: usize,
-    symbols: &HashMap<(usize, Span), SymbolId>,
-    decl: &VarDecl,
-) -> Vec<SymbolId> {
-    let without = decl.decls.iter().filter(|declarator| declarator.init.is_none() && !decl.declare);
-    let declared = without.flat_map(|declarator| names(&declarator.name));
-    let found = declared.filter_map(|ident| symbols.get(&(file, ident.span)).copied());
-    found
-        .filter(|symbol| !program.types.members(program.symbols[*symbol].ty).contains(&well_known::UNDEFINED))
-        .collect()
 }
 
 /// Whether the write `event` can happen after `closure` captured the variable of `declaration`. The functions of a block

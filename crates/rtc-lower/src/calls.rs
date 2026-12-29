@@ -3,7 +3,6 @@
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::natives::{self, TOLD};
-use rtc_analysis::validated::NATIVES;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -19,6 +18,7 @@ use crate::exprs::bare;
 use crate::integers::is_number;
 use crate::math::{CONVERSIONS, OPERATIONS};
 use crate::runtime;
+use crate::validate_texts::is_about_a_type;
 
 /// The arguments a call writes.
 pub(crate) struct Arguments<'s> {
@@ -39,6 +39,9 @@ impl FunctionCx<'_, '_> {
             Callee::Import(_) => return self.fail(call.span, "this kind of call"),
         };
         let callee = bare(callee);
+        if let Some(value) = self.comptime(expr, call)? {
+            return Ok(value);
+        }
         if let Some(class) = self.class_value(callee)? {
             return self.object_of(class, &arguments);
         }
@@ -133,8 +136,7 @@ impl FunctionCx<'_, '_> {
         let value = match (name, args.as_slice()) {
             ("integer", [value]) => self.without_fraction(value)?,
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
-            ("timerWait", [id, delay]) => self.timer_wait(id, delay)?,
-            ("callStart", [id]) => self.call_start(id)?,
+            ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
@@ -144,12 +146,13 @@ impl FunctionCx<'_, '_> {
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
-            (name, args) if NATIVES.contains(&name) => self.about_validation(name, args, arguments.span)?,
-            ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
+            (name, args) if is_about_a_type(name) => self.about_validation(name, args, arguments.span)?,
+            ("hashOf", [value, secret @ ..]) => self.hash_call(value, secret.first().copied(), arguments.span)?,
+            ("keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
                 self.listed_part(source, args.get(1).copied(), arguments.span)?
             }
-            ("keyHash" | "isSameKey", args) => self.about_key(args, arguments.span)?,
+            ("keyHash" | "isSameKey", args) => self.about_key(name, args, arguments.span)?,
             ("naturalOrder", args) => self.natural_order(args, arguments.span)?,
             ("flatInto", [target, value, depth]) => self.flattened([target, value, depth], arguments.span)?,
             (
@@ -185,15 +188,11 @@ impl FunctionCx<'_, '_> {
         Ok(self.undefined())
     }
 
-    /// The call `name(value)` at `span` of a function that gives the number, the hash or the key of a value.
+    /// The call `name(value)` at `span` of a function that gives the number or the key of a value.
     fn converted_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let types = self.cx.given(span);
         let value = self.expr(value)?;
         match name {
-            "hashOf" => {
-                let hash = self.hash_of(value, span)?;
-                Ok(self.as_number(hash))
-            }
             "keyOf" => self.map_key(value, span),
             _ => self.number_of(value, &types, span),
         }

@@ -12,7 +12,7 @@ use rt_project::trace::Trace;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_link::dist::Dist;
 
-use crate::build::Settings;
+use crate::build::{Settings, file_name};
 
 /// A file as a build left it or read it: its size and when it changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,7 +123,8 @@ impl Records {
     pub fn new(project: &Project, settings: &Settings) -> Result<Self, ProjectError> {
         let context = format!("{:?}", project.context()?);
         let manifest = format!("{:?}", project.manifest);
-        let lock = fs::read(project.folder.join(LOCK_FILE)).unwrap_or_default();
+        let boundaries = format!("{:?}", project.boundaries()?);
+        let lock = fs::read(project.root().join(LOCK_FILE)).unwrap_or_default();
         let out = settings.out.display().to_string();
         let debug = format!("{:?}", settings.debug);
         let date = std::env::var("SOURCE_DATE_EPOCH").unwrap_or_default();
@@ -136,6 +137,7 @@ impl Records {
             ("out", &out),
             ("date", &date),
             ("context", &context),
+            ("boundaries", &boundaries),
         ];
         let toolchain = env!("CARGO_PKG_VERSION");
         let module = manifest.as_bytes();
@@ -145,7 +147,7 @@ impl Records {
             store: Store::new(settings.cache.clone()),
             key: key.key("build"),
             written: written.iter().filter_map(|path| path.to_str().map(str::to_owned)).collect(),
-            executable: Dist::new(&settings.out, project.manifest.text("package.name")).executable(),
+            executable: Dist::new(&settings.out, file_name(project)).executable(),
         })
     }
 

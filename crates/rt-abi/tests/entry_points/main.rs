@@ -3,8 +3,13 @@
 
 mod bytes;
 mod calls;
+#[cfg(not(miri))]
+mod clone;
 #[path = "../common/mod.rs"]
 mod common;
+mod console;
+mod constants;
+mod crypto;
 mod decimals;
 #[cfg(not(miri))]
 mod exceptions;

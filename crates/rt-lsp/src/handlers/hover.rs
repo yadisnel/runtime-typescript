@@ -3,13 +3,14 @@
 use rt_json_core::Value;
 use rt_project::analysis::Analysis;
 use rtc_diag::source_map::LineIndex;
+use rtc_syntax::docs::documentation;
 
 use crate::handlers::UriOf;
 use crate::handlers::navigation::{mentions, position};
 use crate::language::Asked;
 use crate::message::object;
 use crate::names::{Access, Place, Units};
-use crate::outline::{Declaration, What, declarations, documentation};
+use crate::outline::{Declaration, What, declarations};
 use crate::overlay::range;
 use crate::server::Refusal;
 use crate::types::{declared_type, type_at};

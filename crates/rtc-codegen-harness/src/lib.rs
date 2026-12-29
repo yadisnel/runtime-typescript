@@ -1,4 +1,4 @@
-//! Runs the objects of a back end in the process of a test (D-064): it copies their sections to executable memory,
+//! Runs the objects of a back end in the process of a test or of the worker of `comptime` (D-064): it copies their sections to executable memory,
 //! applies their relocations, tells the unwinder about their frames and gives them the runtime functions of `rt-abi`.
 //!
 //! A process runs one program, because the types of the collector are of the whole process.
@@ -6,15 +6,17 @@
 pub mod counting;
 pub mod elf;
 mod image;
+pub mod memory;
 mod relocate;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::ptr::NonNull;
 
 use rt_abi::header::Region;
 use rt_abi::promise::{Promise, PromiseState};
 use rt_abi::timers::{self, Host};
-use rt_abi::{LIST, microtasks, start_core, string_object, symbolize, weak_entry};
+use rt_abi::{jobs, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
 use rt_gc::{Arena, CollectKind, GcParams, Heap};
@@ -270,7 +272,7 @@ impl Program {
         self.run(|| {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
-            while run_timers() {}
+            while run_jobs() || run_timers() {}
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
                 Heap::end_job();
@@ -279,7 +281,7 @@ impl Program {
                     break;
                 }
                 microtasks::run();
-                while run_timers() {}
+                while run_jobs() || run_timers() {}
             }
             let result = NonNull::new(settled(promise.object().as_ptr())).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
@@ -300,6 +302,31 @@ thread_local! {
 /// The second time.
 pub fn use_timers() {
     timers::set_host(Host { now: || TIME.get().0, wake_at: |time| TIME.set((TIME.get().0, Some(time))) });
+}
+
+thread_local! {
+    /// The slow work that the program asked for and that has not run.
+    static WORK: RefCell<VecDeque<(i64, jobs::Work)>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// Runs the slow work of the program, which waits until nothing else is left to do. Called once in a process.
+///
+/// # Panics
+///
+/// The second time.
+pub fn use_jobs() {
+    jobs::set_host(jobs::Host { start: |id, work| WORK.with_borrow_mut(|all| all.push_back((id, work))) });
+}
+
+/// Runs the first of the slow work and settles its promise; whether there was one.
+fn run_jobs() -> bool {
+    let Some((id, work)) = WORK.with_borrow_mut(VecDeque::pop_front) else { return false };
+    let outcome =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).map_err(|_| "the work panicked".to_owned());
+    jobs::end(id, outcome, || {
+        microtasks::run();
+    });
+    true
 }
 
 /// Goes to the time of the next timer and runs those of that time; whether there was one.
@@ -325,14 +352,11 @@ fn is_pending(promise: NonNull<u8>) -> bool {
 /// `table` is a whole table.
 unsafe fn table_words(table: *const u32) -> usize {
     let mut words = 1;
-    // SAFETY: the caller's contract; each type says how many offsets follow it, and a list how many words after them.
+    // SAFETY: the caller's contract; each type says how many offsets follow it and how many words after them.
     unsafe {
         for _ in 0..*table {
-            let is_list = *table.add(words + 1) & LIST != 0;
             words += 3 + *table.add(words + 2) as usize;
-            if is_list {
-                words += 1 + *table.add(words) as usize;
-            }
+            words += 1 + *table.add(words) as usize;
         }
     }
     words
