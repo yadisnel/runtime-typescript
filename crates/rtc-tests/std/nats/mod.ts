@@ -42,6 +42,8 @@ export declare class JsMessage {
 export declare class KvBucket {
   get(key: string): Promise<{ value: Bytes; revision: i64 } | null>;
   put(key: string, value: string | Bytes): Promise<i64>;
+  create(key: string, value: string | Bytes): Promise<i64 | null>;
+  update(key: string, value: string | Bytes, revision: i64): Promise<i64 | null>;
   delete(key: string): Promise<void>;
   watch(key?: string): AsyncIterable<KvEntry>;
 }

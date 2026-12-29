@@ -23,6 +23,12 @@ const HEARTBEAT: Duration = Duration::from_secs(5);
 const BATCH: u64 = 100;
 /// The error of `JetStream` for a consumer that does not exist.
 const NO_CONSUMER: u64 = 10_014;
+/// Those for a change that is not the last one of its key, with its number and without it.
+const NOT_LAST: [u64; 2] = [10_071, 10_164];
+/// The header with the number of the last change that a write expects.
+const EXPECTED: &str = "Nats-Expected-Last-Subject-Sequence";
+/// The number of the change before the first one.
+const NO_CHANGE: u64 = 0;
 
 fn nanos(time: Duration) -> u64 {
     u64::try_from(time.as_nanos()).unwrap_or(u64::MAX)
@@ -192,10 +198,52 @@ fn wrong_key(key: &str) -> Error {
 ///
 /// Any of [`Error`].
 pub async fn get(session: &Rc<Session>, bucket: &Bucket, key: &str) -> Result<Option<Entry>, Error> {
+    Ok(last(session, bucket, key).await?.filter(|entry| entry.value.is_some()))
+}
+
+/// The last change of a key, which may have deleted it.
+async fn last(session: &Rc<Session>, bucket: &Bucket, key: &str) -> Result<Option<Entry>, Error> {
     let content = bucket.get(key).ok_or_else(|| wrong_key(key))?;
     let subject = jetstream::message_get(&bucket.stream());
     let reply = session.request(&subject, &[], content.as_bytes(), WAIT).await?;
-    Ok(bucket.entry(&reply.payload)?.filter(|entry| entry.value.is_some()))
+    Ok(bucket.entry(&reply.payload)?)
+}
+
+/// Writes a value if the last change of its key is `revision`. Gives the number of the change, or `None` if it is not.
+///
+/// # Errors
+///
+/// Any of [`Error`].
+pub async fn replace(
+    session: &Rc<Session>,
+    bucket: &Bucket,
+    key: &str,
+    value: &[u8],
+    revision: u64,
+) -> Result<Option<u64>, Error> {
+    let subject = bucket.subject(key).ok_or_else(|| wrong_key(key))?;
+    match publish(session, &subject, &[(EXPECTED, &revision.to_string())], value).await {
+        Ok(stored) => Ok(Some(stored.sequence)),
+        Err(Error::JetStream(jetstream::Error::Server { error, .. })) if NOT_LAST.contains(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Writes a value if its key has none. Gives the number of the change, or `None` if it has one.
+///
+/// # Errors
+///
+/// Any of [`Error`].
+pub async fn create(session: &Rc<Session>, bucket: &Bucket, key: &str, value: &[u8]) -> Result<Option<u64>, Error> {
+    let made = replace(session, bucket, key, value, NO_CHANGE).await?;
+    if made.is_some() {
+        return Ok(made);
+    }
+    // One that was deleted has the change that deleted it.
+    match last(session, bucket, key).await? {
+        Some(Entry { value: None, revision, .. }) => replace(session, bucket, key, value, revision).await,
+        _ => Ok(None),
+    }
 }
 
 /// Writes a value, or deletes the key without one. Gives the number of the change.

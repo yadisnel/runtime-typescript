@@ -37,15 +37,15 @@ async function reads(): Promise<string> {
 }
 
 export async function run(): Promise<string> {
-  join(
-    async (text) => {
+  join({
+    publish: async (_channel, change) => {
       if (isDown) {
         throw new Error("no server");
       }
-      sent.push(text);
+      sent.push(change);
     },
-    async () => channel(),
-  );
+    messages: () => channel(),
+  });
   lines.push(await reads());
 
   version = 2;

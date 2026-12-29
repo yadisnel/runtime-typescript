@@ -171,8 +171,11 @@ impl FunctionCx<'_, '_> {
         let mut keeps_rest = self.cx.keeps_rest(source.span);
         if source.is_async {
             let promise = self.promise_among(&self.ret);
-            if keeps_rest || promise.is_some() {
-                self.called_through(source.span, std::mem::take(&mut keeps_rest), promise)?;
+            let (is_tuple, has_list) = self.rest_passed(&source.params);
+            let keeps_list = keeps_rest && has_list;
+            keeps_rest &= is_tuple;
+            if keeps_list || promise.is_some() {
+                self.called_through(source.span, keeps_list, promise)?;
             }
             self.begin_async(source.span)?;
         }
@@ -202,7 +205,8 @@ impl FunctionCx<'_, '_> {
                     let list = self.listed_rest(rest, (&values[place..], keeps_rest), (tuple, element))?;
                     return self.parameter(pat, list, tuple);
                 }
-                let region = self.cx.region_of(AllocationKind::Array, rest.span)?;
+                let region =
+                    if keeps_rest { Region::Heap } else { self.cx.region_of(AllocationKind::Array, rest.span)? };
                 let object = self.alloc(ty, region);
                 for (field, value) in values[place..].iter().enumerate() {
                     self.store_field(object, index(field), *value);
@@ -215,6 +219,16 @@ impl FunctionCx<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// Whether the rest parameter among `pats` is a tuple, which a call passes element by element, and whether the last
+    /// argument is an array of it.
+    fn rest_passed(&self, pats: &[&Pat]) -> (bool, bool) {
+        let Some(Pat::Rest(rest)) = pats.last() else { return (false, false) };
+        match self.cx.tuple_of_rest(rest).map(|tuple| self.cx.structure(tuple)) {
+            Some(Checked::Tuple { shape, .. }) => (true, shape.rest),
+            _ => (false, true),
+        }
     }
 
     /// The array of `element` of the rest parameter `rest`, of the type `tuple`, which has any number of elements: `values`
