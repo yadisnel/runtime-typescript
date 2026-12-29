@@ -48,7 +48,8 @@ impl FunctionCx<'_, '_> {
             let read = Signature::new(vec![made.clone(), Type::I64], shown.clone());
             emit(self.cx, named(READS, &module), span, &read, None, |f, params| {
                 let element = f.element(params[0], params[1], &kept);
-                let element = f.convert(element, &shown, span)?;
+                let is_unknown = f.cx.is_unknown(&shown);
+                let element = if is_unknown { f.as_unknown(element, span)? } else { f.convert(element, &shown, span)? };
                 f.body.end(Op::Return(Some(element)));
                 Ok(())
             })?;
