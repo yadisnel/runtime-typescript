@@ -11,6 +11,7 @@ import {
   HANDLE_CLOSE,
   HANDLE_READ,
   HANDLE_READ_ALL,
+  HANDLE_STAT,
   HANDLE_SYNC,
   HANDLE_TRUNCATE,
   HANDLE_WRITE,
@@ -20,6 +21,7 @@ import {
   pathCall,
 } from "./calls.ts";
 import { bytesFrom, dataOf, modeOf, pathOf } from "./file.ts";
+import { type FileInfo, infoFrom } from "./info.ts";
 
 type OpenFlags = "r" | "r+" | "w" | "w+" | "a" | "a+" | "wx";
 
@@ -84,6 +86,10 @@ export class FileHandle {
 
   async readAll(): Promise<Bytes> {
     return await bytesFrom(this.#call(HANDLE_READ_ALL));
+  }
+
+  async stat(): Promise<FileInfo> {
+    return await infoFrom(this.#call(HANDLE_STAT));
   }
 
   async truncate(length: i64): Promise<void> {

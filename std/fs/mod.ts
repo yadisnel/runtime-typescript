@@ -20,5 +20,6 @@ export {
   writeText,
 } from "./file.ts";
 export { FileHandle, open } from "./handle.ts";
+export { type FileInfo, lstat, stat, utimes } from "./info.ts";
 export * as path from "./path.ts";
 export { type TempDir, tempDir, type TempFile, tempFile } from "./temp.ts";

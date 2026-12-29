@@ -14,9 +14,8 @@ import {
   WATCH_NEXT,
 } from "./calls.ts";
 import { pathOf } from "./file.ts";
+import { FILE_KINDS, type FileKind } from "./info.ts";
 import { numberOf, wholeOf } from "./native.ts";
-
-type FileKind = "file" | "dir" | "symlink" | "other";
 
 export interface DirEntry {
   name: string;
@@ -33,7 +32,6 @@ export interface WatchEvent {
 }
 
 /** In the order of the integers of `crates/rt-std-fs/src/calls.rs`. */
-const FILE_KINDS: readonly FileKind[] = ["file", "dir", "symlink", "other"];
 const WATCH_KINDS: readonly WatchKind[] = ["create", "modify", "remove", "rename", "overflow"];
 
 /** The next names of a walk, none at its end. */

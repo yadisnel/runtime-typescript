@@ -224,10 +224,9 @@ fn core_function(name: &str) -> Native {
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
         // The operations of the native modules change files, connections and the tables of the runtime.
-        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew" | "timerIsLive" | "timerClear" | "callNew"
-        | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow" | "callCancel" | "callFailed" | "callNumber" | "callEnd" => {
-            REPORTS
-        }
+        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew" | "timerIsLive" | "timerClear"
+        | "callNew" | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow" | "callCancel" | "callFailed"
+        | "callNumber" | "callEnd" => REPORTS,
         "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
         "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
         "timerWait" | "callStart" | "callBytes" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
