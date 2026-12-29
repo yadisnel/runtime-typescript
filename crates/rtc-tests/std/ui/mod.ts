@@ -18,7 +18,7 @@ export declare function onMount(f: () => void | (() => void)): void;
 
 export declare function onCleanup(f: () => void): void;
 
-export declare function store<T extends object>(initial: T): [T, SetStoreFunction<T>];
+export declare function store<T extends object>(initial: T): [state: T, set: SetStoreFunction<T>];
 
 export declare function resource<T, S>(source: () => S, fetcher: (s: S) => Promise<T>): Resource<T>;
 
@@ -115,8 +115,14 @@ export declare function uploadProgress(form: () => HTMLFormElement): () => { loa
 export type { JSX };
 export type Component<P> = (props: P) => JSX.Element;
 export interface Context<T> { readonly defaultValue: T }
-export interface Resource<T> { (): T | undefined; readonly loading: boolean; readonly error: Error | undefined; refetch(): Promise<void> }
-export type SetStoreFunction<T> = (change: Partial<T> | ((previous: T) => Partial<T>)) => void;
+interface ResourceState {
+  loading: () => boolean;
+  error: () => Error | undefined;
+  refetch: () => Promise<void>;
+}
+type Resource<T> = [get: () => T, state: ResourceState];
+export type { Resource, ResourceState };
+export type SetStoreFunction<T extends object> = (change: (state: T) => void) => void;
 type Serializable = unknown;
 // `rt` generates the routes of an application from its files; without them any path is one.
 type RoutePath = string;
