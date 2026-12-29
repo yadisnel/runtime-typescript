@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use rt_tls::config::OcspPolicy;
@@ -22,6 +23,18 @@ const KEPT: usize = 256;
 const SESSIONS: usize = 4;
 /// The variable that allows connections without a check of the certificate.
 const INSECURE: &str = "RT_ALLOW_INSECURE_TLS";
+/// Whether the program is a development build, which needs no variable (056 FR-005).
+static IS_DEVELOPMENT: AtomicBool = AtomicBool::new(false);
+
+/// Lets the program connect without a check of the certificate when it asks for it, as a development build does.
+pub fn allow_unchecked() {
+    IS_DEVELOPMENT.store(true, Ordering::Relaxed);
+}
+
+/// Whether a connection may go without a check of the certificate.
+fn may_be_unchecked() -> bool {
+    IS_DEVELOPMENT.load(Ordering::Relaxed) || std::env::var_os(INSECURE).is_some_and(|value| value == "1")
+}
 
 /// What the program says of the connections of a client. The texts are PEM, and empty when they are not given.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -122,7 +135,7 @@ fn client_config(options: &ClientOptions) -> Result<ClientConfig, NetError> {
     if !options.is_insecure {
         return Ok(ClientConfig { ocsp, ..config });
     }
-    if std::env::var_os(INSECURE).is_none_or(|value| value != "1") {
+    if !may_be_unchecked() {
         return Err(wrong(&format!("`insecureSkipVerify` needs {INSECURE}=1 in the environment")));
     }
     let trust = Trust { is_unchecked: true, ..config.trust };

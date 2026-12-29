@@ -44,6 +44,7 @@ const ELSEWHERE: [(Code, &str, &str); 50] = [
     (Code::FfiAbiMismatch, "crates/rt-cli/tests/crates.rs", "ffi::abi-mismatch"),
     (Code::FfiBuild, "crates/rt-cli/tests/crates.rs", "ffi::build"),
     (Code::FfiDeclaration, "crates/rt-cli/tests/crates.rs", "ffi::declaration"),
+    (Code::FfiNativeDenied, "crates/rt-cli/tests/crates.rs", "ffi::native-denied"),
     (Code::FfiStaticMut, "crates/rt-cli/tests/crates.rs", "ffi::static-mut"),
     (Code::FfiUnsupportedType, "crates/rt-cli/tests/crates.rs", "ffi::unsupported-type"),
     (Code::ModuleBoundary, "crates/rt-cli/tests/packages/workspaces.rs", "module::boundary"),

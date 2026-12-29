@@ -175,6 +175,8 @@ fn connection(mut stream: TcpStream, server: &Server) -> io::Result<()> {
             match incoming {
                 Incoming::Request { id, request } => drop(waiting.insert(id, request)),
                 Incoming::Cancelled { id } => drop(waiting.remove(&id)),
+                // The connection itself refuses the bodies past the limit: its settings do not hold them.
+                Incoming::Large { .. } | Incoming::Body { .. } => {}
             }
         }
         let any = !waiting.is_empty();

@@ -32,7 +32,7 @@ fn once(invocation: &Invocation) -> Output {
             return Ok(layer(invocation, &members, file));
         }
         if invocation.has("--security") {
-            return Ok(check_security::listed(invocation, &members));
+            return check_security::listed(invocation, &members);
         }
         if invocation.has("--boundaries") { imports(invocation, &members) } else { whole(invocation, &members) }
     });

@@ -1,4 +1,5 @@
-//! The state of a crate that several cores would share (060 FR-008): `static mut`, and a `static` with a lock.
+//! The state of a crate that several cores would share (060 FR-008): `static mut`, and a `static` with a lock. Also how
+//! many times its code says `unsafe` (056 FR-010).
 
 /// The types whose value in a `static` makes a core wait for another one.
 const LOCKS: [&str; 3] = ["Mutex", "RwLock", "Condvar"];
@@ -88,6 +89,12 @@ fn block(rest: &str) -> usize {
         }
     }
     at
+}
+
+/// How many times the code of a file of Rust says `unsafe`.
+#[must_use]
+pub fn unsafes(source: &str) -> usize {
+    tokens(source).iter().filter(|(word, _)| *word == "unsafe").count()
 }
 
 /// What the cores would share of a file of Rust.

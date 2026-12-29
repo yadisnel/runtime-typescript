@@ -27,7 +27,24 @@ pub(super) enum Need {
 /// The folder with the declarations of the C libraries, and with the archives that the project brings.
 pub(super) const NATIVE: &str = "native";
 /// The folder of the crates that call the C libraries, from that of the project.
-const CALLERS: &str = ".rt/c";
+pub(super) const CALLERS: &str = ".rt/c";
+
+/// Refuses the native code that `[security]` does not allow (056 FR-010).
+fn allowed<'n>(project: &Project, what: &str, names: impl Iterator<Item = &'n String>) -> Result<(), ProjectError> {
+    let (manifest, mut found) = (&project.manifest, Vec::new());
+    let list = manifest.texts("security.native_allow");
+    for name in names {
+        let message = match manifest.text("security.native") {
+            "deny" => format!("the project does not allow native code, and it has the {what} `{name}`"),
+            "allow-list" if !list.contains(&name.as_str()) => {
+                format!("`security.native_allow` does not have the {what} `{name}`")
+            }
+            _ => continue,
+        };
+        found.push(Code::FfiNativeDenied.diagnostic(message));
+    }
+    if found.is_empty() { Ok(()) } else { Err(ProjectError::Wrong(Report::new(found), Vec::new())) }
+}
 
 /// The crates that a manifest names: those of `[crates]`, and the dependencies with `crate`.
 pub(super) fn needs(project: &Project) -> Result<BTreeMap<String, Need>, ProjectError> {
@@ -49,6 +66,7 @@ pub(super) fn needs(project: &Project) -> Result<BTreeMap<String, Need>, Project
             all.insert(name.clone(), Need::Version(wanted.requirement.text.clone()));
         }
     }
+    allowed(project, "crate", all.keys())?;
     Ok(all)
 }
 
@@ -83,6 +101,7 @@ pub(super) fn libraries(project: &Project) -> Result<BTreeMap<String, Library>, 
             }
         }
     }
+    allowed(project, "C library", all.values().map(|library| &library.name))?;
     Ok(all)
 }
 

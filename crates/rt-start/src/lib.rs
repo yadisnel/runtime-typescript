@@ -99,6 +99,11 @@ fn settings() -> Settings {
     Settings(text.to_str().unwrap_or_default())
 }
 
+/// Whether it is a development build.
+fn is_development(settings: Settings) -> bool {
+    settings.text("build.mode") == Some("development")
+}
+
 /// Where the project says that the server listens.
 fn configured(settings: Settings) -> SocketAddr {
     let host = settings.value("server.hostname").unwrap_or(address::DEFAULT.ip());
@@ -119,7 +124,7 @@ fn serve() -> Serving {
         let settings = settings();
         let limits = Limits::of(|key| settings.value(key));
         let routing = Routing::of(|key| settings.text(key));
-        let shows_errors = settings.text("build.mode") == Some("development");
+        let shows_errors = is_development(settings);
         let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
         let protocol = Some(Protocol::Http1);
         let security = Security::of(|key| settings.text(key));
@@ -253,6 +258,9 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     let settings = settings();
     if let Some(steps) = settings.value("limits.regex_max_steps") {
         regexp::limit_steps(steps);
+    }
+    if is_development(settings) {
+        rt_std_net::allow_unchecked();
     }
     start::run(image, Program { initialize, roots: bindings, serve: serves.then_some(serve), settings })
 }

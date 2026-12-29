@@ -3,12 +3,15 @@
 use std::fmt::Write as _;
 
 use rt_project::manifest::Manifest;
+use rt_project::project::ProjectError;
 use rt_project::schema::{DEFAULTS, SCHEMA};
 use rt_toml::tree::Value;
 
 use crate::args::{Invocation, UsageError};
 use crate::cmd::members::Member;
+use crate::cmd::session::network;
 use crate::commands::Output;
+use crate::crates::unsafety;
 
 /// The switch of the headers. With it off, no header of [`HEADERS`] goes with the answers.
 const ALL_HEADERS: &str = "security.headers";
@@ -65,11 +68,12 @@ fn line(manifest: &Manifest, key: &str) -> Option<String> {
     Some(format!("{key} = {value}{note}\n"))
 }
 
-/// The settings of the projects, each one under its path when the command chose among the members of a workspace.
-pub(super) fn listed(invocation: &Invocation, members: &[Member]) -> Output {
+/// The settings of the projects with their native code, each one under its path when the command chose among the members
+/// of a workspace.
+pub(super) fn listed(invocation: &Invocation, members: &[Member]) -> Result<Output, ProjectError> {
     if let Some(other) = ["--format", "--graph", "--boundaries"].into_iter().find(|name| invocation.has(name)) {
         let message = format!("`--security` does not go with `{other}`");
-        return Output::usage(&UsageError { message, command: Some("check") });
+        return Ok(Output::usage(&UsageError { message, command: Some("check") }));
     }
     let mut out = String::new();
     for member in members {
@@ -77,6 +81,9 @@ pub(super) fn listed(invocation: &Invocation, members: &[Member]) -> Output {
             let _ = writeln!(out, "# {path}");
         }
         out.extend(SCHEMA.iter().filter_map(|(key, _)| line(&member.project.manifest, key)));
+        for one in unsafety::listed(&member.project, network(invocation))? {
+            let _ = writeln!(out, "{one}");
+        }
     }
-    Output::text(out)
+    Ok(Output::text(out))
 }

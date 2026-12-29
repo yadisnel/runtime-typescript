@@ -20,4 +20,4 @@ pub mod wait;
 
 pub use error::NetError;
 pub use secured::client_options;
-pub use tls::options::{ClientOptions, Staples};
+pub use tls::options::{ClientOptions, Staples, allow_unchecked};
