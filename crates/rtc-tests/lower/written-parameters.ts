@@ -4,7 +4,7 @@ interface Row {
   shown: (value: string, at: number) => string;
 }
 
-function run(): string {
+export function run(): string {
   const one = ((row: Row) => row.shown(row.name, 1))({ name: "a", shown: (value, at) => `${value}${at}` });
   const two = ((f: (n: number) => number) => f(1))((n) => n + 1);
   const three = (function (list: string[], more: Row | null) {

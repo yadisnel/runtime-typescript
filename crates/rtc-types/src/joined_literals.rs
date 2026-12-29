@@ -36,6 +36,18 @@ fn literals<'a>(expr: &'a Expr, found: &mut Vec<&'a Expr>) {
     }
 }
 
+/// Whether the object literal `expr` has an `[]` in a property, or in one of an object literal inside.
+fn has_empty(expr: &Expr) -> bool {
+    let Expr::Object(object) = expr else { return false };
+    object.props.iter().any(|prop| {
+        let PropOrSpread::Prop(prop) = prop else { return false };
+        let Prop::KeyValue(pair) = &**prop else { return false };
+        let mut found = Vec::new();
+        literals(&pair.value, &mut found);
+        found.into_iter().any(|part| matches!(part, Expr::Array(_)) || has_empty(part))
+    })
+}
+
 impl Checker {
     /// The types of `values`, which end up in one type, with that of an array among them for each `[]`.
     fn join_empties(&mut self, values: &[(&Expr, TypeId)]) -> Vec<TypeId> {
@@ -60,14 +72,40 @@ impl Checker {
     }
 
     /// The types of `values`, which end up in one type in the context `expected`, with their literals joined. The
-    /// context gives the object literals their type.
+    /// context gives the object literals their type, also to each `[]` inside.
     pub(crate) fn join_types(&mut self, values: &[(&Expr, TypeId)], expected: Option<TypeId>) -> Vec<TypeId> {
         let types = self.join_empties(values);
-        if expected.is_some() {
-            return types;
+        if let Some(expected) = expected {
+            return self.fill_empties(values, types, expected);
         }
         let values: Vec<(&Expr, TypeId)> = values.iter().zip(types).map(|((expr, _), ty)| (*expr, ty)).collect();
         self.join_literals(&values)
+    }
+
+    /// The `types` of `values` in the context `expected`, with that of the context for each object literal with an `[]`
+    /// inside.
+    fn fill_empties(&mut self, values: &[(&Expr, TypeId)], types: Vec<TypeId>, expected: TypeId) -> Vec<TypeId> {
+        let mut found = Vec::new();
+        for (expr, _) in values {
+            literals(expr, &mut found);
+        }
+        found.retain(|expr| has_empty(expr));
+        let known: Vec<Literal<'_>> = found.into_iter().filter_map(|expr| self.literal_of_join(expr)).collect();
+        if known.is_empty() {
+            return types;
+        }
+        let others = self.types_beside(&[expected], &known);
+        let mut changed = Vec::new();
+        for literal in &known {
+            if let Some(whole) = others.iter().copied().find(|other| self.assignable(literal.ty, *other)) {
+                self.retype_parts(literal.expr, whole);
+                changed.push((literal.ty, whole));
+            }
+        }
+        for (expr, _) in values {
+            self.retype(expr, &changed);
+        }
+        types.into_iter().map(|ty| self.replaced(ty, &changed)).collect()
     }
 
     /// The types of `values`, which end up in one type, with the object literals among them joined.

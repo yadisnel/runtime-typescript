@@ -14,6 +14,6 @@ export declare namespace Outer {
 const point: Shapes.Point = { x: 1, y: 2 };
 const pair: Outer.Pair = ["b", point.x + point.y];
 
-function run(): string {
+export function run(): string {
   return `${pair[0]} ${pair[1]}`;
 }

@@ -1,0 +1,30 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { x: f64, y: f64 }
+shape 1 "@tuple.str.f64" { 0: str, 1: f64 }
+global 0 @main.ts#point: ptr
+global 1 @main.ts#pair: struct<1>
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    v0 = alloc_heap struct<0> span(14:29)
+    v1 = fconst.f64 1.0 span(14:34)
+    store_field v0, 0, v1 span(14:29)
+    v2 = fconst.f64 2.0 span(14:40)
+    store_field v0, 1, v2 span(14:29)
+    v3 = cast.ptr v0
+    store_global 0, v3 span(14:1)
+    v4 = alloc_heap struct<1> span(15:26)
+    v5 = strconst "b" span(15:27)
+    store_field.barrier v4, 0, v5 span(15:26)
+    v6 = load_global 0 span(15:32)
+    v7 = cast.struct<0> v6
+    v8 = load_field v7, 0
+    v9 = load_global 0 span(15:42)
+    v10 = cast.struct<0> v9
+    v11 = load_field v10, 1
+    v12 = fadd v8, v11 span(15:32)
+    store_field v4, 1, v12 span(15:26)
+    store_global 1, v4 span(15:1)
+    return span(2:1)
+}
