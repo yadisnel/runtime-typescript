@@ -16,7 +16,7 @@ use rt_gc::{Arena, TaskKind};
 use rt_http_proto::http1::Request;
 pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
-use rt_runtime::{Alarm, ListenOptions, Owner, listen, requests, spawn, turn};
+use rt_runtime::{Alarm, ListenOptions, Owner, listen, requests, signals, spawn, turn};
 
 use crate::assets::{FileBody, ServedAssets};
 use crate::connection::{self, Asking, Shared};
@@ -24,6 +24,7 @@ use crate::error_page;
 use crate::files::{Opened, marked, select};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
+use crate::probes::Probes;
 use crate::request_log::RequestLog;
 use crate::routing::Routing;
 use crate::security::Security;
@@ -61,6 +62,8 @@ pub struct Options {
     pub security: Security,
     /// The lines that the requests leave in the log.
     pub log: RequestLog,
+    /// The paths that say how the server is.
+    pub probes: Probes,
 }
 
 /// Serves the connections of this core on `address`, until the server stops accepting them.
@@ -110,6 +113,11 @@ pub(crate) struct Answered {
 pub(crate) async fn answer(request: Request, peer: IpAddr, shared: Rc<Shared>, asking: Asking) -> Answered {
     let client = shared.options.proxies.client(peer, &request);
     let is_tls = client.scheme == Some(HTTPS);
+    let is_ready = !signals::is_shutting_down();
+    if let Some(mut response) = shared.options.probes.answer(&request, client.address, is_ready) {
+        shared.options.security.protect(&mut response, is_tls, None);
+        return Answered { response, reason: String::new(), apart: None };
+    }
     // The end of the path of an asset is its own, and no rule of the project takes it.
     let Options { assets, routing, security, .. } = &shared.options;
     if let Some((mut response, file)) =

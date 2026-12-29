@@ -10,13 +10,14 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 11] = [
+const TABLES: [&str; 12] = [
     "server.",
     "limits.",
     "gc.",
     "blocking.",
     "jobs.",
     "log.",
+    "observability.",
     "telemetry.",
     "security.headers",
     "security.csp",
@@ -75,6 +76,9 @@ mod tests {
     fn only_what_the_project_sets_for_the_runtime_is_there() {
         assert_eq!(settings("[build]\ncache_size = \"1GiB\""), "");
         assert_eq!(settings("[server]\nport = 8080"), "server.port=8080\n");
+        let paths = "[observability]\nhealth = \"/ready\"\nlive = false\nallow = [\"10.0.0.0/8\", \"::1\"]";
+        let expected = "observability.health=/ready\nobservability.live=false\nobservability.allow=10.0.0.0/8,::1\n";
+        assert_eq!(settings(paths), expected);
         let jobs = "[jobs]\ncatch_up = \"latest\"\nstorage = \"/var/lib/app\"";
         assert_eq!(settings(jobs), "jobs.catch_up=latest\njobs.storage=/var/lib/app\n");
         let proxies = "[server]\ntrust_proxy = [\"10.0.0.0/8\", \"::1/128\"]";
