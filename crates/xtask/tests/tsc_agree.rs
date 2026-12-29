@@ -169,6 +169,16 @@ fn known_differences_are_the_names_listed_in_the_document() {
 }
 
 #[test]
+fn a_known_difference_is_let_through_in_the_rt_corpus_and_another_one_is_not() {
+    let known = xtask::tsc_agree::known_differences("| `m1/a` | why |\n");
+    let of = |name: &str, outcome| vec![(name.to_owned(), outcome)];
+    let verdict = |results: &[_]| xtask::tsc_agree::evaluate(Corpus::Rt, results, &known);
+    assert!(verdict(&of("m1/a", Outcome::Positions)).is_ok());
+    assert!(verdict(&of("m1/b", Outcome::Positions)).is_err());
+    assert!(verdict(&of("m1/a", Outcome::FalseAcceptance)).is_err());
+}
+
+#[test]
 fn a_file_named_from_the_root_or_above_stays_inside_the_project() {
     assert_eq!(xtask::tsc_agree::inside("/proj/a.ts"), std::path::PathBuf::from("proj/a.ts"));
     assert_eq!(xtask::tsc_agree::inside("../b/./c.ts"), std::path::PathBuf::from("b/c.ts"));

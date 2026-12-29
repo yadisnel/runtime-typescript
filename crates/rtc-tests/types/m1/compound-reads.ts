@@ -16,7 +16,7 @@ numbers[3]! += 1;
 pair[0] += 1;
 export const whole: number = (numbers[1] += 2);
 bytes[at] += 1; bytes[at] ||= 1; bytes[at] ??= 1;
-held.count += 1; held.total += 1; held["count"] *= 2; held.text += "x";
+held.count += 1; held.total += 1; held.text += "x";
 if (held.count !== undefined) { held.count += 1; }
 held.next.count += 1;
 numbers[fixed] = 1; numbers[fixed]++; numbers[at] = 1; numbers[at]++;
