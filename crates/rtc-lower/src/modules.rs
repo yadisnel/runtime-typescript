@@ -219,6 +219,7 @@ fn declared_functions<'p>(model: &Model<'_>, module: &'p ModuleIr) -> Vec<(Symbo
 
 impl ModuleCx<'_> {
     fn module(&mut self, module: &ModuleIr) {
+        self.unsupported.extend(crate::decorators::unsupported(self.file, &module.ast));
         for (symbol, function) in declared_functions(self.shared.model, module) {
             let done = self.declared_function(symbol, function);
             self.unsupported.extend(done.err());

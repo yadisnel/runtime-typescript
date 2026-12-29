@@ -39,6 +39,7 @@ mod construct;
 mod context;
 mod convert;
 mod cursors;
+mod decorators;
 mod delegates;
 mod destructure;
 mod dispatch;
