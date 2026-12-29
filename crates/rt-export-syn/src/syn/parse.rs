@@ -209,15 +209,18 @@ impl<'c, 'a> StepCursor<'c, 'a> {
     }
 }
 
+#[expect(unsafe_code)]
 pub(crate) fn advance_step_cursor<'c, 'a>(proof: StepCursor<'c, 'a>, to: Cursor<'c>) -> Cursor<'a> {
     // Refer to the comments within the StepCursor definition. We use the
     // fact that a StepCursor<'c, 'a> exists as proof that 'c outlives 'a.
     // Cursor is covariant in its lifetime parameter so we can cast a
     // Cursor<'c> to one with the shorter lifetime Cursor<'a>.
     let _ = proof;
+    // SAFETY: `proof` says that `'c` outlives `'a`, and a cursor can have a shorter lifetime.
     unsafe { mem::transmute::<Cursor<'c>, Cursor<'a>>(to) }
 }
 
+#[expect(unsafe_code)]
 pub(crate) fn new_parse_buffer(
     scope: Span,
     cursor: Cursor,
@@ -226,6 +229,7 @@ pub(crate) fn new_parse_buffer(
     ParseBuffer {
         scope,
         // See comment on `cell` in the struct definition.
+        // SAFETY: the lifetime of the cell is that of the buffer, which `marker` of `ParseBuffer` keeps.
         cell: Cell::new(unsafe { mem::transmute::<Cursor, Cursor<'static>>(cursor) }),
         marker: PhantomData,
         unexpected: Cell::new(Some(unexpected)),

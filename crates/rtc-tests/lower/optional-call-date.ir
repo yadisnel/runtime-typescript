@@ -1459,7 +1459,7 @@ block1:
     call @"rt:errors.ts#RangeError.@constructor"(v4, v11, v12)
     v13 = cast.ptr v4
     v14 = strconst "ERR_DATE_INVALID" span(387:20)
-    v15 = cast.struct<1> v13 span(387:7)
+    v15 = cast.struct<2> v13 span(387:7)
     v16 = make_union 5, 0, v14
     store_field.barrier v15, 3, v16
     v17 = checked_cast v13, struct<1> span(388:7)

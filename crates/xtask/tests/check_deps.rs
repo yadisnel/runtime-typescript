@@ -196,6 +196,49 @@ fn a_crate_that_does_not_forbid_unsafe_fails_unless_the_constitution_allows_it()
 }
 
 #[test]
+fn each_file_with_unsafe_has_its_row() {
+    let fixture = Fixture::new();
+    let krate = "crates/rt-export-syn";
+    fixture.write(&format!("{krate}/Cargo.toml"), "[package]\nname = \"rt-export-syn\"\nlicense = \"MIT\"\n");
+    fixture.write(&format!("{krate}/src/lib.rs"), "//! syntax\n#![deny(unsafe_code)]\n");
+    for file in ["syn/buffer.rs", "syn/token.rs", "unicode_ident/mod.rs"] {
+        fixture.write(&format!("{krate}/src/{file}"), "#![expect(unsafe_code)]\n");
+    }
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), Vec::<&str>::new());
+    // Another file of the same folders has no permission.
+    fixture.write(&format!("{krate}/src/syn/expr.rs"), "#![expect(unsafe_code)]\n");
+    fixture.write(&format!("{krate}/src/unicode_ident/tables.rs"), "#[allow(unsafe_code)]\n");
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["unsafe-not-forbidden", "unsafe-not-forbidden"]);
+    assert!(findings[0].to_string().starts_with("crates/rt-export-syn/src/syn/expr.rs"), "{}", findings[0]);
+}
+
+#[test]
+fn what_builds_native_crates_is_in_no_other_crate() {
+    let fixture = Fixture::new();
+    let package = |name: &str, needs: &str| {
+        format!("[[package]]\nname = \"{name}\"\nversion = \"0.1.0\"\ndependencies = [\n \"{needs}\",\n]\n\n")
+    };
+    let right = package("rt", "rt-export") + &package("rt-export", "rt-export-syn") + &package("rt-gc", "rt-exported");
+    fixture.write("Cargo.lock", &format!("version = 4\n\n{right}"));
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), Vec::<&str>::new());
+    let wrong = package("rt-runtime", "rt") + &package("rtc-ffi", "rt-export-syn 0.1.0");
+    fixture.write("Cargo.lock", &format!("version = 4\n\n{right}{wrong}"));
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["native-only-dependency", "native-only-dependency"]);
+    assert!(findings[1].to_string().contains("`rtc-ffi` depends on `rt-export-syn`"), "{}", findings[1]);
+
+    // The attribute is a procedural macro: as a library, its code would be in the programs.
+    fixture.write("Cargo.lock", "version = 4\n");
+    let manifest = "[package]\nname = \"rt-export\"\nlicense = \"MIT\"\n\n[lib]\n";
+    fixture.write("crates/rt-export/src/lib.rs", "//! macro\n#![forbid(unsafe_code)]\n");
+    fixture.write("crates/rt-export/Cargo.toml", manifest);
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["macro-is-linked"]);
+    fixture.write("crates/rt-export/Cargo.toml", &format!("{manifest}proc-macro = true\n"));
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), Vec::<&str>::new());
+}
+
+#[test]
 fn a_folder_row_covers_its_files_and_checks_their_tree() {
     let fixture = Fixture::new();
     fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
