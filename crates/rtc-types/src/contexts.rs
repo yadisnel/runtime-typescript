@@ -231,8 +231,10 @@ impl Checker {
         }
         let parameter = |ty: TypeId, optional: bool| Parameter { name: "arg".to_owned(), ty, optional, rest: false };
         let mut params = Vec::new();
-        for arg in args {
-            let ty = self.check_expr(&arg.expr, None);
+        for (at, arg) in args.iter().enumerate() {
+            // A parameter with its type written takes nothing from its argument, which is read with that type later.
+            let is_written = pats.get(at).is_some_and(|pat| !crate::generics::untyped(pat));
+            let ty = if is_written { well_known::ERROR } else { self.check_expr(&arg.expr, None) };
             params.push(parameter(self.types.widen(ty), false));
         }
         // A pattern without an argument destructures an object with nothing in it, and a name without one is `undefined`.

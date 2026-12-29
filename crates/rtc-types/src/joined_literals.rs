@@ -4,9 +4,10 @@
 //! that type, so that `options || {}` has the type of `options`. An `[]` has the type of an array beside it: `never[]`
 //! is a subtype of any of them.
 
-use rtc_swc::ast::{BinaryOp, Expr, PropOrSpread};
+use rtc_swc::ast::{BinaryOp, Expr, Prop, PropOrSpread};
 
 use crate::binder::Checker;
+use crate::classes::prop_name;
 use crate::intern::{Property, Type, TypeId, well_known};
 
 /// An object literal among the values that end up in one type.
@@ -85,6 +86,11 @@ impl Checker {
             literals.iter().map(|literal| (literal.ty, self.joined_literal(literal, &literals, &others))).collect();
         if changed.iter().all(|(before, after)| before == after) {
             return types;
+        }
+        for (literal, (before, after)) in literals.iter().zip(&changed) {
+            if before != after && others.contains(after) {
+                self.retype_parts(literal.expr, *after);
+            }
         }
         for (expr, _) in values {
             self.retype(expr, &changed);
@@ -181,6 +187,44 @@ impl Checker {
         let after = |member: TypeId| changed.iter().find(|(before, _)| *before == member).map_or(member, |(_, ty)| *ty);
         let members: Vec<TypeId> = self.types.members(ty).into_iter().map(after).collect();
         self.types.union(&members)
+    }
+
+    /// Records the types that each `[]` and each object literal inside `literal` have in a value of type `whole`.
+    fn retype_parts(&mut self, literal: &Expr, whole: TypeId) {
+        let Expr::Object(object) = literal else { return };
+        let opened = self.types.expand(whole);
+        let properties = self.types.declared_properties(opened);
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let Prop::KeyValue(pair) = &**prop else { continue };
+            let Some(name) = prop_name(&pair.key) else { continue };
+            let Some(property) = properties.iter().find(|property| property.name == name) else { continue };
+            let mut parts = Vec::new();
+            literals(&pair.value, &mut parts);
+            for part in parts {
+                self.retype_part(part, property.ty);
+            }
+        }
+    }
+
+    /// Records for `part`, an `[]` or an object literal, the member of `kept` that it is.
+    fn retype_part(&mut self, part: &Expr, kept: TypeId) {
+        let Some(own) = self.ir.type_of(self.file, part) else { return };
+        let is_list = matches!(part, Expr::Array(_));
+        let members = self.types.members(kept);
+        let member = members.into_iter().find(|member| {
+            let opened = self.types.expand(*member);
+            let is_kind = match self.types.get(opened) {
+                Type::Array { .. } => is_list,
+                Type::Object { .. } => !is_list,
+                _ => false,
+            };
+            is_kind && self.assignable(own, *member)
+        });
+        if let Some(member) = member {
+            self.ir.expression(self.file, part, member);
+            self.retype_parts(part, member);
+        }
     }
 
     /// Records the types the literals in `expr`, and what holds them, have now.
