@@ -30,6 +30,14 @@ name = "rt-argon2"
 version = "0.1.0"
 
 [[package]]
+name = "rt-avif"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+ "rt-libm",
+]
+
+[[package]]
 name = "rt-bcrypt"
 version = "0.1.0"
 
@@ -181,6 +189,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-image"
+version = "0.1.0"
+dependencies = [
+ "rt-avif",
+ "rt-deflate",
+ "rt-hash",
+ "rt-jpeg",
+ "rt-libm",
+ "rt-webp",
+]
+
+[[package]]
+name = "rt-jpeg"
+version = "0.1.0"
+dependencies = [
+ "rt-image",
+]
+
+[[package]]
 name = "rt-jsnum"
 version = "0.1.0"
 dependencies = [
@@ -302,6 +329,7 @@ dependencies = [
  "rt-std-text",
  "rt-std-time",
  "rt-toml",
+ "rt-tz",
  "rtc-analysis",
  "rtc-comptime",
  "rtc-diag",
@@ -360,6 +388,10 @@ dependencies = [
  "rt-std-mail",
  "rt-std-net",
 ]
+
+[[package]]
+name = "rt-std-assets"
+version = "0.1.0"
 
 [[package]]
 name = "rt-std-bytes"
@@ -441,6 +473,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-log"
+version = "0.1.0"
+
+[[package]]
 name = "rt-std-mail"
 version = "0.1.0"
 dependencies = [
@@ -492,6 +528,7 @@ dependencies = [
  "rt-crypto",
  "rt-sqlite",
  "rt-std-encoding",
+ "rt-std-json",
  "rt-x509",
 ]
 
@@ -562,6 +599,13 @@ name = "rt-tzgen"
 version = "0.1.0"
 
 [[package]]
+name = "rt-webp"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+]
+
+[[package]]
 name = "rt-x509"
 version = "0.1.0"
 dependencies = [
@@ -578,6 +622,16 @@ dependencies = [
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+]
+
+[[package]]
+name = "rtc-assets"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+ "rt-brotli",
+ "rt-deflate",
+ "rt-std-assets",
 ]
 
 [[package]]
@@ -607,6 +661,7 @@ dependencies = [
  "rt-gc",
  "rt-std-http",
  "rt-std-lang",
+ "rt-tz",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-harness",
@@ -685,12 +740,14 @@ dependencies = [
  "rt-cldr",
  "rt-collation",
  "rt-std-lang",
+ "rt-tz",
  "rtc-analysis",
  "rtc-cache",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
  "rtc-ir",
  "rtc-lower",
+ "rtc-syntax",
  "rtc-types",
 ]
 

@@ -3760,7 +3760,7 @@ const github = oauth.client({
   clientSecret: env.require("GITHUB_SECRET"),
   redirectUri: "https://example.com/callback",
 });
-export const GET = (ctx: Ctx): Response => github.authorize(ctx);
+export const GET = (ctx: Ctx): Promise<Response> => github.authorize(ctx);
 '''
 
 [[equivalent]]

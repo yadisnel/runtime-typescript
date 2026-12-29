@@ -13,4 +13,5 @@ pub mod fetch_bridge;
 pub mod limits;
 pub mod message;
 pub mod routing;
+pub mod sender;
 pub mod ws;

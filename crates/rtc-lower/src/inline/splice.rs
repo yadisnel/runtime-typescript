@@ -37,7 +37,7 @@ impl Offsets {
 }
 
 /// One more than the greatest number of a value of `function`.
-fn values_of(function: &Function) -> u32 {
+pub(crate) fn values_of(function: &Function) -> u32 {
     let params = function.params.iter().chain(function.blocks.iter().flat_map(|block| &block.params));
     let results = function.blocks.iter().flat_map(|block| &block.insts).filter_map(|inst| inst.result);
     params.map(|param| param.value).chain(results).map(|value| value.0 + 1).max().unwrap_or_default()

@@ -9,23 +9,27 @@ use rt_http_proto::server1::reason_phrase;
 use rt_json_core::{Value, to_string};
 use rt_std_web::url::{Part, Url};
 
+use crate::sender::Client;
+
 const BAD_REQUEST: u16 = 400;
 const UNSUPPORTED_MEDIA_TYPE: u16 = 415;
 const NOT_IMPLEMENTED: u16 = 501;
 /// The methods that no `Request` has, whose requests no program sees.
 const NOT_FOR_PROGRAMS: [&str; 3] = ["CONNECT", "TRACE", "TRACK"];
 const HOST: &str = "host";
+/// The scheme of a URL when no proxy says another.
+const SCHEME: &str = "http";
 const CONTENT_TYPE: &str = "content-type";
 const CONTENT_ENCODING: &str = "content-encoding";
 /// The encoding of a body that has none.
 const IDENTITY: &str = "identity";
 
-/// The request that the program gets for `request`, which came to `address`.
+/// The request that the program gets for the `request` of `client`, which came to `address`.
 ///
 /// # Errors
 ///
 /// The status of the answer to a request that the program does not get.
-pub fn received(request: Request, address: &str) -> Result<Received, u16> {
+pub fn received(request: Request, client: &Client, address: &str) -> Result<Received, u16> {
     if NOT_FOR_PROGRAMS.contains(&request.method.as_str()) {
         return Err(NOT_IMPLEMENTED);
     }
@@ -33,10 +37,12 @@ pub fn received(request: Request, address: &str) -> Result<Received, u16> {
         return Err(UNSUPPORTED_MEDIA_TYPE);
     }
     let host = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(HOST));
-    let host = host.map(|(_, host)| host.as_str()).filter(|host| !host.is_empty()).unwrap_or(address);
-    let url = url(host, &request.target).ok_or(BAD_REQUEST)?;
+    let host = client.host.as_deref().or(host.map(|(_, host)| host.as_str()));
+    let host = host.filter(|host| !host.is_empty()).unwrap_or(address);
+    let url = url(client.scheme.unwrap_or(SCHEME), host, &request.target).ok_or(BAD_REQUEST)?;
     let headers = request.headers.into_iter().map(|(name, value)| (name, byte_string(&value))).collect();
-    Ok(Received { method: request.method, url, headers, body: request.body })
+    let address = client.address.to_string();
+    Ok(Received { method: request.method, url, address, headers, body: request.body })
 }
 
 /// Whether the body of `request` is compressed: the program would take its bytes as what they stand for (033 FR-016).
@@ -48,10 +54,10 @@ fn is_encoded(request: &Request) -> bool {
 
 /// The URL of a request: its target after the host, or the target when it is already a whole URL (RFC 9112, section
 /// 3.2). A `Request` has no credentials, and no fragment comes from a client.
-fn url(host: &str, target: &str) -> Option<String> {
+fn url(scheme: &str, host: &str, target: &str) -> Option<String> {
     let text = match target {
-        "*" => format!("http://{host}/*"),
-        _ if target.starts_with('/') => format!("http://{host}{target}"),
+        "*" => format!("{scheme}://{host}/*"),
+        _ if target.starts_with('/') => format!("{scheme}://{host}{target}"),
         _ => target.to_owned(),
     };
     let url = Url::parse(&text, None)?;

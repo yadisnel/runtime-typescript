@@ -210,6 +210,8 @@ const KEEPS: Native = Native { calls_none: true, ..native(Arguments::Kept, Retur
 
 /// The function of a `native.ts` that makes an object of its type argument with the values of a list.
 pub const RECORD_OF: &str = "recordOf";
+/// The function of `std/sync/native.ts` that makes the object of a union whose `key` is a name.
+pub const BRANCH_OF: &str = "branchOf";
 
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
@@ -251,9 +253,17 @@ fn core_function(name: &str) -> Native {
         }
         // The buffer has the bytes from then on.
         "bytesShare" => native(Arguments::FirstHolds, Returned::Scalar),
-        "fromTexts" | "fromValues" | "madeOf" => Native { pure: false, ..native(Arguments::Kept, Returned::Argument) },
+        // A row holds the values of its cells, and the function that refuses one of them throws.
+        "fromTexts" | "fromValues" | "madeOf" | "rowOf" => {
+            Native { pure: false, ..native(Arguments::Kept, Returned::Argument) }
+        }
         "fieldKeys" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
-        _ if name == "listOf" || name == "matchList" || name == RECORD_OF || lists_values(name) => {
+        _ if name == "listOf"
+            || name == "matchList"
+            || name == RECORD_OF
+            || name == BRANCH_OF
+            || lists_values(name) =>
+        {
             Native { calls_none: true, ..native(Arguments::ResultHolds, Returned::Fresh) }
         }
         // A method of the program may keep the locales and the options.
@@ -269,7 +279,7 @@ remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
 
 /// The functions that make a string of what they read.
 const TEXTS: &str = "\
-jsonIndent regexEscape regexReplace regexSource schemaText stringCharAt stringFromCodePoint stringJoin \
+jsonIndent regexEscape regexReplace regexSource rowFields schemaText stringCharAt stringFromCodePoint stringJoin \
 stringNormalize stringPad \
 stringRepeat stringReplace stringSlice stringSubstring stringToLocaleCase stringToLowerCase stringToUpperCase \
 stringToWellFormed stringTrim stringUriDecode stringUriEncode textFold textOf textTitle textUnescape toJsonText";

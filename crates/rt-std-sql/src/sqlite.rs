@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use rt_sqlite::{Connection, Error, Options, Value as Stored};
 
 use crate::decode::{DecodeError, Kind, Plan};
+use crate::lists;
 use crate::value::{Mismatch, Value, civil_from_days, days_from_civil};
 
 const DAY_MICROS: i64 = 86_400_000_000;
@@ -79,7 +80,7 @@ fn error(code: i32, message: &str) -> Error {
 ///
 /// # Errors
 ///
-/// [`Mismatch`] for a list, which goes as JSON, for a number that is not one, and for a year of more than four digits.
+/// [`Mismatch`] for a number that is not one, for a year of more than four digits, and for a list with one of them.
 pub fn encode(value: &Value) -> Result<Stored, Mismatch> {
     Ok(match value {
         Value::Null => Stored::Null,
@@ -93,7 +94,8 @@ pub fn encode(value: &Value) -> Result<Stored, Mismatch> {
         Value::DateTime(micros) => Stored::Text(moment(*micros)?),
         Value::Date(days) => Stored::Text(date((*days).into())?),
         Value::Time(micros) if (0..DAY_MICROS).contains(micros) => Stored::Text(clock(*micros)),
-        Value::Float(_) | Value::Time(_) | Value::Array(_) => return Err(Mismatch),
+        Value::Array(items) => Stored::Text(lists::text_of(items)?),
+        Value::Float(_) | Value::Time(_) => return Err(Mismatch),
     })
 }
 
@@ -122,7 +124,7 @@ pub fn decode(plan: &Plan, row: &[Stored]) -> Result<Vec<Value>, DecodeError> {
 }
 
 /// A value for a field of this type: SQLite does not know that a text is a date or a number.
-fn read(value: &Stored, kind: &Kind) -> Result<Value, Mismatch> {
+pub(crate) fn read(value: &Stored, kind: &Kind) -> Result<Value, Mismatch> {
     let kind = if let Kind::Nullable(kind) = kind { kind } else { kind };
     Ok(match (value, kind) {
         (Stored::Null, _) => Value::Null,

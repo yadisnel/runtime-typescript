@@ -136,6 +136,8 @@ fn main() {
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
         rt_abi::time_entry::set_clocks(CLOCKS);
+        let zones: Vec<&str> = rt_tz::names().collect();
+        rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
         rt_abi::console_entry::set_writer(keep_written);
         rtc_codegen_harness::use_timers();
         rtc_codegen_harness::use_jobs();

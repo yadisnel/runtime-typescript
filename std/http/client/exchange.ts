@@ -88,7 +88,7 @@ export async function bodyOf(id: i64, signal: AbortSignal | undefined): Promise<
 
 /** Sends a request with the client `id` and waits for the start of its answer. */
 export async function open(id: i64, request: Outgoing, signal: AbortSignal | undefined): Promise<
-  Opened,
+  Opened
 > {
   const { url } = request;
   const headers = [...request.headers.entries()];

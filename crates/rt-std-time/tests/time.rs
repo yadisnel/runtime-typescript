@@ -1,7 +1,8 @@
 //! The native part of `rt:time` (028).
 
 use rt_std_time::duration::{DurationError, parse};
-use rt_std_time::{names, zones};
+use rt_std_time::names;
+use rt_std_time::zones::{NEVER, Zones};
 
 const SECOND: i64 = 1_000_000_000;
 
@@ -89,15 +90,16 @@ fn the_names_are_those_of_the_nearest_locale() {
 
 #[test]
 fn a_zone_is_its_place_in_the_database() {
-    assert_eq!(zones::find("Europe/Nowhere"), None);
-    let madrid = zones::find("Europe/Madrid").unwrap();
-    assert_eq!(zones::name(madrid), "Europe/Madrid");
-    assert!(madrid < zones::count());
-    assert_eq!([0, 1_800_000_000, 1_814_400_000].map(|second| zones::offset(madrid, second)), [3600, 3600, 7200]);
+    assert!(Zones::open(b"other").is_none());
+    let zones = Zones::open(rt_tz::pack(&["UTC", "Europe/Madrid", "Asia/Tokyo"]).unwrap().leak()).unwrap();
+    assert_eq!((zones.count(), zones.find("Europe/Nowhere"), zones.find("Europe/Paris")), (3, None, None));
+    let madrid = zones.find("Europe/Madrid").unwrap();
+    assert_eq!(zones.name(madrid), "Europe/Madrid");
+    assert_eq!([0, 1_800_000_000, 1_814_400_000].map(|second| zones.offset(madrid, second)), [3600, 3600, 7200]);
     // 2026-03-29T02:30, which the clocks jump over.
     let change = 1_774_746_000;
-    assert_eq!(zones::next(madrid, change - 1), change);
-    assert_eq!(zones::instant(madrid, change + 5400), change + 1800);
-    let utc = zones::find("UTC").unwrap();
-    assert_eq!(zones::next(utc, 0), zones::NEVER);
+    assert_eq!(zones.next(madrid, change - 1), change);
+    assert_eq!(zones.instant(madrid, change + 5400), change + 1800);
+    let utc = zones.find("UTC").unwrap();
+    assert_eq!(zones.next(utc, 0), NEVER);
 }

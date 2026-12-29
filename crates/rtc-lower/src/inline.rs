@@ -18,7 +18,7 @@ mod splice;
 
 pub(crate) use import::shape as share_shape;
 
-pub(crate) use splice::tidy;
+pub(crate) use splice::{tidy, values_of};
 
 use splice::Splice;
 
@@ -61,6 +61,13 @@ impl FunctionCx<'_, '_> {
         if decision.why == Why::CalledOnce {
             marks.once.insert(function.to_owned());
         }
+    }
+
+    /// Notes that the call of `function` made next is the only one it has, so its code goes there whatever its size.
+    pub fn mark_only_call(&self, function: &str) {
+        let mut marks = self.cx.shared.marks.borrow_mut();
+        marks.calls.insert((self.cx.out.name.clone(), self.body.span, function.to_owned()));
+        marks.once.insert(function.to_owned());
     }
 
     /// Notes that `function` goes when no call is left of it.
@@ -189,7 +196,7 @@ impl Pass<'_> {
     /// Inlines the first call of a closure that `caller` makes itself, after giving the reads of the environments it
     /// makes what they hold; whether it changed something.
     fn closures(&mut self, module: usize, caller: &mut Function) -> bool {
-        environments::forward(&self.program.modules[module], caller);
+        environments::forward(caller);
         let made: HashMap<Value, (&String, Option<Value>)> = insts(caller)
             .filter_map(|inst| match &inst.op {
                 Op::MakeClosure { function, env } => Some((inst.result?, (function, *env))),

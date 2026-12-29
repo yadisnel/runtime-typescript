@@ -305,7 +305,7 @@ impl Module {
     pub fn is_safepoint(&self, inst: &Inst) -> bool {
         match &inst.op {
             Op::CallRuntime { function, .. } => self.runtime_function(function).is_none_or(|r| r.safepoint),
-            Op::Alloc { region, .. } => *region != Region::Stack,
+            Op::Alloc { region, .. } => !matches!(region, Region::Stack | Region::Place),
             Op::PreemptCheck
             | Op::Safepoint
             | Op::Call { .. }

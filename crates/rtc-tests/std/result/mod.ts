@@ -1,5 +1,6 @@
 // The exports of `rt:result` as its contracts declare them, for the programs of the suites until `std/result` exists.
 
+export declare function ok(): Result<void, never>;
 export declare function ok<T>(value: T): Result<T, never>;
 
 export declare function err<E>(error: E): Result<never, E>;

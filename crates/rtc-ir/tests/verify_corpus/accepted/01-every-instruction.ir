@@ -89,6 +89,8 @@ block0:
     store_field v14, 1, v0
     v19 = alloc_beside struct<0>, v0
     v190 = alloc_beside array<str>, v0
+    v191 = frame_space struct<0>, struct<1>
+    v192 = alloc_place struct<0>, v191
     v20 = checked_cast v10, struct<1>
     v15 = load_global 1
     store_global 0, v1

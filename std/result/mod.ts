@@ -71,11 +71,11 @@ export class Ok<T> implements ResultMethods<T, never> {
     return false;
   }
 
-  map<U>(f: (v: T) => U): Result<U, never> {
+  map<U>(f: (v: T) => U): Ok<U> {
     return new Ok(f(this.value));
   }
 
-  mapErr<F>(_f: (e: never) => F): Result<T, F> {
+  mapErr<F>(_f: (e: never) => F): Ok<T> {
     return this;
   }
 
@@ -83,7 +83,7 @@ export class Ok<T> implements ResultMethods<T, never> {
     return f(this.value);
   }
 
-  orElse<U, F>(_f: (e: never) => Result<U, F>): Result<T | U, F> {
+  orElse<U, F>(_f: (e: never) => Result<U, F>): Ok<T> {
     return this;
   }
 
@@ -128,15 +128,15 @@ export class Err<E> implements ResultMethods<never, E> {
     return true;
   }
 
-  map<U>(_f: (v: never) => U): Result<U, E> {
+  map<U>(_f: (v: never) => U): Err<E> {
     return this;
   }
 
-  mapErr<F>(f: (e: E) => F): Result<never, F> {
+  mapErr<F>(f: (e: E) => F): Err<F> {
     return new Err(f(this.error));
   }
 
-  andThen<U, F>(_f: (v: never) => Result<U, F>): Result<U, E | F> {
+  andThen<U, F>(_f: (v: never) => Result<U, F>): Err<E> {
     return this;
   }
 
@@ -259,8 +259,10 @@ export class None implements OptionMethods<never> {
 
 export const none: None = new None();
 
-export function ok<T>(value: T): Result<T, never> {
-  return new Ok(value);
+export function ok(): Result<void, never>;
+export function ok<T>(value: T): Result<T, never>;
+export function ok<T>(value?: T): Result<T, never> {
+  return new Ok(retyped<T | undefined, T>(value));
 }
 
 export function err<E>(error: E): Result<never, E> {
@@ -292,7 +294,7 @@ export const Result = class {
   /** The values of all the results, or the first error. */
   static all<T extends readonly Result<unknown, unknown>[]>(rs: T): Result<
     OkTypes<T>,
-    ErrTypes<T>,
+    ErrTypes<T>
   > {
     const values: OkType<T[number]>[] = [];
     for (const given of rs) {

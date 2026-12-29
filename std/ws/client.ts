@@ -107,7 +107,7 @@ function targetOf(url: string | URL): URL {
 
 /** Starts a WebSocket with a server. */
 export async function connect(url: string | URL, options: ConnectOptions = {}): Promise<
-  ClientSocket,
+  ClientSocket
 > {
   const { id, protocol } = await opened(targetOf(url), options);
   return made(id, protocol);

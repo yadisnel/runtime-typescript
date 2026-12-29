@@ -25,6 +25,7 @@ const PARTS: Sections<'static> = Sections {
     routes: b"routes",
     functions: b"",
     locales: b"locales",
+    zones: b"zones",
     sbom: "{}",
     licenses: "MIT",
 };

@@ -9,10 +9,13 @@ one 2 1 true
 404 [content-type=text/plain; charset=utf-8] Not Found
 204 [] 
 418 [content-type=text/plain; charset=utf-8] tea
-TypeError
-TypeError
-RangeError
-TypeError
+TypeError ERR_JSON_NO_TEXT
+TypeError ERR_INVALID_URL
+TypeError ERR_REDIRECT_HOST
+TypeError ERR_REDIRECT_HOST
+TypeError ERR_REDIRECT_HOST
+RangeError 
+TypeError 
 content-type: text/markdown
 set-cookie: id=2; Path=/; HttpOnly; Secure; SameSite=Lax
 vary: Cookie, Accept, Origin

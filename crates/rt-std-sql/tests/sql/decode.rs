@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
+use rt_sqlite::Value as Stored;
 use rt_std_sql::decode::{DecodeError, Field, Kind, Plan, Reason};
+use rt_std_sql::sqlite;
 use rt_std_sql::value::{Mismatch, Value};
 
 fn plan(fields: &[(&str, Kind)], columns: &[&str]) -> Result<Plan, DecodeError> {
@@ -68,7 +70,6 @@ fn a_value_goes_into_a_field_when_it_is_the_same() {
         (Value::Time(1), Kind::PlainTime),
         (Value::DateTime(1), Kind::PlainDateTime),
         (json(), Kind::Json),
-        (json(), Kind::Array(Box::new(Kind::I32))),
         (Value::Array(vec![Value::Int(1)]), Kind::Array(Box::new(Kind::I32))),
         (Value::Array(vec![Value::Null]), Kind::Array(Box::new(Kind::Nullable(Box::new(Kind::I32))))),
         (Value::Null, Kind::Nullable(Box::new(Kind::I32))),
@@ -83,7 +84,8 @@ fn a_value_goes_into_a_field_when_it_is_the_same() {
         (Value::Int(-7), Kind::Decimal, decimal("-7")),
         (Value::Int(7), Kind::BigInt, decimal("7")),
         (text("[1]"), Kind::Json, json()),
-        (text("[1]"), Kind::Array(Box::new(Kind::I32)), json()),
+        (text("[1]"), Kind::Array(Box::new(Kind::I32)), Value::Array(vec![Value::Int(1)])),
+        (json(), Kind::Array(Box::new(Kind::I32)), Value::Array(vec![Value::Int(1)])),
     ] {
         assert_eq!(one(&value, kind), Ok(expected));
     }
@@ -107,7 +109,46 @@ fn a_value_that_would_change_is_an_error() {
         (Value::Int(1), Kind::Nullable(Box::new(Kind::String))),
         (Value::Array(vec![Value::Null]), Kind::Array(Box::new(Kind::I32))),
         (Value::Int(1), Kind::Array(Box::new(Kind::I32))),
+        (text("[1"), Kind::Array(Box::new(Kind::I32))),
+        (text("[1] 2"), Kind::Array(Box::new(Kind::I32))),
+        (text("{}"), Kind::Array(Box::new(Kind::I32))),
+        (text("[{}]"), Kind::Array(Box::new(Kind::I32))),
+        (text("[null]"), Kind::Array(Box::new(Kind::I32))),
+        (text("[2147483648]"), Kind::Array(Box::new(Kind::I32))),
+        (text("[1.5]"), Kind::Array(Box::new(Kind::I64))),
+        (text("[1e999]"), Kind::Array(Box::new(Kind::F64))),
+        (text(r#"["?"]"#), Kind::Array(Box::new(Kind::Bytes))),
+        (text(r#"["2010-02-30"]"#), Kind::Array(Box::new(Kind::PlainDate))),
     ] {
         assert_eq!(one(&value, kind), Err(Reason::Mismatch), "{value:?}");
     }
+}
+
+#[test]
+fn a_list_goes_as_json_and_comes_back() {
+    let json = || Value::Json("[1]".into());
+    let nullable = |kind: Kind| Kind::Nullable(Box::new(kind));
+    let cases = [
+        (vec![Value::Bool(true), Value::Null], nullable(Kind::Boolean), "[true,null]"),
+        (vec![Value::Int(i64::MAX), Value::Int(i64::MIN)], Kind::I64, "[9223372036854775807,-9223372036854775808]"),
+        (vec![Value::Float(0.5), Value::Float(3.0)], Kind::F64, "[0.5,3]"),
+        (vec![decimal("12345678901234567890.10")], Kind::Decimal, r#"["12345678901234567890.10"]"#),
+        (vec![text("a\"ñ\n")], Kind::String, r#"["a\"ñ\n"]"#),
+        (vec![Value::Bytes(vec![0, 255])], Kind::Bytes, r#"["AP8="]"#),
+        (vec![Value::Timestamp(1)], Kind::Timestamp, r#"["1970-01-01T00:00:00.000001Z"]"#),
+        (vec![Value::DateTime(0)], Kind::PlainDateTime, r#"["1970-01-01T00:00:00.000000"]"#),
+        (vec![Value::Date(1)], Kind::PlainDate, r#"["1970-01-02"]"#),
+        (vec![Value::Time(1)], Kind::PlainTime, r#"["00:00:00.000001"]"#),
+        (vec![Value::Json(r#"{"a": [1.10]}"#.to_owned()), json()], Kind::Json, r#"[{"a": [1.10]},[1]]"#),
+        (vec![Value::Array(vec![Value::Int(1)]), Value::Array(vec![])], Kind::Array(Box::new(Kind::I32)), "[[1],[]]"),
+    ];
+    for (items, kind, expected) in cases {
+        let kept = sqlite::encode(&Value::Array(items.clone()));
+        assert_eq!(kept, Ok(Stored::Text(expected.to_owned())));
+        assert_eq!(one(&text(expected), Kind::Array(Box::new(kind))), Ok(Value::Array(items)));
+    }
+    let numbers = one(&text("[1.50, 7]"), Kind::Array(Box::new(Kind::Decimal)));
+    assert_eq!(numbers, Ok(Value::Array(vec![decimal("1.50"), decimal("7")])));
+    let wrong = Value::Array(vec![Value::Array(vec![Value::Float(f64::NAN)])]);
+    assert_eq!(sqlite::encode(&wrong), Err(Mismatch));
 }

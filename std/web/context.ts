@@ -1,13 +1,36 @@
 // `Ctx` (033): a request with what its route, its middleware and its answer add to it.
 import { Cookies } from "./cookies.ts";
+import { HttpError } from "./http_error.ts";
+import { InputError } from "./problem.ts";
+import { madeOfTexts, madeOfValues, ValidationError } from "./texts.ts";
+import { validate } from "./validated.ts";
 
 const TYPE = "content-type";
 const TEXT_TYPE = "text/plain; charset=utf-8";
 const JSON_TYPE = "application/json";
 const HTML_TYPE = "text/html; charset=utf-8";
 const FOUND = 302;
+const BAD_REQUEST = 400;
 const NOT_FOUND = 404;
+const UNSUPPORTED = 415;
+const FORM_TYPE = "application/x-www-form-urlencoded";
+/** The headers that speak of one answer. */
+const OF_AN_ANSWER = [TYPE, "cache-control", "etag", "last-modified"];
 const REDIRECTS = [301, FOUND, 303, 307, 308];
+const SCHEMES = ["http:", "https:"];
+
+export interface RedirectOptions {
+  /** The other hosts where the answer may lead, such as `accounts.example.com`. */
+  readonly hosts?: readonly string[];
+}
+
+/** The error of an answer that would lead to a place that the program has not allowed. */
+function astray({ protocol, hostname }: URL): TypeError {
+  const place = SCHEMES.includes(protocol) ? `the host '${hostname}'` : `a URL with '${protocol}'`;
+  const error = new TypeError(`A redirect to ${place} needs its host in 'hosts'`);
+  error.code = "ERR_REDIRECT_HOST";
+  return error;
+}
 
 /** `init` with the type `type`, unless it has another. */
 function typed(init: ResponseInit, type: string): ResponseInit {
@@ -18,26 +41,120 @@ function typed(init: ResponseInit, type: string): ResponseInit {
   return { ...init, headers };
 }
 
-export class Ctx<P extends object = object> {
+/** What `make` gives. A value that is not of its type is an error of the client. */
+function made<T>(make: () => T): T {
+  try {
+    return make();
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      throw new InputError(error);
+    }
+    throw error;
+  }
+}
+
+/** The value of the fields of a query or of a form. */
+function madeOfFields<T>(fields: URLSearchParams): T {
+  const pairs = [...fields];
+  const names = pairs.map(([name]) => name);
+  const values = pairs.map(([, value]) => value);
+  return made(() => madeOfTexts<T>(names, values));
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const options = error instanceof Error ? { cause: error } : {};
+    throw new HttpError(BAD_REQUEST, "The body is not JSON", options);
+  }
+}
+
+/** The type of a body without its parameters: `application/json` of `application/json; charset=utf-8`. */
+function kindOf(type: string): string {
+  const [kind = ""] = type.split(";");
+  return kind.trim().toLowerCase();
+}
+
+/** What is of a request and not of one of its contexts. */
+class Shared {
+  /** The headers that go with the answer besides its own. */
+  readonly added = new Headers();
+  /** The names of the state, and the value of each one in the same place. */
+  readonly names: string[] = [];
+  readonly values: unknown[] = [];
+  /** The address of the client. */
+  readonly ip: string;
+  url: URL | undefined;
+  cookies: Cookies | undefined;
+
+  constructor(ip: string) {
+    this.ip = ip;
+  }
+}
+
+/**
+ * The context of a request for one of its steps: `P` has the parameters of its route, `S` what the steps before have set,
+ * and `A` what this one may set.
+ */
+export class Ctx<P extends object = object, S extends object = object, A extends object = object> {
   readonly req: Request;
   readonly params: P;
-  /** The headers that go with the answer besides its own. */
-  readonly #added = new Headers();
-  #url: URL | undefined;
-  #cookies: Cookies | undefined;
+  readonly #shared: Shared;
 
-  private constructor(req: Request, params: P) {
+  private constructor(req: Request, params: P, shared: Shared) {
     this.req = req;
     this.params = params;
+    this.#shared = shared;
   }
 
   static of<P extends object>(req: Request, params: P): Ctx<P> {
-    return new Ctx(req, params);
+    return new Ctx(req, params, new Shared(""));
+  }
+
+  /** The context of a request that the server has received from the address `ip`. */
+  static received$(req: Request, ip: string): Ctx {
+    return new Ctx(req, {}, new Shared(ip));
+  }
+
+  /** The context of the same request with the parameters of its route, which the router reads. */
+  with$<Q extends object>(params: Q): Ctx<Q, S> {
+    return new Ctx<Q, S>(this.req, params, this.#shared);
+  }
+
+  /** The context of the same request for the step after this one, or for a middleware that sets `B`. */
+  step$<T extends object, B extends object>(): Ctx<P, T, B> {
+    return new Ctx<P, T, B>(this.req, this.params, this.#shared);
+  }
+
+  /** Whether a step has set `key`. */
+  isSet$(key: string): boolean {
+    const { names, values } = this.#shared;
+    return names.some((name, place) => name === key && values.at(place) !== undefined);
+  }
+
+  get state(): S {
+    return madeOfValues<S>(this.#shared.names, this.#shared.values);
+  }
+
+  get<K extends keyof S>(key: K): S[K] {
+    return this.state[key];
+  }
+
+  set<K extends keyof A & string>(key: K, value: A[K]): void {
+    const { names, values } = this.#shared;
+    const place = names.indexOf(key);
+    if (place === -1) {
+      names.push(key);
+      values.push(value);
+    } else {
+      values[place] = value;
+    }
   }
 
   get url(): URL {
-    this.#url ??= new URL(this.req.url);
-    return this.#url;
+    this.#shared.url ??= new URL(this.req.url);
+    return this.#shared.url;
   }
 
   get method(): string {
@@ -48,9 +165,31 @@ export class Ctx<P extends object = object> {
     return this.req.headers;
   }
 
+  /** The query as a `Q`. One that is not, the client reads why with a 400. */
+  query<Q>(): Q {
+    return madeOfFields<Q>(this.url.searchParams);
+  }
+
+  /** The body, in JSON or a form, as a `B`. One that is not, the client reads why with a 400. */
+  async body<B>(): Promise<B> {
+    const kind = kindOf(this.headers.get(TYPE) ?? "");
+    if (kind === FORM_TYPE) {
+      return madeOfFields<B>(new URLSearchParams(await this.req.text()));
+    }
+    if (kind !== JSON_TYPE && !kind.endsWith("+json")) {
+      throw new HttpError(UNSUPPORTED, `The body is JSON or a form, and not '${kind}'`);
+    }
+    const value = parsed(await this.req.text());
+    return made(() => validate<B>(value));
+  }
+
+  get ip(): string {
+    return this.#shared.ip;
+  }
+
   get cookies(): Cookies {
-    this.#cookies ??= Cookies.of(this.req.headers, this.#added);
-    return this.#cookies;
+    this.#shared.cookies ??= Cookies.of(this.req.headers, this.#shared.added);
+    return this.#shared.cookies;
   }
 
   json<T>(value: T, init: ResponseInit = {}): Response {
@@ -70,14 +209,25 @@ export class Ctx<P extends object = object> {
     return new Response(body, typed(init, HTML_TYPE));
   }
 
-  /** `url` may be relative: the browser reads it from the URL of the request. */
-  redirect(url: string | URL, status: 301 | 302 | 303 | 307 | 308 = FOUND): Response {
+  /**
+   * Sends the client to `url`, which may be relative to the URL of the request, if it is of the same host or of one of
+   * `hosts`. Any other place is an error, for the address may come from the request.
+   */
+  redirect(
+    url: string | URL,
+    status: 301 | 302 | 303 | 307 | 308 = FOUND,
+    { hosts = [] }: RedirectOptions = {},
+  ): Response {
     if (!REDIRECTS.includes(status)) {
       throw new RangeError(`The status ${status} is not one of a redirect`);
     }
     // Written as a URL, a text of the program has no character that a header does not take.
-    const { href } = new URL(url, this.url);
-    return new Response(null, { status, headers: [["location", href]] });
+    const to = new URL(url, this.url);
+    const isKnown = to.hostname === this.url.hostname || hosts.includes(to.hostname);
+    if (!isKnown || !SCHEMES.includes(to.protocol)) {
+      throw astray(to);
+    }
+    return new Response(null, { status, headers: [["location", to.href]] });
   }
 
   notFound(): Response {
@@ -92,9 +242,9 @@ export class Ctx<P extends object = object> {
 
   header(name: string, value: string): void {
     if (name.toLowerCase() === TYPE) {
-      this.#added.set(name, value);
+      this.#shared.added.set(name, value);
     } else {
-      this.#added.append(name, value);
+      this.#shared.added.append(name, value);
     }
   }
 
@@ -103,11 +253,20 @@ export class Ctx<P extends object = object> {
    * answer many requests with the same one.
    */
   answered(response: Response): Headers {
-    const headers = new Headers(response.headers);
-    for (const [name, value] of this.#added) {
-      if (name === TYPE) {
+    return this.#joined(response.headers, []);
+  }
+
+  /** The headers `own` of an error with those of `header` and the cookies, except the ones of the answer that there is not. */
+  refused(own: Headers): Headers {
+    return this.#joined(own, OF_AN_ANSWER);
+  }
+
+  #joined(own: Headers, skipped: readonly string[]): Headers {
+    const headers = new Headers(own);
+    for (const [name, value] of this.#shared.added) {
+      if (name === TYPE && !skipped.includes(name)) {
         headers.set(name, value);
-      } else {
+      } else if (!skipped.includes(name)) {
         headers.append(name, value);
       }
     }
