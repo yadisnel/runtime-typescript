@@ -357,8 +357,10 @@ impl<'p> Lower<'_, 'p> {
             let held = self.read_member(this, ty, &[name.to_owned()]);
             out.push(CalleeOp::Value(held));
         }
-        // An object of the library, whose type the checker leaves open or that no class of the program fits.
-        let open = ty.is_none_or(|ty| crate::compat::may_be_library(&self.model.program.types, ty));
+        // An object of the library, whose type the checker leaves open or that no class of the program fits. It has none
+        // of the members of the program, such as the `pull` of a source of a stream.
+        let is_of_library = name.is_empty() || natives::is_library_member(name);
+        let open = is_of_library && ty.is_none_or(|ty| crate::compat::may_be_library(&self.model.program.types, ty));
         if out.is_empty() && !self.facts.has_no_receiver(self.model, ty, name) || open {
             out.push(CalleeOp::Native(native));
         }

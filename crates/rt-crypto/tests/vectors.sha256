@@ -2,7 +2,8 @@
 # by tests/vectors/integrity.rs against this list. Downloaded on 2026-10-30.
 # wycheproof/: https://raw.githubusercontent.com/C2SP/wycheproof/d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9/testvectors_v1/<file>
 #   (Apache License 2.0, copy in wycheproof/LICENSE); the two secp521r1 files from the same commit on 2026-10-31,
-#   primality_test.json and xchacha20_poly1305_test.json on 2026-12-22.
+#   primality_test.json and xchacha20_poly1305_test.json on 2026-12-22, and aes_wrap_test.json and the two of RSA-OAEP
+#   on 2026-12-29.
 # cavp/: NIST CAVP, public domain (US Government work), extracted from
 #   https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip
 #   (SHA-256 929ef80b7b3418aca026643f6f248815913b60e01741a44bba9e118067f4c9b8) and
@@ -78,3 +79,6 @@ b6c90477bdb4a6fc8ee3d1f7b2c0b69a8dfffab34718abaa6cabd71cc2ba1207  wycheproof/hma
 a79de072571b90eb40c3a63ce0c7f75dcb4b62323c8870228e1f61dcc61d63a9  wycheproof/xchacha20_poly1305_test.json
 # rsa_crt_2048.json: a key made with openssl genrsa for the test of signing by CRT, and the signature openssl gives (2026-11-10).
 1cff1e3bb0e00accbd6d15e727bea5df5eb56204c1697b37649afa61c92fc0b7  rsa_crt_2048.json
+2fdb3661fd8823d1ec50e03886b24066415018975677dff83d83e77f5a51562d  wycheproof/aes_wrap_test.json
+83dce701e3d8640ac56e6d7bf37a5a8f9bd6a336e1e932a1e9bfe4ba9c5ea3a9  wycheproof/rsa_oaep_2048_sha256_mgf1sha256_test.json
+a989f2f0fb3151fe45ba93c629beb620fc949a0ba0ff1f694e451a6885449c79  wycheproof/rsa_oaep_misc_test.json

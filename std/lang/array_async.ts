@@ -6,7 +6,7 @@ import { type Sized, elementsLike, iteratorOf } from "./iterator.ts";
 import { elementAt, retyped } from "./native.ts";
 
 /** What gives the values one by one; `close` tells what gives them that no more are asked for. */
-interface Steps<T> {
+export interface Steps<T> {
   next(): Promise<IteratorResult<T, unknown>>;
   close(): Promise<void>;
 }
@@ -49,7 +49,7 @@ class Waited<T> implements Steps<T> {
   }
 }
 
-function stepsOf<T>(items: AsyncIterable<T> | Iterable<T | PromiseLike<T>>): Steps<T> {
+export function stepsOf<T>(items: AsyncIterable<T> | Iterable<T | PromiseLike<T>>): Steps<T> {
   const given: unknown = items;
   if (typeof given === "string") {
     return new Waited<T>(iteratorOf(retyped<typeof items, Iterable<T | PromiseLike<T>>>(items)));

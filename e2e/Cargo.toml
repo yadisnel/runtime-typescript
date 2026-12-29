@@ -18,6 +18,10 @@ path = "src/lib.rs"
 [dependencies]
 rt-names = { path = "../crates/rt-names" }
 
+[features]
+# The tests that need the databases of `compose.yaml`, which `scripts/test-databases.sh` starts.
+databases = []
+
 [lints]
 workspace = true
 
@@ -48,6 +52,15 @@ path = "tests/settings.rs"
 [[test]]
 name = "boundaries"
 path = "tests/boundaries.rs"
+
+[[test]]
+name = "blocking"
+path = "tests/blocking.rs"
+
+[[test]]
+name = "databases"
+path = "tests/databases.rs"
+required-features = ["databases"]
 
 [[test]]
 name = "static_binary"

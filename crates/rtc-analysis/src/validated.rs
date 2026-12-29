@@ -16,6 +16,7 @@ use rtc_types::numeric::Native;
 use crate::called::chosen;
 use crate::model::Model;
 use crate::subst::{Env, open};
+use crate::uses::Uses;
 
 /// The native of `std/web/native.ts` that makes an object of values without checking them.
 pub const FROM_VALUES: &str = "fromValues";
@@ -321,6 +322,37 @@ pub fn guarded_argument(model: &Model<'_>, file: usize, callee: &Expr) -> Option
     let PredicateTarget::Param(at) = predicate.target else { return None };
     let told = predicate.ty?;
     (!is_loose(types, told)).then_some((at, told))
+}
+
+/// The names of the properties of the types that the type guards called in `uses` tell of, and of the types inside: the
+/// code that makes a value of such a type reads them of any object.
+#[must_use]
+pub fn told_names<'m>(model: &'m Model<'_>, uses: &Uses<'_>) -> BTreeSet<&'m str> {
+    let types = &model.program.types;
+    let guards = uses.calls.iter().filter_map(|call| guarded_argument(model, call.node.file, call.callee()?));
+    let mut pending: Vec<TypeId> = guards.map(|(_, told)| told).collect();
+    let (mut names, mut seen) = (BTreeSet::new(), BTreeSet::new());
+    while let Some(next) = pending.pop() {
+        if !seen.insert(next) {
+            continue;
+        }
+        for member in types.members(next) {
+            match types.get(member) {
+                Type::Object { properties, .. } => {
+                    names.extend(properties.iter().map(|property| property.name.as_str()));
+                    pending.extend(properties.iter().map(|property| property.ty));
+                }
+                Type::Array { element, .. } => pending.push(*element),
+                Type::Tuple { elements, .. } | Type::Intersection(elements) => pending.extend(elements),
+                Type::Instance { generic, args } => {
+                    pending.push(types.generic_body(*generic));
+                    pending.extend(args);
+                }
+                _ => {}
+            }
+        }
+    }
+    names
 }
 
 /// What a call of a function of type `ty` tells, when it is a type guard, and the type of the argument it asks about.

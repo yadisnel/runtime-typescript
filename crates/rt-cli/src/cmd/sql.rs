@@ -37,6 +37,11 @@ const UNREAD: [&str; 2] = ["syntax::", "module::"];
 /// What `rt sql new` writes in its two files.
 const EMPTY: (&str, &str) =
     ("-- The statements of this migration.\n", "-- The statements that undo it, in the opposite order.\n");
+/// What follows the name of the migration with the new values of the enums, and what undoes it.
+const OF_VALUES: &str = "_values";
+const VALUES_STAY: &str = "-- PostgreSQL takes no value out of an enum.\n";
+/// What to do with the migrations of `rt sql diff`.
+const READ: &str = "read them before you run them";
 
 /// Runs one of the actions.
 pub fn run(invocation: &Invocation) -> Output {
@@ -227,25 +232,29 @@ fn diff(invocation: &Invocation, member: &Member) -> Result<Output, Output> {
     let path = member.project.folder.join(TARGET);
     let text = fs::read_to_string(&path).map_err(|error| wrong(format!("cannot read `{TARGET}`: {error}")))?;
     let (from, to) = (made(invocation, member, &all, "")?, made(invocation, member, &[], &text)?);
-    let (up, down) = (from.statements_to(&to), to.statements_to(&from));
-    if up.is_empty() {
-        return Ok(told(invocation, format!("the migrations already give `{TARGET}`\n")));
+    let (values, up, down) = (from.values_to(&to), from.statements_to(&to), to.statements_to(&from));
+    let name = invocation.arguments.last().map_or("", String::as_str);
+    let mut told_of = String::new();
+    if !values.is_empty() {
+        let name = format!("{name}{OF_VALUES}");
+        told_of += &write(member, &all, &name, (&values, VALUES_STAY), READ)?;
     }
-    write(invocation, member, &all, (&up, &down), "read them before you run them")
+    if !up.is_empty() {
+        told_of += &write(member, &of_project(member)?, name, (&up, &down), READ)?;
+    }
+    if told_of.is_empty() {
+        told_of = format!("the migrations already give `{TARGET}`\n");
+    }
+    Ok(told(invocation, told_of))
 }
 
 fn new(invocation: &Invocation, member: &Member) -> Result<Output, Output> {
-    write(invocation, member, &of_project(member)?, EMPTY, "write their statements")
+    let name = invocation.arguments.last().map_or("", String::as_str);
+    write(member, &of_project(member)?, name, EMPTY, "write their statements").map(|text| told(invocation, text))
 }
 
-fn write(
-    invocation: &Invocation,
-    member: &Member,
-    all: &[Migration],
-    texts: (&str, &str),
-    next: &str,
-) -> Result<Output, Output> {
-    let name = invocation.arguments.last().map_or("", String::as_str);
+/// Writes a migration after `all` and says which files it made and what comes `next`.
+fn write(member: &Member, all: &[Migration], name: &str, texts: (&str, &str), next: &str) -> Result<String, Output> {
     let [up, down] = migrations::write(&member.project.folder.join(FOLDER), all, name, texts).map_err(wrong)?;
-    Ok(told(invocation, format!("created `{FOLDER}/{up}` and `{FOLDER}/{down}`: {next}\n")))
+    Ok(format!("created `{FOLDER}/{up}` and `{FOLDER}/{down}`: {next}\n"))
 }

@@ -159,3 +159,34 @@ fn gzip_members_and_optional_fields() {
         assert!(!e.to_string().is_empty());
     }
 }
+
+#[test]
+fn a_member_ends_where_the_next_one_starts() {
+    let first = gzip::compress(b"hello", 6);
+    let two = [&first[..], &gzip::compress(b" world", 6)].concat();
+    for size in [1, 5, two.len()] {
+        let mut decoder = gzip::GzipDecoder::new();
+        let (mut out, mut taken) = (Vec::new(), 0);
+        for chunk in two.chunks(size) {
+            let (used, status) = decoder.feed_member(chunk, &mut out).expect("a good member");
+            taken += used;
+            assert_eq!(status == Status::Done, taken == first.len(), "{size} {taken}");
+        }
+        assert_eq!((taken, &out[..]), (first.len(), &b"hello"[..]), "{size}");
+    }
+}
+
+#[test]
+fn a_member_written_in_pieces_is_the_same_text() {
+    let text = b"abcabcabc".repeat(500);
+    let mut encoder = gzip::GzipEncoder::new(9);
+    let mut out = Vec::new();
+    for chunk in text.chunks(700) {
+        encoder.feed(chunk, &mut out);
+    }
+    encoder.finish(&mut out);
+    assert_eq!(gzip::decompress(&out).expect("decompress succeeds"), text);
+    let mut empty = Vec::new();
+    gzip::GzipEncoder::new(6).finish(&mut empty);
+    assert_eq!(gzip::decompress(&empty).expect("decompress succeeds"), b"");
+}

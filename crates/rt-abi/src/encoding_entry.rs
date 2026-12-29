@@ -1,49 +1,34 @@
-//! What `rt:encoding` asks of the runtime (027): bytes as base64, base32 or hexadecimal, and back, over `rt-std-encoding`.
+//! The functions of `TextEncoder`, `TextDecoder`, `atob` and `btoa` (021 FR-006), which `rt-std-web` computes. What a
+//! decoder keeps is in an array of bytes of the program.
 //!
 //! # Safety
 //!
 //! As in [`crate::entry`].
 
-use rt_std_encoding::{Malformed, base32, base64, hex};
+use rt_std_encoding::base64;
+use rt_std_lang::wtf8::code_points;
+use rt_std_web::encoding::{Encoding, Options, STATE_BYTES, State, decode};
+use rt_std_web::forgiving;
 
 use crate::alloc::region;
-use crate::bytes::{self, bytes_of, room_of};
-use crate::entry::{EntryPoint, named, object, or_throw};
-use crate::fail::string_error;
-use crate::string_object;
+use crate::bytes::bytes_of;
+use crate::entry::{EntryPoint, named, object, or_throw, thrown};
+use crate::error::ErrorClass;
+use crate::fail::{error, string_error};
+use crate::string_methods::new_string;
+use crate::string_object::bytes;
 use crate::unwind::throwing;
+use crate::url_entry::text;
 
-/// The formats, in the two low bits of the number that says one.
-const BASE64: i32 = 0;
-const BASE32: i32 = 1;
-const FORMATS: i32 = 3;
-/// The alphabet for URLs, that of Crockford or the upper case.
-const OTHER_ALPHABET: i32 = 4;
-/// The padding of what is written, and the strict rules of what is read.
-const WHOLE: i32 = 8;
+/// What a decoder is asked for, added up in a number.
+const FATAL: i64 = 1;
+const KEEPS_MARK: i64 = 2;
+const IS_PARTIAL: i64 = 4;
+/// What `rt_base64_read` and `rt_base64_write` give for a text that they do not take: no result has this character.
+const REFUSED: &str = "\u{100}";
 
-fn alphabet(format: i32) -> base32::Alphabet {
-    if format & OTHER_ALPHABET == 0 { base32::Alphabet::Rfc4648 } else { base32::Alphabet::Crockford }
-}
-
-fn encode(format: i32, data: &[u8]) -> Vec<u8> {
-    let (is_other, is_whole) = (format & OTHER_ALPHABET != 0, format & WHOLE != 0);
-    match format & FORMATS {
-        BASE64 => base64::encode(data, is_other, is_whole),
-        BASE32 => base32::encode(data, alphabet(format), is_whole),
-        _ => hex::encode(data, is_other),
-    }
-}
-
-fn decode(format: i32, text: &[u8]) -> Result<Vec<u8>, Malformed> {
-    match format & FORMATS {
-        BASE64 => {
-            let options = base64::Options { url: format & OTHER_ALPHABET != 0, strict: format & WHOLE != 0 };
-            base64::decode(text, options)
-        }
-        BASE32 => base32::decode(text, alphabet(format)),
-        _ => hex::decode(text),
-    }
+fn count(size: usize) -> i64 {
+    i64::try_from(size).unwrap_or(i64::MAX)
 }
 
 /// A place that compiled code checked.
@@ -51,47 +36,131 @@ fn place(value: i64) -> usize {
     usize::try_from(value).expect("rt: compiled code passed a negative place")
 }
 
-unsafe extern "C" fn to_encoded(format: i32, bytes: *mut u8, start: i64, end: i64, to: u8) -> *mut u8 {
-    // SAFETY: the contract of `rt_bytes_to_encoded`; the bytes are read before the string is allocated.
-    let data = unsafe { &bytes_of(object(bytes))[place(start)..place(end)] };
-    or_throw(string_object::from_utf8(&encode(format, data), region(to)), string_error)
-}
-
-throwing! {
-    /// The text in `format` of the bytes from `start` to `end`.
-    fn rt_bytes_to_encoded(format: i32, bytes: *mut u8, start: i64, end: i64, region: u8) -> *mut u8 = to_encoded;
-}
-
-/// Fills `bytes`, which has none in use and room for one for each character, with those of a text in `format`: how many
-/// they are, or `!` of the place of the character that does not belong.
+/// The number of the encoding that `label` names, or -1.
 ///
 /// # Safety
 ///
 /// See the module.
-///
-/// # Panics
-///
-/// When there is not that room.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rt_bytes_from_encoded(format: i32, bytes: *mut u8, text: *mut u8) -> i64 {
-    // SAFETY: the contract of this function: a live string.
-    let decoded = decode(format, unsafe { string_object::bytes(object(text)) });
-    let count = |at: usize| i64::try_from(at).unwrap_or(i64::MAX);
-    match decoded {
-        Ok(data) => {
-            let bytes = object(bytes);
-            // SAFETY: the contract of this function: a live array, whose slice ends before the length changes.
-            unsafe {
-                room_of(bytes)[..data.len()].copy_from_slice(&data);
-                bytes::resize(bytes, count(data.len()));
-            }
-            count(data.len())
-        }
-        Err(malformed) => !count(malformed.at),
-    }
+pub unsafe extern "C" fn rt_encoding_number(label: *mut u8) -> i64 {
+    // SAFETY: the contract of this function.
+    let label = unsafe { text(label) };
+    Encoding::of_label(&label).map_or(-1, |encoding| encoding as i64)
 }
 
-/// The functions of this module.
-pub(crate) fn encoding_entry_points() -> [EntryPoint; 2] {
-    named![rt_bytes_from_encoded, rt_bytes_to_encoded]
+/// How many bytes `s` has in UTF-8.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_encoding_size(s: *mut u8) -> i64 {
+    // SAFETY: the contract of this function. A lone surrogate has as many bytes as the U+FFFD in its place.
+    count(unsafe { bytes(object(s)) }.len())
+}
+
+/// How many UTF-16 units the first `size` bytes of `s` are, which end with a character.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_encoding_units(s: *mut u8, size: i64) -> i64 {
+    // SAFETY: the contract of this function.
+    let bytes = unsafe { bytes(object(s)) };
+    count(code_points(&bytes[..place(size)]).map(|point| if point > 0xFFFF { 2 } else { 1 }).sum())
+}
+
+/// Writes `s` in UTF-8 in `to`, from its byte `start` to its byte `end`: the characters that fit whole. Gives how many
+/// bytes it wrote.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_encoding_put(to: *mut u8, start: i64, end: i64, s: *mut u8) -> i64 {
+    // SAFETY: the contract of this function: a string and an array of bytes, which share nothing.
+    let (s, to) = unsafe { (text(s), &mut bytes_of(object(to))[place(start)..place(end)]) };
+    let size = s.floor_char_boundary(to.len());
+    to[..size].copy_from_slice(&s.as_bytes()[..size]);
+    count(size)
+}
+
+unsafe extern "C" fn name(encoding: i64, to: u8) -> *mut u8 {
+    let name = Encoding::ALL[place(encoding)].name();
+    or_throw(new_string(name.as_bytes(), region(to)), string_error)
+}
+
+unsafe extern "C" fn decoded(
+    encoding: i64,
+    state: *mut u8,
+    input: *mut u8,
+    start: i64,
+    end: i64,
+    asked: i64,
+    to: u8,
+) -> *mut u8 {
+    let has = |what: i64| asked & what != 0;
+    let options = Options { fatal: has(FATAL), keeps_mark: has(KEEPS_MARK), is_partial: has(IS_PARTIAL) };
+    let encoding = Encoding::ALL[place(encoding)];
+    // SAFETY: the contract of `rt_encoding_decode`: an array of `STATE_BYTES` bytes.
+    let mut kept = unsafe { bytes_of(object(state)) }.first_chunk::<STATE_BYTES>().copied().map(State::from_bytes);
+    let kept = kept.get_or_insert_default();
+    // SAFETY: the same; `kept` is a copy, so `input` may be the array of the state.
+    let text = decode(encoding, kept, unsafe { &bytes_of(object(input))[place(start)..place(end)] }, options);
+    // SAFETY: as above.
+    let place_of_state = unsafe { bytes_of(object(state)) };
+    place_of_state[..STATE_BYTES].copy_from_slice(&kept.to_bytes());
+    let Ok(text) = text else {
+        let message = format!("The encoded data was not valid for encoding {}", encoding.name());
+        return thrown(error(ErrorClass::Type, "ERR_ENCODING_INVALID_DATA", &message));
+    };
+    or_throw(new_string(text.as_bytes(), region(to)), string_error)
+}
+
+unsafe extern "C" fn read_base64(s: *mut u8, to: u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_base64_read`.
+    let read = forgiving::decode(unsafe { bytes(object(s)) });
+    let text: String = read.map_or_else(|| REFUSED.into(), |bytes| bytes.into_iter().map(char::from).collect());
+    or_throw(new_string(text.as_bytes(), region(to)), string_error)
+}
+
+unsafe extern "C" fn write_base64(s: *mut u8, to: u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_base64_write`.
+    let points = code_points(unsafe { bytes(object(s)) });
+    let read: Option<Vec<u8>> = points.map(|point| u8::try_from(point).ok()).collect();
+    let text = read.map_or_else(|| REFUSED.as_bytes().to_vec(), |bytes| base64::encode(&bytes, false, true));
+    or_throw(new_string(&text, region(to)), string_error)
+}
+
+throwing! {
+    /// The name of an encoding, in lower case.
+    fn rt_encoding_name(encoding: i64, region: u8) -> *mut u8 = name;
+}
+throwing! {
+    /// The text of the bytes from `start` to `end`, the next ones of a decoder that keeps what it needs in `state`.
+    fn rt_encoding_decode(
+        encoding: i64, state: *mut u8, input: *mut u8, start: i64, end: i64, asked: i64, region: u8
+    ) -> *mut u8 = decoded;
+}
+throwing! {
+    /// `atob(s)`, or a text with U+0100 when `s` is not base64.
+    fn rt_base64_read(s: *mut u8, region: u8) -> *mut u8 = read_base64;
+}
+throwing! {
+    /// `btoa(s)`, or a text with U+0100 when `s` has a character above U+00FF.
+    fn rt_base64_write(s: *mut u8, region: u8) -> *mut u8 = write_base64;
+}
+
+pub(crate) fn encoding_entry_points() -> [EntryPoint; 8] {
+    named![
+        rt_base64_read,
+        rt_base64_write,
+        rt_encoding_decode,
+        rt_encoding_name,
+        rt_encoding_number,
+        rt_encoding_put,
+        rt_encoding_size,
+        rt_encoding_units
+    ]
 }

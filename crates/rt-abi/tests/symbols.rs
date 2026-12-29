@@ -28,6 +28,7 @@ fn contract() -> BTreeSet<String> {
         "api-rt-abi-text.md",
         "api-rt-abi-time.md",
         "api-rt-abi-turns.md",
+        "api-rt-abi-web.md",
         "api-weak-cells.md",
     ];
     let mut text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
@@ -245,13 +246,14 @@ fn linked_intl() -> [EntryPoint; 6] {
     linked!(rt_intl_ask, rt_intl_compare, rt_intl_date, rt_intl_number, rt_intl_resolve, rt_intl_values)
 }
 
-fn linked_times() -> [EntryPoint; 11] {
+fn linked_times() -> [EntryPoint; 12] {
     linked!(
         rt_time_duration,
         rt_time_monotonic,
         rt_time_name,
         rt_time_now,
         rt_zone_count,
+        rt_zone_cron,
         rt_zone_find,
         rt_zone_instant,
         rt_zone_name,
@@ -432,8 +434,35 @@ fn linked_tests() -> [EntryPoint; 10] {
     )
 }
 
-fn linked_urls() -> [EntryPoint; 6] {
-    linked!(rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set)
+fn linked_encodings() -> [EntryPoint; 8] {
+    linked!(
+        rt_base64_read,
+        rt_base64_write,
+        rt_encoding_decode,
+        rt_encoding_name,
+        rt_encoding_number,
+        rt_encoding_put,
+        rt_encoding_size,
+        rt_encoding_units
+    )
+}
+
+fn linked_compression() -> [EntryPoint; 5] {
+    linked!(rt_compression_close, rt_compression_feed, rt_compression_finish, rt_compression_open, rt_compression_take)
+}
+
+fn linked_urls() -> [EntryPoint; 9] {
+    linked!(
+        rt_form_pairs,
+        rt_form_parts,
+        rt_form_text,
+        rt_url_origin,
+        rt_url_parse,
+        rt_url_pattern,
+        rt_url_pattern_input,
+        rt_url_places,
+        rt_url_set
+    )
 }
 
 fn linked_decimals() -> [EntryPoint; 15] {
@@ -484,6 +513,8 @@ fn compiled_code_links_with_each_name() {
         &linked_cells(),
         &linked_decimals(),
         &linked_urls(),
+        &linked_encodings(),
+        &linked_compression(),
         &linked_requests(),
         &linked_encodings(),
         &linked_calls(),
