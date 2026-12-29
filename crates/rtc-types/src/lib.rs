@@ -45,6 +45,7 @@ pub mod codes;
 mod comparable;
 mod complexity;
 mod conditional_types;
+mod const_arguments;
 mod constant_parts;
 mod constraint_cycles;
 mod constructor_fields;

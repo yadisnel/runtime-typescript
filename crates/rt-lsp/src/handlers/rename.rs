@@ -7,7 +7,7 @@ use rtc_diag::{Edit, Origin, Severity, Span};
 use rtc_syntax::parse::{FileKind, parse_file};
 
 use crate::handlers::navigation::mentions;
-use crate::handlers::{UriOf, workspace_edit};
+use crate::handlers::{UriOf, routes, workspace_edit};
 use crate::language::{Asked, Checked};
 use crate::message::{ErrorCode, object};
 use crate::names::{Form, Mention, Place};
@@ -101,7 +101,14 @@ pub fn answer(asked: Asked<'_>, params: &Value, uri: UriOf<'_>) -> Result<Value,
         return Err(refused(format!("`{name}` is not a name")));
     }
     let (mention, all) = renamed(asked, params)?;
-    let edits: Vec<Edit> = all.iter().map(|mention| edit(project, mention, name)).collect();
+    let route = routes::moves(project, mention.root, name);
+    if let Some(route) = route.as_ref().filter(|route| route.is_taken(project)) {
+        return Err(refused(format!("there is already a `{}`", route.to)));
+    }
+    let known = project.names();
+    let others = route.iter().flat_map(|route| &route.roots).filter(|root| **root != mention.root);
+    let others = others.flat_map(|root| known.into_iter().flat_map(|names| names.of_root(*root)));
+    let edits: Vec<Edit> = all.iter().chain(others).map(|mention| edit(project, mention, name)).collect();
     let taken = || refused(format!("the program changes with the name `{name}`: another thing has it"));
     let after = project.with(&edits).ok_or_else(taken)?;
     let start = moved(&edits, mention.root.source, mention.root.start);
@@ -112,5 +119,8 @@ pub fn answer(asked: Asked<'_>, params: &Value, uri: UriOf<'_>) -> Result<Value,
     if errors(&after) > errors(project) || count != all.len() {
         return Err(taken());
     }
-    Ok(workspace_edit(project, &edits, uri))
+    Ok(match route {
+        Some(route) => route.written(project, edits, uri),
+        None => workspace_edit(project, &edits, uri),
+    })
 }

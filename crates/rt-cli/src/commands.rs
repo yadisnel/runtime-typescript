@@ -128,6 +128,38 @@ const BUILD: &[OptionSpec] = &[
     OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
 ];
 
+const TEST: &[OptionSpec] = &[
+    OptionSpec { name: "--filter", value: Some("pattern"), help: "run the tests whose name the pattern finds" },
+    OptionSpec { name: "--tags", value: Some("a,b"), help: "run the tests with one of these tags" },
+    OptionSpec { name: "--doc", value: None, help: "run the examples of the documentation instead" },
+    OptionSpec { name: "--seed", value: Some("number"), help: "repeat the order and the chance of another run" },
+    OptionSpec { name: "--release", value: None, help: "compile them as the program that is published" },
+    OptionSpec { name: "-u", value: None, help: "write the snapshots that change" },
+    OptionSpec { name: "--coverage", value: None, help: "write what they run of the code to `.rt/coverage`" },
+    OptionSpec { name: "--watch", value: None, help: "run them again after each change" },
+    OptionSpec { name: "--json", value: None, help: "print the results as one JSON value" },
+    OptionSpec { name: "--cores", value: Some("n"), help: "how many files run at once" },
+];
+
+const BENCH: &[OptionSpec] = &[
+    OptionSpec { name: "--filter", value: Some("pattern"), help: "run the benchmarks whose name the pattern finds" },
+    OptionSpec { name: "--save", value: Some("name"), help: "keep this run with a name" },
+    OptionSpec { name: "--compare", value: Some("name"), help: "compare with that run instead of the last one" },
+    OptionSpec { name: "--json", value: None, help: "print the results as one JSON value" },
+];
+
+const DOC: &[OptionSpec] = &[
+    OptionSpec { name: "--open", value: None, help: "open the first page" },
+    OptionSpec { name: "--out", value: Some("dir"), help: "the folder of the pages, instead of `.rt/doc`" },
+    OptionSpec {
+        name: "--json",
+        value: None,
+        help: "print it as one JSON value, or write it in the folder of `--out`",
+    },
+    OptionSpec { name: "--llms", value: None, help: "write `llms.txt` and `llms-full.txt` for coding agents" },
+    OptionSpec { name: "--private", value: None, help: "document what is not exported too" },
+];
+
 /// Every command, in the order of the help.
 pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
@@ -303,6 +335,17 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::login::logout,
     },
     CommandSpec {
+        name: "font",
+        usage: "add <family>",
+        summary: "Download a font with an open license into `assets/fonts`.",
+        options: &[
+            OptionSpec { name: "--weights", value: Some("400,700"), help: "its weights, instead of 400" },
+            OptionSpec { name: "--subsets", value: Some("latin,greek"), help: "its subsets, instead of `latin`" },
+        ],
+        max_arguments: 2,
+        run: cmd::font::run,
+    },
+    CommandSpec {
         name: "module",
         usage: "new <name>",
         summary: "Create a package of the workspace.",
@@ -312,6 +355,30 @@ pub const COMMANDS: &[CommandSpec] = &[
         ],
         max_arguments: 2,
         run: cmd::module::run,
+    },
+    CommandSpec {
+        name: "test",
+        usage: "[paths…]",
+        summary: "Run the tests of the project.",
+        options: TEST,
+        max_arguments: usize::MAX,
+        run: cmd::test::run,
+    },
+    CommandSpec {
+        name: "bench",
+        usage: "[paths…]",
+        summary: "Measure the benchmarks of the project and compare them with the last run.",
+        options: BENCH,
+        max_arguments: usize::MAX,
+        run: cmd::bench::run,
+    },
+    CommandSpec {
+        name: "doc",
+        usage: "",
+        summary: "Write the documentation of the public API of the project.",
+        options: DOC,
+        max_arguments: 0,
+        run: cmd::doc::run,
     },
     CommandSpec {
         name: "debug",

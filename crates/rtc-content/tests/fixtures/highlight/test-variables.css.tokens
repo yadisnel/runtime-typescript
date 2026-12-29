@@ -1,0 +1,49 @@
+1:0-1 source.css meta.selector.css entity.other.attribute-name.pseudo-class.css punctuation.definition.entity.css
+1:1-5 source.css meta.selector.css entity.other.attribute-name.pseudo-class.css
+1:5-6 source.css
+1:6-7 source.css meta.property-list.css punctuation.section.property-list.begin.bracket.curly.css
+2:0-4 source.css meta.property-list.css
+2:4-18 source.css meta.property-list.css variable.css
+2:18-19 source.css meta.property-list.css punctuation.separator.key-value.css
+2:19-20 source.css meta.property-list.css
+2:20-21 source.css meta.property-list.css meta.property-value.css constant.numeric.css
+2:21-23 source.css meta.property-list.css meta.property-value.css constant.numeric.css keyword.other.unit.px.css
+2:23-24 source.css meta.property-list.css punctuation.terminator.rule.css
+3:0-4 source.css meta.property-list.css
+3:4-18 source.css meta.property-list.css variable.css
+3:18-19 source.css meta.property-list.css punctuation.separator.key-value.css
+3:19-20 source.css meta.property-list.css
+3:20-21 source.css meta.property-list.css meta.property-value.css
+3:21-22 source.css meta.property-list.css meta.property-value.css constant.numeric.css
+3:22-25 source.css meta.property-list.css meta.property-value.css
+3:25-28 source.css meta.property-list.css meta.property-value.css meta.function.variable.css support.function.misc.css
+3:28-29 source.css meta.property-list.css meta.property-value.css meta.function.variable.css punctuation.section.function.begin.bracket.round.css
+3:29-43 source.css meta.property-list.css meta.property-value.css meta.function.variable.css variable.argument.css
+3:43-44 source.css meta.property-list.css meta.property-value.css meta.function.variable.css punctuation.section.function.end.bracket.round.css
+3:44-45 source.css meta.property-list.css
+3:45-46 source.css meta.property-list.css punctuation.terminator.rule.css
+4:0-1 source.css meta.property-list.css punctuation.section.property-list.end.bracket.curly.css
+5:0-4 source.css meta.selector.css entity.name.tag.css
+5:4-5 source.css
+5:5-6 source.css meta.property-list.css punctuation.section.property-list.begin.bracket.curly.css
+6:0-4 source.css meta.property-list.css
+6:4-16 source.css meta.property-list.css meta.property-name.css support.type.property-name.css
+6:16-17 source.css meta.property-list.css punctuation.separator.key-value.css
+6:17-18 source.css meta.property-list.css
+6:18-22 source.css meta.property-list.css meta.property-value.css meta.function.calc.css support.function.calc.css
+6:22-23 source.css meta.property-list.css meta.property-value.css meta.function.calc.css punctuation.section.function.begin.bracket.round.css
+6:23-24 source.css meta.property-list.css meta.property-value.css meta.function.calc.css constant.numeric.css
+6:24-25 source.css meta.property-list.css meta.property-value.css meta.function.calc.css
+6:25-26 source.css meta.property-list.css meta.property-value.css meta.function.calc.css keyword.operator.arithmetic.css
+6:26-27 source.css meta.property-list.css meta.property-value.css meta.function.calc.css
+6:27-30 source.css meta.property-list.css meta.property-value.css meta.function.calc.css meta.function.variable.css support.function.misc.css
+6:30-31 source.css meta.property-list.css meta.property-value.css meta.function.calc.css meta.function.variable.css punctuation.section.function.begin.bracket.round.css
+6:31-45 source.css meta.property-list.css meta.property-value.css meta.function.calc.css meta.function.variable.css variable.argument.css
+6:45-46 source.css meta.property-list.css meta.property-value.css meta.function.calc.css meta.function.variable.css punctuation.separator.list.comma.css
+6:46-47 source.css meta.property-list.css meta.property-value.css meta.function.calc.css meta.function.variable.css
+6:47-48 source.css meta.property-list.css meta.property-value.css meta.function.calc.css meta.function.variable.css constant.numeric.css
+6:48-50 source.css meta.property-list.css meta.property-value.css meta.function.calc.css meta.function.variable.css constant.numeric.css keyword.other.unit.px.css
+6:50-51 source.css meta.property-list.css meta.property-value.css meta.function.calc.css meta.function.variable.css punctuation.section.function.end.bracket.round.css
+6:51-52 source.css meta.property-list.css meta.property-value.css meta.function.calc.css punctuation.section.function.end.bracket.round.css
+6:52-53 source.css meta.property-list.css punctuation.terminator.rule.css
+7:0-1 source.css meta.property-list.css punctuation.section.property-list.end.bracket.curly.css

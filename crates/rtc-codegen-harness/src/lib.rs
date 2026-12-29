@@ -13,6 +13,7 @@ mod relocate;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::ptr::NonNull;
+use std::sync::OnceLock;
 
 use rt_abi::header::Region;
 use rt_abi::promise::{Promise, PromiseState};
@@ -274,6 +275,9 @@ impl Program {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
             while run_jobs() || run_timers() {}
+            while is_pending(promise.object()) && WORLD.get().is_some_and(|happen| happen()) {
+                while run_jobs() || run_timers() {}
+            }
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
                 Heap::end_job();
@@ -294,6 +298,19 @@ impl Program {
 thread_local! {
     /// The time that the timers see, which goes on when nothing else is left to do, and when they asked to be called.
     static TIME: Cell<(i64, Option<i64>)> = const { Cell::new((0, None)) };
+}
+
+/// What gives the program what it waits for once it has nothing else to do.
+static WORLD: OnceLock<fn() -> bool> = OnceLock::new();
+
+/// Sets the function that gives a program that waits what comes from outside of it, as a line of the standard input, and
+/// says whether there was anything. Called once in a process.
+///
+/// # Panics
+///
+/// The second time.
+pub fn set_world(happen: fn() -> bool) {
+    assert!(WORLD.set(happen).is_ok(), "the world is set twice");
 }
 
 /// Gives the program timers whose clock goes to the time of the next one at once. Called once in a process.

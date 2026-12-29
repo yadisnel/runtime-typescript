@@ -56,7 +56,7 @@ pub fn analyse(
     let files = &Once::new(files);
     let mut roots = project.entries(files, &context);
     if !paths.is_empty() {
-        roots.entries = chosen(project, &roots, paths)?;
+        roots.entries = chosen(project, files, &roots, paths)?;
     }
     let mut analysis = built(project, &context, &roots, threads, files, Imported::Whole)?;
     if !paths.is_empty() {
@@ -176,18 +176,25 @@ fn of_packages(graph: &Graph, boundaries: &Boundaries) -> Vec<Diagnostic> {
 }
 
 /// The entry points the paths of the command leave: the files they name and the source files of the folders.
-pub(crate) fn chosen(project: &Project, all: &Entries, paths: &[PathBuf]) -> Result<Vec<Entry>, ProjectError> {
+pub(crate) fn chosen(
+    project: &Project,
+    files: &dyn SourceProvider,
+    all: &Entries,
+    paths: &[PathBuf],
+) -> Result<Vec<Entry>, ProjectError> {
     let mut chosen: Vec<Entry> = Vec::new();
     for path in paths {
         let missing = |why: String| ProjectError::Missing(format!("cannot check `{}`: {why}", path.display()));
-        let real = path.canonicalize().map_err(|error| missing(error.to_string()))?;
+        // A document of an editor may have no file yet.
+        let in_memory = || path.to_str().and_then(|path| files.real_path(path)).map(PathBuf::from);
+        let real = path.canonicalize().or_else(|error| in_memory().ok_or_else(|| missing(error.to_string())))?;
         let inside = real.strip_prefix(&project.folder).map_err(|_| missing("it is outside the project".to_owned()))?;
-        let mut files = Vec::new();
-        source_files(&real, inside, &mut files);
-        if files.is_empty() {
+        let mut sources = Vec::new();
+        source_files(&real, inside, &mut sources);
+        if sources.is_empty() {
             return Err(missing("it has no TypeScript file".to_owned()));
         }
-        for file in files {
+        for file in sources {
             if chosen.iter().any(|entry| entry.path == file) {
                 continue;
             }

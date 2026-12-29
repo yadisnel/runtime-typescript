@@ -41,7 +41,7 @@ impl Checker {
 
     fn check_tested(&mut self, tested: &Expr, guarded: &[Guarded<'_>]) {
         let Some(ty) = self.ir.type_of(self.file, tested) else { return };
-        let promise = self.awaited(ty) != ty;
+        let promise = self.is_always_promise(ty);
         let function = matches!(self.types.get(ty), Type::Object { calls, .. } if !calls.is_empty());
         let name = match tested {
             Expr::Ident(_) | Expr::Member(_) => entity_name(tested),
@@ -62,6 +62,15 @@ impl Checker {
             let message = "This condition will always return true since this function is always defined. Did you mean to call it instead?";
             self.report_official(2774, tested.span(), message.to_owned());
         }
+    }
+
+    /// Whether every value of `ty` is a promise; that of a type parameter is what its constraint says.
+    fn is_always_promise(&mut self, ty: TypeId) -> bool {
+        let known = if self.is_bare_parameter(ty) { self.constraint_of(ty) } else { ty };
+        self.types
+            .members(known)
+            .into_iter()
+            .all(|member| !self.is_bare_parameter(member) && self.awaited(member) != member)
     }
 
     fn may_be_missing(&self, ty: TypeId) -> bool {

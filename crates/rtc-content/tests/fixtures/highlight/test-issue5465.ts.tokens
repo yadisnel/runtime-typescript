@@ -1,0 +1,26 @@
+1:0-8 source.ts meta.function.ts storage.type.function.ts
+1:8-9 source.ts meta.function.ts keyword.generator.asterisk.ts
+1:9-10 source.ts meta.function.ts
+1:10-14 source.ts meta.function.ts meta.definition.function.ts entity.name.function.ts
+1:14-15 source.ts meta.function.ts meta.parameters.ts punctuation.definition.parameters.begin.ts
+1:15-16 source.ts meta.function.ts meta.parameters.ts punctuation.definition.parameters.end.ts
+1:16-17 source.ts meta.function.ts
+1:17-18 source.ts meta.function.ts meta.block.ts punctuation.definition.block.ts
+2:0-1 source.ts meta.function.ts meta.block.ts
+2:1-6 source.ts meta.function.ts meta.block.ts keyword.control.flow.ts
+2:6-7 source.ts meta.function.ts meta.block.ts
+2:7-8 source.ts meta.function.ts meta.block.ts string.quoted.single.ts punctuation.definition.string.begin.ts
+2:8-11 source.ts meta.function.ts meta.block.ts string.quoted.single.ts
+2:11-12 source.ts meta.function.ts meta.block.ts string.quoted.single.ts punctuation.definition.string.end.ts
+2:12-13 source.ts meta.function.ts meta.block.ts punctuation.terminator.statement.ts
+3:0-1 source.ts meta.function.ts meta.block.ts
+3:1-6 source.ts meta.function.ts meta.block.ts keyword.control.flow.ts
+3:6-7 source.ts meta.function.ts meta.block.ts keyword.generator.asterisk.ts
+3:7-8 source.ts meta.function.ts meta.block.ts meta.array.literal.ts
+3:8-9 source.ts meta.function.ts meta.block.ts meta.array.literal.ts meta.brace.square.ts
+3:9-10 source.ts meta.function.ts meta.block.ts meta.array.literal.ts string.quoted.single.ts punctuation.definition.string.begin.ts
+3:10-13 source.ts meta.function.ts meta.block.ts meta.array.literal.ts string.quoted.single.ts
+3:13-14 source.ts meta.function.ts meta.block.ts meta.array.literal.ts string.quoted.single.ts punctuation.definition.string.end.ts
+3:14-15 source.ts meta.function.ts meta.block.ts meta.array.literal.ts meta.brace.square.ts
+3:15-16 source.ts meta.function.ts meta.block.ts punctuation.terminator.statement.ts
+4:0-1 source.ts meta.function.ts meta.block.ts punctuation.definition.block.ts

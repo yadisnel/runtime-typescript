@@ -1,0 +1,35 @@
+1:0-6 source.sql meta.create.sql keyword.other.create.sql
+1:6-7 source.sql meta.create.sql
+1:7-11 source.sql meta.create.sql keyword.other.sql
+1:11-12 source.sql meta.create.sql
+1:12-24 source.sql meta.create.sql entity.name.function.sql
+1:24-30 source.sql
+1:30-35 source.sql keyword.other.sql
+1:35-53 source.sql
+1:53-55 source.sql keyword.other.alias.sql
+2:0-6 source.sql keyword.other.DML.sql
+2:6-10 source.sql
+3:0-5 source.sql keyword.other.sql
+3:5-6 source.sql
+4:0-8 source.sql
+4:8-9 source.sql keyword.operator.math.sql
+4:9-10 source.sql
+4:10-12 source.sql constant.numeric.sql
+4:12-14 source.sql
+4:14-15 source.sql keyword.operator.star.sql
+4:15-16 source.sql
+4:16-17 source.sql constant.numeric.sql
+4:17-18 source.sql
+4:18-19 source.sql keyword.operator.math.sql
+4:19-20 source.sql constant.numeric.sql
+4:20-21 source.sql
+5:0-7 source.sql
+5:7-8 source.sql keyword.operator.star.sql
+5:8-9 source.sql
+5:9-10 source.sql constant.numeric.sql
+5:10-11 source.sql
+5:11-15 source.sql constant.numeric.sql
+6:0-4 source.sql keyword.other.DML.sql
+6:4-5 source.sql
+6:5-10 source.sql keyword.other.sql
+6:10-11 source.sql

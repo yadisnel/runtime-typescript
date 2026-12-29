@@ -1,0 +1,359 @@
+1:0-2 source.tsx comment.block.tsx punctuation.definition.comment.tsx
+1:2-95 source.tsx comment.block.tsx
+2:0-61 source.tsx comment.block.tsx
+3:0-96 source.tsx comment.block.tsx
+4:0-94 source.tsx comment.block.tsx
+4:94-96 source.tsx comment.block.tsx punctuation.definition.comment.tsx
+6:0-3 source.tsx meta.var.expr.tsx storage.type.tsx
+6:3-4 source.tsx meta.var.expr.tsx
+6:4-8 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+6:8-9 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+6:9-10 source.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+6:10-11 source.tsx meta.var.expr.tsx
+6:11-18 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+6:18-19 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+6:19-20 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+6:20-24 source.tsx meta.var.expr.tsx string.quoted.single.tsx
+6:24-25 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+6:25-26 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+6:26-27 source.tsx punctuation.terminator.statement.tsx
+7:0-3 source.tsx meta.var.expr.tsx storage.type.tsx
+7:3-4 source.tsx meta.var.expr.tsx
+7:4-7 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+7:7-8 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+7:8-9 source.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+7:9-10 source.tsx meta.var.expr.tsx
+7:10-17 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+7:17-18 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+7:18-19 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+7:19-44 source.tsx meta.var.expr.tsx string.quoted.single.tsx
+7:44-45 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+7:45-46 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+7:46-47 source.tsx punctuation.terminator.statement.tsx
+8:0-3 source.tsx meta.var.expr.tsx storage.type.tsx
+8:3-4 source.tsx meta.var.expr.tsx
+8:4-8 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+8:8-9 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+8:9-10 source.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+8:10-11 source.tsx meta.var.expr.tsx
+8:11-18 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+8:18-19 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+8:19-20 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+8:20-30 source.tsx meta.var.expr.tsx string.quoted.single.tsx
+8:30-31 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+8:31-32 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+8:32-33 source.tsx punctuation.terminator.statement.tsx
+9:0-3 source.tsx meta.var.expr.tsx storage.type.tsx
+9:3-4 source.tsx meta.var.expr.tsx
+9:4-11 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+9:11-12 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+9:12-13 source.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+9:13-14 source.tsx meta.var.expr.tsx
+9:14-21 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+9:21-22 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+9:22-23 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+9:23-34 source.tsx meta.var.expr.tsx string.quoted.single.tsx
+9:34-35 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+9:35-36 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+9:36-37 source.tsx punctuation.terminator.statement.tsx
+10:0-3 source.tsx meta.var.expr.tsx storage.type.tsx
+10:3-4 source.tsx meta.var.expr.tsx
+10:4-10 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+10:10-11 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+10:11-12 source.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+10:12-13 source.tsx meta.var.expr.tsx
+10:13-20 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+10:20-21 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+10:21-22 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+10:22-35 source.tsx meta.var.expr.tsx string.quoted.single.tsx
+10:35-36 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+10:36-37 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+10:37-38 source.tsx punctuation.terminator.statement.tsx
+12:0-3 source.tsx meta.var.expr.tsx storage.type.tsx
+12:3-4 source.tsx meta.var.expr.tsx
+12:4-15 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+12:15-16 source.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+12:16-17 source.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+12:17-18 source.tsx meta.var.expr.tsx
+12:18-21 source.tsx meta.var.expr.tsx meta.function-call.tsx variable.other.object.tsx
+12:21-22 source.tsx meta.var.expr.tsx meta.function-call.tsx punctuation.accessor.tsx
+12:22-28 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+12:28-29 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+12:29-35 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+12:35-36 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+12:36-37 source.tsx meta.var.expr.tsx meta.objectliteral.tsx punctuation.definition.block.tsx
+12:37-38 source.tsx meta.var.expr.tsx meta.objectliteral.tsx
+12:38-45 source.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx meta.object-literal.key.tsx
+12:45-46 source.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx meta.object-literal.key.tsx punctuation.separator.key-value.tsx
+12:46-47 source.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx
+12:47-51 source.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx constant.language.boolean.true.tsx
+12:51-52 source.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx
+12:52-53 source.tsx meta.var.expr.tsx meta.objectliteral.tsx punctuation.definition.block.tsx
+12:53-54 source.tsx meta.var.expr.tsx punctuation.separator.comma.tsx
+12:54-55 source.tsx meta.var.expr.tsx
+12:55-62 source.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+12:62-63 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+12:63-64 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+12:64-79 source.tsx meta.var.expr.tsx string.quoted.single.tsx
+12:79-80 source.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+12:80-81 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+12:81-82 source.tsx meta.var.expr.tsx punctuation.accessor.tsx
+12:82-97 source.tsx meta.var.expr.tsx variable.other.property.tsx
+12:97-98 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+12:98-99 source.tsx meta.var.expr.tsx meta.brace.round.tsx
+12:99-100 source.tsx punctuation.terminator.statement.tsx
+14:0-4 source.tsx meta.function-call.tsx variable.other.object.tsx
+14:4-5 source.tsx meta.function-call.tsx punctuation.accessor.tsx
+14:5-9 source.tsx meta.function-call.tsx entity.name.function.tsx
+14:9-10 source.tsx meta.brace.round.tsx
+14:10-11 source.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+14:11-18 source.tsx string.quoted.single.tsx
+14:18-19 source.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+14:19-20 source.tsx punctuation.separator.comma.tsx
+14:20-21 source.tsx
+14:21-29 source.tsx meta.function.expression.tsx storage.type.function.tsx
+14:29-30 source.tsx meta.function.expression.tsx
+14:30-31 source.tsx meta.function.expression.tsx meta.parameters.tsx punctuation.definition.parameters.begin.tsx
+14:31-32 source.tsx meta.function.expression.tsx meta.parameters.tsx punctuation.definition.parameters.end.tsx
+14:32-33 source.tsx meta.function.expression.tsx
+14:33-34 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.definition.block.tsx
+15:0-1 source.tsx meta.function.expression.tsx meta.block.tsx
+15:1-7 source.tsx meta.function.expression.tsx meta.block.tsx keyword.control.flow.tsx
+15:7-8 source.tsx meta.function.expression.tsx meta.block.tsx
+15:8-12 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx variable.other.object.tsx
+15:12-13 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+15:13-16 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+15:16-17 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+15:17-18 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+15:18-25 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx
+15:25-26 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+15:26-27 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.separator.comma.tsx
+15:27-28 source.tsx meta.function.expression.tsx meta.block.tsx
+15:28-29 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx punctuation.definition.block.tsx
+15:29-30 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx
+15:30-34 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx meta.object-literal.key.tsx
+15:34-35 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx meta.object-literal.key.tsx punctuation.separator.key-value.tsx
+15:35-36 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx
+15:36-37 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+15:37-38 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx
+15:38-39 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+15:39-40 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx
+15:40-41 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx punctuation.definition.block.tsx
+15:41-42 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+16:0-2 source.tsx meta.function.expression.tsx meta.block.tsx
+16:2-3 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+16:3-7 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+16:7-8 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+16:8-19 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+16:19-20 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+16:20-21 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+16:21-22 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+17:0-2 source.tsx meta.function.expression.tsx meta.block.tsx
+17:2-3 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+17:3-7 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+17:7-8 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+17:8-12 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx variable.other.object.tsx
+17:12-13 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+17:13-17 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+17:17-18 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+17:18-19 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+17:19-20 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+17:20-21 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+17:21-22 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+17:22-23 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.terminator.statement.tsx
+18:0-1 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.definition.block.tsx
+18:1-2 source.tsx meta.brace.round.tsx
+18:2-3 source.tsx punctuation.terminator.statement.tsx
+20:0-4 source.tsx meta.function-call.tsx variable.other.object.tsx
+20:4-5 source.tsx meta.function-call.tsx punctuation.accessor.tsx
+20:5-9 source.tsx meta.function-call.tsx entity.name.function.tsx
+20:9-10 source.tsx meta.brace.round.tsx
+20:10-11 source.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+20:11-16 source.tsx string.quoted.single.tsx
+20:16-17 source.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+20:17-18 source.tsx punctuation.separator.comma.tsx
+20:18-19 source.tsx
+20:19-27 source.tsx meta.function.expression.tsx storage.type.function.tsx
+20:27-28 source.tsx meta.function.expression.tsx
+20:28-29 source.tsx meta.function.expression.tsx meta.parameters.tsx punctuation.definition.parameters.begin.tsx
+20:29-30 source.tsx meta.function.expression.tsx meta.parameters.tsx punctuation.definition.parameters.end.tsx
+20:30-31 source.tsx meta.function.expression.tsx
+20:31-32 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.definition.block.tsx
+21:0-1 source.tsx meta.function.expression.tsx meta.block.tsx
+21:1-4 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx storage.type.tsx
+21:4-5 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx
+21:5-8 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+21:8-9 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+21:9-10 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+21:10-11 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx
+21:11-15 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.function-call.tsx variable.other.object.tsx
+21:15-16 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.function-call.tsx punctuation.accessor.tsx
+21:16-19 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.function-call.tsx entity.name.function.tsx
+21:19-20 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.brace.round.tsx
+21:20-21 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+21:21-28 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx string.quoted.single.tsx
+21:28-29 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+21:29-30 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx punctuation.separator.comma.tsx
+21:30-31 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx
+21:31-32 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx punctuation.definition.block.tsx
+21:32-33 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx
+21:33-37 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx meta.object-literal.key.tsx
+21:37-38 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx meta.object-literal.key.tsx punctuation.separator.key-value.tsx
+21:38-39 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx
+21:39-40 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+21:40-41 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx
+21:41-42 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+21:42-43 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx meta.object.member.tsx
+21:43-44 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.objectliteral.tsx punctuation.definition.block.tsx
+21:44-45 source.tsx meta.function.expression.tsx meta.block.tsx meta.var.expr.tsx meta.brace.round.tsx
+21:45-46 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.terminator.statement.tsx
+23:0-1 source.tsx meta.function.expression.tsx meta.block.tsx
+23:1-7 source.tsx meta.function.expression.tsx meta.block.tsx keyword.control.flow.tsx
+23:7-8 source.tsx meta.function.expression.tsx meta.block.tsx
+23:8-15 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+23:15-16 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+23:16-17 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+23:17-24 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx
+23:24-25 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+23:25-26 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.separator.comma.tsx
+23:26-27 source.tsx meta.function.expression.tsx meta.block.tsx
+23:27-28 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx punctuation.definition.block.tsx
+23:28-29 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx
+23:29-33 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx meta.object-literal.key.tsx
+23:33-34 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx meta.object-literal.key.tsx punctuation.separator.key-value.tsx
+23:34-35 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx
+23:35-36 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+23:36-37 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx
+23:37-38 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+23:38-39 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx meta.object.member.tsx
+23:39-40 source.tsx meta.function.expression.tsx meta.block.tsx meta.objectliteral.tsx punctuation.definition.block.tsx
+23:40-41 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+24:0-2 source.tsx meta.function.expression.tsx meta.block.tsx
+24:2-3 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+24:3-7 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+24:7-8 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+24:8-12 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx variable.other.object.tsx
+24:12-13 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+24:13-24 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+24:24-25 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+24:25-36 source.tsx meta.function.expression.tsx meta.block.tsx variable.other.readwrite.tsx
+24:36-37 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.separator.comma.tsx
+24:37-38 source.tsx meta.function.expression.tsx meta.block.tsx
+24:38-41 source.tsx meta.function.expression.tsx meta.block.tsx variable.other.readwrite.tsx
+24:41-42 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+24:42-43 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+25:0-2 source.tsx meta.function.expression.tsx meta.block.tsx
+25:2-3 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+25:3-7 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+25:7-8 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+25:8-12 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx variable.other.object.tsx
+25:12-13 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+25:13-17 source.tsx meta.function.expression.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+25:17-18 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+25:18-19 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+25:19-20 source.tsx meta.function.expression.tsx meta.block.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+25:20-21 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+25:21-22 source.tsx meta.function.expression.tsx meta.block.tsx meta.brace.round.tsx
+25:22-23 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.terminator.statement.tsx
+26:0-1 source.tsx meta.function.expression.tsx meta.block.tsx punctuation.definition.block.tsx
+26:1-2 source.tsx meta.brace.round.tsx
+26:2-3 source.tsx punctuation.terminator.statement.tsx
+28:0-4 source.tsx meta.function-call.tsx variable.other.object.tsx
+28:4-5 source.tsx meta.function-call.tsx punctuation.accessor.tsx
+28:5-9 source.tsx meta.function-call.tsx entity.name.function.tsx
+28:9-10 source.tsx meta.brace.round.tsx
+28:10-11 source.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+28:11-18 source.tsx string.quoted.single.tsx
+28:18-19 source.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+28:19-20 source.tsx punctuation.separator.comma.tsx
+28:20-21 source.tsx meta.array.literal.tsx
+28:21-22 source.tsx meta.array.literal.tsx meta.brace.square.tsx
+28:22-23 source.tsx meta.array.literal.tsx string.quoted.single.tsx punctuation.definition.string.begin.tsx
+28:23-30 source.tsx meta.array.literal.tsx string.quoted.single.tsx
+28:30-31 source.tsx meta.array.literal.tsx string.quoted.single.tsx punctuation.definition.string.end.tsx
+28:31-32 source.tsx meta.array.literal.tsx meta.brace.square.tsx
+28:32-33 source.tsx meta.brace.round.tsx
+28:33-34 source.tsx punctuation.terminator.statement.tsx
+30:0-8 source.tsx meta.function.tsx storage.type.function.tsx
+30:8-9 source.tsx meta.function.tsx
+30:9-19 source.tsx meta.function.tsx meta.definition.function.tsx entity.name.function.tsx
+30:19-20 source.tsx meta.function.tsx meta.parameters.tsx punctuation.definition.parameters.begin.tsx
+30:20-23 source.tsx meta.function.tsx meta.parameters.tsx variable.parameter.tsx
+30:23-24 source.tsx meta.function.tsx meta.parameters.tsx punctuation.definition.parameters.end.tsx
+30:24-25 source.tsx meta.function.tsx
+30:25-26 source.tsx meta.function.tsx meta.block.tsx punctuation.definition.block.tsx
+31:0-1 source.tsx meta.function.tsx meta.block.tsx
+31:1-2 source.tsx meta.function.tsx meta.block.tsx meta.function-call.tsx variable.other.object.tsx
+31:2-3 source.tsx meta.function.tsx meta.block.tsx meta.function-call.tsx punctuation.accessor.tsx
+31:3-6 source.tsx meta.function.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+31:6-7 source.tsx meta.function.tsx meta.block.tsx meta.brace.round.tsx
+31:7-8 source.tsx meta.function.tsx meta.block.tsx meta.brace.round.tsx
+31:8-9 source.tsx meta.function.tsx meta.block.tsx punctuation.terminator.statement.tsx
+32:0-1 source.tsx meta.function.tsx meta.block.tsx
+32:1-4 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx storage.type.tsx
+32:4-5 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx
+32:5-6 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+32:6-7 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+32:7-8 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+32:8-9 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.array.literal.tsx
+32:9-10 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.array.literal.tsx meta.brace.square.tsx
+32:10-11 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.array.literal.tsx meta.brace.square.tsx
+32:11-12 source.tsx meta.function.tsx meta.block.tsx punctuation.terminator.statement.tsx
+33:0-1 source.tsx meta.function.tsx meta.block.tsx
+33:1-4 source.tsx meta.function.tsx meta.block.tsx keyword.control.loop.tsx
+33:4-5 source.tsx meta.function.tsx meta.block.tsx
+33:5-6 source.tsx meta.function.tsx meta.block.tsx meta.brace.round.tsx
+33:6-9 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx storage.type.tsx
+33:9-10 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx
+33:10-11 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+33:11-12 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+33:12-13 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+33:13-14 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx
+33:14-15 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx constant.numeric.decimal.tsx
+33:15-16 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx punctuation.separator.comma.tsx
+33:16-17 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx
+33:17-20 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx meta.definition.variable.tsx variable.other.readwrite.tsx
+33:20-21 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx meta.var-single-variable.expr.tsx
+33:21-22 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx keyword.operator.assignment.tsx
+33:22-23 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx
+33:23-26 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx variable.other.object.tsx
+33:26-27 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx punctuation.accessor.tsx
+33:27-33 source.tsx meta.function.tsx meta.block.tsx meta.var.expr.tsx support.variable.property.tsx
+33:33-34 source.tsx meta.function.tsx meta.block.tsx punctuation.terminator.statement.tsx
+33:34-35 source.tsx meta.function.tsx meta.block.tsx
+33:35-36 source.tsx meta.function.tsx meta.block.tsx variable.other.readwrite.tsx
+33:36-37 source.tsx meta.function.tsx meta.block.tsx
+33:37-38 source.tsx meta.function.tsx meta.block.tsx keyword.operator.relational.tsx
+33:38-39 source.tsx meta.function.tsx meta.block.tsx
+33:39-42 source.tsx meta.function.tsx meta.block.tsx variable.other.readwrite.tsx
+33:42-43 source.tsx meta.function.tsx meta.block.tsx punctuation.terminator.statement.tsx
+33:43-44 source.tsx meta.function.tsx meta.block.tsx
+33:44-45 source.tsx meta.function.tsx meta.block.tsx variable.other.readwrite.tsx
+33:45-47 source.tsx meta.function.tsx meta.block.tsx keyword.operator.increment.tsx
+33:47-48 source.tsx meta.function.tsx meta.block.tsx meta.brace.round.tsx
+33:48-49 source.tsx meta.function.tsx meta.block.tsx
+33:49-50 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx punctuation.definition.block.tsx
+34:0-2 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx
+34:2-3 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx variable.other.readwrite.tsx
+34:3-4 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.array.literal.tsx meta.brace.square.tsx
+34:4-5 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.array.literal.tsx variable.other.readwrite.tsx
+34:5-6 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.array.literal.tsx meta.brace.square.tsx
+34:6-7 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx
+34:7-8 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx keyword.operator.assignment.tsx
+34:8-9 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx
+34:9-16 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.function-call.tsx entity.name.function.tsx
+34:16-17 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.brace.round.tsx
+34:17-20 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx variable.other.readwrite.tsx
+34:20-21 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.array.literal.tsx meta.brace.square.tsx
+34:21-22 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.array.literal.tsx variable.other.readwrite.tsx
+34:22-23 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.array.literal.tsx meta.brace.square.tsx
+34:23-24 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx meta.brace.round.tsx
+34:24-25 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx punctuation.terminator.statement.tsx
+35:0-1 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx
+35:1-2 source.tsx meta.function.tsx meta.block.tsx meta.block.tsx punctuation.definition.block.tsx
+36:0-1 source.tsx meta.function.tsx meta.block.tsx
+36:1-7 source.tsx meta.function.tsx meta.block.tsx keyword.control.flow.tsx
+36:7-8 source.tsx meta.function.tsx meta.block.tsx
+36:8-9 source.tsx meta.function.tsx meta.block.tsx variable.other.readwrite.tsx
+36:9-10 source.tsx meta.function.tsx meta.block.tsx punctuation.terminator.statement.tsx
+37:0-1 source.tsx meta.function.tsx meta.block.tsx punctuation.definition.block.tsx

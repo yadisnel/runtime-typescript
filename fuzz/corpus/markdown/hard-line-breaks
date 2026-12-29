@@ -1,0 +1,54 @@
+foo  
+baz
+
+
+foo\
+baz
+
+
+foo       
+baz
+
+
+foo  
+     bar
+
+
+foo\
+     bar
+
+
+*foo  
+bar*
+
+
+*foo\
+bar*
+
+
+`code  
+span`
+
+
+`code\
+span`
+
+
+<a href="foo  
+bar">
+
+
+<a href="foo\
+bar">
+
+
+foo\
+
+
+foo  
+
+
+### foo\
+
+
+### foo  

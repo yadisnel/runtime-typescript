@@ -26,6 +26,7 @@ use rtc_link::sbom::{self, Contents, Package};
 use rtc_link::sections::Sections;
 
 use crate::bill::{self, Parts};
+use crate::cmd::test::coverage;
 use crate::crates::Native;
 use crate::record::{self, LinkRecord};
 
@@ -48,6 +49,10 @@ pub struct Settings {
     pub code: CodegenOptions,
     /// The Rust crates of the project.
     pub native: Native,
+    /// The settings of the runtime that go before those of the manifest, `key=value` in each line.
+    pub runtime: &'static str,
+    /// Where the list of the places that the program counts goes, for a program that counts them (055 FR-007).
+    pub places: Option<PathBuf>,
 }
 
 /// Why a build has no executable.
@@ -93,7 +98,8 @@ pub fn machine(target: Target) -> backend::Target {
 }
 
 fn driver<'a>(settings: &'a Settings, toolchain: &'a str) -> Driver<'a> {
-    Driver { backend: &Cranelift, store: None, shared: &[], options: &settings.code, toolchain }
+    let coverage = settings.places.is_some();
+    Driver { backend: &Cranelift, store: None, shared: &[], options: &settings.code, toolchain, coverage }
 }
 
 /// The IR of the project.
@@ -106,6 +112,9 @@ pub fn lower(analysis: &Analysis, settings: &Settings) -> Result<Lowered, Failur
     let files = analysis.files(&names);
     let lowered = driver(settings, "").lower(&analysis.checked.program, &files, Vec::new());
     let lowered = lowered.map_err(|error| refused(error, &analysis.typed))?;
+    if let Some(path) = &settings.places {
+        fs::write(path, coverage::starts(&analysis.checked.program)).map_err(|error| Failure::io(path, &error))?;
+    }
     Ok(Lowered { zones: rt_project::zones::named(&analysis.checked), ..lowered })
 }
 
@@ -153,9 +162,10 @@ fn trim(project: &Project, settings: &Settings) {
 }
 
 /// What the executable knows of its project when it runs (012 `contracts/program-object.md`).
-fn settings_of(project: &Project, mode: BuildMode) -> String {
-    let mode = if mode == BuildMode::Development { "build.mode=development\n" } else { "" };
-    rt_project::settings::of(&project.manifest) + mode
+fn settings_of(project: &Project, settings: &Settings) -> String {
+    let mode = if settings.code.mode == BuildMode::Development { "build.mode=development\n" } else { "" };
+    // The runtime takes the first line of each key.
+    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode
 }
 
 /// The section `.rt_locales` of the program.
@@ -175,7 +185,7 @@ pub(crate) fn locales(project: &Project, lowered: &Lowered) -> Result<Vec<u8>, F
 ///
 /// A problem of the link, or a file that cannot be written.
 pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
-    lowered.program.settings = settings_of(project, settings.code.mode);
+    lowered.program.settings = settings_of(project, settings);
     let store = Store::new(settings.cache.clone());
     let locales = locales(project, &lowered)?;
     let zones = rtc_driver::zones::section(&lowered.program, lowered.zones.as_ref()).map_err(Failure::Other)?;

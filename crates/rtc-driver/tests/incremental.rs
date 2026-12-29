@@ -59,7 +59,14 @@ impl Project {
         let checked = check(&files).link();
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         let main = files.iter().position(|file| file.name == "main.ts").expect("a main.ts");
-        let driver = Driver { backend: &Cranelift, store, shared, options: &self.options, toolchain: self.toolchain };
+        let driver = Driver {
+            backend: &Cranelift,
+            store,
+            shared,
+            options: &self.options,
+            toolchain: self.toolchain,
+            coverage: false,
+        };
         driver.compile(driver.lower(&checked.program, &files, vec![(main, "run".to_owned())])?)
     }
 

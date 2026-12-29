@@ -1,0 +1,14 @@
+1:0-5 source.shell meta.expression.assignment.alias.shell storage.type.alias.shell
+1:5-6 source.shell meta.expression.assignment.alias.shell
+1:6-15 source.shell meta.expression.assignment.alias.shell variable.other.assignment.shell
+1:15-16 source.shell meta.expression.assignment.alias.shell keyword.operator.assignment.shell
+1:16-17 source.shell meta.expression.assignment.alias.shell string.quoted.double.shell punctuation.definition.string.begin.shell
+1:17-28 source.shell meta.expression.assignment.alias.shell string.quoted.double.shell
+1:28-29 source.shell meta.expression.assignment.alias.shell string.quoted.double.shell punctuation.definition.string.end.shell
+2:0-5 source.shell meta.expression.assignment.alias.shell storage.type.alias.shell
+2:5-6 source.shell meta.expression.assignment.alias.shell
+2:6-15 source.shell meta.expression.assignment.alias.shell variable.other.assignment.shell
+2:15-16 source.shell meta.expression.assignment.alias.shell keyword.operator.assignment.shell
+2:16-17 source.shell meta.expression.assignment.alias.shell string.quoted.double.shell punctuation.definition.string.begin.shell
+2:17-28 source.shell meta.expression.assignment.alias.shell string.quoted.double.shell
+2:28-29 source.shell meta.expression.assignment.alias.shell string.quoted.double.shell punctuation.definition.string.end.shell

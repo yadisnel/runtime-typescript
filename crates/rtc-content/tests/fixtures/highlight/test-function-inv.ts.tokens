@@ -1,0 +1,21 @@
+1:0-7 source.ts meta.function-call.ts variable.other.object.ts
+1:7-8 source.ts meta.function-call.ts punctuation.accessor.ts
+1:8-12 source.ts meta.function-call.ts entity.name.function.ts
+1:12-13 source.ts meta.brace.round.ts
+1:13-21 source.ts meta.function-call.ts entity.name.function.ts
+1:21-22 source.ts meta.brace.round.ts
+1:22-25 source.ts new.expr.ts keyword.operator.new.ts
+1:25-26 source.ts new.expr.ts
+1:26-30 source.ts new.expr.ts meta.function-call.ts entity.name.function.ts
+1:30-31 source.ts new.expr.ts meta.brace.round.ts
+1:31-34 source.ts new.expr.ts variable.other.readwrite.ts
+1:34-35 source.ts new.expr.ts punctuation.separator.comma.ts
+1:35-36 source.ts new.expr.ts
+1:36-39 source.ts new.expr.ts variable.other.readwrite.ts
+1:39-40 source.ts new.expr.ts punctuation.separator.comma.ts
+1:40-41 source.ts new.expr.ts
+1:41-46 source.ts new.expr.ts constant.language.boolean.false.ts
+1:46-47 source.ts new.expr.ts meta.brace.round.ts
+1:47-48 source.ts meta.brace.round.ts
+1:48-49 source.ts meta.brace.round.ts
+1:49-50 source.ts punctuation.terminator.statement.ts

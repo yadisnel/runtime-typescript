@@ -1,5 +1,5 @@
 //! The exported symbols are those of the contract (010 SC-002): the entry points of `contracts/api-rt-abi.md`
-//! and the contracts beside it, all of them and no other. The engine defines `rt_need_preempt` (D-057).
+//! and the contracts beside it, with those of the process (039) and of the tests (055), all of them and no other. The engine defines `rt_need_preempt` (D-057).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -31,7 +31,12 @@ fn contract() -> BTreeSet<String> {
         "api-weak-cells.md",
     ];
     let mut text = files.map(|file| read(&format!("../../specs/010-abi-and-values/contracts/{file}"))).concat();
-    text.push_str(&read("../../specs/060-ffi/contracts/ffi-calls.md"));
+    let others = [
+        "060-ffi/contracts/ffi-calls.md",
+        "039-rt-cli-config/contracts/api-process.md",
+        "055-rt-test-and-bench/contracts/api-test-process.md",
+    ];
+    text.extend(others.map(|file| read(&format!("../../specs/{file}"))));
     text.lines().filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`').map(str::to_owned)).collect()
 }
 
@@ -391,6 +396,38 @@ fn linked_calls() -> [EntryPoint; 13] {
     )
 }
 
+fn linked_process() -> [EntryPoint; 12] {
+    linked!(
+        rt_process_arguments,
+        rt_process_exit,
+        rt_process_folder,
+        rt_process_variables,
+        rt_reload_count,
+        rt_reload_wait,
+        rt_settings_read,
+        rt_terminal_columns,
+        rt_terminal_is,
+        rt_terminal_line,
+        rt_terminal_wait,
+        rt_terminal_write
+    )
+}
+
+fn linked_tests() -> [EntryPoint; 10] {
+    linked!(
+        rt_test_clock_pending,
+        rt_test_clock_start,
+        rt_test_clock_step,
+        rt_test_clock_stop,
+        rt_test_cover,
+        rt_test_covered,
+        rt_test_seed,
+        rt_test_time,
+        rt_test_timers,
+        rt_test_wait
+    )
+}
+
 fn linked_urls() -> [EntryPoint; 6] {
     linked!(rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set)
 }
@@ -445,6 +482,8 @@ fn compiled_code_links_with_each_name() {
         &linked_urls(),
         &linked_requests(),
         &linked_calls(),
+        &linked_process(),
+        &linked_tests(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();

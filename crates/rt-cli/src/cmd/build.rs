@@ -125,7 +125,18 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
     let out = invocation.value("--out").map_or(project.folder.join("dist"), |out| invocation.folder().join(out));
     let debug = DebugInfo::of(invocation.has("--strip"), invocation.has("--split-debuginfo"));
     let cache = project.root().join(PROJECT_CACHE);
-    Settings { target, libc, debug, out, cache, user_cache: user_cache(), code, native: Native::default() }
+    Settings {
+        target,
+        libc,
+        debug,
+        out,
+        cache,
+        user_cache: user_cache(),
+        code,
+        native: Native::default(),
+        runtime: "",
+        places: None,
+    }
 }
 
 /// The settings with the crates of the project, built for its target.

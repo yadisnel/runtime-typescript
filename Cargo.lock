@@ -80,7 +80,9 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-blake3",
+ "rt-doc",
  "rt-fmt",
+ "rt-http-proto",
  "rt-json-core",
  "rt-lint",
  "rt-lsp",
@@ -98,12 +100,14 @@ dependencies = [
  "rtc-codegen-cranelift",
  "rtc-codegen-harness",
  "rtc-comptime",
+ "rtc-content",
  "rtc-diag",
  "rtc-driver",
  "rtc-ffi",
  "rtc-hints",
  "rtc-ir",
  "rtc-link",
+ "rtc-lower",
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
@@ -144,6 +148,19 @@ version = "0.1.0"
 dependencies = [
  "rt-hash",
  "rt-types",
+]
+
+[[package]]
+name = "rt-doc"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rt-lint",
+ "rt-lsp",
+ "rt-project",
+ "rtc-content",
+ "rtc-swc",
+ "rtc-syntax",
 ]
 
 [[package]]
@@ -286,6 +303,7 @@ dependencies = [
 name = "rt-mcp"
 version = "0.1.0"
 dependencies = [
+ "rt-doc",
  "rt-encoding-core",
  "rt-http-proto",
  "rt-json-core",
@@ -401,6 +419,7 @@ dependencies = [
  "rt-abi",
  "rt-gc",
  "rt-runtime",
+ "rt-std-cli",
  "rt-std-fs",
  "rt-std-http",
  "rt-std-mail",
@@ -418,6 +437,14 @@ dependencies = [
  "rt-abi",
  "rt-engine",
  "rt-gc",
+]
+
+[[package]]
+name = "rt-std-cli"
+version = "0.1.0"
+dependencies = [
+ "rt-std-json",
+ "rt-toml",
 ]
 
 [[package]]
@@ -678,6 +705,7 @@ dependencies = [
  "rt-abi",
  "rt-cldr",
  "rt-gc",
+ "rt-std-cli",
  "rt-std-http",
  "rt-std-lang",
  "rt-tz",
@@ -734,6 +762,17 @@ dependencies = [
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+]
+
+[[package]]
+name = "rtc-content"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rt-regex",
+ "rt-std-text",
+ "rtc-swc",
+ "rtc-syntax",
 ]
 
 [[package]]

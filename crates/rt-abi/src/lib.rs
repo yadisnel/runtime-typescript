@@ -39,6 +39,7 @@ pub mod num_format;
 pub mod num_parse;
 pub mod number_entry;
 pub mod preempt;
+pub mod process_entry;
 pub mod promise;
 pub mod regex_entry;
 pub mod rejection;
@@ -54,6 +55,8 @@ pub mod string_object;
 pub mod symbol;
 pub mod symbolize;
 mod table;
+pub mod terminal;
+pub mod test_entry;
 mod text;
 pub mod text_entry;
 pub mod time_entry;
@@ -73,7 +76,7 @@ pub use rt_gc::{core_ctx, header, object};
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
 /// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
-pub const ABI_VERSION: u32 = 16;
+pub const ABI_VERSION: u32 = 17;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, the unhandled rejections, and the roots they hold.
@@ -88,6 +91,7 @@ pub fn start_core() {
     rt_gc::Heap::add_root_source(timers::roots);
     rt_gc::Heap::add_root_source(jobs::roots);
     rt_gc::Heap::add_root_source(ffi_entry::roots);
+    rt_gc::Heap::add_root_source(process_entry::roots);
     unwind::start();
 }
 
@@ -99,4 +103,5 @@ pub fn stop_core() {
     calls::stop();
     jobs::stop();
     ffi_entry::stop();
+    process_entry::stop();
 }

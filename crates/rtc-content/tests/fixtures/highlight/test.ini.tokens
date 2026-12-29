@@ -1,0 +1,42 @@
+1:0-1 source.ini comment.line.semicolon.ini punctuation.definition.comment.ini
+1:1-40 source.ini comment.line.semicolon.ini
+2:0-1 source.ini entity.name.section.group-title.ini punctuation.definition.entity.ini
+2:1-6 source.ini entity.name.section.group-title.ini
+2:6-7 source.ini entity.name.section.group-title.ini punctuation.definition.entity.ini
+3:0-4 source.ini keyword.other.definition.ini
+3:4-5 source.ini punctuation.separator.key-value.ini
+3:5-13 source.ini
+4:0-12 source.ini keyword.other.definition.ini
+4:12-13 source.ini punctuation.separator.key-value.ini
+4:13-30 source.ini
+6:0-1 source.ini entity.name.section.group-title.ini punctuation.definition.entity.ini
+6:1-9 source.ini entity.name.section.group-title.ini
+6:9-10 source.ini entity.name.section.group-title.ini punctuation.definition.entity.ini
+7:0-1 source.ini comment.line.semicolon.ini punctuation.definition.comment.ini
+7:1-63 source.ini comment.line.semicolon.ini
+8:0-6 source.ini keyword.other.definition.ini
+8:6-7 source.ini punctuation.separator.key-value.ini
+8:7-17 source.ini
+9:0-4 source.ini keyword.other.definition.ini
+9:4-5 source.ini punctuation.separator.key-value.ini
+9:5-8 source.ini
+10:0-4 source.ini keyword.other.definition.ini
+10:4-5 source.ini punctuation.separator.key-value.ini
+10:5-6 source.ini string.quoted.double.ini punctuation.definition.string.begin.ini
+10:6-17 source.ini string.quoted.double.ini
+10:17-18 source.ini string.quoted.double.ini punctuation.definition.string.end.ini
+11:0-4 source.ini keyword.other.definition.ini
+11:4-5 source.ini punctuation.separator.key-value.ini
+11:5-6 source.ini
+11:6-7 source.ini comment.line.number-sign.ini punctuation.definition.comment.ini
+11:7-10 source.ini comment.line.number-sign.ini
+12:0-4 source.ini keyword.other.definition.ini
+12:4-5 source.ini punctuation.separator.key-value.ini
+12:5-7 source.ini
+12:7-8 source.ini comment.line.semicolon.ini punctuation.definition.comment.ini
+12:8-10 source.ini comment.line.semicolon.ini
+13:0-5 source.ini keyword.other.definition.ini
+13:5-6 source.ini punctuation.separator.key-value.ini
+13:6-8 source.ini
+13:8-9 source.ini string.quoted.single.ini punctuation.definition.string.begin.ini
+13:9-12 source.ini string.quoted.single.ini

@@ -1,0 +1,94 @@
+1:0-3 source.rust keyword.other.rust storage.type.rust
+1:3-4 source.rust
+1:4-5 source.rust variable.other.rust
+1:5-6 source.rust
+1:6-7 source.rust keyword.operator.assignment.equal.rust
+1:7-8 source.rust
+1:8-9 source.rust string.quoted.double.rust string.quoted.byte.raw.rust
+1:9-10 source.rust string.quoted.double.rust punctuation.definition.string.rust
+1:10-11 source.rust string.quoted.double.rust
+2:0-1 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:1-4 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:4-5 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:5-8 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:8-9 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:9-12 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:12-13 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:13-16 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:16-17 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:17-20 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:20-21 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:21-24 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:24-25 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:25-28 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:28-29 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:29-32 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:32-33 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:33-36 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:36-37 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:37-40 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:40-41 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:41-44 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:44-45 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:45-48 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:48-49 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:49-52 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:52-53 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:53-56 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:56-57 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:57-60 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:60-61 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+2:61-64 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.bit.rust
+2:64-65 source.rust string.quoted.double.rust
+3:0-1 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:1-2 source.rust string.quoted.double.rust constant.character.escape.rust
+3:2-4 source.rust string.quoted.double.rust
+3:4-5 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:5-6 source.rust string.quoted.double.rust constant.character.escape.rust
+3:6-8 source.rust string.quoted.double.rust
+3:8-9 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:9-10 source.rust string.quoted.double.rust constant.character.escape.rust
+3:10-12 source.rust string.quoted.double.rust
+3:12-13 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:13-14 source.rust string.quoted.double.rust constant.character.escape.rust
+3:14-16 source.rust string.quoted.double.rust
+3:16-17 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:17-18 source.rust string.quoted.double.rust constant.character.escape.rust
+3:18-20 source.rust string.quoted.double.rust
+3:20-21 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:21-22 source.rust string.quoted.double.rust constant.character.escape.rust
+3:22-24 source.rust string.quoted.double.rust
+3:24-25 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:25-26 source.rust string.quoted.double.rust constant.character.escape.rust
+3:26-28 source.rust string.quoted.double.rust
+3:28-29 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:29-30 source.rust string.quoted.double.rust constant.character.escape.rust
+3:30-32 source.rust string.quoted.double.rust
+3:32-33 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:33-34 source.rust string.quoted.double.rust constant.character.escape.rust
+3:34-36 source.rust string.quoted.double.rust
+3:36-37 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:37-38 source.rust string.quoted.double.rust constant.character.escape.rust
+3:38-40 source.rust string.quoted.double.rust
+3:40-41 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:41-42 source.rust string.quoted.double.rust constant.character.escape.rust
+3:42-44 source.rust string.quoted.double.rust
+3:44-45 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:45-46 source.rust string.quoted.double.rust constant.character.escape.rust
+3:46-48 source.rust string.quoted.double.rust
+3:48-49 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:49-50 source.rust string.quoted.double.rust constant.character.escape.rust
+3:50-52 source.rust string.quoted.double.rust
+3:52-53 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:53-54 source.rust string.quoted.double.rust constant.character.escape.rust
+3:54-56 source.rust string.quoted.double.rust
+3:56-57 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:57-58 source.rust string.quoted.double.rust constant.character.escape.rust
+3:58-60 source.rust string.quoted.double.rust
+3:60-61 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+3:61-62 source.rust string.quoted.double.rust constant.character.escape.rust
+3:62-65 source.rust string.quoted.double.rust
+4:0-1 source.rust string.quoted.double.rust constant.character.escape.rust constant.character.escape.backslash.rust
+4:1-2 source.rust string.quoted.double.rust constant.character.escape.rust
+5:0-1 source.rust string.quoted.double.rust punctuation.definition.string.rust
+5:1-2 source.rust punctuation.semi.rust

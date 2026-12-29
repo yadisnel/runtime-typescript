@@ -5,10 +5,13 @@
 //! this same executable with its path, on the architecture of the machine; both architectures compile it. The programs of
 //! `aborts` end the process, with the message their first line says, and those of `stacks` give stacks in the form of
 //! 005 `contracts/stack-format.md`. `// @tz: <zone>` in the first line is the time zone of the process, which is UTC in
-//! the others, and `// @http` and `// @smtp` ask for the servers of `http_server.rs` and `smtp_server.rs`.
+//! the others, `process.rs` says how a program gets arguments, an environment and an input, and `// @http` and `// @smtp`
+//! ask for the servers of `http_server.rs` and `smtp_server.rs`.
 
 mod cases;
+mod covered;
 mod http_server;
+mod process;
 mod programs;
 mod smtp_server;
 
@@ -30,6 +33,8 @@ pub struct Test {
     pub program: rtc_ir::Program,
     /// What each function checks, for messages, and what it gives.
     pub expected: Vec<(String, String)>,
+    /// The places that its code counts, by their numbers.
+    pub places: Vec<(String, u32)>,
 }
 
 const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
@@ -104,7 +109,7 @@ fn run(path: &Path, build: Build) -> usize {
         let is_async = test.program.modules.iter().any(|module| module.signature_of(&settled).is_some());
         let case = format!("case.{at}");
         let given = if is_async { program.call_async(&case, &settled) } else { program.call(&case) };
-        let given = given + &WRITTEN.take();
+        let given = given + &WRITTEN.take() + &covered::counted(&test.places);
         if given != *expected {
             wrong.push(format!("{what} gives {given:?}, expected {expected:?}"));
         }
@@ -138,12 +143,17 @@ fn main() {
         rt_abi::time_entry::set_clocks(CLOCKS);
         let zones: Vec<&str> = rt_tz::names().collect();
         rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
-        rt_abi::console_entry::set_writer(keep_written);
         rtc_codegen_harness::use_timers();
         rtc_codegen_harness::use_jobs();
         rt_abi::intl_entry::set_data(LOCALES);
         let named = std::env::args().nth(2).unwrap_or_default();
         let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");
+        let source = std::fs::read_to_string(&argument).expect("a test");
+        process::install(&source);
+        // What ends the process never gives what is kept: its lines go to the streams.
+        if !process::ends(&source) {
+            rt_abi::console_entry::set_writer(keep_written);
+        }
         println!("{} calls", run(Path::new(&argument), build));
         return;
     }
@@ -195,7 +205,16 @@ fn passes(path: &Path, build: &str) -> bool {
     let source = std::fs::read_to_string(path).expect("a test");
     let zone = source.lines().next().and_then(|line| line.strip_prefix("// @tz: ")).unwrap_or("UTC");
     let this = std::env::current_exe().expect("this executable");
-    let output = Command::new(this).arg(path).arg(build).env("TZ", zone).output().expect("the test runs");
+    let mut command = Command::new(this);
+    command.arg(path).arg(build).env("TZ", zone);
+    let output = process::output(command, &source, path).expect("the test runs");
+    if let Some(end) = process::end(&source, path, &output) {
+        println!(
+            "test {name} ... {}",
+            end.as_ref().map_or_else(|wrong| format!("FAILED: {wrong}"), |()| "ok".to_owned())
+        );
+        return end.is_ok();
+    }
     let errors = String::from_utf8_lossy(&output.stderr);
     let aborted = programs::abort(&source).map(|end| !output.status.success() && errors.contains(end));
     if aborted == Some(true) {
