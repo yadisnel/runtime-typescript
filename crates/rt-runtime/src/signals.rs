@@ -40,6 +40,12 @@ pub fn on_reload(hook: fn()) {
     RELOAD_HOOKS.lock().unwrap_or_else(PoisonError::into_inner).push(hook);
 }
 
+/// Whether a signal has started the graceful shutdown.
+#[must_use]
+pub fn is_shutting_down() -> bool {
+    SHUTTING_DOWN.load(Ordering::SeqCst)
+}
+
 /// Runs the hooks of `hooks` on every core.
 fn run_on_every_core(hooks: &'static Mutex<Vec<fn()>>) {
     let hooks: Vec<fn()> = hooks.lock().unwrap_or_else(PoisonError::into_inner).clone();

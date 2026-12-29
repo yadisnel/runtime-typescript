@@ -28,6 +28,7 @@ use rt_http_proto::server::Settings;
 use rt_runtime::Alarm;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::fetch_bridge::{Limits, Options, serve};
+use rt_std_http::probes::Probes;
 use rt_std_http::request::{now, wait};
 use rt_std_http::request_log::RequestLog;
 use rt_std_http::routing::Routing;
@@ -276,6 +277,7 @@ fn run_server(port: u16) -> i32 {
             proxies: Proxies::read("127.0.0.0/8"),
             security: Security::default(),
             log: RequestLog::default(),
+            probes: Probes::default(),
         };
         match serve(SocketAddr::from(([127, 0, 0, 1], port)), options).await {
             Ok(()) => 0,
@@ -399,6 +401,8 @@ fn requests_without_program(server: &Server) {
         ("TRACE / HTTP/1.1\r\nHost: a\r\n\r\n", "HTTP/1.1 501 Not Implemented"),
         ("GET http://u:p@a/ HTTP/1.1\r\nHost: a\r\n\r\n", "HTTP/1.1 400 Bad Request"),
         (large.as_str(), "HTTP/1.1 413 Content Too Large"),
+        ("GET /_rt/health HTTP/1.1\r\nHost: a\r\n\r\n", "HTTP/1.1 200 OK"),
+        ("POST /_rt/live HTTP/1.1\r\nHost: a\r\n\r\n", "HTTP/1.1 405 Method Not Allowed"),
     ] {
         let mut connection = connect(server);
         send(&mut connection, request.as_bytes());

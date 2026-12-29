@@ -5,6 +5,7 @@ import { mapCores } from "../core/mod.ts";
 import { goesDown } from "./errors.ts";
 import { exposition, merged } from "./export.ts";
 import { type Aggregate, type Metric, declared, families } from "./registry.ts";
+import { countRequests } from "./server.ts";
 
 /** The limits of the buckets for a time in seconds. */
 const LATENCIES: readonly f64[] = [
@@ -120,6 +121,8 @@ function histogram(
     declared({ name, help, kind: "histogram", labels, aggregate: "sum", buckets }),
   );
 }
+
+countRequests();
 
 async function collect(): Promise<string> {
   return exposition(merged(await mapCores(() => families())));

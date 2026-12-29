@@ -1,4 +1,5 @@
-//! What the server knows of a request until its answer ends, for the line of the log (033 FR-010).
+//! What the server knows of a request until its answer ends, for the line of the log (033 FR-010) and for the
+//! metrics (FR-012).
 
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -14,6 +15,7 @@ use rt_http_proto::server::Response;
 
 use crate::connection::Shared;
 use crate::request_log::{Finished, path_of};
+use crate::traffic::{self, Open};
 
 /// The status of a request whose client left before its answer, which nobody got. It is the one that nginx writes.
 const LEFT: u16 = 499;
@@ -37,10 +39,18 @@ pub(crate) struct Record {
     level: Option<u8>,
     route: Option<String>,
     trace: String,
+    /// Its stream, in HTTP/2.
+    stream: Option<Open>,
+    has_ended: bool,
 }
 
 impl Record {
-    pub(crate) fn new(request: &Request, shared: &Rc<Shared>, exchange: &Rc<OnceCell<Rc<Exchange>>>) -> Self {
+    pub(crate) fn new(
+        request: &Request,
+        shared: &Rc<Shared>,
+        exchange: &Rc<OnceCell<Rc<Exchange>>>,
+        stream: Option<Open>,
+    ) -> Self {
         Self {
             shared: Rc::clone(shared),
             method: request.method.clone(),
@@ -53,6 +63,8 @@ impl Record {
             level: None,
             route: None,
             trace: String::new(),
+            stream,
+            has_ended: false,
         }
     }
 
@@ -67,8 +79,8 @@ impl Record {
         }
         self.status = status;
         self.level = log.level(logged, || rt_math_random());
+        self.route = route;
         if self.level.is_some() {
-            self.route = route;
             let own = exchange.map(|exchange| exchange.trace()).or_else(|| self.told.take());
             self.trace = own.unwrap_or_else(trace_context::begun);
         }
@@ -87,18 +99,25 @@ impl Record {
         self.bytes += bytes;
     }
 
-    /// Writes the line. One without an answer is of a client that has left.
+    /// Counts the request and writes its line. One without an answer is of a client that has left.
     pub(crate) fn end(&mut self) {
         self.answer(LEFT);
+        if std::mem::replace(&mut self.has_ended, true) {
+            return;
+        }
+        self.stream = None;
+        let taken_micros = u32::try_from(self.since.elapsed().as_micros()).unwrap_or(u32::MAX);
+        let route = self.route.as_deref();
+        traffic::count(route.unwrap_or_default(), &self.method, self.status, self.bytes, taken_micros);
         let Some(level) = self.level.take() else { return };
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
         let finished = Finished {
             method: &self.method,
             path: &self.path,
-            route: self.route.as_deref(),
+            route,
             status: self.status,
             bytes: self.bytes,
-            taken_micros: u32::try_from(self.since.elapsed().as_micros()).unwrap_or(u32::MAX),
+            taken_micros,
             trace: &self.trace,
             micros: i64::try_from(now.as_micros()).unwrap_or(i64::MAX),
             core: rt_core_id(),

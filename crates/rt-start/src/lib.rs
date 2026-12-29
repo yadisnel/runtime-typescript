@@ -20,6 +20,7 @@ use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
+use rt_std_http::probes::Probes;
 use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
@@ -148,6 +149,7 @@ fn serve() -> Serving {
             proxies,
             security,
             log: RequestLog::of(|key| settings.text(key), Some(&levels)),
+            probes: Probes::of(|key| settings.text(key)),
         };
         let variable = std::env::var(address::PORT_VARIABLE).ok();
         let error = match address::choose(configured(settings), variable.as_deref()) {

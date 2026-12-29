@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use rt_abi::request_entry::{Exchange, Left};
 use rt_http_proto::http1::Request;
-use rt_http_proto::server::{Conn, Incoming, Part, Response};
+use rt_http_proto::server::{Conn, Incoming, Part, Protocol, Response};
 use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
 
 use crate::assets::FileBody;
@@ -22,6 +22,7 @@ use crate::fetch_bridge::{Answered, Apart, Options, answer};
 use crate::record::Record;
 use crate::request_log::RequestLog;
 use crate::sending::{Sending, Taken};
+use crate::traffic::{Kind, Open};
 use crate::upload::{Arrived, BAD_REQUEST, Upload};
 
 /// The requests of a connection that run at once: with more, it reads no more.
@@ -112,6 +113,8 @@ struct Connection {
     /// The address of its other side.
     peer: IpAddr,
     protocol: RefCell<Conn>,
+    /// Its place in the metrics, since its protocol is known.
+    open: OnceCell<Open>,
     answers: RefCell<Vec<Asked>>,
     /// The files with the bodies that are being sent, by their requests.
     files: RefCell<HashMap<u32, (FileBody, Record)>>,
@@ -156,6 +159,7 @@ pub(crate) async fn serve(mut stream: TcpStream, peer: IpAddr, shared: Rc<Shared
         protocol: RefCell::new(Conn::new(kind, settings, shared.now_ms())),
         shared,
         peer,
+        open: OnceCell::new(),
         answers: RefCell::default(),
         files: RefCell::default(),
         streams: RefCell::default(),
@@ -256,6 +260,9 @@ impl Connection {
     /// Starts the requests that `bytes` complete.
     fn take(&self, bytes: &[u8]) {
         let found = self.protocol.borrow_mut().feed(bytes, self.shared.now_ms());
+        if let Some(protocol) = self.protocol.borrow().protocol() {
+            self.open.get_or_init(|| Open::new(if protocol == Protocol::Http2 { Kind::Http2 } else { Kind::Http1 }));
+        }
         self.has_moved.set(true);
         self.start(found);
     }
@@ -291,7 +298,8 @@ impl Connection {
     fn asked(&self, id: u32, request: Request, upload: Option<Rc<Upload>>) -> Asked {
         let (exchange, since_ms) = (Rc::default(), Rc::new(Cell::new(self.shared.now_ms())));
         let running = Running::new(&self.running);
-        let record = Record::new(&request, &self.shared, &exchange);
+        let is_stream = self.protocol.borrow().protocol() == Some(Protocol::Http2);
+        let record = Record::new(&request, &self.shared, &exchange, is_stream.then(|| Open::new(Kind::Stream)));
         let asking = Asking { running, since_ms: Rc::clone(&since_ms), upload, exchange: Rc::clone(&exchange) };
         let answer = Box::pin(answer(request, self.peer, Rc::clone(&self.shared), asking));
         Asked { id, since_ms, exchange, record, answer }

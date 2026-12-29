@@ -20,6 +20,7 @@ use crate::decode::decoded;
 use crate::files::{Opened, open};
 use crate::limits::BodyLimits;
 use crate::sending::Sending;
+use crate::traffic;
 use crate::upload::{self, Upload};
 
 /// The kinds of a body, as `std/web/received_body.ts` has them.
@@ -86,10 +87,13 @@ pub enum Operation {
     Log,
     /// Takes the pattern of the route of the request, for the log.
     Route,
+    /// Gives the numbers of the requests of this core, as [`traffic::Traffic::answer`] has them. It takes the number of a
+    /// request as the others do.
+    Traffic,
 }
 
 impl Operation {
-    const ALL: [Self; 21] = [
+    const ALL: [Self; 22] = [
         Self::Limit,
         Self::Hold,
         Self::Release,
@@ -111,6 +115,7 @@ impl Operation {
         Self::Sizes,
         Self::Log,
         Self::Route,
+        Self::Traffic,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -200,6 +205,13 @@ async fn write(id: i64, place: Option<usize>, chunk: Vec<u8>) -> Ended {
         None => false,
     };
     Ok(Answer::of_numbers(vec![is_taken.into()]))
+}
+
+/// Runs [`Operation::Finish`] for the body at `place` of the request `id`.
+fn finish(id: i64, place: Option<usize>, is_whole: bool) {
+    if let Some(sending) = place.and_then(|place| kept::<Sending>(id, place)) {
+        sending.finish(is_whole);
+    }
 }
 
 /// The place of `thing` in the request `id`; an empty answer when nobody waits for the one of the request.
@@ -294,12 +306,7 @@ pub fn now(asked: Asked) -> Ended {
         Some(Operation::Cores) => return Ok(Answer::of_numbers(vec![cores()])),
         Some(Operation::Bytes) => return placed(id, Rc::new(RefCell::new(given.data()))),
         Some(Operation::Stream) => return placed(id, Rc::new(Sending::new(id))),
-        Some(Operation::Finish) => {
-            let sending = given.given().and_then(|place| kept::<Sending>(id, place));
-            if let Some(sending) = sending {
-                sending.finish(given.flag());
-            }
-        }
+        Some(Operation::Finish) => finish(id, given.given(), given.flag()),
         Some(Operation::Encode) => {
             let level = given.given().unwrap_or_default();
             let number = compress::begin(&given.text(), level).ok_or_else(Answer::default)?;
@@ -316,6 +323,7 @@ pub fn now(asked: Asked) -> Ended {
             return Ok(decode(&given.text(), &given.data(), limit));
         }
         Some(Operation::Sizes) => return Ok(sizes()),
+        Some(Operation::Traffic) => return Ok(traffic::current()),
         Some(Operation::Log) => set_logged(id, given.given().map_or(Logged::Never, Logged::At)),
         Some(Operation::Route) => set_route(id, given.text()),
         Some(Operation::Watch | Operation::File | Operation::Read | Operation::Write | Operation::Allow) | None => {

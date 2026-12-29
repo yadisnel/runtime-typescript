@@ -96,6 +96,10 @@ name = "logs"
 path = "tests/logs.rs"
 
 [[test]]
+name = "metrics"
+path = "tests/metrics.rs"
+
+[[test]]
 name = "commands"
 path = "cli/commands.rs"
 

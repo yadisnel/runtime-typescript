@@ -5,6 +5,7 @@
 pub mod address;
 pub mod assets;
 pub mod authority;
+pub mod blocks;
 pub mod client;
 pub mod compress;
 #[cfg(target_os = "linux")]
@@ -17,6 +18,7 @@ pub mod fetch_bridge;
 pub mod files;
 pub mod limits;
 pub mod message;
+pub mod probes;
 #[cfg(target_os = "linux")]
 mod record;
 pub mod request;
@@ -26,6 +28,7 @@ pub mod security;
 pub mod sender;
 pub mod sending;
 pub mod stored;
+pub mod traffic;
 pub mod upload;
 mod waits;
 pub mod ws;
