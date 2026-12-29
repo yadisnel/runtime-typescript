@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 
+use rt_pkg::manifest::Manifest as Packages;
 use rt_toml::tree::{self, Item, Key, Table, Value};
 use rtc_diag::{Code, Diagnostic, Span};
 
@@ -12,6 +13,8 @@ use crate::schema::{Kind, SCHEMA, after, rules_of};
 #[derive(Clone, Debug, Default)]
 pub struct Manifest {
     root: Table,
+    /// What it says of the packages: those it needs, its workspace and its boundaries (059).
+    pub packages: Packages,
 }
 
 /// Reads the manifest `text`, the file number `file` of the diagnostics.
@@ -26,7 +29,15 @@ pub fn read(text: &str, file: usize) -> Result<Manifest, Vec<Diagnostic>> {
     let mut checker = Checker { file, found: Vec::new() };
     checker.table(&root, &[]);
     checker.required(&root);
-    if checker.found.is_empty() { Ok(Manifest { root }) } else { Err(checker.found) }
+    if !checker.found.is_empty() {
+        return Err(checker.found);
+    }
+    let mut wrong = Vec::new();
+    let packages = Packages::of(&root, text, &mut wrong);
+    if wrong.is_empty() {
+        return Ok(Manifest { root, packages });
+    }
+    Err(wrong.into_iter().map(|(span, message)| at(file, &span, message)).collect())
 }
 
 impl Manifest {

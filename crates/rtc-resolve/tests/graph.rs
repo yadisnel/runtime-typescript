@@ -104,6 +104,17 @@ fn a_certain_read_before_initialization_is_reported() {
 }
 
 #[test]
+fn an_import_of_types_before_the_others_does_not_hide_a_certain_read() {
+    let g = graph(&[
+        ("src/main.ts", "import \"./a\";\n"),
+        ("src/a.ts", "import { b } from \"./b\";\nexport const a = 1;\nexport const usesB = () => b;\n"),
+        ("src/b.ts", "type T = import(\"./t\").T;\nimport { a } from \"./a\";\nexport const b: T = a + 1;\n"),
+        ("src/t.ts", "export type T = number;\n"),
+    ]);
+    assert_eq!(tdz_names(&g), ["a"], "{:?}", g.diagnostics);
+}
+
+#[test]
 fn syntax_and_resolution_errors_are_reported_with_their_module() {
     let g = graph(&[
         ("src/main.ts", "import { x } from \"./missing\";\nimport \"./broken\";\n"),

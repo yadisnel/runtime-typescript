@@ -4,7 +4,7 @@ use rtc_analysis::model::Node;
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::ast::{
     ClassDecl, ClassExpr, Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Pat, Stmt, SwitchStmt, UsingDecl, VarDecl,
-    VarDeclOrExpr,
+    VarDeclKind, VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::ir::SymbolId;
@@ -321,6 +321,9 @@ impl FunctionCx<'_, '_> {
                 let value = self.at(declarator.span, |f| f.expr(init))?;
                 let types = [self.checked(init)?];
                 self.bind(&declarator.name, value, &types, Mode::Declare)?;
+                if vars.kind == VarDeclKind::Const {
+                    self.keep_class(&declarator.name, value)?;
+                }
                 continue;
             }
             for ident in names(&declarator.name) {

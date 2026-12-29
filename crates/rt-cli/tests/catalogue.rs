@@ -18,7 +18,7 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 24] = [
+const ELSEWHERE: [(Code, &str, &str); 34] = [
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
     (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),
@@ -33,11 +33,21 @@ const ELSEWHERE: [(Code, &str, &str); 24] = [
     (Code::ComptimeSandboxUnavailable, "crates/rt-cli/tests/comptime_unconfined.rs", "comptime::sandbox-unavailable"),
     (Code::ComptimeThrew, "crates/rt-cli/tests/comptime_confined.rs", "comptime::threw"),
     (Code::ComptimeTimeout, "crates/rt-cli/tests/comptime_confined.rs", "comptime::timeout"),
+    (Code::DepArchive, "crates/rt-pkg/tests/packages/prepare.rs", "dep::archive"),
+    (Code::DepChecksum, "crates/rt-cli/tests/packages/deps.rs", "dep::checksum"),
+    (Code::DepConflict, "crates/rt-cli/tests/packages/deps.rs", "dep::conflict"),
+    (Code::DepLocked, "crates/rt-cli/tests/packages/deps.rs", "dep::locked"),
+    (Code::DepNotFound, "crates/rt-cli/tests/packages/deps.rs", "dep::not-found"),
+    (Code::DepNpm, "crates/rt-cli/tests/packages/deps.rs", "dep::npm"),
+    (Code::DepSource, "crates/rt-cli/tests/packages/deps.rs", "dep::source"),
+    (Code::ModuleBoundary, "crates/rt-cli/tests/packages/workspaces.rs", "module::boundary"),
+    (Code::ModuleInternal, "crates/rt-cli/tests/packages/workspaces.rs", "module::internal"),
+    (Code::ModuleNotExported, "crates/rt-cli/tests/packages/workspaces.rs", "module::not-exported"),
+    (Code::ModulePackageCycle, "crates/rt-cli/tests/packages/workspaces.rs", "module::package-cycle"),
     (Code::ModuleRtxExperimental, "crates/rt-cli/tests/rtx.rs", "module::rtx-experimental"),
     (Code::ModuleRtxStable, "crates/rt-cli/tests/rtx.rs", "module::rtx-stable"),
-    (Code::ModuleNoExport, "crates/rtc-resolve/tests/rules.rs", "codes::NO_EXPORT"),
     (Code::ModuleServerInClient, "crates/rtc-resolve/tests/graph.rs", "codes::SERVER_IN_CLIENT"),
-    (Code::ProjectLock, "crates/rt-cli/tests/lock.rs", "project::lock"),
+    (Code::ProjectLock, "crates/rt-pkg/tests/lock.rs", "project::lock"),
     (Code::ProjectManifest, "crates/rt-project/tests/manifest.rs", "project::manifest"),
     (Code::ProjectTsconfigDrift, "crates/rt-cli/tests/check.rs", "project::tsconfig-drift"),
     (Code::SyntaxInvalidUtf8, "crates/rtc-tests/syntax/211-invalid-utf8-lone-continuation.expected", "invalid-utf8"),

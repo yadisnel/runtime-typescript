@@ -10,13 +10,14 @@ mod image;
 pub mod memory;
 mod relocate;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::ptr::NonNull;
 
 use rt_abi::header::Region;
 use rt_abi::promise::{Promise, PromiseState};
 use rt_abi::timers::{self, Host};
-use rt_abi::{microtasks, start_core, string_object, symbolize, weak_entry};
+use rt_abi::{jobs, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
 use rt_gc::{Arena, CollectKind, GcParams, Heap};
@@ -47,9 +48,17 @@ extern "C" fn need_preempt() -> bool {
     true
 }
 
-/// The symbols the program gets from outside: those of `rt-abi` and those the engine defines.
+extern "C" fn fs_module() -> i64 {
+    rt_std_fs::calls::MODULE.address()
+}
+
+/// The symbols the program gets from outside: those of `rt-abi`, those the engine defines and the native modules.
 fn external(name: &str) -> Option<u64> {
-    let engine = [("rt_need_preempt", need_preempt as *const ()), ("__tls_get_addr", need_preempt as *const ())];
+    let engine = [
+        ("rt_need_preempt", need_preempt as *const ()),
+        ("__tls_get_addr", need_preempt as *const ()),
+        ("rt_fs_module", fs_module as *const ()),
+    ];
     let mut all = rt_abi::entry::entry_points().into_iter().chain(engine);
     all.find(|(known, _)| *known == name).map(|(_, function)| function.expose_provenance() as u64)
 }
@@ -249,7 +258,7 @@ impl Program {
         self.run(|| {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
-            while run_timers() {}
+            while run_jobs() || run_timers() {}
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
                 Heap::end_job();
@@ -258,7 +267,7 @@ impl Program {
                     break;
                 }
                 microtasks::run();
-                while run_timers() {}
+                while run_jobs() || run_timers() {}
             }
             let result = NonNull::new(settled(promise.object().as_ptr())).expect("a string");
             // SAFETY: the string the function gave; nothing has collected since.
@@ -279,6 +288,31 @@ thread_local! {
 /// The second time.
 pub fn use_timers() {
     timers::set_host(Host { now: || TIME.get().0, wake_at: |time| TIME.set((TIME.get().0, Some(time))) });
+}
+
+thread_local! {
+    /// The slow work that the program asked for and that has not run.
+    static WORK: RefCell<VecDeque<(i64, jobs::Work)>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// Runs the slow work of the program, which waits until nothing else is left to do. Called once in a process.
+///
+/// # Panics
+///
+/// The second time.
+pub fn use_jobs() {
+    jobs::set_host(jobs::Host { start: |id, work| WORK.with_borrow_mut(|all| all.push_back((id, work))) });
+}
+
+/// Runs the first of the slow work and settles its promise; whether there was one.
+fn run_jobs() -> bool {
+    let Some((id, work)) = WORK.with_borrow_mut(VecDeque::pop_front) else { return false };
+    let outcome =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).map_err(|_| "the work panicked".to_owned());
+    jobs::end(id, outcome, || {
+        microtasks::run();
+    });
+    true
 }
 
 /// Goes to the time of the next timer and runs those of that time; whether there was one.

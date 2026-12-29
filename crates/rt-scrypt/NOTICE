@@ -1,0 +1,9 @@
+rt-scrypt
+
+This crate holds code of https://github.com/RustCrypto/password-hashes at commit
+b26f94fc39afe15839caef7d5dd1a505f2d10a4a, the scrypt crate, by the RustCrypto
+developers, under the MIT license or the Apache License 2.0 (see LICENSE-MIT and
+LICENSE-APACHE).
+
+The rt project changed these files: every change is listed in the inventory of
+docs/origin.md, under crates/rt-scrypt.

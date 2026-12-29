@@ -79,7 +79,7 @@ block6:
     return v3 span(16:3)
 }
 
-fn @"main.ts#filled<string>"(v0: str) -> str span(main.ts:19:1) {
+fn @"main.ts#filled<\"x\">"(v0: str) -> str span(main.ts:19:1) {
     local value v0
 block0:
     v1 = iconst.i1 0 span(20:7)
@@ -205,7 +205,7 @@ block0:
     v12 = iconst.i8 1 span(46:5)
     v13 = call_runtime rt_string_concat(v9, v11, v12)
     v14 = strconst "x" span(46:63)
-    v15 = call @"main.ts#filled<string>"(v14) span(46:56)
+    v15 = call @"main.ts#filled<\"x\">"(v14) span(46:56)
     v16 = iconst.i8 1 span(46:5)
     v17 = call_runtime rt_string_concat(v13, v15, v16)
     v18 = undefined span(46:77)

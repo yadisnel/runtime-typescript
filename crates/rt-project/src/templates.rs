@@ -46,6 +46,45 @@ pub const DEFAULT: Template = Template {
     ],
 };
 
+/// The template of `rt module new` that asks for none.
+pub const HEXAGONAL: &str = "hexagonal";
+
+/// The templates of `rt module new` (059 FR-018): each with its files, by their paths in the new module.
+pub const MODULES: [(&str, &[(&str, &str)]); 2] = [
+    (
+        HEXAGONAL,
+        &[
+            (MANIFEST_FILE, include_str!("../templates/module/hexagonal/rt.toml")),
+            ("src/domain/item.ts", include_str!("../templates/module/hexagonal/item.ts")),
+            ("src/application/items.ts", include_str!("../templates/module/hexagonal/items.ts")),
+            (
+                "src/infrastructure/memory-item-store.ts",
+                include_str!("../templates/module/hexagonal/memory-item-store.ts"),
+            ),
+            ("src/mod.ts", include_str!("../templates/module/hexagonal/mod.ts")),
+            ("src/testing.ts", include_str!("../templates/module/hexagonal/testing.ts")),
+            ("tests/items.test.ts", include_str!("../templates/module/hexagonal/items.test.ts")),
+        ],
+    ),
+    (
+        "plain",
+        &[
+            (MANIFEST_FILE, include_str!("../templates/module/plain/rt.toml")),
+            ("src/greet.ts", include_str!("../templates/module/plain/greet.ts")),
+            ("src/mod.ts", include_str!("../templates/module/plain/mod.ts")),
+            ("src/testing.ts", include_str!("../templates/module/plain/testing.ts")),
+            ("tests/greet.test.ts", include_str!("../templates/module/plain/greet.test.ts")),
+        ],
+    ),
+];
+
+/// The files of a module of this name; nothing for a template that does not exist.
+#[must_use]
+pub fn module(template: &str, name: &str) -> Option<Vec<(&'static str, String)>> {
+    let (_, files) = MODULES.iter().find(|(known, _)| *known == template)?;
+    Some(files.iter().map(|(path, text)| (*path, text.replace(NAME, name))).collect())
+}
+
 /// Every template.
 pub const ALL: [Template; 1] = [DEFAULT];
 

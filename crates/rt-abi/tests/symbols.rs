@@ -17,7 +17,9 @@ fn contract() -> BTreeSet<String> {
     let files = [
         "api-rt-abi.md",
         "api-rt-abi-bytes.md",
+        "api-rt-abi-calls.md",
         "api-rt-abi-hashes.md",
+        "api-rt-abi-crypto.md",
         "api-rt-abi-decimal.md",
         "api-rt-abi-globals.md",
         "api-rt-abi-numbers.md",
@@ -351,6 +353,10 @@ fn linked_shared_bytes() -> [EntryPoint; 8] {
     )
 }
 
+fn linked_crypto() -> [EntryPoint; 5] {
+    linked!(rt_crypto_hasher_digest, rt_crypto_hasher_new, rt_crypto_hasher_update, rt_crypto_run, rt_crypto_start)
+}
+
 fn linked_requests() -> [EntryPoint; 6] {
     linked!(
         rt_request_answer,
@@ -359,6 +365,24 @@ fn linked_requests() -> [EntryPoint; 6] {
         rt_request_headers,
         rt_request_part,
         rt_request_taken
+    )
+}
+
+fn linked_calls() -> [EntryPoint; 13] {
+    linked!(
+        rt_call_bytes,
+        rt_call_cancel,
+        rt_call_end,
+        rt_call_failed,
+        rt_call_new,
+        rt_call_now,
+        rt_call_number,
+        rt_call_put_bytes,
+        rt_call_put_number,
+        rt_call_put_text,
+        rt_call_start,
+        rt_call_text,
+        rt_call_texts
     )
 }
 
@@ -401,6 +425,7 @@ fn compiled_code_links_with_each_name() {
         &linked_math(),
         &linked_bytes(),
         &linked_shared_bytes(),
+        &linked_crypto(),
     ]
     .concat();
     let groups = [
@@ -413,6 +438,7 @@ fn compiled_code_links_with_each_name() {
         &linked_decimals(),
         &linked_urls(),
         &linked_requests(),
+        &linked_calls(),
     ];
     let mut linked = [&groups.concat()[..], &values].concat();
     let mut defined = entry_points();

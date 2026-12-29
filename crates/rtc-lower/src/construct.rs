@@ -50,7 +50,9 @@ impl FunctionCx<'_, '_> {
         let (object, constructor) = self.empty_object(key, region, arguments.span)?;
         let args = self.args(arguments, constructor.rest, constructor.own_params())?;
         self.construct(object, constructor, of.environment, args);
-        Ok(self.cast(object, &Type::Ptr))
+        let object = self.cast(object, &Type::Ptr);
+        self.exact.insert(object, key);
+        Ok(object)
     }
 
     /// An object of the class `key` whose constructor has not run, and the constructor.

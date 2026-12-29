@@ -113,7 +113,9 @@ function timed(label: string, name: string, data: unknown[]): void {
 }
 
 function write(text: string, toError: boolean): void {
-  const lines = state.indent === "" ? text : `${state.indent}${text.replaceAll("\n", `\n${state.indent}`)}`;
+  const lines = state.indent === ""
+    ? text
+    : `${state.indent}${text.replaceAll("\n", `\n${state.indent}`)}`;
   consoleWrite(`${lines}\n`, toError);
 }
 
@@ -194,12 +196,12 @@ function cellText(value: unknown): string {
 
 function drawn(heads: readonly string[], rows: readonly string[][]): string {
   const widths = heads.map((head, at) =>
-    rows.reduce((most, row) => Math.max(most, (row[at] ?? "").length), head.length) + 2
-  );
+    rows.reduce((most, row) => Math.max(most, (row[at] ?? "").length), head.length) + 2);
   const line = (left: string, middle: string, right: string): string =>
     left + widths.map((width) => "─".repeat(width)).join(middle) + right;
-  const row = (cells: readonly string[]): string =>
-    `│${cells.map((cell, at) => ` ${cell}`.padEnd(widths[at] ?? 0)).join("│")}│`;
+  const row = (
+    cells: readonly string[],
+  ): string => `│${cells.map((cell, at) => ` ${cell}`.padEnd(widths[at] ?? 0)).join("│")}│`;
   return [
     line("┌", "┬", "┐"),
     row(heads),

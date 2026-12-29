@@ -1,4 +1,4 @@
-//! The `module::` codes of `contracts/resolution.md` (006 FR-005 to FR-009).
+//! The `module::` codes of `contracts/resolution.md` (006 FR-005 to FR-009) and of `contracts/api-workspaces.md` (059).
 
 /// A module of the toolchain's `std/` that does not exist.
 pub const UNKNOWN_STD: &str = "module::unknown-std";
@@ -14,8 +14,14 @@ pub const AMBIGUOUS: &str = "module::ambiguous";
 pub const CASE_MISMATCH: &str = "module::case-mismatch";
 /// A file outside the root of the importing module.
 pub const OUTSIDE_PROJECT: &str = "module::outside-project";
-/// A path a package does not export.
-pub const NO_EXPORT: &str = "module::no-export";
+/// A path a package does not export (059 FR-012).
+pub const NOT_EXPORTED: &str = "module::not-exported";
+/// An export marked `@internal` used outside its package (059 FR-012).
+pub const INTERNAL: &str = "module::internal";
+/// An import against a rule of `[boundaries]` or `[workspace.boundaries]` (059 FR-013).
+pub const BOUNDARY: &str = "module::boundary";
+/// Packages of a workspace that import each other (059 FR-014).
+pub const PACKAGE_CYCLE: &str = "module::package-cycle";
 /// A scheme rt does not resolve.
 pub const UNSUPPORTED_SCHEME: &str = "module::unsupported-scheme";
 /// An extension rt does not import (006 FR-002).

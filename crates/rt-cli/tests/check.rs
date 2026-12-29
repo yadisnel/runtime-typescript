@@ -203,7 +203,8 @@ fn a_dependency_of_a_path_gives_what_it_exports() {
     let project = Project::new(&files);
     project.write("app/rt.toml", manifest("[dependencies]\nother = { path = \"../other\" }\n").as_bytes());
     let exports = "exports = { \".\" = \"src/mod.ts\", \"./two\" = \"src/two.ts\" }\n";
-    project.write("other/rt.toml", manifest(exports).as_bytes());
+    let other = manifest(exports).replace("\"app\"", "\"other\"");
+    project.write("other/rt.toml", other.as_bytes());
     let ran = project.rt_in("app", "check");
     let message = "error[type::not-assignable]: Type 'number' is not assignable to type 'string'.";
     assert_eq!(ran.found(), [(message, "src/main.ts:3:14")], "{}", ran.err);

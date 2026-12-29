@@ -64,13 +64,7 @@ impl Failure {
 
 impl From<ProjectError> for Failure {
     fn from(error: ProjectError) -> Self {
-        match error {
-            ProjectError::Missing(message) => Self::Other(message),
-            ProjectError::Wrong(report, _) => {
-                let found: Vec<&str> = report.diagnostics.iter().map(|found| &*found.message).collect();
-                Self::Other(found.join("\n"))
-            }
-        }
+        Self::Other(error.text())
     }
 }
 
@@ -179,7 +173,7 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
     let _lock = store.lock_link().map_err(|error| Failure::io(store.root(), &error))?;
     let start = Instant::now();
     let manifest = manifest(project, settings);
-    let dist = Dist::new(&settings.out, &manifest.name);
+    let dist = Dist::new(&settings.out, file_name(project));
     let done = |files: Vec<PathBuf>| -> Result<Done, Failure> {
         let executable = dist.executable();
         let size = fs::metadata(&executable).map_err(|error| Failure::io(&executable, &error))?.len();
@@ -208,6 +202,12 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
     files.extend(dist.written());
     record.keep(&files);
     done(files)
+}
+
+/// The name of the files of a build: that of the package, without its scope.
+pub(crate) fn file_name(project: &Project) -> &str {
+    let name = project.manifest.text("package.name");
+    name.rsplit_once('/').map_or(name, |(_, name)| name)
 }
 
 /// The bill of materials of the executable.
@@ -261,7 +261,7 @@ fn manifest(project: &Project, settings: &Settings) -> Manifest {
         mode: if settings.code.mode == BuildMode::Release { Mode::Release } else { Mode::Development },
         backend: Backend::Cranelift,
         source_date: std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|seconds| seconds.parse().ok()),
-        lock: fs::read(project.folder.join(LOCK_FILE)).ok(),
+        lock: fs::read(project.root().join(LOCK_FILE)).ok(),
         features: Vec::new(),
         functions: Vec::new(),
     }

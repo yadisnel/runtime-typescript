@@ -1,0 +1,54 @@
+// `kdf` (046): keys from other keys and from passwords.
+
+import type { Bytes } from "../bytes/bytes.ts";
+import { numberIn, run, runApart } from "./call.ts";
+import { ARGON2ID, HKDF, PBKDF2 } from "./native.ts";
+
+export type KdfHash = "sha256" | "sha512";
+
+export interface Argon2Options {
+  memoryKiB?: i32;
+  iterations?: i32;
+  parallelism?: i32;
+  /** The bytes of the key. */
+  length?: i32;
+}
+
+const HASHES: readonly KdfHash[] = ["sha256", "sha512"];
+// The second recommended option of RFC 9106, section 4.
+const MEMORY_KIB: i32 = 65536;
+const ITERATIONS: i32 = 3;
+const PARALLELISM: i32 = 4;
+const KEY_LENGTH: i32 = 32;
+
+export function hkdf(
+  hash: KdfHash,
+  ikm: Bytes,
+  salt: Bytes,
+  info: Bytes | string,
+  length: i32,
+): Bytes {
+  return run(HKDF, [ikm, salt, info], [numberIn(HASHES, hash), length]);
+}
+
+export function pbkdf2(
+  hash: KdfHash,
+  password: string | Bytes,
+  salt: Bytes,
+  iterations: i32,
+  length: i32,
+): Promise<Bytes> {
+  return runApart(PBKDF2, [password, salt], [numberIn(HASHES, hash), iterations, length]);
+}
+
+export function argon2id(
+  password: string | Bytes,
+  salt: Bytes,
+  options: Argon2Options = {},
+): Promise<Bytes> {
+  const memory = options.memoryKiB ?? MEMORY_KIB;
+  const iterations = options.iterations ?? ITERATIONS;
+  const parallelism = options.parallelism ?? PARALLELISM;
+  const length = options.length ?? KEY_LENGTH;
+  return runApart(ARGON2ID, [password, salt], [memory, iterations, parallelism, length]);
+}

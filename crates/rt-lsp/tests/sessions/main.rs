@@ -9,3 +9,4 @@ mod on_save;
 mod structure;
 mod support;
 mod tokens;
+mod workspaces;

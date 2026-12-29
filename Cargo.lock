@@ -12,6 +12,7 @@ dependencies = [
  "rt-jsnum",
  "rt-libm",
  "rt-runtime",
+ "rt-std-crypto",
  "rt-std-encoding",
  "rt-std-json",
  "rt-std-lang",
@@ -26,6 +27,10 @@ dependencies = [
 
 [[package]]
 name = "rt-argon2"
+version = "0.1.0"
+
+[[package]]
+name = "rt-bcrypt"
 version = "0.1.0"
 
 [[package]]
@@ -67,6 +72,8 @@ dependencies = [
  "rt-mcp",
  "rt-names",
  "rt-object",
+ "rt-pkg",
+ "rt-pkg-test",
  "rt-project",
  "rt-runtime",
  "rt-toml",
@@ -140,6 +147,10 @@ version = "0.1.0"
 
 [[package]]
 name = "rt-engine"
+version = "0.1.0"
+
+[[package]]
+name = "rt-export-syn"
 version = "0.1.0"
 
 [[package]]
@@ -254,6 +265,34 @@ name = "rt-object"
 version = "0.1.0"
 
 [[package]]
+name = "rt-pkg"
+version = "0.1.0"
+dependencies = [
+ "rt-compress",
+ "rt-crypto",
+ "rt-hash",
+ "rt-http-proto",
+ "rt-json-core",
+ "rt-names",
+ "rt-pkg-test",
+ "rt-random",
+ "rt-roots",
+ "rt-tls",
+ "rt-toml",
+ "rt-x509",
+ "rtc-diag",
+ "rtc-resolve",
+]
+
+[[package]]
+name = "rt-pkg-test"
+version = "0.1.0"
+dependencies = [
+ "rt-pkg",
+ "rtc-diag",
+]
+
+[[package]]
 name = "rt-project"
 version = "0.1.0"
 dependencies = [
@@ -261,6 +300,7 @@ dependencies = [
  "rt-json-core",
  "rt-lint",
  "rt-names",
+ "rt-pkg",
  "rt-std-text",
  "rt-std-time",
  "rt-toml",
@@ -300,6 +340,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-scrypt"
+version = "0.1.0"
+dependencies = [
+ "rt-crypto",
+]
+
+[[package]]
 name = "rt-sqlite"
 version = "0.1.0"
 
@@ -310,6 +357,7 @@ dependencies = [
  "rt-abi",
  "rt-gc",
  "rt-runtime",
+ "rt-std-fs",
  "rt-std-http",
 ]
 
@@ -327,10 +375,12 @@ name = "rt-std-crypto"
 version = "0.1.0"
 dependencies = [
  "rt-argon2",
+ "rt-bcrypt",
  "rt-blake3",
  "rt-crypto",
  "rt-json-core",
  "rt-random",
+ "rt-scrypt",
  "rt-std-encoding",
  "rt-x509",
 ]
@@ -346,6 +396,7 @@ dependencies = [
 name = "rt-std-fs"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-engine",
  "rt-random",
  "rt-runtime",
@@ -562,6 +613,7 @@ dependencies = [
  "rt-gc",
  "rt-link",
  "rt-object",
+ "rt-std-fs",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",
@@ -663,6 +715,7 @@ dependencies = [
 name = "rtc-lower"
 version = "0.1.0"
 dependencies = [
+ "rt-jsnum",
  "rt-std-text",
  "rt-std-time",
  "rtc-analysis",
@@ -677,6 +730,7 @@ name = "rtc-resolve"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rtc-diag",
  "rtc-swc",
  "rtc-syntax",
 ]

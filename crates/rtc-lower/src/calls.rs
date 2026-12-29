@@ -3,7 +3,6 @@
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::natives::{self, TOLD};
-use rtc_analysis::validated::NATIVES;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -19,6 +18,7 @@ use crate::exprs::bare;
 use crate::integers::is_number;
 use crate::math::{CONVERSIONS, OPERATIONS};
 use crate::runtime;
+use crate::validate_texts::is_about_a_type;
 
 /// The arguments a call writes.
 pub(crate) struct Arguments<'s> {
@@ -120,6 +120,13 @@ impl FunctionCx<'_, '_> {
         Ok(self.call_runtime(function, args))
     }
 
+    /// The number that `value` is without its fraction.
+    fn without_fraction(&mut self, value: &Expr) -> Lower<Value> {
+        let value = self.expr(value)?;
+        let whole = self.whole(value);
+        Ok(self.as_number(whole))
+    }
+
     /// The call of a function of a `native.ts` that is an operation of the IR; none for any other.
     fn call_of_core(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
         if arguments.texts.is_some() {
@@ -127,9 +134,9 @@ impl FunctionCx<'_, '_> {
         }
         let args = arguments.args.iter().map(|arg| &*arg.expr).collect::<Vec<_>>();
         let value = match (name, args.as_slice()) {
-            ("integer", [value]) => self.integer_of(value)?,
+            ("integer", [value]) => self.without_fraction(value)?,
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
-            ("timerWait", [id, delay]) => self.timer_wait(id, delay)?,
+            ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
@@ -139,7 +146,7 @@ impl FunctionCx<'_, '_> {
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
-            (name, args) if NATIVES.contains(&name) => self.about_validation(name, args, arguments.span)?,
+            (name, args) if is_about_a_type(name) => self.about_validation(name, args, arguments.span)?,
             ("hashOf", [value, secret @ ..]) => self.hash_call(value, secret.first().copied(), arguments.span)?,
             ("keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
@@ -169,13 +176,6 @@ impl FunctionCx<'_, '_> {
             },
         };
         Ok(Some(value))
-    }
-
-    /// The call `integer(value)`: the whole part of a number.
-    fn integer_of(&mut self, value: &Expr) -> Lower<Value> {
-        let value = self.expr(value)?;
-        let whole = self.whole(value);
-        Ok(self.as_number(whole))
     }
 
     /// The call `flatInto(target, value, depth)` at `span`.
@@ -259,6 +259,8 @@ impl FunctionCx<'_, '_> {
                 let zero = self.int(Type::I8, 0);
                 self.compare(IntCond::Ne, given, zero)
             }
+            // A `Handle`: bytes of the heap that only the library has.
+            Type::Ptr if function == "rt_call_bytes" => given,
             // An array, whose type only the program knows; the call tells that of a match.
             Type::Ptr => {
                 let ty = match self.cx.given(span).first().copied() {

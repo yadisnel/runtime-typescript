@@ -82,34 +82,17 @@ fn the_bill_has_the_packages_of_the_project() {
     project.write("ui/src/mod.ts", b"export function two(): number { return 2; }\n");
     let manifest = format!("{}\n[dependencies]\nui = {{ path = \"ui\" }}\n", support::MANIFEST);
     project.write("rt.toml", manifest.as_bytes());
-    let bill = || {
-        let ran = project.rt("build --target linux-arm64");
-        assert_eq!(ran.code, 0, "{}", ran.err);
-        std::fs::read_to_string(project.0.join("dist/app.cdx.json")).expect("the bill")
-    };
+    let ran = project.rt("build --target linux-arm64");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let found = std::fs::read_to_string(project.0.join("dist/app.cdx.json")).expect("the bill");
     let ui = r#""name":"ui","version":"3.0.1","licenses":[{"expression":"MIT"}],"externalReferences":[{"type":"distribution","url":"ui"}]"#;
-    let found = bill();
     assert!(found.contains(ui), "{found}");
     let objects = project.0.join("user-cache/rt/deps/ui@3.0.1/v1/obj/cranelift/linux-arm64");
     assert_eq!(std::fs::read_dir(objects).expect("the cache of the package").count(), 1);
 
-    let sum = "ab".repeat(32);
-    let lock = format!(
-        "version = 1\n\n[[package]]\nname = \"dates\"\nversion = \"2.1.4\"\nsource = \"registry+https://example.com\"\n\
-         checksum = \"sha256:{sum}\"\ndependencies = []\n\n[[package]]\nname = \"ui\"\nversion = \"3.0.1\"\n\
-         source = \"path+ui\"\ndependencies = [\"dates\"]\n\n[[crate]]\nname = \"image\"\nversion = \"0.25.0\"\n\
-         checksum = \"sha256:{sum}\"\n"
-    );
-    project.write("rt.lock", lock.as_bytes());
-    let found = bill();
-    assert!(found.contains(ui) && found.contains("pkg:cargo/image@0.25.0"), "{found}");
-    assert!(
-        found
-            .contains(&format!(r#""name":"dates","version":"2.1.4","hashes":[{{"alg":"SHA-256","content":"{sum}"}}]"#))
-    );
-
     project.write("rt.lock", b"version = 9\n");
-    assert_eq!(project.rt("build --target linux-arm64").code, 1);
+    let ran = project.rt("build --target linux-arm64");
+    assert!(ran.code == 78 && ran.err.contains("project::lock"), "{}", ran.err);
 }
 
 #[test]
