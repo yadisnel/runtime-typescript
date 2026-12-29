@@ -117,7 +117,7 @@ export function current(): Span | undefined {
 }
 
 /** The options of `trace.span`, and the parent that a request brought, for the modules of the library. */
-interface SpanOptions {
+export interface SpanOptions {
   kind?: SpanKind;
   attributes?: Attributes;
   parent?: SpanContext;

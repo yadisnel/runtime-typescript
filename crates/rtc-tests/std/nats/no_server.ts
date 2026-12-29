@@ -10,8 +10,12 @@ async function failure(work: () => Promise<unknown>): Promise<string> {
   }
 }
 
-console.log(await failure(() => nats.connect("http://localhost")));
-console.log(await failure(() => nats.connect([])));
-console.log(await failure(() => nats.connect("127.0.0.1", { token: "a", creds: "b" })));
-// Nobody listens on the port 1.
-console.log(await failure(() => nats.connect("nats://127.0.0.1:1")));
+export async function run(): Promise<string> {
+  const lines: string[] = [];
+  lines.push(await failure(() => nats.connect("http://localhost")));
+  lines.push(await failure(() => nats.connect([])));
+  lines.push(await failure(() => nats.connect("127.0.0.1", { token: "a", creds: "b" })));
+  // Nobody listens on the port 1.
+  lines.push(await failure(() => nats.connect("nats://127.0.0.1:1")));
+  return lines.join("\n");
+}

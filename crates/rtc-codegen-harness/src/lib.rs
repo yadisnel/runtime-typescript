@@ -306,9 +306,11 @@ impl Program {
         self.run(|| {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
-            while run_cores() || run_jobs() || run_timers() {}
+            // The clock stops when the program has its result: a job of `schedule` always has another time to wait for.
+            let goes_on = || run_cores() || run_jobs() || (is_pending(promise.object()) && run_timers());
+            while goes_on() {}
             while is_pending(promise.object()) && WORLD.get().is_some_and(|happen| happen()) {
-                while run_cores() || run_jobs() || run_timers() {}
+                while goes_on() {}
             }
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
@@ -318,7 +320,7 @@ impl Program {
                     break;
                 }
                 microtasks::run();
-                while run_jobs() || run_timers() {}
+                while goes_on() {}
             }
             assert!(!is_pending(promise.object()), "`{name}` waits for what never comes");
             let result = NonNull::new(settled(promise.object().as_ptr())).expect("a string");

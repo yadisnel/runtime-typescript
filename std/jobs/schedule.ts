@@ -58,5 +58,5 @@ export function schedule(
     catchUp: catchUp(),
   };
   const records = new Records(programSetting("jobs.storage") || STORAGE, name);
-  detached(new Job(name, times, f, policy, records).follow(detached));
+  detached(new Job(name, times, f, policy, records).follow());
 }

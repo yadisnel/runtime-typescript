@@ -5,7 +5,7 @@ import { Duration } from "../time/duration.ts";
 import { Timestamp } from "../time/timestamp.ts";
 import { sleep, withTimeout } from "../timer/sleep.ts";
 import type { Cron } from "./cron.ts";
-import { coreId } from "./native.ts";
+import { coreId, detached } from "./native.ts";
 import type { Records, Result } from "./record.ts";
 
 export type Overlap = "skip" | "queue" | "allow";
@@ -64,7 +64,7 @@ export class Job {
   }
 
   /** Runs the job at the times of its schedule, until it has no more. */
-  async follow(start: (run: Promise<void>) => void): Promise<void> {
+  async follow(): Promise<void> {
     let last = (await this.#opened()) ?? Timestamp.now().epochSeconds;
     for (;;) {
       const next = this.#cron.after(last);
@@ -77,7 +77,7 @@ export class Job {
         await this.#catchUp(last, missed);
         last = missed;
       } else if (next <= now.epochSeconds) {
-        start(this.#due(next));
+        detached(this.#due(next));
         last = next;
       } else {
         const wait = now.until(Timestamp.fromEpochSeconds(next));
