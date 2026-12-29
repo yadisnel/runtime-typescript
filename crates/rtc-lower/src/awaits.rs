@@ -180,14 +180,13 @@ impl FunctionCx<'_, '_> {
     pub fn outside_work(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         match (name, args) {
             (_, [id, delay]) => self.timer_wait(id, delay),
-            ("ffiWait", _) => self.slow_work("rt_ffi_wait", args, span),
             ("callStart", _) => self.slow_work("rt_call_start", args, span),
             _ => self.slow_work("rt_crypto_start", args, span),
         }
     }
 
     /// The promise without a value of the work that `function`, one of the runtime, starts with `args`.
-    fn slow_work(&mut self, function: &str, args: &[&Expr], span: Span) -> Lower<Value> {
+    pub fn slow_work(&mut self, function: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         let mut values = Vec::new();
         for arg in args {
             let value = self.expr(arg)?;

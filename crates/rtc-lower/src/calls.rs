@@ -142,10 +142,8 @@ impl FunctionCx<'_, '_> {
         let value = match (name, args.as_slice()) {
             ("integer", [value]) => self.without_fraction(value)?,
             ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
-            ("timerWait" | "cryptoStart" | "callStart" | "ffiWait", args) => {
-                self.outside_work(name, args, arguments.span)?
-            }
-            ("ffiFinish", [job]) => self.job_finish(job, arguments.span)?,
+            ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, arguments.span)?,
+            ("ffiWait" | "ffiFinish", [job]) => self.about_job(name, job, arguments.span)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
             ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,

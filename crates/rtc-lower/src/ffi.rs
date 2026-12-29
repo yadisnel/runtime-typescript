@@ -58,8 +58,13 @@ impl FunctionCx<'_, '_> {
         self.body.emit(Op::Convert { op, ty: ty.clone(), arg }, ty)
     }
 
+    /// What `name` asks of the job `id`, one of a slow function of a crate: to wait for it, or what it left.
+    pub fn about_job(&mut self, name: &str, id: &Expr, span: Span) -> Lower<Value> {
+        if name == "ffiWait" { self.slow_work("rt_ffi_wait", &[id], span) } else { self.job_finish(id, span) }
+    }
+
     /// The bytes that the job `id` left.
-    pub fn job_finish(&mut self, id: &Expr, span: Span) -> Lower<Value> {
+    fn job_finish(&mut self, id: &Expr, span: Span) -> Lower<Value> {
         let id = self.expr(id)?;
         let region = self.made_region(span)?;
         let region = self.int(Type::I8, region);
