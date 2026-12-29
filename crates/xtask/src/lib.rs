@@ -210,7 +210,7 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
         Some(exe) => Ok(PathBuf::from(exe)),
         None => pinned(root),
     };
-    let rt = std::env::var_os("RT_COMPILER").map_or_else(|| root.join("target/debug/rt"), PathBuf::from);
+    let rt = compiler(root, !options.record)?;
     let tsc = tool("RT_TSC", strict_suite::pinned_tsc).map_err(Error::Failed)?;
     let node = || tool("RT_NODE", strict_suite::pinned_node);
     let suite = root.join("crates/rtc-tests").join(options.suite.as_deref().unwrap_or("strict"));
@@ -222,6 +222,22 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
         }
         Err(text) => Err(Error::Failed(text)),
     }
+}
+
+/// The compiler that the suites run: the one of `RT_COMPILER`, or `target/debug/rt`, which is built from the code of the
+/// workspace when it `is_run`.
+fn compiler(root: &Path, is_run: bool) -> Result<PathBuf, Error> {
+    if let Some(own) = std::env::var_os("RT_COMPILER") {
+        return Ok(own.into());
+    }
+    if is_run && root.join("crates/rt-cli").is_dir() {
+        let mut cargo = std::process::Command::new("cargo");
+        let status = cargo.args(["build", "-q", "-p", "rt-cli"]).current_dir(root).status();
+        if !ctx(status, "cargo build -p rt-cli").map_err(Error::Failed)?.success() {
+            return Err(Error::Failed("the compiler does not build".to_owned()));
+        }
+    }
+    Ok(root.join("target/debug/rt"))
 }
 
 /// `differential` (020): runs the corpora, or the programs it generates, with the compiler of `RT_COMPILER`
@@ -241,7 +257,7 @@ fn run_differential(root: &Path, args: &[String]) -> Result<(), Error> {
         return in_linux(root, &command);
     }
     let tools = differential::Tools {
-        rt: rt.unwrap_or_else(|| root.join("target/debug/rt")),
+        rt: compiler(root, true)?,
         tsc: tsc.map_or_else(|| strict_suite::pinned_tsc(root), Ok).map_err(Error::Failed)?,
         node: node.map_or_else(|| strict_suite::pinned_node(root), Ok).map_err(Error::Failed)?,
     };
@@ -273,7 +289,7 @@ fn run_test262(root: &Path, args: &[String]) -> Result<(), Error> {
         let tools = test262::Tools { tsc: tsc.map_err(Error::Failed)?, node: node.map_err(Error::Failed)? };
         test262::write_selection(root, &suite, &tools, threads)
     } else {
-        let rt = std::env::var_os("RT_COMPILER").map_or_else(|| root.join("target/debug/rt"), PathBuf::from);
+        let rt = compiler(root, true)?;
         test262::command(root, &suite, &options, &strict_suite::RtCompiler { rt }, threads)
     };
     print!("{}", report.map_err(Error::Failed)?);

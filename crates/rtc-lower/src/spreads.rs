@@ -32,9 +32,29 @@ impl FunctionCx<'_, '_> {
             {
                 continue;
             }
-            self.when_present(source, (receivers, name, span), |f, value| f.put(building, name, value, span))?;
+            self.when_present(source, (receivers, name, span), |f, value| {
+                let value = f.of_property(value, receivers, name, span)?;
+                f.put(building, name, value, span)
+            })?;
         }
         Ok(())
+    }
+
+    /// `value`, held by an object that the program may give as one of the types `receivers`, as the type of their property
+    /// `name`: an object made with another type for it is of none of them, as in `read_field`.
+    fn of_property(&mut self, value: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
+        let Some(ty) = self.property_type(receivers, name, span)? else { return Ok(value) };
+        let held = self.ty(value);
+        let members = self.cx.members(&held);
+        let fitting = members.iter().filter(|member| self.cx.fits(member, &ty)).count();
+        if fitting == 0 || fitting == members.len() {
+            return Ok(value);
+        }
+        // The value is there, so it is the `undefined` of an absence only when the object holds one.
+        let is_held = |member: &Type| *member != Type::Undefined || members.contains(member);
+        let kept: Vec<Type> = self.cx.members(&ty).into_iter().filter(is_held).collect();
+        let ty = self.cx.union(&kept);
+        self.convert(value, &ty, span)
     }
 
     /// What the rest of an object pattern gives: a new object with the fields the pattern does not name.
