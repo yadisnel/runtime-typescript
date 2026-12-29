@@ -46,6 +46,11 @@ export function useDatabase(db: Database, name?: string): void {
   databases.set(name ?? DEFAULT, db);
 }
 
+/** Whether `sql` has a database. */
+export function hasDatabase(): boolean {
+  return databases.has(DEFAULT);
+}
+
 export function database(name?: string): Database {
   const found = databases.get(name ?? DEFAULT);
   if (found === undefined) {

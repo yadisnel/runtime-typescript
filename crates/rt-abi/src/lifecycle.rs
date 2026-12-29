@@ -36,14 +36,27 @@ pub enum Step {
     Stop,
     /// The process was asked to read its configuration again.
     Reload,
+    /// The modules of a server are initialized, and it does not listen yet: its settings are read.
+    Configure,
 }
 
 impl Step {
-    const ALL: [Self; 3] = [Self::Start, Self::Stop, Self::Reload];
+    const ALL: [Self; 4] = [Self::Start, Self::Stop, Self::Reload, Self::Configure];
 
     fn of(number: i64) -> Option<Self> {
         usize::try_from(number).ok().and_then(|at| Self::ALL.get(at).copied())
     }
+}
+
+/// Whether a server runs the migrations of its database before it listens, by its number in `std/sql/start.ts`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Migrations {
+    /// The project does not ask for it.
+    Never,
+    /// `migrate = true`.
+    Always,
+    /// When there is a database and a folder with migrations: a development build whose project does not say it.
+    IfAny,
 }
 
 /// The operations, by their numbers in `std/http/lifecycle.ts`. This one takes a step and ends when the step comes.
@@ -66,7 +79,7 @@ struct Place {
 }
 
 thread_local! {
-    static PLACES: RefCell<[Place; 3]> = RefCell::default();
+    static PLACES: RefCell<[Place; 4]> = RefCell::default();
 }
 
 fn with<R>(step: Step, f: impl FnOnce(&mut Place) -> R) -> R {
@@ -107,12 +120,21 @@ fn stop() {
 /// Starts the hooks of `step` on the core number `core`, which is this one; whether the program has any place for them. Their code is in the microtasks,
 /// which are for the caller to run.
 pub fn begin(step: Step, core: u32) -> bool {
+    come(step, vec![core.into()])
+}
+
+/// [`begin`] for [`Step::Configure`], whose hooks know whether to run the migrations.
+pub fn configure(core: u32, migrations: Migrations) -> bool {
+    come(Step::Configure, vec![core.into(), migrations as i64])
+}
+
+fn come(step: Step, told: Vec<i64>) -> bool {
     let id = with(step, |place| {
         let id = place.waits.take();
         place.is_running = id.is_some();
         id
     });
-    id.is_some_and(|id| calls::finish(id, Ok(Answer::of_numbers(vec![core.into()]))))
+    id.is_some_and(|id| calls::finish(id, Ok(Answer::of_numbers(told))))
 }
 
 /// Waits until the hooks that [`begin`] started end, and gives the stacks of their errors.

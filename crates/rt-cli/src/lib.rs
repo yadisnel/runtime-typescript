@@ -9,6 +9,7 @@ pub mod build;
 pub mod cmd;
 pub mod commands;
 pub mod comptime;
+pub mod config_file;
 pub mod crates;
 pub mod dev;
 pub mod record;

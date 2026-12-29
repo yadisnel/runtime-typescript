@@ -342,8 +342,10 @@ fn web_function(name: &str) -> Native {
         "urlPlaces" => Returned::Fresh,
         // They change with the server or the process between two calls, or change it. They copy the texts that they take.
         "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" | "processExit" | "reloadCount"
-        | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending" | "testClockStart"
-        | "testClockStep" | "testClockStop" | "testSeed" | "testTime" => return Native { calls_none: true, ..REPORTS },
+        | "settingsTell" | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending"
+        | "testClockStart" | "testClockStep" | "testClockStop" | "testSeed" | "testTime" => {
+            return Native { calls_none: true, ..REPORTS };
+        }
         "processFolder" | "settingsRead" | "terminalLine" | "testCovered" => {
             return Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::String) };
         }
