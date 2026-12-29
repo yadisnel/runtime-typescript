@@ -259,6 +259,13 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_comptime_read",
+        params: &[Type::Str, Type::I32, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_text_unescape", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry { name: "rt_text_fold", params: &[Type::Str, Type::I8], ret: Type::Str, safepoint: true, nothrow: false },
     Entry {

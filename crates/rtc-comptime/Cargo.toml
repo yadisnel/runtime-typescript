@@ -9,20 +9,23 @@ repository.workspace = true
 publish.workspace = true
 
 [package.metadata.rt]
-io = false
+io = true
 
 [dependencies]
 rt-abi = { path = "../rt-abi" }
+rt-blake3 = { path = "../rt-blake3" }
+rt-gc = { path = "../rt-gc" }
 rtc-analysis = { path = "../rtc-analysis" }
+rtc-cache = { path = "../rtc-cache" }
 rtc-codegen-common = { path = "../rtc-codegen-common" }
 rtc-codegen-harness = { path = "../rtc-codegen-harness" }
 rtc-ir = { path = "../rtc-ir" }
+rtc-lower = { path = "../rtc-lower" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-types = { path = "../rtc-types" }
 
 [dev-dependencies]
 rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
-rtc-lower = { path = "../rtc-lower" }
 rtc-resolve = { path = "../rtc-resolve" }
 rtc-syntax = { path = "../rtc-syntax" }
 

@@ -320,8 +320,9 @@ fn linked_regexes() -> [EntryPoint; 11] {
     )
 }
 
-fn linked_hashes() -> [EntryPoint; 8] {
+fn linked_hashes() -> [EntryPoint; 9] {
     linked!(
+        rt_comptime_read,
         rt_bigint_hash,
         rt_hash_join,
         rt_hash_secret,

@@ -33,6 +33,8 @@ rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }
 rtc-codegen-common = { path = "../rtc-codegen-common" }
 rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
+rtc-codegen-harness = { path = "../rtc-codegen-harness" }
+rtc-comptime = { path = "../rtc-comptime" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-driver = { path = "../rtc-driver" }
 rtc-hints = { path = "../rtc-hints" }

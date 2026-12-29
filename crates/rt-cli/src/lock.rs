@@ -17,7 +17,7 @@ use rtc_diag::{Code, Diagnostic, Report, Source, Span};
 /// The version of the format.
 const VERSION: i64 = 1;
 /// How a checksum starts, before its 64 hexadecimal digits.
-const CHECKSUM: &str = "sha256:";
+pub(crate) const CHECKSUM: &str = "sha256:";
 
 /// The locked packages of a project.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

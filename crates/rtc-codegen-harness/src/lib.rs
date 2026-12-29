@@ -3,6 +3,7 @@
 //!
 //! A process runs one program, because the types of the collector are of the whole process.
 
+pub mod confine;
 pub mod counting;
 pub mod elf;
 mod image;

@@ -261,6 +261,7 @@ remainderOf rotated subOrNull subWrapping wrapped zerosAfter zerosBefore";
 
 /// The functions that make a string of what they read.
 const TEXTS: &str = "\
+comptimeRead \
 jsonIndent regexEscape regexReplace regexSource schemaText stringCharAt stringFromCodePoint stringJoin \
 stringNormalize stringPad \
 stringRepeat stringReplace stringSlice stringSubstring stringToLocaleCase stringToLowerCase stringToUpperCase \

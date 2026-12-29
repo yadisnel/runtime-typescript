@@ -26,6 +26,7 @@ fn a_module_names_what_is_wrong_in_its_declarations() {
         ("module m\nunion 0 = str | text", "line 2: `text` is not a type"),
         ("module m\nglobal 0 @x: struct<1", "line 2: expected `>`, found the end"),
         ("module m\nconstant 1 { }", "line 2: expected the index 0, found 1"),
+        ("module m\nconstant 0 { array<decimal>(decimal x) }", "line 2: `x` is not the bits of a decimal"),
         ("module m\nconstant 0 { array<f64>(1.5) }", "line 2: `1.5` is not a part of a constant"),
         ("module m\ndeclare f() -> i1", "line 2: expected `@`, found `f`"),
         ("module m\ndeclare @f(rest str) -> i1", "line 2: the rest parameter is not an array"),

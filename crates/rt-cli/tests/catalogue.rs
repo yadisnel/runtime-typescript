@@ -18,12 +18,21 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 15] = [
+const ELSEWHERE: [(Code, &str, &str); 24] = [
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
     (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),
     (Code::BuildTargetMissing, "crates/rtc-link/tests/inputs.rs", "Code::BuildTargetMissing.name()"),
     (Code::BuildUnsupported, "crates/rt-cli/tests/build.rs", "build::unsupported"),
+    (Code::ComptimeDeniedClock, "crates/rt-cli/tests/comptime_confined.rs", "comptime::denied-clock"),
+    (Code::ComptimeDeniedNetwork, "crates/rtc-codegen-harness/tests/confine_linux.rs", "Denied::Network"),
+    (Code::ComptimeDeniedProcess, "crates/rtc-codegen-harness/tests/confine_linux.rs", "Denied::Process"),
+    (Code::ComptimeDeniedRead, "crates/rt-cli/tests/comptime_confined.rs", "comptime::denied-read"),
+    (Code::ComptimeDeniedWrite, "crates/rtc-codegen-harness/tests/confine_linux.rs", "Denied::Write"),
+    (Code::ComptimeMemory, "crates/rt-cli/tests/comptime_confined.rs", "comptime::memory"),
+    (Code::ComptimeSandboxUnavailable, "crates/rt-cli/tests/comptime_unconfined.rs", "comptime::sandbox-unavailable"),
+    (Code::ComptimeThrew, "crates/rt-cli/tests/comptime_confined.rs", "comptime::threw"),
+    (Code::ComptimeTimeout, "crates/rt-cli/tests/comptime_confined.rs", "comptime::timeout"),
     (Code::ModuleRtxExperimental, "crates/rt-cli/tests/rtx.rs", "module::rtx-experimental"),
     (Code::ModuleRtxStable, "crates/rt-cli/tests/rtx.rs", "module::rtx-stable"),
     (Code::ModuleNoExport, "crates/rtc-resolve/tests/rules.rs", "codes::NO_EXPORT"),

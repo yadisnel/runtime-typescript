@@ -16,6 +16,7 @@ rt-std-lang = { path = "../rt-std-lang" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }
 rtc-codegen-common = { path = "../rtc-codegen-common" }
+rtc-comptime = { path = "../rtc-comptime" }
 rtc-ir = { path = "../rtc-ir" }
 rtc-lower = { path = "../rtc-lower" }
 rtc-types = { path = "../rtc-types" }

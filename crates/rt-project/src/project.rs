@@ -81,6 +81,13 @@ impl Project {
         self.dependency_names().filter_map(|name| self.path_of(name))
     }
 
+    /// The packages of the program given by their path, each with its name and the path as the manifest writes it. Those
+    /// that are only for development are not in it.
+    pub fn packages_by_path(&self) -> impl Iterator<Item = (&str, &str)> {
+        let names = self.manifest.names("dependencies").into_iter().filter(|name| *name != "policy");
+        names.filter_map(|name| Some((name, self.path_in("dependencies", name)?)))
+    }
+
     /// What the module graph needs to know of the project.
     ///
     /// # Errors
@@ -126,15 +133,18 @@ impl Project {
 
     /// The folder of a dependency given by its path.
     fn path_of(&self, name: &str) -> Option<PathBuf> {
-        let of = |table: &str| {
-            let Some(Value::Table(all)) = self.manifest.get(table) else { return None };
-            let Value::Table(source) = &all.get(name)?.value else { return None };
-            match &source.get("path")?.value {
-                Value::String(path) => Some(self.folder.join(path)),
-                _ => None,
-            }
-        };
-        of("dependencies").or_else(|| of("dev-dependencies"))
+        let path = self.path_in("dependencies", name).or_else(|| self.path_in("dev-dependencies", name))?;
+        Some(self.folder.join(path))
+    }
+
+    /// The path that a table of the manifest gives for a dependency.
+    fn path_in(&self, table: &str, name: &str) -> Option<&str> {
+        let Some(Value::Table(all)) = self.manifest.get(table) else { return None };
+        let Value::Table(source) = &all.get(name)?.value else { return None };
+        match &source.get("path")?.value {
+            Value::String(path) => Some(path),
+            _ => None,
+        }
     }
 }
 
