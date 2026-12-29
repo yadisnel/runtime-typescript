@@ -13,13 +13,8 @@ segments. `lossless*` go through the predictors, the palettes and the cache of c
 
 ## Animations of the source
 
-ImageMagick wrote `random_lossless.webp` and `random_lossy.webp`, in `images/animated/`, with these two commands.
-
-```
-convert -delay 10 -size 64x63 xc: xc: xc: +noise Random -define webp:lossless=true random_lossless.webp
-convert -delay 15 -size 99x87 xc: xc: xc: xc: +noise Random -define webp:lossless=false random_lossy.webp
-```
-
+ImageMagick wrote `random_lossless.webp` and `random_lossy.webp` of `images/animated/`, whose frames are noise. The commands
+are in the `tests/README.md` of the source.
 `dispose_background.webp` is an opaque rectangle moving over a transparent canvas, that
 Pillow wrote with the animations of libwebp. Frames after the first are opaque lossy sub-frames, and
 each previous frame is disposed to the background:
