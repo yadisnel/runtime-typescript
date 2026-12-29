@@ -17,9 +17,9 @@ const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
 
 /// The declarations of the modules, as their contracts write them.
 const DECLARED: &str = "crates/rtc-tests/std";
-/// The modules that `std/` has whole and that have declarations too. A program is checked with the module itself, whose
-/// bodies say more than its signatures: which type parameters are of keys, for one.
-const WHOLE: [&str; 1] = ["collections"];
+/// The modules of `std/` that have declarations too. A program is checked with the module itself, whose bodies say more
+/// than its signatures: which type parameters are of keys, for one. Those that they import are here too.
+const OWN: [&str; 8] = ["bytes", "collections", "encoding", "i18n", "num", "result", "text", "time"];
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -44,7 +44,7 @@ pub fn declared_folder(name: &str) -> PathBuf {
 
 /// The folder of the module that a program imports.
 fn module_folder(name: &str) -> PathBuf {
-    if WHOLE.contains(&name) { root().join("std").join(name) } else { declared_folder(name) }
+    if OWN.contains(&name) { root().join("std").join(name) } else { declared_folder(name) }
 }
 
 /// The modules, by name.

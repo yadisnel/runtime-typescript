@@ -1,5 +1,7 @@
 // The fields of a CSV text from the values of a program.
 
+import { unfit } from "./errors.ts";
+
 /** How a text is written. */
 export interface Form {
   readonly delimiter: string;
@@ -19,9 +21,7 @@ export function quoted(text: string, { delimiter, quote, trim }: Form): string {
 }
 
 function noField(name: string): TypeError {
-  const error = new TypeError(`The value of "${name}" has no text in CSV`);
-  error.code = "ERR_CSV_VALUE";
-  return error;
+  return unfit(`The value of "${name}" has no text in CSV`, "ERR_CSV_VALUE");
 }
 
 /** The field of a value: nothing for `undefined`, and quotes for an empty text that could be taken for it. */

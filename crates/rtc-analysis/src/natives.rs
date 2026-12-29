@@ -257,6 +257,8 @@ fn core_function(name: &str) -> Native {
         "fromTexts" | "fromValues" | "madeOf" | "rowOf" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Argument) }
         }
+        // The parts go to a function of the library.
+        "packed" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
         "fieldKeys" | "fieldValues" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
         _ if name == "listOf"
             || name == "matchList"

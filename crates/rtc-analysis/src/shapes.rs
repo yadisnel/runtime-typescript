@@ -308,7 +308,7 @@ impl Shapes {
 
     /// The shapes of the objects that a validated value of type `ty` has.
     fn of_reached(&mut self, model: &Model<'_>, types: &mut Interner, ty: TypeId) {
-        let Ok(inside) = validated::reached(model.program, types, ty) else { return };
+        let Ok(inside) = validated::reached_with(model.program, types, ty, validated::Classes::Taken) else { return };
         for asked in inside.iter().filter(|asked| matches!(asked.kind, Kind::Object(_))) {
             if let Some(id) = self.of_type(types, asked.ty) {
                 self.validated.insert(asked.ty, id);

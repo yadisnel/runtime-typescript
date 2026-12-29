@@ -69,3 +69,7 @@ const written = csv.stringify<Item>([
 console.log(JSON.stringify(written));
 console.log(csv.stringify<Item>(csv.parse<Item>(written)) === written);
 console.log(JSON.stringify(csv.stringify<Pair>([{ a: "1;", b: "2" }], { delimiter: ";", header: false, columns: ["b", "a"] })));
+
+export function run(): string {
+  return "";
+}

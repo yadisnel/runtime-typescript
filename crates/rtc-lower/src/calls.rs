@@ -23,6 +23,7 @@ use crate::runtime;
 use crate::validate_texts::is_about_a_type;
 
 /// The arguments a call writes.
+#[derive(Clone, Copy)]
 pub(crate) struct Arguments<'s> {
     pub args: &'s [ExprOrSpread],
     pub span: Span,
@@ -55,6 +56,8 @@ impl FunctionCx<'_, '_> {
 
     /// The call `expr` of what `callee` gives.
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
+        let schema = self.described_schema(callee, arguments)?;
+        let arguments = &Arguments { args: schema.as_deref().unwrap_or(arguments.args), ..*arguments };
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
             match self.call_of_format(symbol, arguments)? {
                 Some(value) => value,
@@ -147,6 +150,7 @@ impl FunctionCx<'_, '_> {
                 [value],
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
+            ("packed", args) => self.about_packing(args, arguments.span)?,
             (name, args) if RECORDS.contains(&name) => self.about_record(name, args, arguments.span)?,
             (name, args) if is_about_a_type(name) => self.about_validation(name, args, arguments.span)?,
             (name, args) if rows::NATIVES.contains(&name) => self.about_row(name, args, arguments.span)?,

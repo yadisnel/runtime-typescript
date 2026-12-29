@@ -1,11 +1,10 @@
 // The formats of RFC 4648, URLs, forms and UTF-16 (027 FR-002, FR-006).
 
+import { Bytes } from "rt:bytes";
 import { base32, base64, hex, url, utf16 } from "rt:encoding";
 
-const text = new TextDecoder();
-
 for (const word of ["", "f", "fo", "foo", "foob", "fooba", "foobar"]) {
-  const data = new TextEncoder().encode(word);
+  const data = Bytes.from(word);
   const forms = [base64.encode(data), base32.encode(data), hex.encode(data), hex.encode(data, true)];
   console.log(forms.join(" "));
   const back = [
@@ -42,5 +41,9 @@ console.log(form, JSON.stringify(url.decodeForm(form)), JSON.stringify(url.decod
 
 console.log(hex.encode(utf16.encode("añ😀")), hex.encode(utf16.encode("añ😀", "be")));
 console.log(utf16.decode(utf16.encode("añ😀")), utf16.decode(utf16.encode("añ😀", "be"), "be"));
-console.log(utf16.decode(utf16.encode("\ud800")) === "\ud800", text.decode(new Uint8Array(0)) === "");
+console.log(utf16.decode(utf16.encode("\ud800")) === "\ud800", utf16.decode(new Uint8Array(0)) === "");
 refused(() => utf16.decode(new Uint8Array(3)));
+
+export function run(): string {
+  return "";
+}

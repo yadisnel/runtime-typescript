@@ -23,7 +23,10 @@ use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{comptime_calls, durations, messages, rtx, text_format, text_template, text_types, tsconfig, validated_types, zones};
+use crate::{
+    comptime_calls, durations, messages, proto_types, rtx, text_format, text_template, text_types, tsconfig,
+    validated_types, zones,
+};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -287,6 +290,7 @@ fn of_calls(checked: &mut Checked, typed: &[usize], origins: &[rtc_types::Origin
         text_template::misfits(checked),
         comptime_calls::misfits(checked),
         validated_types::misfits(checked),
+        proto_types::misfits(checked),
         text_types::misfits(checked, origins),
         durations::misfits(checked),
         zones::misfits(checked),

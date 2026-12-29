@@ -17,3 +17,12 @@ export declare function bytesFromEncoded(format: i32, bytes: Handle, text: strin
 export declare function fieldKeys<T>(): string[];
 /** The values of the properties of `value` in the order of `fieldKeys`, with an integer of 64 bits as its digits. */
 export declare function fieldValues<T>(value: T): unknown[];
+
+/**
+ * Tells the parts of `value` to `tell`, in order: the kind of each one, by the constants of `parts.ts`, a count and a value.
+ * The properties of `Classes` are the classes whose objects are one part.
+ */
+export declare function packed<T, Classes>(
+  value: T,
+  tell: (kind: i32, count: i64, held: unknown) => void,
+): void;

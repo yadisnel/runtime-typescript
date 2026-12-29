@@ -2,7 +2,7 @@
 //! is one, and another that notes every problem. The first stops at the first problem and allocates nothing. The second
 //! runs only when the first said no.
 
-use rtc_analysis::validated::{Asked, FROM_VALUES, Kind, Refinements, asked};
+use rtc_analysis::validated::{Asked, Classes, FROM_VALUES, Kind, Refinements, asked_with};
 use rtc_ir::inst::{BinaryOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{BlockId, Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
@@ -13,6 +13,7 @@ use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
 use crate::validate_schema::{literal_text, pointer, shown};
+use crate::validate_wide::wide;
 
 /// How many levels of objects and arrays a value may have.
 const MOST_LEVELS: i64 = 64;
@@ -35,20 +36,24 @@ pub(crate) struct Walk {
     pub refine: Option<Value>,
 }
 
+/// How a check goes on, and the block after a problem where the function notes it.
+pub(crate) type To = (Walk, Option<BlockId>);
+
 /// What an issue says.
 #[derive(Clone, Copy)]
-struct Issue<'t> {
-    code: &'t str,
-    expected: &'t str,
+pub(crate) struct Issue<'t> {
+    pub code: &'t str,
+    pub expected: &'t str,
     /// The value that is wrong.
-    value: Value,
+    pub value: Value,
 }
 
 impl ModuleCx<'_> {
     /// What the type `ty` asks of a value.
     pub fn asked(&self, ty: TypeId, span: Span) -> Lower<Asked> {
         let types = &mut *self.shared.types.borrow_mut();
-        let found = asked(self.program(), types, ty);
+        // The commands refuse an object of a class where the function of the library takes none.
+        let found = asked_with(self.program(), types, ty, Classes::Taken);
         found.or_else(|wrong| self.fail(span, format!("a validator of the type `{}`", types.display(wrong))))
     }
 }
@@ -108,6 +113,7 @@ impl FunctionCx<'_, '_> {
             Kind::Boolean => Type::I1,
             Kind::Number => Type::F64,
             Kind::Text => Type::Str,
+            Kind::Instance(class) => return self.is_a(value, (well_known::UNKNOWN, *class), span).map(Some),
             literal if literal.is_literal() => {
                 let literal = self.only_value(literal);
                 return self.strict_equal(value, literal, span).map(Some);
@@ -189,7 +195,7 @@ impl FunctionCx<'_, '_> {
         match &asked.kind {
             Kind::Unknown => {}
             Kind::Text => value = self.check_text(value, asked, to, span)?,
-            Kind::Number | Kind::Native(_) => self.check_number(value, asked, to)?,
+            Kind::Number | Kind::Native(_) => self.check_number(value, asked, to, span)?,
             Kind::Object(properties) => self.check_object(value, properties, to, span)?,
             Kind::List(element) => self.check_list(value, *element, asked, to, span)?,
             Kind::Tuple(elements) => self.check_tuple(value, elements, to, span)?,
@@ -218,7 +224,7 @@ impl FunctionCx<'_, '_> {
 
     /// Goes on where `is_right` holds. Where it does not, the function returns `false`, or it notes `issue` and goes
     /// to `done`; without one it goes on too.
-    fn require(&mut self, is_right: Value, (walk, done): (Walk, Option<BlockId>), issue: Issue<'_>) -> Lower<()> {
+    pub fn require(&mut self, is_right: Value, (walk, done): (Walk, Option<BlockId>), issue: Issue<'_>) -> Lower<()> {
         let (next, wrong) = (self.body.block(), self.body.block());
         self.body.branch(is_right, next, wrong);
         self.body.go_to(wrong);
@@ -349,6 +355,20 @@ impl FunctionCx<'_, '_> {
         self.call_runtime("rt_string_trim", vec![text, both, region])
     }
 
+    /// The `number` that `value` is, once it is one in the range of its type.
+    pub fn number_in(&mut self, value: Value, asked: &Asked, to: To) -> Lower<Value> {
+        let expected = shown(&asked.kind);
+        let is_number = self.holds(value, |member| *member == Type::F64);
+        self.require(is_number, to, Issue { code: "type", expected, value })?;
+        let number = self.payload(value, &Type::F64);
+        let range = if let Kind::Native(native) = asked.kind { native.range() } else { None };
+        if let Some((least, greatest)) = range {
+            let is_right = self.is_whole(number, (exact(least), exact(greatest + 1)));
+            self.require(is_right, to, Issue { code: "integer", expected, value })?;
+        }
+        Ok(number)
+    }
+
     /// Checks the length of a string or of an array.
     fn check_length(&mut self, length: Value, asked: &Asked, to: (Walk, Option<BlockId>), value: Value) -> Lower<()> {
         let length = self.as_number(length);
@@ -365,16 +385,11 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn check_number(&mut self, value: Value, asked: &Asked, to: (Walk, Option<BlockId>)) -> Lower<()> {
-        let expected = shown(&asked.kind);
-        let is_number = self.holds(value, |member| *member == Type::F64);
-        self.require(is_number, to, Issue { code: "type", expected, value })?;
-        let number = self.payload(value, &Type::F64);
-        let range = if let Kind::Native(native) = asked.kind { native.range() } else { None };
-        if let Some((least, greatest)) = range {
-            let is_right = self.is_whole(number, (exact(least), exact(greatest + 1)));
-            self.require(is_right, to, Issue { code: "integer", expected, value })?;
-        }
+    fn check_number(&mut self, value: Value, asked: &Asked, to: To, span: Span) -> Lower<()> {
+        let number = match wide(asked) {
+            Some(native) => self.wide_number(value, (asked, native), to, span)?,
+            None => self.number_in(value, asked, to)?,
+        };
         let on = (to.0, None);
         let refinements = &asked.refinements;
         if refinements.integer {
@@ -611,7 +626,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn sum(&mut self, left: Value, right: Value) -> Value {
+    pub fn sum(&mut self, left: Value, right: Value) -> Value {
         self.body.emit(
             Op::Int { op: IntOp::Add, overflow: Overflow::Wrapping, unsigned: false, args: [left, right] },
             Type::I64,

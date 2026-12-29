@@ -20,6 +20,7 @@ use crate::ssa::index;
 use crate::types::any_closure;
 use crate::validate_gen::Walk;
 use crate::validate_schema::{literal_text, pointer};
+use crate::validate_wide::wide;
 
 /// The greatest `number` that an `i64` and a `u64` hold.
 const GREATEST: [f64; 2] = [9_223_372_036_854_774_784.0, 18_446_744_073_709_549_568.0];
@@ -59,11 +60,6 @@ impl ModuleCx<'_> {
         let none = TextForms { scalars: Vec::new(), list: None, takes_none: false };
         text_forms(self.program(), types, ty).unwrap_or(none)
     }
-}
-
-/// Whether an integer of the type of `asked` may have more digits than a `number`.
-fn is_wide(asked: &Asked) -> bool {
-    matches!(asked.kind, Kind::Native(Native::I64 | Native::U64))
 }
 
 /// The bits of an integer type, negative without a sign.
@@ -472,17 +468,19 @@ impl FunctionCx<'_, '_> {
     /// every digit.
     fn made_of_text(&mut self, raw: Value, value: Value, ty: TypeId, reader: Reader, span: Span) -> Lower<Value> {
         let forms = self.cx.text_forms(ty);
-        let wide: Vec<&Asked> = forms.scalars.iter().filter(|one| is_wide(one)).collect();
-        let wide_list = match forms.list {
-            Some(element) => self.cx.text_forms(element).scalars.iter().any(is_wide).then_some(element),
+        let long_forms: Vec<&Asked> = forms.scalars.iter().filter(|one| wide(one).is_some()).collect();
+        let long_list = match forms.list {
+            Some(element) => {
+                self.cx.text_forms(element).scalars.iter().any(|one| wide(one).is_some()).then_some(element)
+            }
             None => None,
         };
-        if wide.is_empty() && wide_list.is_none() {
+        if long_forms.is_empty() && long_list.is_none() {
             return self.made_of(value, ty, Some(reader.refine), span);
         }
         let target = self.cx.value_type(ty, span)?;
         let (join, out) = self.join(target.clone());
-        if let Some(element) = wide_list {
+        if let Some(element) = long_list {
             let (list, single) = (self.body.block(), self.body.block());
             let is_list = self.holds(value, |member| *member == Type::Ptr);
             self.body.branch(is_list, list, single);
@@ -492,7 +490,7 @@ impl FunctionCx<'_, '_> {
             self.body.jump_with(join, made);
             self.body.go_to(single);
         }
-        for one in wide {
+        for one in long_forms {
             let Kind::Native(native) = one.kind else { continue };
             let (text, next) = (self.body.block(), self.body.block());
             let is_text = self.holds(raw, |member| *member == Type::Str);

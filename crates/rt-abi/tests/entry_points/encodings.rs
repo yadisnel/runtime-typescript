@@ -1,7 +1,6 @@
 //! Base64, base32 and hexadecimal for `rt:encoding` (027 T003), with the vectors of RFC 4648, section 10.
 
 use rt_abi::encoding_entry::{rt_bytes_from_encoded, rt_bytes_to_encoded};
-use rt_abi::entry::rt_string_from_utf8;
 
 use crate::bytes::{HEAP, bytes, empty, read, string, text};
 use crate::common::Core;
