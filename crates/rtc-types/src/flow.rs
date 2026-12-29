@@ -273,7 +273,7 @@ impl Checker {
     /// What is left of `ty` when it does not equal `value`.
     fn other_than(&mut self, ty: TypeId, value: TypeId, loose: bool) -> TypeId {
         if value != well_known::NULL && value != well_known::UNDEFINED {
-            // A `bigint` literal has the type of every other one: what differs from it may still be a `bigint`.
+            // A regular expression has the type of every other one: what differs from it may still be one.
             return if self.is_unit(value) { self.filter(ty, |_, m| m != value) } else { ty };
         }
         let ty = self.spelled_out(ty);
@@ -325,6 +325,7 @@ impl Checker {
             self.types.get(ty),
             Type::StringLiteral(_)
                 | Type::NumberLiteral(_)
+                | Type::BigIntLiteral(_)
                 | Type::BooleanLiteral(_)
                 | Type::EnumMember { .. }
                 | Type::Null
@@ -902,7 +903,7 @@ impl Checker {
             Lit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
             Lit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
             Lit::Null(_) => well_known::NULL,
-            Lit::BigInt(_) => well_known::BIGINT,
+            Lit::BigInt(n) => self.types.big_literal(n, false),
             Lit::Regex(_) => self.library_type("RegExp").unwrap_or(well_known::ERROR),
             Lit::JSXText(_) => well_known::ERROR,
         }
@@ -955,6 +956,7 @@ pub(crate) fn truthiness(types: &crate::intern::Interner, id: TypeId) -> Option<
         Type::Undefined | Type::Null | Type::Void => Some(false),
         Type::BooleanLiteral(value) => Some(*value),
         Type::NumberLiteral(bits) => Some(f64::from_bits(*bits) != 0.0 && !f64::from_bits(*bits).is_nan()),
+        Type::BigIntLiteral(digits) => Some(digits != "0"),
         Type::StringLiteral(text) => Some(!text.is_empty()),
         Type::Object { .. } | Type::NonPrimitive | Type::Array { .. } | Type::Tuple { .. } => Some(true),
         _ => None,
@@ -1024,7 +1026,7 @@ fn typeof_tag(ty: &Type) -> &'static str {
         Type::String | Type::Template { .. } | Type::StringLiteral(_) => "string",
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => "number",
         Type::Boolean | Type::BooleanLiteral(_) => "boolean",
-        Type::BigInt => "bigint",
+        Type::BigInt | Type::BigIntLiteral(_) => "bigint",
         Type::Symbol => "symbol",
         Type::Undefined | Type::Void => "undefined",
         Type::Object { calls, .. } if !calls.is_empty() => "function",

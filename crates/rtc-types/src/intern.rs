@@ -257,6 +257,8 @@ pub enum Type {
     BooleanLiteral(bool),
     /// A number literal type, by the bits of its value.
     NumberLiteral(u64),
+    /// A `bigint` literal type: the digits of its value in decimal, with its sign and without zeros before them.
+    BigIntLiteral(String),
     /// A string literal type.
     StringLiteral(String),
     /// The texts with a value of each part between two of `texts`, one more than the parts: `` `id-${string}` ``.
@@ -546,6 +548,7 @@ impl Interner {
             .filter(|id| match self.get(*id) {
                 Type::BooleanLiteral(_) => !has(&flat, well_known::BOOLEAN),
                 Type::NumberLiteral(_) => !has(&flat, well_known::NUMBER),
+                Type::BigIntLiteral(_) => !has(&flat, well_known::BIGINT),
                 Type::StringLiteral(_) | Type::Template { .. } => !has(&flat, well_known::STRING),
                 _ => true,
             })
@@ -602,6 +605,7 @@ impl Interner {
             .map(|member| match self.get(member) {
                 Type::BooleanLiteral(_) => well_known::BOOLEAN,
                 Type::NumberLiteral(_) => well_known::NUMBER,
+                Type::BigIntLiteral(_) => well_known::BIGINT,
                 Type::StringLiteral(_) => well_known::STRING,
                 _ => member,
             })
@@ -1162,6 +1166,7 @@ impl Interner {
             }
             Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.substitute(e, map)).collect();
+                let shape = shape.with_ending(|types| self.substitute(types, map));
                 self.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Union(members) => {
@@ -1312,7 +1317,10 @@ impl Interner {
     #[must_use]
     pub fn takes_name(&self, id: TypeId) -> bool {
         let ty = self.get(id);
-        let literal = matches!(ty, Type::BooleanLiteral(_) | Type::NumberLiteral(_) | Type::StringLiteral(_));
+        let literal = matches!(
+            ty,
+            Type::BooleanLiteral(_) | Type::NumberLiteral(_) | Type::BigIntLiteral(_) | Type::StringLiteral(_)
+        );
         !literal && !matches!(ty, Type::EnumMember { .. }) && keyword_name(ty).is_none()
     }
 
@@ -1334,6 +1342,11 @@ impl Interner {
         if let (crate::indexed_types::INDEXED, [object, index]) = (name, args) {
             return format!("{}[{}]", self.display_operand(*object, depth), self.display_at(*index, depth));
         }
+        if let Some(kinds) = crate::spread_tuples::spread_kinds(name) {
+            let shown: Vec<String> =
+                kinds.iter().zip(args).map(|(kind, ty)| kind.written(&self.display_operand(*ty, depth))).collect();
+            return format!("[{}]", shown.join(", "));
+        }
         if name == "keyof" {
             let shown: Vec<String> = args.iter().map(|a| self.display_operand(*a, depth)).collect();
             return format!("keyof {}", shown.join(", "));
@@ -1350,6 +1363,7 @@ impl Interner {
         match self.get(id) {
             Type::BooleanLiteral(value) => value.to_string(),
             Type::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
+            Type::BigIntLiteral(digits) => format!("{digits}n"),
             Type::StringLiteral(text) => format!("\"{text}\""),
             Type::Template { texts, parts } => self.display_template(texts, parts),
             Type::Utility { name, .. } if crate::waiting_places::waits_at_place(name) => {
@@ -1399,8 +1413,8 @@ impl Interner {
     }
 
     /// Where a member goes when a union is written out, as the official compiler (7.0) orders it: by kind (`void`,
-    /// `string`, `number`, `bigint`, string literals, number literals, booleans, enum members, type parameters,
-    /// named object types, anonymous ones), then by value or by name, then in the order the types were made.
+    /// `string`, `number`, `bigint`, string literals, number literals, `bigint` literals, booleans, enum members,
+    /// type parameters, named object types, anonymous ones), then by value or by name, then in the order the types were made.
     fn display_key(&self, id: TypeId) -> DisplayKey {
         let named = |rank: u8, name: String| DisplayKey { rank, value: 0, name, id };
         match self.get(id) {
@@ -1414,21 +1428,22 @@ impl Interner {
             Type::StringLiteral(text) => named(5, text.clone()),
             Type::Template { .. } => named(5, self.display_at(id, 1)),
             Type::NumberLiteral(bits) => DisplayKey { rank: 6, value: ordered_bits(*bits), name: String::new(), id },
-            Type::Boolean | Type::BooleanLiteral(false) => named(7, String::new()),
-            Type::BooleanLiteral(true) => DisplayKey { rank: 7, value: 1, name: String::new(), id },
-            Type::EnumMember { .. } => named(8, self.display_at(id, 1)),
-            Type::Never => named(9, String::new()),
-            Type::Param(_) | Type::Utility { .. } | Type::Intersection(_) => named(10, self.display_at(id, 1)),
-            Type::Array { readonly, .. } => named(11, if *readonly { "ReadonlyArray" } else { "Array" }.to_owned()),
+            Type::BigIntLiteral(_) => named(7, String::new()),
+            Type::Boolean | Type::BooleanLiteral(false) => named(8, String::new()),
+            Type::BooleanLiteral(true) => DisplayKey { rank: 8, value: 1, name: String::new(), id },
+            Type::EnumMember { .. } => named(9, self.display_at(id, 1)),
+            Type::Never => named(10, String::new()),
+            Type::Param(_) | Type::Utility { .. } | Type::Intersection(_) => named(11, self.display_at(id, 1)),
+            Type::Array { readonly, .. } => named(12, if *readonly { "ReadonlyArray" } else { "Array" }.to_owned()),
             Type::Instance { .. } | Type::Class(_) | Type::Object { .. } | Type::Tuple { .. } | Type::Union(_) => {
                 match self.names.get(&id) {
-                    Some(name) => named(11, name.trim_start_matches("typeof ").to_owned()),
-                    None if matches!(self.get(id), Type::Instance { .. }) => named(11, self.display_at(id, 1)),
-                    None => named(12, String::new()),
+                    Some(name) => named(12, name.trim_start_matches("typeof ").to_owned()),
+                    None if matches!(self.get(id), Type::Instance { .. }) => named(12, self.display_at(id, 1)),
+                    None => named(13, String::new()),
                 }
             }
-            Type::NonPrimitive => named(9, "object".to_owned()),
-            Type::Undefined | Type::Null => named(13, String::new()),
+            Type::NonPrimitive => named(10, "object".to_owned()),
+            Type::Undefined | Type::Null => named(14, String::new()),
         }
     }
 
@@ -1501,10 +1516,14 @@ impl Interner {
 
     /// An element of a tuple: `T`, `T?` without the `undefined` that says that it may be left out, or `...T[]`.
     fn display_element(&self, elements: &[TypeId], shape: TupleShape, index: usize, depth: usize) -> String {
-        let (least, most) = shape.lengths(elements.len());
+        let least = shape.required(elements.len());
         let ty = elements[index];
-        if most.is_none() && index + 1 == elements.len() {
-            return format!("...{}[]", self.display_operand(ty, depth));
+        if shape.rest && index + 1 == elements.len() {
+            let ending = self.ending(shape);
+            let (rest, after) = ending.split_first().map_or((ty, &[][..]), |(rest, after)| (*rest, after));
+            let rest = format!("...{}[]", self.display_operand(rest, depth));
+            let after = after.iter().map(|ty| self.display_at(*ty, depth));
+            return std::iter::once(rest).chain(after).collect::<Vec<_>>().join(", ");
         }
         if index < least {
             return self.display_at(ty, depth);

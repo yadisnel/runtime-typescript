@@ -334,6 +334,7 @@ pub fn is_primitive(types: &Interner, ty: TypeId) -> bool {
                         | Type::NumberLiteral(_)
                         | Type::Native(_)
                         | Type::BigInt
+                        | Type::BigIntLiteral(_)
                         | Type::Symbol
                 )
         }

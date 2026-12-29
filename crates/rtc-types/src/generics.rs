@@ -778,6 +778,9 @@ impl Checker {
             Type::Union(members) => self.infer_union(&members, source, params, map),
             Type::Utility { name, args } => self.infer_mapped((&name, &args), source, params, map),
             Type::Template { parts, .. } => self.infer_template((target, &parts), source, params, map),
+            Type::Tuple { shape: TupleShape { ending: Some(_), .. }, .. } => {
+                self.infer_ending(target, source, params, map);
+            }
             Type::Tuple { elements, .. } => self.infer_tuple(&elements, source, params, map),
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } if self.opens(target, source, params) => {
@@ -1111,6 +1114,7 @@ impl Checker {
         let base = |m: TypeId| match self.types.get(m) {
             Type::StringLiteral(_) => Some((well_known::STRING, None)),
             Type::NumberLiteral(_) => Some((well_known::NUMBER, None)),
+            Type::BigIntLiteral(_) => Some((well_known::BIGINT, None)),
             Type::BooleanLiteral(_) => Some((well_known::BOOLEAN, None)),
             // The members of one enum join in it.
             Type::EnumMember { enum_id, .. } => Some((well_known::NEVER, Some(*enum_id))),
@@ -1143,6 +1147,7 @@ impl Checker {
                     | Type::StringLiteral(_)
                     | Type::Template { .. }
                     | Type::NumberLiteral(_)
+                    | Type::BigIntLiteral(_)
                     | Type::BooleanLiteral(_)
                     | Type::EnumMember { .. }
                     | Type::Undefined

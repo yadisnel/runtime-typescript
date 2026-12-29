@@ -123,6 +123,16 @@ function unsignedOf(text: string): u64 | null {
   return total;
 }
 
+/** Whether a type of `bits` bits with a sign has no place for `whole`. */
+function isOutOfSigned(whole: i64, bits: i32): boolean {
+  return bits === SHORT && (whole < LEAST_I32 || whole > GREATEST_I32);
+}
+
+/** The same for a type without a sign, whose `bits` are negative. */
+function isOutOfUnsigned(whole: u64, bits: i32): boolean {
+  return bits === BYTE ? whole > GREATEST_U8 : bits === -SHORT && whole > GREATEST_U32;
+}
+
 /** The integer that a text is, when a type with these bits has it: negative for a type without a sign. */
 function wholeOf(text: string, bits: i32): i64 | null {
   const isNegative = bits > 0 && text.charCodeAt(0) === MINUS;
@@ -133,16 +143,11 @@ function wholeOf(text: string, bits: i32): i64 | null {
     return null;
   }
   if (bits > 0) {
-    const whole = signedOf(text, isNegative);
-    const isOut = whole === null || (bits === SHORT && (whole < LEAST_I32 || whole > GREATEST_I32));
-    return isOut ? null : whole;
+    const signed = signedOf(text, isNegative);
+    return signed === null || isOutOfSigned(signed, bits) ? null : signed;
   }
-  const whole = unsignedOf(text);
-  if (whole === null) {
-    return null;
-  }
-  const isOut = bits === BYTE ? whole > GREATEST_U8 : bits === -SHORT && whole > GREATEST_U32;
-  return isOut ? null : wrapped<u64, i64>(whole);
+  const unsigned = unsignedOf(text);
+  return unsigned === null || isOutOfUnsigned(unsigned, bits) ? null : wrapped<u64, i64>(unsigned);
 }
 
 /** The `T` that `values`, each one with its name in `names`, are. Another throws a `ValidationError` with every issue. */

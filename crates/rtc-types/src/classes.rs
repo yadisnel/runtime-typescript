@@ -741,9 +741,11 @@ impl Checker {
         Some(match value {
             Expr::Lit(Lit::Str(s)) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
             Expr::Lit(Lit::Num(n)) => self.types.intern(Type::NumberLiteral(n.value.to_bits())),
+            Expr::Lit(Lit::BigInt(n)) => self.types.big_literal(n, false),
             Expr::Lit(Lit::Bool(b)) => self.types.intern(Type::BooleanLiteral(b.value)),
             Expr::Unary(unary) if unary.op == rtc_swc::ast::UnaryOp::Minus => match unary.arg.as_ref() {
                 Expr::Lit(Lit::Num(n)) => self.types.intern(Type::NumberLiteral((-n.value).to_bits())),
+                Expr::Lit(Lit::BigInt(n)) => self.types.big_literal(n, true),
                 _ => return None,
             },
             Expr::Paren(paren) => return self.literal_initializer(&paren.expr),
@@ -792,6 +794,12 @@ impl Checker {
             Expr::Lit(Lit::Bool(_)) => well_known::BOOLEAN,
             Expr::Lit(Lit::BigInt(_)) => well_known::BIGINT,
             Expr::Unary(unary) if matches!(unary.arg.as_ref(), Expr::Lit(Lit::Num(_))) => well_known::NUMBER,
+            Expr::Unary(unary)
+                if unary.op == rtc_swc::ast::UnaryOp::Minus
+                    && matches!(unary.arg.as_ref(), Expr::Lit(Lit::BigInt(_))) =>
+            {
+                well_known::BIGINT
+            }
             // `[]` holds nothing yet: an array of `never`, as the official compiler types it.
             Expr::Array(array) => {
                 let elements: Vec<TypeId> =

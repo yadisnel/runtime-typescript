@@ -384,7 +384,9 @@ impl FunctionCx<'_, '_> {
             (&result, span),
             |f, key| {
                 let is_other = f.cx.takes_other_keys(key, member);
-                if is_other || holders.classes.len() > 1 && f.moves_other_list((key, member), &values, (&result, span))? {
+                if is_other
+                    || holders.classes.len() > 1 && f.moves_other_list((key, member), &values, (&result, span))?
+                {
                     return Ok(f.fail_cast(receivers[0], &result));
                 }
                 f.invoke(object, (key, member), &values, (&result, span))

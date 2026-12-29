@@ -79,17 +79,18 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
     out.inlined = shared.marks.take();
     let serves = program.modules.iter().any(|module| module.name == APPLICATION);
     out.program.handler = serves.then(|| format!("{APPLICATION}#{HANDLE}"));
-    out.program.initializers = begun(&mut out.program.modules, initializers);
+    initialize(&mut out.program, initializers);
     out
 }
 
-/// How the modules are initialized: by a function more when one of them waits.
-fn begun(modules: &mut Vec<IrModule>, initializers: Vec<(String, bool)>) -> Initializers {
-    if initializers.iter().any(|(_, waits)| *waits) {
-        modules.push(start(&initializers));
-        return Initializers::Waiting(START.to_owned());
-    }
-    Initializers::Each(initializers.into_iter().map(|(name, _)| name).collect())
+/// Gives `program` the functions that initialize its modules, each with whether it waits.
+fn initialize(program: &mut rtc_ir::Program, initializers: Vec<(String, bool)>) {
+    program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
+        program.modules.push(start(&initializers));
+        Initializers::Waiting(START.to_owned())
+    } else {
+        Initializers::Each(initializers.into_iter().map(|(name, _)| name).collect())
+    };
 }
 
 /// The function that initializes the modules when one of them waits.

@@ -51,7 +51,7 @@ fn the_accepted_programs_have_no_error() {
 #[test]
 fn each_rejected_program_has_its_code_and_its_rewrite_none() {
     let programs = suite("rejected", "num-");
-    assert_eq!(programs.len(), 8);
+    assert_eq!(programs.len(), 10);
     for (path, text) in programs {
         let found = found(&text);
         if path.to_string_lossy().ends_with(".fixed.ts") {
@@ -116,6 +116,12 @@ const FORMS: &[(&str, &str)] = &[
     ("export function f(a: u64, b: i64): number { return a % b; }", "num::mixed-operands"),
     ("export function f(a: i64): i64 { return (a & 1) << 2; }", ""),
     ("export function f(a: i64, b: number): i64 { return a & b; }", "num::mixed-operands"),
+    // A `bigint` beside a number of any type; an operator that takes neither is no mix.
+    ("export function f(a: bigint, b: number) { return a + b; }", "num::bigint-mix"),
+    ("export function f(a: 2, b: bigint | string) { return a - (b as bigint); }", "num::bigint-mix"),
+    ("export function f(a: i64, b: bigint) { return a * b; }", "num::bigint-mix"),
+    ("export function f(a: number, b: bigint) { return a ** b; }", "num::bigint-mix"),
+    ("export function f(a: bigint, b: bigint) { return a >>> b; }", "type::other"),
     ("export function f(a: u8, b: u32): u32 { return a | b; }", ""),
     ("export function f(a: i32, b: number): number { return (a ^ b) + (b >>> 0) + (b >> a); }", ""),
     ("export function f(a: i32): i32 { a += 1; a -= a; a++; --a; return -a + +a + ~a; }", ""),

@@ -180,6 +180,7 @@ impl Checker {
             Type::Boolean => covered.contains(&well_known::TRUE) && covered.contains(&well_known::FALSE),
             Type::StringLiteral(_)
             | Type::NumberLiteral(_)
+            | Type::BigIntLiteral(_)
             | Type::BooleanLiteral(_)
             | Type::EnumMember { .. }
             | Type::Null
@@ -210,7 +211,7 @@ impl Checker {
             _ => return None,
         };
         let ty = match value {
-            Expr::Lit(lit @ (Lit::Str(_) | Lit::Num(_) | Lit::Bool(_))) => self.literal_type(lit),
+            Expr::Lit(lit @ (Lit::Str(_) | Lit::Num(_) | Lit::BigInt(_) | Lit::Bool(_))) => self.literal_type(lit),
             Expr::Ident(ident) => self.symbols[self.lookup(&ident.sym)?].ty,
             _ => return None,
         };
@@ -218,7 +219,10 @@ impl Checker {
     }
 
     fn is_literal(&self, ty: TypeId) -> bool {
-        matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_))
+        matches!(
+            self.types.get(ty),
+            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BigIntLiteral(_) | Type::BooleanLiteral(_)
+        )
     }
 
     /// An object literal against a discriminated union: the member its discriminant selects, or TS2322 at the
@@ -233,16 +237,9 @@ impl Checker {
             let PropOrSpread::Prop(prop) = prop else { continue };
             let Some((key, key_span, value)) = self.discriminant_value(prop) else { continue };
             let discriminants: Vec<Option<TypeId>> = members.iter().map(|m| self.property(*m, &key)).collect();
-            let is_discriminant = discriminants.iter().all(|d| {
-                d.is_some_and(|d| {
-                    self.types.members(d).iter().all(|m| {
-                        matches!(
-                            self.types.get(*m),
-                            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
-                        )
-                    })
-                })
-            });
+            let is_discriminant = discriminants
+                .iter()
+                .all(|d| d.is_some_and(|d| self.types.members(d).iter().all(|m| self.is_literal(*m))));
             if !is_discriminant {
                 continue;
             }

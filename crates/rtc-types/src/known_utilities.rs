@@ -19,7 +19,14 @@ impl Interner {
         if self.names_utility(ty) { self.work_out(ty, &mut HashMap::new()) } else { ty }
     }
 
-    /// The same for the types of a signature.
+    /// Whether `ty` is `T[K]` of types that are known and `T` has no property `K`: what it is in the code of a method for
+    /// the calls of another object.
+    #[must_use]
+    pub fn is_of_no_property(&self, ty: TypeId) -> bool {
+        matches!(self.get(ty), Type::Utility { name, args } if name == INDEXED && !args.iter().any(|arg| self.mentions_param(*arg)))
+    }
+
+    /// [`Interner::worked_out`] for the types of a signature.
     pub fn worked_out_signature(&mut self, mut signature: Signature) -> Signature {
         for param in &mut signature.params {
             param.ty = self.worked_out(param.ty);
@@ -54,6 +61,7 @@ impl Interner {
             }
             Type::Tuple { elements, readonly, shape } => {
                 let elements = self.work_out_all(elements, done);
+                let shape = shape.with_ending(|types| self.work_out(types, done));
                 self.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Instance { generic, args } => {
@@ -238,11 +246,12 @@ impl Interner {
                 | Type::Symbol
                 | Type::StringLiteral(_)
                 | Type::NumberLiteral(_)
+                | Type::BigIntLiteral(_)
                 | Type::BooleanLiteral(_)
                 | Type::Undefined
                 | Type::Null => object,
                 _ if how == "Readonly" => self.readonly_of(object),
-                _ => well_known::ERROR,
+                _ => self.list_with_optional(object, how == "Partial").unwrap_or(well_known::ERROR),
             };
         };
         let properties = properties
