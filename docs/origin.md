@@ -126,7 +126,8 @@ their license: `urltestdata.json`, `setters_tests.json`, `percent-encoding.json`
 `urlpatterntestdata.json`.
 
 The tests of `rtc-content` have the 652 examples of the CommonMark Spec 0.31.2 (`spec.json` of
-`spec.commonmark.org/0.31.2`, SHA-256 `d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20`) and 50 of the
+`spec.commonmark.org/0.31.2`, SHA-256 `d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20`, pinned as
+`fetch:commonmark-spec`), one in each line of `commonmark-0.31.2.jsonl`, and 50 of the
 extensions of GitHub (`test/spec.txt` and `test/extensions.txt` of `github/cmark-gfm` at `0.29.0.gfm.13`), all
 CC-BY-SA-4.0, in `crates/rtc-content/tests/data/`, with their license beside them. The seeds
 of `fuzz/corpus/markdown/` are the same texts, one file for each section.
