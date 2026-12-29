@@ -1,6 +1,5 @@
 //! The statements of a generated program.
 
-use super::expressions::text_of;
 use super::{Kind, Variable, Writer};
 
 /// How many blocks go one inside another.
@@ -65,7 +64,7 @@ impl Writer {
     fn printing(&mut self) {
         let kind = self.kind();
         let value = self.expression(kind, 1);
-        let text = text_of(&value, kind);
+        let text = Self::text_of(&value, kind);
         self.line(&format!("print({text});"));
     }
 

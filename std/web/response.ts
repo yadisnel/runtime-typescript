@@ -40,10 +40,21 @@ function reasonOf(given: string): string {
   return given;
 }
 
+/** What a client got from a server. */
+interface Received {
+  status: number;
+  reason: string;
+  headers: [string, string][];
+  /** `null` for an answer that has none. */
+  body: string | null;
+  url: string;
+  isRedirected: boolean;
+}
+
 export class Response {
   readonly headers: Headers;
-  readonly redirected = false;
-  readonly url = "";
+  #isRedirected = false;
+  #url = "";
   #status: number;
   #type: ResponseType = "default";
   #statusText: string;
@@ -57,6 +68,18 @@ export class Response {
     if (this.#body.isPresent && WITHOUT_BODY.includes(this.#status)) {
       throw new TypeError(`A response with the status ${this.#status} has no body`);
     }
+  }
+
+  /** The response of a server to a request of this program. */
+  static received$(from: Received): Response {
+    const response = new Response(null, { headers: from.headers });
+    response.#status = from.status;
+    response.#statusText = from.reason;
+    response.#body = new Body(from.body);
+    response.#url = from.url;
+    response.#isRedirected = from.isRedirected;
+    response.#type = "basic";
+    return response;
   }
 
   static error(): Response {
@@ -94,6 +117,14 @@ export class Response {
     return this.#status;
   }
 
+  get redirected(): boolean {
+    return this.#isRedirected;
+  }
+
+  get url(): string {
+    return this.#url;
+  }
+
   get statusText(): string {
     return this.#statusText;
   }
@@ -123,6 +154,8 @@ export class Response {
     copy.#body = this.#body.copy();
     copy.#status = this.#status;
     copy.#type = this.#type;
+    copy.#url = this.#url;
+    copy.#isRedirected = this.#isRedirected;
     return copy;
   }
 }

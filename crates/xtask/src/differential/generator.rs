@@ -10,8 +10,6 @@ use std::fmt::Write as _;
 mod expressions;
 mod statements;
 
-use expressions::text_of;
-
 /// How deep an expression goes.
 const MAX_DEPTH: u32 = 6;
 /// How many statements a program has.
@@ -275,7 +273,7 @@ impl Writer {
             self.statements(8);
         }
         for variable in self.scope.clone() {
-            let text = text_of(&variable.name, variable.kind);
+            let text = Self::text_of(&variable.name, variable.kind);
             self.line(&format!("print(`{} = ${{{text}}}`);", variable.name));
         }
         self.indent -= 1;

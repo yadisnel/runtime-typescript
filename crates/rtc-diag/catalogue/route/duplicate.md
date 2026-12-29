@@ -8,14 +8,14 @@ The path of a file under `src/routes` is its address. `about.ts` and `about/inde
 
 ```ts wrong
 // src/routes/about.ts
-export const page = 1;
+export const GET = (): Response => new Response("one");
 // src/routes/about/index.ts
-export const page = 2;
+export const GET = (): Response => new Response("two");
 ```
 
 ```ts right
 // src/routes/about.ts
-export const page = 1;
+export const GET = (): Response => new Response("one");
 // src/routes/contact.ts
-export const page = 2;
+export const GET = (): Response => new Response("two");
 ```

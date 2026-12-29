@@ -167,3 +167,12 @@ fn templates_keep_their_text() {
     ts("a(`x ${ b+c }\n  y ${d}`)", "a(`x ${b + c}\n  y ${d}`);\n");
     ts("`${ (() => { // why\n  b() })() }`", "`${ (() => { // why\n  b() })() }`;\n");
 }
+
+#[test]
+fn no_comma_follows_the_last_type_argument() {
+    let long = "a".repeat(60);
+    let (before, after) = (format!("type A = B<{long}, {long}>;"), format!("type A = B<\n  {long},\n  {long}\n>;\n"));
+    ts(&before, &after);
+    let (before, after) = (format!("type A<{long}, {long}> = 1;"), format!("type A<\n  {long},\n  {long},\n> = 1;\n"));
+    ts(&before, &after);
+}

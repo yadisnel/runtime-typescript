@@ -1,0 +1,23 @@
+[package]
+name = "rt-webp"
+description = "WebP, still and animated, with and without loss: the decoder and the encoder of `image-webp`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dev-dependencies]
+rt-hash = { path = "../rt-hash" }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# The import keeps the style of its source (D-056).
+[lints.clippy]
+all = { level = "warn", priority = -1 }

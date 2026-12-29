@@ -1,0 +1,51 @@
+"a=1": {"name":"a","value":"1","domain":"www.example.com","hostOnly":true,"path":"/shop/cart","secure":false,"httpOnly":false}
+" a = b=c ; Path=/shop; HttpOnly; Secure": {"name":"a","value":"b=c","domain":"www.example.com","hostOnly":true,"path":"/shop","secure":true,"httpOnly":true}
+"a=1; Domain=.EXAMPLE.com": {"name":"a","value":"1","domain":"example.com","hostOnly":false,"path":"/shop/cart","secure":false,"httpOnly":false}
+"a=1; domain=www.example.com": {"name":"a","value":"1","domain":"www.example.com","hostOnly":false,"path":"/shop/cart","secure":false,"httpOnly":false}
+"a=1; Domain=other.com": nothing
+"a=1; Domain=com": nothing
+"a=1; Domain=ample.com": nothing
+"a=1; Domain=": {"name":"a","value":"1","domain":"www.example.com","hostOnly":true,"path":"/shop/cart","secure":false,"httpOnly":false}
+"a=1; Path=x": {"name":"a","value":"1","domain":"www.example.com","hostOnly":true,"path":"/shop/cart","secure":false,"httpOnly":false}
+"a": nothing
+"=1": nothing
+"": nothing
+"a=\"q\"": {"name":"a","value":"\"q\"","domain":"www.example.com","hostOnly":true,"path":"/shop/cart","secure":false,"httpOnly":false}
+"a=1; Max-Age=0": nothing
+"a=1; Max-Age=-5": nothing
+"a=1; Max-Age=x": {"name":"a","value":"1","domain":"www.example.com","hostOnly":true,"path":"/shop/cart","secure":false,"httpOnly":false}
+"a=1; Expires=Thu, 01 Jan 1970 00:00:00 GMT": nothing
+"a=1; Expires=Wed, 09 Jun 2100 10:18:14 GMT": {"name":"a","value":"1","domain":"www.example.com","hostOnly":true,"path":"/shop/cart","secure":false,"httpOnly":false,"expires":4116219494000}
+"a=1; Expires=Wed, 09 Jun 2100 10:18:14 GMT; Expires=x": {"name":"a","value":"1","domain":"www.example.com","hostOnly":true,"path":"/shop/cart","secure":false,"httpOnly":false,"expires":4116219494000}
+"a=1\u0001": nothing
+"__Host-a=1; Secure; Path=/": {"name":"__Host-a","value":"1","domain":"www.example.com","hostOnly":true,"path":"/","secure":true,"httpOnly":false}
+"__Host-a=1; Secure": nothing
+"__Secure-a=1": nothing
+secure over HTTP: nothing
+secure in this machine: {"name":"a","value":"1","domain":"127.0.0.1","hostOnly":true,"path":"/","secure":true,"httpOnly":false}
+an address: nothing
+its own address: {"name":"a","value":"1","domain":"10.0.0.1","hostOnly":false,"path":"/","secure":false,"httpOnly":false}
+Wed, 09 Jun 2100 10:18:14 GMT: 2100-06-09T10:18:14.000Z
+Wednesday, 09-Jun-2100 10:18:14 GMT: 2100-06-09T10:18:14.000Z
+Wed Jun  9 10:18:14 2100: 2100-06-09T10:18:14.000Z
+9 june 2100 1:2:3: 2100-06-09T01:02:03.000Z
+09 Jun 69 10:18:14: 2069-06-09T10:18:14.000Z
+31 Jun 2100 10:18:14: no date
+09 Jun 2100 24:00:00: no date
+09 Jun 2100: no date
+10:18:14 09 xyz 2100: no date
+09 Jun 1600 10:18:14: no date
+09 Jun 21000 10:18:14: no date
+10:18:14x 9th Jun 2100: 2100-06-09T10:18:14.000Z
+https://example.com/: root=5; all=2; secret=4
+https://example.com/a: deep=3; root=5; all=2; secret=4
+https://example.com/a/c: deep=3; root=5; all=2; secret=4
+https://example.com/ab: root=5; all=2; secret=4
+http://example.com/a/: deep=3; root=5; all=2
+https://www.example.com/a/: all=2
+https://badexample.com/: 
+cleared: 
+restored: root=5; all=2; secret=4
+deleted: all=2; secret=4
+of a host: 50 c2
+too long: 

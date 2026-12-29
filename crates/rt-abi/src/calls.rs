@@ -8,7 +8,8 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
-use std::pin::Pin;
+use std::future::poll_fn;
+use std::pin::{Pin, pin};
 use std::ptr::NonNull;
 use std::task::{Context, Poll, Waker};
 
@@ -22,6 +23,7 @@ use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::{memory_error, string_error};
 use crate::promise::resolve;
 use crate::string_methods::{list_of, new_string};
+pub use crate::table::Table;
 use crate::turns::Owner;
 use crate::unwind::throwing;
 use crate::url_entry::text;
@@ -224,6 +226,12 @@ pub fn finish(id: i64, ended: Ended) -> bool {
     true
 }
 
+/// Runs an operation that never waits, as those of the system that block, and ends its call. One that waits fails.
+pub fn finish_now(id: i64, operation: impl Future<Output = Ended>) {
+    let ended = pin!(operation).poll(&mut Context::from_waker(Waker::noop()));
+    finish(id, if let Poll::Ready(ended) = ended { ended } else { Err(Answer::default()) });
+}
+
 /// Forgets the calls of `owner`, a request that has ended, and stops their operations.
 pub fn end_of(owner: Owner) {
     CALLS.with_borrow_mut(|calls| {
@@ -263,6 +271,17 @@ impl Future for Cancelled {
             _ => Poll::Ready(()),
         })
     }
+}
+
+/// What `operation` gives, or nothing when the call `id` is cancelled or its request ends, which drop the operation. It looks
+/// at the call first: an operation that ended after that would leave what it opened to nobody.
+pub async fn unless_cancelled(id: i64, operation: impl Future<Output = Ended>) -> Option<Ended> {
+    let (mut operation, mut cancelled) = (pin!(operation), pin!(Cancelled(id)));
+    poll_fn(|context| match cancelled.as_mut().poll(context) {
+        Poll::Ready(()) => Poll::Ready(None),
+        Poll::Pending => operation.as_mut().poll(context).map(Some),
+    })
+    .await
 }
 
 /// Whether no operation of the core is running.

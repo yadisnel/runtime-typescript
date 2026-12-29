@@ -16,6 +16,7 @@ rt-cldr = { path = "../rt-cldr" }
 rt-crypto = { path = "../rt-crypto" }
 rt-sqlite = { path = "../rt-sqlite" }
 rt-std-encoding = { path = "../rt-std-encoding" }
+rt-std-json = { path = "../rt-std-json" }
 rt-x509 = { path = "../rt-x509" }
 
 [[test]]

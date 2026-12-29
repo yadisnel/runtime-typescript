@@ -2,7 +2,9 @@
 #![forbid(unsafe_code)]
 
 pub mod decode;
+mod lists;
 pub mod mysql;
+pub mod packed;
 pub mod pool;
 pub mod postgres;
 pub mod row;

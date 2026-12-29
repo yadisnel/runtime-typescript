@@ -1,0 +1,18 @@
+rt-avif
+
+This crate holds code of three projects:
+
+- https://github.com/xiph/rav1e at commit
+  9bcf74a1a4b10719f9ac13b90dabbf8fba42f929, by the rav1e contributors, under the
+  BSD 2-Clause License (see LICENSE-RAV1E) and the Alliance for Open Media
+  Patent License 1.0 (see PATENTS): the encoder of AV1, in src/rav1e.
+- https://github.com/rust-av/v_frame, version 0.3.9, by the same contributors
+  and under the same licenses: the planes of a frame, in src/v_frame.
+- https://github.com/kornelski/cavif-rs at commit
+  0516d4197c4627f6bd612d5bdd4c21d4aae323c2, by Kornel, under the BSD 3-Clause
+  License (see LICENSE-RAVIF): the settings of the encoder for still pictures and
+  the colours of the pixels that are not seen, which src/encoder.rs and
+  src/clean_alpha.rs follow.
+
+The rt project changed these files: every change is listed in the inventory of
+docs/origin.md, under crates/rt-avif.

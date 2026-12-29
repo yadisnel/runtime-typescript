@@ -260,17 +260,15 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Whether `value`, of one of the types `types`, is an array, a tuple or, when `with_text`, a string.
-    fn is_list(&mut self, value: Value, types: &[TypeId], with_text: bool) -> Lower<Value> {
+    pub fn is_list(&mut self, value: Value, types: &[TypeId], with_text: bool) -> Lower<Value> {
         let ty = self.ty(value);
+        if self.cx.is_view(&ty) {
+            // An `Iterable` of an array is that array.
+            let whole = self.seen_through(value);
+            return self.is_list(whole, types, with_text);
+        }
         if self.cx.members(&ty).iter().any(|member| self.cx.is_view(member)) {
-            return self.per_member(value, &Type::I1, |f, inner, member| {
-                if !f.cx.is_view(member) {
-                    return f.is_list(inner, types, with_text).map(Some);
-                }
-                // An `Iterable` of an array is that array.
-                let whole = f.seen_through(inner);
-                f.is_list(whole, types, with_text).map(Some)
-            });
+            return self.per_member(value, &Type::I1, |f, inner, _| f.is_list(inner, types, with_text).map(Some));
         }
         Ok(self.is_known_list(value, types, with_text))
     }

@@ -6,6 +6,7 @@ use crate::fields::{
 };
 use crate::hpack::Field;
 use crate::http1::Request;
+use crate::http2::FRAME_HEADER;
 
 /// Frame types (RFC 9113, section 6).
 pub mod kind {
@@ -85,6 +86,58 @@ pub mod code {
     pub const COMPRESSION_ERROR: u32 = 0x9;
     /// `ENHANCE_YOUR_CALM`.
     pub const ENHANCE_YOUR_CALM: u32 = 0xb;
+}
+
+/// A frame read from a connection.
+pub(crate) struct Frame<'a> {
+    pub(crate) kind: u8,
+    pub(crate) flags: u8,
+    pub(crate) stream: u32,
+    pub(crate) payload: &'a [u8],
+}
+
+impl<'a> Frame<'a> {
+    /// The frame at the start of `buf` and its length, when it is whole.
+    ///
+    /// # Errors
+    ///
+    /// `FRAME_SIZE_ERROR` for a payload of more than `largest` bytes.
+    pub(crate) fn read(buf: &'a [u8], largest: u32) -> Result<Option<(Frame<'a>, usize)>, u32> {
+        let Some((head, rest)) = buf.split_at_checked(FRAME_HEADER) else { return Ok(None) };
+        let len = (usize::from(head[0]) << 16) | (usize::from(head[1]) << 8) | usize::from(head[2]);
+        if len > largest as usize {
+            return Err(code::FRAME_SIZE_ERROR);
+        }
+        let stream = u32_at(&head[5..]) & 0x7fff_ffff;
+        let whole = |payload| {
+            (Frame { kind: head[3], flags: head[4], stream, payload }, FRAME_HEADER + len)
+        };
+        Ok(rest.get(..len).map(whole))
+    }
+
+    /// The payload without its padding.
+    pub(crate) fn unpadded(&self) -> Result<&'a [u8], u32> {
+        if self.flags & flag::PADDED == 0 {
+            return Ok(self.payload);
+        }
+        let (&pad, rest) = self.payload.split_first().ok_or(code::FRAME_SIZE_ERROR)?;
+        let keep = rest.len().checked_sub(usize::from(pad)).ok_or(code::PROTOCOL_ERROR)?;
+        Ok(&rest[..keep])
+    }
+}
+
+/// Writes a frame.
+pub(crate) fn frame(out: &mut Vec<u8>, kind: u8, flags: u8, stream: u32, payload: &[u8]) {
+    let len = u32::try_from(payload.len()).unwrap_or(u32::MAX);
+    out.extend_from_slice(&len.to_be_bytes()[1..]);
+    out.push(kind);
+    out.push(flags);
+    out.extend_from_slice(&(stream & 0x7fff_ffff).to_be_bytes());
+    out.extend_from_slice(payload);
+}
+
+pub(crate) fn u32_at(b: &[u8]) -> u32 {
+    u32::from_be_bytes([b[0], b[1], b[2], b[3]])
 }
 
 /// The method that asks for a tunnel, which has an authority and no path (RFC 9113, section 8.5).
@@ -217,6 +270,37 @@ pub(crate) fn request_of(fields: &[Field]) -> Result<(Request, Option<usize>), (
     let request =
         Request { method: method.to_owned(), target: target.to_owned(), headers, body: Vec::new() };
     Ok((request, length))
+}
+
+/// The status and the fields of an answer.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Head {
+    pub(crate) status: u16,
+    pub(crate) headers: Vec<(String, String)>,
+    /// What `content-length` announces.
+    pub(crate) length: Option<usize>,
+}
+
+/// The answer of a header block; `Err` for a malformed one (RFC 9113, sections 8.1.1 and 8.3.2).
+pub(crate) fn response_of(fields: &[Field]) -> Result<Head, ()> {
+    let (first, rest) = fields.split_first().ok_or(())?;
+    let (name, status) = text_of(first)?;
+    // No connection of HTTP/2 changes to another protocol with 101 (section 8.6).
+    let is_right =
+        name == ":status" && status.len() == 3 && status.bytes().all(|b| b.is_ascii_digit());
+    let status = status.parse().ok().filter(|status| is_right && *status >= 100 && *status != 101);
+    let mut head = Head { status: status.ok_or(())?, headers: Vec::new(), length: None };
+    for field in rest {
+        let (name, value) = regular(field)?;
+        if name == CONTENT_LENGTH {
+            let length = decimal(value).ok_or(())?;
+            if head.length.replace(length).is_some_and(|before| before != length) {
+                return Err(());
+            }
+        }
+        head.headers.push((name.to_owned(), value.to_owned()));
+    }
+    Ok(head)
 }
 
 #[cfg(test)]

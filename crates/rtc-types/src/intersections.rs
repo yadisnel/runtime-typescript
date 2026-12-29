@@ -261,6 +261,11 @@ impl Interner {
         if ty == well_known::NEVER && discriminates && !(left.optional && right.optional) {
             return None;
         }
+        // No class has the private member of another.
+        let is_private = [left.access, right.access].iter().any(|access| matches!(access, Access::Private(_)));
+        if is_private && left.access != right.access {
+            return None;
+        }
         Some(Property {
             ty,
             optional: left.optional && right.optional,
@@ -294,6 +299,23 @@ impl Interner {
             Type::Intersection(members) => members.clone(),
             _ => vec![id],
         }
+    }
+
+    /// Whether the intersection `ty` has a type of the program by its name, whose members nobody reads from there.
+    #[must_use]
+    pub fn names_in_intersection(&self, ty: TypeId) -> bool {
+        let Type::Intersection(members) = self.get(ty) else { return false };
+        members.iter().any(|member| matches!(self.get(*member), Type::Instance { .. }))
+    }
+
+    /// An intersection with the types that it names replaced by what they stand for: `C & Claims` with an interface for
+    /// `C` is one object type, as when the program writes that interface there.
+    pub fn with_opened_parts(&mut self, ty: TypeId) -> TypeId {
+        if !self.names_in_intersection(ty) {
+            return ty;
+        }
+        let opened: Vec<TypeId> = self.conjuncts(ty).into_iter().map(|member| self.expand(member)).collect();
+        self.intersect(&opened)
     }
 
     /// What the type parameters of an intersection leave known of it: each of them is what its constraint is.

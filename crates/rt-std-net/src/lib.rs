@@ -1,7 +1,22 @@
-//! The native part of `rt:net` (032).
+//! The native part of `rt:net` (032). [`calls`] has the operations that `std/net/` asks for.
 #![forbid(unsafe_code)]
 
 pub mod acme;
+#[cfg(target_os = "linux")]
+mod address;
+mod asks;
+pub mod calls;
 pub mod connect;
+mod datagrams;
 pub mod dns;
+mod error;
+pub mod link;
+mod names;
+mod secured;
+mod socket;
+mod streams;
 pub mod tls;
+pub mod wait;
+
+pub use error::NetError;
+pub use tls::options::{ClientOptions, Staples};

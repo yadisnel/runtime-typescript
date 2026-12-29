@@ -71,10 +71,11 @@ const MODULES: [(&str, &str, Option<&str>); 29] = [
 ];
 
 /// The modules of the web standards (021), which join only a program that writes the name of one of their classes.
-const WEB_MODULES: [(&str, &str); 14] = [
+const WEB_MODULES: [(&str, &str); 25] = [
     ("rt:web/clock.ts", include_str!("../../../std/web/clock.ts")),
     ("rt:web/dom_exception.ts", include_str!("../../../std/web/dom_exception.ts")),
     ("rt:web/events.ts", include_str!("../../../std/web/events.ts")),
+    ("rt:web/socket_events.ts", include_str!("../../../std/web/socket_events.ts")),
     ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
     ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
     ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
@@ -84,6 +85,16 @@ const WEB_MODULES: [(&str, &str); 14] = [
     ("rt:web/http_error.ts", include_str!("../../../std/web/http_error.ts")),
     ("rt:web/cookies.ts", include_str!("../../../std/web/cookies.ts")),
     ("rt:web/context.ts", include_str!("../../../std/web/context.ts")),
+    ("rt:web/validation_en.ts", include_str!("../../../std/web/validation_en.ts")),
+    ("rt:web/validation_es.ts", include_str!("../../../std/web/validation_es.ts")),
+    ("rt:web/validation_messages.ts", include_str!("../../../std/web/validation_messages.ts")),
+    ("rt:web/validation_errors.ts", include_str!("../../../std/web/validation_errors.ts")),
+    ("rt:web/validation_custom.ts", include_str!("../../../std/web/validation_custom.ts")),
+    ("rt:web/validated.ts", include_str!("../../../std/web/validated.ts")),
+    ("rt:web/texts.ts", include_str!("../../../std/web/texts.ts")),
+    ("rt:web/problem.ts", include_str!("../../../std/web/problem.ts")),
+    ("rt:web/middleware.ts", include_str!("../../../std/web/middleware.ts")),
+    ("rt:web/router.ts", include_str!("../../../std/web/router.ts")),
     ("rt:web/serve.ts", include_str!("../../../std/web/serve.ts")),
     ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
 ];
@@ -144,10 +155,10 @@ pub fn text_of(name: &str) -> &'static str {
     texts.find(|(module, _)| *module == name).map_or(crate::ERRORS, |(_, text)| text)
 }
 
-/// The modules that join a program of `files`: none when it writes no name of a member. One that the program reaches by
-/// its imports, as `rt:http` does with some of the web standards, is already there.
-pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
-    let is_web = files.iter().any(|file| web_names().any(|name| is_written(file.text, name)));
+/// The modules that join a program of `files`: none when it writes no name of a member and has no router. One that the
+/// program reaches by its imports, as `rt:http` does with some of the web standards, is already there.
+pub(crate) fn modules_for(files: &[File<'_>], has_router: bool) -> Vec<File<'static>> {
+    let is_web = has_router || files.iter().any(|file| web_names().any(|name| is_written(file.text, name)));
     let is_used = files.iter().any(|file| {
         member_names().iter().any(|name| file.text.contains(name.as_str()))
             || lang_thenables::is_written(file.text)

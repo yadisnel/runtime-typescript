@@ -10,8 +10,8 @@ use std::fmt::Write as _;
 
 use crate::chunked::Chunked;
 use crate::fields::{
-    self, CONTENT_LENGTH, HEAD, TRANSFER_ENCODING, is_field_value, is_host, is_token, parse_line,
-    values,
+    self, CLOSE, CONNECTION, CONTENT_LENGTH, HEAD, TRANSFER_ENCODING, is_field_value, is_host,
+    is_token, parse_line, values,
 };
 use crate::input::Input;
 
@@ -109,8 +109,9 @@ impl Request {
         if !is_token(&self.method) {
             return Err(HttpError::BadRequest("method"));
         }
-        let target_ok =
-            self.target.starts_with('/') && self.target.bytes().all(|b| b.is_ascii_graphic());
+        // The whole URL goes to a proxy (RFC 9112, section 3.2.2).
+        let target_ok = (self.target.starts_with('/') || self.target.starts_with("http://"))
+            && self.target.bytes().all(|b| b.is_ascii_graphic());
         if !target_ok {
             return Err(HttpError::BadRequest("target"));
         }
@@ -209,6 +210,8 @@ pub struct ResponseReader {
     head_request: bool,
     input: Input,
     state: State,
+    /// The server leaves the connection open after the response, and says where the response ends.
+    keeps: bool,
 }
 
 pub(crate) fn malformed(what: &'static str) -> HttpError {
@@ -268,7 +271,13 @@ impl ResponseReader {
     /// A reader of the response to a request other than `HEAD`.
     #[must_use]
     pub fn new(limits: Limits) -> ResponseReader {
-        ResponseReader { limits, head_request: false, input: Input::default(), state: State::Head }
+        ResponseReader {
+            limits,
+            head_request: false,
+            input: Input::default(),
+            state: State::Head,
+            keeps: false,
+        }
     }
 
     /// A reader of the response to a request of `method`: a `HEAD` gets no body.
@@ -319,6 +328,22 @@ impl ResponseReader {
         self.input.rest()
     }
 
+    /// The response whose body has not ended, for who takes its body while it comes: what is taken from it is not in
+    /// the whole response.
+    pub fn partial(&mut self) -> Option<&mut Response> {
+        match &mut self.state {
+            State::Body { head, .. } => Some(head),
+            _ => None,
+        }
+    }
+
+    /// Whether another request may use the connection: the response ended, the server does not close after it, and
+    /// nothing came behind it.
+    #[must_use]
+    pub fn keeps_alive(&self) -> bool {
+        self.keeps && matches!(self.state, State::Done) && self.rest().is_empty()
+    }
+
     fn advance(&mut self) -> Result<Option<Response>, HttpError> {
         loop {
             match std::mem::replace(&mut self.state, State::Done) {
@@ -338,7 +363,12 @@ impl ResponseReader {
                         self.state = State::Head;
                         continue;
                     }
-                    match framing(&head, http10, self.head_request)? {
+                    let framing = framing(&head, http10, self.head_request)?;
+                    self.keeps = !http10
+                        && head.status != SWITCHING_PROTOCOLS
+                        && framing != Some(Framing::UntilClose)
+                        && !fields::lists(&head.headers, CONNECTION, CLOSE);
+                    match framing {
                         None => return Ok(Some(head)),
                         Some(Framing::Length(n)) if n > self.limits.max_body => {
                             return Err(HttpError::TooLarge("body"));

@@ -41,6 +41,15 @@ fn only_the_named_zones_are_kept() {
     let database = open(&["UTC", "Europe/Madrid", "UTC", "Etc/UTC"]);
     assert_eq!(database.names().collect::<Vec<_>>(), ["Etc/UTC", "Europe/Madrid", "UTC"]);
     assert!(database.named("Europe/Paris").is_none());
+    let zones = database.zones().expect("whole bytes");
+    assert_eq!(
+        zones.iter().map(Zone::name).collect::<Vec<_>>(),
+        ["Etc/UTC", "Europe/Madrid", "UTC"]
+    );
+    assert_eq!(zones[1].at(1_800_000_000).offset, 3600);
+    let bytes = pack(&["Europe/Madrid", "UTC"]).expect("known zones").leak();
+    let cut = &bytes[..bytes.len() - 1];
+    assert!(Database::open(cut).expect("the start of a database").zones().is_none());
     let size = |names: &[&str]| pack(names).expect("known zones").len();
     assert_eq!(
         size(&["UTC", "Etc/UTC"]) - size(&["UTC"]),

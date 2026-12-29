@@ -104,7 +104,7 @@ fn every_type_goes_and_comes_back() {
         Value::Float(f64::NAN),
         Value::Time(-1),
         Value::Time(DAY),
-        Value::Array(vec![]),
+        Value::Array(vec![Value::Time(-1)]),
         Value::Date(2_932_897),
         Value::Date(-719_529),
         Value::Timestamp(i64::MAX),

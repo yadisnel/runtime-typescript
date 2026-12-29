@@ -1,0 +1,26 @@
+none: null
+read: 7
+shows the data: false
+days: 7
+written: 1
+another cookie: true
+the same user: 7
+changed: null
+another secret: null
+another type: null
+destroyed: undefined
+with the old secret: 7
+sealed again: 2
+once: 2
+with the new one: 7
+records: 1
+read of the store: 7
+one record: 1
+the old id: null
+the new id: 8
+no records: 0
+not renewed: 1
+renewed: 2
+ended: null
+large: ERR_SESSION_TOO_LARGE
+large in a store: true
