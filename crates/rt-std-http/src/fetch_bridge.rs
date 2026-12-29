@@ -14,12 +14,12 @@ pub use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::Response;
 use rt_runtime::{ListenOptions, Owner, listen, spawn, turn};
 
-use crate::client::Proxies;
 use crate::connection::{self, Shared};
 use crate::error_page;
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::routing::Routing;
+use crate::sender::Proxies;
 
 const UNAVAILABLE: u16 = 503;
 const ACCEPT: &str = "accept";

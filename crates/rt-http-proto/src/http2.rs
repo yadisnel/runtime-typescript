@@ -65,7 +65,7 @@ pub use self::abuse::{Abuse, Rates};
 use self::priority::Priority;
 
 pub use self::send::SendError;
-use crate::http2_frames::{check_trailers, request_of};
+use crate::http2_frames::{Frame, check_trailers, frame, request_of, u32_at};
 pub use crate::http2_frames::{code, flag, kind, setting};
 
 /// The bytes of a frame header.
@@ -73,13 +73,13 @@ pub const FRAME_HEADER: usize = 9;
 /// The smallest and default `SETTINGS_MAX_FRAME_SIZE`.
 pub const DEFAULT_FRAME_SIZE: u32 = 16_384;
 /// The largest `SETTINGS_MAX_FRAME_SIZE`.
-const LARGEST_FRAME_SIZE: u32 = (1 << 24) - 1;
+pub(crate) const LARGEST_FRAME_SIZE: u32 = (1 << 24) - 1;
 /// The window of a connection and of a stream before any setting (RFC 9113, section 6.9.2).
 pub const DEFAULT_WINDOW: u32 = 65_535;
 /// The largest flow-control window.
-const MAX_WINDOW: i64 = (1 << 31) - 1;
+pub(crate) const MAX_WINDOW: i64 = (1 << 31) - 1;
 /// The table of HPACK before any setting (RFC 9113, section 6.5.2).
-const DEFAULT_TABLE: u32 = 4_096;
+pub(crate) const DEFAULT_TABLE: u32 = 4_096;
 /// How many of the last streams that closed the connection remembers: frames of their client may be on
 /// the way.
 const CLOSED_KEPT: usize = 256;
@@ -250,28 +250,6 @@ struct Unfinished {
     frames: usize,
 }
 
-/// A frame read from the connection.
-struct Frame<'a> {
-    kind: u8,
-    flags: u8,
-    stream: u32,
-    payload: &'a [u8],
-}
-
-/// Writes a frame.
-fn frame(out: &mut Vec<u8>, kind: u8, flags: u8, stream: u32, payload: &[u8]) {
-    let len = u32::try_from(payload.len()).unwrap_or(u32::MAX);
-    out.extend_from_slice(&len.to_be_bytes()[1..]);
-    out.push(kind);
-    out.push(flags);
-    out.extend_from_slice(&(stream & 0x7fff_ffff).to_be_bytes());
-    out.extend_from_slice(payload);
-}
-
-fn u32_at(b: &[u8]) -> u32 {
-    u32::from_be_bytes([b[0], b[1], b[2], b[3]])
-}
-
 impl Connection {
     /// A connection whose server announces `settings`; its SETTINGS frame is already in the
     /// output.
@@ -390,18 +368,9 @@ impl Connection {
         }
         let buf = std::mem::take(&mut self.buf);
         let mut at = 0;
-        while let Some(head) = buf.get(at..at + FRAME_HEADER) {
-            let len =
-                (usize::from(head[0]) << 16) | (usize::from(head[1]) << 8) | usize::from(head[2]);
-            if len > self.settings.max_frame_size as usize {
-                return Err(code::FRAME_SIZE_ERROR);
-            }
-            let Some(payload) = buf.get(at + FRAME_HEADER..at + FRAME_HEADER + len) else {
-                break;
-            };
-            at += FRAME_HEADER + len;
-            let stream = u32_at(&head[5..9]) & 0x7fff_ffff;
-            self.on_frame(&Frame { kind: head[3], flags: head[4], stream, payload }, events)?;
+        while let Some((read, length)) = Frame::read(&buf[at..], self.settings.max_frame_size)? {
+            at += length;
+            self.on_frame(&read, events)?;
         }
         self.buf = buf;
         self.buf.drain(..at);
@@ -463,16 +432,6 @@ impl Connection {
         }
     }
 
-    /// The payload of `f` without its padding.
-    fn unpadded<'a>(f: &Frame<'a>) -> Result<&'a [u8], ConnError> {
-        if f.flags & flag::PADDED == 0 {
-            return Ok(f.payload);
-        }
-        let (&pad, rest) = f.payload.split_first().ok_or(code::FRAME_SIZE_ERROR)?;
-        let keep = rest.len().checked_sub(usize::from(pad)).ok_or(code::PROTOCOL_ERROR)?;
-        Ok(&rest[..keep])
-    }
-
     /// Forgets `stream`, which closed.
     fn close(&mut self, stream: u32, reset_here: bool) -> Option<Stream> {
         if self.closed.len() == CLOSED_KEPT {
@@ -518,7 +477,7 @@ impl Connection {
         if size > 0 {
             frame(&mut self.out, kind::WINDOW_UPDATE, 0, 0, &increment.to_be_bytes());
         }
-        let data = Self::unpadded(f)?;
+        let data = f.unpadded()?;
         let max_body = self.settings.max_body;
         let Some(s) = self.streams.get_mut(&f.stream).filter(|s| !s.remote_done) else {
             self.unknown(f.stream)?;
@@ -572,7 +531,7 @@ impl Connection {
         if f.stream == 0 || f.stream.is_multiple_of(2) {
             return Err(code::PROTOCOL_ERROR);
         }
-        let mut block = Self::unpadded(f)?;
+        let mut block = f.unpadded()?;
         // A stream that depends on itself is a stream error (RFC 7540, section 5.3.1).
         let mut self_dependent = false;
         if f.flags & flag::PRIORITY != 0 {

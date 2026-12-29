@@ -143,8 +143,8 @@ fn sockets_options_addresses_and_connections() {
     assert!(listener.setsockopt_str(SOL_SOCKET, SO_BINDTODEVICE, "nosuchdev0").is_err());
 
     let addr = loopback();
-    // SAFETY: a sockaddr of the given length.
-    unsafe { listener.bind(addr.as_posix_sockaddr(), addr.length()) }.unwrap();
+    listener.bind_address(&addr).unwrap();
+    assert!(listener.bind_address(&addr).is_err(), "a socket has one address");
     listener.listen(16).unwrap();
     let bound = listener.get_address().unwrap();
     assert!(bound.port() != 0);

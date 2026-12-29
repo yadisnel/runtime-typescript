@@ -138,7 +138,7 @@ export declare class CookieJar {
   set(url: string | URL, setCookie: string): void;
   clear(): void;
   toJSON(): object;
-  static fromJSON(data: object): CookieJar;
+  static fromJSON(data: CookieJarData): CookieJar;
 }
 
 export declare class Task<I> {

@@ -4,8 +4,8 @@ use std::net::{IpAddr, Ipv4Addr};
 
 use rt_abi::request_entry::{Failure, Reply};
 use rt_http_proto::http1::Request;
-use rt_std_http::client::Client;
 use rt_std_http::message::{problem, received, response};
+use rt_std_http::sender::Client;
 
 const ADDRESS: &str = "127.0.0.1:3000";
 

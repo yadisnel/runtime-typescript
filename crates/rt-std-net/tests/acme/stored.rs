@@ -11,10 +11,10 @@ use rt_std_net::acme::store::{Error, Folder, StorageKey};
 use crate::authority::pool;
 
 /// A folder of the test that is removed at its end.
-struct Place(PathBuf);
+pub struct Place(pub PathBuf);
 
 impl Place {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let name = pool().token(12).expect("a name");
         Self(std::env::temp_dir().join(format!("rt-acme-{name}")))
     }
@@ -26,7 +26,7 @@ impl Drop for Place {
     }
 }
 
-fn storage_key(byte: char) -> StorageKey {
+pub fn storage_key(byte: char) -> StorageKey {
     StorageKey::parse(&format!("{}=", byte.to_string().repeat(43).replace('B', "A"))).expect("a key")
 }
 

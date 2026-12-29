@@ -1,178 +1,287 @@
-//! Who sent a request (033 `trustProxy`): the address of its connection, or what the proxies that the project trusts say
-//! of theirs in `X-Forwarded-*` and `Forwarded` (RFC 7239).
+//! The client of `rt:http` (034): the connections of a core, where they may go and through which proxy. The redirects, the
+//! retries of the program and the cookies are in `std/http/client/`.
 
-use std::net::{IpAddr, SocketAddr};
+pub mod calls;
+pub mod events;
+mod h1;
+mod h2;
+pub mod policy;
+mod pool;
+pub mod proxy;
+pub mod socket;
 
-use rt_http_proto::http1::Request;
+use std::rc::Rc;
+use std::time::Duration;
 
-const FORWARDED: &str = "forwarded";
-const FORWARDED_FOR: &str = "x-forwarded-for";
-const FORWARDED_PROTO: &str = "x-forwarded-proto";
-const FORWARDED_HOST: &str = "x-forwarded-host";
-const SCHEMES: [&str; 2] = ["http", "https"];
+use rt_std_net::link::{Check, Limit, Link};
+use rt_std_net::{ClientOptions, NetError};
 
-/// The addresses that start with the same bits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Block {
-    start: IpAddr,
-    bits: u32,
+use policy::Policy;
+use pool::{Place, Pool};
+use proxy::{Proxies, Proxy};
+
+const HTTP2: &str = "h2";
+const HTTP1: &str = "http/1.1";
+/// The most bytes of the answer of a proxy to `CONNECT`.
+const MAX_CONNECT: usize = 16 << 10;
+/// How many times a request that a server refuses goes again at once.
+const MAX_REFUSALS: u32 = 3;
+
+/// How a client works.
+#[derive(Clone, Debug)]
+pub struct Options {
+    /// The options of TLS. The client chooses the protocols.
+    pub tls: ClientOptions,
+    /// Whether it may use HTTP/2.
+    pub http2: bool,
+    /// The most connections with a server.
+    pub max_connections: usize,
+    /// How long a connection waits for another request.
+    pub idle: Duration,
+    /// How long a connection may take, with its TLS.
+    pub connect: Option<Duration>,
+    /// The proxies.
+    pub proxies: Proxies,
+    /// Where the requests may go.
+    pub policy: Policy,
 }
 
-impl Block {
-    /// `10.0.0.0/8`, or an address alone.
-    fn read(text: &str) -> Option<Self> {
-        let (start, bits) = text.split_once('/').map_or((text, None), |(start, bits)| (start, Some(bits)));
-        let start: IpAddr = start.parse().ok()?;
-        let most = if start.is_ipv4() { u32::BITS } else { u128::BITS };
-        let bits = bits.map_or(Some(most), |bits| bits.parse().ok())?;
-        (bits <= most).then_some(Self { start, bits })
-    }
-
-    fn has(&self, address: IpAddr) -> bool {
-        // A shift of all the bits leaves nothing to compare.
-        match (self.start, address) {
-            (IpAddr::V4(start), IpAddr::V4(address)) => {
-                (start.to_bits() ^ address.to_bits()).checked_shr(u32::BITS - self.bits).unwrap_or(0) == 0
-            }
-            (IpAddr::V6(start), IpAddr::V6(address)) => {
-                (start.to_bits() ^ address.to_bits()).checked_shr(u128::BITS - self.bits).unwrap_or(0) == 0
-            }
-            _ => false,
+/// The defaults of the contract.
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            tls: ClientOptions::default(),
+            http2: true,
+            max_connections: 64,
+            idle: Duration::from_secs(90),
+            connect: Some(Duration::from_secs(10)),
+            proxies: Proxies::default(),
+            policy: Policy::default(),
         }
     }
 }
 
-/// The proxies that the project trusts.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Proxies(Vec<Block>);
+/// A request, whose fields have been checked.
+#[derive(Clone, Debug)]
+pub struct Request {
+    /// The method.
+    pub method: String,
+    /// Whether the URL is of HTTPS.
+    pub is_tls: bool,
+    /// The host of the URL, with brackets when it is an IPv6 address.
+    pub host: String,
+    /// The port.
+    pub port: u16,
+    /// The path of the URL with its query.
+    pub path: String,
+    /// The fields, without those of the connection nor the length of the body, which the client adds.
+    pub headers: Vec<(String, String)>,
+    /// The body.
+    pub body: Vec<u8>,
+    /// The host whose redirect asks for the request, if any.
+    pub redirected_from: Option<String>,
+}
 
-/// Who sent a request, and the URL that it wrote.
+impl Request {
+    /// The host with its port when it is not the one of the scheme.
+    fn authority(&self) -> String {
+        let usual = if self.is_tls { 443 } else { 80 };
+        if self.port == usual { self.host.clone() } else { format!("{}:{}", self.host, self.port) }
+    }
+
+    /// Whether sending it twice does the same as once (RFC 9110, section 9.2.2).
+    fn is_idempotent(&self) -> bool {
+        matches!(&*self.method, "GET" | "HEAD" | "OPTIONS" | "PUT" | "DELETE" | "TRACE")
+    }
+}
+
+/// The start of an answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Head {
+    /// The status.
+    pub status: u16,
+    /// The reason of HTTP/1.1, which HTTP/2 does not have.
+    pub reason: String,
+    /// The fields, in order.
+    pub headers: Vec<(String, String)>,
+}
+
+/// The body of an answer. Dropping it before its end stops the answer.
+#[derive(Debug)]
+pub struct Body {
+    kind: Kind,
+    limit: Limit,
+}
+
+#[derive(Debug)]
+enum Kind {
+    Http1(Box<h1::Body>),
+    Http2(h2::Body),
+}
+
+impl Body {
+    /// The next bytes, none at the end.
+    ///
+    /// # Errors
+    ///
+    /// The [`NetError`] of the connection, of the protocol or of the limit of the request.
+    pub async fn next(&mut self) -> Result<Vec<u8>, NetError> {
+        match &mut self.kind {
+            Kind::Http1(body) => self.limit.on("read", body.next()).await,
+            Kind::Http2(body) => self.limit.on("read", body.next()).await,
+        }
+    }
+}
+
+/// A request that failed.
+struct Failure {
+    error: NetError,
+    /// Whether the server did nothing with it, for sure or because the connection had waited too long.
+    again: Again,
+}
+
+/// Whether a request may go again on another connection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Again {
+    Never,
+    /// If doing it twice is the same as once.
+    Idempotent,
+    /// The server did not take it.
+    Always,
+}
+
+impl From<NetError> for Failure {
+    fn from(error: NetError) -> Self {
+        Self { error, again: Again::Never }
+    }
+}
+
+/// An answer that breaks the protocol.
+fn broken(what: impl std::fmt::Display) -> NetError {
+    let code = "ERR_HTTP_PROTOCOL";
+    NetError { code, syscall: "read", message: format!("read {code}: {what}") }
+}
+
+/// How many connections a client has, and how it used them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    /// The connections.
+    pub open: usize,
+    /// Those that no request uses.
+    pub idle: usize,
+    /// The requests.
+    pub requests: u64,
+    /// The requests that used a connection of another one.
+    pub reused: u64,
+}
+
+/// A client, with its connections of a core.
+#[derive(Clone, Debug)]
 pub struct Client {
-    /// Its address.
-    pub address: IpAddr,
-    /// The scheme of the URL, when a proxy says it.
-    pub scheme: Option<&'static str>,
-    /// The host of the URL, when a proxy says it.
-    pub host: Option<String>,
+    options: Rc<Options>,
+    pool: Rc<Pool>,
 }
 
 impl Client {
-    /// The one at the other side of the connection.
+    /// A client without connections.
     #[must_use]
-    pub const fn direct(address: IpAddr) -> Self {
-        Self { address, scheme: None, host: None }
+    pub fn new(options: Options) -> Self {
+        let pool = Rc::new(Pool::new(options.max_connections.max(1), options.idle));
+        Self { options: Rc::new(options), pool }
     }
-}
 
-/// What one proxy says of the request that it got.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Hop {
-    address: Option<IpAddr>,
-    scheme: Option<&'static str>,
-    host: Option<String>,
-}
-
-impl Proxies {
-    /// The blocks of `text`, between commas. The manifest has checked them.
+    /// The connections of now, and the requests since the start.
     #[must_use]
-    pub fn read(text: &str) -> Self {
-        Self(text.split(',').filter_map(|block| Block::read(block.trim())).collect())
+    pub fn stats(&self) -> Stats {
+        self.pool.stats()
     }
 
-    fn has(&self, address: IpAddr) -> bool {
-        self.0.iter().any(|block| block.has(address))
+    /// Closes the connections that no request uses.
+    pub fn close(&self) {
+        self.pool.close();
     }
 
-    /// Who sent `request`, which came from `peer`. Each proxy adds what it saw at the end, so the lists are read from
-    /// there, and the first address that is of no trusted proxy is the one of the client: what is before it, the client
-    /// may have written.
-    #[must_use]
-    pub fn client(&self, peer: IpAddr, request: &Request) -> Client {
-        let direct = Client::direct(peer.to_canonical());
-        if !self.has(direct.address) {
-            return direct;
+    /// Sends a request and gives the head of its answer when it has come, and what reads its body, for which the limit goes on.
+    ///
+    /// # Errors
+    ///
+    /// The [`NetError`] of the policy, of the connection, of the protocol or of the limit.
+    pub async fn send(&self, request: &Request, limit: Option<Duration>) -> Result<(Head, Body), NetError> {
+        let blocked = |why| NetError {
+            code: "ERR_DESTINATION_BLOCKED",
+            syscall: "connect",
+            message: format!("connect ERR_DESTINATION_BLOCKED {}: {why}", request.host),
+        };
+        let from = request.redirected_from.as_deref();
+        self.options.policy.check_target(request.is_tls, &request.host, from).map_err(blocked)?;
+        let limit = Limit::after(limit);
+        let (head, kind) = limit.on("request", self.attempt(request)).await?;
+        Ok((head, Body { kind, limit }))
+    }
+
+    /// Sends a request, again when the connection that it used had ended before.
+    async fn attempt(&self, request: &Request) -> Result<(Head, Kind), NetError> {
+        let place = Place::of(request);
+        let mut refusals = 0;
+        loop {
+            let (taken, was_used) = self.pool.take(&place, || Box::pin(self.connect(request))).await?;
+            let sent = match taken {
+                pool::Taken::Http1(lease) => h1::send(lease, request, self.proxy_of_plain(request)).await,
+                pool::Taken::Http2(shared) => h2::send(&shared, request).await,
+            };
+            match sent {
+                Ok(answer) => return Ok(answer),
+                Err(Failure { again: Again::Always, .. }) if refusals < MAX_REFUSALS => refusals += 1,
+                Err(Failure { again: Again::Idempotent, .. }) if was_used && request.is_idempotent() => {}
+                Err(failure) => return Err(failure.error),
+            }
         }
-        let (old, new) = (old_hops(request), new_hops(request));
-        if new.is_empty() {
-            return with_last_values(request, self.walk(direct, &old).address);
-        }
-        let found = self.walk(direct.clone(), &new);
-        // A proxy writes one of the two headers, and the other may be of the client: they must say the same.
-        let is_right = old.is_empty() || self.walk(direct.clone(), &old).address == found.address;
-        if is_right { found } else { direct }
     }
 
-    /// The client that `hops` leads to from `direct`. A hop without a right address ends the way.
-    fn walk(&self, direct: Client, hops: &[Hop]) -> Client {
-        let mut found = direct;
-        for hop in hops.iter().rev() {
-            let Some(address) = hop.address.filter(|_| self.has(found.address)) else { break };
-            found = Client { address, scheme: hop.scheme, host: hop.host.clone() };
-        }
-        found
+    fn proxy_of(&self, request: &Request) -> Option<&Proxy> {
+        self.options.proxies.of(request.is_tls, &request.host, request.port)
     }
-}
 
-/// The client `address` with the scheme and the host of `X-Forwarded-Proto` and `X-Forwarded-Host`, of which the last value is the
-/// one of the nearest proxy.
-fn with_last_values(request: &Request, address: IpAddr) -> Client {
-    let last = |name| values(request, name).last().map(str::trim);
-    Client {
-        address,
-        scheme: last(FORWARDED_PROTO).and_then(known_scheme),
-        host: last(FORWARDED_HOST).filter(|host| !host.is_empty()).map(str::to_owned),
+    /// The proxy that gets the request itself, and not a tunnel.
+    fn proxy_of_plain(&self, request: &Request) -> Option<&Proxy> {
+        self.proxy_of(request).filter(|_| !request.is_tls)
     }
-}
 
-fn known_scheme(scheme: &str) -> Option<&'static str> {
-    SCHEMES.into_iter().find(|known| known.eq_ignore_ascii_case(scheme))
-}
-
-/// The values between commas of all the headers `name`, in their order.
-fn values<'r>(request: &'r Request, name: &'static str) -> impl Iterator<Item = &'r str> {
-    let own = request.headers.iter().filter(move |(own, _)| own.eq_ignore_ascii_case(name));
-    own.flat_map(|(_, value)| parts(value, ','))
-}
-
-/// The parts of `text` between the characters `mark` that are not inside quotes.
-fn parts(text: &str, mark: char) -> Vec<&str> {
-    let mut is_quoted = false;
-    let is_mark = |c: char| {
-        is_quoted ^= c == '"';
-        c == mark && !is_quoted
-    };
-    text.split(is_mark).collect()
-}
-
-/// An address with a port or without: `192.0.2.1:80`, `[2001:db8::1]:80`, `2001:db8::1`.
-fn address(text: &str) -> Option<IpAddr> {
-    let text = text.trim();
-    let bare = text.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')).unwrap_or(text);
-    let found: Option<IpAddr> = bare.parse().ok();
-    let found = found.or_else(|| text.parse().ok().map(|address: SocketAddr| address.ip()));
-    found.map(|address| address.to_canonical())
-}
-
-/// What `X-Forwarded-For` says.
-fn old_hops(request: &Request) -> Vec<Hop> {
-    values(request, FORWARDED_FOR).map(|value| Hop { address: address(value), ..Hop::default() }).collect()
-}
-
-/// What `Forwarded` says: `for=192.0.2.1;proto=https;host="a.test:80"` for each proxy.
-fn new_hops(request: &Request) -> Vec<Hop> {
-    values(request, FORWARDED).map(hop).collect()
-}
-
-fn hop(element: &str) -> Hop {
-    let pairs = parts(element, ';').into_iter().filter_map(|pair| pair.split_once('='));
-    pairs.fold(Hop::default(), |hop, (name, value)| {
-        let value = value.trim().trim_matches('"');
-        match name.trim().to_ascii_lowercase().as_str() {
-            "for" => Hop { address: address(value), ..hop },
-            "proto" => Hop { scheme: known_scheme(value), ..hop },
-            "host" => Hop { host: Some(value.to_owned()).filter(|host| !host.is_empty()), ..hop },
-            _ => hop,
+    /// Makes a connection for a request, and says whether it speaks HTTP/2.
+    async fn connect(&self, request: &Request) -> Result<(Link, bool), NetError> {
+        let limit = Limit::after(self.options.connect);
+        let host = request.host.trim_start_matches('[').trim_end_matches(']');
+        let link = if let Some(proxy) = self.proxy_of(request) {
+            // The proxy is of whoever runs the program, so the policy says nothing of it.
+            self.connect_through(proxy, request, limit).await?
+        } else {
+            let policy = self.options.policy.clone();
+            let check: Check = Rc::new(move |address| policy.check_address(address).map_err(|why| why.to_string()));
+            Link::connect(host, request.port, limit, Some(check)).await?
+        };
+        if !request.is_tls {
+            return Ok((link, false));
         }
-    })
+        let protocols: &[&str] = if self.options.http2 { &[HTTP2, HTTP1] } else { &[HTTP1] };
+        let alpn = protocols.iter().map(ToString::to_string).collect();
+        let link = link.secure(host, ClientOptions { alpn, ..self.options.tls.clone() }, limit).await?;
+        let is_http2 = link.protocol() == Some(HTTP2.as_bytes());
+        Ok((link, is_http2))
+    }
+
+    async fn connect_through(&self, proxy: &Proxy, request: &Request, limit: Limit) -> Result<Link, NetError> {
+        let mut link = Link::connect(&proxy.host, proxy.port, limit, None).await?;
+        if proxy.is_tls {
+            let options = ClientOptions { alpn: vec![HTTP1.to_owned()], ..ClientOptions::default() };
+            link = link.secure(&proxy.host, options, limit).await?;
+        }
+        if request.is_tls {
+            let opened = limit.on("connect", h1::open_tunnel(&link, proxy, &request.host, request.port)).await;
+            if let Err(error) = opened {
+                link.close().await;
+                return Err(error);
+            }
+        }
+        Ok(link)
+    }
 }

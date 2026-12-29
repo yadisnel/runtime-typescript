@@ -3,12 +3,11 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module};
+use rt_abi::calls::{Answer, Arguments, Asked, Ended, Module, Table};
 
 use crate::error::Error;
 use crate::handle::{Handle, OpenHow};
 use crate::ops::{self, CopyOptions, Info, Kind, Nanoseconds, RemoveOptions, Walk, WriteOptions};
-use crate::table::Table;
 use crate::temp::Temporaries;
 use crate::way::{self, blocking};
 

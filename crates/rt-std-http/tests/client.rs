@@ -1,106 +1,146 @@
-//! Who sent a request, with proxies before the server and without them (033 `trustProxy`).
+//! Where the requests of a client go: the policy of the destinations (034 FR-009, SC-004) and the proxies (FR-006).
 
 use std::net::IpAddr;
 
-use rt_http_proto::http1::Request;
-use rt_std_http::client::{Client, Proxies};
-
-const PROXY: &str = "10.0.0.1";
-const TRUSTED: &str = "10.0.0.0/8, 2001:db8:1::/48,192.0.2.7";
+use rt_std_http::client::policy::{Block, Blocked, Policy, is_public};
+use rt_std_http::client::proxy::{NotAProxy, Proxies, Proxy};
 
 fn ip(text: &str) -> IpAddr {
     text.parse().expect("an address")
 }
 
-fn client(peer: &str, headers: &[(&str, &str)]) -> Client {
-    let request = headers.iter().fold(Request::new("GET", "/"), |request, (name, value)| request.header(name, value));
-    Proxies::read(TRUSTED).client(ip(peer), &request)
+fn block(text: &str) -> Block {
+    text.parse().expect("a block")
 }
 
-fn address(peer: &str, headers: &[(&str, &str)]) -> String {
-    client(peer, headers).address.to_string()
-}
+/// Addresses of this machine, of private networks, of links, of groups and reserved.
+const RESERVED: &str = "\
+    0.0.0.0 10.0.0.1 100.64.0.1 100.127.255.255 127.0.0.1 127.255.255.255 169.254.169.254 172.16.0.1 \
+    172.31.255.255 192.0.0.1 192.0.2.1 192.88.99.1 192.168.1.1 198.18.0.1 198.19.255.255 198.51.100.1 \
+    203.0.113.1 224.0.0.1 239.255.255.255 240.0.0.1 255.255.255.255 :: ::1 ::7f00:1 ::ffff:127.0.0.1 \
+    ::ffff:169.254.169.254 64:ff9b::10.0.0.1 64:ff9b::a9fe:a9fe 64:ff9b:1::1 100::1 2001::1 2001:db8::1 \
+    2002:7f00:1:: 3fff::1 5f00::1 fc00::1 fd00:ec2::254 fe80::1 febf::1 fec0::1 ff02::1";
+
+/// Addresses of the Internet, next to the blocks above.
+const PUBLIC: &str = "\
+    1.1.1.1 9.255.255.255 100.63.255.255 100.128.0.0 172.15.0.1 172.32.0.1 192.0.1.1 198.17.0.1 198.20.0.1 \
+    223.255.255.255 ::ffff:8.8.8.8 64:ff9b::8.8.8.8 2001:4860:4860::8888 2606:4700::1111 2a00::1";
 
 #[test]
-fn what_a_client_that_is_no_proxy_says_does_not_count() {
-    let said = [("X-Forwarded-For", "1.1.1.1"), ("X-Forwarded-Proto", "https"), ("X-Forwarded-Host", "a.test")];
-    for peer in ["11.0.0.1", "192.0.2.8", "2001:db8:2::1"] {
-        assert_eq!(client(peer, &said), Client::direct(ip(peer)));
+fn only_the_addresses_of_the_internet_are_public() {
+    for text in RESERVED.split(' ') {
+        assert!(!is_public(ip(text)), "{text}");
+        assert_eq!(Policy::default().check_address(ip(text)), Err(Blocked::Address(ip(text))));
     }
-    let request = Request::new("GET", "/").header("X-Forwarded-For", "1.1.1.1");
-    assert_eq!(Proxies::default().client(ip(PROXY), &request), Client::direct(ip(PROXY)));
-}
-
-#[test]
-fn the_client_is_the_last_address_that_is_of_no_trusted_proxy() {
-    for (list, expected) in [
-        ("1.1.1.1", "1.1.1.1"),
-        ("6.6.6.6, 1.1.1.1", "1.1.1.1"),
-        ("6.6.6.6, 1.1.1.1, 10.2.3.4", "1.1.1.1"),
-        ("1.1.1.1, 192.0.2.7 ,2001:db8:1::5", "1.1.1.1"),
-        ("10.0.0.3, 10.0.0.2", "10.0.0.3"),
-        ("1.1.1.1:8080", "1.1.1.1"),
-        ("[2001:db8::1]:443", "2001:db8::1"),
-        ("[2001:db8::1]", "2001:db8::1"),
-        ("::ffff:1.1.1.1", "1.1.1.1"),
-        ("1.1.1.1, unknown, 10.0.0.2", "10.0.0.2"),
-        ("", PROXY),
-    ] {
-        assert_eq!(address(PROXY, &[("x-forwarded-for", list)]), expected, "{list}");
+    for text in PUBLIC.split(' ') {
+        assert!(is_public(ip(text)), "{text}");
+        assert_eq!(Policy::strict().check_address(ip(text)), Ok(()));
     }
-    assert_eq!(address(PROXY, &[("X-Forwarded-For", "6.6.6.6"), ("X-Forwarded-For", "1.1.1.1")]), "1.1.1.1");
-    assert_eq!(address("::ffff:10.0.0.1", &[("X-Forwarded-For", "1.1.1.1")]), "1.1.1.1");
 }
 
 #[test]
-fn the_header_of_the_standard_says_the_same() {
-    for (list, expected) in [
-        ("for=1.1.1.1", "1.1.1.1"),
-        ("For=\"[2001:db8::1]:47011\";by=10.0.0.1", "2001:db8::1"),
-        ("for=6.6.6.6, for=1.1.1.1;proto=http, for=10.0.0.2", "1.1.1.1"),
-        ("for=\"a, for=6.6.6.6\"", PROXY),
-        ("for=_hidden", PROXY),
-        ("proto=https", PROXY),
-    ] {
-        assert_eq!(address(PROXY, &[("Forwarded", list)]), expected, "{list}");
-    }
-    let said = "for=1.1.1.1;proto=HTTPS;host=\"a.test:8443\", for=10.0.0.2;proto=http";
-    let expected = Client { address: ip("1.1.1.1"), scheme: Some("https"), host: Some("a.test:8443".to_owned()) };
-    assert_eq!(client(PROXY, &[("Forwarded", said)]), expected);
-}
-
-#[test]
-fn two_headers_that_differ_are_not_believed() {
-    let both = |new| address(PROXY, &[("X-Forwarded-For", "1.1.1.1"), ("Forwarded", new)]);
-    assert_eq!(both("for=6.6.6.6"), PROXY);
-    assert_eq!(both("for=1.1.1.1"), "1.1.1.1");
-}
-
-#[test]
-fn the_nearest_proxy_says_the_scheme_and_the_host() {
-    let sent = |scheme, host| client(PROXY, &[("X-Forwarded-Proto", scheme), ("X-Forwarded-Host", host)]);
-    let secure = Client { address: ip(PROXY), scheme: Some("https"), host: Some("a.test".to_owned()) };
-    assert_eq!(sent("https", "a.test"), secure);
-    assert_eq!(sent("http, Https", "b.test, a.test"), secure);
-    assert_eq!(sent("ftp", ""), Client::direct(ip(PROXY)));
-}
-
-#[test]
-fn a_block_has_the_addresses_of_its_bits() {
-    let is_trusted = |blocks: &str, peer: &str| {
-        let request = Request::new("GET", "/").header("X-Forwarded-For", "1.1.1.1");
-        Proxies::read(blocks).client(ip(peer), &request).address == ip("1.1.1.1")
+fn a_policy_opens_and_closes_blocks() {
+    let policy = Policy {
+        allow: vec![block("10.0.0.0/8")],
+        deny: vec![block("10.1.0.0/16"), block("8.8.8.8")],
+        ..Policy::default()
     };
-    for (blocks, peer, expected) in [
-        ("0.0.0.0/0", "9.9.9.9", true),
-        ("0.0.0.0/0", "::1", false),
-        ("::/0", "2001:db8::9", true),
-        ("9.9.9.8/31", "9.9.9.9", true),
-        ("9.9.9.8/32", "9.9.9.9", false),
-        ("9.9.9.9/33", "9.9.9.9", false),
-        ("nothing", "9.9.9.9", false),
-        ("", "9.9.9.9", false),
-    ] {
-        assert_eq!(is_trusted(blocks, peer), expected, "{peer} in {blocks}");
+    assert_eq!(policy.check_address(ip("10.2.0.1")), Ok(()));
+    assert_eq!(policy.check_address(ip("::ffff:10.2.0.1")), Ok(()));
+    for text in ["10.1.0.1", "8.8.8.8", "192.168.0.1"] {
+        assert!(policy.check_address(ip(text)).is_err(), "{text}");
     }
+    let all = Policy { allow_private: true, deny: vec![block("fd00::/8")], ..Policy::default() };
+    assert_eq!(all.check_address(ip("127.0.0.1")), Ok(()));
+    assert!(all.check_address(ip("fd00:ec2::254")).is_err());
+}
+
+#[test]
+fn blocks_are_read_and_have_their_addresses() {
+    assert!(block("0.0.0.0/0").has(ip("9.9.9.9")) && block("::/0").has(ip("2a00::1")));
+    assert!(!block("0.0.0.0/0").has(ip("2a00::1")) && !block("::/0").has(ip("9.9.9.9")));
+    assert!(block("1.2.3.4").has(ip("1.2.3.4")) && !block("1.2.3.4/32").has(ip("1.2.3.5")));
+    for text in ["", "a", "1.2.3.4/33", "1.2.3.4/", "1.2.3.4/-1", "::1/129", "1.2.3/8"] {
+        assert!(text.parse::<Block>().is_err(), "{text}");
+    }
+}
+
+#[test]
+fn the_target_is_checked_before_its_name_is_looked_up() {
+    let policy = Policy::default();
+    assert_eq!(policy.check_target(false, "example.com", Some("other.com")), Ok(()));
+    assert_eq!(policy.check_target(true, "[::1]", None), Err(Blocked::Address(ip("::1"))));
+    assert_eq!(policy.check_target(true, "169.254.169.254", None), Err(Blocked::Address(ip("169.254.169.254"))));
+    let strict = Policy::strict();
+    assert_eq!(strict.check_target(true, "example.com", Some("EXAMPLE.com")), Ok(()));
+    assert_eq!(strict.check_target(false, "example.com", None), Err(Blocked::Scheme));
+    assert_eq!(strict.check_target(true, "www.example.com", Some("example.com")), Err(Blocked::Redirect));
+}
+
+fn proxy(host: &str, port: u16) -> Proxy {
+    Proxy { host: host.to_owned(), port, is_tls: false, authorization: None }
+}
+
+#[test]
+fn the_url_of_a_proxy_is_read() {
+    assert_eq!(Proxy::parse("http://proxy:3128"), Ok(proxy("proxy", 3128)));
+    assert_eq!(Proxy::parse("proxy"), Ok(proxy("proxy", 80)));
+    assert_eq!(Proxy::parse("HTTP://[::1]:8080/"), Ok(proxy("::1", 8080)));
+    let secure = Proxy::parse("https://Aladdin:open%20sesame@proxy").expect("a proxy");
+    assert_eq!((secure.port, secure.is_tls), (443, true));
+    assert_eq!(secure.authorization.as_deref(), Some("Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="));
+    for text in [
+        "",
+        "socks5://proxy",
+        "http://",
+        "http://proxy:0",
+        "http://proxy:x",
+        "http://proxy/path",
+        "http://%4@proxy",
+        "http://[proxy]",
+    ] {
+        assert_eq!(Proxy::parse(text), Err(NotAProxy), "{text}");
+    }
+}
+
+#[test]
+fn the_environment_says_the_proxy_of_each_request() {
+    let read = |name: &str| {
+        let value = match name {
+            "http_proxy" => "plain:1",
+            "HTTP_PROXY" => "never:9",
+            "HTTPS_PROXY" => "secure:2",
+            "NO_PROXY" => "example.com, .only.test,10.0.0.0/8,with.port:8080,1.2.3.4,!",
+            _ => return None,
+        };
+        Some(value.to_owned())
+    };
+    let proxies = Proxies::from_environment(read).expect("right proxies");
+    let through = |is_tls, host, port| proxies.of(is_tls, host, port).map(|proxy| proxy.port);
+    assert_eq!((through(false, "a.test", 80), through(true, "a.test", 443)), (Some(1), Some(2)));
+    for host in [
+        "example.com",
+        "EXAMPLE.com.",
+        "www.example.com",
+        "a.only.test",
+        "10.1.2.3",
+        "1.2.3.4",
+        "localhost",
+        "127.0.0.2",
+        "[::1]",
+    ] {
+        assert_eq!(through(false, host, 80), None, "{host}");
+    }
+    for host in ["badexample.com", "only.test", "11.1.2.3", "with.port", "1.2.3.5"] {
+        assert_eq!(through(false, host, 80), Some(1), "{host}");
+    }
+    assert_eq!(through(false, "with.port", 8080), None);
+    assert_eq!(Proxies::from_environment(|_| None), Ok(Proxies::default()));
+    assert_eq!(
+        Proxies::from_environment(|name| (name == "http_proxy").then(|| "socks5://a".to_owned())),
+        Err(NotAProxy)
+    );
+    let all = Proxies::from_environment(|name| Some(if name == "no_proxy" { "*" } else { "p" }.to_owned()));
+    assert_eq!(all.expect("right proxies").of(true, "a.test", 443), None);
+    assert_eq!(Proxies::only(proxy("p", 3)).of(true, "a.test", 443), Some(&proxy("p", 3)));
 }

@@ -325,7 +325,7 @@ fn reading_function(name: &str) -> Native {
 /// The same for a function of `std/web/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "fsModule" => Returned::Scalar,
+        "fsModule" | "httpClientModule" | "mailModule" | "netModule" => Returned::Scalar,
         "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
         "formPairs" | "requestHeaders" => Returned::Made,
         "urlPlaces" => Returned::Fresh,

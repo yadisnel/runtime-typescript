@@ -20,9 +20,9 @@ use rt_http_proto::http2::{FRAME_HEADER, PREFACE, code, flag, kind as frames, se
 use rt_http_proto::limits::Timeouts;
 use rt_http_proto::server::Settings;
 use rt_runtime::Alarm;
-use rt_std_http::client::Proxies;
 use rt_std_http::fetch_bridge::{Limits, Options, serve};
 use rt_std_http::routing::Routing;
+use rt_std_http::sender::Proxies;
 
 const PORT_VARIABLE: &str = "RT_FETCH_BRIDGE_PORT";
 const START: Duration = Duration::from_secs(20);

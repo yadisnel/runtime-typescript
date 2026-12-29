@@ -9,7 +9,7 @@ use rt_http_proto::server1::reason_phrase;
 use rt_json_core::{Value, to_string};
 use rt_std_web::url::{Part, Url};
 
-use crate::client::Client;
+use crate::sender::Client;
 
 const BAD_REQUEST: u16 = 400;
 const UNSUPPORTED_MEDIA_TYPE: u16 = 415;

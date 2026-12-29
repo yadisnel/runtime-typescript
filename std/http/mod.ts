@@ -10,3 +10,7 @@ export {
   type SameSite,
   serializeCookie,
 } from "../web/cookies.ts";
+export { type Cookie, CookieJar, type CookieJarData } from "./client/cookie_jar.ts";
+export { type ClientRequestInit, HttpClient, httpClient } from "./client/client.ts";
+export { HttpClientError } from "./client/errors.ts";
+export { type ClientOptions, type OutboundPolicy, strictPolicy } from "./client/options.ts";
