@@ -62,7 +62,8 @@ impl FunctionCx<'_, '_> {
 
     /// Whether `object`, of one of the types `receivers`, may be an array or a tuple.
     pub fn may_be_list(&self, object: Value, receivers: &[TypeId]) -> bool {
-        if *self.body.type_of(object) != Type::Ptr || self.no_lists.contains(&object) {
+        let is_known = self.no_lists.contains(&object) || self.exact.contains_key(&object);
+        if is_known || *self.body.type_of(object) != Type::Ptr {
             return false;
         }
         let (mut types, mut lists) = (self.cx.shared.types.borrow_mut(), self.cx.shared.lists.borrow_mut());

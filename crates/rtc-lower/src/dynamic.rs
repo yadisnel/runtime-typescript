@@ -91,7 +91,8 @@ impl FunctionCx<'_, '_> {
     /// Whether `object`, of one of the types `receivers`, may be one that `JSON.parse` made.
     pub fn may_be_dynamic(&self, object: Value, receivers: &[TypeId]) -> bool {
         let is_open = |ty: &TypeId| admits(&self.cx.shared.types.borrow(), *ty).dynamic();
-        self.cx.shared.parses && self.cx.class_of(self.body.type_of(object)).is_none() && receivers.iter().any(is_open)
+        let is_classless = !self.exact.contains_key(&object) && self.cx.class_of(self.body.type_of(object)).is_none();
+        self.cx.shared.parses && is_classless && receivers.iter().any(is_open)
     }
 
     /// The place of the property `key` in `object`, or below 0 as `rt_dynamic_find` says.

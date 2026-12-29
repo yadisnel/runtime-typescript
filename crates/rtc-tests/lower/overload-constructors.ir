@@ -454,7 +454,6 @@ shape 3 "@object.3" extends 1 { from: f64, to: f64, label: str }
 shape 4 "@object.5" { items: array<f64> }
 shape 5 "@object.6" { items: array<str> }
 shape 6 "@object.4" { value: union<6> }
-shape 7 "@object.7" { value: undefined, done: i1 }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | str
@@ -534,7 +533,7 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:56:8) {
-    local make v119
+    local make v113
 block0:
     v0 = iconst.i64 3 span(57:3)
     v1 = alloc_arena array<union<0>>, v0
@@ -650,91 +649,76 @@ block0:
     v89 = strconst "t" span(60:16)
     call @main.ts#Tag.@constructor.@overloads(v86, v89) span(60:8)
     v90 = cast.ptr v86
-    v91 = instance_of v90, struct<6>
-    branch v91, block2, block3
-block1(v92: union<6>):
+    v91 = cast.struct<6> v90
+    v92 = load_field v91, 0
     v93 = strconst "t" span(60:31)
     v94 = union_tag v92 span(60:8)
-    switch v94, block14 [0: block6, 1: block7, 2: block8, 3: block9, 4: block10, 5: block11, 6: block12, 7: block13]
+    switch v94, block9 [0: block1, 1: block2, 2: block3, 3: block4, 4: block5, 5: block6, 6: block7, 7: block8]
+block1:
+    v95 = union_payload v92, 0
+    v96 = iconst.i1 0
+    jump block10(v96)
 block2:
-    v95 = cast.struct<6> v90
-    v96 = load_field v95, 0
-    jump block1(v96)
+    v97 = union_payload v92, 1
+    v98 = iconst.i1 0
+    jump block10(v98)
 block3:
-    v97 = instance_of v90, struct<7>
-    branch v97, block4, block5
+    v99 = union_payload v92, 2
+    v100 = iconst.i1 0
+    jump block10(v100)
 block4:
-    v98 = cast.struct<7> v90
-    v99 = load_field v98, 0
-    v100 = make_union 6, 8, v99
-    jump block1(v100)
-block5:
-    unreachable
-block6:
-    v101 = union_payload v92, 0
+    v101 = union_payload v92, 3
     v102 = iconst.i1 0
-    jump block15(v102)
-block7:
-    v103 = union_payload v92, 1
+    jump block10(v102)
+block5:
+    v103 = union_payload v92, 4
     v104 = iconst.i1 0
-    jump block15(v104)
-block8:
-    v105 = union_payload v92, 2
-    v106 = iconst.i1 0
-    jump block15(v106)
-block9:
-    v107 = union_payload v92, 3
+    jump block10(v104)
+block6:
+    v105 = union_payload v92, 5
+    v106 = streq v105, v93
+    jump block10(v106)
+block7:
+    v107 = union_payload v92, 6
     v108 = iconst.i1 0
-    jump block15(v108)
-block10:
-    v109 = union_payload v92, 4
+    jump block10(v108)
+block8:
+    v109 = iconst.i1 0
+    jump block10(v109)
+block9:
     v110 = iconst.i1 0
-    jump block15(v110)
-block11:
-    v111 = union_payload v92, 5
-    v112 = streq v111, v93
-    jump block15(v112)
-block12:
-    v113 = union_payload v92, 6
-    v114 = iconst.i1 0
-    jump block15(v114)
-block13:
-    v115 = iconst.i1 0
-    jump block15(v115)
-block14:
-    v116 = iconst.i1 0
-    jump block15(v116)
-block15(v117: i1):
-    v118 = make_union 0, 1, v117 span(60:3)
-    array_push v85, v118
+    jump block10(v110)
+block10(v111: i1):
+    v112 = make_union 0, 1, v111 span(60:3)
+    array_push v85, v112
     call @main.ts#show(v85)
-    v119 = make_closure @main.ts#Span.@new span(61:16)
-    v120 = iconst.i64 2 span(62:3)
-    v121 = alloc_arena array<union<0>>, v120
-    v122 = fconst.f64 6.0 span(62:17)
-    v123 = undefined span(62:8)
-    v124 = make_union 2, 0, v122
-    v125 = make_union 3, 1, v123
-    v126 = call_indirect v119(v124, v125)
-    v127 = cast.struct<1> v126
-    v128 = call @main.ts#Span.@get.length(v127)
-    v129 = make_union 0, 0, v128 span(62:3)
-    array_push v121, v129
-    v130 = fconst.f64 6.0 span(62:37)
-    v131 = fconst.f64 8.0 span(62:40)
-    v132 = make_union 2, 0, v130 span(62:28)
-    v133 = make_union 3, 0, v131
-    v134 = call_indirect v119(v132, v133)
-    v135 = cast.struct<1> v134
-    v136 = call @main.ts#Span.@get.length(v135)
-    v137 = make_union 0, 0, v136 span(62:3)
-    array_push v121, v137
-    call @main.ts#show(v121)
-    v138 = load_global 0 span(63:10)
-    v139 = strconst " | " span(63:21)
-    v140 = make_union 1, 0, v139 span(63:10)
-    v141 = call @"rt:lang/array.ts#join<string>"(v138, v140)
-    return v141 span(63:3)
+    v113 = make_closure @main.ts#Span.@new span(61:16)
+    v114 = iconst.i64 2 span(62:3)
+    v115 = alloc_arena array<union<0>>, v114
+    v116 = fconst.f64 6.0 span(62:17)
+    v117 = undefined span(62:8)
+    v118 = make_union 2, 0, v116
+    v119 = make_union 3, 1, v117
+    v120 = call_indirect v113(v118, v119)
+    v121 = cast.struct<1> v120
+    v122 = call @main.ts#Span.@get.length(v121)
+    v123 = make_union 0, 0, v122 span(62:3)
+    array_push v115, v123
+    v124 = fconst.f64 6.0 span(62:37)
+    v125 = fconst.f64 8.0 span(62:40)
+    v126 = make_union 2, 0, v124 span(62:28)
+    v127 = make_union 3, 0, v125
+    v128 = call_indirect v113(v126, v127)
+    v129 = cast.struct<1> v128
+    v130 = call @main.ts#Span.@get.length(v129)
+    v131 = make_union 0, 0, v130 span(62:3)
+    array_push v115, v131
+    call @main.ts#show(v115)
+    v132 = load_global 0 span(63:10)
+    v133 = strconst " | " span(63:21)
+    v134 = make_union 1, 0, v133 span(63:10)
+    v135 = call @"rt:lang/array.ts#join<string>"(v132, v134)
+    return v135 span(63:3)
 }
 
 fn @main.ts#Span.@new(v0: ptr, v1: union<2>, v2: union<3>) -> ptr span(main.ts:61:16) {

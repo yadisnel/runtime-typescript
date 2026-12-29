@@ -24,8 +24,8 @@ block0:
     v5 = strconst "four" span(33:12)
     call @main.ts#Open.@constructor(v4, v5) span(33:3)
     v6 = cast.ptr v4
-    v7 = cast.struct<2> v6
-    v8 = call_virtual v7, 0()
+    v7 = cast.struct<3> v6
+    v8 = call @main.ts#Open.same(v7)
     v9 = strconst "five" span(33:31)
     v10 = cast.struct<2> v8 span(33:3)
     call @"main.ts#Base<string>.put"(v10, v9)

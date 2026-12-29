@@ -2,7 +2,7 @@
 //! globals of the modules.
 
 use rtc_ir::{Field, Op, Shape, Type, Value};
-use rtc_swc::ast::{Decl, Ident, Stmt};
+use rtc_swc::ast::{Decl, Ident, Pat, Stmt};
 use rtc_swc::common::Span;
 use rtc_types::ir::SymbolId;
 
@@ -152,6 +152,19 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// Notes the class of `value`, which a `new` made, for the constant that `pattern` declares with it.
+    pub fn keep_class(&mut self, pattern: &Pat, value: Value) -> Lower<()> {
+        let (Pat::Ident(name), Some(class)) = (pattern, self.exact.get(&value).copied()) else { return Ok(()) };
+        let symbol = self.cx.declared(&name.id)?;
+        // One that is held as a view is another object.
+        if let Some(Place::Value(var)) = self.places.get(&symbol).copied()
+            && self.body.vars[var.0] == Type::Ptr
+        {
+            self.exact_vars.insert(var, class);
+        }
+        Ok(())
+    }
+
     /// Gives a binding a value of any type it admits.
     pub fn write(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
         let ty = self.cx.symbol_type(symbol, span)?;
@@ -211,6 +224,9 @@ impl FunctionCx<'_, '_> {
         let cell = match self.place(symbol, span)? {
             Place::Value(var) => {
                 let held = self.body.get(var);
+                if let Some(class) = self.exact_vars.get(&var).copied() {
+                    self.exact.insert(held, class);
+                }
                 return Ok(self.taken_out(held, &ty));
             }
             Place::Captured(field) => return Ok(self.captured(field)),
