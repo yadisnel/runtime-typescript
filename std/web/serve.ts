@@ -2,6 +2,7 @@
 // with a `fetch` (014 FR-001).
 import { elementAt, retyped } from "../lang/native.ts";
 import { Ctx } from "./context.ts";
+import { drafts } from "./drafts.ts";
 import { HttpError } from "./http_error.ts";
 import { tell } from "./insights.ts";
 import {
@@ -166,5 +167,8 @@ export async function serve(app: Application): Promise<void> {
       fail(id, ctx, served, error);
     }
   };
-  await (traced.run === undefined ? work() : traced.run(ctx, served, work));
+  const drafted = async (): Promise<void> => {
+    await (drafts.run === undefined ? work() : drafts.run(ctx, work));
+  };
+  await (traced.run === undefined ? drafted() : traced.run(ctx, served, drafted));
 }

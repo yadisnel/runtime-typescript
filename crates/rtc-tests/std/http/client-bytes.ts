@@ -1,6 +1,6 @@
 // The body of an answer to `httpClient` is its bytes, also those that are no text (034 FR-001).
 import { httpClient } from "rt:http";
-import { replaceServers } from "rt:http/client/replaced";
+import { replaceServers } from "rt:http/replaced";
 
 export async function run(): Promise<string> {
   replaceServers(async () => new Response(new Uint8Array([0, 255, 128, 10])));

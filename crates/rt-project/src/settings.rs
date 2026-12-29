@@ -10,13 +10,14 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 14] = [
+const TABLES: [&str; 15] = [
     "server.",
     "limits.",
     "gc.",
     "blocking.",
     "shutdown.",
     "database.migrate",
+    "cache.",
     "jobs.",
     "log.",
     "observability.",
@@ -54,11 +55,21 @@ fn between_commas(items: &[Item]) -> String {
     texts.collect::<Vec<_>>().join(",")
 }
 
+/// The keys of `manifest` that `key` of the schema is for: as many as names it has where the key says `*`.
+fn keys(manifest: &Manifest, key: &str) -> Vec<String> {
+    let Some((table, rest)) = key.split_once(".*") else { return vec![key.to_owned()] };
+    manifest.names(table).iter().map(|name| format!("{table}.{name}{rest}")).collect()
+}
+
 /// The settings of the program of `manifest`; empty when it sets none.
 #[must_use]
 pub fn of(manifest: &Manifest) -> String {
     let read = SCHEMA.iter().filter(|(key, _)| TABLES.iter().any(|table| key.starts_with(table)));
-    let set = read.filter_map(|(key, kind)| Some((key, text(*kind, manifest.get(key)?)?)));
+    let named = read.flat_map(|(key, kind)| keys(manifest, key).into_iter().map(|key| (key, *kind)));
+    let set = named.filter_map(|(key, kind)| {
+        let value = text(kind, manifest.get(&key)?)?;
+        Some((key, value))
+    });
     set.fold(String::new(), |mut out, (key, value)| {
         let _ = writeln!(out, "{key}={value}");
         out
@@ -104,6 +115,15 @@ mod tests {
     fn the_names_of_a_list_are_separated_by_commas() {
         let text = "[log]\nlevel = \"warn,rt:sql=debug\"\nredact = [\"pin\", \"iban\"]\nrequests = false";
         let expected = "log.level=warn,rt:sql=debug\nlog.redact=pin,iban\nlog.requests=false\n";
+        assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn each_profile_of_the_cache_has_its_times() {
+        let text = "[cache]\nmax_bytes = \"1MiB\"\n[cache.profiles.news]\nstale = \"5s\"\nexpire = \"1h\"\n\
+                    [cache.profiles.prices]\nrevalidate = \"1m\"";
+        let expected = "cache.max_bytes=1048576\ncache.profiles.news.stale=5000000\n\
+                        cache.profiles.prices.revalidate=60000000\ncache.profiles.news.expire=3600000000\n";
         assert_eq!(settings(text), expected);
     }
 

@@ -1,4 +1,5 @@
 // The URLs of the server functions of a program (044 FR-002, FR-004). The compiler writes the list of them.
+import { inAction } from "../cache/tags.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";
 import type { Application } from "../web/serve.ts";
@@ -25,7 +26,10 @@ function isOfPage(ctx: Ctx): boolean {
 /** The answer of `of`, or the error that its client may read, which is no failure of the function. */
 async function attempted(of: ServerFunction, ctx: Ctx): Promise<Response | HttpError> {
   try {
-    return await of.answer$(ctx);
+    // What an action changes, its client sees in the next answer (066 FR-004).
+    return of.kind === "action"
+      ? await inAction.run(true, () => of.answer$(ctx))
+      : await of.answer$(ctx);
   } catch (error) {
     if (error instanceof HttpError && error.expose) {
       return error;

@@ -92,6 +92,7 @@ pub use crate::url_entry::{
     rt_form_pairs, rt_form_parts, rt_form_text, rt_url_origin, rt_url_parse, rt_url_pattern, rt_url_pattern_input,
     rt_url_places, rt_url_set,
 };
+use crate::value_entry::value_entry_points;
 use crate::weak_entry::weak_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
@@ -699,6 +700,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(process_entry_points())
         .chain(test_entry_points())
         .chain(hash_entry_points())
+        .chain(value_entry_points())
         .chain(weak_entry_points())
         .chain(symbol_entry_points())
         .collect()

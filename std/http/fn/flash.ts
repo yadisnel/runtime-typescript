@@ -1,9 +1,5 @@
 // The result of a form that a browser without JavaScript sends (044 FR-014): a sealed cookie that the next page reads once.
-import { Sealer } from "../../auth/sealed.ts";
-import type { Bytes } from "../../bytes/bytes.ts";
-import { get as variable } from "../../config/env.ts";
-import { run } from "../../crypto/call.ts";
-import { PROCESS_KEY } from "../../crypto/native.ts";
+import { programSealer } from "../../auth/program_sealer.ts";
 import type { Ctx } from "../../web/context.ts";
 import { validate } from "../../web/validated.ts";
 
@@ -12,8 +8,6 @@ const COOKIE = "__Host-rt-flash";
 const LONGEST = 4096;
 /** How many milliseconds a page has to read it. */
 const LIFE = 60_000;
-/** The secret of the replicas of a program, any of which may make the next page. */
-const SECRET = "RT_SECRET";
 
 /** The result of an action of a form. */
 export interface Flash {
@@ -32,16 +26,7 @@ interface Kept {
   flash: Flash;
 }
 
-let known: Sealer | undefined;
-
-/** Without a secret of its own, a program has one until it ends, the same for all its cores. */
-function sealer(): Sealer {
-  if (known === undefined) {
-    const secret: string | Bytes = variable(SECRET) ?? run(PROCESS_KEY, [], []);
-    known = new Sealer([secret], "flash");
-  }
-  return known;
-}
+const sealer = programSealer("flash");
 
 /** What is left of a result that a cookie does not hold, from the most to the least. */
 function shorter(flash: Flash): Flash[] {

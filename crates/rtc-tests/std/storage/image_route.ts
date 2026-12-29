@@ -4,7 +4,7 @@ import { path, readDir, tempDir } from "rt:fs";
 import { HttpError } from "rt:http";
 import { image, imageRoute, storage } from "rt:storage";
 import { replaceClock } from "rt:time/clock";
-import { replaceServers } from "rt:http/client/replaced";
+import { replaceServers } from "rt:http/replaced";
 import { Ctx } from "rt:web/context";
 
 const DRAWING =
