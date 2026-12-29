@@ -9,7 +9,7 @@ use crate::intern::{Type, TypeId, ValueTypes, well_known};
 use crate::thenables::Awaiting;
 
 /// The generics of the library whose type arguments the checker reads.
-const LIBRARY: [&str; 17] = [
+const LIBRARY: [&str; 18] = [
     "Promise",
     "PromiseLike",
     "Generator",
@@ -24,6 +24,7 @@ const LIBRARY: [&str; 17] = [
     "StringIterator",
     "MapIterator",
     "SetIterator",
+    "RegExpStringIterator",
     "IteratorObject",
     "IteratorResult",
     "IteratorReturnResult",
@@ -34,7 +35,7 @@ pub(crate) const ITERATOR: &str = "[Symbol.iterator]";
 pub(crate) const ASYNC_ITERATOR: &str = "[Symbol.asyncIterator]";
 
 /// The generics a `for…of` or a `for await…of` iterates, whose first type argument is the element.
-const ITERATED: [&str; 11] = [
+const ITERATED: [&str; 12] = [
     "Generator",
     "Iterable",
     "IterableIterator",
@@ -45,6 +46,7 @@ const ITERATED: [&str; 11] = [
     "StringIterator",
     "MapIterator",
     "SetIterator",
+    "RegExpStringIterator",
     "IteratorObject",
 ];
 

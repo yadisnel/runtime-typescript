@@ -1,0 +1,55 @@
+https://user:pass@example.com:8080/a/c?x=1&y=2#top | https://example.com:8080 | https: | user | pass | example.com:8080 | example.com | 8080 | /a/c | ?x=1&y=2 | #top
+https://user:pass@example.com:8080/d?z | https://example.com:8080 | https: | user | pass | example.com:8080 | example.com | 8080 | /d | ?z | 
+https://other.org/ | https://other.org | https: |  |  | other.org | other.org |  | / |  | 
+file:///C:/b | null | file: |  |  |  |  |  | /C:/b |  | 
+data:text/plain,hello world | null | data: |  |  |  |  |  | text/plain,hello world |  | 
+http://[::1]/%C3%B1?%C3%B1#%C3%B1 | http://[::1] | http: |  |  | [::1] | [::1] |  | /%C3%B1 | ?%C3%B1 | #%C3%B1
+https://xn--espaol-zwa.example/ | https://xn--espaol-zwa.example | https: |  |  | xn--espaol-zwa.example | xn--espaol-zwa.example |  | / |  | 
+https://user:pass@example.com:8080/a/c?x=1&y=2#top
+https://user:pass@example.com:8080/a/c?x=1&y=2#top
+{"base":"https://user:pass@example.com:8080/a/c?x=1&y=2#top"}
+false true true
+none /x
+TypeError Invalid URL ERR_INVALID_URL
+TypeError Invalid URL ERR_INVALID_URL
+http://me%40:a%3Ab@example.com/a?b=c#d
+other.org:81
+http://me%40:a%3Ab@third.net/a?b=c#d
+http://me%40:a%3Ab@third.net/z?q=1%202
+http://me%40:a%3Ab@third.net/z
+https://last.dev/p?k=v | https://last.dev | https: |  |  | last.dev | last.dev |  | /p | ?k=v | 
+TypeError Invalid URL ERR_INVALID_URL
+https://last.dev/p?k=v
+true 3
+https://example.com/?a=1&b=2+x&a=3&c=%C3%B1+%26%3D%2B
+?b=2+x&c=%C3%B1+%26%3D%2B
+z=9&y=8 9 none
+https://example.com/?y=8&z=9
+https://example.com/
+new=yes
+a=1&b=2&a=3&c=&=d&e=%25zz%C3%B1
+6
+1,3 0 true false
+a=9&c=&=d&e=%25zz%C3%B1&new=n
+a=>9
+c=>
+=>d
+e=>%zzñ
+new=>n
+a,c,,e,new
+9,,d,%zzñ,n
+5
+a:9:true
+c::true
+:d:true
+e:%zzñ:true
+new:n:true
+false URLSearchParams Iterator
+a=1&b=x+y&a=*-._%7E
+a=1&b=x+y&a=*-._%7E&c=3
+q=%C3%A9&page=2
+
+a=%EF%BF%BD
+a,z,z,😀,～
+4,1,0,2,3
+a=1&a=*-._%7E

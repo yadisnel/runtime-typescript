@@ -129,7 +129,7 @@ fn the_server_announces_its_settings_first() {
     let mut conn = Connection::new(Settings::default());
     let out = frames(&conn.take_output());
     assert_eq!(out[0].kind, kind::SETTINGS);
-    assert_eq!(out[0].payload.len(), 30);
+    assert_eq!(out[0].payload.len(), 42);
     // The connection window grows to the stream window: 1 MiB less the default 65 535.
     assert_eq!(out[1].kind, kind::WINDOW_UPDATE);
     assert_eq!(u32_at(&out[1].payload), (1 << 20) - DEFAULT_WINDOW);
@@ -498,6 +498,144 @@ fn protocol_violations_end_the_connection() {
     );
 }
 
+/// The frames of a pattern of abuse that came in one second, one after another, until the connection fails.
+fn frames_until_calm(c: &mut Client, frame: impl Fn(u32) -> Vec<u8>) -> u32 {
+    for n in 0..20_000 {
+        let events = c.conn.feed(&frame(n));
+        if matches!(events.last(), Some(Event::Failed { .. })) {
+            assert_eq!(failed(&events), code::ENHANCE_YOUR_CALM);
+            let away = c.out().pop().expect("a GOAWAY");
+            assert_eq!(
+                (away.kind, u32_at(&away.payload[4..])),
+                (kind::GOAWAY, code::ENHANCE_YOUR_CALM)
+            );
+            return n;
+        }
+    }
+    panic!("the server takes all of them");
+}
+
+#[test]
+fn floods_of_frames_end_the_connection() {
+    let update = |stream| raw(kind::WINDOW_UPDATE, 0, stream, &1_u32.to_be_bytes());
+    let cases: [(Vec<u8>, u32, Abuse); 7] = [
+        (raw(kind::PING, 0, 0, &[0; 8]), 10, Abuse::Pings),
+        // The one of the start counts.
+        (raw(kind::SETTINGS, 0, 0, &[]), 9, Abuse::Settings),
+        (update(0), 1_000, Abuse::WindowUpdates),
+        (raw(kind::PRIORITY, 0, 1, &[0, 0, 0, 0, 7]), 100, Abuse::Others),
+        // PRIORITY_UPDATE (RFC 9218).
+        (raw(0x10, 0, 0, &[0, 0, 0, 1]), 100, Abuse::Others),
+        (raw(kind::DATA, 0, 1, &[]), 100, Abuse::Others),
+        (raw(kind::GOAWAY, 0, 0, &[0; 8]), 100, Abuse::Others),
+    ];
+    for (frame, taken, abuse) in cases {
+        let mut c = Client::new();
+        c.headers(1, &[(":method", "POST"), (":scheme", "https"), (":path", "/")], false);
+        assert_eq!(
+            (frames_until_calm(&mut c, |_| frame.clone()), c.conn.abuse()),
+            (taken, Some(abuse))
+        );
+    }
+}
+
+#[test]
+fn the_budget_of_a_client_comes_back_with_the_time() {
+    let mut c = Client::new();
+    let ping = raw(kind::PING, 0, 0, &[0; 8]);
+    for second in 1..=5_u64 {
+        c.conn.set_time(second * 1_000);
+        assert!((0..10).all(|_| c.conn.feed(&ping).is_empty()), "second {second}");
+    }
+    // Half a second gives half of them, and a clock that goes back gives none.
+    c.conn.set_time(5_500);
+    c.conn.set_time(1_000);
+    assert!((0..5).all(|_| c.conn.feed(&ping).is_empty()));
+    assert_eq!(failed(&c.conn.feed(&ping)), code::ENHANCE_YOUR_CALM);
+}
+
+#[test]
+fn rapid_resets_end_the_connection() {
+    let mut c = Client::new();
+    let get = [(":method", "GET"), (":scheme", "https"), (":path", "/")];
+    for n in 0..100 {
+        let stream = 2 * n + 1;
+        request(&c.headers(stream, &get, true));
+        let reset = c.conn.feed(&raw(kind::RST_STREAM, 0, stream, &code::CANCEL.to_be_bytes()));
+        assert_eq!(reset, [Event::Reset { stream, code: code::CANCEL }]);
+    }
+    c.headers(201, &get, true);
+    let events = c.conn.feed(&raw(kind::RST_STREAM, 0, 201, &code::CANCEL.to_be_bytes()));
+    assert_eq!((failed(&events), c.conn.abuse()), (code::ENHANCE_YOUR_CALM, Some(Abuse::Resets)));
+    // The ones that a client makes the server send count too.
+    let mut c = Client::new();
+    for n in 0..100 {
+        assert_eq!(c.headers(2 * n + 1, &[(":method", "GET")], true), []);
+    }
+    let events = c.headers(201, &[(":method", "GET")], true);
+    assert_eq!((failed(&events), c.conn.abuse()), (code::ENHANCE_YOUR_CALM, Some(Abuse::Resets)));
+}
+
+#[test]
+fn a_list_of_fields_that_never_ends_closes_the_connection() {
+    for piece in [&[0_u8; 1_000][..], &[]] {
+        let mut c = Client::new();
+        c.conn.feed(&raw(kind::HEADERS, 0, 1, &[0x82]));
+        let taken = frames_until_calm(&mut c, |_| raw(kind::CONTINUATION, 0, 1, piece));
+        assert!(taken > 10, "{taken}");
+        assert_eq!(c.conn.abuse(), Some(Abuse::Continuations));
+    }
+}
+
+#[test]
+fn the_table_of_hpack_is_the_one_announced() {
+    let settings = Settings { header_table: 256, ..Settings::default() };
+    let mut conn = Connection::new(settings);
+    let announced = frames(&conn.take_output()).remove(0).payload;
+    let table = [0, 1, 0, 0, 1, 0];
+    assert!(announced.chunks(6).any(|item| item == table), "{announced:?}");
+    // A client that makes it larger breaks the compression (RFC 7541, section 6.3).
+    let mut c = Client::with(settings, &[]);
+    assert_eq!(
+        failed(&c.conn.feed(&raw(kind::HEADERS, flag::END_HEADERS, 1, &[0x3f, 0xe1, 0x1f]))),
+        code::COMPRESSION_ERROR
+    );
+}
+
+#[test]
+fn a_client_that_reads_may_update_its_windows_for_each_frame() {
+    let mut c = Client::with(Settings::default(), &[(setting::INITIAL_WINDOW_SIZE, 1)]);
+    request(&c.get(1, "/"));
+    c.conn.respond(1, 200, &[], &[b'x'; 3_000]).expect("open");
+    // One byte for each update: more updates than the budget of the second.
+    let update = raw(kind::WINDOW_UPDATE, 0, 1, &1_u32.to_be_bytes());
+    for left in (0..2_999).rev() {
+        assert_eq!(c.conn.feed(&update), []);
+        assert_eq!(c.conn.pending(1), left);
+    }
+}
+
+#[test]
+fn an_answer_that_its_client_does_not_read_is_reset() {
+    let mut c = Client::with(Settings::default(), &[(setting::INITIAL_WINDOW_SIZE, 2)]);
+    assert_eq!(c.conn.stalled_since_ms(), None);
+    for (stream, at) in [(1, 1_000), (3, 2_000)] {
+        c.conn.set_time(at);
+        request(&c.get(stream, "/"));
+        c.conn.respond(stream, 200, &[], b"hello").expect("open");
+    }
+    assert_eq!(c.conn.stalled_since_ms(), Some(1_000));
+    // It reads something of the first one.
+    c.conn.set_time(3_000);
+    c.conn.feed(&raw(kind::WINDOW_UPDATE, 0, 1, &1_u32.to_be_bytes()));
+    assert_eq!(c.conn.stalled_since_ms(), Some(2_000));
+    assert_eq!(c.conn.reset_stalled(1_999), []);
+    assert_eq!(c.conn.reset_stalled(2_000), [Event::Reset { stream: 3, code: code::CANCEL }]);
+    // The rest of the first one goes, and nothing waits.
+    c.conn.feed(&raw(kind::WINDOW_UPDATE, 0, 1, &9_u32.to_be_bytes()));
+    assert_eq!((c.conn.stalled_since_ms(), c.conn.abuse()), (None, None));
+}
+
 #[test]
 fn stream_level_errors_reset_only_their_stream() {
     let mut c = Client::new();
@@ -618,4 +756,101 @@ fn trailers_end_the_stream_and_nothing_else() {
         [Event::Refused { stream: 1, status: 413 }]
     );
     assert_eq!(c.headers(1, &[("x-trailer", "1")], true), []);
+}
+
+/// The streams of the frames of data of the answers of `body` bytes to `asked`, streams with their field `priority`, and
+/// whether each frame ends its answer. The window of the connection opens `window` bytes each time.
+fn turns(
+    asked: &[(u32, &str)],
+    updates: &[(u32, &str)],
+    body: usize,
+    window: u32,
+) -> Vec<(u32, bool)> {
+    let mut c = Client::with(Settings::default(), &[(setting::INITIAL_WINDOW_SIZE, 1 << 20)]);
+    let update = |c: &mut Client, id: u32, value: &str| {
+        let payload = [&id.to_be_bytes()[..], value.as_bytes()].concat();
+        assert_eq!(c.conn.feed(&raw(kind::PRIORITY_UPDATE, 0, 0, &payload)), []);
+    };
+    for (id, value) in updates.iter().filter(|(id, _)| id % 4 == 1) {
+        update(&mut c, *id, value);
+    }
+    for (id, value) in asked {
+        let get = [(":method", "GET"), (":scheme", "https"), (":path", "/"), ("priority", *value)];
+        request(&c.headers(*id, &get, true));
+    }
+    for (id, value) in updates.iter().filter(|(id, _)| id % 4 == 3) {
+        update(&mut c, *id, value);
+    }
+    // One answer takes the whole window of the connection.
+    request(&c.get(999, "/"));
+    c.conn.respond(999, 200, &[], &vec![b'x'; DEFAULT_WINDOW as usize]).expect("open");
+    for (id, _) in asked {
+        c.conn.respond(*id, 200, &[], &vec![b'x'; body]).expect("open");
+    }
+    c.out();
+    let mut sent = Vec::new();
+    while asked.iter().any(|(id, _)| c.conn.pending(*id) > 0) {
+        c.conn.feed(&raw(kind::WINDOW_UPDATE, 0, 0, &window.to_be_bytes()));
+        let data = c.out().into_iter().filter(|f| f.kind == kind::DATA);
+        sent.extend(data.map(|f| (f.stream, f.flags & flag::END_STREAM != 0)));
+    }
+    sent
+}
+
+#[test]
+fn the_most_urgent_answers_go_first() {
+    let asked = [(1, "u=5"), (3, ""), (5, "u=0"), (7, "u=9, i=2, other;u=1"), (9, "u=1;x=2")];
+    let ends = [5, 9, 3, 7, 1].map(|id| [(id, false), (id, true)]).concat();
+    assert_eq!(turns(&asked, &[], 200, 100), ends);
+}
+
+#[test]
+fn incremental_answers_share_the_window() {
+    let asked = [(1, "i"), (3, "i=?1"), (5, "i=?0"), (7, "u=3, i")];
+    let shared = [(1, false), (3, false), (7, false), (1, true), (3, true), (7, true)];
+    assert_eq!(turns(&asked, &[], 200, 100), [&[(5, false), (5, true)][..], &shared].concat());
+    // A window with room for a frame of each one lets all of them go at once.
+    let whole = [(1, true), (3, true)];
+    assert_eq!(turns(&asked[..2], &[], 200, 1_000), whole);
+}
+
+#[test]
+fn a_client_may_change_the_priority_of_a_stream() {
+    // That of 5 comes before the stream and goes before its field, and that of 3 comes after.
+    let asked = [(1, ""), (3, ""), (5, "u=7")];
+    let sent = turns(&asked, &[(3, "u=1"), (5, "u=2")], 100, 100);
+    assert_eq!(sent, [(3, true), (5, true), (1, true)]);
+    let bad =
+        [(1, vec![0, 0, 0, 1], code::PROTOCOL_ERROR), (0, vec![0; 3], code::FRAME_SIZE_ERROR)];
+    for (stream, payload, want) in
+        [&bad[..], &[(0, vec![0, 0, 0, 2], code::PROTOCOL_ERROR)]].concat()
+    {
+        let mut c = Client::new();
+        assert_eq!(failed(&c.conn.feed(&raw(kind::PRIORITY_UPDATE, 0, stream, &payload))), want);
+    }
+    // The connection keeps those of as many streams as may be open.
+    let mut c = Client::with(Settings { max_concurrent_streams: 2, ..Settings::default() }, &[]);
+    for id in [1_u32, 3, 3, 5] {
+        c.conn.feed(&raw(kind::PRIORITY_UPDATE, 0, 0, &id.to_be_bytes()));
+    }
+    assert_eq!(c.conn.early.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [3, 5]);
+    request(&c.get(3, "/"));
+    assert_eq!(c.conn.early.len(), 1);
+    // One of a stream that closed changes nothing.
+    c.conn.feed(&raw(kind::PRIORITY_UPDATE, 0, 0, &1_u32.to_be_bytes()));
+    assert_eq!(c.conn.early.len(), 1);
+}
+
+#[test]
+fn a_program_may_change_the_priority_of_its_answer() {
+    let mut c = Client::with(Settings::default(), &[(setting::INITIAL_WINDOW_SIZE, 1 << 20)]);
+    for id in [1, 3, 5] {
+        request(&c.get(id, "/"));
+    }
+    c.conn.respond(1, 200, &[], &vec![b'x'; DEFAULT_WINDOW as usize]).expect("open");
+    c.conn.respond(3, 200, &[], b"later").expect("open");
+    c.conn.respond(5, 200, &[("Priority".into(), "u=0".into())], b"first").expect("open");
+    c.out();
+    c.conn.feed(&raw(kind::WINDOW_UPDATE, 0, 0, &5_u32.to_be_bytes()));
+    assert_eq!(c.out().iter().map(|f| f.stream).collect::<Vec<_>>(), [5]);
 }

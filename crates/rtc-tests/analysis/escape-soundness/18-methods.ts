@@ -15,12 +15,11 @@ class Keeper implements Sink {
 }
 const sinks: Sink[] = [new Printer(), new Keeper()];
 const printer = new Printer();
-export default {
-  fetch(): number {
-    for (const sink of sinks) {
-      sink.put({ n: 1 });
-    }
-    printer.put({ n: 2 });
-    return sinks.length;
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  for (const sink of sinks) {
+    sink.put({ n: 1 });
+  }
+  printer.put({ n: 2 });
+  return sinks.length;
+}

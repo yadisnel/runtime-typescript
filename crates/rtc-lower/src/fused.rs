@@ -166,6 +166,8 @@ impl FunctionCx<'_, '_> {
             let after = self.following(before);
             self.body.set(count, after);
         }
+        // The function may be a type guard, as for `filter` itself.
+        let value = self.accepted_by_guard(value, stage.span)?;
         self.convert(value, &stage.gives, stage.span)
     }
 }

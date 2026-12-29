@@ -439,6 +439,73 @@ fn case(ucd: &dyn Source, rust: &mut Rust) -> Result<(), String> {
     Ok(())
 }
 
+/// The values of `Bidi_Class`, in the order of `rt_cldr::idna::Bidi`.
+const BIDI: [&str; 23] = [
+    "L", "R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO",
+    "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI",
+];
+/// The values of `Joining_Type`, in the order of `rt_cldr::idna::Joining`.
+const JOINING: [&str; 6] = ["U", "C", "D", "L", "R", "T"];
+/// What UTS #46 does with a code point, in the order of `rt_cldr::idna::Status`.
+const STATUS: [&str; 5] = ["disallowed", "valid", "mapped", "ignored", "deviation"];
+
+/// The source of the tables of internationalized domain names, from the Unicode Character Database and the mapping
+/// table of UTS #46.
+///
+/// # Errors
+///
+/// When a file is missing or a line does not read.
+pub fn idna_tables(ucd: &dyn Source, idna: &dyn Source) -> Result<String, String> {
+    let bidi = property(ucd, "extracted/DerivedBidiClass.txt", &BIDI)?;
+    let joining = property(ucd, "extracted/DerivedJoiningType.txt", &JOINING)?;
+    let mark =
+        set(ucd, "extracted/DerivedGeneralCategory.txt", |f| matches!(f[0], "Mn" | "Mc" | "Me"))?;
+    let mut status = vec![(0u8, Vec::new()); CODE_POINTS];
+    Lines::new(idna, "IdnaMappingTable.txt")?.each(|cps, fields| {
+        let does = u8::try_from(STATUS.iter().position(|name| *name == fields[0])?).ok()?;
+        // A deviation is valid when the processing is not the transitional one, which rt does not have.
+        let (does, to) = match fields[0] {
+            "deviation" => (1, Vec::new()),
+            "mapped" => (does, code_points(fields.get(1)?)?),
+            _ => (does, Vec::new()),
+        };
+        cps.into_iter().for_each(|cp| status[cp as usize] = (does, to.clone()));
+        Some(())
+    })?;
+    let mut distinct = Vec::new();
+    let records = status.into_iter().enumerate().map(|(cp, (does, to))| {
+        let packed = does | u8::from(mark[cp]) << 2 | joining[cp] << 3;
+        (packed, bidi[cp], to)
+    });
+    let places = numbered(records.collect::<Vec<_>>(), &mut distinct);
+    let mut strings: Vec<u32> = Vec::new();
+    let records: Vec<String> = distinct
+        .iter()
+        .map(|(packed, bidi, to)| {
+            let found = strings.windows(to.len().max(1)).position(|w| w == to);
+            let at = if to.is_empty() { 0 } else { found.unwrap_or(strings.len()) };
+            if at == strings.len() {
+                strings.extend(to);
+            }
+            format!("Record({packed}, {bidi}, {at}, {})", to.len())
+        })
+        .collect();
+    let mut rust = Rust::default();
+    rust.line("//! Tables of UTS #46 17.0.0, written by `rt-cldrgen`: do not edit.");
+    rust.line("");
+    rust.line("use crate::idna::Record;");
+    rust.by_code_point("The place in `RECORDS` of each code point", "RECORDS_OF", "u16", &places);
+    rust.array(
+        "What a domain name does with the code points, packed as `idna.rs` says.",
+        "RECORDS",
+        "Record",
+        &records,
+    );
+    let strings: Vec<String> = strings.iter().map(|cp| format!("{cp:#x}")).collect();
+    rust.array("The mappings, one after the other.", "MAPPED", "u32", &strings);
+    Ok(rust.0)
+}
+
 /// The source of the tables.
 ///
 /// # Errors

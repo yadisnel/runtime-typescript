@@ -12,19 +12,28 @@ use crate::turns::Owner;
 
 /// A rejection, whose error is alive while this is.
 #[derive(Debug)]
-pub struct Rejection(RootHandle);
+pub struct Rejection {
+    error: RootHandle,
+    owner: Owner,
+}
 
 impl Rejection {
-    /// Keeps `error`, a live error.
-    pub(crate) fn new(error: NonNull<u8>) -> Self {
-        Self(Heap::root(error))
+    /// Keeps `error`, a live error of the code of `owner`.
+    pub(crate) fn new(error: NonNull<u8>, owner: Owner) -> Self {
+        Self { error: Heap::root(error), owner }
+    }
+
+    /// The request whose code rejected the promise, or the core.
+    #[must_use]
+    pub fn owner(&self) -> Owner {
+        self.owner
     }
 
     /// The stack of its error.
     #[must_use]
     pub fn text(&self) -> String {
         // SAFETY: the handle keeps the error alive.
-        unsafe { crate::backtrace::stack(self.0.object()) }
+        unsafe { crate::backtrace::stack(self.error.object()) }
     }
 }
 
@@ -74,16 +83,17 @@ pub fn check() -> usize {
     // The synchronous code of a parked turn has not ended, so it may still handle its own.
     let rejected: Vec<_> =
         REJECTED.with_borrow_mut(|rejected| rejected.extract_if(.., |(_, owner)| !owner.is_parked()).collect());
-    let reasons: Vec<NonNull<u8>> = rejected
+    let reasons: Vec<(NonNull<u8>, Owner)> = rejected
         .into_iter()
-        .filter_map(|(promise, _)| {
+        .filter_map(|(promise, owner)| {
             // SAFETY: the list has kept the promise alive, and nothing has allocated since it was emptied.
             let promise = unsafe { promise.cast::<Promise>().as_ref() };
-            if promise.flags & FLAG_HANDLED == 0 { NonNull::new(promise.reason) } else { None }
+            let reason = NonNull::new(promise.reason).filter(|_| promise.flags & FLAG_HANDLED == 0)?;
+            Some((reason, owner))
         })
         .collect();
     // A report may allocate, and so collect: the errors stay alive until every one is reported.
-    let kept: Vec<Rejection> = reasons.into_iter().map(Rejection::new).collect();
+    let kept: Vec<Rejection> = reasons.into_iter().map(|(error, owner)| Rejection::new(error, owner)).collect();
     if let Some(report) = REPORT.get() {
         for rejection in &kept {
             report(rejection);

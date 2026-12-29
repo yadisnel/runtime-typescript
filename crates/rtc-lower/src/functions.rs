@@ -2,6 +2,7 @@
 
 use rtc_analysis::called::function_arguments;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::model::Node;
 use rtc_analysis::mono::extended;
 use rtc_analysis::shapes::rest_type;
 use rtc_analysis::subst::Env;
@@ -132,6 +133,11 @@ pub(crate) fn emit(
 }
 
 impl ModuleCx<'_> {
+    /// Whether the rest parameter of the function at `span` lives as long as the core.
+    pub fn keeps_rest(&self, span: Span) -> bool {
+        self.shared.analysis.escape.kept_rests.contains(&Node::new(self.file, span))
+    }
+
     /// The tuple that the rest parameter `rest` is, which a call passes element by element; none for an array.
     fn tuple_of_rest(&self, rest: &RestPat) -> Option<TypeId> {
         let ty = self.concrete(rest_type(self.shared.model, self.file, rest)?);
@@ -144,10 +150,14 @@ impl FunctionCx<'_, '_> {
         if source.is_generator {
             return self.generator(source, params, types);
         }
+        let mut keeps_rest = self.cx.keeps_rest(source.span);
         if source.is_async {
+            if std::mem::take(&mut keeps_rest) {
+                self.called_with_kept_rest(source.span)?;
+            }
             self.begin_async(source.span)?;
         }
-        self.parameters(&source.params, params, types)?;
+        self.parameters((&source.params, keeps_rest), params, types)?;
         match source.code {
             Code::Statements(stmts) => {
                 self.block(stmts)?;
@@ -161,7 +171,8 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Binds the parameters `pats` to the values a call gives, of the checker's types `types`.
-    pub fn parameters(&mut self, pats: &[&Pat], values: &[Value], types: &[TypeId]) -> Lower<()> {
+    /// `keeps_rest` says that the array of a rest parameter goes to the heap.
+    pub fn parameters(&mut self, (pats, keeps_rest): (&[&Pat], bool), values: &[Value], types: &[TypeId]) -> Lower<()> {
         for (place, pat) in pats.iter().enumerate() {
             if let Pat::Rest(rest) = pat
                 && let Some(tuple) = self.cx.tuple_of_rest(rest)
@@ -175,10 +186,37 @@ impl FunctionCx<'_, '_> {
                 return self.parameter(pat, object, tuple);
             }
             if let (Some(value), Some(ty)) = (values.get(place), types.get(place)) {
-                self.parameter(pat, *value, *ty)?;
+                let value = if keeps_rest && matches!(pat, Pat::Rest(_)) { self.kept_rest(*value) } else { *value };
+                self.parameter(pat, value, *ty)?;
             }
         }
         Ok(())
+    }
+
+    /// Makes this `async` function the code of the one that the program calls, which it adds with its name: the state
+    /// takes the arguments before the code begins, so the array of the rest parameter, the last one, goes to the heap
+    /// before the call.
+    fn called_with_kept_rest(&mut self, span: Span) -> Lower<()> {
+        let body = format!("{}.@body", self.name);
+        let name = std::mem::replace(&mut self.name, body.clone());
+        let signature = Signature::new(self.body.param_types(), self.ret.clone());
+        emit(self.cx, name, span, &signature, None, |f, params| {
+            let mut args = params.to_vec();
+            if let Some(list) = args.last_mut() {
+                *list = f.kept_rest(*list);
+            }
+            let value = f.call_op(Op::Call { function: body, args }, signature.ret.clone());
+            f.body.end(Op::Return(Some(value)));
+            Ok(())
+        })
+    }
+
+    /// `list`, the array of a rest parameter that lives as long as the core, in the heap.
+    fn kept_rest(&mut self, list: Value) -> Value {
+        let ty = self.ty(list);
+        let object = self.cast(list, &Type::Ptr);
+        let kept = self.call_runtime("rt_array_kept", vec![object]);
+        self.cast(kept, &ty)
     }
 
     /// The end of the code of a function, which returns `undefined`.

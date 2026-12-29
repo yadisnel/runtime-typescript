@@ -9,6 +9,7 @@ import {
   listedLength,
   retyped,
   textOf,
+  told,
   valuesOf,
 } from "./native.ts";
 
@@ -101,7 +102,7 @@ export abstract class Iterator<T, TReturn = undefined, TNext = unknown> {
 
   find<S = T>(accepts: (value: T, index: number) => unknown): S | undefined {
     const found = search<T>(this, accepts, true);
-    return found === undefined ? undefined : retyped<T, S>(found.value);
+    return found === undefined ? undefined : told<T, S>(found.value);
   }
 }
 
@@ -273,7 +274,7 @@ class Filtered<T, S> extends Helper<T, S> {
       const kept = this.ask(this.keeps, step.value, this.index);
       this.index += 1;
       if (kept) {
-        return { value: retyped<T, S>(step.value), done: false };
+        return { done: false, value: told<T, S>(step.value) };
       }
     }
     return END;
@@ -373,16 +374,16 @@ class Dropped<T> extends Helper<T, T> {
 }
 
 /** What `keys`, `values` and `entries` of an array give: it reads each element when it gets there. */
-export class ListIterator<T, U> extends Iterator<U> {
+abstract class ListIterator<T, U> extends Iterator<U> {
   /** The next place; -1 at the end. */
   private place = 0;
 
-  constructor(
-    private readonly list: readonly T[],
-    private readonly read: (value: T, place: number) => U,
-  ) {
+  constructor(private readonly list: readonly T[]) {
     super();
   }
+
+  /** What the iterator gives of the element `value` at `place`. */
+  protected abstract read(value: T, place: number): U;
 
   override get [Symbol.toStringTag](): string {
     return "Array Iterator";
@@ -396,6 +397,24 @@ export class ListIterator<T, U> extends Iterator<U> {
     }
     this.place = place + 1;
     return { value: this.read(elementAt(this.list, place), place), done: false };
+  }
+}
+
+export class ListEntries<T> extends ListIterator<T, [number, T]> {
+  protected override read(value: T, place: number): [number, T] {
+    return [place, value];
+  }
+}
+
+export class ListKeys<T> extends ListIterator<T, number> {
+  protected override read(_: T, place: number): number {
+    return place;
+  }
+}
+
+export class ListValues<T> extends ListIterator<T, T> {
+  protected override read(value: T): T {
+    return value;
   }
 }
 

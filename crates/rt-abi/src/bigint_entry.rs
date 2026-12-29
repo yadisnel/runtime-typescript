@@ -116,6 +116,21 @@ pub unsafe extern "C" fn rt_bigint_compare_number(a: u64, number: f64) -> f64 {
     unsafe { bigint::compare_number(a, number) }.map_or(f64::NAN, |order| f64::from(order as i8))
 }
 
+/// The order of a `bigint` and the integer that a string is: −1, 0 or 1, and a `NaN` when it is none.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_bigint_compare_string(a: u64, text: *mut u8) -> f64 {
+    // SAFETY: the contract of this function.
+    let order = unsafe {
+        // A lone surrogate is no digit.
+        std::str::from_utf8(bytes(object(text))).ok().and_then(|text| bigint::compare_text(a, text))
+    };
+    order.map_or(f64::NAN, |order| f64::from(order as i8))
+}
+
 /// `Number(a)`.
 ///
 /// # Safety
@@ -138,12 +153,13 @@ pub unsafe extern "C" fn rt_bigint_low(a: u64) -> i64 {
     unsafe { bigint::read(a) }.as_i64_wrapping()
 }
 
-pub(crate) fn bigint_entry_points() -> [EntryPoint; 9] {
+pub(crate) fn bigint_entry_points() -> [EntryPoint; 10] {
     named![
         rt_bigint_binary,
         rt_bigint_unary,
         rt_bigint_compare,
         rt_bigint_compare_number,
+        rt_bigint_compare_string,
         rt_bigint_from_number,
         rt_bigint_from_string,
         rt_bigint_low,

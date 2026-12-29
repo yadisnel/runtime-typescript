@@ -34,7 +34,7 @@ impl FunctionCx<'_, '_> {
         if !self.cx.adapters.contains_key(&key) {
             let name = format!("{}{SHOWS}{}", self.cx.out.name, self.cx.adapters.len());
             self.cx.adapters.insert(key, name.clone());
-            let shows = Signature { params: vec![made.clone()], ret: target.clone() };
+            let shows = Signature::new(vec![made.clone()], target.clone());
             emit(self.cx, name.clone(), span, &shows, None, |f, params| {
                 let tuple = f.cast(params[0], target);
                 f.body.end(Op::Return(Some(tuple)));
@@ -50,14 +50,14 @@ impl FunctionCx<'_, '_> {
     /// Adds the functions that read and write the element at `at` of a tuple `made` as that of a tuple `shown`.
     fn convert_position(&mut self, (made, shown): (&Type, &Type), name: &str, at: usize, span: Span) -> Lower<()> {
         let (kept, seen) = (self.cx.field_of(made, at), self.cx.field_of(shown, at));
-        let read = Signature { params: vec![made.clone()], ret: seen.clone() };
+        let read = Signature::new(vec![made.clone()], seen.clone());
         emit(self.cx, read_of(name, at), span, &read, None, |f, params| {
             let element = f.load_field(params[0], index(at), kept.clone());
             let element = f.convert(element, &seen, span)?;
             f.body.end(Op::Return(Some(element)));
             Ok(())
         })?;
-        let write = Signature { params: vec![made.clone(), seen.clone()], ret: Type::Void };
+        let write = Signature::new(vec![made.clone(), seen.clone()], Type::Void);
         emit(self.cx, write_of(name, at), span, &write, None, |f, params| {
             let element = f.fitted_back(params[1], &kept, span)?;
             f.store_field(params[0], index(at), element);

@@ -23,14 +23,13 @@ class Resource {
     seen.push(this);
   }
 }
-export default {
-  fetch(): number {
-    let count = 0;
-    for (const row of new Rows()) {
-      count += row.n;
-    }
-    const label = `${new Named()}`;
-    using resource = new Resource();
-    return count + label.length + (resource.open ? 1 : 0);
-  },
-};
+// The server calls it for each request.
+export function fetch(): number {
+  let count = 0;
+  for (const row of new Rows()) {
+    count += row.n;
+  }
+  const label = `${new Named()}`;
+  using resource = new Resource();
+  return count + label.length + (resource.open ? 1 : 0);
+}

@@ -1,7 +1,6 @@
 //! The members of an array called on a tuple (019 FR-017): the function of the library takes an array with the elements,
 //! and those that it changes go back to the tuple.
 
-use rtc_analysis::escape::Region;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::Span;
 use rtc_types::lang_kinds::is_change;
@@ -41,8 +40,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// An array of `element` with the elements of `tuple`.
     pub fn elements_of_tuple(&mut self, tuple: Value, element: &Type, span: Span) -> Lower<Value> {
         let values = self.positions(tuple, span)?;
-        let length = self.int(Type::I64, i64::from(index(values.len())));
-        let list = self.new_array(element, length, Region::Heap);
+        let list = self.alloc_beside(Type::array(element.clone()), tuple);
         for value in values {
             self.append_value(list, value, span)?;
         }

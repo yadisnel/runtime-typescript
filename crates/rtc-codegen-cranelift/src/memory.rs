@@ -25,10 +25,14 @@ pub(crate) fn region_argument(region: Region) -> i64 {
 
 /// The offset of the vtable pointer in an object.
 const VTABLE: u32 = 8;
+/// The access to a number that starts at any byte.
+const UNALIGNED: MemFlagsData = MemFlagsData::new().with_notrap();
 /// The offsets of the fields of an array.
 const LENGTH: u32 = 8;
 const CAPACITY: u32 = 16;
 const ELEMENTS: u32 = 24;
+/// The size of the object of an array, whose elements are apart.
+const ARRAY_SIZE: u32 = 32;
 
 /// A place in an object: the object and the address the value goes to.
 #[derive(Clone, Copy)]
@@ -46,7 +50,7 @@ impl FunctionCx<'_, '_> {
         self.store(place, &layout, value, barrier)
     }
 
-    /// The instructions on memory, and those on unions and calls after them.
+    /// The instructions on objects, variables and unions, and those of `elements` after them.
     pub fn memory(&mut self, op: &Op, ty: &Type) -> Codegen<Parts> {
         match op {
             Op::Alloc { region, ty, capacity } => self.alloc(*region, ty, *capacity).map(|object| vec![object]),
@@ -57,23 +61,6 @@ impl FunctionCx<'_, '_> {
             Op::HasField { object, field } => Ok(vec![self.has_field(*object, *field)?]),
             Op::StoreField { object, field, value, barrier } => {
                 self.store_field(*object, *field, *value, *barrier)?;
-                Ok(Vec::new())
-            }
-            Op::LoadElem { array, index } => {
-                let layout = self.layout(ty);
-                let address = self.element(*array, *index, layout.size);
-                Ok(self.load_value(&layout, address, 0))
-            }
-            Op::StoreElem { array, index, value, barrier } => {
-                self.store_elem((*array, *index), *value, *barrier)?;
-                Ok(Vec::new())
-            }
-            Op::ArrayPush { array, value, barrier } => {
-                self.push(*array, *value, *barrier)?;
-                Ok(Vec::new())
-            }
-            Op::ArrayTruncate { array, length } => {
-                self.set_length(self.one(*array), self.one(*length));
                 Ok(Vec::new())
             }
             Op::LoadGlobal(global) => {
@@ -96,8 +83,61 @@ impl FunctionCx<'_, '_> {
             }
             Op::ArrayOf { object, element } => Ok(vec![self.is_array_of(*object, element)?]),
             Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),
+            op => self.elements(op, ty),
+        }
+    }
+
+    /// The instructions on the elements of an array, and those of `calls` after them.
+    fn elements(&mut self, op: &Op, ty: &Type) -> Codegen<Parts> {
+        match op {
+            Op::LoadElem { array, index } => {
+                let layout = self.layout(ty);
+                let address = self.element(*array, *index, layout.size);
+                Ok(self.load_value(&layout, address, 0))
+            }
+            Op::StoreElem { array, index, value, barrier } => {
+                self.store_elem((*array, *index), *value, *barrier)?;
+                Ok(Vec::new())
+            }
+            Op::LoadBytes { ty, big, array, at } => {
+                let address = self.element(*array, *at, 1);
+                Ok(vec![self.number_at(address, ty, *big)])
+            }
+            Op::StoreBytes { big, array, at, value } => {
+                let address = self.element(*array, *at, 1);
+                self.put_number(address, self.one(*value), *big);
+                Ok(Vec::new())
+            }
+            Op::ArrayPush { array, value, barrier } => {
+                self.push(*array, *value, *barrier)?;
+                Ok(Vec::new())
+            }
+            Op::ArrayTruncate { array, length } => {
+                self.set_length(self.one(*array), self.one(*length));
+                Ok(Vec::new())
+            }
             op => self.calls(op, ty),
         }
+    }
+
+    /// The number of type `ty` whose bytes start at `address`, the highest first when `big`.
+    fn number_at(&mut self, address: ir::Value, ty: &Type, big: bool) -> ir::Value {
+        let ty = self.scalar(ty);
+        let bits = self.b.ins().load(ty.as_int(), UNALIGNED, address, 0);
+        let bits = self.in_order(bits, big);
+        if ty.is_float() { self.b.ins().bitcast(ty, MemFlagsData::new(), bits) } else { bits }
+    }
+
+    fn put_number(&mut self, address: ir::Value, value: ir::Value, big: bool) {
+        let ty = self.type_of(value);
+        let bits = if ty.is_float() { self.b.ins().bitcast(ty.as_int(), MemFlagsData::new(), value) } else { value };
+        let bits = self.in_order(bits, big);
+        self.b.ins().store(UNALIGNED, bits, address, 0);
+    }
+
+    /// The bytes of an integer in the opposite order when `big`: the machines that rt compiles for put the lowest first.
+    fn in_order(&mut self, bits: ir::Value, big: bool) -> ir::Value {
+        if big && self.type_of(bits).bits() > 8 { self.b.ins().bswap(bits) } else { bits }
     }
 
     /// Whether the header of `object` is that of an array of `element`.
@@ -196,6 +236,12 @@ impl FunctionCx<'_, '_> {
     fn alloc(&mut self, region: Region, ty: &Type, capacity: Option<Value>) -> Codegen<ir::Value> {
         let shape = match (ty, capacity) {
             (Type::Struct(shape), _) => *shape as usize,
+            (Type::Array(element), Some(held)) if region == Region::Beside => {
+                // Its fields are zero: it has no elements and no room for any.
+                let (id, size) = (self.array_type(element)?, self.int(types::I32, i64::from(ARRAY_SIZE)));
+                let held = self.pointer_in(held)?;
+                return self.runtime_value(Runtime::AllocBeside, &[id, size, held]);
+            }
             (Type::Array(element), Some(capacity)) => {
                 let id = self.array_type(element)?;
                 let (kind, size) = self.element_type(element);

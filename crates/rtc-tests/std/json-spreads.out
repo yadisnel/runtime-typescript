@@ -1,0 +1,7 @@
+{"status":1,"name":"a"} 1 {"name":"a"}
+{"text":null,"isOpen":false,"name":"a"} none {"text":null,"isOpen":false,"name":"a"}
+{"name":"a"} none {"name":"a"}
+{"status":2,"isOpen":true,"name":"a"} 2 {"isOpen":true,"name":"a"}
+{"text":null,"name":"a"} none {"text":null,"name":"a"}
+{"text":"t","name":"a"} none {"text":"t","name":"a"}
+{"name":"a"} none {"name":"a"}

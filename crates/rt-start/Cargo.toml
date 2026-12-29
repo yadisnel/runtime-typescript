@@ -21,6 +21,7 @@ doctest = false
 rt-abi = { path = "../rt-abi" }
 rt-gc = { path = "../rt-gc" }
 rt-runtime = { path = "../rt-runtime" }
+rt-std-http = { path = "../rt-std-http" }
 
 [lints.rust]
 unsafe_code = "allow"

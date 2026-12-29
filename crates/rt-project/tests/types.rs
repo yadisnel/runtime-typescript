@@ -1,0 +1,82 @@
+//! The declarations that a project gets for the official compiler (003 FR-025): one for each module of the library, all of
+//! them files of declarations that parse.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use rt_project::pool::deep;
+use rt_project::types::{TYPES, write};
+use rtc_syntax::parse::{FileKind, parse_file};
+
+/// A folder of its own for the test `name`, empty.
+fn folder(name: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("types").join(name);
+    if folder.exists() {
+        fs::remove_dir_all(&folder).expect("the folder of a run before");
+    }
+    fs::create_dir_all(&folder).expect("the folder");
+    folder
+}
+
+fn files(folder: &Path, out: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(folder).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() { files(&path, out) } else { out.push(path) }
+    }
+}
+
+// covers 003/FR-025
+#[test]
+fn each_module_of_the_library_has_its_declarations() {
+    let project = folder("library");
+    let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
+    deep(|| write(&project, &library)).expect("the declarations");
+    let out = project.join(TYPES).join("rt");
+    let modules = fs::read_dir(&library).expect("the library").map(|entry| entry.expect("a module").path());
+    let modules: Vec<PathBuf> = modules.filter(|module| module.join("mod.ts").is_file()).collect();
+    assert!(modules.len() > 3, "{modules:?}");
+    for module in modules {
+        let name = module.file_name().expect("a name").to_str().expect("UTF-8");
+        let text = fs::read_to_string(out.join(format!("{name}.d.ts"))).expect(name);
+        assert_eq!(text, format!("export * from \"./{name}/mod\";\n"));
+        assert!(out.join(name).join("mod.d.ts").is_file(), "{name}");
+    }
+    let mut written = Vec::new();
+    files(&out, &mut written);
+    for path in written {
+        let text = fs::read(&path).expect("a file");
+        let parsed = deep(|| parse_file(&text, FileKind::Dts));
+        assert!(parsed.program.is_some() && parsed.diagnostics.is_empty(), "{path:?}: {:?}", parsed.diagnostics);
+    }
+}
+
+#[test]
+fn only_what_changes_is_written_and_what_is_gone_is_taken_away() {
+    let (project, library) = (folder("project"), folder("toolchain"));
+    let module = library.join("one/mod.ts");
+    fs::create_dir_all(library.join("one")).expect("a module");
+    fs::create_dir_all(library.join("rtx/two")).expect("an experimental module");
+    fs::create_dir_all(library.join("lang")).expect("a folder that is no module");
+    fs::write(&module, "export const ONE = 1;\n").expect("a module");
+    fs::write(library.join("rtx/two/mod.ts"), "export const TWO = 2;\n").expect("a module");
+    fs::write(library.join("lang/array.ts"), "export const THREE = 3;\n").expect("a file");
+    deep(|| write(&project, &library)).expect("the declarations");
+    let mut written = Vec::new();
+    files(&project, &mut written);
+    written.sort();
+    let types = project.join(TYPES);
+    let expected = ["rt/one/mod.d.ts", "rt/one.d.ts", "rtx/two/mod.d.ts", "rtx/two.d.ts"].map(|path| types.join(path));
+    assert_eq!(written, expected);
+
+    let mut permissions = fs::metadata(&written[1]).expect("a file").permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&written[1], permissions).expect("a file that nobody writes");
+    fs::write(&module, "export const ONE = 10;\n").expect("a module that changes");
+    deep(|| write(&project, &library)).expect("the declarations again");
+    let text = fs::read_to_string(&written[0]).expect("a file");
+    assert_eq!(text, "export declare const ONE = 10;\n\nexport {};\n");
+
+    fs::remove_dir_all(library.join("rtx/two")).expect("a module that goes");
+    deep(|| write(&project, &library)).expect("the declarations of what is left");
+    assert!(!expected[2].exists() && !expected[3].exists());
+}

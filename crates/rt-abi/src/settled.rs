@@ -10,6 +10,7 @@ use rt_gc::{Heap, OutOfMemory, RootHandle};
 
 use crate::promise::{Promise, PromiseState, wait};
 use crate::rejection::Rejection;
+use crate::turns::Owner;
 
 thread_local! {
     /// What waits on this core: the promise and who polls it.
@@ -32,7 +33,7 @@ impl Settled {
     /// `promise` is a live promise of the heap.
     pub unsafe fn new(promise: NonNull<u8>) -> Result<Self, OutOfMemory> {
         // SAFETY: the caller's contract, and `wake` takes the promise.
-        unsafe { wait(promise.as_ptr(), promise, wake)? };
+        unsafe { wait(promise.as_ptr(), promise, wake, 0)? };
         Ok(Self(Heap::root(promise)))
     }
 }
@@ -55,7 +56,7 @@ impl Future for Settled {
             PromiseState::Fulfilled => Poll::Ready(Ok(())),
             PromiseState::Rejected => {
                 let reason = NonNull::new(promise.reason).expect("a rejection has an error");
-                Poll::Ready(Err(Rejection::new(reason)))
+                Poll::Ready(Err(Rejection::new(reason, Owner::current())))
             }
         }
     }

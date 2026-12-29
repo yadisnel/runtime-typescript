@@ -4,5 +4,16 @@ error[strict::loose-equality]: '==' between values that are not 'null' or 'undef
 4 | console.log(count == Number(text), text != "3");
   |             ^^^^^^^^^^^^^^^^^^^^^ loose comparison
   |
-  = help: use '===' or '!=='
-  |   console.log(count === Number(text), text !== "3");
+  = help: Use `===` or `!==`.
+  |   console.log(count === Number(text), text != "3");
+
+error[strict::loose-equality]: '!=' between values that are not 'null' or 'undefined' coerces their types
+ --> src/main.ts:4:36
+  |
+4 | console.log(count == Number(text), text != "3");
+  |                                    ^^^^^^^^^^^ loose comparison
+  |
+  = help: Use `===` or `!==`.
+  |   console.log(count == Number(text), text !== "3");
+
+2 errors

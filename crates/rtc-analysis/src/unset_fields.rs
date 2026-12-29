@@ -14,8 +14,11 @@ use rtc_swc::ast::{
 use rtc_types::walk::{Visit, walk_expr, walk_stmt};
 
 use crate::collect::{constructor_param, field_name, instance_initializer};
-use crate::model::{Body, ClassId, FunctionId, FunctionKind, Model, Param, peel};
+use crate::model::{Body, ClassId, FunctionId, FunctionKind, Model, Named, Param, peel};
 use crate::shapes::{initialized_field, own_field_names};
+
+/// The native function that the constructor of `Error` gives the new object to.
+const CAPTURE: &str = "captureStack";
 
 /// Fields, by the class of the ancestry that gives them their place and their name.
 pub type Fields = BTreeSet<(ClassId, String)>;
@@ -329,12 +332,19 @@ impl<'m, 'p> Walk<'m, 'p> {
                     self.superclass(info.ast);
                 }
             }
+            // It walks the frames of the stack and reads no field.
+            Callee::Expr(callee) if self.is_capture(callee) => {}
             Callee::Expr(callee) => {
                 arguments(self);
                 self.expr(callee);
             }
             Callee::Import(_) => arguments(self),
         }
+    }
+
+    /// Whether `callee` is the function of the runtime that gives an error its trace.
+    fn is_capture(&self, callee: &Expr) -> bool {
+        matches!(self.model.named(self.file, callee), Some(Named::Native(name)) if name == CAPTURE)
     }
 
     fn branch(&mut self, branch: &'p IfStmt) {

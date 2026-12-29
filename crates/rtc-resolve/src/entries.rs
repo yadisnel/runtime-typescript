@@ -27,6 +27,8 @@ pub enum EntryKind {
     Test,
     /// A `*.server.ts` file under `src/` (044).
     ServerFunctions,
+    /// The file that `rt run` compiles.
+    Script,
     /// A file of `package.exports`, or `src/mod.ts` of a package that declares none.
     Export,
 }

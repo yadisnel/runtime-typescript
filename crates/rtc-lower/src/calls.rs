@@ -2,7 +2,8 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
-use rtc_analysis::natives;
+use rtc_analysis::natives::{self, TOLD};
+use rtc_analysis::validated::NATIVES;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -71,6 +72,7 @@ impl FunctionCx<'_, '_> {
             let closure = self.expr(callee)?;
             self.call_value(closure, callee, arguments)?
         };
+        self.keep_told(callee, arguments, value)?;
         let to = self.checked(expr)?;
         if to == well_known::NEVER {
             // The value stands for one of any type: the code it goes to does not run.
@@ -127,7 +129,7 @@ impl FunctionCx<'_, '_> {
                 let whole = self.whole(value);
                 self.as_number(whole)
             }
-            ("retyped", [value]) => self.retyped(value, arguments.span)?,
+            ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
             ("timerWait", [id, delay]) => self.timer_wait(id, delay)?,
             ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("localTextOf", args) => self.local_text(args, arguments.span)?,
@@ -138,6 +140,7 @@ impl FunctionCx<'_, '_> {
             ) => self.about_properties(name, value, arguments.span)?,
             ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("fieldsOf" | natives::RECORD_OF, args) => self.about_record(name, args, arguments.span)?,
+            (name, args) if NATIVES.contains(&name) => self.about_validation(name, args, arguments.span)?,
             ("hashOf" | "keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
             ("listedLength" | "listedAt", [source, ..]) => {
                 self.listed_part(source, args.get(1).copied(), arguments.span)?
@@ -157,6 +160,9 @@ impl FunctionCx<'_, '_> {
                 self.num_operation(name, &args, arguments.span)?
             }
             _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
+            _ if crate::shared_bytes::OPERATIONS.contains(&name) => {
+                self.shared_bytes_operation(name, &args, arguments.span)?
+            }
             _ => match self.over_bytes(name, &args, arguments.span)? {
                 Some(value) => value,
                 None => return self.native_function(name, &args, arguments.span),
@@ -189,9 +195,14 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// The call `retyped(value)` at `span`: the value as the type the call gives.
-    fn retyped(&mut self, value: &Expr, span: Span) -> Lower<Value> {
+    /// The call `name(value)` at `span` of a function that gives a value as another type.
+    fn of_known_type(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
         let value = self.expr(value)?;
+        if name == TOLD { self.accepted_by_guard(value, span) } else { self.retyped(value, span) }
+    }
+
+    /// The call `retyped(value)` at `span`: the value as the type the call gives.
+    pub fn retyped(&mut self, value: Value, span: Span) -> Lower<Value> {
         let target = self.cx.given(span).get(1).copied();
         let target = target.map(|ty| self.cx.value_type(ty, span)).transpose()?;
         let target = target.unwrap_or_else(|| self.ty(value));
@@ -235,6 +246,9 @@ impl FunctionCx<'_, '_> {
             let region = self.made_region(span)?;
             values.push(self.int(Type::I8, region));
         }
+        if crate::shared_bytes::WRITERS.contains(&function) && self.cx.program().is_core(self.cx.file) {
+            self.check_writable(values[0]);
+        }
         let given = self.call_runtime(function, values);
         let value = match self.ty(given) {
             Type::I64 | Type::I32 if !runtime::gives_integers(function) => self.as_number(given),
@@ -242,10 +256,13 @@ impl FunctionCx<'_, '_> {
                 let zero = self.int(Type::I8, 0);
                 self.compare(IntCond::Ne, given, zero)
             }
-            // An array, whose type only the program knows.
+            // An array, whose type only the program knows; the call tells that of a match.
             Type::Ptr => {
-                let element = if runtime::gives_numbers(function) { Type::F64 } else { Type::Str };
-                let ty = Type::array(element);
+                let ty = match self.cx.given(span).first().copied() {
+                    Some(told) => self.cx.value_type(told, span)?,
+                    None if runtime::gives_numbers(function) => Type::array(Type::F64),
+                    None => Type::array(Type::Str),
+                };
                 self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: given }, ty)
             }
             _ => given,
@@ -381,8 +398,7 @@ impl FunctionCx<'_, '_> {
         let Type::Closure(signature) = self.ty(closure) else {
             return self.fail(callee.span(), "a call of this value");
         };
-        let ty = self.checked(callee)?;
-        let args = self.args(arguments, self.cx.has_rest(ty), &signature.params)?;
+        let args = self.args_of_closure(arguments, &signature)?;
         Ok(self.call_op(Op::CallIndirect { closure, args }, signature.ret.clone()))
     }
 

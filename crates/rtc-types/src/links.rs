@@ -31,6 +31,11 @@ impl Links {
             Self::Names(names, index) => {
                 index.entry(name.to_owned()).or_insert(names.len());
                 names.push(name.to_owned());
+                // A specifier that is no name of a file: what the module of the application calls `src/main.ts`.
+                let bare = imports.into_iter().filter(|(specifier, _)| specifier.starts_with(LIBRARY));
+                for (specifier, target) in bare {
+                    index.entry(format!("{specifier}.ts")).or_insert(target);
+                }
             }
             Self::Resolved(of_file) => of_file.push(imports),
         }
@@ -50,6 +55,9 @@ impl Links {
     }
 }
 
+/// What the names of the modules of the standard library begin with.
+const LIBRARY: &str = "rt:";
+
 /// Relative specifiers only, with or without an extension, a `.js` one standing for `.ts`.
 fn by_name(index: &HashMap<String, usize>, from: &str, specifier: &str) -> Option<usize> {
     // A path from the root of the file system (`/lib/values`) is outside the project, as the official compiler
@@ -61,12 +69,14 @@ fn by_name(index: &HashMap<String, usize>, from: &str, specifier: &str) -> Optio
     if !relative {
         // A module of the standard library (`rt:ui/jsx-runtime`) is the program's file of that name; any other bare
         // name is a package, which the official compiler looks for in `node_modules` and never in the program.
-        if !specifier.starts_with("rt:") {
+        if !specifier.starts_with(LIBRARY) {
             return None;
         }
         let of = |extension: &&str| index.get(&format!("{specifier}{extension}")).copied();
         return [".d.ts", ".ts", ".tsx"].iter().filter_map(of).min();
     }
+    // The folders of the standard library are together: `../lang/x.ts` in `rt:web/` is in `rt:lang/`.
+    let (root, from) = from.strip_prefix(LIBRARY).map_or(("", from), |inside| (LIBRARY, inside));
     let mut parts: Vec<&str> =
         from.split('/').collect::<Vec<_>>().split_last().map(|(_, dir)| dir.to_vec()).unwrap_or_default();
     for part in specifier.split('/') {
@@ -78,18 +88,17 @@ fn by_name(index: &HashMap<String, usize>, from: &str, specifier: &str) -> Optio
             part => parts.push(part),
         }
     }
-    let joined = parts.join("/");
-    let joined = joined.trim_start_matches('/');
+    let joined = format!("{root}{}", parts.join("/").trim_start_matches('/'));
     // `.`, `..` and a path that ends in `/` name a folder: its `index.ts`.
     if specifier.ends_with('/') || specifier.rsplit('/').next().is_some_and(|last| last == "." || last == "..") {
-        let name = if joined.is_empty() { "index.ts".to_owned() } else { format!("{joined}/index.ts") };
+        let name = if joined == root { format!("{root}index.ts") } else { format!("{joined}/index.ts") };
         return index.get(&name).copied();
     }
     // `.mjs` and `.cjs` name the module compiled from a `.mts` or a `.cts`.
     let written = [(".js", ".ts"), (".mjs", ".mts"), (".cjs", ".cts")];
     let source = written.iter().find_map(|(built, own)| joined.strip_suffix(built).map(|s| format!("{s}{own}")));
-    let stem = source.unwrap_or_else(|| joined.to_owned());
-    [stem.as_str(), joined]
+    let stem = source.unwrap_or_else(|| joined.clone());
+    [&stem, &joined]
         .iter()
         .flat_map(|base| EXTENSIONS.iter().map(move |extension| format!("{base}{extension}")))
         .find_map(|name| index.get(&name).copied())

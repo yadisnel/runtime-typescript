@@ -48,8 +48,8 @@ impl Access {
     pub fn signature(self, tuple: &Type, element: &Type) -> Signature {
         let (tuple, element) = (tuple.clone(), element.clone());
         match self {
-            Self::Read => Signature { params: vec![tuple], ret: element },
-            Self::Write => Signature { params: vec![tuple, element], ret: Type::Void },
+            Self::Read => Signature::new(vec![tuple], element),
+            Self::Write => Signature::new(vec![tuple, element], Type::Void),
         }
     }
 }
@@ -161,7 +161,7 @@ fn accessor(
     let shown = &step.conversion.signature.ret;
     let field = index(at);
     let element = module.type_at(shown, &[field]).cloned().unwrap_or(Type::Undefined);
-    let Signature { params, ret } = access.signature(shown, &element);
+    let Signature { params, ret, .. } = access.signature(shown, &element);
     let mut body = Body::new(rtc_ir::Span { file: 0, line: 1, column: 1, call: 0 });
     let mut args: Vec<Value> = params.into_iter().map(|ty| body.param(ty)).collect();
     let object = body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: args[0] }, Type::Ptr);

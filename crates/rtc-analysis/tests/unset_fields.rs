@@ -121,3 +121,9 @@ fn a_superclass_shows_the_fields_of_the_subclass() {
     let own = "constructor() { super(); this.b = this.read(); }";
     assert_eq!(found(&format!("{base} class C extends B {{ b: number; {own} }}")), "");
 }
+
+#[test]
+fn the_trace_of_an_error_reads_none_of_its_fields() {
+    let own = "constructor() { super(\"a\"); this.b = 1; }";
+    assert_eq!(found(&format!("class C extends Error {{ b: number; {own} }}")), "");
+}

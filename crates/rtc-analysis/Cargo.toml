@@ -21,3 +21,4 @@ rtc-types = { path = "../rtc-types" }
 
 [dev-dependencies]
 rt-abi = { path = "../rt-abi" }
+rtc-syntax = { path = "../rtc-syntax" }

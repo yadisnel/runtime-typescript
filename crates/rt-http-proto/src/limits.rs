@@ -8,14 +8,31 @@ pub const IDLE_TIMEOUT_MS: u64 = 75_000;
 /// once one of them has it.
 pub const MAX_PIPELINED: usize = 100;
 
-/// When a connection is closed for want of activity: `HEADER_TIMEOUT_MS` after the first byte of
-/// fields that are not whole yet, `IDLE_TIMEOUT_MS` after the last activity otherwise.
-#[must_use]
-pub fn deadline_ms(last_activity_ms: u64, partial_since_ms: Option<u64>) -> u64 {
-    let idle = last_activity_ms.saturating_add(IDLE_TIMEOUT_MS);
-    match partial_since_ms {
-        Some(t) => idle.min(t.saturating_add(HEADER_TIMEOUT_MS)),
-        None => idle,
+/// The times of the connections of a server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Timeouts {
+    /// From the first byte of the fields of a request to the last one.
+    pub header_ms: u64,
+    /// Without activity.
+    pub idle_ms: u64,
+}
+
+impl Default for Timeouts {
+    fn default() -> Timeouts {
+        Timeouts { header_ms: HEADER_TIMEOUT_MS, idle_ms: IDLE_TIMEOUT_MS }
+    }
+}
+
+impl Timeouts {
+    /// When a connection is closed for want of activity: `header_ms` after the first byte of
+    /// fields that are not whole yet, `idle_ms` after the last activity otherwise.
+    #[must_use]
+    pub fn deadline_ms(self, last_activity_ms: u64, partial_since_ms: Option<u64>) -> u64 {
+        let idle = last_activity_ms.saturating_add(self.idle_ms);
+        match partial_since_ms {
+            Some(t) => idle.min(t.saturating_add(self.header_ms)),
+            None => idle,
+        }
     }
 }
 
@@ -26,8 +43,10 @@ mod tests {
 
     #[test]
     fn deadlines_follow_the_fields_and_the_idle_time() {
-        assert_eq!(deadline_ms(1_000, None), 76_000);
-        assert_eq!(deadline_ms(1_000, Some(500)), 5_500);
-        assert_eq!(deadline_ms(1_000, Some(200_000)), 76_000);
+        let times = Timeouts::default();
+        assert_eq!(times.deadline_ms(1_000, None), 76_000);
+        assert_eq!(times.deadline_ms(1_000, Some(500)), 5_500);
+        assert_eq!(times.deadline_ms(1_000, Some(200_000)), 76_000);
+        assert_eq!(Timeouts { header_ms: 1, idle_ms: 10 }.deadline_ms(5, Some(6)), 7);
     }
 }

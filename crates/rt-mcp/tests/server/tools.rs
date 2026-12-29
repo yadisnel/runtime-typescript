@@ -203,7 +203,7 @@ fn a_search_finds_what_needs_no_import() {
     let pad = "padStart(maxLength: number, fillString?: string): string";
     assert_eq!(signature("padstart", "String.prototype.padStart"), pad);
     assert_eq!(signature("fromCharCode", "String.fromCharCode"), "fromCharCode(...codes: number[]): string");
-    let sort = "sort(compareFn?: (a: T, b: T) => number): T[]";
+    let sort = "sort(compareFn?: (a: T, b: T) => number): this";
     assert_eq!(signature("sort", "Array.prototype.sort"), sort);
     assert_eq!(signature("PI", "Math.PI"), "readonly PI: number");
     assert_eq!(signature("parseInt", "parseInt"), "function parseInt(string: string, radix?: number): number");

@@ -51,11 +51,15 @@ impl Project {
     }
 
     fn try_build(&self, store: Option<&Store>) -> Result<Built, BuildError> {
+        self.build_with(store, None)
+    }
+
+    fn build_with(&self, store: Option<&Store>, shared: Option<&Store>) -> Result<Built, BuildError> {
         let files: Vec<File<'_>> = self.files.iter().map(|(name, text)| File { name, text }).collect();
-        let checked = check(&files);
+        let checked = check(&files).link();
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         let main = files.iter().position(|file| file.name == "main.ts").expect("a main.ts");
-        let driver = Driver { backend: &Cranelift, store, options: &self.options, toolchain: self.toolchain };
+        let driver = Driver { backend: &Cranelift, store, shared, options: &self.options, toolchain: self.toolchain };
         driver.compile(driver.lower(&checked.program, &files, vec![(main, "run".to_owned())])?)
     }
 
@@ -87,6 +91,26 @@ fn a_change_in_a_body_compiles_its_module() {
     assert_eq!(project.compiled(), ["total.ts"]);
     project.change("total.ts", "i * 3", "i * 2");
     assert_eq!(project.compiled(), [""; 0], "the entry of the text before is still there");
+}
+
+#[test]
+fn two_projects_share_the_modules_of_the_standard_library() {
+    let list = |text: &str| {
+        let mut project = Project::new();
+        project.change("main.ts", "name(2) + total(3)", text);
+        project
+    };
+    let (one, other) = (list("[1, 2].map((n) => n + 1).join()"), list("[3, 4].map((n) => n + 1).join(\"-\")"));
+    let user = Project::new();
+    let compiled = |project: &Project| -> Vec<String> {
+        let built = project.build_with(Some(&project.store()), Some(&user.store())).expect("objects");
+        assert_eq!(built.objects, project.try_build(None).expect("objects").objects);
+        built.timings.compiled().map(str::to_owned).collect()
+    };
+    let is_standard = |name: &String| name.starts_with("rt:");
+    assert!(compiled(&one).iter().any(is_standard));
+    let left = compiled(&other);
+    assert!(left.iter().any(|name| name == "main.ts") && !left.iter().any(is_standard), "{left:?}");
 }
 
 #[test]

@@ -74,6 +74,22 @@ impl Checker {
         closed
     }
 
+    /// The members of `array`, an array type a class of the library makes, which the classes that extend it inherit with
+    /// their own `this`; any other type as it is.
+    pub(crate) fn open_list(&mut self, array: TypeId) -> TypeId {
+        let Type::Array { readonly, .. } = *self.types.get(array) else { return array };
+        let name = if readonly { "ReadonlyArray" } else { "Array" };
+        let Some((_, generic)) = self.library_generic_type(name) else { return array };
+        let this = self.this_type(generic);
+        let param = self.this_param(generic);
+        let open = self.array_seen_from(array, this);
+        let closed = self.array_seen_from(array, array);
+        if closed != open {
+            self.declared.open_types.insert(closed, OpenType { param, open });
+        }
+        closed
+    }
+
     /// The type a declaration inherits from `parent`, whose type parameters take the types of `map`: with the `this`
     /// of the declaration where the parent names its own.
     pub(crate) fn inherit_this(&mut self, parent: TypeId, map: &[(u32, TypeId)]) -> TypeId {

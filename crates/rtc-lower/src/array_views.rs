@@ -45,21 +45,21 @@ impl FunctionCx<'_, '_> {
             let module = self.cx.out.name.clone();
             self.cx.adapters.insert(key, named(READS, &module));
             let (kept, shown) = ((**kept).clone(), (**shown).clone());
-            let read = Signature { params: vec![made.clone(), Type::I64], ret: shown.clone() };
+            let read = Signature::new(vec![made.clone(), Type::I64], shown.clone());
             emit(self.cx, named(READS, &module), span, &read, None, |f, params| {
                 let element = f.element(params[0], params[1], &kept);
                 let element = f.convert(element, &shown, span)?;
                 f.body.end(Op::Return(Some(element)));
                 Ok(())
             })?;
-            let write = Signature { params: vec![made.clone(), Type::I64, shown.clone()], ret: Type::Void };
+            let write = Signature::new(vec![made.clone(), Type::I64, shown.clone()], Type::Void);
             emit(self.cx, named(WRITES, &module), span, &write, None, |f, params| {
                 let element = f.fitted_back(params[2], &kept, span)?;
                 f.store_element(params[0], params[1], element);
                 f.body.end(Op::Return(None));
                 Ok(())
             })?;
-            let add = Signature { params: vec![made.clone(), shown], ret: Type::Void };
+            let add = Signature::new(vec![made.clone(), shown], Type::Void);
             emit(self.cx, named(ADDS, &module), span, &add, None, |f, params| {
                 let element = f.fitted_back(params[1], &kept, span)?;
                 f.push(params[0], element);
