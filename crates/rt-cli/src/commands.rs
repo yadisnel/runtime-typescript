@@ -184,6 +184,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::new::init,
     },
     CommandSpec {
+        name: "migrate",
+        usage: "<folder>",
+        summary: "Convert a project of another framework into a new project.",
+        options: &[
+            OptionSpec { name: "--from", value: Some("express"), help: "the framework of the project" },
+            OptionSpec { name: "--out", value: Some("folder"), help: "the folder of the new project" },
+            OptionSpec { name: "--report", value: Some("file"), help: "where the report goes" },
+        ],
+        max_arguments: 1,
+        run: cmd::migrate::run,
+    },
+    CommandSpec {
         name: "check",
         usage: "[paths…]",
         summary: "Find the errors of the project without building it.",
@@ -193,6 +205,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             OptionSpec { name: "--graph", value: None, help: "print the modules and their imports" },
             OptionSpec { name: "--watch", value: None, help: "check again after each change" },
             OptionSpec { name: "--boundaries", value: None, help: "check only what the modules import" },
+            OptionSpec { name: "--security", value: None, help: "print the settings that protect the program" },
             OptionSpec {
                 name: "--explain",
                 value: Some("file"),

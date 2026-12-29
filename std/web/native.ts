@@ -16,6 +16,7 @@ export declare function formPairs(text: string): string[];
 export declare function formText(pairs: readonly string[]): string;
 
 export declare function wholeOf(value: number): i64;
+export declare function numberOf(value: i64): number;
 /** The address of the operations of a request in `crates/rt-std-http`. */
 export declare function requestModule(): i64;
 /** The number of the request that the server has just given. */

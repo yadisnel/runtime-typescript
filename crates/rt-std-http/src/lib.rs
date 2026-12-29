@@ -12,6 +12,7 @@ pub mod date;
 pub mod error_page;
 #[cfg(target_os = "linux")]
 pub mod fetch_bridge;
+pub mod files;
 pub mod limits;
 pub mod message;
 pub mod request;

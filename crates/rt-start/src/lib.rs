@@ -23,6 +23,7 @@ use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
+use rt_std_lang::regexp;
 
 rt_runtime::use_engine_allocator!();
 
@@ -249,5 +250,9 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     process::install(settings());
     // SAFETY: a constant of the program object.
     let serves = unsafe { rt_program_handler }.is_some();
-    start::run(image, Program { initialize, roots: bindings, serve: serves.then_some(serve), settings: settings() })
+    let settings = settings();
+    if let Some(steps) = settings.value("limits.regex_max_steps") {
+        regexp::limit_steps(steps);
+    }
+    start::run(image, Program { initialize, roots: bindings, serve: serves.then_some(serve), settings })
 }

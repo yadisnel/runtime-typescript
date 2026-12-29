@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod agent_eval;
 pub mod api_diff;
 pub mod check_deps;
 pub mod check_pinned;
@@ -9,6 +10,7 @@ pub mod check_rtx;
 pub mod ci;
 pub mod coverage;
 pub mod differential;
+pub mod e2e_coverage;
 pub mod engine_compare;
 pub mod fuzz;
 pub mod gates;
@@ -39,7 +41,7 @@ use gates::{Shell, System};
 /// Help text printed on a usage error.
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
 fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, check-workflows, check-pinned, check-rtx,
-api-diff [<tag>], roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
+api-diff [<tag>], agent-eval, e2e-coverage, roots [--check | <csv>], vsix, toolchain --version <v> --host linux-x64|linux-arm64, \
 release --version <v>, release-key <name> <first day> <last day>";
 
 /// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
@@ -65,6 +67,8 @@ pub const COMMANDS: &[&str] = &[
     "check-pinned",
     "check-rtx",
     "api-diff",
+    "agent-eval",
+    "e2e-coverage",
     "roots",
     "vsix",
     "toolchain",
@@ -124,6 +128,8 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "specs" => steps(gates::specs(root), shell),
         "check-deps" => run_check_deps(root),
         "api-diff" => report("api-diff", api_diff::check(root, rest.first().map(String::as_str))),
+        "e2e-coverage" => report("e2e-coverage", e2e_coverage::check(root)),
+        "agent-eval" => run_agent_eval(root, rest),
         "check-rtx" => report("check-rtx", check_rtx::check(root, env!("CARGO_PKG_VERSION"))),
         "vsix" => {
             println!("{}", vsix::pack(root, env!("CARGO_PKG_VERSION")).map_err(Error::Failed)?.display());
@@ -658,6 +664,19 @@ fn run_roots(root: &Path, args: &[String]) -> Result<(), Error> {
     };
     let count = roots::write(root, new).map_err(Error::Failed)?;
     println!("roots: {count} roots in crates/rt-roots");
+    Ok(())
+}
+
+/// `cargo xtask agent-eval`: an agent, or the solutions, on the tasks of `evals/tasks/`.
+///
+/// # Errors
+///
+/// [`Error::Usage`] for wrong arguments, [`Error::Failed`] when it cannot run or a solution is wrong.
+fn run_agent_eval(root: &Path, args: &[String]) -> Result<(), Error> {
+    let asked = agent_eval::asked(args).map_err(Error::Usage)?;
+    let now = ctx(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH), "agent-eval");
+    let name = now.map_err(Error::Failed)?.as_secs().to_string();
+    print!("{}", agent_eval::run(root, &asked, &mut agent_eval::Local, &name).map_err(Error::Failed)?);
     Ok(())
 }
 

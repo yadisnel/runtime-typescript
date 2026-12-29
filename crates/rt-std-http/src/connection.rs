@@ -319,7 +319,7 @@ impl Connection {
             length.min(bytes.len() as u64)
         };
         if sent == 0 {
-            eprintln!("error: a file was shorter than when the program was built");
+            eprintln!("error: a file has fewer bytes than its answer said");
             self.protocol.borrow_mut().cut(id);
         }
         if sent == 0 || offset + sent == whole {

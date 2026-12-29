@@ -20,6 +20,7 @@ rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }
 rt-std-assets = { path = "../rt-std-assets" }
 rt-std-encoding = { path = "../rt-std-encoding" }
+rt-std-fs = { path = "../rt-std-fs" }
 rt-std-net = { path = "../rt-std-net" }
 rt-std-web = { path = "../rt-std-web" }
 

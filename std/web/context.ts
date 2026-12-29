@@ -222,6 +222,11 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     this.#shared.served.limit(millis);
   }
 
+  /** How many cores answer the requests of the program. */
+  cores$(): number {
+    return this.#shared.served.cores();
+  }
+
   get cookies(): Cookies {
     this.#shared.cookies ??= Cookies.of(this.req.headers, this.#shared.added);
     return this.#shared.cookies;

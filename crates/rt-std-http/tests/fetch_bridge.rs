@@ -14,6 +14,7 @@ use std::process::{Child, Command};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use rt_abi::calls::Asked;
 use rt_abi::request_entry::{Failure, Received, Reply, end, hold, left, read, release, rt_request_taken, set_limit};
 use rt_gc::Arena;
 use rt_gc::object::kind;
@@ -24,6 +25,7 @@ use rt_http_proto::server::Settings;
 use rt_runtime::Alarm;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::fetch_bridge::{Limits, Options, serve};
+use rt_std_http::request::wait;
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
@@ -104,12 +106,32 @@ fn fetch_with_life(id: i64, path: &str) -> bool {
     true
 }
 
+/// Answers the request `id` with the film, as `ctx.file` does.
+async fn say_film(id: i64) {
+    const FILE: i64 = 6;
+    let path = folder(std::process::id()).join("b.22222222.png");
+    let path = path.to_str().expect("a text").to_owned();
+    let opened = wait(Asked { operation: FILE, numbers: vec![id], texts: vec![path], ..Asked::default() });
+    let opened = opened.await.unwrap_or_else(|failed| panic!("the film does not open: {:?}", failed.texts));
+    let pair = |name: &str, value: &str| (name.to_owned(), value.to_owned());
+    let headers = vec![
+        pair("etag", &opened.texts[0]),
+        pair("last-modified", &opened.texts[1]),
+        pair("content-type", &opened.texts[2]),
+        pair(":file", &opened.numbers[0].to_string()),
+    ];
+    end(id, Ok(Reply { status: 200, headers, ..Reply::default() }));
+}
+
 /// The program: it answers with the method, the path and the body.
 fn fetch() {
     let id = rt_request_taken();
     let received = read(id, Received::clone);
     if fetch_with_life(id, received.url.trim_start_matches("http://a")) {
         return;
+    }
+    if received.url.ends_with("/film") {
+        return rt_runtime::spawn(say_film(id));
     }
     if received.url.ends_with("/fail") {
         return end(id, Err(Failure::of_program("Error: no".to_owned())));
@@ -499,6 +521,30 @@ fn assets_of_the_executable_and_of_a_file(server: &Server) {
     assert!(status == "HTTP/1.1 206 Partial Content" && body == film[100..2_000_100], "{status}: {}", body.len());
 }
 
+fn a_file_of_the_program(server: &Server) {
+    let film = film();
+    let mut connection = connect(server);
+    let mut ask = |more: &str| {
+        send(&mut connection, format!("GET /film HTTP/1.1\r\nHost: a\r\n{more}\r\n").as_bytes());
+        answer_bytes(&mut connection)
+    };
+    let (status, headers, body) = ask("");
+    assert!(status == "HTTP/1.1 200 OK" && body == film, "{status}: {} bytes", body.len());
+    assert!(headers.iter().any(|header| header == "accept-ranges: bytes"), "{headers:?}");
+    assert!(!headers.iter().any(|header| header.starts_with(':')), "{headers:?}");
+    let tag = headers.iter().find_map(|header| header.strip_prefix("etag: ")).expect("a tag").to_owned();
+    let (status, headers, body) = ask("Range: bytes=100-2000099\r\n");
+    assert!(status == "HTTP/1.1 206 Partial Content" && body == film[100..2_000_100], "{status}: {}", body.len());
+    let range = format!("content-range: bytes 100-2000099/{}", film.len());
+    assert!(headers.contains(&range), "{headers:?}");
+    let known = format!("GET /film HTTP/1.1\r\nHost: a\r\nConnection: close\r\nIf-None-Match: {tag}\r\n\r\n");
+    send(&mut connection, known.as_bytes());
+    let mut all = String::new();
+    connection.read_to_string(&mut all).expect("the server closes");
+    assert!(all.starts_with("HTTP/1.1 304 Not Modified\r\n") && all.ends_with("\r\n\r\n"), "{all}");
+    assert!(!all.contains("content-type"), "{all}");
+}
+
 fn a_file_in_http2(server: &Server) {
     const WINDOW: u32 = 65_535;
     let film = film();
@@ -579,6 +625,7 @@ pub fn main() {
     requests_of_http2(&server);
     clients_of_http2_that_abuse(&server);
     assets_of_the_executable_and_of_a_file(&server);
+    a_file_of_the_program(&server);
     a_file_in_http2(&server);
     a_file_that_is_shorter_than_it_was(&server);
     println!("the server answers over sockets: ok");

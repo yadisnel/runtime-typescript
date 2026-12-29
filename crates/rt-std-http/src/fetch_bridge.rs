@@ -20,6 +20,7 @@ use rt_runtime::{Alarm, ListenOptions, Owner, listen, requests, spawn, turn};
 use crate::assets::{FileBody, ServedAssets};
 use crate::connection::{self, Asking, Shared};
 use crate::error_page;
+use crate::files::{marked, select};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::routing::Routing;
@@ -101,27 +102,42 @@ pub(crate) async fn answer(request: Request, peer: IpAddr, shared: Rc<Shared>, a
         security.protect(&mut response, is_tls, None);
         return Answered { response, reason: String::new(), file };
     }
-    let (mut response, reason, nonce) = made(request, &client, &shared, asking).await;
-    security.protect(&mut response, is_tls, nonce.as_deref());
-    Answered { response, reason, file: None }
+    let (mut answered, nonce) = made(request, &client, &shared, asking).await;
+    security.protect(&mut answered.response, is_tls, nonce.as_deref());
+    answered
 }
 
-/// The answer to the request of `client`, the text of its status and the nonce of its scripts.
+/// The answer that the program gives with `reply`.
+fn replied(reply: Reply, exchange: &Exchange) -> Answered {
+    let (mut response, mut reason) = response(reply);
+    let status = response.status;
+    let file = marked(&mut response).and_then(|place| {
+        let (method, headers) = exchange.read(|received| (received.method.clone(), received.headers.clone()));
+        select(&mut response, exchange.kept(place).as_deref(), (&method, &headers))
+    });
+    if response.status != status {
+        reason.clear();
+    }
+    Answered { response, reason, file }
+}
+
+/// The answer to the request of `client`, and the nonce of its scripts.
 async fn made(
     mut request: Request,
     client: &Client,
     shared: &Rc<Shared>,
     asking: Asking,
-) -> (Response, String, Option<String>) {
+) -> (Answered, Option<String>) {
+    let without_program = |response| Answered { response, reason: String::new(), file: None };
     let Shared { options, host, .. } = &**shared;
     if let Some(found) = options.routing.apply(&mut request) {
-        return (found, String::new(), None);
+        return (without_program(found), None);
     }
     let accept = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(ACCEPT));
     let accept = accept.map(|(_, value)| value.clone()).filter(|_| options.shows_errors);
     let received = match received(request, client, host) {
         Ok(received) => received,
-        Err(status) => return (Response::problem(status), String::new(), None),
+        Err(status) => return (without_program(Response::problem(status)), None),
     };
     // What the log says of a request that fails, and the report of `SIGQUIT` of one under way: its query may have what is not for a log.
     let path = received.url.split(['?', '#']).next().unwrap_or_default();
@@ -138,10 +154,7 @@ async fn made(
     let ended = ended.await;
     let nonce = exchange.nonce();
     match ended {
-        Ok(reply) => {
-            let (response, reason) = response(reply);
-            (response, reason, nonce)
-        }
+        Ok(reply) => (replied(reply, &exchange), nonce),
         Err(failure) => {
             if !failure.stack.is_empty() {
                 eprintln!("error: {} failed: {}", under_way.name(), failure.stack);
@@ -151,7 +164,7 @@ async fn made(
             } else {
                 problem(failure)
             };
-            (answer, String::new(), nonce)
+            (without_program(answer), nonce)
         }
     }
 }

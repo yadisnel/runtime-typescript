@@ -87,6 +87,7 @@ dependencies = [
  "rt-lint",
  "rt-lsp",
  "rt-mcp",
+ "rt-migrate",
  "rt-names",
  "rt-object",
  "rt-pkg",
@@ -116,6 +117,7 @@ dependencies = [
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+ "xtask",
 ]
 
 [[package]]
@@ -331,6 +333,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-migrate"
+version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-swc",
+ "rtc-syntax",
+]
+
+[[package]]
 name = "rt-names"
 version = "0.1.0"
 
@@ -438,6 +449,7 @@ dependencies = [
  "rt-std-cli",
  "rt-std-fs",
  "rt-std-http",
+ "rt-std-lang",
  "rt-std-mail",
  "rt-std-net",
  "rt-std-sql",
@@ -511,6 +523,7 @@ dependencies = [
  "rt-runtime",
  "rt-std-assets",
  "rt-std-encoding",
+ "rt-std-fs",
  "rt-std-net",
  "rt-std-web",
  "rt-tls",
@@ -968,6 +981,7 @@ dependencies = [
  "rt-pkg",
  "rt-project",
  "rt-random",
+ "rt-toml",
  "rt-x509",
  "rtc-syntax",
  "rtc-types",

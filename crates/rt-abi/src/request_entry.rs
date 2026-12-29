@@ -5,10 +5,12 @@
 //!
 //! As in [`crate::entry`].
 
+use std::any::Any;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::poll_fn;
+use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use crate::alloc::region;
@@ -98,6 +100,8 @@ struct Open {
     left: Option<Left>,
     /// How many wait to know it.
     watches: usize,
+    /// What the server keeps with it.
+    kept: Vec<Rc<dyn Any>>,
     /// Who waits for a change.
     waits: Vec<Waker>,
 }
@@ -197,6 +201,17 @@ impl Exchange {
         self.once(|open| open.is_ended && open.works == 0).await;
     }
 
+    /// What [`keep`] left at `place`, when it is a `T`.
+    #[must_use]
+    pub fn kept<T: 'static>(&self, place: usize) -> Option<Rc<T>> {
+        with_request(self.0, |open| open.kept.get(place).cloned()).and_then(|kept| kept.downcast().ok())
+    }
+
+    /// Calls `reader` with the request.
+    pub fn read<R: Default>(&self, reader: impl FnOnce(&Received) -> R) -> R {
+        read(self.0, reader)
+    }
+
     /// The milliseconds that the program has given to the request.
     #[must_use]
     pub fn limit_ms(&self) -> Option<u64> {
@@ -273,6 +288,14 @@ pub fn set_limit(id: i64, limit_ms: u64) {
         open.limit_ms = Some(limit_ms);
         open.wake();
     });
+}
+
+/// Leaves `thing` with the request `id` until it is forgotten, and gives its place; nothing when it is already.
+pub fn keep(id: i64, thing: Rc<dyn Any>) -> Option<usize> {
+    with_request(id, |open| {
+        open.kept.push(thing);
+        Some(open.kept.len() - 1)
+    })
 }
 
 /// Keeps the request `id` after its reply until [`release`].

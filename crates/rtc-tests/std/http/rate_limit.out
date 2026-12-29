@@ -1,0 +1,7 @@
+ok | ok | ok | 429 Too many requests, 1800 s | ok
+ok | 429 Too many requests, 3600 s | ok | ok | 429 Too many requests, 3600 s
+ok | ok
+ok | 429 Too many requests, 3600 s
+ok | ok | 429 Too many requests, 1 s | ok | ok
+A client may make at least one request, in a time of more than zero
+A client may make at least one request, in a time of more than zero

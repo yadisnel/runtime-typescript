@@ -5,13 +5,14 @@ import { error as report } from "../lang/console.ts";
 import { retyped } from "../lang/native.ts";
 import { AbortSignal as Signal } from "./abort.ts";
 import { DOMException } from "./dom_exception.ts";
-import { requestModule, requestPart, wholeOf } from "./native.ts";
+import { numberOf, requestModule, requestPart, wholeOf } from "./native.ts";
 
 const LIMIT: i64 = 0;
 const HOLD: i64 = 1;
 const RELEASE: i64 = 2;
 const LEFT: i64 = 3;
 const WATCH: i64 = 4;
+const CORES: i64 = 5;
 /** Why nobody waits for the answer. */
 const CLIENT: i64 = 1;
 const TIME: i64 = 2;
@@ -57,6 +58,11 @@ export class Served {
   /** Gives it so many milliseconds from when it came. */
   limit(millis: i64): void {
     done(this.#call(LIMIT).number(millis));
+  }
+
+  /** How many cores answer the requests of the program. */
+  cores(): number {
+    return numberOf(done(this.#call(CORES)));
   }
 
   /** Keeps it after its answer until `work` ends. */

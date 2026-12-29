@@ -43,7 +43,7 @@ pub fn plan(root: &Path, name: &str) -> Option<Plan> {
         )));
     }
     let runner = match suite.name {
-        "bench-reference" => Step::new("bash", &["bench/run.sh", "--scenario", "reference"], root),
+        "bench-reference" => Step::new("bash", &["bench/run.sh", "reference"], root),
         other => Step::new("cargo", &["run", "--quiet", "--package", "rtc-tests", "--bin", other], root),
     };
     Some(Plan::Run(vec![runner]))

@@ -15,6 +15,7 @@ use rtc_resolve::glob::matches;
 use rtc_resolve::rules::Root;
 
 use crate::args::{Color, Invocation, UsageError};
+use crate::cmd::check_security;
 use crate::cmd::members::{Member, Merged, members};
 use crate::commands::{Output, exit};
 use crate::crates;
@@ -29,6 +30,9 @@ fn once(invocation: &Invocation) -> Output {
     let result = members(invocation).and_then(|members| {
         if let Some(file) = invocation.value("--explain") {
             return Ok(layer(invocation, &members, file));
+        }
+        if invocation.has("--security") {
+            return Ok(check_security::listed(invocation, &members));
         }
         if invocation.has("--boundaries") { imports(invocation, &members) } else { whole(invocation, &members) }
     });
