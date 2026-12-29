@@ -18,6 +18,7 @@ use rt_abi::turns::Owner;
 const HEAP: u8 = 0;
 const METHOD: i64 = 0;
 const URL: i64 = 1;
+const ADDRESS: i64 = 3;
 const BODY: i64 = 2;
 
 /// Counts how many times it is woken.
@@ -55,7 +56,8 @@ fn exchange(url: &str, body: &[u8]) -> (Exchange, i64) {
 
 fn exchange_of(owner: Owner, url: &str, body: &[u8]) -> (Exchange, i64) {
     let headers = pairs(&[("host", "a")]);
-    let received = Received { method: "PUT".to_owned(), url: url.to_owned(), headers, body: body.to_vec() };
+    let address = "192.0.2.1".to_owned();
+    let received = Received { method: "PUT".to_owned(), url: url.to_owned(), address, headers, body: body.to_vec() };
     let exchange = Exchange::new(received, owner);
     exchange.offer();
     (exchange, rt_request_taken())
@@ -86,6 +88,7 @@ fn the_program_reads_the_request_it_was_given() {
     let (_second, b) = exchange("http://a/2", b"\xffhi");
     assert_eq!([a, b].map(|id| part(id, URL)), ["http://a/1", "http://a/2"]);
     assert_eq!(part(a, METHOD), "PUT");
+    assert_eq!(part(a, ADDRESS), "192.0.2.1");
     assert_eq!([a, b].map(|id| rt_request_has_body(id)), [0, 1]);
     // SAFETY: a live array of strings.
     let joined = unsafe { rt_abi::entry::rt_string_join(rt_request_headers(a, HEAP), string(b"|"), HEAP) };

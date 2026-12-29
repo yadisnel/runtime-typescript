@@ -32,6 +32,8 @@ export function run(): string {
     const kept = read.orElse((problem) => (problem.at > 0 ? ok(problem.text) : err("start")));
     lines.push(kept.match({ ok: (value) => `kept ${value}`, err: (error) => error }));
     lines.push(`${read.toOption().isSome()} ${halved.toOption().isNone()} ${told(read)} ${told(halved)}`);
+    const size = read.map((value) => value * 2).mapErr((problem) => problem.at);
+    lines.push(`${size.unwrapOr(-1)} ${size.unwrapOrElse((at) => at + 100)}`);
     if (read.isErr()) {
       lines.push(`error ${read.error.text}`);
     } else {

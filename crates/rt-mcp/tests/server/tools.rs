@@ -271,6 +271,17 @@ fn the_type_at_a_position_is_that_of_the_value_there() {
 }
 
 #[test]
+fn a_route_of_a_host_says_which() {
+    let endpoint = "export function GET(): Response { return new Response(\"\"); }\n";
+    let project = Project::new(&[("src/routes/a.ts", endpoint), ("src/routes/(host=api.test)/a.ts", endpoint)]);
+    project.write("rt.toml", "[package]\nname = \"app\"\nversion = \"1.0.0\"\n\n[routing]\nhosts = [\"api.test\"]\n");
+    let found = project.call("rt_routes", "{}").expect("the routes");
+    let any = r#"{"pattern":"/a","methods":["GET"],"file":"src/routes/a.ts","kind":"endpoint"}"#;
+    let own = r#"{"pattern":"/a","methods":["GET"],"file":"src/routes/(host=api.test)/a.ts","kind":"endpoint","host":"api.test"}"#;
+    assert_eq!(found, json(&format!(r#"{{"routes":[{any},{own}]}}"#)));
+}
+
+#[test]
 fn the_routes_have_their_methods() {
     let endpoint = "export function GET(): Response { return new Response(\"\"); }\nexport const POST = GET;\nexport const other = 1;\n";
     let project = Project::new(&[

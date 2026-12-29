@@ -1812,9 +1812,11 @@ block51:
     v97 = cast.promise<union<1>> v96 span(108:12)
     jump block53(v97)
 block52:
-    unreachable
-block53(v98: promise<union<1>>):
-    return v98 span(108:5)
+    v98 = union_payload v62, 0
+    v99 = cast.promise<union<1>> v98
+    jump block53(v99)
+block53(v100: promise<union<1>>):
+    return v100 span(108:5)
 }
 
 fn @"rt:lang/generator.ts#@settled.1"(v0: promise<ptr>) -> union<1> span("rt:lang/generator.ts":103:7) {

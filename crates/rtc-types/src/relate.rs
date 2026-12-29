@@ -53,11 +53,11 @@ impl Relations {
         if self.part_fits(types, &from, (&to, target)) {
             return true;
         }
-        if let Some(related) = self.instances(types, (&from, source), (&to, target)) {
+        let by_name = self.instances(types, (&from, source), (&to, target));
+        if let Some(related) = by_name.or_else(|| self.unknown_fits(types, source, target)) {
             return related;
         }
-        let open = waits_unknown(types, source) || waits_unknown(types, target);
-        let fits = open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to);
+        let fits = fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to);
         if fits || self.fits_mapped(types, source, target) {
             return true;
         }
@@ -103,6 +103,16 @@ impl Relations {
             }
             _ => self.class_values(types, (&from, source), (&to, target)),
         }
+    }
+
+    /// The relation when nothing is known of one of the types yet; `None` when both are known. It fits everything, but
+    /// the same property of two objects, whichever it is, only fits when the object that has it does.
+    fn unknown_fits(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> Option<bool> {
+        if !waits_unknown(types, source) && !waits_unknown(types, target) {
+            return None;
+        }
+        let objects = types.objects_at_one_index(source, target);
+        Some(objects.is_none_or(|(object, into)| self.assignable(types, object, into)))
     }
 
     /// A class value is related by its static side: its statics and its construct signature.
@@ -278,9 +288,6 @@ impl Relations {
             if by_arguments == Some(true) || by_arguments.is_some() && !types.lists_parameters(g) {
                 return by_arguments;
             }
-            if by_arguments.is_none() && a.iter().zip(&b).all(|(x, y)| self.assignable(types, *x, *y)) {
-                return Some(true);
-            }
         }
         // An array, a tuple or a string is an iterable of its elements.
         if let Type::Instance { generic, args } = to
@@ -435,6 +442,12 @@ impl Relations {
         // A generic source is first instantiated by what the target gives its type parameters; the target's own stand
         // for themselves.
         if !source.type_params.is_empty() && source.type_params != target.type_params {
+            // The type parameters of the same method of two instances of its class take anything, as in the official
+            // compiler.
+            if is_same_method(types, source, target) {
+                let calls = erased(types, &[source.clone(), target.clone()]);
+                return self.compare(types, &calls[0], &calls[1], position);
+            }
             let instantiated = self.instantiate_for(types, source, target);
             return self.compare(types, &instantiated, target, position);
         }
@@ -571,18 +584,18 @@ fn erased(types: &mut Interner, calls: &[Signature]) -> Vec<Signature> {
     calls.iter().map(erase).collect()
 }
 
+/// Whether two signatures are those of one method, whose type parameters the instances of its class rename.
+fn is_same_method(types: &Interner, source: &Signature, target: &Signature) -> bool {
+    let declared = |signature: &Signature| -> Vec<u32> {
+        signature.type_params.iter().map(|param| types.declared_param(*param)).collect()
+    };
+    declared(source) == declared(target)
+}
+
 /// What each type parameter of a generic `source` stands for in a call through `target`: what the target's parameters
 /// give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its constraint, or
 /// `unknown`, when neither does.
 fn given_by(types: &mut Interner, source: &Signature, target: &Signature) -> Vec<(u32, TypeId)> {
-    let declared = |signature: &Signature| -> Vec<u32> {
-        signature.type_params.iter().map(|param| types.declared_param(*param)).collect()
-    };
-    if declared(source) == declared(target) {
-        // The same method of two instances of its class: only the names of its type parameters may differ.
-        let own: Vec<TypeId> = target.type_params.iter().map(|param| types.intern(Type::Param(*param))).collect();
-        return source.type_params.iter().copied().zip(own).collect();
-    }
     let mut map: Vec<(u32, TypeId)> = Vec::new();
     for (i, param) in source.params.iter().enumerate() {
         if let Some(given) = param_at(types, target, i) {

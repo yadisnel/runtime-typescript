@@ -5,12 +5,15 @@
 //! this same executable with its path, on the architecture of the machine; both architectures compile it. The programs of
 //! `aborts` end the process, with the message their first line says, and those of `stacks` give stacks in the form of
 //! 005 `contracts/stack-format.md`. `// @tz: <zone>` in the first line is the time zone of the process, which is UTC in
-//! the others; `process.rs` says how a program gets arguments, an environment and an input.
+//! the others, `process.rs` says how a program gets arguments, an environment and an input, and `// @http` and `// @smtp`
+//! ask for the servers of `http_server.rs` and `smtp_server.rs`.
 
 mod cases;
 mod covered;
+mod http_server;
 mod process;
 mod programs;
+mod smtp_server;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -83,6 +86,7 @@ fn keep_written(text: &str, to_error: bool) {
 /// Runs the test of a file in this process and gives how many calls it checked.
 fn run(path: &Path, build: Build) -> usize {
     let source = std::fs::read_to_string(path).expect("a test");
+    let source = smtp_server::with_server(http_server::with_server(source));
     let test = if path.extension().is_some_and(|e| e == "ir") {
         cases::read(&source)
     } else {
@@ -137,6 +141,8 @@ fn main() {
     if Path::new(&argument).is_file() {
         rt_abi::date_entry::set_clock(clock);
         rt_abi::time_entry::set_clocks(CLOCKS);
+        let zones: Vec<&str> = rt_tz::names().collect();
+        rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
         rtc_codegen_harness::use_timers();
         rtc_codegen_harness::use_jobs();
         rt_abi::intl_entry::set_data(LOCALES);

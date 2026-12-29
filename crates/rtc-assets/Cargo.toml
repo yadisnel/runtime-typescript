@@ -1,0 +1,21 @@
+[package]
+name = "rtc-assets"
+description = "The assets of a project: style sheets, images and fonts, with the names that the program serves them by (045)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-blake3 = { path = "../rt-blake3" }
+rt-brotli = { path = "../rt-brotli" }
+rt-deflate = { path = "../rt-deflate" }
+rt-std-assets = { path = "../rt-std-assets" }

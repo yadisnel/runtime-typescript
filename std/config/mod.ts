@@ -67,7 +67,7 @@ export function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T> {
 /** Reads some settings from the sources given, or from those of the process. */
 export function loadConfig<T>(def: ConfigDef<T>, sources: ConfigSources = {}): Result<
   T,
-  ValidationError,
+  ValidationError
 > {
   return def.load(sources, reloadCount()).map((loaded) => loaded.value);
 }

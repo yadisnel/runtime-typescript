@@ -172,3 +172,27 @@ block0:
     v1 = alloc_beside array<i32>
     return
 }
+
+fn @f26() -> void span(m.ts:1:1) {
+block0:
+    v0 = alloc_place struct<0>
+    return
+}
+
+fn @f27(v0: i64) -> void span(m.ts:1:1) {
+block0:
+    v1 = alloc_place struct<0>, v0
+    return
+}
+
+fn @f28(v0: rawptr) -> void span(m.ts:1:1) {
+block0:
+    v1 = alloc_place array<i32>, v0
+    return
+}
+
+fn @f29() -> void span(m.ts:1:1) {
+block0:
+    v0 = frame_space array<i32>
+    return
+}

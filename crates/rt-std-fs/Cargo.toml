@@ -27,3 +27,9 @@ workspace = true
 name = "linux"
 path = "tests/entry/linux.rs"
 harness = false
+
+# It runs itself again as the process to kill.
+[[test]]
+name = "killed"
+path = "tests/entry/killed.rs"
+harness = false

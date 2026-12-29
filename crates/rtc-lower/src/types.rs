@@ -44,7 +44,9 @@ impl ModuleCx<'_> {
         // What a generic alias expands to may be a union of instances of other generics.
         loop {
             let members = types.members(id);
-            if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
+            let is_named =
+                |m: &TypeId| matches!(types.get(*m), Checked::Instance { .. }) || types.names_in_intersection(*m);
+            if !members.iter().any(is_named) {
                 return id;
             }
             let members: Vec<TypeId> = members.into_iter().map(|m| open(types, m)).collect();

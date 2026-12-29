@@ -13,7 +13,7 @@ export declare function route<P extends object>(pattern: string, handlers: Metho
 
 export declare function router(routes: RouteDef<object>[], options?: { middleware?: Middleware[]; notFound?: Handler; onError?: ErrorHandler }): Router;
 
-export declare function middleware<In extends object, Out extends object>(f: (ctx: Ctx<object, In>, next: () => Promise<Response>) => Promise<Response>): Middleware<In, Out>;
+export declare function middleware<In extends object = object, Out extends object = object>(f: (ctx: Ctx<object, In, Out>, next: () => Promise<Response>) => Promise<Response> | Response): Middleware<In, Out>;
 
 export declare function parseCookie(header: string): [string, string][];
 
@@ -74,7 +74,7 @@ export declare class Server {
   stop(options?: { drain?: Duration }): Promise<void>;
 }
 
-export declare class Ctx<P extends object = object, S extends object = object> {
+export declare class Ctx<P extends object = object, S extends object = object, A extends object = object> {
   private constructor();
   static of<P extends object>(req: Request, params: P): Ctx<P>;
   readonly req: Request;
@@ -88,13 +88,17 @@ export declare class Ctx<P extends object = object, S extends object = object> {
   readonly ip: string;
   readonly traceId: string;
   readonly signal: AbortSignal;
-  set<K extends string, V>(key: K, value: V): void;
+  set<K extends keyof A & string>(key: K, value: A[K]): void;
   get<K extends keyof S>(key: K): S[K];
   readonly state: S;
   json<T>(value: T, init?: ResponseInit): Response;
   text(body: string, init?: ResponseInit): Response;
   html(body: string, init?: ResponseInit): Response;
-  redirect(url: string | URL, status?: 301 | 302 | 303 | 307 | 308): Response;
+  redirect(
+    url: string | URL,
+    status?: 301 | 302 | 303 | 307 | 308,
+    options?: { readonly hosts?: readonly string[] },
+  ): Response;
   notFound(): Response;
   status(code: i32, body?: string): Response;
   stream(source: ReadableStream<Uint8Array> | AsyncIterable<string | Bytes>, init?: ResponseInit): Response;
@@ -133,8 +137,8 @@ export declare class CookieJar {
   get(url: string | URL): Cookie[];
   set(url: string | URL, setCookie: string): void;
   clear(): void;
-  toJSON(): object;
-  static fromJSON(data: object): CookieJar;
+  toJSON(): CookieJarData;
+  static fromJSON(data: CookieJarData): CookieJar;
 }
 
 export declare class Task<I> {
@@ -161,13 +165,14 @@ export type ErrorHandler = (error: Error, ctx: Ctx) => Response | Promise<Respon
 export interface MethodHandlers<P extends object> { GET?: Handler<P>; POST?: Handler<P>; PUT?: Handler<P>; PATCH?: Handler<P>; DELETE?: Handler<P> }
 export interface RouteDef<P extends object> { readonly pattern: string; readonly params?: P }
 export interface Router { readonly routes: RouteDef<object>[] }
-export interface Middleware<In extends object = object, Out extends object = object> { readonly takes?: In; readonly adds?: Out }
+export interface Middleware<In extends object = object, Out extends object = object> { readonly step: (ctx: Ctx<object, In, Out>, next: () => Promise<Response>) => Promise<Response> | Response; readonly adds: readonly string[] }
 export interface Stream<I, O> { readonly takes?: I; readonly gives?: O }
-export interface Cookie { name: string; value: string }
+export interface Cookie { readonly name: string; readonly value: string; readonly domain: string; readonly hostOnly: boolean; readonly path: string; readonly secure: boolean; readonly httpOnly: boolean; readonly expires?: number }
+export interface CookieJarData { readonly cookies: readonly Cookie[] }
 export interface CookieOptions { domain?: string; path?: string; expires?: Date; maxAge?: Duration; secure?: boolean; httpOnly?: boolean; sameSite?: "strict" | "lax" | "none"; partitioned?: boolean; }
 export interface SecurityHeaderOptions { contentSecurityPolicy?: string; referrerPolicy?: string }
 export interface ClientOptions { baseUrl?: string; headers?: HeadersInit; timeout?: Duration; connectTimeout?: Duration; retries?: i32; allowPrivate?: boolean }
-export interface OutboundPolicy { readonly allowPrivate: boolean }
+export interface OutboundPolicy { readonly allowPrivate: boolean; readonly allow: readonly string[]; readonly deny: readonly string[]; readonly strict: boolean }
 export interface ActionOptions { invalidates?: Query<unknown, unknown>[] | "page"; csrf?: boolean; bodyLimit?: i64 }
 export interface RedisBackend { readonly kind: "redis" }
 export interface NatsBackend { readonly kind: "nats" }

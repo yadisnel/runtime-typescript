@@ -11,22 +11,25 @@ use crate::inst::{ConvertOp, Inst, Op, Region, Value};
 pub struct Regions {
     /// The values that may point to an object of `alloc_stack`.
     stack: HashSet<Value>,
-    /// The values that surely point to an object of `alloc_stack` or `alloc_arena` of this function.
+    /// The values that surely point to an object of `alloc_stack`, `alloc_arena` or `alloc_place` of this function.
     local: HashSet<Value>,
+    /// The places of the frame that the function gives to others.
+    spaces: HashSet<Value>,
 }
 
 impl Regions {
     /// The regions of `function`, whose edges all go to blocks it has.
     #[must_use]
     pub fn new(function: &Function) -> Self {
-        let mut out = Self { stack: HashSet::new(), local: HashSet::new() };
+        let mut out = Self { stack: HashSet::new(), local: HashSet::new(), spaces: HashSet::new() };
         while out.visit(function) {}
         out
     }
 
     /// One walk over the function; whether it learnt something.
     fn visit(&mut self, function: &Function) -> bool {
-        let before = self.stack.len() + self.local.len();
+        let known = |of: &Self| of.stack.len() + of.local.len() + of.spaces.len();
+        let before = known(self);
         for inst in function.blocks.iter().flat_map(|b| &b.insts) {
             if let Some(result) = inst.result {
                 self.define(result, &inst.op);
@@ -41,7 +44,7 @@ impl Regions {
                 }
             }
         }
-        self.stack.len() + self.local.len() > before
+        known(self) > before
     }
 
     fn define(&mut self, result: Value, op: &Op) {
@@ -50,8 +53,15 @@ impl Regions {
                 self.stack.insert(result);
                 self.local.insert(result);
             }
-            Op::Alloc { region: Region::Arena, .. } => {
+            Op::Alloc { region: Region::Arena | Region::Place, .. } => {
                 self.local.insert(result);
+            }
+            Op::FrameSpace(_) => {
+                self.spaces.insert(result);
+            }
+            // The object that the call gives may be in the place it takes.
+            Op::Call { args, .. } if args.iter().any(|arg| self.spaces.contains(arg)) => {
+                self.stack.insert(result);
             }
             Op::Convert { op: ConvertOp::Cast, arg, .. } | Op::CheckedCast { value: arg, .. } => {
                 if self.local.contains(arg) {

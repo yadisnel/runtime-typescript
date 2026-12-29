@@ -26,6 +26,44 @@ fn files(folder: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
+/// The files that the declarations `text` of `file` take names from by a relative path, without an extension.
+fn neighbours(file: &Path, text: &str) -> Vec<PathBuf> {
+    let folder = file.parent().unwrap_or(Path::new(""));
+    let paths = text.split("from \"").skip(1).filter_map(|rest| rest.split('"').next());
+    let resolved = paths.filter(|path| path.starts_with('.')).map(|path| {
+        let mut place = folder.to_path_buf();
+        for step in path.split('/') {
+            match step {
+                "." => {}
+                ".." => {
+                    place.pop();
+                }
+                name => place.push(name),
+            }
+        }
+        place
+    });
+    resolved.collect()
+}
+
+/// Adds to `found` the declarations of the files outside the modules, as those of `web/`, that the ones there take names
+/// from.
+fn read_reached(library: &Path, out: &Path, found: &mut BTreeMap<PathBuf, String>) -> io::Result<()> {
+    let reached = |file: &Path, text: &str| neighbours(file.strip_prefix(out).unwrap_or(file), text);
+    let mut waiting: Vec<PathBuf> = found.iter().flat_map(|(file, text)| reached(file, text)).collect();
+    while let Some(place) = waiting.pop() {
+        let (file, source) = (out.join(&place).with_extension("d.ts"), library.join(&place).with_extension("ts"));
+        if found.contains_key(&file) || !source.is_file() {
+            continue;
+        }
+        if let Some(text) = declarations(&fs::read_to_string(&source)?) {
+            waiting.extend(reached(&file, &text));
+            found.insert(file, text);
+        }
+    }
+    Ok(())
+}
+
 /// Adds to `found` the declarations of each module of `library`, by their path in `out`.
 fn read(library: &Path, out: &Path, found: &mut BTreeMap<PathBuf, String>) -> io::Result<()> {
     let folders: Vec<PathBuf> = fs::read_dir(library)?.map(|entry| Ok(entry?.path())).collect::<io::Result<_>>()?;
@@ -56,7 +94,10 @@ pub fn write(project: &Path, library: &Path) -> io::Result<()> {
     for (modules, name) in [(library.to_path_buf(), STABLE), (library.join(EXPERIMENTAL), EXPERIMENTAL)] {
         let out = folder.join(name);
         if modules.is_dir() {
-            read(&modules, &out, &mut wanted)?;
+            let mut found = BTreeMap::new();
+            read(&modules, &out, &mut found)?;
+            read_reached(&modules, &out, &mut found)?;
+            wanted.append(&mut found);
         }
         if out.is_dir() {
             for old in files(&out)?.iter().filter(|file| !wanted.contains_key(*file)) {

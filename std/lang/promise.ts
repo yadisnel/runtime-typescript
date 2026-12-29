@@ -130,7 +130,7 @@ async function followAll(
 
 /** Calls `then` in a microtask of its own; only the first call of the functions it gets does anything. */
 async function start(then: Then, made: Promise<unknown>, followers: readonly Follower[]): Promise<
-  void,
+  void
 > {
   await undefined;
   let isResolved = false;
@@ -289,7 +289,7 @@ async function refused<T, Ready>(ready: Ready, reason: unknown): Promise<T> {
 }
 
 async function ended<T, Returned>(self: Promise<T>, callback?: (() => Returned) | null): Promise<
-  T,
+  T
 > {
   let value: T;
   try {
@@ -401,7 +401,7 @@ export function allSettled<Self, Made, Held, Settled>(values: Self): Promise<Mad
 }
 
 export function allSettled$i<Yielded, Made, Held, Settled>(values: Iterable<Yielded>): Promise<
-  Made,
+  Made
 > {
   return allSettled<Yielded[], Made, Held, Settled>(from$1(values));
 }
@@ -461,7 +461,7 @@ export function any$i<Yielded, Made>(values: Iterable<Yielded>): Promise<Made> {
 }
 
 async function run<Made>(value: Made | PromiseLike<Made>, resolvers: Resolvers<Made>): Promise<
-  void,
+  void
 > {
   try {
     resolvers.resolve(retyped(await value));

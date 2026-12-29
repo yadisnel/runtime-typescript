@@ -1,0 +1,10 @@
+{"q":"a b","page":2,"tag":["x","y"]}
+{"q":"ñ","tag":["x"]}
+{"type":"about:blank","title":"Bad Request","status":400,"errors":[{"pointer":"/q","code":"type","detail":"Expected string, received array."},{"pointer":"/page","code":"type","detail":"Expected i32, received string."}]}
+{"id":7,"lines":[{"name":"pen","price":1.5}]}
+{"id":7,"lines":[]}
+{"type":"about:blank","title":"Bad Request","status":400,"errors":[{"pointer":"/id","code":"integer","detail":"Expected a whole number (i64)."},{"pointer":"/lines/0/name","code":"type","detail":"Expected string, received number."}]}
+400 The body is not JSON
+415 The body is JSON or a form, and not 'text/plain'
+{"type":"about:blank","title":"Bad Request","status":400,"errors":[{"pointer":"/lines","code":"type","detail":"Expected array, received string."}]}
+{"q":"a&b","tag":["1"]}

@@ -1,0 +1,6 @@
+clear.gif 90 70 1 931d2c4d
+interlaced.gif 90 70 1 a8cebc47
+moving.gif 90 70 2 a8cebc47
+noise.gif 200 150 1 7b8a1282
+plain.gif 90 70 1 46a73b33
+two.gif 5 3 1 721a5c05

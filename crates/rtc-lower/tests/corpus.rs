@@ -12,7 +12,7 @@ use rtc_analysis::parallel::Here;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::{verify, verify_scheduled};
-use rtc_lower::{Lowered, Options, async_sm, inline, js_lowering, lower, preempt, stack_check};
+use rtc_lower::{Lowered, Options, async_sm, frames, inline, js_lowering, lower, preempt, stack_check};
 use rtc_types::{File, check};
 use support::Machine;
 
@@ -69,6 +69,8 @@ fn inlined(lowered: &Lowered, expected: &Result<String, (String, String)>) -> Re
         program.modules.iter().try_for_each(|module| verify(module).map_err(|errors| format!("{errors:?}")))
     };
     inline::run(&mut program, &lowered.inlined);
+    verified(&program)?;
+    frames::run(&mut program);
     verified(&program)?;
     async_sm::split(&mut program);
     verified(&program)?;

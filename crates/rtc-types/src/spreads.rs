@@ -364,9 +364,13 @@ impl Checker {
             Passed::Many(ty, own, at) => {
                 let Some(rest) = param.filter(|p| p.rest) else {
                     self.report_official(2556, *at, SPREAD_OUT_OF_PLACE.to_owned());
+                    self.check_iterated(*ty, *own, false);
                     return;
                 };
-                self.check_iterated(*ty, *own, false);
+                if !self.iterable(*ty) {
+                    self.report_not_iterable(*ty, *own);
+                    return;
+                }
                 let (source, target) = (self.element_of(*ty), self.element_of(rest.ty));
                 if !self.assignable(source, target) {
                     let message = self.not_assignable(*ty, rest.ty, true);

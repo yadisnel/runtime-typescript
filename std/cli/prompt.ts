@@ -52,7 +52,7 @@ export function password(message: string): Promise<string> {
 
 /** Yes or no. */
 export async function confirm(message: string, options: { default?: boolean } = {}): Promise<
-  boolean,
+  boolean
 > {
   const usual = options.default;
   const choices = usual === undefined ? "y/n" : usual ? "Y/n" : "y/N";

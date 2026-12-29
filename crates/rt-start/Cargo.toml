@@ -23,6 +23,8 @@ rt-gc = { path = "../rt-gc" }
 rt-runtime = { path = "../rt-runtime" }
 rt-std-cli = { path = "../rt-std-cli" }
 rt-std-fs = { path = "../rt-std-fs" }
+rt-std-mail = { path = "../rt-std-mail" }
+rt-std-net = { path = "../rt-std-net" }
 rt-std-http = { path = "../rt-std-http" }
 
 [lints.rust]

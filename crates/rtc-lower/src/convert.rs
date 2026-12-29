@@ -74,6 +74,12 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.as_view(value, target, span)? {
             return Ok(value);
         }
+        if self.cx.is_view(&source) && self.cx.members(target).iter().any(|member| self.cx.is_list(member)) {
+            // An `Iterable` that the program knows to be a list is the list that it was made from.
+            let (whole, unknown) = (self.seen_through(value), self.cx.unknown());
+            let whole = self.convert(whole, &unknown, span)?;
+            return self.convert(whole, target, span);
+        }
         if self.cx.is_tuple(&source) && self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_))) {
             return self.fail(span, "a tuple as an array");
         }

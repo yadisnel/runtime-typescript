@@ -373,6 +373,10 @@ pub struct Interner {
     pub(crate) crossed: HashMap<TypeId, Vec<TypeId>>,
     ids: HashMap<Type, TypeId>,
     names: HashMap<TypeId, String>,
+    /// The types whose name comes from a declaration of the library.
+    library_named: HashSet<TypeId>,
+    /// The object types that the program writes as they are.
+    written: HashSet<TypeId>,
     /// The constraint of each type parameter that has one.
     constraints: HashMap<u32, TypeId>,
     /// The default of each type parameter that has one.
@@ -454,6 +458,8 @@ impl Default for Interner {
             types: Vec::new(),
             ids: HashMap::new(),
             names: HashMap::new(),
+            library_named: HashSet::new(),
+            written: HashSet::new(),
             constraints: HashMap::new(),
             bounds: HashMap::new(),
             defaults: HashMap::new(),
@@ -886,7 +892,7 @@ impl Interner {
     }
 
     /// The properties of `ty` when it is an object.
-    pub(crate) fn object_properties(&mut self, ty: TypeId) -> Option<Vec<Property>> {
+    pub fn object_properties(&mut self, ty: TypeId) -> Option<Vec<Property>> {
         let object = self.expand(ty);
         let Type::Object { properties, .. } = self.get(object) else { return None };
         Some(properties.clone())
@@ -1355,7 +1361,25 @@ impl Interner {
 
     /// Records the name an interface or an alias gives a type; a later name replaces an earlier one.
     pub fn set_name(&mut self, id: TypeId, name: &str) {
+        self.library_named.remove(&id);
         self.names.insert(id, name.to_owned());
+    }
+
+    /// Records the name that a declaration of the library gives a type, unless the program writes that type as it is: an
+    /// interface of the library with the same members would show in the messages about `{ name: string }`.
+    pub(crate) fn set_library_name(&mut self, id: TypeId, name: &str) {
+        if !self.written.contains(&id) {
+            self.set_name(id, name);
+            self.library_named.insert(id);
+        }
+    }
+
+    /// Records that the program writes the object type `id` as it is.
+    pub(crate) fn set_written(&mut self, id: TypeId) {
+        self.written.insert(id);
+        if self.library_named.remove(&id) {
+            self.names.remove(&id);
+        }
     }
 
     /// The text the official compiler writes for `id` in a message.

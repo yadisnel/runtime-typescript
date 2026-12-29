@@ -140,12 +140,13 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
 
 /// The state a module begins its lowering with.
 fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> ModuleCx<'a> {
+    let router = shared.model.program.router.as_deref().filter(|_| module.name == APPLICATION);
+    let added = || router.unwrap_or_else(|| rtc_types::text_of(&module.name));
+    let text = files.get(module.file).map_or_else(added, |file| file.text);
     ModuleCx {
         shared,
         file: module.file,
-        index: LineIndex::new(
-            files.get(module.file).map_or_else(|| rtc_types::text_of(&module.name), |file| file.text),
-        ),
+        index: LineIndex::new(text),
         captures: Captures::new(shared.model, module, shared.symbols, &shared.unset),
         out: rtc_ir::Module {
             name: module.name.clone(),
@@ -220,6 +221,7 @@ fn declared_functions<'p>(model: &Model<'_>, module: &'p ModuleIr) -> Vec<(Symbo
 
 impl ModuleCx<'_> {
     fn module(&mut self, module: &ModuleIr) {
+        self.unsupported.extend(crate::decorators::unsupported(self.file, &module.ast));
         for (symbol, function) in declared_functions(self.shared.model, module) {
             let done = self.declared_function(symbol, function);
             self.unsupported.extend(done.err());

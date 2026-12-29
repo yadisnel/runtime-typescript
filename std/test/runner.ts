@@ -173,7 +173,7 @@ async function runTest(test: Test, around: Around, seed: number): Promise<boolea
 
 /** Runs the hooks of a whole suite; it says what they throw and whether they all ran. */
 async function runHooks(hooks: readonly Hook[], names: readonly string[], what: string): Promise<
-  boolean,
+  boolean
 > {
   for (const hook of hooks) {
     try {

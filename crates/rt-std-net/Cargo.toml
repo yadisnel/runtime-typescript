@@ -12,12 +12,15 @@ publish.workspace = true
 io = true
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rt-crypto = { path = "../rt-crypto" }
 rt-json-core = { path = "../rt-json-core" }
 rt-random = { path = "../rt-random" }
+rt-roots = { path = "../rt-roots" }
 rt-std-crypto = { path = "../rt-std-crypto" }
 rt-std-encoding = { path = "../rt-std-encoding" }
 rt-std-fs = { path = "../rt-std-fs" }
+rt-tls = { path = "../rt-tls" }
 rt-x509 = { path = "../rt-x509" }
 
 [[test]]

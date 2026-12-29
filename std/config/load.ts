@@ -200,7 +200,7 @@ function explained(
 /** Reads the settings of `group`, whose type is `T`. */
 export function load<T>(group: Group, sources: ConfigSources, reloads: i64): Result<
   Loaded<T>,
-  ValidationError,
+  ValidationError
 > {
   const env = sources.env;
   const reading: Reading = {

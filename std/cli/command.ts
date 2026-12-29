@@ -69,7 +69,7 @@ export function command<const A extends ArgSpec<A> = None, const O extends Optio
 /** Reads the arguments of a command without running it. Those of a subcommand are read with the subcommand. */
 export function parse<A, O>(cmd: Command<A, O>, argv: readonly string[]): Result<
   Invocation<A, O>,
-  CliError,
+  CliError
 > {
   const asked = read(cmd, argv);
   if (asked.path.length > 1) {
@@ -105,7 +105,7 @@ function textOf(error: unknown): string {
 
 /** Runs the command that the arguments ask for, and ends the process: 0, 1 after an error, 2 for wrong arguments. */
 export async function run(cmd: AnyCommand, argv: readonly string[] = processArgs()): Promise<
-  never,
+  never
 > {
   const asked = read(cmd, argv);
   if (asked.wants === "help") {

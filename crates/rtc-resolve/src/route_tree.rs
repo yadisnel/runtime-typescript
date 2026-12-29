@@ -18,8 +18,10 @@ pub struct Node {
 /// The tree of some routes, which are the numbers of their patterns.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tree {
-    /// The places; the first one is the root.
+    /// The places; the first one is the root of the routes for any host.
     pub nodes: Vec<Node>,
+    /// The root of the routes of each host.
+    pub hosts: Vec<(String, usize)>,
 }
 
 /// The route of a path.
@@ -42,23 +44,46 @@ impl Tree {
     /// The tree of `patterns`, such as `/users/:id`. Of two that are the same route, the first one stays.
     #[must_use]
     pub fn new<'p>(patterns: impl IntoIterator<Item = &'p str>) -> Self {
-        let mut tree = Self { nodes: vec![Node::default()] };
-        for (route, pattern) in patterns.into_iter().enumerate() {
-            tree.add(route, pattern);
+        Self::of_hosts(patterns.into_iter().map(|pattern| (None, pattern)))
+    }
+
+    /// The same of patterns that may be of one host.
+    #[must_use]
+    pub fn of_hosts<'p>(patterns: impl IntoIterator<Item = (Option<&'p str>, &'p str)>) -> Self {
+        let mut tree = Self { nodes: vec![Node::default()], hosts: Vec::new() };
+        for (route, (host, pattern)) in patterns.into_iter().enumerate() {
+            tree.add(route, host, pattern);
         }
         tree
     }
 
-    fn add(&mut self, route: usize, pattern: &str) {
-        let mut at = 0;
+    fn add(&mut self, route: usize, host: Option<&str>, pattern: &str) {
+        if let Some((before, _)) = pattern.split_once("/*") {
+            let at = self.place(host, before);
+            self.nodes[at].rest.get_or_insert(route);
+        } else {
+            let at = self.place(host, pattern);
+            self.nodes[at].route.get_or_insert(route);
+        }
+    }
+
+    /// The place after the segments of `pattern`, which has no catch-all, for the requests of `host`. A place that was
+    /// not there has no route.
+    pub fn place(&mut self, host: Option<&str>, pattern: &str) -> usize {
+        let mut at = host.map_or(0, |host| self.root(host));
         for segment in segments(pattern) {
-            if segment.starts_with('*') {
-                self.nodes[at].rest.get_or_insert(route);
-                return;
-            }
             at = if segment.starts_with(':') { self.after_parameter(at) } else { self.after(at, segment) };
         }
-        self.nodes[at].route.get_or_insert(route);
+        at
+    }
+
+    fn root(&mut self, host: &str) -> usize {
+        if let Some((_, root)) = self.hosts.iter().find(|(own, _)| own == host) {
+            return *root;
+        }
+        let root = self.new_node();
+        self.hosts.push((host.to_owned(), root));
+        root
     }
 
     fn new_node(&mut self) -> usize {

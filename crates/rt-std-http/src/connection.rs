@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::future::{Future, poll_fn};
+use std::net::IpAddr;
 use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::task::{Context, Poll};
@@ -45,6 +46,8 @@ struct Asked {
 
 struct Connection {
     shared: Rc<Shared>,
+    /// The address of its other side.
+    peer: IpAddr,
     protocol: RefCell<Conn>,
     answers: RefCell<Vec<Asked>>,
     /// The requests that run, also those whose client has gone.
@@ -76,11 +79,12 @@ impl Drop for Running {
 }
 
 /// Serves a connection until one of the sides ends it. An error of the socket ends it: there is nobody to tell.
-pub(crate) async fn serve(mut stream: TcpStream, shared: Rc<Shared>) {
+pub(crate) async fn serve(mut stream: TcpStream, peer: IpAddr, shared: Rc<Shared>) {
     let (kind, settings) = (shared.options.protocol, shared.options.limits.connections);
     let connection = Connection {
         protocol: RefCell::new(Conn::new(kind, settings, shared.now_ms())),
         shared,
+        peer,
         answers: RefCell::default(),
         running: Rc::default(),
         writing_since_ms: Cell::new(None),
@@ -184,10 +188,10 @@ impl Connection {
     }
 
     fn answering(&self, request: Request) -> Answering {
-        let (shared, running) = (Rc::clone(&self.shared), Running::new(&self.running));
+        let (shared, peer, running) = (Rc::clone(&self.shared), self.peer, Running::new(&self.running));
         Box::pin(async move {
             let _running = running;
-            answer(request, &shared.host, &shared.options).await
+            answer(request, peer, &shared).await
         })
     }
 

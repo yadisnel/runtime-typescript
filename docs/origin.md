@@ -64,7 +64,6 @@ part come with it.
 | `common-jwt` | JWT logic of `std/auth/jwt.ts` | 047 |
 | `common-oidc` | OIDC logic of `std/auth/oauth.ts` | 047 |
 | `common-password` | parameter handling of `password.hash` (Argon2id itself is written from RFC 9106) | 047 |
-| `common-images` | limits and scaling of `rt-image` | 045, 051 |
 | `common-safeurl` | public-address checks of the HTTP client and webhooks | 034 |
 | `common-mail` | MIME and template encoding of `rt-mail` | 050 |
 
@@ -89,8 +88,9 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 | `scrypt` of `RustCrypto/password-hashes` (`b26f94fc`) | `rt-scrypt` | MIT OR Apache-2.0 | 047 |
 | `libm` 0.2.16 (folder `libm` of `rust-lang/compiler-builtins` at `dfd2203a`): the 22 functions of `Math` over `f64` that no instruction computes (D-073) | `rt-libm` | MIT | 004, 019 |
 | `toml_parser` 1.1.6 of `toml-rs/toml` (`9270d2e7`), with the test suite of TOML 1.1 of `toml-lang/toml-test` (`96fd0884`) in `tests/toml-test/` | `rt-toml` | MIT OR Apache-2.0; MIT | 040, 059, 016 |
-| `image-webp`, `zune-jpeg` | `rt-image` | MIT OR Apache-2.0 | 045, 051 |
-| `rav1e`, `ravif` (no assembly) | `rt-avif` | BSD-2-Clause; BSD-3-Clause | 045, 051 |
+| `image-webp` 0.2.5 of `image-rs/image-webp` (`a8223788`), with its tests over images of its own (D-084) | `rt-webp` | MIT OR Apache-2.0 | 045, 051 |
+| `jpeg-decoder` 0.3.2 of `image-rs/jpeg-decoder` (`eb2d7c0f`), without threads, vector instructions and the lossless process (D-084) | `rt-jpeg` | MIT OR Apache-2.0 | 045, 051 |
+| `rav1e` 0.8.0 of `xiph/rav1e` (`9bcf74a1`), without its assembly and its threads, its `v_frame` 0.3.9 (`e01ef7d4`) and the settings of `ravif` in `kornelski/cavif-rs` (`0516d419`) (D-085) | `rt-avif` | BSD-2-Clause; BSD-3-Clause | 045, 051 |
 | `subsetter`, `ttf-parser`, `rustybuzz` | `rt-font` | MIT OR Apache-2.0; MIT | 045, 068 |
 | `resvg`, `usvg`, `tiny-skia` | `rt-raster` | MIT OR Apache-2.0; BSD-3-Clause | 068 |
 | `syn`, `quote`, `proc-macro2` | `rt-export-syn` (used only by `rt-export`) | MIT OR Apache-2.0 | 060 |
@@ -105,6 +105,7 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 | The test cases of TypeScript (`tests/cases` of `microsoft/TypeScript` at v7.0.2, `1e4744d6`, pinned as `fetch:typescript-tests`): the 176 files that reach code of `rtc-swc` that the other fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/typescript/` (fixtures of the reference test, with `tests/data/typescript.LICENSE`) | Apache-2.0 | 006 |
 | The JavaScript and TypeScript inputs of the other crates' tests of the pinned SWC (`da79677`): the 97 files that reach code of `rtc-swc` that the other fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/swc/` (fixtures of the reference test, under the crate's `LICENSE`) | Apache-2.0 | 006 |
 | The 500 most downloaded npm packages (`wooorm/npm-high-impact` commit `caacc114`, the first 500 names of `lib/top-download.js`) | `crates/rtc-resolve/data/npm-top.txt` (data, with `npm-top.LICENSE`) | MIT | 006 |
+| The test vectors of Web Authentication Level 3 (`https://www.w3.org/TR/2026/REC-webauthn-3-20260825/`, SHA-256 `157030c980d44a3ce4b1ec5bcfaa16790c7dfefac20709af6ed2b11c7120970b`): the registrations and sign-ins of its section of test vectors, with the bytes in base64url | `crates/rtc-tests/std/auth/webauthn.json` (with `webauthn.LICENSE`) | W3C Software and Document License (2023) | 047 |
 | The declarations of the standard library of TypeScript (`lib.*.d.ts` of `microsoft/TypeScript` at v7.0.2): the signatures of the names the checker reads | `crates/rtc-types/data/lib.d.ts`, `globals.d.ts` and `web.d.ts` (data, with `typescript-lib.LICENSE`) | Apache-2.0 | 007 |
 | The JSON schemas of CycloneDX 1.6 (`CycloneDX/specification` at 1.6.1, `8a27bfd1`): `bom-1.6`, `spdx` and `jsf-0.82` | `crates/rtc-link/tests/data/` (data of the test that validates the bill of materials) | Apache-2.0 | 013 |
 | The license of musl 1.2.5 (`COPYRIGHT` of the tag `v1.2.5` of `git.musl-libc.org`) | `crates/rtc-link/licenses/musl.txt` (text that `<app> --rt-licenses` prints) | MIT | 013 |
@@ -112,6 +113,10 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 
 The tests of `rt-std-json` have the 340 files of `nst/JSONTestSuite` at `1ef36fa0` (MIT) in one text file,
 `crates/rt-std-json/tests/data/jsontestsuite.tsv`, with its license beside it.
+
+The tests of `rt-image` have the PNG files of PngSuite (Willem van Schaik, the version of 2017-07-19) in
+`crates/rt-image/tests/pngsuite/`, with its license beside them. `expected.txt` there and `crates/rt-image/tests/vectors/`
+were written for rt.
 
 The tests of `rt-std-web` have five files of `url/resources/` of the Web Platform Tests at the pinned commit `cd9b3c15`
 (BSD-3-Clause) in `crates/rt-std-web/tests/data/wpt/`, byte for byte and with their license: `urltestdata.json`,
@@ -137,6 +142,96 @@ and how `rt` uses it, so that anyone can rebuild the release back end from the s
 <!-- origin:inventory:start -->
 
 Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (`cargo xtask check-deps`); a change makes it `adapted` with the reason in the last column.
+
+### `crates/rt-avif` from `rav1e, v_frame and cavif-rs` at `9bcf74a1, e01ef7d4 and 0516d419`
+
+| Source file | Destination file | SHA-256 at copy | State | Changes |
+| --- | --- | --- | --- | --- |
+| `rav1e/Cargo.toml` | `crates/rt-avif/Cargo.toml` | `db31c1abf97ebe906c40e93e1360150d9127035988e1a86096bc5b82adc8a3cc` | adapted | written again, with the lints of rav1e and `rt-libm` |
+| `rav1e/LICENSE` | `crates/rt-avif/LICENSE-RAV1E` | `2dd0a109751e939dec3f80ddcfbc1ba91553f18c574399e85c159632182a2c0a` | kept | |
+| `cavif-rs/LICENSE` | `crates/rt-avif/LICENSE-RAVIF` | `f78709143bb9643a3fd32071a371e261e14765cb69425831a4d1c586d2e72d0d` | kept | |
+| — | `crates/rt-avif/NOTICE` | — | new | whose work the crate has |
+| `rav1e/PATENTS` | `crates/rt-avif/PATENTS` | `7b14a70c194b19dbd0625e7eac839a63200f67484521ce5e8d8244b127e8907a` | kept | |
+| `cavif-rs/ravif/src/dirtyalpha.rs` | `crates/rt-avif/src/clean_alpha.rs` | `04d66e1c823d725923ab9c484966561cd356c1a396af78030594fa9054130962` | adapted | over a buffer of bytes |
+| — | `crates/rt-avif/src/container.rs` | — | new | the boxes of the file |
+| `cavif-rs/ravif/src/av1encoder.rs` | `crates/rt-avif/src/encoder.rs` | `9a044c7d02f807edaad8766c7520790803336a012d620598fa3aac3168becd47` | adapted | one function with its options: 10 bits, 4:4:4 and BT.601 |
+| — | `crates/rt-avif/src/lib.rs` | — | new | |
+| `rav1e/src/activity.rs` | `crates/rt-avif/src/rav1e/activity.rs` | `cd381b6798e7f1679baa3a44e09221975eec8e6eec93b7eded3c3244d994080e` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/color.rs` | `crates/rt-avif/src/rav1e/api/color.rs` | `dbdb6991cbe31d73f99e777d2fe85c377c85c874409b8d70b72e62037f65d493` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/config/encoder.rs` | `crates/rt-avif/src/rav1e/api/config/encoder.rs` | `8a32381eb32e53cdae07b35a3af235aa29f65783af3a1982c22bb91ae7c61118` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/config/mod.rs` | `crates/rt-avif/src/rav1e/api/config/mod.rs` | `aef63f97ec2652a778dc7957dbf698dd6de923974eb85df099279a58cc2c20a6` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/config/rate.rs` | `crates/rt-avif/src/rav1e/api/config/rate.rs` | `d8a9484058c7360745524377134525e63a1dba89df595417489750c1b5cb9e1f` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/config/speedsettings.rs` | `crates/rt-avif/src/rav1e/api/config/speedsettings.rs` | `c5cfb6333783f4c20e845775b1e7e69e84058445be7c4db0c3698f882ded2b22` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/context.rs` | `crates/rt-avif/src/rav1e/api/context.rs` | `5038317d7ac177f05cc76ec995a589b98031db8e67452c7527ad69494aab67f9` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/internal.rs` | `crates/rt-avif/src/rav1e/api/internal.rs` | `cc38d941faf49b5d930c60d4a1ca523a5b833afc6d9cb929a77b39856059bb1a` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/lookahead.rs` | `crates/rt-avif/src/rav1e/api/lookahead.rs` | `31075a2d62d7db027e904b899bcb38f491dc8ede848b22af8b39663578976b78` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/mod.rs` | `crates/rt-avif/src/rav1e/api/mod.rs` | `b12ec065f4583f4391f657e4e522302444369b5154219f2fce72235e31edc792` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/test.rs` | `crates/rt-avif/src/rav1e/api/test.rs` | `117d34534b5b11076e757f9fe5fc0d6a363703221153f14d7482009416eae807` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/api/util.rs` | `crates/rt-avif/src/rav1e/api/util.rs` | `5220b7e455975e5bfe0520fb0f3a14837f0c8a075f1d8c2f3e300174e01137ba` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/cdef.rs` | `crates/rt-avif/src/rav1e/cdef.rs` | `adbc144187b9d7cadfab7f810e41b41f496354f258a9639c8967917dcab31716` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/context/block_unit.rs` | `crates/rt-avif/src/rav1e/context/block_unit.rs` | `059a3f5a431f964936ac04c459d595db06b5788999921fad77620cdfb6ae5edf` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/context/cdf_context.rs` | `crates/rt-avif/src/rav1e/context/cdf_context.rs` | `f2bb416fa1432dc10fa33ba277f7c501448e561cb39e245726c8fe1d56156e6a` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/context/frame_header.rs` | `crates/rt-avif/src/rav1e/context/frame_header.rs` | `c165c208dbb15f8220d708969d59fc3059042e758067229c2bd08e389a48e225` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/context/mod.rs` | `crates/rt-avif/src/rav1e/context/mod.rs` | `a43c16ee70ce87d64bad17263d7b4f1e79feb94013b6ae93bebca59f154ca330` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/context/partition_unit.rs` | `crates/rt-avif/src/rav1e/context/partition_unit.rs` | `fb2bb28a67826b906f8227d03f147821d32b4d5dfcf713cb17d7f8d0cb276055` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/context/superblock_unit.rs` | `crates/rt-avif/src/rav1e/context/superblock_unit.rs` | `97258775dd799d6e4ac406fb1faeba3cf1fdb6343b51db59d37d1698dccd8315` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/context/transform_unit.rs` | `crates/rt-avif/src/rav1e/context/transform_unit.rs` | `de23c07ac61229735b9cb369e2f08892ea5e42a06ac8af517cef687a0333e0fa` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/cpu_features/mod.rs` | `crates/rt-avif/src/rav1e/cpu_features/mod.rs` | `53c7134896c1c32aebe913fd218761899df80348d7f4bc88bf12e40041717019` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/cpu_features/rust.rs` | `crates/rt-avif/src/rav1e/cpu_features/rust.rs` | `4cbc50cbfb638e8cf1bfd5bdd31778a0210d41243a45d2abca626a2ba3ff0896` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/deblock.rs` | `crates/rt-avif/src/rav1e/deblock.rs` | `45f4ebebbfc1f5b26738d665dbe8e1254cebf6d635191210f592d62e859e7845` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/dist.rs` | `crates/rt-avif/src/rav1e/dist.rs` | `7b78fe925932d7c74ea2fc470c18f980ee0aad6ba1f7a33367256889a4c981c1` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/ec.rs` | `crates/rt-avif/src/rav1e/ec.rs` | `c7f1034588483f9903b960ac39840670eada0509d19e81d4bd2284a23e466f28` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/encoder.rs` | `crates/rt-avif/src/rav1e/encoder.rs` | `a55e42375d3ee6988198ad887ef44c17371c8da27619717e62a33cf24d35f7a0` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/entropymode.rs` | `crates/rt-avif/src/rav1e/entropymode.rs` | `1777b8ae349a3fc590d402df7cda77fc0b87903d9b87c7cff67e5ba1055dd80f` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/frame/mod.rs` | `crates/rt-avif/src/rav1e/frame/mod.rs` | `0bdcb76bb73c0997b7c045ddb0ff99959eeb963bea9044952479c6c8009a41d6` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/frame/plane.rs` | `crates/rt-avif/src/rav1e/frame/plane.rs` | `289c8c14e0c485babe0348d318d6ce63e9371d13550f2ff71f5bef5efa9ded89` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/header.rs` | `crates/rt-avif/src/rav1e/header.rs` | `e3b9ec942cb49a2e503558832988e92271b2212098837894acbafc2028cfc38a` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/levels.rs` | `crates/rt-avif/src/rav1e/levels.rs` | `60a3ef6b160721832e08ddc096f1f51537a00595e0887b122ffc2bd6fca8db97` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/lrf.rs` | `crates/rt-avif/src/rav1e/lrf.rs` | `a4d9e7eceac54f14f15ae781c3195f0fa8c4e29b23653c83933d122cff9082b8` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/mc.rs` | `crates/rt-avif/src/rav1e/mc.rs` | `2a720fa6410c6df450529d9d304a74d076176a536cd09be97f4b2a40230acaf6` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/me.rs` | `crates/rt-avif/src/rav1e/me.rs` | `925279b0d34f92dc3b03f813dc75bbd663cffc9961a947a531e0da61530113cd` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/lib.rs` | `crates/rt-avif/src/rav1e/mod.rs` | `939b04a462c1dc2f453841f680731b0dfb97c867f4485603d0fd36b1e07ee016` | adapted | only the modules |
+| `rav1e/src/partition.rs` | `crates/rt-avif/src/rav1e/partition.rs` | `901034b0ef836d9c2bd6db4c172b516187061967e59ddecd7bc77d0eba6a5ee6` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/predict.rs` | `crates/rt-avif/src/rav1e/predict.rs` | `1321ae4c475fc568fedbe705b9fc293e4bc97335935a22751e083046f53cca52` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/quantize/mod.rs` | `crates/rt-avif/src/rav1e/quantize/mod.rs` | `66992dbbc068d049f41f558ada6a3881a805b9c9515ebf353764cc95feb2f09f` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/quantize/tables.rs` | `crates/rt-avif/src/rav1e/quantize/tables.rs` | `574d287308c00a4cd1283c1f13bae8ffe828e4df6ad3b6c4462ff83a7354abd3` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/rate.rs` | `crates/rt-avif/src/rav1e/rate.rs` | `5b84df4c7b653861f8c4881be7434f885357bf824985c7a8f6352013b67b79ed` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/rdo.rs` | `crates/rt-avif/src/rav1e/rdo.rs` | `be57e8c9d281c64385cafcf34b339bd42404cbcf3b4e8d1a6d1bb83e180b5488` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/rdo_tables.rs` | `crates/rt-avif/src/rav1e/rdo_tables.rs` | `8c85774b3764ab076ed0576d588328aba533a311e5ebeaeecda0399e2b09ef6b` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/recon_intra.rs` | `crates/rt-avif/src/rav1e/recon_intra.rs` | `81fe4af0fd6e8ae7bac7e39804d63c793cd58d09460766068992b217f06c67bc` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/scan_order.rs` | `crates/rt-avif/src/rav1e/scan_order.rs` | `064860962127ec2d31527fac7d0db536eb53c8b9ba35fdee7c8fadf9778ca0ef` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/segmentation.rs` | `crates/rt-avif/src/rav1e/segmentation.rs` | `7558a1e697ce84ec2747e6b5d7a83ad371d6783484820bf482f71350ee6f55b4` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/tiling/mod.rs` | `crates/rt-avif/src/rav1e/tiling/mod.rs` | `ea61173cd5d80b7c640720a75c5c52fe52dabfc71f07f42195227251c52a4675` | kept | |
+| `rav1e/src/tiling/plane_region.rs` | `crates/rt-avif/src/rav1e/tiling/plane_region.rs` | `53c3838ec4ac433878aeb6d6f69f25ce1e914dfc7b046ab30eb63dc98774f4d1` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/tiling/tile.rs` | `crates/rt-avif/src/rav1e/tiling/tile.rs` | `18d206fac40a82427695411a94bbd3ab4cc53b679f9f8e07205ba906baf8ea3b` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/tiling/tile_blocks.rs` | `crates/rt-avif/src/rav1e/tiling/tile_blocks.rs` | `60cad312c9830542b909dc94c0efe8d987eff46e406013e65312b2eda28a54ff` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/tiling/tile_motion_stats.rs` | `crates/rt-avif/src/rav1e/tiling/tile_motion_stats.rs` | `ad44a810d8a93dc4b6014ac816a564ee2069338ee5069f049e63eb2de80db2f9` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/tiling/tile_restoration_state.rs` | `crates/rt-avif/src/rav1e/tiling/tile_restoration_state.rs` | `498f9d4d6a18edcb6c31fa070134fd95d3cea9fc9b33a8acb5ee8ba15cbbfb9f` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/tiling/tile_state.rs` | `crates/rt-avif/src/rav1e/tiling/tile_state.rs` | `1fe8f1c228597fcee91ca16c5919975cbe80af88ed2db01f461c05a5e3fa7d11` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/tiling/tiler.rs` | `crates/rt-avif/src/rav1e/tiling/tiler.rs` | `b75754231da2810672ee6d970dd3e96f19bacc724d0358768659f1689e76ff13` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/token_cdfs.rs` | `crates/rt-avif/src/rav1e/token_cdfs.rs` | `22387744a11ccb13b153772a74aefedf83490fab56562025b5ac184567eb1a6b` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/transform/forward.rs` | `crates/rt-avif/src/rav1e/transform/forward.rs` | `74ba3be129375d2b948600bae1af4febfcc2cc287d1f1c05ddc6762af9a05e9a` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/transform/forward_shared.rs` | `crates/rt-avif/src/rav1e/transform/forward_shared.rs` | `3563b3cfcd3150e95180d2ededc9ab745427efa8c0e3976ca61df18df6d83815` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/transform/inverse.rs` | `crates/rt-avif/src/rav1e/transform/inverse.rs` | `da56383d0cbc939fbda7cb128bd40e45e028238ed3f0bb942027f225d4aeedb9` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/transform/mod.rs` | `crates/rt-avif/src/rav1e/transform/mod.rs` | `58066ac6768ddde8b562b3e5c520e0de7ac6c0577e2de4f0acb9633b55db757f` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/util/align.rs` | `crates/rt-avif/src/rav1e/util/align.rs` | `3ed7babe9bc18dc25a7a1ab096ff9446c01b35d4ea8bdae784c2c33ac2937421` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/util/cdf.rs` | `crates/rt-avif/src/rav1e/util/cdf.rs` | `079f9820dcb804dfa2808113a3b3cf1d1610711c5572cf6f8d20632a9b01e542` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/util/kmeans.rs` | `crates/rt-avif/src/rav1e/util/kmeans.rs` | `e9d643d9ce03d1cc8c607e56e5c155debed333de56abd4a79671cf7831f9512f` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/util/logexp.rs` | `crates/rt-avif/src/rav1e/util/logexp.rs` | `7ff1badd4f3240d1331c4a52631a261f81d03496ca2f3e7a3b960f621834995f` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/util/mod.rs` | `crates/rt-avif/src/rav1e/util/mod.rs` | `774a15174dd9f82095257663d58d5fb07ad690a6114c51df7aa97eca2e1ac739` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/util/pixel.rs` | `crates/rt-avif/src/rav1e/util/pixel.rs` | `500f7e570ff100055403cab269625a38248a9d56cf526ee3682f5c873848285a` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| `rav1e/src/util/uninit.rs` | `crates/rt-avif/src/rav1e/util/uninit.rs` | `e44b82a909e7524ec121bd5d00f67510c393a98fb1441e9f7dfa95548f1ad720` | adapted | without the code that a still image does not use, the third-party crates and the threads; formatted |
+| — | `crates/rt-avif/src/support/array_vec.rs` | — | new | in place of `arrayvec` |
+| — | `crates/rt-avif/src/support/bits.rs` | — | new | in place of `bitstream-io` |
+| — | `crates/rt-avif/src/support/mod.rs` | — | new | |
+| — | `crates/rt-avif/src/support/num.rs` | — | new | in place of `num-traits` and `num-derive` |
+| — | `crates/rt-avif/src/support/random.rs` | — | new | in place of `rand`, for the tests |
+| `v_frame/src/frame.rs` | `crates/rt-avif/src/v_frame/frame.rs` | `95de4f00b7dc42003523a494f164e6a30431495eff1dc4206bae433c7050bb0c` | adapted | without `unsafe`, padding for vectors and what the encoder does not use |
+| `v_frame/src/math.rs` | `crates/rt-avif/src/v_frame/math.rs` | `a81bb2281f19ba479861779a080aca093c7be995a27af252df382c32995679e8` | adapted | without `unsafe`, padding for vectors and what the encoder does not use |
+| `v_frame/src/lib.rs` | `crates/rt-avif/src/v_frame/mod.rs` | `4544307f930a9b2389e8891ae27b9110271cdea0395585c4289cccecfe4be024` | adapted | only the modules |
+| `v_frame/src/pixel.rs` | `crates/rt-avif/src/v_frame/pixel.rs` | `56b4110a85fa6fe413d943db0f15fa9c97bca8b1371795191ae423ee844c4a38` | adapted | without `unsafe`, padding for vectors and what the encoder does not use |
+| `v_frame/src/plane.rs` | `crates/rt-avif/src/v_frame/plane.rs` | `e517ad4dfe667fe90bf7ff79a5e015deaae99482e82bd3821cbdd8873a349fe0` | adapted | without `unsafe`, padding for vectors and what the encoder does not use |
+| — | `crates/rt-avif/tests/encode.rs` | — | new | |
 
 ### `crates/rt-bcrypt` from `rust-bcrypt and block-ciphers` at `d8c4bb38 and f57bf6f1`
 
@@ -749,7 +844,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/engine/core/parser_support.rs` | `crates/rt-engine/src/engine/core/parser_support.rs` | `fa84686dfe7c0dc85202d08e7192e7ae4dc77855e9a7240cc2bfe3f52d331fbb` | kept | |
 | `src/engine/core/pipe.rs` | `crates/rt-engine/src/engine/core/pipe.rs` | `966cad968c6976863819399e7fc65f09f8383032f341251bf1f39913ea5def7d` | kept | |
 | `src/engine/core/polymorphic_temporary_buffer.rs` | `crates/rt-engine/src/engine/core/polymorphic_temporary_buffer.rs` | `d6400791243cec06da4dfe0f813bb8acdfb3772b3077941f3fb2d1c06e51a192` | kept | |
-| `src/engine/core/posix.rs` | `crates/rt-engine/src/engine/core/posix.rs` | `ff60d9fff526d55ba596615f52edf0ed001704cadcab4d195be464c7b95ea1fa` | adapted | uses no function that only glibc has, so it links into a static musl executable (002 FR-004); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
+| `src/engine/core/posix.rs` | `crates/rt-engine/src/engine/core/posix.rs` | `ff60d9fff526d55ba596615f52edf0ed001704cadcab4d195be464c7b95ea1fa` | adapted | uses no function that only glibc has, so it links into a static musl executable (002 FR-004); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); `FileDesc::bind_address`, which binds to an address of the engine without `unsafe` in the caller (002 T038) |
 | `src/engine/core/preempt.rs` | `crates/rt-engine/src/engine/core/preempt.rs` | `54bbc679a6b943615a6033807afad82e2ce962ebb3455c62413136deda74be18` | adapted | the C symbol `rt_need_preempt` for compiled code (002 FR-019, D-057) |
 | `src/engine/core/prefault.rs` | `crates/rt-engine/src/engine/core/prefault.rs` | `b03e10a011b89799177f9a823616ac2881487ca87754a4a455c8fcc9c29f1245` | kept | |
 | `src/engine/core/prefetch.rs` | `crates/rt-engine/src/engine/core/prefetch.rs` | `956e57694be90aebc41efc2d7203b71da4d550de8743302bcdbc62c4fc309ed7` | kept | |
@@ -1087,7 +1182,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `tests/cov_net_types_test.rs` | `crates/rt-engine/tests/cov_net_types_test.rs` | `03af6f662ad22faffbb11664a8bb6ac6d1092febf288119141b162230e1230a3` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); native stack, DPDK, virtio, RPC, LZ4 and scollectd removed; the POSIX stack is the only network stack (002 FR-003); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
 | `tests/cov_net_udp_dhcp_test.rs` | `crates/rt-engine/tests/cov_net_udp_dhcp_test.rs` | `81063af068c60aae67b0f2e172f8ff33a5b74fdeb0f958bbc4fc13b4af227467` | removed | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001) |
 | `tests/cov_net_virtio_test.rs` | `crates/rt-engine/tests/cov_net_virtio_test.rs` | `ab45bbfc97186f34a132e2dc2b90764642ec4c5224b12303d949055e4f2a34e5` | removed | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001) |
-| `tests/cov_posix_test.rs` | `crates/rt-engine/tests/cov_posix_test.rs` | `f0b655b40e488c53009817a4cd26489301ee8cb08a2f49287bc227d488b3b1c3` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
+| `tests/cov_posix_test.rs` | `crates/rt-engine/tests/cov_posix_test.rs` | `f0b655b40e488c53009817a4cd26489301ee8cb08a2f49287bc227d488b3b1c3` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); the test of `FileDesc::bind_address` (002 T038) |
 | `tests/cov_program_options_test.rs` | `crates/rt-engine/tests/cov_program_options_test.rs` | `d7902bf3cb8370279d4d9fe0c995232fdf3292266f81f442ae4266ad3584445d` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
 | `tests/cov_prometheus_test.rs` | `crates/rt-engine/tests/cov_prometheus_test.rs` | `1efbec594da827736253e0277e39d7557a67c406a8660dc3e2092cb8c161e7ea` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
 | `tests/cov_reactor_api_test.rs` | `crates/rt-engine/tests/cov_reactor_api_test.rs` | `f2348e9fc04efa61abe3e11527e3650eba5cebb7140ed87b6f38a28d5fd08fa3` | adapted | renamed the crate `upstream` and its paths to `rt_engine` (002 FR-001); per-listener SO_REUSEPORT and dual stack, local stop of accept, listening from an inherited descriptor, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013); per-listener SO_REUSEPORT and dual stack, local stop of accept with abort_reader, accept with poll and accept4 on io_uring, listening from an inherited descriptor on every shard, descriptor passing, the allocator macro and its check (002 FR-006, FR-010 to FR-013) |
@@ -1449,17 +1544,19 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | — | `crates/rt-http-proto/src/chunked.rs` | — | new | the chunked coding, taken out of `src/http1.rs` with the fix of the fix log |
 | — | `crates/rt-http-proto/src/fields.rs` | — | new | what the fields and the answers of both versions share |
 | `src/hpack.rs` | `crates/rt-http-proto/src/hpack.rs` | `88eedfe73b65bd3abb98d8562209218c425fe30be00ff6bda86c13a904719808` | adapted | the fix of the fix log |
-| `src/http1.rs` | `crates/rt-http-proto/src/http1.rs` | `c76a5bc1aafbdb235d7f7b5eb377d4049f25317302975decaae75d1a872b6644` | adapted | the limit of fields of D-035; the fix of the fix log |
-| `src/http2.rs` | `crates/rt-http-proto/src/http2.rs` | `84c544988783104f681fafcbe7ea66ebcac571adc011e93218b77823bcb6bd45` | adapted | the limit of fields of D-035; the fix of the fix log |
+| `src/http1.rs` | `crates/rt-http-proto/src/http1.rs` | `c76a5bc1aafbdb235d7f7b5eb377d4049f25317302975decaae75d1a872b6644` | adapted | the limit of fields of D-035; the fix of the fix log; what the client of 034 asks of a response while it comes; the target of a request to a proxy, which has its host |
+| `src/http2.rs` | `crates/rt-http-proto/src/http2.rs` | `84c544988783104f681fafcbe7ea66ebcac571adc011e93218b77823bcb6bd45` | adapted | the limit of fields of D-035; the fix of the fix log; what the client shares is in `src/http2_frames.rs` |
 | — | `crates/rt-http-proto/src/http2_abuse.rs` | — | new | |
+| — | `crates/rt-http-proto/src/http2_client.rs` | — | new | |
+| — | `crates/rt-http-proto/src/http2_client_tests.rs` | — | new | |
 | — | `crates/rt-http-proto/src/http2_control.rs` | — | new | |
-| `src/http2_frames.rs` | `crates/rt-http-proto/src/http2_frames.rs` | `d1f8e0b1ebef4fbbad2215ea83624dfba7af589073ff4a5ee24f23c5f324d496` | adapted | the fix of the fix log |
+| `src/http2_frames.rs` | `crates/rt-http-proto/src/http2_frames.rs` | `d1f8e0b1ebef4fbbad2215ea83624dfba7af589073ff4a5ee24f23c5f324d496` | adapted | the fix of the fix log; what the server and the client of 034 share, from `src/http2.rs` |
 | — | `crates/rt-http-proto/src/http2_priority.rs` | — | new | |
 | — | `crates/rt-http-proto/src/http2_send.rs` | — | new | the answers, taken out of `src/http2.rs` with the fix of the fix log |
 | `src/http2_tests.rs` | `crates/rt-http-proto/src/http2_tests.rs` | `1cae62f5aebe55873347e39097bcea41fa169ec8fcb4ed584199e3444f754159` | adapted | the answers RFC 9113 gives |
 | `src/huffman.rs` | `crates/rt-http-proto/src/huffman.rs` | `605beea46a7d767d25a6bf1efe93669ac6637d6e292a662e30f52222ae4f0ead` | kept | |
 | — | `crates/rt-http-proto/src/input.rs` | — | new | the bytes a reader has not taken |
-| `src/lib.rs` | `crates/rt-http-proto/src/lib.rs` | `de60d8c67f3d590a0a141a6d34d615ad0880816a01a155399c1706b6dcaa05f4` | adapted | without the client of URLs, CORS, the metrics and the multipart bodies |
+| `src/lib.rs` | `crates/rt-http-proto/src/lib.rs` | `de60d8c67f3d590a0a141a6d34d615ad0880816a01a155399c1706b6dcaa05f4` | adapted | without the client of URLs, CORS, the metrics and the multipart bodies; with the client of HTTP/2 (034) |
 | `src/limits.rs` | `crates/rt-http-proto/src/limits.rs` | `4ef4e81c323d4452b9f1d2380b98682abb0c231cf582ca5591768bb03cc8aaf2` | adapted | without the limits of each credential; the times of D-035 |
 | `src/server.rs` | `crates/rt-http-proto/src/server.rs` | `64e8880ffe8e0889abfee1d73630221bc2ce54ace2bb4fb00d2f2fc10bf1dc4f` | adapted | the fix of the fix log |
 | `src/server1.rs` | `crates/rt-http-proto/src/server1.rs` | `0e4b147d90f92447c9f15fa0e7b2279674b6d63e31d0f33c934ea64f483ef1ae` | adapted | the limits of D-035 and the reasons of the registry of IANA; the fix of the fix log |
@@ -1468,8 +1565,60 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `tests/alpn.rs` | `crates/rt-http-proto/tests/alpn.rs` | `740f337ee27a87f373ce1d054a9775ced5d1c35ed4fc396a83d9cd9015257a3b` | adapted | the crate paths renamed |
 | `tests/fuzz.rs` | `crates/rt-http-proto/tests/fuzz.rs` | `163d110782ff3c35d97254b7ac032a002e926f35c6e1ec0857ac402a5e2dc87b` | adapted | the crate paths `upstream_http` and `upstream_types` renamed `rt_http_proto` and `rt_types`; without the client of URLs; the variables `RT_FUZZ_*` |
 | `tests/fuzz_server.rs` | `crates/rt-http-proto/tests/fuzz_server.rs` | `e5b747c529c815127edf3c3d89ed8edfe8b35d0b7f02937e01fe8636bf0b1991` | adapted | the crate paths `upstream_http` and `upstream_types` renamed `rt_http_proto` and `rt_types`; the variables `RT_FUZZ_*` |
-| `tests/http1.rs` | `crates/rt-http-proto/tests/http1.rs` | `1dc6a741d8511fda24b18a8fa8348ed39ca334401eaebc4e5985015f230c8f1b` | adapted | the crate path `upstream_http` renamed `rt_http_proto`; without the client of URLs |
+| `tests/http1.rs` | `crates/rt-http-proto/tests/http1.rs` | `1dc6a741d8511fda24b18a8fa8348ed39ca334401eaebc4e5985015f230c8f1b` | adapted | the crate path `upstream_http` renamed `rt_http_proto`; without the client of URLs; the tests of what 034 adds |
 | — | `crates/rt-http-proto/tests/strict.rs` | — | new | |
+
+### `crates/rt-jpeg` from `jpeg-decoder` at `eb2d7c0f6a2d0298aba7a7f8b9ca1440353e8f8c`
+
+| Source file | Destination file | SHA-256 at copy | State | Changes |
+| --- | --- | --- | --- | --- |
+| `Cargo.toml` | `crates/rt-jpeg/Cargo.toml` | `3f39615f2fefddd9fe83ee227e36f27e8fdb83c4a393820cacd09e10a191c36a` | adapted | renamed to `rt-jpeg`; third-party dependencies removed: criterion, png, rayon, walkdir, wasm-bindgen, wasm-bindgen-test |
+| `LICENSE-APACHE` | `crates/rt-jpeg/LICENSE-APACHE` | `a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2` | kept | |
+| `LICENSE-MIT` | `crates/rt-jpeg/LICENSE-MIT` | `22b83fb92a50418c7df9564b9c179fa2a0e74f293bc58b72dd7e218fc0902143` | kept | |
+| — | `crates/rt-jpeg/NOTICE` | — | new | |
+| `src/decoder.rs` | `crates/rt-jpeg/src/decoder.rs` | `07680c94bf754329c00a3ca9f1c3a38c964296cd528ff8954597365e02a864da` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| `src/error.rs` | `crates/rt-jpeg/src/error.rs` | `7c0deaa7c58b4f1c00a42616ce0b8b37c1040ac85fcdade36ca20aa0c2435a61` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| `src/huffman.rs` | `crates/rt-jpeg/src/huffman.rs` | `80df6386478375e99614c4639af004aede2927763645b0a49df6b6d083eef5f0` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| `src/idct.rs` | `crates/rt-jpeg/src/idct.rs` | `255d74922aedcb287f368b74d1ee3e2bb5d64d959100269eab0224234c94d94f` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| `src/lib.rs` | `crates/rt-jpeg/src/lib.rs` | `f8fc7484fa5e66728f248377eef89477b16ae0891850bdb8640a15566ca82cf1` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| `src/marker.rs` | `crates/rt-jpeg/src/marker.rs` | `e68c3ffc47bfb16b2f08ed169abde7d95369e1a887ba3a6edd3d453ba0e1e2af` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| `src/parser.rs` | `crates/rt-jpeg/src/parser.rs` | `22beb0cbfb24f9246452441abfa45d908ae099ef39c8728d17579160e2892e1e` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| `src/upsampler.rs` | `crates/rt-jpeg/src/upsampler.rs` | `234e6f479cd90166b1db19884ef9ec21c50bf7c838c2bd646e6ee563eafd3f0f` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| `src/worker.rs` | `crates/rt-jpeg/src/worker.rs` | `7677d198b0eab4cda943a0f60f21f42f9c7c9163dcfe32a77fa50d0b47e90be0` | adapted | without threads, vector instructions and the lossless process (D-084); formatted |
+| — | `crates/rt-jpeg/tests/CREDITS.md` | — | new | |
+| — | `crates/rt-jpeg/tests/decode.rs` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-411.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-411.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-420.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-420.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-422.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-422.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-440.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-440.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-444.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/baseline-444.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/best.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/best.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/cmyk.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/cmyk.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/grey-progressive.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/grey-progressive.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/grey.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/grey.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/progressive-420.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/progressive-420.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/progressive-444.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/progressive-444.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/restart-rows.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/restart-rows.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/restart.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/restart.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/rgb.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/rgb.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/rough.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/rough.png` | — | new | |
+| — | `crates/rt-jpeg/tests/images/separate.jpg` | — | new | |
+| — | `crates/rt-jpeg/tests/images/separate.png` | — | new | |
 
 ### `crates/rt-jsnum` from `upstream-js` at `a89358192`
 
@@ -1734,19 +1883,19 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/client.rs` | `crates/rt-tls/src/client.rs` | `132a38bffc6b82f36b11231f18afca16a75586eee0dfa083710823545f1a7a6f` | adapted | the crate path `upstream_x509` renamed `rt_x509`; the retry, the tickets, the server name and the protocols that fit (fix log); `OcspPolicy` (fix log) |
 | `src/client12.rs` | `crates/rt-tls/src/client12.rs` | `31a2d9608e0cc5255df06cad969484b998d23e1db4cfbdc7642299903496965d` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; both downgrade values and the keys restricted to RSASSA-PSS (fix log); `OcspPolicy` (fix log) |
 | `src/codec.rs` | `crates/rt-tls/src/codec.rs` | `dd50dd8aa3b15cf28cd45354ad06fd9cc2b061a247db66ff97226ca7f1370a34` | kept | |
-| `src/config.rs` | `crates/rt-tls/src/config.rs` | `0687e6fd7c55f9bf4e95771d122fb2813ff0131f22b2fc90d3a272008a9b9ee9` | adapted | the crate path `upstream_x509` renamed `rt_x509`; the limits of the anchors and the longest ticket; comments; `OcspPolicy` (fix log) |
+| `src/config.rs` | `crates/rt-tls/src/config.rs` | `0687e6fd7c55f9bf4e95771d122fb2813ff0131f22b2fc90d3a272008a9b9ee9` | adapted | the crate path `upstream_x509` renamed `rt_x509`; the limits of the anchors and the longest ticket; comments; `OcspPolicy` (fix log); `Trust::is_unchecked`, for the clients that check nothing, and `ProofIdentity`, for `tls-alpn-01` (032) |
 | `src/conn.rs` | `crates/rt-tls/src/conn.rs` | `f455c2b82bf5d13e919c19068e82746488f863282ae3d90b4fa67a6a1c40e8d4` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; the limits on what the peer sends and what a connection keeps (fix log); the checks of the peer went to `src/peer.rs`; the limit of a TLS 1.2 key (fix log) |
 | `src/keyschedule.rs` | `crates/rt-tls/src/keyschedule.rs` | `ba402e00e2e8cbc9f076cc4df921a0715cff5a814c035fb9246b5dc3eef842fc` | adapted | the crate path `upstream_crypto` renamed `rt_crypto` |
 | `src/kx.rs` | `crates/rt-tls/src/kx.rs` | `3508168e976e5975731700adc4edd3e7d116ead90515e6c483b8fc99d3462815` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; the schemes of each kind of RSA key (fix log) |
-| `src/lib.rs` | `crates/rt-tls/src/lib.rs` | `b145fd9f696e9c506d3c09bff57281b060140b756d6ef13260c546f5fc5a4f95` | adapted | the crate path `upstream_x509` renamed `rt_x509`; the new modules; `OcspPolicy` (fix log); the limit of a TLS 1.2 key (fix log) |
+| `src/lib.rs` | `crates/rt-tls/src/lib.rs` | `b145fd9f696e9c506d3c09bff57281b060140b756d6ef13260c546f5fc5a4f95` | adapted | the crate path `upstream_x509` renamed `rt_x509`; the new modules; `OcspPolicy` (fix log); the limit of a TLS 1.2 key (fix log); the identities of the proofs of RFC 8737 (032) |
 | `src/msgs.rs` | `crates/rt-tls/src/msgs.rs` | `8ce4488ce80f4722a4db430892ccdb167be64f3efaffa46ace39b9afe5caa863` | adapted | the search for duplicated extensions takes time in proportion to their number |
 | `src/negative12_tests.rs` | `crates/rt-tls/src/negative12_tests.rs` | `2e37ceb5c7c133f2e79438d31ecf2bfb5cff7db536765914ce98f9b83e6f4a53` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; a case whose groups lacked the curve of the server; `CertifiedKey::new`; the tests of the limit of a TLS 1.2 key |
 | `src/negative_tests.rs` | `crates/rt-tls/src/negative_tests.rs` | `174224170fb10368a877371ef55c0dbf703ac4cc69d4561d3d74b41bb913b1b3` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; the case of the data after `close_notify`, now in `src/strict_tests.rs`; `CertifiedKey::new` |
 | — | `crates/rt-tls/src/peer.rs` | — | new | the checks of the certificates of the peer, from `src/conn.rs` (fix log) |
 | `src/record.rs` | `crates/rt-tls/src/record.rs` | `eb9a43ee37213a28ea58a09ecfe2728bbd890e56a6ceae57c66617c50791b26d` | adapted | the number of records of a key |
 | `src/rfc8448_replay.rs` | `crates/rt-tls/src/rfc8448_replay.rs` | `94a7f6468d1035bc76d14542be4225a9dcfa89fff32355b587d8f5f4e4a3d23d` | adapted | the crate path `upstream_x509` renamed `rt_x509` |
-| `src/server.rs` | `crates/rt-tls/src/server.rs` | `0a9e3312b8e1a19f41175f9aba632cffd507745e45f958a0332461e9a8ee7598` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; the tickets and the first record (fix log); the OCSP response goes with its certificate (fix log) |
-| `src/server12.rs` | `crates/rt-tls/src/server12.rs` | `f56b127702ff71ede664bae09f8eb0afda55d46fa2811efbe5f055a1269560f1` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; the curve of the certificate (fix log); the OCSP response goes with its certificate (fix log) |
+| `src/server.rs` | `crates/rt-tls/src/server.rs` | `0a9e3312b8e1a19f41175f9aba632cffd507745e45f958a0332461e9a8ee7598` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; the tickets and the first record (fix log); the OCSP response goes with its certificate (fix log); the identities of the proofs of RFC 8737 (032) |
+| `src/server12.rs` | `crates/rt-tls/src/server12.rs` | `f56b127702ff71ede664bae09f8eb0afda55d46fa2811efbe5f055a1269560f1` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; the curve of the certificate (fix log); the OCSP response goes with its certificate (fix log); the identities of the proofs of RFC 8737 (032) |
 | — | `crates/rt-tls/src/strict_tests.rs` | — | new | tests of the fixes of this copy that look inside a connection |
 | `src/suites.rs` | `crates/rt-tls/src/suites.rs` | `02cb5d84c2f8a916699f76da233418d5743516d8cdd80a6a2123dd01001ac5d1` | adapted | the crate path `upstream_crypto` renamed `rt_crypto`; the group of a curve |
 | `src/tls12.rs` | `crates/rt-tls/src/tls12.rs` | `bcebb79229965045c6b595a949f0cbd8af428a8b765af1e6e4f8a0cd166c6401` | adapted | the crate paths `upstream_crypto` and `upstream_x509` renamed `rt_crypto` and `rt_x509`; the downgrade value of TLS 1.1 and the schemes of each kind of RSA key |
@@ -1761,7 +1910,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `tests/ocsp_staple.rs` | `crates/rt-tls/tests/ocsp_staple.rs` | `af10379964f05e3b63b47bee6f28841d876be4cbfb842754adb470a1595f660f` | adapted | the crate paths `upstream_crypto` and `upstream_tls` and `upstream_x509` renamed `rt_crypto` and `rt_tls` and `rt_x509`; a comment; the tests of `OcspPolicy` |
 | `tests/record_linear.rs` | `crates/rt-tls/tests/record_linear.rs` | `be0c518a9ea560065c86f33e927a404f7d595378ad4dd206bb598687f0636cd0` | adapted | the crate path `upstream_tls` renamed `rt_tls`; a comment |
 | `tests/rfc8448_keys.rs` | `crates/rt-tls/tests/rfc8448_keys.rs` | `f1a54c0069fc6b908b5d95353640112669fd2e46289d8a032b61afb477c1285b` | adapted | the crate paths `upstream_crypto` and `upstream_tls` renamed `rt_crypto` and `rt_tls` |
-| — | `crates/rt-tls/tests/strict.rs` | — | new | `CertifiedKey::new` |
+| — | `crates/rt-tls/tests/strict.rs` | — | new | `CertifiedKey::new`; the tests of `Trust::is_unchecked` and of `ProofIdentity` |
 | `tests/tls12_prf.rs` | `crates/rt-tls/tests/tls12_prf.rs` | `4fa28664b60fa4b28805f8471c2cd368e9cbfc97f099398df5cab3caeac095d1` | adapted | the crate paths `upstream_crypto` and `upstream_tls` renamed `rt_crypto` and `rt_tls` |
 | — | `crates/rt-tls/tests/vectors.sha256` | — | new | `scripts/tls-vectors.sha256` of Upstream |
 
@@ -2944,6 +3093,68 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | `src/main.rs` | `crates/rt-tzgen/src/main.rs` | `591412aa3cbdb3bfca21d9c5adf6a2f3446af0db3b75487d7f48c1e348f896b5` | adapted | the names of the crates |
 | `src/tzif.rs` | `crates/rt-tzgen/src/tzif.rs` | `961f7a624f03ac371511fc8528787c200aa3ef84355f6b4f09d47030388ba588` | adapted | damaged files are refused |
 | `tests/tzgen.rs` | `crates/rt-tzgen/tests/tzgen.rs` | `7588d55015d60c2c65f9266d09a336fd944c5e02edbaed29df8ef5b01446dbfb` | adapted | damaged files |
+
+### `crates/rt-webp` from `image-webp` at `a82237884975794e69cdeee16226ab0c7be20c6c`
+
+| Source file | Destination file | SHA-256 at copy | State | Changes |
+| --- | --- | --- | --- | --- |
+| `Cargo.toml` | `crates/rt-webp/Cargo.toml` | `6570dc00d71bf8883a4e3a3c2d792abaa36d60439714464ef42183543c06d05b` | adapted | renamed to `rt-webp`; without its third-party dependencies |
+| `LICENSE-APACHE` | `crates/rt-webp/LICENSE-APACHE` | `0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594` | kept | |
+| `LICENSE-MIT` | `crates/rt-webp/LICENSE-MIT` | `c77a4cf9da729987d0fe7ccd811e3bd27393914ddf3d23467c18cc22954513b3` | kept | |
+| — | `crates/rt-webp/NOTICE` | — | new | |
+| `src/alpha_blending.rs` | `crates/rt-webp/src/alpha_blending.rs` | `9227df3223f64835339ea5438e1973580a5d4da16593b99d507334b72f02be5a` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| — | `crates/rt-webp/src/bytes.rs` | — | new | |
+| `src/decoder.rs` | `crates/rt-webp/src/decoder.rs` | `5d87dafa7ffe175a63c93bf5d170d490472a2540c42e492125834ee38684079c` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/encoder.rs` | `crates/rt-webp/src/encoder.rs` | `e9c0edea35a75f0388465da59f4cf2925a4305a820077cfba09ffce2ba1ca305` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/extended.rs` | `crates/rt-webp/src/extended.rs` | `6daa7bf6a28b9fdc07246d98b1e6a13a957227be2df533e406cebc5aa644b90f` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lib.rs` | `crates/rt-webp/src/lib.rs` | `61c1837c12a4c753849e3a371d6e8d1bf64d250412fbd930553b5d3401a39871` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossless/decoder/huffman.rs` | `crates/rt-webp/src/lossless/decoder/huffman.rs` | `79d799dc12dfb41319d21d4ea0da9ec5f92b760bc86f3e0ef043ca150757a32b` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossless/decoder/mod.rs` | `crates/rt-webp/src/lossless/decoder/mod.rs` | `64b21214d461edecddf4171dcdbf196e76681f118c6756146752b60e84fa3509` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossless/decoder/reverse_transform.rs` | `crates/rt-webp/src/lossless/decoder/reverse_transform.rs` | `482fb21217ec2a3bdb5b165fc449aaf3e0985e62a5fcb9e32c548fed43a06360` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossless/encoder/huffman.rs` | `crates/rt-webp/src/lossless/encoder/huffman.rs` | `5776ba19154d2568461ff21db80a0b7d20fdabf188c56bb7602a0ea76ed8eb3a` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossless/encoder/mod.rs` | `crates/rt-webp/src/lossless/encoder/mod.rs` | `c03039845e3185c471792e3f214dc4022420ec09c7603632071cf604b034e5fe` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossless/mod.rs` | `crates/rt-webp/src/lossless/mod.rs` | `5ab5b5280b2b4a474ca8edadbb6c5a4e274382ef5f0811128d8bb664ec8fc286` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/arithmetic_decoder.rs` | `crates/rt-webp/src/lossy/arithmetic_decoder.rs` | `16fdaacd50712cfbdb26a3106b4717cb8bd8ba1fd9b3170d8f7d02fe12c44c81` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/arithmetic_encoder.rs` | `crates/rt-webp/src/lossy/arithmetic_encoder.rs` | `2af55a5342f42d28ffe3d2f1db13e419c00fc48df6bcb5933b463bff0e27a0c3` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/common.rs` | `crates/rt-webp/src/lossy/common.rs` | `adda65ce3031ccbb20d7aab78a6ee2c7af2e93a5bde4360c7a6b1d0274a8dfd8` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/encoder.rs` | `crates/rt-webp/src/lossy/encoder.rs` | `2181e982dbec43484560b590317d1cb3ce63cb3e63149d732a0396091ec76760` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/loop_filter.rs` | `crates/rt-webp/src/lossy/loop_filter.rs` | `00400708c5c6e2115d5089a2c8ae0d5a442ed1e74b1f3448e00c6dafb218845e` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/mod.rs` | `crates/rt-webp/src/lossy/mod.rs` | `f5db8621207896b725f857818fd9aaa3eab16ac5b5879c798bc3317bce847516` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/prediction.rs` | `crates/rt-webp/src/lossy/prediction.rs` | `a8c309d89a1f5ec501f90602b723f99e48eb607cf5933849f53db759c8e415fa` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/transform.rs` | `crates/rt-webp/src/lossy/transform.rs` | `f382df2449e6c17ce5fd81c42b74b7732e6f9bde47c399654c7e757f92ad22e0` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `src/lossy/yuv.rs` | `crates/rt-webp/src/lossy/yuv.rs` | `6e930b72f5348f84256d641be0e23194eda4740dfe080ba049d19b3f22a1b69a` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `tests/CREDITS.md` | `crates/rt-webp/tests/CREDITS.md` | `b1440b29276361499e8ec6a640caccd02b4916fe428ae6174fda4feff646fb39` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `tests/decode.rs` | `crates/rt-webp/tests/decode.rs` | `b3a916ff1d02dafe47bf3775f5a77a25c2ba36e4fc4028298ca4d28f521f1193` | adapted | without `byteorder-lite` and `quick-error` (D-084); formatted |
+| `tests/images/animated/dispose_background.webp` | `crates/rt-webp/tests/images/animated/dispose_background.webp` | `90c00a77fdf87f2e6d1578a62322cda263e2bb9fd877b807480972717887754a` | kept | |
+| `tests/images/animated/random_lossless.webp` | `crates/rt-webp/tests/images/animated/random_lossless.webp` | `5988f42bfae86fb813d27dafc3fc8e259024d1048c9e41edb6bd008289b1b80a` | kept | |
+| `tests/images/animated/random_lossy.webp` | `crates/rt-webp/tests/images/animated/random_lossy.webp` | `23a17de1e9ec907f2d503e8eda4036fcdb87ff55ac7f2a7468cf05dfbdb6d7f6` | kept | |
+| `tests/images/animated/reset_animation.webp` | `crates/rt-webp/tests/images/animated/reset_animation.webp` | `900c90b29f540c95b2d2b24db7d82101a7db767f02f0cf5b57bc2e2083fc96ef` | kept | |
+| `tests/images/own/alpha-fast.webp` | `crates/rt-webp/tests/images/own/alpha-fast.webp` | `8d84dc92db134b8e0759bcd59071b48dac544dcaa96c42d020c8e32c157635ce` | kept | |
+| `tests/images/own/alpha-none.webp` | `crates/rt-webp/tests/images/own/alpha-none.webp` | `2f890cba123878206c1d911cec06a3da4c95b109b35ded53b0ba21d0fd64be8d` | kept | |
+| `tests/images/own/alpha-packed.webp` | `crates/rt-webp/tests/images/own/alpha-packed.webp` | `8d84dc92db134b8e0759bcd59071b48dac544dcaa96c42d020c8e32c157635ce` | kept | |
+| `tests/images/own/alpha-plain.webp` | `crates/rt-webp/tests/images/own/alpha-plain.webp` | `76cfe027f5abea4f8417a8bb4339ad6ff38308550fa557dfc9628d3267cf3538` | kept | |
+| `tests/images/own/lossless-alpha.webp` | `crates/rt-webp/tests/images/own/lossless-alpha.webp` | `7455cb227bd38e9b8d1a25c39679d064256d5252440974c605fa1ee0d7629b7e` | kept | |
+| `tests/images/own/lossless-fast.webp` | `crates/rt-webp/tests/images/own/lossless-fast.webp` | `9eec221fc75f8cfc4cfe7ae5b019a4dcb97028c6b5777347b2773d317013e609` | kept | |
+| `tests/images/own/lossless-few.webp` | `crates/rt-webp/tests/images/own/lossless-few.webp` | `64ecc1df0cba808b02b2dc04e29d80aa087fb8db9af3bae8ab8d5d7c8a4fa4d1` | kept | |
+| `tests/images/own/lossless-narrow.webp` | `crates/rt-webp/tests/images/own/lossless-narrow.webp` | `aa7ad7e432a601ad8816148f2e8a7e75dbac93c0ae392fc06af27995b65139a6` | kept | |
+| `tests/images/own/lossless-near.webp` | `crates/rt-webp/tests/images/own/lossless-near.webp` | `c2062ed94adebcc8d20ec6705092b0e9325bbc884392a2b9dabede1665a6eed6` | kept | |
+| `tests/images/own/lossless.webp` | `crates/rt-webp/tests/images/own/lossless.webp` | `971768f8bbe2f28542b33efd4fd269cc41cdffaf2252bfaa76eba627acf6f9fc` | kept | |
+| `tests/images/own/lossy-narrow.webp` | `crates/rt-webp/tests/images/own/lossy-narrow.webp` | `6883c755206f1b2f52ef503d778b913bd93b05b16dec24a844f3f4a11dfa4d3e` | kept | |
+| `tests/images/own/lossy-no-filter.webp` | `crates/rt-webp/tests/images/own/lossy-no-filter.webp` | `0081a804ed56990953527f1729a32a85df212e1eb9401eff9c85e5d26fb0e079` | kept | |
+| `tests/images/own/lossy-one-segment.webp` | `crates/rt-webp/tests/images/own/lossy-one-segment.webp` | `c87754e3b9e48a144779b7c0089d330c38c59ae6a178d1665d1625be08665724` | kept | |
+| `tests/images/own/lossy-q100.webp` | `crates/rt-webp/tests/images/own/lossy-q100.webp` | `ac91f72a0a5f35df7737a93d5402f17a60f32b21fec492b8a87346238436b25d` | kept | |
+| `tests/images/own/lossy-q5.webp` | `crates/rt-webp/tests/images/own/lossy-q5.webp` | `e626294fde38c3740dff87c65af25fc9579875652d6a7bfed8e76aac4ab2185b` | kept | |
+| `tests/images/own/lossy-q75.webp` | `crates/rt-webp/tests/images/own/lossy-q75.webp` | `487dc6664781ce4a2e2b26daed447c76b7eaa0fced5ca0774eeaa21d6c508933` | kept | |
+| `tests/images/own/lossy-segments.webp` | `crates/rt-webp/tests/images/own/lossy-segments.webp` | `2307658654fb8d4aeade34c2632b6a156b21634a8f205df3d8d681013f33f2e1` | kept | |
+| `tests/images/own/lossy-simple-filter.webp` | `crates/rt-webp/tests/images/own/lossy-simple-filter.webp` | `268915b4f586099cd70c60b64affc88ad5c2553563c34232caa1aeadc6d9f392` | kept | |
+| `tests/images/regression/color_index.webp` | `crates/rt-webp/tests/images/regression/color_index.webp` | `5d1088fc3cb9ef8061aaca6ff5bd15ef98bcf23d00722dbf2311aa155dcc2c67` | kept | |
+| `tests/images/regression/dark.webp` | `crates/rt-webp/tests/images/regression/dark.webp` | `317c2c35ac592f1954845646bd20cd8529cc9a9084ceee112f551f1cb1f640db` | kept | |
+| `tests/images/regression/lossless_indexed_1bit_palette.webp` | `crates/rt-webp/tests/images/regression/lossless_indexed_1bit_palette.webp` | `1ea4a670f30492b93ea2a008edcebf4a4d9c9354a8b7f5408871a063b5ec708c` | kept | |
+| `tests/images/regression/lossless_indexed_2bit_palette.webp` | `crates/rt-webp/tests/images/regression/lossless_indexed_2bit_palette.webp` | `e6ba9f187b5095413cc774d9bf97c0ef03732ad979ea4b7184ec6e1a86d43a4f` | kept | |
+| `tests/images/regression/lossless_indexed_4bit_palette.webp` | `crates/rt-webp/tests/images/regression/lossless_indexed_4bit_palette.webp` | `ee85a860cbc3ecfa7177db9ae0d49811be0a05ff6dc1167b1fdb9984bf9890c1` | kept | |
+| `tests/images/regression/tiny.webp` | `crates/rt-webp/tests/images/regression/tiny.webp` | `288884f4687d384f5c52164cc9215b54a636ca346d5f681619401f2680a47620` | kept | |
+| `tests/own.py` | `crates/rt-webp/tests/own.py` | `26988a3c05e9e0d8de32596ddc4d9b3cee0b187727dc564c6ea6143ced79f6dc` | removed | |
+| `tests/reference.txt` | `crates/rt-webp/tests/reference.txt` | `9bba59d9689312b1f215a98f19f9a0128f2cedcf86d79d1d4ca4e9435f51beb3` | kept | |
 
 ### `crates/rt-x509` from `upstream-x509` at `a89358192`
 
@@ -4580,6 +4791,7 @@ Generated by `cargo xtask origin --write`. A `kept` file must keep its SHA-256 (
 | — | `crates/rtc-swc/tests/defect_mid_char.rs` | — | new | |
 | — | `crates/rtc-swc/tests/defect_negative_literal.rs` | — | new | |
 | — | `crates/rtc-swc/tests/defect_tuple_order.rs` | — | new | |
+| — | `crates/rtc-swc/tests/defect_type_argument_comma.rs` | — | new | |
 | `crates/swc_ecma_parser/tests/` | `crates/rtc-swc/tests/fixtures/` | `364aa6a60195d1c65491de5d371f4cf52eda0cdc79d3fc2eb2bb3e5402340a49` | kept | the source files of the folders `typescript`, `typescript-errors`, `typescript-recovery`, `tsc`, `jsx`, `js`, `errors`, `span`, `comments` and `binding-pattern` |
 | — | `crates/rtc-swc/tests/for_using.rs` | — | new | |
 | — | `crates/rtc-swc/tests/found/arrow-after-two-items.ts` | — | new | |
@@ -8744,3 +8956,4 @@ made to a copied file.
 | `crates/rtc-swc/src/parser/grammar/typescript.rs`, `parser/error.rs` | `d340a3c3` | A required element after an optional one in a tuple type, `[1?, 2]`, ended the parse with an error, so nothing after it was read. The tuple is read, and the checker reports the order with the types (TS1257, TS1265, TS1266); `tests/defect_tuple_order.rs`. | yes |
 | `crates/rt-http-proto/src/chunked.rs` | `dd02ef2c` | A chunk line over the limit was refused with 431 when it came in pieces and with 400 when it came whole. The limit goes first; test `a_chunk_line_over_the_limit_gives_the_same_status_whole_or_in_pieces`. | yes |
 | `crates/rt-http-proto/src/http2.rs`, `src/http2_send.rs` | `dd02ef2c` | A client could make the server work with frames that cost it nothing: resets (CVE-2023-44487), PING, SETTINGS, `WINDOW_UPDATE`, PRIORITY and empty DATA had no limit for each second. An answer that its client did not read waited for ever. The answers went by the number of their stream, so a large one held the ones after it. | yes |
+| `crates/rtc-swc/src/parser/grammar/typescript.rs` | `9fd05a58` | A comma after the last type argument, `A<string,>`, was taken without an error. It is TS1009, as in TypeScript; `tests/defect_type_argument_comma.rs`. | not checked |

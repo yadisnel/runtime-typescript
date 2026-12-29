@@ -127,6 +127,7 @@ const ROUTE: Shape = Shape::Record(&[
     Field::needed("methods", TEXTS, "The methods it answers."),
     Field::needed("file", Shape::Text, "The file that serves it."),
     Field::needed("kind", Shape::Text, "`page` or `endpoint`."),
+    Field::optional("host", Shape::Text, "The host whose requests it is for; none for those of any host."),
 ]);
 
 /// Every tool, in the order of the contract.
@@ -417,12 +418,14 @@ pub(crate) fn routes(host: &Host, _: &Object) -> Result<Value, String> {
     let one = |route: &rtc_resolve::routes::Route| {
         let is_page = route.kind == EntryKind::Page;
         let methods = if is_page { vec![METHODS[0].into()] } else { methods(&project.folder.join(&route.file)) };
-        object([
+        let host = route.host.as_deref().map(|host| ("host", host.into()));
+        let known = [
             ("pattern", route.pattern.as_str().into()),
             ("methods", Value::Array(methods)),
             ("file", route.file.as_str().into()),
             ("kind", if is_page { "page" } else { "endpoint" }.into()),
-        ])
+        ];
+        object(known.into_iter().chain(host))
     };
     Ok(object([("routes", Value::Array(routes.iter().map(one).collect()))]))
 }

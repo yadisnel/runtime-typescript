@@ -153,8 +153,9 @@ impl FunctionCx<'_, '_> {
         }
         let mut keeps_rest = self.cx.keeps_rest(source.span);
         if source.is_async {
-            if std::mem::take(&mut keeps_rest) {
-                self.called_with_kept_rest(source.span)?;
+            let promise = self.promise_among(&self.ret);
+            if keeps_rest || promise.is_some() {
+                self.called_through(source.span, std::mem::take(&mut keeps_rest), promise)?;
             }
             self.begin_async(source.span)?;
         }
@@ -195,19 +196,33 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// Makes this `async` function the code of the one that the program calls, which it adds with its name: the state
-    /// takes the arguments before the code begins, so the array of the rest parameter, the last one, goes to the heap
-    /// before the call.
-    fn called_with_kept_rest(&mut self, span: Span) -> Lower<()> {
+    /// The promise among the members of `ret`, which is none itself: `Promise<A> | A` lets a function be `async` or not.
+    fn promise_among(&self, ret: &Type) -> Option<Type> {
+        if matches!(ret, Type::Promise(_)) {
+            return None;
+        }
+        self.cx.members(ret).into_iter().find(|member| matches!(member, Type::Promise(_)))
+    }
+
+    /// Makes this `async` function the code of the one that the program calls, which it adds with its name. With
+    /// `keeps_rest` the array of the rest parameter, the last one, goes to the heap before the call, since the state
+    /// takes the arguments before the code begins. With `promise` this function gives it, and the other one gives it as
+    /// one of the values that the program may get.
+    fn called_through(&mut self, span: Span, keeps_rest: bool, promise: Option<Type>) -> Lower<()> {
         let body = format!("{}.@body", self.name);
         let name = std::mem::replace(&mut self.name, body.clone());
         let signature = Signature::new(self.body.param_types(), self.ret.clone());
+        if let Some(promise) = promise {
+            self.ret = promise;
+        }
+        let made = self.ret.clone();
         emit(self.cx, name, span, &signature, None, |f, params| {
             let mut args = params.to_vec();
-            if let Some(list) = args.last_mut() {
+            if let Some(list) = args.last_mut().filter(|_| keeps_rest) {
                 *list = f.kept_rest(*list);
             }
-            let value = f.call_op(Op::Call { function: body, args }, signature.ret.clone());
+            let value = f.call_op(Op::Call { function: body, args }, made);
+            let value = f.convert(value, &signature.ret, span)?;
             f.body.end(Op::Return(Some(value)));
             Ok(())
         })
