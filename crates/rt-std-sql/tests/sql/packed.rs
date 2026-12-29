@@ -6,7 +6,9 @@ use rt_std_sql::value::Value;
 
 fn packed(items: &[Value]) -> Vec<u8> {
     let mut out = Vec::new();
-    items.iter().for_each(|item| put(item, &mut out));
+    for item in items {
+        put(item, &mut out);
+    }
     out
 }
 
