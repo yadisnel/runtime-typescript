@@ -9,7 +9,7 @@ use rt_crypto::modes::AesGcm;
 use rt_x509::Certificate;
 
 use crate::codec::{Reader, put_vec8, put_vec16, put_vec24};
-use crate::config::{ClientAuth, MAX_TICKET_LEN, ServerConfig, Version};
+use crate::config::{CertifiedKey, ClientAuth, MAX_TICKET_LEN, ServerConfig, Version};
 use crate::conn::{Connection, ENTROPY_LEN, Role, State};
 use crate::keyschedule::{self, KeySchedule, Secret};
 use crate::kx::{self, Ephemeral, KEY_RANDOM_LEN};
@@ -184,6 +184,7 @@ impl Connection {
             .find(|(c, _)| *c == group.code())
             .map(|(_, k)| k.clone())
             .ok_or(internal())?;
+        self.alpn = choose_alpn(&cfg, self.server_name.as_deref(), ch.extensions.get(ext::ALPN))?;
         let ticket = self.accept_psk(&cfg, &ch, msg, suite)?;
         let scheme = if ticket.is_some() {
             None
@@ -194,11 +195,10 @@ impl Connection {
                     .ok_or(Error::Local(Alert::MissingExtension))?,
             )?;
             Some(
-                kx::choose_scheme(&cfg.identity_for(self.server_name.as_deref()).key, &peer)
+                kx::choose_scheme(&self.identity(&cfg).key, &peer)
                     .ok_or(Error::Local(Alert::HandshakeFailure))?,
             )
         };
-        self.alpn = choose_alpn(&cfg, ch.extensions.get(ext::ALPN))?;
         self.transcript.extend_from_slice(msg);
         let eph = Ephemeral::generate(group, &self.random::<KEY_RANDOM_LEN>()?)?;
         let secret = eph.agree(&peer_share)?;
@@ -240,6 +240,22 @@ impl Connection {
         Ok(())
     }
 
+    /// Whether the client is there for a proof.
+    fn is_proof(&self, cfg: &ServerConfig) -> bool {
+        let name = self.server_name.as_deref();
+        self.alpn.as_deref().is_some_and(|protocol| cfg.proof_for(name, protocol).is_some())
+    }
+
+    /// Whether the server asks the client for a certificate: whoever checks a proof has none.
+    pub(crate) fn asks_for_certificate(&self, cfg: &ServerConfig) -> bool {
+        cfg.client_auth != ClientAuth::None && !self.is_proof(cfg)
+    }
+
+    /// The identity for the client, once the protocol is chosen.
+    pub(crate) fn identity<'a>(&self, cfg: &'a ServerConfig) -> &'a CertifiedKey {
+        cfg.identity_for(self.server_name.as_deref(), self.alpn.as_deref())
+    }
+
     fn send_server_flight(
         &mut self,
         cfg: &ServerConfig,
@@ -258,7 +274,7 @@ impl Connection {
         ee.write(&mut body);
         self.send_handshake(&msgs::frame(hs::ENCRYPTED_EXTENSIONS, &body))?;
         if let Some(scheme) = scheme {
-            if cfg.client_auth != ClientAuth::None {
+            if self.asks_for_certificate(cfg) {
                 let schemes: Vec<u16> =
                     SignatureScheme::HANDSHAKE.iter().map(|s| s.code()).collect();
                 let mut e = Extensions::default();
@@ -268,7 +284,7 @@ impl Connection {
                 )?;
                 self.requested_cert = true;
             }
-            let identity = cfg.identity_for(self.server_name.as_deref());
+            let identity = self.identity(cfg);
             let mut entries: Vec<msgs::CertEntry> = identity
                 .chain
                 .iter()
@@ -334,6 +350,10 @@ impl Connection {
         else {
             return Ok(None);
         };
+        // Whoever checks a proof looks at its certificate.
+        if self.is_proof(cfg) {
+            return Ok(None);
+        }
         let modes = ch
             .extensions
             .get(ext::PSK_KEY_EXCHANGE_MODES)
@@ -476,9 +496,10 @@ fn parse_key_shares(data: &[u8]) -> Result<Vec<(u16, Vec<u8>)>, Error> {
 
 pub(crate) fn choose_alpn(
     cfg: &ServerConfig,
+    server_name: Option<&str>,
     data: Option<&[u8]>,
 ) -> Result<Option<Vec<u8>>, Error> {
-    let (Some(data), false) = (data, cfg.alpn.is_empty()) else {
+    let (Some(data), false) = (data, cfg.alpn.is_empty() && cfg.proofs.is_empty()) else {
         return Ok(None);
     };
     let mut r = Reader::new(data);
@@ -487,6 +508,12 @@ pub(crate) fn choose_alpn(
     let mut offered = Vec::new();
     while !list.is_empty() {
         offered.push(list.vec8()?.to_vec());
+    }
+    if let Some(protocol) = offered.iter().find(|p| cfg.proof_for(server_name, p).is_some()) {
+        return Ok(Some(protocol.clone()));
+    }
+    if cfg.alpn.is_empty() {
+        return Ok(None);
     }
     cfg.alpn
         .iter()

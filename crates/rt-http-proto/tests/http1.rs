@@ -23,6 +23,11 @@ fn requests_carry_their_framing() {
         r.encode().expect("encode succeeds"),
         b"GET /.well-known/jwks.json HTTP/1.1\r\nHost: idp.example\r\n\r\n".to_vec()
     );
+    let r = Request::new("GET", "http://a.test/b").header("Host", "a.test");
+    assert_eq!(
+        r.encode().expect("a proxy gets the whole URL"),
+        b"GET http://a.test/b HTTP/1.1\r\nHost: a.test\r\n\r\n".to_vec()
+    );
     // No Host, a bad method, target or field: refused before anything is written.
     assert_eq!(Request::new("GET", "/").encode(), Err(HttpError::BadRequest("one Host field")));
     for (method, target, name, value) in [
@@ -210,4 +215,41 @@ fn http_1_0_answers_are_read() {
     );
     let response = r.finish().expect("finish succeeds");
     assert_eq!((response.status, response.body.as_slice()), (200, &b"abc"[..]));
+}
+
+#[test]
+fn a_body_is_taken_while_it_comes() {
+    let limits = Limits { max_body: usize::MAX, ..Limits::default() };
+    let mut reader = ResponseReader::new(limits);
+    assert!(reader.partial().is_none(), "the head has not come");
+    let head = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+    assert_eq!(reader.feed(head), Ok(None));
+    let partial = reader.partial().expect("the head is whole");
+    assert_eq!((partial.status, partial.body.len()), (200, 0));
+    assert_eq!(reader.feed(b"5\r\nhello\r\n6\r\n wo"), Ok(None));
+    let taken = std::mem::take(&mut reader.partial().expect("the body goes on").body);
+    assert_eq!(taken, b"hello wo");
+    let last = reader.feed(b"rld\r\n0\r\n\r\n").expect("a right body").expect("the end");
+    assert_eq!(last.body, b"rld", "what nobody had taken");
+    assert!(reader.partial().is_none() && reader.keeps_alive());
+}
+
+#[test]
+fn a_connection_serves_again_when_both_sides_know_where_the_body_ends() {
+    let keeps = |head: &str, body: &[u8]| {
+        let mut reader = ResponseReader::new(Limits::default());
+        let whole =
+            reader.feed(&[head.as_bytes(), b"\r\n\r\n", body].concat()).expect("a right response");
+        whole.is_some() && reader.keeps_alive()
+    };
+    assert!(keeps("HTTP/1.1 200 OK\r\nContent-Length: 1", b"a"));
+    assert!(keeps("HTTP/1.1 204 No Content", b""));
+    assert!(!keeps("HTTP/1.1 200 OK\r\nContent-Length: 1", b""), "the body has not ended");
+    assert!(!keeps("HTTP/1.1 200 OK\r\nContent-Length: 1", b"ab"), "bytes that nobody asked for");
+    assert!(!keeps("HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: x, Close", b"a"));
+    assert!(!keeps("HTTP/1.0 200 OK\r\nContent-Length: 1", b"a"));
+    assert!(!keeps("HTTP/1.1 101 Switching Protocols", b""), "another protocol goes on");
+    let mut until_close = ResponseReader::new(Limits::default());
+    until_close.feed(b"HTTP/1.1 200 OK\r\n\r\na").expect("a right response");
+    assert!(until_close.finish().is_ok() && !until_close.keeps_alive());
 }
