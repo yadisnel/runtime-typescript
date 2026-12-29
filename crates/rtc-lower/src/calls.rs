@@ -250,6 +250,8 @@ impl FunctionCx<'_, '_> {
                 }
                 (ty, param) if ty == *param => value,
                 (Type::Union(_), Type::Ptr) => self.convert(value, param, arg.span())?,
+                // A native integer where the function takes a `number`.
+                (ty, param) if is_wider(param, &ty) => self.widened(value, param),
                 (ty, _) => return self.fail(arg.span(), format!("a value of type {ty} for the runtime")),
             });
         }
@@ -542,4 +544,9 @@ fn spread_elements(arg: &ExprOrSpread) -> Vec<&ExprOrSpread> {
     };
     let plain = elements.filter(|elements: &Vec<&ExprOrSpread>| elements.iter().all(|e| e.spread.is_none()));
     plain.unwrap_or_else(|| vec![arg])
+}
+
+/// Whether `param`, of a function of the runtime, has every value of the integer `ty`.
+fn is_wider(param: &Type, ty: &Type) -> bool {
+    is_number(ty) && ty.int_bits().zip(param.int_bits()).is_some_and(|(bits, wide)| bits < wide)
 }

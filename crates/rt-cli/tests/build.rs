@@ -157,11 +157,11 @@ fn explain_prints_the_decisions_of_a_place() {
 }
 
 #[test]
-fn the_server_of_a_program_compiles_with_what_answers_a_wrong_request() {
-    let project = Project::app(&[("src/main.ts", "export default { fetch: () => new Response(\"\") };\n")]);
+fn a_program_that_answers_requests_is_lowered_with_the_library() {
+    let project = Project::app(&[("src/main.ts", "export default { fetch: () => new Response(\"hello\") };\n")]);
     install_module(&project, "web");
-    let ran = project.rt("build --emit clif --target linux-arm64");
-    assert_eq!(ran.code, 0, "{}", ran.err);
+    let ran = project.rt("build --emit ir");
+    assert_eq!((ran.code, &*ran.err), (0, ""));
 }
 
 #[test]
