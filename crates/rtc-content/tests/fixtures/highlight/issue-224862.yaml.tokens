@@ -1,0 +1,22 @@
+1:0-3 source.yaml meta.stream.yaml meta.document.yaml entity.other.document.begin.yaml
+2:0-3 source.yaml meta.stream.yaml meta.document.yaml meta.mapping.yaml meta.map.key.yaml string.unquoted.plain.yaml entity.name.tag.yaml
+2:3-4 source.yaml meta.stream.yaml meta.document.yaml meta.mapping.yaml meta.map.value.yaml punctuation.separator.map.value.yaml
+2:4-5 source.yaml meta.stream.yaml meta.document.yaml meta.mapping.yaml meta.map.value.yaml punctuation.whitespace.separator.yaml
+2:5-6 source.yaml meta.stream.yaml meta.document.yaml meta.mapping.yaml meta.map.value.yaml string.unquoted.plain.out.yaml constant.numeric.integer.decimal.yaml
+3:0-3 source.yaml meta.stream.yaml meta.document.yaml entity.other.document.begin.yaml
+5:0-36 source.yaml meta.stream.yaml meta.document.yaml string.unquoted.plain.out.yaml
+7:0-1 source.yaml meta.stream.yaml meta.document.yaml comment.line.number-sign.yaml punctuation.definition.comment.yaml
+7:1-39 source.yaml meta.stream.yaml meta.document.yaml comment.line.number-sign.yaml
+9:0-4 source.yaml meta.stream.yaml meta.document.yaml invalid.illegal.unrecognized.yaml
+9:4-5 source.yaml meta.stream.yaml meta.document.yaml punctuation.whitespace.separator.yaml
+9:5-7 source.yaml meta.stream.yaml meta.document.yaml invalid.illegal.unrecognized.yaml
+9:7-8 source.yaml meta.stream.yaml meta.document.yaml punctuation.whitespace.separator.yaml
+9:8-19 source.yaml meta.stream.yaml meta.document.yaml invalid.illegal.unrecognized.yaml
+9:19-20 source.yaml meta.stream.yaml meta.document.yaml punctuation.whitespace.separator.yaml
+9:20-22 source.yaml meta.stream.yaml meta.document.yaml invalid.illegal.unrecognized.yaml
+9:22-23 source.yaml meta.stream.yaml meta.document.yaml punctuation.whitespace.separator.yaml
+9:23-24 source.yaml meta.stream.yaml meta.document.yaml invalid.illegal.unrecognized.yaml
+9:24-25 source.yaml meta.stream.yaml meta.document.yaml punctuation.whitespace.separator.yaml
+9:25-29 source.yaml meta.stream.yaml meta.document.yaml invalid.illegal.unrecognized.yaml
+9:29-30 source.yaml meta.stream.yaml meta.document.yaml punctuation.whitespace.separator.yaml
+9:30-35 source.yaml meta.stream.yaml meta.document.yaml invalid.illegal.unrecognized.yaml

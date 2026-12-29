@@ -1,0 +1,11 @@
+1:0-1 source.ts meta.block.ts punctuation.definition.block.ts
+2:0-1 source.ts meta.block.ts
+2:1-5 source.ts meta.block.ts variable.language.this.ts
+2:5-6 source.ts meta.block.ts punctuation.accessor.ts
+2:6-9 source.ts meta.block.ts variable.other.property.ts
+2:9-10 source.ts meta.block.ts
+2:10-11 source.ts meta.block.ts keyword.operator.assignment.ts
+2:11-12 source.ts meta.block.ts
+2:12-13 source.ts meta.block.ts constant.numeric.decimal.ts
+2:13-14 source.ts meta.block.ts punctuation.terminator.statement.ts
+3:0-1 source.ts meta.block.ts punctuation.definition.block.ts
