@@ -1,0 +1,198 @@
+//! PNG, GIF and scaling. `pngsuite/` is the suite of Willem van Schaik and `vectors/` has images that Pillow wrote; what
+//! each one gives comes from Pillow, and from ffmpeg for the samples of 16 bits, which Pillow cuts. The clear grey of
+//! `tbbn0g04.png` comes from a decoder written for it, since Pillow compares it after scaling the samples. The other sizes
+//! are those of the formula of the filter with floating point numbers, rounded once.
+
+use std::fs;
+use std::path::PathBuf;
+
+use rt_image::{Error, Image, gif, png, resized};
+
+const MOST: usize = 1 << 20;
+
+fn file(name: &str) -> Vec<u8> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join(name);
+    fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+/// The rows of a file of expected results, each one split at its spaces.
+fn expected(name: &str) -> Vec<Vec<String>> {
+    let text = String::from_utf8(file(name)).expect("UTF-8");
+    text.lines().map(|line| line.split(' ').map(str::to_owned).collect()).collect()
+}
+
+fn told(image: &Image) -> [String; 3] {
+    let checksum = rt_hash::crc32(image.pixels());
+    [image.width().to_string(), image.height().to_string(), format!("{checksum:08x}")]
+}
+
+#[test]
+fn the_whole_png_suite_gives_its_pixels() {
+    let rows = expected("pngsuite/expected.txt");
+    assert!(rows.len() > 170, "{}", rows.len());
+    for row in rows {
+        let bytes = file(&format!("pngsuite/{}", row[0]));
+        let found = png::decode(&bytes, MOST);
+        if row[1] == "-" {
+            assert!(found.is_err(), "{} is broken", row[0]);
+            continue;
+        }
+        let image = found.unwrap_or_else(|error| panic!("{}: {error}", row[0]));
+        assert_eq!(told(&image).as_slice(), &row[1..], "{}", row[0]);
+        assert_eq!(png::size(&bytes), Ok((image.width(), image.height())), "{}", row[0]);
+        let again = png::decode(&png::encode(&image), MOST).expect("what is written is right");
+        assert_eq!(again, image, "{}", row[0]);
+    }
+}
+
+#[test]
+fn the_first_frame_of_a_gif_gives_its_pixels() {
+    for row in expected("vectors/gif.txt") {
+        let bytes = file(&format!("vectors/{}", row[0]));
+        let image = gif::decode(&bytes, MOST).unwrap_or_else(|error| panic!("{}: {error}", row[0]));
+        let [width, height, checksum] = told(&image);
+        assert_eq!([&width, &height, &checksum], [&row[1], &row[2], &row[4]], "{}", row[0]);
+        assert_eq!(gif::size(&bytes), Ok((image.width(), image.height())));
+        assert_eq!(gif::is_animated(&bytes), Ok(row[3] != "1"), "{}", row[0]);
+    }
+}
+
+#[test]
+fn a_size_changes_as_the_formula_says() {
+    let read = |name: &str| png::decode(&file(&format!("vectors/{name}.png")), MOST).expect("a right image");
+    let source = read("source");
+    for (width, height) in [(45, 35), (30, 70), (13, 9), (180, 100), (1, 1)] {
+        let made = resized(&source, width, height);
+        let expected = read(&format!("source-{width}x{height}"));
+        assert_eq!((made.width(), made.height()), (width, height));
+        for (own, other) in made.pixels().chunks(4).zip(expected.pixels().chunks(4)) {
+            // The alpha is a byte before the colours lose it, so one that is hardly seen may be further.
+            let most = if own[3] < 8 { 2 } else { 1 };
+            assert!(own.iter().zip(other).all(|(a, b)| a.abs_diff(*b) <= most), "{width}x{height}: {own:?} {other:?}");
+        }
+    }
+    assert_eq!(resized(&source, 90, 70), source);
+    assert_eq!(resized(&source, 0, 0).pixels().len(), 4);
+}
+
+#[test]
+fn a_plain_colour_stays_as_it_is() {
+    let plain = Image::new(7, 5, [200, 3, 77, 255].repeat(35)).expect("a right image");
+    for (width, height) in [(3, 2), (50, 41), (1, 1)] {
+        let made = resized(&plain, width, height);
+        assert!(made.is_opaque() && made.pixels().chunks(4).all(|pixel| pixel == [200, 3, 77, 255]));
+    }
+    // What is not seen has a colour that does not show.
+    let half = Image::new(2, 1, vec![255, 0, 0, 255, 0, 255, 0, 0]).expect("a right image");
+    assert_eq!(resized(&half, 1, 1).pixels(), [255, 0, 0, 128]);
+    let clear = Image::new(2, 1, vec![9, 9, 9, 0, 9, 9, 9, 0]).expect("a right image");
+    assert_eq!(resized(&clear, 1, 1).pixels(), [0; 4]);
+}
+
+#[test]
+fn an_image_has_the_bytes_of_its_pixels() {
+    assert!(Image::new(2, 2, vec![0; 15]).is_none());
+    assert!(Image::new(0, 2, Vec::new()).is_none());
+    assert!(!Image::new(1, 1, vec![0; 4]).expect("a right image").is_opaque());
+}
+
+#[test]
+fn an_image_with_too_many_pixels_is_refused() {
+    assert_eq!(png::decode(&file("pngsuite/basn2c08.png"), 1023), Err(Error::TooLarge));
+    assert_eq!(gif::decode(&file("vectors/two.gif"), 14), Err(Error::TooLarge));
+}
+
+/// A chunk of a PNG: its name and its bytes.
+type Chunk<'a> = (&'a [u8; 4], &'a [u8]);
+
+/// The PNG with `chunks`, each with its right checksum.
+fn made(chunks: &[Chunk]) -> Vec<u8> {
+    let mut out = png::SIGNATURE.to_vec();
+    for (name, data) in chunks {
+        out.extend(u32::try_from(data.len()).expect("a short chunk").to_be_bytes());
+        let whole = [name.as_slice(), data].concat();
+        out.extend(&whole);
+        out.extend(rt_hash::crc32(&whole).to_be_bytes());
+    }
+    out
+}
+
+fn header(depth: u8, colour: u8, rest: [u8; 3]) -> Vec<u8> {
+    [&[0, 0, 0, 1, 0, 0, 0, 1, depth, colour][..], &rest].concat()
+}
+
+#[test]
+fn a_wrong_png_says_what_is_wrong() {
+    let data = |bytes: &[u8]| rt_deflate::zlib::compress(bytes, 1);
+    let grey = header(8, 0, [0; 3]);
+    let decode = |chunks: &[Chunk]| png::decode(&made(chunks), MOST);
+    let right = decode(&[(b"IHDR", &grey), (b"teXt", b"x"), (b"IDAT", &data(&[0, 7])), (b"IEND", b"")]);
+    assert_eq!(right.expect("a right image").pixels(), [7, 7, 7, 255]);
+    let cases: [(&[Chunk], &str); 9] = [
+        (&[(b"IDAT", b"")], "a PNG without its header"),
+        (&[(b"IHDR", &header(3, 0, [0; 3]))], "a PNG with an unknown kind of colour"),
+        (&[(b"IHDR", &header(8, 5, [0; 3]))], "a PNG with an unknown kind of colour"),
+        (&[(b"IHDR", &header(8, 0, [1, 0, 0]))], "a PNG with a wrong header"),
+        (&[(b"IHDR", &header(8, 0, [0, 0, 2]))], "a PNG with a wrong header"),
+        (&[(b"IHDR", &grey), (b"ABCD", b"")], "a PNG with an unknown chunk"),
+        (&[(b"IHDR", &header(8, 3, [0; 3])), (b"IEND", b"")], "a PNG without its palette"),
+        (&[(b"IHDR", &grey), (b"IDAT", b"no"), (b"IEND", b"")], "a PNG whose data is not right"),
+        (&[(b"IHDR", &grey), (b"IDAT", &data(&[9, 7])), (b"IEND", b"")], "a PNG with an unknown filter"),
+    ];
+    for (chunks, message) in cases {
+        assert_eq!(decode(chunks).map_err(|error| error.to_string()), Err(message.to_owned()));
+    }
+    let palette = header(8, 3, [0; 3]);
+    let beyond = decode(&[(b"IHDR", &palette), (b"PLTE", b"abc"), (b"IDAT", &data(&[0, 1])), (b"IEND", b"")]);
+    assert_eq!(beyond, Err(Error::Invalid("a PNG with a colour that its palette has not")));
+    assert_eq!(decode(&[(b"IHDR", &grey), (b"IDAT", &data(&[0])), (b"IEND", b"")]), Err(Error::Truncated));
+    let none = [&[0; 8][..], &[8, 0, 0, 0, 0]].concat();
+    assert_eq!(decode(&[(b"IHDR", &none)]), Err(Error::Invalid("an image without pixels")));
+    assert_eq!(png::size(b"not an image"), Err(Error::Invalid("this is no PNG")));
+}
+
+#[test]
+fn a_file_that_is_cut_or_changed_never_stops_the_program() {
+    for name in ["pngsuite/basi3p04.png", "pngsuite/tbbn2c16.png"] {
+        let bytes = file(name);
+        for length in 0..bytes.len() {
+            assert!(png::decode(&bytes[..length], MOST).is_err(), "{name} {length}");
+        }
+    }
+    let bytes = file("vectors/interlaced.gif");
+    for place in 0..bytes.len() {
+        let mut other = bytes.clone();
+        other[place] ^= 0x55;
+        // Any answer is right; what it may not do is to panic.
+        let _ = (gif::decode(&other, MOST), gif::is_animated(&other), gif::decode(&bytes[..place], MOST));
+    }
+}
+
+#[test]
+fn a_wrong_gif_says_what_is_wrong() {
+    let screen = |rest: &[u8]| [&b"GIF89a\x01\0\x01\0\0\0\0"[..], rest].concat();
+    let cases: [(&[u8], &str); 5] = [
+        (b";", "a GIF without frames"),
+        (b"x", "a GIF with an unknown block"),
+        (b",\0\0\0\0\0\0\x01\0\0\x02", "a GIF with a wrong frame"),
+        (b",\0\0\0\0\x01\0\x01\0\0\x02\0", "a GIF without colours"),
+        (b",\x01\0\0\0\x01\0\x01\0\x80\0\0\0\0\0\0\x02\0", "a GIF with a frame out of its screen"),
+    ];
+    for (rest, message) in cases {
+        assert_eq!(gif::decode(&screen(rest), MOST), Err(Error::Invalid(message)));
+    }
+    // The first code after the reset has no text yet.
+    let early = b",\0\0\0\0\x01\0\x01\0\x80\0\0\0\0\0\0\x02\x01\x34\0";
+    assert_eq!(gif::decode(&screen(early), MOST), Err(Error::Invalid("a GIF whose data is not right")));
+    // What is missing is the first colour.
+    let short = b",\0\0\0\0\x01\0\x01\0\x80\x05\x06\x07\0\0\0\x02\0";
+    assert_eq!(gif::decode(&screen(short), MOST).expect("a right image").pixels(), [5, 6, 7, 255]);
+    assert_eq!(gif::size(b"GIF88a"), Err(Error::Invalid("this is no GIF")));
+    assert_eq!(gif::size(b"GIF"), Err(Error::Truncated));
+}
+
+#[test]
+fn an_error_says_what_happened() {
+    let texts = [Error::Truncated, Error::TooLarge].map(|error| error.to_string());
+    assert_eq!(texts, ["the file ends before the image does", "the image has too many pixels"]);
+}

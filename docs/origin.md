@@ -108,6 +108,10 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 The tests of `rt-std-json` have the 340 files of `nst/JSONTestSuite` at `1ef36fa0` (MIT) in one text file,
 `crates/rt-std-json/tests/data/jsontestsuite.tsv`, with its license beside it.
 
+The tests of `rt-image` have the PNG files of PngSuite (Willem van Schaik, the version of 2017-07-19) in
+`crates/rt-image/tests/pngsuite/`, with its license beside them. `expected.txt` there and `crates/rt-image/tests/vectors/`
+were written for rt.
+
 The tests of `rt-std-web` have five files of `url/resources/` of the Web Platform Tests at the pinned commit `cd9b3c15`
 (BSD-3-Clause) in `crates/rt-std-web/tests/data/wpt/`, byte for byte and with their license: `urltestdata.json`,
 `setters_tests.json`, `percent-encoding.json`, `toascii.json` and `IdnaTestV2.json`.
