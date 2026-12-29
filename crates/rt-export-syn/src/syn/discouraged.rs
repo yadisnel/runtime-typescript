@@ -1,5 +1,7 @@
 //! Extensions to the parsing API with niche applicability.
 
+#![expect(unsafe_code)]
+
 use crate::proc_macro2::Delimiter;
 use crate::proc_macro2::extra::DelimSpan;
 use crate::syn::buffer::Cursor;
@@ -116,6 +118,7 @@ impl<'a> Speculative for ParseBuffer<'a> {
 
         // See comment on `cell` in the struct definition.
         self.cell
+            // SAFETY: the lifetime of the cell is that of the buffer, which `marker` of `ParseBuffer` keeps.
             .set(unsafe { mem::transmute::<Cursor, Cursor<'static>>(fork.cursor()) });
     }
 }
