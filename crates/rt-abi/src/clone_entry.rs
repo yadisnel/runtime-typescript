@@ -27,14 +27,14 @@ use crate::string_object::{MakeError, bytes, from_wtf8};
 use crate::unwind::throwing;
 
 /// The elements of an array of objects.
-const OBJECTS: (u32, u32) = (kind::POINTER, 8);
+pub(crate) const OBJECTS: (u32, u32) = (kind::POINTER, 8);
 /// The bytes of a `bigint` before its limbs, where their number is, and those of a limb.
-const LIMBS_OFFSET: usize = 16;
-const LIMB_COUNT: usize = 12;
-const LIMB: usize = 8;
+pub(crate) const LIMBS_OFFSET: usize = 16;
+pub(crate) const LIMB_COUNT: usize = 12;
+pub(crate) const LIMB: usize = 8;
 
 /// Why a value has no copy.
-enum Failure {
+pub(crate) enum Failure {
     /// It has something that cannot be copied, which this names.
     Kind(&'static str),
     /// A string or an object was not made.
@@ -54,7 +54,7 @@ impl From<OutOfMemory> for Failure {
 }
 
 /// What the objects of a type have.
-enum Parts {
+pub(crate) enum Parts {
     /// The pointers of an object of the runtime, all of them exact.
     Pointers(&'static [u32]),
     /// The offset of each field and how it is held.
@@ -64,7 +64,7 @@ enum Parts {
 }
 
 /// What the objects of the type `id` have.
-fn parts(id: u32) -> Result<Parts, Failure> {
+pub(crate) fn parts(id: u32) -> Result<Parts, Failure> {
     if id == kind::DYNAMIC || (kind::ERROR..kind::FIRST_PROGRAM).contains(&id) {
         return Ok(Parts::Pointers(TypeInfo::of(id).pointer_offsets));
     }

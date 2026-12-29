@@ -180,6 +180,7 @@ impl FunctionCx<'_, '_> {
     pub fn outside_work(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         match (name, args) {
             (_, [id, delay]) => self.timer_wait(id, delay),
+            ("coreWait", _) => self.slow_work("rt_core_wait", args, span),
             ("callStart", _) => self.slow_work("rt_call_start", args, span),
             _ => self.slow_work("rt_crypto_start", args, span),
         }

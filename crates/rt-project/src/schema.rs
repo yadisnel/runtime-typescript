@@ -4,7 +4,7 @@ use core::net::{IpAddr, Ipv4Addr};
 
 pub use rt_pkg::name::{NAME_RULE, is_name};
 use rt_pkg::version::Version;
-use rt_toml::tree::Value;
+use rt_toml::tree::{Item, Value};
 
 use crate::routing;
 
@@ -29,6 +29,8 @@ pub enum Kind {
     Size,
     /// A duration: `"30s"`.
     Duration,
+    /// A level of the log, `off`, or several parts with commas: `"info,rt:sql=debug"`.
+    Levels,
     /// One of these words.
     Word(&'static [&'static str]),
     /// A path that starts with `/`, or `false` to turn it off.
@@ -51,7 +53,7 @@ pub enum Kind {
 const BESIDES_A_PATH: [char; 3] = ['?', '#', '\n'];
 const EMBED: &[&str] = &["auto", "all", "none"];
 const TLS_MODES: &[&str] = &["auto", "files", "off"];
-const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "off"];
+const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "fatal", "off"];
 const PORTS: Kind = Kind::Number(0, 65_535);
 const COUNT: Kind = Kind::Number(1, i32::MAX as i64);
 
@@ -102,7 +104,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("build.assets.cdn", Kind::Text),
     ("database.url", Kind::Text),
     ("database.*.url", Kind::Text),
-    ("log.level", Kind::Word(LEVELS)),
+    ("log.level", Kind::Levels),
     ("log.format", Kind::Text),
     ("log.output", Kind::Text),
     ("log.redact", Kind::Texts),
@@ -237,6 +239,7 @@ impl Kind {
             Self::Host => "an IP address, or \"localhost\"".to_owned(),
             Self::Size => "a size such as \"64KiB\", or a number of bytes".to_owned(),
             Self::Duration => "a duration such as \"30s\"".to_owned(),
+            Self::Levels => "a level such as \"info\", or several such as \"info,rt:sql=debug\"".to_owned(),
             Self::Word(words) => format!("one of {}", quoted(words)),
             Self::PathOrOff => "a path, or false to turn it off".to_owned(),
             Self::Texts => "a list of texts".to_owned(),
@@ -279,6 +282,7 @@ impl Kind {
             (Self::Duration, Value::String(text)) => reason(duration(text).is_some(), || {
                 format!("is \"{text}\"; a duration is a number with us, ms, s, m or h")
             }),
+            (Self::Levels, Value::String(text)) => levels(text),
             (Self::Word(words), Value::String(text)) => {
                 reason(words.contains(&text.as_str()), || format!("is \"{text}\"; it is one of {}", quoted(words)))
             }
@@ -287,11 +291,7 @@ impl Kind {
             }
             (Self::Texts | Self::Blocks, Value::Array(items)) => {
                 ok(items.iter().all(|item| matches!(item.value, Value::String(_))))?;
-                let wrong = items.iter().find_map(|item| match &item.value {
-                    Value::String(text) if self == Self::Blocks && !is_block(text) => Some(text),
-                    _ => None,
-                });
-                wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; a block is an address and its prefix"))))
+                if self == Self::Blocks { blocks(items) } else { Ok(()) }
             }
             (Self::Rules(is_rewrite), Value::Array(items)) => {
                 ok(items.iter().all(|item| matches!(item.value, Value::Table(_))))?;
@@ -305,6 +305,23 @@ impl Kind {
             _ => Err(None),
         }
     }
+}
+
+/// What is wrong with a list of address blocks.
+fn blocks(items: &[Item]) -> Result<(), Option<String>> {
+    let wrong = items.iter().find_map(|item| match &item.value {
+        Value::String(text) if !is_block(text) => Some(text),
+        _ => None,
+    });
+    wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; a block is an address and its prefix"))))
+}
+
+/// What is wrong with the levels of the log, as `RT_LOG` has them (038).
+fn levels(text: &str) -> Result<(), Option<String>> {
+    // The level of a part is after the name of its module, when it has one.
+    let level = |part: &str| part.rsplit_once('=').map_or(part, |(_, level)| level).trim().to_ascii_lowercase();
+    let wrong = text.split(',').map(level).find(|level| !LEVELS.contains(&level.as_str()));
+    wrong.map_or(Ok(()), |level| Err(Some(format!("has \"{level}\"; a level is one of {}", quoted(LEVELS)))))
 }
 
 fn reason(right: bool, why: impl FnOnce() -> String) -> Result<(), Option<String>> {

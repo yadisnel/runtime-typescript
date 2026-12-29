@@ -63,6 +63,8 @@ pub const AWAIT_NON_PROMISE: &str = "type::await-non-promise";
 pub const NOT_HASHABLE: &str = "type::not-hashable";
 /// `type::option-undefined`: An `Option` whose value could only be `undefined`.
 pub const OPTION_UNDEFINED: &str = "type::option-undefined";
+/// `core::not-sendable`: A value for another core that has no copy.
+pub const NOT_SENDABLE: &str = "core::not-sendable";
 /// `type::jsx`: Invalid JSX element or props.
 pub const JSX: &str = "type::jsx";
 /// `type::other`: The official message, for rare errors.

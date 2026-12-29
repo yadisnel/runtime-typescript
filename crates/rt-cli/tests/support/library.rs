@@ -19,7 +19,9 @@ const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
 const DECLARED: &str = "crates/rtc-tests/std";
 /// The modules that `std/` has whole and that have declarations too. A program is checked with the module itself, whose
 /// bodies say more than its signatures: which type parameters are of keys, for one.
-const WHOLE: [&str; 1] = ["collections"];
+const WHOLE: [&str; 3] = ["collections", "core", "sync"];
+/// The folder of the language core.
+const CORE: &str = "lang";
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -69,8 +71,10 @@ pub fn check(files: &[(String, String)]) -> Analysis {
     let library = program.ancestors().nth(2).expect("the folder of the build").join("std");
     let names = modules();
     let is_imported = |name: &String| files.iter().any(|(_, text)| text.contains(&format!("\"rt:{name}\"")));
-    for name in names.iter().filter(|_| names.iter().any(is_imported)) {
-        let folder = module_folder(name);
+    // The modules import those of the language core too, which no program does.
+    let folders = names.iter().map(|name| (name.as_str(), module_folder(name)));
+    let folders = folders.chain([(CORE, root().join("std").join(CORE))]);
+    for (name, folder) in folders.filter(|_| names.iter().any(is_imported)) {
         for path in files_in(&folder) {
             let at = library.join(name).join(path.strip_prefix(&folder).expect("a file of the module"));
             provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the module"));

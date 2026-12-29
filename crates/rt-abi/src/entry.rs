@@ -34,6 +34,7 @@ use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::hash_entry::hash_entry_points;
 use crate::intl_entry::intl_entry_points;
 use crate::json_entry::json_entry_points;
+use crate::log_entry::log_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
 use crate::promise;
@@ -47,6 +48,7 @@ pub use crate::request_entry::{
     rt_request_answer, rt_request_fail, rt_request_has_body, rt_request_headers, rt_request_part, rt_request_taken,
 };
 use crate::shared_bytes::shared_bytes_entry_points;
+use crate::smp_entry::smp_entry_points;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_build,
@@ -652,6 +654,8 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(number_entry_points())
         .chain(math_entry_points())
         .chain(clone_entry_points())
+        .chain(log_entry_points())
+        .chain(smp_entry_points())
         .chain(console_entry_points())
         .chain(constant_entry_points())
         .chain(date_entry_points())

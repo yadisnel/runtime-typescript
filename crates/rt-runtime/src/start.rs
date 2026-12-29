@@ -174,51 +174,64 @@ pub fn run(image: Image, program: Program) -> i32 {
             return CONFIGURATION_EXIT_CODE;
         }
     }
+    crate::log::set_settings(program.settings);
     crate::use_collector();
     crate::on_core_start(|_| {
         if let Some(&roots) = ROOTS.get() {
             rt_gc::Heap::add_root_source(roots);
         }
     });
-    match program.settings.runtime(crate::Runtime::builder()).build() {
-        Ok(runtime) => runtime.run(move |core| async move {
-            match crate::turn(crate::Owner::CORE, program.initialize).await {
-                Ok(Some(started)) => {
-                    if let Err(rejection) = started.await {
-                        rt_abi::fail::end_uncaught(&rejection.text());
-                    }
-                }
-                Ok(None) => {}
-                Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
-            }
-            let code = if let Some(serve) = program.serve {
-                serve().await
-            } else {
-                work_ends().await;
-                0
-            };
-            if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
-                write_stats(core);
-            }
-            code
-        }),
+    let code = match program.settings.runtime(crate::Runtime::builder()).build() {
+        Ok(runtime) => runtime.run(move |core| run_core(core, program)),
         Err(error) => {
             eprintln!("error: {error}");
             CONFIGURATION_EXIT_CODE
         }
-    }
+    };
+    crate::log::flush();
+    code
 }
 
-/// Waits until the core has no timer that may still run a callback, no slow work that something waits for and no operation
-/// of a native module.
+/// Runs the program on one core and gives its exit code.
+#[cfg(target_os = "linux")]
+async fn run_core(core: crate::CoreId, program: Program) -> i32 {
+    match crate::turn(crate::Owner::CORE, program.initialize).await {
+        Ok(Some(started)) => {
+            if let Err(rejection) = started.await {
+                rt_abi::fail::end_uncaught(&rejection.text());
+            }
+        }
+        Ok(None) => {}
+        Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
+    }
+    let ended = if let Some(serve) = program.serve {
+        serve().await
+    } else {
+        work_ends().await;
+        0
+    };
+    if std::env::var_os(STATS_VARIABLE).is_some_and(|value| value == "1") {
+        write_stats(core);
+    }
+    ended
+}
+
+/// Waits until the core has no timer that may still run a callback, no slow work that something waits for, no operation
+/// of a native module and no answer to come from another core.
 #[cfg(target_os = "linux")]
 async fn work_ends() {
-    use rt_abi::{calls, jobs, timers};
+    use rt_abi::{calls, jobs, smp_entry, timers};
     // What goes on after any of them may start another one, and so may a callback that yielded.
-    while !timers::is_idle() || !jobs::is_idle() || !calls::is_idle() || crate::Owner::CORE.is_parked() {
+    while !timers::is_idle()
+        || !jobs::is_idle()
+        || !calls::is_idle()
+        || !smp_entry::is_idle()
+        || crate::Owner::CORE.is_parked()
+    {
         timers::Idle.await;
         jobs::Idle.await;
         calls::Idle.await;
+        smp_entry::Idle.await;
         crate::Owner::CORE.free().await;
     }
 }

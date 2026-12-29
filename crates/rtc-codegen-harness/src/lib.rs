@@ -14,7 +14,9 @@ use std::collections::VecDeque;
 use std::ptr::NonNull;
 
 use rt_abi::header::Region;
+use rt_abi::parcel::Parcel;
 use rt_abi::promise::{Promise, PromiseState};
+use rt_abi::smp_entry;
 use rt_abi::timers::{self, Host};
 use rt_abi::{jobs, microtasks, start_core, string_object, symbolize, weak_entry};
 use rt_gc::roots::{ProgramRoots, Roots};
@@ -272,7 +274,7 @@ impl Program {
         self.run(|| {
             let promise = Heap::root(NonNull::new(function()).expect("a promise"));
             microtasks::run();
-            while run_jobs() || run_timers() {}
+            while run_cores() || run_jobs() || run_timers() {}
             // What an idle core does (019 FR-005): it collects, and the functions that wait for the death of an object run.
             while is_pending(promise.object()) {
                 Heap::end_job();
@@ -308,6 +310,31 @@ pub fn timer_time() -> i64 {
 /// The second time.
 pub fn use_timers() {
     timers::set_host(Host { now: || TIME.get().0, wake_at: |time| TIME.set((TIME.get().0, Some(time))) });
+}
+
+thread_local! {
+    /// What the program sent to a core.
+    static SENT: RefCell<VecDeque<Parcel>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// Makes the program see two cores, 0 and 1. It runs on the core 0, which also gets what it sends to the other one. Called
+/// once in a process.
+///
+/// # Panics
+///
+/// The second time.
+pub fn use_cores() {
+    let send = |_, parcel| SENT.with_borrow_mut(|sent| sent.push_back(parcel));
+    smp_entry::set_host(smp_entry::Host { id: || 0, count: || 2, send });
+}
+
+/// Gives the program the first thing that it sent; whether there was one.
+fn run_cores() -> bool {
+    let Some(parcel) = SENT.with_borrow_mut(VecDeque::pop_front) else { return false };
+    smp_entry::receive(parcel, || {
+        microtasks::run();
+    });
+    true
 }
 
 thread_local! {
