@@ -17,6 +17,7 @@ use crate::mono::given;
 use crate::natives::RECORD_OF;
 use crate::repr::Repr;
 use crate::subst::{Env, apply, open};
+use crate::unset_fields::Fields;
 use crate::uses::CallSite;
 
 /// The index of a shape in [`Shapes::shapes`].
@@ -81,6 +82,8 @@ pub struct Shapes {
     /// The shape of what each call of [`RECORD_OF`] makes.
     pub records: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
     by_fields: HashMap<ShapeKey, ShapeId>,
+    /// The fields that the program may read before they have a value.
+    pub unset: Fields,
     /// The optional fields that no object was made with, and the program assigns.
     added: BTreeSet<(ShapeId, String)>,
 }
@@ -214,7 +217,10 @@ impl Shapes {
                 let found = properties.iter().find(|p| p.name == own.name).filter(|p| p.ty != well_known::ERROR);
                 let ty = found.map(|p| p.ty).or(own.value).unwrap_or(well_known::ERROR);
                 let ty = apply(types, ty, env);
-                level.push(field(types, &own.name, ty, own.optional));
+                let spec = field(types, &own.name, ty, own.optional);
+                let is_unset = self.unset.contains(&(ancestor, own.name)) && !starts_undefined(types, ty);
+                let absence = if is_unset { Absence::Unset } else { spec.absence };
+                level.push(FieldSpec { absence, ..spec });
             }
             if is_error(model, ancestor) {
                 level.push(FieldSpec { name: TRACE_FIELD.to_owned(), repr: Repr::Pointer, absence: Absence::Never });
@@ -342,6 +348,11 @@ fn field(types: &mut Interner, name: &str, ty: TypeId, optional: bool) -> FieldS
     FieldSpec { name: name.to_owned(), repr, absence }
 }
 
+/// Whether `undefined`, what a field has at first, is a value of `ty`.
+fn starts_undefined(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).iter().any(|member| matches!(types.get(*member), Type::Undefined | Type::Void | Type::Unknown))
+}
+
 /// The type of the name that the rest `rest` of an object pattern of `file` declares or assigns to.
 #[must_use]
 pub fn rest_type(model: &Model<'_>, file: usize, rest: &RestPat) -> Option<TypeId> {
@@ -432,6 +443,24 @@ struct OwnField {
 pub(crate) fn field_names(model: &Model<'_>, class: &ClassInfo<'_>) -> Vec<String> {
     let id = model.functions[class.constructor].class;
     id.map(|id| own_fields(model, id)).unwrap_or_default().into_iter().map(|f| f.name).collect()
+}
+
+/// The names of the fields that `class` declares itself, in the order of their places, and whether each is optional.
+pub(crate) fn own_field_names(model: &Model<'_>, class: ClassId) -> Vec<(String, bool)> {
+    own_fields(model, class).into_iter().map(|field| (field.name, field.optional)).collect()
+}
+
+/// The name of the instance field that `member`, of a class of `file`, declares.
+pub(crate) fn initialized_field(model: &Model<'_>, file: usize, member: &ClassMember) -> Option<String> {
+    match member {
+        ClassMember::ClassProp(p) => key_name(model, file, &p.key),
+        ClassMember::PrivateProp(p) => Some(format!("#{}", p.key.name)),
+        ClassMember::AutoAccessor(a) => match &a.key {
+            rtc_swc::ast::Key::Private(name) => Some(format!("#{}", name.name)),
+            rtc_swc::ast::Key::Public(key) => key_name(model, file, key),
+        },
+        _ => None,
+    }
 }
 
 /// The fields `class` declares itself, in the order of its body: those a parameter of the constructor declares are

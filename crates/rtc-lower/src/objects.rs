@@ -480,6 +480,7 @@ impl FunctionCx<'_, '_> {
             At::Dynamic(at) => return self.dynamic_value(slot, at),
             At::Length(length) => return self.whole_number(length),
         }
+        self.check_set(slot);
         let held = self.load_field(slot.object, slot.field, slot.ty.clone());
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor && !setter.params.is_empty() => self.undefined(),
@@ -487,6 +488,16 @@ impl FunctionCx<'_, '_> {
                 self.call_op(Op::CallIndirect { closure: held, args: Vec::new() }, getter.ret.clone())
             }
             _ => held,
+        }
+    }
+
+    /// Throws `ERR_TDZ` when the field of `slot` is one that has no value yet.
+    fn check_set(&mut self, slot: &Slot) {
+        let Type::Struct(shape) = self.ty(slot.object) else { return };
+        if slot.absence == Absence::Unset {
+            let name = self.cx.out.shapes[shape as usize].fields[slot.field as usize].name.clone();
+            let set = self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
+            self.check_ready(set, &name);
         }
     }
 
@@ -586,7 +597,7 @@ impl FunctionCx<'_, '_> {
                     let holds_told = |ty: &Type| f.cx.is_list(ty) || matches!(ty, Type::Promise(_));
                     let is_checked = is_open
                         || slot.ty == Type::Undefined
-                        || slot.absence != Absence::Never
+                        || !matches!(slot.absence, Absence::Never | Absence::Unset)
                         || f.cx.members(&slot.ty).iter().any(holds_told);
                     let value = if is_checked { f.checked_for(slot, value, name, span)? } else { value };
                     f.write_slot(slot, value, span)?;
@@ -673,7 +684,7 @@ impl FunctionCx<'_, '_> {
     /// Whether the object holds the field of `slot`; none when every one does.
     pub fn is_there(&mut self, slot: &Slot) -> Option<Value> {
         match slot.absence {
-            Absence::Never => None,
+            Absence::Never | Absence::Unset => None,
             Absence::Bit => Some(self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1)),
             Absence::Undefined => {
                 let value = self.load_field(slot.object, slot.field, slot.ty.clone());

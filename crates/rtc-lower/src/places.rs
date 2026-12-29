@@ -218,7 +218,7 @@ impl FunctionCx<'_, '_> {
             let globals = self.cx.globals_of(symbol, span)?;
             if let Some(ready) = globals.ready {
                 let ready = self.body.emit(Op::LoadGlobal(ready), Type::I1);
-                self.check_ready(ready, symbol);
+                self.check_ready(ready, &self.cx.symbol_name(symbol));
             }
             return Ok(self.body.emit(Op::LoadGlobal(globals.value), globals.ty));
         }
@@ -234,7 +234,7 @@ impl FunctionCx<'_, '_> {
                 let cell = self.body.get(cell);
                 if late && self.cx.shared.unset.get(&symbol) == Some(&true) {
                     let ready = self.load_field(cell, CELL_READY, Type::I1);
-                    self.check_ready(ready, symbol);
+                    self.check_ready(ready, &self.cx.symbol_name(symbol));
                 }
                 cell
             }
@@ -242,7 +242,7 @@ impl FunctionCx<'_, '_> {
                 let cell = self.captured(field);
                 if late {
                     let ready = self.load_field(cell, CELL_READY, Type::I1);
-                    self.check_ready(ready, symbol);
+                    self.check_ready(ready, &self.cx.symbol_name(symbol));
                 }
                 cell
             }
@@ -251,12 +251,11 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Throws `ERR_TDZ` when `ready` is false.
-    pub fn check_ready(&mut self, ready: Value, symbol: SymbolId) {
+    pub fn check_ready(&mut self, ready: Value, name: &str) {
         let (fail, next) = (self.body.block(), self.body.block());
         self.body.branch(ready, next, fail);
         self.body.go_to(fail);
-        let name = self.cx.symbol_name(symbol);
-        let name = self.string(&name);
+        let name = self.string(name);
         self.call_runtime("rt_tdz_fail", vec![name]);
         self.body.end(Op::Unreachable);
         self.body.go_to(next);
