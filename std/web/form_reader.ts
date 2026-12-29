@@ -1,6 +1,5 @@
 // The parts of a `multipart/form-data` as its bytes arrive (021 FR-008): only the part that is being read is in pieces.
 import { ArrayBuffer } from "../lang/array_buffer.ts";
-import { elementAt } from "../lang/native.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { joined } from "./blob.ts";
 import { appendPart, FormData, formOf, malformed, PART_TEXTS } from "./formdata.ts";
@@ -22,7 +21,11 @@ type Place = "opening" | "head" | "value" | "end";
 
 function startsWith(bytes: Uint8Array, wanted: Uint8Array, at: number): boolean {
   return at + wanted.length <= bytes.length &&
-    wanted.every((byte, place) => elementAt(bytes, at + place) === byte);
+    wanted.every((byte, place) => bytes.at(at + place) === byte);
+}
+
+function isBlank(byte: number | undefined): boolean {
+  return byte === SPACE || byte === TAB;
 }
 
 /** Where `wanted`, which starts with a carriage return, is in `bytes`, or -1. */
@@ -102,7 +105,7 @@ export class FormReader {
       this.#checkHead();
       return false;
     }
-    while (end > 0 && [SPACE, TAB].includes(elementAt(this.#rest, end - 1))) {
+    while (end > 0 && isBlank(this.#rest.at(end - 1))) {
       end -= 1;
     }
     this.#opening = this.#rest.slice(0, end);

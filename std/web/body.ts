@@ -3,8 +3,8 @@ import { ArrayBuffer, type View } from "../lang/array_buffer.ts";
 import { Uint8Array } from "../lang/typed_arrays.ts";
 import { Blob, streamOfBytes, viewed } from "./blob.ts";
 import { TextDecoder, TextEncoder } from "./encoding.ts";
-import { FormData, formOf, multipartOf } from "./formdata.ts";
 import { FormReader } from "./form_reader.ts";
+import { FormData, formOf, multipartOf } from "./formdata.ts";
 import type { Headers } from "./headers.ts";
 import { ReadableStream, ReadableStreamDefaultReader } from "./readable.ts";
 import { TransformStream } from "./transform.ts";
@@ -170,7 +170,7 @@ async function readChunks(
     try {
       take(result.value);
     } catch (error) {
-      await reader.cancel(error);
+      await reader.cancel(error instanceof Error ? error : undefined);
       throw error;
     }
     result = await reader.read();
