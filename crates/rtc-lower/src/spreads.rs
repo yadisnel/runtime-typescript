@@ -26,7 +26,7 @@ impl FunctionCx<'_, '_> {
                 || self
                     .cx
                     .shapes()
-                    .places(&self.cx.shared.types.borrow(), receivers, &[name, &format!("{GETTER}{name}")])
+                    .places(&self.cx.admitted(receivers), &[name, &format!("{GETTER}{name}")])
                     .0
                     .is_empty()
             {

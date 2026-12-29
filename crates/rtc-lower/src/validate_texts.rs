@@ -11,19 +11,22 @@ use rtc_swc::common::Span;
 use rtc_types::intern::{Property, TypeId};
 use rtc_types::numeric::Native;
 
+use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
 use crate::integers::{ir_type, is_unsigned};
 use crate::objects::Made;
+use crate::ssa::index;
 use crate::types::any_closure;
 use crate::validate_gen::Walk;
 use crate::validate_schema::{literal_text, pointer};
+use crate::validate_wide::wide;
 
 /// The greatest `number` that an `i64` and a `u64` hold.
 const GREATEST: [f64; 2] = [9_223_372_036_854_774_784.0, 18_446_744_073_709_549_568.0];
 
 /// The natives of `std/web/native.ts` about the names of a type, whose values may be of any type.
-const OPERATIONS: [&str; 3] = ["fieldKeys", FROM_VALUES, "requiredKeys"];
+const OPERATIONS: [&str; 4] = ["fieldKeys", "fieldValues", FROM_VALUES, "requiredKeys"];
 
 /// Whether `name` is one of the natives about a type and its values.
 pub(crate) fn is_about_a_type(name: &str) -> bool {
@@ -59,11 +62,6 @@ impl ModuleCx<'_> {
     }
 }
 
-/// Whether an integer of the type of `asked` may have more digits than a `number`.
-fn is_wide(asked: &Asked) -> bool {
-    matches!(asked.kind, Kind::Native(Native::I64 | Native::U64))
-}
-
 /// The bits of an integer type, negative without a sign.
 fn bits(native: Native) -> i64 {
     let bits = i64::from(ir_type(native).int_bits().unwrap_or(i64::BITS));
@@ -83,6 +81,36 @@ impl FunctionCx<'_, '_> {
         };
         let names: Vec<Value> = names.iter().map(|name| self.string(name)).collect();
         self.list_of(&names)
+    }
+
+    /// The call at `span` of `fieldValues` for `ty`: an array with what each property of `object` has, and the digits of an
+    /// integer that an `unknown` has no place for.
+    pub fn values_of(&mut self, ty: TypeId, object: Value, span: Span) -> Lower<Value> {
+        let properties = named_properties(self.cx.program(), &mut self.cx.shared.types.borrow_mut(), ty);
+        let receivers = self.cx.type_members(ty);
+        let object = self.convert(object, &Type::Ptr, span)?;
+        let unknown = self.cx.unknown();
+        let length = self.int(Type::I64, i64::from(index(properties.len())));
+        let values = self.new_array(&unknown, length, Decision::Heap);
+        for property in &properties {
+            let value = self.read_property(object, &receivers, &property.name, span)?;
+            let value = self.as_unknown_or_digits(value, &unknown, span)?;
+            self.push(values, value);
+        }
+        Ok(values)
+    }
+
+    fn as_unknown_or_digits(&mut self, value: Value, unknown: &Type, span: Span) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Union(_) => {
+                self.per_member(value, unknown, |f, inner, _| f.as_unknown_or_digits(inner, unknown, span).map(Some))
+            }
+            Type::I64 | Type::U64 => {
+                let text = self.text_of_native(value, REGION_HEAP);
+                self.convert(text, unknown, span)
+            }
+            _ => self.convert(value, unknown, span),
+        }
     }
 
     /// The call at `span` of `fromValues` for `ty`: an object with what the function `value` gives for each name.
@@ -440,17 +468,19 @@ impl FunctionCx<'_, '_> {
     /// every digit.
     fn made_of_text(&mut self, raw: Value, value: Value, ty: TypeId, reader: Reader, span: Span) -> Lower<Value> {
         let forms = self.cx.text_forms(ty);
-        let wide: Vec<&Asked> = forms.scalars.iter().filter(|one| is_wide(one)).collect();
-        let wide_list = match forms.list {
-            Some(element) => self.cx.text_forms(element).scalars.iter().any(is_wide).then_some(element),
+        let long_forms: Vec<&Asked> = forms.scalars.iter().filter(|one| wide(one).is_some()).collect();
+        let long_list = match forms.list {
+            Some(element) => {
+                self.cx.text_forms(element).scalars.iter().any(|one| wide(one).is_some()).then_some(element)
+            }
             None => None,
         };
-        if wide.is_empty() && wide_list.is_none() {
+        if long_forms.is_empty() && long_list.is_none() {
             return self.made_of(value, ty, Some(reader.refine), span);
         }
         let target = self.cx.value_type(ty, span)?;
         let (join, out) = self.join(target.clone());
-        if let Some(element) = wide_list {
+        if let Some(element) = long_list {
             let (list, single) = (self.body.block(), self.body.block());
             let is_list = self.holds(value, |member| *member == Type::Ptr);
             self.body.branch(is_list, list, single);
@@ -460,7 +490,7 @@ impl FunctionCx<'_, '_> {
             self.body.jump_with(join, made);
             self.body.go_to(single);
         }
-        for one in wide {
+        for one in long_forms {
             let Kind::Native(native) = one.kind else { continue };
             let (text, next) = (self.body.block(), self.body.block());
             let is_text = self.holds(raw, |member| *member == Type::Str);

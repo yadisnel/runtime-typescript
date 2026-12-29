@@ -287,6 +287,11 @@ pub const COMMANDS: &[CommandSpec] = &[
                 value: Some("low|medium|high|critical"),
                 help: "fail from this severity up, instead of `high`",
             },
+            OptionSpec {
+                name: "--provenance",
+                value: None,
+                help: "say instead where each package was built, when it is known",
+            },
         ],
         max_arguments: 0,
         run: cmd::deps::audit,
@@ -356,6 +361,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         ],
         max_arguments: 2,
         run: cmd::module::run,
+    },
+    CommandSpec {
+        name: "jobs",
+        usage: "history <name>",
+        summary: "Show the last runs of a scheduled job.",
+        options: &[JSON],
+        max_arguments: 2,
+        run: cmd::jobs::run,
     },
     CommandSpec {
         name: "test",

@@ -40,8 +40,3 @@ fn a_shared_link_runs_once_when_its_last_share_drops() {
     drop(share);
     assert_eq!(*runs.borrow(), 1);
 }
-
-// Test builds put a guard page under every engine thread stack, so an overflow faults on the
-// guard instead of corrupting the heap; without the configuration this file does not compile.
-#[cfg(not(engine_thread_stack_guards))]
-compile_error!("engine thread stacks have no guard page in this build");

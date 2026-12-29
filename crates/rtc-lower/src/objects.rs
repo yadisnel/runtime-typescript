@@ -216,7 +216,7 @@ impl FunctionCx<'_, '_> {
             return Ok((placed.into_iter().collect(), absent));
         }
         let names = [name, &format!("{accessor}{name}")];
-        let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, &names);
+        let (places, absent) = shapes.places(&self.cx.admitted(receivers), &names);
         let mut properties = self.cx.properties(receivers, name);
         if name == "value" && self.cx.may_be_last_step(receivers) {
             let types = &mut *self.cx.shared.types.borrow_mut();
@@ -322,11 +322,9 @@ impl FunctionCx<'_, '_> {
         };
         let classes = self.holders(object, receivers, other).classes;
         let is_half_class = classes.into_iter().any(|class| self.cx.owner(class, member).is_none());
-        let types = self.cx.shared.types.borrow();
         let has = |shape: &ShapeId, name: &str| self.cx.shapes().shapes[*shape].layout.field(name).is_some();
         let is_half = |shape: &ShapeId| has(shape, &field) && !has(shape, &format!("{wanted}{name}"));
-        let is_half_literal = self.cx.shapes().admitted(&types, receivers).iter().any(is_half);
-        drop(types);
+        let is_half_literal = self.cx.admitted(receivers).iter().any(is_half);
         if is_half_class || is_half_literal {
             self.wrong_property(name);
         }
@@ -488,7 +486,7 @@ impl FunctionCx<'_, '_> {
 
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
     /// setter.
-    fn held_in(&mut self, slot: &Slot) -> Value {
+    pub fn held_in(&mut self, slot: &Slot) -> Value {
         match slot.at {
             At::Field => {}
             At::Dynamic(at) => return self.dynamic_value(slot, at),

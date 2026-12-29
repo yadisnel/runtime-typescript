@@ -1,6 +1,7 @@
 //! The client of a registry (061 `contracts/api-registry.md`): the versions of a package, its archives and the
 //! advisories. What it reads stays in the cache of the user, for `--offline`.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
@@ -10,13 +11,21 @@ use rtc_diag::Code;
 
 use crate::archive::{CHECKSUM, MAX_ARCHIVE, checksum};
 use crate::http::{Address, Client};
+use crate::lock::Package;
 use crate::name::parts;
 use crate::range::Requirement;
 use crate::trouble::Trouble;
+use crate::verify::{self, Key, Provenance, Seal};
 use crate::version::Version;
 
 /// The most bytes of what a registry says of a package, or of its advisories.
 const MAX_TEXT: usize = 64 << 20;
+/// The path of the packages of a registry.
+const PACKAGES: &str = "/api/v1/packages/";
+/// The path of its advisories.
+const ADVISORIES: &str = "/api/v1/advisories";
+/// The path of the keys that sign the versions.
+const KEYS: &str = "/.well-known/rt-registry-keys";
 
 /// A version of a package in a registry.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,6 +40,8 @@ pub struct Release {
     pub needs: Vec<(String, Requirement)>,
     /// Whether its author withdrew it.
     pub is_yanked: bool,
+    /// Its signature; none when the registry gives none.
+    pub seal: Option<Seal>,
 }
 
 /// How serious an advisory is.
@@ -91,6 +102,11 @@ pub struct Registries {
     client: Option<Client>,
     cache: PathBuf,
     is_offline: bool,
+    /// The keys that each registry has said.
+    keys: BTreeMap<String, Vec<Key>>,
+    /// What has a right signature: the registry, the name and version of the package, its checksum, the key and the
+    /// provenance.
+    checked: BTreeSet<[String; 6]>,
 }
 
 fn text(value: &Value, key: &str) -> Option<String> {
@@ -109,6 +125,10 @@ fn release(value: &Value) -> Option<Release> {
         rt: value.get("rt").map_or(Some(Requirement::any()), |rt| Requirement::parse(rt.as_str()?))?,
         needs,
         is_yanked: value.get("yanked").and_then(Value::as_bool).unwrap_or(false),
+        seal: match value.get("signature") {
+            Some(_) => Some(verify::seal(value)?),
+            None => None,
+        },
     })
 }
 
@@ -143,7 +163,7 @@ impl Registries {
     /// The registries, read through the cache in a folder; with `is_offline`, only what is there.
     #[must_use]
     pub const fn new(cache: PathBuf, is_offline: bool) -> Self {
-        Self { client: None, cache, is_offline }
+        Self { client: None, cache, is_offline, keys: BTreeMap::new(), checked: BTreeSet::new() }
     }
 
     /// Whether they are read without the network.
@@ -162,7 +182,7 @@ impl Registries {
             Some(client) => client,
             None => self.client.insert(Client::new().map_err(|why| unreachable(registry, &why))?),
         };
-        let answer = client.send(&format!("{base}/api/v1/{path}"), &Request::new("GET", "/"), max);
+        let answer = client.send(&format!("{base}{path}"), &Request::new("GET", "/"), max);
         let answer = answer.map_err(|why| unreachable(registry, &why))?;
         match answer.status {
             200 => Ok(Some(answer.body)),
@@ -179,7 +199,9 @@ impl Registries {
 
     /// An answer in JSON: from the registry, which then stays in the cache, or from the cache.
     fn kept(&mut self, registry: &str, path: &str, name: &str) -> Result<Option<Vec<u8>>, Trouble> {
-        let place = self.place(registry, name);
+        // What is of no package has a name that no package can have.
+        let place = if path.starts_with(PACKAGES) { name.to_owned() } else { format!(".{name}") };
+        let place = self.place(registry, &place);
         if self.is_offline {
             return fs::read(&place).map(Some).map_err(|_| {
                 Trouble::of(
@@ -203,7 +225,7 @@ impl Registries {
     /// When the registry does not answer, or not as its contract says.
     pub fn releases(&mut self, registry: &str, name: &str) -> Result<Option<Vec<Release>>, Trouble> {
         let (scope, word) = parts(name);
-        let Some(bytes) = self.kept(registry, &format!("packages/{scope}/{word}"), name)? else { return Ok(None) };
+        let Some(bytes) = self.kept(registry, &format!("{PACKAGES}{scope}/{word}"), name)? else { return Ok(None) };
         let wrong = || unreachable(registry, &format!("what it says of `{name}` is not what a registry says"));
         releases(&bytes, name).map(Some).ok_or_else(wrong)
     }
@@ -219,7 +241,7 @@ impl Registries {
             return Err(Trouble::of(Code::DepSource, message));
         }
         let (scope, word) = parts(name);
-        let found = self.get(registry, &format!("packages/{scope}/{word}/{version}/archive"), MAX_ARCHIVE)?;
+        let found = self.get(registry, &format!("{PACKAGES}{scope}/{word}/{version}/archive"), MAX_ARCHIVE)?;
         let missing =
             || Trouble::of(Code::DepNotFound, format!("`{registry}` does not have `{name}` {version} any more"));
         let bytes = found.ok_or_else(missing)?;
@@ -235,14 +257,68 @@ impl Registries {
             .into())
     }
 
+    /// The keys that a registry signs with.
+    fn signers(&mut self, registry: &str) -> Result<&[Key], Trouble> {
+        if !self.keys.contains_key(registry) {
+            let wrong = || unreachable(registry, "its keys are not what a registry says");
+            let bytes = self.kept(registry, KEYS, "keys")?.ok_or_else(wrong)?;
+            self.keys.insert(registry.to_owned(), verify::keys(&bytes).ok_or_else(wrong)?);
+        }
+        Ok(&self.keys[registry])
+    }
+
+    /// Checks that a registry signed a version.
+    ///
+    /// # Errors
+    ///
+    /// `dep::signature` when it did not, or when it does not say its keys.
+    pub fn verify(&mut self, registry: &str, name: &str, release: &Release) -> Result<(), Trouble> {
+        let refused = |why: String| {
+            let message = format!("`{registry}` did not sign `{name}` {}", release.version);
+            Trouble::from(Code::DepSignature.diagnostic(message).note(why))
+        };
+        let Some(seal) = &release.seal else { return Err(refused("the version has no signature".to_owned())) };
+        let version = release.version.to_string();
+        let known = [registry, name, &version, &release.checksum, &seal.signer, seal.provenance.name()];
+        let known = known.map(str::to_owned);
+        if !self.checked.contains(&known) {
+            verify::verify(self.signers(registry)?, name, &version, &release.checksum, seal).map_err(refused)?;
+            self.checked.insert(known);
+        }
+        Ok(())
+    }
+
+    /// Checks that a registry signed a locked package with the key and the provenance of the lock.
+    ///
+    /// # Errors
+    ///
+    /// `dep::signature` when it did not.
+    pub fn check(&mut self, registry: &str, package: &Package) -> Result<(), Trouble> {
+        let Package { name, version, checksum, signer, is_proven, .. } = package;
+        let (sum, key) = (checksum.as_deref().unwrap_or_default(), signer.as_deref().unwrap_or_default());
+        let provenance = if *is_proven { Provenance::Verified } else { Provenance::Unverified };
+        let known = [registry, name, version, sum, key, provenance.name()].map(str::to_owned);
+        if self.checked.contains(&known) {
+            return Ok(());
+        }
+        let releases = self.releases(registry, name)?.unwrap_or_default();
+        let release = releases.iter().find(|one| one.version.to_string() == *version);
+        let is_sealed = |seal: &Seal| seal.signer == key && seal.provenance == provenance;
+        let is_locked = |release: &&Release| release.checksum == sum && release.seal.as_ref().is_some_and(is_sealed);
+        let refused = || {
+            let message = format!("`{registry}` did not sign `{name}` {version} as `rt.lock` says");
+            Trouble::from(Code::DepSignature.diagnostic(message))
+        };
+        self.verify(registry, name, release.filter(is_locked).ok_or_else(refused)?)
+    }
+
     /// The advisories of a registry.
     ///
     /// # Errors
     ///
     /// When the registry does not answer, or not as its contract says.
     pub fn advisories(&mut self, registry: &str) -> Result<Vec<Advisory>, Trouble> {
-        let bytes =
-            self.kept(registry, "advisories", "advisories")?.unwrap_or_else(|| br#"{"advisories":[]}"#.to_vec());
+        let bytes = self.kept(registry, ADVISORIES, "advisories")?.unwrap_or_else(|| br#"{"advisories":[]}"#.to_vec());
         advisories(&bytes).ok_or_else(|| unreachable(registry, "its advisories are not what a registry says"))
     }
 }

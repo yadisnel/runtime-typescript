@@ -426,6 +426,8 @@ pub struct Program {
     pub enums: Vec<crate::enum_objects::EnumIr>,
     /// The properties that the program gives to its functions.
     pub(crate) function_properties: Vec<crate::function_properties::FunctionProperty>,
+    /// The calls that take the place of each element of JSX, by its file and its place.
+    pub(crate) elements: HashMap<(usize, Span), Expr>,
     /// The interfaces of the library that `std/lang/` has a class for, by their name.
     pub(crate) library_generics: HashMap<String, u32>,
     /// The functions that make promises of the objects with a `then`, in a program that has one.
@@ -465,6 +467,7 @@ impl Program {
             template_texts: None,
             enums: Vec::new(),
             function_properties: Vec::new(),
+            elements: HashMap::new(),
             library_generics: HashMap::new(),
             thenables: None,
             generators: None,
@@ -727,7 +730,13 @@ impl Program {
     /// arguments. Linking makes it that class, so this is for the program as it was written.
     #[must_use]
     pub fn library_interface(&self, ty: TypeId) -> Option<(&str, Vec<TypeId>)> {
-        self.types.interface_among(&self.library_generics, ty)
+        self.library_interface_in(&self.types, ty)
+    }
+
+    /// The same for a type of `types`, which holds the types of the program and the ones that an analysis made.
+    #[must_use]
+    pub fn library_interface_in(&self, types: &Interner, ty: TypeId) -> Option<(&str, Vec<TypeId>)> {
+        types.interface_among(&self.library_generics, ty)
     }
 
     /// Whether the instances of class `class` are instances of class `ancestor`: the same class or a subclass.

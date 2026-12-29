@@ -1,6 +1,7 @@
 //! Inlining decisions (008 T012, FR-009, `contracts/inlining.md`).
 
 use std::collections::BTreeSet;
+use std::fmt::Write;
 
 use rtc_analysis::devirt::devirtualize;
 use rtc_analysis::inline::{Why, decide};
@@ -83,6 +84,29 @@ fn a_caller_grows_to_four_times_its_size() {
     let found = of(&text, "f", &[]);
     assert!(found.contains(&(true, Why::Small)), "{found:?}");
     assert!(found.contains(&(false, Why::Growth)), "{found:?}");
+}
+
+#[test]
+fn a_function_counts_with_the_code_that_it_took_in() {
+    let mut text = "function f0(n: number): number { return n + 1; }\n".to_owned();
+    for i in 1..5 {
+        let before = i - 1;
+        writeln!(text, "function f{i}(n: number): number {{ return f{before}(n) + f{before}(n + 1); }}")
+            .expect("a string takes it");
+    }
+    text += "show(f4(1), f4(2));\n";
+    assert_eq!(of(&text, "f0", &[]), [(true, Why::Small); 2]);
+    // Its code is small, and it has two copies of a function with two more.
+    assert_eq!(of(&text, "f2", &[]), [(false, Why::Growth); 2]);
+}
+
+#[test]
+fn a_function_as_short_as_its_call_is_always_inlined() {
+    let calls = "is(1); ".repeat(40);
+    let text = format!(
+        "function is(n: number): boolean {{ return true; }}\nfunction caller(): void {{ {calls} }}\ncaller();\ncaller();\n"
+    );
+    assert_eq!(of(&text, "is", &[]), [(true, Why::Small); 40]);
 }
 
 #[test]

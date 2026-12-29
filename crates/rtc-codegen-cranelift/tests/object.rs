@@ -82,6 +82,43 @@ fn code<'a>(object: &'a Object, function: &str) -> &'a [u8] {
     &object.section_of(function).unwrap_or_else(|| panic!("there is no {function}")).data
 }
 
+/// `sub rsp, 4096`.
+const PROBE_X64: [u8; 7] = [0x48, 0x81, 0xEC, 0, 0x10, 0, 0];
+/// `sub sp, sp, #1, lsl #12`.
+const PROBE_ARM64: [u8; 4] = [0xFF, 0x07, 0x40, 0xD1];
+
+/// A function that keeps `count` numbers across its calls, each in eight bytes of its frame.
+fn keeps(count: usize) -> String {
+    let mut text = "module \"m.ts\"\nfile \"m.ts\"\ndeclare @other.ts#next() -> i64\n\n\
+        fn @keeps() -> i64 span(m.ts:3:1) {\nblock0:\n"
+        .to_owned();
+    for value in 0..count {
+        let _ = writeln!(text, "    v{value} = call @other.ts#next()");
+    }
+    let mut sum = 0;
+    for value in 1..count {
+        let to = count + value;
+        let _ = writeln!(text, "    v{to} = iadd.wrapping v{sum}, v{value}");
+        sum = to;
+    }
+    let _ = writeln!(text, "    return v{sum}\n}}");
+    text
+}
+
+/// 005 FR-018: an overflow has to find the guard page, which has 4 KiB.
+#[test]
+fn a_frame_of_several_pages_touches_each_of_them() {
+    for (target, probe) in [(Target::X64, &PROBE_X64[..]), (Target::Arm64, &PROBE_ARM64[..])] {
+        let probes = |count: usize| {
+            let file = compile(&keeps(count), &CodegenOptions::new(target, BuildMode::Release)).expect("it compiles");
+            let object = Object::read(&file.bytes);
+            code(&object, "keeps").windows(probe.len()).filter(|bytes| *bytes == probe).count()
+        };
+        assert_eq!(probes(100), 0, "{target:?}");
+        assert!(probes(1100) >= 2, "{target:?}");
+    }
+}
+
 #[test]
 fn every_function_has_a_frame() {
     for (target, machine) in TARGETS.into_iter().zip(MACHINES) {

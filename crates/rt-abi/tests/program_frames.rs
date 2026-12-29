@@ -13,7 +13,7 @@ mod cases {
     use std::sync::atomic::{AtomicU8, Ordering};
     use std::time::{Duration, Instant};
 
-    use rt_runtime::{CoreId, Runtime, use_collector};
+    use rt_runtime::{CoreId, Owner, Runtime, turn, use_collector};
 
     const CASE_VAR: &str = "RT_FRAMES_CASE";
     /// The bytes after the start of a function that count as its own.
@@ -67,6 +67,14 @@ mod cases {
         black_box(deeper(0))
     }
 
+    /// As compiled code runs, on the stack of a turn.
+    fn run_in_turn(function: fn() -> i32) -> i32 {
+        describe(function as *const ());
+        use_collector();
+        let runtime = Runtime::builder().cores(1).memory_per_core(256 << 20).build().expect("build");
+        runtime.run(move |_: CoreId| async move { turn(Owner::CORE, function).await.expect("a stack") })
+    }
+
     fn run(function: fn() -> i32) -> i32 {
         describe(function as *const ());
         use_collector();
@@ -79,6 +87,7 @@ mod cases {
             Ok("panics") => std::process::exit(run(panics)),
             Ok("stalls") => std::process::exit(run(stalls)),
             Ok("overflows") => std::process::exit(run(overflows)),
+            Ok("overflows in a turn") => std::process::exit(run_in_turn(overflows)),
             _ => {}
         }
         let program = std::env::current_exe().expect("this program");
@@ -87,6 +96,7 @@ mod cases {
             ("stalls", Some(0), " (GET src/app.ts:21:8)"),
             // A signal ends it, so it has no code.
             ("overflows", None, "rt: core 0: the stack overflowed (GET src/app.ts:21:8)\n"),
+            ("overflows in a turn", None, "rt: core 0: the stack overflowed (GET src/app.ts:21:8)\n"),
         ] {
             let output = Command::new(&program).env(CASE_VAR, case).output().expect("the case runs");
             let written =

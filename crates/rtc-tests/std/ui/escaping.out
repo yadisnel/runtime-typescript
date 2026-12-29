@@ -1,0 +1,41 @@
+<p>&lt;script&gt;alert(1)&lt;/script&gt;<textarea>
+&lt;script&gt;alert(1)&lt;/script&gt;</textarea></p>
+<p title="&lt;script&gt;alert(1)&lt;/script&gt;" data-x="&lt;script&gt;alert(1)&lt;/script&gt;">a</p>
+<p>"&gt;&lt;img src=x onerror=alert(1)&gt;<textarea>
+"&gt;&lt;img src=x onerror=alert(1)&gt;</textarea></p>
+<p title="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;" data-x="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">a</p>
+<p>' onmouseover='alert(1)<textarea>
+' onmouseover='alert(1)</textarea></p>
+<p title="' onmouseover='alert(1)" data-x="' onmouseover='alert(1)">a</p>
+<p>&lt;/textarea&gt;&lt;svg/onload=alert(1)&gt;<textarea>
+&lt;/textarea&gt;&lt;svg/onload=alert(1)&gt;</textarea></p>
+<p title="&lt;/textarea&gt;&lt;svg/onload=alert(1)&gt;" data-x="&lt;/textarea&gt;&lt;svg/onload=alert(1)&gt;">a</p>
+<p>&amp;lt;b&amp;gt; &amp; &lt;!-- --&gt;<textarea>
+&amp;lt;b&amp;gt; &amp; &lt;!-- --&gt;</textarea></p>
+<p title="&amp;lt;b&amp;gt; &amp; &lt;!-- --&gt;" data-x="&amp;lt;b&amp;gt; &amp; &lt;!-- --&gt;">a</p>
+<p>]]&gt;&lt;b&gt;<textarea>
+]]&gt;&lt;b&gt;</textarea></p>
+<p title="]]&gt;&lt;b&gt;" data-x="]]&gt;&lt;b&gt;">a</p>
+<a href="/a?b=1&amp;c=&quot;2&quot;">a</a><img src="/a?b=1&amp;c=&quot;2&quot;" srcset="/a?b=1&amp;c=&quot;2&quot; 2x"><form action="/a?b=1&amp;c=&quot;2&quot;"></form><svg><animate to="/a?b=1&amp;c=&quot;2&quot;"></animate></svg>
+<a href="https://example.com/">a</a><img src="https://example.com/" srcset="https://example.com/ 2x"><form action="https://example.com/"></form><svg><animate to="https://example.com/"></animate></svg>
+<a href="about:blank">a</a><img src="about:blank" srcset="about:blank 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
+<a href="about:blank">a</a><img src="about:blank" srcset="about:blank 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
+<a href="about:blank">a</a><img src="about:blank" srcset="java
+script:alert(1) 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
+<a href="about:blank">a</a><img src="about:blank" srcset="java	script:alert(1) 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
+<a href="about:blank">a</a><img src="about:blank" srcset="about:blank 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
+<a href="about:blank">a</a><img src="about:blank" srcset="about:blank 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
+<a href="about:blank">a</a><img src="data:image/png;base64,AA==" srcset="data:image/png;base64,AA== 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
+<a href="about:blank">a</a><img src="about:blank" srcset="about:blank 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>
+<a href="//example.com/javascript:x">a</a><img src="//example.com/javascript:x" srcset="//example.com/javascript:x 2x"><form action="//example.com/javascript:x"></form><svg><animate to="//example.com/javascript:x"></animate></svg>
+<a href="?javascript:x">a</a><img src="?javascript:x" srcset="?javascript:x 2x"><form action="?javascript:x"></form><svg><animate to="?javascript:x"></animate></svg>
+<i style="background-color:red;color:red;">a</i>
+<i>a</i>
+<i>a</i>
+<i>a</i>
+<i>a</i>
+<i style="background-color:&quot;x&quot;;color:&quot;x&quot;;">a</i>
+<script><\/script><\!--<script>;</script>
+<script><\/script><b>;</script>
+<script><\!--;</script>
+<script>a < b;</script>

@@ -18,6 +18,7 @@ workspace = true
 rt-jsnum = { path = "../rt-jsnum" }
 rt-std-text = { path = "../rt-std-text" }
 rt-std-time = { path = "../rt-std-time" }
+rt-std-web = { path = "../rt-std-web" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-ir = { path = "../rtc-ir" }
 rtc-swc = { path = "../rtc-swc" }

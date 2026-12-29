@@ -7,6 +7,28 @@ use rtc_ir::{Function, Inst, Module, Op, Program, Value, import};
 
 use crate::trim::{named, ops};
 
+/// The result that a module of a worker gives, changed by `read`; the module as it is when it gives no text.
+///
+/// # Errors
+///
+/// The one of `read`.
+pub fn read_text<E>(result: &mut Module, read: impl FnOnce(&str) -> Result<String, E>) -> Result<(), E> {
+    let blocks = result.functions.iter_mut().flat_map(|function| &mut function.blocks);
+    let mut texts = blocks.flat_map(|block| &mut block.insts).filter_map(|inst| match &mut inst.op {
+        Op::Strconst(text) => Some(text),
+        _ => None,
+    });
+    let Some(text) = texts.next() else { return Ok(()) };
+    // Half of a pair of surrogates is in no text of a file.
+    let written: String = text
+        .code_points()
+        .into_iter()
+        .map(|point| char::from_u32(point).unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect();
+    *text = read(&written)?.as_str().into();
+    Ok(())
+}
+
 /// Puts `results` in the place of the functions of their names and of the calls of these.
 pub fn place(program: &mut Program, results: &[Module]) {
     for result in results {

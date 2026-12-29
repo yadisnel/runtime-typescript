@@ -95,6 +95,9 @@ mod intersections;
 pub mod ir;
 mod joined_literals;
 mod jsx;
+mod jsx_calls;
+mod jsx_html;
+mod jsx_tree;
 mod keys;
 mod known_utilities;
 mod lang;
@@ -186,6 +189,7 @@ mod variance;
 mod waiting_places;
 mod waiting_reader;
 mod weak_types;
+mod web_standards;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]
@@ -499,6 +503,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     program.template_texts = template_texts;
     program.enums = checker.enums();
     program.function_properties = function_properties;
+    program.elements = std::mem::take(&mut checker.declared.elements.calls);
     program.library_generics = class_interfaces(checker);
     program
 }

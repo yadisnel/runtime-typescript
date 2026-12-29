@@ -8,8 +8,11 @@ import { NetError } from "../../net/errors.ts";
 import { wrapped } from "../../net/native.ts";
 import { Duration } from "../../time/duration.ts";
 import { Instant } from "../../time/instant.ts";
+import { Body } from "../../web/body.ts";
+import { Headers as AnswerHeaders } from "../../web/headers.ts";
 import type { Fields } from "../../web/native.ts";
 import { Response as Answer } from "../../web/response.ts";
+import { URL as Address } from "../../web/url.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { bodyOf, open, type Opened, type Outgoing } from "./exchange.ts";
 import { type ClientOptions, newClient } from "./options.ts";
@@ -113,7 +116,8 @@ interface Final {
   answer: Opened;
   method: string;
   url: string;
-  isRedirected: boolean;
+  /** Where the request began, when a redirect led it to another place. */
+  first: string | undefined;
 }
 
 let made: (options: ClientOptions) => HttpClient;
@@ -145,10 +149,16 @@ export class HttpClient {
     const { status, reason, headers } = final.answer;
     const text = await bodyOf(final.answer.body, signal);
     const hasBody = final.method !== "HEAD" && status !== 204 && status !== 304;
-    const body = hasBody ? text : null;
-    const parts = { status: Number(status), reason, headers: [...headers.entries()], body };
-    const { url: last, isRedirected } = final;
-    return retyped<Answer, Response>(Answer.received$({ ...parts, url: last, isRedirected }));
+    const given = new AnswerHeaders([...headers.entries()]);
+    const parts = { status: Number(status), statusText: reason, headers: given };
+    const from = final.first === undefined ? undefined : new Address(final.first);
+    const answer = Answer.received$(
+      parts,
+      new Body(hasBody ? text : null),
+      new Address(final.url),
+      from,
+    );
+    return retyped<Answer, Response>(answer);
   }
 
   /** Sends a request and follows its redirects. */
@@ -161,8 +171,8 @@ export class HttpClient {
         ? null
         : redirected(request, answer.status, answer.headers.get("location"));
       if (next === null) {
-        const { method } = request;
-        return { answer, method, url: request.url.href, isRedirected: count > 0 };
+        const { method, url } = request;
+        return { answer, method, url: url.href, first: count > 0 ? first.url.href : undefined };
       }
       await bodyOf(answer.body, limits.signal);
       if (count === most) {

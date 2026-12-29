@@ -202,6 +202,17 @@ fn add(
     })
 }
 
+/// The module with the types of JSX and what its elements call, which a module with elements imports without a word. In a
+/// toolchain without it, nobody is told of an import that is not written.
+const JSX_RUNTIME: &str = "rt:ui/jsx-runtime";
+
+/// Whether the module at `path` may have elements of JSX, whose tags all have one of these texts.
+fn has_elements(path: &str, source: &[u8]) -> bool {
+    let kind = rtc_syntax::ext::classify(path);
+    kind == rtc_syntax::ext::ModuleKind::Source(FileKind::Tsx)
+        && source.windows(2).any(|pair| pair == b"</" || pair == b"/>")
+}
+
 /// Reads, parses and resolves one module; it touches nothing shared, so modules load in parallel.
 fn load(
     provider: &(dyn SourceProvider + Sync),
@@ -215,17 +226,21 @@ fn load(
     let Some(Parsed { program, diagnostics, .. }) = parse(kind, &path, &source) else {
         return Loaded { source, program: None, diagnostics: Vec::new(), imports: Vec::new() };
     };
+    let runtime = has_elements(&path, &source).then(|| Import {
+        specifier: JSX_RUNTIME.to_owned(),
+        start: 0,
+        end: 0,
+        kind: ImportKind::Value,
+        json: false,
+    });
     let from = ModuleRef { root, path };
-    let imports = program
-        .as_ref()
-        .map(imports)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|import| {
-            let target = resolve(provider, context, &from, &import.specifier, import.json);
-            (import, target)
-        })
-        .collect();
+    let written = program.as_ref().map(imports).unwrap_or_default();
+    let resolved = |import: Import| {
+        let target = resolve(provider, context, &from, &import.specifier, import.json);
+        (import, target)
+    };
+    let runtime = runtime.map(resolved).filter(|(_, target)| target.is_ok());
+    let imports = runtime.into_iter().chain(written.into_iter().map(resolved)).collect();
     Loaded { source, program, diagnostics, imports }
 }
 

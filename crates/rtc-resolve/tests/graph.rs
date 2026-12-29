@@ -26,6 +26,21 @@ fn paths(g: &Graph, ids: &[usize]) -> Vec<String> {
 }
 
 #[test]
+fn a_module_with_elements_imports_the_runtime_of_jsx_when_there_is_one() {
+    let page = ("src/routes/index.tsx", "export default () => <p>a</p>;\n");
+    let without = graph(&[page]);
+    assert!(without.diagnostics.is_empty(), "{:?}", without.diagnostics);
+    let mut provider = MemoryProvider::default();
+    provider.insert_file("/p/src/routes/index.tsx", page.1.as_bytes().to_vec());
+    provider.insert_file("/t/std/ui/mod.ts", b"export {};\n".to_vec());
+    provider.insert_file("/t/std/ui/jsx-runtime.ts", b"export {};\n".to_vec());
+    let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
+    let with = build(&provider, &context, &entries(&provider, "/p"));
+    assert!(with.diagnostics.is_empty(), "{:?}", with.diagnostics);
+    assert!(with.modules.iter().any(|module| module.path == "ui/jsx-runtime.ts"));
+}
+
+#[test]
 fn only_reachable_modules_are_in_the_graph() {
     let g = graph(&[
         ("src/main.ts", "import { a } from \"./a\";\nimport type { T } from \"./types\";\nconsole.log(a);\n"),

@@ -108,14 +108,44 @@ impl GzipDecoder {
     /// [`GzipError::Checksum`] when the trailer's CRC-32 or size does not match.
     pub fn feed(&mut self, input: &[u8], out: &mut Vec<u8>) -> Result<(), GzipError> {
         let mut pos = 0;
-        while pos < input.len() || matches!(self.phase, Phase::Body | Phase::Trailer(_)) {
+        loop {
+            if matches!(self.phase, Phase::Between) {
+                if pos == input.len() {
+                    return Ok(());
+                }
+                self.phase = Phase::Header(HeaderReader::new());
+            }
+            let (used, status) = self.feed_member(&input[pos..], out)?;
+            pos += used;
+            if status == Status::NeedInput {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Decompresses `input` up to the end of the member. Returns the bytes of `input` that it took and whether the
+    /// member ended; from then on it takes nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`GzipDecoder::feed`].
+    pub fn feed_member(
+        &mut self,
+        input: &[u8],
+        out: &mut Vec<u8>,
+    ) -> Result<(usize, Status), GzipError> {
+        let mut pos = 0;
+        loop {
             match &mut self.phase {
-                Phase::Between => self.phase = Phase::Header(HeaderReader::new()),
+                Phase::Between => return Ok((pos, Status::Done)),
                 Phase::Header(header) => {
+                    if pos == input.len() {
+                        return Ok((pos, Status::NeedInput));
+                    }
                     let (used, ended) = header.feed(&input[pos..])?;
                     pos += used;
                     if !ended {
-                        return Ok(());
+                        return Ok((pos, Status::NeedInput));
                     }
                     let left = self.limit.saturating_sub(self.total);
                     self.inf = Inflater::with_limit(left);
@@ -131,7 +161,7 @@ impl GzipDecoder {
                     self.total += (out.len() - start) as u64;
                     pos += used;
                     if st == Status::NeedInput {
-                        return Ok(());
+                        return Ok((pos, st));
                     }
                     self.phase = Phase::Trailer(self.inf.take_trailing());
                 }
@@ -141,7 +171,7 @@ impl GzipDecoder {
                         pos += 1;
                     }
                     if t.len() < 8 {
-                        return Ok(());
+                        return Ok((pos, Status::NeedInput));
                     }
                     let crc = u32::from_le_bytes([t[0], t[1], t[2], t[3]]);
                     let size = u32::from_le_bytes([t[4], t[5], t[6], t[7]]);
@@ -152,7 +182,6 @@ impl GzipDecoder {
                 }
             }
         }
-        Ok(())
     }
 }
 
@@ -174,11 +203,61 @@ pub fn decompress(data: &[u8]) -> Result<Vec<u8>, GzipError> {
 /// Compresses `data` into one gzip member (without name or date).
 #[must_use]
 pub fn compress(data: &[u8], level: u8) -> Vec<u8> {
-    let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, if level >= 9 { 2 } else { 0 }, 255];
-    let mut d = Deflater::new(level);
-    d.feed(data, &mut out);
-    d.finish(&mut out);
-    out.extend_from_slice(&rt_hash::crc32(data).to_le_bytes());
-    out.extend_from_slice(&isize_of(data.len()).to_le_bytes());
+    let mut encoder = GzipEncoder::new(level);
+    let mut out = Vec::new();
+    encoder.feed(data, &mut out);
+    encoder.finish(&mut out);
     out
+}
+
+/// Streaming writer of one gzip member (without name or date).
+#[derive(Debug)]
+pub struct GzipEncoder {
+    def: Deflater,
+    crc: Crc32,
+    size: u32,
+    level: u8,
+    header: bool,
+}
+
+impl GzipEncoder {
+    /// Writer of level `level`.
+    #[must_use]
+    pub fn new(level: u8) -> GzipEncoder {
+        GzipEncoder { def: Deflater::new(level), crc: Crc32::new(), size: 0, level, header: false }
+    }
+
+    fn header(&mut self, out: &mut Vec<u8>) {
+        if !self.header {
+            out.extend_from_slice(&[
+                0x1f,
+                0x8b,
+                8,
+                0,
+                0,
+                0,
+                0,
+                0,
+                if self.level >= 9 { 2 } else { 0 },
+                255,
+            ]);
+            self.header = true;
+        }
+    }
+
+    /// Adds data.
+    pub fn feed(&mut self, data: &[u8], out: &mut Vec<u8>) {
+        self.header(out);
+        self.crc.update(data);
+        self.size = self.size.wrapping_add(isize_of(data.len()));
+        self.def.feed(data, out);
+    }
+
+    /// Finishes the member.
+    pub fn finish(&mut self, out: &mut Vec<u8>) {
+        self.header(out);
+        self.def.finish(out);
+        out.extend_from_slice(&self.crc.value().to_le_bytes());
+        out.extend_from_slice(&self.size.to_le_bytes());
+    }
 }

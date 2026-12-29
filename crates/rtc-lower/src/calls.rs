@@ -23,6 +23,7 @@ use crate::runtime;
 use crate::validate_texts::is_about_a_type;
 
 /// The arguments a call writes.
+#[derive(Clone, Copy)]
 pub(crate) struct Arguments<'s> {
     pub args: &'s [ExprOrSpread],
     pub span: Span,
@@ -55,6 +56,11 @@ impl FunctionCx<'_, '_> {
 
     /// The call `expr` of what `callee` gives.
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
+        if let Some(schema) = self.built_schema(callee, arguments)? {
+            return Ok(schema);
+        }
+        let schema = self.described_schema(callee, arguments)?;
+        let arguments = &Arguments { args: schema.as_deref().unwrap_or(arguments.args), ..*arguments };
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
             match self.call_of_format(symbol, arguments)? {
                 Some(value) => value,
@@ -135,53 +141,49 @@ impl FunctionCx<'_, '_> {
 
     /// The call of a function of a `native.ts` that is an operation of the IR; none for any other.
     fn call_of_core(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
+        let span = arguments.span;
         if arguments.texts.is_some() {
-            return self.fail(arguments.span, "a function of the library as a tag");
+            return self.fail(span, "a function of the library as a tag");
         }
         let args = arguments.args.iter().map(|arg| &*arg.expr).collect::<Vec<_>>();
         let value = match (name, args.as_slice()) {
             ("integer", [value]) => self.without_fraction(value)?,
-            ("retyped" | TOLD, [value]) => self.of_known_type(name, value, arguments.span)?,
-            ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, arguments.span)?,
-            ("ffiWait" | "ffiFinish", [job]) => self.about_job(name, job, arguments.span)?,
+            ("retyped" | TOLD, [value]) => self.of_known_type(name, value, span)?,
+            ("timerWait" | "cryptoStart" | "callStart", args) => self.outside_work(name, args, span)?,
+            ("ffiWait" | "ffiFinish", [job]) => self.about_job(name, job, span)?,
             (name, [_]) if let Some(wait) = wait_named(name) => self.runtime_wait(wait, &args)?,
-            ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
-            ("localTextOf", args) => self.local_text(args, arguments.span)?,
-            ("symbolOf", [value]) => self.symbol_of(value, arguments.span)?,
+            ("textOf", [value]) => self.text_of_expr(value, span)?,
+            ("localTextOf", args) => self.local_text(args, span)?,
+            ("symbolOf", [value]) => self.symbol_of(value, span)?,
             (
                 "keysOf" | "valuesOf" | "shownOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue",
                 [value],
-            ) => self.about_properties(name, value, arguments.span)?,
-            ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
-            (name, args) if RECORDS.contains(&name) => self.about_record(name, args, arguments.span)?,
-            (name, args) if is_about_a_type(name) => self.about_validation(name, args, arguments.span)?,
-            (name, args) if rows::NATIVES.contains(&name) => self.about_row(name, args, arguments.span)?,
-            ("hashOf", [value, secret @ ..]) => self.hash_call(value, secret.first().copied(), arguments.span)?,
-            ("keyOf" | "toNumber", [value]) => self.converted_value(name, value, arguments.span)?,
-            ("listedLength" | "listedAt", [source, ..]) => {
-                self.listed_part(source, args.get(1).copied(), arguments.span)?
-            }
-            ("keyHash" | "isSameKey", args) => self.about_key(name, args, arguments.span)?,
-            ("naturalOrder", args) => self.natural_order(args, arguments.span)?,
-            ("flatInto", [target, value, depth]) => self.flattened([target, value, depth], arguments.span)?,
+            ) => self.about_properties(name, value, span)?,
+            ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, span)?,
+            ("packed", args) => self.about_packing(args, span)?,
+            (name, args) if RECORDS.contains(&name) => self.about_record(name, args, span)?,
+            (name, args) if is_about_a_type(name) => self.about_validation(name, args, span)?,
+            (name, args) if rows::NATIVES.contains(&name) => self.about_row(name, args, span)?,
+            ("hashOf", [value, secret @ ..]) => self.hash_call(value, secret.first().copied(), span)?,
+            ("keyOf" | "toNumber", [value]) => self.converted_value(name, value, span)?,
+            ("listedLength" | "listedAt", [source, ..]) => self.listed_part(source, args.get(1).copied(), span)?,
+            ("keyHash" | "isSameKey", args) => self.about_key(name, args, span)?,
+            ("naturalOrder", args) => self.natural_order(args, span)?,
+            ("flatInto", [target, value, depth]) => self.flattened([target, value, depth], span)?,
             (
                 "pendingPromise" | "fulfilPromise" | "rejectPromise" | "promiseOf" | "adoptPromise" | "followersOf"
                 | "forward" | "detached" | "listOf",
                 args,
-            ) => self.of_promises(name, args, arguments.span)?,
-            _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
-            _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, arguments.span)?,
-            _ if crate::weak::OPERATIONS.contains(&name) => self.weak_operation(name, &args, arguments.span)?,
-            _ if crate::num_intrinsics::OPERATIONS.contains(&name) => {
-                self.num_operation(name, &args, arguments.span)?
-            }
-            _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
-            _ if crate::shared_bytes::OPERATIONS.contains(&name) => {
-                self.shared_bytes_operation(name, &args, arguments.span)?
-            }
-            _ => match self.over_bytes(name, &args, arguments.span)? {
+            ) => self.of_promises(name, args, span)?,
+            _ if OPERATIONS.contains(&name) => self.operation(name, &args, span)?,
+            _ if CONVERSIONS.contains(&name) => self.conversion(name, &args, span)?,
+            _ if crate::weak::OPERATIONS.contains(&name) => self.weak_operation(name, &args, span)?,
+            _ if crate::num_intrinsics::OPERATIONS.contains(&name) => self.num_operation(name, &args, span)?,
+            _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, span)?,
+            _ if crate::shared_bytes::OPERATIONS.contains(&name) => self.shared_bytes_operation(name, &args, span)?,
+            _ => match self.over_bytes(name, &args, span)? {
                 Some(value) => value,
-                None => return self.native_function(name, &args, arguments.span),
+                None => return self.native_function(name, &args, span),
             },
         };
         Ok(Some(value))

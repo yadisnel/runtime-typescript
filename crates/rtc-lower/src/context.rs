@@ -2,9 +2,11 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use rtc_analysis::Analysis;
 use rtc_analysis::model::{ClassId, FunctionId, Model};
+use rtc_analysis::shapes::ShapeId;
 use rtc_analysis::subst::Env;
 use rtc_ir::{Function, Module, Op, Type, Value};
 use rtc_swc::ast::{Expr, Ident};
@@ -63,7 +65,7 @@ pub(crate) struct Shared<'a> {
     pub unset: Unset,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
-    /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
+    /// Whether the program has a module that makes objects of any keys, as `JSON.parse` does.
     pub parses: bool,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,
@@ -75,6 +77,8 @@ pub(crate) struct Shared<'a> {
     pub lists: RefCell<Lists>,
     /// The calls that are inlined.
     pub marks: RefCell<Marks>,
+    /// The shapes that the values of each type asked about may have.
+    pub admitted: RefCell<HashMap<TypeId, Rc<[ShapeId]>>>,
 }
 
 /// The state of a module.
@@ -101,6 +105,8 @@ pub(crate) struct ModuleCx<'a> {
     pub open_types: Vec<TypeId>,
     /// The shape that holds a value of each type that names itself.
     pub holders: HashMap<TypeId, u32>,
+    /// The types of those shapes that have no field yet.
+    pub unfilled: Vec<TypeId>,
     /// The functions made so far for the calls of `comptime`, each with the type arguments in force.
     pub evaluated: Vec<(crate::Evaluated, Env)>,
 }

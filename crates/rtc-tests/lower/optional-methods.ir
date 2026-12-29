@@ -493,11 +493,11 @@ fn @main.ts#called() -> str span(main.ts:35:8) {
 block0:
     v0 = iconst.i64 2 span(36:29)
     v1 = alloc_arena array<ptr>, v0
-    v2 = alloc_heap struct<3> span(36:30)
+    v2 = alloc_arena struct<3> span(36:30)
     call @main.ts#Plain.@constructor(v2)
     v3 = cast.ptr v2
     array_push v1, v3 span(36:29)
-    v4 = alloc_heap struct<1> span(36:43)
+    v4 = alloc_arena struct<1> span(36:43)
     call @main.ts#Careful.@constructor(v4)
     v5 = cast.ptr v4
     array_push v1, v5 span(36:29)
@@ -630,7 +630,7 @@ block6(v19: str):
     v20 = strconst " "
     v21 = iconst.i8 1
     v22 = call_runtime rt_string_concat(v19, v20, v21)
-    v23 = alloc_heap struct<3> span(41:45)
+    v23 = alloc_stack struct<3> span(41:45)
     call @main.ts#Plain.@constructor(v23)
     v24 = cast.ptr v23
     v25 = call @main.ts#closed(v24) span(41:38)
@@ -642,7 +642,7 @@ block6(v19: str):
     v31 = strconst " "
     v32 = iconst.i8 1
     v33 = call_runtime rt_string_concat(v30, v31, v32)
-    v34 = alloc_heap struct<1> span(41:68)
+    v34 = alloc_stack struct<1> span(41:68)
     call @main.ts#Careful.@constructor(v34)
     v35 = cast.ptr v34
     v36 = call @main.ts#closed(v35) span(41:61)
@@ -654,7 +654,7 @@ block6(v19: str):
     v42 = strconst " "
     v43 = iconst.i8 1
     v44 = call_runtime rt_string_concat(v41, v42, v43)
-    v45 = alloc_heap struct<2> span(41:93)
+    v45 = alloc_stack struct<2> span(41:93)
     v46 = cast.ptr v45
     v47 = call @main.ts#closed(v46) span(41:86)
     v48 = iconst.i32 10 span(41:10)

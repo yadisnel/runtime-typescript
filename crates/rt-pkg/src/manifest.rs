@@ -57,6 +57,8 @@ pub struct Manifest {
     pub registries: BTreeMap<String, String>,
     /// The folder of the packages of `rt vendor`.
     pub vendor: Option<String>,
+    /// Whether every package has to have a verified provenance (061 FR-011).
+    pub requires_provenance: bool,
     /// The layers of the package, with their rules.
     pub boundaries: Boundaries,
 }
@@ -123,6 +125,10 @@ fn package(root: &Table, found: &mut Vec<Wrong>) -> Option<(String, Version)> {
     Some((name, parsed?))
 }
 
+fn is_true(item: &Item) -> bool {
+    matches!(item.value, Value::Boolean(true))
+}
+
 impl Manifest {
     /// Reads a manifest whose diagnostics call it `path`.
     ///
@@ -158,7 +164,7 @@ impl Manifest {
             default_members: texts(table, "default-members"),
             dependencies: needs(table, "dependencies", found),
             rules: boundaries::of_workspace(table.get("boundaries"), source, found),
-            allows_cycles: matches!(table.get("allow_cycles").map(|item| &item.value), Some(Value::Boolean(true))),
+            allows_cycles: table.get("allow_cycles").is_some_and(is_true),
         });
         let registries = table(root, "registries").into_iter().flat_map(Table::iter);
         let address = |item: &Item| if let Value::String(text) = &item.value { Some(text.clone()) } else { None };
@@ -177,6 +183,7 @@ impl Manifest {
             workspace,
             registries: registries.filter_map(|(key, item)| Some((key.name.clone(), address(item)?))).collect(),
             vendor: text(policy, "vendor"),
+            requires_provenance: policy.and_then(|policy| policy.get("require_provenance")).is_some_and(is_true),
         }
     }
 

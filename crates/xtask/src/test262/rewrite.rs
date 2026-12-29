@@ -23,7 +23,7 @@ const BIGINT_ARRAYS: [&str; 2] = ["BigInt64Array", "BigUint64Array"];
 /// Those of numbers with decimals.
 const FLOAT_ARRAYS: [&str; 3] = ["Float64Array", "Float32Array", "Float16Array"];
 /// The classes of the errors that a test waits for.
-const ERROR_CLASSES: [&str; 10] = [
+pub(crate) const ERROR_CLASSES: [&str; 10] = [
     "AggregateError",
     "Error",
     "EvalError",
@@ -40,17 +40,17 @@ const BEFORE_REGEX: [&str; 10] = ["return", "typeof", "case", "in", "of", "void"
 
 /// A token outside comments and spaces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Token<'a> {
-    text: &'a str,
-    start: usize,
+pub(crate) struct Token<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) start: usize,
 }
 
 impl Token<'_> {
-    fn end(&self) -> usize {
+    pub(crate) fn end(&self) -> usize {
         self.start + self.text.len()
     }
 
-    fn is_word(&self) -> bool {
+    pub(crate) fn is_word(&self) -> bool {
         self.text.starts_with(is_word_part)
     }
 }
@@ -101,7 +101,7 @@ fn token_length(text: &str, last: Option<&Token<'_>>) -> usize {
     }
 }
 
-fn tokens(text: &str) -> Vec<Token<'_>> {
+pub(crate) fn tokens(text: &str) -> Vec<Token<'_>> {
     let mut out: Vec<Token<'_>> = Vec::new();
     let mut at = 0;
     while let Some(first) = text[at..].chars().next() {
@@ -122,7 +122,7 @@ fn tokens(text: &str) -> Vec<Token<'_>> {
 }
 
 /// `text` with the change that `change` gives for each token, by its place.
-fn replaced<'a>(text: &'a str, tokens: &[Token<'a>], change: impl Fn(usize) -> Option<String>) -> String {
+pub(crate) fn replaced<'a>(text: &'a str, tokens: &[Token<'a>], change: impl Fn(usize) -> Option<String>) -> String {
     let mut out = String::with_capacity(text.len() + 64);
     let mut done = 0;
     for (at, token) in tokens.iter().enumerate() {
@@ -149,7 +149,7 @@ struct ForEachClass<'a> {
 }
 
 /// The place after the bracket that closes the one at `open`.
-fn closing(tokens: &[Token<'_>], open: usize) -> Option<usize> {
+pub(crate) fn closing(tokens: &[Token<'_>], open: usize) -> Option<usize> {
     let mut depth = 0_usize;
     for (at, token) in tokens.iter().enumerate().skip(open) {
         match token.text {
@@ -242,7 +242,7 @@ fn with_classes(text: &str) -> String {
 }
 
 /// Whether the word at `at` is declared there with neither a type nor a value: a parameter, or a variable of `let`.
-fn is_declared(tokens: &[Token<'_>], at: usize) -> bool {
+pub(crate) fn is_declared(tokens: &[Token<'_>], at: usize) -> bool {
     let word = |at: usize| tokens.get(at).map_or("", |token| token.text);
     let Some(before) = at.checked_sub(1).map(word) else { return false };
     if matches!(before, "let" | "var") {

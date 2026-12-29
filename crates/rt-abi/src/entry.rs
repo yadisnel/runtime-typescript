@@ -24,12 +24,15 @@ pub use crate::calls::{
     rt_call_put_bytes, rt_call_put_number, rt_call_put_text, rt_call_start, rt_call_text, rt_call_texts,
 };
 use crate::clone_entry::clone_entry_points;
+use crate::compression_entry::compression_entry_points;
 use crate::comptime_entry::comptime_entry_points;
 use crate::console_entry::console_entry_points;
 use crate::constant_entry::constant_entry_points;
 use crate::crypto_entry::crypto_entry_points;
 use crate::date_entry::date_entry_points;
 use crate::decimal_entry::decimal_entry_points;
+use crate::encoded_entry::encoded_entry_points;
+use crate::encoding_entry::encoding_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::hash_entry::hash_entry_points;
@@ -80,7 +83,10 @@ pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string
 use crate::unwind::{self, throw, throwing};
 use crate::uri_entry::uri_entry_points;
 use crate::url_entry::url_entry_points;
-pub use crate::url_entry::{rt_form_pairs, rt_form_text, rt_url_origin, rt_url_parse, rt_url_places, rt_url_set};
+pub use crate::url_entry::{
+    rt_form_pairs, rt_form_parts, rt_form_text, rt_url_origin, rt_url_parse, rt_url_pattern, rt_url_pattern_input,
+    rt_url_places, rt_url_set,
+};
 use crate::weak_entry::weak_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
@@ -659,6 +665,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(bytes_entry_points())
         .chain(crypto_entry_points())
         .chain(shared_bytes_entry_points())
+        .chain(encoded_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
@@ -676,6 +683,8 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(regex_entry_points())
         .chain(uri_entry_points())
         .chain(url_entry_points())
+        .chain(encoding_entry_points())
+        .chain(compression_entry_points())
         .chain(request_entry_points())
         .chain(call_entry_points())
         .chain(process_entry_points())

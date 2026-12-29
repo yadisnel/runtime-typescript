@@ -16,7 +16,7 @@ use rt_gc::{Arena, CollectKind, Heap};
 
 use crate::common::Core;
 
-const HEAP: u8 = 0;
+pub(crate) const HEAP: u8 = 0;
 const ARENA: u8 = 1;
 const LITTLE: u8 = 1;
 const BIG: u8 = 0;
@@ -84,12 +84,12 @@ fn array(pointer: *mut u8) -> &'static mut Array {
 }
 
 /// An array of no bytes with room for `capacity`.
-fn empty(capacity: i64, region: u8) -> *mut u8 {
+pub(crate) fn empty(capacity: i64, region: u8) -> *mut u8 {
     // SAFETY: a type of the runtime.
     unsafe { rt_alloc_array(kind::ARRAY, kind::RAW, 1, capacity, region) }
 }
 
-fn bytes(data: &[u8], region: u8) -> *mut u8 {
+pub(crate) fn bytes(data: &[u8], region: u8) -> *mut u8 {
     let made = empty(i64::try_from(data.len()).expect("a length"), region);
     // SAFETY: a live array with that room.
     unsafe {
@@ -99,17 +99,17 @@ fn bytes(data: &[u8], region: u8) -> *mut u8 {
     made
 }
 
-fn read(bytes: *mut u8) -> Vec<u8> {
+pub(crate) fn read(bytes: *mut u8) -> Vec<u8> {
     // SAFETY: a live array of bytes.
     unsafe { rt_abi::bytes::bytes_of(live(bytes)) }.to_vec()
 }
 
-fn string(text: &str) -> *mut u8 {
+pub(crate) fn string(text: &str) -> *mut u8 {
     // SAFETY: the bytes of a text.
     unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), HEAP) }
 }
 
-fn text(string: *mut u8) -> String {
+pub(crate) fn text(string: *mut u8) -> String {
     // SAFETY: a live string.
     let bytes = unsafe { string_object::bytes(live(string)) };
     String::from_utf8(bytes.to_vec()).expect("UTF-8")

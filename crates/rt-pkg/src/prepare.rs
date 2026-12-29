@@ -127,6 +127,9 @@ impl Session {
 
     /// Brings the packages of a lock and writes it when it is not the one that was there.
     fn keep(&mut self, old: Option<&Lock>, lock: Lock) -> Result<(Lock, Vec<Change>), Trouble> {
+        if self.place.registries().requires_provenance {
+            proven(&lock)?;
+        }
         let empty = Lock::default();
         let changes = changes(old.unwrap_or(&empty), &lock);
         let is_same = old.map_or(lock == empty, |old| old.text() == lock.text());
@@ -167,6 +170,7 @@ impl Session {
         let Package { name, version, source, .. } = package;
         let (files, place) = if let Some(address) = source.strip_prefix("registry+") {
             let archive = self.registries.archive(address, name, version, checksum)?;
+            self.registries.check(address, package)?;
             let wrong = |why: String| Trouble::of(Code::DepArchive, format!("the package `{name}` {version} {why}"));
             let files = unpack(&archive).map_err(wrong)?;
             let is_git = |(_, wanted): &(String, Wanted)| matches!(wanted.origin, Origin::Git(..));
@@ -251,6 +255,16 @@ impl Session {
             _ => Ok(String::new()),
         }
     }
+}
+
+/// Refuses the packages of others that nobody knows where they were built (061 FR-011).
+fn proven(lock: &Lock) -> Result<(), Trouble> {
+    let is_wrong = |package: &&Package| !package.is_proven && !package.source.starts_with("path+");
+    let wrong: Vec<&Package> = lock.packages.iter().filter(is_wrong).collect();
+    let Some(first) = wrong.first() else { return Ok(()) };
+    let message = format!("`{}` {} has no verified provenance", first.name, first.version);
+    let others = wrong[1..].iter().map(|package| format!("nor has `{}` {}", package.name, package.version));
+    Err(others.fold(Code::DepProvenance.diagnostic(message), rtc_diag::Diagnostic::note).into())
 }
 
 /// Checks the content of a package of `rt vendor`.

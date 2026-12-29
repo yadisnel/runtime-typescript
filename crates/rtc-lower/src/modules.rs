@@ -31,6 +31,9 @@ use crate::{ComptimeCall, Lowered, Options, functions};
 /// The module of `JSON`.
 const JSON: &str = "rt:lang/json.ts";
 
+/// The module that makes the objects of the formats of `rt:encoding`.
+const OBJECTS: &str = "rt:encoding/objects.ts";
+
 pub(crate) type Symbols = HashMap<(usize, Span), SymbolId>;
 
 /// Lowers every module of the program of `analysis`.
@@ -64,13 +67,14 @@ pub(crate) fn lower(
         late,
         unset,
         instances,
-        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
+        parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | OBJECTS | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
         tuple_lists: RefCell::default(),
         lists: RefCell::default(),
         marks: RefCell::default(),
+        admitted: RefCell::default(),
     };
     let (mut out, mut initializers) = (Lowered::default(), Vec::new());
     for module in modules {
@@ -162,6 +166,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         adapters: HashMap::new(),
         open_types: Vec::new(),
         holders: HashMap::new(),
+        unfilled: Vec::new(),
         evaluated: Vec::new(),
     }
 }

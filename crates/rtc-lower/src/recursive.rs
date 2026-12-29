@@ -25,15 +25,21 @@ impl ModuleCx<'_> {
         self.open_types.push(id);
         let ty = of(self);
         self.open_types.pop();
-        let ty = ty?;
-        if let Some(shape) = self.holders.get(&id) {
-            let fields = &mut self.out.shapes[*shape as usize].fields;
-            // Inside another of those types it may have a second form: the shape keeps the first one.
-            if fields.is_empty() {
-                fields.push(Field { name: "value".to_owned(), ty: ty.clone(), optional: false });
-            }
+        if self.open_types.is_empty() {
+            self.fill_holders(span)?;
         }
-        Ok(ty)
+        ty
+    }
+
+    /// Gives each new shape its field. Inside another of those types a type has a second form, so the field has the one
+    /// that the type has alone: the shape is the same in every module, whatever each of them needs first.
+    fn fill_holders(&mut self, span: Span) -> Lower<()> {
+        while let Some(id) = self.unfilled.pop() {
+            let ty = self.value_type(id, span)?;
+            let shape = self.holders[&id];
+            self.out.shapes[shape as usize].fields.push(Field { name: "value".to_owned(), ty, optional: false });
+        }
+        Ok(())
     }
 
     /// The shape that holds a value of the checker's type `id`.
@@ -50,6 +56,7 @@ impl ModuleCx<'_> {
         let ty = self.shape(&format!("@recursive.{number}"), Vec::new());
         if let Type::Struct(shape) = ty {
             self.holders.insert(id, shape);
+            self.unfilled.push(id);
         }
         ty
     }

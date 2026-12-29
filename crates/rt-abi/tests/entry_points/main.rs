@@ -11,6 +11,7 @@ mod console;
 mod constants;
 mod crypto;
 mod decimals;
+mod encodings;
 #[cfg(not(miri))]
 mod exceptions;
 #[cfg(not(miri))]
@@ -36,3 +37,4 @@ mod turns;
 mod urls;
 mod values;
 mod weak;
+mod web;

@@ -42,8 +42,13 @@ fn every_native_function_of_the_library_has_a_rule() {
 #[test]
 fn only_a_native_module_declares_functions_without_a_body_and_its_folder_uses_them() {
     let modules = modules();
-    for (folder, _, text) in modules.iter().filter(|(_, is_native, _)| !is_native) {
-        let written = text.lines().find(|line| line.starts_with("declare ") || line.starts_with("export declare "));
+    for (folder, _, text) in modules.iter().filter(|m| !m.1) {
+        // A namespace has only types, as `JSX` in `ui/jsx-runtime.ts`.
+        let is_native = |line: &&str| {
+            let rest = line.strip_prefix("export ").unwrap_or(line).strip_prefix("declare ");
+            rest.is_some_and(|rest| !rest.starts_with("namespace "))
+        };
+        let written = text.lines().find(is_native);
         assert_eq!(written, None, "in {folder}");
     }
     let is_inside = |inner: &str, folder: &str| inner == folder || inner.starts_with(&format!("{folder}/"));

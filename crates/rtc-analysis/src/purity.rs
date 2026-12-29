@@ -178,7 +178,7 @@ enum Protocol {
 
 /// Whether the function `name` of the library, or of `library`, reads every property of what it is given.
 fn copies(library: Option<&str>, name: &str) -> bool {
-    natives::lists_values(name) || name == "toJsonText" || matches!(library, Some("Object" | "JSON"))
+    natives::lists_values(name) || matches!(name, "packed" | "toJsonText") || matches!(library, Some("Object" | "JSON"))
 }
 
 fn protocols(model: &Model<'_>) -> BTreeSet<Protocol> {

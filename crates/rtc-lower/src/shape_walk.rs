@@ -1,6 +1,7 @@
 //! What code does for each shape that an object may have, and for each property of a shape.
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use rtc_analysis::layout::Field as Placed;
 use rtc_analysis::model::{ClassId, key_name};
@@ -47,6 +48,19 @@ pub(crate) fn array_index(name: &str) -> Option<u32> {
 }
 
 impl ModuleCx<'_> {
+    /// The shapes that a value of one of the types `receivers` may have, in the order of their numbers. The shapes of the
+    /// program do not change while it is lowered, so they are looked for once for each type.
+    pub fn admitted(&self, receivers: &[TypeId]) -> Rc<[ShapeId]> {
+        let of = |receiver: &TypeId| {
+            let find = || self.shapes().admitted(&self.shared.types.borrow(), &[*receiver]).into();
+            Rc::clone(self.shared.admitted.borrow_mut().entry(*receiver).or_insert_with(find))
+        };
+        match receivers {
+            [receiver] => of(receiver),
+            _ => receivers.iter().flat_map(|ty| of(ty).to_vec()).collect::<BTreeSet<_>>().into_iter().collect(),
+        }
+    }
+
     /// The fields of the shape `id` that hold the properties `Object.keys` gives, in its order: none has a symbol as its
     /// key.
     fn enumerable(&self, id: ShapeId) -> Vec<&Placed> {
@@ -134,7 +148,7 @@ impl FunctionCx<'_, '_> {
         span: Span,
         each: impl FnMut(&mut Self, &Type, ShapeId) -> Lower<()>,
     ) -> Lower<()> {
-        let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), receivers);
+        let shapes = self.cx.admitted(receivers);
         self.per_shape_of(object, &shapes, span, each)
     }
 

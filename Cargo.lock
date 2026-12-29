@@ -344,6 +344,7 @@ version = "0.1.0"
 dependencies = [
  "rt-compress",
  "rt-crypto",
+ "rt-encoding-core",
  "rt-hash",
  "rt-http-proto",
  "rt-json-core",
@@ -362,6 +363,8 @@ dependencies = [
 name = "rt-pkg-test"
 version = "0.1.0"
 dependencies = [
+ "rt-crypto",
+ "rt-encoding-core",
  "rt-pkg",
  "rtc-diag",
 ]
@@ -371,6 +374,7 @@ name = "rt-project"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-cron",
  "rt-font",
  "rt-json-core",
  "rt-lint",
@@ -628,6 +632,7 @@ name = "rt-std-time"
 version = "0.1.0"
 dependencies = [
  "rt-cldr",
+ "rt-cron",
  "rt-tz",
 ]
 
@@ -639,8 +644,11 @@ version = "0.1.0"
 name = "rt-std-web"
 version = "0.1.0"
 dependencies = [
+ "rt-brotli",
  "rt-cldr",
+ "rt-deflate",
  "rt-json-core",
+ "rt-regex",
 ]
 
 [[package]]
@@ -893,6 +901,7 @@ dependencies = [
  "rt-jsnum",
  "rt-std-text",
  "rt-std-time",
+ "rt-std-web",
  "rtc-analysis",
  "rtc-ir",
  "rtc-swc",

@@ -17,6 +17,7 @@ workspace = true
 [dependencies]
 rt-compress = { path = "../rt-compress" }
 rt-crypto = { path = "../rt-crypto" }
+rt-encoding-core = { path = "../rt-encoding-core" }
 rt-hash = { path = "../rt-hash" }
 rt-http-proto = { path = "../rt-http-proto" }
 rt-json-core = { path = "../rt-json-core" }
