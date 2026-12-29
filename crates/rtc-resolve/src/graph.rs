@@ -206,6 +206,21 @@ fn add(
 /// toolchain without it, nobody is told of an import that is not written.
 const JSX_RUNTIME: &str = "rt:ui/jsx-runtime";
 
+/// The module whose metrics the server gives, which an application imports without a word (053 FR-007).
+const METRICS: &str = "rt:metrics";
+const MAIN: &str = "src/main.ts";
+const ROUTES: &str = "src/routes/";
+
+/// Whether the module of the project at `path` may be part of an application: a route, or a `src/main.ts` with a default
+/// export.
+fn is_of_an_application(path: &str, program: &Module) -> bool {
+    let is_default = |item: &ModuleItem| {
+        let ModuleItem::ModuleDecl(decl) = item else { return false };
+        matches!(decl, ModuleDecl::ExportDefaultExpr(_) | ModuleDecl::ExportDefaultDecl(_))
+    };
+    path.starts_with(ROUTES) || (path == MAIN && program.body.iter().any(is_default))
+}
+
 /// Whether the module at `path` may have elements of JSX, whose tags all have one of these texts.
 fn has_elements(path: &str, source: &[u8]) -> bool {
     let kind = rtc_syntax::ext::classify(path);
@@ -226,8 +241,12 @@ fn load(
     let Some(Parsed { program, diagnostics, .. }) = parse(kind, &path, &source) else {
         return Loaded { source, program: None, diagnostics: Vec::new(), imports: Vec::new() };
     };
-    let runtime = has_elements(&path, &source).then(|| Import {
-        specifier: JSX_RUNTIME.to_owned(),
+    let serves = context.metrics
+        && root == Root::Project
+        && program.as_ref().is_some_and(|program| is_of_an_application(&path, program));
+    let unwritten = [(JSX_RUNTIME, has_elements(&path, &source)), (METRICS, serves)];
+    let unwritten = unwritten.into_iter().filter(|(_, is_there)| *is_there).map(|(specifier, _)| Import {
+        specifier: specifier.to_owned(),
         start: 0,
         end: 0,
         kind: ImportKind::Value,
@@ -239,8 +258,8 @@ fn load(
         let target = resolve(provider, context, &from, &import.specifier, import.json);
         (import, target)
     };
-    let runtime = runtime.map(resolved).filter(|(_, target)| target.is_ok());
-    let imports = runtime.into_iter().chain(written.into_iter().map(resolved)).collect();
+    let unwritten: Vec<_> = unwritten.map(resolved).filter(|(_, target)| target.is_ok()).collect();
+    let imports = unwritten.into_iter().chain(written.into_iter().map(resolved)).collect();
     Loaded { source, program, diagnostics, imports }
 }
 

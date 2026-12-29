@@ -24,7 +24,7 @@ use crate::error_page;
 use crate::files::{Opened, marked, select};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
-use crate::probes::Probes;
+use crate::probes::{Probes, SCRAPE, Told};
 use crate::request_log::RequestLog;
 use crate::routing::Routing;
 use crate::security::Security;
@@ -110,19 +110,22 @@ pub(crate) struct Answered {
 }
 
 /// What the server answers to `request`, which came from `peer`.
-pub(crate) async fn answer(request: Request, peer: IpAddr, shared: Rc<Shared>, asking: Asking) -> Answered {
+pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared>, asking: Asking) -> Answered {
     let client = shared.options.proxies.client(peer, &request);
     let is_tls = client.scheme == Some(HTTPS);
     let is_ready = !signals::is_shutting_down();
-    if let Some(mut response) = shared.options.probes.answer(&request, client.address, is_ready) {
-        shared.options.security.protect(&mut response, is_tls, None);
-        return Answered { response, reason: String::new(), apart: None };
+    let Options { assets, routing, security, probes, .. } = &shared.options;
+    match probes.answer(&request, client.address, is_ready) {
+        Some(Told::Answer(mut response)) => {
+            security.protect(&mut response, is_tls, None);
+            return Answered { response, reason: String::new(), apart: None };
+        }
+        Some(Told::Metrics) => SCRAPE.clone_into(&mut request.method),
+        None => {}
     }
     // The end of the path of an asset is its own, and no rule of the project takes it.
-    let Options { assets, routing, security, .. } = &shared.options;
-    if let Some((mut response, file)) =
-        routing.without_base(&request.target).and_then(|path| assets.answer(path, &request))
-    {
+    let of_assets = routing.without_base(&request.target).filter(|_| request.method != SCRAPE);
+    if let Some((mut response, file)) = of_assets.and_then(|path| assets.answer(path, &request)) {
         security.protect(&mut response, is_tls, None);
         return Answered { response, reason: String::new(), apart: file.map(Apart::File) };
     }
@@ -162,7 +165,9 @@ async fn made(
 ) -> (Answered, Option<String>) {
     let without_program = |response| Answered { response, reason: String::new(), apart: None };
     let Shared { options, host, .. } = &**shared;
-    if let Some(found) = options.routing.apply(&mut request) {
+    if request.method != SCRAPE
+        && let Some(found) = options.routing.apply(&mut request)
+    {
         return (without_program(found), None);
     }
     let accept = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(ACCEPT));

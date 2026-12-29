@@ -16,6 +16,8 @@ pub struct Context {
     pub project: String,
     /// The toolchain's folder, holding `std/`.
     pub toolchain: String,
+    /// Whether an application answers at the path of `observability.metrics` (053 FR-007).
+    pub metrics: bool,
     /// `[features] rtx`.
     pub rtx: bool,
     /// The packages by name: the dependencies of `rt.toml` and what they need (059).

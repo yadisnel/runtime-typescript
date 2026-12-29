@@ -18,6 +18,7 @@ const READABLE: &str = "rt:web/readable.ts";
 const READABLE_BYTES: &str = "rt:web/readable_bytes.ts";
 const REQUEST: &str = "rt:web/request.ts";
 const RESPONSE: &str = "rt:web/response.ts";
+const SCRAPE: &str = "rt:web/scrape.ts";
 const SERVE: &str = "rt:web/serve.ts";
 const SOCKET_EVENTS: &str = "rt:web/socket_events.ts";
 const STRATEGIES: &str = "rt:web/strategies.ts";
@@ -76,6 +77,7 @@ pub(crate) const MODULES: [(&str, &str); 60] = [
     ("rt:web/cors.ts", include_str!("../../../std/web/cors.ts")),
     ("rt:web/middleware.ts", include_str!("../../../std/web/middleware.ts")),
     ("rt:web/problem.ts", include_str!("../../../std/web/problem.ts")),
+    (SCRAPE, include_str!("../../../std/web/scrape.ts")),
     ("rt:web/socket_events.ts", include_str!("../../../std/web/socket_events.ts")),
     ("rt:web/texts.ts", include_str!("../../../std/web/texts.ts")),
     ("rt:web/validated.ts", include_str!("../../../std/web/validated.ts")),

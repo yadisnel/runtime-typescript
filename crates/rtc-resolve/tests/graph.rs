@@ -41,6 +41,24 @@ fn a_module_with_elements_imports_the_runtime_of_jsx_when_there_is_one() {
 }
 
 #[test]
+fn an_application_imports_the_metrics_that_the_server_gives() {
+    let has_metrics = |path: &str, text: &str, metrics: bool| {
+        let mut provider = MemoryProvider::default();
+        provider.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
+        provider.insert_file("/t/std/metrics/mod.ts", b"export {};\n".to_vec());
+        let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), metrics, ..Context::default() };
+        let graph = build(&provider, &context, &entries(&provider, "/p"));
+        assert!(graph.diagnostics.is_empty(), "{:?}", graph.diagnostics);
+        graph.modules.iter().any(|module| module.path == "metrics/mod.ts")
+    };
+    let served = "export default { fetch: () => new Response() };\n";
+    assert!(has_metrics("src/main.ts", served, true));
+    assert!(has_metrics("src/routes/index.ts", "export const GET = () => new Response();\n", true));
+    assert!(!has_metrics("src/main.ts", served, false));
+    assert!(!has_metrics("src/main.ts", "console.log(1);\n", true));
+}
+
+#[test]
 fn only_reachable_modules_are_in_the_graph() {
     let g = graph(&[
         ("src/main.ts", "import { a } from \"./a\";\nimport type { T } from \"./types\";\nconsole.log(a);\n"),

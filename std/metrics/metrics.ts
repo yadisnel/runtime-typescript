@@ -2,6 +2,7 @@
 
 import type { HashMap } from "../collections/mod.ts";
 import { mapCores } from "../core/mod.ts";
+import { scrape } from "../web/scrape.ts";
 import { goesDown } from "./errors.ts";
 import { exposition, merged } from "./export.ts";
 import { type Aggregate, type Metric, declared, families } from "./registry.ts";
@@ -127,5 +128,7 @@ countRequests();
 async function collect(): Promise<string> {
   return exposition(merged(await mapCores(() => families())));
 }
+
+scrape.collect = collect;
 
 export const metrics = { counter, gauge, histogram, collect };

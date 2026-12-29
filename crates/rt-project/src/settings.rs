@@ -77,7 +77,8 @@ mod tests {
         assert_eq!(settings("[build]\ncache_size = \"1GiB\""), "");
         assert_eq!(settings("[server]\nport = 8080"), "server.port=8080\n");
         let paths = "[observability]\nhealth = \"/ready\"\nlive = false\nallow = [\"10.0.0.0/8\", \"::1/128\"]";
-        let expected = "observability.health=/ready\nobservability.live=false\nobservability.allow=10.0.0.0/8,::1/128\n";
+        let expected =
+            "observability.health=/ready\nobservability.live=false\nobservability.allow=10.0.0.0/8,::1/128\n";
         assert_eq!(settings(paths), expected);
         let jobs = "[jobs]\ncatch_up = \"latest\"\nstorage = \"/var/lib/app\"";
         assert_eq!(settings(jobs), "jobs.catch_up=latest\njobs.storage=/var/lib/app\n");

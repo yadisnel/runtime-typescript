@@ -14,6 +14,7 @@ import {
 import { InputError } from "./problem.ts";
 import type { Request as Asked } from "./request.ts";
 import { Response as Answer } from "./response.ts";
+import { scrape } from "./scrape.ts";
 import { Served } from "./served.ts";
 
 /** The parts of a request, by their number in the runtime. */
@@ -26,6 +27,11 @@ const INTERNAL_ERROR = 500;
 /** The header with the place of a body that the request keeps. No client gets it. */
 const KEPT_BODY = ":body";
 const PROBLEM_TYPE = "application/problem+json";
+/** The method of the request of the server for the metrics, which no client can send. */
+const SCRAPE = ":metrics";
+const OK = 200;
+const NOT_FOUND = 404;
+const METRICS_TYPE = "text/plain; version=0.0.4; charset=utf-8";
 
 /** The default export of `src/main.ts`, with the types that a program writes. */
 export interface Application {
@@ -110,12 +116,31 @@ function fail(id: number, ctx: Ctx, error: unknown): void {
   requestFail(id, status, error.expose ? error.message : "", headers, logged);
 }
 
+/** Answers with the metrics of the program. */
+async function answerMetrics(id: number): Promise<void> {
+  try {
+    const text = await scrape.collect?.();
+    if (text === undefined) {
+      requestFail(id, NOT_FOUND, "", [], "");
+    } else {
+      requestAnswer(id, OK, "", ["content-type", METRICS_TYPE, "cache-control", "no-store"], text);
+    }
+  } catch (error) {
+    const stack = error instanceof Error ? error.stack ?? error.message : "No error was thrown";
+    requestFail(id, INTERNAL_ERROR, "", [], stack);
+  }
+}
+
 /**
  * Answers the request that the server has just given. What `app` throws goes to the log, and the client gets a 500. An
  * `HttpError` is an answer with its status (033 FR-011), and one of the client goes to no log.
  */
 export async function serve(app: Application): Promise<void> {
   const id = requestTaken();
+  if (requestPart(id, METHOD) === SCRAPE) {
+    await answerMetrics(id);
+    return;
+  }
   const served = new Served(id);
   const ctx = Ctx.received$(received(id, served), requestPart(id, ADDRESS), served);
   try {

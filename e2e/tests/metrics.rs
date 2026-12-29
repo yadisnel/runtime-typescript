@@ -1,4 +1,5 @@
-//! The metrics of the server by route, which the program collects from its two cores (033 FR-012, 053 FR-003).
+//! The metrics of the server by route, from its two cores, for a program that says nothing of them (033 FR-012, 053 FR-003,
+//! FR-007).
 
 #![cfg(target_os = "linux")]
 
@@ -10,7 +11,7 @@ use rt_e2e::toolchain::Toolchain;
 
 const USERS: &str = r#"route="/users/:id",method="GET""#;
 
-// covers 033/FR-012, 053/FR-002, 053/FR-003
+// covers 033/FR-012, 053/FR-002, 053/FR-003, 053/FR-007
 #[test]
 fn each_route_has_its_requests_times_and_bytes() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
@@ -24,7 +25,9 @@ fn each_route_has_its_requests_times_and_bytes() {
         assert_eq!(client.get("/none").status, 404);
     }
     let asked = clients.len();
-    let text = clients[0].get("/numbers").body;
+    let answer = clients[0].get("/_rt/metrics");
+    assert_eq!(answer.status, 200);
+    let text = answer.body;
     let has = |line: &str| assert!(text.lines().any(|own| own == line), "no line is {line}: {text}");
     has(&format!(r#"rt_http_requests_total{{{USERS},status="2xx"}} {}"#, 2 * asked));
     has(&format!(r#"rt_http_requests_total{{route="",method="GET",status="4xx"}} {asked}"#));
@@ -37,6 +40,7 @@ fn each_route_has_its_requests_times_and_bytes() {
     // No client chooses a label: neither the paths nor the parameters are there.
     assert!(!text.contains("/none") && !text.contains("345"), "{text}");
     // The request that collected them had not ended.
-    assert!(!text.contains("/numbers"), "{text}");
-    assert!(clients[1].get("/numbers").body.contains(r#"route="/numbers""#));
+    let own = r#"rt_http_requests_total{route="",method="GET",status="2xx"}"#;
+    assert!(!text.contains(own), "{text}");
+    assert!(clients[1].get("/_rt/metrics").body.contains(own));
 }
