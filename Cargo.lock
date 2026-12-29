@@ -66,6 +66,8 @@ dependencies = [
  "rt-mcp",
  "rt-names",
  "rt-object",
+ "rt-pkg",
+ "rt-pkg-test",
  "rt-project",
  "rt-runtime",
  "rt-toml",
@@ -251,6 +253,34 @@ name = "rt-object"
 version = "0.1.0"
 
 [[package]]
+name = "rt-pkg"
+version = "0.1.0"
+dependencies = [
+ "rt-compress",
+ "rt-crypto",
+ "rt-hash",
+ "rt-http-proto",
+ "rt-json-core",
+ "rt-names",
+ "rt-pkg-test",
+ "rt-random",
+ "rt-roots",
+ "rt-tls",
+ "rt-toml",
+ "rt-x509",
+ "rtc-diag",
+ "rtc-resolve",
+]
+
+[[package]]
+name = "rt-pkg-test"
+version = "0.1.0"
+dependencies = [
+ "rt-pkg",
+ "rtc-diag",
+]
+
+[[package]]
 name = "rt-project"
 version = "0.1.0"
 dependencies = [
@@ -258,6 +288,7 @@ dependencies = [
  "rt-json-core",
  "rt-lint",
  "rt-names",
+ "rt-pkg",
  "rt-std-text",
  "rt-toml",
  "rtc-analysis",
@@ -653,6 +684,7 @@ name = "rtc-resolve"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rtc-diag",
  "rtc-swc",
  "rtc-syntax",
 ]

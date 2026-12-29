@@ -1,9 +1,9 @@
-//! `rt.lock`: what it holds, how it is written and what is wrong with one that somebody edited (040 FR-007).
+//! `rt.lock`: what it holds, how it is written and what is wrong with one that somebody edited (040 FR-007, 059 FR-004).
 
 use std::path::PathBuf;
 
-use rt_cli::lock::{Crate, Lock, Package, parse};
-use rt_project::project::ProjectError;
+use rt_pkg::lock::{Crate, Lock, Package, parse};
+use rt_pkg::trouble::Trouble;
 
 fn sum(digit: char) -> String {
     format!("sha256:{}", digit.to_string().repeat(64))
@@ -86,7 +86,7 @@ fn the_format_is_checked() {
 fn each_value_has_its_form() {
     let text = lock().text();
     let with = |from: &str, to: &str| wrong(&text.replacen(from, to, 1));
-    assert_eq!(with("name = \"@a/dates\"", "name = \"\""), ["5: `name` is a name"]);
+    assert_eq!(with("name = \"@a/dates\"", "name = \"\""), ["5: `name` is the name of a package"]);
     assert_eq!(with("version = \"1.2.0\"", "version = \"1.2\""), ["6: `version` is a version, as in \"1.0.0\""]);
     let source = "7: `source` is `registry+`, `git+` or `path+` and an address";
     for wrong in ["https://a", "svn+https://a", "git+https://a", "git+https://a#main", "registry+"] {
@@ -129,7 +129,7 @@ fn the_file_is_replaced_whole() {
     let folder = base.as_path();
     std::fs::create_dir(folder).expect("the folder");
     std::fs::write(folder.join("rt.lock"), "old").expect("the file");
-    assert!(matches!(Lock::read(folder), Err(ProjectError::Wrong(report, _)) if report.errors > 0));
+    assert!(matches!(Lock::read(folder), Err(Trouble::Wrong(report, _)) if report.errors > 0));
     lock().write(folder).expect("written");
     assert_eq!(Lock::read(folder).expect("read"), Some(lock()));
     let files: Vec<_> = std::fs::read_dir(folder).expect("the folder").flatten().map(|e| e.file_name()).collect();
@@ -139,5 +139,5 @@ fn the_file_is_replaced_whole() {
     std::fs::create_dir(folder.join("sub"))
         .and_then(|()| std::fs::create_dir(folder.join("sub/rt.lock")))
         .expect("made");
-    assert!(matches!(Lock::read(&folder.join("sub")), Err(ProjectError::Missing(_))));
+    assert!(matches!(Lock::read(&folder.join("sub")), Err(Trouble::Missing(_))));
 }

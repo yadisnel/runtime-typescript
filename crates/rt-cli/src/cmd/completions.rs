@@ -118,7 +118,8 @@ fn arguments(spec: &CommandSpec) -> Vec<&'static str> {
     match spec.usage {
         "[command]" => commands(),
         usage if usage.starts_with(['[', '<']) || usage.is_empty() => Vec::new(),
-        usage => usage.split('|').collect(),
+        // What follows the word is of the person: `new <name>`.
+        usage => usage.split_whitespace().next().into_iter().flat_map(|words| words.split('|')).collect(),
     }
 }
 

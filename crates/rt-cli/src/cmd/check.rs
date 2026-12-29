@@ -4,16 +4,18 @@ use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use rt_project::analysis::{Analysis, analyse};
+use rt_project::analysis::{Analysis, Packages, analyse, packages};
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::templates::{RT_ENV, RT_ENV_FILE};
 use rt_project::types::{self, TYPES};
-use rtc_diag::{Report, Severity, Source, json, sarif, terminal};
+use rtc_diag::{Code, Report, Source, json, sarif, terminal};
+use rtc_resolve::glob::matches;
+use rtc_resolve::rules::Root;
 
-use crate::args::{Color, Invocation};
-use crate::cmd::project;
+use crate::args::{Color, Invocation, UsageError};
+use crate::cmd::members::{Member, Merged, members};
 use crate::commands::{Output, exit};
 use crate::watch;
 
@@ -23,23 +25,88 @@ pub fn run(invocation: &Invocation) -> Output {
 }
 
 fn once(invocation: &Invocation) -> Output {
-    let found = project(invocation).and_then(|project| {
-        let threads = Threads::of(invocation.value("--jobs"));
-        // A path is written from the folder the command runs in.
-        let paths = paths(invocation);
-        let (analysis, types) = deep(|| (analyse(&project, &paths, threads, &Disk), types_of(&project)));
-        let (analysis, types) = (analysis?, types.map_err(|error| (TYPES, error)));
-        let written = declarations(&project.folder).map_err(|error| (RT_ENV_FILE, error)).and(types);
-        Ok((project.manifest.on("build.deny_warnings"), analysis, written))
-    });
-    match found {
-        Ok((deny, analysis, written)) => {
-            let mut output = checked(invocation, deny || invocation.has("--deny-warnings"), analysis);
-            output.err.extend(written.err().map(|(name, error)| format!("warning: cannot write `{name}`: {error}\n")));
-            output
+    let result = members(invocation).and_then(|members| {
+        if let Some(file) = invocation.value("--explain") {
+            return Ok(layer(invocation, &members, file));
         }
-        Err(error) => without_project(invocation, error),
+        if invocation.has("--boundaries") { imports(invocation, &members) } else { whole(invocation, &members) }
+    });
+    result.unwrap_or_else(|error| without_project(invocation, error))
+}
+
+/// Whether the warnings of a project make the command fail.
+fn denies(invocation: &Invocation, members: &[Member]) -> bool {
+    invocation.has("--deny-warnings") || members.iter().any(|member| member.project.manifest.on("build.deny_warnings"))
+}
+
+/// Checks the projects, and writes the declarations that their editors read.
+pub(super) fn whole(invocation: &Invocation, members: &[Member]) -> Result<Output, ProjectError> {
+    let threads = Threads::of(invocation.value("--jobs"));
+    let (mut merged, mut modules, mut graphs) = (Merged::of(members), 0, String::new());
+    for member in members {
+        // A path is written from the folder the command runs in.
+        let Analysis { found, sources, graph, checked, typed } =
+            deep(|| analyse(&member.project, &member.paths, threads, &Disk))?;
+        modules += graph.modules.len();
+        if invocation.has("--graph") {
+            graphs.extend(member.path.iter().map(|path| format!("# {path}\n")));
+            graphs.push_str(&Analysis { found: Vec::new(), sources: Vec::new(), graph, checked, typed }.graph_text());
+        }
+        merged.add(member, found, sources);
     }
+    let written = members.first().map_or(Ok(()), |member| written(&member.project));
+    let mut output = if invocation.has("--graph") {
+        Output::text(graphs)
+    } else {
+        told(invocation, denies(invocation, members), merged, modules)
+    };
+    output.err.extend(written.err().map(|(name, error)| format!("warning: cannot write `{name}`: {error}\n")));
+    Ok(output)
+}
+
+/// Writes what the editors read of rt, where the lock is.
+fn written(project: &Project) -> Result<(), (&'static str, io::Error)> {
+    let root = project.root();
+    declarations(&root).map_err(|error| (RT_ENV_FILE, error))?;
+    deep(|| types_of(project, &root)).map_err(|error| (TYPES, error))
+}
+
+/// `--boundaries`: only what the modules import.
+fn imports(invocation: &Invocation, members: &[Member]) -> Result<Output, ProjectError> {
+    let threads = Threads::of(invocation.value("--jobs"));
+    let (mut merged, mut modules) = (Merged::of(members), 0);
+    for member in members {
+        let Packages { found, sources, graph, .. } = deep(|| packages(&member.project, threads, &Disk))?;
+        modules += graph.modules.len();
+        merged.add(member, found, sources);
+    }
+    Ok(told(invocation, denies(invocation, members), merged, modules))
+}
+
+/// `--boundaries --explain <file>`: the layer of a file and its rules.
+fn layer(invocation: &Invocation, members: &[Member], file: &str) -> Output {
+    if !invocation.has("--boundaries") {
+        let message = "`--explain` goes with `--boundaries`".to_owned();
+        return Output::usage(&UsageError { message, command: Some("check") });
+    }
+    let real = in_folder(invocation, file).canonicalize().unwrap_or_default();
+    let holders = members.iter().filter(|member| real.starts_with(&member.project.folder));
+    let Some(member) = holders.max_by_key(|member| member.project.folder.components().count()) else {
+        return Output::error(&format!("`{file}` is no file of the project"), exit::USAGE);
+    };
+    let path = real.strip_prefix(&member.project.folder).unwrap_or(&real).to_string_lossy().into_owned();
+    let boundaries = match member.project.boundaries() {
+        Ok(boundaries) => boundaries,
+        Err(error) => return without_project(invocation, error),
+    };
+    let package = boundaries.packages.get(&Root::Project).cloned().unwrap_or_default();
+    let Some(layer) = package.layer(&path) else {
+        return Output::text(format!("`{path}` is in no layer\n"));
+    };
+    let rules = package.rules.iter().filter(|rule| matches(&rule.from, &layer.name));
+    let first = format!("`{path}` is in the layer `{}`, whose files are `{}`", layer.name, layer.path);
+    let lines = [first].into_iter().chain(rules.map(|rule| format!("  {}", rule.note())));
+    Output::text(lines.collect::<Vec<_>>().join("\n") + "\n")
 }
 
 /// The paths of the command line.
@@ -53,8 +120,8 @@ pub(super) fn in_folder(invocation: &Invocation, path: &str) -> PathBuf {
 }
 
 /// Writes the declarations of the library for the editors and the official compiler. The library itself has its modules.
-fn types_of(project: &Project) -> io::Result<()> {
-    if project.is_library() { Ok(()) } else { types::write(&project.folder, &toolchain().join("std")) }
+fn types_of(project: &Project, root: &Path) -> io::Result<()> {
+    if project.is_library() { Ok(()) } else { types::write(root, &toolchain().join("std")) }
 }
 
 /// Writes again the global declarations that another version of rt left (003 `contracts/api-rt-env.md`).
@@ -67,28 +134,35 @@ fn declarations(folder: &Path) -> io::Result<()> {
     }
 }
 
-/// What a project that cannot be read prints: its configuration is wrong.
+/// The exit code of a project that cannot be read: a registry or a repository that does not answer is of the machine, a
+/// dependency that is wrong is a failure, and the rest is its configuration (040 FR-003).
+fn code_of(report: &Report) -> u8 {
+    let all = |start: &str| report.diagnostics.iter().all(|d| d.code.starts_with(start));
+    if all(Code::DepSource.name()) {
+        exit::ENVIRONMENT
+    } else if all("dep::") {
+        exit::FAILURE
+    } else {
+        exit::CONFIGURATION
+    }
+}
+
+/// What a project that cannot be read prints.
 pub fn without_project(invocation: &Invocation, error: ProjectError) -> Output {
     match error {
         ProjectError::Missing(message) => {
             Output { err: format!("error: {message}\n"), code: exit::CONFIGURATION, ..Output::default() }
         }
         ProjectError::Wrong(report, sources) => {
-            Output { code: exit::CONFIGURATION, ..printed(invocation, &report, &sources) }
+            Output { code: code_of(&report), ..printed(invocation, &report, &sources) }
         }
     }
 }
 
-fn checked(invocation: &Invocation, deny_warnings: bool, analysis: Analysis) -> Output {
-    if invocation.has("--graph") {
-        return Output::text(analysis.graph_text());
-    }
+fn told(invocation: &Invocation, deny_warnings: bool, mut merged: Merged, modules: usize) -> Output {
     let quiet = invocation.has("--quiet");
-    let modules = analysis.graph.modules.len();
-    let Analysis { mut found, sources, .. } = analysis;
-    found.retain(|d| !quiet || deny_warnings || d.severity == Severity::Error);
-    let report = Report::new(found);
-    let mut output = printed(invocation, &report, &sources);
+    let report = merged.report(quiet && !deny_warnings);
+    let mut output = printed(invocation, &report, &merged.sources);
     if report.fails(deny_warnings) {
         output.code = exit::FAILURE;
     } else if report.warnings == 0 && !quiet {
@@ -103,7 +177,7 @@ pub(super) fn printed(invocation: &Invocation, report: &Report, sources: &[Sourc
     match invocation.value("--format") {
         Some("json") => Output::text(json::render(report, sources)),
         Some("sarif") => {
-            let summary = |name: &str| rtc_diag::Code::from_name(name).map_or("", rtc_diag::Code::summary).to_owned();
+            let summary = |name: &str| Code::from_name(name).map_or("", Code::summary).to_owned();
             Output::text(sarif::render(report, sources, env!("CARGO_PKG_VERSION"), &summary))
         }
         _ => Output { err: terminal::render(report, sources, colour(invocation.color())), ..Output::default() },
