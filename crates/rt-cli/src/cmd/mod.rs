@@ -30,6 +30,7 @@ mod session;
 pub mod sql;
 pub mod test;
 pub mod tree;
+pub mod upgrade;
 pub mod version;
 
 use rt_project::project::{Project, ProjectError};

@@ -22,6 +22,8 @@ pub const MANIFEST_FILE: &str = "rt.toml";
 pub const LOCK_FILE: &str = "rt.lock";
 /// Address of the default package registry (D-014).
 pub const DEFAULT_REGISTRY: &str = "https://registry.rt.invalid";
+/// Address of the releases of rt (D-030).
+pub const RELEASES: &str = "https://github.com/yadisnel/runtime-typescript/releases";
 /// URL prefix reserved for the runtime's own endpoints.
 pub const RESERVED_URL_PREFIX: &str = "/_rt/";
 /// URL prefix of hashed assets.

@@ -343,12 +343,7 @@ struct Typed {
 
 /// Checks the types of a program. The queries that write no type for their rows take that of their records, and which
 /// ones they are is known once the program has types, so a program with such a query is checked twice.
-fn with_rows(
-    mut graph: Graph,
-    sources: &mut Vec<Source>,
-    router: Option<Router>,
-    records: &Records,
-) -> (Graph, Typed) {
+fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>, records: &Records) -> (Graph, Typed) {
     if records.is_empty() {
         let typed = check(&mut graph, sources, router, &QueryRows::new());
         return (graph, typed);

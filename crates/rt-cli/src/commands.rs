@@ -521,6 +521,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::rtx::run,
     },
     CommandSpec {
+        name: "upgrade",
+        usage: "",
+        summary: "Change to another version of rt.",
+        options: &[
+            OptionSpec { name: "--version", value: Some("version"), help: "the version, instead of the last one" },
+            OptionSpec { name: "--channel", value: Some("stable|nightly"), help: "where the last one is looked for" },
+            OptionSpec { name: "--rollback", value: None, help: "go back to the version that was in use before" },
+        ],
+        max_arguments: 0,
+        run: cmd::upgrade::run,
+    },
+    CommandSpec {
         name: "completions",
         usage: "bash|zsh|fish",
         summary: "Print the script with which a shell completes the commands of rt.",

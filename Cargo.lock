@@ -424,9 +424,9 @@ dependencies = [
  "rt-std-cli",
  "rt-std-fs",
  "rt-std-http",
- "rt-std-sql",
  "rt-std-mail",
  "rt-std-net",
+ "rt-std-sql",
 ]
 
 [[package]]
@@ -736,10 +736,10 @@ dependencies = [
  "rt-link",
  "rt-object",
  "rt-std-fs",
- "rt-std-sql",
  "rt-std-http",
  "rt-std-mail",
  "rt-std-net",
+ "rt-std-sql",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-cranelift",

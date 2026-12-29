@@ -32,9 +32,9 @@ mod jobs;
 mod listen;
 #[cfg(target_os = "linux")]
 mod memory;
-pub mod requests;
 #[cfg(target_os = "linux")]
 mod native;
+pub mod requests;
 #[cfg(target_os = "linux")]
 mod run;
 #[cfg(target_os = "linux")]
