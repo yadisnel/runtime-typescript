@@ -166,6 +166,7 @@ impl FunctionCx<'_, '_> {
             self.body.kill();
             return Ok(value);
         }
+        let value = self.as_literals(value, checked);
         let ty = self.type_at(expr)?;
         if self.cx.shared.told.has(self.cx.shared.model, self.cx.file, expr) {
             self.read_told(expr, value, &ty)?;

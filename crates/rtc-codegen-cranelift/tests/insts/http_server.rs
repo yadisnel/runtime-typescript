@@ -45,6 +45,18 @@ fn read(from: &mut BufReader<TcpStream>) -> Option<Request> {
     Some(Request { line, fields: lines, body: String::from_utf8(body).expect("a text") })
 }
 
+/// A stream of events that ends, for a client that connects again: the first one, the one after the event `1`, whose id
+/// comes without an event, and an answer that ends the source.
+fn events(request: &Request) -> (String, String, String) {
+    let last = request.fields.iter().find_map(|field| field.strip_prefix("last-event-id: "));
+    let body = match last {
+        None => "retry: 1\ndata: a\ndata: b\n\nid: 1\nevent: other\ndata: c\n\ndata: not whole",
+        Some("1") => ": nothing\ndata: d\n\nid: 2\n\n",
+        Some(_) => return ("204".to_owned(), String::new(), String::new()),
+    };
+    ("200".to_owned(), "Content-Type: text/event-stream; charset=utf-8\r\n".to_owned(), body.to_owned())
+}
+
 /// The status, the fields and the body of the answer to a request.
 fn answer(request: &Request) -> (String, String, String) {
     let (_, target) = request.line.split_once(' ').expect("a target");
@@ -57,6 +69,7 @@ fn answer(request: &Request) -> (String, String, String) {
             ("503".to_owned(), "Retry-After: 0\r\n".to_owned(), "busy".to_owned())
         }
         ["cookies"] => ("200".to_owned(), "Set-Cookie: a=1\r\nSet-Cookie: b=2; Path=/x\r\n".to_owned(), String::new()),
+        ["events"] => events(request),
         ["json"] => ("200".to_owned(), "Content-Type: application/json\r\n".to_owned(), "{\"a\":[1,2]}".to_owned()),
         _ => {
             let fields = request.fields.join(", ");

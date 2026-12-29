@@ -2,3 +2,4 @@
 
 export type { ClientSocket } from "./client.ts";
 export * as ws from "./client.ts";
+export { WebSocket } from "./websocket.ts";

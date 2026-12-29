@@ -40,15 +40,15 @@ pub enum Operation {
     CloseIdle,
     /// Takes a body and gives the number of its events, which has nothing to do with the one of the body.
     OpenEvents,
-    /// Takes some events and gives whether there is another one and the milliseconds before another connection that the
-    /// stream asked for; and its data, its type and its id. This operation waits.
+    /// Takes some events and gives whether there is another one and whether the stream has given an id; and its data,
+    /// its type and that id. This operation waits.
     NextEvent,
     /// Takes some events that nobody will read.
     LeaveEvents,
     /// Takes the host, the path, `ca`, `cert`, `key` and `crl`; whether it is WSS, the port, the nanoseconds to wait, the
     /// most bytes of a message, whether to offer compression, and how many fields and protocols there are; and the name and
-    /// the value of each field, and the protocols. Gives the number of the socket and the protocol. This operation and the
-    /// next three wait.
+    /// the value of each field, and the protocols. Gives the number of the socket and whether its messages may be
+    /// compressed, and the protocol. This operation and the next three wait.
     Connect,
     /// Takes a socket and gives 0 with a text, 1 with how many bytes there are and them, or 2 with the code and the reason of the end.
     NextMessage,
@@ -60,10 +60,13 @@ pub enum Operation {
     Buffered,
     /// Takes a socket that the program uses no more.
     LeaveSocket,
+    /// Takes some events and gives whether the stream has given an id and the milliseconds before another connection that
+    /// it asked for, and the last id. It never waits.
+    LastEvent,
 }
 
 impl Operation {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::Send,
         Self::Read,
         Self::New,
@@ -79,6 +82,7 @@ impl Operation {
         Self::CloseSocket,
         Self::Buffered,
         Self::LeaveSocket,
+        Self::LastEvent,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -172,6 +176,7 @@ pub fn now(asked: Asked) -> Ended {
             Answer::default()
         }),
         Some(Operation::OpenEvents) => open_events(given.number()),
+        Some(Operation::LastEvent) => last_event(given.number()),
         Some(Operation::LeaveEvents) => {
             let events = OPEN.with_borrow_mut(|open| open.events.take(given.number()));
             drop(events);
@@ -277,15 +282,27 @@ fn open_events(body: i64) -> Given {
     })
 }
 
-/// Gives the events back to the program when a read ends, or lets them go when the read is cancelled.
+fn last_event(id: i64) -> Given {
+    OPEN.with_borrow(|open| {
+        let events = open.events.get(id).ok_or_else(gone)?;
+        let retry = events.retry().and_then(|retry| i64::try_from(retry).ok()).unwrap_or(-1);
+        let last = events.last_id();
+        let mut answer = Answer::of_numbers(vec![last.is_some().into(), retry]);
+        answer.texts.push(last.unwrap_or_default().to_owned());
+        Ok(answer)
+    })
+}
+
+/// Gives the events back to the program when a read ends, also at their end, or lets them go when the read is cancelled.
 async fn next_event(id: i64) -> Given {
     let mut events = OPEN.with_borrow_mut(|open| open.events.take(id)).ok_or_else(gone)?;
-    let event = events.next().await?;
-    let retry = events.retry().and_then(|retry| i64::try_from(retry).ok()).unwrap_or(-1);
-    let mut answer = Answer::of_numbers(vec![event.is_some().into(), retry]);
+    let event = events.next().await;
+    OPEN.with_borrow_mut(|open| open.events.put_back(id, events));
+    let event = event?;
+    let has_id = event.as_ref().is_some_and(|event| event.id.is_some());
+    let mut answer = Answer::of_numbers(vec![event.is_some().into(), has_id.into()]);
     if let Some(event) = event {
         answer.texts = vec![event.data, event.event.unwrap_or_default(), event.id.unwrap_or_default()];
-        OPEN.with_borrow_mut(|open| open.events.put_back(id, events));
     }
     Ok(answer)
 }
@@ -312,7 +329,9 @@ async fn connect(mut given: Arguments) -> Given {
     let target = Target { is_tls, host, port, path, headers, protocols, compress, tls };
     let socket = Socket::connect(&target, max_message, limit).await?;
     let protocol = socket.agreed().protocol.clone().unwrap_or_default();
-    let mut answer = Answer::of_numbers(vec![OPEN.with_borrow_mut(|open| open.sockets.add(Rc::new(socket)))]);
+    let compress = socket.agreed().compress.into();
+    let id = OPEN.with_borrow_mut(|open| open.sockets.add(Rc::new(socket)));
+    let mut answer = Answer::of_numbers(vec![id, compress]);
     answer.texts.push(protocol);
     Ok(answer)
 }

@@ -2,6 +2,7 @@
 
 import { Call } from "../lang/calls.ts";
 import type { Duration } from "../time/duration.ts";
+import { startUnless } from "./aborts.ts";
 import { errorOf } from "./errors.ts";
 import { netModule, wrapped } from "./native.ts";
 
@@ -68,9 +69,9 @@ function succeed(call: Call): void {
   }
 }
 
-/** Runs a call whose answer the caller reads and ends. */
-export async function answered(call: Call): Promise<Call> {
-  await call.start();
+/** Runs a call whose answer the caller reads and ends, unless `signal` stops it. */
+export async function answered(call: Call, signal?: AbortSignal): Promise<Call> {
+  await startUnless(call, signal);
   succeed(call);
   return call;
 }

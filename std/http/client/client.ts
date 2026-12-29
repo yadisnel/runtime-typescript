@@ -2,6 +2,7 @@
 import { Bytes } from "../../bytes/bytes.ts";
 import type { HashMap } from "../../collections/structures/hashmap.ts";
 import { retyped } from "../../lang/native.ts";
+import { waitUnless } from "../../net/aborts.ts";
 import { answeredNow, doneNow, nanosOf } from "../../net/calls.ts";
 import { NetError } from "../../net/errors.ts";
 import { wrapped } from "../../net/native.ts";
@@ -12,7 +13,7 @@ import { Response as Answer } from "../../web/response.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { bodyOf, open, type Opened, type Outgoing } from "./exchange.ts";
 import { type ClientOptions, newClient } from "./options.ts";
-import { Attempts, waitFor } from "./retry.ts";
+import { Attempts } from "./retry.ts";
 
 export interface ClientRequestInit {
   headers?: [string, string][] | Fields | Headers;
@@ -20,6 +21,8 @@ export interface ClientRequestInit {
   query?: HashMap<string, string | i64 | boolean> | URLSearchParams;
   json?: unknown;
   timeout?: Duration;
+  /** Ends the request with its reason, also between two attempts and while the body comes. */
+  signal?: AbortSignal;
 }
 
 interface ClientStats {
@@ -98,6 +101,13 @@ function redirected(request: Outgoing, status: i32, location: string | null): Ou
   return becomesGet ? { ...next, method: "GET", body: null } : next;
 }
 
+/** When a request ends though it has no answer: at a time, or when its signal is aborted. */
+interface Limits {
+  /** Nothing for a body that goes on for as long as the server wants. */
+  end: Instant | undefined;
+  signal: AbortSignal | undefined;
+}
+
 /** The last answer to a request, with what asked for it. */
 interface Final {
   answer: Opened;
@@ -107,6 +117,7 @@ interface Final {
 }
 
 let made: (options: ClientOptions) => HttpClient;
+let openedBy: (client: HttpClient, url: URL, init: ClientRequestInit) => Promise<Final>;
 
 /** A client with its connections in each core. */
 export class HttpClient {
@@ -115,6 +126,8 @@ export class HttpClient {
 
   static {
     made = (options) => new HttpClient(options);
+    openedBy = (client, url, init) =>
+      client.#follow(client.#outgoing("GET", url, init), { end: undefined, signal: init.signal });
   }
 
   private constructor(options: ClientOptions) {
@@ -126,9 +139,11 @@ export class HttpClient {
     Response,
   > {
     const time = init.timeout ?? this.#options.timeout ?? TIMEOUT;
-    const final = await this.#follow(this.#outgoing(method, url, init), Instant.now().add(time));
+    const { signal } = init;
+    const limits = { end: Instant.now().add(time), signal };
+    const final = await this.#follow(this.#outgoing(method, url, init), limits);
     const { status, reason, headers } = final.answer;
-    const text = await bodyOf(final.answer.body);
+    const text = await bodyOf(final.answer.body, signal);
     const hasBody = final.method !== "HEAD" && status !== 204 && status !== 304;
     const body = hasBody ? text : null;
     const parts = { status: Number(status), reason, headers: [...headers.entries()], body };
@@ -137,11 +152,11 @@ export class HttpClient {
   }
 
   /** Sends a request and follows its redirects. */
-  async #follow(first: Outgoing, end: Instant): Promise<Final> {
+  async #follow(first: Outgoing, limits: Limits): Promise<Final> {
     const most = this.#options.followRedirects ?? REDIRECTS;
     let request = first;
     for (let count: i32 = 0;; count += 1) {
-      const answer = await this.#attempts(request, end);
+      const answer = await this.#attempts(request, limits);
       const next = most === 0
         ? null
         : redirected(request, answer.status, answer.headers.get("location"));
@@ -149,7 +164,7 @@ export class HttpClient {
         const { method } = request;
         return { answer, method, url: request.url.href, isRedirected: count > 0 };
       }
-      await bodyOf(answer.body);
+      await bodyOf(answer.body, limits.signal);
       if (count === most) {
         throw wrong("ERR_HTTP_REDIRECT", `more than ${most} redirects`);
       }
@@ -216,28 +231,29 @@ export class HttpClient {
   }
 
   /** Sends a request until it goes well, it cannot go again or the time ends. */
-  async #attempts(request: Outgoing, end: Instant): Promise<Opened> {
+  async #attempts(request: Outgoing, limits: Limits): Promise<Opened> {
+    const { end, signal } = limits;
     const attempts = new Attempts(request.method, this.#options.retry ?? {});
     while (true) {
       let wait: number | null;
       try {
-        const answer = await this.#once(request, end);
+        const answer = await this.#once(request, limits);
         wait = attempts.afterStatus(answer.status, answer.headers.get("retry-after"));
         if (wait === null || !hasTime(end, wait)) {
           return answer;
         }
-        await bodyOf(answer.body);
+        await bodyOf(answer.body, signal);
       } catch (error) {
         wait = attempts.afterError(error);
         if (wait === null || !hasTime(end, wait)) {
           throw error;
         }
       }
-      await waitFor(wait);
+      await waitUnless(wait, signal);
     }
   }
 
-  async #once(request: Outgoing, end: Instant): Promise<Opened> {
+  async #once(request: Outgoing, { end, signal }: Limits): Promise<Opened> {
     const { jar } = this.#options;
     const { url } = request;
     const headers = new Headers(request.headers);
@@ -245,8 +261,8 @@ export class HttpClient {
     if (cookies.length > 0) {
       headers.set("cookie", cookies.map(({ name, value }) => `${name}=${value}`).join("; "));
     }
-    const limit = nanosOf(end.since(Instant.now()));
-    const answer = await open(this.#id, { ...request, headers, limit });
+    const limit = nanosOf(end?.since(Instant.now()));
+    const answer = await open(this.#id, { ...request, headers, limit }, signal);
     for (const cookie of answer.headers.getSetCookie()) {
       jar?.set(url, cookie);
     }
@@ -254,10 +270,15 @@ export class HttpClient {
   }
 }
 
-function hasTime(end: Instant, millis: number): boolean {
-  return end.since(Instant.now()).totalMillis() > millis;
+function hasTime(end: Instant | undefined, millis: number): boolean {
+  return end === undefined || end.since(Instant.now()).totalMillis() > millis;
 }
 
 export function httpClient(options: ClientOptions = {}): HttpClient {
   return made(options);
+}
+
+/** The answer to a GET whose body the caller reads, for as long as it comes. */
+export function openedFrom(client: HttpClient, url: URL, init: ClientRequestInit): Promise<Final> {
+  return openedBy(client, url, init);
 }

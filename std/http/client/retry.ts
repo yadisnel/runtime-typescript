@@ -85,9 +85,3 @@ function readRetryAfter(text: string): number | null {
     return null;
   }
 }
-
-export function waitFor(millis: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, millis);
-  });
-}

@@ -67,3 +67,21 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_say_what_failed_and_where() {
+        let error = Error::of("open", Path::new("/a/b"))(io::Error::from_raw_os_error(2));
+        assert_eq!((error.code(), error.to_string().as_str()), ("ENOENT", "ENOENT: open /a/b"));
+        let error = Error::of("read", Path::new("a"))(io::Error::other("no number"));
+        assert_eq!(error.code(), "EIO");
+        assert_eq!(Error::InvalidPath.code(), "ERR_INVALID_PATH");
+        assert_eq!(Error::InvalidPath.to_string(), "a path is empty or has a NUL byte");
+        let error = Error::UnsafeRemove("/".to_owned());
+        assert_eq!(error.code(), "ERR_FS_UNSAFE_REMOVE");
+        assert_eq!(error.to_string(), "the root and the working folder are not removed: /");
+    }
+}

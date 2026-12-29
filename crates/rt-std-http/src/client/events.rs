@@ -28,6 +28,12 @@ impl Events {
         self.reader.retry
     }
 
+    /// The last id that the stream gave, also without an event.
+    #[must_use]
+    pub fn last_id(&self) -> Option<&str> {
+        self.reader.last_id.as_deref()
+    }
+
     /// The next event; nothing at the end of the body, whose last event counts only when an empty line follows it.
     ///
     /// # Errors

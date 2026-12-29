@@ -224,7 +224,7 @@ impl Client {
         let place = Place::of(request);
         let mut refusals = 0;
         loop {
-            let (taken, was_used) = self.pool.take(&place, || self.connect(request)).await?;
+            let (taken, was_used) = self.pool.take(&place, || Box::pin(self.connect(request))).await?;
             let sent = match taken {
                 pool::Taken::Http1(lease) => h1::send(lease, request, self.proxy_of_plain(request)).await,
                 pool::Taken::Http2(shared) => h2::send(&shared, request).await,

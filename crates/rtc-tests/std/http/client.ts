@@ -90,6 +90,26 @@ async function cookies(): Promise<void> {
   await show("own", client.get("/a", { headers: { cookie: "c=3" } }));
 }
 
+async function ending(name: string, asked: Promise<Response>): Promise<void> {
+  try {
+    await asked;
+    lines.push(`${name}: no error`);
+  } catch (error) {
+    lines.push(`${name}: ${error instanceof Error ? `${error.name} ${error.message}` : "another error"}`);
+  }
+}
+
+async function signals(): Promise<void> {
+  const client = local({ retry: { base: Duration.minutes(5), max: Duration.minutes(5), jitter: false } });
+  await ending("aborted before", client.get("a", { signal: AbortSignal.abort(new Error("no more")) }));
+  const controller = new AbortController();
+  const asked = client.get("/status/503", { signal: controller.signal, timeout: Duration.hours(1) });
+  setTimeout(() => controller.abort(), 5);
+  await ending("aborted between attempts", asked);
+  await ending("over", client.get("/status/503", { signal: AbortSignal.timeout(5), timeout: Duration.hours(1) }));
+  await show("not aborted", client.get("/a", { signal: new AbortController().signal }));
+}
+
 async function policies(): Promise<void> {
   await failure("private", httpClient({ proxy: null }).get(`${SERVER}/a`));
   await failure("strict", httpClient({ proxy: null, policy: strictPolicy() }).get("http://example.com/"));
@@ -103,6 +123,7 @@ export async function run(): Promise<string> {
   await redirects();
   await retries();
   await cookies();
+  await signals();
   await policies();
   return lines.join("\n");
 }

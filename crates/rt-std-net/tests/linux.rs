@@ -100,7 +100,8 @@ fn run_case(name: &str) -> i32 {
         Runtime::builder().cores(1).memory_per_core(256 << 20).reactor_backend(backend).build().expect("build");
     runtime.run(|_: CoreId| async {
         check().await;
-        check_calls().await;
+        Box::pin(check_calls()).await;
+        checks::secured::check_options(&checks::secured::Parties::new()).await;
         0
     })
 }

@@ -46,8 +46,8 @@ fn step(keeper: &mut Keeper<Authority>, now: i64) -> (i64, Vec<Happened>) {
     run(keeper.step(now, async |_, _| Err("no route".to_owned())))
 }
 
-fn served(site: &Site) -> Certificate {
-    leaf_of(site, HTTP, DOMAIN).expect("a handshake")
+fn served(site: &Site) -> Vec<u8> {
+    leaf_of(site, HTTP, DOMAIN).expect("a handshake").der().to_vec()
 }
 
 #[test]
@@ -59,18 +59,18 @@ fn a_site_shows_its_proofs_and_goes_on_with_its_certificate() {
         Proof { kind, domain: domain.to_owned(), token, authorization }
     };
     let (over_tls, over_http) = (proof(Kind::TlsAlpn01, "a.example"), proof(Kind::Http01, "b.example"));
-    assert_eq!(leaf_of(&site, ALPN, "a.example"), None, "nobody shows it yet");
+    assert!(leaf_of(&site, ALPN, "a.example").is_none(), "nobody shows it yet");
     run(site.show(&over_tls)).expect("shown");
     run(site.show(&over_http)).expect("shown");
     let shown = leaf_of(&site, ALPN, "A.example").expect("a proof");
-    assert_eq!(shown.alt_names, [GeneralName::Dns("a.example".to_owned())]);
-    assert_eq!(leaf_of(&site, ALPN, "b.example"), None);
+    assert_eq!(shown.subject_alt_names, [GeneralName::Dns("a.example".to_owned())]);
+    assert!(leaf_of(&site, ALPN, "b.example").is_none());
     assert_eq!(served(&site), own);
     let path = format!("{ROUTE}abc");
     assert_eq!(site.answer(&path).as_deref(), Some("abc.def"));
     run(site.hide(&over_tls));
     run(site.hide(&over_http));
-    assert_eq!((leaf_of(&site, ALPN, "a.example"), site.answer(&path)), (None, None));
+    assert_eq!((leaf_of(&site, ALPN, "a.example").is_none(), site.answer(&path)), (true, None));
 }
 
 #[test]
@@ -96,10 +96,11 @@ fn a_renewal_changes_the_key_and_keeps_the_account() {
     let (site, mut keeper) = process(&authority, &place);
     authority.site.replace(Some(Arc::clone(&site)));
     let (next, _) = step(&mut keeper, NOW);
-    let (before, account) = (served(&site), authority.registered.borrow().clone());
+    let key = || leaf_of(&site, HTTP, DOMAIN).expect("a handshake").public_key;
+    let (before, account) = (key(), authority.registered.borrow().clone());
     assert_eq!(step(&mut keeper, next - 1), (next, Vec::new()));
     assert_eq!(step(&mut keeper, next).1, [Happened::Issued(NOW + VALIDITY)]);
-    assert_ne!(served(&site).public_key, before.public_key);
+    assert_ne!(key(), before);
     assert_eq!(*authority.registered.borrow(), account);
 }
 
@@ -158,7 +159,8 @@ fn a_certificate_that_needs_a_response_and_names_nobody_is_an_error_once() {
     let (next, happened) = step(&mut keeper, NOW);
     let missing = Happened::NotStapled { error: tls::Error::NoResponder, is_error: true };
     assert_eq!(happened, [Happened::Loaded(NOW + 89 * DAY), missing]);
-    assert_eq!(served(&site), stored);
+    // A client refuses it, as the certificate says, so what the site has is read without one.
+    assert_eq!(site.config().identity.chain[0].der(), stored.der());
     assert!(next > NOW + 58 * DAY);
 }
 
@@ -185,5 +187,5 @@ fn a_response_is_stapled_and_a_revoked_certificate_is_changed() {
     assert_eq!((due, happened), (next, vec![Happened::NotStapled { error, is_error: true }]));
     assert_eq!(site.config().identity.ocsp, None);
     assert_eq!(step(&mut keeper, due).1, [Happened::Issued(NOW + VALIDITY)]);
-    assert_ne!(served(&site), stored);
+    assert_ne!(served(&site), stored.der());
 }

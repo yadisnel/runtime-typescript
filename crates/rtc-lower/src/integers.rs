@@ -173,6 +173,16 @@ impl FunctionCx<'_, '_> {
         out
     }
 
+    /// `value`, of a native type, as a `number` when a comparison left only literals of its type `checked`: a `number`
+    /// holds each of them. Any other value stays as it is.
+    pub fn as_literals(&mut self, value: Value, checked: TypeId) -> Value {
+        let has_only_literals = {
+            let types = self.cx.shared.types.borrow();
+            types.members(checked).into_iter().all(|member| matches!(types.get(member), Checked::NumberLiteral(_)))
+        };
+        if has_only_literals && self.native_of(value).is_some() { self.as_float(value) } else { value }
+    }
+
     /// `value`, a number, as a `target` that has numbers of other types; `None` when this is no conversion of numbers.
     pub fn converted_number(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
         let from = self.ty(value);

@@ -1,6 +1,7 @@
 //! The operations of a native module, with a module that answers when the test says (010, `api-rt-abi-calls.md`).
 
 use std::cell::{Cell, RefCell};
+use std::future::poll_fn;
 use std::pin::pin;
 use std::ptr::NonNull;
 use std::sync::Arc;
@@ -215,6 +216,28 @@ fn a_cancelled_call_fails_and_its_operation_stops() {
     assert!(!calls::finish(id, Ok(Answer::default())), "a late answer");
     rt_call_cancel(id);
     assert_eq!(take_ended(), [], "the promise settles once");
+}
+
+#[test]
+fn an_operation_that_would_end_after_its_call_is_dropped_before() {
+    let _core = start_calls();
+    let mut context = Context::from_waker(Waker::noop());
+    let (id, runs) = (new_call(), Cell::new(0));
+    started(id);
+    let operation = poll_fn(|_| {
+        runs.set(runs.get() + 1);
+        if runs.get() == 1 { Poll::Pending } else { Poll::Ready(Ok(Answer::default())) }
+    });
+    let mut running = pin!(calls::unless_cancelled(id, operation));
+    assert!(running.as_mut().poll(&mut context).is_pending());
+    rt_call_cancel(id);
+    assert!(matches!(running.poll(&mut context), Poll::Ready(None)));
+    assert_eq!(runs.get(), 1);
+    let id = new_call();
+    started(id);
+    let answer = std::future::ready(Ok(Answer::of_numbers(vec![1])));
+    let given = pin!(calls::unless_cancelled(id, answer)).poll(&mut context);
+    assert!(matches!(given, Poll::Ready(Some(Ok(answer))) if answer.numbers == [1]));
 }
 
 #[test]

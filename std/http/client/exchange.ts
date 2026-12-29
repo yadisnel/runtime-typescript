@@ -3,7 +3,7 @@ import { Bytes, bytesOver, partOfAny } from "../../bytes/bytes.ts";
 import type { Call } from "../../lang/calls.ts";
 import { answered } from "../../net/calls.ts";
 import { wholeOf, wrapped } from "../../net/native.ts";
-import { clientCall, READ, SEND } from "./calls.ts";
+import { clientCall, LEAVE, READ, SEND } from "./calls.ts";
 
 /** What goes to a server. */
 export interface Outgoing {
@@ -50,23 +50,46 @@ function headersOf(call: Call): Headers {
   return headers;
 }
 
+/** The next bytes of a body, none at its end. */
+async function partOf(id: i64, signal: AbortSignal | undefined): Promise<Bytes> {
+  const call = await answered(clientCall(READ).number(id), signal);
+  const length = call.numberAt(0);
+  const part = length === 0
+    ? Bytes.empty()
+    : bytesOver({ bytes: call.bytesAt(0), start: 0, length });
+  call.end();
+  return part;
+}
+
+/** Lets a body go, which nobody will read. */
+export function leave(id: i64): void {
+  const call = clientCall(LEAVE).number(id);
+  call.now();
+  call.end();
+}
+
 /** Reads the rest of a body, which leaves its connection for another request. */
-export async function bodyOf(id: i64): Promise<string> {
+export async function bodyOf(id: i64, signal: AbortSignal | undefined): Promise<string> {
   const parts: Bytes[] = [];
-  while (true) {
-    const call = await answered(clientCall(READ).number(id));
-    const length = call.numberAt(0);
-    if (length === 0) {
-      call.end();
-      return Bytes.concat(parts).toText();
+  try {
+    while (true) {
+      const part = await partOf(id, signal);
+      if (part.length === 0) {
+        return Bytes.concat(parts).toText();
+      }
+      parts.push(part);
     }
-    parts.push(bytesOver({ bytes: call.bytesAt(0), start: 0, length }));
-    call.end();
+  } catch (error) {
+    // A read that never started has the body still.
+    leave(id);
+    throw error;
   }
 }
 
 /** Sends a request with the client `id` and waits for the start of its answer. */
-export async function open(id: i64, request: Outgoing): Promise<Opened> {
+export async function open(id: i64, request: Outgoing, signal: AbortSignal | undefined): Promise<
+  Opened,
+> {
   const { url } = request;
   const headers = [...request.headers.entries()];
   const call = clientCall(SEND)
@@ -85,7 +108,7 @@ export async function open(id: i64, request: Outgoing): Promise<Opened> {
   if (request.body !== null) {
     call.bytes(partOfAny(request.body));
   }
-  await answered(call);
+  await answered(call, signal);
   const answer = {
     status: wrapped<i64, i32>(call.numberAt(1)),
     reason: call.textAt(0),
