@@ -311,6 +311,7 @@ version = "0.1.0"
 dependencies = [
  "rt-compress",
  "rt-crypto",
+ "rt-encoding-core",
  "rt-hash",
  "rt-http-proto",
  "rt-json-core",
@@ -329,6 +330,8 @@ dependencies = [
 name = "rt-pkg-test"
 version = "0.1.0"
 dependencies = [
+ "rt-crypto",
+ "rt-encoding-core",
  "rt-pkg",
  "rtc-diag",
 ]

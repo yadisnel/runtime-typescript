@@ -253,6 +253,11 @@ pub const COMMANDS: &[CommandSpec] = &[
                 value: Some("low|medium|high|critical"),
                 help: "fail from this severity up, instead of `high`",
             },
+            OptionSpec {
+                name: "--provenance",
+                value: None,
+                help: "say instead where each package was built, when it is known",
+            },
         ],
         max_arguments: 0,
         run: cmd::deps::audit,

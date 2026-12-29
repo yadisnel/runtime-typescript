@@ -27,6 +27,7 @@ pub mod registry;
 pub mod resolve;
 pub mod store;
 pub mod trouble;
+pub mod verify;
 pub mod version;
 pub mod wanted;
 pub mod workspace;

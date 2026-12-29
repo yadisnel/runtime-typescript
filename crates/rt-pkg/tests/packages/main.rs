@@ -8,4 +8,5 @@ mod manifests;
 mod prepare;
 mod registry;
 mod resolve;
+mod signatures;
 mod workspaces;
