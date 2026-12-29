@@ -19,7 +19,7 @@ pub struct Suite {
 /// The three suites in the order of the constitution.
 pub const SUITES: &[Suite] = &[
     Suite { name: "strict-suite", folder: "crates/rtc-tests/strict", owner: "003" },
-    Suite { name: "differential", folder: "crates/rtc-tests/differential", owner: "020" },
+    Suite { name: "differential", folder: "crates/rtc-tests/differential/shims", owner: "020" },
     Suite { name: "bench-reference", folder: "bench/scenarios/reference", owner: "057" },
 ];
 

@@ -12,6 +12,7 @@ mod programs;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, ObjectFile, Target};
 use rtc_codegen_cranelift::Cranelift;
@@ -128,26 +129,51 @@ fn main() {
     let builds = |path: PathBuf| programs::builds(&path).into_iter().map(move |build| (path.clone(), build.name()));
     let modules = of_modules(&root.join("../rtc-tests/std"));
     let all = all.chain(programs.into_iter().flatten()).chain(modules).flat_map(builds);
-    let this = std::env::current_exe().expect("this executable");
     let names: Vec<String> = std::env::args().skip(1).filter(|argument| !argument.starts_with('-')).collect();
     let is_asked =
         |path: &Path| names.is_empty() || names.iter().any(|name| path.to_string_lossy().contains(name.as_str()));
-    let mut failed = 0;
-    for (path, build) in all.filter(|(path, _)| is_asked(path)) {
-        let name = format!("{}{build}", path.file_name().unwrap_or_default().to_string_lossy());
-        let source = std::fs::read_to_string(&path).expect("a test");
-        let zone = source.lines().next().and_then(|line| line.strip_prefix("// @tz: ")).unwrap_or("UTC");
-        let output = Command::new(&this).arg(&path).arg(build).env("TZ", zone).output().expect("the test runs");
-        let errors = String::from_utf8_lossy(&output.stderr);
-        let aborted = programs::abort(&source).map(|end| !output.status.success() && errors.contains(end));
-        if aborted == Some(true) {
-            println!("test {name} ... ok (ends the process)");
-        } else if aborted.is_none() && output.status.success() {
-            println!("test {name} ... ok ({})", String::from_utf8_lossy(&output.stdout).trim());
-        } else {
-            failed += 1;
-            println!("test {name} ... FAILED: {}\n{}", output.status, errors);
-        }
-    }
+    let asked: Vec<(PathBuf, &str)> = all.filter(|(path, _)| is_asked(path)).collect();
+    let failed = run_each(&asked);
     assert_eq!(failed, 0, "{failed} files failed");
+}
+
+/// Runs each file with its build in a process of its own, several at a time, and gives how many fail.
+fn run_each(asked: &[(PathBuf, &str)]) -> usize {
+    let threads = std::env::var("RUST_TEST_THREADS").ok().and_then(|threads| threads.parse().ok());
+    let threads = threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, usize::from));
+    let next = AtomicUsize::new(0);
+    let failed = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(asked.len()) {
+            scope.spawn(|| {
+                while let Some((path, build)) = asked.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    if !passes(path, build) {
+                        failed.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    failed.into_inner()
+}
+
+/// Whether a file gives what it says with a build; it prints which.
+fn passes(path: &Path, build: &str) -> bool {
+    let name = format!("{}{build}", path.file_name().unwrap_or_default().to_string_lossy());
+    let source = std::fs::read_to_string(path).expect("a test");
+    let zone = source.lines().next().and_then(|line| line.strip_prefix("// @tz: ")).unwrap_or("UTC");
+    let this = std::env::current_exe().expect("this executable");
+    let output = Command::new(this).arg(path).arg(build).env("TZ", zone).output().expect("the test runs");
+    let errors = String::from_utf8_lossy(&output.stderr);
+    let aborted = programs::abort(&source).map(|end| !output.status.success() && errors.contains(end));
+    if aborted == Some(true) {
+        println!("test {name} ... ok (ends the process)");
+        return true;
+    }
+    if aborted.is_none() && output.status.success() {
+        println!("test {name} ... ok ({})", String::from_utf8_lossy(&output.stdout).trim());
+        return true;
+    }
+    println!("test {name} ... FAILED: {}\n{errors}", output.status);
+    false
 }
