@@ -42,10 +42,12 @@ impl Checker {
         (expected, ty): (TypeId, TypeId),
         map: &mut Inferences,
     ) {
-        let Some((given, _)) = self.generic_given(ty, expected) else { return };
+        let Some((given, asked)) = self.generic_given(ty, expected) else { return };
+        let candidates = self.declared.found.candidates.clone();
         if self.compose(signature, &given, expected, map) {
             return;
         }
+        self.declared.found.candidates = candidates;
         let mut known = map.clone();
         for param in &signature.type_params {
             if known.iter().all(|(told, _)| told != param) {
@@ -57,7 +59,13 @@ impl Checker {
         let arguments = self.arguments_in_context(&given, &context);
         let read = self.types.substitute_signature(&Signature { type_params: Vec::new(), ..given }, &arguments);
         let read = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![read] });
-        self.infer(expected, read, &signature.type_params, map);
+        // The function is made for the parameters asked of it, so what is known of those by then is settled.
+        let is_settled = |c: &Self, param: u32| {
+            map.iter().any(|(told, _)| *told == param)
+                && asked.params.iter().any(|p| c.types.mentions_any(p.ty, &[param]))
+        };
+        let open: Vec<u32> = signature.type_params.iter().copied().filter(|p| !is_settled(self, *p)).collect();
+        self.infer(expected, read, &open, map);
     }
 
     /// The type arguments of `given` where `context` is expected: what the parameters of `context` tell of each, or its

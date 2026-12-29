@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use rtc_syntax::parse::{FileKind, parse_file};
 
-pub use application::{APPLICATION, HANDLE};
+pub use application::{APPLICATION, HANDLE, Origin, Router};
 pub use lang::text_of;
 use library::ERRORS;
 use links::Links;
@@ -34,6 +34,7 @@ mod big_literals;
 mod binder;
 mod build_results;
 mod builtins;
+mod candidates;
 mod check_decl;
 mod check_expr;
 mod circular;
@@ -135,6 +136,7 @@ pub mod numeric;
 mod objects;
 mod operand_assignments;
 mod optional_chains;
+mod options;
 mod order;
 mod overload_fit;
 mod overloads;
@@ -151,6 +153,7 @@ mod regex_grammar;
 pub mod relate;
 mod spread_tuples;
 mod spreads;
+mod sql_check;
 mod strict_calls;
 mod strict_rules;
 pub mod summary;
@@ -259,9 +262,19 @@ pub struct Linked<'a> {
 /// When `environment` does not parse.
 #[must_use]
 pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
+    check_routed(program, environment, None)
+}
+
+/// Checks a program as [`check_linked`] does, with the router of its files of `src/routes/`.
+///
+/// # Panics
+///
+/// When `environment` or the text of `router` does not parse.
+#[must_use]
+pub fn check_routed(program: Vec<Linked<'_>>, environment: &str, router: Option<&Router>) -> Checked {
     let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
     let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
-    check_with_links(&files, modules, Links::Resolved(imports), Some(environment))
+    check_with_links(&files, modules, Links::Resolved(imports), (Some(environment), router))
 }
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
@@ -294,7 +307,7 @@ fn unused_directives(written: &[File<'_>], found: &[Diagnostic]) -> Vec<Diagnost
 /// Checks the modules of a program already parsed, one per file.
 pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>) -> Checked {
     let links = Links::of_names(files.iter().map(|file| file.name.replace('\\', "/")).collect());
-    check_with_links(files, modules, links, None)
+    check_with_links(files, modules, links, (None, None))
 }
 
 /// Hoists and checks the modules; each comes after those it imports.
@@ -332,21 +345,22 @@ fn module_info(file: &File<'_>) -> modules::ModuleInfo {
 
 /// Adds to a program the modules that it may use and nobody writes: those of the language core and of the web standards,
 /// the one of the application, which it gives, and the one of the error classes.
-fn join_toolchain(
+fn join_toolchain<'r>(
     checker: &mut binder::Checker,
-    files: &mut Vec<File<'_>>,
+    files: &mut Vec<File<'r>>,
     modules: &mut Vec<Option<rtc_swc::ast::Module>>,
-) -> Option<application::Application> {
-    let joining = lang::modules_for(files);
+    router: Option<&'r Router>,
+) -> Option<application::Application<'r>> {
+    let joining = lang::modules_for(files, router.is_some());
     let places = files.iter().chain(&joining).enumerate().map(|(at, file)| (file.name, at)).collect();
     for file in joining {
         checker.links.push(file.name, lang::imports(file.name, &places));
         modules.push(parse(&file));
         files.push(file);
     }
-    let application = application::find(files, modules, files.len());
+    let application = application::find(files, modules, files.len(), router);
     if let Some(application) = application {
-        let file = File { name: APPLICATION, text: application::TEXT };
+        let file = File { name: APPLICATION, text: application.text() };
         checker.links.push(APPLICATION, application.imports(files));
         modules.push(parse(&file));
         files.push(file);
@@ -362,17 +376,17 @@ fn join_toolchain(
 
 /// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
 /// that may name one.
-fn check_with_links(
-    files: &[File<'_>],
+fn check_with_links<'r>(
+    files: &[File<'r>],
     mut modules: Vec<Option<rtc_swc::ast::Module>>,
     links: Links,
-    environment: Option<&str>,
+    (environment, router): (Option<&str>, Option<&'r Router>),
 ) -> Checked {
     let mut checker = binder::Checker::new(0);
     checker.links = links;
     let mut files = files.to_vec();
     let written = files.len();
-    let application = join_toolchain(&mut checker, &mut files, &mut modules);
+    let application = join_toolchain(&mut checker, &mut files, &mut modules, router);
     checker.modules = files.iter().map(module_info).collect();
     if let Some(text) = environment {
         checker.declare_environment(text);
@@ -392,7 +406,8 @@ fn check_with_links(
         modules[application.file] = None;
     }
     let mut program = typed_ir(&mut checker, modules);
-    program.application = served.map(|application| application.main);
+    program.application = served.and_then(|application| application.main());
+    program.router = router.map(|router| router.text.clone());
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
     // as the official compiler does; the order of the errors at one place stays that of the checks.

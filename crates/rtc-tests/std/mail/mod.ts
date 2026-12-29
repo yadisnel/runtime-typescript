@@ -14,19 +14,21 @@ export declare class Mailer {
   close(): Promise<void>;
 }
 
+export declare class MailError extends Error { code: string; status: i32; isTransient: boolean }
+
 export declare class MailQueue {
   enqueue(message: MailMessage): Promise<void>;
 }
 
 export declare const mail: {
-  smtp(options: { host: string; port?: i32; secure?: "tls" | "starttls" | "none"; auth?: { user: string; pass: string } | { user: string; oauth2Token: () => Promise<string> }; pool?: i32; timeout?: Duration; dkim?: { domain: string; selector: string; privateKeyPem: string } }): Mailer;
+  smtp(options: { host: string; port?: i32; secure?: "tls" | "starttls" | "none"; auth?: { user: string; pass: string } | { user: string; oauth2Token: () => Promise<string> }; pool?: i32; timeout?: Duration; dkim?: { domain: string; selector: string; privateKeyPem: string }; tls?: { ca?: string | Bytes } }): Mailer;
   render<P>(template: Component<P>, props: P): Promise<{ html: string; text: string }>;
   Email(props: { lang?: string; children: JSX.Element }): JSX.Element;
   Section(props: { children: JSX.Element } & EmailStyle): JSX.Element;
   Button(props: { href: string; children: string } & EmailStyle): JSX.Element;
   Preview(props: { children: string }): JSX.Element;
   queue(mailer: Mailer, options?: { retries?: i32; backend?: "core" | RedisBackend | NatsBackend }): MailQueue;
-  test(): Mailer & { sent: MailMessage[] };
+  test(): Mailer & { readonly sent: MailMessage[] };
 };
 
 // What the contracts name and do not declare.

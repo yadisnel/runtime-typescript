@@ -23,6 +23,8 @@ pub struct Request {
     pub heap: u64,
     /// What the functions can ask for.
     pub world: World,
+    /// The section `.rt_locales` that `Intl` reads (019 FR-014); empty when the functions do not use it.
+    pub locales: Vec<u8>,
 }
 
 /// The bytes of the length of an answer, which are the last ones.
@@ -55,9 +57,13 @@ impl Writer {
         self.0.extend(number.to_le_bytes());
     }
 
+    fn bytes(&mut self, bytes: &[u8]) {
+        self.number(bytes.len() as u64);
+        self.0.extend(bytes);
+    }
+
     fn text(&mut self, text: &str) {
-        self.number(text.len() as u64);
-        self.0.extend(text.as_bytes());
+        self.bytes(text.as_bytes());
     }
 
     fn list<T>(&mut self, items: &[T], mut write: impl FnMut(&mut Self, &T)) {
@@ -88,11 +94,15 @@ impl Reader<'_> {
         Some(u64::from_le_bytes(*number))
     }
 
-    fn text(&mut self) -> Option<String> {
+    fn bytes(&mut self) -> Option<Vec<u8>> {
         let length = usize::try_from(self.number()?).ok()?;
-        let (text, rest) = self.0.split_at_checked(length)?;
+        let (bytes, rest) = self.0.split_at_checked(length)?;
         self.0 = rest;
-        String::from_utf8(text.to_vec()).ok()
+        Some(bytes.to_vec())
+    }
+
+    fn text(&mut self) -> Option<String> {
+        String::from_utf8(self.bytes()?).ok()
     }
 
     fn list<T>(&mut self, mut read: impl FnMut(&mut Self) -> Option<T>) -> Option<Vec<T>> {
@@ -140,6 +150,7 @@ impl Request {
         out.text(&self.world.root.to_string_lossy());
         out.list(&self.world.patterns, |out, pattern| out.text(pattern));
         out.list(self.world.time.as_slice(), |out, time| out.number(time.cast_unsigned()));
+        out.bytes(&self.locales);
         out.0
     }
 
@@ -161,8 +172,9 @@ impl Request {
             patterns: from.list(Reader::text)?,
             time: from.list(Reader::number)?.pop().map(u64::cast_signed),
         };
+        let locales = from.bytes()?;
         let program = Program { modules, initializers, ..Program::default() };
-        let request = Self { program, evaluations, heap, world };
+        let request = Self { program, evaluations, heap, world, locales };
         from.whole(request)
     }
 }

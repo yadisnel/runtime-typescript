@@ -3,6 +3,7 @@
 
 import { err, ok, type Result } from "rt:result";
 
+import { digitsText } from "../lang/intl.ts";
 import {
   decimalAdd,
   decimalCompare,
@@ -190,6 +191,10 @@ export class decimal {
 
   toJSON(): string {
     return decimalToString(this.#digits);
+  }
+
+  format(locale: string, options?: Intl.NumberFormatOptions): string {
+    return digitsText(decimalToString(this.#digits), locale, options);
   }
 
   toNumber(): f64 {

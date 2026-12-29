@@ -24,6 +24,7 @@ pub fn apply(types: &mut Interner, ty: TypeId, env: &Env) -> TypeId {
 /// What the generic type `ty` stands for with its type arguments, whose types are known.
 pub fn open(types: &mut Interner, ty: TypeId) -> TypeId {
     let ty = types.expand(ty);
+    let ty = types.with_opened_parts(ty);
     types.worked_out(ty)
 }
 

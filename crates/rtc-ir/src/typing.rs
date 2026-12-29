@@ -170,6 +170,7 @@ impl<'a> Typing<'a> {
     fn memory(&self, op: &Op) -> Typed<Type> {
         match op {
             Op::Alloc { region, ty, capacity } => self.alloc(*region, ty, *capacity),
+            Op::FrameSpace(types) => frame_space(types),
             Op::LoadField { object, field } => Ok(self.field(*object, *field)?.0.clone()),
             Op::HasField { object, field } => {
                 let (_, optional) = self.field(*object, *field)?;
@@ -227,8 +228,11 @@ impl<'a> Typing<'a> {
             (Type::Struct(_) | Type::Array(_), None) if region == Region::Beside => {
                 return Err("`alloc_beside` needs the value the object will hold".to_owned());
             }
-            (Type::Struct(_), None) => {}
-            (Type::Array(_), Some(capacity)) if region != Region::Stack => {
+            (Type::Struct(_), Some(place)) if region == Region::Place => {
+                same(self.of(place)?, &Type::RawPtr, "the place")?;
+            }
+            (Type::Struct(_), None) if region != Region::Place => {}
+            (Type::Array(_), Some(capacity)) if !matches!(region, Region::Stack | Region::Place) => {
                 same(self.of(capacity)?, &Type::I64, "the capacity")?;
             }
             (Type::Struct(_), Some(_)) => return Err("only an array has a capacity".to_owned()),
@@ -517,4 +521,12 @@ fn convert(op: ConvertOp, from: &Type, to: &Type) -> Typed<Type> {
     };
     ensure(fits, || format!("`{}` does not convert {from} to {to}", op.name()))?;
     Ok(to.clone())
+}
+
+/// The type of a place of the frame for an object of one of `types`.
+fn frame_space(types: &[Type]) -> Typed<Type> {
+    if types.is_empty() || types.iter().any(|ty| !matches!(ty, Type::Struct(_))) {
+        return Err("a place of the frame is for objects with a shape".to_owned());
+    }
+    Ok(Type::RawPtr)
 }

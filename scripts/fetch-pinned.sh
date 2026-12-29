@@ -82,6 +82,10 @@ PINNED=(
   "tzdata|2026f|aarch64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
   "tzcode|2026f|x86_64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"
   "tzcode|2026f|aarch64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"
+  "ajv-dist|8.21.0|x86_64|0c6688233c05095f7d8f05fe12f53e03ca96ecdd104c900f169b8b7282e8f1d5|https://registry.npmjs.org/ajv-dist/-/ajv-dist-8.21.0.tgz"
+  "ajv-dist|8.21.0|aarch64|0c6688233c05095f7d8f05fe12f53e03ca96ecdd104c900f169b8b7282e8f1d5|https://registry.npmjs.org/ajv-dist/-/ajv-dist-8.21.0.tgz"
+  "ajv-formats|3.0.1|x86_64|f4d6980fd367381fd29199066911e863db8d97496613b6c2c5b91563a150acc5|https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz"
+  "ajv-formats|3.0.1|aarch64|f4d6980fd367381fd29199066911e863db8d97496613b6c2c5b91563a150acc5|https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz"
 )
 
 usage() {

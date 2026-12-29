@@ -1,0 +1,39 @@
+/ / []
+/users /users []
+/users/new /users/new []
+/users/7 /users/:id ["7"]
+/users/7/8 /users/*rest ["7","8"]
+/files/a/b/c.txt /files/*path ["a","b","c.txt"]
+/es/about /:lang/about ["es"]
+/users/new/edit /users/:id/edit ["new"]
+/users/new/2/last /users/new/:step/last ["2"]
+/users/new/2/first /users/*rest ["new","2","first"]
+/users/about /users/:id ["about"]
+/files none
+/es none
+/es/about/us none
+//about none
+/users/ /users/*rest [""]
+/files/a//b /files/*path ["a","","b"]
+/users/a%2Fb /users/:id ["a/b"]
+/users/%C3%B1 /users/:id ["ñ"]
+/users/%zz 400 -
+/users/%ff 400 -
+0 1 2 3 4 - - -
+/ 0
+/nothing 6
+/users/new/2/first 4
+/users/new/x 4
+/es/about/us -1
+/files/ 5
+//about 0
+GET HEAD undefined
+GET undefined
+204 GET, HEAD, POST, OPTIONS
+405 PUT, DELETE, OPTIONS
+405 HEAD, OPTIONS
+http://api.test:81/a GET 2
+http://a.test/a GET 0
+http://api.test/b GET 1
+http://api.test/c 404 - in 9
+http://a.test/c 404 - in 8

@@ -92,8 +92,15 @@ impl Project {
 
     fn resolve(&self, program: &mut Program, run: &dyn Fn(&Request) -> Answer) -> Result<Vec<Ran>, Refused> {
         let store = Store::new(self.folder.join("cache"));
-        let build =
-            Build { packages: &self.packages, store: Some(&store), toolchain: "1", heap: HEAP, time: TIME, run };
+        let build = Build {
+            packages: &self.packages,
+            store: Some(&store),
+            toolchain: "1",
+            heap: HEAP,
+            time: TIME,
+            locales: &[],
+            run,
+        };
         build.resolve(program, &evaluated())
     }
 
@@ -169,7 +176,15 @@ fn a_binding_without_a_value_is_told_at_its_call() {
 fn a_program_without_a_cache_runs_its_calls() {
     let project = Project::new("none");
     let run = |request: &Request| Ok(project.results(request));
-    let build = Build { packages: &project.packages, store: None, toolchain: "1", heap: HEAP, time: TIME, run: &run };
+    let build = Build {
+        packages: &project.packages,
+        store: None,
+        toolchain: "1",
+        heap: HEAP,
+        time: TIME,
+        locales: &[],
+        run: &run,
+    };
     let ran = build.resolve(&mut program(), &evaluated()).expect("the results");
     assert!(ran.iter().all(|ran| !ran.is_cached));
     assert_eq!(ran[1].root, Path::new(&project.folder).join(""));

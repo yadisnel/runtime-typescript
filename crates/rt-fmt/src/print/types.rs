@@ -232,8 +232,9 @@ impl<'a> Printer<'a> {
         cat(vec![asserts, lead, name, ty])
     }
 
+    /// The type arguments of a reference or of a call: the grammar has no comma after the last one.
     pub fn types_between(&mut self, types: &'a [Box<TsType>], close: usize) -> Doc<'a> {
-        self.list(ANGLE, types, close, |t| (start(t.as_ref()), end(t.as_ref())), |p, t| p.angled(t))
+        self.list(ANGLE.unended(), types, close, |t| (start(t.as_ref()), end(t.as_ref())), |p, t| p.angled(t))
     }
 
     /// A type after `<`: two of them together are another operator.

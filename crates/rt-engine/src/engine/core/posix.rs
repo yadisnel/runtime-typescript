@@ -923,6 +923,19 @@ impl FileDesc {
         throw_system_error_on(r == -1, "bind")
     }
 
+    /// Binds the socket to an address of the engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system error of `bind`.
+    pub fn bind_address(
+        &self,
+        sa: &crate::engine::net::socket_defs::SocketAddress,
+    ) -> Result<(), ExceptionPtr> {
+        // SAFETY: the address passed is at least as long as the length passed.
+        unsafe { self.bind(sa.as_posix_sockaddr(), sa.addr_length) }
+    }
+
     /// Connects the socket to `sa` of length `sl`. On a non-blocking socket, `EINPROGRESS` is
     /// not an error.
     ///

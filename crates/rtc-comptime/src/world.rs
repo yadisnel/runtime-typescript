@@ -10,12 +10,15 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use rt_abi::comptime_entry::{Form, set_comptime_read};
 use rt_abi::date_entry::set_clock;
 use rt_abi::math_entry::set_random_seed;
+use rt_abi::time_entry::{Clocks, set_clocks};
 
 use crate::declared::{is_declared, is_listed, names};
 use crate::worker::{Reason, stop};
 
 /// The seed of `Math.random` at the start of each call.
 const SEED: u64 = 0;
+/// The nanoseconds of a millisecond.
+const NANOSECONDS: i64 = 1_000_000;
 /// What separates the names of a folder, which no name has.
 const SEPARATOR: &str = "/";
 
@@ -70,6 +73,7 @@ static READS: Mutex<Reads> = Mutex::new(BTreeMap::new());
 pub(crate) fn enter(world: World) {
     assert!(WORLD.set(world).is_ok(), "the process runs one worker");
     set_clock(clock);
+    set_clocks(Clocks { now: nanoseconds, monotonic: nanoseconds });
     set_comptime_read(read);
 }
 
@@ -89,6 +93,11 @@ pub(crate) fn reads() -> Vec<Read> {
 
 fn clock() -> i64 {
     WORLD.get().and_then(|world| world.time).unwrap_or_else(|| stop(Reason::Denied(Denied::Clock)))
+}
+
+/// The clock in nanoseconds, as `rt:time` reads it.
+fn nanoseconds() -> i64 {
+    clock().saturating_mul(NANOSECONDS)
 }
 
 fn read(path: &str, form: Form) -> io::Result<Vec<u8>> {

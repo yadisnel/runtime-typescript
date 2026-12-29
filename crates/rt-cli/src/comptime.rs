@@ -23,7 +23,7 @@ use rtc_driver::Lowered;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::Root;
 
-use crate::build::{Failure, Settings};
+use crate::build::{Failure, Settings, locales};
 use crate::record;
 use crate::sandbox::{Limits, evaluate};
 
@@ -50,12 +50,14 @@ pub fn resolve(
     let packages = packages(project, analysis, files)?;
     let limits = limits(&project.manifest);
     let store = Store::new(settings.cache.clone());
+    let locales = locales(project, lowered)?;
     let build = Build {
         packages: &packages,
         store: Some(&store),
         toolchain: &record::version(),
         heap: limits.heap(),
         time: time(),
+        locales: &locales,
         run: &|request| evaluate(request, limits),
     };
     let ran = build.resolve(&mut lowered.program, &lowered.evaluated);

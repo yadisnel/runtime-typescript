@@ -15,6 +15,7 @@ io = true
 rt-abi = { path = "../rt-abi" }
 rt-blake3 = { path = "../rt-blake3" }
 rt-gc = { path = "../rt-gc" }
+rt-tz = { path = "../rt-tz" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }
 rtc-codegen-common = { path = "../rtc-codegen-common" }
@@ -25,6 +26,8 @@ rtc-swc = { path = "../rtc-swc" }
 rtc-types = { path = "../rtc-types" }
 
 [dev-dependencies]
+rt-cldr = { path = "../rt-cldr" }
+rt-std-lang = { path = "../rt-std-lang" }
 rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
 rtc-resolve = { path = "../rtc-resolve" }
 rtc-syntax = { path = "../rtc-syntax" }

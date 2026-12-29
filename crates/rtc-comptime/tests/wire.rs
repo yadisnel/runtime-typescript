@@ -24,6 +24,7 @@ fn request(initializers: Initializers) -> Request {
         evaluations: vec![evaluation("main.ts#@comptime", true), evaluation("é", false)],
         heap: 1 << 33,
         world: World { root: "/project".into(), patterns: vec!["content/**".to_owned()], time: Some(-1000) },
+        locales: vec![0, 255],
     }
 }
 

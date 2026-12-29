@@ -247,6 +247,9 @@ fn print_op(op: &Op) -> String {
         Op::Icmp { cond, args } => format!("icmp.{} {}", cond.name(), values(args)),
         Op::Fcmp { cond, args } => format!("fcmp.{} {}", cond.name(), values(args)),
         Op::Alloc { region, ty, capacity } => format!("{} {ty}{}", region.name(), tail(*capacity)),
+        Op::FrameSpace(types) => {
+            format!("frame_space {}", types.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "))
+        }
         Op::MakeUnion { union, member, value } => format!("make_union {union}, {member}, {value}"),
         Op::UnionPayload { value, member } => format!("union_payload {value}, {member}"),
         Op::InstanceOf { value, shape } => format!("instance_of {value}, struct<{shape}>"),

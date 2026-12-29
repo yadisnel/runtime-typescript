@@ -193,6 +193,13 @@ impl Parser {
             "load_constant" => Op::LoadConstant(self.number()?),
             "null" => Op::Null,
             "undefined" => Op::Undefined,
+            "frame_space" => {
+                let mut types = vec![self.ty()?];
+                while self.eat_punct(',') {
+                    types.push(self.ty()?);
+                }
+                Op::FrameSpace(types)
+            }
             "load_field" => Op::LoadField { object: self.value()?, field: self.tail_index()? },
             "has_field" => Op::HasField { object: self.value()?, field: self.tail_index()? },
             "load_elem" => Op::LoadElem { array: self.value()?, index: self.next_value()? },

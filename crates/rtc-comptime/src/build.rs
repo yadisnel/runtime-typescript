@@ -13,7 +13,7 @@ use crate::cache;
 use crate::embed::{place, remove};
 use crate::trim::{Trimmed, trim};
 use crate::wire::Request;
-use crate::worker::{Answer, Evaluation, Reason, Results};
+use crate::worker::{self, Answer, Evaluation, INTL, Reason, Results};
 use crate::world::{Read, World};
 
 /// The project or one of its packages.
@@ -40,6 +40,8 @@ pub struct Build<'a> {
     pub heap: u64,
     /// `SOURCE_DATE_EPOCH` in milliseconds.
     pub time: Option<i64>,
+    /// The section `.rt_locales` of the program.
+    pub locales: &'a [u8],
     /// Runs a request in a new process.
     pub run: &'a dyn Fn(&Request) -> Answer,
 }
@@ -115,7 +117,8 @@ impl Build<'_> {
         let evaluation = |call: &&Evaluated| Evaluation { function: call.function.clone(), is_copied: call.is_copied };
         let world = World { root: package.root.clone(), patterns: package.patterns.clone(), time: self.time };
         let evaluations = calls.iter().map(evaluation).collect();
-        Ok((Request { program: needed, evaluations, heap: self.heap, world }, removable))
+        let locales = if worker::calls(&needed, INTL) { self.locales.to_vec() } else { Vec::new() };
+        Ok((Request { program: needed, evaluations, heap: self.heap, world, locales }, removable))
     }
 
     /// The results of `request`, and whether the cache had them.

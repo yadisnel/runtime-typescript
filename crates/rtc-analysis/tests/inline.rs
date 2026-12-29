@@ -120,3 +120,64 @@ fn a_component_that_an_element_names_is_not_called_once() {
     );
     assert_eq!(of(&text, "Row", &[]), [(false, Why::Large)]);
 }
+
+#[test]
+fn the_methods_that_the_class_of_the_receiver_tells_are_inlined_together() {
+    let text = concat!(
+        "class A { readonly is = \"a\"; read(by: { a: (n: number) => string }): string { return by.a(1); } }\n",
+        "class B { readonly is = \"b\"; read(by: { a: (n: number) => string }): string { return by.a(2); } }\n",
+        "function of(n: number): A | B { return n > 1 ? new A() : new B(); }\n",
+        "show(of(1).read({ a: (n) => `${n}` }), of(2).read({ a: (n) => `${n + 1}` }));\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let model = Model::new(&program);
+    let found = reach(&model, &[], Receivers::Types);
+    let decisions = decide(&model, &found, &devirtualize(&model, &found), &BTreeSet::new());
+    let whys = |name: &str| {
+        let own = decisions.values().filter(|d| model.functions[d.function].name.ends_with(name));
+        own.map(|d| (d.inline, d.why)).collect::<Vec<_>>()
+    };
+    assert_eq!(whys("read"), [(true, Why::Small); 2]);
+    let closures = decisions.values().filter(|d| d.why == Why::ClosureArgument && d.inline);
+    assert_eq!(closures.count(), 2);
+}
+
+#[test]
+fn a_function_with_several_overloads_is_inlined() {
+    let text = concat!(
+        "function size(): number;\nfunction size(of: string): number;\nfunction size(of: string, by: number): number;\n",
+        "function size(of = \"\", by = 1): number { return of.length * by; }\n",
+        "show(size(), size(\"a\"), size(\"a\", 2));\n",
+    );
+    assert_eq!(of(text, "size", &[]), [(true, Why::Small); 3]);
+}
+
+#[test]
+fn a_generic_function_with_overloads_of_another_file_is_inlined() {
+    let library = concat!(
+        "export class Box<T> { readonly value: T; constructor(value: T) { this.value = value; } }\n",
+        "export function box(): Box<undefined>;\nexport function box<T>(value: T): Box<T>;\n",
+        "export function box<T>(value?: T): Box<T | undefined> { return new Box(value); }\n",
+    );
+    let text = "import { box } from \"./box.ts\";\nshow(box().value, box(1).value);\n";
+    let program = program(&[("main.ts", text), ("box.ts", library)]);
+    let model = Model::new(&program);
+    let found = reach(&model, &[], Receivers::Types);
+    let decisions = decide(&model, &found, &devirtualize(&model, &found), &BTreeSet::new());
+    let calls = decisions.values().filter(|decision| model.functions[decision.function].name == "box");
+    assert_eq!(calls.map(|decision| (decision.inline, decision.why)).collect::<Vec<_>>(), [(true, Why::Small); 2]);
+}
+
+#[test]
+fn a_closure_given_to_an_inlined_function_is_inlined_with_it() {
+    let text = concat!(
+        "function twice(f: (n: number) => number): number { return f(1) + 1; }\n",
+        "show(twice((n) => n * 2), twice(function (n) { return n * 3; }));\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let model = Model::new(&program);
+    let found = reach(&model, &[], Receivers::Types);
+    let decisions = decide(&model, &found, &devirtualize(&model, &found), &BTreeSet::new());
+    let closures = decisions.values().filter(|d| d.why == Why::ClosureArgument && d.inline);
+    assert_eq!(closures.count(), 2);
+}

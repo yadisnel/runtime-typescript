@@ -31,8 +31,8 @@ pub mod suites;
 pub mod tls12;
 
 pub use config::{
-    CertifiedKey, ClientAuth, ClientConfig, OcspPolicy, ServerConfig, SniIdentity, Trust, Version,
-    name_matches,
+    CertifiedKey, ClientAuth, ClientConfig, OcspPolicy, ProofIdentity, ServerConfig, SniIdentity,
+    Trust, Version, name_matches,
 };
 pub use conn::{Connection, ENTROPY_LEN, Ticket};
 

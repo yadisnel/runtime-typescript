@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use rt_abi::fail::{EXIT_OUT_OF_MEMORY, set_end};
 use rt_abi::hash_entry::use_known_secret;
+use rt_abi::intl_entry::set_section;
 use rt_abi::stack::use_thread_stack;
+use rt_abi::time_entry::set_zones;
 use rt_gc::GcParams;
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, Target};
 use rtc_codegen_common::names::symbol;
@@ -28,6 +30,9 @@ pub const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { 
 const START: &str = "rt:comptime#@start";
 /// The runtime function that runs the initializers of a program.
 const INITIALIZE: &str = "rt_program_init";
+/// The start of the names of the functions of the runtime that use the locales, and of those that use the time zones.
+pub(crate) const INTL: &str = "rt_intl_";
+const ZONES: &str = "rt_zone_";
 /// The fields of what a function that keeps a result gives.
 pub(crate) const VALUE: u32 = 0;
 pub(crate) const ERROR: u32 = 1;
@@ -183,6 +188,11 @@ pub fn with_results(mut program: Program, evaluations: &[Evaluation]) -> Program
     program
 }
 
+/// Whether `program` calls a function of the runtime whose name starts with `start`.
+pub(crate) fn calls(program: &Program, start: &str) -> bool {
+    program.modules.iter().flat_map(|module| &module.runtime).any(|function| function.name.starts_with(start))
+}
+
 /// Runs what `request` asks. The process has to be a new one, and runs nothing else afterwards.
 ///
 /// # Errors
@@ -191,7 +201,15 @@ pub fn with_results(mut program: Program, evaluations: &[Evaluation]) -> Program
 pub fn run(request: Request, backend: &dyn Backend) -> Answer {
     let of_none = |reason| Failure { function: None, reason };
     let codegen = |error| of_none(Reason::Codegen(error));
-    let Request { program, evaluations, heap, world } = request;
+    let Request { program, evaluations, heap, world, locales } = request;
+    if !locales.is_empty() {
+        set_section(locales.leak());
+    }
+    if calls(&program, ZONES) {
+        let every: Vec<&str> = rt_tz::names().collect();
+        let zones = rt_tz::pack(&every).map_err(|name| of_none(Reason::Broken(format!("no time zone `{name}`"))))?;
+        set_zones(zones.leak());
+    }
     let program = &with_results(program, &evaluations);
     let options = CodegenOptions::new(HOST, BuildMode::Development);
     let objects = backend.compile_program(program, &options).map_err(codegen)?;

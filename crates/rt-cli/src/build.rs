@@ -102,7 +102,8 @@ pub fn lower(analysis: &Analysis, settings: &Settings) -> Result<Lowered, Failur
     let names = analysis.names();
     let files = analysis.files(&names);
     let lowered = driver(settings, "").lower(&analysis.checked.program, &files, Vec::new());
-    lowered.map_err(|error| refused(error, &analysis.typed))
+    let lowered = lowered.map_err(|error| refused(error, &analysis.typed))?;
+    Ok(Lowered { zones: rt_project::zones::named(&analysis.checked), ..lowered })
 }
 
 /// What the build refuses, at its place.
@@ -150,6 +151,17 @@ fn settings_of(project: &Project, mode: BuildMode) -> String {
     rt_project::settings::of(&project.manifest) + mode
 }
 
+/// The section `.rt_locales` of the program.
+///
+/// # Errors
+///
+/// A locale of the manifest that rt has no data for.
+pub(crate) fn locales(project: &Project, lowered: &Lowered) -> Result<Vec<u8>, Failure> {
+    let all = project.manifest.texts("i18n.locales");
+    let locales = Locales { all: &all, usual: project.manifest.text("i18n.default") };
+    rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)
+}
+
 /// Builds the executable of the project.
 ///
 /// # Errors
@@ -158,9 +170,8 @@ fn settings_of(project: &Project, mode: BuildMode) -> String {
 pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
     lowered.program.settings = settings_of(project, settings.code.mode);
     let store = Store::new(settings.cache.clone());
-    let locales =
-        Locales { all: &project.manifest.texts("i18n.locales"), usual: project.manifest.text("i18n.default") };
-    let locales = rtc_driver::locales::section(&lowered.program, locales).map_err(Failure::Other)?;
+    let locales = locales(project, &lowered)?;
+    let zones = rtc_driver::zones::section(&lowered.program, lowered.zones.as_ref()).map_err(Failure::Other)?;
     let parts = bill::parts(project)?;
     let shared = settings.user_cache.as_ref().map_or_else(Vec::new, |folder| shared(folder, &parts));
     let version = record::version();
@@ -181,7 +192,8 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
         timings.stages.push((Stage::Link, start.elapsed()));
         Ok(Done { executable, size, timings, warnings: warnings(&built), files })
     };
-    let described = format!("{manifest:?} {parts:?} {:?} {} {locales:?}", settings.debug, settings.out.display());
+    let described =
+        format!("{manifest:?} {parts:?} {:?} {} {locales:?} {zones:?}", settings.debug, settings.out.display());
     let record = LinkRecord::new(&store, built.objects.iter().map(|object| &*object.bytes), &described);
     if let Some(files) = record.unchanged() {
         return done(files);
@@ -195,7 +207,8 @@ pub fn build(project: &Project, mut lowered: Lowered, settings: &Settings) -> Re
     files.push(record::program());
     let bill = bill(&manifest, &program, &parts);
     let licenses = licenses::text(&program.std_crates, settings.libc);
-    let sections = Sections { sbom: &bill, licenses: &licenses, locales: &locales, ..Sections::default() };
+    let sections =
+        Sections { sbom: &bill, licenses: &licenses, locales: &locales, zones: &zones, ..Sections::default() };
     let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
     let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
     dist.write(&linked, &bill).map_err(|error| Failure::Other(error.to_string()))?;

@@ -8,16 +8,21 @@
 rt_runtime::use_engine_allocator!();
 
 use std::future::{Future as _, poll_fn};
-use std::io::{self, Read, Write};
+use std::io::{self, ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream as StdTcpStream};
 use std::pin::pin;
 use std::process::Command;
 use std::time::Duration;
 
+use rt_engine::engine::core::reactor::make_socket;
+use rt_engine::engine::net::api::Transport;
+use rt_engine::engine::net::socket_defs::{Ipv4Addr, SocketAddress};
 use rt_runtime::{Alarm, CoreId, ListenOptions, Runtime, Steer, TcpStream, core_id, listen};
 
 const CASE_VAR: &str = "RT_LISTEN_CASE";
 const PORT_VAR: &str = "RT_LISTEN_PORT";
+/// The case that needs no client.
+const PARTS: &str = "parts";
 const CONNECTIONS: usize = 40;
 /// How long the server waits for a client that says `wait`.
 const LIMIT: Duration = Duration::from_millis(50);
@@ -82,7 +87,49 @@ async fn serve(address: SocketAddr) -> i32 {
     }
 }
 
+/// Uses the two directions of a connection apart, on a socket that the engine connected, and closes the listener under an
+/// `accept` that waits.
+async fn use_parts() -> i32 {
+    let listener = listen(SocketAddr::from(([127, 0, 0, 1], 0)), ListenOptions::default()).expect("listens");
+    let address = listener.local_address().expect("an address");
+    assert!(address.port() != 0 && address.ip().is_loopback(), "{address}");
+
+    let to = SocketAddress::from_ipv4_addr(Ipv4Addr::from_string(&address.to_string()).expect("an address"));
+    let mut socket = make_socket();
+    let connecting = socket.connect(to, SocketAddress::default(), Transport::TCP);
+    let mut client = TcpStream::over(connecting.await.expect("connects"));
+    let (accepted, _) = listener.accept().await.expect("accepts");
+    let (server, mut input, mut output) = accepted.into_parts();
+    client.write_all(b"ping").await.expect("writes");
+    assert_eq!(input.read().await.expect("reads").as_slice(), b"ping");
+    output.write(b"pong").await.expect("writes");
+    output.flush().await.expect("flushes");
+    assert_eq!(client.read().await.expect("reads"), b"pong");
+    assert!(server.borrow().get_nodelay().expect("an option"));
+    client.close().await.expect("closes");
+    assert!(input.read().await.expect("the end").as_slice().is_empty());
+    output.close().await.expect("closes");
+    input.close().await.expect("closes");
+
+    let mut waiting = pin!(listener.accept());
+    let first = poll_fn(|context| std::task::Poll::Ready(waiting.as_mut().poll(context).is_pending())).await;
+    assert!(first, "nobody connects");
+    listener.close();
+    for refused in [waiting.await, listener.accept().await] {
+        assert_eq!(refused.err().map(|e| e.kind()), Some(ErrorKind::ConnectionAborted));
+    }
+    0
+}
+
 fn run_case(name: &str) -> i32 {
+    if name == PARTS {
+        return Runtime::builder()
+            .cores(1)
+            .memory_per_core(256 << 20)
+            .build()
+            .expect("build")
+            .run(|_: CoreId| use_parts());
+    }
     let port: u16 = std::env::var(PORT_VAR).ok().and_then(|p| p.parse().ok()).expect("RT_LISTEN_PORT");
     let host = if name == "dual_stack" { "[::]" } else { "127.0.0.1" };
     let address: SocketAddr = format!("{host}:{port}").parse().expect("address");
@@ -158,6 +205,11 @@ fn drive(name: &str, connections: usize) -> Vec<String> {
 fn run_all() -> i32 {
     let mut failures = drive("per_core", CONNECTIONS);
     failures.extend(drive("dual_stack", 5));
+    let exe = std::env::current_exe().expect("this program");
+    let parts = Command::new(exe).env(CASE_VAR, PARTS).status().expect("starts");
+    if !parts.success() {
+        failures.push(format!("{PARTS}: {parts}"));
+    }
     if failures.is_empty() {
         0
     } else {

@@ -10,13 +10,17 @@ use crate::spread_tuples::ElementKind;
 use crate::tuples::element_kind;
 use crate::waiting_places::names_in;
 
-/// How the types found for the `infer` of a conditional type go together.
+/// How the types found for the `infer` of a conditional type, or for the type parameters of a call, go together.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Found {
     /// Whether what is being read is a parameter of a function, or of one that a parameter returns.
-    in_parameter: bool,
+    pub(crate) in_parameter: bool,
+    /// Whether it is inside a method, whose parameters fit either way.
+    pub(crate) either_way: bool,
     /// The type parameters that only parameters have told of.
     by_parameters: Vec<u32>,
+    /// What is told of each type parameter of the call being read.
+    pub(crate) candidates: std::collections::HashMap<u32, crate::candidates::Candidates>,
 }
 
 impl Checker {

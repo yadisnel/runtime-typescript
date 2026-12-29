@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use compile::{Compiled, compile};
+use rt_std_lang::intl::service::Data;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::Program as Loaded;
@@ -35,6 +36,14 @@ const HEAP: u64 = 64 << 20;
 const DATED: &str = "// @dated";
 const TIME: i64 = 1_767_225_600_000;
 
+/// Every locale that rt has.
+const LOCALES: Data<'static> = Data {
+    bundles: rt_cldr::BUNDLES,
+    collation_root: rt_cldr::COLLATION_ROOT,
+    collation_locales: rt_cldr::COLLATION_LOCALES,
+    usual: "en-US",
+};
+
 /// What the build asks for the program at `path`.
 fn request(path: &Path) -> Request {
     let Compiled { trimmed, evaluations, .. } = compile(path);
@@ -43,7 +52,7 @@ fn request(path: &Path) -> Request {
         patterns: ["data.txt", "names/*.csv", "absent.txt"].map(str::to_owned).to_vec(),
         time: std::fs::read_to_string(path).expect("a program").contains(DATED).then_some(TIME),
     };
-    Request { program: trimmed.program, evaluations, heap: HEAP, world }
+    Request { program: trimmed.program, evaluations, heap: HEAP, world, locales: LOCALES.to_section() }
 }
 
 /// Writes the answer to the request that comes in the standard input.

@@ -7,6 +7,7 @@ pub mod locales;
 pub mod stages;
 pub mod timings;
 mod workers;
+pub mod zones;
 
 pub use stages::{BuildError, Built, Driver, Lowered, Shared};
 pub use timings::{ModuleTime, Stage, Timings};
