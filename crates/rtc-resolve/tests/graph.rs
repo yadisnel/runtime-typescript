@@ -42,25 +42,29 @@ fn a_module_with_elements_imports_the_runtime_of_jsx_when_there_is_one() {
 
 #[test]
 fn an_application_imports_what_its_settings_ask_for() {
-    let imported = |path: &str, text: &str, metrics: bool, reports: bool| {
+    let imported = |path: &str, text: &str, of_application: &[&'static str]| {
         let mut provider = MemoryProvider::default();
         provider.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
-        provider.insert_file("/t/std/metrics/mod.ts", b"export {};\n".to_vec());
-        provider.insert_file("/t/std/trace/mod.ts", b"export {};\n".to_vec());
-        provider.insert_file("/t/std/trace/report.ts", b"export {};\n".to_vec());
-        let (project, toolchain) = ("/p".to_owned(), "/t".to_owned());
-        let context = Context { project, toolchain, metrics, reports, ..Context::default() };
-        let graph = build(&provider, &context, &entries(&provider, "/p"));
+        for path in ["metrics/mod.ts", "trace/mod.ts", "trace/report.ts"] {
+            provider.insert_file(&format!("/t/std/{path}"), b"export {};\n".to_vec());
+        }
+        let (project, toolchain, of_application) = ("/p".to_owned(), "/t".to_owned(), of_application.to_vec());
+        let graph = build(
+            &provider,
+            &Context { project, toolchain, of_application, ..Context::default() },
+            &entries(&provider, "/p"),
+        );
         assert!(graph.diagnostics.is_empty(), "{:?}", graph.diagnostics);
         ["metrics/mod.ts", "trace/report.ts"].map(|path| graph.modules.iter().any(|module| module.path == path))
     };
+    let all = ["rt:metrics", "rt:trace/report"];
     let served = "export default { fetch: () => new Response() };\n";
-    assert_eq!(imported("src/main.ts", served, true, false), [true, false]);
-    assert_eq!(imported("src/main.ts", served, false, true), [false, true]);
+    assert_eq!(imported("src/main.ts", served, &all[..1]), [true, false]);
+    assert_eq!(imported("src/main.ts", served, &all[1..]), [false, true]);
+    assert_eq!(imported("src/main.ts", served, &[]), [false, false]);
     let route = "export const GET = () => new Response();\n";
-    assert_eq!(imported("src/routes/index.ts", route, true, true), [true, true]);
-    assert_eq!(imported("src/main.ts", served, false, false), [false, false]);
-    assert_eq!(imported("src/main.ts", "console.log(1);\n", true, true), [false, false]);
+    assert_eq!(imported("src/routes/index.ts", route, &all), [true, true]);
+    assert_eq!(imported("src/main.ts", "console.log(1);\n", &all), [false, false]);
 }
 
 #[test]

@@ -129,6 +129,10 @@ name = "profile"
 path = "tests/profile.rs"
 
 [[test]]
+name = "traces"
+path = "tests/traces.rs"
+
+[[test]]
 name = "reports"
 path = "tests/reports.rs"
 

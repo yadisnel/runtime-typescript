@@ -39,13 +39,19 @@ const NONE: i64 = 0;
 
 let made: (context: SpanContext, parentId: string, name: string, kind: SpanKind) => Span;
 let ended: (span: Span) => EndedSpan;
+let named: (span: Span, name: string) => void;
 
 /** The spans that have not ended, by the number that their code has. */
 const open = new Map<i64, Span>();
 let last: i64 = NONE;
 
 /** What a program sets of its traces, and where the spans go. */
-export const tracing = { sampler: "parent" as Sampler, export: (_span: EndedSpan): void => {} };
+export const tracing = {
+  sampler: "parent" as Sampler,
+  /** Whether somebody gets the spans. */
+  isExported: false,
+  export: (_span: EndedSpan): void => {},
+};
 
 function copied(attributes: Attributes | undefined): Map<string, AttributeValue> {
   return attributes === undefined ? new Map() : attributes.toMap();
@@ -54,7 +60,7 @@ function copied(attributes: Attributes | undefined): Map<string, AttributeValue>
 export class Span {
   readonly #context: SpanContext;
   readonly #parentId: string;
-  readonly #name: string;
+  #name: string;
   readonly #kind: SpanKind;
   readonly #start: i64 = timeNow();
   readonly #attributes = new Map<string, AttributeValue>();
@@ -74,6 +80,9 @@ export class Span {
       events: span.#events,
       failure: span.#failure,
     });
+    named = (span, name) => {
+      span.#name = name;
+    };
   }
 
   private constructor(context: SpanContext, parentId: string, name: string, kind: SpanKind) {
@@ -116,16 +125,25 @@ export function current(): Span | undefined {
   return open.get(taskContext());
 }
 
-/** The options of `trace.span`, and the parent that a request brought, for the modules of the library. */
+/** Gives a span that has not ended another name. */
+export function rename(span: Span, name: string): void {
+  named(span, name);
+}
+
+/** The options of `trace.span`, and what a request brings, for the modules of the library. */
 export interface SpanOptions {
   kind?: SpanKind;
   attributes?: Attributes;
   parent?: SpanContext;
+  /** The id of the trace of a span without a parent. */
+  traceId?: string;
+  /** The code of the span that goes on when it has ended, which stays in its trace. */
+  rest?: () => Promise<void>;
 }
 
 function started(name: string, options: SpanOptions | undefined): Span {
   const parent = options?.parent ?? current()?.context;
-  const traceId = parent?.traceId ?? randomId(TRACE_GROUPS);
+  const traceId = parent?.traceId ?? options?.traceId ?? randomId(TRACE_GROUPS);
   const isSampled = isKept(tracing.sampler, traceId, parent);
   const context = { traceId, spanId: randomId(SPAN_GROUPS), isSampled, state: parent?.state ?? "" };
   const span = made(context, parent?.spanId ?? "", name, options?.kind ?? "internal");
@@ -151,11 +169,20 @@ export async function span<T>(
     own.recordError(error instanceof Error ? error : new Error(String(error)));
     throw error;
   } finally {
-    open.delete(id);
     if (own.context.isSampled) {
       tracing.export(ended(own));
     }
+    if (options?.rest === undefined) {
+      open.delete(id);
+    } else {
+      void forget(id, options.rest);
+    }
   }
+}
+
+async function forget(id: i64, rest: () => Promise<void>): Promise<void> {
+  await rest();
+  open.delete(id);
 }
 
 /** Calls `f` with the number of its span; the code that comes after the call has the one it had. */

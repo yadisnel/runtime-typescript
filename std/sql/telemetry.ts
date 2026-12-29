@@ -27,7 +27,7 @@ const statements = new Set<string>();
  * The statement of a text: every parameter is `?`, and a list has one, so that its length makes no other statement. The
  * values are no part of the text.
  */
-export function statementOf(text: string): string {
+function statementOf(text: string): string {
   const own = known.get(text);
   if (own !== undefined) {
     return own;

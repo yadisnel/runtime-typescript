@@ -127,7 +127,8 @@ export function configureTelemetry(options: TelemetryOptions): void {
   const headers = pairs("OTEL_EXPORTER_OTLP_HEADERS", exporterVariable("TRACES", "HEADERS"));
   const resource = resourceNow(options);
   tracing.sampler = sampler;
-  if (url === undefined || isOff()) {
+  tracing.isExported = url !== undefined && !isOff();
+  if (url === undefined || !tracing.isExported) {
     tracing.export = (): void => {};
     return;
   }

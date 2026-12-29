@@ -4,5 +4,6 @@
 #![cfg(target_os = "linux")]
 
 pub mod client;
+pub mod collector;
 pub mod server;
 pub mod toolchain;

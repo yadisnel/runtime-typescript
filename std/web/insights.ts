@@ -35,6 +35,8 @@ export interface Failure {
 type Observer = (failure: Failure) => void | Promise<void>;
 
 const observers: Observer[] = [];
+/** What waits for the errors of nobody, for as long as the program runs. */
+let following: Promise<void> | undefined;
 
 /** The error of a promise that nobody awaits, by its stack, which begins with its name and its message. */
 class StrayError extends Error {
@@ -74,9 +76,7 @@ async function followStrays(): Promise<void> {
 /** The same as `onRequestError`, with the address of the client. */
 export function observe(f: Observer): void {
   observers.push(f);
-  if (observers.length === 1) {
-    void followStrays();
-  }
+  following ??= followStrays();
 }
 
 /**

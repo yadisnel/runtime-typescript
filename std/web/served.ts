@@ -80,6 +80,10 @@ export class Served {
   readonly #works: Promise<void>[] = [];
   /** Who is told of the errors that come after the answer has begun, besides the log. */
   onFailure: ((error: unknown) => void) | undefined;
+  /** The status of its answer; 0 until it has one. */
+  status: number = 0;
+  /** The error that ended it, when its answer says that the server failed. */
+  failure: Error | undefined = undefined;
 
   constructor(id: number) {
     this.#id = id;
@@ -125,6 +129,16 @@ export class Served {
   /** Keeps it after its answer until `work` ends. */
   keep(work: Promise<unknown>): void {
     this.#works.push(this.#hold(work));
+  }
+
+  /** Waits for what goes on after its answer. */
+  async rest(): Promise<void> {
+    // What goes on may leave more of it.
+    for (let waited = 0; waited < this.#works.length;) {
+      const works = this.#works.slice(waited);
+      waited = this.#works.length;
+      await Promise.all(works);
+    }
   }
 
   #failed(error: unknown): void {

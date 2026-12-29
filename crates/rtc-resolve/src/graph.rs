@@ -206,10 +206,6 @@ fn add(
 /// toolchain without it, nobody is told of an import that is not written.
 const JSX_RUNTIME: &str = "rt:ui/jsx-runtime";
 
-/// The module whose metrics the server gives, which an application imports without a word (053 FR-007).
-const METRICS: &str = "rt:metrics";
-/// The module that sends the errors to a tracker, which an application imports the same way (053 FR-009).
-const REPORTS: &str = "rt:trace/report";
 const MAIN: &str = "src/main.ts";
 const ROUTES: &str = "src/routes/";
 
@@ -243,15 +239,12 @@ fn load(
     let Some(Parsed { program, diagnostics, .. }) = parse(kind, &path, &source) else {
         return Loaded { source, program: None, diagnostics: Vec::new(), imports: Vec::new() };
     };
-    let serves = (context.metrics || context.reports)
+    let serves = !context.of_application.is_empty()
         && root == Root::Project
         && program.as_ref().is_some_and(|program| is_of_an_application(&path, program));
-    let unwritten = [
-        (JSX_RUNTIME, has_elements(&path, &source)),
-        (METRICS, serves && context.metrics),
-        (REPORTS, serves && context.reports),
-    ];
-    let unwritten = unwritten.into_iter().filter(|(_, is_there)| *is_there).map(|(specifier, _)| Import {
+    let of_elements = has_elements(&path, &source).then_some(JSX_RUNTIME);
+    let of_application = context.of_application.iter().copied().filter(|_| serves);
+    let unwritten = of_elements.into_iter().chain(of_application).map(|specifier| Import {
         specifier: specifier.to_owned(),
         start: 0,
         end: 0,

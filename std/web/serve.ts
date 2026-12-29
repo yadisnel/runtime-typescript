@@ -17,6 +17,7 @@ import type { Request as Asked } from "./request.ts";
 import { Response as Answer } from "./response.ts";
 import { scrape } from "./scrape.ts";
 import { Served } from "./served.ts";
+import { traced } from "./traced.ts";
 
 /** The parts of a request, by their number in the runtime. */
 const METHOD = 0;
@@ -67,6 +68,7 @@ async function answer(id: number, ctx: Ctx, served: Served, app: Application): P
   if (response.type === "error") {
     throw new TypeError("The program answered with 'Response.error()'");
   }
+  served.status = response.status;
   const headers = texts(ctx.answered(response));
   const say = (text: string, place?: number): void => {
     const all = place === undefined ? headers : [...headers, KEPT_BODY, `${place}`];
@@ -101,7 +103,11 @@ function texts(headers: Iterable<[string, string]>): string[] {
   return all;
 }
 
-function fail(id: number, ctx: Ctx, error: unknown): void {
+function fail(id: number, ctx: Ctx, served: Served, error: unknown): void {
+  served.status = error instanceof HttpError ? Number(error.status) : INTERNAL_ERROR;
+  if (served.status >= INTERNAL_ERROR) {
+    served.failure = error instanceof Error ? error : new Error("No error was thrown");
+  }
   if (!(error instanceof HttpError)) {
     const stack = error instanceof Error ? error.stack ?? error.message : "No error was thrown";
     requestFail(id, INTERNAL_ERROR, "", texts(ctx.refused(new Headers())), stack);
@@ -151,9 +157,12 @@ export async function serve(app: Application): Promise<void> {
   const served = new Served(id);
   const ctx = Ctx.received$(received(id, served), requestPart(id, ADDRESS), served);
   served.onFailure = (error): void => tell(ctx, error);
-  try {
-    await answer(id, ctx, served, app);
-  } catch (error) {
-    fail(id, ctx, error);
-  }
+  const work = async (): Promise<void> => {
+    try {
+      await answer(id, ctx, served, app);
+    } catch (error) {
+      fail(id, ctx, served, error);
+    }
+  };
+  await (traced.run === undefined ? work() : traced.run(ctx, served, work));
 }
