@@ -38,6 +38,7 @@ export declare class Vec<T> {
   filter(pred: (v: T, i: i64) => boolean): Vec<T>;
   forEach(f: (v: T, i: i64) => void): void;
   toArray(): T[];
+  toJSON(): T[];
 }
 
 export declare class HashMap<K, V> {
@@ -59,6 +60,7 @@ export declare class HashMap<K, V> {
   retain(pred: (k: K, v: V) => boolean): void;
   reserve(additional: i64): void;
   toMap(): Map<K, V>;
+  toJSON(): [K, V][];
 }
 
 export declare class HashSet<T> {
@@ -74,6 +76,7 @@ export declare class HashSet<T> {
   isSubsetOf(o: HashSet<T>): boolean;
   values(): IteratorObject<T>;
   retain(pred: (v: T) => boolean): void;
+  toJSON(): T[];
 }
 
 export declare class Deque<T> {
@@ -87,6 +90,7 @@ export declare class Deque<T> {
   peekFront(): T | undefined;
   get(i: i64): T | undefined;
   clear(): void;
+  toJSON(): T[];
 }
 
 export declare class BinaryHeap<T> {
@@ -97,6 +101,7 @@ export declare class BinaryHeap<T> {
   peek(): T | undefined;
   clear(): void;
   intoSortedVec(): Vec<T>;
+  toJSON(): T[];
 }
 
 export declare class BTreeMap<K, V> {
@@ -115,6 +120,7 @@ export declare class BTreeMap<K, V> {
   values(): IteratorObject<V>;
   entries(): IteratorObject<[K, V]>;
   clear(): void;
+  toJSON(): [K, V][];
 }
 
 export declare class BitSet {
@@ -129,4 +135,5 @@ export declare class BitSet {
   or(o: BitSet): BitSet;
   xor(o: BitSet): BitSet;
   ones(): IteratorObject<i64>;
+  toJSON(): i64[];
 }

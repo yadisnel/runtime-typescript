@@ -1,0 +1,39 @@
+take "{\"id\":1,\"name\":\"a\"}\n{\"id\":2,\"na"
+1 a
+take "me\":\"b\"}\r\n\n \t\n"
+2 b
+take "{\"id\":3,\"name\":\"c\"}"
+leave
+3 c
+end
+4 ñ😀
+5 e
+end
+leave
+end
+take "{\"id\":6,\"name\":\"f\"}\n\n{\"id\":7,\n"
+6 f
+leave
+ERR_JSON_SYNTAX JSON at line 3, column 9: the text ends before the value does
+take "{\"id\":\"8\",\"name\":\"h\"}\n"
+leave
+/id type
+ERR_JSON_UTF8 The bytes of the JSON text are not UTF-8
+ERR_JSON_UTF8 The bytes of the JSON text are not UTF-8
+take "{\"id\":9,\"name\":\"i\"}\n"
+only 9
+leave
+nothing yet
+make 1
+"{\"id\":1,\"name\":\"n1\"}\n"
+make 2
+"{\"id\":2,\"name\":\"n2\"}\n"
+stop
+10 a
+b
+11 k
+end
+take "{\"name\":\"l\",\"id\":12}"
+leave
+12 l
+end

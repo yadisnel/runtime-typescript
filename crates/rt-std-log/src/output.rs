@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use crate::ring::Batch;
+use crate::ring::{Batch, Stream};
 
 /// How long a write waits when a pipe that does not block is full.
 const FULL_PIPE: Duration = Duration::from_millis(1);
@@ -30,6 +30,15 @@ pub enum Output {
     Stderr,
     /// A file.
     File(LogFile),
+}
+
+/// Entries that go to one place.
+struct Entries<'a> {
+    bytes: &'a [u8],
+    /// Where the bytes start among those that `ends` counts.
+    start: usize,
+    /// Where each entry ends.
+    ends: &'a [usize],
 }
 
 /// A file of entries, open at its end.
@@ -83,19 +92,19 @@ impl LogFile {
         Ok(Self { path: path.to_owned(), file, size, rotation })
     }
 
-    fn write(&mut self, batch: &Batch) -> io::Result<()> {
-        let Some(rotation) = self.rotation else { return self.append(&batch.bytes) };
+    fn write(&mut self, entries: &Entries<'_>) -> io::Result<()> {
+        let Some(rotation) = self.rotation else { return self.append(entries.bytes) };
         let (mut from, mut to) = (0, 0);
-        for &end in &batch.ends {
+        for end in entries.ends.iter().map(|end| end - entries.start) {
             let is_first = self.size == 0 && from == to;
             if !is_first && self.size + (end - from) as u64 > rotation.max_bytes {
-                self.append(&batch.bytes[from..to])?;
+                self.append(&entries.bytes[from..to])?;
                 self.rotate(rotation.keep)?;
                 from = to;
             }
             to = end;
         }
-        self.append(&batch.bytes[from..to])
+        self.append(&entries.bytes[from..to])
     }
 
     fn append(&mut self, bytes: &[u8]) -> io::Result<()> {
@@ -120,16 +129,37 @@ impl LogFile {
 }
 
 impl Output {
-    /// Writes the entries of `batch`.
+    /// Writes the entries of `batch`, those of `console` to their streams, in their order. Gives how many were lost: those
+    /// of a stretch that its output did not take.
+    pub fn write(&mut self, batch: &Batch) -> u64 {
+        let (mut first, mut lost) = (0, 0);
+        for stretch in batch.streams.chunk_by(PartialEq::eq) {
+            let end = first + stretch.len();
+            let start = first.checked_sub(1).map_or(0, |before| batch.ends[before]);
+            let entries =
+                Entries { bytes: &batch.bytes[start..batch.ends[end - 1]], start, ends: &batch.ends[first..end] };
+            if self.write_entries(stretch[0], &entries).is_err() {
+                lost += stretch.len() as u64;
+            }
+            first = end;
+        }
+        lost
+    }
+
+    /// Writes one entry to a stream now.
     ///
     /// # Errors
     ///
     /// Those of the system.
-    pub fn write(&mut self, batch: &Batch) -> io::Result<()> {
-        match self {
-            Self::Stdout => write(&mut io::stdout().lock(), &batch.bytes),
-            Self::Stderr => write(&mut io::stderr().lock(), &batch.bytes),
-            Self::File(file) => file.write(batch),
+    pub fn write_to(&mut self, stream: Stream, entry: &[u8]) -> io::Result<()> {
+        self.write_entries(stream, &Entries { bytes: entry, start: 0, ends: &[entry.len()] })
+    }
+
+    fn write_entries(&mut self, stream: Stream, entries: &Entries<'_>) -> io::Result<()> {
+        match (stream, self) {
+            (Stream::Stdout, _) | (Stream::Log, Self::Stdout) => write(&mut io::stdout().lock(), entries.bytes),
+            (Stream::Stderr, _) | (Stream::Log, Self::Stderr) => write(&mut io::stderr().lock(), entries.bytes),
+            (Stream::Log, Self::File(file)) => file.write(entries),
         }
     }
 }

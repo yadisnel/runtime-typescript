@@ -1,0 +1,23 @@
+9007199254740993 José 😀 undefined false
+a2,b3 null 2
+-2 2 undefined
+{"id":9007199254740993,"customer":{"name":"José 😀"},"lines":[{"sku":"a","count":2},{"sku":"b","count":3}],"note":null,"tags":["x",1.5],"place":[1,-2],"extra":{"b":[true,null],"a":"z"},"chain":{"value":1,"next":{"value":2}}}
+true
+{"a":"z","b":[true,null]}
+{
+  "a": {},
+  "b": [
+    1,
+    {
+      "c": [],
+      "d": 1
+    }
+  ]
+}
+true
+true
+{"price":"10.50"}
+7b226e616d65223a22c3a9227d
+é
+ERR_JSON_UTF8
+true,false {}

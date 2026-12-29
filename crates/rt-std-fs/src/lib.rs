@@ -5,6 +5,7 @@
 //! the logic of the watcher without system calls: it takes the events of inotify and says what to report and what to watch.
 #![forbid(unsafe_code)]
 
+mod buffer;
 pub mod calls;
 mod direct;
 #[cfg(target_os = "linux")]

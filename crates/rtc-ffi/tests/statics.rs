@@ -1,6 +1,6 @@
 //! The state that the cores of a program would share.
 
-use rtc_ffi::statics::{Shared, shared};
+use rtc_ffi::statics::{Shared, shared, unsafes};
 
 fn found(source: &str) -> Vec<(String, usize, &'static str)> {
     shared(source).into_iter().map(|Shared { name, line, what }| (name, line, what)).collect()
@@ -34,4 +34,11 @@ fn a_file_cut_short_ends() {
         assert_eq!(found(cut), [], "{cut}");
     }
     assert_eq!(found("static mut"), [(String::new(), 1, "static mut")]);
+}
+
+#[test]
+fn the_unsafe_code_is_counted() {
+    let source =
+        "// unsafe\nunsafe fn a() {}\nfn b() { unsafe { a() } }\nconst C: &str = \"unsafe\";\n#![deny(unsafe_code)]";
+    assert_eq!(unsafes(source), 2);
 }

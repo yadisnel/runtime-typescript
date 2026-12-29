@@ -1,6 +1,6 @@
-//! `call`, `apply` and `bind` of a function (019 FR-007). Only a method read as a value uses the receiver it is given:
-//! `this` is of no known type in the other functions, so the checker refuses it there. The receiver goes in the
-//! environment of its closure, which has none.
+//! `call`, `apply` and `bind` of a function (019 FR-007). A function that declares the type of `this` takes the receiver
+//! as its first parameter (see [`crate::receivers`]). Of the others, only a method read as a value uses it: it goes in
+//! the environment of its closure, which has none.
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Node, Param};
@@ -62,7 +62,7 @@ impl FunctionCx<'_, '_> {
             return self.call_static(of, owner.class, Member::method(&name), &rest);
         }
         let closure = self.static_method_value((of, owner.class), &name, true, function.span)?;
-        self.bound(closure, &member.obj, &rest).map(Some)
+        self.bound((closure, None), &member.obj, &rest).map(Some)
     }
 
     /// The call of one of the methods every function has on `closure`, the value of the object of `member`; none for
@@ -77,12 +77,13 @@ impl FunctionCx<'_, '_> {
             return Ok(None);
         };
         let given = self.expr(&receiver.expr)?;
-        let closure = self.with_receiver(closure, given)?;
+        let Type::Closure(signature) = self.ty(closure) else { return Ok(None) };
+        let closure = if signature.receiver { closure } else { self.with_receiver(closure, given)? };
         let rest = Arguments { args: &method.arguments(rest), span: arguments.span, by_native: true, texts: None };
         if method == Method::Bind {
-            return self.bound(closure, &member.obj, &rest).map(Some);
+            return self.bound((closure, Some(given)), &member.obj, &rest).map(Some);
         }
-        self.call_value(closure, &member.obj, &rest).map(Some)
+        self.call_value_on(Some(given), closure, &member.obj, &rest).map(Some)
     }
 
     /// The `name` or the `length` of a function, which its declaration tells; none for any other member. The function has
@@ -142,7 +143,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `closure` with `receiver` as its environment, if it is an object and the closure has none.
-    fn with_receiver(&mut self, closure: Value, receiver: Value) -> Lower<Value> {
+    pub fn with_receiver(&mut self, closure: Value, receiver: Value) -> Lower<Value> {
         let ty = self.ty(receiver);
         let result = self.ty(closure);
         if let Type::Union(_) = ty {
@@ -172,12 +173,18 @@ impl FunctionCx<'_, '_> {
 
     /// The closure that calls `closure`, the value of `function`, with `arguments` before its own. The analysis takes
     /// `bind` for a native function that keeps what it gets, so all of it is on the heap.
-    fn bound(&mut self, closure: Value, function: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
-        if arguments.args.is_empty() {
+    fn bound(
+        &mut self,
+        (closure, this): (Value, Option<Value>),
+        function: &Expr,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
+        let span = arguments.span;
+        let Type::Closure(whole) = self.ty(closure) else { return self.fail(span, "`bind` of this value") };
+        if arguments.args.is_empty() && !whole.receiver {
             return Ok(closure);
         }
-        let span = arguments.span;
-        let Type::Closure(signature) = self.ty(closure) else { return self.fail(span, "`bind` of this value") };
+        let signature = whole.without_receiver();
         let ty = self.checked(function)?;
         let rest = self.cx.has_rest(ty);
         let count = arguments.args.len().min(signature.params.len() - usize::from(rest));
@@ -186,6 +193,7 @@ impl FunctionCx<'_, '_> {
         let more = Arguments { args: more, span, by_native: true, texts: None };
         let kept = !more.args.is_empty();
         let mut values = vec![closure];
+        values.extend(self.after_receiver(this, &whole, Vec::new(), span)?);
         values.extend(self.args(
             &Arguments { args: given, span, by_native: true, texts: None },
             false,

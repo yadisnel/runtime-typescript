@@ -1,19 +1,35 @@
 //! Devirtualization (008 T011, FR-008): which calls are direct, and what the others call.
 
+use std::collections::HashMap;
+
 use rtc_analysis::devirt::{Target, Targets, Why, devirtualize, vtable};
 use rtc_analysis::model::{FunctionKind, Model};
 use rtc_analysis::reach::{Receivers, reach};
+use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::ir::Program;
+use rtc_types::{File, Linked, check_linked};
 
 mod support;
 
 use support::program;
+
+/// The declarations that a new project has.
+const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
 
 fn targets(program: &Program) -> (Model<'_>, Targets) {
     let model = Model::new(program);
     let found = reach(&model, &[], Receivers::Types);
     let targets = devirtualize(&model, &found);
     (model, targets)
+}
+
+/// The program of `text`, which may name the numeric types of the compiler, as those of a project may.
+fn native_program(text: &str) -> Program {
+    let file = File { name: "main.ts", text };
+    let module = parse_file(text.as_bytes(), FileKind::Ts).program;
+    let checked = check_linked(vec![Linked { file, module, imports: HashMap::new() }], ENVIRONMENT).link();
+    assert_eq!(checked.diagnostics, [], "the program has type errors");
+    checked.program
 }
 
 /// `Class.name`, or the name of a function outside classes; `new Class` for a constructor.
@@ -29,8 +45,12 @@ fn shown(model: &Model<'_>, id: usize) -> String {
 
 /// The decision of the call whose text starts with `call`: its kind, the functions it may call and why.
 fn decision(text: &str, call: &str) -> (String, Why) {
-    let program = program(&[("main.ts", text)]);
-    let (model, targets) = targets(&program);
+    decision_in(&program(&[("main.ts", text)]), text, call)
+}
+
+/// The same in `program`, whose `main.ts` is `text`.
+fn decision_in(program: &Program, text: &str, call: &str) -> (String, Why) {
+    let (model, targets) = targets(program);
     let at = u32::try_from(text.find(call).expect("the call")).expect("a short text") + 1;
     let file = program.modules.iter().find(|module| module.name == "main.ts").expect("the program").file;
     let here = targets.calls.iter().filter(|(node, _)| node.file == file && node.lo == at);
@@ -182,4 +202,18 @@ fn an_object_that_may_be_of_the_library_has_no_direct_call() {
     assert_eq!(decision(text, "[1].at(0)"), ("direct at".to_owned(), Why::Named));
     assert_eq!(decision(text, "new Own().toString()"), ("native".to_owned(), Why::Library));
     assert_eq!(decision(text, "held.get("), ("mixed Map.get Own.get".to_owned(), Why::Held));
+}
+
+#[test]
+fn a_method_that_takes_a_number_is_not_one_that_takes_an_integer_or_a_text() {
+    let text = concat!(
+        "class Texts { put(v: string | i64): void {} }\nclass Numbers { put(v: f64): void {} }\nclass Small { put(v: i32): void {} }\n",
+        "interface Mixed { put(v: string | i64): void }\ninterface Whole { put(v: f64): void }\n",
+        "function f(mixed: Mixed, whole: Whole): void { mixed.put(\"a\"); whole.put(1); }\n",
+        "f(new Texts(), new Numbers());\nnew Small().put(1);\nexport {};\n",
+    );
+    let program = native_program(text);
+    // The methods relate in either direction, and an `i32` is a value of the types of both.
+    assert_eq!(decision_in(&program, text, "mixed.put(").0, "by class Texts.put Small.put");
+    assert_eq!(decision_in(&program, text, "whole.put(").0, "by class Numbers.put Small.put");
 }

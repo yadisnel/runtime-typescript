@@ -1,0 +1,13 @@
+POST false null true
+hi true false
+104,105 TypeError
+default same-origin true true false
+cors follow about:client true false
+true PUT no-store manual b text
+true true
+application/json {"a":1}
+null true false
+añb true 4
+false TypeError
+true false 104,101,108,100
+x/y 1

@@ -85,6 +85,11 @@ export class BitSet {
     return new Ones(this.words);
   }
 
+  /** The elements, in the order of a walk, for `JSON.stringify` and `rt:json`. */
+  toJSON(): i64[] {
+    return [...this];
+  }
+
   [Symbol.iterator](): Iterator<i64> {
     return this.ones();
   }

@@ -136,14 +136,11 @@ fn scalar_method(name: &str) -> Option<Native> {
     })
 }
 
-/// The members of the objects of the library that have no rule of their own in [`method`].
+/// The members of the objects of the library that have no rule of their own in [`method`]. The classes of the web are
+/// modules of `std/web/`, as those of a program.
 const OTHER_MEMBERS: &str = "\
-abort aborted arrayBuffer body bodyUsed buffer byteLength byteOffset bytes cancel cause clone close decode \
-description encode encodeInto encoding enqueue errors flags getAll getReader getSetCookie getTimezoneOffset \
-getWriter global hash headers host hostname href isWellFormed lastIndex locked matchAll message method name ok \
-origin password pathname port protocol read readable reason redirect releaseLock return search searchParams \
-setTime signal source stack status statusText sticky stream subarray tee throw throwIfAborted toSpliced type \
-union url username writable write";
+buffer byteLength byteOffset cause description errors flags getTimezoneOffset global isWellFormed lastIndex matchAll \
+message name return setTime source stack sticky subarray throw toSpliced union";
 
 /// Whether the function `name` of the runtime lists the values of the properties of its argument.
 #[must_use]
@@ -213,6 +210,34 @@ pub const RECORD_OF: &str = "recordOf";
 /// The function of `std/sync/native.ts` that makes the object of a union whose `key` is a name.
 pub const BRANCH_OF: &str = "branchOf";
 
+/// The operations of the native modules that change files, connections and the tables of the runtime, and keep nothing.
+const REPORTING: [&str; 24] = [
+    "consoleTime",
+    "consoleWrite",
+    "mathRandom",
+    "dateNow",
+    "timeNow",
+    "timeMonotonic",
+    "timerNew",
+    "timerIsLive",
+    "timerClear",
+    "callNew",
+    "callPutNumber",
+    "callPutText",
+    "callPutBytes",
+    "callNow",
+    "callCancel",
+    "callFailed",
+    "callNumber",
+    "callEnd",
+    "coreNext",
+    "coreAsked",
+    "logChange",
+    "logWrite",
+    "logFatal",
+    "logDropped",
+];
+
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
     match name {
@@ -227,15 +252,16 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        // The operations of the native modules change files, connections and the tables of the runtime.
-        "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew"
-        | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow"
-        | "callCancel" | "callFailed" | "callNumber" | "callEnd" => REPORTS,
-        "callText" => Native { pure: false, ..native(Arguments::Read, Returned::String) },
-        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
-        "timerWait" | "terminalWait" | "reloadWait" | "testWait" | "callStart" | "callBytes" | "ffiWait" => {
-            Native { pure: false, ..native(Arguments::Read, Returned::Fresh) }
+        _ if REPORTING.contains(&name) => REPORTS,
+        "taskContext" | "taskContextSet" => Native { pure: false, ..native(Arguments::Read, Returned::Scalar) },
+        "coreId" | "coreCount" | "coreKind" => native(Arguments::Read, Returned::Scalar),
+        "coreTake" => Native { pure: false, ..native(Arguments::FirstHolds, Returned::Made) },
+        "callText" | "logOpen" | "programSetting" => {
+            Native { pure: false, ..native(Arguments::Read, Returned::String) }
         }
+        "callTexts" => Native { pure: false, ..native(Arguments::Read, Returned::Made) },
+        "timerWait" | "coreWait" | "terminalWait" | "reloadWait" | "testWait" | "callStart" | "callBytes"
+        | "ffiWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // Random numbers, and a hash that changes between two calls.
         "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls_none: true, ..REPORTS },
         "cryptoHasherNew" => Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::Fresh) },
@@ -248,7 +274,8 @@ fn core_function(name: &str) -> Native {
         // The arrays they are given get objects of the heap. A symbol is in the heap, and so is what describes it.
         "jsonElement" | "jsonObject" | "jsonParse" | "symbolOf" => KEEPS,
         // The `then` of an object of the program runs later: such an object is in the heap from the start.
-        "promiseOf" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
+        // What goes to another core is a copy, and the list that comes back is the one that was given.
+        "promiseOf" | "coreSend" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
         // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
         // may be another value later. The core keeps where the work of another thread puts its answer until it ends.
@@ -263,7 +290,11 @@ fn core_function(name: &str) -> Native {
         "fromTexts" | "fromValues" | "madeOf" | "rowOf" => {
             Native { pure: false, ..native(Arguments::Kept, Returned::Argument) }
         }
-        "fieldKeys" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
+        // What a decoder makes is new, and a refinement of the program may keep it.
+        "decoded" | "decodedAs" => Native { pure: false, ..native(Arguments::Kept, Returned::Made) },
+        // The parts go to a function of the library.
+        "packed" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
+        "fieldKeys" | "fieldValues" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
         _ if name == "listOf"
             || name == "matchList"
             || name == RECORD_OF
@@ -314,7 +345,7 @@ fn reading_function(name: &str) -> Native {
         "bytesNew" | "bytesGetBigint" => Returned::Fresh,
         "bytesOf" => Returned::ArgumentElement,
         "bytesOfList" => Returned::Argument,
-        "bytesToBase64" | "bytesToHex" | "bytesToText" => Returned::String,
+        "bytesToBase64" | "bytesToEncoded" | "bytesToHex" | "bytesToText" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
         "hashOf" | "hashJoin" | "hashSecret" | "integer" | "integerHash" | "lengthOf" | "listedLength"
@@ -327,30 +358,52 @@ fn reading_function(name: &str) -> Native {
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,
         "elementAt" | "listedAt" => Returned::ArgumentElement,
         "keyOf" | "localeChecked" | "retyped" | TOLD => Returned::Argument,
+        _ if name.starts_with("jsonRead") || name == "fieldNames" => return json_function(name),
         _ => return web_function(name),
     };
     Native { calls_none: true, ..native(Arguments::Read, result) }
 }
 
+/// The same for a function of `std/json/native.ts` that reads a text. Each one moves the reader it is given.
+fn json_function(name: &str) -> Native {
+    let result = match name {
+        "fieldNames" | "jsonReadKey" | "jsonReadRaw" | "jsonReadText" | "jsonReadUnique" => Returned::String,
+        "jsonReadPaths" => Returned::Made,
+        _ => Returned::Scalar,
+    };
+    Native { calls_none: true, pure: name == "fieldNames", ..native(Arguments::Read, result) }
+}
+
 /// The same for a function of `std/web/native.ts`, `std/cli/native.ts` or `std/test/native.ts`.
 fn web_function(name: &str) -> Native {
     let result = match name {
-        "fsModule" | "httpClientModule" | "mailModule" | "netModule" | "requestModule" | "sqlModule"
-        | "storageModule" => Returned::Scalar,
-        "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" => Returned::String,
-        "formPairs" | "requestHeaders" | "processArguments" | "processVariables" | "testTimers" => Returned::Made,
+        "encodingNumber" | "encodingSize" | "encodingUnits" | "fsModule" | "httpClientModule" | "lifecycleModule"
+        | "mailModule" | "natsModule" | "netModule" | "redisModule" | "requestModule" | "sqlModule"
+        | "storageModule" | "telemetryModule" => Returned::Scalar,
+        "urlOrigin" | "urlParse" | "urlSet" | "formText" | "requestPart" | "base64Read" | "base64Write"
+        | "encodingName" | "encodingDecode" => Returned::String,
+        "formPairs" | "formParts" | "urlPattern" | "urlPatternInput" | "requestHeaders" | "processArguments"
+        | "processVariables" | "testTimers" => Returned::Made,
         "urlPlaces" => Returned::Fresh,
         // They change with the server or the process between two calls, or change it. They copy the texts that they take.
         "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" | "processExit" | "reloadCount"
-        | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending" | "testClockStart"
-        | "testClockStep" | "testClockStop" | "testSeed" | "testTime" => return Native { calls_none: true, ..REPORTS },
+        | "settingsTell" | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending"
+        | "testClockStart" | "testClockStep" | "testClockStop" | "testSeed" | "testTime" | "encodingPut"
+        | "compressionOpen" | "compressionFeed" | "compressionFinish" | "compressionTake" | "compressionClose" => {
+            return Native { calls_none: true, ..REPORTS };
+        }
         "processFolder" | "settingsRead" | "terminalLine" | "testCovered" => {
             return Native { pure: false, calls_none: true, ..native(Arguments::Read, Returned::String) };
         }
         _ => return OPAQUE,
     };
-    // The server gives the body of a request once, and the core the timers that a test left.
-    Native { calls_none: true, pure: !matches!(name, "requestPart" | "testTimers"), ..native(Arguments::Read, result) }
+    // The server gives the body of a request once, the core the timers that a test left, and a decoder keeps the end of
+    // a chunk for the next one.
+    Native {
+        calls_none: true,
+        pure: !matches!(name, "requestPart" | "testTimers" | "encodingDecode"),
+        ..native(Arguments::Read, result)
+    }
 }
 
 /// The member `name` of the global object `object`: `Math.max`, `Object.keys`.

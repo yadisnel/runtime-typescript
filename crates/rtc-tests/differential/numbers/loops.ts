@@ -122,3 +122,5 @@ export function run(): string {
     divisor(7.5, 2.5),
   ].join("\n");
 }
+
+console.log(run());

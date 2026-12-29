@@ -33,6 +33,21 @@ pub enum Incoming {
         /// The request; `host` holds the `:authority` of an HTTP/2 one.
         request: Request,
     },
+    /// A request whose body passes its limit, without the body: its client waits for [`Conn::allow`] or for an answer.
+    /// It comes only with [`Settings::holds_large`].
+    Large {
+        /// What the answer names.
+        id: u32,
+        /// The request.
+        request: Request,
+    },
+    /// The body of the request `id`, which came as [`Incoming::Large`].
+    Body {
+        /// The request.
+        id: u32,
+        /// The bytes, or the status of the answer that the client gets instead.
+        body: Result<Vec<u8>, u16>,
+    },
     /// The stream of the request `id` was reset (HTTP/2): what runs for it stops.
     Cancelled {
         /// The request.
@@ -76,6 +91,9 @@ pub struct Settings {
     pub http2: http2::Settings,
     /// The times of both.
     pub timeouts: Timeouts,
+    /// Whether the server gets the requests whose body passes its limit, to say how much of it goes on. They get a `413`
+    /// otherwise.
+    pub holds_large: bool,
 }
 
 impl Default for Settings {
@@ -84,6 +102,7 @@ impl Default for Settings {
             http1: SERVER_LIMITS,
             http2: http2::Settings::default(),
             timeouts: Timeouts::default(),
+            holds_large: false,
         }
     }
 }
@@ -184,6 +203,8 @@ struct Http1 {
     slots: BTreeMap<u32, Slot>,
     /// The client waits for a `100 Continue`, which goes after the answers before it.
     owes_continue: bool,
+    /// The last request, when the server has it and its body has not arrived.
+    large: Option<u32>,
 }
 
 impl Http1 {
@@ -207,7 +228,8 @@ impl Http1 {
                 return true;
             }
         }
-        if self.order.is_empty() && std::mem::take(&mut self.owes_continue) {
+        let is_turn = self.order.front().is_none_or(|id| self.large == Some(*id));
+        if is_turn && std::mem::take(&mut self.owes_continue) {
             out.extend_from_slice(b"HTTP/1.1 100 Continue\r\n\r\n");
         }
         false
@@ -217,6 +239,33 @@ impl Http1 {
     fn in_head(&self) -> bool {
         self.order.len() < limits::MAX_PIPELINED && self.reader.in_head()
     }
+
+    /// Whether what has arrived may go on: the body of the last request, or a new one.
+    fn has_room(&self) -> bool {
+        self.large.is_some() || self.order.len() < limits::MAX_PIPELINED
+    }
+
+    /// Gives the server the body of the request `id`; whether the connection closes after its answer.
+    fn end_large(
+        &mut self,
+        id: u32,
+        body: Result<Vec<u8>, u16>,
+        found: &mut Vec<Incoming>,
+    ) -> bool {
+        self.large = None;
+        self.owes_continue = false;
+        let closes = self.slots.get_mut(&id).is_none_or(|slot| {
+            slot.asked.close |= body.is_err();
+            slot.asked.close
+        });
+        found.push(Incoming::Body { id, body });
+        closes
+    }
+
+    /// The request whose body waits for the server, the first time.
+    fn new_large(&mut self) -> Option<crate::server1::Incoming> {
+        if self.large.is_some() { None } else { self.reader.large() }
+    }
 }
 
 #[derive(Debug)]
@@ -225,6 +274,8 @@ enum Wire {
     Undecided(Vec<u8>),
     Http1(Box<Http1>),
     Http2(Box<http2::Connection>),
+    /// Another protocol, which HTTP/1.1 changed to, with the bytes of it that have arrived.
+    Switched(Vec<u8>),
 }
 
 /// One connection.
@@ -237,6 +288,8 @@ pub struct Conn {
     last_activity_ms: u64,
     partial_since_ms: Option<u64>,
     closing: bool,
+    /// The next answer is the last one.
+    draining: bool,
     /// The bodies of HTTP/2 that the server has, and the last one that had its turn.
     apart: BTreeMap<u32, apart::Rest>,
     last_apart: u32,
@@ -255,6 +308,7 @@ impl Conn {
             last_activity_ms: now_ms,
             partial_since_ms: None,
             closing: false,
+            draining: false,
             apart: BTreeMap::new(),
             last_apart: 0,
         };
@@ -266,25 +320,35 @@ impl Conn {
 
     fn start(&mut self, p: Protocol) {
         self.wire = match p {
-            Protocol::Http1 => Wire::Http1(Box::new(Http1 {
-                reader: RequestReader::new(self.settings.http1),
-                order: VecDeque::new(),
-                slots: BTreeMap::new(),
-                owes_continue: false,
-            })),
+            Protocol::Http1 => {
+                let mut reader = RequestReader::new(self.settings.http1);
+                if self.settings.holds_large {
+                    reader.hold_large();
+                }
+                Wire::Http1(Box::new(Http1 {
+                    reader,
+                    order: VecDeque::new(),
+                    slots: BTreeMap::new(),
+                    owes_continue: false,
+                    large: None,
+                }))
+            }
             Protocol::Http2 => {
                 let mut h2 = http2::Connection::new(self.settings.http2);
+                if self.settings.holds_large {
+                    h2.hold_large();
+                }
                 self.out.extend(h2.take_output());
                 Wire::Http2(Box::new(h2))
             }
         };
     }
 
-    /// The protocol, once known.
+    /// The protocol of HTTP, once known and until [`Conn::switch`].
     #[must_use]
     pub fn protocol(&self) -> Option<Protocol> {
         match self.wire {
-            Wire::Undecided(_) => None,
+            Wire::Undecided(_) | Wire::Switched(_) => None,
             Wire::Http1(_) => Some(Protocol::Http1),
             Wire::Http2(_) => Some(Protocol::Http2),
         }
@@ -310,28 +374,36 @@ impl Conn {
             Wire::Http2(h2) => {
                 h2.set_time(now_ms);
                 let events = h2.feed(&bytes);
+                if self.draining {
+                    h2.go_away_after_a_stream();
+                }
                 self.out.extend(h2.take_output());
                 self.take_h2(events)
             }
             Wire::Http1(_) => self.take_h1(&bytes),
+            Wire::Switched(received) => {
+                received.extend_from_slice(&bytes);
+                Vec::new()
+            }
             Wire::Undecided(_) => Vec::new(),
         };
         let partial = match &self.wire {
             Wire::Undecided(buf) => !buf.is_empty(),
             Wire::Http1(h1) => h1.in_head(),
             Wire::Http2(h2) => h2.in_head(),
+            Wire::Switched(_) => false,
         };
         self.partial_since_ms = partial.then(|| self.partial_since_ms.unwrap_or(now_ms));
         found
     }
 
     /// Whether the connection takes more bytes: not while too many requests of HTTP/1.1 wait for their
-    /// answer.
+    /// answer, or a body for [`Conn::allow`].
     #[must_use]
     pub fn wants_read(&self) -> bool {
         match &self.wire {
-            Wire::Http1(h1) => !self.closing && h1.order.len() < limits::MAX_PIPELINED,
-            Wire::Undecided(_) | Wire::Http2(_) => !self.closing,
+            Wire::Http1(h1) => !self.closing && h1.has_room() && h1.reader.large().is_none(),
+            Wire::Undecided(_) | Wire::Http2(_) | Wire::Switched(_) => !self.closing,
         }
     }
 
@@ -342,6 +414,10 @@ impl Conn {
                 H2Event::Request { stream, request } => {
                     found.push(Incoming::Request { id: stream, request });
                 }
+                H2Event::Large { stream, request } => {
+                    found.push(Incoming::Large { id: stream, request });
+                }
+                H2Event::Body { stream, body } => found.push(Incoming::Body { id: stream, body }),
                 H2Event::Refused { stream, status } => {
                     self.respond(stream, &Response::problem(status));
                 }
@@ -359,20 +435,38 @@ impl Conn {
             return found;
         };
         h1.reader.push(bytes);
-        while !self.closing && h1.order.len() < limits::MAX_PIPELINED {
+        while !self.closing && h1.has_room() {
             let id = self.next_id;
-            let slot = match h1.reader.next_request() {
+            let read = h1.reader.next_request();
+            if let Some(id) = h1.large {
+                let body = read.map(|incoming| incoming.map(|incoming| incoming.request.body));
+                if let Some(body) = body.map_err(|refused| refused.status).transpose() {
+                    self.closing = h1.end_large(id, body, &mut found);
+                    continue;
+                }
+                h1.owes_continue |= h1.reader.wants_continue();
+                break;
+            }
+            let slot = match read {
                 Ok(Some(incoming)) => {
                     h1.owes_continue = false;
-                    let asked = Asked::of(&incoming);
+                    let mut asked = Asked::of(&incoming);
+                    asked.close |= self.draining;
                     // Nothing after a request that closes the connection is read.
                     self.closing = asked.close;
                     found.push(Incoming::Request { id, request: incoming.request });
                     Slot::new(asked)
                 }
                 Ok(None) => {
-                    h1.owes_continue |= h1.reader.wants_continue();
-                    break;
+                    let Some(incoming) = h1.new_large() else {
+                        h1.owes_continue |= h1.reader.wants_continue();
+                        break;
+                    };
+                    h1.owes_continue = false;
+                    h1.large = Some(id);
+                    let asked = Asked::of(&incoming);
+                    found.push(Incoming::Large { id, request: incoming.request });
+                    Slot::new(asked)
                 }
                 Err(refused) => {
                     h1.owes_continue = false;
@@ -390,6 +484,24 @@ impl Conn {
         found
     }
 
+    /// Takes up to `max_body` bytes of the body of the request `id`, which came as [`Incoming::Large`]. Gives it if it is
+    /// here, and [`Conn::feed`] does later.
+    pub fn allow(&mut self, id: u32, max_body: usize, now_ms: u64) -> Vec<Incoming> {
+        self.last_activity_ms = now_ms;
+        match &mut self.wire {
+            Wire::Http1(h1) if h1.large == Some(id) => {
+                h1.reader.allow(max_body);
+                self.take_h1(&[])
+            }
+            Wire::Http2(h2) => {
+                let events = h2.allow(id, max_body);
+                self.out.extend(h2.take_output());
+                self.take_h2(events)
+            }
+            Wire::Http1(_) | Wire::Undecided(_) | Wire::Switched(_) => Vec::new(),
+        }
+    }
+
     /// Changes the answer of `id` with `change` and writes what may go. An id the connection no longer
     /// has is ignored (its answer was given, or its client went away).
     fn with_slot(&mut self, id: u32, change: impl FnOnce(&mut Slot)) {
@@ -399,6 +511,12 @@ impl Conn {
         let Some(s) = h1.slots.get_mut(&id) else {
             return;
         };
+        if h1.large == Some(id) {
+            // The answer came before the body, which nobody reads.
+            h1.large = None;
+            s.asked.close = true;
+            self.closing = true;
+        }
         change(s);
         self.closing |= h1.flush(&mut self.out);
     }
@@ -452,10 +570,71 @@ impl Conn {
         self.with_slot(id, |s| s.stream(bytes));
     }
 
+    /// Whether the stream `id` takes more of its body: not while the client has not taken what it has. Nothing when nobody
+    /// reads it: the answer has no body, or its request is gone.
+    #[must_use]
+    pub fn takes_more(&self, id: u32) -> Option<bool> {
+        match &self.wire {
+            Wire::Undecided(_) | Wire::Switched(_) => None,
+            Wire::Http1(h1) => {
+                let slot = h1.slots.get(&id)?;
+                let has_body = matches!(slot.progress, Progress::Chunks | Progress::UntilClose);
+                has_body.then_some(slot.bytes.is_empty() && self.out.is_empty())
+            }
+            Wire::Http2(h2) => {
+                h2.takes_body(id).then(|| h2.pending(id) == 0 && self.out.is_empty())
+            }
+        }
+    }
+
     /// Ends the stream `id`.
     pub fn end_stream(&mut self, id: u32) {
         self.with_h2(|h2| h2.send_data(id, &[], true));
         self.with_slot(id, Slot::end);
+    }
+
+    /// Answers request `id` with `101 Switching Protocols` and `fields`, which the caller knows to be right, after which
+    /// the connection speaks the other protocol (RFC 9110, section 7.8): what arrives is for
+    /// [`Conn::take_received`], and [`Conn::send`] writes. Whether it did: only a connection of HTTP/1.1 that owes no
+    /// other answer can.
+    pub fn switch(&mut self, id: u32, fields: &[(String, String)]) -> bool {
+        let Wire::Http1(h1) = &self.wire else {
+            return false;
+        };
+        let is_waiting =
+            |s: &Slot| s.progress == Progress::Waiting && !s.asked.http10 && !s.asked.close;
+        if h1.order.len() != 1 || !h1.slots.get(&id).is_some_and(is_waiting) {
+            return false;
+        }
+        self.out.extend_from_slice(b"HTTP/1.1 101 Switching Protocols\r\n");
+        for (name, value) in fields {
+            self.out.extend_from_slice(format!("{name}: {value}\r\n").as_bytes());
+        }
+        self.out.extend_from_slice(b"\r\n");
+        self.partial_since_ms = None;
+        self.wire = Wire::Switched(h1.reader.rest().to_vec());
+        true
+    }
+
+    /// Whether the connection speaks another protocol.
+    #[must_use]
+    pub fn is_switched(&self) -> bool {
+        matches!(self.wire, Wire::Switched(_))
+    }
+
+    /// The bytes of the other protocol that have arrived since the last call.
+    pub fn take_received(&mut self) -> Vec<u8> {
+        match &mut self.wire {
+            Wire::Switched(received) => std::mem::take(received),
+            Wire::Undecided(_) | Wire::Http1(_) | Wire::Http2(_) => Vec::new(),
+        }
+    }
+
+    /// Writes bytes of the other protocol.
+    pub fn send(&mut self, bytes: &[u8]) {
+        if self.is_switched() {
+            self.out.extend_from_slice(bytes);
+        }
     }
 
     /// The bytes to write.
@@ -464,12 +643,16 @@ impl Conn {
     }
 
     /// When [`expire`](Self::expire) has something to end if nothing happens ([`Timeouts::deadline_ms`]).
+    /// The other protocol of a connection has its own times.
     #[must_use]
     pub fn deadline_ms(&self) -> u64 {
+        if self.is_switched() {
+            return u64::MAX;
+        }
         let own = self.settings.timeouts.deadline_ms(self.last_activity_ms, self.partial_since_ms);
         let stalled = match &self.wire {
             Wire::Http2(h2) => h2.stalled_since_ms(),
-            Wire::Http1(_) | Wire::Undecided(_) => None,
+            Wire::Http1(_) | Wire::Undecided(_) | Wire::Switched(_) => None,
         };
         stalled.map_or(own, |since| own.min(since.saturating_add(self.settings.timeouts.idle_ms)))
     }
@@ -478,6 +661,9 @@ impl Conn {
     /// requests it gives as cancelled, and the connection when nothing happened in it.
     pub fn expire(&mut self, now_ms: u64) -> Vec<Incoming> {
         let mut cancelled = Vec::new();
+        if self.is_switched() {
+            return cancelled;
+        }
         if let Wire::Http2(h2) = &mut self.wire
             && let Some(since) = now_ms.checked_sub(self.settings.timeouts.idle_ms)
         {
@@ -498,7 +684,7 @@ impl Conn {
     pub fn abuse(&self) -> Option<http2::Abuse> {
         match &self.wire {
             Wire::Http2(h2) => h2.abuse(),
-            Wire::Http1(_) | Wire::Undecided(_) => None,
+            Wire::Http1(_) | Wire::Undecided(_) | Wire::Switched(_) => None,
         }
     }
 
@@ -514,7 +700,42 @@ impl Conn {
         match &self.wire {
             Wire::Http2(h2) => self.closing || h2.is_closed(),
             Wire::Http1(h1) => self.closing && h1.order.is_empty(),
-            Wire::Undecided(_) => self.closing,
+            Wire::Undecided(_) | Wire::Switched(_) => self.closing,
+        }
+    }
+
+    /// Lets the connection end with what it has: a client of HTTP/1.1 reads `Connection: close` in the last answer that it
+    /// waits for, or in that of its next request, and HTTP/2 says GOAWAY once it has had a stream. One that [`Conn::is_idle`] stays open, for its
+    /// client may be sending a request.
+    pub fn drain(&mut self) {
+        if std::mem::replace(&mut self.draining, true) {
+            return;
+        }
+        match &mut self.wire {
+            Wire::Http2(h2) => {
+                h2.go_away_after_a_stream();
+                self.out.extend(h2.take_output());
+            }
+            Wire::Http1(h1) if !h1.reader.is_partial() => {
+                let last = h1.order.back().and_then(|id| h1.slots.get_mut(id));
+                if let Some(last) = last {
+                    last.asked.close = true;
+                    self.closing = true;
+                }
+            }
+            // The request that is arriving is the last one.
+            Wire::Http1(_) | Wire::Undecided(_) | Wire::Switched(_) => {}
+        }
+    }
+
+    /// Whether nothing is under way: no request is arriving and none waits for its answer.
+    #[must_use]
+    pub fn is_idle(&self) -> bool {
+        match &self.wire {
+            Wire::Undecided(buf) => buf.is_empty(),
+            Wire::Http1(h1) => h1.order.is_empty() && !h1.reader.is_partial(),
+            Wire::Http2(h2) => h2.is_idle(),
+            Wire::Switched(_) => false,
         }
     }
 
@@ -531,3 +752,7 @@ impl Conn {
 #[cfg(test)]
 #[path = "server_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "server_large_tests.rs"]
+mod large_tests;

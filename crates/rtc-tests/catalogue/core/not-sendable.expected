@@ -1,0 +1,9 @@
+error[core::not-sendable]: 'lock' cannot go to another core: its type is 'AsyncLock'.
+ --> src/main.ts:6:28
+  |
+6 |   return submitTo(1, () => lock.withLock(async () => total + 1));
+  |                            ^^^^
+  |
+  = help: Send the data that the function needs, and make the rest on the other core. A variable at the top level of a module is not sent: each core has its own.
+
+1 error

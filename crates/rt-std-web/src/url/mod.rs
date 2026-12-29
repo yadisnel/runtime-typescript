@@ -1,5 +1,6 @@
 //! URLs as the URL Standard of WHATWG reads, changes and writes them (021 FR-002).
 
+pub(crate) mod component;
 pub(crate) mod encode;
 mod host;
 mod parser;
@@ -159,28 +160,33 @@ impl Url {
     pub fn set(&mut self, part: Part, value: &str) {
         let is_opaque = matches!(self.path, Path::Opaque(_));
         match part {
-            Part::Protocol => parser::change(self, &format!("{value}:"), State::SchemeStart),
+            Part::Protocol => self.change(&format!("{value}:"), State::SchemeStart),
             Part::Username | Part::Password | Part::Port if self.is_without_authority() => {}
             Part::Username => self.username = encode::encoded(value, encode::USERINFO),
             Part::Password => self.password = encode::encoded(value, encode::USERINFO),
             Part::Host | Part::Hostname | Part::Pathname if is_opaque => {}
-            Part::Host => parser::change(self, value, State::Host),
-            Part::Hostname => parser::change(self, value, State::Hostname),
+            Part::Host => self.change(value, State::Host),
+            Part::Hostname => self.change(value, State::Hostname),
             Part::Port if value.is_empty() => self.port = None,
-            Part::Port => parser::change(self, value, State::Port),
+            Part::Port => self.change(value, State::Port),
             Part::Pathname => {
                 self.path = Path::Parts(Vec::new());
-                parser::change(self, value, State::PathStart);
+                self.change(value, State::PathStart);
             }
             Part::Search => {
                 self.query = (!value.is_empty()).then(String::new);
-                parser::change(self, value.strip_prefix('?').unwrap_or(value), State::Query);
+                self.change(value.strip_prefix('?').unwrap_or(value), State::Query);
             }
             Part::Hash => {
                 self.fragment = (!value.is_empty()).then(String::new);
-                parser::change(self, value.strip_prefix('#').unwrap_or(value), State::Fragment);
+                self.change(value.strip_prefix('#').unwrap_or(value), State::Fragment);
             }
         }
+    }
+
+    /// What is not right leaves the URL as the parser has it, and the program is not told.
+    fn change(&mut self, text: &str, state: State) {
+        parser::change(self, text, state);
     }
 
     /// Changes the query to the text that a list of names and values gives, which has only characters that a query has.

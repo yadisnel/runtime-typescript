@@ -55,6 +55,8 @@ pub fn sniff(first: &[u8]) -> Option<Protocol> {
 mod abuse;
 #[path = "http2_control.rs"]
 mod control;
+#[path = "http2_large.rs"]
+mod large;
 #[path = "http2_priority.rs"]
 mod priority;
 #[path = "http2_send.rs"]
@@ -83,6 +85,8 @@ pub(crate) const DEFAULT_TABLE: u32 = 4_096;
 /// How many of the last streams that closed the connection remembers: frames of their client may be on
 /// the way.
 const CLOSED_KEPT: usize = 256;
+/// The status of the answer to a body past its limit.
+const CONTENT_TOO_LARGE: u16 = 413;
 
 /// What the server announces and enforces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,6 +142,22 @@ pub enum Event {
         /// The status of the answer.
         status: u16,
     },
+    /// A request on `stream` whose body passes its limit, without the body: its client waits for [`Connection::allow`]
+    /// or for an answer. It comes only after [`Connection::hold_large`].
+    Large {
+        /// The stream that answers it.
+        stream: u32,
+        /// The request.
+        request: Request,
+    },
+    /// The body of the request of `stream`, which came as [`Event::Large`], or the status of the answer that its client
+    /// gets instead.
+    Body {
+        /// The stream.
+        stream: u32,
+        /// The bytes, or the status.
+        body: Result<Vec<u8>, u16>,
+    },
     /// The client reset `stream` with `code`, or broke it and the server did: what runs for it stops.
     Reset {
         /// The stream.
@@ -179,6 +199,8 @@ struct Stream {
     bodyless: bool,
     /// The announced length of the body.
     content_length: Option<usize>,
+    /// What the server has said of a body past its limit.
+    large: Option<large::Large>,
     /// The client sent more than the limit: the rest is dropped.
     refused: bool,
     /// What the server may still send on it.
@@ -202,6 +224,8 @@ type ConnError = u32;
 #[derive(Debug)]
 pub struct Connection {
     settings: Settings,
+    /// Whether a body past its limit waits for the server to take it.
+    holds_large: bool,
     buf: Vec<u8>,
     preface: bool,
     got_settings: bool,
@@ -260,6 +284,7 @@ impl Connection {
             buf: Vec::new(),
             preface: false,
             got_settings: false,
+            holds_large: false,
             decoder: hpack::Decoder::new(
                 usize::try_from(settings.header_table).unwrap_or(usize::MAX),
                 usize::try_from(settings.max_header_list).unwrap_or(usize::MAX),
@@ -334,6 +359,19 @@ impl Connection {
     #[must_use]
     pub fn in_head(&self) -> bool {
         !self.failed && (!self.preface || self.continuing.is_some())
+    }
+
+    /// Whether no stream is open and none is being opened.
+    #[must_use]
+    pub fn is_idle(&self) -> bool {
+        self.streams.is_empty() && self.continuing.is_none() && self.buf.is_empty()
+    }
+
+    /// Says goodbye once, when the client has opened a stream: the last ones that it opened are answered.
+    pub(crate) fn go_away_after_a_stream(&mut self) {
+        if self.away.is_none() && self.last_stream != 0 {
+            self.go_away();
+        }
     }
 
     fn write_go_away(&mut self, code: u32) {
@@ -478,7 +516,7 @@ impl Connection {
             frame(&mut self.out, kind::WINDOW_UPDATE, 0, 0, &increment.to_be_bytes());
         }
         let data = f.unpadded()?;
-        let max_body = self.settings.max_body;
+        let (max_body, holds_large) = (self.settings.max_body, self.holds_large);
         let Some(s) = self.streams.get_mut(&f.stream).filter(|s| !s.remote_done) else {
             self.unknown(f.stream)?;
             if !self.was_reset_here(f.stream) {
@@ -487,7 +525,9 @@ impl Connection {
             return Ok(());
         };
         let end = f.flags & flag::END_STREAM != 0;
-        if !end && size > 0 {
+        if let Some(large) = s.large.as_mut().filter(|large| large.is_waiting()) {
+            large.hold(increment);
+        } else if !end && size > 0 {
             frame(&mut self.out, kind::WINDOW_UPDATE, 0, f.stream, &increment.to_be_bytes());
         }
         s.remote_done = end;
@@ -497,11 +537,18 @@ impl Connection {
         let Some(req) = s.request.as_mut() else {
             return Ok(());
         };
-        if req.body.len() + data.len() > max_body {
-            s.refused = true;
-            req.body = Vec::new();
-            events.push(Event::Refused { stream: f.stream, status: 413 });
-            return Ok(());
+        if s.large
+            .as_ref()
+            .map_or(Some(max_body), large::Large::most)
+            .is_some_and(|most| req.body.len() + data.len() > most)
+        {
+            if !holds_large || s.large.is_some() {
+                events.push(s.refuse(f.stream, CONTENT_TOO_LARGE));
+                return Ok(());
+            }
+            events.push(large::begun(f.stream, req));
+            s.large = Some(large::Large::default());
+            s.handed = true;
         }
         req.body.extend_from_slice(data);
         if end {
@@ -516,6 +563,9 @@ impl Connection {
         let Some(s) = self.streams.get_mut(&stream) else {
             return;
         };
+        if s.large.as_ref().is_some_and(large::Large::is_waiting) {
+            return;
+        }
         let Some(request) = s.request.take() else {
             return;
         };
@@ -524,7 +574,11 @@ impl Connection {
             return;
         }
         s.handed = true;
-        events.push(Event::Request { stream, request });
+        events.push(if s.large.is_some() {
+            Event::Body { stream, body: Ok(request.body) }
+        } else {
+            Event::Request { stream, request }
+        });
     }
 
     fn on_headers(&mut self, f: &Frame<'_>, events: &mut Vec<Event>) -> Result<(), ConnError> {
@@ -658,12 +712,16 @@ impl Connection {
                 let continues = !list.end && lists(&request.headers, "expect", "100-continue");
                 let many = request.headers.len() > self.settings.max_fields;
                 let large = length.is_some_and(|n| n > self.settings.max_body);
-                s.request = Some(request);
-                let refused = many.then_some(431).or(large.then_some(413));
-                if continues && refused.is_none() {
-                    let block = self.encoder.encode(&[Field::new(":status", "100")]);
-                    frame(&mut self.out, kind::HEADERS, flag::END_HEADERS, stream, &block);
+                let refused = many.then_some(431);
+                let refused = refused.or((large && !self.holds_large).then_some(CONTENT_TOO_LARGE));
+                if large && refused.is_none() {
+                    events.push(large::begun(stream, &request));
+                    s.large = Some(large::Large::of(continues));
+                    s.handed = true;
+                } else if continues && refused.is_none() {
+                    self.send_continue(stream);
                 }
+                s.request = Some(request);
                 refused
             }
         };

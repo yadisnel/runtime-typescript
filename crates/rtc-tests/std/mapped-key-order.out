@@ -1,0 +1,11 @@
+name,id,at
+{"name":1,"id":2,"at":3}
+name=1,id=2,at=3
+z,k,a
+{"zone":"z","kind":"k","area":"a"}
+red,green,blue
+{"red":1,"green":2,"blue":3}
+{"name":1,"id":2}
+{"to-name":1,"to-id":2}
+{"name":1,"id":2,"at":3,"more":4}
+1 {"id":2,"at":3}

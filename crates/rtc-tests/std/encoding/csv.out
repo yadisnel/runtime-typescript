@@ -1,0 +1,22 @@
+1 Ana 2.5 true
+9007199254740993 B, "C" undefined undefined
+/1/id type, /3/id type
+[{"a":"1","b":"2"},{"a":"3","b":"4"},{"a":"5","b":"6\r\n7"}]
+[{"a":"2","b":"1"}]
+[{"a":"","b":""},{"a":"","b":""}]
+[]
+[]
+[{"a":"2;'3","b":"1"}]
+[{"a":"1","b":"2"}]
+[{"a":"1","b":"2"}]
+[{"a":"1","b":" 2 "}]
+[{"a":" 1 ","b":" 2 "}]
+ERR_CSV: The quote at position 6 is not closed
+ERR_CSV: Text after the quote of a field at position 9
+ERR_CSV: A quote inside a field without quotes at position 7
+ERR_CSV: The row 1 has 1 fields and there are 2 columns, at position 8
+ERR_CSV: The delimiter and the quote are one character, and not ",,"
+ERR_CSV: The delimiter and the quote are the same character
+"id,name,price,active\r\n1,Ana,2.5,true\r\n2,\"B, \"\"C\"\"\n\",,\r\n3,,,\r\n"
+true
+"2;\"1;\"\r\n"

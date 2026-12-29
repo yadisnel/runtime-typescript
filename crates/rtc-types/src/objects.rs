@@ -310,8 +310,9 @@ impl Checker {
                 (name, if keep { ty } else { self.widen_value(&kv.value, ty) })
             }
             Prop::Shorthand(ident) => {
-                let ty = self.shorthand_type(ident);
-                (ident.sym.to_string(), self.widen_value(&Expr::Ident(ident.clone()), ty))
+                let (name, ty) = (ident.sym.to_string(), self.shorthand_type(ident));
+                let keep = expected.is_some_and(|e| self.expects_literals(e, &name, ty));
+                (name, if keep { ty } else { self.widen_value(&Expr::Ident(ident.clone()), ty) })
             }
             Prop::Method(method) => {
                 let name = self.literal_key_name(&method.key, !method.function.is_generator)?;
@@ -412,9 +413,16 @@ impl Checker {
                 is_generator: function.is_generator,
                 is_expression: true,
             };
+            let this = c.declared_this(function).or_else(|| c.contextual_this(function, contextual.as_ref()));
+            // Without one of its own it is the object, which is there already.
+            if let Some(this) = this {
+                c.push_this(crate::binder::ThisContext::Typed(this));
+            }
             let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual.as_ref());
+            if this.is_some() {
+                c.pop_this();
+            }
             c.record_generator(function, ty);
-            let this = c.declared_this(function);
             c.with_receiver(ty, this)
         });
         let ids = self.type_param_list(function.type_params.as_deref());

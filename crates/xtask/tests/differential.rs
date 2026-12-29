@@ -98,6 +98,8 @@ fn a_divergence_must_show_as_its_files_say() {
         assert!(why.starts_with(start), "{why}");
     }
     let same = "// divergence: JD-001\n// rt: 1\n// js: 1\n";
+    let (_, why) = failure(&[("a.ts", program), ("a.rt.out", "1\n"), ("a.js.out", "2\n"), ("a.release.out", "3\n")]);
+    assert!(why.contains("release build: does not print its file"), "{why}");
     let (kind, why) = failure(&[("a.ts", same), ("a.rt.out", "1\n"), ("a.js.out", "1\n")]);
     assert_eq!((kind, &*why), (Failure::Program, "development build: JD-001 does not show: both sides do the same"));
 }

@@ -6,11 +6,11 @@ use std::path::PathBuf;
 
 use rtc_analysis::model::Node;
 use rtc_cache::Store;
-use rtc_ir::{Initializers, Program};
+use rtc_ir::{Initializers, Module, Program};
 use rtc_lower::{Evaluated, PREPARE};
 
 use crate::cache;
-use crate::embed::{place, remove};
+use crate::embed::{place, read_text, remove};
 use crate::trim::{Trimmed, trim};
 use crate::wire::Request;
 use crate::worker::{self, Answer, Evaluation, INTL, Reason, Results};
@@ -44,6 +44,8 @@ pub struct Build<'a> {
     pub locales: &'a [u8],
     /// Runs a request in a new process.
     pub run: &'a dyn Fn(&Request) -> Answer,
+    /// Gives the fields of the message of a call of `protobuf.schema` for the text of its file, or what is wrong.
+    pub schema: &'a dyn Fn(Node, &str) -> Result<String, String>,
 }
 
 /// The calls of a package that ran, or whose results were in the cache.
@@ -75,6 +77,8 @@ pub enum Why {
     Unknown(String),
     /// The worker has no result.
     Failed(Reason),
+    /// The text of a schema of Protocol Buffers is wrong.
+    Schema(String),
 }
 
 impl Build<'_> {
@@ -92,7 +96,8 @@ impl Build<'_> {
                 continue;
             }
             let (request, removed) = self.request(program, package, &calls)?;
-            let (results, is_cached) = self.results(&request, &calls)?;
+            let (mut results, is_cached) = self.results(&request, &calls)?;
+            self.read_schemas(&mut results, &calls)?;
             place(program, &results.modules);
             removable.extend(removed);
             let calls = calls.iter().map(|call| call.node).collect();
@@ -100,6 +105,17 @@ impl Build<'_> {
         }
         remove(program, &removable, &called(program));
         Ok(done)
+    }
+
+    /// Puts the fields of each message in the place of the text of its file.
+    fn read_schemas(&self, results: &mut Results, calls: &[&Evaluated]) -> Result<(), Refused> {
+        for call in calls.iter().filter(|call| call.is_schema) {
+            let of_call = |module: &&mut Module| module.functions.iter().any(|function| function.name == call.function);
+            let Some(module) = results.modules.iter_mut().find(of_call) else { continue };
+            read_text(module, |text| (self.schema)(call.node, text))
+                .map_err(|what| Refused { node: call.node, why: Why::Schema(what) })?;
+        }
+        Ok(())
     }
 
     /// What a worker is asked for the calls of `package`, and the functions that only the build may need.

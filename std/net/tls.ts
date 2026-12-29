@@ -62,7 +62,8 @@ export function pemOf(pem: Pem | undefined): string {
   return typeof pem === "string" ? pem : pem.toText();
 }
 
-function numberOfStaples(ocsp: "stapled" | "required" | "off"): i64 {
+/** What to do with the OCSP response, as the crate numbers it. */
+export function numberOfStaples(ocsp: "stapled" | "required" | "off"): i64 {
   switch (ocsp) {
     case "stapled":
       return 0;

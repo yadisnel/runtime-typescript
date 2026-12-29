@@ -88,6 +88,8 @@ impl Chunked {
     fn size(&mut self, line: &[u8], len: usize, limits: Limits) -> Result<(), HttpError> {
         let (n, extension) = parse_size(line)?;
         if len.saturating_add(n) > limits.max_body {
+            // Who takes more goes on from here.
+            self.place = Place::Data(n);
             return Err(HttpError::TooLarge("body"));
         }
         self.set_aside(extension, "chunk extensions", limits)?;
@@ -96,6 +98,11 @@ impl Chunked {
             *self = Chunked { place: Place::Trailers, aside: 0 };
         }
         Ok(())
+    }
+
+    /// How many bytes of the chunk that is arriving are left.
+    pub(crate) fn left(&self) -> usize {
+        if let Place::Data(n) = self.place { n } else { 0 }
     }
 
     fn set_aside(

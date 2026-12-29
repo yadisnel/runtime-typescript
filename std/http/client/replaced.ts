@@ -1,4 +1,5 @@
 // What answers the requests of a test in place of the servers (055 FR-004).
+import { Bytes } from "../../bytes/bytes.ts";
 import { retyped } from "../../lang/native.ts";
 import { NetError } from "../../net/errors.ts";
 import { wholeOf, wrapped } from "../../net/native.ts";
@@ -12,7 +13,7 @@ const NANOS_PER_MILLI = 1e6;
 
 let answerer: Answerer | null = null;
 /** The bodies that nobody has read, under numbers below 0, which no body of a server has. */
-const bodies = new Map<i64, string>();
+const bodies = new Map<i64, Bytes>();
 let lastBody: i64 = 0;
 
 /** Sends the requests of this core to `given` from now on, or to their servers again. */
@@ -24,11 +25,11 @@ export function replacement(): Answerer | null {
   return answerer;
 }
 
-/** The text of a body that came from no server. */
-export function takeReplaced(id: i64): string {
-  const text = bodies.get(id) ?? "";
+/** A body that came from no server. */
+export function takeReplaced(id: i64): Bytes {
+  const body = bodies.get(id) ?? Bytes.empty();
   bodies.delete(id);
-  return text;
+  return body;
 }
 
 function failure(code: string): NetError {
@@ -72,7 +73,7 @@ export async function openReplaced(
   }
   lastBody -= 1;
   const body = lastBody;
-  bodies.set(body, await answer.text());
+  bodies.set(body, Bytes.view(await answer.bytes()));
   const { statusText: reason, headers } = answer;
   return { status: wrapped<i64, i32>(wholeOf(answer.status)), reason, headers, body };
 }

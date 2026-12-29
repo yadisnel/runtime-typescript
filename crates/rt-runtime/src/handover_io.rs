@@ -1,9 +1,10 @@
 //! The handover over a Unix socket (002 FR-013). [`handover_listen`] serves this process's listening descriptors to a
 //! successor at a path; [`handover_take`] connects to a predecessor's path, receives its descriptors with their names
-//! and addresses, keeps them for [`listen`](crate::listen) and answers. When the successor answers `ok`, this process
-//! stops accepting on every core.
+//! and addresses, keeps them for [`listen`](crate::listen) and answers, at once or when it is ready
+//! ([`handover_receive`]). When the successor answers `ok`, this process stops accepting on every core.
 
 use std::io::{self, Read, Write};
+use std::net::Shutdown;
 use std::os::fd::AsFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -17,14 +18,37 @@ use crate::inherit;
 /// The largest body a handover message carries: a line of a name and an address per descriptor.
 const MAX_BODY: usize = MAX_FDS * 256;
 
-/// Takes the listeners of the predecessor that serves a handover at `path`: receives the descriptors, keeps them for
-/// `listen`, and answers `ok`; returns their names and addresses. A message the runtime cannot use is answered with
+/// The listeners of a predecessor, which waits for the answer: it goes on serving if this value is dropped or the process
+/// ends.
+#[derive(Debug)]
+pub struct Taken {
+    /// The names and addresses of the listeners.
+    pub entries: Vec<Entry>,
+    stream: UnixStream,
+}
+
+impl Taken {
+    /// Answers `ok` and waits until the predecessor has left its path and is about to stop accepting.
+    ///
+    /// # Errors
+    ///
+    /// The error of the socket, when the predecessor ended before.
+    pub fn confirm(mut self) -> io::Result<Vec<Entry>> {
+        self.stream.write_all(&encode_reply(&Reply::Ok))?;
+        self.stream.shutdown(Shutdown::Write)?;
+        io::copy(&mut self.stream, &mut io::sink())?;
+        Ok(self.entries)
+    }
+}
+
+/// Receives the listeners of the predecessor that serves a handover at `path` and keeps them for `listen`. The
+/// predecessor accepts connections until [`Taken::confirm`]. A message the runtime cannot use is answered with
 /// `error <reason>`, and the predecessor keeps serving.
 ///
 /// # Errors
 ///
-/// The error of connecting, receiving or answering, or a malformed message.
-pub fn handover_take(path: &Path) -> io::Result<Vec<Entry>> {
+/// The error of connecting or receiving, or a malformed message.
+pub fn handover_receive(path: &Path) -> io::Result<Taken> {
     let mut stream = UnixStream::connect(path)?;
     let (body, fds) = recv_fds(&stream, MAX_BODY, MAX_FDS)?;
     let entries = match decode_body(&body) {
@@ -40,8 +64,17 @@ pub fn handover_take(path: &Path) -> io::Result<Vec<Entry>> {
         }
     };
     inherit::offer(entries.iter().cloned().zip(fds).collect());
-    stream.write_all(&encode_reply(&Reply::Ok))?;
-    Ok(entries)
+    Ok(Taken { entries, stream })
+}
+
+/// Takes the listeners of the predecessor that serves a handover at `path` and answers at once, for a program that
+/// accepts connections as soon as it has them; returns their names and addresses.
+///
+/// # Errors
+///
+/// Those of [`handover_receive`] and [`Taken::confirm`].
+pub fn handover_take(path: &Path) -> io::Result<Vec<Entry>> {
+    handover_receive(path)?.confirm()
 }
 
 /// The largest reply: `error ` and a reason.
@@ -89,14 +122,18 @@ fn bind(path: &Path) -> io::Result<UnixListener> {
     }
 }
 
-/// Sends the registered listeners over one connection and reads the answer; the entries sent when it is `ok`.
-fn serve_one(mut stream: UnixStream) -> io::Result<Option<Vec<Entry>>> {
+/// Sends the registered listeners over one connection and reads the answer; the entries sent when it is `ok`. A successor
+/// that ends without an answer did not get to serve.
+fn serve_one(mut stream: &UnixStream) -> io::Result<Option<Vec<Entry>>> {
     let registered = inherit::registered()?;
     let entries: Vec<Entry> = registered.iter().map(|(entry, _)| entry.clone()).collect();
     let fds: Vec<_> = registered.iter().map(|(_, fd)| fd.as_fd()).collect();
-    send_fds(&stream, &encode_body(&entries), &fds)?;
+    send_fds(stream, &encode_body(&entries), &fds)?;
     let mut reply = Vec::new();
     Read::by_ref(&mut stream).take(MAX_REPLY as u64).read_to_end(&mut reply)?;
+    if reply.is_empty() {
+        return Ok(None);
+    }
     match decode_reply(&reply).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))? {
         Reply::Ok => Ok(Some(entries)),
         Reply::Error(_) => Ok(None),
@@ -116,10 +153,16 @@ pub fn handover_listen(path: &Path) -> io::Result<HandoverServer> {
     let thread_path = owned_path.clone();
     let thread = std::thread::Builder::new().name("rt-handover".into()).spawn(move || {
         for stream in listener.incoming() {
-            if let Some(entries) = serve_one(stream?)? {
-                std::fs::remove_file(&thread_path)?;
-                crate::listen::stop_accepting_everywhere();
-                return Ok(entries);
+            let stream = stream?;
+            match serve_one(&stream) {
+                Ok(Some(entries)) => {
+                    std::fs::remove_file(&thread_path)?;
+                    crate::listen::stop_accepting_everywhere();
+                    return Ok(entries);
+                }
+                Ok(None) => {}
+                // Another successor may come.
+                Err(error) => eprintln!("warning: a process did not take the listeners: {error}"),
             }
         }
         Err(io::Error::other("the handover socket stopped accepting"))

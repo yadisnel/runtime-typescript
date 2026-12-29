@@ -132,13 +132,13 @@ impl Holder {
 struct NodeData {
     floor: (Level, Reason),
     /// Where its values go.
-    flows: Vec<Var>,
+    flows: BTreeSet<Var>,
     /// What holds its values without being an alias of them: a closure for a variable it captures.
-    held_by: Vec<Var>,
+    held_by: BTreeSet<Var>,
     /// The node of what its values hold; its own for a node of that kind.
     content: Option<Var>,
     /// The nodes whose values hold this one's.
-    holders: Vec<Var>,
+    holders: BTreeSet<Var>,
     /// Whether its values hold nothing.
     is_bare: bool,
     targets: BTreeSet<Target>,
@@ -177,7 +177,7 @@ impl Graph {
         }
         let content = self.node();
         self.nodes[content].content = Some(content);
-        self.nodes[content].holders.push(var);
+        self.nodes[content].holders.insert(var);
         self.nodes[var].content = Some(content);
         content
     }
@@ -191,10 +191,9 @@ impl Graph {
     /// Adds the flow `from -> to`; whether the graph changed.
     pub fn flow(&mut self, from: Var, to: Var) -> bool {
         let (from, to) = (self.find(from), self.find(to));
-        if from == to || self.nodes[from].flows.contains(&to) {
+        if from == to || !self.nodes[from].flows.insert(to) {
             return false;
         }
-        self.nodes[from].flows.push(to);
         if self.nodes[from].is_bare || self.nodes[to].is_bare {
             return true;
         }
@@ -213,11 +212,7 @@ impl Graph {
     /// Makes the values of `held` live as long as those of `holder`; whether the graph changed.
     pub fn hold(&mut self, held: Var, holder: Var) -> bool {
         let (held, holder) = (self.find(held), self.find(holder));
-        if held == holder || self.nodes[held].held_by.contains(&holder) {
-            return false;
-        }
-        self.nodes[held].held_by.push(holder);
-        true
+        held != holder && self.nodes[held].held_by.insert(holder)
     }
 
     /// Makes two nodes of what objects hold one; whether the graph changed.

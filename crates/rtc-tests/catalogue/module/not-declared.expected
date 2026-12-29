@@ -4,6 +4,6 @@ error[module::not-declared]: `express` is not a dependency of rt.toml; `express`
 1 | import express from "express";
   |                     ^^^^^^^^^
   |
-  = help: Run `rt add` with its name, or use the standard module the message suggests.
+  = help: Run `rt add` with its name, with `--crate` for a crate of Rust, or use the standard module the message suggests.
 
 1 error

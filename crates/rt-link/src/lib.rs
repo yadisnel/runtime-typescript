@@ -76,6 +76,18 @@ pub struct Output {
     pub executable: Vec<u8>,
     /// The file with the symbols and the debugging information, with [`Debug::Split`].
     pub debug: Option<Vec<u8>>,
+    /// What takes the room of the executable.
+    pub sizes: Sizes,
+}
+
+/// What takes the room of an executable, with its bytes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sizes {
+    /// Its sections.
+    pub sections: Vec<(String, u64)>,
+    /// The objects, with what is left of each one without the sections that nothing reaches. The strings that several
+    /// objects share are of none.
+    pub objects: Vec<(String, u64)>,
 }
 
 /// Why a link failed: one line for each problem.

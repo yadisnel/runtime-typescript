@@ -49,7 +49,7 @@ export declare function tempFile(prefix?: string, suffix?: string): Promise<Temp
 
 export declare function watch(path: string | URL, options?: { recursive?: boolean; signal?: AbortSignal }): AsyncIterable<WatchEvent>;
 
-export declare function open(path: string | URL, flags?: "r" | "r+" | "w" | "w+" | "a" | "a+" | "wx", mode?: i32): Promise<FileHandle>;
+export declare function open(path: string | URL, flags?: "r" | "r+" | "w" | "w+" | "a" | "a+" | "wx", options?: { mode?: i32; direct?: boolean }): Promise<FileHandle>;
 
 export interface FileInfo { size: i64; kind: "file" | "dir" | "symlink" | "other"; mode: i32; mtime: Timestamp; atime: Timestamp; ctime: Timestamp; birthtime: Timestamp | null; uid: i32; gid: i32; ino: u64; dev: u64; nlink: i64 }
 

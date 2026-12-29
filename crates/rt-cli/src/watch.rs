@@ -1,4 +1,5 @@
-//! Doing a check again each time a file of the project changes (`rt check --watch`).
+//! The files of a project that `rt` waits for: a check again each time one changes (`rt check --watch`), and what
+//! `rt dev` builds again.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,9 +12,13 @@ use crate::cmd::project;
 use crate::commands::Output;
 
 /// How often the files are looked at. A change shows sooner than a person looks from the editor to the terminal.
-const PERIOD: Duration = Duration::from_millis(200);
+pub(crate) const PERIOD: Duration = Duration::from_millis(200);
 /// The files a check reads.
 const EXTENSIONS: [&str; 4] = ["ts", "tsx", "toml", "json"];
+/// Those that an application is made of besides (041 `contracts/api-rt-dev.md`).
+const EXTENSIONS_OF_AN_APP: [&str; 2] = ["css", "sql"];
+/// The folder of an application whose files all count.
+const ASSETS: &str = "assets";
 /// Folders with files that rt or other tools write. Those whose name starts with a point are left out too.
 const WRITTEN: [&str; 3] = ["target", "dist", "node_modules"];
 
@@ -25,29 +30,60 @@ impl Files {
     /// Looks at the folders.
     #[must_use]
     pub fn of(folders: &[PathBuf]) -> Self {
-        let mut files = Self::default();
-        for folder in folders {
-            files.add(folder);
-        }
-        files
+        Self::which(folders, &|path| has_extension(path, &EXTENSIONS))
     }
 
-    fn add(&mut self, folder: &Path) {
-        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-            let (path, name) = (entry.path(), entry.file_name());
-            let name = name.to_string_lossy();
-            if path.is_dir() {
-                if !name.starts_with('.') && !WRITTEN.contains(&&*name) {
-                    self.add(&path);
-                }
-            } else if path.extension().is_some_and(|extension| EXTENSIONS.iter().any(|known| extension == *known)) {
-                // A file removed meanwhile is one that is not there.
-                if let Ok(about) = path.metadata() {
-                    self.0.insert(path, (about.modified().ok(), about.len()));
-                }
-            }
-        }
+    /// The same with the files that only `rt dev` waits for.
+    #[must_use]
+    pub fn of_app(folders: &[PathBuf]) -> Self {
+        let assets: Vec<PathBuf> = folders.iter().map(|folder| folder.join(ASSETS)).collect();
+        Self::which(folders, &|path| {
+            has_extension(path, &EXTENSIONS)
+                || has_extension(path, &EXTENSIONS_OF_AN_APP)
+                || assets.iter().any(|assets| path.starts_with(assets))
+        })
     }
+
+    fn which(folders: &[PathBuf], counts: &dyn Fn(&Path) -> bool) -> Self {
+        let entries = folders_within(folders).into_iter().flat_map(|folder| std::fs::read_dir(folder).into_iter());
+        let paths = entries.flatten().flatten().map(|entry| entry.path()).filter(|path| counts(path));
+        // A file removed meanwhile is one that is not there.
+        let known = paths.filter_map(|path| {
+            let about = path.metadata().ok().filter(|about| !about.is_dir())?;
+            Some((path, (about.modified().ok(), about.len())))
+        });
+        Self(known.collect())
+    }
+
+    /// The paths of the files that are not as in `before`, with those that are gone.
+    #[must_use]
+    pub fn changed_since(&self, before: &Self) -> Vec<PathBuf> {
+        let new = self.0.iter().filter(|(path, about)| before.0.get(*path) != Some(about)).map(|(path, _)| path);
+        let gone = before.0.keys().filter(|path| !self.0.contains_key(*path));
+        new.chain(gone).cloned().collect()
+    }
+}
+
+fn has_extension(path: &Path, known: &[&str]) -> bool {
+    path.extension().is_some_and(|extension| known.iter().any(|known| extension == *known))
+}
+
+/// `folders` with all those inside them whose files may be of a project.
+pub(crate) fn folders_within(folders: &[PathBuf]) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = folders.to_vec();
+    let mut next = 0;
+    while let Some(folder) = all.get(next) {
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        let inside = entries.filter(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            !name.starts_with('.') && !WRITTEN.contains(&&*name) && entry.path().is_dir()
+        });
+        let inside: Vec<PathBuf> = inside.map(|entry| entry.path()).collect();
+        all.extend(inside);
+        next += 1;
+    }
+    all
 }
 
 /// Runs `check` and prints what it gives, now and after each change, until the project is gone or nobody reads.
@@ -75,7 +111,7 @@ pub fn repeat(invocation: &Invocation, check: impl Fn() -> Output) -> Output {
 
 /// The folder of the project and the others that a check reads. With a wrong manifest, only the first: it is where the
 /// manifest is put right.
-fn folders(invocation: &Invocation) -> Result<Vec<PathBuf>, ProjectError> {
+pub(crate) fn folders(invocation: &Invocation) -> Result<Vec<PathBuf>, ProjectError> {
     match project(invocation) {
         Ok(project) => Ok(project.folders()),
         Err(ProjectError::Wrong(..)) => Ok(Project::path(invocation.folder(), invocation.value("--manifest-path"))?

@@ -99,15 +99,17 @@ fn strict_suite_reads_its_options_and_finds_the_suite() {
 }
 
 #[test]
-fn test262_reads_its_options_and_runs_in_linux() {
-    let root = root("test262");
-    assert!(matches!(run(&root, &["test262", "--all"]), Err(Error::Usage(_))));
-    if !cfg!(target_os = "linux") {
-        assert_eq!(run(&root, &["test262", "--filter", "Array"]), Ok(()));
-        let args = std::fs::read_to_string(root.join("linux-args")).expect("ran in Linux");
-        assert_eq!(args.trim(), "-- cargo xtask test262 --filter Array");
-        write(&root.join("code"), "1");
-        assert!(matches!(run(&root, &["test262"]), Err(Error::Failed(_))));
+fn the_conformance_suites_read_their_options_and_run_in_linux() {
+    for suite in ["test262", "wpt"] {
+        let root = root(suite);
+        assert!(matches!(run(&root, &[suite, "--all"]), Err(Error::Usage(_))));
+        if !cfg!(target_os = "linux") {
+            assert_eq!(run(&root, &[suite, "--filter", "Array"]), Ok(()));
+            let args = std::fs::read_to_string(root.join("linux-args")).expect("ran in Linux");
+            assert_eq!(args.trim(), format!("-- cargo xtask {suite} --filter Array"));
+            write(&root.join("code"), "1");
+            assert!(matches!(run(&root, &[suite]), Err(Error::Failed(_))));
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
-    let _ = std::fs::remove_dir_all(&root);
 }

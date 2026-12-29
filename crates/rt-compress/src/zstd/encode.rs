@@ -61,31 +61,64 @@ pub fn compress(data: &[u8]) -> Vec<u8> {
         out.extend_from_slice(&[flag << 6 | CHECKSUM, WINDOW_DESCRIPTOR]);
     }
     out.extend_from_slice(&size);
-    let ll = Table::spread(&LL_DEFAULT, LL_DEFAULT_LOG);
-    let of = Table::spread(&OF_DEFAULT, OF_DEFAULT_LOG);
-    let ml = Table::spread(&ML_DEFAULT, ML_DEFAULT_LOG);
-    let enc = (Encoder::new(&ll), Encoder::new(&of), Encoder::new(&ml));
-    let mut table = vec![0u32; 1 << HASH_BITS];
+    let mut coder = Coder::default();
     let mut start = 0;
     loop {
         let end = (start + BLOCK_MAX).min(data.len());
-        let last = end == data.len();
-        let seqs = find(data, (start, end), &mut table, WINDOW);
-        let body = block(&data[start..end], &seqs, &enc);
-        let (kind, content) = match body {
-            Some(b) if b.len() < end - start => (BLOCK_COMPRESSED, b),
-            _ => (BLOCK_RAW, data[start..end].to_vec()),
-        };
-        let header = u32::from(last) | kind << 1 | (content.len() as u32) << 3;
-        out.extend_from_slice(&header.to_le_bytes()[..3]);
-        out.extend_from_slice(&content);
-        if last {
+        let is_last = end == data.len();
+        coder.write(data, Extent { start, end, is_last }, WINDOW, &mut out);
+        if is_last {
             break;
         }
         start = end;
     }
     out.extend_from_slice(&(xxh64(data) as u32).to_le_bytes());
     out
+}
+
+/// The bytes of a block in those of its frame.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Extent {
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    /// Whether the frame ends with it.
+    pub(crate) is_last: bool,
+}
+
+/// What the blocks of a frame share: where each prefix of 4 bytes was last.
+#[derive(Debug)]
+pub(crate) struct Coder {
+    table: Vec<u32>,
+}
+
+impl Default for Coder {
+    fn default() -> Self {
+        Self { table: vec![0; 1 << HASH_BITS] }
+    }
+}
+
+impl Coder {
+    /// Writes a block of `data` whose matches are at most `window` back.
+    ///
+    /// # Panics
+    ///
+    /// When the block has more than [`BLOCK_MAX`] bytes.
+    pub(crate) fn write(&mut self, data: &[u8], extent: Extent, window: usize, out: &mut Vec<u8>) {
+        let Extent { start, end, is_last } = extent;
+        let raw = &data[start..end];
+        let ll = Table::spread(&LL_DEFAULT, LL_DEFAULT_LOG);
+        let of = Table::spread(&OF_DEFAULT, OF_DEFAULT_LOG);
+        let ml = Table::spread(&ML_DEFAULT, ML_DEFAULT_LOG);
+        let enc = (Encoder::new(&ll), Encoder::new(&of), Encoder::new(&ml));
+        let seqs = find(data, (start, end), &mut self.table, window);
+        let coded = block(raw, &seqs, &enc).filter(|body| body.len() < raw.len());
+        let kind = if coded.is_some() { BLOCK_COMPRESSED } else { BLOCK_RAW };
+        let content = coded.as_deref().unwrap_or(raw);
+        let size = u32::try_from(content.len()).expect("a block has at most 128 KiB");
+        let header = u32::from(is_last) | kind << 1 | size << 3;
+        out.extend_from_slice(&header.to_le_bytes()[..3]);
+        out.extend_from_slice(content);
+    }
 }
 
 /// The table entry of position `i`: its low 32 bits plus one, so that 0 means empty. Positions are

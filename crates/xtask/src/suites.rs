@@ -1,4 +1,4 @@
-//! `strict-suite`, `differential` and `bench-reference` (001 FR-020): each passes with "no suite yet" until the
+//! `strict-suite` and `bench-reference` (001 FR-020): each passes with "no suite yet" until the
 //! specification that owns it creates its folder, then runs it.
 
 use std::path::Path;
@@ -16,10 +16,9 @@ pub struct Suite {
     pub owner: &'static str,
 }
 
-/// The three suites in the order of the constitution.
+/// The suites in the order of the constitution.
 pub const SUITES: &[Suite] = &[
     Suite { name: "strict-suite", folder: "crates/rtc-tests/strict", owner: "003" },
-    Suite { name: "differential", folder: "crates/rtc-tests/differential/shims", owner: "020" },
     Suite { name: "bench-reference", folder: "bench/scenarios/reference", owner: "057" },
 ];
 
@@ -43,7 +42,7 @@ pub fn plan(root: &Path, name: &str) -> Option<Plan> {
         )));
     }
     let runner = match suite.name {
-        "bench-reference" => Step::new("bash", &["bench/run.sh", "--scenario", "reference"], root),
+        "bench-reference" => Step::new("bash", &["bench/run.sh", "reference"], root),
         other => Step::new("cargo", &["run", "--quiet", "--package", "rtc-tests", "--bin", other], root),
     };
     Some(Plan::Run(vec![runner]))

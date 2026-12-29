@@ -170,6 +170,11 @@ impl<'a> ModuleCx<'a> {
         self.shared.instances.key(class, &env)
     }
 
+    /// Whether the checker's type `value` is that of a generic class, without its type arguments.
+    pub fn is_generic_class(&self, value: TypeId) -> bool {
+        self.program().classes.iter().any(|class| class.value == value && !class.construct.type_params.is_empty())
+    }
+
     /// The type arguments in force around the declaration of `class`, seen from the code being lowered.
     pub fn class_scope(&self, class: ClassId) -> Env {
         let parent = self.shared.model.classes[class].as_ref().map(|info| info.parent);
@@ -195,7 +200,7 @@ impl<'a> ModuleCx<'a> {
         };
         let own = function.map(arguments);
         let env = extended(env.clone(), names, &own.unwrap_or_default());
-        let ty = self.instantiated(property.ty, &env, function);
+        let ty = self.without_receiver(self.instantiated(property.ty, &env, function));
         let (signature, types, rest) = match member.kind {
             FunctionKind::Getter => (Signature::new(Vec::new(), self.value_type(ty, span)?), Vec::new(), false),
             FunctionKind::Setter => (Signature::new(vec![self.value_type(ty, span)?], Type::Void), vec![ty], false),

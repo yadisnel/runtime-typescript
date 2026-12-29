@@ -162,7 +162,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             return Vec::new();
         }
         let shapes = self.cx.shapes();
-        let mut found = shapes.admitted(&self.cx.shared.types.borrow(), types);
+        let mut found = self.cx.admitted(types).to_vec();
         found.retain(|id| match self.cx.shared.instances.of_shape(*id) {
             Some(key) if self.cx.owner(key, Member::method(TO_JSON)).is_some() => true,
             _ => shapes.shapes[*id].layout.field(TO_JSON).is_some(),
@@ -645,7 +645,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     }
 
     /// `value` as an `unknown`, which has every number as a `number`.
-    fn as_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
+    pub fn as_unknown(&mut self, value: Value, span: Span) -> Lower<Value> {
         let (ty, unknown) = (self.ty(value), self.cx.unknown());
         if let Some(held) = self.cx.held(&ty) {
             let inner = self.load_field(value, 0, held);

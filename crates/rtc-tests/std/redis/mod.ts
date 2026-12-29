@@ -53,6 +53,7 @@ export declare class Redis {
   script(source: string): RedisScript;
   pipeline(): RedisPipeline;
   multi(): RedisTransaction;
+  watch(...keys: string[]): Promise<Redis>;
   command(args: (string | Bytes | i64)[]): Promise<RespValue>;
   ping(): Promise<string>;
   close(): Promise<void>;

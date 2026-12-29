@@ -1,0 +1,45 @@
+RangeError ERR_JOB_NAME "../up" is not the name of a job: it has letters, digits, ".", "_" and "-", and starts with a letter or a digit
+RangeError ERR_JOB_NAME There are two jobs with the name "skipped"
+RangeError ERR_BAD_CRON "61 * * * *" is not a cron schedule
+RangeError ERR_TZ_UNKNOWN There is no time zone "Europe/Nowhere"
+skipped 17:46:00 #1 starts 17:46:00
+queued 17:46:00 #1 starts 17:46:00
+beside 17:46:00 #1 starts 17:46:00
+retried 17:46:00 #1 starts 17:46:00
+retried 17:46:00 #2 starts 17:46:01
+retried 17:46:00 #3 starts 17:46:03
+stopped 17:46:00 #1 is told to stop 17:46:10
+stubborn 17:46:00 #1 ends all the same 17:46:20
+beside 17:47:00 #1 starts 17:47:00
+lost 17:47:00 #1 starts 17:47:00
+lost 17:47:00 #2 starts 17:47:01
+skipped 17:46:00 #1 ends 17:47:30
+queued 17:46:00 #1 ends 17:47:30
+queued 17:47:00 #1 starts 17:47:30
+beside 17:46:00 #1 ends 17:47:30
+skipped 17:48:00 #1 starts 17:48:00
+beside 17:47:00 #1 ends 17:48:30
+queued 17:47:00 #1 ends 17:49:00
+queued 17:48:00 #1 starts 17:49:00
+skipped 17:48:00 #1 ends 17:49:30
+queued 17:48:00 #1 ends 17:50:30
+skipped
+{"scheduledAt":"2026-12-22T17:47:00Z","startedAt":"2026-12-22T17:47:00.000456789Z","endedAt":"2026-12-22T17:47:00.000456789Z","milliseconds":0,"attempt":0,"result":"skipped","core":0}
+{"scheduledAt":"2026-12-22T17:46:00Z","startedAt":"2026-12-22T17:46:00.000456789Z","endedAt":"2026-12-22T17:47:30.000456789Z","milliseconds":90000,"attempt":1,"result":"done","core":0}
+{"scheduledAt":"2026-12-22T17:49:00Z","startedAt":"2026-12-22T17:49:00.000456789Z","endedAt":"2026-12-22T17:49:00.000456789Z","milliseconds":0,"attempt":0,"result":"skipped","core":0}
+{"scheduledAt":"2026-12-22T17:48:00Z","startedAt":"2026-12-22T17:48:00.000456789Z","endedAt":"2026-12-22T17:49:30.000456789Z","milliseconds":90000,"attempt":1,"result":"done","core":0}
+retried
+{"scheduledAt":"2026-12-22T17:46:00Z","startedAt":"2026-12-22T17:46:00.000456789Z","endedAt":"2026-12-22T17:46:00.000456789Z","milliseconds":0,"attempt":1,"result":"failed","core":0,"error":"TypeError: not yet 1"}
+{"scheduledAt":"2026-12-22T17:46:00Z","startedAt":"2026-12-22T17:46:01.000456789Z","endedAt":"2026-12-22T17:46:01.000456789Z","milliseconds":0,"attempt":2,"result":"failed","core":0,"error":"TypeError: not yet 2"}
+{"scheduledAt":"2026-12-22T17:46:00Z","startedAt":"2026-12-22T17:46:03.000456789Z","endedAt":"2026-12-22T17:46:03.000456789Z","milliseconds":0,"attempt":3,"result":"done","core":0}
+lost
+{"scheduledAt":"2026-12-22T17:47:00Z","startedAt":"2026-12-22T17:47:00.000456789Z","endedAt":"2026-12-22T17:47:00.000456789Z","milliseconds":0,"attempt":1,"result":"failed","core":0,"error":"TypeError: not yet 1"}
+{"scheduledAt":"2026-12-22T17:47:00Z","startedAt":"2026-12-22T17:47:01.000456789Z","endedAt":"2026-12-22T17:47:01.000456789Z","milliseconds":0,"attempt":2,"result":"failed","core":0,"error":"TypeError: not yet 2"}
+stopped
+{"scheduledAt":"2026-12-22T17:46:00Z","startedAt":"2026-12-22T17:46:00.000456789Z","endedAt":"2026-12-22T17:46:10.000456789Z","milliseconds":10000,"attempt":1,"result":"failed","core":0,"error":"TimeoutError: Nothing came in 10s"}{"time":"2026-12-22T17:46:00.000456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"retried","attempt":1,"scheduledAt":"2026-12-22T17:46:00Z","error":"TypeError: not yet 1"}
+{"time":"2026-12-22T17:46:00.000456Z","level":"info","msg":"a run","module":"jobs","core":0,"job":"logged","attempt":1,"more":1}
+{"time":"2026-12-22T17:46:01.000456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"retried","attempt":2,"scheduledAt":"2026-12-22T17:46:00Z","error":"TypeError: not yet 2"}
+{"time":"2026-12-22T17:46:10.000456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"stopped","attempt":1,"scheduledAt":"2026-12-22T17:46:00Z","error":"TimeoutError: Nothing came in 10s"}
+{"time":"2026-12-22T17:46:10.000456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"stubborn","attempt":1,"scheduledAt":"2026-12-22T17:46:00Z","error":"TimeoutError: Nothing came in 10s"}
+{"time":"2026-12-22T17:47:00.000456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"lost","attempt":1,"scheduledAt":"2026-12-22T17:47:00Z","error":"TypeError: not yet 1"}
+{"time":"2026-12-22T17:47:01.000456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"lost","attempt":2,"scheduledAt":"2026-12-22T17:47:00Z","error":"TypeError: not yet 2"}

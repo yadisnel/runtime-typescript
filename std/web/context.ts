@@ -1,7 +1,11 @@
 // `Ctx` (033): a request with what its route, its middleware and its answer add to it.
+import { retyped } from "../lang/native.ts";
+import type { ContentEncoding } from "./coding.ts";
 import { Cookies } from "./cookies.ts";
 import { HttpError } from "./http_error.ts";
+import type { HandlerKind } from "./insights.ts";
 import { InputError } from "./problem.ts";
+import { Response as Answer } from "./response.ts";
 import { Served } from "./served.ts";
 import { madeOfTexts, madeOfValues, ValidationError } from "./texts.ts";
 import { validate } from "./validated.ts";
@@ -14,6 +18,7 @@ const FOUND = 302;
 const BAD_REQUEST = 400;
 const NOT_FOUND = 404;
 const UNSUPPORTED = 415;
+const MULTIPART_TYPE = "multipart/form-data";
 const FORM_TYPE = "application/x-www-form-urlencoded";
 /** The headers that speak of one answer. */
 const OF_AN_ANSWER = [TYPE, "cache-control", "etag", "last-modified"];
@@ -23,6 +28,34 @@ const SCHEMES = ["http:", "https:"];
 export interface RedirectOptions {
   /** The other hosts where the answer may lead, such as `accounts.example.com`. */
   readonly hosts?: readonly string[];
+}
+
+export interface FileOptions {
+  /** The type of the file, in place of the one of its extension. */
+  readonly contentType?: string;
+  /** The name with which the browser saves the file instead of showing it. */
+  readonly download?: string;
+}
+
+/** Some bytes of `rt:bytes`. */
+interface Bytes {
+  toUint8Array(): Uint8Array;
+}
+
+/** The header that makes a browser save a file with the name `name` (RFC 6266). */
+function attachment(name: string): string {
+  // `encodeURIComponent` leaves these, which a name in a header may not have.
+  const rest = (char: string): string => `%${char.charCodeAt(0).toString(16).toUpperCase()}`;
+  const encoded = encodeURIComponent(name.toWellFormed()).replace(/['()*]/g, rest);
+  return `attachment; filename*=UTF-8''${encoded}`;
+}
+
+/** The bytes of each value of `source`, with the texts in UTF-8. */
+async function* encoded(source: AsyncIterable<string | Bytes>): AsyncGenerator<Uint8Array> {
+  const encoder = new TextEncoder();
+  for await (const value of source) {
+    yield typeof value === "string" ? encoder.encode(value) : value.toUint8Array();
+  }
 }
 
 /** The error of an answer that would lead to a place that the program has not allowed. */
@@ -54,8 +87,19 @@ function made<T>(make: () => T): T {
   }
 }
 
+/** The fields of `form` that are not files, which the program has in `formData`. */
+function textsOf(form: FormData): [string, string][] {
+  const fields: [string, string][] = [];
+  for (const [name, value] of form) {
+    if (typeof value === "string") {
+      fields.push([name, value]);
+    }
+  }
+  return fields;
+}
+
 /** The value of the fields of a query or of a form. */
-function madeOfFields<T>(fields: URLSearchParams): T {
+function madeOfFields<T>(fields: Iterable<[string, string]>): T {
   const pairs = [...fields];
   const names = pairs.map(([name]) => name);
   const values = pairs.map(([, value]) => value);
@@ -90,8 +134,13 @@ class Shared {
   readonly values: unknown[] = [];
   /** The address of the client. */
   readonly ip: string;
+  /** The segments that the `[...name]` of its route took. */
+  rest: readonly string[] | undefined;
   url: URL | undefined;
   cookies: Cookies | undefined;
+  /** The pattern of its route, and what runs now. */
+  pattern = "";
+  kind: HandlerKind = "endpoint";
 
   constructor(ip: string, served: Served) {
     this.ip = ip;
@@ -126,6 +175,14 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   /** The context of the same request with the parameters of its route, which the router reads. */
   with$<Q extends object>(params: Q): Ctx<Q, S> {
     return new Ctx<Q, S>(this.req, params, this.#shared);
+  }
+
+  get rest$(): readonly string[] | undefined {
+    return this.#shared.rest;
+  }
+
+  set rest$(segments: readonly string[] | undefined) {
+    this.#shared.rest = segments;
   }
 
   /** The context of the same request for the step after this one, or for a middleware that sets `B`. */
@@ -182,6 +239,9 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     if (kind === FORM_TYPE) {
       return madeOfFields<B>(new URLSearchParams(await this.req.text()));
     }
+    if (kind === MULTIPART_TYPE) {
+      return madeOfFields<B>(textsOf(await this.req.formData()));
+    }
     if (kind !== JSON_TYPE && !kind.endsWith("+json")) {
       throw new HttpError(UNSUPPORTED, `The body is JSON or a form, and not '${kind}'`);
     }
@@ -202,6 +262,14 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   /**
+   * The id of the trace that the request belongs to: the one of its `traceparent`, or a new one. It is empty in a context
+   * of `Ctx.of`.
+   */
+  get traceId(): string {
+    return this.#shared.served.trace();
+  }
+
+  /**
    * Aborted when the client leaves before its answer, with an `AbortError`, and when the program is late, with a
    * `TimeoutError`.
    */
@@ -217,9 +285,53 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     this.#shared.served.keep(p);
   }
 
+  /** Gives the line of the request in the log the level with a number; one below zero leaves it without a line. */
+  log$(level: number): void {
+    this.#shared.served.log(level);
+  }
+
+  /** The pattern of the route of the request, which goes to the log too. */
+  get pattern$(): string {
+    return this.#shared.pattern;
+  }
+
+  route$(pattern: string): void {
+    this.#shared.pattern = pattern;
+    this.#shared.served.route(pattern);
+  }
+
+  /** What runs now for the request, for whoever is told of its error. */
+  get kind$(): HandlerKind {
+    return this.#shared.kind;
+  }
+
+  set kind$(kind: HandlerKind) {
+    this.#shared.kind = kind;
+  }
+
   /** Gives the request so many milliseconds from when it came. */
   limit$(millis: i64): void {
     this.#shared.served.limit(millis);
+  }
+
+  /** Lets the body of the request have so many bytes, in place of `limits.body`. */
+  limitBody$(bytes: i64): void {
+    this.#shared.served.body.limit(bytes);
+  }
+
+  /** Lets the body of the request have one of `codings`. */
+  decodeBody$(codings: readonly ContentEncoding[]): void {
+    this.#shared.served.body.decode(codings);
+  }
+
+  /** Gives the request its whole body before its handler. Nothing when it is here; an error when it is too long. */
+  whole$(): Promise<void> | undefined {
+    return this.#shared.served.body.whole(this.req);
+  }
+
+  /** How many cores answer the requests of the program. */
+  cores$(): number {
+    return this.#shared.served.cores();
   }
 
   get cookies(): Cookies {
@@ -263,6 +375,34 @@ export class Ctx<P extends object = object, S extends object = object, A extends
       throw astray(to);
     }
     return new Response(null, { status, headers: [["location", to.href]] });
+  }
+
+  /** An answer whose body goes as `source` gives it. A slow client makes `source` wait. */
+  stream(
+    source: ReadableStream<Uint8Array> | AsyncIterable<string | Bytes>,
+    init: ResponseInit = {},
+  ): Response {
+    const body = source instanceof ReadableStream ? source : ReadableStream.from(encoded(source));
+    return new Response(body, init);
+  }
+
+  /**
+   * An answer with the file at `path`, which does not pass through the program. A file that does not open is an `FsError`.
+   * `path` is not checked: for one that comes from the request there is `serveDir`.
+   */
+  async file(path: string, { contentType, download }: FileOptions = {}): Promise<Response> {
+    const file = await this.#shared.served.file(path);
+    const headers = new Headers([
+      [TYPE, contentType ?? file.type],
+      ["etag", file.tag],
+      ["last-modified", file.modified],
+    ]);
+    if (download !== undefined) {
+      headers.set("content-disposition", attachment(download));
+    }
+    const response = new Response(null, { headers });
+    retyped<Response, Answer>(response).body$ = file.body;
+    return response;
   }
 
   notFound(): Response {

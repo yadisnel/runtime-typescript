@@ -2,7 +2,7 @@
 
 use rt_std_time::duration::{DurationError, parse};
 use rt_std_time::names;
-use rt_std_time::zones::{NEVER, Zones};
+use rt_std_time::zones::{NEVER, NO_SCHEDULE, Zones};
 
 const SECOND: i64 = 1_000_000_000;
 
@@ -100,6 +100,9 @@ fn a_zone_is_its_place_in_the_database() {
     let change = 1_774_746_000;
     assert_eq!(zones.next(madrid, change - 1), change);
     assert_eq!(zones.instant(madrid, change + 5400), change + 1800);
+    assert_eq!(zones.cron(madrid, "0 3 * * *", change), change + 86_400);
+    assert_eq!(zones.cron(madrid, "0 0 30 2 *", change), NEVER);
+    assert_eq!(zones.cron(madrid, "0 3 * *", change), NO_SCHEDULE);
     let utc = zones.find("UTC").unwrap();
     assert_eq!(zones.next(utc, 0), NEVER);
 }

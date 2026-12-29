@@ -79,6 +79,11 @@ export class HashSet<T> extends Table<T> {
     }
   }
 
+  /** The elements, in the order of a walk, for `JSON.stringify` and `rt:json`. */
+  toJSON(): T[] {
+    return [...this];
+  }
+
   [Symbol.iterator](): Iterator<T> {
     return this.walk();
   }

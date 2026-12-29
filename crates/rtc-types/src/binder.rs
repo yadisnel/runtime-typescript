@@ -54,6 +54,8 @@ pub(crate) struct DeclaredState {
     pub query_rows: HashMap<(usize, u32), TsType>,
     /// The scope of the declarations of each file of the library, once a program names one of them (`library.rs`).
     pub library: [Option<Scope>; crate::library::FILES],
+    /// The JSX that is being checked (`jsx_calls.rs`).
+    pub elements: crate::jsx_calls::Elements,
     /// While the types of a list of declarations are built, the type arguments that do not fit a constraint yet, with
     /// it and the place: a type that names itself in its heritage has no members until it is built.
     pub unfit_arguments: Option<Vec<(TypeId, TypeId, Span)>>,
@@ -686,6 +688,11 @@ impl Checker {
         self.scopes.push(Scope::default());
     }
 
+    /// Makes `name` a name of `symbol` in the innermost scope.
+    pub(crate) fn name_symbol(&mut self, name: &str, symbol: usize) {
+        self.scopes.last_mut().expect("a scope").values.insert(name.to_owned(), symbol);
+    }
+
     /// The types the innermost scope declares.
     pub fn scope_types(&self) -> HashMap<String, crate::namespaces::NamedType> {
         let Some(scope) = self.scopes.last() else { return HashMap::new() };
@@ -949,7 +956,7 @@ impl Checker {
             TsType::TsParenthesizedType(inner) => self.resolve(&inner.type_ann),
             TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsUnionType(union)) => {
                 let members: Vec<TypeId> = union.types.iter().map(|t| self.resolve(t)).collect();
-                self.types.union(&members)
+                self.types.union_in_order(&members)
             }
             TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsIntersectionType(intersection)) => {
                 let members: Vec<TypeId> = intersection.types.iter().map(|t| self.resolve(t)).collect();
@@ -1123,7 +1130,7 @@ impl Checker {
         self.declared.type_literal_depth += 1;
         let ty = self.object_type(&literal.members, false);
         self.declared.type_literal_depth -= 1;
-        if !crate::library::is_library_file(self.file) {
+        if !self.is_own_declaration() {
             self.types.set_written(ty);
         }
         ty

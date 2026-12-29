@@ -11,8 +11,8 @@ const SCALE_SHIFT: u32 = COEFFICIENT_BITS + 1;
 /// The coefficients of 28 decimal digits.
 const COEFFICIENT_END: u128 = 10_u128.pow(MAX_SCALE);
 
-/// A `decimal`: `±coefficient × 10^−scale`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A `decimal`: `±coefficient × 10^−scale`. The default one is 0.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(transparent)]
 pub struct Decimal(u128);
 

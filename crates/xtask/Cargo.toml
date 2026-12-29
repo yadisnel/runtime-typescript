@@ -18,6 +18,7 @@ rt-names = { path = "../rt-names" }
 rt-pkg = { path = "../rt-pkg" }
 rt-project = { path = "../rt-project" }
 rt-random = { path = "../rt-random" }
+rt-toml = { path = "../rt-toml" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }
 

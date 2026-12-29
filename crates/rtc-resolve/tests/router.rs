@@ -80,10 +80,10 @@ const TREE: readonly Place[] = [
 const HOSTS: readonly Host[] = [
 ];
 const ROUTES: readonly Route[] = [
-  { methods: ["GET"], scope: -1 },
-  { methods: ["GET"], scope: -1 },
-  { methods: ["GET"], scope: -1 },
-  { methods: ["GET", "DELETE"], scope: -1 },
+  { pattern: "/", methods: ["GET"], scope: -1 },
+  { pattern: "/files", methods: ["GET"], scope: -1 },
+  { pattern: "/files/*path", methods: ["GET"], scope: -1 },
+  { pattern: "/users/:id", methods: ["GET", "DELETE"], scope: -1 },
 ];
 
 function within(ctx: Ctx, scope: number, inner: () => Promise<Response>): Promise<Response> {
@@ -174,9 +174,9 @@ fn the_middleware_of_a_folder_goes_around_its_routes() {
         "parameter: -1, rest: -1, scope: 1,",
         "parameter: -1, rest: -1, scope: 1,",
         "parameter: -1, rest: -1, scope: 1,",
-        "{ methods: [\"GET\"], scope: 0 },",
-        "{ methods: [\"GET\"], scope: 1 },",
-        "{ methods: [\"GET\"], scope: 1 },",
+        "{ pattern: \"/\", methods: [\"GET\"], scope: 0 },",
+        "{ pattern: \"/api/users\", methods: [\"GET\"], scope: 1 },",
+        "{ pattern: \"/api/v2/last\", methods: [\"GET\"], scope: 1 },",
         "return through(ctx, M$0, inner);",
         "return through(ctx, M$0, (ctx) => through(ctx, M$1, inner));",
         "return through(ctx, M$0, (ctx) => called(ctx, GET$0, [], values));",
@@ -198,8 +198,8 @@ fn the_middleware_of_a_group_is_only_for_its_routes() {
         "parameter: 2, rest: -1, scope: -1,",
         "parameter: -1, rest: -1, scope: -1,",
         "parameter: -1, rest: -1, scope: 1,",
-        "{ methods: [\"GET\"], scope: -1 },",
-        "{ methods: [\"GET\"], scope: 0 },",
+        "{ pattern: \"/\", methods: [\"GET\"], scope: -1 },",
+        "{ pattern: \"/panel\", methods: [\"GET\"], scope: 0 },",
         "return through(ctx, M$0, inner);",
         "return through(ctx, M$1, inner);",
         "return through(ctx, M$0, (ctx) => called(ctx, GET$1, [], values));",

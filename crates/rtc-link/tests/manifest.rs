@@ -201,11 +201,12 @@ fn the_schema_refuses_a_bill_with_something_wrong() {
 }
 
 /// The parts of the licenses of a program that uses `rt-dwarf`, with how many texts each one has.
-const TITLES: [(&str, usize); 18] = [
+const TITLES: [(&str, usize); 19] = [
     ("rt", 1),
     ("rt-avif", 3),
     ("rt-bcrypt", 4),
     ("rt-blake3", 4),
+    ("rt-brotli", 3),
     ("rt-cldr", 1),
     ("rt-collation", 1),
     ("rt-dwarf", 3),

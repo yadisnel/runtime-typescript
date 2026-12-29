@@ -83,7 +83,9 @@ impl Gen {
                 let params = self.many(|g| g.ty_at(depth + 1));
                 let has_list = matches!(params.last(), Some(Type::Array(_)));
                 let signature = Signature::new(params, self.ty_at(depth + 1));
-                Type::Closure(Box::new(signature.with_rest(has_list && self.rng.below(2) == 0)))
+                let is_plain = signature.params.len() > usize::from(has_list);
+                let signature = signature.with_rest(has_list && self.rng.below(2) == 0);
+                Type::Closure(Box::new(signature.with_receiver(is_plain && self.rng.below(3) == 0)))
             }
             _ => self.pick(SIMPLE_TYPES).1,
         }

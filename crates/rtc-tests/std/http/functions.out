@@ -1,0 +1,82 @@
+24 false
+GET /other 200 content-type=text/plain;charset=UTF-8 page /other
+GET /_rt/fn 200 content-type=application/json {"functions":["away","count","fail","leave","like","list","moved","nothing","recent","save"]}
+GET /_rt/fnx 200 content-type=text/plain;charset=UTF-8 page /_rt/fnx
+GET /_rt/fn/gone 409 cache-control=no-store x-rt-reload=1 
+GET /_rt/fn/count?i=1 200 content-type=application/json cache-control=private, no-cache 2
+GET /_rt/fn/count?i=1 304 cache-control=private, no-cache 
+GET /_rt/fn/count?i=1 304 cache-control=private, no-cache 
+GET /_rt/fn/count?i=1 200 content-type=application/json cache-control=private, no-cache 2
+GET /_rt/fn/list?i=%7B%22from%22%3A%22%C3%B1%22%7D 200 content-type=application/json cache-control=private, max-age=120 ["ñ1","ñ2"]
+POST /_rt/fn/list 200 content-type=application/json cache-control=no-store ["b1","b2"]
+POST /_rt/fn/list 415 content-type=application/problem+json {"type":"about:blank","status":415,"detail":"The input is JSON or a form, and not 'text/plain'","code":"ERR_HTTP"}
+GET /_rt/fn/nothing 204 cache-control=no-store 
+GET /_rt/fn/moved 204 x-rt-redirect=https://a.example/login 
+GET /_rt/fn/count 400 content-type=application/problem+json {"type":"about:blank","status":400,"detail":"Expected i32, received undefined.","code":"ERR_VALIDATION","fields":{"":["Expected i32, received undefined."]}}
+GET /_rt/fn/count?i=1.5 400 content-type=application/problem+json {"type":"about:blank","status":400,"detail":"Expected a whole number (i32).","code":"ERR_VALIDATION","fields":{"":["Expected a whole number (i32)."]}}
+GET /_rt/fn/count?i=%7B 400 content-type=application/problem+json {"type":"about:blank","status":400,"detail":"The input is not JSON","code":"ERR_HTTP"}
+GET /_rt/fn/list?i=%7B%22from%22%3A1%2C%22a%2Fb%22%3A2%7D 400 content-type=application/problem+json {"type":"about:blank","status":400,"detail":"/from: Expected string, received number.","code":"ERR_VALIDATION","fields":{"from":["Expected string, received number."]}}
+PUT /_rt/fn/count 405 content-type=application/problem+json allow=GET, HEAD, POST {"type":"about:blank","status":405,"detail":"The method PUT is not one of GET, HEAD, POST","code":"ERR_HTTP"}
+
+GET /_rt/fn/save 405 content-type=application/problem+json allow=POST {"type":"about:blank","status":405,"detail":"The method GET is not one of POST","code":"ERR_HTTP"}
+POST /_rt/fn/save 200 content-type=application/json x-rt-invalidate=count, recent {"id":7,"person":{"name":"Ana","email":"ana@a.example","age":30}}
+POST /_rt/fn/save 400 content-type=application/problem+json {"type":"about:blank","status":400,"detail":"/name: The length must be 2 or more.\n/email: Must have the format email.","code":"ERR_VALIDATION","fields":{"email":["Must have the format email."],"name":["The length must be 2 or more."]}}
+POST /_rt/fn/save 400 content-type=application/problem+json {"type":"about:blank","status":400,"detail":"The input is not JSON","code":"ERR_HTTP"}
+POST /_rt/fn/save 415 content-type=application/problem+json {"type":"about:blank","status":415,"detail":"The input is JSON or a form, and not 'text/plain'","code":"ERR_HTTP"}
+POST /_rt/fn/like 204 x-rt-invalidate=list, recent 
+POST /_rt/fn/like 409 content-type=application/problem+json x-own=1 {"type":"about:blank","status":409,"detail":"You like it already","code":"ERR_LIKED","fields":{"id":["is of another"]}}
+POST /_rt/fn/like threw HttpError the disk is full
+POST /_rt/fn/like 400 content-type=application/problem+json {"type":"about:blank","status":400,"detail":"Expected object, received string.","code":"ERR_VALIDATION","fields":{"":["Expected object, received string."]}}
+POST /_rt/fn/leave 204 x-rt-redirect=https://a.example/bye?a=1 x-rt-invalidate=page 
+POST /_rt/fn/away 204 x-rt-redirect=https://b.example/ 
+POST /_rt/fn/fail threw Error a secret
+
+POST /_rt/fn/save 303 location=https://a.example/people?page=2 x-rt-invalidate=count, recent 
+POST /_rt/fn/save 303 location=https://a.example/people?page=2 x-rt-invalidate=count, recent 
+POST /_rt/fn/save 303 location=https://a.example/ x-rt-invalidate=count, recent 
+POST /_rt/fn/save 303 location=https://a.example/ x-rt-invalidate=count, recent 
+POST /_rt/fn/leave 303 location=https://a.example/bye?a=1 x-rt-invalidate=page 
+POST /_rt/fn/away 307 location=https://b.example/ 
+POST /_rt/fn/save threw FnError /name: The length must be 2 or more.
+/email: This field is required.
+
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The request has no CSRF token","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The CSRF token is not the one of the cookie","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The CSRF token is not the one of the cookie","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The CSRF token is not the one of the cookie","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The request has no CSRF token","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The request has no CSRF token","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The request has no CSRF token","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The request comes from another site","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The request comes from another site","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The request comes from another site","code":"ERR_CSRF"}
+POST /_rt/fn/save 403 content-type=application/problem+json {"type":"about:blank","status":403,"detail":"The request comes from another site","code":"ERR_CSRF"}
+POST /_rt/fn/save threw FnError The request has no CSRF token
+POST /_rt/fn/save threw FnError The CSRF token is not the one of the cookie
+POST /_rt/fn/save threw FnError The request comes from another site
+0 ran
+
+- 200
+same-origin 200
+same-site 403
+cross-site 403
+none 403
+
+43 true __Host-rt-csrf=…; Path=/; Secure; SameSite=Lax
+true null
+
+5 7
+/_rt/fn/save
+Only a function that a '*.server.ts' file exports has a URL
+
+save Ana 30
+like 4
+like -1
+like 0
+save Ana 30
+save Eva -
+save Ana 30
+save Ana 30
+save Ana 30
+save Ana 30
+save Li -

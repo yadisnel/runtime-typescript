@@ -1,0 +1,17 @@
+"<span title=\"test &quot;with&quot; &amp;quot;\"></span>"
+"<span title=\"foo\"></span>"
+"<span title=\"foo&lt;bar\"></span>"
+"<span title=\"foo=bar\"></span>"
+"<span title=\"foo&gt;bar\"></span>"
+"<span title=\"foo&quot;bar\"></span>"
+"<span title=\"foo'bar\"></span>"
+"<span title=\"foo'bar&quot;baz\"></span>"
+"<span title=\"foo bar\"></span>"
+"<span title=\"foo\tbar\"></span>"
+"<span title=\"foo\nbar\"></span>"
+"<span title=\"foo\rbar\"></span>"
+"<span title=\"foo\u000bbar\"></span>"
+"<span title=\"foo\fbar\"></span>"
+<img>
+a&lt;b&gt;c&amp;d
+<script>a<b>c&d</script>

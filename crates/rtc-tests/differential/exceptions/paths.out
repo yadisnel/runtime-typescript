@@ -1,0 +1,20 @@
+returned
+from catch
+from finally
+after
+try 0,finally,try 1,catch Error: thrown,finally,try 2,end,finally,try 3,end,finally
+0,-1,-1,10,-1,-1,-1
+NotFound 7 the cause
+1,2,3,4
+RangeError: true
+RangeError: true
+SyntaxError: false
+RangeError: true
+URIError: false
+RangeError: true
+RangeError: true
+RangeError: true
+TypeError: false
+AggregateError: both Error: a,TypeError: b
+NotFound: no 1
+Error

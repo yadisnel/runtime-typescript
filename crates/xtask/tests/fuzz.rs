@@ -70,3 +70,16 @@ fn a_planted_hang_is_found_saved_and_replayed() {
     assert_eq!(xtask::fuzz::replay_limited(&root, "slow", 10), Ok(()), "within a larger limit it passes");
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn what_a_target_prepares_counts_as_time_of_no_input() {
+    let root = std::env::temp_dir().join(format!("rt-fuzz-prepared-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let target = "//! crates:\n\nstatic READY: std::sync::OnceLock<()> = std::sync::OnceLock::new();\n\n/// Takes three seconds.\npub fn prepare() {\n    std::thread::sleep(std::time::Duration::from_secs(3));\n    READY.set(()).expect(\"once\");\n}\n\npub fn fuzz(_: &[u8]) {\n    assert!(READY.get().is_some(), \"the target is not prepared\");\n}\n";
+    write(&root, "fuzz/targets/prepared.rs", target);
+    write(&root, "fuzz/corpus/prepared/seed", "seed");
+    let cache = xtask::repository_root().join("target/fuzz/libfuzzer");
+    assert_eq!(xtask::fuzz::replay_limited(&root, "prepared", 1), Ok(()));
+    assert_eq!(xtask::fuzz::run_limited(&root, &cache, "prepared", 2, 1), Ok(()));
+    let _ = fs::remove_dir_all(root);
+}

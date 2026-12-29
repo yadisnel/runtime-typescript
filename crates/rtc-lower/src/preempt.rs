@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use rtc_analysis::graph::recursive;
 use rtc_ir::{Function, Inst, Op, Program};
 
 /// Adds the preemption points to every function of `program`.
@@ -89,55 +90,7 @@ pub(crate) fn recursive_functions(program: &Program) -> Vec<bool> {
     }
     let slots = program.modules.iter().flat_map(|m| &m.vtables).flat_map(|v| &v.slots);
     calls[unknown].extend(slots.filter_map(|s| numbers.get(s.function.as_deref()?)));
-    let components = components(&calls);
-    let mut sizes = vec![0; calls.len()];
-    for component in &components {
-        sizes[*component] += 1;
-    }
-    (0..unknown).map(|f| sizes[components[f]] > 1 || calls[f].contains(&f)).collect()
-}
-
-/// The strongly connected component of each node: Kosaraju's algorithm, without recursion.
-fn components(edges: &[Vec<usize>]) -> Vec<usize> {
-    let mut back = vec![Vec::new(); edges.len()];
-    for (from, targets) in edges.iter().enumerate() {
-        for &to in targets {
-            back[to].push(from);
-        }
-    }
-    let mut seen = vec![false; edges.len()];
-    let mut finished = Vec::new();
-    for start in 0..edges.len() {
-        walk(edges, start, &mut seen, &mut finished);
-    }
-    let mut out = vec![0; edges.len()];
-    let mut seen = vec![false; edges.len()];
-    for (component, &start) in finished.iter().rev().enumerate() {
-        let mut members = Vec::new();
-        walk(&back, start, &mut seen, &mut members);
-        for member in members {
-            out[member] = component;
-        }
-    }
-    out
-}
-
-/// Adds to `finished` the nodes that `start` reaches and `seen` does not have, each after the ones it leads to.
-fn walk(edges: &[Vec<usize>], start: usize, seen: &mut [bool], finished: &mut Vec<usize>) {
-    if std::mem::replace(&mut seen[start], true) {
-        return;
-    }
-    let mut stack = vec![(start, 0)];
-    while let Some((node, next)) = stack.last_mut() {
-        let node = *node;
-        if let Some(&target) = edges[node].get(*next) {
-            *next += 1;
-            if !std::mem::replace(&mut seen[target], true) {
-                stack.push((target, 0));
-            }
-        } else {
-            finished.push(node);
-            stack.pop();
-        }
-    }
+    let mut recursive = recursive(&calls);
+    recursive.truncate(unknown);
+    recursive
 }

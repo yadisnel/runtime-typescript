@@ -28,9 +28,11 @@ rt-json-core = { path = "../rt-json-core" }
 rt-lint = { path = "../rt-lint" }
 rt-lsp = { path = "../rt-lsp" }
 rt-mcp = { path = "../rt-mcp" }
+rt-migrate = { path = "../rt-migrate" }
 rt-names = { path = "../rt-names" }
 rt-pkg = { path = "../rt-pkg" }
 rt-project = { path = "../rt-project" }
+rt-std-http = { path = "../rt-std-http" }
 rt-std-net = { path = "../rt-std-net" }
 rt-std-sql = { path = "../rt-std-sql" }
 rt-toml = { path = "../rt-toml" }
@@ -59,7 +61,14 @@ rtc-types = { path = "../rtc-types" }
 rt-runtime = { path = "../rt-runtime" }
 
 [dev-dependencies]
+xtask = { path = "../xtask" }
 rt-object = { path = "../rt-object" }
 rt-pkg-test = { path = "../rt-pkg-test" }
 rtc-lower = { path = "../rtc-lower" }
 rtc-swc = { path = "../rtc-swc" }
+
+# It is also the program that `rt dev` starts (`harness = false`).
+[[test]]
+name = "dev_process"
+path = "tests/entry/dev_process.rs"
+harness = false

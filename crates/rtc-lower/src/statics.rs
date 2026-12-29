@@ -2,7 +2,7 @@
 //! declared in a function; its methods and accessors are functions. A subclass reads those of its ancestors until the
 //! program writes one through it, which gives it a field of its own.
 
-use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Model, key_name};
+use rtc_analysis::model::{ClassId, key_name};
 use rtc_analysis::uses::NameUse;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{ClassMember, Expr, Key};
@@ -119,7 +119,7 @@ impl ModuleCx<'_> {
         let info = self.shared.model.classes[class].as_ref();
         let methods = info.into_iter().flat_map(|info| &info.methods).filter(|m| m.is_static);
         let mut own = methods.filter(|m| m.name == member.name && m.kind == member.kind).filter_map(|m| m.function);
-        own.any(|id| uses_this(self.shared.model, id))
+        own.any(|id| self.shared.model.uses_this(id))
     }
 
     /// The static function `member` that a call through `class` runs, looked for from its ancestor `from` on. One that
@@ -170,14 +170,13 @@ impl ModuleCx<'_> {
     }
 }
 
-/// Whether the function `id` uses `this`, itself or in an arrow.
-pub(crate) fn uses_this(model: &Model<'_>, id: FunctionId) -> bool {
-    let is_arrow_of =
-        |f: &FunctionId| model.functions[*f].kind == FunctionKind::Arrow && model.functions[*f].parent == Some(id);
-    model.uses[id].uses_this || (id + 1..model.functions.len()).filter(is_arrow_of).any(|f| uses_this(model, f))
-}
-
 impl FunctionCx<'_, '_> {
+    /// The class whose static members `expr` has: the one it stands for, or the only one that it can hold.
+    pub fn class_with_statics(&mut self, expr: &Expr) -> Lower<Option<ClassRef>> {
+        let named = self.class_value(expr)?;
+        Ok(named.or_else(|| self.class_held(crate::exprs::bare(expr))))
+    }
+
     /// The class `expr` stands for: its name, or `this` in a static member.
     pub fn class_value(&mut self, expr: &Expr) -> Lower<Option<ClassRef>> {
         let expr = crate::exprs::bare(expr);
@@ -194,6 +193,20 @@ impl FunctionCx<'_, '_> {
         }
         self.check_class(class, symbol);
         Ok(Some(ClassRef { class, environment: None }))
+    }
+
+    /// The class that `expr`, a name or `this`, holds when its type says which one it is: a class of the program without
+    /// subclasses, since the value may be one of them. A class declared inside a function is another one in each call.
+    fn class_held(&self, expr: &Expr) -> Option<ClassRef> {
+        if !matches!(expr, Expr::Ident(_) | Expr::This(_)) {
+            return None;
+        }
+        let held = self.checked(expr).ok()?;
+        let class = self.cx.program().classes.iter().position(|class| class.value == held)?;
+        let model = self.cx.shared.model;
+        let inherits = |other: ClassId| other != class && model.ancestry(other).contains(&class);
+        let is_open = self.cx.is_local_class(class) || (0..model.classes.len()).any(inherits);
+        (!is_open).then_some(ClassRef { class, environment: None })
     }
 
     /// Throws `ERR_TDZ` when the declaration of `class` did not run. The code of the class sees its own binding, which

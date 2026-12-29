@@ -1,0 +1,63 @@
+//! What the process tells whoever started it, as `sd_notify(3)` says (054 FR-010): systemd, or `rt dev` (041).
+
+use std::io;
+use std::os::unix::net::{SocketAddr, UnixDatagram};
+use std::time::Duration;
+
+/// The variable with the address of the socket.
+const SOCKET_VARIABLE: &str = "NOTIFY_SOCKET";
+/// The variable with the microseconds that systemd waits for a sign of life.
+const PERIOD_VARIABLE: &str = "WATCHDOG_USEC";
+/// The variable with the number of the process that has to give it.
+const PID_VARIABLE: &str = "WATCHDOG_PID";
+
+/// The process answers requests.
+pub const READY: &str = "READY=1";
+/// The process ends.
+pub const STOPPING: &str = "STOPPING=1";
+/// The process is alive.
+pub const ALIVE: &str = "WATCHDOG=1";
+
+/// Sends `state` to the socket at `address`: a path, or a name that starts with `@`, which only Linux has.
+///
+/// # Errors
+///
+/// An address that is not one, and the system error of sending.
+pub fn send(address: &str, state: &str) -> io::Result<()> {
+    let address = match address.strip_prefix('@') {
+        Some(name) => abstract_address(name)?,
+        None => SocketAddr::from_pathname(address)?,
+    };
+    UnixDatagram::unbound()?.send_to_addr(state.as_bytes(), &address).map(|_| ())
+}
+
+#[cfg(target_os = "linux")]
+fn abstract_address(name: &str) -> io::Result<SocketAddr> {
+    use std::os::linux::net::SocketAddrExt as _;
+    SocketAddr::from_abstract_name(name)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn abstract_address(name: &str) -> io::Result<SocketAddr> {
+    Err(io::Error::new(io::ErrorKind::Unsupported, format!("`@{name}` is a name of Linux")))
+}
+
+/// Tells `state` to whoever started the process, if it asked for it. One that has gone changes nothing for the program,
+/// so the log says it.
+pub fn notify(state: &str) {
+    let address = std::env::var(SOCKET_VARIABLE).unwrap_or_default();
+    if !address.is_empty()
+        && let Err(error) = send(&address, state)
+    {
+        eprintln!("warning: `{state}` was not told to {SOCKET_VARIABLE}: {error}");
+    }
+}
+
+/// How often the process says that it is alive: half of the time that systemd waits, as `sd_watchdog_enabled(3)`
+/// advises. Nothing when nobody waits, or waits for another process than `pid`.
+#[must_use]
+pub fn period(variable: impl Fn(&str) -> Option<String>, pid: u32) -> Option<Duration> {
+    let is_other = variable(PID_VARIABLE).is_some_and(|given| given.parse() != Ok(pid));
+    let limit: u64 = variable(PERIOD_VARIABLE)?.parse().ok()?;
+    (!is_other && limit > 0).then(|| Duration::from_micros(limit.div_ceil(2)))
+}

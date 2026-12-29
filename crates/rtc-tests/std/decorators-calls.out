@@ -1,0 +1,17 @@
+later true
+start greet 1
+end greet
+start greet 2
+end greet
+start many 4
+end many
+start parts 2
+end parts
+start maybe 0
+end maybe
+start maybe 1
+end maybe
+hi ada! hi bob? 4 6 undefined 4
+start each 1
+end each
+0,1,2 ada,bob

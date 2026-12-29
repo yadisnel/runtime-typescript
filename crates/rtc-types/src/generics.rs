@@ -277,8 +277,11 @@ impl Checker {
         }
         // What the context expects of the result infers the parameters the arguments leave open.
         for (param, ty) in self.told_by_return(signature, return_context) {
-            if map.iter().all(|(p, _)| *p != param) {
-                map.push((param, ty));
+            match map.iter().position(|(p, _)| *p == param) {
+                None => map.push((param, ty)),
+                // The elements of an empty literal have no type, and the array is one of those the context expects.
+                Some(at) if self.is_empty_list(map[at].1) && self.assignable(map[at].1, ty) => map[at].1 = ty,
+                Some(_) => {}
             }
         }
         self.declared.fixed.clear();
@@ -287,8 +290,17 @@ impl Checker {
         map
     }
 
+    /// Whether `ty` is the type of the literal `[]`.
+    fn is_empty_list(&self, ty: TypeId) -> bool {
+        matches!(self.types.get(ty), Type::Array { element: well_known::NEVER, .. })
+    }
+
     /// What the type a context expects of the result tells of the type parameters of `signature`.
-    fn told_by_return(&mut self, signature: &Signature, return_context: Option<TypeId>) -> Vec<(u32, TypeId)> {
+    pub(crate) fn told_by_return(
+        &mut self,
+        signature: &Signature,
+        return_context: Option<TypeId>,
+    ) -> Vec<(u32, TypeId)> {
         let mut told = Vec::new();
         if let Some(expected) = return_context {
             let around = std::mem::take(&mut self.declared.found);
@@ -407,7 +419,8 @@ impl Checker {
                 full.iter().chain(map.iter().filter(|(p, _)| full.iter().all(|(f, _)| f != p))).copied().collect();
             let constraint = self.constraint_with(*param, &known);
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
-            let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
+            let inferred = inferred
+                .filter(|ty| constraint.is_none_or(|c| given.len() > i || self.keeps_constraint(*param, *ty, c)));
             // A default may name the parameters before it.
             let default = self.types.type_default(*param).map(|ty| self.types.substitute(ty, &full));
             let ty = inferred.or(default).or(constraint).unwrap_or(well_known::UNKNOWN);
@@ -453,9 +466,25 @@ impl Checker {
     fn check_type_argument(&mut self, param: u32, given: TypeId, before: &[(u32, TypeId)], position: usize) {
         let Some(constraint) = self.constraint_with(param, &[before, &[(param, given)]].concat()) else { return };
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
-        if !self.assignable(given, constraint) {
+        if !self.keeps_constraint(param, given, constraint) {
             self.report_unsatisfied(given, constraint, span);
         }
+    }
+
+    /// Whether `given` fits `constraint`, that of `param`. A tuple given for an array that can be written is one only
+    /// where the code with the type parameter uses it so.
+    fn keeps_constraint(&mut self, param: u32, given: TypeId, constraint: TypeId) -> bool {
+        let given_type = self.types.get(given).clone();
+        let (Type::Tuple { elements, readonly: false, .. }, Type::Array { element, readonly: false }) =
+            (given_type, self.types.get(constraint).clone())
+        else {
+            return self.assignable(given, constraint);
+        };
+        let fits = elements.iter().all(|one| self.assignable(*one, element));
+        if fits {
+            self.types.note_list_of_param(param, elements, element);
+        }
+        fits
     }
 
     /// Checks the type arguments `map` gives the parameters of a type, those written at `spans`, against the
@@ -766,6 +795,11 @@ impl Checker {
                     let from = self.types.union(&elements);
                     self.infer(element, from, params, map);
                 }
+                // An array is an iterable of its elements.
+                Type::Instance { .. } if self.iterable(source) => {
+                    let from = self.element_of(source);
+                    self.infer(element, from, params, map);
+                }
                 _ => {}
             },
             Type::Union(members) => self.infer_union(&members, source, params, map),
@@ -877,12 +911,12 @@ impl Checker {
                 self.infer(property.ty, found.ty, params, map);
             } else if crate::intern::is_signature_key(&property.name) {
                 // An object without an index signature gives it the types of its properties together, and to one of
-                // numbers those of the properties that have a number as their name.
+                // numbers those of the properties that have a number as their name. Without any, it says nothing.
                 let by_number = property.name == crate::intern::NUMBER_INDEX_KEY;
                 let is_read = |name: &str| !by_number || crate::enum_constants::is_number_name(name);
                 let own = from.iter().filter(|p| !crate::intern::is_signature_key(&p.name) && is_read(&p.name));
                 let own: Vec<TypeId> = own.map(|p| p.ty).collect();
-                if !own.is_empty() || !by_number {
+                if !own.is_empty() {
                     let own = self.types.union(&own);
                     self.infer(property.ty, own, params, map);
                 }
@@ -921,7 +955,12 @@ impl Checker {
         // The parameters of a method fit either way.
         let either_way = self.declared.found.either_way;
         self.declared.found.either_way |= call.method;
-        self.of_parameters(|c| c.infer_params(&call.params, from, params, map));
+        self.of_parameters(|c| {
+            if let (Some(asked), Some(own)) = (call.this, from.this) {
+                c.infer(asked, own, params, map);
+            }
+            c.infer_params(&call.params, from, params, map);
+        });
         self.declared.found.either_way = either_way;
         self.infer(call.ret, from.ret, params, map);
         let told = [call, from].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
@@ -1109,6 +1148,13 @@ impl Checker {
             let last = parts.into_iter().rev().find(|part| self.iterable(*part)).unwrap_or(source);
             let yielded = self.element_of(last);
             return self.infer(*element, yielded, params, map);
+        }
+        // And `AsyncIterable<T>` from what a `for await` gets of it.
+        if let Some(element) = self.library_argument(target, &["AsyncIterable"], 0)
+            && self.iterates_async_alone(source)
+            && let Some(yielded) = self.iterated(source)
+        {
+            return self.infer(element, yielded, params, map);
         }
         let expanded = self.types.expand(target);
         if expanded != target {

@@ -253,18 +253,22 @@ impl Relations {
         {
             return true;
         }
+        if matches!(to, Type::Array { readonly: false, .. }) {
+            types.note_param_as_list(param);
+        }
         let constraint = types.constraint(param).unwrap_or(well_known::UNKNOWN);
         constraint != source && self.assignable(types, constraint, target)
     }
 
-    /// Whether the apparent members of `source` fit `properties`.
+    /// Whether the apparent members of `source` fit `properties`: it may lack an optional one, and one that it has fits.
     fn apparent_fit(&mut self, types: &mut Interner, source: TypeId, properties: &[Property]) -> bool {
         properties.iter().all(|wanted| {
             let element = (wanted.name == NUMBER_INDEX_KEY).then(|| element_type(types, source)).flatten();
-            wanted.optional
-                || element.is_some_and(|element| self.assignable(types, element, wanted.ty))
-                || apparent_member(types, source, &wanted.name)
-                    .is_some_and(|found| self.assignable(types, found, wanted.ty))
+            element.is_some_and(|element| self.assignable(types, element, wanted.ty))
+                || match apparent_member(types, source, &wanted.name) {
+                    Some(found) => self.assignable(types, found, wanted.ty),
+                    None => wanted.optional,
+                }
         })
     }
 
@@ -836,7 +840,7 @@ fn member_of_pages(types: &mut Interner) -> TypeId {
 }
 
 /// The type of a function without parameters that returns `result`.
-fn gives(types: &mut Interner, result: TypeId) -> TypeId {
+pub(crate) fn gives(types: &mut Interner, result: TypeId) -> TypeId {
     types.object(Vec::new(), vec![Signature::new(Vec::new(), result)])
 }
 

@@ -59,12 +59,18 @@ pub struct HeapStats {
     pub minor_collections: u64,
     /// How many major collections ended.
     pub major_collections: u64,
-    /// The pauses, in microseconds: one per slice of an incremental mark and one per collection.
-    pub pauses: Histogram,
+    /// The pauses of the minor collections, in microseconds.
+    pub minor_pauses: Histogram,
+    /// Those of the major ones: one per slice of an incremental mark and one per collection.
+    pub major_pauses: Histogram,
     /// The objects the last collection reached first by a word that may not be a pointer.
     pub conservative_objects: u64,
     /// The bytes each finished arena held.
     pub arena_bytes: Histogram,
+    /// The bytes that each finished request had in its arena and in those started inside it.
+    pub request_arena_bytes: Histogram,
+    /// The objects that each finished request allocated in the heap.
+    pub request_objects: Histogram,
     /// The arenas in use.
     pub arenas: usize,
 }

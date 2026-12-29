@@ -150,7 +150,12 @@ pub struct Signature {
     pub ret: Type,
     /// Whether the last parameter is an array with the arguments from its place on, which the caller of a closure makes.
     pub rest: bool,
+    /// Whether the first parameter is `this`, which a call of the function as a member gives.
+    pub receiver: bool,
 }
+
+/// What goes before the type of `this` in the text format.
+pub(crate) const RECEIVER: &str = "this";
 
 /// What goes before the type of a rest parameter in the text format.
 pub(crate) const REST: &str = "rest";
@@ -159,13 +164,31 @@ impl Signature {
     /// The signature of a function without a rest parameter.
     #[must_use]
     pub fn new(params: Vec<Type>, ret: Type) -> Self {
-        Self { params, ret, rest: false }
+        Self { params, ret, rest: false, receiver: false }
     }
 
     /// The same one, whose last parameter is a rest one when `rest` says so.
     #[must_use]
     pub fn with_rest(self, rest: bool) -> Self {
         Self { rest, ..self }
+    }
+
+    /// The same one, whose first parameter is `this` when `receiver` says so.
+    #[must_use]
+    pub fn with_receiver(self, receiver: bool) -> Self {
+        Self { receiver, ..self }
+    }
+
+    /// The type of `this`; none when no parameter is it.
+    #[must_use]
+    pub fn this(&self) -> Option<&Type> {
+        self.params.first().filter(|_| self.receiver)
+    }
+
+    /// The same one without the parameter that is `this`.
+    #[must_use]
+    pub fn without_receiver(&self) -> Self {
+        Self { params: self.params[usize::from(self.receiver)..].to_vec(), receiver: false, ..self.clone() }
     }
 
     /// How many parameters go before the rest one: all of them without it.

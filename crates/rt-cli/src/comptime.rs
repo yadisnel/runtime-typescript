@@ -11,6 +11,7 @@ use rt_project::analysis::Analysis;
 use rt_project::disk;
 use rt_project::manifest::Manifest;
 use rt_project::project::Project;
+use rt_project::proto_types::described;
 use rt_project::schema;
 use rtc_analysis::model::Node;
 use rtc_cache::Store;
@@ -59,6 +60,7 @@ pub fn resolve(
         time: time(),
         locales: &locales,
         run: &|request| evaluate(request, limits),
+        schema: &|call, text| described(&analysis.checked.program, call, text),
     };
     let ran = build.resolve(&mut lowered.program, &lowered.evaluated);
     let ran = ran.map_err(|refused| Failure::Found(vec![diagnostic(&refused, &analysis.typed)]))?;
@@ -123,6 +125,7 @@ fn diagnostic(refused: &Refused, typed: &[usize]) -> Diagnostic {
     let (code, message, note) = match &refused.why {
         Why::Unknown(name) => (Code::ComptimeCapture, format!("the build does not know the value of `{name}`"), None),
         Why::Failed(reason) => failed(reason),
+        Why::Schema(what) => (Code::EncodingProto, what.clone(), None),
     };
     let (start, end) = place_of(refused.node);
     let span = Span { file: typed[refused.node.file], start, end };

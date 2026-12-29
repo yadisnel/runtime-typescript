@@ -1,16 +1,7 @@
 import type { Ctx } from "rt:http";
 
-import { BOOKS } from "../../books.ts";
-
-interface Filter {
-  readonly author?: string;
-  /** The first year. */
-  readonly from?: i32;
-}
+import { type Filter, search } from "../../books.ts";
 
 export function GET(ctx: Ctx): Response {
-  const { author, from } = ctx.query<Filter>();
-  const books = BOOKS.filter((book) =>
-    (author === undefined || book.author === author) && (from === undefined || book.year >= from));
-  return ctx.json(books);
+  return ctx.json(search(ctx.query<Filter>()));
 }

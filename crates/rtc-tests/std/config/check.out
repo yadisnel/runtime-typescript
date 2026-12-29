@@ -1,0 +1,3 @@
+--- stderr
+APP_KEY: expected i32, got ***
+PORT: required, set it in the environment or rt.config.toml

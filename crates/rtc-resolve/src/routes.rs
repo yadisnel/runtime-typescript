@@ -4,6 +4,8 @@
 
 use std::cmp::Ordering;
 
+use rt_names::{ASSET_URL_PREFIX, RESERVED_URL_PREFIX};
+
 use crate::entries::{Diagnostic, EntryKind};
 
 /// Two route files with the same pattern.
@@ -60,6 +62,11 @@ pub fn patterns(stem: &str) -> Vec<String> {
         segments.push(segment(part));
     }
     vec![pattern(&segments)]
+}
+
+/// The prefix of the addresses of the runtime that `pattern` has, if it has one (054 `contracts/reserved-paths.md`).
+pub(crate) fn reserved(pattern: &str) -> Option<&'static str> {
+    [RESERVED_URL_PREFIX, ASSET_URL_PREFIX].into_iter().find(|prefix| format!("{pattern}/").starts_with(prefix))
 }
 
 /// The pattern of a folder under `src/routes/`, for the scope of its middleware and layouts.

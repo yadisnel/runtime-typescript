@@ -1,5 +1,7 @@
 // `rt:sql` (036): queries, transactions and migrations.
 
+import "./start.ts";
+
 export { type PoolStats } from "./connections.ts";
 export { Database, database, transaction, useDatabase } from "./database.ts";
 export { SqlError } from "./errors.ts";

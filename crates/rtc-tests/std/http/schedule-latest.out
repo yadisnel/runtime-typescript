@@ -1,0 +1,7 @@
+late 2026-12-22T17:45:00Z
+minutes 2026-12-22T17:44:00Z
+minutes 2026-12-22T17:45:00Z
+minutes 2026-12-22T17:46:00Z
+yearly 2026-01-01T00:00:00Z
+{"scheduledAt":"2020-06-01T00:00:00Z","result":"done"}
+{"scheduledAt":"2026-01-01T00:00:00Z","startedAt":"2026-12-22T17:45:06.123456789Z","endedAt":"2026-12-22T17:45:06.123456789Z","milliseconds":0,"attempt":1,"result":"done","core":0}

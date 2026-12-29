@@ -1,0 +1,8 @@
+{"third":true,"first":false,"second":true}
+{"third":1,"second":2}
+{"third":"t","first":"f"}
+{"THIRD":3,"FIRST":1,"SECOND":2}
+{"/third":3,"/first":1,"/second":2}
+{"start":1,"middle":2,"end":3}
+{"yes":"y","no":"n","maybe":"m"}
+{"held":{"right":1,"left":2}}

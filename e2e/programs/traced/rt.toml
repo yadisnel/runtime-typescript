@@ -1,0 +1,13 @@
+[package]
+name = "traced"
+version = "0.1.0"
+
+[server]
+port = 3000
+
+[log]
+requests = false
+
+[telemetry]
+protocol = "http/json"
+export_interval = "50ms"

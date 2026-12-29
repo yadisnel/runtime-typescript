@@ -49,14 +49,15 @@ impl Rest {
 
 impl Conn {
     /// Answers request `id` with a body of `length` bytes that the server has somewhere else, and that
-    /// [`part`](Self::part) asks for. The answer to a `HEAD` has the length and asks for nothing.
+    /// [`part`](Self::part) asks for; whether it asks for any. The answer to a `HEAD` has the length and asks for
+    /// nothing.
     pub fn respond_apart(
         &mut self,
         id: u32,
         status: u16,
         headers: &[(String, String)],
         length: u64,
-    ) {
+    ) -> bool {
         let rest = Rest { offset: 0, end: length };
         let len = usize::try_from(length).unwrap_or(usize::MAX);
         let mut has_body = false;
@@ -74,15 +75,16 @@ impl Conn {
             let answer = Answer::new(status, headers, slot.asked.head, Some(len));
             slot.asked.close |= answer.close;
             slot.bytes.extend(encode_head(&answer, slot.asked, false));
-            slot.progress =
-                if answer.has_body && length > 0 { Progress::Apart(rest) } else { Progress::Done };
+            has_body = answer.has_body && length > 0;
+            slot.progress = if has_body { Progress::Apart(rest) } else { Progress::Done };
         });
+        has_body
     }
 
     /// The part of a body that goes next, once the server has written the [`output`](Self::take_output).
     pub fn part(&mut self) -> Option<Part> {
         match &self.wire {
-            Wire::Undecided(_) => None,
+            Wire::Undecided(_) | Wire::Switched(_) => None,
             Wire::Http1(h1) => {
                 let id = *h1.order.front().filter(|_| self.out.is_empty())?;
                 match h1.slots.get(&id)?.progress {

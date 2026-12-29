@@ -5,7 +5,7 @@ use rtc_swc::ast::Expr;
 use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
-use crate::intern::{Signature, Type, TypeId, well_known};
+use crate::intern::{ABSTRACT_CONSTRUCT_KEY, CONSTRUCT_KEY, Signature, Type, TypeId, well_known};
 
 /// What inference knows of type parameters: the type of each one told of.
 type Inferences = Vec<(u32, TypeId)>;
@@ -27,6 +27,20 @@ impl Checker {
         let given = self.lone_function(ty).filter(|s| !s.type_params.is_empty())?;
         let expected = self.lone_function(expected).filter(|s| s.type_params.is_empty())?;
         Some((given, expected))
+    }
+
+    /// The constructor of the generic class that a value of type `ty` is, and the one that is not generic expected of it.
+    fn generic_class_given(&mut self, ty: TypeId, expected: TypeId) -> Option<(Signature, Signature)> {
+        let Type::Class(class) = *self.types.get(ty) else { return None };
+        let given = self.classes[class as usize].constructs();
+        let [given] = given.as_slice() else { return None };
+        let expected = self.types.expand(expected);
+        let expected = self.without(expected, &[well_known::NULL, well_known::UNDEFINED]);
+        let expected = self.types.expand(expected);
+        let keys = [CONSTRUCT_KEY, ABSTRACT_CONSTRUCT_KEY];
+        let expected = keys.iter().find_map(|key| self.own_property(expected, key))?;
+        let expected = self.lone_function(expected).filter(|s| s.type_params.is_empty())?;
+        (!given.type_params.is_empty()).then(|| (given.clone(), expected))
     }
 
     /// Whether inference into a parameter of type `expected` waits for what the other arguments tell.
@@ -56,7 +70,8 @@ impl Checker {
         }
         let context = self.types.substitute(expected, &known);
         let Some(context) = self.lone_function(context) else { return };
-        let arguments = self.arguments_in_context(&given, &context);
+        let told = self.told_by_parameters(&given, &context);
+        let arguments = self.with_constraints(&given, &told);
         let read = self.types.substitute_signature(&Signature { type_params: Vec::new(), ..given }, &arguments);
         let read = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![read] });
         // The function is made for the parameters asked of it, so what is known of those by then is settled.
@@ -68,11 +83,15 @@ impl Checker {
         self.infer(expected, read, &open, map);
     }
 
-    /// The type arguments of `given` where `context` is expected: what the parameters of `context` tell of each, or its
-    /// constraint.
-    fn arguments_in_context(&mut self, given: &Signature, context: &Signature) -> Inferences {
+    /// What the parameters of `context` tell of the type parameters of `given`.
+    fn told_by_parameters(&mut self, given: &Signature, context: &Signature) -> Inferences {
         let mut told = Vec::new();
         self.infer_params(&given.params, context, &given.type_params, &mut told);
+        told
+    }
+
+    /// The type arguments of `given`: what is `told` of each, or its constraint.
+    fn with_constraints(&mut self, given: &Signature, told: &Inferences) -> Inferences {
         let mut arguments: Inferences = Vec::new();
         for param in &given.type_params {
             let constraint = self.types.constraint(*param).map(|c| self.types.substitute(c, &arguments));
@@ -145,15 +164,20 @@ impl Checker {
         params.filter(|p| taken.iter().any(|ty| self.types.mentions_any(*ty, &[*p]))).collect()
     }
 
-    /// Records the type arguments of a generic function given by its name, or read from an object, where one of type
-    /// `expected` is, at the span of what names it.
+    /// Records the type arguments of a generic function or class given by its name, or read from an object, where one of
+    /// type `expected` is, at the span of what names it. What the parameters expected do not tell, the result does.
     pub(crate) fn record_function_value(&mut self, value: &Expr, ty: TypeId, expected: TypeId) {
         let value = crate::flow::unparenthesized(value);
         if !matches!(value, Expr::Ident(_) | Expr::Member(_)) {
             return;
         }
-        let Some((given, context)) = self.generic_given(ty, expected) else { return };
-        let arguments = self.arguments_in_context(&given, &context);
+        let both = self.generic_given(ty, expected).or_else(|| self.generic_class_given(ty, expected));
+        let Some((given, context)) = both else { return };
+        let mut told = self.told_by_parameters(&given, &context);
+        let untold = |param: &u32| told.iter().all(|(known, _)| known != param);
+        let open: Vec<u32> = given.type_params.iter().copied().filter(untold).collect();
+        self.infer(given.ret, context.ret, &open, &mut told);
+        let arguments = self.with_constraints(&given, &told);
         let parameters = arguments.iter().map(|(param, _)| self.type_param(*param).name.clone()).collect();
         // A literal needs no code of its own.
         let arguments = arguments.iter().map(|(_, ty)| self.types.widen(*ty)).collect();

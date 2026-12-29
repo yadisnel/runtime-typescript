@@ -41,6 +41,17 @@ fn every_type_of_the_library_is_known_or_rejected() {
 }
 
 #[test]
+fn a_message_does_not_show_the_name_that_a_web_standard_gives_to_a_type() {
+    // `std/web/crypto_key.ts` declares an interface with the members of `algorithm`.
+    let text = "export const key = (algorithm: { name: string }): Promise<CryptoKey | CryptoKeyPair> =>\n  \
+        crypto.subtle.generateKey(algorithm, true, []);\n\
+        export const wrong = (algorithm: { name: string }): number => algorithm;\n";
+    let found: Vec<String> =
+        check(&[File { name: "main.ts", text }]).diagnostics.into_iter().map(|found| found.message).collect();
+    assert_eq!(found, ["Type '{ name: string; }' is not assignable to type 'number'."]);
+}
+
+#[test]
 fn every_value_of_the_library_is_known_or_rejected() {
     let line = |i: usize, name: &str| format!("export const v{i}: Probe = {name};");
     assert_eq!(silent(&names(true), line), Vec::<String>::new());

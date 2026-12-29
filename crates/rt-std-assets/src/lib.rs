@@ -3,4 +3,5 @@
 #![forbid(unsafe_code)]
 
 pub mod embedded;
+pub mod media;
 pub mod serve;
