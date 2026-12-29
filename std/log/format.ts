@@ -1,5 +1,6 @@
 // The three forms of an entry (038 FR-003).
 
+import type { SpanContext } from "../trace/context.ts";
 import { ValueWriter } from "./json.ts";
 import { ERROR, WARN, levelAt } from "./levels.ts";
 
@@ -13,6 +14,8 @@ export interface Entry {
   readonly message: string;
   readonly module: string;
   readonly core: i32;
+  /** The span of the code that wrote it (053). */
+  readonly span: SpanContext | undefined;
   /** The file and the line of the call, when they were asked for. */
   readonly source: string | undefined;
   readonly names: readonly string[];
@@ -45,6 +48,9 @@ const GREEN = "\u{1b}[32m";
 function json(entry: Entry, writer: ValueWriter): string {
   let line = `{"time":"${entry.time}","level":"${levelAt(entry.level)}","msg":${JSON.stringify(entry.message)}`;
   line += `,"module":${JSON.stringify(entry.module)},"core":${entry.core}`;
+  if (entry.span !== undefined) {
+    line += `,"trace_id":"${entry.span.traceId}","span_id":"${entry.span.spanId}"`;
+  }
   if (entry.source !== undefined) {
     line += `,"source":${JSON.stringify(entry.source)}`;
   }
@@ -75,6 +81,9 @@ function pair(name: string, value: string): string {
 function text(entry: Entry, writer: ValueWriter): string {
   const level = levelAt(entry.level).toUpperCase().padEnd(LEVEL_WIDTH);
   let line = `${entry.time} ${level} ${entry.module}: ${oneLine(entry.message)}`;
+  if (entry.span !== undefined) {
+    line += pair("trace_id", entry.span.traceId) + pair("span_id", entry.span.spanId);
+  }
   if (entry.source !== undefined) {
     line += pair("source", entry.source);
   }

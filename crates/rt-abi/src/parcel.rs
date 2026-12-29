@@ -18,7 +18,7 @@ use rt_gc::{Heap, OutOfMemory, TypeInfo};
 use crate::alloc::{allocate, new_array};
 use crate::array::Array;
 use crate::clone_entry::{Failure, LIMB, LIMB_COUNT, LIMBS_OFFSET, OBJECTS, Parts, parts};
-use crate::dynamic::{held_at, set_table, table_size};
+use crate::dynamic::{alignment, held_at, set_table, table_size};
 use crate::string_object::{bytes, from_wtf8};
 
 /// The bytes of the code pointer of a closure, before what it captured.
@@ -201,7 +201,12 @@ impl Packing {
                 // What a function captured comes after its code.
                 HELD_CLOSURE => (from.add(CODE), at + CODE),
                 0 => return Err(Failure::Kind("a value whose type is not known")),
-                _ => return Ok(()),
+                // A word that may be a pointer was made null. These ways take as many bytes as their alignment.
+                _ => {
+                    let value = NonNull::slice_from_raw_parts(from, alignment(way));
+                    bytes[at..at + alignment(way)].copy_from_slice(value.as_ref());
+                    return Ok(());
+                }
             };
             let word = from.cast::<*mut u8>().read();
             match NonNull::new(word).filter(|word| is_object(word.addr().get())) {

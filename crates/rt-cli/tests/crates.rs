@@ -301,7 +301,7 @@ fn a_project_says_what_native_code_it_allows() {
     assert!(ran.code == 1 && ran.err.contains("ffi::native-denied"), "{}", ran.err);
 
     let err = denied(&project, "native = \"allow-list\"\nnative_allow = [\"image-tools\", \"checksums\"]");
-    assert!(!err.contains("error"), "{err}");
+    assert!(err.contains("no errors"), "{err}");
     let ran = project.rt("check --security --offline");
     assert_eq!(ran.code, 0, "{}", ran.err);
     assert!(ran.out.ends_with("\ncrate image-tools 0.1.0 (unsafe: 1)\nlibrary checksums (C)\n"), "{}", ran.out);

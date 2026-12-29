@@ -384,7 +384,10 @@ const ENTRIES: &[Entry] = &[
     of_numbers("rt_http_client_module", &[], Type::I64),
     of_numbers("rt_request_module", &[], Type::I64),
     of_numbers("rt_mail_module", &[], Type::I64),
+    of_numbers("rt_nats_module", &[], Type::I64),
+    of_numbers("rt_telemetry_module", &[], Type::I64),
     of_numbers("rt_net_module", &[], Type::I64),
+    of_numbers("rt_redis_module", &[], Type::I64),
     of_numbers("rt_call_new", &[Type::I64, Type::I64], Type::I64),
     of_numbers("rt_call_put_number", &[Type::I64, Type::I64], Type::Void),
     of_numbers("rt_call_put_text", &[Type::I64, Type::Str], Type::Void),
@@ -634,6 +637,8 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry { name: "rt_clone_list", params: &[Type::Ptr, Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
+    of_numbers("rt_task_context", &[], Type::I64),
+    of_numbers("rt_task_context_set", &[Type::I64], Type::I64),
     of_numbers("rt_core_id", &[], Type::I32),
     of_numbers("rt_core_count", &[], Type::I32),
     of_numbers("rt_core_kind", &[Type::Ptr], Type::I32),
@@ -833,13 +838,16 @@ pub(crate) fn gives_integers(name: &str) -> bool {
         "rt_fs_module",
         "rt_http_client_module",
         "rt_mail_module",
+        "rt_nats_module",
         "rt_net_module",
+        "rt_redis_module",
         "rt_request_module",
         "rt_sql_module",
         "rt_storage_module",
+        "rt_telemetry_module",
     ];
     let of_calls = ["rt_call_new", "rt_call_number", "rt_bigint_low"];
-    let of_module = ["rt_core_", "rt_decimal_", "rt_json_read_", "rt_time_", "rt_zone_"]
+    let of_module = ["rt_core_", "rt_decimal_", "rt_json_read_", "rt_task_", "rt_time_", "rt_zone_"]
         .iter()
         .any(|module| name.starts_with(module));
     of_module || of_modules.contains(&name) || of_calls.contains(&name) || of_bytes.contains(&name)

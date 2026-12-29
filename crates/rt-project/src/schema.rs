@@ -63,6 +63,8 @@ const BESIDES_A_PATH: [char; 3] = ['?', '#', '\n'];
 const EMBED: &[&str] = &["auto", "all", "none"];
 const TLS_MODES: &[&str] = &["auto", "files", "off"];
 const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "fatal", "off"];
+const PROTOCOLS: &[&str] = &["http/protobuf", "http/json"];
+const SAMPLERS: &[&str] = &["always", "never", "parent", "ratio"];
 const PORTS: Kind = Kind::Number(0, 65_535);
 const COUNT: Kind = Kind::Number(1, i32::MAX as i64);
 
@@ -130,7 +132,12 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("observability.rum", Kind::Any),
     ("observability.errors", Kind::Any),
     ("observability.profiling", Kind::Any),
-    ("telemetry.*", Kind::Any),
+    ("telemetry.service_name", Kind::Text),
+    ("telemetry.otlp_endpoint", Kind::Text),
+    ("telemetry.protocol", Kind::Word(PROTOCOLS)),
+    ("telemetry.sampler", Kind::Word(SAMPLERS)),
+    ("telemetry.ratio", Kind::Factor),
+    ("telemetry.export_interval", Kind::Duration),
     ("gc.heap_growth", Kind::Factor),
     ("gc.min_threshold", Kind::Size),
     ("gc.slice", Kind::Duration),

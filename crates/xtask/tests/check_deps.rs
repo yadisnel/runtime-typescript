@@ -69,6 +69,23 @@ fn a_foreign_package_in_the_lock_fails() {
     assert!(findings[0].to_string().contains("serde"));
 }
 
+#[test]
+fn a_system_test_that_no_manifest_declares_fails() {
+    let fixture = Fixture::new();
+    let test = "#[test]\nfn runs() {}\n";
+    let manifest = "[package]\nname = \"rt-e2e\"\nautotests = false\n\n\
+                    [[test]]\nname = \"a\"\npath = \"tests/a.rs\"\n";
+    fixture.write("e2e/Cargo.toml", manifest);
+    fixture.write("e2e/src/lib.rs", test);
+    fixture.write("e2e/tests/a.rs", test);
+    fixture.write("e2e/tests/common/mod.rs", "pub fn shared() {}\n");
+    assert_eq!(check(fixture.root()).expect("check runs"), Vec::new());
+    fixture.write("e2e/tests/b.rs", test);
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["undeclared-test"]);
+    assert!(findings[0].to_string().starts_with("e2e/tests/b.rs: "), "{}", findings[0]);
+}
+
 /// The applications that rt is compared with (057 FR-002) have packages of the registry, in lock files of their own.
 #[test]
 fn the_applications_of_the_benchmarks_are_out_of_the_workspace() {

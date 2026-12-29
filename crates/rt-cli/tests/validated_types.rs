@@ -56,12 +56,13 @@ import { validate } from "rt:validate";
 class Point {
   x = 1;
 }
-function read(text: string): void {
+function read(text: string, chunks: AsyncIterable<string>): void {
   json.parse<Point>(text);
   json.tryParse<{ run: () => void }>(text);
   json.codec<{ at: Point }>({});
   console.log(json.parse<{ price: decimal }>(text).price.toString(), json.parse<unknown>(text));
   validate<{ price: decimal }>(text);
+  json.parseLines<Point[]>(chunks);
 }
 export { read };
 "#;
@@ -69,8 +70,9 @@ export { read };
 #[test]
 fn a_type_without_a_decoder_is_reported_and_a_decimal_has_one() {
     let (codes, shown) = checked(&[("src/main.ts".to_owned(), TEXTS.to_owned())]);
-    assert_eq!(codes, ["validate::type"; 4], "{shown}");
-    for (wrong, place) in [("Point", "8:13"), ("() => void", "9:16"), ("Point", "10:13"), ("decimal", "12:11")] {
+    assert_eq!(codes, ["validate::type"; 5], "{shown}");
+    let point = [("Point", "8:13"), ("Point", "10:13"), ("Point", "13:18")];
+    for (wrong, place) in [("() => void", "9:16"), ("decimal", "12:11")].into_iter().chain(point) {
         assert!(shown.contains(&format!("no value can be validated as a `{wrong}`\n")), "no `{wrong}` in\n{shown}");
         assert!(shown.contains(&format!("src/main.ts:{place}\n")), "nothing at {place} in\n{shown}");
     }

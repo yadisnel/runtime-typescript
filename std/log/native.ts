@@ -22,3 +22,5 @@ export declare function timeNow(): i64;
 export declare function quotientOf<T>(a: T, b: T): T;
 export declare function remainderOf<T>(a: T, b: T): T;
 export declare function numberOf(value: i64): number;
+/** How many entries of the program were lost. */
+export declare function logDropped(): i64;

@@ -20,7 +20,7 @@ const MODULE: &str = "rt:validate/mod.ts";
 const FUNCTIONS: [&str; 5] = ["validate", "tryValidate", "is", "validator", "jsonSchema"];
 /// The object of `rt:json` whose functions read a text as their type argument, by its module and its name.
 const JSON: (&str, &str) = ("rt:json/mod.ts", "json");
-const READERS: [&str; 3] = ["parse", "tryParse", "codec"];
+const READERS: [&str; 4] = ["parse", "tryParse", "parseLines", "codec"];
 /// The module and the function that read `MessagePack`.
 const MSGPACK: (&str, &str) = ("rt:encoding/msgpack.ts", "decode");
 /// The class of the bytes that `MessagePack` gives.

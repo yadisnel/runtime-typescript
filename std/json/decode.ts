@@ -35,10 +35,14 @@ export function textOf(source: string | Bytes): string {
   try {
     return source.toText(true);
   } catch {
-    const error = new SyntaxError("The bytes of the JSON text are not UTF-8");
-    error.code = "ERR_JSON_UTF8";
-    throw error;
+    throw notUtf8();
   }
+}
+
+export function notUtf8(): SyntaxError {
+  const error = new SyntaxError("The bytes of the JSON text are not UTF-8");
+  error.code = "ERR_JSON_UTF8";
+  return error;
 }
 
 function decimalOf(text: string): decimal {

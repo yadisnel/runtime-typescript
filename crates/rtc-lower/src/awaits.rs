@@ -22,6 +22,9 @@ pub(crate) fn place(decision: Decision) -> Region {
     if decision == Decision::Heap { Region::Heap } else { Region::Arena }
 }
 
+/// The functions that wait for what happens out of the core.
+pub const OUTSIDE: [&str; 4] = ["coreWait", "timerWait", "cryptoStart", "callStart"];
+
 impl ModuleCx<'_> {
     /// The checker's type of the value of a promise of the type `id`; none for any other type.
     pub fn promised(&self, id: TypeId) -> Option<TypeId> {
@@ -199,11 +202,12 @@ impl FunctionCx<'_, '_> {
         Ok(promise)
     }
 
-    /// The promise without a value of a timer, which has a number and a delay, of the work of another thread or of an
-    /// operation of a native module.
+    /// The promise without a value of what another core sends, of a timer, which has a number and a delay, of the work
+    /// of another thread or of an operation of a native module.
     pub fn outside_work(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         match (name, args) {
-            (_, [id, delay]) => self.runtime_wait("rt_timer_wait", &[id, delay]),
+            ("coreWait", _) => self.runtime_wait("rt_core_wait", &[]),
+            ("timerWait", _) => self.runtime_wait("rt_timer_wait", args),
             ("callStart", _) => self.slow_work("rt_call_start", args, span),
             _ => self.slow_work("rt_crypto_start", args, span),
         }

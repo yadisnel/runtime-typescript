@@ -1,4 +1,4 @@
-//! What `configureLog` changes for the entries that the runtime writes itself (010 T065).
+//! What `configureLog` changes for the entries that the runtime writes itself (010 T062).
 
 use rt_abi::entry::rt_string_from_utf8;
 use rt_abi::log_entry::{rt_log_change, take_changes};
