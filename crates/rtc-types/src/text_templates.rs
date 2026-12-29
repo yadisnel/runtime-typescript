@@ -28,7 +28,7 @@ impl Interner {
             made = made.iter().flat_map(|made| members.iter().map(move |member| joined(made, member, after))).collect();
         }
         let types: Vec<TypeId> = made.into_iter().map(|pieces| self.of_pieces(pieces)).collect();
-        Some(self.union(&types))
+        Some(self.union_in_order(&types))
     }
 
     /// The template literal type with what `map` gives its parts.
@@ -41,7 +41,7 @@ impl Interner {
     fn text_members(&self, part: TypeId) -> Vec<Pieces> {
         let text = |text: &str| (vec![text.to_owned()], Vec::new());
         let mut written = Vec::new();
-        for member in self.members(part) {
+        for member in self.members_in_order(part) {
             match self.get(member) {
                 Type::Never => {}
                 Type::Boolean => written.extend([text("false"), text("true")]),

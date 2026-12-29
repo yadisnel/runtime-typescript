@@ -419,6 +419,8 @@ pub struct Interner {
     class_bases: HashMap<u32, u32>,
     /// The order in which each object type first declared its properties (`order.rs`).
     pub(crate) orders: HashMap<TypeId, Vec<String>>,
+    /// The order in which the program first writes the members of each union with names in it (`order.rs`).
+    pub(crate) name_orders: HashMap<TypeId, Vec<TypeId>>,
     /// What reads the types that wait where they are written, once the program is checked.
     pub(crate) reader: Option<crate::waiting_reader::Reader>,
 }
@@ -487,6 +489,7 @@ impl Default for Interner {
             class_shapes: HashMap::new(),
             class_bases: HashMap::new(),
             orders: HashMap::new(),
+            name_orders: HashMap::new(),
             reader: None,
         };
         for ty in [
@@ -1273,10 +1276,7 @@ impl Interner {
                 let shape = shape.with_ending(|types| self.substitute(types, map));
                 self.intern(Type::Tuple { elements, readonly, shape })
             }
-            Type::Union(members) => {
-                let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
-                self.union(&members)
-            }
+            Type::Union(_) => self.substitute_union(id, map),
             Type::Intersection(members) => {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
                 self.intersect(&members)
@@ -1298,6 +1298,12 @@ impl Interner {
         self.instances.insert(key, result);
         self.carry_bounds(id, result, map);
         result
+    }
+
+    fn substitute_union(&mut self, id: TypeId, map: &[(u32, TypeId)]) -> TypeId {
+        let members = self.members_in_order(id);
+        let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
+        self.union_in_order(&members)
     }
 
     /// Names `result`, what the substitution of `map` made of `id`, after it: `Box<number>`.
