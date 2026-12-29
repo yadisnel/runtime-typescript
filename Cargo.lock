@@ -181,6 +181,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-image"
+version = "0.1.0"
+dependencies = [
+ "rt-deflate",
+ "rt-hash",
+ "rt-libm",
+]
+
+[[package]]
 name = "rt-jsnum"
 version = "0.1.0"
 dependencies = [
@@ -358,6 +367,10 @@ dependencies = [
  "rt-std-fs",
  "rt-std-http",
 ]
+
+[[package]]
+name = "rt-std-assets"
+version = "0.1.0"
 
 [[package]]
 name = "rt-std-bytes"
@@ -568,6 +581,16 @@ dependencies = [
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+]
+
+[[package]]
+name = "rtc-assets"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+ "rt-brotli",
+ "rt-deflate",
+ "rt-std-assets",
 ]
 
 [[package]]

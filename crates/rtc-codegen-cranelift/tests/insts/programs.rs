@@ -148,6 +148,8 @@ fn inner(text: &str) -> impl Iterator<Item = &str> {
 fn with_library<'a>(parts: &[(String, String)], inner: impl Iterator<Item = &'a str>) -> Vec<GraphModule> {
     let mut files = MemoryProvider::default();
     insert(&mut files, &root().join("std"), "/toolchain/std");
+    // A program cannot name a module of `web`; with this file, its tests can.
+    files.insert_file("/toolchain/std/web/mod.ts", Vec::new());
     let mut manifest = std::fs::read_to_string(root().join("std/rt.toml")).expect("the manifest of the library");
     for file in inner {
         writeln!(manifest, "\"./{file}\" = \"{file}.ts\"").expect("a text");
