@@ -9,7 +9,7 @@ use rtc_types::ir::Program;
 use rtc_types::numeric::Native;
 
 use crate::subst::open;
-use crate::validated::{Kind, asked, reached};
+use crate::validated::{Kind, Refinements, asked, reached};
 
 /// The natives of `std/sql/native.ts` that take a row type and the type of the classes.
 pub const NATIVES: [&str; 2] = ["rowFields", "rowOf"];
@@ -98,7 +98,7 @@ fn held(program: &Program, types: &mut Interner, ty: TypeId, classes: TypeId) ->
     };
     let Some(name) = name else { return Ok(("object".to_owned(), Held::Json)) };
     let is_free = reached.iter().all(|asked| {
-        matches!(asked.kind, Kind::Boolean | Kind::Number | Kind::Text) && asked.refinements == Default::default()
+        matches!(asked.kind, Kind::Boolean | Kind::Number | Kind::Text) && asked.refinements == Refinements::default()
     });
     Ok((name.to_owned(), if is_free { Held::Same } else { Held::Checked }))
 }

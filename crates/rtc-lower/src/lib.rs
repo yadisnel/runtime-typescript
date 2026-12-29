@@ -68,6 +68,7 @@ pub mod js_lowering;
 mod json_codegen;
 mod keys;
 mod kinds;
+mod library_tests;
 mod list_objects;
 mod lists;
 mod locals;

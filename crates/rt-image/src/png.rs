@@ -63,9 +63,9 @@ impl Header {
         let mut data = Bytes(data);
         let (width, height) = (u32::from_be_bytes(data.array()?), u32::from_be_bytes(data.array()?));
         let [depth, colour, compression, filter, interlace] = data.array()?;
-        let colour = Colour::of(colour, depth).ok_or(Error::Invalid("a PNG with an unknown kind of colour"))?;
+        let colour = Colour::of(colour, depth).ok_or(Error::invalid("a PNG with an unknown kind of colour"))?;
         if compression != 0 || filter != 0 || interlace > 1 || !data.0.is_empty() {
-            return Err(Error::Invalid("a PNG with a wrong header"));
+            return Err(Error::invalid("a PNG with a wrong header"));
         }
         Ok(Self { width, height, depth, colour, is_interlaced: interlace == 1 })
     }
@@ -113,10 +113,10 @@ pub fn size(file: &[u8]) -> Result<(u32, u32), Error> {
 
 fn first(file: &mut Bytes<'_>) -> Result<Header, Error> {
     if file.array()? != SIGNATURE {
-        return Err(Error::Invalid("this is no PNG"));
+        return Err(Error::invalid("this is no PNG"));
     }
     let (name, data) = chunk(file)?;
-    if name == *b"IHDR" { Header::read(data) } else { Err(Error::Invalid("a PNG without its header")) }
+    if name == *b"IHDR" { Header::read(data) } else { Err(Error::invalid("a PNG without its header")) }
 }
 
 /// The next chunk: its name and its data.
@@ -128,7 +128,7 @@ fn chunk<'a>(file: &mut Bytes<'a>) -> Result<([u8; NAME], &'a [u8]), Error> {
     if rt_hash::crc32(whole) == checksum {
         Ok((*name, data))
     } else {
-        Err(Error::Invalid("a PNG with a wrong checksum"))
+        Err(Error::invalid("a PNG with a wrong checksum"))
     }
 }
 
@@ -159,12 +159,12 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
             b"IDAT" => packed.extend_from_slice(data),
             b"IEND" => break,
             // A chunk whose name begins in upper case changes what the others mean.
-            [first, ..] if first.is_ascii_uppercase() => return Err(Error::Invalid("a PNG with an unknown chunk")),
+            [first, ..] if first.is_ascii_uppercase() => return Err(Error::invalid("a PNG with an unknown chunk")),
             _ => {}
         }
     }
     if header.colour == Colour::Indexed && (extra.palette.is_empty() || !extra.palette.len().is_multiple_of(3)) {
-        return Err(Error::Invalid("a PNG without its palette"));
+        return Err(Error::invalid("a PNG without its palette"));
     }
     let passes = header.passes();
     let length = passes.iter().map(|pass| (header.row(pass.size.0) + 1) * pass.size.1).sum();
@@ -182,7 +182,7 @@ pub fn decode(file: &[u8], most: usize) -> Result<Image, Error> {
 fn unpacked(packed: &[u8], length: usize) -> Result<Vec<u8>, Error> {
     let mut data = Vec::new();
     let mut decoder = zlib::ZlibDecoder::with_limit(length as u64);
-    decoder.feed(packed, &mut data).map_err(|_| Error::Invalid("a PNG whose data is not right"))?;
+    decoder.feed(packed, &mut data).map_err(|_| Error::invalid("a PNG whose data is not right"))?;
     if data.len() == length { Ok(data) } else { Err(Error::Truncated) }
 }
 
@@ -217,7 +217,7 @@ fn unfilter(filter: u8, row: &mut [u8], above: &[u8], apart: usize) -> Result<()
             2 => above[place],
             3 => left.midpoint(above[place]),
             4 => paeth(left, above[place], corner),
-            _ => return Err(Error::Invalid("a PNG with an unknown filter")),
+            _ => return Err(Error::invalid("a PNG with an unknown filter")),
         };
         row[place] = row[place].wrapping_add(guess);
     }
@@ -249,7 +249,7 @@ fn pixel(header: &Header, row: &[u8], place: usize, extra: &Extra) -> Result<[u8
         let colour = extra
             .palette
             .get(at * 3..at * 3 + 3)
-            .ok_or(Error::Invalid("a PNG with a colour that its palette has not"))?;
+            .ok_or(Error::invalid("a PNG with a colour that its palette has not"))?;
         return Ok([colour[0], colour[1], colour[2], extra.clear.get(at).copied().unwrap_or(u8::MAX)]);
     }
     let is_clear = extra.clear.len() == samples * 2

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod address;
+pub mod client;
 #[cfg(target_os = "linux")]
 mod connection;
 pub mod error_page;

@@ -1,0 +1,11 @@
+200 Ana 32.5 reader+writer 2
+401 who are you? null
+The middleware has already called 'next'
+the handler failed
+user in
+roles of Ana
+handler
+user out 200
+user in
+roles of nobody
+user out 401
