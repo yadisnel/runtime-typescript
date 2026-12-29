@@ -83,12 +83,17 @@ export class Connections implements Runner {
     this.#pass(sqlCall(RELEASE).number(this.#id).number(connection));
   }
 
+  /** Opens a connection that is of no pool. Who asks for it closes it with `LEAVE`. */
+  async dedicated(): Promise<i64> {
+    const call = await answered(sqlCall(CONNECT).number(this.#id));
+    const connection = call.numberAt(0);
+    call.end();
+    return connection;
+  }
+
   async #connect(): Promise<i64> {
     try {
-      const call = await answered(sqlCall(CONNECT).number(this.#id));
-      const connection = call.numberAt(0);
-      call.end();
-      return connection;
+      return await this.dedicated();
     } catch (error) {
       this.#pass(sqlCall(DISCARD).number(this.#id));
       throw error;

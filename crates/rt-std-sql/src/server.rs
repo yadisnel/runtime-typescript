@@ -5,11 +5,12 @@ use std::collections::{BTreeMap, VecDeque};
 use std::io;
 
 use crate::decode::Plan;
-use crate::dialect::{Columns, Happened, Session};
+use crate::dialect::{Columns, Description, Happened, Session};
 use crate::failure::{Failure, code};
 use crate::packed;
 use crate::question::{BATCH, Outcome, Question};
 use crate::row::Row;
+use crate::value::{Mismatch, Value};
 
 /// The bytes between the client and the server.
 pub trait Transport {
@@ -25,6 +26,7 @@ pub trait Transport {
 #[derive(Default)]
 pub(crate) struct Pending {
     pub(crate) columns: Option<Columns>,
+    description: Option<Description>,
     rows: VecDeque<Row>,
     /// The data of a `COPY`.
     pub(crate) data: VecDeque<Vec<u8>>,
@@ -46,7 +48,7 @@ pub struct Server<T> {
     is_lost: bool,
 }
 
-fn signed(value: u64) -> i64 {
+pub(crate) fn signed(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
@@ -138,6 +140,10 @@ impl<T: Transport> Server<T> {
                 self.session.secured(certificate);
             }
             Happened::Ready => self.is_ready = true,
+            Happened::Described(id, description) => {
+                self.pending(id).description = Some(description);
+                self.end_of(id, Ok((0, None)));
+            }
             Happened::Columns(id, columns) => {
                 let query = self.pending(id);
                 // Of the results of a procedure, the rows of the last one count.
@@ -207,6 +213,33 @@ impl<T: Transport> Server<T> {
             count: i64::try_from(rows.len()).unwrap_or(i64::MAX),
             rows: pack(&question.fields, columns.as_ref(), &rows)?,
         })
+    }
+
+    /// The values of the rows of a query, one after another.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Server::query`].
+    pub async fn values(&mut self, question: Question) -> Result<Vec<Vec<Value>>, Failure> {
+        let id = self.ask(&question)?;
+        let Pending { columns, rows, end, .. } = self.whole(id).await?;
+        end.unwrap_or(Ok((0, None)))?;
+        let Some(columns) = columns else { return Ok(Vec::new()) };
+        let count = columns.names().len();
+        let wrong = |Mismatch| Failure::new(code::DECODE, "a value is not of the type of its column");
+        rows.iter().map(|row| (0..count).map(|at| columns.value(row, at).map_err(wrong)).collect()).collect()
+    }
+
+    /// What a query takes and gives. It does not run.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Server::query`].
+    pub async fn describe(&mut self, text: &str) -> Result<Description, Failure> {
+        let id = self.session.describe(text);
+        let Pending { description, end, .. } = self.whole(id).await?;
+        end.unwrap_or(Ok((0, None)))?;
+        description.ok_or_else(Failure::closed)
     }
 
     /// Runs the statements of a text.

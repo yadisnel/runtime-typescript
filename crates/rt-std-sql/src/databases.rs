@@ -8,7 +8,8 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use crate::failure::Failure;
-use crate::file::File;
+use crate::held::Held;
+use crate::network::Remote;
 use crate::pool::{Acquired, Options, Pool, Released, Stats, Ticket};
 use crate::sqlite::Config;
 
@@ -16,6 +17,7 @@ use crate::sqlite::Config;
 #[derive(Clone, Debug)]
 pub(crate) enum Target {
     Sqlite(PathBuf, Config),
+    Server(Box<Remote>),
 }
 
 struct Database {
@@ -28,7 +30,7 @@ struct Databases {
     last: i64,
     known: BTreeMap<i64, Database>,
     /// The connections; one that works now has nothing here.
-    connections: BTreeMap<i64, Option<File>>,
+    connections: BTreeMap<i64, Option<Held>>,
     start: Option<Instant>,
 }
 
@@ -93,26 +95,26 @@ pub(crate) fn target(database: i64) -> Result<Target, Failure> {
 }
 
 /// Keeps a connection that is open and in use, and gives its number.
-pub(crate) fn keep(file: File) -> i64 {
+pub(crate) fn keep(held: Held) -> i64 {
     OPEN.with_borrow_mut(|open| {
         open.last += 1;
-        open.connections.insert(open.last, Some(file));
+        open.connections.insert(open.last, Some(held));
         open.last
     })
 }
 
 /// Takes a connection to work with it, until [`put_back`].
-pub(crate) fn take(connection: i64) -> Result<File, Failure> {
-    let file = OPEN.with_borrow_mut(|open| open.connections.get_mut(&connection).and_then(Option::take));
-    file.ok_or_else(Failure::closed)
+pub(crate) fn take(connection: i64) -> Result<Held, Failure> {
+    let held = OPEN.with_borrow_mut(|open| open.connections.get_mut(&connection).and_then(Option::take));
+    held.ok_or_else(Failure::closed)
 }
 
-/// Puts back what [`take`] gave; nothing when the connection broke.
-pub(crate) fn put_back(connection: i64, file: Option<File>) {
-    OPEN.with_borrow_mut(|open| {
-        if let (Some(place), Some(file)) = (open.connections.get_mut(&connection), file) {
-            *place = Some(file);
-        }
+/// Puts back what [`take`] gave, or forgets the connection when it broke or it is left.
+pub(crate) fn put_back(connection: i64, held: Option<Held>) {
+    OPEN.with_borrow_mut(|open| match (open.connections.get_mut(&connection), held) {
+        (Some(place), Some(held)) => *place = Some(held),
+        (Some(_), None) => drop(open.connections.remove(&connection)),
+        (None, _) => {}
     });
 }
 
@@ -120,11 +122,8 @@ pub(crate) fn put_back(connection: i64, file: Option<File>) {
 /// place is for the next one.
 pub(crate) fn release(database: i64, connection: i64) -> Result<Next, Failure> {
     with(database, |open, one| {
-        let file = open.connections.get_mut(&connection);
-        let is_whole = file.and_then(Option::as_mut).is_some_and(|file| {
-            file.end_all();
-            file.is_idle()
-        });
+        let held = open.connections.get_mut(&connection);
+        let is_whole = held.and_then(Option::as_mut).is_some_and(Held::is_free);
         if !is_whole {
             open.connections.remove(&connection);
             return one.pool.discard().map_or(Next::Nobody, |ticket| Next::Open(ticket.number()));

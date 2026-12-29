@@ -25,6 +25,7 @@ pub mod rtx;
 pub mod run;
 mod session;
 pub mod sql;
+mod sql_server;
 pub mod tree;
 pub mod version;
 

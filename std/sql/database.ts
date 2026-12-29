@@ -24,7 +24,7 @@ export class Database {
 
   /** Commits when `f` ends, and undoes everything when it throws. */
   async transaction<T>(f: (tx: Transaction) => Promise<T>, options?: TransactionOptions): Promise<
-    T,
+    T
   > {
     return await transact(this.#connections, f, options);
   }

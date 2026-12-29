@@ -1,7 +1,7 @@
 //! The values in the binary format of the prepared statements.
 
 use crate::lists;
-use crate::mysql::wire::{Column, Reader, bytes};
+use crate::mysql::wire::{Column, Reader, Values, bytes};
 use crate::value::{Mismatch, Value, civil_from_days, days_from_civil};
 
 /// The numbers of the types, from `field_types.h`.
@@ -219,4 +219,39 @@ fn time(bytes: &[u8]) -> Option<Value> {
     }
     let hours = u64::from(days) * 24 + u64::from(clock.0);
     Some(Value::Text(format!("{}{}", if is_negative { "-" } else { "" }, clock_text(hours, clock))))
+}
+
+/// The name of the type of a column, as the server shows it in `column_type`, without the lengths that say nothing of
+/// its values.
+#[must_use]
+pub fn name_of(column: &Column) -> String {
+    let of_bytes = |bytes: &'static str, text: &'static str| if column.is_binary { bytes } else { text };
+    let name = match (column.kind, column.values) {
+        (_, Values::Enum) => "enum",
+        (_, Values::Set) => "set",
+        // The values of `boolean` are of this one.
+        (kind::TINY, _) if column.length == 1 => "tinyint(1)",
+        (kind::TINY, _) => "tinyint",
+        (kind::SHORT, _) => "smallint",
+        (kind::INT24, _) => "mediumint",
+        (kind::LONG, _) => "int",
+        (kind::LONGLONG, _) => "bigint",
+        (kind::FLOAT, _) => "float",
+        (kind::DOUBLE, _) => "double",
+        (kind::NEWDECIMAL, _) => "decimal",
+        (kind::YEAR, _) => "year",
+        (kind::TIMESTAMP, _) => "timestamp",
+        (kind::DATETIME, _) => "datetime",
+        (kind::DATE, _) => "date",
+        (kind::TIME, _) => "time",
+        (kind::JSON, _) => "json",
+        (kind::BIT, _) => "bit",
+        (kind::STRING, _) => of_bytes("binary", "char"),
+        (kind::VAR_STRING, _) => of_bytes("varbinary", "varchar"),
+        (kind::BLOB, _) => of_bytes("blob", "text"),
+        _ => "",
+    };
+    // A year has no sign, and its name does not say it.
+    let is_unsigned = column.is_unsigned && column.kind != kind::YEAR && !name.is_empty();
+    if is_unsigned { format!("{name} unsigned") } else { name.to_owned() }
 }

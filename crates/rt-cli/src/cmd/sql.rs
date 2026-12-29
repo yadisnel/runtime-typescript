@@ -8,14 +8,16 @@ use rt_project::analysis::{Analysis, analyse};
 use rt_project::disk::Disk;
 use rt_project::pool::{Threads, deep};
 use rt_project::sql::{Query, queries};
+use rt_std_sql::failure::Failure;
 use rtc_diag::{Code, Diagnostic, Severity};
-use rtc_sql::diff::statements;
+use rtc_sql::diff::Schema;
 use rtc_sql::kinds::Dialect;
 use rtc_sql::migrations::{self, FOLDER, Migration};
 use rtc_sql::queries::text_of;
 use rtc_sql::records::Records;
 use rtc_sql::schema::types_of;
 use rtc_sql::scratch::{Refused, Scratch};
+use rtc_sql::servers::Server;
 use rtc_sql::sqlite::Sqlite;
 
 use crate::args::{Invocation, UsageError};
@@ -23,6 +25,7 @@ use crate::cmd::check::{in_folder, printed, without_project};
 use crate::cmd::members::{Member, Merged};
 use crate::cmd::project;
 use crate::cmd::session::ready;
+use crate::cmd::sql_server::Database;
 use crate::commands::{Output, exit};
 
 /// The file with the schema that `rt sql diff` goes to.
@@ -73,8 +76,7 @@ fn of_project(member: &Member) -> Result<Vec<Migration>, Output> {
 
 /// The database that an address is of. The message of a wrong one does not have it, because it may hold a password.
 fn dialect(invocation: &Invocation, member: &Member) -> Result<Dialect, Output> {
-    let address = invocation.value("--database").unwrap_or_else(|| member.project.manifest.text(ADDRESS));
-    match address.split_once(':').map(|(scheme, _)| scheme) {
+    match address(invocation, member).split_once(':').map(|(scheme, _)| scheme) {
         Some("sqlite") => Ok(Dialect::Sqlite),
         Some("postgres" | "postgresql") => Ok(Dialect::Postgres),
         Some("mysql" | "mariadb") => Ok(Dialect::MySql),
@@ -86,17 +88,39 @@ fn dialect(invocation: &Invocation, member: &Member) -> Result<Dialect, Output> 
     }
 }
 
-/// The scratch database of the project, with its migrations.
-fn migrated(invocation: &Invocation, member: &Member, all: &[Migration]) -> Result<Sqlite, Output> {
-    if dialect(invocation, member)? != Dialect::Sqlite {
-        let message = "this version of rt prepares the queries of SQLite only";
-        return Err(Output::error(message, exit::ENVIRONMENT));
+/// The address of the database, which may hold a password.
+fn address<'a>(invocation: &'a Invocation, member: &'a Member) -> &'a str {
+    invocation.value("--database").unwrap_or_else(|| member.project.manifest.text(ADDRESS))
+}
+
+fn migrate(db: &mut dyn Scratch, all: &[Migration]) -> Result<(), Output> {
+    all.iter().try_for_each(|one| {
+        db.migrate(&one.text).map_err(|refused| wrong(format!("`{FOLDER}/{}`: {refused}", one.file)))
+    })
+}
+
+/// Gives `act` a scratch database with the migrations of the project, which goes away after it.
+fn migrated(
+    invocation: &Invocation,
+    member: &Member,
+    all: &[Migration],
+    act: impl FnOnce(&mut dyn Scratch, Dialect) -> Result<Output, Output>,
+) -> Result<Output, Output> {
+    let dialect = dialect(invocation, member)?;
+    if dialect == Dialect::Sqlite {
+        let mut db = Sqlite::new().map_err(wrong)?;
+        migrate(&mut db, all)?;
+        return act(&mut db, dialect);
     }
-    let mut db = Sqlite::new().map_err(wrong)?;
-    for one in all {
-        db.migrate(&one.text).map_err(|refused| wrong(format!("`{FOLDER}/{}`: {refused}", one.file)))?;
-    }
-    Ok(db)
+    let unreachable = |failure: Failure| Output::error(&failure.message, exit::ENVIRONMENT);
+    let (database, mut session) = Database::create(address(invocation, member), dialect).map_err(unreachable)?;
+    let result = Server::new(&mut session, dialect).map_err(wrong).and_then(|mut db| {
+        migrate(&mut db, all)?;
+        act(&mut db, dialect)
+    });
+    session.close();
+    let removed = database.remove().map_err(unreachable);
+    result.and_then(|output| removed.map(|()| output))
 }
 
 /// The queries of the project, and the project. Only what leaves a module unread stops the command: the rows of a query
@@ -124,8 +148,7 @@ fn shown(invocation: &Invocation, member: &Member, analysis: Analysis) -> Output
 
 /// What the database has against a query.
 fn refusal(query: &Query, refused: &Refused) -> Diagnostic {
-    let is_name = ["no such column", "no such table"].iter().any(|start| refused.message.starts_with(start));
-    let code = if is_name { Code::SqlUnknownColumn } else { Code::SqlRefused };
+    let code = if refused.is_unknown { Code::SqlUnknownColumn } else { Code::SqlRefused };
     code.diagnostic(format!("the database refuses this query: {refused}")).at(query.span, "")
 }
 
@@ -136,20 +159,21 @@ fn prepare(invocation: &Invocation, member: &Member) -> Result<Output, Output> {
     if invocation.has("--check") {
         return is_current(invocation, folder, &all, &found);
     }
-    let mut db = migrated(invocation, member, &all)?;
-    let mut records = Records::default();
-    for query in &found {
-        match db.describe(&text_of(&query.pieces, Dialect::Sqlite)) {
-            Ok(record) => records.add(record),
-            Err(refused) => analysis.found.push(refusal(query, &refused)),
+    migrated(invocation, member, &all, |db, dialect| {
+        let mut records = Records::default();
+        for query in &found {
+            match db.describe(&text_of(&query.pieces, dialect)) {
+                Ok(record) => records.add(record),
+                Err(refused) => analysis.found.push(refusal(query, &refused)),
+            }
         }
-    }
-    if !analysis.found.is_empty() {
-        return Err(shown(invocation, member, analysis));
-    }
-    let changed = records.write(folder, &migrations::hash(&all)).map_err(wrong)?;
-    let noun = if found.len() == 1 { "query" } else { "queries" };
-    Ok(told(invocation, format!("prepared {} {noun}: {changed} files changed\n", found.len())))
+        if !analysis.found.is_empty() {
+            return Err(shown(invocation, member, analysis));
+        }
+        let changed = records.write(folder, &migrations::hash(&all)).map_err(wrong)?;
+        let noun = if found.len() == 1 { "query" } else { "queries" };
+        Ok(told(invocation, format!("prepared {} {noun}: {changed} files changed\n", found.len())))
+    })
 }
 
 /// `--check`: whether the records are those of these queries and of these migrations. It asks no database.
@@ -173,8 +197,11 @@ fn is_current(invocation: &Invocation, folder: &Path, all: &[Migration], found: 
 }
 
 fn schema(invocation: &Invocation, member: &Member) -> Result<Output, Output> {
-    let mut db = migrated(invocation, member, &of_project(member)?)?;
-    let types = types_of(&db.tables().map_err(wrong)?, Dialect::Sqlite);
+    let mut types = String::new();
+    migrated(invocation, member, &of_project(member)?, |db, dialect| {
+        types = types_of(&db.tables().map_err(wrong)?, dialect);
+        Ok(Output::default())
+    })?;
     let Some(path) = invocation.value("--out") else { return Ok(Output::text(types)) };
     let target = in_folder(invocation, path);
     let written = target.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(&target, types));
@@ -182,15 +209,25 @@ fn schema(invocation: &Invocation, member: &Member) -> Result<Output, Output> {
     Ok(told(invocation, format!("wrote `{path}`\n")))
 }
 
+/// What a scratch database has once `all` ran in it.
+fn made(invocation: &Invocation, member: &Member, all: &[Migration], text: &str) -> Result<Schema, Output> {
+    let mut found = None;
+    migrated(invocation, member, all, |db, _| {
+        if !text.is_empty() {
+            db.migrate(text).map_err(|refused| wrong(format!("`{TARGET}`: {refused}")))?;
+        }
+        found = Some(db.schema().map_err(wrong)?);
+        Ok(Output::default())
+    })?;
+    found.ok_or_else(|| wrong("the database has no schema"))
+}
+
 fn diff(invocation: &Invocation, member: &Member) -> Result<Output, Output> {
     let all = of_project(member)?;
     let path = member.project.folder.join(TARGET);
     let text = fs::read_to_string(&path).map_err(|error| wrong(format!("cannot read `{TARGET}`: {error}")))?;
-    let mut target = Sqlite::new().map_err(wrong)?;
-    let from = migrated(invocation, member, &all)?.definitions().map_err(wrong)?;
-    target.migrate(&text).map_err(|refused| wrong(format!("`{TARGET}`: {refused}")))?;
-    let to = target.definitions().map_err(wrong)?;
-    let (up, down) = (statements(&from, &to), statements(&to, &from));
+    let (from, to) = (made(invocation, member, &all, "")?, made(invocation, member, &[], &text)?);
+    let (up, down) = (from.statements_to(&to), to.statements_to(&from));
     if up.is_empty() {
         return Ok(told(invocation, format!("the migrations already give `{TARGET}`\n")));
     }

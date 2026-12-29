@@ -4,11 +4,17 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use rt_abi::calls::{Answer, Arguments, Asked, Buffer, Ended, Module};
+use rt_std_net::{ClientOptions, client_options};
 
+use crate::address::{Address, Kind};
 use crate::databases::{self, Got, Next, Target};
-use crate::failure::Failure;
+use crate::failure::{Failure, code};
 use crate::file::File;
+use crate::held::Held;
+use crate::network::Remote;
 use crate::pool::Options;
+use crate::postgres::session::Tls;
+use crate::postgres_calls;
 use crate::question::{Outcome, Question};
 use crate::sqlite::Config;
 use crate::way;
@@ -34,9 +40,13 @@ mod at_once {
     pub const CLOSE: i64 = 5;
     /// Takes a database and gives how many connections are open and free, how many wait and how many got one.
     pub const STATS: i64 = 6;
+    /// Takes which server it is, the pool as [`super::pool_options`] reads it, how many milliseconds a connection and a
+    /// statement may take, or -1 for what is not said, and TLS as [`super::set_tls`] does; the address and the name of
+    /// the program. Gives the number of the database.
+    pub const OPEN_SERVER: i64 = 7;
 }
 
-/// The operations that wait. All but the first one take a connection.
+/// The operations that wait. All but the first one take a connection. Those from 27 to 32 are of `postgres_calls`.
 mod waiting {
     /// Takes a database and gives a new connection.
     pub const CONNECT: i64 = 20;
@@ -53,6 +63,8 @@ mod waiting {
     pub const END: i64 = 25;
     /// Takes the path of a file and how many milliseconds to wait for its lock.
     pub const BACKUP: i64 = 26;
+    /// Closes a connection that is of no pool.
+    pub const LEAVE: i64 = 33;
 }
 
 fn stats(database: i64) -> Result<Answer, Failure> {
@@ -78,6 +90,54 @@ fn open_file(given: &mut Arguments) -> Answer {
     Answer::of_numbers(vec![databases::add(target, options)])
 }
 
+/// Reads how many connections the pool keeps and has at most, and how many milliseconds a free one waits. Each one is -1
+/// when nothing says it.
+fn pool_options(given: &mut Arguments) -> Options {
+    let usual = Options::default();
+    Options {
+        min: given.given().unwrap_or(usual.min),
+        max: given.given().unwrap_or(usual.max).max(1),
+        idle_timeout: given.given().map_or(usual.idle_timeout, Duration::from_millis),
+    }
+}
+
+/// Reads 0 for what the address says, 1 for no TLS, 2 to refuse a server without it, and 3 for the same with the options
+/// of `client_options`.
+fn set_tls(address: &mut Address, given: &mut Arguments) -> ClientOptions {
+    let kind = given.number();
+    match kind {
+        1 => address.tls = Some(Tls::Off),
+        2 | 3 => address.tls = Some(Tls::Require),
+        _ => {}
+    }
+    if kind == 3 { client_options(given) } else { ClientOptions::default() }
+}
+
+fn open_server(given: &mut Arguments) -> Result<Answer, Failure> {
+    let (kind, name) = if given.number() == 0 { (Kind::Postgres, "PostgreSQL") } else { (Kind::MySql, "MySQL") };
+    let mut address = Address::parse(&given.text())?;
+    if address.kind != kind {
+        return Err(Failure::new(code::DATABASE, format!("the address is not one of {name}")));
+    }
+    let application = given.text();
+    let options = pool_options(given);
+    if let Some(wait) = given.given() {
+        address.connect_timeout = Some(Duration::from_millis(wait));
+    }
+    let parameters = [
+        ("application_name", Some(application).filter(|name| !name.is_empty())),
+        ("statement_timeout", given.given::<u64>().map(|wait| wait.to_string())),
+    ];
+    for (name, value) in parameters {
+        let Some(value) = value else { continue };
+        address.parameters.retain(|(known, _)| known != name);
+        address.parameters.push((name.to_owned(), value));
+    }
+    let tls = set_tls(&mut address, given);
+    let target = Target::Server(Box::new(Remote { address, tls }));
+    Ok(Answer::of_numbers(vec![databases::add(target, options)]))
+}
+
 fn of_next(next: Next) -> Answer {
     Answer::of_numbers(match next {
         Next::Nobody => vec![0],
@@ -91,6 +151,9 @@ fn at_once(asked: Asked) -> Result<Answer, Failure> {
     let mut given = asked.arguments();
     if operation == at_once::OPEN_FILE {
         return Ok(open_file(&mut given));
+    }
+    if operation == at_once::OPEN_SERVER {
+        return open_server(&mut given);
     }
     let subject = given.number();
     Ok(match operation {
@@ -112,7 +175,7 @@ fn now(asked: Asked) -> Ended {
     at_once(asked).map_err(Answer::from)
 }
 
-fn of_outcome(outcome: Outcome) -> Answer {
+pub(crate) fn of_outcome(outcome: Outcome) -> Answer {
     let length = i64::try_from(outcome.rows.len()).unwrap_or(i64::MAX);
     let numbers = vec![
         outcome.affected,
@@ -128,7 +191,12 @@ fn question(given: &mut Arguments) -> Question {
     Question { text: given.text(), fields: given.text(), values: given.data() }
 }
 
-pub(crate) async fn serve(asked: Asked) -> Ended {
+/// Runs an operation that waits.
+///
+/// # Errors
+///
+/// The place in the query; the code, the message and what else the database says.
+pub async fn serve(asked: Asked) -> Ended {
     let operation = asked.operation;
     let mut given = asked.arguments();
     let subject = given.number();
@@ -136,9 +204,9 @@ pub(crate) async fn serve(asked: Asked) -> Ended {
         connect(subject).await
     } else {
         match databases::take(subject) {
-            Ok(file) => {
-                let (file, result) = work(file, operation, given).await;
-                databases::put_back(subject, file);
+            Ok(held) => {
+                let (held, result) = work(held, operation, given).await;
+                databases::put_back(subject, held);
                 result
             }
             Err(failure) => Err(failure),
@@ -148,40 +216,44 @@ pub(crate) async fn serve(asked: Asked) -> Ended {
 }
 
 async fn connect(database: i64) -> Result<Answer, Failure> {
-    let Target::Sqlite(path, config) = databases::target(database)?;
-    let file = File::open(path, config).await?;
-    Ok(Answer::of_numbers(vec![databases::keep(file)]))
+    let held = match databases::target(database)? {
+        Target::Sqlite(path, config) => Held::File(File::open(path, config).await?),
+        // The state of a handshake is large.
+        Target::Server(remote) => Held::from(Box::pin(remote.connect()).await?),
+    };
+    Ok(Answer::of_numbers(vec![databases::keep(held)]))
 }
 
-async fn work(file: File, operation: i64, mut given: Arguments) -> (Option<File>, Result<Answer, Failure>) {
+async fn work(held: Held, operation: i64, mut given: Arguments) -> (Option<Held>, Result<Answer, Failure>) {
     let nothing = |()| Answer::default();
     match operation {
         waiting::QUERY => {
-            let (file, outcome) = file.query(question(&mut given)).await;
-            (file, outcome.map(of_outcome))
+            let (held, outcome) = held.query(question(&mut given)).await;
+            (held, outcome.map(of_outcome))
         }
         waiting::SCRIPT => {
-            let (file, done) = file.script(given.text()).await;
-            (file, done.map(nothing))
+            let (held, done) = held.script(given.text()).await;
+            (held, done.map(nothing))
         }
         waiting::START => {
-            let (file, cursor) = file.start(question(&mut given)).await;
-            (file, cursor.map(|cursor| Answer::of_numbers(vec![cursor])))
+            let (held, cursor) = held.start(question(&mut given)).await;
+            (held, cursor.map(|cursor| Answer::of_numbers(vec![cursor])))
         }
         waiting::NEXT => {
-            let (file, outcome) = file.next_rows(given.number(), given.text()).await;
-            (file, outcome.map(of_outcome))
+            let (held, outcome) = held.next_rows(given.number(), given.text()).await;
+            (held, outcome.map(of_outcome))
         }
         waiting::END => {
-            let mut file = file;
-            file.end(given.number());
-            (Some(file), Ok(Answer::default()))
+            let mut held = held;
+            held.end(given.number());
+            (Some(held), Ok(Answer::default()))
         }
         waiting::BACKUP => {
             let (path, wait) = (PathBuf::from(given.text()), millis(&mut given));
-            let (file, done) = file.backup(path, wait).await;
-            (file, done.map(nothing))
+            let (held, done) = held.backup(path, wait).await;
+            (held, done.map(nothing))
         }
-        _ => (Some(file), Err(Failure::closed())),
+        waiting::LEAVE => (None, Ok(Answer::default())),
+        _ => postgres_calls::work(held, operation, given).await,
     }
 }

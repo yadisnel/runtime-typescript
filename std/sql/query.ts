@@ -22,8 +22,13 @@ interface Done {
   lastInsertId?: i64;
 }
 
+/** Whether an answer has rows. */
+export function hasRows(call: Call): boolean {
+  return call.numberAt(COUNT) !== 0;
+}
+
 /** The rows of the answer `call`, which ends here. */
-function rowsIn<Row>(call: Call): Row[] {
+export function rowsIn<Row>(call: Call): Row[] {
   const [count, length] = [call.numberAt(COUNT), call.numberAt(LENGTH)];
   const bytes = length === 0
     ? Bytes.empty()
@@ -54,6 +59,11 @@ export class SqlQuery<Row> {
   constructor(fragment: SqlFragment, runner: () => Runner) {
     this.#fragment = fragment;
     this.#runner = runner;
+  }
+
+  /** What `query` runs, and where. */
+  static partsIn<Row>(query: SqlQuery<Row>): { fragment: SqlFragment; runner: Runner } {
+    return { fragment: query.#fragment, runner: query.#runner() };
   }
 
   then<R, E = never>(ok: (rows: Row[]) => R, failed?: (error: unknown) => E): Promise<R | E> {
@@ -107,9 +117,9 @@ export class SqlQuery<Row> {
     try {
       while (true) {
         const call = await inTurn(session, next);
-        const count = call.numberAt(COUNT);
+        const isLast = !hasRows(call);
         yield* rowsIn<Row>(call);
-        if (count === 0) {
+        if (isLast) {
           return;
         }
       }

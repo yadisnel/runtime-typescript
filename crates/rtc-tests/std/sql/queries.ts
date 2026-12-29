@@ -82,12 +82,12 @@ async function pieces(): Promise<void> {
   const ids: i64[] = [1, 3];
   const conditions = [sql.fragment`id in ${sql.in(ids)}`, sql.fragment`state = ${"on"}`];
   const found = await db.sql<
-    { name: string },
+    { name: string }
   >`select ${column} from users where ${sql.join(conditions, sql.fragment` and `)} order by id`;
   show("pieces", found.map((row) => row.name).join(" "));
   const missing: i32[] = [];
   const nobody = await db.sql<
-    { name: string },
+    { name: string }
   >`select name from users where id in ${sql.in(missing)}`;
   show("in nothing", String(nobody.length));
   await failure("identifier", async () => sql.id("name; drop"));
