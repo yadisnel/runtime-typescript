@@ -86,6 +86,7 @@ mod promises;
 mod records;
 mod recursive;
 mod rests;
+mod rows;
 mod runtime;
 mod shape_walk;
 mod shared_bytes;

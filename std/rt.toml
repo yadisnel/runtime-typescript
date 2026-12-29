@@ -3,6 +3,7 @@ name = "std"
 version = "0.1.0"
 
 [package.exports]
+"./auth" = "auth/mod.ts"
 "./bytes" = "bytes/mod.ts"
 "./collections" = "collections/mod.ts"
 "./crypto" = "crypto/mod.ts"

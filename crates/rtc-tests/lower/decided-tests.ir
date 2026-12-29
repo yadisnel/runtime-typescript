@@ -245,7 +245,7 @@ block0:
     store_global 12, v12
     v13 = iconst.i1 1 span(305:8)
     store_global 13, v13
-    v14 = iconst.i1 1 span(440:8)
+    v14 = iconst.i1 1 span(442:8)
     store_global 14, v14
     return span(4:1)
 }
@@ -1000,7 +1000,7 @@ block12:
 block13(v30: union<0>):
     call @"rt:errors.ts#TypeError.@constructor"(v1, v18, v30)
     v31 = cast.ptr v1
-    v32 = cast.struct<5> v31 span(38:10)
+    v32 = cast.struct<0> v31 span(38:10)
     v33 = load_field v32, 2
     v34 = union_tag v33
     v35 = iconst.i32 1
@@ -1010,7 +1010,7 @@ block14:
     v37 = strconst "no cause" span(38:38)
     jump block16(v37) span(38:10)
 block15:
-    v38 = cast.struct<5> v31 span(38:51)
+    v38 = cast.struct<0> v31 span(38:51)
     v39 = load_field v38, 2
     v40 = union_payload v39, 0
     v41 = cast.struct<0> v40

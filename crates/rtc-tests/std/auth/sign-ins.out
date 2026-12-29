@@ -1,0 +1,32 @@
+signed in: 7 ana@example.com a1 r1 3600
+requests: GET /.well-known/openid-configuration, POST /token, GET /keys
+status: 302
+query: 1|code|me|https://app.example/return|openid email profile|S256|login|ana
+cookie: undefined
+twice: ERR_OAUTH_STATE -
+state in the cookie: false
+refreshed: a2
+issuer: ERR_JWT_CLAIM
+audience: ERR_JWT_CLAIM
+nonce: ERR_OAUTH_ID_TOKEN -
+party: ERR_OAUTH_ID_TOKEN -
+key: ERR_JWT_SIGNATURE
+expired: ERR_JWT_EXPIRED
+no token: ERR_OAUTH_ID_TOKEN -
+refused: ERR_OAUTH_PROVIDER invalid_grant
+html: ERR_OAUTH_PROVIDER -
+document: ERR_OAUTH_PROVIDER -
+state: ERR_OAUTH_STATE -
+no state: ERR_OAUTH_STATE -
+mix-up: ERR_OAUTH_STATE -
+no issuer: ERR_OAUTH_STATE -
+no cookie: ERR_OAUTH_STATE -
+denied: ERR_OAUTH_DENIED access_denied
+no code: ERR_OAUTH_DENIED -
+another browser: ERR_OAUTH_STATE -
+google: https://accounts.google.com/o/oauth2/v2/auth openid email profile true
+github: https://github.com/login/oauth/authorize read:user user:email false
+microsoft: https://login.microsoftonline.com/common/oauth2/v2.0/authorize openid email profile true
+apple: https://appleid.apple.com/auth/authorize openid true
+profile: {"id":"42","login":"ana","name":"Ana"} read:user
+asked: /login/oauth/access_token -, /user Bearer g1

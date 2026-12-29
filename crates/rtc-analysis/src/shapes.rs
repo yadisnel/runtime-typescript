@@ -16,6 +16,7 @@ use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Named, Node, key_nam
 use crate::mono::given;
 use crate::natives::{RECORD_OF, TOLD};
 use crate::repr::Repr;
+use crate::rows;
 use crate::subst::{Env, apply, open};
 use crate::text_forms::named_properties;
 use crate::unset_fields::Fields;
@@ -254,6 +255,10 @@ impl Shapes {
                 }
                 None
             }
+            Some(Named::Native(name)) if rows::NATIVES.contains(&name.as_str()) => {
+                let types_of_row = given(model, types, (call.node.file, span), env);
+                return self.of_row(model, types, &types_of_row);
+            }
             Some(Named::Native(name)) if validated::NATIVES.contains(&name.as_str()) => {
                 given(model, types, (call.node.file, span), env).first().copied()
             }
@@ -265,7 +270,30 @@ impl Shapes {
             }
             _ => validated::guarded(model, types, (call.node.file, callee, span), env).map(|(_, ty)| ty),
         };
-        let Some(Ok(inside)) = told.map(|ty| validated::reached(model.program, types, ty)) else { return };
+        if let Some(ty) = told {
+            self.of_reached(model, types, ty);
+        }
+    }
+
+    /// The shape of a row of `rt:sql`, whose type and the type of the classes of the database are `given`, and those of
+    /// the objects inside that come as JSON.
+    fn of_row(&mut self, model: &Model<'_>, types: &mut Interner, given: &[TypeId]) {
+        let [row, classes] = given else { return };
+        if let Some(id) = self.of_type(types, *row) {
+            self.validated.insert(*row, id);
+        }
+        for property in types.declared_properties(*row) {
+            if let Ok(column) = rows::column(model.program, types, property.ty, *classes)
+                && column.held == rows::Held::Json
+            {
+                self.of_reached(model, types, column.ty);
+            }
+        }
+    }
+
+    /// The shapes of the objects that a validated value of type `ty` has.
+    fn of_reached(&mut self, model: &Model<'_>, types: &mut Interner, ty: TypeId) {
+        let Ok(inside) = validated::reached(model.program, types, ty) else { return };
         for asked in inside.iter().filter(|asked| matches!(asked.kind, Kind::Object(_))) {
             if let Some(id) = self.of_type(types, asked.ty) {
                 self.validated.insert(asked.ty, id);

@@ -1,5 +1,6 @@
 //! The values in the binary format of the prepared statements.
 
+use crate::lists;
 use crate::mysql::wire::{Column, Reader, bytes};
 use crate::value::{Mismatch, Value, civil_from_days, days_from_civil};
 
@@ -54,7 +55,7 @@ const SECOND: i64 = 1_000_000;
 ///
 /// # Errors
 ///
-/// [`Mismatch`] for a list, which goes as JSON, and for a date that the server does not have.
+/// [`Mismatch`] for a date that the server does not have, and for a list with one.
 pub fn encode(value: &Value, out: &mut Vec<u8>) -> Result<u8, Mismatch> {
     Ok(match value {
         Value::Null => kind::NULL,
@@ -101,7 +102,11 @@ pub fn encode(value: &Value, out: &mut Vec<u8>) -> Result<u8, Mismatch> {
             clock(*micros, out)?;
             kind::TIME
         }
-        Value::Float(_) | Value::Time(_) | Value::Array(_) => return Err(Mismatch),
+        Value::Array(items) => {
+            bytes(out, lists::text_of(items)?.as_bytes());
+            kind::VAR_STRING
+        }
+        Value::Float(_) | Value::Time(_) => return Err(Mismatch),
     })
 }
 
