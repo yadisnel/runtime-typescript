@@ -3,7 +3,7 @@
 
 use rt_json_core::Value;
 use rtc_diag::source_map::LineIndex;
-use rtc_diag::{Edit, Origin, Severity, Span};
+use rtc_diag::{Code, Diagnostic, Edit, Origin, Severity, Span};
 use rtc_syntax::parse::{FileKind, parse_file};
 
 use crate::handlers::navigation::mentions;
@@ -74,9 +74,11 @@ fn edit(project: &Checked, mention: &Mention, name: &str) -> Edit {
     Edit { span: Span { file: source, start, end }, text }
 }
 
-/// How many errors a project has.
-fn errors(project: &Checked) -> usize {
-    project.analysis.iter().flat_map(|a| &a.found).filter(|d| d.severity == Severity::Error).count()
+/// How many errors a project has. When a file is going to move, the parameters that its path does not have yet are none.
+fn errors(project: &Checked, moves: bool) -> usize {
+    let is_early = |d: &Diagnostic| moves && d.code == Code::RouteParameter.name();
+    let is_wrong = |d: &&Diagnostic| d.severity == Severity::Error && !is_early(d);
+    project.analysis.iter().flat_map(|a| &a.found).filter(is_wrong).count()
 }
 
 /// Where a byte is after the edits made before it in its file.
@@ -116,7 +118,7 @@ pub fn answer(asked: Asked<'_>, params: &Value, uri: UriOf<'_>) -> Result<Value,
     let source = after.source(&project.paths[mention.root.source]).ok_or_else(taken)?;
     let declared = names.at(source, start).into_iter().map(|mention| mention.root).find(|root| root.start == start);
     let count = declared.map_or(0, |root| names.of_root(root).count());
-    if errors(&after) > errors(project) || count != all.len() {
+    if errors(&after, route.is_some()) > errors(project, route.is_some()) || count != all.len() {
         return Err(taken());
     }
     Ok(match route {
