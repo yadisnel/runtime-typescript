@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{Expr, ForHead, ForInStmt, ForOfStmt, ForStmt, IfStmt, LabeledStmt, Lit, Pat, Stmt};
 use rtc_swc::ast::{SwitchCase, SwitchStmt, TryStmt};
-use rtc_swc::common::{Span, Spanned};
+use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
@@ -317,6 +317,11 @@ impl Checker {
         self.leave(frames, &[then, otherwise]);
     }
 
+    /// Whether the clauses of the `switch` at `at`, which has no `default`, take every value.
+    pub(crate) fn is_exhaustive(&self, at: BytePos) -> bool {
+        self.declared.exhaustive.contains(&(self.file, at))
+    }
+
     /// A `switch`: its clauses share one scope, as in the official compiler.
     pub(crate) fn check_switch(&mut self, switch: &SwitchStmt) {
         let discriminant = self.check_expr(&switch.discriminant, None);
@@ -358,7 +363,11 @@ impl Checker {
         if switch.cases.iter().all(|case| case.test.is_some()) {
             let facts = self.group_facts(switch, &values, None);
             let skipped = self.path(&start, facts, |_| {});
-            let dead = skipped.dead || self.covers_all(switch, discriminant, &values);
+            let is_exhaustive = self.covers_all(switch, discriminant, &values);
+            if is_exhaustive {
+                self.declared.exhaustive.insert((self.file, switch.span.lo));
+            }
+            let dead = skipped.dead || is_exhaustive;
             ends.push(FlowState { dead, ..skipped });
         }
         self.leave(frames, &ends);

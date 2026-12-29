@@ -216,6 +216,8 @@ pub(crate) struct DeclaredState {
     pub inferred_members: HashMap<(u32, bool, String), TypeId>,
     /// The `const`s without an annotation, whose literal widens where another name takes it.
     pub widening_consts: HashSet<usize>,
+    /// The `switch`es without a `default` whose clauses take every value, by their file and their place.
+    pub exhaustive: HashSet<(usize, BytePos)>,
     /// The module each namespace of `import * as` holds the types of.
     pub namespace_modules: HashMap<usize, usize>,
     /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.

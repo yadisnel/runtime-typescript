@@ -41,6 +41,7 @@ mod complexity;
 mod conditional_types;
 mod constant_parts;
 mod constraint_cycles;
+mod constructor_fields;
 mod contexts;
 mod control_flow;
 pub mod declarations;

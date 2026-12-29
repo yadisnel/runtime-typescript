@@ -216,7 +216,7 @@ impl Checker {
     /// The type `field` holds at the end of `body`: what its last unconditional assignment and those after it give,
     /// with `undefined` when none is unconditional.
     fn infer_field(&mut self, field: &OpenField, writes: &[FieldWrite], body: &[&Stmt]) {
-        let last = body.iter().rev().find(|s| crate::class_check::this_assignments(s).contains(&field.name));
+        let last = body.iter().rev().find(|s| crate::constructor_fields::assigned_by(s).contains(&field.name));
         let from = last.map_or(BytePos(0), |stmt| stmt.span().lo);
         let given = writes.iter().filter(|w| w.name == field.name && w.at >= from).map(|w| w.ty);
         let mut types: Vec<TypeId> = given.collect();
