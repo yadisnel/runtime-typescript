@@ -1,0 +1,8 @@
+[package]
+name = "shapes"
+version = "1.2.0"
+description = "Areas of `flat` shapes."
+
+[package.exports]
+"." = "src/mod.ts"
+"./units" = "src/inner/units.ts"
