@@ -260,14 +260,15 @@ block1:
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = load_field v1, 0
-    v5 = alloc_stack struct<12>
-    v6 = strconst "!" span(79:21)
-    call @main.ts#hoisted.Late.@constructor(v5, v4, v6) span(79:12)
-    v7 = cast.ptr v5
-    v8 = cast.struct<12> v7
-    v9 = load_field v8, 1
-    return v9 span(79:5)
+    v4 = load_field v0, 0
+    v5 = load_field v4, 0
+    v6 = alloc_stack struct<12>
+    v7 = strconst "!" span(79:21)
+    call @main.ts#hoisted.Late.@constructor(v6, v5, v7) span(79:12)
+    v8 = cast.ptr v6
+    v9 = cast.struct<12> v8
+    v10 = load_field v9, 1
+    return v10 span(79:5)
 }
 
 fn @main.ts#hoisted.@arrow(v0: struct<13>) -> str span(main.ts:71:17) {
@@ -281,14 +282,15 @@ block1:
     call_runtime rt_tdz_fail(v3)
     unreachable
 block2:
-    v4 = load_field v1, 0
-    v5 = alloc_stack struct<12>
-    v6 = strconst "x" span(71:32)
-    call @main.ts#hoisted.Late.@constructor(v5, v4, v6) span(71:23)
-    v7 = cast.ptr v5
-    v8 = cast.struct<12> v7
-    v9 = call @main.ts#hoisted.Late.text(v8)
-    return v9 span(71:17)
+    v4 = load_field v0, 0
+    v5 = load_field v4, 0
+    v6 = alloc_stack struct<12>
+    v7 = strconst "x" span(71:32)
+    call @main.ts#hoisted.Late.@constructor(v6, v5, v7) span(71:23)
+    v8 = cast.ptr v6
+    v9 = cast.struct<12> v8
+    v10 = call @main.ts#hoisted.Late.text(v9)
+    return v10 span(71:17)
 }
 
 fn @main.ts#eachStep() -> str span(main.ts:84:1) {

@@ -1,5 +1,4 @@
 import { elementAt } from "../native.ts";
-import { hashOf } from "./hashing.ts";
 import { FromLast, Table } from "./table.ts";
 
 /** A set by the value of what it has: two objects with the same properties are one. */
@@ -15,7 +14,7 @@ export class HashSet<T> extends Table<T> {
 
   /** Adds `v`, and says whether the set did not have it. */
   add(v: T): boolean {
-    const hash = hashOf(v);
+    const hash = this.hashOfNew(v);
     const isNew = this.search(v, hash) < 0;
     if (isNew) {
       this.append(v, hash);
@@ -24,12 +23,12 @@ export class HashSet<T> extends Table<T> {
   }
 
   has(v: T): boolean {
-    return this.search(v, hashOf(v)) >= 0;
+    return this.search(v, this.hashOf(v)) >= 0;
   }
 
   /** Takes out `v`, and says whether the set had it. */
   delete(v: T): boolean {
-    const place = this.search(v, hashOf(v));
+    const place = this.search(v, this.hashOf(v));
     if (place < 0) {
       return false;
     }

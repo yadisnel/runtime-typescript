@@ -26,7 +26,7 @@ use crate::instances::Instances;
 use crate::matches::REGEXPS;
 use crate::told::Told;
 use crate::unset::Unset;
-use crate::{Lowered, Options, functions};
+use crate::{ComptimeCall, Lowered, Options, functions};
 
 /// The module of `JSON`.
 const JSON: &str = "rt:lang/json.ts";
@@ -34,7 +34,12 @@ const JSON: &str = "rt:lang/json.ts";
 pub(crate) type Symbols = HashMap<(usize, Span), SymbolId>;
 
 /// Lowers every module of the program of `analysis`.
-pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Options, symbols: &Symbols) -> Lowered {
+pub(crate) fn lower(
+    mut analysis: Analysis<'_>,
+    files: &[File<'_>],
+    (options, comptime): (Options, &[ComptimeCall]),
+    symbols: &Symbols,
+) -> Lowered {
     let program = analysis.model.program;
     let modules: Vec<&ModuleIr> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
     let functions = modules.iter().flat_map(|module| function_ids(&analysis.model, module)).collect::<HashMap<_, _>>();
@@ -46,6 +51,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
     let shared = Shared {
         program,
         options,
+        comptime,
         analysis: &analysis,
         model,
         class_at,
@@ -65,12 +71,12 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         lists: RefCell::default(),
         marks: RefCell::default(),
     };
-    let mut out = Lowered::default();
-    let mut initializers = Vec::new();
+    let (mut out, mut initializers) = (Lowered::default(), Vec::new());
     for module in modules {
         let mut cx = begin(&shared, module, files);
         cx.module(module);
         initializers.push((initializer(&module.name), model.waits_at_top(module.file)));
+        out.evaluated.extend(cx.evaluated.into_iter().map(|(evaluated, _)| evaluated));
         out.program.modules.push(cx.out);
         out.unsupported.extend(cx.unsupported);
     }
@@ -79,10 +85,15 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();
-    let serves = program.modules.iter().any(|module| module.name == APPLICATION);
-    out.program.handler = serves.then(|| format!("{APPLICATION}#{HANDLE}"));
+    out.program.handler = handler(program);
     out.program.initializers = started(&mut out.program.modules, initializers);
     out
+}
+
+/// The function that answers a request, when the program serves.
+fn handler(program: &Program) -> Option<String> {
+    let serves = program.modules.iter().any(|module| module.name == APPLICATION);
+    serves.then(|| format!("{APPLICATION}#{HANDLE}"))
 }
 
 /// What runs `initializers`, each with whether it waits: a function added to `modules` when one of them does.
@@ -149,6 +160,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         adapters: HashMap::new(),
         open_types: Vec::new(),
         holders: HashMap::new(),
+        evaluated: Vec::new(),
     }
 }
 
@@ -223,6 +235,7 @@ impl ModuleCx<'_> {
         if let Err(error) = self.top_level(module) {
             self.unsupported.push(error);
         }
+        self.preparations(module);
     }
 
     /// Lowers a function with each list of type arguments the program gives it.
@@ -274,7 +287,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn item(&mut self, item: &ModuleItem, module: &ModuleIr) -> Lower<()> {
+    pub fn item(&mut self, item: &ModuleItem, module: &ModuleIr) -> Lower<()> {
         match item {
             ModuleItem::Stmt(stmt) => self.stmt(stmt),
             ModuleItem::ModuleDecl(decl) => match decl {
@@ -338,7 +351,7 @@ fn late_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> Has
 }
 
 /// The bindings of a module that have no value until `item` runs.
-fn bindings(item: &ModuleItem, module: &ModuleIr, symbols: &Symbols) -> Vec<SymbolId> {
+pub(crate) fn bindings(item: &ModuleItem, module: &ModuleIr, symbols: &Symbols) -> Vec<SymbolId> {
     let idents = match (item, declaration(item)) {
         (_, Some(Decl::Var(vars))) => vars.decls.iter().flat_map(|d| names(&d.name)).collect(),
         (_, Some(Decl::Class(class))) => vec![&class.ident],

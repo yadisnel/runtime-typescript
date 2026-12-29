@@ -150,7 +150,7 @@ impl ModuleCx<'_> {
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
             Checked::Native(native) => ir_type(native),
             Checked::String | Checked::Template { .. } | Checked::StringLiteral(_) => Type::Str,
-            Checked::BigInt => Type::BigInt,
+            Checked::BigInt | Checked::BigIntLiteral(_) => Type::BigInt,
             Checked::Symbol => Type::Symbol,
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.
             Checked::Unknown | Checked::Error => self.unknown(),

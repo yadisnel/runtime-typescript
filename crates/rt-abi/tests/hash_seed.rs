@@ -1,7 +1,7 @@
 //! The seed of the hashes (023 FR-002, SC-003). It is of the process, so these tests are apart from the ones that need
 //! the secret that a process picks.
 
-use rt_abi::hash_entry::{Secret, rt_hash_join, rt_integer_hash, set_hash_seed};
+use rt_abi::hash_entry::{OWN_SECRET, Secret, rt_hash_join, rt_integer_hash, set_hash_seed};
 
 /// The table of `std/collections/structures/table.ts` with 10^5 keys: groups of eight slots, of which seven get a key.
 const KEYS: usize = 100_000;
@@ -50,9 +50,9 @@ fn keys_prepared_for_a_known_seed_do_not_crowd_another_table() {
 fn a_seed_sets_the_hashes_of_the_process() {
     set_hash_seed(KNOWN_SEED);
     let secret = Secret::of_seed(KNOWN_SEED);
-    assert_eq!(rt_integer_hash(-5), secret.hash(-5_i64));
-    assert_eq!(rt_hash_join(1, 2), secret.hash([1_i32, 2]));
-    assert_ne!(rt_integer_hash(-5), Secret::of_seed(KNOWN_SEED + 1).hash(-5_i64));
+    assert_eq!(rt_integer_hash(-5, OWN_SECRET), secret.hash(-5_i64));
+    assert_eq!(rt_hash_join(1, 2, OWN_SECRET), secret.hash([1_i32, 2]));
+    assert_ne!(rt_integer_hash(-5, OWN_SECRET), Secret::of_seed(KNOWN_SEED + 1).hash(-5_i64));
 
     let again = std::panic::catch_unwind(|| set_hash_seed(KNOWN_SEED));
     assert!(again.is_err(), "the seed changed after the first hash");

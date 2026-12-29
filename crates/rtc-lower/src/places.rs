@@ -113,34 +113,36 @@ impl FunctionCx<'_, '_> {
     /// Gives a name of the function a place, without a value.
     pub fn open(&mut self, ident: &Ident) -> Lower<SymbolId> {
         let symbol = self.cx.declared(ident)?;
-        if !self.is_local(symbol) {
-            return Ok(symbol);
+        if self.is_local(symbol) {
+            self.open_symbol(symbol, ident.span)?;
         }
-        let ty = self.cx.symbol_type(symbol, ident.span)?;
+        Ok(symbol)
+    }
+
+    /// The same for a variable of a function by its symbol.
+    pub fn open_symbol(&mut self, symbol: SymbolId, span: Span) -> Lower<()> {
+        let ty = self.cx.symbol_type(symbol, span)?;
         let known = self.places.get(&symbol).copied();
         let place = if let Some(cell) = self.cx.captures.cells.get(&symbol).copied() {
             let shape = self.cx.cell_type(ty, cell.late);
-            let region = self.cx.region_of_cell(symbol, ident.span)?;
+            let region = self.cx.region_of_cell(symbol, span)?;
             let object = self.alloc(shape.clone(), region);
             // The block can run again: its variables are the same, with a new cell.
             let var = if let Some(Place::Cell { cell, .. }) = known { cell } else { self.body.var(shape) };
             self.body.set(var, object);
             Place::Cell { cell: var, late: cell.late }
         } else {
-            {
-                let ty = self.cx.held_type(symbol, ty);
-                known.unwrap_or_else(|| Place::Value(self.body.var(ty)))
-            }
+            let ty = self.cx.held_type(symbol, ty);
+            known.unwrap_or_else(|| Place::Value(self.body.var(ty)))
         };
         self.places.insert(symbol, place);
-        Ok(symbol)
+        Ok(())
     }
 
     /// Gives a declared name its first value.
     pub fn define(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
-        self.write(symbol, value, span)?;
-        // Any write marks a variable declared without a value.
-        if self.cx.shared.unset.contains_key(&symbol) { Ok(()) } else { self.mark_ready(symbol, span) }
+        self.write_value(symbol, value, span)?;
+        self.mark_ready(symbol, span)
     }
 
     /// Records that a binding has a value, when a read checks it.
@@ -162,10 +164,29 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// Gives a binding a value of any type it admits.
+    /// Gives a binding a value of any type it admits, once its declaration ran. The first one that a variable declared
+    /// without a value gets is noted.
     pub fn write(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
-        self.write_value(symbol, value, span)?;
-        if self.cx.shared.unset.contains_key(&symbol) { self.mark_ready(symbol, span) } else { Ok(()) }
+        if self.cx.shared.unset.contains_key(&symbol) {
+            self.write_value(symbol, value, span)?;
+            return self.mark_ready(symbol, span);
+        }
+        self.check_started(symbol, span)?;
+        self.write_value(symbol, value, span)
+    }
+
+    /// Throws `ERR_TDZ` when `symbol` has no value yet. In the function that declares it, the checker refused such a use.
+    fn check_started(&mut self, symbol: SymbolId, span: Span) -> Lower<()> {
+        let ready = if self.is_local(symbol) {
+            let Place::CapturedCell { field, late: true } = self.place(symbol, span)? else { return Ok(()) };
+            let cell = self.captured(field);
+            self.load_field(cell, CELL_READY, Type::I1)
+        } else {
+            let Some(ready) = self.cx.globals_of(symbol, span)?.ready else { return Ok(()) };
+            self.body.emit(Op::LoadGlobal(ready), Type::I1)
+        };
+        self.check_ready(ready, &self.cx.symbol_name(symbol));
+        Ok(())
     }
 
     fn write_value(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
@@ -216,11 +237,8 @@ impl FunctionCx<'_, '_> {
         let symbol = if self.places.contains_key(&own) { own } else { symbol };
         let ty = self.cx.symbol_type(symbol, span)?;
         if !self.is_local(symbol) {
+            self.check_started(symbol, span)?;
             let globals = self.cx.globals_of(symbol, span)?;
-            if let Some(ready) = globals.ready {
-                let ready = self.body.emit(Op::LoadGlobal(ready), Type::I1);
-                self.check_ready(ready, &self.cx.symbol_name(symbol));
-            }
             return Ok(self.body.emit(Op::LoadGlobal(globals.value), globals.ty));
         }
         let cell = match self.place(symbol, span)? {
@@ -239,13 +257,9 @@ impl FunctionCx<'_, '_> {
                 }
                 cell
             }
-            Place::CapturedCell { field, late } => {
-                let cell = self.captured(field);
-                if late {
-                    let ready = self.load_field(cell, CELL_READY, Type::I1);
-                    self.check_ready(ready, &self.cx.symbol_name(symbol));
-                }
-                cell
+            Place::CapturedCell { field, .. } => {
+                self.check_started(symbol, span)?;
+                self.captured(field)
             }
         };
         Ok(self.load_field(cell, CELL_VALUE, ty))

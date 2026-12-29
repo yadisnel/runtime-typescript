@@ -88,18 +88,23 @@ impl FunctionCx<'_, '_> {
 
     /// Calls the function `name` of the module of `format`.
     fn call_library(&mut self, call: &Call, name: &str, args: Vec<Value>) -> Lower<Value> {
+        self.call_module(call.library, name, args, call.span)
+    }
+
+    /// Calls the function `name` of `file`, a module of the library.
+    pub fn call_module(&mut self, file: usize, name: &str, args: Vec<Value>, span: Span) -> Lower<Value> {
         let program = self.cx.program();
         let is_it = |symbol: &SymbolId| {
             let info = &program.symbols[*symbol];
-            info.file == call.library && info.name == name
+            info.file == file && info.name == name
         };
         let Some(symbol) = self.cx.shared.functions.keys().copied().find(is_it) else {
-            return self.fail(call.span, format!("`rt:text` without its function `{name}`"));
+            return self.fail(span, format!("the library without its function `{name}`"));
         };
-        let (function, ty) = self.function_named(symbol, (&[], None), call.span)?;
-        let signature = self.cx.signature_of(ty, call.span)?;
+        let (function, ty) = self.function_named(symbol, (&[], None), span)?;
+        let signature = self.cx.signature_of(ty, span)?;
         let args = args.into_iter().zip(&signature.params);
-        let args = args.map(|(value, ty)| self.convert(value, ty, call.span)).collect::<Lower<_>>()?;
+        let args = args.map(|(value, ty)| self.convert(value, ty, span)).collect::<Lower<_>>()?;
         Ok(self.call_op(Op::Call { function, args }, signature.ret))
     }
 }

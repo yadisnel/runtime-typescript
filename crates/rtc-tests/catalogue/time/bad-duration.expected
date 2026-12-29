@@ -1,0 +1,9 @@
+error[time::bad-duration]: `10 minutes` is not a duration
+ --> src/main.ts:4:25
+  |
+4 |   return Duration.parse("10 minutes");
+  |                         ^^^^^^^^^^^^
+  |
+  = help: Write numbers with their units from the greatest to the smallest, as in `1h30m` or `250ms`, or a duration of ISO 8601, as in `PT1H30M`.
+
+1 error

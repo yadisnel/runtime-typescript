@@ -16,6 +16,7 @@ dependencies = [
  "rt-std-json",
  "rt-std-lang",
  "rt-std-text",
+ "rt-std-time",
  "rt-std-validate",
  "rt-std-web",
  "rt-types",
@@ -259,6 +260,7 @@ dependencies = [
  "rt-lint",
  "rt-names",
  "rt-std-text",
+ "rt-std-time",
  "rt-toml",
  "rtc-analysis",
  "rtc-comptime",
@@ -446,6 +448,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-time"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-tz",
+]
+
+[[package]]
 name = "rt-std-validate"
 version = "0.1.0"
 
@@ -562,7 +572,14 @@ dependencies = [
 name = "rtc-comptime"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
+ "rtc-codegen-harness",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-resolve",
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
@@ -641,6 +658,7 @@ name = "rtc-lower"
 version = "0.1.0"
 dependencies = [
  "rt-std-text",
+ "rt-std-time",
  "rtc-analysis",
  "rtc-ir",
  "rtc-swc",

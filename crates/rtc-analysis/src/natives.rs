@@ -225,9 +225,8 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timerNew" | "timerIsLive" | "timerClear" => {
-            REPORTS
-        }
+        "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew"
+        | "timerIsLive" | "timerClear" => REPORTS,
         "timerWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
@@ -274,7 +273,9 @@ pub const TOLD: &str = "told";
 fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        "dateOffset" | "dateParse" | "intlCompare" => Returned::Scalar,
+        "dateOffset" | "dateParse" | "intlCompare" | "timeDuration" => Returned::Scalar,
+        "timeName" | "zoneName" => Returned::String,
+        _ if name.starts_with("zone") => Returned::Scalar,
         _ if NUMBER_OPERATIONS.split_whitespace().any(|operation| operation == name) => Returned::Scalar,
         "dateZoneName" | "decimalToString" | "intlAsk" | "intlDate" | "intlNumber" | "intlResolve" | "intlValues" => {
             Returned::String
@@ -288,11 +289,11 @@ fn reading_function(name: &str) -> Native {
         "bytesToBase64" | "bytesToHex" | "bytesToText" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "hashOf" | "hashJoin" | "integer" | "integerHash" | "lengthOf" | "listedLength" | "textClass"
-        | "textIsWord" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isPromise" | "isArrayValue"
-        | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith"
-        | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith"
-        | "regexTest" => Returned::Scalar,
+        "hashOf" | "hashJoin" | "hashSecret" | "integer" | "integerHash" | "lengthOf" | "listedLength"
+        | "textClass" | "textIsWord" | "textWidth" | "wholeOf" | "pointOf" | "numberOf" | "isPromise"
+        | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt"
+        | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength"
+        | "stringStartsWith" | "regexTest" => Returned::Scalar,
         _ if TEXTS.split_whitespace().any(|function| function == name) => Returned::String,
         "stringSplit" | "textSegments" | "keysOf" | "fieldsOf" | "regexNames" => Returned::Made,
         "regexMatches" | "regexSplit" | "listWith" | "pendingPromise" => Returned::Fresh,

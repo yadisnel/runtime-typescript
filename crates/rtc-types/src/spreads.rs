@@ -8,6 +8,7 @@ use rtc_syntax::parse::FIRST;
 use crate::binder::Checker;
 use crate::codes;
 use crate::intern::{Access, Parameter, Place, Property, Signature, Type, TypeId, well_known};
+use crate::spread_tuples::ElementKind;
 
 const SPREAD_OUT_OF_PLACE: &str = "A spread argument must either have a tuple type or be passed to a rest parameter.";
 
@@ -189,8 +190,10 @@ impl Checker {
             }
             return signature.ret;
         }
+        // What a rest whose type waits takes goes together: how many each part of it has is not known.
+        let whole = signature.params.len().checked_sub(1).filter(|at| self.takes_together(&signature.params[*at]));
         let mut failed = false;
-        for (position, value) in passed.iter().enumerate() {
+        for (position, value) in passed.iter().enumerate().take(whole.unwrap_or(passed.len())) {
             let last_rest = signature.params.last().filter(|p| p.rest);
             let param = signature.params.get(position).or(last_rest);
             let reported = self.diagnostics.len();
@@ -203,7 +206,57 @@ impl Checker {
             }
             failed = failed || self.diagnostics.len() > reported;
         }
+        if let Some(at) = whole {
+            self.pass_together(passed.get(at..).unwrap_or_default(), signature.params[at].ty, called);
+        }
         signature.ret
+    }
+
+    /// Whether `param` is a rest whose type is a type parameter or a tuple that spreads one.
+    pub(crate) fn takes_together(&self, param: &Parameter) -> bool {
+        param.rest && (self.takes_by_place(param.ty) || matches!(self.types.get(param.ty), Type::Param(_)))
+    }
+
+    /// Whether what a rest parameter of type `ty` takes at each place depends on how many it takes: a tuple that spreads
+    /// a type parameter, or one with elements after its rest element.
+    pub(crate) fn takes_by_place(&self, ty: TypeId) -> bool {
+        self.is_spread_tuple(ty) || matches!(self.types.get(ty), Type::Tuple { shape, .. } if shape.ending.is_some())
+    }
+
+    /// Checks the tuple that `passed` makes against the type `rest` of the parameter that takes them all.
+    fn pass_together(&mut self, passed: &[Passed<'_>], rest: TypeId, called: Span) {
+        let context = self.element_of(rest);
+        let mut elements = Vec::new();
+        for value in passed {
+            elements.push(match value {
+                Passed::Value(expr) => (ElementKind::Required, self.check_expr(expr, Some(context))),
+                Passed::Element(ty, _) => (ElementKind::Required, *ty),
+                Passed::Many(ty, own, _) => {
+                    self.check_iterated(*ty, *own, false);
+                    (ElementKind::Spread, self.list_of(*ty))
+                }
+            });
+        }
+        let given = self.tuple_of(&elements);
+        if self.has_error(given) || self.assignable(given, rest) {
+            return;
+        }
+        let at = match (passed.first(), passed.last()) {
+            (Some(first), Some(last)) => Span { lo: first.span().lo, hi: last.span().hi },
+            _ => called,
+        };
+        let message = self.not_assignable(given, rest, true);
+        self.report(codes::NOT_ASSIGNABLE, at, message);
+    }
+
+    /// The list a spread of a value of type `ty` gives: itself, or one of what it iterates over.
+    fn list_of(&mut self, ty: TypeId) -> TypeId {
+        let opened = self.opened(ty);
+        if self.types.waits(opened) || matches!(self.types.get(opened), Type::Array { .. } | Type::Tuple { .. }) {
+            return opened;
+        }
+        let element = self.element_of(ty);
+        self.types.intern(Type::Array { element, readonly: false })
     }
 
     /// The result of a call that spreads arguments through the first of `calls`, each with its number, that takes them:

@@ -3,7 +3,7 @@
 //! instantiation gives those types. Its parts are not worked out before, since a type that names itself in one has no
 //! end.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use rtc_swc::ast::{TsEntityName, TsType};
@@ -60,6 +60,8 @@ pub(crate) struct Places {
     unbounded: Vec<TypeId>,
     /// How many are being read for what is known of them.
     bounding: usize,
+    /// The type parameters each place names where it is written.
+    own: HashSet<(usize, TypeId)>,
 }
 
 /// Whether `name` is that of a type that waits where it is written.
@@ -102,6 +104,10 @@ impl Checker {
         let names = self.names_around(written);
         let args: Vec<TypeId> = names.iter().filter_map(|name| self.lookup_type(name)).collect();
         let place = self.place(written, names);
+        if self.deferred_depth == 0 && !self.reads_again() {
+            let params = args.iter().filter(|arg| matches!(self.types.get(**arg), Type::Param(_)));
+            self.declared.places.own.extend(params.map(|param| (place, *param)));
+        }
         let ty = self.types.intern(Type::Utility { name: format!("{PLACE}{place}"), args });
         if let (Some(text), None) = (self.text_of(written), self.types.name(ty)) {
             self.types.set_name(ty, &text);
@@ -120,6 +126,16 @@ impl Checker {
         } else {
             self.bound_waiting(ty);
         }
+    }
+
+    /// Whether `ty` is a mapped type over the keys of a tuple that spreads the very type parameter it is written over:
+    /// `{ [P in keyof T]: X }` for `[...T, 1]`. What it gives for that part is itself again, without end.
+    pub(crate) fn is_endless_mapped(&self, ty: TypeId) -> bool {
+        let Type::Utility { name, .. } = self.types.get(ty) else { return false };
+        let source = self.types.template(ty).and_then(|template| template.source);
+        let (Some(place), Some(source)) = (place_of(name), source) else { return false };
+        let Type::Utility { args, .. } = self.types.get(source) else { return false };
+        self.is_spread_tuple(source) && args.iter().any(|arg| self.declared.places.own.contains(&(place, *arg)))
     }
 
     fn text_of(&self, written: &TsType) -> Option<String> {
@@ -262,7 +278,11 @@ impl Checker {
         self.types.set_bounds(ty, OPEN);
         self.declared.places.bounding += 1;
         if !waits_at_place(&name) {
-            let bounds = self.utility_bounds(ty, &name, &args);
+            let bounds = if crate::spread_tuples::spread_kinds(&name).is_some() {
+                self.spread_tuple_bounds(&name, &args)
+            } else {
+                self.utility_bounds(ty, &name, &args)
+            };
             self.declared.places.bounding -= 1;
             return self.types.set_bounds(ty, bounds);
         }
@@ -305,7 +325,7 @@ pub(crate) fn names_in(types: &[&TsType]) -> Vec<String> {
 impl Interner {
     /// The type parameters `id` names anywhere, in the arguments of generic types too.
     pub(crate) fn every_param(&self, id: TypeId) -> Vec<u32> {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         let mut params = Vec::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
