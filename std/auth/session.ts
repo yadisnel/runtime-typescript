@@ -1,0 +1,168 @@
+// `session` (047): who uses the program, in a sealed cookie or in a store with a random id in the cookie.
+
+import * as hash from "../crypto/hash.ts";
+import { token as randomToken } from "../crypto/random.ts";
+import { Duration } from "../time/duration.ts";
+import { is } from "../validate/mod.ts";
+import { Sealer } from "./sealed.ts";
+import type { Secret } from "./signed.ts";
+
+/** The cookies of a request and of its answer, as `ctx.cookies` has them. */
+export interface CookieJar {
+  get(name: string): string | undefined;
+  set(name: string, value: string, options?: { expires?: Date }): void;
+  delete(name: string): void;
+}
+
+/** What a session needs of a `Ctx`. */
+export interface SessionContext {
+  readonly cookies: CookieJar;
+}
+
+/** Where the server keeps the sessions. The name of a record is not the id of its cookie, but a hash of it. */
+export interface SessionStore {
+  load(name: string): Promise<string | null>;
+  save(name: string, record: string, ttl: Duration): Promise<void>;
+  remove(name: string): Promise<void>;
+}
+
+export interface SessionOptions {
+  /** The secret, or those of a rotation: the first one seals and all of them open. */
+  secret: Secret | Secret[];
+  /** `__Host-session` by default. */
+  cookie?: string;
+  /** 7 days by default. */
+  ttl?: Duration;
+  /** Whether a session that is read lasts `ttl` more. */
+  rolling?: boolean;
+  store?: "cookie" | SessionStore;
+}
+
+const COOKIE = "__Host-session";
+const DAYS = 7;
+/** What a browser keeps of a cookie, with its name and its attributes. */
+const LARGEST_COOKIE = 4096;
+/** The room for `Path`, `Expires`, `HttpOnly`, `Secure` and `SameSite`. */
+const ATTRIBUTES = 96;
+
+/** The error of a session that does not fit in a cookie. */
+export class SessionError extends Error {
+  override code: string;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "SessionError";
+    this.code = "ERR_SESSION_TOO_LARGE";
+  }
+}
+
+/** A session as it is kept. The times are in milliseconds since 1970. */
+interface Kept<S> {
+  id: string;
+  data: S;
+  created: number;
+  expires: number;
+}
+
+/** The record of `text`; null for one of a program whose sessions had another type. */
+function recordOf<S>(text: string): Kept<S> | null {
+  const value: unknown = JSON.parse(text);
+  return is<Kept<S>>(value) ? value : null;
+}
+
+export class SessionManager<S> {
+  readonly #sealer: Sealer;
+  readonly #cookie: string;
+  readonly #ttl: Duration;
+  readonly #isRolling: boolean;
+  readonly #store: SessionStore | null;
+
+  constructor(options: SessionOptions) {
+    this.#cookie = options.cookie ?? COOKIE;
+    const { secret } = options;
+    this.#sealer = new Sealer(Array.isArray(secret) ? secret : [secret], `session ${this.#cookie}`);
+    this.#ttl = options.ttl ?? Duration.days(DAYS);
+    this.#isRolling = options.rolling ?? false;
+    const store = options.store ?? "cookie";
+    this.#store = store === "cookie" ? null : store;
+  }
+
+  /** The session of the request; null when it has none, and when it ended. */
+  async read(ctx: SessionContext): Promise<S | null> {
+    const found = await this.#find(ctx);
+    if (found === null) {
+      return null;
+    }
+    const { record, isOld } = found;
+    const left = record.expires - Date.now();
+    // One that is read many times is written again only when half of its time has gone by.
+    const isRenewed = this.#isRolling && left < this.#ttl.totalMillis() / 2;
+    if (isRenewed || isOld) {
+      const expires = isRenewed ? Date.now() + this.#ttl.totalMillis() : record.expires;
+      await this.#keep(ctx, { ...record, expires });
+    }
+    return record.data;
+  }
+
+  /** Puts `data` in the session, or in a new one. */
+  async write(ctx: SessionContext, data: S): Promise<void> {
+    const before = (await this.#find(ctx))?.record;
+    const now = Date.now();
+    await this.#keep(ctx, {
+      id: before?.id ?? randomToken(),
+      data,
+      created: before?.created ?? now,
+      expires: now + this.#ttl.totalMillis(),
+    });
+  }
+
+  async destroy(ctx: SessionContext): Promise<void> {
+    const found = await this.#find(ctx);
+    if (found !== null) {
+      await this.#store?.remove(nameOf(found.record.id));
+    }
+    ctx.cookies.delete(this.#cookie);
+  }
+
+  /** Gives the session another id, so that one that somebody knew from before the sign-in is of no use. */
+  async regenerate(ctx: SessionContext): Promise<void> {
+    const found = await this.#find(ctx);
+    if (found !== null) {
+      await this.#keep(ctx, { ...found.record, id: randomToken() });
+      await this.#store?.remove(nameOf(found.record.id));
+    }
+  }
+
+  /** The session of the cookie when it has not ended, and whether it is of an old secret. */
+  async #find(ctx: SessionContext): Promise<{ record: Kept<S>; isOld: boolean } | null> {
+    const cookie = ctx.cookies.get(this.#cookie);
+    const opened = cookie === undefined ? null : this.#sealer.open(cookie);
+    if (opened === null) {
+      return null;
+    }
+    const text = this.#store === null ? opened.text : await this.#store.load(nameOf(opened.text));
+    const record = text === null ? null : recordOf<S>(text);
+    return record === null || record.expires <= Date.now() ? null : { record, isOld: opened.isOld };
+  }
+
+  async #keep(ctx: SessionContext, record: Kept<S>): Promise<void> {
+    const text = JSON.stringify(record);
+    if (this.#store !== null) {
+      await this.#store.save(nameOf(record.id), text, Duration.millis(record.expires - Date.now()));
+    }
+    const value = this.#sealer.seal(this.#store === null ? text : record.id);
+    if (this.#cookie.length + value.length + ATTRIBUTES > LARGEST_COOKIE) {
+      throw new SessionError("the session does not fit in a cookie: give it a store");
+    }
+    ctx.cookies.set(this.#cookie, value, { expires: new Date(record.expires) });
+  }
+}
+
+/** The name of a session in its store. Who reads the store cannot use the sessions that it has. */
+function nameOf(id: string): string {
+  return hash.sha256(id).toBase64(true);
+}
+
+export function session<S>(options: SessionOptions): SessionManager<S> {
+  return new SessionManager<S>(options);
+}
