@@ -261,6 +261,11 @@ impl Interner {
         if ty == well_known::NEVER && discriminates && !(left.optional && right.optional) {
             return None;
         }
+        // No class has the private member of another.
+        let is_private = [left.access, right.access].iter().any(|access| matches!(access, Access::Private(_)));
+        if is_private && left.access != right.access {
+            return None;
+        }
         Some(Property {
             ty,
             optional: left.optional && right.optional,
