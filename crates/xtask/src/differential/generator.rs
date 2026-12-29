@@ -10,13 +10,15 @@ use std::fmt::Write as _;
 mod expressions;
 mod statements;
 
+use expressions::text_of;
+
 /// How deep an expression goes.
 const MAX_DEPTH: u32 = 6;
 /// How many statements a program has.
 const MAX_STATEMENTS: u32 = 200;
 
 /// What every program starts with. `print` is the only one that writes.
-const START: &str = r#"function print(text: string): void {
+const START: &str = r"function print(text: string): void {
   console.log(text);
 }
 
@@ -95,7 +97,7 @@ class Circle extends Shape {
 function isSquare(value: Shape): boolean {
   return value instanceof Square;
 }
-"#;
+";
 
 /// The types of the values of a program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -273,7 +275,7 @@ impl Writer {
             self.statements(8);
         }
         for variable in self.scope.clone() {
-            let text = self.text_of(&variable.name, variable.kind);
+            let text = text_of(&variable.name, variable.kind);
             self.line(&format!("print(`{} = ${{{text}}}`);", variable.name));
         }
         self.indent -= 1;
