@@ -71,7 +71,11 @@ const MODULES: [(&str, &str, Option<&str>); 29] = [
 ];
 
 /// The modules of the web standards (021), which join only a program that writes the name of one of their classes.
-const WEB_MODULES: [(&str, &str); 10] = [
+const WEB_MODULES: [(&str, &str); 14] = [
+    ("rt:web/clock.ts", include_str!("../../../std/web/clock.ts")),
+    ("rt:web/dom_exception.ts", include_str!("../../../std/web/dom_exception.ts")),
+    ("rt:web/events.ts", include_str!("../../../std/web/events.ts")),
+    ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
     ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
     ("rt:web/headers.ts", include_str!("../../../std/web/headers.ts")),
     ("rt:web/body.ts", include_str!("../../../std/web/body.ts")),
@@ -143,7 +147,7 @@ pub fn text_of(name: &str) -> &'static str {
 /// The modules that join a program of `files`: none when it writes no name of a member. One that the program reaches by
 /// its imports, as `rt:http` does with some of the web standards, is already there.
 pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
-    let is_web = files.iter().any(|file| web_names().any(|name| file.text.contains(name)));
+    let is_web = files.iter().any(|file| web_names().any(|name| is_written(file.text, name)));
     let is_used = files.iter().any(|file| {
         member_names().iter().any(|name| file.text.contains(name.as_str()))
             || lang_thenables::is_written(file.text)
@@ -154,6 +158,13 @@ pub(crate) fn modules_for(files: &[File<'_>]) -> Vec<File<'static>> {
     let is_there = |name: &str| files.iter().any(|file| file.name == name);
     let modules = texts().filter(|(name, _)| (is_web || (is_used && !name.starts_with(WEB))) && !is_there(name));
     modules.map(|(name, text)| File { name, text }).collect()
+}
+
+/// Whether `text` has the word `name`: it may be in a comment or in a text, and then the modules join for nothing.
+fn is_written(text: &str, name: &str) -> bool {
+    let is_part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
+    text.match_indices(name)
+        .any(|(at, _)| !text[..at].ends_with(is_part) && !text[at + name.len()..].starts_with(is_part))
 }
 
 /// `.at`, `.map`…: the members as a program writes them.
