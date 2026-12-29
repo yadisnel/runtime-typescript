@@ -48,6 +48,14 @@ name = "cores"
 path = "tests/cores.rs"
 
 [[test]]
+name = "configured"
+path = "tests/configured.rs"
+
+[[test]]
+name = "migrations"
+path = "tests/migrations.rs"
+
+[[test]]
 name = "settings"
 path = "tests/settings.rs"
 

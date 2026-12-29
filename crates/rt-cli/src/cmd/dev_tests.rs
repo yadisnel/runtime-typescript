@@ -19,6 +19,7 @@ fn the_program_runs_as_the_command_line_says() {
     assert_eq!(options(&invocation("dev")), Ok(Options::default()));
     let all = options(&invocation("dev --port 8080 --host :: --cores 2 --inspect -- --seed x"));
     let expected = Options {
+        project: None,
         port: Some(8080),
         host: Some("::".to_owned()),
         cores: Some(2),

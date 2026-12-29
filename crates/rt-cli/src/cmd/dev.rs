@@ -172,7 +172,8 @@ impl<'a> Session<'a> {
         let hub = folder.and_then(|folder| Ok((Hub::new(&folder.hub(), !invocation.has("--no-reload"))?, folder)));
         let failed = |error| Output::error(&format!("cannot make the sockets of `rt dev`: {error}"), exit::ENVIRONMENT);
         let (hub, folder) = hub.map_err(failed)?;
-        let processes = Processes::new(folder, options(invocation)?);
+        let options = Options { project: folders.first().cloned(), ..options(invocation)? };
+        let processes = Processes::new(folder, options);
         let (changes, opens) = (Changes::new(folders), invocation.has("--open"));
         Ok(Self { invocation, hub, processes, changes, serves: None, opens })
     }
@@ -290,6 +291,7 @@ fn options(invocation: &Invocation) -> Result<Options, Output> {
         return Err(Output::usage(&UsageError { message, command: Some(invocation.command.name) }));
     }
     Ok(Options {
+        project: None,
         port: number("--port"),
         host,
         cores: number("--cores"),

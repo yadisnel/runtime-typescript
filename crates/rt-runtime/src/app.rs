@@ -53,9 +53,9 @@ pub fn handover_of(mut arguments: Vec<OsString>) -> Result<(Vec<OsString>, Optio
 }
 
 #[cfg(target_os = "linux")]
-pub use on_cores::{core_is_ready, is_ready, is_replacing, ready, start_hooks, stop_hooks, take_listeners};
+pub(crate) use on_cores::{configure, follow_reloads, wake_all};
 #[cfg(target_os = "linux")]
-pub(crate) use on_cores::{follow_reloads, wake_all};
+pub use on_cores::{core_is_ready, is_ready, is_replacing, ready, start_hooks, stop_hooks, take_listeners};
 
 #[cfg(target_os = "linux")]
 mod on_cores {
@@ -68,7 +68,7 @@ mod on_cores {
     use std::task::{Poll, Waker};
     use std::time::Duration;
 
-    use rt_abi::lifecycle::{Step, begin, ended};
+    use rt_abi::lifecycle::{self, Migrations, Step, begin, ended};
 
     use super::{Phase, advance, phase};
     use crate::handover_io::{Taken, handover_listen, handover_receive};
@@ -79,6 +79,7 @@ mod on_cores {
     /// The process before, which waits to know whether this one serves.
     static BEFORE: Mutex<Option<Taken>> = Mutex::new(None);
     static READY_CORES: AtomicU32 = AtomicU32::new(0);
+    static CONFIGURED_CORES: AtomicU32 = AtomicU32::new(0);
 
     thread_local! {
         /// The tasks of the core that wait for the process to be ready.
@@ -87,11 +88,31 @@ mod on_cores {
 
     /// Runs the hooks of `step` on this core, and gives the stacks of their errors.
     async fn run(step: Step) -> Vec<String> {
-        if !begin(step, crate::core_id().0) {
+        run_begun(step, begin(step, crate::core_id().0)).await
+    }
+
+    /// The same for a step that has begun, or not when nobody waits for it.
+    async fn run_begun(step: Step, has_begun: bool) -> Vec<String> {
+        if !has_begun {
             return Vec::new();
         }
         crate::turns::run_microtasks();
         ended(step).await
+    }
+
+    /// Reads the settings of a server and runs its migrations on core 0. No core goes on, to listen, until all of them
+    /// have done it. When something fails the process ends.
+    pub async fn configure(migrations: Migrations) {
+        let core = crate::core_id().0;
+        let migrations = if core == 0 { migrations } else { Migrations::Never };
+        if let Some(error) = run_begun(Step::Configure, lifecycle::configure(core, migrations)).await.first() {
+            rt_abi::fail::end_uncaught(error);
+        }
+        if CONFIGURED_CORES.fetch_add(1, Ordering::AcqRel) + 1 == crate::core_count() {
+            wake_all();
+        }
+        // A process that has to end before goes on to end.
+        until(|| CONFIGURED_CORES.load(Ordering::Acquire) == crate::core_count() || is_ready()).await;
     }
 
     /// Runs the hooks of the start. A process that cannot start ends.
@@ -142,13 +163,18 @@ mod on_cores {
 
     /// Waits until every core is ready, or the process has to end before.
     pub async fn ready() {
+        until(is_ready).await;
+    }
+
+    /// Waits until `is_so`, which is asked each time that [`wake_all`] runs.
+    async fn until(is_so: fn() -> bool) {
         poll_fn(|context| {
-            if is_ready() {
+            if is_so() {
                 return Poll::Ready(());
             }
             WAITS.with_borrow_mut(|waits| waits.push(context.waker().clone()));
-            // The last core may have been ready between the two.
-            if is_ready() { Poll::Ready(()) } else { Poll::Pending }
+            // The last core may have changed it between the two.
+            if is_so() { Poll::Ready(()) } else { Poll::Pending }
         })
         .await;
     }

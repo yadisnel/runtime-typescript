@@ -1,15 +1,20 @@
 // The migrations of a database (036 FR-006).
 
+import { terminalWrite } from "../cli/native.ts";
 import { readDir } from "../fs/dir.ts";
-import { readText } from "../fs/file.ts";
+import { exists, readText } from "../fs/file.ts";
 import { join } from "../fs/path.ts";
-import { Database, database } from "./database.ts";
+import { Database, database, hasDatabase } from "./database.ts";
 import type { Dialect } from "./fragment.ts";
 import { type Applied, type Migration, migrationsOf, type Step, stepsTo } from "./migrations.ts";
 import { runnerOf } from "./runner.ts";
 import { scriptIn, type Transaction } from "./transaction.ts";
 
 const FOLDER = "migrations";
+const STDERR: i64 = 2;
+// The numbers of `Migrations` in `crates/rt-abi/src/lifecycle.rs`.
+const ALWAYS: i64 = 1;
+const IF_ANY: i64 = 2;
 
 export interface MigrationReport {
   /** The names of those that ran, in their order. */
@@ -162,4 +167,17 @@ export async function migrationStatus(
     name: nameOf(one),
     applied: versions.has(BigInt(one.version)),
   }));
+}
+
+/**
+ * Runs the migrations of the default database when a server starts: with `migrate = true` in `[database]`, and in a
+ * development build when there are some (054 FR-002, 041 FR-009).
+ */
+export async function migrateAtStart(asked: i64): Promise<void> {
+  const runs = asked === ALWAYS || (asked === IF_ANY && hasDatabase() && await exists(FOLDER));
+  if (!runs) {
+    return;
+  }
+  const { applied } = await migrate();
+  terminalWrite(STDERR, applied.map((name) => `migrated ${name}\n`).join(""));
 }

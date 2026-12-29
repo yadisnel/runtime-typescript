@@ -10,12 +10,13 @@ use crate::routing;
 use crate::schema::{Kind, SCHEMA, duration, host, size};
 
 /// The tables and the keys of `rt.toml` that the runtime reads.
-const TABLES: [&str; 13] = [
+const TABLES: [&str; 14] = [
     "server.",
     "limits.",
     "gc.",
     "blocking.",
     "shutdown.",
+    "database.migrate",
     "jobs.",
     "log.",
     "observability.",
@@ -83,6 +84,7 @@ mod tests {
         assert_eq!(settings(paths), expected);
         let jobs = "[jobs]\ncatch_up = \"latest\"\nstorage = \"/var/lib/app\"";
         assert_eq!(settings(jobs), "jobs.catch_up=latest\njobs.storage=/var/lib/app\n");
+        assert_eq!(settings("[database]\nurl = \"sqlite:a\"\nmigrate = true"), "database.migrate=true\n");
         let proxies = "[server]\ntrust_proxy = [\"10.0.0.0/8\", \"::1/128\"]";
         assert_eq!(settings(proxies), "server.trust_proxy=10.0.0.0/8,::1/128\n");
     }

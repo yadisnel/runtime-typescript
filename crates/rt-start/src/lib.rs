@@ -237,11 +237,14 @@ fn check(settings: Settings, serves: bool) -> c_int {
     for error in &wrong {
         eprintln!("error: {error}");
     }
-    if wrong.is_empty() {
-        println!("the configuration is right");
-        return 0;
-    }
-    CONFIGURATION_EXIT_CODE
+    if wrong.is_empty() { 0 } else { CONFIGURATION_EXIT_CODE }
+}
+
+/// What a program that checks its configuration does in the place of serving: `defineConfig` has ended it before, unless
+/// its modules define no settings this time.
+fn is_right() -> Serving {
+    println!("the configuration is right");
+    Box::pin(async { 0 })
 }
 
 /// Keeps the arguments of the process. One that serves takes with `--handover` the listeners of the process before (054
@@ -331,8 +334,19 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     let serves = unsafe { rt_program_handler }.is_some();
     // SAFETY: C gives `main` the arguments of the process.
     let given = unsafe { arguments(count, values) };
-    if given.get(1).is_some_and(|first| first == CHECK) {
-        return check(settings(), serves);
+    let is_check = given.get(1).is_some_and(|first| first == CHECK);
+    if is_check {
+        let code = check(settings(), serves);
+        if code != 0 {
+            return code;
+        }
+        if settings().value("config.defined") != Some(true) {
+            println!("the configuration is right");
+            return 0;
+        }
+        // The settings of the program are the same on every core.
+        // SAFETY: no other thread exists yet.
+        unsafe { std::env::set_var("RT_CORES", "1") };
     }
     if let Err(error) = place(given, serves) {
         eprintln!("error: {error}");
@@ -354,6 +368,7 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
         }
     };
     process::install(settings());
+    let serve: Option<fn() -> Serving> = if is_check { Some(is_right) } else { serves.then_some(serve) };
     let settings = settings();
     if let Some(steps) = settings.value("limits.regex_max_steps") {
         regexp::limit_steps(steps);
@@ -361,5 +376,5 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     if is_development(settings) {
         rt_std_net::allow_unchecked();
     }
-    start::run(image, Program { initialize, roots: bindings, serve: serves.then_some(serve), settings })
+    start::run(image, Program { initialize, roots: bindings, serve, settings })
 }

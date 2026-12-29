@@ -46,7 +46,8 @@ use crate::number_entry::number_entry_points;
 use crate::process_entry::process_entry_points;
 pub use crate::process_entry::{
     rt_process_arguments, rt_process_exit, rt_process_folder, rt_process_variables, rt_reload_count, rt_reload_wait,
-    rt_settings_read, rt_terminal_columns, rt_terminal_is, rt_terminal_line, rt_terminal_wait, rt_terminal_write,
+    rt_settings_read, rt_settings_tell, rt_terminal_columns, rt_terminal_is, rt_terminal_line, rt_terminal_wait,
+    rt_terminal_write,
 };
 use crate::promise;
 use crate::regex_entry::regex_entry_points;

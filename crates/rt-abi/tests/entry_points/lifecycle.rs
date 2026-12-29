@@ -8,7 +8,7 @@ use rt_abi::calls::{
     rt_call_start,
 };
 use rt_abi::entry::{rt_promise_new, rt_string_from_utf8};
-use rt_abi::lifecycle::{Step, begin, ended, rt_lifecycle_module};
+use rt_abi::lifecycle::{Migrations, Step, begin, configure, ended, rt_lifecycle_module};
 use rt_gc::TypeInfo;
 
 use crate::common::Core;
@@ -84,14 +84,27 @@ fn the_errors_of_the_hooks_are_given_once() {
 }
 
 #[test]
+fn a_server_is_configured_before_it_starts() {
+    let _core = start_steps();
+    let (first, start) = (started(WAIT, 3), started(WAIT, 0));
+    assert!(configure(1, Migrations::IfAny));
+    assert_eq!((rt_call_number(first, 0), rt_call_number(first, 1)), (1, 2));
+    assert_eq!(poll(Step::Start), Poll::Ready(vec![]));
+    done(3, &["wrong"]);
+    assert_eq!(poll(Step::Configure), Poll::Ready(vec!["wrong".to_owned()]));
+    rt_call_end(first);
+    rt_call_end(start);
+}
+
+#[test]
 fn what_is_not_a_step_fails() {
     let _core = start_steps();
-    for (operation, step) in [(WAIT, 3), (WAIT, -1), (DONE, 0)] {
+    for (operation, step) in [(WAIT, 4), (WAIT, -1), (DONE, 0)] {
         let id = started(operation, step);
         assert_eq!(rt_call_failed(id), 1, "{operation} {step}");
         rt_call_end(id);
     }
-    for (operation, step) in [(DONE, 3), (WAIT, 0)] {
+    for (operation, step) in [(DONE, 4), (WAIT, 0)] {
         let id = call(operation, step);
         rt_call_now(id);
         assert_eq!(rt_call_failed(id), 1, "{operation} {step}");

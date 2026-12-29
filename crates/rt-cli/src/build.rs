@@ -176,14 +176,23 @@ fn trim(project: &Project, settings: &Settings) {
 }
 
 /// What the executable knows of its project when it runs (012 `contracts/program-object.md`).
-fn settings_of(project: &Project, settings: &Settings) -> String {
+fn settings_of(project: &Project, lowered: &Lowered, settings: &Settings) -> String {
     let mode = if settings.code.mode == BuildMode::Development { "build.mode=development\n" } else { "" };
     let version = project.manifest.text("package.version");
     let (rt, target) = (env!("CARGO_PKG_VERSION"), settings.target.name);
     // For the metric `rt_build_info` (053).
     let build = format!("package.version={version}\nbuild.rt={rt}\nbuild.target={target}\n");
     // The runtime takes the first line of each key.
-    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + &build
+    let config = if defines_settings(lowered) { "config.defined=true\n" } else { "" };
+    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + &build + config
+}
+
+/// Whether a program has settings of its own, those of `defineConfig` (039), which its executable reads to check its
+/// configuration.
+fn defines_settings(lowered: &Lowered) -> bool {
+    /// The function of the runtime that reads their file.
+    const READS: &str = "rt_settings_read";
+    lowered.program.modules.iter().flat_map(|module| &module.runtime).any(|function| function.name == READS)
 }
 
 /// The section `.rt_locales` of the program.
@@ -203,7 +212,7 @@ pub(crate) fn locales(project: &Project, lowered: &Lowered) -> Result<Vec<u8>, F
 ///
 /// A problem of the link, or a file that cannot be written.
 pub fn build(project: &Project, mut lowered: Lowered, assets: &Assets, settings: &Settings) -> Result<Done, Failure> {
-    lowered.program.settings = settings_of(project, settings);
+    lowered.program.settings = settings_of(project, &lowered, settings);
     let store = Store::new(settings.cache.clone());
     let locales = locales(project, &lowered)?;
     let zones = rtc_driver::zones::section(&lowered.program, lowered.zones.as_ref()).map_err(Failure::Other)?;

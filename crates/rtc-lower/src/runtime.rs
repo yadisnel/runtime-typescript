@@ -345,6 +345,7 @@ const ENTRIES: &[Entry] = &[
     of_process("rt_reload_count", &[], Type::I64),
     of_process("rt_reload_wait", &[Type::Ptr, Type::I64], Type::Void),
     throwing("rt_settings_read", &[Type::Str, Type::I64, Type::I8], Type::Str),
+    of_process("rt_settings_tell", &[Type::Str, Type::I64, Type::I32], Type::Void),
     of_process("rt_terminal_columns", &[Type::I64], Type::I64),
     of_process("rt_terminal_is", &[Type::I64], Type::I8),
     throwing("rt_terminal_line", &[Type::I8], Type::Str),

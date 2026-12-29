@@ -3,13 +3,14 @@
 
 use std::io::{self, ErrorKind};
 use std::os::unix::net::UnixDatagram;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
 use std::time::{Duration, Instant};
 
 use rt_std_http::address::PORT_VARIABLE;
 use rt_std_http::dev::{BUILD_VARIABLE, HANDOVER_VARIABLE, HOST_VARIABLE, SOCKET_VARIABLE};
 
+use crate::config_file;
 use crate::dev::folder::Folder;
 
 /// Where the debugger finds the program under `--inspect`.
@@ -25,6 +26,8 @@ const GRACE: Duration = Duration::from_secs(6);
 /// How the program runs, as the command line says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Options {
+    /// The folder of the project, where the program runs.
+    pub project: Option<PathBuf>,
     /// `--port`.
     pub port: Option<u16>,
     /// `--host`.
@@ -125,6 +128,10 @@ impl Processes {
             Command::new(executable)
         };
         command.args(&options.arguments);
+        if let Some(project) = &options.project {
+            command.current_dir(project);
+            config_file::tell(&mut command, project, config_file::given().as_deref());
+        }
         command.env(SOCKET_VARIABLE, self.folder.hub()).env(BUILD_VARIABLE, self.builds.to_string());
         command.env(NOTIFY_VARIABLE, ready);
         if options.is_inspected {

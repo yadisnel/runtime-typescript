@@ -448,7 +448,7 @@ fn linked_lifecycle() -> [EntryPoint; 1] {
     linked!(rt_lifecycle_module)
 }
 
-fn linked_process() -> [EntryPoint; 12] {
+fn linked_process() -> [EntryPoint; 13] {
     linked!(
         rt_process_arguments,
         rt_process_exit,
@@ -457,6 +457,7 @@ fn linked_process() -> [EntryPoint; 12] {
         rt_reload_count,
         rt_reload_wait,
         rt_settings_read,
+        rt_settings_tell,
         rt_terminal_columns,
         rt_terminal_is,
         rt_terminal_line,

@@ -116,6 +116,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("build.fonts.keep", Kind::CharacterRanges),
     ("build.assets.cdn", Kind::Text),
     ("database.url", Kind::Text),
+    ("database.migrate", Kind::Switch),
     ("database.*.url", Kind::Text),
     ("log.level", Kind::Levels),
     ("log.format", Kind::Text),

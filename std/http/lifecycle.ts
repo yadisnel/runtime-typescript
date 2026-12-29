@@ -11,12 +11,18 @@ const DONE: i64 = 1;
 const START: i64 = 0;
 const STOP: i64 = 1;
 const RELOAD: i64 = 2;
+const CONFIGURE: i64 = 3;
 
-type Hook = (core: CoreId) => void | Promise<void>;
+type HookOf<Given> = (given: Given) => void | Promise<void>;
+type Hook = HookOf<CoreId>;
+
+/** `migrations` says whether to run them (`std/sql/start.ts`). */
+type ConfigureHook = HookOf<i64>;
 
 const starts: Hook[] = [];
 const stops: Hook[] = [];
 const reloads: Hook[] = [];
+const configures: ConfigureHook[] = [];
 
 function shown(error: unknown): string {
   return error instanceof Error ? error.stack ?? error.message : String(error);
@@ -24,11 +30,16 @@ function shown(error: unknown): string {
 
 /** Waits for a step; gives the core. */
 async function comes(step: i64): Promise<CoreId> {
-  const call = new Call(lifecycleModule(), WAIT).number(step);
-  await call.start();
+  const call = await stepOf(step);
   const core = i32(call.numberAt(0));
   call.end();
   return core;
+}
+
+async function stepOf(step: i64): Promise<Call> {
+  const call = new Call(lifecycleModule(), WAIT).number(step);
+  await call.start();
+  return call;
 }
 
 function ended(step: i64, errors: string[]): void {
@@ -41,11 +52,13 @@ function ended(step: i64, errors: string[]): void {
 }
 
 /** Runs the hooks one after another. The first error ends those of a start, for the program does not go on. */
-async function run(hooks: Hook[], core: CoreId, isStart: boolean): Promise<string[]> {
+async function run<Given>(hooks: readonly HookOf<Given>[], given: Given, isStart: boolean): Promise<
+  string[]
+> {
   const errors: string[] = [];
   for (const hook of hooks) {
     try {
-      await hook(core);
+      await hook(given);
     } catch (error) {
       errors.push(shown(error));
       if (isStart) {
@@ -73,6 +86,25 @@ async function followReloads(): Promise<void> {
   }
 }
 
+async function followConfigure(): Promise<void> {
+  const call = await stepOf(CONFIGURE);
+  const migrations = call.numberAt(1);
+  call.end();
+  ended(CONFIGURE, await run(configures, migrations, true));
+}
+
+/**
+ * Runs `f` on every core of a server once its modules are initialized and before any core listens, first of all when it
+ * `isFirst`. One that throws ends the process.
+ */
+export function beforeListening(f: ConfigureHook, isFirst: boolean): void {
+  if (isFirst) {
+    configures.unshift(f);
+  } else {
+    configures.push(f);
+  }
+}
+
 /**
  * Runs `f` on every core once its modules are initialized and before the process is ready for requests. The hooks run one
  * after another, in the order of the calls. One that throws ends the process with 1.
@@ -94,4 +126,9 @@ export function onReload(f: () => void | Promise<void>): void {
   reloads.push(() => f());
 }
 
-const _following: Promise<void>[] = [followStart(), followStop(), followReloads()];
+const _following: Promise<void>[] = [
+  followConfigure(),
+  followStart(),
+  followStop(),
+  followReloads(),
+];
