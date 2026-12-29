@@ -33,6 +33,7 @@ mod assign_patterns;
 mod big_literals;
 mod binder;
 mod builtins;
+mod candidates;
 mod check_decl;
 mod check_expr;
 mod circular;
