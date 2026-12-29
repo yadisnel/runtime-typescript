@@ -29,7 +29,6 @@
 
 use crate::engine::util::noncopyable_function::NoncopyableFunction;
 use std::cell::{Cell, UnsafeCell};
-#[cfg(any(engine_asan_enabled, engine_thread_stack_guards))]
 use std::ffi::c_int;
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
@@ -56,15 +55,11 @@ unsafe extern "C" {
     fn swapcontext(oucp: *mut UContext, ucp: *const UContext) -> c_int;
     fn aligned_alloc(alignment: usize, size: usize) -> *mut c_void;
     fn free(ptr: *mut c_void);
-    #[cfg(engine_thread_stack_guards)]
     fn mprotect(addr: *mut c_void, len: usize, prot: c_int) -> c_int;
-    #[cfg(engine_thread_stack_guards)]
     fn getpagesize() -> c_int;
 }
 
-#[cfg(engine_thread_stack_guards)]
 const PROT_READ: c_int = 1;
-#[cfg(engine_thread_stack_guards)]
 const PROT_WRITE: c_int = 2;
 
 thread_local! {
@@ -674,16 +669,13 @@ impl ThreadContext {
         }
     }
 
+    /// Takes the memory of a stack and protects its lowest page. Nothing else stops an overflow of native code or of a
+    /// compiled function that does not recurse: without the page it writes into the heap below, in any build.
     fn make_stack(stack_size: usize) -> Result<StackHolder, ExceptionPtr> {
-        #[cfg(engine_thread_stack_guards)]
         // SAFETY: plain syscall wrapper.
         let page_size = unsafe { getpagesize() } as usize;
-        #[cfg(engine_thread_stack_guards)]
-        let alignment = page_size;
-        #[cfg(not(engine_thread_stack_guards))]
-        let alignment = 16; // ABI requirement on x86_64
         // SAFETY: aligned_alloc with a power-of-two alignment.
-        let mem = unsafe { aligned_alloc(alignment, stack_size) } as *mut u8;
+        let mem = unsafe { aligned_alloc(page_size, stack_size) } as *mut u8;
         let Some(ptr) = NonNull::new(mem) else {
             return Err(make_exception_ptr(std::io::Error::from(std::io::ErrorKind::OutOfMemory)));
         };
@@ -697,13 +689,10 @@ impl ThreadContext {
             ptr::write_bytes(stack.get(), 0, stack_size)
         };
 
-        #[cfg(engine_thread_stack_guards)]
-        {
-            // SAFETY: the first page of the block belongs to us.
-            let mp_status = unsafe { mprotect(stack.get() as *mut c_void, page_size, PROT_READ) };
-            if mp_status != 0 {
-                return Err(make_exception_ptr(std::io::Error::last_os_error()));
-            }
+        // SAFETY: the first page of the block belongs to us.
+        let mp_status = unsafe { mprotect(stack.get() as *mut c_void, page_size, PROT_READ) };
+        if mp_status != 0 {
+            return Err(make_exception_ptr(std::io::Error::last_os_error()));
         }
 
         Ok(stack)
@@ -906,18 +895,15 @@ impl ThreadContext {
 
 impl Drop for ThreadContext {
     fn drop(&mut self) {
-        #[cfg(engine_thread_stack_guards)]
-        {
-            // SAFETY: getpagesize/mprotect on the first page of our stack.
-            let mp_result = unsafe {
-                mprotect(
-                    self.stack.get() as *mut c_void,
-                    getpagesize() as usize,
-                    PROT_READ | PROT_WRITE,
-                )
-            };
-            assert!(mp_result == 0);
-        }
+        // SAFETY: getpagesize/mprotect on the first page of our stack.
+        let mp_result = unsafe {
+            mprotect(
+                self.stack.get() as *mut c_void,
+                getpagesize() as usize,
+                PROT_READ | PROT_WRITE,
+            )
+        };
+        assert!(mp_result == 0);
         self.all_threads_erase();
     }
 }

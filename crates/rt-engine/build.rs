@@ -1,8 +1,5 @@
-//! Declares the build configurations of the engine for `check-cfg`, and turns on the guard pages of
-//! engine thread stacks in builds with debug assertions. The engine links no C library besides the libc
+//! Declares the build configurations of the engine for `check-cfg`. The engine links no C library besides the libc
 //! (002 FR-004): gnutls, c-ares, DPDK and hwloc left with their features (FR-003).
-
-use std::env;
 
 const BUILD_CONFIG_CFGS: &[&str] = &[
     "no_exception_intercept",
@@ -22,7 +19,6 @@ const BUILD_CONFIG_CFGS: &[&str] = &[
     "engine_task_backtrace",
     "engine_task_histogram",
     "engine_testing_with_networking",
-    "engine_thread_stack_guards",
     "engine_type_erase_more",
 ];
 
@@ -31,15 +27,8 @@ fn main() {
     // `engine_asan_enabled`: set by the builder (RUSTFLAGS="--cfg engine_asan_enabled") for a
     // build with `-Zsanitizer=address`, which has no stable cfg of its own.
     println!("cargo::rustc-check-cfg=cfg(engine_asan_enabled)");
-    // The other build configurations (`engine_debug`, `engine_thread_stack_guards`,
-    // `no_exception_intercept`, ...), set the same way with RUSTFLAGS="--cfg <name>".
+    // The other build configurations (`engine_debug`, `no_exception_intercept`, ...), set the same way with RUSTFLAGS="--cfg <name>".
     for name in BUILD_CONFIG_CFGS {
         println!("cargo::rustc-check-cfg=cfg({name})");
-    }
-    // Builds with debug assertions (tests and development builds) put a guard page under every
-    // engine thread stack, as Seastar does in its debug modes: an overflow then faults on the
-    // guard instead of writing into the heap below the stack.
-    if env::var("DEBUG").is_ok_and(|debug| debug != "false" && debug != "0") {
-        println!("cargo:rustc-cfg=engine_thread_stack_guards");
     }
 }
