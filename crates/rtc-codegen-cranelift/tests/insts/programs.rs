@@ -13,7 +13,7 @@ use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
 use rtc_ir::Program;
 use rtc_ir::printer::print;
-use rtc_lower::{Options, async_sm, inline, lower, preempt, stack_check};
+use rtc_lower::{Options, async_sm, frames, inline, lower, preempt, stack_check};
 use rtc_resolve::entries::{Entries, Entry, EntryKind};
 use rtc_resolve::graph::{GraphModule, build};
 use rtc_resolve::provider::MemoryProvider;
@@ -240,6 +240,7 @@ pub fn read(text: &str, path: &Path, build: Build) -> Test {
     let mut program = lowered.program;
     has_what_it_says(text, &program);
     inline::run(&mut program, &lowered.inlined);
+    frames::run(&mut program);
     async_sm::split(&mut program);
     preempt::add(&mut program);
     stack_check::add(&mut program);

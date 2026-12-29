@@ -136,6 +136,7 @@ pub mod numeric;
 mod objects;
 mod operand_assignments;
 mod optional_chains;
+mod options;
 mod order;
 mod overload_fit;
 mod overloads;

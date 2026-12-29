@@ -68,6 +68,8 @@ pub(crate) struct DeclaredState {
     pub key_params: HashSet<u32>,
     /// The module of the tags of `rt:sql`, when the program has it.
     pub sql_module: Option<usize>,
+    /// The types of an option of `rt:result` (`options.rs`).
+    pub option_types: HashSet<u32>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -858,6 +860,7 @@ impl Checker {
         }
         let id = self.types.new_generic(self.shown_name(name), params);
         self.generic_ids.insert((self.file, span), id);
+        self.note_option_type(name, id);
         id
     }
 

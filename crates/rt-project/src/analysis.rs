@@ -23,9 +23,7 @@ use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
-use crate::{
-    comptime_calls, durations, rtx, text_format, text_template, text_types, tsconfig, validated_types, zones,
-};
+use crate::{comptime_calls, durations, rtx, text_format, text_template, text_types, tsconfig, validated_types, zones};
 
 /// A project read and checked.
 #[derive(Debug)]
