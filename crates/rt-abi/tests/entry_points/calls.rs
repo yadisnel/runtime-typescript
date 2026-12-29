@@ -176,7 +176,7 @@ fn the_program_reads_the_answer_after_its_promise() {
     assert_eq!((rt_call_number(id, 2), rt_call_number(id, -1)), (0, 0));
     assert_eq!(
         (text_at(id, 0), text_at(id, 1), text_at(id, 2), text_count(id)),
-        ("a".into(), "b".into(), "".into(), 2)
+        ("a".into(), "b".into(), String::new(), 2)
     );
     assert_eq!((bytes_at(id, 0), bytes_at(id, 1), bytes_at(id, 2)), (b"xyz".to_vec(), b"in the heap".to_vec(), vec![]));
     assert_eq!((bytes_at(id, 0), bytes_at(id, 1)), (vec![], vec![]), "bytes are given once");

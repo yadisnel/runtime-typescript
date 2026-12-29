@@ -1,6 +1,7 @@
 //! How the operations of a call work: through `disk` on a core of the runtime, and through `direct` elsewhere, as in the
 //! programs of the tests of the compiler, which run without the engine.
 
+use std::future::ready;
 use std::path::{Path, PathBuf};
 
 use rt_abi::calls::Asked;
@@ -52,7 +53,7 @@ pub(crate) async fn read(path: PathBuf) -> Result<Vec<u8>, Error> {
     if engine_is_ready() {
         return disk::read(path).await;
     }
-    crate::ops::read(&path)
+    ready(crate::ops::read(&path)).await
 }
 
 /// Writes a whole file.
@@ -61,7 +62,7 @@ pub(crate) async fn write(path: PathBuf, data: Vec<u8>, how: WriteOptions) -> Re
     if engine_is_ready() {
         return disk::write(path, data, how).await;
     }
-    crate::ops::write(&path, &data, how)
+    ready(crate::ops::write(&path, &data, how)).await
 }
 
 /// Starts to watch a path and gives the number of the watch.
@@ -70,7 +71,7 @@ pub(crate) async fn watch(path: PathBuf, recursive: bool) -> Result<i64, Error> 
     if engine_is_ready() {
         return disk::watch(path, recursive).await;
     }
-    direct::watch(&path, recursive)
+    ready(direct::watch(&path, recursive)).await
 }
 
 /// The next event of a watch, or nothing when what it watched is gone.
@@ -79,7 +80,7 @@ pub(crate) async fn next_event(id: i64) -> Result<Option<Event>, Error> {
     if engine_is_ready() {
         return disk::next_event(id).await;
     }
-    direct::next_event(id)
+    ready(direct::next_event(id)).await
 }
 
 /// Ends a watch.

@@ -2,6 +2,8 @@
 
 #[cfg(not(target_os = "linux"))]
 use std::fs::File;
+#[cfg(not(target_os = "linux"))]
+use std::future::{Ready, ready};
 use std::path::Path;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
@@ -40,20 +42,20 @@ pub(crate) fn next_event(_: i64) -> Result<Option<Event>, Error> {
 
 /// What reads and writes at any place through the engine: nothing here.
 #[cfg(not(target_os = "linux"))]
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum Positioned {}
 
 #[cfg(not(target_os = "linux"))]
 impl Positioned {
-    pub(crate) async fn new(_: &File, _: &Path) -> Result<Option<Self>, Error> {
-        Ok(None)
+    pub(crate) fn new(_: &File, _: &Path) -> Ready<Result<Option<Self>, Error>> {
+        ready(Ok(None))
     }
 
-    pub(crate) async fn read(&self, _: u64, _: usize, _: &Path) -> Result<Vec<u8>, Error> {
+    pub(crate) fn read(&self, _: u64, _: usize, _: &Path) -> Ready<Result<Vec<u8>, Error>> {
         match *self {}
     }
 
-    pub(crate) async fn write(&self, _: u64, _: Vec<u8>, _: &Path) -> Result<usize, Error> {
+    pub(crate) fn write(&self, _: u64, _: Vec<u8>, _: &Path) -> Ready<Result<usize, Error>> {
         match *self {}
     }
 }
