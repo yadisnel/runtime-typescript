@@ -4,12 +4,14 @@ import { Uint8Array } from "../lang/typed_arrays.ts";
 import { Blob, streamOfBytes, viewed } from "./blob.ts";
 import { TextDecoder, TextEncoder } from "./encoding.ts";
 import { FormData, formOf, multipartOf } from "./formdata.ts";
+import { FormReader } from "./form_reader.ts";
 import type { Headers } from "./headers.ts";
 import { ReadableStream, ReadableStreamDefaultReader } from "./readable.ts";
 import { TransformStream } from "./transform.ts";
 import { URLSearchParams } from "./url.ts";
 
 const CONTENT_TYPE = "content-type";
+const MULTIPART = "multipart/form-data";
 const PLAIN_TEXT = "text/plain;charset=UTF-8";
 const FORM = "application/x-www-form-urlencoded;charset=UTF-8";
 const BYTE_ORDER_MARK = "\ufeff";
@@ -95,7 +97,14 @@ export class Body {
   }
 
   async form(type: string): Promise<FormData> {
-    return formOf(bytesOf(await this.take()), type);
+    const stream = this.#stream;
+    if (stream === undefined || !type.toLowerCase().startsWith(MULTIPART)) {
+      return formOf(bytesOf(await this.take()), type);
+    }
+    this.#check();
+    const form = new FormReader(type);
+    await readChunks(stream, (chunk) => form.push(chunk));
+    return form.end();
   }
 
   /** A second body with the same content. */
@@ -143,10 +152,12 @@ function bytesOf(content: Content): Uint8Array {
   return typeof content === "string" ? new TextEncoder().encode(content) : content;
 }
 
-/** Reads `stream` up to its end. */
-async function wholeOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+/** Gives `take` each chunk of `stream`, up to its end. What `take` throws cancels the stream. */
+async function readChunks(
+  stream: ReadableStream<Uint8Array>,
+  take: (chunk: Uint8Array) => void,
+): Promise<void> {
   const reader = new ReadableStreamDefaultReader(stream);
-  const chunks: Uint8Array[] = [];
   let result = await reader.read();
   while (!result.done) {
     const chunk: unknown = result.value;
@@ -156,9 +167,22 @@ async function wholeOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> 
       await reader.cancel(error);
       throw error;
     }
-    chunks.push(result.value);
+    try {
+      take(result.value);
+    } catch (error) {
+      await reader.cancel(error);
+      throw error;
+    }
     result = await reader.read();
   }
+}
+
+/** Reads `stream` up to its end. */
+async function wholeOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  await readChunks(stream, (chunk) => {
+    chunks.push(chunk);
+  });
   return new Blob(chunks).bytes$();
 }
 

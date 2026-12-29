@@ -1,4 +1,5 @@
-// `URLPattern` (021 FR-004).
+// `URLPattern` (021 FR-004). The build compiles the literal ones: their regular expressions are in the program.
+// @has: Foo$
 const lines: string[] = [];
 const out = (...values: readonly unknown[]): void => {
   lines.push(values.map(String).join(" "));

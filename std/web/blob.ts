@@ -35,7 +35,8 @@ export function viewed(source: ArrayBuffer | View): Uint8Array {
   return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
 }
 
-function joined(parts: readonly Uint8Array[]): Uint8Array {
+/** A copy of `parts`, one after the other. */
+export function joined(parts: readonly Uint8Array[]): Uint8Array {
   const size = parts.reduce((sum, part) => sum + part.length, 0);
   const all = new Uint8Array(size);
   let place = 0;

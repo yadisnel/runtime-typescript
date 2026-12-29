@@ -110,12 +110,13 @@ fn texts_of(body: &[u8], start: usize, kind: &str) -> Option<Vec<String>> {
     let base = body.as_ptr().addr();
     let texts = parts.into_iter().flat_map(|part| {
         let first = start + (part.body.as_ptr().addr() - base);
-        let is_file = if part.filename.is_some() { "file" } else { "" };
+        // A file that does not say its type is a plain text (Fetch, "multipart/form-data parser").
+        let (is_file, ty) = if part.filename.is_some() { ("file", "text/plain") } else { ("", "") };
         [
             part.name,
             is_file.to_owned(),
             part.filename.unwrap_or_default(),
-            part.content_type.unwrap_or_default(),
+            part.content_type.unwrap_or_else(|| ty.to_owned()),
             first.to_string(),
             (first + part.body.len()).to_string(),
         ]

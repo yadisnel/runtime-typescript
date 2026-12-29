@@ -17,7 +17,7 @@ interface Entry {
 const FILE_NAME = "blob";
 const ANY_TYPE = "application/octet-stream";
 /** What `formParts` gives of each part: name, whether it is a file, name of the file, type, and the ends of its bytes. */
-const PART_TEXTS = 6;
+export const PART_TEXTS = 6;
 /** The digits of a boundary, which no value has by chance. */
 const BOUNDARY_PARTS = 2;
 const LINE_END = /\r\n|\r|\n/g;
@@ -185,10 +185,26 @@ export function multipartOf(form: FormData): Blob {
   return new Blob(parts, { type: `multipart/form-data; boundary=${boundary}` });
 }
 
-function malformed(): TypeError {
+export function malformed(): TypeError {
   const error = new TypeError("The body is not a form of its type");
   error.code = "ERR_FORM_DATA";
   return error;
+}
+
+/** Adds to `form` the part whose texts of `formParts` start at `place`, with its `value`. */
+export function appendPart(
+  form: FormData,
+  texts: readonly string[],
+  place: number,
+  value: Uint8Array,
+): void {
+  const name = elementAt(texts, place);
+  if (elementAt(texts, place + 1) === "") {
+    form.append(name, new TextDecoder("utf-8", { ignoreBOM: true }).decode(value));
+    return;
+  }
+  const type = elementAt(texts, place + 3);
+  form.append(name, new File([value], elementAt(texts, place + 2), { type }));
 }
 
 /** The form that `bytes`, a body of the type `type`, has. */
@@ -210,13 +226,8 @@ export function formOf(bytes: Uint8Array, type: string): FormData {
     throw malformed();
   }
   for (let place = 0; place < texts.length; place += PART_TEXTS) {
-    const at = (offset: number): string => elementAt(texts, place + offset);
-    const value = bytes.subarray(Number(at(4)), Number(at(5)));
-    if (at(1) === "") {
-      form.append(at(0), new TextDecoder("utf-8", { ignoreBOM: true }).decode(value));
-    } else {
-      form.append(at(0), new File([value], at(2), { type: at(3) }));
-    }
+    const [from, to] = [elementAt(texts, place + 4), elementAt(texts, place + 5)];
+    appendPart(form, texts, place, bytes.subarray(Number(from), Number(to)));
   }
   return form;
 }
