@@ -119,7 +119,7 @@ fn is_name(name: &str) -> bool {
     (1..=63).contains(&name.len()) && name.bytes().all(fits) && !name.starts_with('.') && !name.contains("..")
 }
 
-fn check_key(key: &str) -> Result<(), Error> {
+pub(crate) fn check_key(key: &str) -> Result<(), Error> {
     // A program on the way takes `.` and `..` out of a path, so the key would be another one.
     let is_right = (1..=LONGEST_KEY).contains(&key.len()) && !key.split('/').any(|part| part == "." || part == "..");
     if is_right { Ok(()) } else { Err(Error::Key) }
@@ -130,7 +130,7 @@ fn is_value(text: &str) -> bool {
 }
 
 impl PutOptions {
-    fn headers(&self) -> Result<Vec<(String, String)>, Error> {
+    pub(crate) fn headers(&self) -> Result<Vec<(String, String)>, Error> {
         let mut out = Vec::new();
         for (name, value) in [("content-type", &self.content_type), ("cache-control", &self.cache_control)] {
             out.extend(value.as_ref().map(|value| (name.to_owned(), value.clone())));
@@ -419,7 +419,7 @@ impl Bucket {
     }
 }
 
-fn check_expiry(seconds: u32) -> Result<(), Error> {
+pub(crate) fn check_expiry(seconds: u32) -> Result<(), Error> {
     if (1..=LONGEST_EXPIRY).contains(&seconds) { Ok(()) } else { Err(Error::Expiry) }
 }
 

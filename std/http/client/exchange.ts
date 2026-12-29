@@ -1,5 +1,5 @@
 // A request to one server and its answer, with no redirect and no other attempt (034 FR-002, FR-003).
-import { Bytes, bytesOver, partOfAny } from "../../bytes/bytes.ts";
+import { Bytes, bytesOver, MAX_BYTES, partOfAny } from "../../bytes/bytes.ts";
 import type { Call } from "../../lang/calls.ts";
 import { answered } from "../../net/calls.ts";
 import { wholeOf, wrapped } from "../../net/native.ts";
@@ -74,16 +74,30 @@ export function leave(id: i64): void {
 }
 
 /** Reads the rest of a body, which leaves its connection for another request. */
-export async function bodyOf(id: i64, signal: AbortSignal | undefined): Promise<string> {
+export async function bodyOf(id: i64, signal: AbortSignal | undefined): Promise<Bytes> {
+  return await bodyWithin(id, MAX_BYTES, signal) ?? Bytes.empty();
+}
+
+/** Reads the rest of a body, or nothing when it has more than `most` bytes. */
+export async function bodyWithin(id: i64, most: i64, signal: AbortSignal | undefined): Promise<
+  Bytes | null
+> {
   if (id < 0) {
-    return takeReplaced(id);
+    const body = takeReplaced(id);
+    return body.length > most ? null : body;
   }
   const parts: Bytes[] = [];
+  let length: i64 = 0;
   try {
     while (true) {
       const part = await partOf(id, signal);
       if (part.length === 0) {
-        return Bytes.concat(parts).toText();
+        return Bytes.concat(parts);
+      }
+      length += part.length;
+      if (length > most) {
+        leave(id);
+        return null;
       }
       parts.push(part);
     }

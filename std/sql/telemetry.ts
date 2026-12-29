@@ -16,9 +16,11 @@ const labels = ["database", "statement"];
 const total = metrics.counter("rt_sql_queries_total", "Queries sent to a database", { labels });
 const failures = metrics.counter("rt_sql_errors_total", "Queries that failed", { labels });
 const time = metrics.histogram("rt_sql_query_duration_seconds", "Time of a query", { labels });
-const waits = metrics.histogram("rt_sql_pool_wait_seconds", "Time until a connection was free or open", {
-  labels: ["database"],
-});
+const waits = metrics.histogram(
+  "rt_sql_pool_wait_seconds",
+  "Time until a connection was free or open",
+  { labels: ["database"] },
+);
 
 const known = new Map<string, string>();
 const statements = new Set<string>();
@@ -32,8 +34,12 @@ function statementOf(text: string): string {
   if (own !== undefined) {
     return own;
   }
-  const statement = text.replace(/\$\d+/g, "?").replace(/\s+/g, " ").trim()
-    .replace(/\?(?:, ?\?)+/g, "?").replace(/\(\?\)(?:, ?\(\?\))+/g, "(?)");
+  const statement = text
+    .replace(/\$\d+/g, "?")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\?(?:, ?\?)+/g, "?")
+    .replace(/\(\?\)(?:, ?\(\?\))+/g, "(?)");
   if (!statements.has(statement)) {
     if (statements.size >= MOST_STATEMENTS) {
       return OTHER;
@@ -60,11 +66,16 @@ export async function observed<T>(
   try {
     return await time.time(
       async () =>
-        await inChild(name, "client", [
-          ["db.system.name", SYSTEMS[dialect]],
-          ["db.operation.name", name],
-          ["db.query.text", statement],
-        ], run),
+        await inChild(
+          name,
+          "client",
+          [
+            ["db.system.name", SYSTEMS[dialect]],
+            ["db.operation.name", name],
+            ["db.query.text", statement],
+          ],
+          run,
+        ),
       of,
     );
   } catch (error) {

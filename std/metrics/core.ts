@@ -56,21 +56,33 @@ function set(
   value: f64,
 ): void {
   const names = labels.map(([label]) => label);
-  const series = declared({ name, help, kind, labels: names, aggregate: "sum", buckets: [] })
-    .of(new HashMap(labels));
+  const series = declared({ name, help, kind, labels: names, aggregate: "sum", buckets: [] }).of(
+    new HashMap(labels),
+  );
   series.total = value;
   series.count = 1;
 }
 
-function readPowers(from: Reader, size: f64, powers: Powers, labels: readonly [string, string][]): void {
+function readPowers(
+  from: Reader,
+  size: f64,
+  powers: Powers,
+  labels: readonly [string, string][],
+): void {
   const { name, help, first, last, unit } = powers;
   const buckets: f64[] = [];
   for (let at = first; at <= last; at += 1) {
     buckets.push((2 ** at - 1) / unit);
   }
   const names = labels.map(([label]) => label);
-  const series = declared({ name, help, kind: "histogram", labels: names, aggregate: "sum", buckets })
-    .of(new HashMap(labels));
+  const series = declared({
+    name,
+    help,
+    kind: "histogram",
+    labels: names,
+    aggregate: "sum",
+    buckets,
+  }).of(new HashMap(labels));
   series.total = from.number() / unit;
   series.count = 0;
   for (const at of series.inBucket.keys()) {

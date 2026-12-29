@@ -780,7 +780,9 @@ impl FunctionCx<'_, '_> {
         let Some(position) = building.fields.iter().position(|(n, ..)| n == name) else {
             return self.fail(span, format!("the field `{name}`"));
         };
-        let value = self.fitted(value, &building.fields[position].1, span)?;
+        let ty = &building.fields[position].1;
+        let value = self.fresh_as(value, ty, span)?.unwrap_or(value);
+        let value = self.fitted(value, ty, span)?;
         self.store_field(building.object, index(position), value);
         Ok(())
     }

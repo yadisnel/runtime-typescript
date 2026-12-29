@@ -652,7 +652,10 @@ dependencies = [
  "rt-image",
  "rt-json-core",
  "rt-runtime",
+ "rt-std-crypto",
  "rt-std-encoding",
+ "rt-std-http",
+ "rt-std-net",
  "rt-x509",
 ]
 

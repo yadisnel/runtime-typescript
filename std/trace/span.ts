@@ -2,6 +2,7 @@
 // goes on after each `await` of it, has the number of the span.
 
 import type { HashMap } from "../collections/mod.ts";
+import { detached } from "../lang/native.ts";
 import { type SpanContext, parentText, parsed, randomId } from "./context.ts";
 import { taskContext, taskContextSet, timeNow } from "./native.ts";
 import { type Sampler, isKept } from "./sampler.ts";
@@ -175,7 +176,7 @@ export async function span<T>(
     if (options?.rest === undefined) {
       open.delete(id);
     } else {
-      void forget(id, options.rest);
+      detached(forget(id, options.rest));
     }
   }
 }

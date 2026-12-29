@@ -3,10 +3,10 @@
 import type { HashMap } from "../collections/mod.ts";
 import { mapCores } from "../core/mod.ts";
 import { scrape } from "../web/scrape.ts";
+import { countCore } from "./core.ts";
 import { goesDown } from "./errors.ts";
 import { exposition, merged } from "./export.ts";
 import { type Aggregate, type Metric, declared, families } from "./registry.ts";
-import { countCore } from "./core.ts";
 import { countRequests } from "./server.ts";
 
 /** The limits of the buckets for a time in seconds. */

@@ -2,6 +2,7 @@
 // once the error has gone to the log and the client has its answer.
 import { Call } from "../lang/calls.ts";
 import { error as report } from "../lang/console.ts";
+import { detached } from "../lang/native.ts";
 import type { Ctx } from "./context.ts";
 import { requestModule } from "./native.ts";
 
@@ -35,8 +36,8 @@ export interface Failure {
 type Observer = (failure: Failure) => void | Promise<void>;
 
 const observers: Observer[] = [];
-/** What waits for the errors of nobody, for as long as the program runs. */
-let following: Promise<void> | undefined;
+/** Whether something waits for the errors of nobody, which it does for as long as the program runs. */
+let isFollowing = false;
 
 /** The error of a promise that nobody awaits, by its stack, which begins with its name and its message. */
 class StrayError extends Error {
@@ -63,7 +64,12 @@ async function stray(): Promise<Failure> {
   const [stack = "", method = "", url = "", ip = "", route = "", traceId = ""] = call.texts();
   call.end();
   const path = url === "" ? "" : new URL(url).pathname;
-  return { error: new StrayError(stack), request: { method, path, route, traceId }, kind: "endpoint", ip };
+  return {
+    error: new StrayError(stack),
+    request: { method, path, route, traceId },
+    kind: "endpoint",
+    ip,
+  };
 }
 
 async function followStrays(): Promise<void> {
@@ -76,7 +82,10 @@ async function followStrays(): Promise<void> {
 /** The same as `onRequestError`, with the address of the client. */
 export function observe(f: Observer): void {
   observers.push(f);
-  following ??= followStrays();
+  if (!isFollowing) {
+    isFollowing = true;
+    detached(followStrays());
+  }
 }
 
 /**
@@ -85,11 +94,7 @@ export function observe(f: Observer): void {
  * errors that are answers, as an `HttpError` below 500, are not among them.
  */
 export function onRequestError(
-  f: (
-    error: Error,
-    request: FailedRequest,
-    ctx: { kind: HandlerKind },
-  ) => void | Promise<void>,
+  f: (error: Error, request: FailedRequest, ctx: { kind: HandlerKind }) => void | Promise<void>,
 ): void {
   observe(({ error, request, kind }) => f(error, request, { kind }));
 }

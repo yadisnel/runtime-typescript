@@ -41,22 +41,26 @@ async function run(ctx: Ctx, served: Served, work: () => Promise<void>): Promise
   const { method, url } = ctx;
   const port = url.port || (url.protocol === HTTPS ? HTTPS_PORT : HTTP_PORT);
   const parent = extract(ctx.headers);
-  await span(method, async (own) => {
-    await work();
-    finish(own, ctx, served);
-  }, {
-    kind: "server",
-    attributes: new HashMap<string, AttributeValue>([
-      ["http.request.method", method],
-      ["url.path", url.pathname],
-      ["url.scheme", url.protocol.slice(0, -1)],
-      ["server.address", url.hostname],
-      ["server.port", Number(port)],
-    ]),
-    ...(parent === undefined ? {} : { parent }),
-    traceId: ctx.traceId,
-    rest: () => served.rest(),
-  });
+  await span(
+    method,
+    async (own) => {
+      await work();
+      finish(own, ctx, served);
+    },
+    {
+      kind: "server",
+      attributes: new HashMap<string, AttributeValue>([
+        ["http.request.method", method],
+        ["url.path", url.pathname],
+        ["url.scheme", url.protocol.slice(0, -1)],
+        ["server.address", url.hostname],
+        ["server.port", Number(port)],
+      ]),
+      ...(parent === undefined ? {} : { parent }),
+      traceId: ctx.traceId,
+      rest: () => served.rest(),
+    },
+  );
 }
 
 traced.run = run;

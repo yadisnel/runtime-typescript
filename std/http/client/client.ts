@@ -2,6 +2,7 @@
 import { Bytes } from "../../bytes/bytes.ts";
 import type { HashMap } from "../../collections/structures/hashmap.ts";
 import { retyped } from "../../lang/native.ts";
+import type { Uint8Array as Octets } from "../../lang/typed_arrays.ts";
 import { waitUnless } from "../../net/aborts.ts";
 import { answeredNow, doneNow, nanosOf } from "../../net/calls.ts";
 import { NetError } from "../../net/errors.ts";
@@ -14,7 +15,7 @@ import type { Fields } from "../../web/native.ts";
 import { Response as Answer } from "../../web/response.ts";
 import { URL as Address } from "../../web/url.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
-import { bodyOf, open, type Opened, type Outgoing } from "./exchange.ts";
+import { bodyOf, bodyWithin, open, type Opened, type Outgoing } from "./exchange.ts";
 import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
 import { replacement } from "./replaced.ts";
@@ -149,14 +150,14 @@ export class HttpClient {
     const limits = { end: Instant.now().add(time), signal };
     const final = await this.#follow(this.#outgoing(method, url, init), limits);
     const { status, reason, headers } = final.answer;
-    const text = await bodyOf(final.answer.body, signal);
+    const bytes = await bodyOf(final.answer.body, signal);
     const hasBody = final.method !== "HEAD" && status !== 204 && status !== 304;
     const given = new AnswerHeaders([...headers.entries()]);
     const parts = { status: Number(status), statusText: reason, headers: given };
     const from = final.first === undefined ? undefined : new Address(final.first);
     const answer = Answer.received$(
       parts,
-      new Body(hasBody ? text : null),
+      new Body(hasBody ? retyped<Readonly<Uint8Array>, Octets>(bytes.asUint8Array()) : null),
       new Address(final.url),
       from,
     );
@@ -299,4 +300,23 @@ export async function openedFrom(client: HttpClient, url: URL, init: ClientReque
     throw new Error(`the test answers its requests, and none is a stream of events: ${url.href}`);
   }
   return openedBy(client, url, init);
+}
+
+/** An answer whose body is all in memory, or nothing when it is larger than who asked wants. */
+interface Whole {
+  status: i32;
+  headers: Headers;
+  body: Bytes | null;
+}
+
+/** The answer to a GET, with a body of up to `most` bytes. */
+export async function wholeFrom(
+  client: HttpClient,
+  url: URL,
+  most: i64,
+  signal: AbortSignal,
+): Promise<Whole> {
+  const { answer } = await openedBy(client, url, { signal });
+  const { status, headers } = answer;
+  return { status, headers, body: await bodyWithin(answer.body, most, signal) };
 }

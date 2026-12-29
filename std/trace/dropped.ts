@@ -9,7 +9,10 @@ type Sent = "spans" | "reports";
 
 const NAMES: Readonly<Record<Sent, { name: string; help: string }>> = {
   spans: { name: "rt_spans_dropped_total", help: "Spans that no collector got" },
-  reports: { name: "rt_error_reports_dropped_total", help: "Reports of errors that no tracker got" },
+  reports: {
+    name: "rt_error_reports_dropped_total",
+    help: "Reports of errors that no tracker got",
+  },
 };
 
 /** The threads count for the whole program, so one core says it. */

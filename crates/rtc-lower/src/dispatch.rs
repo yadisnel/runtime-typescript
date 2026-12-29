@@ -516,6 +516,13 @@ impl FunctionCx<'_, '_> {
                 let overriding = f.overriding(key, member);
                 f.by_override(object, &overriding, (key, member), (ty, span), |f, owner| {
                     let value = f.method_closure(object, owner, name, span)?;
+                    let method = f.ty(value);
+                    let is_function = |member: &Type| matches!(member, Type::Closure(_));
+                    if !f.cx.fits(&method, ty) && !f.cx.members(ty).iter().any(is_function) {
+                        // An object of another member of a union, which the test before this read leaves out.
+                        f.wrong_property(name);
+                        return Ok(f.never(ty.clone()));
+                    }
                     f.convert(value, ty, span)
                 })
             },
