@@ -40,6 +40,8 @@
 //! [Printing]: https://docs.rs/quote/1.0/quote/trait.ToTokens.html
 //! [`Span`]: https://docs.rs/proc-macro2/1.0/proc_macro2/struct.Span.html
 
+#![expect(unsafe_code)]
+
 pub(crate) use self::private::CustomToken;
 use self::private::WithSpan;
 use crate::proc_macro2::Span;
@@ -216,12 +218,14 @@ macro_rules! impl_deref_if_len_is_1 {
             type Target = WithSpan;
 
             fn deref(&self) -> &Self::Target {
+                // SAFETY: both are `repr(transparent)` over an array of one span, or over that span.
                 unsafe { &*(self as *const Self).cast::<WithSpan>() }
             }
         }
 
         impl DerefMut for $name {
             fn deref_mut(&mut self) -> &mut Self::Target {
+                // SAFETY: both are `repr(transparent)` over an array of one span, or over that span.
                 unsafe { &mut *(self as *mut Self).cast::<WithSpan>() }
             }
         }

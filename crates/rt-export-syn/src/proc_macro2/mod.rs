@@ -990,7 +990,9 @@ impl Literal {
     // a valid literal. This avoids reparsing/validating the literal's string
     // representation. This is not public API other than for quote.
     #[doc(hidden)]
+    #[expect(unsafe_code)]
     pub unsafe fn from_str_unchecked(repr: &str) -> Self {
+        // SAFETY: the caller gives the text of a literal, as this function asks.
         Literal::_new(unsafe { imp::Literal::from_str_unchecked(repr) })
     }
 }
