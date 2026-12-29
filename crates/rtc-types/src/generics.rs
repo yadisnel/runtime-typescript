@@ -509,35 +509,33 @@ impl Checker {
         given: &[TypeId],
         args: &[rtc_swc::ast::ExprOrSpread],
     ) -> Signature {
+        let return_context = self.call_expected.take();
+        if !given.is_empty() {
+            // The arguments tell nothing: they are checked once, against the parameters with the types written.
+            return self.instantiate_call(signature, given, &[], return_context);
+        }
         // A function with a parameter of no type needs the context; one without such parameters is checked first, as
         // the official compiler checks it.
         let is_function = crate::overloads::needs_context;
-        let return_context = self.call_expected.take();
         let receiver = self.declared.call_receiver.take();
         // The literals the context expects of the result are expected of the arguments too.
-        let expected = if given.is_empty() { self.told_by_return(signature, return_context) } else { Vec::new() };
+        let expected = self.told_by_return(signature, return_context);
         let mut types: Vec<TypeId> = Vec::new();
         // Where the type of each argument is: a spread tuple gives one for each of its elements.
         let mut places = Vec::new();
         for arg in args {
             places.push(types.len());
             if is_function(&arg.expr) {
-                let known = if given.is_empty() {
-                    self.early_argument(signature, types.len(), &arg.expr)
-                } else {
-                    well_known::ERROR
-                };
-                types.push(known);
+                types.push(self.early_argument(signature, types.len(), &arg.expr));
                 continue;
             }
             let param = signature.params.get(types.len()).or_else(|| signature.params.last().filter(|p| p.rest));
             // The call of a generic function takes from the context what the arguments before it told.
-            let known =
-                if given.is_empty() && matches!(crate::flow::unparenthesized(&arg.expr), rtc_swc::ast::Expr::Call(_)) {
-                    self.inferred(signature, &types, return_context)
-                } else {
-                    Vec::new()
-                };
+            let known = if matches!(crate::flow::unparenthesized(&arg.expr), rtc_swc::ast::Expr::Call(_)) {
+                self.inferred(signature, &types, return_context)
+            } else {
+                Vec::new()
+            };
             let context = param.cloned().and_then(|p| {
                 let ty = if p.rest { self.element_of(p.ty) } else { p.ty };
                 let ty = self.types.substitute(ty, &known);
@@ -550,10 +548,10 @@ impl Checker {
             }
         }
         self.declared.call_receiver = receiver;
-        if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
-            return self.instantiate_call(signature, given, &types, return_context);
+        if !args.iter().any(|a| is_function(&a.expr)) {
+            return self.instantiate_call(signature, &[], &types, return_context);
         }
-        self.check_functions_given(signature, given, args, (types, &places), return_context)
+        self.check_functions_given(signature, args, (types, &places), return_context)
     }
 
     /// The signature a generic signature takes once the functions among `args` that need a context are checked with what
@@ -561,13 +559,12 @@ impl Checker {
     fn check_functions_given(
         &mut self,
         signature: &Signature,
-        given: &[TypeId],
         args: &[rtc_swc::ast::ExprOrSpread],
         (mut types, places): (Vec<TypeId>, &[usize]),
         return_context: Option<TypeId>,
     ) -> Signature {
         let receiver = self.declared.call_receiver;
-        let mut partial = self.instantiate_call(signature, given, &types, return_context);
+        let mut partial = self.instantiate_call(signature, &[], &types, return_context);
         let mut fixed: Vec<(u32, TypeId)> = Vec::new();
         for (arg, i) in args.iter().zip(places).filter(|(arg, _)| crate::overloads::needs_context(&arg.expr)) {
             let expected = partial.params.get(*i).map(|p| p.ty);
@@ -582,15 +579,11 @@ impl Checker {
             self.declared.call_receiver = receiver;
             self.take_parameters(signature, *i, types[*i], &mut fixed);
             // What one function returns tells the next ones what they take.
-            if given.is_empty() {
-                self.declared.fixed.clone_from(&fixed);
-                partial = self.instantiate_call(signature, given, &types, return_context);
-            }
+            self.declared.fixed.clone_from(&fixed);
+            partial = self.instantiate_call(signature, &[], &types, return_context);
         }
-        if given.is_empty() {
-            self.declared.fixed = fixed;
-        }
-        self.instantiate_call(signature, given, &types, return_context)
+        self.declared.fixed = fixed;
+        self.instantiate_call(signature, &[], &types, return_context)
     }
 
     /// `expected`, the type the context expects of the function `argument`, with a parameter of type `unknown` for each one

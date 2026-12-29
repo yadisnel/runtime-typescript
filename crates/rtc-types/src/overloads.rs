@@ -327,7 +327,7 @@ impl Checker {
     /// Where `argument` is wrong: at the parts that do not fit, at a property that nothing asks for when what is around it
     /// is wrong as a whole, or at all of it.
     fn misfit_places(&mut self, argument: &Expr, misfit: &Misfit) -> Vec<Span> {
-        let parts = self.misfits(argument, misfit.ty, misfit.wanted);
+        let parts = self.overload_misfits(argument, misfit.ty, misfit.wanted);
         let unknown = match misfit.excess {
             Some(excess) => vec![excess],
             None if is_literal(argument) => self.unknown_keys(argument, misfit.wanted),
@@ -343,6 +343,18 @@ impl Checker {
         parts.into_iter().map(inside).collect()
     }
 
+    /// The first of `calls`, or the first one that takes the type arguments that the call writes, with them.
+    fn first_overload(&mut self, calls: &[Signature], given: &Given<'_>) -> Option<Signature> {
+        let written = given.type_args.len();
+        let mut taken = calls.iter().filter(|call| self.takes_type_arguments(&call.type_params, written));
+        let Some(signature) = taken.next().filter(|_| written > 0) else { return calls.first().cloned() };
+        // One that breaks its constraint was told when the overloads were tried.
+        let reported = self.diagnostics.len();
+        let typed = self.instantiate_call(signature, &given.type_args, &given.types, given.expected);
+        self.diagnostics.truncate(reported);
+        Some(typed)
+    }
+
     /// TS2769: at the argument the last overload rejects, or at the call when no parameter of it stands there.
     fn report_no_overload(&mut self, span: Span, calls: &[Signature], given: &Given<'_>, misfits: &[Misfit]) {
         // The parts of a literal that do not fit, or all of the argument when no part alone is wrong.
@@ -352,7 +364,7 @@ impl Checker {
             places = self.misfit_places(argument, misfit);
         }
         // The functions typed by a signature are checked with the first one's types.
-        if let Some(first) = calls.first() {
+        if let Some(first) = self.first_overload(calls, given) {
             let untyped = |a: &ExprOrSpread| needs_context(&a.expr) || is_literal(&a.expr);
             for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| untyped(a)) {
                 let context = first.params.get(i).map(|p| p.ty);

@@ -29,22 +29,32 @@ impl Checker {
                 _ => Vec::new(),
             },
             Expr::Object(object) => self.property_misfits(object, source, target),
-            Expr::Array(array) => self.element_misfits(array, target),
+            Expr::Array(array) => self.element_misfits(array, target, false),
             _ => Vec::new(),
         }
     }
 
-    /// The elements of an array literal that do not fit those of `target`.
-    fn element_misfits(&mut self, array: &ArrayLit, target: TypeId) -> Vec<Misfit> {
+    /// The same for the argument of a call of several overloads, where a literal given for an iterable is wrong at its
+    /// elements: the official compiler tells the error of the overload that takes a list.
+    pub(crate) fn overload_misfits(&mut self, expr: &Expr, source: TypeId, target: TypeId) -> Vec<Misfit> {
+        match crate::flow::unparenthesized(expr) {
+            Expr::Array(array) => self.element_misfits(array, target, true),
+            expr => self.misfits(expr, source, target),
+        }
+    }
+
+    /// The elements of an array literal that do not fit those of `target`, or what `target` gives when it `iterates`.
+    fn element_misfits(&mut self, array: &ArrayLit, target: TypeId, iterates: bool) -> Vec<Misfit> {
         let target = self.non_null(target);
         let members = self.types.members(target);
         let mut found = Vec::new();
         if members.iter().all(|m| self.is_primitive(*m)) {
             return found;
         }
-        // What any iterable gives is what the literal is compared with.
-        let iterated: Vec<Option<TypeId>> =
-            members.iter().map(|member| self.library_argument(*member, &["Iterable"], 0)).collect();
+        let iterated: Vec<Option<TypeId>> = members
+            .iter()
+            .map(|member| if iterates { self.library_argument(*member, &["Iterable"], 0) } else { None })
+            .collect();
         let members: Vec<TypeId> = members.into_iter().map(|m| self.types.expand(m)).collect();
         for (i, item) in array.elems.iter().enumerate() {
             let Some(item) = item.as_ref().filter(|item| item.spread.is_none()) else { return found };
