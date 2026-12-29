@@ -176,7 +176,7 @@ impl Writer {
             2 | 3 => {
                 let kind = self.kind();
                 let value = self.expression(kind, depth);
-                format!("`<${{{}}}>`", self.text_of(&value, kind))
+                format!("`<${{{}}}>`", Self::text_of(&value, kind))
             }
             4 => {
                 let method = self.random.one(&["toUpperCase", "toLowerCase", "trim"]);
@@ -257,7 +257,7 @@ impl Writer {
     }
 
     /// The text that shows `value`, an expression of type `kind`.
-    pub(super) fn text_of(&self, value: &str, kind: Kind) -> String {
+    pub(super) fn text_of(value: &str, kind: Kind) -> String {
         match kind {
             Kind::Number | Kind::Integer | Kind::Boolean | Kind::Either => format!("String({value})"),
             Kind::Text | Kind::Numbers | Kind::Texts | Kind::Pair | Kind::Point => format!("shown({value})"),

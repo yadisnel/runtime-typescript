@@ -121,7 +121,7 @@ pub(crate) fn built(
     let router = router(&graph, &roots.routes);
     found.extend(router.iter().flat_map(|router| router.diagnostics.iter().map(of_graph)));
     let router = router.filter(|router| router.diagnostics.is_empty());
-    let Typed { mut checked, typed, origins } = check(&mut graph, &sources, router);
+    let Typed { mut checked, ids: typed, origins } = check(&mut graph, &sources, router);
     found.extend(of_types(&checked, &typed));
     found.extend(of_calls(&mut checked, &typed, &origins));
     found = with_habits(found, &habits);
@@ -321,7 +321,7 @@ fn with_habits(found: Vec<Diagnostic>, habits: &[(usize, Habits)]) -> Vec<Diagno
 struct Typed {
     checked: Checked,
     /// The module that each file of the program is.
-    typed: Vec<usize>,
+    ids: Vec<usize>,
     /// What the router calls.
     origins: Vec<rtc_types::Origin>,
 }
@@ -351,7 +351,7 @@ fn check(graph: &mut Graph, sources: &[Source], router: Option<Router>) -> Typed
             module.name = name(&graph.modules[*id]);
         }
     }
-    Typed { checked, typed: ids, origins: router.map(|router| router.origins).unwrap_or_default() }
+    Typed { checked, ids, origins: router.map(|router| router.origins).unwrap_or_default() }
 }
 
 /// The router for the checker, where `place` says which module of the program each one of the graph is.
