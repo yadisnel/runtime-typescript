@@ -535,7 +535,7 @@ impl Checker {
         let Some(base) = self.classes[id as usize].base else { return };
         let Some(name) = prop_name(&prop.key) else { return };
         // Its constructor gives it a value.
-        if !prop.definite && assigned_in_constructor(body).contains(&name) {
+        if !prop.definite && self.assigned_in_constructor(body).is_none_or(|assigned| assigned.contains(&name)) {
             return;
         }
         let base_info = &self.classes[base as usize];
@@ -1066,13 +1066,13 @@ impl Checker {
         }
     }
 
-    /// Fields with a type that holds no `undefined`, no initializer and no assignment at the top level of the
+    /// Fields with a type that holds no `undefined`, no initializer and no assignment on some way through the
     /// constructor (TS2564, as `strictPropertyInitialization` asks). Those of an ambient class have it elsewhere.
     fn check_initialized(&mut self, class: &Class) {
         if self.ambient {
             return;
         }
-        let assigned = assigned_in_constructor(&class.body);
+        let Some(assigned) = self.assigned_in_constructor(&class.body) else { return };
         for member in &crate::field_types::with_accessors_as_fields(&class.body) {
             // A field that needs a value: neither given one, nor optional, static, abstract, declared or definite.
             let (name, annotation, at) = match member {
@@ -1638,15 +1638,6 @@ impl Checker {
     }
 }
 
-/// The fields the constructor of a class assigns at its top level.
-fn assigned_in_constructor(body: &[ClassMember]) -> Vec<String> {
-    let constructor = body.iter().find_map(|member| match member {
-        ClassMember::Constructor(constructor) => constructor.body.as_ref(),
-        _ => None,
-    });
-    constructor.map(|body| body.stmts.iter().flat_map(this_assignments).collect()).unwrap_or_default()
-}
-
 /// The annotation of the value a setter takes.
 fn taken_annotation(setter: &rtc_swc::ast::Function) -> Option<&rtc_swc::ast::TsTypeAnn> {
     match &setter.params.first()?.pat {
@@ -1715,40 +1706,6 @@ fn calls_super(stmt: &Stmt) -> bool {
     finder.0
 }
 
-/// The fields a statement assigns whenever it runs to its end: `this.name = …`, also inside a destructuring target
-/// (`[this.a] = …`), in a block, or in both branches of an `if`, where one that throws leaves the other's.
-pub(crate) fn this_assignments(stmt: &Stmt) -> Vec<String> {
-    let expr = match stmt {
-        Stmt::Expr(expr) => expr,
-        Stmt::Block(block) => return block.stmts.iter().flat_map(this_assignments).collect(),
-        Stmt::If(test) => {
-            let Some(alt) = &test.alt else { return Vec::new() };
-            return match (branch_assignments(&test.cons), branch_assignments(alt)) {
-                (Some(cons), Some(alt)) => cons.into_iter().filter(|name| alt.contains(name)).collect(),
-                (cons, alt) => cons.or(alt).unwrap_or_default(),
-            };
-        }
-        _ => return Vec::new(),
-    };
-    // A destructuring assignment is written between parentheses: `({ key: this.x } = value);`.
-    let Expr::Assign(assign) = crate::flow::unparenthesized(&expr.expr) else { return Vec::new() };
-    let mut out = Vec::new();
-    match &assign.left {
-        rtc_swc::ast::AssignTarget::Simple(rtc_swc::ast::SimpleAssignTarget::Member(member)) => {
-            out.extend(this_member(member));
-        }
-        rtc_swc::ast::AssignTarget::Pat(pat) => this_members_in(&rtc_swc::ast::Pat::from(pat.clone()), &mut out),
-        rtc_swc::ast::AssignTarget::Simple(_) => {}
-    }
-    out
-}
-
-/// The fields a branch assigns, or none when it ends in a `throw`.
-fn branch_assignments(branch: &Stmt) -> Option<Vec<String>> {
-    let last = if let Stmt::Block(block) = branch { block.stmts.last() } else { Some(branch) };
-    (!matches!(last, Some(Stmt::Throw(_)))).then(|| this_assignments(branch))
-}
-
 /// The field `this.name` (or `this[key]`) names.
 pub(crate) fn this_member(member: &MemberExpr) -> Option<String> {
     if !matches!(member.obj.as_ref(), Expr::This(_)) {
@@ -1766,7 +1723,7 @@ pub(crate) fn this_member(member: &MemberExpr) -> Option<String> {
 }
 
 /// The fields of `this` a destructuring target writes.
-fn this_members_in(pat: &rtc_swc::ast::Pat, out: &mut Vec<String>) {
+pub(crate) fn this_members_in(pat: &rtc_swc::ast::Pat, out: &mut Vec<String>) {
     use rtc_swc::ast::{ObjectPatProp, Pat};
     match pat {
         Pat::Expr(expr) => {

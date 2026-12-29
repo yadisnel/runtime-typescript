@@ -18,27 +18,27 @@ use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
 use rtc_types::{APPLICATION, File, HANDLE};
 
 use crate::body::{Body, to};
-use crate::captures::{Captures, blanks, names};
+use crate::captures::{Captures, names};
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::disposal::Waits;
 use crate::functions::Source;
 use crate::instances::Instances;
 use crate::matches::REGEXPS;
 use crate::told::Told;
+use crate::unset::Unset;
 use crate::{Lowered, Options, functions};
 
 /// The module of `JSON`.
 const JSON: &str = "rt:lang/json.ts";
 
-type Symbols = HashMap<(usize, Span), SymbolId>;
+pub(crate) type Symbols = HashMap<(usize, Span), SymbolId>;
 
 /// Lowers every module of the program of `analysis`.
 pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Options, symbols: &Symbols) -> Lowered {
     let program = analysis.model.program;
     let modules: Vec<&ModuleIr> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
-    let functions = modules.iter().flat_map(|m| function_ids(&analysis.model, m)).collect::<HashMap<_, _>>();
-    let blank = modules.iter().flat_map(|m| blank_bindings(program, m, symbols)).collect::<HashSet<_>>();
-    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols)).chain(blank.iter().copied()).collect();
+    let functions = modules.iter().flat_map(|module| function_ids(&analysis.model, module)).collect::<HashMap<_, _>>();
+    let (unset, late) = without_value(program, &modules, symbols);
     let mut types = std::mem::take(&mut analysis.mono.types);
     let instances = Instances::new(&analysis, &mut types, &functions.values().copied().collect());
     let model = &analysis.model;
@@ -55,12 +55,13 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         written_statics: written_members(model),
         told: Told::of(model),
         late,
-        blank,
+        unset,
         instances,
         parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | REGEXPS)),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
+        tuple_lists: RefCell::default(),
         lists: RefCell::default(),
         marks: RefCell::default(),
     };
@@ -74,23 +75,23 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         out.unsupported.extend(cx.unsupported);
     }
     out.unsupported.extend(shared.views.take().unsupported());
+    out.unsupported.extend(shared.tuple_lists.take().unsupported(&shared.types.borrow()));
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.inlined = shared.marks.take();
     let serves = program.modules.iter().any(|module| module.name == APPLICATION);
     out.program.handler = serves.then(|| format!("{APPLICATION}#{HANDLE}"));
-    initialize(&mut out.program, initializers);
+    out.program.initializers = started(&mut out.program.modules, initializers);
     out
 }
 
-/// Gives `program` the functions that initialize its modules, each with whether it waits.
-fn initialize(program: &mut rtc_ir::Program, initializers: Vec<(String, bool)>) {
-    program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
-        program.modules.push(start(&initializers));
-        Initializers::Waiting(START.to_owned())
-    } else {
-        Initializers::Each(initializers.into_iter().map(|(name, _)| name).collect())
-    };
+/// What runs `initializers`, each with whether it waits: a function added to `modules` when one of them does.
+fn started(modules: &mut Vec<IrModule>, initializers: Vec<(String, bool)>) -> Initializers {
+    if initializers.iter().any(|(_, waits)| *waits) {
+        modules.push(start(&initializers));
+        return Initializers::Waiting(START.to_owned());
+    }
+    Initializers::Each(initializers.into_iter().map(|(name, _)| name).collect())
 }
 
 /// The function that initializes the modules when one of them waits.
@@ -133,7 +134,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         index: LineIndex::new(
             files.get(module.file).map_or_else(|| rtc_types::text_of(&module.name), |file| file.text),
         ),
-        captures: Captures::new(shared.model, module.file, &module.ast, shared.symbols),
+        captures: Captures::new(shared.model, module, shared.symbols, &shared.unset),
         out: rtc_ir::Module {
             name: module.name.clone(),
             files: vec![module.name.clone()],
@@ -300,6 +301,14 @@ impl FunctionCx<'_, '_> {
     }
 }
 
+/// The variables of `modules` declared without a value, and the bindings whose reads check that they have one.
+fn without_value(program: &Program, modules: &[&ModuleIr], symbols: &Symbols) -> (Unset, HashSet<SymbolId>) {
+    let unset: Unset = modules.iter().flat_map(|m| crate::unset::unset(program, m, symbols)).collect();
+    let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols));
+    let late = late.chain(unset.keys().copied()).collect();
+    (unset, late)
+}
+
 /// The bindings of a module that something may read before their declaration runs: one that a function or another module
 /// reads, when the module is in an import cycle or runs a call or waits before the declaration.
 fn late_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> HashSet<SymbolId> {
@@ -326,13 +335,6 @@ fn late_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> Has
     }
     out.retain(|symbol| reads.found.contains(symbol));
     out
-}
-
-/// The bindings of a module without a value where they are declared.
-fn blank_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> Vec<SymbolId> {
-    let declarations = module.ast.body.iter().filter_map(declaration);
-    let variables = declarations.filter_map(|decl| if let Decl::Var(vars) = decl { Some(vars) } else { None });
-    variables.flat_map(|vars| blanks(program, module.file, symbols, vars)).collect()
 }
 
 /// The bindings of a module that have no value until `item` runs.

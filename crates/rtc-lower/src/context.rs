@@ -24,6 +24,8 @@ use crate::instances::{ClassKey, Instances};
 use crate::iterable_views::Views;
 use crate::places::Place;
 use crate::told::Told;
+use crate::tuple_lists::TupleLists;
+use crate::unset::Unset;
 use crate::{Options, Unsupported, runtime};
 
 /// The result of lowering a construct.
@@ -53,8 +55,8 @@ pub(crate) struct Shared<'a> {
     pub told: Told,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
-    /// Those of them whose declaration gives no value.
-    pub blank: HashSet<SymbolId>,
+    /// The variables declared without a value.
+    pub unset: Unset,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
     /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
@@ -63,6 +65,8 @@ pub(crate) struct Shared<'a> {
     pub held: RefCell<Held>,
     /// The lists it sees as an `Iterable`.
     pub views: RefCell<Views>,
+    /// The tuples given as arrays, and what would show that those are copies.
+    pub tuple_lists: RefCell<TupleLists>,
     /// The types a list may be seen as.
     pub lists: RefCell<Lists>,
     /// The calls that are inlined.

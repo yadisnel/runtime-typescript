@@ -215,6 +215,8 @@ pub const RECORD_OF: &str = "recordOf";
 fn core_function(name: &str) -> Native {
     match name {
         "flatInto" | "putAt" | "fulfilPromise" => PUT_INTO,
+        // The first array gets the copies of what the second one holds.
+        "cloneList" => native(Arguments::FirstHolds, Returned::Made),
         // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the
         // core. The functions of keys call methods of the program, which may keep their object.
         // A refinement of the program may keep the value that it checks too.
@@ -223,7 +225,8 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew" | "timerIsLive" | "timerClear" => REPORTS,
+        "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew"
+        | "timerIsLive" | "timerClear" => REPORTS,
         "timerWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // They call getters and `toJSON`, which may keep their object.
         "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
@@ -322,7 +325,7 @@ fn web_function(name: &str) -> Native {
 pub fn static_member(object: &str, name: &str) -> Native {
     use Arguments::{Read, Result, ResultHolds};
     match (object, name) {
-        ("console", _) | ("Math", "random") | ("Date" | "performance", "now") => REPORTS,
+        ("Math", "random") | ("Date" | "performance", "now") => REPORTS,
         ("Math" | "Number" | "Atomics", _) | ("Array", "isArray") | ("Object", "is" | "isFrozen") => {
             native(Read, Returned::Scalar)
         }

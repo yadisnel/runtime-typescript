@@ -269,6 +269,18 @@ export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
 
+/**
+ * A copy of `list` and of all it reaches (`rt_clone_list`). The copies of the objects with fields are added to `made`,
+ * an empty array of a class.
+ */
+export declare function cloneList<T, Part>(made: Part[], list: T[]): T[];
+
+/** Writes `text`, whole lines, to the standard error or to the standard output (`rt_console_write`). */
+export declare function consoleWrite(text: string, toError: boolean): void;
+
+/** The milliseconds of a clock that never goes back. */
+export declare function consoleTime(): number;
+
 // The timers of the core, each one with its number: `timerNew` is `rt_timer_new`.
 
 export declare function timerNew(): number;

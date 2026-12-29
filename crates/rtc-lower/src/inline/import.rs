@@ -26,6 +26,12 @@ pub(super) fn function(from: &Module, to: &mut Module, mut function: Function) -
     function
 }
 
+/// Gives `to` the shape `shape` of `from`, unless it has it.
+pub(crate) fn shape(from: &Module, to: &mut Module, shape: u32) {
+    let mut import = Import { from, to, shapes: HashMap::new(), unions: HashMap::new(), vtables: HashMap::new() };
+    import.shape(shape);
+}
+
 /// The numbers that `to` gives to what `from` declares.
 struct Import<'m> {
     from: &'m Module,

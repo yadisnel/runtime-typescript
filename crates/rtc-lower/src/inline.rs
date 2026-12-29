@@ -17,6 +17,8 @@ mod frame;
 mod import;
 mod splice;
 
+pub(crate) use import::shape as share_shape;
+
 pub(crate) use splice::tidy;
 
 use splice::Splice;
