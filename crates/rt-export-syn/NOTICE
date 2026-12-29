@@ -1,0 +1,21 @@
+rt-export-syn
+
+This crate holds four crates of David Tolnay and their contributors, licensed under the
+Apache License, Version 2.0 (LICENSE-APACHE), or the MIT license (LICENSE-MIT), at your
+option:
+
+- src/syn is syn 3.0.12 from
+  https://github.com/dtolnay/syn at commit
+  bf9c6c3923f583e5d27662eb4878d9047e5ef1b3.
+- src/quote is quote 1.0.47 from
+  https://github.com/dtolnay/quote at commit
+  723dcb47d3f0ddc896e17287c8a8d3f2ea2317d5.
+- src/proc_macro2 is proc-macro2 1.0.113 from
+  https://github.com/dtolnay/proc-macro2 at commit
+  e22b09795fee2b2310ad2a3e27d2c8e236cd7310.
+- src/unicode_ident is unicode-ident 1.0.27 from
+  https://github.com/dtolnay/unicode-ident at commit
+  c1ac3afb721f3cea6527bc2255340a04d0de3ca0.
+
+The tables of src/unicode_ident/tables.rs are generated from data of Unicode, under the
+Unicode license (LICENSE-UNICODE).

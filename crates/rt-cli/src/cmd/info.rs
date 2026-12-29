@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use rt_json_core::{Object, Value as Json};
+use rt_pkg::lock::quoted;
 use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::schema::{DEFAULTS, is_secret};
 use rt_toml::tree::{Table, Value};
@@ -11,7 +12,6 @@ use crate::args::Invocation;
 use crate::cmd::clean::{PROJECT_CACHE, bytes_in, size, user_cache};
 use crate::cmd::project;
 use crate::commands::Output;
-use crate::lock::quoted;
 use crate::toolchain::installed;
 
 /// Prints what `rt` knows of the machine and of the project.

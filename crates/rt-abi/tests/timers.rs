@@ -16,6 +16,7 @@ mod cases {
     use rt_abi::settled::Settled;
     use rt_abi::timers::{rt_timer_clear, rt_timer_new, rt_timer_wait};
     use rt_gc::Heap;
+    use rt_runtime::settings::Settings;
     use rt_runtime::start::{Image, Program, run};
 
     const CASE_VAR: &str = "RT_TIMERS_CASE";
@@ -74,8 +75,9 @@ mod cases {
 
     pub fn main() {
         if std::env::var_os(CASE_VAR).is_some() {
-            let image = Image { manifest: &[], types: TYPES };
-            std::process::exit(run(image, Program { initialize, roots: |_| {} }));
+            let image = Image { manifest: &[], types: TYPES, locales: &[] };
+            let program = Program { initialize, roots: |_| {}, serve: None, settings: Settings::default() };
+            std::process::exit(run(image, program));
         }
         let child = Command::new(std::env::current_exe().expect("this program")).env(CASE_VAR, "1").output();
         let output = child.expect("a child");

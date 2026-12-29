@@ -2,7 +2,7 @@
 //! is one, and another that notes every problem. The first stops at the first problem and allocates nothing. The second
 //! runs only when the first said no.
 
-use rtc_analysis::validated::{Asked, Kind, Refinements, asked};
+use rtc_analysis::validated::{Asked, FROM_VALUES, Kind, Refinements, asked};
 use rtc_ir::inst::{BinaryOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{BlockId, Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
@@ -54,7 +54,7 @@ impl ModuleCx<'_> {
 }
 
 impl FunctionCx<'_, '_> {
-    /// The call at `span` of `name`, one of the natives of `std/validate/native.ts`.
+    /// The call at `span` of `name`, one of the natives of `std/validate/native.ts` and of `std/web/native.ts`.
     pub fn about_validation(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
         let Some(ty) = self.cx.given(span).first().copied() else { return self.fail(span, "a validator of no type") };
         let values = args.iter().map(|arg| self.expr(arg)).collect::<Lower<Vec<Value>>>()?;
@@ -73,6 +73,11 @@ impl FunctionCx<'_, '_> {
                 self.note_issues(*value, ty, walk, span)?;
                 Ok(self.undefined())
             }
+            ("fromTexts", [texts, number, whole, issues, refine]) => {
+                self.object_from(ty, [*texts, *number, *whole, *issues, *refine], span)
+            }
+            (FROM_VALUES, [value]) => self.object_of_values(ty, *value, span),
+            ("fieldKeys" | "requiredKeys", []) => Ok(self.keys_of(ty, name == "requiredKeys")),
             ("madeOf", [value, refine]) => self.made_of(*value, ty, Some(*refine), span),
             _ => self.fail(span, format!("the arguments of `{name}`")),
         }
@@ -112,7 +117,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The value of a literal type.
-    fn only_value(&mut self, kind: &Kind) -> Value {
+    pub fn only_value(&mut self, kind: &Kind) -> Value {
         match kind {
             Kind::TextLiteral(text) => self.string(text),
             Kind::NumberLiteral(bits) => self.number(f64::from_bits(*bits)),
@@ -270,7 +275,7 @@ impl FunctionCx<'_, '_> {
 
     /// Runs the refinement `name` of the program once nothing else is wrong in the value: `before` is how much was noted
     /// when its check started.
-    fn check_custom(
+    pub fn check_custom(
         &mut self,
         value: Value,
         name: &str,
@@ -431,24 +436,30 @@ impl FunctionCx<'_, '_> {
             let key = self.string(&property.name);
             let held = self.property_of(object, key, span)?;
             let walk = self.inside(walk, |f| f.string(&pointer(&property.name)));
-            let is_missing = self.holds(held, |member| *member == Type::Undefined);
-            let (there, next) = (self.body.block(), self.body.block());
-            if property.optional {
-                self.body.branch(is_missing, next, there);
-            } else if self.cx.takes_undefined(property.ty) {
-                self.body.jump(there);
-            } else {
-                let is_there = self.not(is_missing);
-                let expected = self.cx.expected(property.ty, span)?;
-                let issue = Issue { code: "required", expected: &expected, value: held };
-                self.require(is_there, (walk, Some(next)), issue)?;
-                self.body.jump(there);
-            }
-            self.body.go_to(there);
-            self.check_part(held, property.ty, walk, span)?;
-            self.body.jump(next);
-            self.body.go_to(next);
+            self.check_property(held, property, walk, span)?;
         }
+        Ok(())
+    }
+
+    /// Checks `held`, what an object has in `property`: `undefined` when it has nothing.
+    pub fn check_property(&mut self, held: Value, property: &Property, walk: Walk, span: Span) -> Lower<()> {
+        let is_missing = self.holds(held, |member| *member == Type::Undefined);
+        let (there, next) = (self.body.block(), self.body.block());
+        if property.optional {
+            self.body.branch(is_missing, next, there);
+        } else if self.cx.takes_undefined(property.ty) {
+            self.body.jump(there);
+        } else {
+            let is_there = self.not(is_missing);
+            let expected = self.cx.expected(property.ty, span)?;
+            let issue = Issue { code: "required", expected: &expected, value: held };
+            self.require(is_there, (walk, Some(next)), issue)?;
+            self.body.jump(there);
+        }
+        self.body.go_to(there);
+        self.check_part(held, property.ty, walk, span)?;
+        self.body.jump(next);
+        self.body.go_to(next);
         Ok(())
     }
 

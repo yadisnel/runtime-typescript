@@ -55,7 +55,7 @@ impl From<PrivateKey> for PemPair {
 ///
 /// # Errors
 ///
-/// [`Error::Key`] for a block without its end or with other characters than base64.
+/// [`Error::Key`] for a block without its end or without contents, or with other characters than base64.
 pub fn parse_pem(text: &str) -> Result<Vec<Block>, Error> {
     pem::parse_all(text).map_err(|_| Error::Key("malformed PEM"))
 }

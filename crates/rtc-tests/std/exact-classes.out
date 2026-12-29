@@ -1,0 +1,33 @@
+base
+base 1
+2
+derived
+derived 2
+40
+alike
+30
+none
+field 4
+4
+base 5
+derived 7
+140
+field 8
+base
+derived
+base 0
+base 0 base
+derived
+base 1
+base 1 derived
+derived
+7
+derived
+base 1
+T
+5.0
+2 2 2 true
+base 5 10 none
+derived 7 140 none
+alike 3 30 none
+field 8 8 40 none

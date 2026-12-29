@@ -18,6 +18,7 @@ use crate::build::{Failure, Settings, build, lower};
 use crate::cmd::build::settings;
 use crate::cmd::check::{in_folder, printed, without_project};
 use crate::cmd::clean::user_cache;
+use crate::cmd::session::ready;
 use crate::commands::{Output, exit};
 use crate::record::Records;
 
@@ -78,8 +79,9 @@ fn project_of(invocation: &Invocation, script: &Path) -> Result<(Project, PathBu
     let manifest = given.or_else(|| folder.ancestors().map(|dir| dir.join(MANIFEST_FILE)).find(|path| path.is_file()));
     let missing = |error: ProjectError| without_project(invocation, error);
     if let Some(manifest) = manifest {
-        let project = Project::find(folder, manifest.to_str()).map_err(missing)?;
-        let cache = project.folder.join(crate::cmd::clean::PROJECT_CACHE);
+        let found = Project::find(folder, manifest.to_str()).and_then(|project| ready(invocation, project));
+        let project = found.map_err(missing)?;
+        let cache = project.root().join(crate::cmd::clean::PROJECT_CACHE);
         return Ok((project, cache));
     }
     let Some(cache) = user_cache() else {

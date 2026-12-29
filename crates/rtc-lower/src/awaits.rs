@@ -175,6 +175,35 @@ impl FunctionCx<'_, '_> {
         Ok(promise)
     }
 
+    /// The promise without a value of a timer, which has a number and a delay, of the work of another thread or of an
+    /// operation of a native module.
+    pub fn outside_work(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Value> {
+        match (name, args) {
+            (_, [id, delay]) => self.timer_wait(id, delay),
+            ("callStart", _) => self.slow_work("rt_call_start", args, span),
+            _ => self.slow_work("rt_crypto_start", args, span),
+        }
+    }
+
+    /// The promise without a value of the work that `function`, one of the runtime, starts with `args`.
+    fn slow_work(&mut self, function: &str, args: &[&Expr], span: Span) -> Lower<Value> {
+        let mut values = Vec::new();
+        for arg in args {
+            let value = self.expr(arg)?;
+            values.push(match self.ty(value) {
+                Type::Array(_) => self.cast(value, &Type::Ptr),
+                Type::Ptr | Type::I32 | Type::I64 => value,
+                ty => return self.fail(span, format!("a value of type {ty} for the runtime")),
+            });
+        }
+        // The core keeps it until the work ends, which is not when a request does.
+        let op = Op::PromiseNew { region: Region::Heap, ty: Type::Void };
+        let promise = self.body.emit(op, Type::promise(Type::Void));
+        values.insert(0, self.cast(promise, &Type::Ptr));
+        self.call_runtime(function, values);
+        Ok(promise)
+    }
+
     /// Goes on in the next microtask.
     pub fn next_microtask(&mut self) {
         let region = self.suspends.map_or(Region::Heap, |suspends| suspends.state);

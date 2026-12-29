@@ -59,7 +59,7 @@ fn a_dependency_is_not_changed() {
     let project = Project::new(&[
         ("app/src/main.ts", "import { one } from \"other\";\nvar two = one + 1;\nexport { two };\n"),
         ("other/src/mod.ts", "var one = 1;\nexport { one };\n"),
-        ("other/rt.toml", MANIFEST),
+        ("other/rt.toml", &MANIFEST.replace("app", "other")),
     ]);
     project.write("app/rt.toml", format!("{MANIFEST}[dependencies]\nother = {{ path = \"../other\" }}\n").as_bytes());
     let ran = project.rt_in("app", "fix");

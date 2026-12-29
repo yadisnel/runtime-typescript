@@ -135,6 +135,7 @@ fn main() {
         rt_abi::time_entry::set_clocks(CLOCKS);
         rt_abi::console_entry::set_writer(keep_written);
         rtc_codegen_harness::use_timers();
+        rtc_codegen_harness::use_jobs();
         rt_abi::intl_entry::set_data(LOCALES);
         let named = std::env::args().nth(2).unwrap_or_default();
         let build = Build::ALL.into_iter().find(|build| build.name() == named).expect("a build");

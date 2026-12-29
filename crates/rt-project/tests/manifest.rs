@@ -324,3 +324,33 @@ fn a_rewrite_and_a_base_path_are_paths_of_the_application() {
     let base = "`routing.base_path` is \"/app/\"; it is a path such as \"/app\"";
     assert_eq!(only("[routing]\nbase_path = \"/app/\"\n").0, base);
 }
+
+#[test]
+fn the_boundaries_name_layers_that_exist() {
+    let layers = "\n[boundaries]\nlayers = [{ name = \"domain\", path = \"src/domain/**\" }]\nrules = ";
+    let rule = |text: &str| only(&format!("{layers}[{text}]\n")).0;
+    let unknown = "names the layer `infra`, and the layers are: domain";
+    assert_eq!(rule("{ from = \"infra\", deny = [\"rt:sql\"] }"), format!("`boundaries` {unknown}"));
+    assert_eq!(rule("{ from = \"domain\", allow = [\"infra\"] }"), format!("`boundaries` {unknown}"));
+    let both = "`boundaries` needs `allow` or `deny` in each rule, and not both";
+    assert_eq!(rule("{ from = \"domain\" }"), both);
+    assert_eq!(rule("{ from = \"domain\", allow = [], deny = [] }"), both);
+    assert_eq!(rule("{ from = \"domain\", deny = \"rt:sql\" }"), "`boundaries` has a list of texts in each rule");
+    let (message, marked) = only("\n[workspace.boundaries]\nlayers = []\n");
+    assert_eq!(
+        (message.as_str(), marked.as_str()),
+        ("`workspace.boundaries` has no key `layers` there; it has `rules`", "layers")
+    );
+
+    let right = format!("{PACKAGE}{layers}[{{ from = \"domain\", allow = [\"domain\", \"rt:*\", \"dates\"] }}]\n");
+    let read = manifest(&(right + "\n[dependencies]\ndates = \"1\"\n"));
+    let boundaries = read.packages.boundaries;
+    assert_eq!((boundaries.layers.len(), boundaries.rules[0].place.as_str()), (1, "7"));
+}
+
+#[test]
+fn a_package_says_the_files_that_it_publishes() {
+    let read = manifest(&PACKAGE.replace("version", "include = [\"src/**\", \"data/*.json\"]\nversion"));
+    assert_eq!(read.packages.include.as_deref(), Some(&["src/**".to_owned(), "data/*.json".to_owned()][..]));
+    assert_eq!(manifest(PACKAGE).packages.include, None);
+}

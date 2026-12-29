@@ -2,6 +2,8 @@
 
 use core::net::{IpAddr, Ipv4Addr};
 
+pub use rt_pkg::name::{NAME_RULE, is_name};
+use rt_pkg::version::Version;
 use rt_toml::tree::Value;
 
 use crate::routing;
@@ -11,7 +13,7 @@ use crate::routing;
 pub enum Kind {
     /// Any text.
     Text,
-    /// The name of a package: `[a-z][a-z0-9-]*`.
+    /// The name of a package: `[a-z][a-z0-9-]*`, with its scope or without one.
     Name,
     /// A version: `1.2.3`, with `-pre` or `+build`.
     Version,
@@ -64,6 +66,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("package.repository", Kind::Text),
     ("package.authors", Kind::Texts),
     ("package.exports.*", Kind::Text),
+    ("package.include", Kind::Texts),
     ("server.port", PORTS),
     ("server.hostname", Kind::Host),
     ("server.cores", COUNT),
@@ -123,6 +126,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("blocking.queue", COUNT),
     ("features.rtx", Kind::Switch),
     ("dependencies.policy.require_provenance", Kind::Switch),
+    ("dependencies.policy.vendor", Kind::Text),
     ("dependencies.*", Kind::Source),
     ("dev-dependencies.*", Kind::Source),
     ("registries.*", Kind::Any),
@@ -258,9 +262,9 @@ impl Kind {
             (Self::Factor, Value::Integer(n)) => reason(*n > 0, || format!("is {n}; it is above 0")),
             (Self::Factor, Value::Float(n)) => reason(*n > 0.0 && n.is_finite(), || format!("is {n}; it is above 0")),
             (Self::Name, Value::String(text)) => reason(is_name(text), || format!("is \"{text}\"; {NAME_RULE}")),
-            (Self::Version, Value::String(text)) => {
-                reason(is_version(text), || format!("is \"{text}\"; a version has three numbers, as in \"1.0.0\""))
-            }
+            (Self::Version, Value::String(text)) => reason(Version::parse(text).is_some(), || {
+                format!("is \"{text}\"; a version has three numbers, as in \"1.0.0\"")
+            }),
             (Self::Number(from, to), Value::Integer(n)) => {
                 reason((from..=to).contains(n), || format!("is {n}; it goes from {from} to {to}"))
             }
@@ -308,28 +312,6 @@ fn reason(right: bool, why: impl FnOnce() -> String) -> Result<(), Option<String
 
 fn quoted(words: &[&str]) -> String {
     words.iter().map(|word| format!("\"{word}\"")).collect::<Vec<_>>().join(", ")
-}
-
-/// What the name of a package is made of.
-pub const NAME_RULE: &str = "a name has lowercase letters, digits and hyphens, and starts with a letter";
-
-/// Whether a text can be the name of a package.
-pub fn is_name(text: &str) -> bool {
-    text.starts_with(|c: char| c.is_ascii_lowercase())
-        && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-}
-
-/// Whether a text is a version.
-pub fn is_version(text: &str) -> bool {
-    let (rest, build) = text.split_once('+').map_or((text, None), |(rest, build)| (rest, Some(build)));
-    let (core, pre) = rest.split_once('-').map_or((rest, None), |(core, pre)| (core, Some(pre)));
-    let number = |part: &str| {
-        !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) && (part.len() == 1 || !part.starts_with('0'))
-    };
-    let label = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-    core.split('.').count() == 3
-        && core.split('.').all(number)
-        && [pre, build].into_iter().flatten().all(|labels| labels.split('.').all(label))
 }
 
 /// A whole number and the unit after it.
