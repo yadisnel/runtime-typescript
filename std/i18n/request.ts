@@ -45,7 +45,11 @@ export function setLocale(ctx: Ctx, tag: string): void {
   if (!isEmbedded(tag)) {
     throw new RangeError(`The project has no locale \`${tag}\``);
   }
-  ctx.cookies.set(COOKIE, tag, { path: "/", expires: new Date(Date.now() + YEAR), sameSite: "lax" });
+  ctx.cookies.set(COOKIE, tag, {
+    path: "/",
+    expires: new Date(Date.now() + YEAR),
+    sameSite: "lax",
+  });
 }
 
 // The messages of the validation are in the active locale (FR-007).
