@@ -60,6 +60,13 @@ fn a_planted_hang_is_found_saved_and_replayed() {
         "//! crates: slow\n\npub fn fuzz(data: &[u8]) {\n    let _ = slow::parse(data);\n}\n",
     );
     write(&root, "fuzz/corpus/slow/seed", "SL");
+    write(
+        &root,
+        "fuzz/targets/prepared.rs",
+        "//! crates: slow\n\n/// Takes three seconds.\npub fn prepare() {\n    slow::parse(b\"SLOW\");\n}\n\npub fn fuzz(data: &[u8]) {\n    let _ = slow::parse(data);\n}\n",
+    );
+    write(&root, "fuzz/corpus/prepared/seed", "SL");
+    assert_eq!(xtask::fuzz::replay_limited(&root, "prepared", 1), Ok(()), "what comes first is not of an input");
     let cache = xtask::repository_root().join("target/fuzz/libfuzzer");
     let error = xtask::fuzz::run_limited(&root, &cache, "slow", 60, 1).expect_err("the planted hang is found");
     assert!(error.contains("more than 1 s") && error.contains("fuzz/regressions/slow/"), "{error}");

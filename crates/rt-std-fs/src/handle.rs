@@ -14,6 +14,13 @@ use crate::way::{Positioned, blocking};
 
 /// The permissions of a new file, before the mask of the process.
 const NEW_FILE: u32 = 0o666;
+/// The flag of direct I/O. The other systems, where only the tests run, have none.
+#[cfg(target_os = "linux")]
+const DIRECT_FLAG: Option<i32> = Some(rt_engine::engine::core::internal::linux_abi::O_DIRECT);
+#[cfg(not(target_os = "linux"))]
+const DIRECT_FLAG: Option<i32> = None;
+/// The error of a file system without direct I/O.
+const EINVAL: i32 = 22;
 /// The most bytes that a read asks the system for: a program may give a buffer larger than the file.
 const MOST: usize = 1 << 30;
 
@@ -54,23 +61,10 @@ impl OpenHow {
     fn open(self, path: &Path, mode: Option<u32>) -> std::io::Result<File> {
         let mut options = self.options(mode);
         if self.has(Self::DIRECT) {
-            ask_for_direct(&mut options)?;
+            options.custom_flags(DIRECT_FLAG.ok_or_else(|| std::io::Error::from_raw_os_error(EINVAL))?);
         }
         options.open(path)
     }
-}
-
-#[cfg(target_os = "linux")]
-fn ask_for_direct(options: &mut OpenOptions) -> std::io::Result<()> {
-    options.custom_flags(rt_engine::engine::core::internal::linux_abi::O_DIRECT);
-    Ok(())
-}
-
-/// The other systems, where only the tests run, have no `O_DIRECT`: the error is the one of a file system without it.
-#[cfg(not(target_os = "linux"))]
-fn ask_for_direct(_: &mut OpenOptions) -> std::io::Result<()> {
-    const EINVAL: i32 = 22;
-    Err(std::io::Error::from_raw_os_error(EINVAL))
 }
 
 /// An open file. The operations that run keep it open after the program closes it.

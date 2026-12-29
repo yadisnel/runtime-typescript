@@ -36,8 +36,11 @@ fn run(text: &str) {
             }
         }
     }
-    let mut context = Context { project: "/p".to_owned(), toolchain: "/p/toolchain".to_owned(), rtx: true, ..Context::default() };
-    context.dependencies.insert("dep".to_owned(), Dependency { folder: "/p/deps/dep".to_owned(), ..Dependency::default() });
+    let mut context =
+        Context { project: "/p".to_owned(), toolchain: "/p/toolchain".to_owned(), rtx: true, ..Context::default() };
+    context
+        .dependencies
+        .insert("dep".to_owned(), Dependency { folder: "/p/deps/dep".to_owned(), ..Dependency::default() });
     context.crates.insert("c".to_owned());
     for file in files.iter().take(16) {
         for root in [Root::Project, Root::Std, Root::Dependency("dep".to_owned())] {
