@@ -211,7 +211,7 @@ pub const RECORD_OF: &str = "recordOf";
 pub const BRANCH_OF: &str = "branchOf";
 
 /// The operations of the native modules that change files, connections and the tables of the runtime, and keep nothing.
-const REPORTING: [&str; 23] = [
+const REPORTING: [&str; 24] = [
     "consoleTime",
     "consoleWrite",
     "mathRandom",
@@ -232,6 +232,7 @@ const REPORTING: [&str; 23] = [
     "callEnd",
     "coreNext",
     "coreAsked",
+    "logChange",
     "logWrite",
     "logFatal",
     "logDropped",

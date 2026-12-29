@@ -531,6 +531,7 @@ dependencies = [
  "rt-std-assets",
  "rt-std-encoding",
  "rt-std-fs",
+ "rt-std-log",
  "rt-std-net",
  "rt-std-web",
  "rt-tls",
@@ -560,6 +561,10 @@ dependencies = [
 [[package]]
 name = "rt-std-log"
 version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rt-x509",
+]
 
 [[package]]
 name = "rt-std-mail"

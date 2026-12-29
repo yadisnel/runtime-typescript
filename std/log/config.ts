@@ -4,13 +4,14 @@
 import { badNumber, badOutput } from "./errors.ts";
 import type { LogFormat } from "./format.ts";
 import { Gate, type LogLevel, type Levels, parseLevels } from "./levels.ts";
-import { logOpen, programSetting } from "./native.ts";
+import { logChange, logOpen, programSetting } from "./native.ts";
 
 /** The names of fields that are never shown. */
 const SECRETS = ["password", "token", "authorization", "cookie", "secret"];
 /** The bytes of a file before it is replaced, and the old files that stay, when `rotate` does not say them. */
 const MAX_BYTES: i64 = 104_857_600;
 const KEPT: i32 = 5;
+const LEVELS: readonly LogLevel[] = ["trace", "debug", "info", "warn", "error", "fatal"];
 
 interface LogRotation {
   maxBytes?: i64;
@@ -108,6 +109,24 @@ function openFile(output: LogFile): void {
   open(output.file, true, maxBytes, keep);
 }
 
+/** The options for the entries that the runtime writes itself, such as the ones of the requests: lines `name=value`. */
+function changesOf({ format, sample, redact }: LogOptions, level: string | undefined): string[] {
+  const changes: string[] = [];
+  if (format !== undefined) {
+    changes.push(`format=${format}`);
+  }
+  if (level !== undefined) {
+    changes.push(`level=${level}`);
+  }
+  if (sample !== undefined) {
+    changes.push(`sample=${LEVELS.map((name) => sample[name]).join(",")}`);
+  }
+  if (redact !== undefined) {
+    changes.push(`redact=${[...state.hidden].join(",")}`);
+  }
+  return changes;
+}
+
 /** What the options do not say stays as it was. Nothing changes when one of them is wrong. */
 export function configureLog(options: LogOptions): void {
   const levels = options.level === undefined ? undefined : parseLevels(options.level);
@@ -119,7 +138,8 @@ export function configureLog(options: LogOptions): void {
   } else if (options.output !== undefined) {
     openFile(options.output);
   }
-  if (levels !== undefined && programSetting("RT_LOG") === "") {
+  const isFree = programSetting("RT_LOG") === "";
+  if (levels !== undefined && isFree) {
     state.setLevels(levels);
   }
   state.format = options.format ?? state.format;
@@ -127,5 +147,9 @@ export function configureLog(options: LogOptions): void {
   state.hasSource = options.includeSource ?? state.hasSource;
   if (options.redact !== undefined) {
     state.hidden = new Set([...SECRETS, ...options.redact.map((name) => name.toLowerCase())]);
+  }
+  const changes = changesOf(options, isFree ? options.level : undefined);
+  if (changes.length > 0) {
+    logChange(changes.join("\n"));
   }
 }

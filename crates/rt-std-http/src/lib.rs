@@ -17,7 +17,10 @@ pub mod fetch_bridge;
 pub mod files;
 pub mod limits;
 pub mod message;
+#[cfg(target_os = "linux")]
+mod record;
 pub mod request;
+pub mod request_log;
 pub mod routing;
 pub mod security;
 pub mod sender;

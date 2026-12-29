@@ -93,8 +93,9 @@ mod tests {
 
     #[test]
     fn the_names_of_a_list_are_separated_by_commas() {
-        let text = "[log]\nlevel = \"warn,rt:sql=debug\"\nredact = [\"pin\", \"iban\"]";
-        assert_eq!(settings(text), "log.level=warn,rt:sql=debug\nlog.redact=pin,iban\n");
+        let text = "[log]\nlevel = \"warn,rt:sql=debug\"\nredact = [\"pin\", \"iban\"]\nrequests = false";
+        let expected = "log.level=warn,rt:sql=debug\nlog.redact=pin,iban\nlog.requests=false\n";
+        assert_eq!(settings(text), expected);
     }
 
     #[test]

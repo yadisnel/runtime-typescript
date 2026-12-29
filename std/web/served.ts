@@ -26,6 +26,8 @@ const BYTES: i64 = 8;
 const STREAM: i64 = 9;
 const WRITE: i64 = 10;
 const FINISH: i64 = 11;
+const LOG: i64 = 19;
+const ROUTE: i64 = 20;
 /** The number of a request that is of no server. */
 const NONE = 0;
 /** The places of what the server says of a file. */
@@ -39,6 +41,8 @@ const CLIENT: i64 = 1;
 const TIME: i64 = 2;
 /** The nonce among the parts of a request. */
 const NONCE = 4;
+/** The id of its trace among them. */
+const TRACE = 5;
 
 /** Runs an operation with a file. Whoever asks for it ends the call. */
 async function opened(call: Call): Promise<Call> {
@@ -96,6 +100,23 @@ export class Served {
   /** The nonce of its scripts; empty outside the server. */
   nonce(): string {
     return requestPart(this.#id, NONCE);
+  }
+
+  /** The id of the trace that it belongs to; empty outside the server. */
+  trace(): string {
+    return requestPart(this.#id, TRACE);
+  }
+
+  /** Gives its line in the log the level with a number; one below zero leaves it without a line. */
+  log(level: number): void {
+    done(this.#call(LOG).number(wholeOf(level)));
+  }
+
+  /** Says the pattern of its route to the log. */
+  route(pattern: string): void {
+    if (this.#id !== NONE) {
+      done(this.#call(ROUTE).text(pattern));
+    }
   }
 
   /** Gives it so many milliseconds from when it came. */

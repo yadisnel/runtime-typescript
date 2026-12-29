@@ -7,7 +7,9 @@ use std::path::Path;
 use std::rc::Rc;
 
 use rt_abi::calls::{Answer, Asked, Buffer, Ended, Module};
-use rt_abi::request_entry::{Left, hold, keep, kept, left, left_now, read, release, set_limit, take_body};
+use rt_abi::request_entry::{
+    Left, Logged, hold, keep, kept, left, left_now, read, release, set_limit, set_logged, set_route, take_body,
+};
 use rt_std_assets::media::media_type;
 use rt_std_fs::Error;
 use rt_std_fs::calls::{closed, failed};
@@ -80,10 +82,14 @@ pub enum Operation {
     /// Gives the limits of the bodies: the bytes of one, and of a form the parts, the files and the bytes of each part.
     /// It takes the number of a request as the others do.
     Sizes,
+    /// Takes the number of the level of the line that the log has of the request; one below zero is of no line.
+    Log,
+    /// Takes the pattern of the route of the request, for the log.
+    Route,
 }
 
 impl Operation {
-    const ALL: [Self; 19] = [
+    const ALL: [Self; 21] = [
         Self::Limit,
         Self::Hold,
         Self::Release,
@@ -103,6 +109,8 @@ impl Operation {
         Self::Allow,
         Self::Decode,
         Self::Sizes,
+        Self::Log,
+        Self::Route,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -308,6 +316,8 @@ pub fn now(asked: Asked) -> Ended {
             return Ok(decode(&given.text(), &given.data(), limit));
         }
         Some(Operation::Sizes) => return Ok(sizes()),
+        Some(Operation::Log) => set_logged(id, given.given().map_or(Logged::Never, Logged::At)),
+        Some(Operation::Route) => set_route(id, given.text()),
         Some(Operation::Watch | Operation::File | Operation::Read | Operation::Write | Operation::Allow) | None => {
             return Err(Answer::default());
         }

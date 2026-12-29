@@ -22,6 +22,7 @@ mod hashes;
 mod intl;
 mod json;
 mod json_read;
+mod logs;
 mod numbers;
 #[cfg(not(miri))]
 mod process;

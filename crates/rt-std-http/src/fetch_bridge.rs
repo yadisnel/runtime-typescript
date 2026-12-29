@@ -24,6 +24,7 @@ use crate::error_page;
 use crate::files::{Opened, marked, select};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
+use crate::request_log::RequestLog;
 use crate::routing::Routing;
 use crate::security::Security;
 use crate::sender::{Client, Proxies};
@@ -58,6 +59,8 @@ pub struct Options {
     pub proxies: Proxies,
     /// The headers that protect who reads the answers.
     pub security: Security,
+    /// The lines that the requests leave in the log.
+    pub log: RequestLog,
 }
 
 /// Serves the connections of this core on `address`, until the server stops accepting them.
@@ -68,7 +71,8 @@ pub struct Options {
 pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
     let listener = listen(address, ListenOptions::default())?;
     options.limits.bodies.enter();
-    let shared = Rc::new(Shared { options, host: address.to_string().into(), start: Instant::now() });
+    let log = RefCell::new(options.log.clone());
+    let shared = Rc::new(Shared { options, log, host: address.to_string().into(), start: Instant::now() });
     loop {
         match listener.accept().await {
             Ok((stream, peer)) => spawn(connection::serve(stream, peer.ip(), Rc::clone(&shared))),

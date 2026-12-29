@@ -19,6 +19,8 @@ use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blockin
 
 use crate::assets::FileBody;
 use crate::fetch_bridge::{Answered, Apart, Options, answer};
+use crate::record::Record;
+use crate::request_log::RequestLog;
 use crate::sending::{Sending, Taken};
 use crate::upload::{Arrived, BAD_REQUEST, Upload};
 
@@ -41,6 +43,8 @@ const ARRIVING: u64 = u64::MAX;
 #[derive(Debug)]
 pub(crate) struct Shared {
     pub(crate) options: Options,
+    /// The lines of the log, as the project and the program want them.
+    pub(crate) log: RefCell<RequestLog>,
     /// The host of a request without one.
     pub(crate) host: Rc<str>,
     /// What the times of the connections count from.
@@ -58,6 +62,7 @@ struct Asked {
     since_ms: Rc<Cell<u64>>,
     /// The request for the program, once it has it.
     exchange: Rc<OnceCell<Rc<Exchange>>>,
+    record: Record,
     answer: Answering,
 }
 
@@ -70,7 +75,8 @@ impl Asked {
     }
 
     /// Tells the program why nobody waits, and lets it go on alone.
-    fn go_alone(self, left: Left) {
+    fn go_alone(mut self, left: Left) {
+        self.record.end();
         if let Some(exchange) = self.exchange.get() {
             exchange.leave(left);
         }
@@ -108,9 +114,9 @@ struct Connection {
     protocol: RefCell<Conn>,
     answers: RefCell<Vec<Asked>>,
     /// The files with the bodies that are being sent, by their requests.
-    files: RefCell<HashMap<u32, FileBody>>,
+    files: RefCell<HashMap<u32, (FileBody, Record)>>,
     /// The bodies that the programs give in chunks, by their requests.
-    streams: RefCell<HashMap<u32, Rc<Sending>>>,
+    streams: RefCell<HashMap<u32, (Rc<Sending>, Record)>>,
     /// The bodies that pass their limit and have not come, by their requests.
     uploads: RefCell<HashMap<u32, Rc<Upload>>>,
     /// The requests that run, also those whose client has gone.
@@ -270,8 +276,10 @@ impl Connection {
                 Incoming::Body { id, body } => self.end_upload(id, body),
                 Incoming::Cancelled { id } => {
                     self.end_upload(id, Err(BAD_REQUEST));
-                    self.files.borrow_mut().remove(&id);
-                    if let Some(sending) = self.streams.borrow_mut().remove(&id) {
+                    self.end_file(id);
+                    let stream = self.streams.borrow_mut().remove(&id);
+                    if let Some((sending, mut record)) = stream {
+                        record.end();
                         sending.leave();
                     }
                     self.leave(id, Left::Client);
@@ -283,9 +291,10 @@ impl Connection {
     fn asked(&self, id: u32, request: Request, upload: Option<Rc<Upload>>) -> Asked {
         let (exchange, since_ms) = (Rc::default(), Rc::new(Cell::new(self.shared.now_ms())));
         let running = Running::new(&self.running);
+        let record = Record::new(&request, &self.shared, &exchange);
         let asking = Asking { running, since_ms: Rc::clone(&since_ms), upload, exchange: Rc::clone(&exchange) };
         let answer = Box::pin(answer(request, self.peer, Rc::clone(&self.shared), asking));
-        Asked { id, since_ms, exchange, answer }
+        Asked { id, since_ms, exchange, record, answer }
     }
 
     /// Says from when the time of the request `id` counts.
@@ -343,6 +352,43 @@ impl Connection {
             asked.go_alone(Left::Client);
         }
         self.leave_streams();
+        for (_, (_, mut record)) in self.files.take() {
+            record.end();
+        }
+    }
+
+    /// Ends the body of the request `id`, when it is a file.
+    fn end_file(&self, id: u32) {
+        let file = self.files.borrow_mut().remove(&id);
+        if let Some((_, mut record)) = file {
+            record.end();
+        }
+    }
+
+    /// Gives the protocol the answer to the request `id`.
+    fn give(&self, id: u32, answered: Answered, mut record: Record) {
+        let Answered { response, reason, apart } = answered;
+        let mut protocol = self.protocol.borrow_mut();
+        match apart {
+            Some(Apart::File(file)) => {
+                record.answer(response.status);
+                if protocol.respond_apart(id, response.status, &response.headers, file.length) {
+                    self.files.borrow_mut().insert(id, (file, record));
+                } else {
+                    record.end();
+                }
+            }
+            Some(Apart::Stream(sending)) => {
+                record.answer(response.status);
+                protocol.start_stream(id, response.status, &response.headers);
+                self.streams.borrow_mut().insert(id, (sending, record));
+            }
+            None => {
+                protocol.respond_with_reason(id, &response, &reason);
+                record.answer_whole(&response);
+                record.end();
+            }
+        }
     }
 
     /// Lets the request `id` go on alone, for its client does not want the answer or has another.
@@ -355,25 +401,17 @@ impl Connection {
 
     /// Lets the programs go on, and gives the protocol the answers that they made.
     fn poll_answers(&self, context: &mut Context<'_>) {
-        let mut answers = self.answers.take();
+        let mut answers = Vec::new();
         let mut answered = Vec::new();
-        answers.retain_mut(|Asked { id, answer, .. }| {
-            let Poll::Ready(Answered { response, reason, apart }) = answer.as_mut().poll(context) else { return true };
-            let mut protocol = self.protocol.borrow_mut();
-            match apart {
-                Some(Apart::File(file)) => {
-                    protocol.respond_apart(*id, response.status, &response.headers, file.length);
-                    self.files.borrow_mut().insert(*id, file);
+        for mut asked in self.answers.take() {
+            match asked.answer.as_mut().poll(context) {
+                Poll::Pending => answers.push(asked),
+                Poll::Ready(given) => {
+                    self.give(asked.id, given, asked.record);
+                    answered.push(asked.id);
                 }
-                Some(Apart::Stream(sending)) => {
-                    protocol.start_stream(*id, response.status, &response.headers);
-                    self.streams.borrow_mut().insert(*id, sending);
-                }
-                None => protocol.respond_with_reason(*id, &response, &reason),
             }
-            answered.push(*id);
-            false
-        });
+        }
         self.answers.borrow_mut().append(&mut answers);
         if self.has_all.get() {
             self.tell_gone();
@@ -393,13 +431,14 @@ impl Connection {
     fn poll_streams(&self, context: &Context<'_>) {
         let mut streams = self.streams.take();
         let before = streams.len();
-        streams.retain(|&id, sending| {
+        streams.retain(|&id, (sending, record)| {
             let mut protocol = self.protocol.borrow_mut();
             match protocol.takes_more(id) {
                 Some(true) => {}
                 Some(false) => return true,
                 None => {
                     protocol.end_stream(id);
+                    record.end();
                     sending.refuse();
                     return false;
                 }
@@ -408,12 +447,14 @@ impl Connection {
                 Poll::Pending => return true,
                 Poll::Ready(Taken::Chunk(chunk)) => {
                     protocol.stream(id, &chunk);
+                    record.send(chunk.len() as u64);
                     self.has_moved.set(true);
                     return true;
                 }
                 Poll::Ready(Taken::End(true)) => protocol.end_stream(id),
                 Poll::Ready(Taken::End(false)) => protocol.cut(id),
             }
+            record.end();
             false
         });
         let has_ended = streams.len() < before;
@@ -426,7 +467,8 @@ impl Connection {
 
     /// Ends the bodies in chunks, which nobody reads: a client that closes its side in the middle of one has gone.
     fn leave_streams(&self) {
-        for (id, sending) in self.streams.take() {
+        for (id, (sending, mut record)) in self.streams.take() {
+            record.end();
             sending.leave();
             self.protocol.borrow_mut().cut(id);
         }
@@ -459,7 +501,7 @@ impl Connection {
     /// Sends a part of a file. One that cannot be read ends its answer, and an error is of the socket.
     async fn send(&self, part: Part, writer: &mut Writer<'_>) -> io::Result<()> {
         let Part { id, offset, length, is_raw } = part;
-        let file = self.files.borrow().get(&id).cloned();
+        let file = self.files.borrow().get(&id).map(|(file, _)| file.clone());
         let Some(FileBody { file, first, length: whole }) = file else {
             self.protocol.borrow_mut().cut(id);
             return Ok(());
@@ -481,8 +523,11 @@ impl Connection {
             eprintln!("error: a file has fewer bytes than its answer said");
             self.protocol.borrow_mut().cut(id);
         }
+        if let Some((_, record)) = self.files.borrow_mut().get_mut(&id) {
+            record.send(sent);
+        }
         if sent == 0 || offset + sent == whole {
-            self.files.borrow_mut().remove(&id);
+            self.end_file(id);
         }
         Ok(())
     }
@@ -528,6 +573,9 @@ impl Connection {
             let mut answer = Response::problem(GATEWAY_TIMEOUT);
             self.shared.options.security.protect(&mut answer, false, None);
             self.protocol.borrow_mut().respond(id, &answer);
+            if let Some(asked) = self.answers.borrow_mut().iter_mut().find(|asked| asked.id == id) {
+                asked.record.answer_whole(&answer);
+            }
             self.end_upload(id, Err(BAD_REQUEST));
             self.leave(id, Left::Time);
         }

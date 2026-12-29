@@ -642,6 +642,7 @@ const ENTRIES: &[Entry] = &[
     of_numbers("rt_core_wait", &[Type::Ptr], Type::Void),
     Entry { name: "rt_core_send", params: &[Type::Ptr, Type::I32], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry { name: "rt_core_take", params: &[Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
+    of_numbers("rt_log_change", &[Type::Str], Type::Void),
     of_numbers("rt_log_write", &[Type::Str], Type::Void),
     of_numbers("rt_log_dropped", &[], Type::I64),
     of_numbers("rt_log_fatal", &[Type::Str], Type::Void),

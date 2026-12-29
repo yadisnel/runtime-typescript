@@ -4,13 +4,16 @@
 
 #![cfg(target_os = "linux")]
 
+#[path = "fetch_bridge/lines.rs"]
+mod lines;
+
 rt_runtime::use_engine_allocator!();
 
 use std::future::poll_fn;
 use std::io::{BufRead as _, BufReader, Read, Write as _};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -26,6 +29,7 @@ use rt_runtime::Alarm;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::fetch_bridge::{Limits, Options, serve};
 use rt_std_http::request::{now, wait};
+use rt_std_http::request_log::RequestLog;
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
@@ -181,7 +185,8 @@ async fn say_uploaded(id: i64) {
 fn fetch() {
     let id = rt_request_taken();
     let received = read(id, Received::clone);
-    if fetch_with_life(id, received.url.trim_start_matches("http://a")) {
+    let path = received.url.trim_start_matches("http://a");
+    if fetch_with_life(id, path) || lines::fetch(id, path) {
         return;
     }
     if received.url.ends_with("/upload") {
@@ -270,6 +275,7 @@ fn run_server(port: u16) -> i32 {
             routing: Routing::default(),
             proxies: Proxies::read("127.0.0.0/8"),
             security: Security::default(),
+            log: RequestLog::default(),
         };
         match serve(SocketAddr::from(([127, 0, 0, 1], port)), options).await {
             Ok(()) => 0,
@@ -281,7 +287,8 @@ fn run_server(port: u16) -> i32 {
     })
 }
 
-struct Server(Child, u16);
+/// The process, its port and what it writes.
+struct Server(Child, u16, lines::Lines);
 
 impl Drop for Server {
     fn drop(&mut self) {
@@ -296,8 +303,11 @@ fn start() -> Server {
     let port = free.local_addr().expect("its address").port();
     drop(free);
     let program = std::env::current_exe().expect("the test program");
-    let child = Command::new(program).env(PORT_VARIABLE, port.to_string()).spawn().expect("the server");
-    let server = Server(child, port);
+    let mut command = Command::new(program);
+    command.env(PORT_VARIABLE, port.to_string()).stdout(Stdio::piped());
+    let mut child = command.spawn().expect("the server");
+    let lines = lines::Lines::of(child.stdout.take().expect("its output"));
+    let server = Server(child, port, lines);
     let begin = Instant::now();
     while TcpStream::connect(("127.0.0.1", port)).is_err() {
         assert!(begin.elapsed() < START, "the server does not listen");
@@ -809,6 +819,8 @@ pub fn main() {
         std::process::exit(run_server(port));
     }
     let server = start();
+    lines::a_line_of_each_request(&server);
+    lines::the_bytes_of_each_body(&server);
     requests_of_one_connection(&server);
     the_client_of_a_request(&server);
     the_headers_that_protect(&server);
@@ -833,5 +845,6 @@ pub fn main() {
     a_client_that_leaves_a_body_in_chunks(&server);
     a_file_in_http2(&server);
     a_file_that_is_shorter_than_it_was(&server);
+    lines::the_ends_of_the_requests(&server);
     println!("the server answers over sockets: ok");
 }

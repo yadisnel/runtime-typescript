@@ -19,6 +19,7 @@ use crate::crypto_entry::token;
 use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::fail::string_error;
 use crate::string_methods::{list_of, new_string, strings_of};
+use crate::trace_context;
 use crate::turns::Owner;
 use crate::unwind::throwing;
 use crate::url_entry::text;
@@ -28,6 +29,7 @@ const METHOD: i64 = 0;
 const URL: i64 = 1;
 const ADDRESS: i64 = 3;
 const NONCE: i64 = 4;
+const TRACE: i64 = 5;
 /// The random bytes of a nonce.
 const NONCE_BYTES: usize = 16;
 const INTERNAL_ERROR: u16 = 500;
@@ -83,6 +85,27 @@ impl Failure {
     }
 }
 
+/// Whether the log has a line of a request, when its program says it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Logged {
+    /// As the project sets it.
+    #[default]
+    Usual,
+    /// One at the level with this number.
+    At(u8),
+    /// None.
+    Never,
+}
+
+/// What the program says of a request for its line of the log.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Note {
+    /// The pattern of its route.
+    pub route: Option<String>,
+    /// Whether there is a line.
+    pub logged: Logged,
+}
+
 /// A request that the program has not answered yet, and then its reply.
 #[derive(Debug, Default)]
 struct Open {
@@ -91,6 +114,10 @@ struct Open {
     owner: Owner,
     /// The nonce of its scripts, once the program has asked for it.
     nonce: Option<String>,
+    /// The id of the trace that it belongs to, once somebody has asked for it.
+    trace: Option<String>,
+    /// What the program says for the log.
+    note: Note,
     reply: Option<Result<Reply, Failure>>,
     /// Whether it has had its reply, which the server may have taken already.
     is_ended: bool,
@@ -128,6 +155,13 @@ impl Open {
         }
         self.wake();
         is_first
+    }
+
+    /// The trace that its headers say, or a new one.
+    fn trace(&mut self) -> String {
+        let headers = &self.received.headers;
+        let own = || trace_context::told(headers).unwrap_or_else(trace_context::begun);
+        self.trace.get_or_insert_with(own).clone()
     }
 
     fn wake(&mut self) {
@@ -175,6 +209,18 @@ impl Exchange {
     #[must_use]
     pub fn nonce(&self) -> Option<String> {
         with_request(self.0, |open| open.nonce.clone())
+    }
+
+    /// The id of the trace that the request belongs to (053 FR-004).
+    #[must_use]
+    pub fn trace(&self) -> String {
+        with_request(self.0, Open::trace)
+    }
+
+    /// What the program has said for the log.
+    #[must_use]
+    pub fn note(&self) -> Note {
+        with_request(self.0, |open| open.note.clone())
     }
 
     /// The reply, when the program gives it, or the error that ended its `fetch`. It is given once.
@@ -300,6 +346,16 @@ pub fn set_limit(id: i64, limit_ms: u64) {
     });
 }
 
+/// Says that the request `id` is of the route with the pattern `route`.
+pub fn set_route(id: i64, route: String) {
+    with_request(id, |open| open.note.route = Some(route));
+}
+
+/// Says whether the log has a line of the request `id`.
+pub fn set_logged(id: i64, logged: Logged) {
+    with_request(id, |open| open.note.logged = logged);
+}
+
 /// Says that nobody waits for the reply of the request `id`, as [`Exchange::leave`].
 pub fn leave(id: i64, left: Left) {
     with_request(id, |open| {
@@ -420,6 +476,7 @@ unsafe extern "C" fn text_part(id: i64, part: i64, to: u8) -> *mut u8 {
         ADDRESS => open.received.address.clone(),
         // Without random bytes it is empty, and no browser runs a script for an empty nonce.
         NONCE => open.nonce.get_or_insert_with(|| token(NONCE_BYTES).unwrap_or_default()).clone(),
+        TRACE => open.trace(),
         _ => String::new(),
     });
     or_throw(new_string(shown.as_bytes(), region(to)), string_error)
@@ -485,8 +542,8 @@ pub unsafe extern "C" fn rt_request_fail(id: i64, status: i64, detail: *mut u8, 
 }
 
 throwing! {
-    /// The part `part` of the request `id`: its method, its URL, the address of its client or the nonce of
-    /// its scripts.
+    /// The part `part` of the request `id`: its method, its URL, the address of its client, the nonce of
+    /// its scripts or the id of its trace.
     fn rt_request_part(id: i64, part: i64, region: u8) -> *mut u8 = text_part;
 }
 throwing! {

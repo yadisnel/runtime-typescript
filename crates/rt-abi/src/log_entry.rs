@@ -4,6 +4,7 @@
 //!
 //! As in [`crate::entry`].
 
+use std::cell::RefCell;
 use std::sync::OnceLock;
 
 use crate::alloc::region;
@@ -61,6 +62,26 @@ fn host() -> &'static Host {
     HOST.get().expect("the runtime sets the host of the log")
 }
 
+thread_local! {
+    /// What `configureLog` has changed for the entries of the runtime, until who writes them takes it.
+    static CHANGES: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// What `configureLog` has changed on this core since the last call: lines `name=value`.
+#[must_use]
+pub fn take_changes() -> Option<String> {
+    CHANGES.take()
+}
+
+/// Gives an entry of the runtime, a whole line, to the thread that writes the log.
+///
+/// # Panics
+///
+/// When nothing has set the host of the log.
+pub fn write(line: &str) {
+    (host().write)(line);
+}
+
 /// The text of a string of the program.
 ///
 /// # Safety
@@ -91,6 +112,23 @@ pub unsafe extern "C" fn rt_log_write(line: *mut u8) {
 pub unsafe extern "C" fn rt_log_fatal(line: *mut u8) {
     // SAFETY: the contract of this function.
     (host().end)(&utf8_of(unsafe { bytes(object(line)) }));
+}
+
+/// Changes the entries that the runtime writes itself: `options` has the changes, lines `name=value`.
+///
+/// # Safety
+///
+/// `options` is a live string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_log_change(options: *mut u8) {
+    // SAFETY: the contract of this function.
+    let options = unsafe { text_of(options) };
+    // Those that nobody has taken yet stay, and the later ones win.
+    CHANGES.with_borrow_mut(|changes| {
+        let changes = changes.get_or_insert_default();
+        changes.push_str(&options);
+        changes.push('\n');
+    });
 }
 
 /// How many entries of the program found a full buffer or did not go to their output.
@@ -138,5 +176,5 @@ throwing! {
 
 /// The functions of this module.
 pub(crate) fn log_entry_points() -> impl Iterator<Item = EntryPoint> {
-    named![rt_log_dropped, rt_log_fatal, rt_log_open, rt_log_write, rt_program_setting].into_iter()
+    named![rt_log_change, rt_log_dropped, rt_log_fatal, rt_log_open, rt_log_write, rt_program_setting].into_iter()
 }

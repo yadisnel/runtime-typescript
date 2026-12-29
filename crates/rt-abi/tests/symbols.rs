@@ -238,8 +238,8 @@ fn linked_cores() -> [EntryPoint; 8] {
     )
 }
 
-fn linked_logs() -> [EntryPoint; 5] {
-    linked!(rt_log_dropped, rt_log_fatal, rt_log_open, rt_log_write, rt_program_setting)
+fn linked_logs() -> [EntryPoint; 6] {
+    linked!(rt_log_change, rt_log_dropped, rt_log_fatal, rt_log_open, rt_log_write, rt_program_setting)
 }
 
 fn linked_dates() -> [EntryPoint; 11] {

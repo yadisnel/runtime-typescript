@@ -117,6 +117,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("log.format", Kind::Text),
     ("log.output", Kind::Text),
     ("log.redact", Kind::Texts),
+    ("log.requests", Kind::Switch),
     ("i18n.locales", Kind::Texts),
     ("i18n.default", Kind::Text),
     ("comptime.read", Kind::Texts),

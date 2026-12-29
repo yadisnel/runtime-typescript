@@ -258,6 +258,14 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   }
 
   /**
+   * The id of the trace that the request belongs to: the one of its `traceparent`, or a new one. It is empty in a context
+   * of `Ctx.of`.
+   */
+  get traceId(): string {
+    return this.#shared.served.trace();
+  }
+
+  /**
    * Aborted when the client leaves before its answer, with an `AbortError`, and when the program is late, with a
    * `TimeoutError`.
    */
@@ -271,6 +279,16 @@ export class Ctx<P extends object = object, S extends object = object, A extends
    */
   waitUntil(p: Promise<unknown>): void {
     this.#shared.served.keep(p);
+  }
+
+  /** Gives the line of the request in the log the level with a number; one below zero leaves it without a line. */
+  log$(level: number): void {
+    this.#shared.served.log(level);
+  }
+
+  /** Says the pattern of the route of the request to the log. */
+  route$(pattern: string): void {
+    this.#shared.served.route(pattern);
   }
 
   /** Gives the request so many milliseconds from when it came. */

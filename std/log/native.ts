@@ -2,6 +2,8 @@
 
 /** Gives an entry, a whole line, to the thread that writes. A full buffer drops it and counts it. */
 export declare function logWrite(line: string): void;
+/** Changes the entries that the runtime writes itself: lines `name=value` with the options of `configureLog`. */
+export declare function logChange(options: string): void;
 /** Writes an entry and every one before it, and ends the process with the code 1. */
 export declare function logFatal(line: string): void;
 /**

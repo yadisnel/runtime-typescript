@@ -29,6 +29,8 @@ export interface Place {
 }
 
 export interface Route {
+  /** The path that it is for, such as `/users/:id`. */
+  readonly pattern: string;
   /** The methods that it exports. */
   readonly methods: readonly string[];
   /** The middleware around its handlers. */
@@ -190,7 +192,8 @@ export function routed(
           throw new HttpError(NOT_FOUND, "Not Found");
         });
       }
-      const { methods, scope } = elementAt(routes, found.route);
+      const { pattern, methods, scope } = elementAt(routes, found.route);
+      ctx.route$(pattern);
       const method = methodFor(methods, req.method);
       return method === undefined
         ? await within(ctx, scope, async () => withoutHandler(methods, req.method))

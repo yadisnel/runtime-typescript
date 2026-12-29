@@ -20,6 +20,7 @@ use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_http::address;
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::fetch_bridge::{self, Limits, Options, Protocol};
+use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
@@ -29,6 +30,8 @@ rt_runtime::use_engine_allocator!();
 
 /// The exit code when the server cannot listen (`EX_CONFIG` of `sysexits.h`).
 const CONFIGURATION_EXIT_CODE: i32 = 78;
+/// The variable with the levels of the log (038 FR-005).
+const LEVELS_VARIABLE: &str = "RT_LOG";
 /// `SIGPIPE` of `<signal.h>`.
 const SIGPIPE: c_int = 13;
 /// `SIG_IGN` of `<signal.h>`.
@@ -131,8 +134,21 @@ fn serve() -> Serving {
         for key in security.disabled() {
             eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
         }
-        let options =
-            Options { handler: handle, protocol, limits, shows_errors, assets: assets(), routing, proxies, security };
+        let levels = std::env::var(LEVELS_VARIABLE).unwrap_or_default();
+        if !levels.is_empty() && !are_levels(&levels) {
+            eprintln!("warning: `{LEVELS_VARIABLE}` has a word that is no level of the log: {levels}");
+        }
+        let options = Options {
+            handler: handle,
+            protocol,
+            limits,
+            shows_errors,
+            assets: assets(),
+            routing,
+            proxies,
+            security,
+            log: RequestLog::of(|key| settings.text(key), Some(&levels)),
+        };
         let variable = std::env::var(address::PORT_VARIABLE).ok();
         let error = match address::choose(configured(settings), variable.as_deref()) {
             Ok(address) => match fetch_bridge::serve(address, options).await {

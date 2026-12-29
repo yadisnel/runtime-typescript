@@ -7,6 +7,7 @@ export { cors, type CorsOptions } from "../web/cors.ts";
 export { decodeBody } from "../web/decode_body.ts";
 export { type Middleware, middleware } from "../web/middleware.ts";
 export { type RateLimitOptions, rateLimit } from "../web/rate_limit.ts";
+export { requestLog, type RequestLogOptions } from "../web/request_log.ts";
 export { requestTimeout } from "../web/request_timeout.ts";
 export { serveDir, type ServeDirOptions } from "../web/serve_dir.ts";
 export { type SecurityHeaderOptions, securityHeaders } from "../web/security.ts";
