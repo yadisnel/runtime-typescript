@@ -48,7 +48,11 @@ function filled(format: string, data: readonly unknown[]): [string, number] {
   let text = "";
   let used = 1;
   let from = 0;
-  for (let at = format.indexOf("%"); at >= 0 && at + 1 < format.length; at = format.indexOf("%", at)) {
+  for (
+    let at = format.indexOf("%");
+    at >= 0 && at + 1 < format.length;
+    at = format.indexOf("%", at)
+  ) {
     const letter = format.charAt(at + 1);
     if (letter === "%") {
       text += `${format.slice(from, at)}%`;
@@ -71,7 +75,9 @@ function written(letter: string, value: unknown): string {
     case "d":
       return typeof value === "bigint" ? `${value}n` : scalarText(numberOf(value));
     case "i":
-      return typeof value === "bigint" ? `${value}n` : scalarText(Number.parseInt(partText(value), 10));
+      return typeof value === "bigint"
+        ? `${value}n`
+        : scalarText(Number.parseInt(partText(value), 10));
     case "f":
       return typeof value === "symbol" ? "NaN" : scalarText(Number.parseFloat(partText(value)));
     case "j":
@@ -79,7 +85,10 @@ function written(letter: string, value: unknown): string {
     case "c":
       return "";
     default:
-      return (letter === "o" ? new Inspector(DETAILED_DEPTH, true) : new Inspector()).text(value, 0);
+      return (letter === "o" ? new Inspector(DETAILED_DEPTH, true) : new Inspector()).text(
+        value,
+        0,
+      );
   }
 }
 
@@ -89,11 +98,15 @@ function plainText(value: unknown): string {
 }
 
 function numberOf(value: unknown): number {
-  return typeof value === "symbol" || typeof value === "object" && value !== null ? NaN : Number(value);
+  return typeof value === "symbol" || typeof value === "object" && value !== null
+    ? NaN
+    : Number(value);
 }
 
 function partText(value: unknown): string {
-  return typeof value === "symbol" || typeof value === "object" && value !== null ? "" : String(value);
+  return typeof value === "symbol" || typeof value === "object" && value !== null
+    ? ""
+    : String(value);
 }
 
 /** The JSON of a value; `[Circular]` for one that holds itself. */
