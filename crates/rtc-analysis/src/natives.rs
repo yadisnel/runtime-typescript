@@ -210,6 +210,33 @@ pub const RECORD_OF: &str = "recordOf";
 /// The function of `std/sync/native.ts` that makes the object of a union whose `key` is a name.
 pub const BRANCH_OF: &str = "branchOf";
 
+/// The operations of the native modules that change files, connections and the tables of the runtime, and keep nothing.
+const REPORTING: [&str; 23] = [
+    "consoleTime",
+    "consoleWrite",
+    "mathRandom",
+    "dateNow",
+    "timeNow",
+    "timeMonotonic",
+    "timerNew",
+    "timerIsLive",
+    "timerClear",
+    "callNew",
+    "callPutNumber",
+    "callPutText",
+    "callPutBytes",
+    "callNow",
+    "callCancel",
+    "callFailed",
+    "callNumber",
+    "callEnd",
+    "coreNext",
+    "coreAsked",
+    "logWrite",
+    "logFatal",
+    "logDropped",
+];
+
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
     match name {
@@ -224,11 +251,7 @@ fn core_function(name: &str) -> Native {
         }
         "rejectPromise" | "detached" | "adoptPromise" | "forward" => Native { pure: false, ..KEEPS },
         "setFrozen" | "firstPlaces" => native(Arguments::Receiver, Returned::Scalar),
-        // The operations of the native modules change files, connections and the tables of the runtime.
-        "consoleTime" | "consoleWrite" | "mathRandom" | "dateNow" | "timeNow" | "timeMonotonic" | "timerNew"
-        | "timerIsLive" | "timerClear" | "callNew" | "callPutNumber" | "callPutText" | "callPutBytes" | "callNow"
-        | "callCancel" | "callFailed" | "callNumber" | "callEnd" | "coreNext" | "coreAsked" | "logWrite"
-        | "logFatal" | "logDropped" => REPORTS,
+        _ if REPORTING.contains(&name) => REPORTS,
         "coreId" | "coreCount" | "coreKind" => native(Arguments::Read, Returned::Scalar),
         "coreTake" => Native { pure: false, ..native(Arguments::FirstHolds, Returned::Made) },
         "callText" | "logOpen" | "programSetting" => {
